@@ -55,9 +55,9 @@ function show_playerStatsTab() {
 	for (let i = 0; i < statsDivs.length; i++) {
 		statsDivs[i].style.display = "none"
 	}
-	var statsDivs = document.getElementsByClassName("statsDiv_schism")
-	for (let i = 0; i < statsDivs.length; i++) {
-		statsDivs[i].style.display = "none"
+	var statsDivs2 = document.getElementsByClassName("statsDiv_schism")
+	for (let i = 0; i < statsDivs2.length; i++) {
+		statsDivs2[i].style.display = "none"
 	}
 	let listType = window.gameType + window.playerNumber
 
