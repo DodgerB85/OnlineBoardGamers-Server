@@ -30,7 +30,7 @@ export function getImage(image) {
 	if (image === "icon-replay") return asset("images/icon-replay.svg")
 	if (image === "icon-building") return asset("images/row/icons/building.jpg")
 	if (image === "icon-objectives") return asset("images/row/icons/objectives.jpg")
-	if (image === "icon-danger") return asset("images/row/icons/danger.jpg")
+	if (image === "icon-auxiliary") return asset("images/row/icons/auxiliary.png")
 	if (image === "resign") return asset("images/resign.jpg")
 	return ""
 }
