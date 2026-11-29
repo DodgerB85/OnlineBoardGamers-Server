@@ -642,6 +642,8 @@
       "reset": "Zurücksetzen"
     },
     "ended": {
+      "finalStandings": "Endergebnis",
+      "rematch": "Revanche",
       "title": "Spiel vorbei",
       "total": "Gesamt",
       "breakdown": "Aufschlüsselung",
@@ -671,6 +673,9 @@
       "stayHere": "Hier bleiben"
     },
     "playerTable": {
+      "objectiveMet": "Erfüllt",
+      "objectiveMissed": "Verfehlt",
+      "playedObjectives": "Played objectives",
       "handValue": "Handwert {value}",
       "certs": "Zertifikate {temp}/{total}",
       "engine": "Lok {space}",

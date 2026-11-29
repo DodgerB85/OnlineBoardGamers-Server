@@ -111,7 +111,7 @@ export function snapshotTurn() {
 export function alignToCurrentPlayers(order) {
 	const store = useModelStore()
 	const g = store.game
-	if (!g || !order || order.length === 0) return false
+	if (!g || g.isEnded() || !order || order.length === 0) return false
 	const valid = order.filter((n) => g.state.playerStates[n])
 	if (valid.length === 0) return false
 	const same = valid.length === g.state.playerOrder.length && valid.every((n, i) => n === g.state.playerOrder[i]) && g.state.currentPlayer === valid[0]

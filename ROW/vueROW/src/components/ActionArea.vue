@@ -9,6 +9,7 @@ import { playerBuildingInfo } from "../js/ROWdata"
 import { AI_NAME } from "../js/automa/index"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
+import EndedDialog from "./EndedDialog.vue"
 import TurnNudge from "./utils/TurnNudge.vue"
 
 const { ActionType, Hand, Status } = rf
@@ -121,7 +122,8 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 </script>
 
 <template>
-	<div id="actionBar">
+	<EndedDialog />
+	<div v-if="!store.game?.isEnded()" id="actionBar">
 		<div v-if="!controller.canAct()" class="group">
 			<div class="label">{{ store.saving ? t('app.saving') : automaThinking ? t('row.status.garthThinking') : t('app.waitingForOthers') }}</div>
 		</div>
