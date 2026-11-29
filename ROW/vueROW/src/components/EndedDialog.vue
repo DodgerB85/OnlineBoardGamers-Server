@@ -6,19 +6,23 @@
 import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { useModelStore } from "../stores/ROWstore.js"
+import { usePersonalStore } from "../stores/ROWpersonal.js"
+import PlayedObjectiveCard from "./PlayedObjectiveCard.vue"
+import * as view from "../js/ROWview"
+import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
 import { City } from "../js/ROWreference"
 import { buildBgStatsUrl } from "../js/ROW_bgStats"
 
 const { t } = useI18n()
 const store = useModelStore()
-
-const nextURL = String(window.initData?.nextURL ?? "")
+const personal = usePersonalStore()
 
 const game = computed(() => {
 	store.version
 	return store.game
 })
 const ended = computed(() => game.value?.isEnded() ?? false)
+const objectiveOutcomes = computed(() => Object.fromEntries(ranking.value.map(name => [name, game.value.scoreObjectives(game.value.playerState(name)).objectives])))
 const ranking = computed(() => (game.value && ended.value ? game.value.ranking() : []))
 const winners = computed(() => {
 	const r = ranking.value
@@ -29,11 +33,27 @@ const winners = computed(() => {
 
 function score(name) {
 	return game.value?.getScore(name) ?? 0
-}function details(name) {
-	const d = game.value?.scoreDetails(name) ?? {}
-	return Object.entries(d)
-		.map(([k, v]) => [k, v ?? 0])
-		.filter(([, v]) => v !== 0)
+}
+
+const scoreRows = computed(() => {
+	const scores = ranking.value.map(name => game.value.scoreDetails(name))
+	return Object.keys(scores[0] ?? {}).filter(key => scores.some(score => score[key] !== 0)).map(key => ({ key, values: scores.map(score => score[key] ?? 0) }))
+})
+
+// Reuse the printed game symbols without introducing a second icon style.
+const SCORE_ICONS = {
+	BID: ["icons/vp.jpg"],
+	DOLLARS: ["icons/dollar.jpg"],
+	CATTLE_CARDS: ["e.jpg", "222 207 102 110", 376, 376],
+	OBJECTIVE_CARDS: ["cards/2_4hh.jpg", "235 30 195 100", 483, 718],
+	STATION_MASTERS: ["engineer.jpg"],
+	WORKERS: ["cowboy.jpg"],
+	HAZARDS: ["f.jpg", "224 205 84 90", 376, 376],
+	EXTRA_STEP_POINTS: ["cards/move_ssbb.jpg", "75 30 70 75", 483, 718],
+	JOB_MARKET_TOKEN: ["job_market_token.jpg"],
+	BUILDINGS: ["icons/building.jpg"],
+	CITIES: [],
+	STATIONS: ["icons/locomotive.svg"],
 }
 
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
@@ -111,82 +131,102 @@ const STAT_ROWS = [
 </script>
 
 <template>
-	<div v-if="ended && store.viewSettings.showEndedDialog" id="endedDialog">
-		<h2>{{ t('row.ended.title') }}</h2>
-		<div class="dialog-actions">
-			<a v-if="nextURL" class="actionsLineButton ended-action" :href="nextURL">{{ t('app.nextGame') }}</a>
-			<button class="actionsLineButton ended-action" @click="store.viewSettings.showEndedDialog = false">{{ t('panels.close') }}</button>
+	<section v-if="ended && store.viewSettings.showEndedDialog" id="endedDialog" :aria-label="t('row.ended.title')">
+		<header class="resultsHeader">
+			<h2>{{ t('row.ended.title') }}</h2>
+			<a v-if="personal.pov >= 0" class="resultButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
+		</header>
+		<div class="resultsBody" tabindex="0" :aria-label="t('row.ended.finalStandings')">
+			<p v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].join(', ') }) }}</p>
+			<table class="scoreTable">
+				<thead><tr>
+					<th scope="col"><img class="totalIcon" :src="'/static/ROW/images/row/icons/vp.jpg'" :alt="t('row.ended.total')" :title="t('row.ended.total')" /></th>
+					<th v-for="p in ranking" :key="p" scope="col" :class="{ winner: winners.has(p) }">
+						<div class="playerName"><span class="playerDot" :style="{ background: game.state.players.find(player => player.name === p)?.color?.toLowerCase() }"></span>{{ p }}</div>
+						<div class="playerTotal"><span v-if="winners.has(p)" class="place">★</span><strong>{{ score(p) }}</strong></div>
+					</th>
+				</tr></thead>
+				<tbody>
+					<tr v-for="row in scoreRows" :key="row.key">
+						<th scope="row" :title="t('row.score.' + row.key)">
+							<span v-if="row.key === 'CITIES'" class="cityDiscs" role="img" :aria-label="t('row.score.CITIES')"><span></span><span></span></span>
+							<svg v-else-if="SCORE_ICONS[row.key][1]" class="scoreIcon" :viewBox="SCORE_ICONS[row.key][1]" role="img" :aria-label="t('row.score.' + row.key)"><title>{{ t('row.score.' + row.key) }}</title><image :href="'/static/ROW/images/row/' + SCORE_ICONS[row.key][0]" :width="SCORE_ICONS[row.key][2]" :height="SCORE_ICONS[row.key][3]" /></svg>
+							<img v-else class="scoreIcon" :src="'/static/ROW/images/row/' + SCORE_ICONS[row.key][0]" :alt="t('row.score.' + row.key)" />
+						</th>
+						<td v-for="(value, i) in row.values" :key="i" :class="{ zero: !value, negative: value < 0 }">{{ value }}</td>
+					</tr>
+				</tbody>
+				<tfoot><tr>
+					<th scope="row" :title="t('row.playerTable.playedObjectives')"><img class="scoreIcon" :src="view.getImage('icon-objectives')" :alt="t('row.playerTable.playedObjectives')" /></th>
+					<td v-for="p in ranking" :key="p"><div class="objectiveCards"><PlayedObjectiveCard v-for="(id, index) in game.playerState(p).objectives" :key="index" :card="OBJECTIVE_CARD_TYPES[id]" :outcome="objectiveOutcomes[p].find(outcome => outcome.index === index)" /><span v-if="!game.playerState(p).objectives.length">{{ t('app.empty') }}</span></div></td>
+				</tr></tfoot>
+			</table>
+			<details class="statistics">
+				<summary>{{ t('row.statsHeader') }}</summary>
+				<div class="statsGrid">
+					<section v-for="s in stats" :key="s.name" class="playerStats">
+						<h3>{{ s.name }}</h3>
+						<dl><div v-for="[label, key] in STAT_ROWS" :key="key"><dt>{{ t(label) }}</dt><dd>{{ s[key] }}</dd></div></dl>
+						<h4>{{ t('row.stats.deliveries') }}</h4>
+						<dl><div v-for="(count, city) in s.deliveries" :key="city" :class="{ muted: !count }"><dt>{{ city.replaceAll('_', ' ') }}</dt><dd>{{ count }}</dd></div></dl>
+					</section>
+				</div>
+			</details>
+			<details v-if="bgStatsUrl" class="statistics">
+				<summary>{{ t('row.ended.bgStats') }}</summary>
+				<div class="exportActions">
+					<a class="resultButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
+					<button class="resultButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
+					<button class="resultButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
+					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
+				</div>
+			</details>
 		</div>
-		<div v-if="bgStatsUrl" id="bgStatsDiv">
-			<a :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
-			<button type="button" class="actionsLineButton ended-action" @click="copyBgStatsLink">
-				{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}
-			</button>
-			<button type="button" class="actionsLineButton ended-action" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
-			<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
-		</div>
-		<table>
-			<thead>
-				<tr><th>#</th><th>{{ t('app.player') }}</th><th>{{ t('row.ended.total') }}</th><th>{{ t('row.ended.breakdown') }}</th></tr>
-			</thead>
-			<tbody>
-				<tr v-for="(p, i) in ranking" :key="p" :class="{ winner: winners.has(p) }">
-					<td>{{ i + 1 }}</td>
-					<td>{{ p }}<span v-if="winners.has(p)"> 🏆</span></td>
-					<td class="total">{{ score(p) }}</td>
-					<td class="cats">
-						<span v-for="([k, v], j) in details(p)" :key="j" class="cat">{{ t('row.score.' + k) }}: {{ v }}</span>
-					</td>
-				</tr>
-			</tbody>
-		</table>
-		<div v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].join(", ") }) }}</div>
-
-		<h3>{{ t('row.statsHeader') }}</h3>
-		<table>
-			<thead>
-				<tr>
-					<th></th>
-					<th v-for="s in stats" :key="s.name">{{ s.name }}</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr v-for="[label, key] in STAT_ROWS" :key="key">
-					<th>{{ t(label) }}</th>
-					<td v-for="s in stats" :key="s.name + key">{{ s[key] }}</td>
-				</tr>
-				<tr v-for="city in Object.keys(stats[0]?.deliveries ?? {})" :key="city">
-					<th>{{ t('row.stats.deliveries') }} {{ city }}</th>
-					<td v-for="s in stats" :key="s.name + city">{{ s.deliveries[city] }}</td>
-				</tr>
-			</tbody>
-		</table>
-	</div>
+	</section>
 </template>
 
 <style scoped>
-#endedDialog {
-	position: fixed;
-	inset: 0;
-	background: rgba(0, 0, 0, 0.6);
-	z-index: 100;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-}
-#endedDialog h2 { color: white; }
-table { background: #fffde8; border-collapse: collapse; min-width: 520px; }
-th, td { border: 1px solid #888; padding: 4px 8px; text-align: left; font-size: 14px; }
-tr.winner { background: #fff3b0; font-weight: bold; }
-td.total { text-align: right; font-weight: bold; }
-.cats { max-width: 420px; }
-.cat { display: inline-block; margin-right: 8px; font-size: 12px; color: #333; }
-.tie { color: #ffe08a; font-weight: bold; margin-top: 8px; }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 10px; }
-.ended-action { display: inline-block; color: #000; text-decoration: none; }
-#bgStatsDiv { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; max-width: 620px; margin-bottom: 10px; }
-#bgStatsDiv a { color: #ffd400; }
-.bgStatsQr { flex-basis: 100%; }
-:deep(.bgStatsQr svg) { display: block; width: 100%; max-width: 564px; height: auto; margin: 8px auto; border: 1px solid black; }
+#endedDialog { box-sizing: border-box; width: calc(100% - 16px); max-width: min(700px, calc(100vw - 32px)); background: #f5f1e7; color: #302b23; border: 1px solid #c7bcaa; border-radius: 10px; margin: 8px auto; overflow: hidden; box-shadow: 0 3px 12px #302b2314; text-align: left; }
+.resultsHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-bottom: 1px solid #d9d0c0; background: #eee7d9; }
+
+h2 { margin: 4px 0 0; font-size: 20px; }
+.exportActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.resultButton { display: inline-flex; align-items: center; gap: 14px; background: transparent; color: #4b4438; border: 1px solid #bcb09d; border-radius: 5px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; text-decoration: none; }
+
+.resultButton:hover { background: #e0d7c7; }
+
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #98732d; outline-offset: 3px; }
+.resultsBody { max-height: 55vh; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; }
+.scoreTable { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fffdf7; border: 1px solid #d8d0c2; }
+.scoreTable th:first-child { width: 48px; }
+.scoreTable th, .scoreTable td { padding: 5px 10px; text-align: center; border-right: 1px solid #e2dacb; }
+.scoreTable thead th { padding-top: 12px; padding-bottom: 12px; border-bottom: 2px solid #d8d0c2; vertical-align: middle; }
+.scoreTable thead .winner { border-top: 3px solid #ab8238; }
+.scoreTable tbody tr:nth-child(even) { background: #f1ede3; }
+.scoreTable tbody td { font-weight: bold; font-size: 17px; font-variant-numeric: tabular-nums; }
+.scoreTable tbody th { height: 30px; }
+.scoreIcon { display: block; width: 32px; height: 30px; object-fit: contain; margin: auto; }
+.cityDiscs { display: flex; justify-content: center; align-items: center; height: 30px; }
+.cityDiscs span { width: 18px; height: 18px; border: 1px solid #555; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 #aaa; }
+.cityDiscs span + span { margin-left: -5px; background: #252525; box-shadow: 0 2px 0 #000; }
+.totalIcon { width: 32px; height: 36px; object-fit: contain; }
+.playerName { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; overflow-wrap: anywhere; }
+.playerDot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #0003; flex-shrink: 0; }
+.playerTotal { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 5px; }
+.playerTotal strong { font-size: 28px; }
+.place { color: #92702e; font-size: 17px; }
+.zero { color: #aaa294; } .negative { color: #ad2e27; }
+.scoreTable tfoot td, .scoreTable tfoot th { border-top: 2px solid #d8d0c2; padding-top: 12px; padding-bottom: 12px; vertical-align: top; }
+.objectiveCards { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+summary { cursor: pointer; font-weight: bold; font-size: 13px; padding: 14px 18px; }
+h3 { margin: 0; font-size: 16px; }
+.statistics { margin-top: 16px; border: 1px solid #d8d0c2; border-radius: 6px; background: #fffdf7; }
+.statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px; padding: 4px 18px 18px; }
+.playerStats h3 { margin: 8px 0 16px; }
+h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 22px 0 10px; }
+dl { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #eee9df; } dd { margin: 0; font-weight: bold; } .muted { color: #8a8172; }
+.tie { margin-top: 0; }
+.exportActions { padding: 0 18px 18px; }
+.bgStatsQr { flex-basis: 100%; } :deep(.bgStatsQr svg) { width: 220px; max-width: 100%; height: auto; }
+@media (max-width: 600px) { .resultsHeader, .resultsBody { padding: 14px; } h2 { font-size: 22px; } .resultButton { padding: 8px 10px; } }
 </style>

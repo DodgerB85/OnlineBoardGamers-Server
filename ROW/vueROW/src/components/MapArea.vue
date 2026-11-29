@@ -224,7 +224,7 @@ const singleAuxBadges = computed(() => {
 	const out = []
 	for (const name of singleAuxDestinations.value) {
 		const rect = spot(name)
-		if (rect) out.push({ key: name, name, x: rect.x + rect.w - 20, y: rect.y + 2 })
+		if (rect) out.push({ name, x: rect.x + rect.w - 18, y: rect.y + 1 })
 	}
 	return out
 })
@@ -885,9 +885,11 @@ function leaveTarget(t) {
 	<div id="trailBoard" v-if="game">
 		<svg :viewBox="`0 -20 800 ${rttn ? 1015 : 820}`">
 			<defs>
-				<clipPath id="singleAuxWarningClip" clipPathUnits="objectBoundingBox">
-					<circle cx="0.5" cy="0.5" r="0.5" />
-				</clipPath>
+				<symbol id="singleAuxIcon" viewBox="0 0 17 17">
+					<circle cx="8" cy="8" r="7" fill="#606060" stroke="#ff2525" stroke-width="2" />
+					<image :href="view.getImage('icon-auxiliary')" x="2.5" y="2.5" width="11" height="11" />
+					<text x="15.75" y="15.5" text-anchor="end" fill="white" stroke="#242424" stroke-width="1.5" paint-order="stroke" font-size="7.5" font-weight="bold">×1</text>
+				</symbol>
 			</defs>
 			<image :href="board" x="0" :y="shift" width="800" height="800" />
 			<image v-if="rttn" :href="rttnStrip" x="0" y="0" width="800" height="250" />
@@ -1019,7 +1021,7 @@ function leaveTarget(t) {
 				<!-- phase B warning: stopping here only allows one single auxiliary action -->
 				<g v-if="singleAuxBadges.length" class="singleAuxBadges" aria-hidden="true">
 					<g v-for="b in singleAuxBadges" :key="'aux-' + b.name" :transform="`translate(${b.x},${b.y})`">
-						<image class="singleAuxBadge" :href="view.getImage('icon-danger')" width="16" height="16" clip-path="url(#singleAuxWarningClip)" />
+						<use href="#singleAuxIcon" width="17" height="17" />
 						<title>{{ b.name }} — {{ t('row.actions.buttons.SINGLE_AUXILIARY_ACTION') }}</title>
 					</g>
 				</g>
@@ -1087,7 +1089,7 @@ function leaveTarget(t) {
 		</svg>
 
 		<div v-if="singleAuxDestinations.size" class="singleAuxLegend" role="note">
-			<img class="singleAuxLegendIcon" :src="view.getImage('icon-danger')" alt="" aria-hidden="true" />
+			<svg width="20" height="20" aria-hidden="true"><use href="#singleAuxIcon" width="20" height="20" /></svg>
 			<span>{{ t('row.actions.buttons.SINGLE_AUXILIARY_ACTION') }}</span>
 		</div>
 
@@ -1120,7 +1122,7 @@ function leaveTarget(t) {
 
 <style scoped>
 #trailBoard { position: relative; display: inline-block; margin: 8px; max-width: 100%; }
-svg { width: min(760px, 92vw); height: auto; display: block; }
+#trailBoard > svg { width: min(760px, 92vw); height: auto; display: block; }
 
 .location {
 	stroke-opacity: 1;
@@ -1196,9 +1198,7 @@ svg { width: min(760px, 92vw); height: auto; display: block; }
 	pointer-events: none;
 }
 
-/* Warning icon: landing here only allows one single auxiliary action. */
 .singleAuxBadges { pointer-events: none; }
-.singleAuxBadge { pointer-events: none; }
 .singleAuxLegend {
 	display: flex;
 	flex-wrap: wrap;
@@ -1210,7 +1210,6 @@ svg { width: min(760px, 92vw); height: auto; display: block; }
 	font-weight: bold;
 	color: #8b0000;
 }
-.singleAuxLegendIcon { width: 16px; height: 16px; display: block; border-radius: 50%; }
 
 .disc, .engine, .rancher { stroke: black; stroke-width: 0.5; }
 .disc.red, .engine.red, .rancher.red { fill: red; }

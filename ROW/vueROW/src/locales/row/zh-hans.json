@@ -642,6 +642,8 @@
       "reset": "重置"
     },
     "ended": {
+      "finalStandings": "最终排名",
+      "rematch": "重赛",
       "title": "游戏结束",
       "total": "总计",
       "breakdown": "明细",
@@ -671,6 +673,9 @@
       "stayHere": "留在这里"
     },
     "playerTable": {
+      "objectiveMet": "已达成",
+      "objectiveMissed": "未达成",
+      "playedObjectives": "Played objectives",
       "handValue": "手牌价值 {value}",
       "certs": "证书 {temp}/{total}",
       "engine": "火车头 {space}",
