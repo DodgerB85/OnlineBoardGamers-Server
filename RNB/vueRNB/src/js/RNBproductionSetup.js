@@ -140,11 +140,24 @@ export function getPendingSetupMineGoods() {
 }
 
 export function resolveSetupMineOutputs(forPreTurn = false) {
+	const store = useModelStore()
+	// Guard: if we already recorded HIST_PRE_PRODUCTION_MINES after the setup stack this turn, skip
+	if (!forPreTurn) {
+		const turnStart = store.history.findLastIndex((entry) => entry[0] === rf.HIST_NEW_TURN)
+		const hasSetup = store.history.slice(turnStart + 1).some(
+			(e) => e[0] === rf.HIST_STACK_ACTIONS && e[3]?.[0] === rf.PHASE_PRODUCTION_SETUP_TO
+		)
+		if (!hasSetup) return
+		const alreadyResolved = store.history.some(
+			(e) => e[0] === rf.HIST_PRE_PRODUCTION_MINES && e[3]?.[0]?.length > 0
+		)
+		if (alreadyResolved) return
+	}
 	const draws = []
 	for (const [mineID, location] of pendingSetupMineDraws()) {
 		const mine = model.getBuildingByID(mineID)
 		const drawn = addExtraMineOutput(mine, forPreTurn)
-		if (drawn !== -1) draws.push([mine.id, location, drawn, -3])
+		if (drawn !== -1) draws.push([mine.id, location, drawn])
 	}
 	if (!forPreTurn && draws.length > 0) model.addHistory(rf.HIST_PRE_PRODUCTION_MINES, -1, 0, draws)
 }
