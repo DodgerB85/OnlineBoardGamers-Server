@@ -248,13 +248,6 @@ const bombBubbleInfo = computed(() => {
 
 const shouldShowBombBubble = computed(() => bombBubbleInfo.value !== null)
 
-// Trains: offer the ride when a land transporter sits on a live track
-const shouldShowTrainBubble = computed(() => {
-	if (!rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)) return false
-	if (store.context.selectedTransporterIDforTM === -1) return false
-	return store.context.trainModeSelectionActive
-})
-
 // Planes & Aeroports: check if taxi is disabled (plane carrying goods)
 const isTaxiDisabled = computed(() => {
 	if (store.context.selectedTransporterIDforTM === -1) return false
@@ -265,7 +258,7 @@ const isTaxiDisabled = computed(() => {
 
 const transporterScreenPosition = computed(() => {
 	if (store.context.selectedTransporterIDforTM === -1 && !shouldShowAtelierRecipeBubbles.value) return null
-	if (!shouldShowResearchBubbles.value && !shouldShowBuildingOptions.value && !shouldShowPickupSelectBubbles.value && !shouldShowAtelierRecipeBubbles.value && !shouldShowPlaneModeBubbles.value && !shouldShowLandBubble.value && !shouldShowBombBubble.value && !shouldShowTrainBubble.value) return null
+	if (!shouldShowResearchBubbles.value && !shouldShowBuildingOptions.value && !shouldShowPickupSelectBubbles.value && !shouldShowAtelierRecipeBubbles.value && !shouldShowPlaneModeBubbles.value && !shouldShowLandBubble.value && !shouldShowBombBubble.value) return null
 	let transporterObj
 	if (shouldShowAtelierRecipeBubbles.value) transporterObj = model.getTransporterByID(store.context.atelierTransporterID)
 	else if (shouldShowPickupSelectBubbles.value) transporterObj = model.getTransporterByID(store.context.selectedTransporterIDforPickupOrSelection)
@@ -392,19 +385,6 @@ function getLandBubblePosition() {
 // Bombs: position the bomb bubble above the transporter
 function getBombBubblePosition() {
 	return { transform: `translate(0px, -70px)` }
-}
-
-// Trains: position the Train bubble above the transporter
-function getTrainBubblePosition() {
-	return { transform: `translate(0px, -60px)` }
-}
-
-// Trains: click to start picking the good, click again (or Cancel) to back out -
-// backing out moves nothing, the good stays where it was
-function handleTrainModeClick() {
-	if (store.context.selectedTrainFareResID !== -1) store.context.selectedTrainFareResID = -1
-	else store.context.selectedTrainMode = !store.context.selectedTrainMode
-	highlight.updateAllHighlightsForTransporterMode()
 }
 
 // Bombs: with a single target, blow it up directly; with several (a city), highlight
@@ -696,6 +676,7 @@ function getAtelierRecipeName(recipeIdx) {
 					<!-- HOME MARKERS -->
 					<g v-if="store.mapData.displaySettings.showHomeMakres">
 						<g v-for="(homeMarker, idx2) in hex.homeMarkerGfxs" :key="idx2">
+							<title v-if="homeMarker.isExhibitionHome">{{ $t("exhibition.neutralHome") }}</title>
 							<rect
 								class="homeMarkerRect noClick"
 								:x="vec.scaleBy(store.RATIO, vec.sum(homeMarker.pos, vec.scaleBy(-0.5, [homeMarker.width, homeMarker.height])))[0]"
@@ -776,7 +757,7 @@ function getAtelierRecipeName(recipeIdx) {
 										strokeWidth: store.context.resourceIDsToHighlight.includes(resGfx.id) ? 20 * store.RATIO : 5 * store.RATIO,
 									}"
 									:class="[store.context.resourceIDsToHighlight.includes(resGfx.id) ? 'resHighlight' : 'resNormal']"
-									@click="map.clickedRes($event, hex.hexID, resGfx.id)"
+									@click="resGfx.id >= 0 && map.clickedRes($event, hex.hexID, resGfx.id)"
 									:x="getResGfxPos(resGfx, 0)"
 									:y="getResGfxPos(resGfx, 1)"
 									:width="resGfx.width * store.RATIO"
@@ -1172,18 +1153,6 @@ function getAtelierRecipeName(recipeIdx) {
 				</div>
 			</transition>
 
-			<!-- Trains: Take Train Bubble -->
-			<transition name="fade">
-				<div v-if="shouldShowTrainBubble && transporterScreenPosition" class="researchBubblesOverlay" :style="{ left: transporterScreenPosition.x + 'px', top: transporterScreenPosition.y + 'px' }">
-					<div class="researchBubble" @click="handleTrainModeClick" :style="getTrainBubblePosition()">
-						<div class="researchBubbleContent">
-							<span class="researchBubbleImg trainBubbleIcon">&#128642;</span>
-							<span class="researchBubbleText">{{ store.context.selectedTrainFareResID !== -1 ? "Cancel" : "Select Good to Take Train" }}</span>
-						</div>
-					</div>
-				</div>
-			</transition>
-
 			<!-- Building Options Card -->
 			<BuildingOptionsCard v-if="store.context.eligibleBuildingsToBuild.length > 0 && store.context.selectedTransporterIDforTM !== -1" :position="transporterScreenPosition" />
 		</div>
@@ -1275,13 +1244,6 @@ function getAtelierRecipeName(recipeIdx) {
 	width: 35px;
 	height: 35px;
 	pointer-events: none;
-}
-
-/* Trains: the bubble uses a text glyph, no train image asset exists */
-.trainBubbleIcon {
-	font-size: 24px;
-	line-height: 35px;
-	text-align: center;
 }
 
 .researchBubbleText {

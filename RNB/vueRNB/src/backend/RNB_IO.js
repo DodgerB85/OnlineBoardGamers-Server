@@ -2516,7 +2516,7 @@ export function simulateProductionStart(deferForSetup = false, advanceTurn = tru
 		wonder.addBrickToWonder_core(8, [])
 		store.gameflow.turn++
 		produce.doMineProduction(false, [], true)
-	}
+	} else productionSetup.resolveSetupMineOutputs(true)
 	model.resetBuildingsAfterProduction()
 	const turnRequired = store.gameflow.turn
 	const setupData = personal.allMyMoveData.find((entry) => entry.phase === rf.PHASE_PRODUCTION_SETUP_TO && entry.turn === turnRequired)

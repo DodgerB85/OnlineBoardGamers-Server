@@ -259,6 +259,7 @@ export function endCurrentPhase(endingConflictDecisionWithConflict = false) {
 		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 		store.gameflow.phase = rf.PHASE_MOVEMENT_TO
 	} else if (store.gameflow.phase === rf.PHASE_PRODUCTION_SETUP_TO) {
+		productionSetup.resolveSetupMineOutputs()
 		store.gameflow.phase = rf.PHASE_PRODUCTION_TO
 		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 	} else if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
