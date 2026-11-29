@@ -71,9 +71,14 @@ export function undoLastAction() {
 
 const TWO_TRANSPORTER_ACTIONS = [rf.STACK_PICKUP_TRANSPORTER, rf.STACK_DROP_TRANSPORTER, rf.STACK_DROP_TRANSPORTER_JUST_PICKED_UP, rf.STACK_STEAL_RES]
 
-// Stack entries that involve the transporter. Merges in addItemToStack never mix transporters, so this set is exact
+// Stack entries that involve the transporter. Merges in addItemToStack never mix transporters, so this set is exact.
+// Movement actions always name their transporter in historyEntry[1] (second transporter in [2]).
+// This is only true there: production/building actions such as STACK_MANUAL_PRODUCTION and
+// STACK_UPGRADE_BUILDING put a building ID in [1], so matching in another phase could delete an
+// unrelated action whose building ID happens to equal the transporter ID.
 export function stackEntriesForTransporter(transporterObj) {
 	const store = useModelStore()
+	if (!rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)) return []
 	const id = stack.getTransIDtoUse(transporterObj)
 	return store.actionStack.filter((e) => e.historyEntry[1] === id || (TWO_TRANSPORTER_ACTIONS.includes(e.action) && e.historyEntry[2] === id))
 }
@@ -90,6 +95,14 @@ export function resetTransporter(transporterObj) {
 	const undoBefore = [...store.undoPoints]
 
 	resetWholeTurn()
+	// An interrupted pre-set leaves its already-performed actions inside wholeTurnResetData.
+	// Replaying the kept entries on top of that model would apply them a second time, so refuse instead.
+	if (store.actionStack.length > 0) {
+		const blockingEntry = util.deepCloneValue(store.actionStack[0].historyEntry)
+		funcs.simpleImportWholeRNBmodel(before)
+		store.undoPoints.splice(0, Infinity, ...undoBefore)
+		return blockingEntry
+	}
 	createUndoPoint()
 	for (const entry of kept) {
 		if (stack.verifySingleStackAction(entry) !== 0) {

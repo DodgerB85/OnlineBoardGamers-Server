@@ -1156,6 +1156,8 @@ const getGameOverReason = computed(() => {
 					<button v-if="personal.trainingGame || personal.soloGame" @click="finishActionsAndEndTurn($event)" class="actionsLineButton">{{ $t("action.finishActionsEndTurn") }}</button>
 					<button v-else @click="finishActions(false, $event)" class="actionsLineButton">{{ $t("action.finishActions") }}</button>
 				</template>
+				<!-- Movement phases only: the Reset button matches stack actions by transporter ID, which is only
+				     exact for movement actions (production/building actions store a building ID in slot 1). -->
 				<TransporterList />
 			</div>
 

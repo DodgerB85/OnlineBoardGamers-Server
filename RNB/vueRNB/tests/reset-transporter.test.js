@@ -89,7 +89,7 @@ globalThis.msgpack = globalThis.msgpack || {
 	decode: (buffer) => JSON.parse(new TextDecoder().decode(buffer)),
 }
 
-let rf, funcs, model, stack, context, useModelStore, usePersonalStore, createPinia, setActivePinia, setupError
+let rf, funcs, model, stack, context, loc, useModelStore, usePersonalStore, createPinia, setActivePinia, setupError
 try {
 	await import("../src/pakoLib.js")
 	;({ createPinia, setActivePinia } = await import("pinia"))
@@ -98,6 +98,7 @@ try {
 	model = await import("../src/js/RNBmodel.js")
 	stack = await import("../src/js/RNBstack.js")
 	context = await import("../src/js/RNBcontext.js")
+	loc = await import("../src/js/RNBlocation.js")
 	;({ useModelStore } = await import("../src/stores/RNBstore.js"))
 	;({ usePersonalStore } = await import("../src/stores/RNBpersonal.js"))
 } catch (error) {
@@ -142,6 +143,26 @@ function act(historyEntry) {
 function dropThenPickup() {
 	act([rf.STACK_STRICT_DROP_RES, 0, [223], [55]])
 	act([rf.STACK_STRICT_PICKUP_RES, 1, [223], [55]])
+}
+
+// Transporter 0 is on hex 55 vertex 1 (bucket 0), transporter 1 on hex 55 vertex 4. Hex 54 bucket 0 is one move away.
+const bucketOf = (transporterObj) => loc.getBucketIDfromAnyHexIDandVertex(transporterObj.location[1], transporterObj.location[2])
+function moveTo54(transporterObj, contents) {
+	return [
+		rf.STACK_MOVE_LAND,
+		transporterObj.id,
+		[...stack.compressLocation([rf.LOCATION_BUCKET, transporterObj.location[1], bucketOf(transporterObj)])],
+		[...stack.compressLocation([rf.LOCATION_BUCKET, 54, 0])],
+		contents,
+		[0],
+	]
+}
+
+// Replay the saved stack from the turn start, the way the first player's client will
+function serverReplayOfSavedStack(store) {
+	const saved = clone(store.actionStack)
+	context.resetWholeTurn()
+	return stack.verifyAndPerformStack(saved, true)
 }
 
 test("reset is refused when a later action depends on the transporter, and nothing changes", { skip }, () => {
@@ -213,4 +234,87 @@ test("entries naming the transporter second (carried, picked up, stolen from) ar
 	)
 	const actions = context.stackEntriesForTransporter(model.getTransporterByID(0)).map((e) => e.action)
 	assert.deepEqual(actions, [rf.STACK_PICKUP_TRANSPORTER, rf.STACK_STEAL_RES])
+})
+
+test("move + drop, then another transporter picks it up: resetting the mover is refused", { skip }, () => {
+	const store = setup()
+	act(moveTo54(model.getTransporterByID(0), [223, 228]))
+	act([rf.STACK_STRICT_DROP_RES, 0, [223], [54]])
+	act(moveTo54(model.getTransporterByID(1), [160, 198]))
+	act([rf.STACK_STRICT_PICKUP_RES, 1, [223], [54]])
+
+	const before = funcs.simpleExportWholeRNBmodel()
+	const blocked = context.resetTransporter(model.getTransporterByID(0))
+
+	assert.deepEqual(blocked, [rf.STACK_STRICT_PICKUP_RES, 1, [223], [54]], "names the pickup that needed the dropped goods")
+	assert.equal(funcs.simpleExportWholeRNBmodel(), before, "game state untouched")
+})
+
+test("move + drop with nothing depending on it: reset is accepted and the saved stack replays", { skip }, () => {
+	const store = setup()
+	act(moveTo54(model.getTransporterByID(0), [223, 228]))
+	act([rf.STACK_STRICT_DROP_RES, 0, [223], [54]])
+
+	assert.deepEqual(context.resetTransporter(model.getTransporterByID(0)), [])
+	assert.deepEqual(clone(store.actionStack), [], "all of transporter 0's actions are gone")
+	assert.equal(model.getTransporterByID(0).location[1], 55, "transporter 0 is back on its turn-start hex")
+	assert.deepEqual(model.resourcesOnTransport(0).map((r) => r.id).sort(), [223, 228])
+	assert.equal(serverReplayOfSavedStack(store).verified, true)
+})
+
+test("move + steal + drop: resetting the victim is refused because the thief's drop depends on it", { skip }, () => {
+	const store = setup()
+	act(moveTo54(model.getTransporterByID(0), [223, 228]))
+	act(moveTo54(model.getTransporterByID(1), [160, 198]))
+	act([rf.STACK_STEAL_RES, 1, 0, [223], [54]])
+	act([rf.STACK_STRICT_DROP_RES, 1, [223], [54]])
+
+	const before = funcs.simpleExportWholeRNBmodel()
+	const blocked = context.resetTransporter(model.getTransporterByID(0))
+
+	assert.deepEqual(blocked, [rf.STACK_STRICT_DROP_RES, 1, [223], [54]])
+	assert.equal(funcs.simpleExportWholeRNBmodel(), before, "game state untouched")
+})
+
+test("move + steal with nothing after it: resetting the victim returns the goods and the stack replays", { skip }, () => {
+	const store = setup()
+	act(moveTo54(model.getTransporterByID(0), [223, 228]))
+	act(moveTo54(model.getTransporterByID(1), [160, 198]))
+	act([rf.STACK_STEAL_RES, 1, 0, [223], [54]])
+
+	assert.deepEqual(context.resetTransporter(model.getTransporterByID(0)), [])
+	assert.equal(model.getResByID(223).location[1], 0, "the stolen good is back on transporter 0")
+	assert.deepEqual(clone(store.actionStack).map((e) => e.historyEntry[1]), [1], "only the thief's move is left")
+	assert.equal(serverReplayOfSavedStack(store).verified, true)
+})
+
+test("reset matching is movement-only: production actions that store a building ID in slot 1 are ignored", { skip }, () => {
+	const store = setup()
+	store.gameflow.phase = rf.PHASE_PRODUCTION_TO
+	store.actionStack.push(
+		// Both put a building ID (0) where movement actions put the acting transporter ID
+		{ action: rf.STACK_MANUAL_PRODUCTION, historyEntry: [rf.STACK_MANUAL_PRODUCTION, 0, 1, [55]], playerIndex: 0 },
+		{ action: rf.STACK_UPGRADE_BUILDING, historyEntry: [rf.STACK_UPGRADE_BUILDING, 0, 20, [55]], playerIndex: 0 },
+	)
+	const before = funcs.simpleExportWholeRNBmodel()
+
+	assert.deepEqual(context.stackEntriesForTransporter(model.getTransporterByID(0)), [], "no production action is attributed to the transporter")
+	assert.deepEqual(context.resetTransporter(model.getTransporterByID(0)), [])
+	assert.equal(funcs.simpleExportWholeRNBmodel(), before)
+})
+
+test("reset is refused when the turn snapshot still contains applied actions (interrupted pre-set)", { skip }, () => {
+	const store = setup()
+	act([rf.STACK_STRICT_DROP_RES, 1, [160], [55]])
+	// Simulate the interrupted-pre-set snapshot: the model and its stack already contain this drop
+	store.wholeTurnResetData = funcs.simpleExportWholeRNBmodel()
+	act([rf.STACK_STRICT_DROP_RES, 0, [223], [55]])
+
+	const before = funcs.simpleExportWholeRNBmodel()
+	const undoCount = store.undoPoints.length
+	const blocked = context.resetTransporter(model.getTransporterByID(0))
+
+	assert.deepEqual(blocked, [rf.STACK_STRICT_DROP_RES, 1, [160], [55]], "names the action already applied in the snapshot")
+	assert.equal(funcs.simpleExportWholeRNBmodel(), before, "game state untouched")
+	assert.equal(store.undoPoints.length, undoCount, "undo points untouched")
 })
