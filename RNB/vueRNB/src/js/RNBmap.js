@@ -1986,6 +1986,7 @@ export function allVertexBucketsWithoutPowerLinesAdjacentTo(hexID, bucketIds) {
 export function clickedRes(event, _hexID, resID) {
 	const store = useModelStore()
 	if (store.context.action === rf.ACT_CONFIRM_END_TURN) return
+	if (resID < 0) return
 
 	// Find the resource
 	let resObj = model.getResByID(resID)
