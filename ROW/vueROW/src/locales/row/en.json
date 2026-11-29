@@ -642,6 +642,8 @@
       "reset": "Reset"
     },
     "ended": {
+      "finalStandings": "Final standings",
+      "rematch": "Rematch",
       "title": "Game over",
       "total": "Total",
       "breakdown": "Breakdown",
@@ -671,6 +673,9 @@
       "stayHere": "Stay Here"
     },
     "playerTable": {
+      "objectiveMet": "Met",
+      "objectiveMissed": "Missed",
+      "playedObjectives": "Played objectives",
       "handValue": "hand value {value}",
       "certs": "certs {temp}/{total}",
       "engine": "engine {space}",

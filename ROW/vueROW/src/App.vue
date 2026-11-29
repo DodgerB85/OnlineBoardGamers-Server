@@ -24,7 +24,6 @@ import CattleMarket from "./components/CattleMarket.vue"
 import ObjectivesMarket from "./components/ObjectivesMarket.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
-import EndedDialog from "./components/EndedDialog.vue"
 import DebugArea from "./components/DebugArea.vue"
 import FooterBar from "./components/FooterBar.vue"
 
@@ -118,7 +117,6 @@ onUnmounted(() => {
 		</transition>
 	</div>
 
-	<EndedDialog />
 	<FooterBar />
 </template>
 

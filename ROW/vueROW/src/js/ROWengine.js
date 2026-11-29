@@ -3153,10 +3153,10 @@ export class Game {
     scoreObjectives(ps) {
         const counts = this.objectiveCounts(ps);
         const cards = [];
-        for (const id of ps.objectives) {
+        for (const [playedIndex, id] of ps.objectives.entries()) {
             const def = OBJECTIVE_CARD_TYPES[id];
             if (def)
-                cards.push({ def, committed: true });
+                cards.push({ def, committed: true, playedIndex });
         }
         // Every physical objective card counts, including duplicate copies of the same type
         // (the deck contains four AUX_SF cards). Do not de-duplicate by id.
@@ -3169,7 +3169,7 @@ export class Game {
         cards.sort((a, b) => b.def.points - a.def.points);
         const results = this.scoreObjectiveCards(cards, 0, counts, 0, 0);
         const pairs3 = ps.stationMasters.includes("REMOVE_HAZARD_OR_TEEPEE_POINTS_FOR_EACH_2_OBJECTIVE_CARDS");
-        let best = { total: 0, committedCount: 0 };
+        let best = { total: 0, committedCount: 0, objectives: [] };
         let bestValue = -Infinity;
         for (const r of results) {
             const value = pairs3 ? r.total + Math.floor(r.committedCount / 2) * 3 : r.total;
@@ -3180,28 +3180,30 @@ export class Game {
         }
         return best;
     }
-    scoreObjectiveCards(cards, index, counts, total, committedCount) {
+    scoreObjectiveCards(cards, index, counts, total, committedCount, objectives = []) {
         if (index >= cards.length)
-            return [{ total, committedCount }];
-        const { def, committed } = cards[index];
+            return [{ total, committedCount, objectives }];
+        const { def, committed, playedIndex } = cards[index];
+        const missed = committed ? [...objectives, { index: playedIndex, met: false, points: -def.penalty }] : objectives;
+        const met = committed ? [...objectives, { index: playedIndex, met: true, points: def.points }] : objectives;
         const remaining = subtractObjectiveTasks(counts, def.tasks);
         if (objectiveCountsNegative(remaining)) {
             if (committed)
-                return this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1);
+                return this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1, missed);
             return [
-                ...this.scoreObjectiveCards(cards, index + 1, counts, total, committedCount),
-                ...this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1),
+                ...this.scoreObjectiveCards(cards, index + 1, counts, total, committedCount, objectives),
+                ...this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1, missed),
             ];
         }
         if (committed) {
             return [
-                ...this.scoreObjectiveCards(cards, index + 1, remaining, total + def.points, committedCount + 1),
-                ...this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1),
+                ...this.scoreObjectiveCards(cards, index + 1, remaining, total + def.points, committedCount + 1, met),
+                ...this.scoreObjectiveCards(cards, index + 1, counts, total - def.penalty, committedCount + 1, missed),
             ];
         }
         return [
-            ...this.scoreObjectiveCards(cards, index + 1, counts, total, committedCount),
-            ...this.scoreObjectiveCards(cards, index + 1, remaining, total + def.points, committedCount + 1),
+            ...this.scoreObjectiveCards(cards, index + 1, counts, total, committedCount, objectives),
+            ...this.scoreObjectiveCards(cards, index + 1, remaining, total + def.points, committedCount + 1, met),
         ];
     }
     objectiveCounts(ps) {

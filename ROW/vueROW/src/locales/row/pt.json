@@ -642,6 +642,8 @@
       "reset": "Redefinir"
     },
     "ended": {
+      "finalStandings": "Classificação final",
+      "rematch": "Revanche",
       "title": "Fim de jogo",
       "total": "Total",
       "breakdown": "Discriminação",
@@ -671,6 +673,9 @@
       "stayHere": "Ficar aqui"
     },
     "playerTable": {
+      "objectiveMet": "Cumprido",
+      "objectiveMissed": "Falhado",
+      "playedObjectives": "Played objectives",
       "handValue": "valor da mão {value}",
       "certs": "certificados {temp}/{total}",
       "engine": "locomotiva {space}",
