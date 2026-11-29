@@ -366,6 +366,10 @@ var replay = {
 	},
 
 	replayFactoryBuild: function (playerIndex, param) {
+		// A build can only happen in the build phase. Stale saves used to be accepted
+		// after the game moved on; replaying one would duplicate components.
+		if (M.gameFlow.phase !== PHASE_BUILD_FACTORY) return
+
 		// Old entries only stored how many components were added, so there is nothing to place
 		if (!Log.isNewStyle(Log.FACTORY_BUILD, param)) return
 
