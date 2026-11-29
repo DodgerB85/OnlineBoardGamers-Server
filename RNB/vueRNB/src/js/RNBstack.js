@@ -2158,7 +2158,7 @@ export function verifySingleStackAction(stackActionData) {
  * Most actions we can defer to eg pickupRes_core to handle the action
  * But MOVING trans is recreated here to skip out the waypoints along the way.
  */
-export function performSingleStackAction(stackActionData, swapIDs, moveData = null) {
+export function performSingleStackAction(stackActionData, swapIDs, moveData = null, preview = false) {
 	const store = useModelStore()
 
 	// Always try to swapIDs, if possible?
@@ -2169,7 +2169,7 @@ export function performSingleStackAction(stackActionData, swapIDs, moveData = nu
 	const stackPlayerIndex = stackActionData.playerIndex
 
 	if (action === rf.STACK_PRODUCTION_SETUP) {
-		productionSetup.performSetupStackAction(stackAction, stackPlayerIndex, moveData)
+		productionSetup.performSetupStackAction(stackAction, stackPlayerIndex, moveData, preview)
 		return
 	}
 
@@ -3007,7 +3007,7 @@ export function attemptToLoadWholeCurrentMoveStack(currentMoveData, historyPhase
 			// As this is only loading the stack from the current phase, but out of order, we KNOW all pre-prod and mines
 			// have been done. Therefore, we are ok to swap ID's
 			// EXCEPT MAYBE TRANSPORTERS ????
-			performSingleStackAction(stack[i], true, currentMoveData)
+			performSingleStackAction(stack[i], true, currentMoveData, true)
 			context.createUndoPoint()
 		}
 	}

@@ -186,6 +186,7 @@ async function resetDataForReplay() {
 
 	funcs.importMapOnly(mapData, true)
 	map.applyTrainTracksFromMap(trainTracks)
+	funcs.addMapExhibitionHomes()
 	// importMapOnly rebuilds polders as dry; derive them from the brick count like every frame import does
 	wonder.syncPoldersToBrickCount()
 

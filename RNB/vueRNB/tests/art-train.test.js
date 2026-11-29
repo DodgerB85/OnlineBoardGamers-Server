@@ -39,6 +39,53 @@ test('invalid exhibitions consume caravan and artwork, drop geese, and replay id
  assert.equal(caravan.location[0], -1)
 })
 
+test('solo exhibition homes keep distinct scores and leave player seats unchanged', () => {
+ const caravan = { id: 1, type: 8, ownerIndex: 0, location: [1, 0, 0] }
+ const store = {
+  gameOptions: { useArt: true },
+  gameflow: { phase: 4 },
+  context: {},
+  players: [{}],
+  mapData: {
+   setupData: { EH: [[0], [1, 2]] },
+   hexData: [{ hexID: 0, baseTerrain: 1, bucketIdsInitial: [0] }, { hexID: 1, baseTerrain: 1, bucketIdsInitial: [0, 2] }],
+  },
+  ALL_HOME_MARKERS: [],
+ }
+ const useModelStore = () => store
+ const rf = { EXHIBITION_TRANSPORTER: 8, PHASE_MOVEMENTS: [4], STACK_EXHIBITION: 27, ALL_ARTWORK_RES: [10, 11, 12], GREY: 3, TERR_VOID: 0, TERR_SEA: 4 }
+ const model = run(load('RNBmodel', { useModelStore, rf, loc: { isSpecificHexLocation: (location, hexID) => location[1] === hexID } }))
+ const funcs = run(load('RNBfuncs', { useModelStore, rf, model, stack: { decompressLocation: ([hexID, bucket = 0]) => [1, hexID, bucket] } }))
+ const setupArt = () => rf.ALL_ARTWORK_RES.map(type => ({ type, location: [2, caravan.id] }))
+ let cargo = setupArt()
+ const c = run(load('RNBatelier', {
+  useModelStore, rf,
+  model: {
+   homeMarkersOnHex: model.homeMarkersOnHex, resourcesOnTransport: () => cargo,
+   resourcesFollowingTransporter: () => [], getTransporterByID: () => caravan,
+   getTransportersByPlayerIndex: () => [{ id: 2 }], getAllInGameResources: () => [{ type: 10, location: [2, 2] }],
+  },
+  loc: {
+   isOOBlocation: l => l[0] === -1, setOOBlocation: () => [-1], convertLocationToBucket: l => l,
+   isOnSelectedTransporterIDs: (l, ids) => l[0] === 2 && ids.includes(l[1]),
+  },
+  stack: { getTransIDtoUse: () => 1, addItemToStack: () => {} },
+ }))
+ funcs.addMapExhibitionHomes()
+ assert.equal(store.players.length, 1)
+ assert.equal(c.checkExhibitionOnMove(caravan).beauty, 3)
+ assert.equal(c.scoreArtwork(0), 40)
+ caravan.location = [1, 1, 2]
+ cargo = setupArt()
+ assert.equal(c.checkExhibitionOnMove(caravan).beauty, 3)
+ assert.equal(c.scoreArtwork(0), 60)
+
+ store.ALL_HOME_MARKERS.length = 0
+ store.players.push({})
+ funcs.addMapExhibitionHomes()
+ assert.equal(store.ALL_HOME_MARKERS.length, 0)
+})
+
 test('fare brought by another transporter cannot pay', () => {
  const c = run(load('RNBtrain', {
   rf: { RES_GOOSE: 99 },

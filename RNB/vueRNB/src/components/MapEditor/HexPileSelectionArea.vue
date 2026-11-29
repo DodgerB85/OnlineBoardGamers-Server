@@ -346,7 +346,7 @@ const errorText = computed(() => {
 		}
 	}
 	// Must have no home markers, or at least enough for player count
-	const allHomeMarkers = store.ALL_HOME_MARKERS.length
+	const allHomeMarkers = store.ALL_HOME_MARKERS.filter((marker) => marker.ownerIndex >= -1).length
 	if (allHomeMarkers > 0 && allHomeMarkers < props.playerCount) return t("mapEditor.notEnoughHomeMarkers")
 	// Need a map title
 	if (!mapName.value) return t("mapEditor.enterMapName")

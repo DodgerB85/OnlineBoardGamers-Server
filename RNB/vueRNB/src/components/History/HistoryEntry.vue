@@ -1074,7 +1074,11 @@ const computedEntry3 = computed(() => {
 				// A show has 5 elements; a no-show carries its reason as the 6th
 				thisStepHist.reason = stackAction.length > 5 ? stackAction[5] : null
 				thisStepHist.reasonText = view.exhibitionReasonText(thisStepHist.reason)
-				thisStepHist.targetName = personal.getHistoryName(thisStepHist.targetIdx)
+				if (thisStepHist.targetIdx < -1) thisStepHist.targetName = i18n.global.t("exhibition.neutralHome")
+				else {
+					thisStepHist.targetName = personal.getHistoryName(thisStepHist.targetIdx)
+					thisStepHist.targetClass = "mainEntryPlayer" + personal.getCorrectedColour(store.players[thisStepHist.targetIdx].colour)
+				}
 			}
 			thisStepHist.singleStackEntryID = i - 1
 			ret.stackSteps.push(thisStepHist)
@@ -1844,17 +1848,17 @@ const computedEntry3 = computed(() => {
 						<div class="flexContainer stackEntryDiv">
 							<i18n-t v-if="stackEntry.beauty > 0" keypath="history.stagedExhibition" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 								<template #beauty>{{ stackEntry.beauty }}</template>
 							</i18n-t>
 							<i18n-t v-else-if="stackEntry.reasonText" keypath="history.exhibitionNoShow" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 								<template #reason>{{ stackEntry.reasonText }}</template>
 							</i18n-t>
 							<i18n-t v-else keypath="history.caravanArrived" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 							</i18n-t>
 						</div>
 					</template>

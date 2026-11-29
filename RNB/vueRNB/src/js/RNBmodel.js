@@ -296,6 +296,7 @@ export async function initNewGame() {
 	personal.haltPlay = true
 	store.mapData.externalMapData = [...window.initData.startingMap]
 	funcs.importStartingMap(window.initData.startingMap)
+	funcs.addMapExhibitionHomes()
 	jumpstart.setupJumpstart()
 
 	if (store.mapData.setupData.RS) {
@@ -815,6 +816,16 @@ export function addHomeMarkerToGame(playerIndex, bucketLocation) {
 		ownerIndex: playerIndex,
 		colour: store.players[playerIndex].colour,
 		location: [...bucketLocation],
+	})
+}
+
+export function addExhibitionHomeMarker(location) {
+	const store = useModelStore()
+	store.ALL_HOME_MARKERS.push({
+		// Negative IDs below -1 keep each exhibition destination distinct from player seats.
+		ownerIndex: -2 - location[1],
+		colour: rf.GREY,
+		location: [...location],
 	})
 }
 

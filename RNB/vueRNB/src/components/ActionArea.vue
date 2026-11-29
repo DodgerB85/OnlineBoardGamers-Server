@@ -1123,6 +1123,8 @@ const getGameOverReason = computed(() => {
 		<!-- MOVEMENT-->
 		<div v-if="rf.PHASE_MOVEMENTS.includes(store.gameflow.phase) && store.context.action !== rf.ACT_CONFIRM_END_TURN">
 		<span v-if="store.context.selectedTransporterIDforTM === -1">{{ $t("action.movementSelect") }}</span>
+		<span v-else-if="store.context.action === rf.ACT_TM_SELECT_TRAIN_FARE">{{ $t("action.trainSelectFare") }}</span>
+		<span v-else-if="store.context.action === rf.ACT_TM_TAKE_TRAIN">{{ $t("action.trainSelectDestination") }}</span>
 		<span v-else>{{ $t("action.moveOrPickup") }}</span>
 		<br />
 			<span v-if="personal.soloGame && store.gameflow.turn === lastSoloTurn" class="donkeyWarningSpan">

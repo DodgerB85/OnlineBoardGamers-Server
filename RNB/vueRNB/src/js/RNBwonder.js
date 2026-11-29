@@ -179,7 +179,7 @@ export function addBrickToWonder_core(playerIndex, resIDsToDeduct) {
 	const newBrickCount = store.wonderBricks.length
 	if (newBrickCount >= 45) convertDesertsToPastures()
 	if (store.CUSTOM_RULES.includes(rf.CR_START_2_DONKEY_3RD_ON_WONDER_BRICK_27) && newBrickCount === 27) {
-		const homeTileLocation = store.ALL_HOME_MARKERS[0].location
+		const homeTileLocation = model.getPlayersHomeMarkerLocation(0)
 		model.addTransporterToGame(0, rf.DONKEY, homeTileLocation, true)
 	}
 	if (store.gameOptions.usePolders) {

@@ -190,6 +190,10 @@ export default {
 		resign: "Resign",
 		movementSelect: "Movement: Select a transporter",
 		moveOrPickup: "Move or pickup/drop/ferry goods",
+		useTrain: "Use Train",
+		cancelTrain: "Cancel Train",
+		trainSelectFare: "Choose one good to pay for the train.",
+		trainSelectDestination: "Choose a highlighted train destination on the map.",
 		unableDropGeese: "Unable to drop geese at sea",
 		geeseCannotEndAtSea: "Geese cannot end<br/>turn at sea<br/>following transporter",
 		transporterFull: "Transporter is<br/>already full<br/>Max Capacity: 1",
@@ -504,6 +508,7 @@ export default {
 		total: "Total: {score}",
 	},
 	exhibition: {
+		neutralHome: "Exhibition home",
 		takesPlace: "Exhibition takes place.",
 		countsAsShow: "This counts as a show!",
 		notAShow: "Unfortunately, this does not count as a show.",
@@ -629,6 +634,9 @@ export default {
 		},
 	},
 	mapEditor: {
+		addExhibitionHome: "Add Exhibition Home",
+		chooseExhibitionHome: "Choose a tile",
+		exhibitionHomeHelp: "Place a destination for exhibition caravans in solo games with Art enabled.",
 		verificationInfo: "For map verification info see {here}",
 		here: "Here",
 		voidLabel: "Void",

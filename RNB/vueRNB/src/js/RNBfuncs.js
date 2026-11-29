@@ -248,6 +248,7 @@ export function importStartingMap(inputArr) {
 				})
 			})
 		}
+		addMapExhibitionHomes(true)
 	}
 
 	// RX = [[resType, [loc]], ....]
@@ -288,6 +289,21 @@ export function importStartingMap(inputArr) {
 			model.addTransporterToGame(playerIndex, transType, bucketLocation, true)
 		}
 		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_TRANSPORTER, ...store.mapData.setupData.TX]])
+	}
+}
+
+export function addMapExhibitionHomes(forMapPreview = false) {
+	const store = useModelStore()
+	if (!forMapPreview && (store.players.length !== 1 || !store.gameOptions.useArt)) return
+	const markers = store.mapData.setupData.EH
+	if (!Array.isArray(markers)) return
+	for (const marker of markers) {
+		if (!Array.isArray(marker) || marker.length < 1 || marker.length > 2 || !marker.every(Number.isInteger)) continue
+		const hex = store.mapData.hexData[marker[0]]
+		if (!hex || hex.baseTerrain === rf.TERR_VOID || hex.baseTerrain === rf.TERR_SEA) continue
+		const location = stack.decompressLocation(marker)
+		if (!hex.bucketIdsInitial.includes(location[2]) || model.homeMarkersOnHex(hex.hexID).length > 0) continue
+		model.addExhibitionHomeMarker(location)
 	}
 }
 
@@ -1182,6 +1198,7 @@ export function importRNBmodel(input, forGameOver) {
 	for (const homeEntry of newHomeMarkers) {
 		model.addHomeMarkerToGame(homeEntry[0], homeEntry[1])
 	}
+	addMapExhibitionHomes()
 	store.ALL_BUILDINGS.splice(0)
 	for (const bldgEntry of newBuildings) {
 		if (bldgEntry[0] !== -1) map.addBuildingToMap_core(bldgEntry[0], bldgEntry[1], false, -1, rf.MINE_NORMAL, bldgEntry[2], bldgEntry[3])

@@ -4,6 +4,7 @@ import * as model from "../js/RNBmodel"
 import * as hd from "../js/RNBhex"
 import * as coord from "../js/RNBcoordinate"
 import * as view from "../js/RNBview"
+import { getPendingSetupMineGoods } from "./RNBproductionSetup.js"
 import { offsetTrackPaths, createTrackMoveCheck } from "./RNBtrackStyle2.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -133,13 +134,14 @@ export const computedHexes = computed(() => {
 		)
 
 	const toXY = computedToXY.value
+	const pendingMineGoods = getPendingSetupMineGoods()
 
 	for (let i = 0; i < computedHexes.length; i++) {
 		const hex = computedHexes[i]
 		computedHexes[i].roadSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasRoad).map((arr) => arr.map((a) => hex.vertices[a]))
 		computedHexes[i].powerLineSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasPowerLine).map((arr) => arr.map((a) => hex.vertices[a]))
 		computedHexes[i].trainTrackSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasTrainTrack || []).map((arr) => arr.map((a) => hex.vertices[a]))
-		let resourcesOnHex = model.resourcesOnHex(hex.hexID)
+		const resourcesOnHex = model.resourcesOnHex(hex.hexID).concat(pendingMineGoods.filter((res) => res.location[1] === hex.hexID))
 		let buildingsOnHex = model.buildingsOnHex(hex.hexID)
 		let homeMarkersOnHex = model.homeMarkersOnHex(hex.hexID)
 		const vertexBuckets = util.uniqueOnly(hex.bucketIdsCurrent)
@@ -252,7 +254,8 @@ export const computedHexes = computed(() => {
 						}
 					}
 				}
-				homeTileGfx.img = "home_" + personal.getCorrectedColour(homeMarker.colour)
+				homeTileGfx.isExhibitionHome = homeMarker.ownerIndex < -1
+				homeTileGfx.img = "home_" + (homeTileGfx.isExhibitionHome ? homeMarker.colour : personal.getCorrectedColour(homeMarker.colour))
 				computedHexes[i].homeMarkerGfxs.push(homeTileGfx)
 			}
 

@@ -279,9 +279,8 @@ export const useModelStore = defineStore("store", () => {
 		midFlightDropTiles: [], // land tiles validated for airdrop this move
 
 		// Train (Trains) vars
-		selectedTrainMode: false, // true once the player clicks the Train bubble
+		selectedTrainMode: false,
 		selectedTrainFareResID: -1, // the goods chosen to pay for the ride
-		trainModeSelectionActive: false, // true when the Train bubble should show
 
 		// Building Vars
 		eligibleBuildingsToBuild: [],

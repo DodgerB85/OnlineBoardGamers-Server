@@ -9,6 +9,7 @@ import * as wonder from "../js/RNBwonder.js"
 import * as util from "../js/RNButil.js"
 import * as atelier from "../js/RNBatelier.js"
 import * as jumpstart from "../js/RNBjumpstart.js"
+import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
 const store = useModelStore()
@@ -62,7 +63,7 @@ function getPlayerNameClass(playerIndex) {
 // Art: hover text for the ×N multiplier - where this player staged shows and how big
 function artShowsTooltip(playerIndex) {
 	const shown = store.players[playerIndex].artShownAt || {}
-	return Object.entries(shown).map(([target, beauty]) => `${store.players[target].displayName}: ${beauty}`).join(", ")
+	return Object.entries(shown).map(([target, beauty]) => `${store.players[target]?.displayName ?? i18n.global.t("exhibition.neutralHome")}: ${beauty}`).join(", ")
 }
 
 const playerResources = computed(() => {
