@@ -108,7 +108,9 @@ function getActionText() {
 
 	if (store.gameflow.phase === rf.PHASE_VROM) {
 		phaseStr = t("actionArea.phaseChooseDestination")
-		phaseStr += "<br/>" + t("actionArea.phaseRemainingMoves", { count: store.context.remainingVroms })
+		// On Pittsburgh an empty eligible list means there is no legal move left, even if unused buses
+		// remain; don't claim a move is still available next to the no-reach message
+		if (personal.selectedBoard !== rf.BOARD_PITTS || store.context.eligibleJunctionsToVromPitts.length > 0) phaseStr += "<br/>" + t("actionArea.phaseRemainingMoves", { count: store.context.remainingVroms })
 	}
 	if (store.gameflow.phase === rf.PHASE_CHANGE_START_PLAYER) phaseStr = t("actionArea.phaseChangeStartPlayer") // GE check, if no more bldg spots
 	if (store.gameflow.phase === rf.PHASE_GAME_END_CHECK) phaseStr = t("actionArea.phaseGameEndCheck") // bldg spots, only 1 player with action markers
