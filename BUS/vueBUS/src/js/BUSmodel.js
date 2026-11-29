@@ -650,10 +650,10 @@ export function getVromBuildings() {
 	let ret = []
 	const selectedDesigner = store.context.selectedDesignerToVrom
 	const selectedDesignerStatus = selectedDesigner === rf.DESIGNER_JEROEN ? store.jeroenStatus : selectedDesigner === rf.DESIGNER_JORIS ? store.jorisStatus : -1
-	// A designer parked on a building or on the convention-centre spot cannot move this turn,
-	// so no regular building destinations are offered to them
-	const designerParkedAtCon = selectedDesignerStatus >= rf.DESIGNER_ON_BUILDING_FLAG
-	if (!designerParkedAtCon) {
+	// A designer parked on a building/convention spot or already back from Splotter Con cannot be
+	// delivered to a regular building, so no regular building destinations are offered to them
+	const designerCannotVisitBuilding = selectedDesignerStatus >= rf.DESIGNER_CON_FLAG
+	if (!designerCannotVisitBuilding) {
 		// Pittsburgh: buildings on the far side of bridges added to the player's network are targets,
 		// but only if reachable from the selected pax (respecting one-way streets)
 		let networkJunctions = [...controller.currentPlayerObj().playerJunctions]
