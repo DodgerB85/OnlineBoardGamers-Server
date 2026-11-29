@@ -75,11 +75,12 @@ export function higlightTilesForStartTile() {
 		return
 	}
 	// Otherwise, get forbidden hexIDs
-	let forbiddenHexIDs = store.ALL_HOME_MARKERS.map((hm) => hm.location[1])
+	const exhibitionHexIDs = store.ALL_HOME_MARKERS.filter((hm) => hm.ownerIndex < -1).map((hm) => hm.location[1])
+	let forbiddenHexIDs = store.ALL_HOME_MARKERS.filter((hm) => hm.ownerIndex >= 0).map((hm) => hm.location[1])
 	// Add the neighbouring hexIDs
 	let neighbours = []
 	for (let i = 0; i < forbiddenHexIDs.length; i++) neighbours = neighbours.concat(store.mapData.neighbours[forbiddenHexIDs[i]])
-	forbiddenHexIDs = [...new Set([...forbiddenHexIDs, ...neighbours])]
+	forbiddenHexIDs = [...new Set([...forbiddenHexIDs, ...neighbours, ...exhibitionHexIDs])]
 	// Add the void tiles
 	const voidHexIDs = store.mapData.hexData.filter((hex) => hex.baseTerrain === rf.TERR_VOID).map((hex) => hex.hexID)
 	forbiddenHexIDs = [...new Set([...forbiddenHexIDs, ...voidHexIDs])]
@@ -99,6 +100,7 @@ export function higlightTilesForStartTile() {
 	store.gameMessages.actionError = i18n.global.t("io.noValidStartTile")
 	for (let i = 0; i < store.mapData.hexData.length; i++) {
 		const hex = store.mapData.hexData[i]
+		if (exhibitionHexIDs.includes(hex.hexID)) continue
 		for (const bucketId of util.uniqueOnly(hex.bucketIdsCurrent)) {
 			context.addHexPieceToHighlight([store.mapData.hexData[i].hexID, model.hexCurrentBucketToInitial(store.mapData.hexData[i].hexID, bucketId)])
 		}
@@ -223,6 +225,38 @@ export function updateAllHighlightsForTransporterMode() {
 		store.context.selectedTrainMode = savedTrainMode
 		store.context.selectedTrainFareResID = savedTrainFareResID
 
+		// Trains: a selected mode skips normal movement - the ride is the whole action
+		if (store.context.selectedTrainMode) {
+			if (train.canTransporterUseTrain(transporterID)) {
+				// A fare picked for one transporter means nothing to another
+				const fare = store.context.selectedTrainFareResID === -1 ? null : model.getResByID(store.context.selectedTrainFareResID)
+				if (!fare || !train.isFareAccessible(fare, transporterObj)) store.context.selectedTrainFareResID = -1
+
+				// Step 1: no good picked yet - offer the goods that can pay
+				if (store.context.selectedTrainFareResID === -1) {
+					store.context.action = rf.ACT_TM_SELECT_TRAIN_FARE
+					for (const eligible of train.getEligibleTrainFares(transporterID)) context.addResourceToHighlight(eligible.id)
+					return
+				}
+				// Step 2: good picked - offer the tiles the ride can reach
+				store.context.action = rf.ACT_TM_TAKE_TRAIN
+				const destinations = train.getTrainDestinations(transporterID).map(([hexID, bucketID]) => {
+					// Sea tracks are clicked on a sea vertex. Docks/rivers are clicked on a
+					// land vertex in the track bucket; takeTrain re-derives the dock/river.
+					if (rf.TERR_ACTS_LIKE_WATER.includes(model.getHexByID(hexID).currentTerrain)) {
+						return [rf.LOCATION_SEA_VERTEX, hexID, loc.getSeaVertexForNewTransporterFromHexIDandBucketID(hexID, bucketID)]
+					}
+					return [rf.LOCATION_LAND_VERTEX, hexID, loc.getAnyVertexInHexIDbucketID(hexID, bucketID)]
+				})
+				highlightLocations(destinations)
+				// The mode carries over to another selected transporter, as plane modes do
+				highlightEligibleTransportersForTransporterPickup(store.context.selectedTransporterIDforTM)
+				return
+			}
+			store.context.selectedTrainMode = false
+			store.context.selectedTrainFareResID = -1
+		}
+
 		const isPlane = transporterObj.type === rf.PLANE
 
 		// Planes: if no mode chosen yet and plane can still move, show Taxi/Takeoff bubbles
@@ -259,41 +293,6 @@ export function updateAllHighlightsForTransporterMode() {
 			// You can drop transporters
 			highlightEligibleTransportersForTransporterDrop(store.context.selectedTransporterIDforTM)
 			return
-		}
-
-		// Offer the ride whenever a transporter sits on a live track.
-		// While the mode is on, the same bubble becomes the way back out.
-		store.context.trainModeSelectionActive = train.canTransporterUseTrain(transporterID)
-		// Trains: a selected mode skips normal movement - the ride is the whole action
-		if (store.context.selectedTrainMode) {
-			if (store.context.trainModeSelectionActive) {
-				// A fare picked for one transporter means nothing to another
-				const fare = store.context.selectedTrainFareResID === -1 ? null : model.getResByID(store.context.selectedTrainFareResID)
-				if (!fare || !train.isFareAccessible(fare, transporterObj)) store.context.selectedTrainFareResID = -1
-
-				// Step 1: no good picked yet - offer the goods that can pay
-				if (store.context.selectedTrainFareResID === -1) {
-					store.context.action = rf.ACT_TM_SELECT_TRAIN_FARE
-					for (const eligible of train.getEligibleTrainFares(transporterID)) context.addResourceToHighlight(eligible.id)
-					return
-				}
-				// Step 2: good picked - offer the tiles the ride can reach
-				store.context.action = rf.ACT_TM_TAKE_TRAIN
-				const destinations = train.getTrainDestinations(transporterID).map(([hexID, bucketID]) => {
-					// Sea tracks are clicked on a sea vertex. Docks/rivers are clicked on a
-					// land vertex in the track bucket; takeTrain re-derives the dock/river.
-					if (rf.TERR_ACTS_LIKE_WATER.includes(model.getHexByID(hexID).currentTerrain)) {
-						return [rf.LOCATION_SEA_VERTEX, hexID, loc.getSeaVertexForNewTransporterFromHexIDandBucketID(hexID, bucketID)]
-					}
-					return [rf.LOCATION_LAND_VERTEX, hexID, loc.getAnyVertexInHexIDbucketID(hexID, bucketID)]
-				})
-				highlightLocations(destinations)
-				// The mode carries over to another selected transporter, as plane modes do
-				highlightEligibleTransportersForTransporterPickup(store.context.selectedTransporterIDforTM)
-				return
-			}
-			store.context.selectedTrainMode = false
-			store.context.selectedTrainFareResID = -1
 		}
 
 		// You can load other transporters

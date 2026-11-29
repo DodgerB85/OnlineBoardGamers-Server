@@ -643,7 +643,6 @@ function buildMapThumbnailSVG(hexData) {
 	if (!hexes.length) return ""
 	const flat = !!setup && setup.ST === 1
 	const hasPolder = hexes.some((e) => e[2] >= 90 && e[2] <= 94)
-	const homeHexIDs = (setup && Array.isArray(setup.HM) ? setup.HM : []).map((m) => (Array.isArray(m) ? m[0] : -1)).filter((id) => hexes[id])
 	const S = 100
 	let minX = Infinity,
 		maxX = -Infinity,
@@ -687,10 +686,14 @@ function buildMapThumbnailSVG(hexData) {
 	})
 	// Pre-set home tile spots. The app draws these at the marker bucket's chit position; hex centre is close enough for a thumbnail
 	const homeSize = S * 0.54
-	homeHexIDs.forEach((id) => {
-		const c = centres[id]
-		body += `<image href="/static/RNB/images/hometiles/homered.jpg" x="${c[0] - homeSize / 2}" y="${c[1] - homeSize / 2}" width="${homeSize}" height="${homeSize}"/>`
-	})
+	for (const [markers, colour] of [[setup?.HM, "red"], [setup?.EH, "grey"]]) {
+		if (!Array.isArray(markers)) continue
+		for (const marker of markers) {
+			const c = Array.isArray(marker) && centres[marker[0]]
+			if (!c) continue
+			body += `<image href="/static/RNB/images/hometiles/home${colour}.jpg" x="${c[0] - homeSize / 2}" y="${c[1] - homeSize / 2}" width="${homeSize}" height="${homeSize}"/>`
+		}
+	}
 	// Train tracks. TP = the editor's drawn geometry per hex ([q, r, [x1, y1, x2, y2, ...]], hex-local
 	// pointy units, circumradius 1), drawn 1:1. Maps saved before TP existed only have TN
 	// ([[x1, y1, x2, y2, lane], ...]): draw those centre-to-centre until the map is re-saved in the editor.

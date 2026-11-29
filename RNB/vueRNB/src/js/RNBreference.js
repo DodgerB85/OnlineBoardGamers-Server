@@ -24,6 +24,7 @@ export const APP_ONLY_USERS = ["Ross"]
 export const ACT_MAP_EDITOR_ADD_HOME_MARKER = 901
 export const ACT_MAP_EDITOR_REMOVE_HOME_MARKER = 902
 export const ACT_MAP_EDITOR_EDIT_TRAIN_TRACKS = 903
+export const ACT_MAP_EDITOR_ADD_EXHIBITION_HOME = 904
 
 // EXTERNAL VARS
 // Starting options

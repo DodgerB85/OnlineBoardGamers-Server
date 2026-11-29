@@ -6,6 +6,7 @@ import * as context from "../js/RNBcontext"
 import * as view from "../js/RNBview"
 import * as highlight from "../js/RNBhighlight"
 import * as loc from "../js/RNBlocation"
+import * as train from "../js/RNBtrain"
 
 import { useModelStore } from "../stores/RNBstore.js"
 const store = useModelStore()
@@ -20,6 +21,7 @@ import HistoryEntry from "./History/HistoryEntry.vue"
 const blockedEntry = ref([])
 
 const transporters = computed(() => model.getTransportersByPlayerIndex(controller.currentPlayerIndex()))
+const trainFares = computed(() => store.context.selectedTrainMode ? train.getEligibleTrainFares(store.context.selectedTransporterIDforTM) : [])
 
 function transImage(t) {
 	return view.getImage("transporter_" + String(t.type) + "_" + personal.getCorrectedColour(store.players[t.ownerIndex].colour))
@@ -49,6 +51,18 @@ function resetTransporter(t) {
 	if (blockedEntry.value.length === 0) highlight.updateAllHighlightsForTransporterMode()
 }
 
+function startTrain(t) {
+	selectTransporter(t)
+	store.context.selectedTrainMode = true
+	highlight.updateAllHighlightsForTransporterMode()
+}
+
+function cancelTrain() {
+	store.context.selectedTrainMode = false
+	store.context.selectedTrainFareResID = -1
+	highlight.updateAllHighlightsForTransporterMode()
+}
+
 const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.currentPlayerIndex(), -1, [store.gameflow.phase, blockedEntry.value]])
 </script>
 
@@ -61,7 +75,10 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 		<table>
 			<tr v-for="t in transporters" :key="t.id" :class="{ selectedRow: store.context.selectedTransporterIDforTM === t.id }" @click="selectTransporter(t)">
 				<td><img class="transImg" :src="transImage(t)" /></td>
-				<td>{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}</td>
+				<td>
+					{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}
+					<button v-if="loc.isAnyHexLocation(t.location) && train.canTransporterUseTrain(t.id)" type="button" class="actionsLineButton" @click.stop="startTrain(t)">{{ $t("action.useTrain") }}</button>
+				</td>
 				<td>
 					<template v-if="carrier(t)">{{ $t("action.carriedBy") }} <img class="transImg" :src="transImage(carrier(t))" /></template>
 				</td>
@@ -74,6 +91,18 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 				</td>
 			</tr>
 		</table>
+		<div v-if="store.context.selectedTrainMode" class="trainFares">
+			<button
+				v-for="fare in trainFares"
+				:key="fare.id"
+				type="button"
+				class="trainFare"
+				:aria-pressed="store.context.selectedTrainFareResID === fare.id"
+				@click="train.selectTrainFare(fare.id)">
+				<img class="resImg" :src="view.getImage(fare.gfx)" :alt="rf.ALL_RES_STRINGS[rf.ALL_RES.indexOf(fare.type)]" />
+			</button>
+			<button type="button" class="actionsLineButton" @click="cancelTrain">{{ $t("action.cancelTrain") }}</button>
+		</div>
 	</div>
 </template>
 
@@ -96,6 +125,25 @@ tr {
 }
 .resImg {
 	height: 18px;
+}
+.trainFares {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin-top: 4px;
+}
+.trainFare {
+	padding: 2px;
+	border: 1px solid transparent;
+	background: transparent;
+	cursor: pointer;
+}
+.trainFare[aria-pressed="true"] {
+	border-color: currentColor;
+}
+.trainFare img {
+	display: block;
 }
 .errorText {
 	font-weight: bolder;
