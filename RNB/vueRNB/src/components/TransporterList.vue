@@ -15,6 +15,8 @@ const personal = usePersonalStore()
 import { computed, ref } from "vue"
 import HistoryEntry from "./History/HistoryEntry.vue"
 
+// This component renders in movement phases only (v-if below): the reset matching assumes movement
+// action shapes, where historyEntry[1] is always the acting transporter. See context.stackEntriesForTransporter.
 const blockedEntry = ref([])
 
 const transporters = computed(() => model.getTransportersByPlayerIndex(controller.currentPlayerIndex()))
@@ -51,7 +53,7 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 </script>
 
 <template>
-	<div class="transporterList">
+	<div v-if="rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)" class="transporterList">
 		<div v-if="blockedEntry.length > 0">
 			<span class="errorText">{{ $t("action.cantResetTransporter") }}</span>
 			<HistoryEntry :entry="blockedHistoryEntry" />
