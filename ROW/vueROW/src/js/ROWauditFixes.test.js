@@ -33,6 +33,25 @@ function run(game, action) {
 const cattle = (type, value) => ({ type, points: 0, value });
 
 describe("Audit fixes: objective scoring", () => {
+	it("reports met and missed copies from the chosen scoring allocation", () => {
+		const game = freshGame();
+		const ps = game.currentPlayerState();
+		ps.objectives = ["GAIN2_4HH", "GAIN2_4HH"];
+		ps.hand = [];
+		ps.drawStack = [];
+		ps.discardPile = [];
+		game.objectiveCounts = () => ({ breedingValue4: 1, hazards: 2 });
+		const result = game.scoreObjectives(ps);
+		expect(result.total).toBe(1);
+		expect(result.objectives).toEqual([
+			{ index: 0, met: true, points: 3 },
+			{ index: 1, met: false, points: -2 },
+		]);
+		expect(result.objectives.reduce((sum, objective) => sum + objective.points, 0)).toBe(result.total);
+		game.objectiveCounts = () => ({ breedingValue4: 0, hazards: 0 });
+		expect(game.scoreObjectives(ps).objectives.map(objective => objective.met)).toEqual([false, false]);
+	});
+
 	it("scores every physical copy of an objective card", () => {
 		const game = freshGame();
 		const player = game.currentPlayer;

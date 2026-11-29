@@ -56,7 +56,7 @@ function openResign() {
 function openResults() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
 	store.viewSettings.showResignPanel = false
-	store.viewSettings.showEndedDialog = true
+	store.viewSettings.showEndedDialog = !store.viewSettings.showEndedDialog
 }
 
 function nextGame() {
@@ -154,7 +154,7 @@ function playerColor(color) {
 				<span>{{ t('app.vote') }}</span>
 			</button>
 
-			<button v-if="store.game?.isEnded()" type="button" class="topMenuItem" aria-haspopup="dialog" @click="openResults">
+			<button v-if="store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showEndedDialog }]" :aria-expanded="store.viewSettings.showEndedDialog" @click="openResults">
 				<img :src="view.getImage('icon-info')" alt="" />
 				<span>{{ t('app.results') }}</span>
 			</button>

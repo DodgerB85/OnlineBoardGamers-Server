@@ -642,6 +642,8 @@
       "reset": "Resetten"
     },
     "ended": {
+      "finalStandings": "Eindstand",
+      "rematch": "Revanche",
       "title": "Spel voorbij",
       "total": "Totaal",
       "breakdown": "Verdeling",
@@ -671,6 +673,9 @@
       "stayHere": "Hier blijven"
     },
     "playerTable": {
+      "objectiveMet": "Behaald",
+      "objectiveMissed": "Gemist",
+      "playedObjectives": "Played objectives",
       "handValue": "handwaarde {value}",
       "certs": "certificaten {temp}/{total}",
       "engine": "locomotief {space}",
