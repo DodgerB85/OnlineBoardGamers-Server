@@ -308,6 +308,21 @@ def _processRNBturn(request):
     if not can_act_in_game(request.user, currentGame):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
+    if jsonData["action"] in ("saveStackMove", "saveConflictMove"):
+        skip_target = jsonData.get("checkName")
+        nameToUse = validated_actor_name(request, skip_target or jsonData.get("BKSN"), currentGame)
+        if skip_target and skip_target != nameToUse:
+            current_players = presenter.getArrayOfIsCurrentPlayers()
+            # The keep-player button may act only for the current timed-out seat.
+            if (
+                latest_update != str(currentGame.latestUpdate)
+                or not currentGame.players.filter(player=request.user).exists()
+                or not current_players or skip_target != current_players[0]
+                or presenter.kickoutRequired() != 2
+            ):
+                return JsonResponse({"syncError": True})
+            nameToUse = skip_target
+
     #    if jsonData["action"] == "simpleSave":
     #        # Check if old version is older than DB version, and if so, return
     #        if str(jsonData["latestUpdate"]) != str(currentGame.latestUpdate):
@@ -357,8 +372,6 @@ def _processRNBturn(request):
             message = f"RNB saveStackMove turn/phase Error: DB turn: {currentGame.turn}/{currentGame.phase} >> later than >> {savingTurn}/{savingPhase} Game: RNB id: {currentGame.id}, save -- user: {request.user.username}"
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
-
-        nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
 
         # Remove flex time
         SF_updateFlexiTime(
@@ -633,8 +646,6 @@ def _processRNBturn(request):
             message = f"RNB saveConflictMove turn/phase Error: DB turn: {currentGame.turn}/{currentGame.phase} >> later than >> {savingTurn}/{savingPhase} Game: RNB id: {currentGame.id}, save -- user: {request.user.username}"
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
-
-        nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
 
         # Remove flex time
         SF_updateFlexiTime(
