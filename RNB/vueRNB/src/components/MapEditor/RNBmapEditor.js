@@ -1,6 +1,7 @@
 /**MAP CODES:
  * ST: 1 - Set style to FLAT top
  * HM: Home marker locations
+ * EH: Solo exhibition home locations
  * CR: Custom Rules
  * TN: [x1, y1, x2, y2, lane] - train track lanes
  * RS: [res idx's already researched]
@@ -29,6 +30,11 @@ export function clickedHighlight(entry) {
 	}
 	const hexID = entry[0]
 	const bucketIds = entry[1]
+	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME) {
+		model.addExhibitionHomeMarker([rf.LOCATION_BUCKET, hexID, bucketIds[0]])
+		context.resetContextAndHighlights()
+		return
+	}
 	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_HOME_MARKER) {
 		let bucketID = bucketIds[0]
 		// We need any vertex in this bucketID
@@ -57,9 +63,10 @@ export function clickedHighlight(entry) {
 	}
 }
 
-export function setupAddHomeMarker() {
+export function setupAddHomeMarker(forExhibition = false) {
 	const store = useModelStore()
-	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_HOME_MARKER) {
+	const action = forExhibition ? rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME : rf.ACT_MAP_EDITOR_ADD_HOME_MARKER
+	if (store.context.action === action) {
 		context.resetContextAndHighlights()
 		store.context.action = rf.ACT_NONE
 		return
@@ -72,12 +79,13 @@ export function setupAddHomeMarker() {
 		const hexID = hex.hexID
 		if (store.ALL_HOME_MARKERS.some((marker) => marker.location[1] === hexID)) continue
 		if (hex.baseTerrain === rf.TERR_VOID) continue
+		if (forExhibition && hex.baseTerrain === rf.TERR_SEA) continue
 
 		for (const bucketId of util.uniqueOnly(hex.bucketIdsCurrent)) {
 			context.addHexPieceToHighlight([hexID, model.hexCurrentBucketToInitial(hexID, bucketId)])
 		}
 	}
-	store.context.action = rf.ACT_MAP_EDITOR_ADD_HOME_MARKER
+	store.context.action = action
 }
 
 export function setupRemoveHomeMarker() {
@@ -158,15 +166,10 @@ export function compressMapForDB() {
 	// Next, define optional components as a single Object
 	let additionalData = {}
 
-	// Home Markers
-	let homeMarkerLocations = []
-	for (let i = 0; i < store.ALL_HOME_MARKERS.length; i++) {
-		const marker = store.ALL_HOME_MARKERS[i]
-		homeMarkerLocations.push(stack.compressLocation(marker.location))
-	}
-
-	if (homeMarkerLocations.length > 0) {
-		additionalData.HM = homeMarkerLocations
+	for (const marker of store.ALL_HOME_MARKERS) {
+		const key = marker.ownerIndex < -1 ? "EH" : "HM"
+		additionalData[key] ??= []
+		additionalData[key].push(stack.compressLocation(marker.location))
 	}
 
 	// Custom Rules

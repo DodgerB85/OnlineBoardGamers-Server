@@ -334,7 +334,8 @@ function removeHex(hexID) {
 		const newHex = store.mapData.hexData.find((hex) => hex.coord[0] === item.hexCoord[0] && hex.coord[1] === item.hexCoord[1] && hex.coord[2] === item.hexCoord[2])
 		if (newHex) {
 			item.marker.location[1] = newHex.hexID
-			store.ALL_HOME_MARKERS.push(item.marker)
+			if (item.marker.ownerIndex < -1) model.addExhibitionHomeMarker(item.marker.location)
+			else store.ALL_HOME_MARKERS.push(item.marker)
 		}
 	}
 }
@@ -451,12 +452,15 @@ store.refSize = 2400
 			</button>
 			<button class="actionsLineButton" @click="hd.doZoom(1, true, true)" title="Zoom In">🔍+</button>
 			<button class="actionsLineButton" @click="hd.doZoom(-1, true, true)" title="Zoom Out">🔍-</button>
-			<button class="actionsLineButton homeMarkerButton" @click="ME.setupAddHomeMarker" title="Add Home Marker">
+			<button class="actionsLineButton homeMarkerButton" @click="ME.setupAddHomeMarker()" title="Add Home Marker">
 				<div class="homeMarkerContainer">
 					<img :src="view.getImage('home_2')" class="homeMarkerIcon" alt="Add Home Marker" />
 					<span v-if="store.context.action !== rf.ACT_MAP_EDITOR_ADD_HOME_MARKER" class="homeMarkerPlus">+</span>
 					<span v-else class="homeMarkerX">×</span>
 				</div>
+			</button>
+			<button class="actionsLineButton" @click="ME.setupAddHomeMarker(true)" :aria-pressed="store.context.action === rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME" :title="$t('mapEditor.exhibitionHomeHelp')">
+				{{ store.context.action === rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME ? $t("mapEditor.chooseExhibitionHome") : $t("mapEditor.addExhibitionHome") }}
 			</button>
 			<button class="actionsLineButton homeMarkerButton" @click="ME.setupRemoveHomeMarker" title="Remove Home Marker" :disabled="store.ALL_HOME_MARKERS.length === 0" :class="{ disabledButton: store.ALL_HOME_MARKERS.length === 0 }">
 				<div class="homeMarkerContainer">
@@ -602,6 +606,7 @@ store.refSize = 2400
 					<!-- HOME MARKERS -->
 					<g v-if="store.mapData.displaySettings.showHomeMakres">
 						<g v-for="(homeMarker, idx2) in hex.homeMarkerGfxs" :key="idx2">
+							<title v-if="homeMarker.isExhibitionHome">{{ $t("exhibition.neutralHome") }}</title>
 							<rect
 								class="homeMarkerRect"
 								:x="vec.scaleBy(store.RATIO, vec.sum(homeMarker.pos, vec.scaleBy(-0.5, [homeMarker.width, homeMarker.height])))[0]"

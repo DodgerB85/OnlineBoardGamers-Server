@@ -17,7 +17,7 @@
  * Legacy games recorded the setup inside production, after all primaries produced.
  *
  * shortcut: mines are still pulled before conflict; a plant fired here adds the
- * second mine draw at announcement time. Upgrade if power must be decided before
+ * second mine draw once production setup ends. Upgrade if power must be decided before
  * the mine draw. Rulings: boardgamegeek.com/thread/3758406 (managers after turn
  * order) and boardgamegeek.com/thread/3715801 (electricity/mines).
  */
@@ -110,6 +110,43 @@ export function dropPlayersWithoutChoices() {
 function addExtraMineOutput(mine, forPreTurn, forcedOutput = -1) {
 	const result = produce.addBuildingOutputResourcesToGame_core(mine.id, forcedOutput, 9, forPreTurn, true)
 	return result.length > 0 ? result[0][1] : -1
+}
+
+function pendingSetupMineDraws() {
+	const store = useModelStore()
+	const turnStart = store.history.findLastIndex((entry) => entry[0] === rf.HIST_NEW_TURN)
+	const pending = []
+	for (const [type, , , details] of store.history.slice(turnStart + 1)) {
+		if (type !== rf.HIST_STACK_ACTIONS || details[0] !== rf.PHASE_PRODUCTION_SETUP_TO) continue
+		for (const action of details.slice(1)) {
+			if (action[0] !== rf.STACK_PRODUCTION_SETUP) continue
+			for (const [, mineID, location, output] of action[4] || []) {
+				if (output === -1) pending.push([mineID, location])
+			}
+		}
+	}
+	return pending
+}
+
+export function getPendingSetupMineGoods() {
+	if (useModelStore().gameflow.phase !== rf.PHASE_PRODUCTION_SETUP_TO) return []
+	return pendingSetupMineDraws().map(([, location], index) => ({
+		id: -1 - index,
+		type: rf.RES_PSEUDO_MINE,
+		gfx: `res_${rf.RES_PSEUDO_MINE}`,
+		location: stack.decompressLocation(location),
+		movedTransporterID: -1,
+	}))
+}
+
+export function resolveSetupMineOutputs(forPreTurn = false) {
+	const draws = []
+	for (const [mineID, location] of pendingSetupMineDraws()) {
+		const mine = model.getBuildingByID(mineID)
+		const drawn = addExtraMineOutput(mine, forPreTurn)
+		if (drawn !== -1) draws.push([mine.id, location, drawn, -3])
+	}
+	if (!forPreTurn && draws.length > 0) model.addHistory(rf.HIST_PRE_PRODUCTION_MINES, -1, 0, draws)
 }
 
 // MAP INTERACTION: in the setup phase (and a production preset before primaries run),
@@ -277,9 +314,11 @@ export function applyProductionSetup(playerIndex, managerChoices, plantChoices) 
 		for (const primary of model.getAllInGameBuildings().filter((b) => b.type === rf.BLDG_MINE)) {
 			const powerKey = electricity.getLocationPowerNodeKey(primary.location)
 			if (!powerKey || poweredBefore.has(powerKey) || !electricity.isLocationPowered(primary.location)) continue
-			const outputRes = addExtraMineOutput(primary, forPreTurn)
-			// A preset reserves a draw. The first live draw can change what is still in the bag.
-			if (outputRes !== -1) extraOutputs.push([plantID, stack.getBldgIDtoUse(primary), stack.compressLocation(primary.location), forPreTurn ? -1 : outputRes])
+			const [gold, iron] = primary.remainingMineContent
+			if (gold + iron === 0) continue
+			if (forPreTurn) addExtraMineOutput(primary, true)
+			// Keep the draw pending while players can still reset their fuel choices.
+			extraOutputs.push([plantID, stack.getBldgIDtoUse(primary), stack.compressLocation(primary.location), -1])
 		}
 	}
 
@@ -288,8 +327,8 @@ export function applyProductionSetup(playerIndex, managerChoices, plantChoices) 
 	return [rf.STACK_PRODUCTION_SETUP, managerEntries, plantEntries, fuelEntries, extraOutputs]
 }
 
-// Pending moves resolve their extra draws against the current bag. Replay uses recorded draws.
-export function performSetupStackAction(stackAction, playerIndex, moveData = null) {
+// Live extra draws are recorded separately at the end of setup. Older moves may carry the draw here.
+export function performSetupStackAction(stackAction, playerIndex, moveData = null, preview = false) {
 	const store = useModelStore()
 	const forPreTurn = moveData !== null && store.gameflow.phase >= rf.PRE_PHASE_OFFSET
 	// Older presets recorded a concrete draw even though they were saved before the turn began.
@@ -323,6 +362,10 @@ export function performSetupStackAction(stackAction, playerIndex, moveData = nul
 					const powerKey = electricity.getLocationPowerNodeKey(primary.location)
 					if (powerKey && poweredBefore.has(powerKey)) continue
 					if (!electricity.isLocationPowered(primary.location)) continue
+				}
+				if (!forPreTurn && (preview || outputRes === -1)) {
+					if (moveData) resolvedOutputs.push([plantID, primaryID, location, -1])
+					continue
 				}
 				const [gold, iron] = primary.remainingMineContent
 				const available = (outputRes === rf.RES_GOLD && gold > 0) || (outputRes === rf.RES_IRON && iron > 0)
