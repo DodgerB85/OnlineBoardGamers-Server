@@ -191,6 +191,12 @@ def _processHLCturn(request):
         return JsonResponse({"savedFac": True}, safe=False)
 
     elif jsonData["action"] == "saveFactoryMove":
+        # Only the build phase accepts a factory submission. A stale tab can
+        # otherwise overwrite the factory after the game has moved on, which
+        # rewrites mainline stock and adds expansion tiles after the fact.
+        if currentGame.phase != 3:
+            return JsonResponse({"syncError": True}, safe=False)
+
         # If there is a kickout, we need to check the first player in the loop
         useTheFirst = False
         if jsonData["useTheFirst"]:
