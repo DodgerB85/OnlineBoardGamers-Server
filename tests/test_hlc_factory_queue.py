@@ -222,6 +222,36 @@ class HLCFactoryQueueTests(TestCase):
         self.assertTrue(result["VFFFP"])
         self.assertEqual(result["currentPlayers"], [])
 
+    def test_factory_move_is_rejected_after_the_build_phase(self):
+        # A stale tab must not overwrite the factory during selling, where the
+        # save would also rewrite mainline stock and add an extra expansion.
+        self.game.phase = 5
+        self.game.save(update_fields=["phase"])
+        self.client.force_login(self.users[0])
+        before = self.game.gameData
+
+        response = self.client.post(
+            reverse("HLC:processHLCturn"),
+            json.dumps(
+                {
+                    "action": "saveFactoryMove",
+                    "gameID": self.game.id,
+                    "name": "alice",
+                    "idx": 0,
+                    "useTheFirst": False,
+                    "data": "stale-factory",
+                    "other": "stale-detail",
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["syncError"])
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameData, before)
+        self.assertEqual(self.game.players.get(player=self.users[0]).currentMoveData, "")
+
     def test_bot_kick_starter_repair_drops_live_bot_seats_and_sets_the_queue(self):
         for gp in self.game.players.all():
             gp.remainingTurnOrder = gp.seat_order + 1
