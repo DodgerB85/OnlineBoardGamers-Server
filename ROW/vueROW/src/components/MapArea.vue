@@ -7,7 +7,6 @@
  * action. Spots with more than one legal interpretation open a chooser.
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue"
-import ArtworkPreview from "./ArtworkPreview.vue"
 import HazardArtwork from "./HazardArtwork.vue"
 import BuildingBonus from "./BuildingBonus.vue"
 import OriginalFeeHand from "./OriginalFeeHand.vue"
@@ -55,6 +54,7 @@ function g() {
 }
 
 const usabilityGraphics = computed(() => store.viewSettings.usabilityGraphics)
+const arrows = computed(() => (game.value ? trailArrows(g().edition) : []))
 
 const actable = computed(() => !!game.value && controller.canAct())
 
@@ -733,18 +733,38 @@ const preview = computed(() => {
 		const sourceHeight = offset ? 250 : 800
 		const rect = kind === "city" ? { ...item.pos.rect, y: item.pos.rect.y + offset } : { ...item.pos, y: item.pos.y + offset, w: 33, h: 33 }
 		const master = item.masterPos ? { ...item.masterPos, y: item.masterPos.y + offset } : null
+		const crop = kind === "city" ? cityArtworkCrop(rect, sourceHeight) : stationArtworkCrop(rect, master, sourceHeight)
 		data = {
 			href: offset ? rttnStrip.value : board.value, sourceWidth: 800, sourceHeight,
-			rect: kind === "city" ? cityArtworkCrop(rect, sourceHeight) : stationArtworkCrop(rect, master, sourceHeight),
+			rect: crop, mapRect: { ...crop, y: crop.y - offset }, scale: 2.5,
 			label: kind === "city" ? item.city.replaceAll("_", " ") : t("row.actions.buttons.UPGRADE_STATION"),
 			circles: item.discs.map((disc) => ({ ...disc, cy: disc.cy + offset })),
 			images: master ? [{ href: item.workerImg || item.masterImg, ...master, w: 33, h: 39 }] : [],
 		}
 	} else {
-		data = { href: item.img, sourceWidth: 33, sourceHeight: 39, rect: { x: 0, y: 0, w: 33, h: 39 }, label: item.name, images: [], circles: [], points: kind === "hazard" || item.kind === "hazard" ? { x: 21, y: 33, value: item.points } : null }
+		const at = item.slot ?? item.rect
+		data = { href: item.img, sourceWidth: 33, sourceHeight: 39, rect: { x: 0, y: 0, w: 33, h: 39 }, mapRect: { x: at.x, y: at.y, w: 33, h: 39 }, scale: 3, label: item.name, images: [], circles: [], points: kind === "hazard" || item.kind === "hazard" ? { x: 21, y: 33, value: item.points } : null }
 	}
-	return { ...data, x: selected.x, y: selected.y, pinned: selected.pinned }
+	return { ...data, kind, key, pinned: selected.pinned, transform: zoomTransform(data.mapRect, data.scale) }
 })
+// Scale a map rect about its centre, nudged so the zoom stays on the board.
+function zoomTransform(r, k) {
+	const cx = r.x + r.w / 2, cy = r.y + r.h / 2
+	const x = Math.min(800 - r.w * k / 2, Math.max(r.w * k / 2, cx))
+	const y = Math.max(r.h * k / 2 - 20 - shift.value, cy)
+	// CSS units, so the grow animation can start from `none`: the tile in place.
+	return `translate(${x}px, ${y}px) scale(${k}) translate(${-cx}px, ${-cy}px)`
+}
+// Clicking the zoom does what clicking the spot under it would; otherwise it pins/unpins.
+function clickPreview() {
+	const p = preview.value
+	const key = p.kind === "city" ? "city:" + p.key : p.kind === "foresight" ? "fs:" + p.key : p.kind === "station" ? null : "loc:" + p.key
+	const target = key && hitTargets.value.find((t) => t.key === key)
+	if (target) { closePreview(); clickTarget(target) }
+	else if (p.kind === "station" && stationClickable(p.key)) { closePreview(); clickStation(p.key) }
+	else if (p.pinned) closePreview()
+	else inspection.value = { ...inspection.value, pinned: true }
+}
 let previewDelay = null
 let previewLeave = null
 function closePreview() {
@@ -762,8 +782,7 @@ function inspectArtwork(kind, item, event, immediate = false) {
 	if (preview.value?.pinned && !immediate) return
 	clearTimeout(previewDelay)
 	holdPreview()
-	const bounds = event.currentTarget.getBoundingClientRect()
-	const show = () => { inspection.value = { kind, key: kind === "city" ? item.city : kind === "station" ? item.i : kind === "foresight" ? item.key : item.name, x: bounds.right, y: bounds.top, pinned: immediate } }
+	const show = () => { inspection.value = { kind, key: kind === "city" ? item.city : kind === "station" ? item.i : kind === "foresight" ? item.key : item.name, pinned: immediate } }
 	if (immediate) show()
 	else previewDelay = setTimeout(show, 1000)
 }
@@ -874,7 +893,7 @@ const hoveredBuilding = computed(() => {
 		active: moveRoute.value.has(name) || candidatesFor(name).length > 0 || !!focusableInter,
 		mode: focusableInter ? focusableInter.mode : null,
 		regions,
-		transform: `translate(${r.x + r.w / 2},${r.y + r.h / 2}) scale(2) translate(${-(r.x + r.w / 2)},${-(r.y + r.h / 2)})`,
+		transform: zoomTransform(r, 2.5),
 	}
 })
 
@@ -1039,12 +1058,14 @@ function leaveTarget(t) {
 
 <template>
 	<div id="trailBoard" v-if="game" :class="{ usabilityGraphics }">
-		<ArtworkPreview v-if="preview" :preview="preview" @close="closePreview" @hold="holdPreview" @leave="leavePreview" />
+		<!-- Sits at the start of the action bar; stays above the map once the game has ended and the bar is gone. -->
+		<Teleport defer to="#mapZoomSlot" :disabled="!!store.game?.isEnded()">
 		<div class="mapControls">
 			<button type="button" @click="zoomAt(1.25)" :aria-label="t('topMenu.zoomIn')">+</button>
 			<button type="button" @click="zoomAt(0.8)" :aria-label="t('topMenu.zoomOut')">−</button>
 			<button type="button" @click="panZoom = { x: 0, y: 0, scale: 1 }">{{ Math.round(panZoom.scale * 100) }}%</button>
 		</div>
+		</Teleport>
 		<div class="panLayer" :class="{ zoomed: panZoom.scale > 1 }" :style="{ transform: `translate(${panZoom.x}px, ${panZoom.y}px) scale(${panZoom.scale})` }" @mousedown="startPan" @click.capture="swallowDragClick">
 		<svg :viewBox="`0 -20 800 ${rttn ? 1015 : 820}`">
 			<defs>
@@ -1059,7 +1080,7 @@ function leaveTarget(t) {
 
 			<g :transform="`translate(0 ${shift})`">
 				<g class="trailArrows" aria-hidden="true">
-					<path v-for="(arrow, i) in trailArrows()" :key="i" d="M -9 -8 L 5 0 L -9 8 L -5 0 Z" :transform="`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`" />
+					<path v-for="(arrow, i) in arrows" :key="i" d="M -9 -8 L 5 0 L -9 8 L -5 0 Z" :transform="`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`" />
 				</g>
 				<!-- foresights -->
 				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight" @mouseenter="inspectArtwork('foresight', f, $event)" @mouseleave="leavePreview" @click="inspectArtwork('foresight', f, $event, true)">
@@ -1228,6 +1249,21 @@ function leaveTarget(t) {
 				<BuildingBonus v-for="bonus in buildingBonuses" :key="'bonus-' + bonus.name" :bonus="bonus" :board="board" :label="bonus.actions.map((a) => view.humanizeAction(a)).join(', ')" @activate="clickBuildingRegion(bonus)" />
 
 
+				<!-- hovered token / city / station: zoomed in place like the buildings -->
+				<transition name="buildingZoom">
+					<g v-if="preview" :key="preview.kind + preview.key" class="buildingOverlay artZoom" role="img" :aria-label="preview.label" @mouseenter="holdPreview" @mouseleave="leavePreview" @click.stop="clickPreview">
+						<g class="zoomBody" :style="{ transform: preview.transform }">
+							<svg :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" :viewBox="`${preview.rect.x} ${preview.rect.y} ${preview.rect.w} ${preview.rect.h}`">
+								<image :href="preview.href" :width="preview.sourceWidth" :height="preview.sourceHeight" />
+								<image v-for="(image, i) in preview.images" :key="i" :href="image.href" :x="image.x" :y="image.y" :width="image.w" :height="image.h" />
+								<circle v-for="(disc, i) in preview.circles" :key="'d' + i" :class="'disc ' + disc.color" :cx="disc.cx" :cy="disc.cy" r="11" />
+								<text v-if="preview.points" class="points" :x="preview.points.x" :y="preview.points.y">{{ preview.points.value }}</text>
+							</svg>
+							<rect class="buildingOutline" :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" rx="2" ry="2" style="stroke-width: 2" />
+						</g>
+					</g>
+				</transition>
+
 				<!-- hovered building: zoomed, with action hotspots -->
 				<transition name="buildingZoom">
 					<g
@@ -1238,7 +1274,7 @@ function leaveTarget(t) {
 						@mouseleave="unhoverLocation(hoveredBuilding?.name)"
 						@click="clickLocation(hoveredBuilding?.name)"
 					>
-						<g :transform="hoveredBuilding.transform">
+						<g class="zoomBody" :style="{ transform: hoveredBuilding.transform }">
 							<image v-if="!usabilityGraphics" :href="hoveredBuilding.img" :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" />
 							<svg v-else :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" :viewBox="`${BUILDING_ACTION_CROP.x} ${BUILDING_ACTION_CROP.y} ${BUILDING_ACTION_CROP.w} ${BUILDING_ACTION_CROP.h}`">
 								<image :href="hoveredBuilding.img" width="376" height="376" />
@@ -1334,7 +1370,7 @@ function leaveTarget(t) {
 .panLayer { position: relative; transform-origin: 0 0; }
 .panLayer.zoomed { cursor: grab; }
 .panLayer.zoomed:active { cursor: grabbing; }
-.mapControls { position: absolute; top: 4px; right: 4px; z-index: 5; display: flex; gap: 3px; }
+.mapControls { display: flex; align-items: center; gap: 3px; }
 .mapControls button { min-width: 28px; height: 28px; border: 1px solid #8a806c; border-radius: 3px; background: #fff9e0; cursor: pointer; font-weight: bold; }
 .panLayer > svg { width: min(760px, 92vw); height: auto; display: block; }
 
@@ -1439,23 +1475,27 @@ function leaveTarget(t) {
 /* Hovered-building action hotspots. The zoom grows out of the tile: transform-box
    makes the scale pivot on the overlay's own (already zoomed) box, whose centre is
    the tile's centre. */
-.buildingOverlay {
-	pointer-events: all;
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: buildingZoom 150ms ease-out;
+.buildingOverlay { pointer-events: all; }
+/* Every zoom grows out of the spot it shows: from no transform (the tile in place) to
+   the zoomed one, so a zoom nudged back onto the board still starts at its spot. */
+.zoomBody {
+	transform-box: view-box;
+	transform-origin: 0 0;
+	animation: zoomGrow 150ms ease-out;
 }
-@keyframes buildingZoom {
-	from { transform: scale(0.5); }
+@keyframes zoomGrow {
+	from { transform: none; }
 }
-/* Mousing off plays that same zoom backwards, so the tile shrinks back into the board.
-   Its own keyframes: a direction change on the finished zoom-in does not restart it. */
-@keyframes buildingZoomOut {
-	to { transform: scale(0.5); }
+/* Mousing off plays it backwards. Its own keyframes: a direction change on the
+   finished zoom-in does not restart it. The root keeps an animation so Vue waits. */
+@keyframes zoomShrink {
+	to { transform: none; }
 }
-.buildingOverlay.buildingZoom-leave-active {
-	animation: buildingZoomOut 150ms ease-out forwards;
+@keyframes zoomHold {
+	to { opacity: 1; }
 }
+.buildingOverlay.buildingZoom-leave-active { animation: zoomHold 150ms; }
+.buildingZoom-leave-active .zoomBody { animation: zoomShrink 150ms ease-out forwards; }
 /* Border of the 2x tile, drawn over its artwork so it is not lost behind it. */
 .buildingOutline { fill: none; stroke: black; stroke-width: 6; pointer-events: none; }
 .buildingOutline.active { stroke: #90ee90; }

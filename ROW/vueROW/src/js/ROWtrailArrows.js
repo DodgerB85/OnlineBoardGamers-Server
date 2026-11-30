@@ -1,32 +1,45 @@
-// Arrow marks sit in gaps on the original dashed trail artwork (1920px source).
-// Angles use SVG convention: right = 0, down = 90.
-const COMMON_ARROWS = [
-	[1680, 1740, -90],
-	[1475, 1558, 180],
-	[1250, 1510, -165],
-	[760, 1560, 145],
-	[1590, 1680, 90],
-	[1270, 1740, 180],
-	[1130, 1705, -160],
-	[500, 1630, -105],
-	[477, 1460, -90],
-	[500, 1190, -90],
-	[690, 856, 0],
-	[1050, 838, 0],
-	[1455, 817, 5],
-	[1630, 1005, -75],
-	[1500, 1270, -40],
-	[1545, 760, -120],
-	[1640, 667, -90],
-	[1280, 412, 180],
-	[1085, 440, 145],
-	[1070, 578, -150],
-	[795, 650, -10],
-	[592, 539, -90],
-	[650, 414, 180],
-]
+import { buildTrailNodes } from "./ROWdata"
+import { TRAIL_SPOTS } from "./ROWmap"
 
-export function trailArrows() {
-	const middle = [[1250, 981, 0], [1000, 990, 40]]
-	return [...COMMON_ARROWS, ...middle].map(([x, y, angle]) => ({ x: x / 2.4, y: y / 2.4, angle }))
+// Edges whose printed path curves away from the straight line: a point on the dashes.
+const ON_PATH = { "C-2>TEEPEE-1": [356, 515], "D>TEEPEE-1": [356, 515] }
+
+function spotFor(name, edition) {
+	const s = TRAIL_SPOTS[name]
+	if (!s || (s.edition && s.edition !== edition)) return null
+	return edition === "SECOND" && s.x2 !== undefined ? { ...s, x: s.x2, y: s.y2 } : s
+}
+
+// Distance from a rect's centre to its edge along unit direction (ux, uy).
+function edge(s, ux, uy) {
+	return Math.min(ux ? s.w / 2 / Math.abs(ux) : Infinity, uy ? s.h / 2 / Math.abs(uy) : Infinity)
+}
+
+/** One arrow per trail edge, just before the destination spot, pointing along the move.
+ * Angles use SVG convention: right = 0, down = 90. */
+export function trailArrows(edition) {
+	const nodes = buildTrailNodes(edition)
+	const out = []
+	for (const node of nodes) {
+		for (const next of node.next) {
+			const from = spotFor(node.name, edition)
+			const to = spotFor(next, edition)
+			if (!from || !to) continue
+			const fx = from.x + from.w / 2, fy = from.y + from.h / 2
+			const tx = to.x + to.w / 2, ty = to.y + to.h / 2
+			const length = Math.hypot(tx - fx, ty - fy)
+			const ux = (fx - tx) / length, uy = (fy - ty) / length
+			const toEdge = edge(to, ux, uy)
+			const gap = length - toEdge - edge(from, -ux, -uy)
+			const fixed = ON_PATH[node.name + ">" + next]
+			if (fixed) {
+				out.push({ x: fixed[0], y: fixed[1], angle: Math.atan2(ty - fixed[1], tx - fixed[0]) * 180 / Math.PI })
+				continue
+			}
+			if (gap < 10) continue // no room for an arrow between touching spots
+			const offset = toEdge + Math.min(12, gap / 2)
+			out.push({ x: tx + ux * offset, y: ty + uy * offset, angle: Math.atan2(-uy, -ux) * 180 / Math.PI })
+		}
+	}
+	return out
 }

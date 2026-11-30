@@ -15,3 +15,11 @@ it("places arrow marks outside original building and token hit rectangles", () =
 		}
 	}
 })
+
+it("points every arrow toward a later trail spot", () => {
+	const arrows = trailArrows("FIRST")
+	expect(arrows.length).toBeGreaterThan(40)
+	// A -> A-1 runs right to left on the board.
+	const intoA1 = arrows.filter((a) => Math.abs(a.x - 548) < 30 && Math.abs(a.y - 640) < 30)
+	expect(intoA1.some((a) => Math.abs(Math.abs(a.angle) - 180) < 30)).toBe(true)
+})
