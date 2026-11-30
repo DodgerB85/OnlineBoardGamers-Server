@@ -205,6 +205,8 @@ Two kinds of client exist per game:
 
 Source is authoritative; never hand-edit `*vuedist`. HTML shells are Django templates under `<GAME>/templates/<GAME>`, translated via `{% load i18n %}`.
 
+ROW keeps the original board coordinates and artwork. The map graphics selector switches between original full tiles and the default action-only usability view for the current page. `ROWartwork.js` crops building action panels and remaps their existing click polygons; location bonuses use crops of the printed board and the engine's live actions. Cities, stations, hazards and outlaw tokens (including foresight tokens) show enlarged original artwork after a one-second hover. Building + controls pin the actionable zoom; Escape or its close control dismisses it. Clicks outside live action targets pin inspections until dismissed. `ROWtrailArrows.js` places direction marks along the existing trail curves.
+
 ## Background jobs, site scripts and stats
 
 - **django-q** (`Q_CLUSTER` in settings) runs notification tasks and scheduled jobs against the ORM queue.

@@ -6,7 +6,13 @@
  * worker / track space / station / foresight tile to run the matching engine
  * action. Spots with more than one legal interpretation open a chooser.
  */
-import { computed, ref } from "vue"
+import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue"
+import ArtworkPreview from "./ArtworkPreview.vue"
+import HazardArtwork from "./HazardArtwork.vue"
+import BuildingBonus from "./BuildingBonus.vue"
+import OriginalFeeHand from "./OriginalFeeHand.vue"
+import { trailArrows } from "../js/ROWtrailArrows"
+import { BUILDING_ACTION_CROP, compactBuildingRect, remapBuildingActionRegions, cityArtworkCrop, stationArtworkCrop } from "../js/ROWartwork"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
@@ -47,6 +53,8 @@ function g() {
 	if (!v) throw new Error("no game")
 	return v
 }
+
+const usabilityGraphics = computed(() => store.viewSettings.usabilityGraphics)
 
 const actable = computed(() => !!game.value && controller.canAct())
 
@@ -464,7 +472,7 @@ function clickForesight(col, row) {
 // ---------- render data ----------
 const trailLocations = computed(() => {
 	if (!game.value) return []
-	return [...g().getTrail().locations.keys()].map((name) => ({ name, rect: spot(name) })).filter((l) => !!l.rect)
+	return [...g().getTrail().locations].map(([name, location]) => ({ name, building: !!location.building, rect: spot(name) })).filter((l) => !!l.rect)
 })
 
 const buildingTiles = computed(() => {
@@ -477,7 +485,7 @@ const buildingTiles = computed(() => {
 		const img = loc.building.player
 			? view.buildingImage(g().edition, loc.building.name, colorByPlayer.value[loc.building.player] ?? "red")
 			: view.editionImage("FIRST", `${loc.building.name.toLowerCase()}.jpg`)
-		out.push({ name, building: loc.building.name, img, rect })
+		out.push({ name, building: loc.building.name, img, rect, compact: compactBuildingRect(rect), displayRect: usabilityGraphics.value ? compactBuildingRect(rect) : rect, owner: colorByPlayer.value[loc.building.player] || "#8a806c", hand: loc.getHand(g().edition), fee: handFee(loc.getHand(g().edition), g().state.players.length) })
 	}
 	return out
 })
@@ -542,7 +550,7 @@ const stations = computed(() => {
 				i,
 				pos,
 				discs: st.upgradedBy.map((p, k) => ({ color: colorByPlayer.value[p] ?? "red", cx: disc.cx, cy: disc.cy - k * 4 })),
-				masterPos: st.stationMaster ? masterPos : null,
+				masterPos: st.stationMaster || st.worker ? masterPos : null,
 				masterImg: st.stationMaster ? view.stationMasterImage(st.stationMaster) : null,
 				workerImg: st.worker ? view.workerImage(st.worker) : null,
 			}
@@ -664,7 +672,8 @@ const activeBuildingRegions = computed(() => {
 		// Adjacent-building targets stay dark until the current building's region is picked.
 		if (inter.mode === "adjacent" && !focusedLiveActions.value.includes(ActionType.USE_ADJACENT_BUILDING)) return []
 		const building = g().getTrail().getLocation(tile.name).building.name
-		return map.buildingActionRegions(building, tile.rect, inter, g()).map((region) => ({ ...region, name: tile.name, mode: inter.mode }))
+		const regions = map.buildingActionRegions(building, tile.rect, inter, g())
+		return (usabilityGraphics.value ? remapBuildingActionRegions(regions, tile.rect, tile.compact) : regions).map((region) => ({ ...region, name: tile.name, mode: inter.mode }))
 	})
 })
 
@@ -687,23 +696,149 @@ const foresightTiles = computed(() => {
 		if (!t) continue
 		const img = "worker" in t ? view.workerImage(t.worker) : "teepee" in t ? view.teepeeImage(t.teepee) : view.hazardImage(t.hazard.type, t.hazard.hand)
 		// Workers stay face up in the final turns but may not be taken (RULES 14.1/14.2).
-		out.push({ slot, img, points: "hazard" in t ? t.hazard.points : 0, selectable: !finalTurns || !("worker" in t) })
+		out.push({ slot, key: `${slot.col}-${slot.row}`, name: `${slot.col + 1}-${slot.row + 1}`, kind: "hazard" in t ? "hazard" : "teepee" in t ? "outlaw" : "worker", img, points: "hazard" in t ? t.hazard.points : 0, selectable: !finalTurns || !("worker" in t) })
 	}
 	return out
 })
 
+const bonusCrops = {
+	"ROCKFALL-RISK-2": { x: 468, y: 200, w: 50, h: 20 },
+	"ROCKFALL-RISK-1": { x: 566, y: 202, w: 33, h: 20 },
+	"DROUGHT-RISK-1": { x: 263, y: 382, w: 18, h: 37 },
+	"INDIAN-TRADE-RISK-2": { x: 697, y: 438, w: 19, h: 58 },
+	"INDIAN-TRADE-RISK-1": { x: 697, y: 526, w: 19, h: 37 },
+	"FLOOD-RISK-2": { x: 327, y: 741, w: 49, h: 20 },
+	"FLOOD-RISK-1": { x: 412, y: 742, w: 48, h: 20 },
+}
+const buildingBonuses = computed(() => buildingTiles.value.filter((tile) => bonusCrops[tile.name]).map((tile) => {
+	const crop = tile.name === "FLOOD-RISK-1" && g().edition === "SECOND" ? { x: 420, y: 742, w: 33, h: 22 } : bonusCrops[tile.name]
+	const actions = actable.value ? map.buildingBonusActions(tile.name, g(), store.actions) : []
+	return { name: tile.name, crop, x: usabilityGraphics.value ? tile.compact.x : crop.x, y: usabilityGraphics.value ? tile.compact.y + tile.compact.h + 2 : crop.y, w: usabilityGraphics.value ? tile.compact.w : crop.w, h: usabilityGraphics.value ? 21 : crop.h, actions, affordable: actions.some((action) => map.canAffordAction(g(), action)), mode: "activate" }
+}))
+
+// Inspect the original scene, including the pieces currently covering its artwork.
+const inspection = ref(null)
+const preview = computed(() => {
+	const selected = inspection.value
+	if (!selected) return null
+	const { kind, key } = selected
+	const item = kind === "city" ? cityGroups.value.find((city) => city.city === key)
+		: kind === "station" ? stations.value.find((station) => station.i === key)
+		: kind === "foresight" ? foresightTiles.value.find((tile) => tile.key === key)
+		: (kind === "hazard" ? hazardTiles.value : teepeeTiles.value).find((tile) => tile.name === key)
+	if (!item) return null
+	let data
+	if (kind === "city" || kind === "station") {
+		const offset = rttn.value && (kind === "city" || item.i >= 10) ? shift.value : 0
+		const sourceHeight = offset ? 250 : 800
+		const rect = kind === "city" ? { ...item.pos.rect, y: item.pos.rect.y + offset } : { ...item.pos, y: item.pos.y + offset, w: 33, h: 33 }
+		const master = item.masterPos ? { ...item.masterPos, y: item.masterPos.y + offset } : null
+		data = {
+			href: offset ? rttnStrip.value : board.value, sourceWidth: 800, sourceHeight,
+			rect: kind === "city" ? cityArtworkCrop(rect, sourceHeight) : stationArtworkCrop(rect, master, sourceHeight),
+			label: kind === "city" ? item.city.replaceAll("_", " ") : t("row.actions.buttons.UPGRADE_STATION"),
+			circles: item.discs.map((disc) => ({ ...disc, cy: disc.cy + offset })),
+			images: master ? [{ href: item.workerImg || item.masterImg, ...master, w: 33, h: 39 }] : [],
+		}
+	} else {
+		data = { href: item.img, sourceWidth: 33, sourceHeight: 39, rect: { x: 0, y: 0, w: 33, h: 39 }, label: item.name, images: [], circles: [], points: kind === "hazard" || item.kind === "hazard" ? { x: 21, y: 33, value: item.points } : null }
+	}
+	return { ...data, x: selected.x, y: selected.y, pinned: selected.pinned }
+})
+let previewDelay = null
+let previewLeave = null
+function closePreview() {
+	clearTimeout(previewDelay)
+	clearTimeout(previewLeave)
+	inspection.value = null
+}
+function holdPreview() { clearTimeout(previewLeave) }
+function leavePreview() {
+	clearTimeout(previewDelay)
+	if (preview.value?.pinned) return
+	previewLeave = setTimeout(closePreview, 250)
+}
+function inspectArtwork(kind, item, event, immediate = false) {
+	if (preview.value?.pinned && !immediate) return
+	clearTimeout(previewDelay)
+	holdPreview()
+	const bounds = event.currentTarget.getBoundingClientRect()
+	const show = () => { inspection.value = { kind, key: kind === "city" ? item.city : kind === "station" ? item.i : kind === "foresight" ? item.key : item.name, x: bounds.right, y: bounds.top, pinned: immediate } }
+	if (immediate) show()
+	else previewDelay = setTimeout(show, 1000)
+}
+function closeInspectionOnEscape(event) {
+	if (event.key === "Escape") { closePreview(); closeBuilding() }
+}
+watch(game, () => { closePreview(); closeBuilding() })
+onMounted(() => window.addEventListener("keydown", closeInspectionOnEscape))
+onBeforeUnmount(() => {
+	closePreview()
+	closeBuilding()
+	window.removeEventListener("keydown", closeInspectionOnEscape)
+})
+
+// ---- map pan + zoom (same pattern as NTR) ----
+const panZoom = ref({ x: 0, y: 0, scale: 1 })
+let drag = null
+let dragged = false
+function zoomAt(factor) {
+	// Zoom around the centre of the visible board.
+	const el = document.getElementById("trailBoard")
+	const mx = el.clientWidth / 2, my = el.clientHeight / 2
+	const scale = Math.max(1, Math.min(4, panZoom.value.scale * factor))
+	panZoom.value = { scale, x: scale === 1 ? 0 : mx - (mx - panZoom.value.x) * (scale / panZoom.value.scale), y: scale === 1 ? 0 : my - (my - panZoom.value.y) * (scale / panZoom.value.scale) }
+}
+function startPan(event) {
+	if (event.button !== 0 || panZoom.value.scale === 1) return
+	event.preventDefault() // no native image drag or text selection while panning
+	drag = { x: event.clientX - panZoom.value.x, y: event.clientY - panZoom.value.y, startX: event.clientX, startY: event.clientY }
+	dragged = false
+}
+function movePan(event) {
+	if (!drag) return
+	if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > 4) dragged = true
+	if (dragged) panZoom.value = { ...panZoom.value, x: event.clientX - drag.x, y: event.clientY - drag.y }
+}
+function endPan() { drag = null }
+// A drag must not also click the spot it ended on.
+function swallowDragClick(event) {
+	if (dragged) { event.stopPropagation(); event.preventDefault(); dragged = false }
+}
+onMounted(() => { window.addEventListener("mousemove", movePan); window.addEventListener("mouseup", endPan) })
+onBeforeUnmount(() => { window.removeEventListener("mousemove", movePan); window.removeEventListener("mouseup", endPan) })
+
 // ---- building hover: zoom to 2x + clickable action hotspots ----
 const hovered = ref(null)
+const pinnedBuilding = ref(null)
 let hoverTimer = null
+let buildingDelay = null
 
+function closeBuilding() {
+	clearTimeout(buildingDelay)
+	clearTimeout(hoverTimer)
+	pinnedBuilding.value = null
+	hovered.value = null
+}
+function pinBuilding(name) {
+	const wasPinned = pinnedBuilding.value === name
+	closeBuilding()
+	closePreview()
+	if (!wasPinned) { pinnedBuilding.value = name; hovered.value = name }
+}
 function enterBuilding(name) {
+	if (pinnedBuilding.value) return
 	if (hoverTimer) {
 		clearTimeout(hoverTimer)
 		hoverTimer = null
 	}
-	hovered.value = name
+	if (hovered.value === name) return
+	clearTimeout(buildingDelay)
+	buildingDelay = setTimeout(() => { hovered.value = name }, 1000)
 }
 function leaveBuilding() {
+	if (pinnedBuilding.value) return
+	clearTimeout(buildingDelay)
 	if (hoverTimer) clearTimeout(hoverTimer)
 	hoverTimer = setTimeout(() => {
 		hovered.value = null
@@ -717,12 +852,17 @@ const hoveredBuilding = computed(() => {
 	if (!tile) return null
 	const inter = map.buildingInteraction(name, g(), store.actions)
 	const focusableInter = inter && (inter.mode !== "adjacent" || focusedLiveActions.value.includes(ActionType.USE_ADJACENT_BUILDING)) ? inter : null
-	const r = tile.rect
+	const r = tile.displayRect
 	const building = tile.building
-	const regions = actable.value && focusableInter ? map.buildingActionRegions(building, r, focusableInter, g()).map((region) => ({ ...region, name, mode: focusableInter.mode })) : []
+	const originalRegions = actable.value && focusableInter ? map.buildingActionRegions(building, tile.rect, focusableInter, g()) : []
+	const regions = (usabilityGraphics.value ? remapBuildingActionRegions(originalRegions, tile.rect, r) : originalRegions).map((region) => ({ ...region, name, mode: focusableInter.mode }))
 	return {
 		name,
 		building,
+		hand: tile.hand,
+		fee: tile.fee,
+		owner: tile.owner,
+		bonuses: buildingBonuses.value.filter((bonus) => bonus.name === name).map((bonus) => ({ ...bonus, x: r.x, y: r.y + r.h + 2, w: r.w, h: 21 })),
 		rect: r,
 		img: tile.img,
 		// Pieces standing on the tile ride along with the zoom, so the cattleman
@@ -871,18 +1011,41 @@ function unhoverLocation(name) {
 	leaveBuilding()
 }
 
-function enterTarget(t) {
-	if (t.type === "location") hoverLocation(t.name)
+function enterLocation(name, event, immediate = false) {
+	enterBuilding(name)
+	const hazard = hazardTiles.value.find((tile) => tile.name === name)
+	const outlaw = teepeeTiles.value.find((tile) => tile.name === name)
+	if (hazard || outlaw) inspectArtwork(hazard ? "hazard" : "outlaw", hazard || outlaw, event, immediate)
+	else if (immediate && buildingTiles.value.some((tile) => tile.name === name)) pinBuilding(name)
+}
+function enterTarget(t, event) {
+	if (t.type === "foresight") {
+		const tile = foresightTiles.value.find((tile) => tile.slot.col === t.col && tile.slot.row === t.row)
+		if (tile) inspectArtwork("foresight", tile, event)
+	}
+	if (t.type === "location") { hoverLocation(t.name); enterLocation(t.name, event) }
+	if (t.type === "city") {
+		const city = cityGroups.value.find((city) => city.city === t.city)
+		if (city) inspectArtwork("city", city, event)
+	}
 }
 
 function leaveTarget(t) {
+	leavePreview()
 	if (t.type === "location") unhoverLocation(t.name)
 	else leaveBuilding()
 }
 </script>
 
 <template>
-	<div id="trailBoard" v-if="game">
+	<div id="trailBoard" v-if="game" :class="{ usabilityGraphics }">
+		<ArtworkPreview v-if="preview" :preview="preview" @close="closePreview" @hold="holdPreview" @leave="leavePreview" />
+		<div class="mapControls">
+			<button type="button" @click="zoomAt(1.25)" :aria-label="t('topMenu.zoomIn')">+</button>
+			<button type="button" @click="zoomAt(0.8)" :aria-label="t('topMenu.zoomOut')">−</button>
+			<button type="button" @click="panZoom = { x: 0, y: 0, scale: 1 }">{{ Math.round(panZoom.scale * 100) }}%</button>
+		</div>
+		<div class="panLayer" :class="{ zoomed: panZoom.scale > 1 }" :style="{ transform: `translate(${panZoom.x}px, ${panZoom.y}px) scale(${panZoom.scale})` }" @mousedown="startPan" @click.capture="swallowDragClick">
 		<svg :viewBox="`0 -20 800 ${rttn ? 1015 : 820}`">
 			<defs>
 				<symbol id="singleAuxIcon" viewBox="0 0 17 17">
@@ -895,14 +1058,18 @@ function leaveTarget(t) {
 			<image v-if="rttn" :href="rttnStrip" x="0" y="0" width="800" height="250" />
 
 			<g :transform="`translate(0 ${shift})`">
+				<g class="trailArrows" aria-hidden="true">
+					<path v-for="(arrow, i) in trailArrows()" :key="i" d="M -9 -8 L 5 0 L -9 8 L -5 0 Z" :transform="`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`" />
+				</g>
 				<!-- foresights -->
-				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight">
-					<image :href="f.img" :x="f.slot.x" :y="f.slot.y" width="33" height="39" />
+				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight" @mouseenter="inspectArtwork('foresight', f, $event)" @mouseleave="leavePreview" @click="inspectArtwork('foresight', f, $event, true)">
+					<HazardArtwork v-if="f.kind === 'hazard'" :src="f.img" :x="f.slot.x" :y="f.slot.y" :enlarged-hand="usabilityGraphics" />
+					<image v-else :href="f.img" :x="f.slot.x" :y="f.slot.y" width="33" height="39" />
 					<text v-if="f.points" :x="f.slot.x + 21" :y="f.slot.y + 33" class="points">{{ f.points }}</text>
 				</g>
 
 				<!-- delivery cities -->
-				<g v-for="c in cityGroups" :key="'city' + c.city" class="cityGroup">
+				<g v-for="c in cityGroups" :key="'city' + c.city" class="cityGroup" @mouseenter="inspectArtwork('city', c, $event)" @mouseleave="leavePreview" @click="inspectArtwork('city', c, $event, true)">
 					<circle v-for="(d, i) in c.discs" :key="i" :class="'disc ' + d.color" :cx="d.cx" :cy="d.cy" r="11" />
 					<rect class="city" :x="c.pos.rect.x" :y="c.pos.rect.y" width="52" height="50" rx="2" ry="2" />
 				</g>
@@ -924,7 +1091,9 @@ function leaveTarget(t) {
 					:tabindex="stationClickable(st.i) ? 0 : undefined"
 					role="button"
 					:aria-label="t('row.actions.buttons.UPGRADE_STATION')"
-					@click="clickStation(st.i)"
+					@mouseenter="inspectArtwork('station', st, $event)"
+					@mouseleave="leavePreview"
+					@click="clickStation(st.i); inspectArtwork('station', st, $event, true)"
 					@keydown.enter.prevent="clickStation(st.i)"
 					@keydown.space.prevent="clickStation(st.i)"
 				>
@@ -954,10 +1123,23 @@ function leaveTarget(t) {
 
 				<!-- trail tiles -->
 				<g class="buildings">
-					<image v-for="b in buildingTiles" :key="'b' + b.name" :href="b.img" :x="b.rect.x" :y="b.rect.y" :width="b.rect.w" :height="b.rect.h" />
+					<g v-for="b in buildingTiles" :key="'b' + b.name">
+						<image v-if="!usabilityGraphics" :href="b.img" :x="b.rect.x" :y="b.rect.y" :width="b.rect.w" :height="b.rect.h" />
+						<template v-else>
+						<rect :x="b.rect.x" :y="b.rect.y" :width="b.rect.w" :height="b.rect.h" rx="3" fill="#faf8eb" :stroke="b.owner" stroke-width="3" />
+						<svg :x="b.compact.x" :y="b.compact.y" :width="b.compact.w" :height="b.compact.h" :viewBox="`${BUILDING_ACTION_CROP.x} ${BUILDING_ACTION_CROP.y} ${BUILDING_ACTION_CROP.w} ${BUILDING_ACTION_CROP.h}`">
+							<image :href="b.img" width="376" height="376" />
+						</svg>
+						<text :x="b.rect.x - 3" :y="b.rect.y + 12" text-anchor="end" class="buildingId">{{ b.building }}</text>
+						<g v-if="b.fee" class="buildingFee" @mouseenter="enterBuilding(b.name)" @mouseleave="leaveBuilding">
+							<OriginalFeeHand :hand="b.hand" :x="b.rect.x + b.rect.w - 62" :y="b.rect.y - 30" :width="b.hand === 'BOTH' ? 48 : 40" height="44" />
+							<text :x="b.rect.x + b.rect.w - 20" :y="b.rect.y - 2" class="buildingId feeValue">{{ b.fee }}</text>
+						</g>
+						</template>
+					</g>
 				</g>
 				<g class="hazards">
-					<image v-for="h in hazardTiles" :key="'hz' + h.name" :href="h.img" :x="h.rect.x" :y="h.rect.y" width="33" height="39" />
+					<HazardArtwork v-for="h in hazardTiles" :key="'hz' + h.name" :src="h.img" :x="h.rect.x" :y="h.rect.y" :enlarged-hand="usabilityGraphics" />
 					<text v-for="h in hazardTiles" :key="'hzp' + h.name" class="points" :x="h.rect.x + 21" :y="h.rect.y + 33">{{ h.points }}</text>
 				</g>
 				<g class="teepees">
@@ -969,14 +1151,16 @@ function leaveTarget(t) {
 					v-for="l in trailLocations"
 					:key="l.name"
 					class="location"
+					:class="{ building: l.building }"
 					:x="l.rect.x"
 					:y="l.rect.y"
 					:width="l.rect.w"
 					:height="l.rect.h"
 					rx="2"
 					ry="2"
-					@mouseenter="enterBuilding(l.name)"
-					@mouseleave="leaveBuilding"
+					@mouseenter="enterLocation(l.name, $event)"
+					@mouseleave="leaveBuilding(); leavePreview()"
+					@click="enterLocation(l.name, $event, true)"
 				>
 					<title>{{ l.name }}</title>
 				</rect>
@@ -1010,7 +1194,7 @@ function leaveTarget(t) {
 						tabindex="0"
 						role="button"
 						:aria-label="targetLabel(target)"
-						@mouseenter="enterTarget(target)"
+						@mouseenter="enterTarget(target, $event)"
 						@mouseleave="leaveTarget(target)"
 						@click="clickTarget(target)"
 						@keydown.enter.prevent="clickTarget(target)"
@@ -1041,6 +1225,9 @@ function leaveTarget(t) {
 					@keydown.space.prevent="clickBuildingRegion(region)"
 				/>
 
+				<BuildingBonus v-for="bonus in buildingBonuses" :key="'bonus-' + bonus.name" :bonus="bonus" :board="board" :label="bonus.actions.map((a) => view.humanizeAction(a)).join(', ')" @activate="clickBuildingRegion(bonus)" />
+
+
 				<!-- hovered building: zoomed, with action hotspots -->
 				<transition name="buildingZoom">
 					<g
@@ -1052,11 +1239,18 @@ function leaveTarget(t) {
 						@click="clickLocation(hoveredBuilding?.name)"
 					>
 						<g :transform="hoveredBuilding.transform">
-							<image :href="hoveredBuilding.img" :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" />
+							<image v-if="!usabilityGraphics" :href="hoveredBuilding.img" :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" />
+							<svg v-else :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" :viewBox="`${BUILDING_ACTION_CROP.x} ${BUILDING_ACTION_CROP.y} ${BUILDING_ACTION_CROP.w} ${BUILDING_ACTION_CROP.h}`">
+								<image :href="hoveredBuilding.img" width="376" height="376" />
+							</svg>
+							<BuildingBonus v-for="bonus in hoveredBuilding.bonuses" :key="bonus.name" :bonus="bonus" :board="board" :label="bonus.actions.map((a) => view.humanizeAction(a)).join(', ')" @activate="clickBuildingRegion(bonus)" />
+							<OriginalFeeHand v-if="usabilityGraphics && hoveredBuilding.fee" :hand="hoveredBuilding.hand" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 62" :y="hoveredBuilding.rect.y - 34" :width="hoveredBuilding.hand === 'BOTH' ? 48 : 40" height="44" />
+							<text v-if="usabilityGraphics && hoveredBuilding.fee" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 20" :y="hoveredBuilding.rect.y - 6" class="buildingId feeValue">{{ hoveredBuilding.fee }}</text>
 							<circle v-for="r in hoveredBuilding.ranchers" :key="'rn' + r.player" :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
 							<rect
 								class="buildingOutline"
 								:class="{ active: hoveredBuilding.active }"
+								:style="{ stroke: hoveredBuilding.active ? '#90ee90' : hoveredBuilding.owner }"
 								:x="hoveredBuilding.rect.x"
 								:y="hoveredBuilding.rect.y"
 								:width="hoveredBuilding.rect.w"
@@ -1064,6 +1258,11 @@ function leaveTarget(t) {
 								rx="2"
 								ry="2"
 							/>
+							<g v-if="pinnedBuilding" class="buildingInspect" role="button" tabindex="0" :aria-label="t('panels.cancel')" @click.stop="closeBuilding" @keydown.enter.prevent="closeBuilding" @keydown.space.prevent="closeBuilding">
+								<circle :cx="hoveredBuilding.rect.x + hoveredBuilding.rect.w + 5" :cy="hoveredBuilding.rect.y - 5" r="6" />
+								<text :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w + 5" :y="hoveredBuilding.rect.y - 2" text-anchor="middle">×</text>
+							</g>
+
 							<polygon
 								v-for="(region, index) in hoveredBuilding.regions"
 								:key="index"
@@ -1088,12 +1287,7 @@ function leaveTarget(t) {
 			</g>
 		</svg>
 
-		<div v-if="singleAuxDestinations.size" class="singleAuxLegend" role="note">
-			<svg width="20" height="20" aria-hidden="true"><use href="#singleAuxIcon" width="20" height="20" /></svg>
-			<span>{{ t('row.actions.buttons.SINGLE_AUXILIARY_ACTION') }}</span>
-		</div>
-
-		<button v-if="canCancelFocus" type="button" class="actionsLineButton cancelMove" @click="cancelFocus">{{ t('panels.cancel') }}</button>
+<button v-if="canCancelFocus" type="button" class="actionsLineButton cancelMove" @click="cancelFocus">{{ t('panels.cancel') }}</button>
 
 		<div
 			v-if="chooser"
@@ -1117,12 +1311,32 @@ function leaveTarget(t) {
 		>
 			{{ t('row.map.stayHere') }}<span class="arrow">▼</span>
 		</div>
+		</div>
+		<div v-if="singleAuxDestinations.size" class="singleAuxLegend" role="note">
+			<svg width="20" height="20" aria-hidden="true"><use href="#singleAuxIcon" width="20" height="20" /></svg>
+			<span>{{ t('row.actions.buttons.SINGLE_AUXILIARY_ACTION') }}</span>
+		</div>
 	</div>
 </template>
 
 <style scoped>
-#trailBoard { position: relative; display: inline-block; margin: 8px; max-width: 100%; }
-#trailBoard > svg { width: min(760px, 92vw); height: auto; display: block; }
+.location.building { cursor: zoom-in; }
+.buildingInspect circle { fill: #fff9e0; stroke: #39352c; stroke-width: 1px; }
+.buildingInspect text { font-size: 12px; font-weight: bold; fill: #26231d; pointer-events: none; }
+.buildingInspect.pinned, .buildingOverlay .buildingInspect { cursor: zoom-out; }
+.buildingInspect:hover circle, .buildingInspect:focus-visible circle { stroke: #177daf; stroke-width: 3px; }
+
+.buildingId.feeValue { font-size: 24px; }
+.buildingId { font-size: 13px; font-weight: bold; fill: #181611; stroke: #fff9e0; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
+.trailArrows { pointer-events: none; fill: #ffd24a; stroke: #2f291c; stroke-width: 1.5px; stroke-linejoin: round; }
+
+#trailBoard { position: relative; display: inline-block; margin: 8px; max-width: 100%; overflow: hidden; }
+.panLayer { position: relative; transform-origin: 0 0; }
+.panLayer.zoomed { cursor: grab; }
+.panLayer.zoomed:active { cursor: grabbing; }
+.mapControls { position: absolute; top: 4px; right: 4px; z-index: 5; display: flex; gap: 3px; }
+.mapControls button { min-width: 28px; height: 28px; border: 1px solid #8a806c; border-radius: 3px; background: #fff9e0; cursor: pointer; font-weight: bold; }
+.panLayer > svg { width: min(760px, 92vw); height: auto; display: block; }
 
 .location {
 	stroke-opacity: 1;
@@ -1190,6 +1404,7 @@ function leaveTarget(t) {
 .hit:focus-visible { stroke: #177daf; stroke-width: 7; }
 .hitLayer { pointer-events: all; }
 
+.usabilityGraphics .points { font-size: 14px; }
 .points {
 	fill: white;
 	font-size: 10px;
