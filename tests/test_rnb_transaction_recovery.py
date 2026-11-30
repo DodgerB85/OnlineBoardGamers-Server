@@ -108,6 +108,71 @@ class TransactionRecoveryTest(TestCase):
     # ------------------------------------------------------------------
     # A: saveStackMove sets transactionID
     # ------------------------------------------------------------------
+    def post_timeout_skip(self, **overrides):
+        self.game.phase = overrides.get("phase", 3)
+        self.game.kickoutDuration = 200
+        self.game.latestUpdate = str(int((time.time() - 4 * 86400) * 1000))
+        self.game.save()
+        payload = {
+            "action": "saveStackMove", "gameID": self.game.id,
+            "latestUpdate": self.game.latestUpdate, "turn": 1, "phase": 3,
+            "gameDataB64": _minimal_game_data_b64(), "status": "ACTIVE",
+            "BKSN": "playerA", "checkName": "playerA", "playerIndex": 0,
+            "isCurrent": True, "actionStack": "SKIP", "conflictPresetData": "",
+            "mainPhaseSkipsData": [], "saveRewind": False,
+            "knownArrayLengths": [], "knownFinalHistoryidx": 0,
+            "expectedResPreProduction": [], "allIsCurrentPlayers": ["playerB"],
+            "allRemainingPlayersInTurnOrder": ["playerB"], "pendingPlayersArr": [],
+        }
+        payload.update(overrides)
+        return self.clientB.post(
+            "/RNB/processRNBturn/", data=json.dumps(payload),
+            content_type="application/json",
+        )
+
+    def test_timeout_skip_advances_target_without_kicking(self):
+        response = self.post_timeout_skip()
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json().get("savingFromStackMove"), response.json())
+        self.game.refresh_from_db()
+        self.gpA.refresh_from_db()
+        self.gpB.refresh_from_db()
+        self.assertEqual(self.game.presenter().getRemainingTurnOrderNames(), ["playerB"])
+        self.assertFalse(self.gpA.is_kicked)
+        self.assertGreater(self.gpA.flexiSecondsUsed, 0)
+        self.assertEqual(self.gpB.flexiSecondsUsed, 0)
+
+    def test_timeout_skip_rejects_stale_version(self):
+        response = self.post_timeout_skip(latestUpdate="1")
+        self.assertTrue(response.json().get("syncError"), response.json())
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.presenter().getRemainingTurnOrderNames(), ["playerA", "playerB"])
+
+    def test_timeout_skip_during_conflict(self):
+        response = self.post_timeout_skip(
+            action="saveConflictMove", phase=2,
+            clientNextPlayerNames=["playerB"], nextSinglePlayerUsername="playerB",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("syncError", response.json())
+        self.game.refresh_from_db()
+        self.gpA.refresh_from_db()
+        self.gpB.refresh_from_db()
+        self.assertEqual(self.game.presenter().getRemainingTurnOrderNames(), ["playerB"])
+        self.assertGreater(self.gpA.flexiSecondsUsed, 0)
+        self.assertEqual(self.gpB.flexiSecondsUsed, 0)
+
+    def test_timeout_skip_requires_timeout(self):
+        with patch("Lobby.presenters.GamePresenter.kickoutRequired", return_value=1):
+            response = self.post_timeout_skip()
+        self.assertTrue(response.json().get("syncError"), response.json())
+        self.gpA.refresh_from_db()
+        self.assertEqual(self.gpA.moveDataJSON, [])
+
+    def test_timeout_skip_rejects_wrong_target(self):
+        response = self.post_timeout_skip(checkName="someoneElse")
+        self.assertTrue(response.json().get("syncError"), response.json())
+
     def test_A_saveStackMove_sets_transaction_id(self):
         """Server must set a non-empty transactionID after saveStackMove."""
         lu = self.game.latestUpdate
