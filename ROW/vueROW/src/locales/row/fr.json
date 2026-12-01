@@ -662,9 +662,6 @@
       "adminEdit": "L'admin a modifié l'état de la partie :"
     },
     "map": {
-      "graphics": "Graphismes du plateau",
-      "usabilityGraphics": "Graphismes simplifiés",
-      "originalGraphics": "Graphismes originaux",
       "removeHazard": "Retirer un danger",
       "tradeWithTribe": "Commercer avec la tribu",
       "placeBuilding": "Placer le bâtiment {building}",

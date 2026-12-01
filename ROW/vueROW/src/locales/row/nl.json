@@ -662,9 +662,6 @@
       "adminEdit": "Admin heeft de spelstatus gewijzigd:"
     },
     "map": {
-      "graphics": "Kaartweergave",
-      "usabilityGraphics": "Vereenvoudigde weergave",
-      "originalGraphics": "Originele weergave",
       "removeHazard": "Gevaar verwijderen",
       "tradeWithTribe": "Handelen met de stam",
       "placeBuilding": "Gebouw {building} plaatsen",

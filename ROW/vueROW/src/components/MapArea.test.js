@@ -9,7 +9,7 @@ import { usePersonalStore } from "../stores/ROWpersonal"
 import { ActionStack, Game, JavaRandom, defaultOptions } from "../js/ROWindex"
 import { TRAIL_SPOTS } from "../js/ROWmap"
 
-it("keeps building actions aligned with their artwork in both graphics modes", async () => {
+it("keeps building action hotspots on their printed action panels", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
 	const store = useModelStore()
@@ -21,17 +21,14 @@ it("keeps building actions aligned with their artwork in both graphics modes", a
 	game.state.actionStack = new ActionStack([game.activateLocation(location)])
 	store.setGame(game)
 	i18n.global.locale.value = "en"
-	const coordinates = []
-	for (const usability of [true, false]) {
-		store.viewSettings.usabilityGraphics = usability
-		const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
-		const points = [...html.matchAll(/<polygon[^>]*class="hotspot originalHotspot[^>]*points="([^"]+)"/g)].map((match) => match[1])
-		expect(points).toHaveLength(2)
-		coordinates.push(points.map((polygon) => polygon.split(" ").map((point) => point.split(",").map(Number))))
-	}
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const points = [...html.matchAll(/<polygon[^>]*class="hotspot originalHotspot[^>]*points="([^"]+)"/g)].map((match) => match[1])
+	expect(points).toHaveLength(2)
 	const source = TRAIL_SPOTS[location.name]
-	// The original mode's hotspots stay on the lower action strip of the full tile.
-	expect(coordinates[1][0][0][1]).toBeCloseTo(source.y + source.h * 176 / 376)
-	// Compact mode moves the same clickable actions with the centered action-only panel.
-	expect(coordinates[0][0][0][1]).not.toBeCloseTo(coordinates[1][0][0][1])
+	// The hotspots stay on the lower action strip of the full tile.
+	const [x, y] = points[0].split(" ")[0].split(",").map(Number)
+	expect(x).toBeCloseTo(source.x + source.w * 32 / 376)
+	expect(y).toBeCloseTo(source.y + source.h * 176 / 376)
+	// The location bonus is printed away from the action panels and keeps its own hotspot.
+	expect(html).toContain('class="hotspot" x="420" y="742" width="33" height="22"')
 })

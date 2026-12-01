@@ -183,6 +183,7 @@ function confirm() {
 				v-for="(card, i) in displayMarket"
 				:key="i"
 				class="marketCard"
+				zoom
 				:class="{ selectable: canSelectCard(card), disabled: !canSelectCard(card), selected: isSelected(card) }"
 				:card="card"
 				@click="selectCard(card)"
