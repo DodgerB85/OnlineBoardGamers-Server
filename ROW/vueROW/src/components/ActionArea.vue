@@ -124,7 +124,6 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 <template>
 	<EndedDialog />
 	<div v-if="!store.game?.isEnded()" id="actionBar">
-		<div id="mapZoomSlot"></div>
 		<div v-if="!controller.canAct()" class="group">
 			<div class="label">{{ store.saving ? t('app.saving') : automaThinking ? t('row.status.garthThinking') : t('app.waitingForOthers') }}</div>
 		</div>

@@ -662,9 +662,6 @@
       "adminEdit": "El admin modificó el estado de la partida:"
     },
     "map": {
-      "graphics": "Gráficos del tablero",
-      "usabilityGraphics": "Gráficos simplificados",
-      "originalGraphics": "Gráficos originales",
       "removeHazard": "Retirar peligro",
       "tradeWithTribe": "Comerciar con la tribu",
       "placeBuilding": "Colocar edificio {building}",
