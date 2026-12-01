@@ -34,7 +34,8 @@
       "drawTwoTitle": "用 1 名牛仔抽取 2 张牛只卡牌",
       "drawPileTitle": "抽牌堆（{count}）— 尚未翻到市场的牛只卡牌",
       "drawTwo": "抽 2 张",
-      "cowboyCost": "1 名牛仔"
+      "cowboyCost": "1 名牛仔",
+      "priceTrack": "牛只市场价格"
     },
     "buyCattleDialog": "购买牛只卡",
     "computerExplanation": "我是一个电脑玩家，使用<a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth 单人变体</a>规则。",
