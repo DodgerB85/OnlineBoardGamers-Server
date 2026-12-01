@@ -9,6 +9,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue"
 import OriginalFeeHand from "./OriginalFeeHand.vue"
 import { buildingSpotArtworkCrop, cityArtworkCrop, stationArtworkCrop } from "../js/ROWartwork"
+import { trailArrows } from "../js/ROWarrows"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
@@ -51,6 +52,7 @@ function g() {
 }
 
 const actable = computed(() => !!game.value && controller.canAct())
+const arrows = computed(() => (store.viewSettings.showTrailArrows && game.value ? trailArrows(game.value.edition) : []))
 
 const rttn = computed(() => game.value?.isRailsToTheNorth() ?? false)
 const shift = computed(() => (rttn.value ? 195 : 0))
@@ -1044,6 +1046,9 @@ function leaveTarget(t) {
 			<image v-if="rttn" :href="rttnStrip" x="0" y="0" width="800" height="250" />
 
 			<g :transform="`translate(0 ${shift})`">
+				<g v-if="arrows.length" class="trailArrows" aria-hidden="true">
+					<path v-for="(arrow, i) in arrows" :key="i" d="M -7 -7 L 4 0 L -7 7 L -4 0 Z" :transform="`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`" />
+				</g>
 				<!-- foresights -->
 				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight previewSource" @mouseenter="inspectArtwork('foresight', f)" @mouseleave="leavePreview" @click="inspectArtwork('foresight', f, true)">
 					<image :href="f.img" :x="f.slot.x" :y="f.slot.y" width="33" height="39" />
@@ -1392,6 +1397,8 @@ function leaveTarget(t) {
 .hit:hover { stroke: #90ee90; stroke-width: 7; }
 .hit:focus-visible { stroke: #177daf; stroke-width: 7; }
 .hitLayer { pointer-events: all; }
+
+.trailArrows { pointer-events: none; fill: #ffd24a; stroke: #2f291c; stroke-width: 1.5px; stroke-linejoin: round; }
 
 .points {
 	fill: white;

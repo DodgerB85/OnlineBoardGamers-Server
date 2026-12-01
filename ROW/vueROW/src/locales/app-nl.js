@@ -53,6 +53,7 @@ export default {
 		zoomOut: "Uitzoomen",
 		fitMap: "🔍Kaart",
 		fitMapTitle: "Kaart vult de beschikbare ruimte",
+		trailArrows: "Pijlen op het pad",
 	},
 	panels: {
 		bugReport: "Bugrapport",
