@@ -34,7 +34,8 @@
       "drawTwoTitle": "Draw 2 cattle cards for 1 cowboy",
       "drawPileTitle": "Draw pile ({count}) — cattle cards still to be turned face up into the market",
       "drawTwo": "Draw 2",
-      "cowboyCost": "1 cowboy"
+      "cowboyCost": "1 cowboy",
+      "priceTrack": "Cattle market prices"
     },
     "buyCattleDialog": "Buy cattle cards",
     "computerExplanation": "I'm a computer using <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth solo variant</a> rules.",

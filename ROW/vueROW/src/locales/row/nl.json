@@ -34,7 +34,8 @@
       "drawTwoTitle": "Trek 2 veekaarten voor 1 cowboy",
       "drawPileTitle": "Trekstapel ({count}) — veekaarten die nog open in de markt worden gelegd",
       "drawTwo": "Trek 2",
-      "cowboyCost": "1 cowboy"
+      "cowboyCost": "1 cowboy",
+      "priceTrack": "Prijzen op de veemarkt"
     },
     "buyCattleDialog": "Koop runderkaarten",
     "computerExplanation": "Ik ben een computer met <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth solo variant</a> regels.",

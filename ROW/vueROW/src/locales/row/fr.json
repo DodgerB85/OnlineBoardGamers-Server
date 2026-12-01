@@ -34,7 +34,8 @@
       "drawTwoTitle": "Piocher 2 cartes de bétail pour 1 cow-boy",
       "drawPileTitle": "Pioche ({count}) — cartes de bétail encore à révéler sur le marché",
       "drawTwo": "Piocher 2",
-      "cowboyCost": "1 cow-boy"
+      "cowboyCost": "1 cow-boy",
+      "priceTrack": "Prix du marché au bétail"
     },
     "buyCattleDialog": "Acheter des cartes de bétail",
     "computerExplanation": "Je suis un ordinateur qui joue selon les règles de la <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">variante solo de Garth</a>.",

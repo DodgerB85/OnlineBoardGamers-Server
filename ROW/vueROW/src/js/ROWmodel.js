@@ -105,6 +105,17 @@ export function snapshotTurn() {
 }
 
 /**
+ * The turn queue the server stores: the player order rotated so the current
+ * player leads. It must stay a rotation of `playerOrder` (players take turns
+ * clockwise for the whole game) or `alignToCurrentPlayers` adopts a scrambled
+ * cycle and the players still waiting for their turn get skipped.
+ */
+export function turnQueue(playerOrder, current) {
+	const idx = playerOrder.indexOf(current)
+	return idx <= 0 ? [...playerOrder] : [...playerOrder.slice(idx), ...playerOrder.slice(0, idx)]
+}
+
+/**
  * OBG is authoritative for turn order; realign the engine when the persisted
  * state disagrees (e.g. a fresh game whose order was randomized client-side).
  */

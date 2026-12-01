@@ -53,6 +53,7 @@ export default {
 		zoomOut: "Reduzir zoom",
 		fitMap: "🔍Mapa",
 		fitMapTitle: "O mapa ocupa o espaço disponível",
+		trailArrows: "Setas do caminho",
 	},
 	panels: {
 		bugReport: "Relatório de erro",

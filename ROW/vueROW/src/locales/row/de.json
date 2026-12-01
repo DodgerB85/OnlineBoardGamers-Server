@@ -34,7 +34,8 @@
       "drawTwoTitle": "2 Rinderkarten für 1 Cowboy ziehen",
       "drawPileTitle": "Nachziehstapel ({count}) — Rinderkarten, die noch offen in den Markt gelegt werden",
       "drawTwo": "2 ziehen",
-      "cowboyCost": "1 Cowboy"
+      "cowboyCost": "1 Cowboy",
+      "priceTrack": "Preise am Viehmarkt"
     },
     "buyCattleDialog": "Rinderkarten kaufen",
     "computerExplanation": "Ich bin ein Computer und spiele nach den Regeln der <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth-Solo-Variante</a>.",
