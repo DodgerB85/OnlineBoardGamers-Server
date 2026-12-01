@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActionType, CattleType, Game, JavaRandom, defaultOptions } from "./ROWindex";
 import { neutralBuildingAction, playerBuildingAction } from "./ROWdata";
-import { armedTrailMove, buildingActionRegions, canAffordAction, canPlaceBuilding, cardActionsFor, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
+import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, focusedActions, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
 
 function players(n) {
     const colors = ["RED", "BLUE", "YELLOW", "GREEN"];
@@ -237,6 +237,42 @@ describe("printed building action regions", () => {
         expect(live).toContain(move);
         expect(unfocusedBuildingActions(game, live, null)).toContain(move);
         expect(unfocusedBuildingActions(game, live, { location: "A", action: move })).not.toContain(move);
+    });
+    it("focuses the edition's location bonus separately without changing printed building regions", () => {
+        for (const edition of ["FIRST", "SECOND"]) {
+            const game = Game.start(players(2), defaultOptions(edition), new JavaRandom(0));
+            const location = game.getTrail().getLocation("FLOOD-RISK-1");
+            location.building = { name: "G", player: null };
+            game.getTrail().movePlayer(game.currentPlayer, location.name);
+            const live = [...game.activateLocation(location).getPossibleActions()];
+            const inter = buildingInteraction(location.name, game, live);
+            const native = [...neutralBuildingAction("G", game.currentPlayerState().getNumberOfCowboys()).getPossibleActions()];
+            const bonus = edition === "FIRST" ? ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE_AND_2_DOLLARS : ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE;
+            expect(inter.layoutActions).toEqual(native);
+            expect(inter.options).toContain(bonus);
+            expect(buildingBonusActions(location.name, game, live)).toEqual([bonus]);
+            const rect = { x: 0, y: 0, w: 376, h: 376 };
+            expect(buildingActionRegions("G", rect, inter, game)).toEqual(buildingActionRegions("G", rect, { ...inter, options: native }, game));
+            expect(activeBuildingActions(game, live).has(bonus)).toBe(true);
+            expect(focusedActions(game, live, null)).not.toContain(bonus);
+            const focused = focusedActions(game, live, { location: location.name, action: bonus });
+            expect(focused).toContain(bonus);
+            for (const action of native) expect(focused).not.toContain(action);
+            expect(buildingBonusActions(location.name, game, live.filter((action) => action !== bonus))).toEqual([]);
+            const onlyBonus = buildingInteraction(location.name, game, [bonus]);
+            expect(onlyBonus.options).toEqual([bonus]);
+            expect(buildingActionRegions("G", rect, onlyBonus, game)).toEqual([]);
+        }
+    });
+    it("does not offer a location bonus while choosing an adjacent building to copy", () => {
+        const { game } = setup();
+        const trail = game.getTrail();
+        const location = trail.getLocation("FLOOD-RISK-1");
+        location.building = { name: "G", player: null };
+        trail.movePlayer(game.currentPlayer, "FLOOD-4");
+        const live = [ActionType.USE_ADJACENT_BUILDING, location.riskAction];
+        expect(buildingInteraction(location.name, game, live).mode).toBe("adjacent");
+        expect(buildingBonusActions(location.name, game, live)).toEqual([]);
     });
     it("gives every printed action a clickable region in both editions", () => {
         const privateNames = [];

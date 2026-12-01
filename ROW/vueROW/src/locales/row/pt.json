@@ -662,6 +662,9 @@
       "adminEdit": "O admin alterou o estado do jogo:"
     },
     "map": {
+      "graphics": "Gráficos do tabuleiro",
+      "usabilityGraphics": "Gráficos simplificados",
+      "originalGraphics": "Gráficos originais",
       "removeHazard": "Remover perigo",
       "tradeWithTribe": "Negociar com a tribo",
       "placeBuilding": "Colocar edifício {building}",
