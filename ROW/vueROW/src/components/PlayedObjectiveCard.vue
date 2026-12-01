@@ -8,7 +8,7 @@ const { t } = useI18n()
 
 <template>
 	<div class="playedObjective">
-		<CardView :card="card" />
+		<CardView :card="card" zoom />
 		<span v-if="outcome" class="outcome" :class="{ met: outcome.met }" role="img" :aria-label="t(outcome.met ? 'row.playerTable.objectiveMet' : 'row.playerTable.objectiveMissed')" :title="t(outcome.met ? 'row.playerTable.objectiveMet' : 'row.playerTable.objectiveMissed')"><span aria-hidden="true">{{ outcome.met ? '✓' : '×' }}</span></span>
 	</div>
 </template>

@@ -201,10 +201,6 @@ function playerColor(color) {
 				<div v-if="kickoutText" id="kickoutTimerSpan">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
 			</div>
 			<div id="zoomDiv">
-				<select v-model="store.viewSettings.usabilityGraphics" :aria-label="t('row.map.graphics')">
-					<option :value="true">{{ t('row.map.usabilityGraphics') }}</option>
-					<option :value="false">{{ t('row.map.originalGraphics') }}</option>
-				</select>
 				<button @click="fitMap" :title="t('topMenu.fitMapTitle')">{{ t('topMenu.fitMap') }}</button>
 				<button @click="zoom(1)" :disabled="personal.zoom >= rf.MAX_ZOOM" :aria-label="t('topMenu.zoomIn')">🔍+</button>
 				<button @click="zoom(-1)" :disabled="personal.zoom <= rf.MIN_ZOOM" :aria-label="t('topMenu.zoomOut')">🔍−</button>
@@ -333,10 +329,9 @@ function playerColor(color) {
 .WSconnected { background-color: green; }
 .WSdisconnected { background-color: darkred; }
 #kickoutTimerSpan { font-size: 12px; }
-#zoomDiv { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 4px; }
-#zoomDiv select { flex-basis: 100%; min-width: 0; max-width: 100%; height: 16px; padding: 0; font-size: 12px; }
+#zoomDiv { display: flex; justify-content: flex-end; gap: 4px; margin-top: 3px; }
 #zoomDiv button {
-	min-height: 23px;
+	min-height: 25px;
 	font: inherit;
 	font-size: 14px;
 	cursor: pointer;
