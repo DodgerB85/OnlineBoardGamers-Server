@@ -115,7 +115,8 @@
       "drawTwoTitle": "Comprar 2 cartas de gado por 1 cowboy",
       "drawPileTitle": "Monte de compra ({count}) — cartas de gado ainda a serem viradas para o mercado",
       "drawTwo": "Comprar 2",
-      "cowboyCost": "1 cowboy"
+      "cowboyCost": "1 cowboy",
+      "priceTrack": "Preços do mercado de gado"
     },
     "buyCattleDialog": "Compre cartas de gado",
     "computerExplanation": "Sou um computador usando a variante <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth</a>.",

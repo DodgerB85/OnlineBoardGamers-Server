@@ -53,6 +53,7 @@ export default {
 		zoomOut: "Verkleinern",
 		fitMap: "🔍Karte",
 		fitMapTitle: "Karte füllt den verfügbaren Platz",
+		trailArrows: "Pfeile für die Wegrichtung",
 	},
 	panels: {
 		bugReport: "Fehlerbericht",

@@ -53,6 +53,7 @@ export default {
 		zoomOut: "Alejar",
 		fitMap: "🔍Mapa",
 		fitMapTitle: "El mapa ocupa el espacio disponible",
+		trailArrows: "Flechas del sendero",
 	},
 	panels: {
 		bugReport: "Informe de error",

@@ -260,7 +260,7 @@ export async function rewind() {
 		const available = allOrder.filter((p) => !store.missingPlayers.includes(p))
 		let current = g.currentPlayer
 		if (store.missingPlayers.includes(current) && available.length > 0) current = available[0]
-		const rotated = [current, ...available.filter((p) => p !== current)]
+		const rotated = model.turnQueue(available, current)
 		if (!model.alignToCurrentPlayers(rotated)) model.snapshotTurn()
 
 		// Write the rewound position back so the server stays in sync.
@@ -312,7 +312,7 @@ export async function persistTurn() {
 	const seatNames = Array.isArray(window.initData?.playerNames) ? window.initData.playerNames : g.state.players.map((p) => p.name)
 	const order = g.state.playerOrder.length > 0 ? g.state.playerOrder : g.state.players.map((p) => p.name)
 	const current = g.currentPlayer
-	const rotated = [current, ...order.filter((p) => p !== current && !store.missingPlayers.includes(p))]
+	const rotated = model.turnQueue(order, current).filter((p) => p === current || !store.missingPlayers.includes(p))
 	try {
 		const result = await saveGame({
 			gameID: personal.gameID,

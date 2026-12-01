@@ -34,7 +34,8 @@
       "drawTwoTitle": "Robar 2 cartas de ganado por 1 vaquero",
       "drawPileTitle": "Mazo de robo ({count}) — cartas de ganado que aún se voltearán al mercado",
       "drawTwo": "Robar 2",
-      "cowboyCost": "1 vaquero"
+      "cowboyCost": "1 vaquero",
+      "priceTrack": "Precios del mercado de ganado"
     },
     "buyCattleDialog": "Comprar cartas de ganado",
     "computerExplanation": "Soy un ordenador que usa las reglas de la <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">variante en solitario de Garth</a>.",

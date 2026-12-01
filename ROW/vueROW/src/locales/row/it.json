@@ -32,7 +32,8 @@
       "drawTwoTitle": "Pesca 2 carte bovino per 1 cowboy",
       "drawPileTitle": "Mazzo di pesca ({count}) — carte bovino ancora da girare sul mercato",
       "drawTwo": "Pesca 2",
-      "cowboyCost": "1 cowboy"
+      "cowboyCost": "1 cowboy",
+      "priceTrack": "Prezzi del mercato del bestiame"
     },
     "buyCattleDialog": "Compra mucche",
     "popover": {

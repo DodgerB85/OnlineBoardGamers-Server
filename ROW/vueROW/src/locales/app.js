@@ -52,6 +52,7 @@ export default {
 		zoomOut: "Zoom out",
 		fitMap: "🔍Map",
 		fitMapTitle: "Map fills the available space",
+		trailArrows: "Trail arrows",
 	},
 	panels: {
 		bugReport: "Bug Report",

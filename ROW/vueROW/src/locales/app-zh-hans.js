@@ -53,6 +53,7 @@ export default {
 		zoomOut: "缩小",
 		fitMap: "🔍地图",
 		fitMapTitle: "地图填满可用空间",
+		trailArrows: "路线方向箭头",
 	},
 	panels: {
 		bugReport: "错误报告",
