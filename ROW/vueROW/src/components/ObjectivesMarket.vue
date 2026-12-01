@@ -61,6 +61,7 @@ function takeFromDrawStack() {
 			v-for="(card, index) in available"
 			:key="`${card.id}-${index}`"
 			class="objCard"
+			zoom
 			:class="{ selectable: canTake }"
 			:card="card"
 			@click="take(card)"

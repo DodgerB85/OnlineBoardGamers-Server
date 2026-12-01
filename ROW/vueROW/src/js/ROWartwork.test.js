@@ -1,37 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { BUILDING_ACTION_CROP, compactBuildingRect, remapBuildingActionRegions, cityArtworkCrop, stationArtworkCrop } from "./ROWartwork"
-import { CITY_POSITIONS, STATION_POSITIONS, STATION_MASTERS, buildingActionRegions } from "./ROWmap"
-import { neutralBuildingAction } from "./ROWdata"
-import { Game, JavaRandom, defaultOptions } from "./ROWindex"
+import { buildingSpotArtworkCrop, cityArtworkCrop, stationArtworkCrop } from "./ROWartwork"
+import { CITY_POSITIONS, STATION_POSITIONS, STATION_MASTERS } from "./ROWmap"
 
 describe("original artwork crops", () => {
-	it("keeps compact buildings centered and their printed actions in proportion", () => {
-		const original = { x: 249.69, y: 244.8, w: 66.49, h: 68.08 }
-		const compact = compactBuildingRect(original)
-		expect(compact.x + compact.w / 2).toBeCloseTo(original.x + original.w / 2)
-		expect(compact.y + compact.h / 2).toBeCloseTo(original.y + original.h / 2)
-		expect(compact.w).toBeCloseTo(original.w)
-		expect(compact.h).toBeLessThan(original.h)
-		expect(compact.w / compact.h).toBeCloseTo(BUILDING_ACTION_CROP.w / BUILDING_ACTION_CROP.h)
-	})
-
-	it("maps the original neutral building polygons onto their cropped printed panels", () => {
-		const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
-		const original = { x: 100, y: 200, w: 66.49, h: 68.08 }
-		const target = compactBuildingRect(original)
-		for (const name of ["A", "B", "C", "D", "E", "F", "G"]) {
-			const actions = [...neutralBuildingAction(name, 3).getPossibleActions()]
-			const regions = buildingActionRegions(name, original, { mode: "activate", options: actions, layoutActions: actions }, game)
-			const remapped = remapBuildingActionRegions(regions, original, target)
-			expect(remapped.map((region) => region.actions)).toEqual(regions.map((region) => region.actions))
-			for (const region of remapped) for (const point of region.points.split(" ")) {
-				const [x, y] = point.split(",").map(Number)
-				expect(x).toBeGreaterThanOrEqual(target.x)
-				expect(x).toBeLessThanOrEqual(target.x + target.w)
-				expect(y).toBeGreaterThanOrEqual(target.y - 0.000001)
-				expect(y).toBeLessThanOrEqual(target.y + target.h)
-			}
-		}
+	it("shows a building site together with the bonus band beside it", () => {
+		const site = { x: 458.94, y: 136.47, w: 66.49, h: 68.08 }
+		const crop = buildingSpotArtworkCrop(site)
+		// ROCKFALL-RISK-2 prints its band at 468..518, 200..220.
+		expect(crop.x).toBeLessThanOrEqual(468)
+		expect(crop.x + crop.w).toBeGreaterThanOrEqual(518)
+		expect(crop.y + crop.h).toBeGreaterThanOrEqual(220)
+		const edge = buildingSpotArtworkCrop({ x: 760, y: 760, w: 66.49, h: 68.08 })
+		expect(edge.x + edge.w).toBe(800)
+		expect(edge.y + edge.h).toBe(800)
 	})
 
 	it("includes both city connection rewards and clamps the last city to the artwork", () => {

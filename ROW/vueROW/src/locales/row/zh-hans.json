@@ -662,9 +662,6 @@
       "adminEdit": "管理员更改了游戏状态："
     },
     "map": {
-      "graphics": "地图图形",
-      "usabilityGraphics": "易用图形",
-      "originalGraphics": "原版图形",
       "removeHazard": "移除危险",
       "tradeWithTribe": "与部落交易",
       "placeBuilding": "放置建筑 {building}",

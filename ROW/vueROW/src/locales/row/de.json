@@ -662,9 +662,6 @@
       "adminEdit": "Admin hat den Spielstand geändert:"
     },
     "map": {
-      "graphics": "Kartengrafik",
-      "usabilityGraphics": "Übersichtliche Grafik",
-      "originalGraphics": "Originalgrafik",
       "removeHazard": "Gefahr entfernen",
       "tradeWithTribe": "Mit dem Stamm handeln",
       "placeBuilding": "Gebäude {building} platzieren",

@@ -23,7 +23,6 @@ export const useModelStore = defineStore("store", () => {
 	const game = ref(null)
 
 	const viewSettings = reactive({
-		usabilityGraphics: true,
 		showNotes: false,
 		showChat: false,
 		showBug: false,
