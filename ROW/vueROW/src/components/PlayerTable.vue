@@ -6,16 +6,18 @@ import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
  * tiles, temporary-certificate markers, auxiliary-action circles and unlock
  * discs with the same coordinates as the original SVG.
  */
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
+import { useZoomPreview } from "../js/ROWzoom"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 import PlayedObjectiveCard from "./PlayedObjectiveCard.vue"
 import CardView from "./CardView.vue"
+import ZoomOverlay from "./ZoomOverlay.vue"
 
 const props = defineProps({ playerName: { type: String, default: "" } })
 
@@ -253,9 +255,18 @@ const pairToDiscard = computed(() => {
 // Personal collections + card stacks (public info; shown on every board).
 const drawStackSize = computed(() => ps.value?.drawStack.length ?? 0)
 const discardSize = computed(() => ps.value?.discardPile.length ?? 0)
-const showStack = ref(null) // "draw" | "discard" | "objectives"
+const showStack = ref(null) // "draw" | "discard" | "objectives" | "buildings"
 const playedObjectives = computed(() => (ps.value?.objectives ?? []).map((id) => OBJECTIVE_CARD_TYPES[id]).filter(Boolean))
+/** Private buildings still in this player's supply, in their own color. */
+const buildings = computed(() => (ps.value?.buildings ?? []).map((name) => ({ name, img: view.buildingImage(edition.value, name, color.value) })))
 const objectiveOutcomes = computed(() => game.value?.isEnded() ? game.value.scoreObjectives(ps.value).objectives : [])
+
+// ---- building zoom: hover shows the tile at twice its size, a tap or click pins it ----
+const { zoom: zoomedBuilding, enterZoom, leaveZoom, pinZoom, closeZoom } = useZoomPreview()
+// Closing the tray must not leave a pinned zoom floating over the board.
+watch(showStack, (stack) => {
+	if (stack !== "buildings") closeZoom()
+})
 /** Display copy only: sorted by value so the pile's real order can never leak. */
 function displayOrder(a, b) {
 	return (a.value ?? 0) - (b.value ?? 0) || String(a.type).localeCompare(String(b.type)) || (a.points ?? 0) - (b.points ?? 0)
@@ -414,6 +425,9 @@ function selectCard(card) {
 			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">
 				<img :src="view.getImage('icon-objectives')" alt="" /><b>{{ playedObjectives.length }}</b>
 			</button>
+			<button type="button" class="objectiveStack houseStack" :class="{ selected: showStack === 'buildings' }" :aria-label="t('row.buildingsDialog') + ': ' + buildings.length" :title="t('row.buildingsDialog') + ' (' + buildings.length + ')'" :aria-expanded="showStack === 'buildings'" @click="toggleStack('buildings')">
+				<img :src="view.getImage('icon-house')" alt="" /><b>{{ buildings.length }}</b>
+			</button>
 			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect" :src="m.img" :title="view.humanizeAction(m.name)" alt="" />
 			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :title="t('row.popover.exchangeTokens')" @click="clickExchange">
 				<img :src="view.exchangeTokenImage()" alt="" /><b>{{ collections.exchangeTokens }}</b>
@@ -422,16 +436,22 @@ function selectCard(card) {
 			<img v-for="(tp, i) in collections.teepees" :key="'tp' + i" class="collect" :src="tp.img" :title="tp.label" alt="" />
 			<img v-if="collections.token" class="collect" :src="view.jobMarketTokenImage()" :title="t('row.playerTable.jobMarketToken')" alt="" />
 		</div>
-		<section v-if="showStack === 'objectives'" class="objectiveTray" :aria-label="t('row.playerTable.playedObjectives')" @keydown.esc.stop="showStack = null">
+		<section v-if="showStack === 'objectives'" class="tray" :aria-label="t('row.playerTable.playedObjectives')" @keydown.esc.stop="showStack = null">
 			<header><span>{{ t('row.playerTable.playedObjectives') }} · {{ playedObjectives.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
-			<div class="objectiveTrayCards"><PlayedObjectiveCard v-for="(card, i) in playedObjectives" :key="i" :card="card" :outcome="objectiveOutcomes.find(outcome => outcome.index === i)" /><span v-if="!playedObjectives.length" class="empty">{{ t('app.empty') }}</span></div>
+			<div class="trayCards"><PlayedObjectiveCard v-for="(card, i) in playedObjectives" :key="i" :card="card" :outcome="objectiveOutcomes.find(outcome => outcome.index === i)" /><span v-if="!playedObjectives.length" class="empty">{{ t('app.empty') }}</span></div>
 		</section>
+		<section v-if="showStack === 'buildings'" class="tray" :aria-label="t('row.buildingsDialog')" @keydown.esc.stop="showStack = null">
+			<header><span>{{ t('row.buildingsDialog') }} · {{ buildings.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
+			<div class="trayBuildings"><img v-for="b in buildings" :key="b.name" class="buildingTile" :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
+		</section>
+		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
 			<template v-if="!readonly">
 				<CardView
 					v-for="(card, i) in hand"
 					:key="i"
 					class="handCard"
+					:zoom="!canSelectCard(card)"
 					:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
 					:card="card"
 					:tabindex="canSelectCard(card) ? 0 : undefined"
@@ -531,7 +551,7 @@ function selectCard(card) {
 				<text x="222" y="224" text-anchor="middle" class="cowboysRemaining">{{ ps.cowboysRemaining() }}/{{ ps.getNumberOfCowboys() }}</text>
 			</g>
 		</svg>
-		<div v-if="showStack && showStack !== 'objectives'" class="stackDialog">
+		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">
 			<div class="stackDialogHead">
 				{{ showStack === "draw" ? t('row.playerTable.drawPileValueOrder') : t('row.playerTable.discardPile') }} ({{ showStack === "draw" ? drawStackSize : discardSize }})
 				<button class="actionsLineButton" @click="showStack = null">{{ t('panels.close') }}</button>
@@ -586,12 +606,22 @@ function selectCard(card) {
 .objectiveStack b { position: absolute; right: 1px; bottom: 0; min-width: 15px; border-radius: 3px; background: #332b20; color: white; font-size: 13px; }
 .objectiveStack:hover, .objectiveStack.selected { border-color: #90ee90; box-shadow: 0 0 0 2px #90ee90; }
 .objectiveStack:focus-visible, .trayClose:focus-visible { outline: 3px solid #235ba1; outline-offset: 2px; }
-.objectiveTray { margin: 6px 0 10px; border-top: 1px solid #0004; border-bottom: 1px solid #0004; background: #ffffff70; }
-.objectiveTray header { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; color: #333; font-size: 12px; }
+/* The house icon is white, so this tile keeps the dark backdrop it is drawn for. */
+.houseStack { background: #332b20; }
+.houseStack img { box-sizing: border-box; padding: 6px; }
+.houseStack b { background: #fffde8; color: #332b20; }
+.tray { position: relative; z-index: 30; margin: 6px 0 10px; border-top: 1px solid #0004; border-bottom: 1px solid #0004; background: #ffffff70; }
+.tray header { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; color: #333; font-size: 12px; }
 .trayClose { width: 30px; height: 30px; border: 0; border-radius: 3px; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
 .trayClose:hover { background: #0001; }
-.objectiveTrayCards { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 10px; max-height: 280px; overflow-y: auto; }
-.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; min-height: 58px; }
+.trayCards { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 10px; max-height: 280px; overflow-y: auto; }
+.buildingTile { flex: none; box-sizing: border-box; width: 88px; height: 88px; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 3px 3px 3px rgb(0, 0, 0, 0.45); background: #ffffff; object-fit: cover; cursor: zoom-in; }
+/* Buildings sit in rows of five, centred (a partial last row is centred too). */
+.trayBuildings { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 480px; max-width: 100%; margin: 0 auto; padding: 4px 8px 10px; }
+
+/* The trays and the hand sit above a pinned zoom's dismiss layer, so tapping
+   another card or tile switches the zoom instead of only closing it. */
+.hand { position: relative; z-index: 30; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; min-height: 58px; }
 .handCard { cursor: default; }
 .handCard.back { width: 80px; height: 115px; border: 1px solid #ffffff; border-radius: 5px; overflow: hidden; flex: none; }
 .handCard.back img { width: 100%; height: 100%; display: block; }
