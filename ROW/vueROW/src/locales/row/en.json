@@ -662,6 +662,9 @@
       "adminEdit": "Admin altered the game state:"
     },
     "map": {
+      "graphics": "Map graphics",
+      "usabilityGraphics": "Usability graphics",
+      "originalGraphics": "Original graphics",
       "removeHazard": "Remove hazard",
       "tradeWithTribe": "Trade with tribe",
       "placeBuilding": "Place building {building}",

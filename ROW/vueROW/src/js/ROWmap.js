@@ -629,6 +629,8 @@ export function buildingInteraction(locName, game, liveActions) {
 		const local = buildingLocalAction(loc, game)
 		const offered = new Set(local ? local.getPossibleActions() : [])
 		const layoutActions = [...offered]
+		// The location bonus has its own printed area, outside the building's panels.
+		if (loc.riskAction) offered.add(loc.riskAction)
 		const options = [...offered].filter((a) => liveActions.includes(a))
 		if (options.length) return { mode: "activate", location: locName, options, layoutActions }
 	}
@@ -640,6 +642,13 @@ export function buildingInteraction(locName, game, liveActions) {
 		return { mode: "adjacent", location: locName, options: [ActionType.USE_ADJACENT_BUILDING], layoutActions: [ActionType.USE_ADJACENT_BUILDING] }
 	}
 	return null
+}
+
+/** Live location bonuses attached to this building, excluding adjacent-copy targets. */
+export function buildingBonusActions(locName, game, liveActions) {
+	const inter = buildingInteraction(locName, game, liveActions)
+	const bonus = game.getTrail().getLocation(locName)?.riskAction
+	return inter?.mode === "activate" && bonus && inter.options.includes(bonus) ? [bonus] : []
 }
 
 /** Every building action currently reachable through a board interaction. */

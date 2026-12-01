@@ -664,6 +664,9 @@
       "adminEdit": "L'admin ha modificato lo stato della partita:"
     },
     "map": {
+      "graphics": "Grafica della mappa",
+      "usabilityGraphics": "Grafica semplificata",
+      "originalGraphics": "Grafica originale",
       "removeHazard": "Rimuovi pericolo",
       "tradeWithTribe": "Commercia con la tribù",
       "placeBuilding": "Posiziona l'edificio {building}",
