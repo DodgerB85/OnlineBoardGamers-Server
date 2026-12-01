@@ -205,7 +205,7 @@ Two kinds of client exist per game:
 
 Source is authoritative; never hand-edit `*vuedist`. HTML shells are Django templates under `<GAME>/templates/<GAME>`, translated via `{% load i18n %}`.
 
-ROW keeps the original board coordinates and artwork. Building tiles carry their printed ID and a fee-hand badge; the printed location bonus keeps its own clickable hotspot. `ROWartwork.js` crops the printed board around a city or station for its zoom preview. Buildings, hazards and outlaw tokens (including foresight tokens) zoom on hover after a short delay; cities and stations zoom on click. A second click, Escape or moving the mouse away closes the zoom. `ROWarrows.js` holds the hand-placed trail direction arrows, shown only from the top-menu toggle (`viewSettings.showTrailArrows`, off by default).
+ROW keeps the original board coordinates and artwork. Building tiles carry their printed ID and a fee-hand badge; the printed location bonus keeps its own clickable hotspot. `ROWartwork.js` crops the printed board around a city or station for its zoom preview. Buildings, hazards and outlaw tokens (including foresight tokens) zoom on hover after a short delay; cities and stations zoom on click; the printed cattle market price track along the bottom edge zooms per cell on hover. A second click, Escape or moving the mouse away closes the zoom. `ROWarrows.js` holds the hand-placed trail direction arrows, shown only from the top-menu toggle (`viewSettings.showTrailArrows`, off by default).
 
 ## Background jobs, site scripts and stats
 
