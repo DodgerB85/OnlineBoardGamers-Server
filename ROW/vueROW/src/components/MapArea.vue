@@ -8,7 +8,7 @@
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue"
 import OriginalFeeHand from "./OriginalFeeHand.vue"
-import { buildingSpotArtworkCrop, cityArtworkCrop, stationArtworkCrop } from "../js/ROWartwork"
+import { buildingSpotArtworkCrop, cattlePriceTrackCrop, cityArtworkCrop, stationArtworkCrop } from "../js/ROWartwork"
 import { trailArrows } from "../js/ROWarrows"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
@@ -699,9 +699,7 @@ const foresightTiles = computed(() => {
 	return out
 })
 
-// Cattle market price track printed along the bottom edge: eight cells, each showing
-// the cowboys, cattle card value and dollars of one market price.
-const PRICE_CELLS = Array.from({ length: 8 }, (_, i) => ({ i, x: 328 + i * 51.9, y: 766, w: 51.9, h: 34 }))
+const priceTrack = computed(() => cattlePriceTrackCrop(g().edition))
 
 const bonusCrops = {
 	"ROCKFALL-RISK-2": { x: 468, y: 200, w: 50, h: 20 },
@@ -725,7 +723,7 @@ const preview = computed(() => {
 	const selected = inspection.value
 	if (!selected) return null
 	const { kind, key } = selected
-	const item = kind === "price" ? PRICE_CELLS[key]
+	const item = kind === "price" ? priceTrack.value
 		: kind === "city" ? cityGroups.value.find((city) => city.city === key)
 		: kind === "station" ? stations.value.find((station) => station.i === key)
 		: kind === "foresight" ? foresightTiles.value.find((tile) => tile.key === key)
@@ -734,8 +732,8 @@ const preview = computed(() => {
 	if (!item) return null
 	let data
 	if (kind === "price") {
-		const crop = { x: item.x - 3, y: item.y - 3, w: item.w + 9, h: item.h + 3 }
-		data = { href: board.value, sourceWidth: 800, sourceHeight: 800, rect: crop, mapRect: crop, scale: 3.5, label: t("row.cattleMarket.priceTrack"), images: [], circles: [] }
+		const centered = { ...item, x: (800 - item.w) / 2 }
+		data = { href: board.value, sourceWidth: 800, sourceHeight: 800, rect: item, mapRect: centered, scale: 792 / item.w, label: t("row.cattleMarket.priceTrack"), images: [], circles: [] }
 	} else if (kind === "vacant") {
 		const crop = buildingSpotArtworkCrop(item.rect)
 		data = { href: board.value, sourceWidth: 800, sourceHeight: 800, rect: crop, mapRect: crop, scale: 2.5, label: item.name, images: [], circles: [] }
@@ -792,7 +790,7 @@ function leavePreview() {
 }
 /** A click pins the artwork (and a second click closes it); hover shows it briefly. */
 function inspectArtwork(kind, item, immediate = false) {
-	const key = kind === "city" ? item.city : kind === "station" ? item.i : kind === "foresight" ? item.key : kind === "price" ? item.i : item.name
+	const key = kind === "city" ? item.city : kind === "station" ? item.i : kind === "foresight" ? item.key : kind === "price" ? "track" : item.name
 	clearTimeout(previewDelay)
 	holdPreview()
 	if (immediate) {
@@ -1156,21 +1154,19 @@ function leaveTarget(t) {
 
 				<!-- cattle market price track along the bottom edge -->
 				<rect
-					v-for="cell in PRICE_CELLS"
-					:key="'price' + cell.i"
-					class="priceCell previewSource"
-					:x="cell.x"
-					:y="cell.y"
-					:width="cell.w"
-					:height="cell.h"
+					class="priceTrack previewSource"
+					:x="priceTrack.x"
+					:y="priceTrack.y"
+					:width="priceTrack.w"
+					:height="priceTrack.h"
 					role="button"
 					tabindex="0"
 					:aria-label="t('row.cattleMarket.priceTrack')"
-					@mouseenter="inspectArtwork('price', cell)"
+					@mouseenter="inspectArtwork('price')"
 					@mouseleave="leavePreview"
-					@click="inspectArtwork('price', cell, true)"
-					@keydown.enter.prevent="inspectArtwork('price', cell, true)"
-					@keydown.space.prevent="inspectArtwork('price', cell, true)"
+					@click="inspectArtwork('price', null, true)"
+					@keydown.enter.prevent="inspectArtwork('price', null, true)"
+					@keydown.space.prevent="inspectArtwork('price', null, true)"
 				/>
 
 				<!-- ranchers -->
@@ -1351,8 +1347,8 @@ function leaveTarget(t) {
 </template>
 
 <style scoped>
-.location.building, .location.previewSource, .priceCell { cursor: zoom-in; }
-.priceCell { fill: transparent; }
+.location.building, .location.previewSource, .priceTrack { cursor: zoom-in; }
+.priceTrack { fill: transparent; }
 
 .buildingId.feeValue { font-size: 24px; }
 .buildingId { font-size: 13px; font-weight: bold; fill: #181611; stroke: #fff9e0; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
