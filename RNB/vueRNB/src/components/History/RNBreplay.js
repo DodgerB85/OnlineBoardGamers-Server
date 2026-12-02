@@ -37,6 +37,13 @@ export function requestReplayStop(reason = "") {
 	console.error("=== replayStopRequested:", reason, "===")
 }
 
+// A saved history can contain actions that no longer replay cleanly (eg old games
+// recorded before the double-preset fix). Log the mismatch but keep generating, so
+// one bad step does not hide the rest of the replay.
+function reportReplayMismatch(reason = "") {
+	console.error("=== replay data mismatch:", reason, "===")
+}
+
 export function resetReplayStop() {
 	replayStopRequested = false
 }
@@ -630,7 +637,7 @@ function replayStackMoveLand(stackAction, playerIndex) {
 				console.error("=== replayStackMoveLand extra data mismatch (transporter on trans) ===")
 				console.error("stackAction:", JSON.stringify(stackAction))
 				console.error("expected transporter:", contentData[1], "actual:", transportersOnTrans.length > 0 ? stack.getTransIDtoUse(transportersOnTrans[0]) : "none")
-				requestReplayStop("Error in replayStackMoveLand")
+				reportReplayMismatch("Error in replayStackMoveLand")
 			}
 		} else {
 			const actualResIDs = model
@@ -654,7 +661,7 @@ function replayStackMoveLand(stackAction, playerIndex) {
 				console.error("=== replayStackMoveLand extra data mismatch (geese following) ===")
 				console.error("stackAction:", JSON.stringify(stackAction))
 				console.error("expected geese count:", expectedGeeseCount, "actual:", actualGeeseCount)
-				requestReplayStop("Error in replayStackMoveLand")
+				reportReplayMismatch("Error in replayStackMoveLand")
 			}
 		}
 	}
@@ -778,7 +785,7 @@ function replayStackMoveWater(stackAction, playerIndex) {
 				console.error("=== replayStackMoveWater extra data mismatch (transporter on trans) ===")
 				console.error("stackAction:", JSON.stringify(stackAction))
 				console.error("expected transporter:", contentData[1], "actual:", transportersOnTrans.length > 0 ? stack.getTransIDtoUse(transportersOnTrans[0]) : "none")
-				requestReplayStop("replayStackMoveWater")
+				reportReplayMismatch("replayStackMoveWater")
 			}
 		} else {
 			const actualResIDs = model
@@ -791,7 +798,7 @@ function replayStackMoveWater(stackAction, playerIndex) {
 				console.error("=== replayStackMoveWater extra data mismatch (resources on trans) ===")
 				console.error("stackAction:", JSON.stringify(stackAction))
 				console.error("expected:", JSON.stringify(expectedResIDs), "actual:", JSON.stringify(actualResIDs))
-				requestReplayStop("replayStackMoveWater")
+				reportReplayMismatch("replayStackMoveWater")
 			}
 		}
 		if (stackAction.length >= 6) {
@@ -802,7 +809,7 @@ function replayStackMoveWater(stackAction, playerIndex) {
 				console.error("=== replayStackMoveWater extra data mismatch (geese following) ===")
 				console.error("stackAction:", JSON.stringify(stackAction))
 				console.error("expected geese count:", expectedGeeseCount, "actual:", actualGeeseCount)
-				requestReplayStop("replayStackMoveWater")
+				reportReplayMismatch("replayStackMoveWater")
 			}
 		}
 	}
@@ -992,19 +999,20 @@ function replayStackManualProduction(stackAction, playerIndex) {
 	else if (stackAction.length > 4 && buildingType === rf.BLDG_ATELIER) inputResIdx = stackAction[stackAction.length - 1]
 	else if (stackAction.length > 4) inputResIdx = stackAction[4]
 	const inputRes = bldgStats.inputRes[inputResIdx]
+	let inputAvailable = true
 	if (CHECK_EXTRA_DATA) {
 		const simulateRes = model.removeResourcesFromGameUsingTransporter(transporterID, inputRes, true)
 		if (simulateRes !== 0) {
-			rf.doAdminAlrt("=== replayStackManualProduction extra data mismatch (unable to find resources) ===")
 			rf.doAdminConsolLg("=== replayStackManualProduction extra data mismatch (unable to find resources) ===")
 			rf.doAdminConsolLg("stackAction:", JSON.stringify(stackAction))
 			rf.doAdminConsolLg("transporterID:", transporterID, "inputRes:", inputRes)
-			requestReplayStop("Error in replayStackManualProduction")
-			return
+			reportReplayMismatch("Error in replayStackManualProduction")
+			inputAvailable = false
 		}
 	}
-	// remove input res
-	model.removeResourcesFromGameUsingTransporter(transporterID, inputRes, false)
+	// Old games can be missing the input the live client used. Keep the recorded
+	// output so the rest of the replay stays usable instead of aborting.
+	if (inputAvailable) model.removeResourcesFromGameUsingTransporter(transporterID, inputRes, false)
 	// Art & The Atelier: the caravan recipe consumes the selected donkey
 	if (buildingType === rf.BLDG_ATELIER && atelier.getRecipeOutput(inputResIdx) > rf.RES_UPPER_LIMIT) removedTransporterID = transporterID
 	// if it's a wagon factory, remove a donkey
