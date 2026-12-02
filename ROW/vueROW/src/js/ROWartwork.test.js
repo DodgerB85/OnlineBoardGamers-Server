@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { buildingSpotArtworkCrop, cityArtworkCrop, stationArtworkCrop } from "./ROWartwork"
+import { buildingSpotArtworkCrop, cattlePriceTrackCrop, cityArtworkCrop, stationArtworkCrop } from "./ROWartwork"
 import { CITY_POSITIONS, STATION_POSITIONS, STATION_MASTERS } from "./ROWmap"
 
 describe("original artwork crops", () => {
+	it("includes the entire cattle price track, with the extra cells in second edition", () => {
+		expect(cattlePriceTrackCrop("FIRST")).toEqual({ x: 327, y: 765, w: 429, h: 35 })
+		expect(cattlePriceTrackCrop("SECOND")).toEqual({ x: 214, y: 765, w: 542, h: 35 })
+	})
+
 	it("shows a building site together with the bonus band beside it", () => {
 		const site = { x: 458.94, y: 136.47, w: 66.49, h: 68.08 }
 		const crop = buildingSpotArtworkCrop(site)

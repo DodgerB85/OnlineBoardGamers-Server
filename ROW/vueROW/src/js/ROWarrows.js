@@ -18,7 +18,7 @@ const ARROWS = [
 	{ from: "E-2", to: "F", x: 448.4, y: 239.7, angle: -149 },
 	{ from: "E-1", to: "E-2", x: 544.5, y: 247.5, angle: -176 },
 	{ from: "E", to: "E-1", x: 628.7, y: 314.0, angle: -145 },
-	{ from: "INDIAN-TRADE-RISK-2", to: "E", x: 629.7, y: 421.3, angle: -68 },
+	{ from: "INDIAN-TRADE-RISK-2", to: "E", x: 675.9, y: 421.3, angle: -70 },
 	{ from: "C-1-2", to: "E", x: 613.4, y: 342.2, angle: 9 },
 	{ from: "C-1-1", to: "C-1-2", x: 519.7, y: 342.9, angle: -12 },
 	{ from: "D", to: "E", x: 611.2, y: 397.6, angle: -25, edition: "FIRST" },

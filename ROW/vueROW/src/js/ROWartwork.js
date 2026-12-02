@@ -5,6 +5,12 @@ function boundedCrop(x, y, right, bottom, imageHeight) {
 	return { x, y, w: Math.min(800, right) - x, h: Math.min(imageHeight, bottom) - y }
 }
 
+/** The second edition prints three extra prices to the left of the original track. */
+export function cattlePriceTrackCrop(edition) {
+	const x = edition === "SECOND" ? 214 : 327
+	return { x, y: 765, w: 756 - x, h: 35 }
+}
+
 /** A trail building site plus the bonus band printed beside it. */
 export function buildingSpotArtworkCrop(rect, imageHeight = 800) {
 	return boundedCrop(rect.x - 6, rect.y - 6, rect.x + rect.w + 26, rect.y + rect.h + 26, imageHeight)
