@@ -466,6 +466,7 @@ export default {
 		famineLevel: "Niveau de famine : {level}",
 		pollution: "- Pollution :",
 		gravesCount: "- Tombes :",
+		cathedralGraveWarning: "Attention : avec des tombes sur votre cathédrale, vous perdez votre pouvoir de saint et ne pouvez pas non plus gagner la partie",
 		countrysideCosts: "Coûts à la campagne : Bûcheron : W, Mine : W, Pêcherie : W, Ferme : Semence, Ville : W+S+F+2DL, Auberge : F",
 	},
 

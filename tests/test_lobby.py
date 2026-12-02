@@ -260,3 +260,29 @@ class TournamentSignupLeaveTests(TestCase):
                 )
                 self.assertEqual(response.status_code, 302)
                 self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_is_rejected_after_tournament_started(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                tournament.tournamentStatus = "IP"
+                tournament.save(update_fields=["tournamentStatus"])
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_is_rejected_when_tournament_is_full(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                tournament.maxTournamentPlayers = tournament.startingPlayers.count()
+                tournament.save(update_fields=["maxTournamentPlayers"])
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
