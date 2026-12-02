@@ -214,3 +214,49 @@ class TournamentSchedulerQueryTests(TestCase):
         result = find_pending_tournament_to_open("TGZ", "June 26 TGZ Tournament")
 
         self.assertIsNone(result)
+
+
+class TournamentSignupLeaveTests(TestCase):
+    tournament_views = (
+        ("Mini", "MiniTournament", "Mini_Tournament_id"),
+        ("Main", "MainTournament", "Main_Tournament_id"),
+    )
+
+    def setUp(self):
+        self.player = User.objects.create_user(username="tournament-leaver", password="pw")
+        self.client.force_login(self.player)
+
+    def _make_tournament(self, category):
+        tournament = Tournament.objects.create(
+            tournamentCategory=category,
+            tournamentStatus="OP",
+            gameCode="URR",
+            tournamentName="Leave Test",
+            maxTournamentPlayers=8,
+            maxGamePlayers=4,
+            tournamentType="RR",
+        )
+        tournament.startingPlayers.add(self.player)
+        return tournament
+
+    def test_signed_up_player_can_leave_with_confirmation(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_without_confirmation_is_rejected(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
