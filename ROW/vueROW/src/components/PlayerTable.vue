@@ -442,7 +442,7 @@ function selectCard(card) {
 		</section>
 		<section v-if="showStack === 'buildings'" class="tray" :aria-label="t('row.buildingsDialog')" @keydown.esc.stop="showStack = null">
 			<header><span>{{ t('row.buildingsDialog') }} · {{ buildings.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
-			<div class="trayBuildings"><img v-for="b in buildings" :key="b.name" class="buildingTile" :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
+			<div class="trayBuildings" :class="{ secondEdition: SECOND }"><img v-for="b in buildings" :key="b.name" class="buildingTile" :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
 		</section>
 		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
@@ -489,7 +489,10 @@ function selectCard(card) {
 			</g>
 
 			<!-- temporary certificates -->
-			<rect v-for="m in certMarkers" v-show="tempCertificates === m.n" :key="'cert' + m.n" class="marker" x="744" :y="m.y" width="30" height="30" />
+			<g v-for="m in certMarkers" v-show="tempCertificates === m.n" :key="'cert' + m.n" class="certificateMarker" aria-hidden="true">
+				<rect x="744" :y="m.y" width="30" height="30" rx="4" />
+				<text x="759" :y="m.y + 15" text-anchor="middle" dominant-baseline="central">{{ m.n }}</text>
+			</g>
 
 			<!-- Auxiliary rows: left circle = single action, right circle = double. -->
 			<g v-for="row in auxRows" :key="row.id">
@@ -616,8 +619,9 @@ function selectCard(card) {
 .trayClose:hover { background: #0001; }
 .trayCards { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 10px; max-height: 280px; overflow-y: auto; }
 .buildingTile { flex: none; box-sizing: border-box; width: 88px; height: 88px; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 3px 3px 3px rgb(0, 0, 0, 0.45); background: #ffffff; object-fit: cover; cursor: zoom-in; }
-/* Buildings sit in rows of five, centred (a partial last row is centred too). */
 .trayBuildings { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 480px; max-width: 100%; margin: 0 auto; padding: 4px 8px 10px; }
+.trayBuildings.secondEdition { box-sizing: border-box; width: 594px; }
+.secondEdition .buildingTile { width: min(88px, calc((100% - 50px) / 6)); height: auto; aspect-ratio: 1; }
 
 /* The trays and the hand sit above a pinned zoom's dismiss layer, so tapping
    another card or tile switches the zoom instead of only closing it. */
@@ -660,8 +664,11 @@ function selectCard(card) {
 	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
 }
 
-.action,
-.marker {
+.certificateMarker { pointer-events: none; }
+.certificateMarker rect { fill: #ffd400; stroke: #242424; stroke-width: 3; }
+.certificateMarker text { fill: #242424; font-size: 24px; font-weight: bold; }
+
+.action {
 	stroke-opacity: 1;
 	stroke: #ffffff;
 	stroke-width: 2;
