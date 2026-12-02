@@ -111,7 +111,32 @@
                   </form>
                 {% endif %}
               {% else %}
-                <span class="pill pill-positive">{% translate "You are signed up" %}</span>
+                <p style="font-size: 14px;">
+                  <span class="pill pill-positive">{% translate "You are signed up" %}</span>
+                </p>
+                <p style="font-size: 13px;
+                          color: var(--color-muted);
+                          margin-bottom: 16px">
+                  {% blocktranslate trimmed %}
+                    If possible, please do not leave the tournament: it can mess up the numbers and delay the tournament start.
+                  {% endblocktranslate %}
+                </p>
+                <form action="{% url 'MiniTournament' Mini_Tournament_id=MT_ID %}"
+                      method="post">
+                  {% csrf_token %}
+                  <label class="check-label" style="margin-bottom: 12px;">
+                    <input type="checkbox"
+                           id="confirm_leave"
+                           name="confirm_leave"
+                           required>
+                    <span>{% translate "I confirm that I wish to leave this tournament" %}</span>
+                  </label>
+                  <br>
+                  <input class="button button-danger"
+                         type="submit"
+                         name="leaveTournament"
+                         value="{% translate "Leave Tournament" %}" />
+                </form>
               {% endif %}
             </div>
             <div class="card" style="margin-bottom: 16px;">

@@ -5256,6 +5256,17 @@ def MiniTournament(request, Mini_Tournament_id):
         if Mini_Tournament.tournamentStatus not in ("OP", "PR"):
             messages.error(request, gettext("This tournament is no longer open for signup."))
             return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+        if "leaveTournament" in request.POST:
+            if "confirm_leave" not in request.POST:
+                messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
+                return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+            with transaction.atomic():
+                Mini_Tournament = Tournament.objects.select_for_update().get(id=Mini_Tournament_id, tournamentCategory="Mini")
+                Mini_Tournament.startingPlayers.remove(request.user)
+                Mini_Tournament.save()
+            messages.success(request, gettext("You have left the tournament"))
+            return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+
         # First check if it is a person declining an invite
         if "declineInvite" in request.POST and request.POST["declineInvite"] == "true":
             Mini_Tournament = Tournament.objects.get(id=Mini_Tournament_id, tournamentCategory="Mini")
@@ -6247,6 +6258,17 @@ def MainTournament(request, Main_Tournament_id):
 
         if currentTournament.tournamentStatus not in [OPEN, PRIVATE]:
             messages.error(request, gettext("This tournament is not open for signup yet"))
+            return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+
+        if "leaveTournament" in request.POST:
+            if "confirm_leave" not in request.POST:
+                messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
+                return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+            with transaction.atomic():
+                currentTournament = Tournament.objects.select_for_update().get(id=Main_Tournament_id, tournamentCategory="Main")
+                currentTournament.startingPlayers.remove(request.user)
+                currentTournament.save()
+            messages.success(request, gettext("You have left the tournament"))
             return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
 
         if "understand_movement" not in request.POST:

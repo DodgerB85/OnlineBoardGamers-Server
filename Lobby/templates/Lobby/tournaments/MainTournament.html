@@ -149,6 +149,35 @@
                       });
                     })();
                   </script>
+                {% else %}
+                  <p style="font-size:14px;">
+                    <span class="pill pill-positive">{% translate "You are signed up" %}</span>
+                  </p>
+                  <p style="font-size:14px;color:var(--color-muted);margin-bottom:12px;">
+                    {% blocktranslate trimmed %}
+                      If possible, please do not leave the tournament: it can mess up the numbers and delay the tournament start.
+                    {% endblocktranslate %}
+                  </p>
+                  <form action="{% url 'MainTournament' Main_Tournament_id=MainT_ID %}"
+                        method="post"
+                        style="margin-top:14px">
+                    {% csrf_token %}
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+                      <input type="checkbox"
+                             id="confirm_leave"
+                             name="confirm_leave"
+                             required
+                             style="margin:0">
+                      <label for="confirm_leave"
+                             style="font-size:14px;
+                                    color:var(--color-ink)">
+                        {% translate "I confirm that I wish to leave this tournament" %}
+                      </label>
+                    </div>
+                    <button class="button button-danger" type="submit" name="leaveTournament" value="true">
+                      {% translate "Leave Tournament" %}
+                    </button>
+                  </form>
                 {% endif %}
                 {% if tournament.tournamentStatus == "OP" and user.username == "admin" %}
                   <form action="{% url 'MainTournament' Main_Tournament_id=MainT_ID %}"
