@@ -47,34 +47,8 @@
             <!-- Open / Pre-release: sign-up panel -->
             <div class="card" style="margin-bottom: 16px;">
               <div class="card-header">
-                <h3 class="card-title">Players ({{ startingPlayers|length }}/{{ tournament.maxTournamentPlayers }})</h3>
+                <h3 class="card-title">{% translate "Join Tournament" %}</h3>
               </div>
-              <table class="table" style="margin-bottom: 16px;">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>{% translate "Player" %}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for player in startingPlayers %}
-                    <tr class="clickablePlayerRow"
-                        id="playerRow{{ player.username }}"
-                        onclick="window.location.href='/profile/{{ player.username }}';">
-                      <td>{{ forloop.counter }}</td>
-                      <td>
-                        <a href="{% url 'playerInfo' usernameToProfile=player.username %}">{{ player.username }}</a>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                  {% for i in openSlots %}
-                    <tr>
-                      <td>{{ i }}</td>
-                      <td style="color: var(--color-muted);">{% translate "Open" %}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
               {% if invitedPlayerString != "" %}
                 <p style="font-size: 14px; margin-bottom: 12px;">
                   <strong>{% translate "Invited Players" %}:</strong> {{ invitedPlayerString }}
@@ -139,6 +113,37 @@
               {% else %}
                 <span class="pill pill-positive">{% translate "You are signed up" %}</span>
               {% endif %}
+            </div>
+            <div class="card" style="margin-bottom: 16px;">
+              <div class="card-header">
+                <h3 class="card-title">Players ({{ startingPlayers|length }}/{{ tournament.maxTournamentPlayers }})</h3>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{% translate "Player" %}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for player in startingPlayers %}
+                    <tr class="clickablePlayerRow"
+                        id="playerRow{{ player.username }}"
+                        onclick="window.location.href='/profile/{{ player.username }}';">
+                      <td>{{ forloop.counter }}</td>
+                      <td>
+                        <a href="{% url 'playerInfo' usernameToProfile=player.username %}">{{ player.username }}</a>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  {% for i in openSlots %}
+                    <tr>
+                      <td>{{ i }}</td>
+                      <td style="color: var(--color-muted);">{% translate "Open" %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
           {% elif tournament.tournamentStatus == "IP" or tournament.tournamentStatus == "FN" %}
             {% if tournament.tournamentStatus == "FN" %}
