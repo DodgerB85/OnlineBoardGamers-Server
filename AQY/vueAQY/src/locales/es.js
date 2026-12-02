@@ -449,6 +449,7 @@ export default {
 		famineLevel: "Nivel de hambruna: {level}",
 		pollution: "- Contaminación:",
 		gravesCount: "- Tumbas:",
+		cathedralGraveWarning: "Atención: con tumbas en su catedral pierde su poder de santo y tampoco puede ganar la partida",
 		countrysideCosts: "Costes del campo: Leñador: W, Mina: W, Pesquería: W, Granja: Semilla, Ciudad: W+S+F+2DL, Posada: F",
 	},
 

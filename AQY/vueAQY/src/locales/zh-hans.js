@@ -466,6 +466,7 @@ export default {
 		famineLevel: "饥荒等级：{level}",
 		pollution: "- 污染：",
 		gravesCount: "- 坟墓：",
+		cathedralGraveWarning: "注意：如果大教堂上有坟墓，你将失去圣徒能力，也无法赢得游戏",
 		countrysideCosts: "乡村费用：伐木工：W，矿场：W，渔场：W，农场：种子，城市：W+S+F+2DL，旅店：F",
 	},
 

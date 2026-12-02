@@ -1086,6 +1086,16 @@ export function buildingNotAddedAndCannotAfford(playerIndex, bldgNum) {
 	return true
 }
 
+export function hasGraveOnCathedral(playerIndex) {
+	const player = useModelStore().players[playerIndex]
+
+	for (let i = 0; i < player.cities.length; i++) {
+		const cathedral = player.cities[i].buildings.find((building) => building.bldgNum === rf.BLDG_CATHEDRAL)
+		if (cathedral) return !isBuildingGraveFree(playerIndex, i, cathedral)
+	}
+	return false
+}
+
 // Works for all buildings
 export function isBuildingGraveFree(playerIndex, cityIndex, bldgInfo) {
 	const store = useModelStore()

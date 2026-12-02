@@ -466,6 +466,7 @@ export default {
 		famineLevel: "Livello di carestia: {level}",
 		pollution: "- Inquinamento:",
 		gravesCount: "- Tombe:",
+		cathedralGraveWarning: "Attenzione: con tombe sulla sua Cattedrale perde il Potere del Santo e non può nemmeno vincere la partita",
 		countrysideCosts: "Costi campagna: Taglialegna: W, Miniera: W, Pescheria: W, Fattoria: Seme, Città: W+S+F+2DL, Locanda: F",
 	},
 

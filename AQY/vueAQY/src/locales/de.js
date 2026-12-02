@@ -466,6 +466,7 @@ export default {
 		famineLevel: "Hungersnotstufe: {level}",
 		pollution: "- Verschmutzung:",
 		gravesCount: "- Gräber:",
+		cathedralGraveWarning: "Achtung: Mit Gräbern auf Ihrer Kathedrale verlieren Sie Ihre Heiligenkraft und können das Spiel auch nicht gewinnen",
 		countrysideCosts: "Landschaftskosten: Holzfäller: W, Mine: W, Fischerei: W, Bauernhof: Saatgut, Stadt: W+S+F+2DL, Gasthaus: F",
 	},
 
