@@ -29,6 +29,7 @@ export default {
 		famineLevel: "Famine Level: {level}",
 		pollution: "- Pollution:",
 		gravesCount: "- Graves:",
+		cathedralGraveWarning: "Caution: With graves on your cathedral you lose your Saint Power and also cannot win the game",
 		countrysideCosts: "Countryside Costs: Woodcutter: W, Mine: W, Fishery: W, Farm: Seed, City: W+S+F+2DL, Inn: F",
 	},
 

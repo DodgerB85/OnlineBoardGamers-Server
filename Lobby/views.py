@@ -5253,18 +5253,26 @@ def MiniTournament(request, Mini_Tournament_id):
             Mini_Tournament = Tournament.objects.get(id=Mini_Tournament_id, tournamentCategory="Mini")
         except Tournament.DoesNotExist:
             raise Http404(gettext("Tournament does not exist")) from None
-        if Mini_Tournament.tournamentStatus not in ("OP", "PR"):
-            messages.error(request, gettext("This tournament is no longer open for signup."))
-            return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
         if "leaveTournament" in request.POST:
             if "confirm_leave" not in request.POST:
                 messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
                 return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+            leftTournament = False
             with transaction.atomic():
                 Mini_Tournament = Tournament.objects.select_for_update().get(id=Mini_Tournament_id, tournamentCategory="Mini")
-                Mini_Tournament.startingPlayers.remove(request.user)
-                Mini_Tournament.save()
-            messages.success(request, gettext("You have left the tournament"))
+                # Re-check status and count inside the lock: the page may be stale or the tournament may be starting
+                if Mini_Tournament.tournamentStatus in ("OP", "PR") and Mini_Tournament.startingPlayers.count() < Mini_Tournament.maxTournamentPlayers:
+                    Mini_Tournament.startingPlayers.remove(request.user)
+                    Mini_Tournament.save()
+                    leftTournament = True
+            if leftTournament:
+                messages.success(request, gettext("You have left the tournament"))
+            else:
+                messages.error(request, gettext("This tournament is no longer open for signup."))
+            return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+
+        if Mini_Tournament.tournamentStatus not in ("OP", "PR"):
+            messages.error(request, gettext("This tournament is no longer open for signup."))
             return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
 
         # First check if it is a person declining an invite
@@ -6256,19 +6264,26 @@ def MainTournament(request, Main_Tournament_id):
                 messages.success(request, gettext("Tournament started"))
             return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
 
-        if currentTournament.tournamentStatus not in [OPEN, PRIVATE]:
-            messages.error(request, gettext("This tournament is not open for signup yet"))
-            return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
-
         if "leaveTournament" in request.POST:
             if "confirm_leave" not in request.POST:
                 messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
                 return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+            leftTournament = False
             with transaction.atomic():
                 currentTournament = Tournament.objects.select_for_update().get(id=Main_Tournament_id, tournamentCategory="Main")
-                currentTournament.startingPlayers.remove(request.user)
-                currentTournament.save()
-            messages.success(request, gettext("You have left the tournament"))
+                # Re-check status and count inside the lock: the page may be stale or the tournament may be starting
+                if currentTournament.tournamentStatus in [OPEN, PRIVATE] and currentTournament.startingPlayers.count() < currentTournament.maxTournamentPlayers:
+                    currentTournament.startingPlayers.remove(request.user)
+                    currentTournament.save()
+                    leftTournament = True
+            if leftTournament:
+                messages.success(request, gettext("You have left the tournament"))
+            else:
+                messages.error(request, gettext("This tournament is no longer open for signup."))
+            return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+
+        if currentTournament.tournamentStatus not in [OPEN, PRIVATE]:
+            messages.error(request, gettext("This tournament is not open for signup yet"))
             return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
 
         if "understand_movement" not in request.POST:
