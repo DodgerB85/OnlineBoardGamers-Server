@@ -9,8 +9,9 @@ import msgpack
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, Http404
 from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from lzstring import LZString
 
 import Lobby.sharedFunctions.constants as rf
@@ -201,7 +202,10 @@ def synthetic_fcm_stats():
     return {"gameCode": "FCM", "name": "Food Chain Magnate", "finished": len(samples), "unreadable": 0, "missingTiming": 0, "isSynthetic": True, "cohorts": build_stats_cohorts(samples)}
 
 
+@login_required
 def extra_stats(request):
+    if request.user.username != "admin":
+        raise Http404()
     if is_rate_limited(f"extraStats:{client_ip(request)}", 10, 60):
         return HttpResponse(status=429)
     stats = cache.get("extra_game_stats_v1")
