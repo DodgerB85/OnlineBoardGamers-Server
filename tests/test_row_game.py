@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from Lobby.models import Game, GamePlayer, User
+from ROW import ROWconstants as rfROW
 
 
 def messages(response):
@@ -33,6 +34,8 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "createGamePage")
         self.assertContains(response, "autocomplete(input)")
+        self.assertContains(response, 'value="FIRST_RTTN"')
+        self.assertNotContains(response, 'id="railsToTheNorth"')
 
     def _create_training_game(self):
         response = self.client.post(
@@ -50,6 +53,34 @@ class ROWGameFlowTests(TestCase):
         game = Game.objects.get(gameCode="ROW")
         self.assertEqual(game.gameStatus, "ACTIVE")
         return game
+
+    def test_edition_dropdown_maps_to_starting_options(self):
+        cases = [
+            ("FIRST", {}, []),
+            ("FIRST_RTTN", {}, [rfROW.SO_RTTN]),
+            ("SECOND", {"simmental": "1", "railsToTheNorth": "1"}, [rfROW.SO_SECOND_EDITION, rfROW.SO_SIMMENTAL]),
+        ]
+        for edition, extra, expected in cases:
+            response = self.client.post(
+                reverse("ROW:createROWgame"),
+                {
+                    "playerNumber": "2",
+                    "gameName": edition,
+                    "gameDescription": "",
+                    "pace": "40",
+                    "kickoutDuration": "100",
+                    "trainingGame": "1",
+                    "edition": edition,
+                    **extra,
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+            options = json.loads(Game.objects.get(gameName=edition).startingOptions)
+            # Second edition must ignore the old Rails to the North field.
+            self.assertEqual(
+                [code for code in (rfROW.SO_SECOND_EDITION, rfROW.SO_RTTN, rfROW.SO_SIMMENTAL) if code in options],
+                expected,
+            )
 
     def test_show_page_renders_for_involved_player(self):
         game = self._create_training_game()
