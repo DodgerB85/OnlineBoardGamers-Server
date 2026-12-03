@@ -12,7 +12,7 @@
  */
 import { ActionType } from "./ROWreference"
 import { CattleType, isCattleCard, isObjectiveCard } from "./ROWcore"
-import { JOB_MARKET_COST, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
+import { JOB_MARKET_COST, CATTLE_COSTS, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
 
 /** Trail location rectangles, keyed by engine location name. */
 export const TRAIL_SPOTS = {
@@ -324,6 +324,27 @@ export function moveDestination(m) {
 	return m.steps[m.steps.length - 1]
 }
 
+/** Dollars a move really costs, counting hand fees paid to other players as well as the bank. */
+export function moveTotalCost(move) {
+	return move.cost + Object.values(move.playerFees ?? {}).reduce((sum, fee) => sum + fee, 0)
+}
+
+/** Cheapest route to each destination, preferring fewer steps when the total cost ties. */
+export function cheapestMovePerDestination(moves) {
+	const out = new Map()
+	const totals = new Map()
+	for (const move of moves) {
+		const to = moveDestination(move)
+		const total = moveTotalCost(move)
+		const best = out.get(to)
+		if (!best || total < totals.get(to) || (total === totals.get(to) && move.steps.length < best.steps.length)) {
+			out.set(to, move)
+			totals.set(to, total)
+		}
+	}
+	return out
+}
+
 /** The objective-card move explicitly may not reach Kansas City (RULES 12.3). */
 export function trailMoveAllowed(type, destination) {
 	return !(type === ActionType.MOVE_3_FORWARD_WITHOUT_FEES && destination === "KANSAS_CITY")
@@ -340,6 +361,20 @@ export function auxiliaryCardsToRemove(action) {
 	if (action === ActionType.MOVE_ENGINE_1_BACKWARDS_TO_REMOVE_1_CARD) return 1
 	if (action === ActionType.MOVE_ENGINE_2_BACKWARDS_TO_REMOVE_2_CARDS) return 2
 	return 0
+}
+
+/**
+ * Price tag for a cattle-market card: cheapest single buy within the remaining
+ * cowboys. No cowboy-compatible single option is shown as a red dash, so the
+ * player can tell "too many cowboys" apart from "not enough dollars".
+ */
+export function cattlePrice(card, cowboysRemaining, balance) {
+	const singles = (CATTLE_COSTS[card.value] ?? []).filter((c) => !c.pair)
+	if (!singles.length) return null
+	const withinCowboys = singles.filter((c) => c.cowboys <= cowboysRemaining)
+	if (!withinCowboys.length) return { text: "—", affordable: false }
+	const cheapest = Math.min(...withinCowboys.map((c) => c.dollars))
+	return { text: `$${cheapest}`, affordable: balance >= cheapest }
 }
 
 /** True when ending the move here leaves only one single auxiliary action in phase B. */

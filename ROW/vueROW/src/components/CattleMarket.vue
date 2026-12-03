@@ -11,7 +11,6 @@ import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
 import { CattleType } from "../js/ROWcore"
-import { CATTLE_COSTS } from "../js/ROWdata"
 import { useModelStore } from "../stores/ROWstore.js"
 import CardView from "./CardView.vue"
 
@@ -104,18 +103,10 @@ function drawTwo() {
 function canBuySingle(breedingValue) {
 	return possibleBuys.value.some((o) => o.breedingValue === breedingValue && !o.pair)
 }
-/** Price tag on a market card: the cheapest single buy the remaining cowboys can pay for; a dash when none can. */
-function priceOf(card) {
-	const singles = (CATTLE_COSTS[card.value] ?? []).filter((c) => !c.pair)
-	if (!singles.length) return null
-	const cows = g().currentPlayerState().cowboysRemaining()
-	const withinCowboys = singles.filter((c) => c.cowboys <= cows)
-	return withinCowboys.length ? `$${Math.min(...withinCowboys.map((c) => c.dollars))}` : "—"
-}
-/** Whether any single buy of this card can be paid for right now. */
-function canAfford(card) {
+/** Price tag on a market card: cheapest single buy the remaining cowboys can pay for; a dash when none can. */
+function priceInfo(card) {
 	const ps = g().currentPlayerState()
-	return (CATTLE_COSTS[card.value] ?? []).some((c) => !c.pair && c.cowboys <= ps.cowboysRemaining() && c.dollars <= ps.balance)
+	return map.cattlePrice(card, ps.cowboysRemaining(), ps.balance)
 }
 function canBuyPair(breedingValue) {
 	return possibleBuys.value.some((o) => o.breedingValue === breedingValue && o.pair)
@@ -188,7 +179,7 @@ function confirm() {
 				:card="card"
 				@click="selectCard(card)"
 			>
-				<em v-if="priceOf(card) !== null" class="price" :class="{ cant: !canAfford(card) }">{{ priceOf(card) }}</em>
+				<em v-if="buying && priceInfo(card)" class="price" :class="{ cant: !priceInfo(card).affordable, affordable: priceInfo(card).affordable }">{{ priceInfo(card).text }}</em>
 			</CardView>
 			<div
 				class="drawStack"
@@ -285,5 +276,6 @@ function confirm() {
 	text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
 	pointer-events: none;
 }
+.price.affordable { color: #90ee90; }
 .price.cant { color: #ff5252; }
 </style>

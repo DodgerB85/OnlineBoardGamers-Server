@@ -1,4 +1,5 @@
 <script setup>
+import { isObjectiveCard } from "../js/ROWcore"
 import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
 /**
  * Player table, ported from the boardgamefiesta GWT player-board.component
@@ -428,7 +429,7 @@ function selectCard(card) {
 			<button type="button" class="objectiveStack houseStack" :class="{ selected: showStack === 'buildings' }" :aria-label="t('row.buildingsDialog') + ': ' + buildings.length" :title="t('row.buildingsDialog') + ' (' + buildings.length + ')'" :aria-expanded="showStack === 'buildings'" @click="toggleStack('buildings')">
 				<img :src="view.getImage('icon-house')" alt="" /><b>{{ buildings.length }}</b>
 			</button>
-			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect" :src="m.img" :title="view.humanizeAction(m.name)" alt="" />
+			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect zoomable" :src="m.img" :title="view.humanizeAction(m.name)" alt="" @mouseenter="enterZoom($event, m)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, m)" />
 			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :title="t('row.popover.exchangeTokens')" @click="clickExchange">
 				<img :src="view.exchangeTokenImage()" alt="" /><b>{{ collections.exchangeTokens }}</b>
 			</span>
@@ -451,7 +452,8 @@ function selectCard(card) {
 					v-for="(card, i) in hand"
 					:key="i"
 					class="handCard"
-					:zoom="!canSelectCard(card)"
+					:zoom="!canSelectCard(card) || isObjectiveCard(card)"
+					:pin="!canSelectCard(card)"
 					:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
 					:card="card"
 					:tabindex="canSelectCard(card) ? 0 : undefined"
@@ -579,6 +581,7 @@ function selectCard(card) {
 .header .selectable:hover { outline-color: #90ee90; }
 .collections { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; min-height: 64px; }
 .collections .collect { width: 26px; height: 30px; border: 1px solid #fff; border-radius: 4px; background: #fff; }
+.collections .collect.zoomable { cursor: zoom-in; }
 .collections .collect.exchange { position: relative; box-sizing: border-box; cursor: default; }
 .collections .collect.exchange.selectable { cursor: pointer; border-color: #ffd400; box-shadow: 0 0 0 2px #ffd400; }
 .collections .collect.exchange.selectable:hover { border-color: #90ee90; box-shadow: 0 0 0 2px #90ee90; }

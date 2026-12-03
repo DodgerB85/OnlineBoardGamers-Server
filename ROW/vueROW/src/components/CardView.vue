@@ -15,6 +15,8 @@ const props = defineProps({
 	small: { type: Boolean, default: false },
 	/** Hover grows the card to twice its size, out of the way of clipping containers. */
 	zoom: { type: Boolean, default: false },
+	/** A clickable card still needs its click, so it can opt out of the pin-on-tap. */
+	pin: { type: Boolean, default: true },
 })
 
 const img = computed(() => {
@@ -37,7 +39,7 @@ function hoverZoom(event) {
 	if (props.zoom) enterZoom(event)
 }
 function tapZoom(event) {
-	if (props.zoom) pinZoom(event)
+	if (props.zoom && props.pin) pinZoom(event)
 }
 </script>
 
