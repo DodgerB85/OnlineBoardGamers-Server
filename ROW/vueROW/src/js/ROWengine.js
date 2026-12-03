@@ -2634,8 +2634,12 @@ export class Game {
             return [PossibleAction.optional(PossibleAction.choiceActions([ActionType.TRADE_WITH_TRIBES, ActionType.REMOVE_HAZARD_FOR_FREE]))];
         if (master === "TWELVE_DOLLARS")
             return [PossibleAction.optionalAction(ActionType.GAIN_12_DOLLARS)];
-        if (master === "GAIN_2_CERTS_POINTS_PER_BUILDING")
-            return [PossibleAction.optionalAction(ActionType.GAIN_2_CERTIFICATES)];
+        if (master === "GAIN_2_CERTS_POINTS_PER_BUILDING") {
+            // The green station master's upper half is a certificate gain. Award it on
+            // acquisition instead of making the player hunt for the certificate counter.
+            this.currentPlayerState().gainTempCertificates(2);
+            return [];
+        }
         if (master === "GAIN_EXCHANGE_TOKEN_POINTS_PER_AREA")
             return [PossibleAction.optionalAction(ActionType.GAIN_EXCHANGE_TOKEN)];
         if (master === "PLACE_BRANCHLET_POINTS_PER_2_EXCHANGE_TOKENS")
