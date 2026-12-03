@@ -58,7 +58,7 @@ def create_row_game(
     #
     # Regular game creation
     #
-    ###############################################
+    #############################################
     game_name = ""
     game_description = ""
     creator = None
@@ -135,13 +135,15 @@ def create_row_game(
         elif "experiencedGame" in request.POST:
             starting_options.append(rf.SO_EXPERIENCED_GAME)
 
-        # ROW-specific options.
-        if request.POST.get("edition", "FIRST") == "SECOND":
+        # ROW-specific options. Rails to the North is a first-edition expansion,
+        # so the edition dropdown is the only way to pick it.
+        edition = request.POST.get("edition", "FIRST")
+        if edition == "SECOND":
             starting_options.append(rfROW.SO_SECOND_EDITION)
             # Java's GWT2Provider is the only one that reads the simmental flag.
             if request.POST.get("simmental"):
                 starting_options.append(rfROW.SO_SIMMENTAL)
-        if request.POST.get("railsToTheNorth"):
+        elif edition == "FIRST_RTTN":
             starting_options.append(rfROW.SO_RTTN)
         if request.POST.get("mode") == "STRATEGIC":
             starting_options.append(rfROW.SO_MODE_STRATEGIC)
