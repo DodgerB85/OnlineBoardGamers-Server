@@ -79,7 +79,7 @@
                     <div class="card-header"><h2 class="card-title">{% translate "Common Options" %}</h2></div>
                     <div class="form-row">
                         <label class="form-label" for="kickoutDuration">{% translate "Kickout available after:" %}</label>
-                        <select name="kickoutDuration" id="kickoutDuration" style="flex:0 0 auto;width:auto">
+                        <select name="kickoutDuration" id="kickoutDuration">
                             <option value="100">{% translate "1 day" %}</option>
                             <option value="200" selected="selected">{% translate "2 days" %}</option>
                             <option value="300">{% translate "3 days" %}</option>
@@ -122,50 +122,44 @@
 
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Game Options" %}</h2></div>
+                    <div class="form-row">
+                        <label class="form-label" for="edition">{% translate "Edition" %}</label>
+                        <select name="edition" id="edition" onchange="toggleEditionOptions();">
+                            <option value="FIRST" selected="selected">{% translate "First edition" %}</option>
+                            <option value="FIRST_RTTN">{% translate "First edition + Rails to the North" %}</option>
+                            <option value="SECOND">{% translate "Second edition" %}</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="mode">{% translate "Mode" %}</label>
+                        <select name="mode" id="mode">
+                            <option value="ORIGINAL" selected="selected">{% translate "Original" %}</option>
+                            <option value="STRATEGIC">{% translate "Strategic (less hidden, e.g. running score)" %}</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="buildings">{% translate "Buildings" %}</label>
+                        <select name="buildings" id="buildings">
+                            <option value="RANDOMIZED" selected="selected">{% translate "Randomize" %}</option>
+                            <option value="BEGINNER">{% translate "Beginner (only a-side)" %}</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="playerOrder">{% translate "Player order" %}</label>
+                        <select name="playerOrder" id="playerOrder">
+                            <option value="RANDOMIZED" selected="selected">{% translate "Randomize (original)" %}</option>
+                            <option value="BIDDING">{% translate "Bidding (VPs)" %}</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="variant">{% translate "Variant" %}</label>
+                        <select name="variant" id="variant">
+                            <option value="ORIGINAL" selected="selected">{% translate "Original" %}</option>
+                            <option value="BALANCED">{% translate "Balanced (tiles adjusted for 2/3p)" %}</option>
+                        </select>
+                        <div class="form-help" style="padding-left:0">{% translate "Original follows the printed rules and uses the full cattle deck and Kansas City supply at any player count. Balanced is an unofficial fan variant that removes some cattle cards and tiles for 2-3 players to approximate 4-player ratios." %}</div>
+                    </div>
                     <div class="check-list">
-                        <div class="form-row">
-                            <label class="form-label" for="edition">{% translate "Edition" %}</label>
-                            <select name="edition" id="edition" style="flex:0 0 auto;width:auto" onchange="toggleEditionOptions();">
-                                <option value="FIRST" selected="selected">{% translate "First edition" %}</option>
-                                <option value="SECOND">{% translate "Second edition" %}</option>
-                            </select>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" for="mode">{% translate "Mode" %}</label>
-                            <select name="mode" id="mode" style="flex:0 0 auto;width:auto">
-                                <option value="ORIGINAL" selected="selected">{% translate "Original" %}</option>
-                                <option value="STRATEGIC">{% translate "Strategic (less hidden, e.g. running score)" %}</option>
-                            </select>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" for="buildings">{% translate "Buildings" %}</label>
-                            <select name="buildings" id="buildings" style="flex:0 0 auto;width:auto">
-                                <option value="RANDOMIZED" selected="selected">{% translate "Randomize" %}</option>
-                                <option value="BEGINNER">{% translate "Beginner (only a-side)" %}</option>
-                            </select>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" for="playerOrder">{% translate "Player order" %}</label>
-                            <select name="playerOrder" id="playerOrder" style="flex:0 0 auto;width:auto">
-                                <option value="RANDOMIZED" selected="selected">{% translate "Randomize (original)" %}</option>
-                                <option value="BIDDING">{% translate "Bidding (VPs)" %}</option>
-                            </select>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" for="variant">{% translate "Variant" %}</label>
-                            <select name="variant" id="variant" style="flex:0 0 auto;width:auto">
-                                <option value="ORIGINAL" selected="selected">{% translate "Original" %}</option>
-                                <option value="BALANCED">{% translate "Balanced (tiles adjusted for 2/3p)" %}</option>
-                            </select>
-                            <div class="form-help">{% translate "Original follows the printed rules and uses the full cattle deck and Kansas City supply at any player count. Balanced is an unofficial fan variant that removes some cattle cards and tiles for 2-3 players to approximate 4-player ratios." %}</div>
-                        </div>
-                        <label class="check-label">
-                            <input type="checkbox" class="myCheckbox" id="railsToTheNorth" name="railsToTheNorth" value="1">
-                            <div>
-                                <div>{% translate "Rails to the North" %}</div>
-                                <div class="opt-help">{% translate "Expansion: northern cities, branchlets and extra station towns" %}</div>
-                            </div>
-                        </label>
                         <label class="check-label" id="simmentalRow" style="display:none">
                             <input type="checkbox" class="myCheckbox" id="simmental" name="simmental" value="1">
                             <div>
@@ -201,15 +195,15 @@
                                 <div class="opt-help">{% translate "Solo game against the Garth automa. Forces a 2-player game and excludes it from stats." %}</div>
                             </div>
                         </label>
-                        <div class="form-row" id="rowAIDifficultyRow" style="display:none">
-                            <label class="form-label" for="difficulty">{% translate "Garth difficulty" %}</label>
-                            <select name="difficulty" id="difficulty" style="flex:0 0 auto;width:auto">
-                                <option value="EASY" selected="selected">{% translate "Garth (easy)" %}</option>
-                                <option value="MEDIUM">{% translate "Garth (medium)" %}</option>
-                                <option value="HARD">{% translate "Garth (hard)" %}</option>
-                                <option value="VERY_HARD">{% translate "Garth (very hard)" %}</option>
-                            </select>
-                        </div>
+                    </div>
+                    <div class="form-row" id="rowAIDifficultyRow" style="display:none">
+                        <label class="form-label" for="difficulty">{% translate "Garth difficulty" %}</label>
+                        <select name="difficulty" id="difficulty">
+                            <option value="EASY" selected="selected">{% translate "Garth (easy)" %}</option>
+                            <option value="MEDIUM">{% translate "Garth (medium)" %}</option>
+                            <option value="HARD">{% translate "Garth (hard)" %}</option>
+                            <option value="VERY_HARD">{% translate "Garth (very hard)" %}</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -227,7 +221,7 @@
         var practice = document.getElementById("trainingGame").checked;
         for (var i = 2; i <= 4; i++) {
             var row = document.getElementById("selPlayer" + i);
-            if (row) row.style.display = i <= maxPlayers ? "block" : "none";
+            if (row) row.style.display = i <= maxPlayers ? "flex" : "none";
             var input = document.getElementById("player" + i);
             if (!input) continue;
             if (practice && i <= maxPlayers) input.value = i === 2 ? "SHADOW" : "SHADOW_" + (i - 1);
@@ -237,12 +231,12 @@
     function toggleEditionOptions() {
         var second = document.getElementById("edition").value === "SECOND";
         var simmental = document.getElementById("simmentalRow");
-        if (simmental) simmental.style.display = second ? "block" : "none";
+        if (simmental) simmental.style.display = second ? "flex" : "none";
         // Buildings 11/12 are base 2e and 13 is 2e RTTN; the 1e promos do not apply.
         var building11Row = document.getElementById("building11Row");
         var building13Row = document.getElementById("building13Row");
-        if (building11Row) building11Row.style.display = second ? "none" : "block";
-        if (building13Row) building13Row.style.display = second ? "none" : "block";
+        if (building11Row) building11Row.style.display = second ? "none" : "flex";
+        if (building13Row) building13Row.style.display = second ? "none" : "flex";
         if (second) {
             document.getElementById("building11").checked = false;
             document.getElementById("building13").checked = false;
@@ -251,7 +245,7 @@
     function toggleRowAI() {
         var checked = document.getElementById("rowAI").checked;
         var row = document.getElementById("rowAIDifficultyRow");
-        if (row) row.style.display = checked ? "block" : "none";
+        if (row) row.style.display = checked ? "flex" : "none";
         if (checked) {
             var players = document.getElementById("playerNumber");
             if (players) { players.value = "2"; selectPlayers(); }
@@ -291,12 +285,11 @@
         // Restore the ROW-specific options from the previous game's starting options.
         var so = {{ startingOptions|safe }};
         function hasOpt(c) { return so.indexOf(c) !== -1; }
-        document.getElementById("edition").value = hasOpt(2) ? "SECOND" : "FIRST";
+        document.getElementById("edition").value = hasOpt(2) ? "SECOND" : hasOpt(3) ? "FIRST_RTTN" : "FIRST";
         document.getElementById("mode").value = hasOpt(20) ? "STRATEGIC" : "ORIGINAL";
         document.getElementById("buildings").value = hasOpt(21) ? "BEGINNER" : "RANDOMIZED";
         document.getElementById("playerOrder").value = hasOpt(22) ? "BIDDING" : "RANDOMIZED";
         document.getElementById("variant").value = hasOpt(23) ? "BALANCED" : "ORIGINAL";
-        document.getElementById("railsToTheNorth").checked = hasOpt(3);
         document.getElementById("simmental").checked = hasOpt(4);
         document.getElementById("stationMasterPromos").checked = hasOpt(24);
         document.getElementById("building11").checked = hasOpt(25);
