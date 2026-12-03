@@ -174,6 +174,24 @@ describe("Audit fixes: auxiliary action unlocking", () => {
 	});
 });
 
+describe("Audit fixes: station master", () => {
+	it("auto-awards the green station master's two certificates on acquisition", () => {
+		const game = freshGame();
+		const player = game.currentPlayer;
+		const ps = game.currentPlayerState();
+		const station = game.getRailroadTrack().stations[0];
+		station.stationMaster = "GAIN_2_CERTS_POINTS_PER_BUILDING";
+		ps.lastUpgradedStation = 0;
+		ps.workers[Worker.COWBOY] = 2;
+		ps.tempCertificates = 0;
+
+		const immediate = game.appointStationMaster(Worker.COWBOY);
+		expect(ps.tempCertificates).toBe(Math.min(2, ps.getTempCertificateLimit()));
+		expect(immediate).toEqual([]);
+		expect(ps.stationMasters).toContain("GAIN_2_CERTS_POINTS_PER_BUILDING");
+	});
+});
+
 describe("Audit fixes: 8a", () => {
 	it("offers trade/aux plus the up-to-2 engine move", () => {
 		const offered = playerBuildingAction("8a", Edition.FIRST, 3).getPossibleActions();

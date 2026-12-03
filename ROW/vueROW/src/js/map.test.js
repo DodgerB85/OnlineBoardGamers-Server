@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActionType, CattleType, Game, JavaRandom, defaultOptions } from "./ROWindex";
 import { neutralBuildingAction, playerBuildingAction } from "./ROWdata";
-import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, focusedActions, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
+import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, cattlePrice, cheapestMovePerDestination, focusedActions, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
 
 function players(n) {
     const colors = ["RED", "BLUE", "YELLOW", "GREEN"];
@@ -13,6 +13,28 @@ function setup() {
     ps.buildings = ["1a", "4a", "9a"];
     return { game, ps, empty: { kind: "BUILDING", building: null } };
 }
+describe("cattlePrice (market card price tags)", () => {
+    const purple = { type: CattleType.TEXAS_LONGHORN, points: 5, value: 5 };
+
+    it("shows a dash when no single option fits the remaining cowboys", () => {
+        expect(cattlePrice(purple, 1, 99)).toEqual({ text: "—", affordable: false });
+    });
+
+    it("shows the cheapest cowboy-compatible price in red when unaffordable", () => {
+        expect(cattlePrice(purple, 2, 11)).toEqual({ text: "$12", affordable: false });
+        expect(cattlePrice(purple, 4, 4)).toEqual({ text: "$5", affordable: false });
+    });
+
+    it("shows the cheapest cowboy-compatible price when affordable", () => {
+        expect(cattlePrice(purple, 2, 12)).toEqual({ text: "$12", affordable: true });
+        expect(cattlePrice(purple, 4, 5)).toEqual({ text: "$5", affordable: true });
+    });
+
+    it("returns null for a card with no single purchase option", () => {
+        expect(cattlePrice({ type: CattleType.JERSEY, points: 0, value: 1 }, 6, 99)).toBeNull();
+    });
+});
+
 describe("canPlaceBuilding (view preview of Game.placeBuilding)", () => {
     it("allows a building whose craftsmen and dollars are available", () => {
         const { game, ps, empty } = setup();
@@ -138,6 +160,20 @@ describe("trailRoute", () => {
     });
     it("returns null where the steps do not join up", () => {
         expect(trailRoute(bareTrail(), "G", ["E"])).toBeNull();
+    });
+});
+
+describe("cheapestMovePerDestination", () => {
+    it("prefers a free route over one that pays a hand fee to another player", () => {
+        const game = Game.start(players(2), defaultOptions("SECOND"), new JavaRandom(0));
+        const trail = game.getTrail();
+        trail.movePlayer(game.currentPlayer, "C");
+        trail.getLocation("C-1-1").building = { name: "4a", player: game.state.players[1].name };
+        const moves = trail.possibleMovesFrom(game.currentPlayer, 10, 5, 2);
+        const best = cheapestMovePerDestination(moves).get("E");
+        // C-1-1 is a two-step route but its hand fee goes to the other player; D is free.
+        expect(best.steps).toEqual(["D", "E"]);
+        expect(best.playerFees).toEqual({});
     });
 });
 

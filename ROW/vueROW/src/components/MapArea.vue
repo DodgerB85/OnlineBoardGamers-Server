@@ -200,15 +200,7 @@ function playerFeesLabel(m) {
 }
 
 // ---------- trail moves: cheapest/shortest path per destination ----------
-const moveTargets = computed(() => {
-	const out = new Map()
-	for (const m of moves.value) {
-		const to = map.moveDestination(m)
-		const best = out.get(to)
-		if (!best || m.cost < best.cost || (m.cost === best.cost && m.steps.length < best.steps.length)) out.set(to, m)
-	}
-	return out
-})
+const moveTargets = computed(() => map.cheapestMovePerDestination(moves.value))
 
 /** Destinations that only allow one single auxiliary action in phase B. */
 const singleAuxDestinations = computed(() => {
@@ -710,10 +702,13 @@ const bonusCrops = {
 	"FLOOD-RISK-2": { x: 327, y: 741, w: 49, h: 20 },
 	"FLOOD-RISK-1": { x: 412, y: 742, w: 48, h: 20 },
 }
+function bonusCropFor(name) {
+	return name === "FLOOD-RISK-1" && g().edition === "SECOND" ? { x: 420, y: 742, w: 33, h: 22 } : bonusCrops[name]
+}
 const buildingBonuses = computed(() => buildingTiles.value.flatMap((tile) => {
-	const crop = tile.name === "FLOOD-RISK-1" && g().edition === "SECOND" ? { x: 420, y: 742, w: 33, h: 22 } : bonusCrops[tile.name]
+	const crop = bonusCropFor(tile.name)
 	const actions = actable.value ? map.buildingBonusActions(tile.name, g(), store.actions) : []
-	if (!actions.length) return []
+	if (!crop || !actions.length) return []
 	return [{ name: tile.name, x: crop.x, y: crop.y, w: crop.w, h: crop.h, actions, affordable: actions.some((action) => map.canAffordAction(g(), action)), mode: "activate" }]
 }))
 
@@ -857,6 +852,9 @@ const hoveredBuilding = computed(() => {
 	const r = tile.rect
 	const building = tile.building
 	const regions = actable.value && focusableInter ? map.buildingActionRegions(building, r, focusableInter, g()).map((region) => ({ ...region, name, mode: focusableInter.mode })) : []
+	const bonusActions = actable.value && focusableInter ? map.buildingBonusActions(name, g(), store.actions) : []
+	const bonusCrop = bonusActions.length ? bonusCropFor(name) : null
+	const bonus = bonusCrop ? { name, ...bonusCrop, actions: bonusActions, affordable: bonusActions.some((action) => map.canAffordAction(g(), action)), mode: "activate" } : null
 	return {
 		name,
 		building,
@@ -865,6 +863,7 @@ const hoveredBuilding = computed(() => {
 		owner: tile.owner,
 		rect: r,
 		img: tile.img,
+		bonus,
 		// Pieces standing on the tile ride along with the zoom, so the cattleman
 		// does not vanish behind the enlarged building.
 		ranchers: ranchers.value.filter((rn) => rn.loc === name),
@@ -876,6 +875,12 @@ const hoveredBuilding = computed(() => {
 		regions,
 		...zoomTransform(r, 2.5),
 	}
+})
+
+/** The on-board bonus hotspot is replaced by the zoomed copy while its building is enlarged. */
+const visibleBuildingBonuses = computed(() => {
+	const zoomedName = hovered.value
+	return buildingBonuses.value.filter((bonus) => bonus.name !== zoomedName)
 })
 
 function runHotspot(opt, name, mode) {
@@ -1231,7 +1236,7 @@ function leaveTarget(t) {
 
 				<!-- the location bonus printed outside the building's action panels -->
 				<rect
-					v-for="bonus in buildingBonuses"
+					v-for="bonus in visibleBuildingBonuses"
 					:key="'bonus-' + bonus.name"
 					class="hotspot"
 					:class="{ disabled: !bonus.affordable }"
@@ -1289,6 +1294,33 @@ function leaveTarget(t) {
 								:height="hoveredBuilding.rect.h"
 								rx="2"
 								ry="2"
+							/>
+
+							<!-- The location bonus printed outside the building tile must ride with the zoom. -->
+							<svg
+								v-if="hoveredBuilding.bonus"
+								:x="hoveredBuilding.bonus.x"
+								:y="hoveredBuilding.bonus.y"
+								:width="hoveredBuilding.bonus.w"
+								:height="hoveredBuilding.bonus.h"
+								:viewBox="`${hoveredBuilding.bonus.x} ${hoveredBuilding.bonus.y} ${hoveredBuilding.bonus.w} ${hoveredBuilding.bonus.h}`"
+							>
+								<image :href="board" x="0" y="0" width="800" height="800" />
+							</svg>
+							<rect
+								v-if="hoveredBuilding.bonus"
+								class="hotspot"
+								:class="{ disabled: !hoveredBuilding.bonus.affordable }"
+								:x="hoveredBuilding.bonus.x"
+								:y="hoveredBuilding.bonus.y"
+								:width="hoveredBuilding.bonus.w"
+								:height="hoveredBuilding.bonus.h"
+								tabindex="0"
+								role="button"
+								:aria-label="hoveredBuilding.bonus.actions.map((a) => view.humanizeAction(a)).join(', ')"
+								@click.stop="clickBuildingRegion(hoveredBuilding.bonus)"
+								@keydown.enter.prevent="clickBuildingRegion(hoveredBuilding.bonus)"
+								@keydown.space.prevent="clickBuildingRegion(hoveredBuilding.bonus)"
 							/>
 
 							<polygon
