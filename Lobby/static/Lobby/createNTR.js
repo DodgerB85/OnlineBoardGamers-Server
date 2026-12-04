@@ -22,7 +22,7 @@ function initGameCreation(fillData, setupData = {}) {
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
 
-		// Check the options before the player count: team play and practice decide it.
+		// Check the options before the player count: practice decides it.
 		var startingOptions = setupData.startingOptions
 		for (var j = 0; j < startingOptions.length; j++) {
 			var element = document.getElementById(getOptionId(startingOptions[j]))
@@ -42,9 +42,6 @@ function getOptionId(optionValue) {
 	var mapping = {
 		1: "scenario1",
 		2: "scenario2",
-		10: "frenchReinforcements",
-		11: "santonFort",
-		12: "teamPlay",
 		102: "trainingGame",
 		110: "learningGame",
 		120: "experiencedGame",
@@ -57,18 +54,8 @@ function validateOptions(change) {
 		setKickoutOptions()
 		selectPlayers()
 	} else if (GAME_TYPE_OPTIONS.indexOf(change) !== -1) {
-		// Practice is one human against one bot, so it cannot be a team game.
-		validateGameType(change, ["teamPlay"])
-	} else if (change == "teamPlay") {
-		if (!document.getElementById("teamPlay").checked) document.getElementById("playerNumber").value = "2"
-		selectPlayers()
+		validateGameType(change)
 	}
-}
-
-// Choosing 4 or 8 players means team play.
-function playerNumberChanged() {
-	if (parseInt(document.getElementById("playerNumber").value) > 2) document.getElementById("teamPlay").checked = true
-	selectPlayers()
 }
 
 function selectPlayers() {

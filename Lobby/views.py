@@ -6589,14 +6589,6 @@ def createNTRminiTournament(request):
 
     scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
     startingOptions.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
-    # Team play is decided by the per-game player count (4 or 8), not the checkbox,
-    # so every generated game matches the round its players were grouped into.
-    if int(request.POST["playersPerGameMT"]) > 2:
-        startingOptions.append(rfNTR.SO_TEAM_PLAY)
-    if "frenchReinforcements" in request.POST:
-        startingOptions.append(rfNTR.SO_FRENCH_REINFORCEMENTS)
-    if "santonFort" in request.POST:
-        startingOptions.append(rfNTR.SO_SANTON_FORT)
 
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
 

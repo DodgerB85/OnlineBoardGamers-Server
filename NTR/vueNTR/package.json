@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --fix",
-    "format": "prettier --write \"src/\""
+    "format": "prettier --write \"src/\"",
+    "test": "vitest run"
   },
   "dependencies": {
     "pako": "^3.0.1",
@@ -25,7 +26,8 @@
     "globals": "^17.14.0",
     "prettier": "^3.6.2",
     "vite": "^7.0.6",
-    "vite-plugin-vue-devtools": "^8.0.0"
+    "vite-plugin-vue-devtools": "^8.0.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "minimatch": "^11.0.1"
