@@ -44,7 +44,7 @@ Use shared player validation and practice shadow setup. Keep creation atomic and
 
 Keep the mutex and stale-version checks in their established locations. Resolve participant/admin permissions server-side using the shared permission helpers. The client owning rules does not authorize a spectator to save, forge a chat sender, kick another seat or impersonate an administrator. Use translated errors and context-appropriate escaping for template data; use the shared bounded decompressor on server paths that decompress client data.
 
-Do not add human or administrator accounts to a client's `SUPER_USERS` list. That bypasses the turn check and submits actions for whichever seat is active; reserve it for automated accounts such as `BotKickStarter`. Administrators without a seat observe with `pov = -1`.
+Only the accounts in the shared `Lobby/static/Lobby/common/superUsers.js` list are allowed to act for any seat; that bypasses the turn check. Do not add other humans or administrators. Administrators without a seat observe with `pov = -1`.
 
 Exercise the final join that starts a normal game. URR could be created while its missing lobby whitelist entry still prevented PvP joining. Removing a practice-only checkbox is insufficient if backend creation still forces practice mode.
 

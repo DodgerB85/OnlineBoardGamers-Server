@@ -33,8 +33,8 @@ export {
 // Users / bots / votes (mirror the other games)
 // ---------------------------------------------------------------------------
 export const BOT_NAME = "RowBot"
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["admin", "ChubbChubb", "BotKickStarter", "Physic13"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["admin", "ChubbChubb", "BotKickStarter", "mihai_dev", "Physic13"]
 
 export const DELETE_VOTE_TOPIC = "delete_game_votes"
 export const STATS_EXCLUDE_VOTE_TOPIC = "stats_exclude_votes"

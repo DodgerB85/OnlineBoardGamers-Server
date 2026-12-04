@@ -305,7 +305,7 @@ function adminBKSbutton() {
 					<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>
 				</span>
 			</template>
-			<template v-if="personal.name === 'admin' || personal.name === 'BotKickStarter'">
+			<template v-if="personal.name === 'admin' || rf.SUPER_USERS.includes(personal.name)">
 				<br />
 				<button class="actionsLineButton" @click="adminBKSbutton">{{ $t("topMenu.adminButton") }}</button>
 			</template>

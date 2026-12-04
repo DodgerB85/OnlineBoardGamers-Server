@@ -245,7 +245,7 @@ var IO = {
 					global.haltPlay = false
 					C.startActions()
 				}
-				if (model.players[global.pov].name == "HcBot" && model.gameFlow.phase != PHASE_GAME_END_CHECK && global.name !== "BotKickStarter") $("#actions").html("")
+				if (model.players[global.pov].name == "HcBot" && model.gameFlow.phase != PHASE_GAME_END_CHECK && !SUPER_USERS.includes(global.name)) $("#actions").html("")
 			})
 			.catch((error) => {
 				console.log("Error:", error)
@@ -285,7 +285,7 @@ var IO = {
 	// apart when a resignation/kickout only reached one of them. Reconcile the
 	// bot seats, drop bots from the live queue, and persist the result.
 	repairStuckGame: async function () {
-		if (global.name !== "BotKickStarter" || global.openReplay || IO.repairing) return false
+		if (!SUPER_USERS.includes(global.name) || global.openReplay || IO.repairing) return false
 		if (M.trainingGame || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK) return false
 
 		IO.repairing = true
@@ -465,7 +465,7 @@ var IO = {
 		if (_useTheFirst) useTheFirst = true
 		var idxToUse = global.currentPlayers.indexOf(global.name)
 		if (idxToUse === -1) idxToUse = global.currentPlayers.indexOf(M.players[global.pov].name)
-		if (idxToUse === -1 && global.name === "BotKickStarter") idxToUse = 0
+		if (idxToUse === -1 && SUPER_USERS.includes(global.name)) idxToUse = 0
 
 		showLoader()
 

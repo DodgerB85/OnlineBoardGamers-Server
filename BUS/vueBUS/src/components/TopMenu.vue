@@ -99,7 +99,7 @@ function loadRewind() {
 }
 
 function clickedLoggedInDiv() {
-	if (personal.name === "BotKickStarter") {
+	if (rf.SUPER_USERS.includes(personal.name)) {
 		personal.pov++
 		if (personal.pov === store.players.length) personal.pov = 0
 		store.gameName = personal.pov

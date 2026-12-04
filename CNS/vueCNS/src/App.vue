@@ -253,7 +253,7 @@ initGame()
 
 /********************************* */
 
-if (personal.name !== "admin" && personal.name !== "BotKickStarter") {
+if (!rf.DEBUG_USERS.includes(personal.name)) {
 	window.addEventListener("contextmenu", (e) => {
 		e.preventDefault()
 		e.stopPropagation() // not necessary in my case, could leave in case stopImmediateProp isn't available?

@@ -1133,7 +1133,7 @@ var View = function (model) {
 
 		$("#wholeMarketScreenDiv").hide()
 		$("#eligibleComponentsDiv").hide()
-		if (global.name !== "BotKickStarter") $("#finishTurnButton").hide()
+		if (!SUPER_USERS.includes(global.name)) $("#finishTurnButton").hide()
 		$("#SSD").empty()
 
 		if (!Rules.isSimulPhase() && this.model.players[this.model.gameFlow.turnOrder[0]] === player) $("#eligibleComponentsDiv").show()
@@ -1143,7 +1143,7 @@ var View = function (model) {
 			}
 		}
 		if (M.trainingGame) $("#eligibleComponentsDiv").show()
-		if (global.name === "BotKickStarter") $("#eligibleComponentsDiv").show()
+		if (SUPER_USERS.includes(global.name)) $("#eligibleComponentsDiv").show()
 
 		if (Rules.canPlay() && global.currentPlayers.indexOf(player.name) > -1 && this.model.gameFlow.turn !== 0) {
 			// show sell summary Div

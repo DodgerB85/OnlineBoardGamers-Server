@@ -12,8 +12,8 @@ import { useModelStore } from "../stores/KFWstore.js"
 
 import { usePersonalStore } from "../stores/KFWpersonal.js"
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["BotKickStarter", "admin"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
 export async function submitBug(bugContent) {
 	const store = useModelStore()
