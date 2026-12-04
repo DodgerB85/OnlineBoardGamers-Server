@@ -18,7 +18,7 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
     shared_save_zoom,
 )
-from Lobby.models import Game, User
+from Lobby.models import Game
 from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
@@ -97,9 +97,10 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "spoilerFree": spoilerFree,
             "replayStep": replayStep,
             "pov": -99,
-            "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(False, False)),
+            "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True)),
             "currentPlayers": currentPlayersArr,
             "missingPlayers": json.dumps(presenter.getMissingPlayersNamesArray()),
+            "displayNames": dict(zip(rf.SHADOW_PLAYER_NAMES, currentGame.rowShadowNames)),
         }
     )
 
@@ -107,7 +108,8 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
         return render(request, "ROW/showROWgame.html", returnData)
 
     returnData.update(result["auth_data"])
-    returnData["pov"] = -9
+    returnData["pov"] = -1 if is_game_admin(request.user) else -9
+    returnData["preferredROWoptions"] = json.loads(getattr(result["user_profile"], "preferredROWoptions", "") or '[""]')
 
     if not result["is_involved"]:
         return render(request, "ROW/showROWgame.html", returnData)
@@ -121,6 +123,14 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
     )
 
     return render(request, "ROW/showROWgame.html", returnData)
+
+
+def append_row_history(game_data, event_type, player):
+    payload = json.loads(game_data or "{}")
+    history = payload.setdefault("history", [])
+    history.insert(0, {"type": event_type, "player": player, "time": int(time.time() * 1000)})
+    del history[1000:]
+    return json.dumps(payload, separators=(",", ":"))
 
 
 def _promoteNextCurrentPlayer(currentGame, presenter):
@@ -190,12 +200,18 @@ def _processROWturn(request):
         if str(latest_update) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True}, safe=False)
 
-        was_current = currentGame.players.filter(player__username=request.user.username, is_current=True).exists()
-        _missingPlayer = User.objects.get(username=request.user.username)
-        presenter.addMissingPlayer(_missingPlayer)
-        presenter.checkForHostChange(_missingPlayer)
+        player = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
+        if player is None:
+            return JsonResponse({"error": gettext("Only an active player can resign.")}, status=403)
+        history_data = append_row_history(currentGame.gameData, "RESIGN", request.user.username)
+        was_current = player.is_current
+        presenter.addMissingPlayer(request.user)
+        presenter.checkForHostChange(request.user)
         if was_current:
             _promoteNextCurrentPlayer(currentGame, presenter)
+        currentGame.gameData = history_data
+        currentGame.rewindData = ""
+        currentGame.rewindTempData = ""
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
@@ -238,6 +254,7 @@ def _processROWturn(request):
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
 
+        history_data = append_row_history(currentGame.gameData, "KICKOUT", target_gp.player.username)
         was_current = target_gp.pk in live_current_ids
         _missingPlayer = target_gp.player
         presenter.addMissingPlayer(_missingPlayer)
@@ -246,6 +263,7 @@ def _processROWturn(request):
         if was_current or not live_current_ids:
             _promoteNextCurrentPlayer(currentGame, presenter)
 
+        currentGame.gameData = history_data
         # Cannot rewind past a kickout.
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
@@ -275,13 +293,14 @@ def _processROWturn(request):
         if not currentRewindDataArray:
             return JsonResponse({"errorMessage": gettext("No rewind data. Rewind limit reached. Please play on to generate more rewind data")}, safe=False)
 
-        PwipeAllMoveData(currentGame)
         loadData = currentRewindDataArray.pop() if currentRewindDataArray else ""
         while len(currentRewindDataArray) > 0 and loadData == currentGame.gameData:
             loadData = currentRewindDataArray.pop()
 
-        currentGame.gameData = loadData if loadData != "" else ""
-        currentGame.rewindTempData = loadData
+        actor = -1 if is_game_admin(request.user) else request.user.username
+        currentGame.gameData = append_row_history(loadData, "REWIND", actor)
+        PwipeAllMoveData(currentGame)
+        currentGame.rewindTempData = currentGame.gameData
         currentGame.rewindData = json.dumps(currentRewindDataArray)
 
         presenter.clearKickoutVotes()
@@ -291,7 +310,7 @@ def _processROWturn(request):
 
         return JsonResponse(
             {
-                "gameData": loadData,
+                "gameData": currentGame.gameData,
                 "latestUpdate": currentGame.latestUpdate,
                 "missingPlayers": presenter.getMissingPlayersNamesArray(),
             },
@@ -383,7 +402,7 @@ def performSaveROWGame(request, currentGame, jsonData):
         presenter.endGame(
             request,
             jsonData["winnerUsername"],
-            jsonData["finalPositions"],
+            jsonData.get("finalPositionsSeats", jsonData.get("finalPositions", [])),
             (jsonData.get("tournamentData") if jsonData.get("tournamentData") else []),
             jsonData["gameID"],
             winnerSeats=jsonData.get("winnerSeats"),

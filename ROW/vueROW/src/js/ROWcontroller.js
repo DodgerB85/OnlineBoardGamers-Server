@@ -64,7 +64,7 @@ export function submit(action) {
 	store.clearAction()
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.recordHistory(action.type, g.currentPlayer, model.actionParams(action), action, null, { followups })
+	model.recordHistory(action.type, g.currentPlayer, model.actionParams(action), action, { followups })
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
 	store.touch()
 	return true
@@ -87,7 +87,7 @@ export function adminEdit(changes) {
 	store.focusedBuildingAction = null
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.recordHistory("ADMIN_EDIT", player, [], null, null, { adminChanges: changes })
+	model.recordHistory("ADMIN_EDIT", player, [], null, { adminChanges: changes })
 	store.touch()
 	return true
 }
@@ -136,6 +136,7 @@ export async function endTurn() {
 	const prevFrameCount = store.replayFrames.length
 	try {
 		g.endTurn(g.currentPlayer, model.getRng())
+		model.skipMissingTurns(g, store.missingPlayers, model.getRng())
 		// The automa plays immediately, so one save commits the human's turn + Garth's whole turn.
 		if (personal.automaGame && !g.isEnded() && g.currentPlayer === AI_NAME)
 			playAutomaTurns(g, model.getRng())
@@ -199,13 +200,15 @@ export function skip() {
 export function resetWholeTurn() {
 	const store = useModelStore()
 	const snap = store.wholeTurnResetData
-	if (!snap) return
-	const player = store.game?.currentPlayer
+	if (!snap || !canAct()) return
+	const player = store.game.currentPlayer
 	store.clearAction()
+	store.clearMovePlan()
+	store.focusedBuildingAction = null
 	store.undoSnapshot = null
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.recordHistory("RESET_WHOLE_TURN", player, [], null, snap)
+	model.recordHistory("RESET_WHOLE_TURN", player)
 	store.touch()
 }
 
@@ -251,17 +254,14 @@ export async function rewind() {
 		store.missingPlayers = data.missingPlayers ?? []
 		store.undoSnapshot = null
 
-		// Exclude missing players from the engine rotation and pick the current
-		// player from the remaining seats before writing the position back.
+		// Advance any passive seats before handing the turn back to the server.
 		const g = store.getGame()
-		const ended = g.isEnded()
 		const seatNames = Array.isArray(window.initData?.playerNames) ? window.initData.playerNames : g.state.players.map((p) => p.name)
-		const allOrder = g.state.playerOrder.length > 0 ? g.state.playerOrder : g.state.players.map((p) => p.name)
-		const available = allOrder.filter((p) => !store.missingPlayers.includes(p))
-		let current = g.currentPlayer
-		if (store.missingPlayers.includes(current) && available.length > 0) current = available[0]
-		const rotated = model.turnQueue(available, current)
-		if (!model.alignToCurrentPlayers(rotated)) model.snapshotTurn()
+		model.skipMissingTurns(g, store.missingPlayers, model.getRng())
+		const ended = g.isEnded()
+		const current = g.currentPlayer
+		const rotated = model.turnQueue(g.state.playerOrder, current).filter(p => !store.missingPlayers.includes(p))
+		model.snapshotTurn()
 
 		// Write the rewound position back so the server stays in sync.
 		const result = await updateDataFromLoadRewind({
@@ -325,6 +325,7 @@ export async function persistTurn(gameStart = false) {
 			allRemainingPlayersInTurnOrder: rotated,
 			saveRewind: true,
 			gameStart,
+			actor: store.history[0]?.type === "END_TURN" ? store.history[0].player : undefined,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
@@ -399,8 +400,7 @@ export async function reloadFromServer() {
 			model.restoreReplayInitial(gd)
 			if (Number.isFinite(Number(data.turn))) store.turn = Number(data.turn)
 			else if (Number.isFinite(Number(gd.turn))) store.turn = Number(gd.turn)
-			// OBG is authoritative for turn order; realign to its current players,
-			// dropping seats the server reports as missing.
+			// ROW keeps missing seats in the engine while the server queues live players.
 			const serverOrder = (Array.isArray(data.currentPlayerNames) ? data.currentPlayerNames : []).filter((n) => !store.missingPlayers.includes(n))
 			if (!model.alignToCurrentPlayers(serverOrder)) model.snapshotTurn()
 		}
@@ -473,8 +473,8 @@ export async function resignGame() {
 			await reloadFromServer()
 			return
 		}
-		model.recordHistory("RESIGN", personal.name)
 		await reloadFromServer()
+		broadcastGameUpdate()
 	} catch (error) {
 		console.error("Error resigning:", error)
 		store.gameMessages.errorText = i18n.global.t("error.resigning")
@@ -507,6 +507,7 @@ export async function kickoutPlayer(kickedName) {
 		personal.kickoutRequired = 0
 		store.kickoutVotesData = {}
 		await reloadFromServer()
+		broadcastGameUpdate()
 	} catch (error) {
 		console.error("Error kicking out player:", error)
 		store.gameMessages.errorText = error?.message || i18n.global.t("error.kickingOut")

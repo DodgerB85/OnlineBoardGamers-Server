@@ -68,6 +68,7 @@ from user_visit.models import UserVisit
 
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
+import ROW.ROWconstants as rfROW
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
@@ -1185,7 +1186,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW"]
 
     # Cache game counts for 2 minutes
     counts_map = cache.get("stats_game_counts")
@@ -1230,6 +1231,7 @@ def stats(request):
         "WEB": {"name": "WEB", "gameCode": "WEB"},
         "RNB": {"name": "Roads & Boats", "gameCode": "RNB"},
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
+        "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
     }
 
     game_stats = []
@@ -1319,6 +1321,11 @@ def stats(request):
         win_data = stats_json_data["win_data"]
         p_stats = stats_json_data["p_stats"]
 
+    # Stats files generated before ROW was added have no entry for its tab.
+    win_stats = {**win_data, **p_stats}
+    for key, values in win_stats.items():
+        win_stats[key] = values + [[[], []]] * max(0, len(game_codes) - len(values))
+
     return render(
         request,
         "Lobby/stats.html",
@@ -1331,9 +1338,8 @@ def stats(request):
             "tenGames": tenGamesJSON,
             "tenGamesFinished": tenGamesFinishedJSON,
             "games": game_codes,
-            "fairPlayArr": fairPlayArr,
-            **win_data,
-            **p_stats,
+            "fairPlayArr": fairPlayArr + [[]] * max(0, len(game_codes) - len(fairPlayArr)),
+            **win_stats,
         },
     )
 
@@ -2280,6 +2286,24 @@ def profileIND(request):
 
 
 @login_required
+def profileROW(request):
+    profile = request.user.profile
+    colours = {"": gettext("Default"), "RED": gettext("Red"), "BLUE": gettext("Blue"),
+               "YELLOW": gettext("Yellow"), "GREEN": gettext("Green")}
+    if request.method == "POST":
+        colour = request.POST.get("rowColour", "")
+        if colour not in colours:
+            return JsonResponse({"error": gettext("Invalid colour.")}, status=400)
+        profile.preferredROWoptions = json.dumps([colour])
+        profile.save(update_fields=["preferredROWoptions"])
+        messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
+        return redirect("profileROW")
+
+    colour = json.loads(profile.preferredROWoptions or '[""]')[0]
+    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour})
+
+
+@login_required
 def profileRNB(request):
     if request.method == "POST":
         profile = Profile.objects.get(user=request.user)
@@ -2767,26 +2791,25 @@ def createROWpage(request, gameID=0):
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
 
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
-        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-
-        messages.success(request, (gettext("Game creation for rematch")))
-        return render(
-            request,
-            "Lobby/createROW.html",
-            {
-                "fillData": True,
-                "gameName": currentGame.presenter().getGameName(),
-                "gameDescription": currentGame.gameDescription,
-                "gamePace": currentGame.gamePace,
-                "playerNumber": currentGame.maxPlayers,
-                "playerNames": playerNames,
-                "kickoutDuration": currentGame.kickoutDuration,
-                "startingOptions": loadedStartingOptions,
-                "experienced": experienced,
-            },
+        options = json.loads(currentGame.startingOptions or "[]")
+        player_names = currentGame.rowShadowNames if rf.SO_TRAINING_GAME in options else list(
+            currentGame.players.exclude(Q(player=request.user) | Q(player__username="RowAI") | Q(player=None))
+            .order_by("seat_order").values_list("player__username", flat=True)
         )
+        rematch = {
+            "fields": {
+                "name": currentGame.presenter().getGameName(),
+                "description": currentGame.gameDescription,
+                "pace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+            },
+            "privateGame": currentGame.gameStatus == "PRIVATE" or rfROW.SO_PRIVATE in options,
+            "startingOptions": options,
+            "playerNames": player_names[:3],
+            "kickoutDuration": currentGame.kickoutDuration,
+        }
+        messages.success(request, gettext("Game creation for rematch"))
+        return render(request, "Lobby/createROW.html", {"rematchOptions": rematch, "experienced": experienced})
 
     return HttpResponse(status=204)  # No Content
 
@@ -5815,11 +5838,13 @@ def createAQYminiTournament(request):
 
 @login_required
 @rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
-def createURRminiTournament(request):
+def createMiniTournamentWithStandardOptions(request, game_code="URR"):
+    is_row = game_code == "ROW"
+    create_url = f"create{game_code}miniTournament"
     if request.method != "POST":
         return render(
             request,
-            "Lobby/createURR.html",
+            "Lobby/createROWminiTournament.html" if is_row else "Lobby/createURR.html",
             {
                 "experienced": False,
                 "MT_Creation": True,
@@ -5827,10 +5852,13 @@ def createURRminiTournament(request):
         )
 
     # Now it is a POST response
-    players_per_game = int(request.POST.get("playersPerGameMT", 3))
-    if players_per_game < 3 or players_per_game > 6:
-        messages.error(request, gettext("UR: 1830 BC games need 3 to 6 players"))
-        return HttpResponseRedirect(reverse("createURRminiTournament"))
+    try:
+        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+    except ValueError:
+        players_per_game = 0
+    if players_per_game not in (range(2, 5) if is_row else range(3, 7)):
+        messages.error(request, gettext("Ranchers of the Old West games need 2 to 4 players") if is_row else gettext("UR: 1830 BC games need 3 to 6 players"))
+        return HttpResponseRedirect(reverse(create_url))
 
     startingOptions = []
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
@@ -5838,7 +5866,7 @@ def createURRminiTournament(request):
     with transaction.atomic():
         newTournament = Tournament.objects.create(
             tournamentCategory="Mini",
-            gameCode="URR",
+            gameCode=game_code,
             tournamentName=request.POST["tournamentName"],
             tournamentDescription=request.POST["tournamentDescription"],
             tournamentStatus="OP",

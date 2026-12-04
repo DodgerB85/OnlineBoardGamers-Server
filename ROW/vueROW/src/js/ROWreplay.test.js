@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions, serializeGame } from "./ROWindex"
 import { finalPositionsFor } from "./ROWfuncs"
+import { skipMissingTurns } from "./ROWmodel"
 import { buildReplayFrames } from "./ROWreplay"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
 
@@ -65,6 +66,40 @@ describe("ROW replay rebuilding", () => {
 		const frames = buildReplayFrames(initial, [{ type: "ADMIN_EDIT", player, time: Date.now(), params: [], adminChanges: changes }])
 		expect(frames).toHaveLength(2)
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
+	})
+
+	it("restores the latest turn start from a compact reset record", () => {
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		const openingPlayer = game.currentPlayer
+		game.state.actionStack.clear()
+		const initial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		game.endTurn(openingPlayer, rng)
+		const expected = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const player = game.currentPlayer
+		const action = { type: ActionType.MOVE, steps: game.possibleMoves(player)[0].steps }
+
+		const frames = buildReplayFrames(initial, [
+			{ type: "RESET_WHOLE_TURN", player },
+			{ type: action.type, player, action },
+			{ type: "END_TURN", player: openingPlayer },
+		])
+		expect(frames).toHaveLength(4)
+		expect(frames.at(-1)).toEqual(expected)
+	})
+
+	it("skips a missing seat without removing it and replays the same position", () => {
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		const initial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const missing = game.currentPlayer
+		expect(skipMissingTurns(game, [missing], rng)).toBe(true)
+		expect(game.currentPlayer).not.toBe(missing)
+		expect(game.state.players.map(p => p.name)).toContain(missing)
+		const frames = buildReplayFrames(initial, [
+			{ type: "KICKOUT", player: missing },
+		])
+		expect(frames.at(-1)).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
 
 	it("maps ranking names to server seat indexes, not the live rotation", () => {

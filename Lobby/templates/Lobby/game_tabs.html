@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n %}
 <button class="tab tablinks" id="FCM">
   <img src="{% static 'FCM/images/burger_board.png' %}" alt="FCM game" title="FCM Game" class="statsIMG" width="36" height="36">
 </button>
@@ -31,4 +31,7 @@
 </button>
 <button class="tab tablinks" id="URR">
   <img src="{% static 'URR/images/urr_icon.png' %}" alt="URR game" title="URR Game" class="statsIMG" width="36" height="36">
+</button>
+<button class="tab tablinks" id="ROW">
+  <img src="{% static 'ROW/images/row_icon.svg' %}" alt="{% translate 'Ranchers of the Old West' %}" title="{% translate 'Ranchers of the Old West' %}" class="statsIMG" width="36" height="36">
 </button>

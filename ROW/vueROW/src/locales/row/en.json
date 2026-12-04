@@ -650,6 +650,7 @@
       "reset": "Reset"
     },
     "ended": {
+      "jobMarketClosed": "The job market closed and all final turns are complete.",
       "finalStandings": "Final standings",
       "rematch": "Rematch",
       "title": "Game over",
@@ -667,6 +668,9 @@
       "endTurn": "End turn",
       "skip": "Skip",
       "resign": "Resign",
+      "kickout": "Kicked out",
+      "rewind": "Rewound the game to this point",
+      "admin": "Admin",
       "adminEdit": "Admin altered the game state:"
     },
     "map": {

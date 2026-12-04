@@ -1,0 +1,23 @@
+{% extends "Lobby/layout.html" %}
+{% load i18n %}
+{% block body %}
+<div class="page">
+    <div class="page-header">
+        <h1 class="page-title">{% translate "Ranchers of the Old West Preferences" %}</h1>
+        <a class="button button-ghost button-sm" href="{% url 'profile' %}">{% translate "Back to Profile" %}</a>
+    </div>
+    {% include "Lobby/messages.html" %}
+    <form method="post" class="card">
+        {% csrf_token %}
+        <div class="form-row">
+            <label class="form-label" for="rowColour">{% translate "Your player colour" %}</label>
+            <select id="rowColour" name="rowColour">
+                {% for value, label in colours.items %}
+                    <option value="{{ value }}"{% if value == colour %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="button button-primary">{% translate "Save preferences" %}</button>
+    </form>
+</div>
+{% endblock %}

@@ -38,6 +38,7 @@ from .modelProxies import (
     RNBMainTournament,
     RNBMiniTournament,
     ROWgame,
+    ROWMiniTournament,
     TGZgame,
     TGZMainTournament,
     TGZMiniTournament,
@@ -841,6 +842,18 @@ class URRMiniTournamentAdmin(TournamentAdmin):
 
     class Meta:
         app_label = "URR"
+
+
+################### END Register Tournament objects to specific app
+
+
+@admin.register(ROWMiniTournament)
+class ROWMiniTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="ROW", tournamentCategory="Mini")
+
+    class Meta:
+        app_label = "ROW"
 
 
 ################### END Register Tournament objects to specific app

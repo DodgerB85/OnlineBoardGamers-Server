@@ -238,6 +238,7 @@
           {% include "Lobby/game_card.html" with title=_("Bus") img="BUS/images/bus-box.jpg" players="3–5" tagline=_("Carry passengers across an expanding city — with time itself in play.") full_id="game-bus" %}
           {% include "Lobby/game_card.html" with title=_("Cannes") img="CNS/images/CNSbox.jpg" players="2–4" tagline=_("Produce films and work the network to win Cannes.") full_id="game-cns" %}
           {% include "Lobby/game_card.html" with title=_("Web") img="WEB/images/WEBbox.jpg" players="2–4" tagline=_("Connect computers, lay cable, and outmanoeuvre your opponents.") full_id="game-web" %}
+          {% include "Lobby/game_card.html" with title=_("Ranchers of the Old West") img="ROW/images/row/box.jpg" players="2–4" tagline=_("Build your herd and drive cattle to Kansas City.") full_id="game-row" %}
           {% include "Lobby/game_card.html" with title=_("Roads & Boats") img="RNB/images/RNBbox.jpg" players="2–6" tagline=_("Build a civilisation by logistics and transport — there is no territory.") full_id="game-rnb" %}
           {% include "Lobby/game_card.html" with title=_("Keyflower") img="KFW/images/KFWbox.jpg" players="2–6" tagline=_("Bid for village tiles and use workers across four seasons.") full_id="game-kfw" %}
         </div>
@@ -265,6 +266,13 @@
               <p>
                 {% translate "Includes options for all expansion modules. Play with 2-6 players." %}
               </p>
+            </div>
+          </details>
+          <details id="game-row">
+            <summary>{% translate "Ranchers of the Old West" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createROWpage" help_url="ROW:ROWhelp" %}
+              <p>{% translate "Hire workers, improve your herd, and deliver cattle to Kansas City. Play with 2–4 players or against Garth." %}</p>
             </div>
           </details>
           <details id="game-rnb">

@@ -13,6 +13,7 @@ import Lobby.sharedFunctions.constants as rf
 from Lobby.models import Game, GamePlayer, User
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_getGameCreationJsonReturn,
+    SF_hasRequiredExperience,
     SF_setupTrainingGameShadows,
     SF_validatePlayers,
 )
@@ -46,14 +47,6 @@ def create_row_game(
     if not is_main_tournament and not is_mini_tournament and request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    def get_max_players(post_data):
-        """Determine max players based on playerNumber or tournament."""
-        if "playerNumber" in post_data:
-            return int(post_data.get("playerNumber", 2))
-        if tournamentObj is not None and (is_main_tournament or is_mini_tournament):
-            return tournamentObj.maxGamePlayers
-        return 2
-
     #############################################
     #
     # Regular game creation
@@ -69,7 +62,7 @@ def create_row_game(
     max_players = 2
     game_status = "AVAILABLE"
     kickout_duration = 100
-    shadowNameNotes = ""
+    shadowNames = []
     usernames_to_notify = []
     invited_usernames = []
     stats_exclude = False
@@ -77,15 +70,7 @@ def create_row_game(
     all_players = []
     invited_usernames_objs = []
     isTrainingGame = False
-    isAutomaGame = "rowAI" in request.POST
-
-    max_players = get_max_players(request.POST)
-    # ROW supports 2-4 players; clamp in case the lobby posts a larger number.
-    if max_players > 4:
-        max_players = 4
-    # A Garth automa game is a fixed 2-player (human + computer) game.
-    if isAutomaGame:
-        max_players = 2
+    isAutomaGame = not tournamentObj and "rowAI" in request.POST
 
     if is_main_tournament or is_mini_tournament:
         if not tournamentObj or not tournamentGameName:
@@ -98,8 +83,18 @@ def create_row_game(
         starting_options = json.loads(tournamentObj.startingOptions) if tournamentObj.startingOptions != "" else []
         game_status = "ACTIVE"
         all_players = [User.objects.get(username=username) for username in (current_players_usernames or []) if username]
-        usernames_to_notify = [username for username in (current_players_usernames or []) if username]
+        max_players = len(all_players)
+        usernames_to_notify = [player.username for player in all_players]
     else:
+        try:
+            max_players = min(int(request.POST.get("playerNumber", 2)), 4)
+        except ValueError:
+            return JsonResponse({"error": gettext("Invalid player count.")}, status=400)
+        if max_players < 1:
+            return JsonResponse({"error": gettext("Invalid player count.")}, status=400)
+        if isAutomaGame:
+            max_players = 2
+
         game_name = request.POST.get("gameName", "")
         game_description = request.POST.get("gameDescription", "")
         creator = request.user
@@ -108,10 +103,16 @@ def create_row_game(
         kickout_duration = request.POST.get("kickoutDuration", 100)
         invited_usernames = [request.POST.get(f"player{i}") for i in range(2, 5) if request.POST.get(f"player{i}")]
 
-        if "trainingGame" in request.POST:
-            isTrainingGame = True
-        if max_players == 1:
-            isTrainingGame = True
+        isTrainingGame = "trainingGame" in request.POST or max_players == 1
+        learning = "learningGame" in request.POST
+        experienced = "experiencedGame" in request.POST
+        private = "privateGame" in request.POST
+        if sum((isTrainingGame, isAutomaGame, learning, experienced)) > 1 or (private and (isTrainingGame or isAutomaGame)):
+            return JsonResponse({"error": gettext("These game options cannot be combined.")}, status=400)
+        if experienced and not SF_hasRequiredExperience(request, "ROW", Game):
+            return JsonResponse({"error": gettext("You do not have enough experience.")}, status=400)
+        if private:
+            starting_options.append(rfROW.SO_PRIVATE)
 
         if not isTrainingGame and not isAutomaGame:
             invited_usernames_objs = SF_validatePlayers(request, invited_usernames, max_players, allow_creator=False)
@@ -127,7 +128,8 @@ def create_row_game(
             stats_exclude = True
             # Only add shadow users for multi-player training games
             if max_players > 1:
-                shadow_users, shadowNameNotes = SF_setupTrainingGameShadows(request, max_players)
+                shadow_users, shadow_names = SF_setupTrainingGameShadows(request, max_players)
+                shadowNames = json.loads(shadow_names)
                 all_players.extend(shadow_users)
         elif "learningGame" in request.POST:
             starting_options.append(rf.SO_LEARNING_GAME)
@@ -155,9 +157,9 @@ def create_row_game(
             starting_options.append(rfROW.SO_VARIANT_BALANCED)
         if request.POST.get("stationMasterPromos"):
             starting_options.append(rfROW.SO_STATION_MASTER_PROMOS)
-        if request.POST.get("building11"):
+        if edition != "SECOND" and request.POST.get("building11"):
             starting_options.append(rfROW.SO_BUILDING_11)
-        if request.POST.get("building13"):
+        if edition != "SECOND" and request.POST.get("building13"):
             starting_options.append(rfROW.SO_BUILDING_13)
 
         all_players.append(request.user)
@@ -193,9 +195,10 @@ def create_row_game(
             zoomLevels=json.dumps([16] * max_players),
             statsExcludedGame=stats_exclude,
             startingOptions=json.dumps(starting_options),
+            rowShadowNames=shadowNames,
             playerOrderSeed=player_order_seed,
         )
-        if "privateGame" in request.POST:
+        if rfROW.SO_PRIVATE in starting_options and not tournamentObj:
             new_game.gameStatus = "PRIVATE"
 
         if is_main_tournament:
@@ -213,7 +216,6 @@ def create_row_game(
                 game=new_game,
                 player=player,
                 seat_order=idx,
-                notes=shadowNameNotes if player == request.user else "",
             )
 
         actual_player_count = len(all_players)

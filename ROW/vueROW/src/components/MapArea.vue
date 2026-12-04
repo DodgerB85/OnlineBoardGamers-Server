@@ -61,7 +61,7 @@ const rttnStrip = computed(() => (game.value ? view.editionImage(game.value.edit
 
 const colorByPlayer = computed(() => {
 	const out = {}
-	for (const p of game.value?.state.players ?? []) out[p.name] = p.color.toLowerCase()
+	for (const p of game.value?.state.players ?? []) out[p.name] = view.displayColour(p)
 	return out
 })
 

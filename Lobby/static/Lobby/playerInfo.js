@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	document.querySelector("#WEB").addEventListener("click", () => show_playerStatsTab("WEB"))
 	document.querySelector("#RNB").addEventListener("click", () => show_playerStatsTab("RNB"))
 	document.querySelector("#URR").addEventListener("click", () => show_playerStatsTab("URR"))
+	document.querySelector("#ROW").addEventListener("click", () => show_playerStatsTab("ROW"))
 
 	// Game list tabs: one list visible at a time, reusing the lobby tab strip.
 	var gamesTabs = document.querySelectorAll("#playerInfoGamesTabs [role='tab']")
@@ -73,6 +74,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}else if (this.parentNode.parentNode.id.slice(0, 3) === "URR") {
 				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 				URLstring = "URR"
+			} else if (this.parentNode.parentNode.id.slice(0, 3) === "ROW") {
+				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
+				URLstring = "ROW"
 			}
 
 			let csrftoken = getCookie("csrftoken")
@@ -188,6 +192,12 @@ function show_playerStatsTab(game) {
 	else if (game === "WEB") divToDisplay += "8"
 	else if (game === "RNB") divToDisplay += "9"
 	else if (game === "URR") divToDisplay += "11"
+	else if (game === "ROW") {
+		divToDisplay += "10"
+		document.getElementsByClassName("players5")[10].style.display = "none"
+		document.getElementsByClassName("players6")[10].style.display = "none"
+		document.getElementById(game).classList.add("active")
+	}
 	// Show the correct Div
 	document.getElementById(divToDisplay).style.display = "block"
 }

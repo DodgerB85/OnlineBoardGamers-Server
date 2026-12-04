@@ -3,10 +3,11 @@ import time
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from Lobby.models import Game, GamePlayer, User
+from Lobby.models import Game, GamePlayer, Tournament, User
+from Lobby.sharedFunctions.sharedFunctions import SF_startAnyTournament
 from ROW import ROWconstants as rfROW
 
 
@@ -33,7 +34,7 @@ class ROWGameFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "createGamePage")
-        self.assertContains(response, "autocomplete(input)")
+        self.assertContains(response, "Lobby/createROW.js")
         self.assertContains(response, 'value="FIRST_RTTN"')
         self.assertNotContains(response, 'id="railsToTheNorth"')
 
@@ -53,6 +54,53 @@ class ROWGameFlowTests(TestCase):
         game = Game.objects.get(gameCode="ROW")
         self.assertEqual(game.gameStatus, "ACTIVE")
         return game
+
+    def test_rematch_uses_practice_alias_without_using_notes(self):
+        response = self.client.post(reverse("ROW:createROWgame"), {
+            "playerNumber": 2, "trainingGame": 102, "player2": "Trail Partner",
+            "edition": "SECOND", "simmental": 1, "mode": "STRATEGIC",
+        })
+        self.assertEqual(response.status_code, 302)
+        game = Game.objects.get(gameCode="ROW")
+        self.assertEqual(game.players.get(player=self.creator).notes, "")
+        show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertEqual(show.context["displayNames"], {"SHADOW": "Trail Partner"})
+        rematch = self.client.get(reverse("createROWpage", args=[game.pk])).context["rematchOptions"]
+        self.assertEqual(rematch["playerNames"], ["Trail Partner"])
+        self.assertCountEqual(rematch["startingOptions"], [102, 2, 4, 20])
+
+    def test_creation_rejects_practice_with_garth(self):
+        response = self.client.post(reverse("ROW:createROWgame"), {
+            "playerNumber": 2, "trainingGame": 102, "rowAI": 1,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Game.objects.filter(gameCode="ROW").exists())
+
+    def test_colour_preference_is_loaded_on_show_page(self):
+        game = self._create_training_game()
+        self.assertEqual(self.client.post(reverse("profileROW"), {"rowColour": "GREEN"}).status_code, 302)
+        show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertEqual(show.context["preferredROWoptions"], ["GREEN"])
+
+    def test_mini_tournament_dispatch_creates_row_game(self):
+        admin = User.objects.create_user(username="admin")
+        other = User.objects.create_user(username="other")
+        self.assertContains(self.client.get(reverse("createROWminiTournament")), 'id="playersPerGameMT"')
+        with patch("django_q.tasks.async_task"), patch("django_q.tasks.schedule"):
+            response = self.client.post(reverse("createROWminiTournament"), {
+                "tournamentName": "ROW Cup", "tournamentDescription": "", "tournamentFormat": "RR",
+                "playersPerGameMT": 2, "totalPlayersMT": 6, "invtedPlayersListMT": "[]",
+            })
+            self.assertEqual(response.status_code, 302)
+            tournament = Tournament.objects.get(gameCode="ROW")
+            tournament.startingPlayers.add(other)
+            request = RequestFactory().get("/")
+            request.user = admin
+            SF_startAnyTournament(request, tournament)
+        game = Game.objects.get(relatedMiniTournament=tournament)
+        self.assertEqual(game.gameCode, "ROW")
+        self.assertEqual(game.gameStatus, "ACTIVE")
+        self.assertEqual(game.players.count(), 2)
 
     def test_edition_dropdown_maps_to_starting_options(self):
         cases = [
@@ -145,7 +193,11 @@ class ROWGameFlowTests(TestCase):
 
         # Rewinding before the first turn ends returns the opening position.
         response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
-        self.assertEqual(response.json()["gameData"], start_data)
+        rewound = response.json()["gameData"]
+        restored = json.loads(rewound)
+        [entry] = restored.pop("history")
+        self.assertEqual((entry["type"], entry["player"]), ("REWIND", "creator"))
+        self.assertEqual(restored, json.loads(start_data))
         game.refresh_from_db()
 
         # Playing on from the opening must not duplicate the start point.
@@ -160,7 +212,7 @@ class ROWGameFlowTests(TestCase):
         response = self._post_turn(payload)
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
-        self.assertEqual(json.loads(game.rewindData), [start_data])
+        self.assertEqual(json.loads(game.rewindData), [rewound])
 
     def test_stale_save_rejected(self):
         game = self._create_training_game()
@@ -228,6 +280,7 @@ class ROWGameFlowTests(TestCase):
         self.assertFalse(creator_gp.is_current)
         self.assertTrue(other_gp.is_current)
         self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other"])
+        self.assertEqual(json.loads(game.gameData)["history"][0]["type"], "RESIGN")
 
     def test_stale_resign_is_rejected(self):
         game, _other = self._active_two_player_game()
@@ -270,6 +323,8 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertTrue(GamePlayer.objects.get(game=game, player=other).is_kicked)
         self.assertTrue(GamePlayer.objects.get(game=game, player=self.creator).is_current)
+        [entry] = json.loads(game.gameData)["history"]
+        self.assertEqual((entry["type"], entry["player"]), ("KICKOUT", other.username))
 
     @patch("django_q.tasks.async_task")
     def test_end_game_maps_seat_positions_and_puts_missing_players_last(self, async_task):
