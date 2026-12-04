@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
+import { SUPER_USERS } from "../js/ROWreference"
 import * as view from "../js/ROWview"
 import { useZoomPreview } from "../js/ROWzoom"
 import { useModelStore } from "../stores/ROWstore.js"
@@ -39,6 +40,7 @@ const readonly = computed(() => {
 	const g = game.value
 	if (!g) return true
 	if (personal.trainingGame) return false
+	if (SUPER_USERS.includes(personal.name)) return props.playerName !== window.initData?.playerNames?.[personal.pov]
 	if (!personal.name) return true
 	return props.playerName !== personal.name
 })
@@ -48,7 +50,7 @@ const readonly = computed(() => {
 const interactive = computed(() => {
 	const g = game.value
 	if (!g) return false
-	if (personal.trainingGame) return props.playerName === g.currentPlayer
+	if (personal.trainingGame || SUPER_USERS.includes(personal.name)) return props.playerName === g.currentPlayer
 	return !!personal.name && props.playerName === personal.name
 })
 const actable = computed(() => interactive.value && controller.canAct())
@@ -63,7 +65,7 @@ const ps = computed(() => {
 })
 const color = computed(() => {
 	const g = game.value
-	return g && ps.value ? g.state.players.find((p) => p.name === ps.value.player)?.color?.toLowerCase() ?? "red" : "red"
+	return view.displayColour(g?.state.players.find((p) => p.name === ps.value?.player))
 })
 const playerCount = computed(() => game.value?.state.players.length ?? 2)
 
@@ -411,6 +413,7 @@ function selectCard(card) {
 <template>
 	<div v-if="ps" id="playerBoard" :style="{ borderColor: color }">
 		<div class="header">
+			<strong>{{ view.displayName(ps.player) }}</strong>
 			<span class="balance" :class="{ selectable: canCollectDollars }" @click="collectDollars">${{ ps.balance }}</span>
 			<span v-if="ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
 			<span :class="{ selectable: canCollectCerts }" @click="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>

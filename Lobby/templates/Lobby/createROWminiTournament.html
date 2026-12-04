@@ -1,0 +1,32 @@
+{% extends "Lobby/layout.html" %}
+{% load static i18n compress %}
+{% block head %}
+    {% compress js %}
+        <script src="{% static 'Lobby/createGamePage.js' %}"></script>
+        <script src="{% static 'Lobby/miniTournament.js' %}"></script>
+    {% endcompress %}
+{% endblock %}
+{% block body %}
+    {{ request.user.username|json_script:"username" }}
+    <div class="page">
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Ranchers of the Old West — Mini Tournament" %}</h1>
+            <a class="button button-ghost button-sm" href="{% url 'newMiniTournaments' %}">&#8592; {% translate "Mini Tournaments" %}</a>
+        </div>
+        {% include "Lobby/messages.html" %}
+        <form id="gameCreationForm" method="post" action="{% url 'createROWminiTournament' %}">
+            {% csrf_token %}
+            <div class="setup-cards-grid setup-cards-grid-two">
+                {% include "Lobby/createMiniTournamentCards.html" with allowTwoPlayers=True %}
+            </div>
+            <button type="submit" class="button button-primary">{% translate "Create Mini Tournament" %}</button>
+        </form>
+    </div>
+    <script>
+    var global = { MT_Creation: true, invitedPlayersArr: [] };
+    document.addEventListener("DOMContentLoaded", function () {
+        autocomplete(document.getElementById("playerToInviteMT"));
+        document.getElementById("invitePlayerMTbutton").addEventListener("click", invitePlayerMT);
+    });
+    </script>
+{% endblock %}

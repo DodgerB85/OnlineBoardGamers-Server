@@ -58,6 +58,7 @@ describe("buildBgStatsUrl", () => {
 		expect(play.game).toEqual({
 			name: "Ranchers of the Old West",
 			sourceGameId: "ROW",
+			bggId: 193738,
 			noPoints: false,
 			highestWins: true,
 		})

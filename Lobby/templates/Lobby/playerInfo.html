@@ -26,8 +26,8 @@
                 </div>
                 <div class="tab tabs" id="playerStatsTabs">{% include "Lobby/game_tabs.html" %}</div>
                 <div class="player-stats">
-                    {% for game in allGamesArr %}
-                        <div id="playerStatsDiv{{ forloop.counter0 }}" class="playerStatsDiv">
+                    {% for game_code, game in allGamesArr.items %}
+                        <div id="playerStatsDiv{{ game_code }}" class="playerStatsDiv">
                             <div class="table-scroll">
                                 <table class="table playerInfoStatsTable">
                                     <thead>

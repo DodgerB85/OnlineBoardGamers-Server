@@ -229,23 +229,25 @@
           {% translate "Play these heavy strategy board games online for free with friends or solo. Click a game card to read more about it." %}
         </p>
         <div class="card-grid card-grid-wide">
-          {% include "Lobby/game_card.html" with title=_("Food Chain Magnate") img="FCM/images/fcm-box.jpg" players="2–6" tagline=_("Build a fast-food empire by out-advertising and out-producing your rivals.") full_id="game-fcm" %}
-          {% include "Lobby/game_card.html" with title=_("Horseless Carriage") img="HLC/images/hlc-box.jpg" players="3–5" tagline=_("Race rivals to build and sell the most automobiles in a brand-new market.") full_id="game-hlc" %}
-          {% include "Lobby/game_card.html" with title=_("The Great Zimbabwe") img="TGZ/images/TGZ_box.jpg" players="2–5" tagline=_("Raise monuments to your chosen god across an ancient African trade network.") full_id="game-tgz" %}
-          {% include "Lobby/game_card.html" with title=_("Antiquity") img="AQY/images/AQYbox.jpg" players="2–4" tagline=_("Grow cities and please your patron saint before the land is depleted.") full_id="game-aqy" %}
-          {% include "Lobby/game_card.html" with title=_("UR: 1830 BC") img="URR/images/ur-box.jpg" players="3–6" tagline=_("Buy land, build irrigation works, and turn Mesopotamia's rivers into wealth.") full_id="game-urr" %}
-          {% include "Lobby/game_card.html" with title=_("Indonesia") img="IND/images/INDbox.jpg" players="2–5" tagline=_("Ship goods, merge companies, and dominate an emerging economy.") full_id="game-ind" %}
-          {% include "Lobby/game_card.html" with title=_("Bus") img="BUS/images/bus-box.jpg" players="3–5" tagline=_("Carry passengers across an expanding city — with time itself in play.") full_id="game-bus" %}
-          {% include "Lobby/game_card.html" with title=_("Cannes") img="CNS/images/CNSbox.jpg" players="2–4" tagline=_("Produce films and work the network to win Cannes.") full_id="game-cns" %}
-          {% include "Lobby/game_card.html" with title=_("Web") img="WEB/images/WEBbox.jpg" players="2–4" tagline=_("Connect computers, lay cable, and outmanoeuvre your opponents.") full_id="game-web" %}
-          {% include "Lobby/game_card.html" with title=_("Roads & Boats") img="RNB/images/RNBbox.jpg" players="2–6" tagline=_("Build a civilisation by logistics and transport — there is no territory.") full_id="game-rnb" %}
-          {% include "Lobby/game_card.html" with title=_("Keyflower") img="KFW/images/KFWbox.jpg" players="2–6" tagline=_("Bid for village tiles and use workers across four seasons.") full_id="game-kfw" %}
+          {% include "Lobby/game_card.html" with game_code="FCM" title=_("Food Chain Magnate") img="FCM/images/fcm-box.jpg" players="2–6" tagline=_("Build a fast-food empire by out-advertising and out-producing your rivals.") full_id="game-fcm" %}
+          {% include "Lobby/game_card.html" with game_code="HLC" title=_("Horseless Carriage") img="HLC/images/hlc-box.jpg" players="3–5" tagline=_("Race rivals to build and sell the most automobiles in a brand-new market.") full_id="game-hlc" %}
+          {% include "Lobby/game_card.html" with game_code="TGZ" title=_("The Great Zimbabwe") img="TGZ/images/TGZ_box.jpg" players="2–5" tagline=_("Raise monuments to your chosen god across an ancient African trade network.") full_id="game-tgz" %}
+          {% include "Lobby/game_card.html" with game_code="AQY" title=_("Antiquity") img="AQY/images/AQYbox.jpg" players="2–4" tagline=_("Grow cities and please your patron saint before the land is depleted.") full_id="game-aqy" %}
+          {% include "Lobby/game_card.html" with game_code="URR" title=_("UR: 1830 BC") img="URR/images/ur-box.jpg" players="3–6" tagline=_("Buy land, build irrigation works, and turn Mesopotamia's rivers into wealth.") full_id="game-urr" %}
+          {% include "Lobby/game_card.html" with game_code="IND" title=_("Indonesia") img="IND/images/INDbox.jpg" players="2–5" tagline=_("Ship goods, merge companies, and dominate an emerging economy.") full_id="game-ind" %}
+          {% include "Lobby/game_card.html" with game_code="BUS" title=_("Bus") img="BUS/images/bus-box.jpg" players="3–5" tagline=_("Carry passengers across an expanding city — with time itself in play.") full_id="game-bus" %}
+          {% include "Lobby/game_card.html" with game_code="CNS" title=_("Cannes") img="CNS/images/CNSbox.jpg" players="2–4" tagline=_("Produce films and work the network to win Cannes.") full_id="game-cns" %}
+          {% include "Lobby/game_card.html" with game_code="WEB" title=_("Web") img="WEB/images/WEBbox.jpg" players="2–4" tagline=_("Connect computers, lay cable, and outmanoeuvre your opponents.") full_id="game-web" %}
+          {% include "Lobby/game_card.html" with game_code="ROW" title=_("Ranchers of the Old West") img="ROW/images/row/box.jpg" players="2–4" tagline=_("Build your herd and drive cattle to Kansas City.") full_id="game-row" %}
+          {% include "Lobby/game_card.html" with game_code="RNB" title=_("Roads & Boats") img="RNB/images/RNBbox.jpg" players="2–6" tagline=_("Build a civilisation by logistics and transport — there is no territory.") full_id="game-rnb" %}
+          {% include "Lobby/game_card.html" with game_code="KFW" title=_("Keyflower") img="KFW/images/KFWbox.jpg" players="2–6" tagline=_("Bid for village tiles and use workers across four seasons.") full_id="game-kfw" %}
         </div>
         <p class="section-hint">
           {% translate "Every game supports a solo practice mode where you control all seats on one device." %}
         </p>
         <div class="game-flavour">
           <h2 class="section-title">{% translate "About the games" %}</h2>
+          {% if "FCM" not in hidden_game_codes %}
           <details id="game-fcm">
             <summary>Food Chain Magnate</summary>
             <div class="flavour-body">
@@ -267,6 +269,17 @@
               </p>
             </div>
           </details>
+          {% endif %}
+          {% if "ROW" not in hidden_game_codes %}
+          <details id="game-row">
+            <summary>{% translate "Ranchers of the Old West" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createROWpage" help_url="ROW:ROWhelp" %}
+              <p>{% translate "Hire workers, improve your herd, and deliver cattle to Kansas City. Play with 2–4 players or against Garth." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "RNB" not in hidden_game_codes %}
           <details id="game-rnb">
             <summary>Roads &amp; Boats</summary>
             <div class="flavour-body">
@@ -286,6 +299,8 @@
               <p>{% translate "Play with 2-6 players, or solo." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "HLC" not in hidden_game_codes %}
           <details id="game-hlc">
             <summary>Horseless Carriage</summary>
             <div class="flavour-body">
@@ -305,6 +320,8 @@
               <p>{% translate "Play with 3-5 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "TGZ" not in hidden_game_codes %}
           <details id="game-tgz">
             <summary>The Great Zimbabwe</summary>
             <div class="flavour-body">
@@ -322,6 +339,8 @@
               <p>{% translate "Play with 2-5 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "IND" not in hidden_game_codes %}
           <details id="game-ind">
             <summary>Indonesia</summary>
             <div class="flavour-body">
@@ -339,6 +358,8 @@
               <p>{% translate "Play with 2-5 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "AQY" not in hidden_game_codes %}
           <details id="game-aqy">
             <summary>Antiquity</summary>
             <div class="flavour-body">
@@ -356,6 +377,8 @@
               <p>{% translate "Play with 2-4 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "URR" not in hidden_game_codes %}
           <details id="game-urr">
             <summary>UR: 1830 BC</summary>
             <div class="flavour-body">
@@ -373,6 +396,8 @@
               <p>{% translate "Play with 3-6 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "BUS" not in hidden_game_codes %}
           <details id="game-bus">
             <summary>Bus</summary>
             <div class="flavour-body">
@@ -392,6 +417,8 @@
               <p>{% translate "Play with 3-5 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "CNS" not in hidden_game_codes %}
           <details id="game-cns">
             <summary>Cannes</summary>
             <div class="flavour-body">
@@ -409,6 +436,8 @@
               <p>{% translate "Play with 2-4 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "WEB" not in hidden_game_codes %}
           <details id="game-web">
             <summary>Web</summary>
             <div class="flavour-body">
@@ -426,6 +455,8 @@
               <p>{% translate "Play with 2-4 players." %}</p>
             </div>
           </details>
+          {% endif %}
+          {% if "KFW" not in hidden_game_codes %}
           <details id="game-kfw">
             <summary>Keyflower</summary>
             <div class="flavour-body">
@@ -445,6 +476,7 @@
               <p>{% translate "Play with 2-6 players." %}</p>
             </div>
           </details>
+          {% endif %}
         </div>
       </section>
       <section class="section">

@@ -58,7 +58,7 @@ const HAND_LABEL = {
 }
 
 function buildingImageFor(building) {
-	const color = g().state.players.find((p) => p.name === g().currentPlayer)?.color?.toLowerCase() ?? "red"
+	const color = view.displayColour(g().state.players.find((p) => p.name === g().currentPlayer))
 	return view.buildingImage(g().edition, building, color)
 }
 function buildingLabel(building) {

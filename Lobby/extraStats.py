@@ -16,6 +16,7 @@ from lzstring import LZString
 
 import Lobby.sharedFunctions.constants as rf
 from Lobby.models import Game
+from Lobby.sharedFunctions.gameVisibility import hidden_game_codes
 from Lobby.sharedFunctions.sharedRefs import SR_GAMES_CODES_AND_NAMES_CHOICES
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.loginThrottle import client_ip
@@ -218,6 +219,8 @@ def extra_stats(request):
     if demo == "FCM" or (demo is None and has_local_preview):
         # Replace only the response data; cached real statistics remain intact.
         stats = [synthetic_fcm_stats() if game["gameCode"] == "FCM" else game for game in stats]
+    hidden_codes = hidden_game_codes(request.user)
+    stats = [game for game in stats if game["gameCode"] not in hidden_codes]
     response = render(request, "Lobby/extraStats.html", {"extra_stats": stats})
     response["X-Robots-Tag"] = "noindex, nofollow"
     return response
