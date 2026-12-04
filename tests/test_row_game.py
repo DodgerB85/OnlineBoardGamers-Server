@@ -7,7 +7,11 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from Lobby.models import Game, GamePlayer, Tournament, User
-from Lobby.sharedFunctions.sharedFunctions import SF_startAnyTournament
+from Lobby.sharedFunctions.sharedFunctions import (
+    SF_addTournamentTrophy,
+    SF_getTournamentTrophies,
+    SF_startAnyTournament,
+)
 from ROW import ROWconstants as rfROW
 
 
@@ -80,9 +84,12 @@ class ROWGameFlowTests(TestCase):
 
     def test_colour_preference_is_loaded_on_show_page(self):
         game = self._create_training_game()
-        self.assertEqual(self.client.post(reverse("profileROW"), {"rowColour": "GREEN"}).status_code, 302)
+        page = self.client.get(reverse("profileROW"))
+        self.assertContains(page, "page-profile")
+        self.assertContains(page, 'name="rowColour"')
+        self.assertEqual(self.client.post(reverse("profileROW"), {"rowColour": 3}).status_code, 302)
         show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
-        self.assertEqual(show.context["preferredROWoptions"], ["GREEN"])
+        self.assertEqual(show.context["preferredROWoptions"], [3])
 
     def test_mini_tournament_dispatch_creates_row_game(self):
         admin = User.objects.create_user(username="admin")
@@ -103,6 +110,75 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.gameCode, "ROW")
         self.assertEqual(game.gameStatus, "ACTIVE")
         self.assertEqual(game.players.count(), 2)
+
+    @patch("django_q.tasks.async_task")
+    def test_points_tournament_receives_row_final_positions(self, async_task):
+        admin = User.objects.create_user(username="admin")
+        other = User.objects.create_user(username="other")
+        with patch("django_q.tasks.async_task"), patch("django_q.tasks.schedule"):
+            response = self.client.post(reverse("createROWminiTournament"), {
+                "tournamentName": "ROW Points Cup", "tournamentDescription": "", "tournamentFormat": "PT",
+                "playersPerGameMT": 2, "totalPlayersMT": 6, "invtedPlayersListMT": "[]",
+            })
+            self.assertEqual(response.status_code, 302)
+            tournament = Tournament.objects.get(gameCode="ROW")
+            tournament.startingPlayers.add(other)
+            request = RequestFactory().get("/")
+            request.user = admin
+            SF_startAnyTournament(request, tournament)
+        game = Game.objects.get(relatedMiniTournament=tournament)
+        points_before = {row[0]: row[1] for row in json.loads(tournament.tournamentPointsData)}
+        seats = {gp.player.username: gp.seat_order for gp in game.players.select_related("player")}
+
+        response = self._post_turn({
+            "action": "saveGame",
+            "gameID": game.id,
+            "latestUpdate": game.latestUpdate,
+            "gameData": json.dumps({"v": 1, "status": "ENDED"}),
+            "turn": 1,
+            "phase": 2,
+            "status": "FINISHED",
+            "allIsCurrentPlayers": [self.creator.username],
+            "allRemainingPlayersInTurnOrder": [self.creator.username, other.username],
+            "allIsCurrentPlayerSeats": [seats[self.creator.username]],
+            "allRemainingPlayerSeats": [seats[self.creator.username], seats[other.username]],
+            "winnerUsername": [other.username],
+            "finalPositions": [[seats[other.username]], [seats[self.creator.username]]],
+            "winnerSeats": [seats[other.username]],
+            "tournamentData": [[other.username], [self.creator.username, 0]],
+            "saveRewind": False,
+        })
+        self.assertEqual(response.status_code, 200)
+        tournament.refresh_from_db()
+        points_after = {row[0]: row[1] for row in json.loads(tournament.tournamentPointsData)}
+        self.assertGreater(points_after[other.username], points_before[other.username])
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        self.assertTrue(GamePlayer.objects.get(game=game, player=other).winner)
+
+    def test_trophy_read_pads_short_table_without_saving(self):
+        profile = self.creator.profile
+        profile.FCMtournamentTrophies = "[[4,3,2,1,0]]"
+        profile.save(update_fields=["FCMtournamentTrophies"])
+
+        rows = SF_getTournamentTrophies(profile)
+        self.assertEqual(len(rows), 10)
+        self.assertTrue(all(len(row) == 3 for row in rows))
+        self.assertEqual(rows[0], [4, 3, 2])
+        profile.refresh_from_db()
+        self.assertEqual(profile.FCMtournamentTrophies, "[[4,3,2,1,0]]")
+
+    def test_row_main_trophy_extends_the_table(self):
+        profile = self.creator.profile
+        profile.FCMtournamentTrophies = "[[0,0,0]]"
+        profile.save(update_fields=["FCMtournamentTrophies"])
+
+        SF_addTournamentTrophy(profile, "ROW", 0)
+        profile.refresh_from_db()
+        rows = json.loads(profile.FCMtournamentTrophies)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[0], [0, 0, 0])
+        self.assertEqual(rows[9], [1, 0, 0])
 
     def test_edition_dropdown_maps_to_starting_options(self):
         cases = [
@@ -271,9 +347,17 @@ class ROWGameFlowTests(TestCase):
 
     def test_resign_on_your_turn_promotes_the_next_player(self):
         game, other = self._active_two_player_game()
+        third = User.objects.create_user(username="row-third", password="pw")
+        game.maxPlayers = 3
+        game.zoomLevels = "[16,16,16]"
+        game.serverCurrentPlayerNamesInTurnOrder = ["creator", "row-other", "row-third"]
+        game.save(update_fields=["maxPlayers", "zoomLevels", "serverCurrentPlayerNamesInTurnOrder"])
+        GamePlayer.objects.create(game=game, player=third, seat_order=2, is_current=False)
+
         response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("syncError", response.json())
+        self.assertFalse(response.json().get("finishedGame"))
 
         game.refresh_from_db()
         creator_gp = GamePlayer.objects.get(game=game, player=self.creator)
@@ -281,8 +365,30 @@ class ROWGameFlowTests(TestCase):
         self.assertTrue(creator_gp.is_missing)
         self.assertFalse(creator_gp.is_current)
         self.assertTrue(other_gp.is_current)
-        self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other"])
+        self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other", "row-third"])
         self.assertEqual(json.loads(game.gameData)["history"][0]["type"], "RESIGN")
+
+    @patch("django_q.tasks.async_task")
+    def test_resign_with_two_players_ends_the_game(self, async_task):
+        game, other = self._active_two_player_game()
+        game.gameData = '{"v":1}'
+        game.save(update_fields=["gameData"])
+        response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json().get("finishedGame"))
+
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        self.assertTrue(GamePlayer.objects.get(game=game, player=other).winner)
+        self.assertFalse(GamePlayer.objects.get(game=game, player=self.creator).winner)
+        self.assertEqual(json.loads(game.gameData)["status"], "ENDED")
+
+    def test_last_active_player_cannot_resign(self):
+        game, other = self._active_two_player_game()
+        GamePlayer.objects.filter(game=game, player=other).update(is_missing=True)
+        response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(GamePlayer.objects.get(game=game, player=self.creator).is_missing)
 
     def test_missing_player_cannot_resign_again(self):
         game, _other = self._active_two_player_game()
@@ -297,7 +403,8 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertFalse(GamePlayer.objects.get(game=game, player=self.creator).is_missing)
 
-    def test_kickout_requires_the_timed_out_current_player(self):
+    @patch("django_q.tasks.async_task")
+    def test_kickout_requires_the_timed_out_current_player(self, async_task):
         game, other = self._active_two_player_game(kickout_duration=1)
         game.latestUpdate = str(int(time.time() * 1000) - 120_000)
         game.serverCurrentPlayerNamesInTurnOrder = ["row-other", "creator"]
@@ -328,9 +435,11 @@ class ROWGameFlowTests(TestCase):
             }
         )
         self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json().get("finishedGame"))
         game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
         self.assertTrue(GamePlayer.objects.get(game=game, player=other).is_kicked)
-        self.assertTrue(GamePlayer.objects.get(game=game, player=self.creator).is_current)
+        self.assertTrue(GamePlayer.objects.get(game=game, player=self.creator).winner)
         [entry] = json.loads(game.gameData)["history"]
         self.assertEqual((entry["type"], entry["player"]), ("KICKOUT", other.username))
 

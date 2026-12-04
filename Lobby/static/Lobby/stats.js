@@ -91,7 +91,7 @@ function show_playerStatsTab(listType) {
 		if (fairEl) fairEl.style.display = "block"
 	} else {
 		if (document.getElementById(listType)?.parentElement.id === "ndGameTabs") global.game = listType
-		else global.fairPlayList = false
+		global.fairPlayList = false
 
 		if (listType === "allPlayers") global.players = "allPlayers"
 		if (listType === "players2") global.players = "players2"

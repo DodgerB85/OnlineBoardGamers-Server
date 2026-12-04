@@ -1,6 +1,5 @@
 
 document.addEventListener("DOMContentLoaded", function () {
-	let ALL_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
 
 	// Add click to Join Game
 	var _gameID
@@ -8,13 +7,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	if (joinGameDivs.length > 0) {
 		for (let i = 0; i < joinGameDivs.length; i++) {
 			joinGameDivs[i].onclick = function () {
-				let gameName = this.parentNode.parentNode.id.slice(0, 2)
-				if (ALL_GAMES.includes(gameName)) {
-					_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-				} else {
-					gameName = this.parentNode.parentNode.id.slice(0, 3)
-					_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				}
+				const gameName = this.parentNode.parentNode.id.slice(0, 3)
+				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 
 				
 
@@ -39,13 +33,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	if (leaveDeclineDivs.length > 0) {
 		for (let i = 0; i < leaveDeclineDivs.length; i++) {
 			leaveDeclineDivs[i].onclick = function () {
-				let gameName = this.parentNode.parentNode.id.slice(0, 2)
-				if (ALL_GAMES.includes(gameName)) {
-					_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-				} else {
-					gameName = this.parentNode.parentNode.id.slice(0, 3)
-					_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				}
+				const gameName = this.parentNode.parentNode.id.slice(0, 3)
+				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 
 				let csrftoken = getCookie("csrftoken")
 				var action

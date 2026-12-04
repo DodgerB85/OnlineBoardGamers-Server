@@ -21,9 +21,11 @@ export function displayName(name) {
 export function displayColour(player) {
 	const colour = player?.color
 	if (!colour) return "red"
-	const preferred = globalThis.window?.initData?.preferredROWoptions?.[0]
+	const raw = globalThis.window?.initData?.preferredROWoptions?.[0]
+	const index = raw === "" || raw == null ? -1 : Number(raw)
+	const preferred = Number.isInteger(index) && index >= 0 ? COLOURS[index] : COLOURS.includes(raw) ? raw : null
 	const ownColour = useModelStore().state?.players.find(p => p.name === usePersonalStore().name)?.color
-	if (ownColour && COLOURS.includes(preferred)) {
+	if (ownColour && preferred) {
 		if (colour === ownColour) return preferred.toLowerCase()
 		if (colour === preferred) return ownColour.toLowerCase()
 	}
