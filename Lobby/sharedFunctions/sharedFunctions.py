@@ -1193,6 +1193,51 @@ def SF_checkForAnyTournamentEnd(tournamentObj):
 # _winnerArray is an array of [winner_username, winner_username, ...]
 # _finalPositionNamesAndScore is an array [ [username], [username, username,... TB_VALUE], [username, username,..., TB_VALUE], [...etc] ]
 # NB THE FIRST ENTRY IS AN ARRAY OF (MULTIPLE) WINNER(S)
+# Main-tournament trophies: index 0 is the cumulative total row; each game gets
+# three medal columns. Keep this map the single source for reading and awarding.
+TOURNAMENT_TROPHY_GAME_INDEX = {
+    "FCM": 1,
+    "HLC": 2,
+    "BUS": 3,
+    "TGZ": 4,
+    "AQY": 5,
+    "IND": 6,
+    "KFW": 7,
+    "WEB": 8,
+    "ROW": 9,
+}
+TOURNAMENT_TROPHY_MAX_INDEX = max(TOURNAMENT_TROPHY_GAME_INDEX.values())
+TOURNAMENT_TROPHY_ROW = [0, 0, 0]
+
+
+def SF_getTournamentTrophies(profile):
+    """Return a full trophy table padded in memory; never save the padding."""
+    try:
+        rows = json.loads(profile.FCMtournamentTrophies or "[]")
+    except (TypeError, ValueError):
+        rows = []
+    if not isinstance(rows, list):
+        rows = []
+    while len(rows) <= TOURNAMENT_TROPHY_MAX_INDEX:
+        rows.append(list(TOURNAMENT_TROPHY_ROW))
+    del rows[TOURNAMENT_TROPHY_MAX_INDEX + 1 :]
+    for index, row in enumerate(rows):
+        medals = row if isinstance(row, list) else []
+        rows[index] = (medals + list(TOURNAMENT_TROPHY_ROW))[: len(TOURNAMENT_TROPHY_ROW)]
+    return rows
+
+
+def SF_addTournamentTrophy(profile, gameCode, place):
+    """Extend and save the trophy table only when a trophy is actually awarded."""
+    game_index = TOURNAMENT_TROPHY_GAME_INDEX.get(gameCode)
+    if game_index is None or place not in (0, 1, 2):
+        return
+    rows = SF_getTournamentTrophies(profile)
+    rows[game_index][place] += 1
+    profile.FCMtournamentTrophies = json.dumps(rows, separators=(",", ":"))
+    profile.save(update_fields=["FCMtournamentTrophies"])
+
+
 def SF_M_ProcessAnyTournamentEndGame(
     request,
     tournamanetObj,
@@ -1467,25 +1512,7 @@ def SF_endAnyTournament(
             if tournamentObj.tournamentCategory == "Main":
                 playerObject = User.objects.get(username=player)
                 relatedProfile = Profile.objects.get(user=playerObject)
-                FCMtournamentTrophies = json.loads(relatedProfile.FCMtournamentTrophies) if relatedProfile.FCMtournamentTrophies else []
-                while len(FCMtournamentTrophies) < 7:
-                    FCMtournamentTrophies.append([0, 0, 0])
-                baseIndex = 0
-                if gameCode == "FCM":
-                    baseIndex = 1
-                if gameCode == "HLC":
-                    baseIndex = 2
-                if gameCode == "BUS":
-                    baseIndex = 3
-                if gameCode == "TGZ":
-                    baseIndex = 4
-                if gameCode == "AQY":
-                    baseIndex = 5
-                if gameCode == "IND":
-                    baseIndex = 6
-                FCMtournamentTrophies[baseIndex][i] += 1
-                relatedProfile.FCMtournamentTrophies = json.dumps(FCMtournamentTrophies)
-                relatedProfile.save()
+                SF_addTournamentTrophy(relatedProfile, gameCode, i)
             # In all cases, notify the winner(s)
             if i == 0:
                 # Send Tournament win notification

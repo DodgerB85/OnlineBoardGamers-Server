@@ -89,13 +89,17 @@ const canReplay = computed(
 		store.replayFrames.length > 1 ||
 		(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry.action || entry.type === "END_TURN" || entry.type === "SKIP")),
 )
-const canResign = computed(
-	() =>
+const canResign = computed(() => {
+	const activePlayers = (store.state?.players ?? []).filter((player) => !store.missingPlayers.includes(player.name))
+	return (
 		personal.pov >= 0 &&
 		!personal.trainingGame &&
+		!store.viewSettings.showReplay &&
 		!store.game?.isEnded() &&
-		!store.missingPlayers.includes(personal.name),
-)
+		activePlayers.length > 1 &&
+		!store.missingPlayers.includes(personal.name)
+	)
+})
 const kickoutText = computed(() => {
 	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""
 	const s = Math.max(0, personal.secondsToNextKickout)

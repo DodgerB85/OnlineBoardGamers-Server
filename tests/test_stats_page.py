@@ -1,3 +1,5 @@
+import json
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -40,6 +42,22 @@ class StatsPageTests(TestCase):
         self.assertContains(response, 'id="playerInfoTabFinished"')
         self.assertNotContains(response, 'id="playerInfoTabJointCurrent"')
         self.assertNotContains(response, 'id="playerInfoTabJointFinished"')
+
+    @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
+    def test_profile_page_pads_short_trophy_table_without_saving(self):
+        profile = self.user.profile
+        profile.FCMtournamentTrophies = "[[1,2]]"
+        profile.save(update_fields=["FCMtournamentTrophies"])
+
+        response = self.client.get(reverse("playerInfo", args=[self.user.username]))
+        self.assertEqual(response.status_code, 200)
+        profile.refresh_from_db()
+        self.assertEqual(profile.FCMtournamentTrophies, "[[1,2]]")
+
+        profile.FCMtournamentTrophies = json.dumps([[0, 0, 0]] + [[0, 0, 0]] * 8 + [[1, 0, 0]], separators=(",", ":"))
+        profile.save(update_fields=["FCMtournamentTrophies"])
+        response = self.client.get(reverse("playerInfo", args=[self.user.username]))
+        self.assertContains(response, "ROW/images/row_icon.svg")
 
     @override_settings(GAMES_IN_DEV={"FCM", "ROW"}, SHOW_IN_DEV_GAME_TO={"admin"})
     def test_development_games_are_visible_only_to_listed_accounts(self):

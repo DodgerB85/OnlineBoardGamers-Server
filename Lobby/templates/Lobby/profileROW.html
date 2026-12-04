@@ -1,23 +1,64 @@
 {% extends "Lobby/layout.html" %}
-{% load i18n %}
+{% load static i18n %}
+{% block head %}
+    <link href="{% static 'Lobby/CSS/profile.css' %}" rel="stylesheet">
+    <style>
+        .rowColourSwatch {
+            display: block;
+            width: 100px;
+            height: 100px;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            box-shadow: 2px 2px 4px #0005;
+        }
+    </style>
+{% endblock head %}
 {% block body %}
-<div class="page">
-    <div class="page-header">
-        <h1 class="page-title">{% translate "Ranchers of the Old West Preferences" %}</h1>
-        <a class="button button-ghost button-sm" href="{% url 'profile' %}">{% translate "Back to Profile" %}</a>
-    </div>
-    {% include "Lobby/messages.html" %}
-    <form method="post" class="card">
-        {% csrf_token %}
-        <div class="form-row">
-            <label class="form-label" for="rowColour">{% translate "Your player colour" %}</label>
-            <select id="rowColour" name="rowColour">
-                {% for value, label in colours.items %}
-                    <option value="{{ value }}"{% if value == colour %} selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
+    <script src="{% url 'javascript-catalog' %}"></script>
+    <div class="page page-profile">
+        {% include 'Lobby/messages.html' %}
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Ranchers of the Old West Preferences" %}</h1>
+            <a class="button button-ghost" href="{% url 'profile' %}">&#8592; {% translate "Profile" %}</a>
         </div>
-        <button type="submit" class="button button-primary">{% translate "Save preferences" %}</button>
-    </form>
-</div>
-{% endblock %}
+        <p style="margin-bottom:16px;">{% translate "Note: These settings are cosmetic and do not affect gameplay. Refresh any open games for these settings to take effect." %}</p>
+        <div class="card">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" id="action" name="action" value="updateProfileFavourites">
+                <div class="form-row" style="border-bottom:none;">
+                    <label class="form-label">{% translate "Favourite Colour" %}</label>
+                    <div class="field row-flex" style="flex-wrap:wrap; gap:12px; align-items:flex-start;">
+                        <div class="favRestChoice">
+                            <label for="rowRadM1"><b>{% translate "None" %}</b></label>
+                            <input type="radio" id="rowRadM1" name="rowColour" value="-1" {% if colour == -1 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="rowRad0"><span class="rowColourSwatch" style="background:#c33;"></span></label>
+                            <b>{% translate "Red" %}</b>
+                            <input type="radio" id="rowRad0" name="rowColour" value="0" {% if colour == 0 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="rowRad1"><span class="rowColourSwatch" style="background:#3355cc;"></span></label>
+                            <b>{% translate "Blue" %}</b>
+                            <input type="radio" id="rowRad1" name="rowColour" value="1" {% if colour == 1 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="rowRad2"><span class="rowColourSwatch" style="background:#e3c21b;"></span></label>
+                            <b>{% translate "Yellow" %}</b>
+                            <input type="radio" id="rowRad2" name="rowColour" value="2" {% if colour == 2 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="rowRad3"><span class="rowColourSwatch" style="background:#3d8b37;"></span></label>
+                            <b>{% translate "Green" %}</b>
+                            <input type="radio" id="rowRad3" name="rowColour" value="3" {% if colour == 3 %}checked{% endif %} />
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:16px;">
+                    <button type="submit" class="button button-primary">{% translate "Update Ranchers of the Old West Preferences" %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock body %}

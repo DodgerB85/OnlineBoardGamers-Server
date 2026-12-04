@@ -7,7 +7,11 @@ function selectPlayers() {
 		const visible = !hasAI && seat <= count
 		document.getElementById("selPlayer" + seat).style.display = visible ? "flex" : "none"
 		input.disabled = !visible
-		if (!input.value && practice && visible) input.value = SHADOW_NAMES[seat - 2]
+		if (practice && visible) {
+			if (!input.value) input.value = SHADOW_NAMES[seat - 2]
+		} else if (/^SHADOW(_\d+)?$/.test(input.value)) {
+			input.value = ""
+		}
 	}
 }
 

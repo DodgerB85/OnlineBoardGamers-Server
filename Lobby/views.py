@@ -90,11 +90,13 @@ from Lobby.sharedFunctions.sharedFunctions import (
     SF_getMiniTournamentCreationJsonReturn,
     SF_getRequiredExp,
     SF_getExperiencedEligibleCodes,
+    SF_getTournamentTrophies,
     SF_hasRequiredExperience,
     SF_renameTournamentPlayer,
     SF_serializeGame,
     SF_startAnyTournament,
     SF_TGZadvancedOptions,
+    TOURNAMENT_TROPHY_GAME_INDEX,
 )
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage, SN_sendDiscordDM
 from Lobby.sharedFunctions.sharedRefs import (
@@ -2298,10 +2300,12 @@ def profileIND(request):
 @login_required
 def profileROW(request):
     profile = request.user.profile
-    colours = {"": gettext("Default"), "RED": gettext("Red"), "BLUE": gettext("Blue"),
-               "YELLOW": gettext("Yellow"), "GREEN": gettext("Green")}
+    colours = {-1: gettext("None"), 0: gettext("Red"), 1: gettext("Blue"), 2: gettext("Yellow"), 3: gettext("Green")}
     if request.method == "POST":
-        colour = request.POST.get("rowColour", "")
+        try:
+            colour = int(request.POST.get("rowColour", -1))
+        except (TypeError, ValueError):
+            colour = -1
         if colour not in colours:
             messages.error(request, gettext("Invalid colour."))
             return redirect("profileROW")
@@ -2310,7 +2314,12 @@ def profileROW(request):
         messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
         return redirect("profileROW")
 
-    colour = json.loads(profile.preferredROWoptions or '[""]')[0]
+    try:
+        colour = int(json.loads(profile.preferredROWoptions or "[-1]")[0])
+    except (IndexError, TypeError, ValueError):
+        colour = -1
+    if colour not in colours:
+        colour = -1
     return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour})
 
 
@@ -3223,22 +3232,13 @@ def playerInfo(request, usernameToProfile):
 
     hidden_codes = hidden_game_codes(request.user)
     profileOfUser = userToProfile.profile
-    FCMtournamentTrophies = json.loads(profileOfUser.FCMtournamentTrophies)
+    FCMtournamentTrophies = SF_getTournamentTrophies(profileOfUser)
 
     trophyHTML = ""
     trophyDetailHTML = ""
 
     # Game names and image URLs
-    game_names = {
-        1: "FCM",
-        2: "HLC",
-        3: "BUS",
-        4: "TGZ",
-        5: "AQY",
-        6: "IND",
-        7: "KFW",
-        8: "WEB",
-    }
+    game_names = {index: code for code, index in TOURNAMENT_TROPHY_GAME_INDEX.items()}
     image_urls = {
         1: "/static/FCM/images/burger_board.png",
         2: "/static/HLC/images/icon_car.png",
@@ -3248,6 +3248,7 @@ def playerInfo(request, usernameToProfile):
         6: "/static/IND/images/ind_icon.png",
         7: "/static/KFW/images/kfw_icon.png",
         8: "/static/WEB/images/web_icon.png",
+        9: "/static/ROW/images/row_icon.svg",
     }
 
     trophy_rows = [

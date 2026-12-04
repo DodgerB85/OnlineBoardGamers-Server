@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions, serializeGame } from "./ROWindex"
 import { finalPositionsFor } from "./ROWfuncs"
-import { skipMissingTurns } from "./ROWmodel"
+import { skipMissingTurns, withHistoryOnlyFallback } from "./ROWmodel"
 import { buildReplayFrames } from "./ROWreplay"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
 
@@ -100,6 +100,19 @@ describe("ROW replay rebuilding", () => {
 			{ type: "KICKOUT", player: missing },
 		])
 		expect(frames.at(-1)).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
+	})
+
+	it("rebuilds a history-only rewind point from the opening snapshot", () => {
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const history = [{ type: "RESET_WHOLE_TURN", player: "Alice", time: 1 }]
+
+		const payload = withHistoryOnlyFallback({ history, displayNames: { SHADOW: "Trail Partner" } }, opening)
+		expect(payload.v).toBe(1)
+		expect(payload.history).toEqual(history)
+		expect(payload.displayNames).toEqual({ SHADOW: "Trail Partner" })
+		expect(payload.playerStates).toEqual(opening.playerStates)
 	})
 
 	it("maps ranking names to server seat indexes, not the live rotation", () => {

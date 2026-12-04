@@ -109,7 +109,7 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     returnData.update(result["auth_data"])
     returnData["pov"] = -1 if is_game_admin(request.user) else -9
-    returnData["preferredROWoptions"] = json.loads(getattr(result["user_profile"], "preferredROWoptions", "") or '[""]')
+    returnData["preferredROWoptions"] = json.loads(getattr(result["user_profile"], "preferredROWoptions", "") or "[-1]")
 
     if not result["is_involved"]:
         return render(request, "ROW/showROWgame.html", returnData)
@@ -144,6 +144,50 @@ def append_row_history(game_data, event_type, player):
     history.insert(0, {"type": event_type, "player": player, "time": int(time.time() * 1000)})
     del history[1000:]
     return json.dumps(payload, separators=(",", ":"))
+
+
+def _finishIfOnePlayerLeft(request, currentGame, presenter):
+    """End the game as soon as a resignation/kick leaves one active seat.
+
+    A client cannot compute standings after it has left, so the server finishes
+    the game from the last saved position. The winner is the last active seat and
+    every departed seat is ranked last.
+    """
+    active = list(
+        currentGame.players.filter(is_missing=False, is_kicked=False).select_related("player").order_by("seat_order")
+    )
+    if len(active) != 1 or active[0].player is None:
+        return False
+    winner = active[0]
+
+    positions = [[winner.seat_order]]
+    tournament_data = [[winner.player.username]]
+    for gp in currentGame.players.select_related("player").order_by("seat_order"):
+        if gp.pk == winner.pk or gp.player is None:
+            continue
+        positions.append([gp.seat_order])
+        tournament_data.append([gp.player.username, 0])
+
+    try:
+        payload = json.loads(currentGame.gameData or "{}")
+    except (TypeError, ValueError):
+        payload = {}
+    if isinstance(payload, dict) and payload.get("v") == 1:
+        payload["status"] = "ENDED"
+        currentGame.gameData = json.dumps(payload, separators=(",", ":"))
+
+    currentGame.phase = rfROW.PHASE_GAME_OVER
+    newVer = (int(currentGame.latestUpdate) % 1000) + 1
+    currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
+    presenter.endGame(
+        request,
+        [winner.player.username],
+        positions,
+        tournament_data,
+        currentGame.id,
+        winnerSeats=[winner.seat_order],
+    )
+    return True
 
 
 def _promoteNextCurrentPlayer(currentGame, presenter):
@@ -216,13 +260,26 @@ def _processROWturn(request):
         player = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
         if player is None:
             return JsonResponse({"error": gettext("Only an active player can resign.")}, status=403)
+        if currentGame.players.filter(is_missing=False, is_kicked=False).count() <= 1:
+            return JsonResponse({"error": gettext("The last active player cannot resign.")}, status=403)
+
         history_data = append_row_history(currentGame.gameData, "RESIGN", request.user.username)
         was_current = player.is_current
         presenter.addMissingPlayer(request.user)
         presenter.checkForHostChange(request.user)
+        currentGame.gameData = history_data
+        if _finishIfOnePlayerLeft(request, currentGame, presenter):
+            return JsonResponse(
+                {
+                    "latestUpdate": currentGame.latestUpdate,
+                    "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                    "secondsToNextKickout": 0,
+                    "finishedGame": True,
+                },
+                safe=False,
+            )
         if was_current:
             _promoteNextCurrentPlayer(currentGame, presenter)
-        currentGame.gameData = history_data
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
@@ -273,10 +330,20 @@ def _processROWturn(request):
         presenter.addMissingPlayer(_missingPlayer)
         presenter.addKickedPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
+        currentGame.gameData = history_data
+        if _finishIfOnePlayerLeft(request, currentGame, presenter):
+            return JsonResponse(
+                {
+                    "latestUpdate": currentGame.latestUpdate,
+                    "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                    "secondsToNextKickout": 0,
+                    "finishedGame": True,
+                },
+                safe=False,
+            )
         if was_current or not live_current_ids:
             _promoteNextCurrentPlayer(currentGame, presenter)
 
-        currentGame.gameData = history_data
         # Cannot rewind past a kickout.
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
