@@ -710,7 +710,8 @@ export function unfocusedBuildingActions(game, liveActions, focus) {
 		const inter = buildingInteraction(locName, game, liveActions)
 		if (!inter || inter.mode !== "activate") continue
 		const focusedAction = focus && focus.location === inter.location ? focus.action : null
-		return inter.options.filter((a) => a !== focusedAction)
+		// Cattle market actions run from the market below the board, not a map region.
+		return inter.options.filter((a) => a !== focusedAction && a !== ActionType.BUY_CATTLE && a !== ActionType.DRAW_2_CATTLE_CARDS)
 	}
 	return []
 }

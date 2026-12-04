@@ -28,6 +28,8 @@
       "buy": "Koop runderkaarten",
       "takeThree": "Neem een kaart met fokwaarde 3",
       "selectToBuy": "Selecteer kaart(en) om te kopen",
+      "selectSingleToBuy": "Selecteer een kaart om te kopen",
+      "buySelectedHint": "Koop deze kaart of selecteer er nog een om beide met korting te kopen",
       "notEnough": "Niet genoeg dollars of cowboys om vee te kopen",
       "drawTwoHint": "Klik op de trekstapel om 2 veekaarten voor 1 cowboy te trekken ({cowboys} over)",
       "confirmBuy": "Kopen",
@@ -35,7 +37,8 @@
       "drawPileTitle": "Trekstapel ({count}) — veekaarten die nog open in de markt worden gelegd",
       "drawTwo": "Trek 2",
       "cowboyCost": "1 cowboy",
-      "priceTrack": "Prijzen op de veemarkt"
+      "priceTrack": "Prijzen op de veemarkt",
+      "seeBelowBoard": "Zie de veemarkt onder het bord"
     },
     "buyCattleDialog": "Koop runderkaarten",
     "computerExplanation": "Ik ben een computer met <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth solo variant</a> regels.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Klik op New York City en kies een bonusstationsmeester-tegel.",
       "clickHighlighted": "Klik op het gemarkeerde item op het bord of je spelersbord.",
       "otherActions": "Andere acties",
-      "auxiliaryWrapperHint": "Kies een hulpaactie op je spelerbord"
+      "auxiliaryWrapperHint": "Kies een hulpaactie op je spelerbord",
+      "auxiliaryWrapperBuildingHint": "Gebruik je huidige gebouw, OF kies een hulpaactie op je spelerbord",
+      "placeWhiteDisc": "Plaats een witte schijf van je spelerbord op het station",
+      "placeBlackOrWhiteDisc": "Plaats een zwarte of witte schijf van je spelerbord op het station",
+      "objectiveHint": "Kies een zichtbare doelkaart of trek er een willekeurige uit de stapel"
     },
     "buildingInfo": {
       "label": "{building} — ambachtslieden: {craftsmen}; {hand}; punten: {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Hierheen verplaatsen ({cost}$; {fees})",
       "playerFee": "{fee}$ aan {player}",
       "deliveryOption": "Certificaten: {certificates}  Inkomen: ${income}  Transport: -${transport}",
+      "cityDelivery": "Transportkosten {transport} · Netto-inkomen {net}",
       "stayHere": "Hier blijven"
     },
     "playerTable": {

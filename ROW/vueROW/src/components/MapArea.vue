@@ -274,6 +274,13 @@ const routeSteps = computed(() => {
 		.filter(Boolean)
 })
 
+/** Route steps visible on the main board (excludes the currently zoomed location). */
+const visibleRouteSteps = computed(() => {
+	const zoomedName = hoveredBuilding.value?.name ?? (preview.value?.kind === "hazard" || preview.value?.kind === "outlaw" ? preview.value.key : null)
+	if (!zoomedName) return routeSteps.value
+	return routeSteps.value.filter((s) => !s.key.startsWith(zoomedName + "-"))
+})
+
 /** What walking onto `name` costs this turn: its hand fee, capped at the balance the way buildMove caps it. */
 function stepCost(name) {
 	const game = g()
@@ -321,22 +328,26 @@ function deliveryTransport(city) {
 	if (!g().atKansasCity()) return 0
 	return g().getRailroadTrack().transportCosts(g().currentPlayer, city)
 }
+/** Certificate totals a Kansas City delivery may use, cheapest first. */
+function deliveryTotals(pd) {
+	const ps = g().currentPlayerState()
+	const perm = ps.permanentCertificates()
+	const minTotal = Math.max(pd.certificates, perm)
+	// Permanent certificates are always free value; the choice is how much of the
+	// temporary track to spend, which must land on a printed step.
+	return [...new Set(CERTIFICATE_STEPS.filter((s) => s <= ps.tempCertificates).map((s) => perm + (ps.tempCertificates - s)))]
+		.filter((cert) => cert >= minTotal)
+		.sort((a, b) => a - b)
+}
 
 function clickCity(idx, city) {
 	if (!game.value || !actable.value || !focusedLiveActions.value.includes(ActionType.DELIVER_TO_CITY)) return
 	const name = city ?? cityStrip(g().edition, g().isRailsToTheNorth())[idx]
 	const pd = g().possibleDeliveries().find((d) => d.city === name)
 	if (!pd) return
-	const ps = g().currentPlayerState()
 	const atKc = g().atKansasCity()
-	const perm = ps.permanentCertificates()
-	const minTotal = Math.max(pd.certificates, perm)
-	// Permanent certificates are always free value; the only real choice is how many
-	// temporary certificates to spend (which moves the temp track down to a valid step).
 	// An extraordinary delivery has no income subphase, so no certificate choice applies.
-	const totals = atKc
-		? [...new Set(CERTIFICATE_STEPS.filter((s) => s <= ps.tempCertificates).map((s) => perm + (ps.tempCertificates - s)))].filter((cert) => cert >= minTotal).sort((a, b) => a - b)
-		: [0]
+	const totals = atKc ? deliveryTotals(pd) : [0]
 	const cands = totals.map((total) => ({
 		label: t("row.map.deliveryOption", { certificates: total, income: deliveryIncome(name, total), transport: deliveryTransport(name) }),
 		run: () => controller.perform({ type: ActionType.DELIVER_TO_CITY, city: pd.city, certificates: total }),
@@ -500,10 +511,14 @@ const teepeeTiles = computed(() => {
 		if (!loc.teepee) continue
 		const rect = spot(name)
 		if (!rect) continue
-		out.push({ name, img: view.teepeeImage(loc.teepee), rect })
+		const reward = loc.def?.reward ?? 0
+		out.push({ name, img: view.teepeeImage(loc.teepee), rect, value: reward >= 0 ? `+$${reward}` : `-$${-reward}` })
 	}
 	return out
 })
+
+/** Trade with the Indians is active: show each teepee's money value. */
+const tradeWithTribesActive = computed(() => focusedLiveActions.value.includes(ActionType.TRADE_WITH_TRIBES))
 
 const ranchers = computed(() => {
 	if (!game.value) return []
@@ -626,12 +641,6 @@ const focusedLiveActions = computed(() => {
 	if (!game.value) return []
 	return map.focusedActions(g(), store.actions, store.focusedBuildingAction)
 })
-const canCancelFocus = computed(() => !!store.selectedAction || (!!store.focusedBuildingAction && focusedLiveActions.value.includes(store.focusedBuildingAction.action)))
-function cancelFocus() {
-	store.clearAction()
-	store.focusedBuildingAction = null
-}
-
 const reachableSpaces = computed(() => {
 	const out = new Set()
 	if (!game.value) return out
@@ -654,6 +663,23 @@ const deliverableCities = computed(() => {
 		return new Set()
 	}
 })
+
+/** Transport cost and net income for each city the player may deliver to right now. */
+const cityDeliveryInfo = computed(() => {
+	const info = new Map()
+	if (!deliverableCities.value.size || !g().atKansasCity()) return info
+	for (const d of g().possibleDeliveries()) {
+		// Cheapest certificate use: the net the delivery pays before spending more certificates.
+		const total = deliveryTotals(d)[0]
+		if (total === undefined) continue
+		const transport = deliveryTransport(d.city)
+		info.set(d.city, { transport, net: deliveryIncome(d.city, total) - transport })
+	}
+	return info
+})
+function cityDelivery(city) {
+	return cityDeliveryInfo.value.get(city)
+}
 
 const activeBuildingRegions = computed(() => {
 	if (!game.value || !actable.value) return []
@@ -714,6 +740,15 @@ const buildingBonuses = computed(() => buildingTiles.value.flatMap((tile) => {
 
 // Inspect the original scene, including the pieces currently covering its artwork.
 const inspection = ref(null)
+/** Pointer is on the zoom: the highlighted border follows the board's hover green. */
+const previewHovered = ref(false)
+/** Hit-target key matching a preview, or null when the preview has no click target. */
+function previewHitKey(kind, key) {
+	if (kind === "city") return "city:" + key
+	if (kind === "foresight") return "fs:" + key
+	if (kind === "station" || kind === "price") return null
+	return "loc:" + key
+}
 const preview = computed(() => {
 	const selected = inspection.value
 	if (!selected) return null
@@ -744,12 +779,43 @@ const preview = computed(() => {
 			label: kind === "city" ? item.city.replaceAll("_", " ") : t("row.actions.buttons.UPGRADE_STATION"),
 			circles: item.discs.map((disc) => ({ ...disc, cy: disc.cy + offset })),
 			images: master ? [{ href: item.workerImg || item.masterImg, ...master, w: 33, h: 39 }] : [],
+			// Delivery numbers ride along with the crest into the zoom.
+			delivery: kind === "city" ? cityDelivery(item.city) ?? null : null,
+			disc: kind === "city" ? item.pos.disc : null,
 		}
 	} else {
 		const at = item.slot ?? item.rect
-		data = { href: item.img, sourceWidth: 33, sourceHeight: 39, rect: { x: 0, y: 0, w: 33, h: 39 }, mapRect: { x: at.x, y: at.y, w: 33, h: 39 }, scale: 3, label: item.name, images: [], circles: [], points: kind === "hazard" || item.kind === "hazard" ? { x: 21, y: 33, value: item.points } : null }
+		const isHazardOrTeepee = kind === "hazard" || kind === "outlaw"
+		// Single auxiliary action badge for this location, if applicable.
+		const singleAux = isHazardOrTeepee && singleAuxDestinations.value.has(item.name)
+			? { x: at.x + at.w - 18, y: at.y + 1 }
+			: null
+		// Route step numbers that fall on this location (e.g. "#2 ($2)").
+		const locationRouteSteps = routeSteps.value.filter((s) => s.key.startsWith(item.name + "-"))
+		data = {
+			href: item.img, sourceWidth: 33, sourceHeight: 39,
+			rect: { x: 0, y: 0, w: 33, h: 39 },
+			mapRect: { x: at.x, y: at.y, w: 33, h: 39 },
+			scale: 3, label: item.name, images: [], circles: [],
+			// Foresight hazards arrive with preview kind "foresight"; the shield still needs its number.
+			points: kind === "hazard" || item.kind === "hazard" ? { x: 21, y: 33, value: item.points } : null,
+			teepeeValue: kind === "outlaw" && tradeWithTribesActive.value && item.value ? { x: at.x + 16.5, y: at.y + 12, value: item.value } : null,
+			singleAux,
+			routeSteps: locationRouteSteps,
+		}
 	}
-	return { ...data, kind, key, pinned: selected.pinned, ...zoomTransform(data.mapRect, data.scale) }
+	const hitKey = previewHitKey(kind, key)
+	// Stations highlight through stationClickable, not a hit rect; cities/crests and
+	// foresight tiles through their live hit targets.
+	const active = kind === "station" ? stationClickable(key) : !!hitKey && hitTargets.value.some((t) => t.key === hitKey)
+	// Same yellow border the board draws on the item, kept visible over the zoom.
+	// Foresight/hazard previews already frame the item itself.
+	const highlight = !active ? null
+		: kind === "city" ? item.pos.rect
+		: kind === "station" ? { x: item.pos.x, y: item.pos.y, w: 33, h: 33 }
+		: kind === "vacant" ? item.rect
+		: null
+	return { ...data, kind, key, pinned: selected.pinned, active, highlight, ...zoomTransform(data.mapRect, data.scale) }
 })
 // Scale a map rect about its centre, nudged so the zoom stays on the board.
 function zoomTransform(r, k) {
@@ -758,12 +824,12 @@ function zoomTransform(r, k) {
 	// The visible board is 800 tall in the group's own units, whatever the strip adds.
 	const y = Math.min(800 - r.h * k / 2, Math.max(r.h * k / 2 - 20 - shift.value, cy))
 	// `origin` is the same point for the CSS grow animation, in user units.
-	return { transform: `translate(${x},${y}) scale(${k}) translate(${-cx},${-cy})`, origin: `${x}px ${y}px` }
+	return { transform: `translate(${x},${y}) scale(${k}) translate(${-cx},${-cy})`, origin: `${x}px ${y}px`, scale: k }
 }
 // Clicking the zoom does what clicking the spot under it would; otherwise it pins/unpins.
 function clickPreview() {
 	const p = preview.value
-	const key = p.kind === "city" ? "city:" + p.key : p.kind === "foresight" ? "fs:" + p.key : p.kind === "station" ? null : "loc:" + p.key
+	const key = previewHitKey(p.kind, p.key)
 	const target = key && hitTargets.value.find((t) => t.key === key)
 	if (target) { closePreview(); clickTarget(target) }
 	else if (p.kind === "station" && stationClickable(p.key)) { closePreview(); clickStation(p.key) }
@@ -775,11 +841,15 @@ let previewLeave = null
 function closePreview() {
 	clearTimeout(previewDelay)
 	clearTimeout(previewLeave)
+	previewHovered.value = false
 	inspection.value = null
 }
-function holdPreview() { clearTimeout(previewLeave) }
+function holdPreview() {
+	clearTimeout(previewLeave)
+}
 function leavePreview() {
 	clearTimeout(previewDelay)
+	previewHovered.value = false
 	if (preview.value?.pinned) return
 	previewLeave = setTimeout(closePreview, 250)
 }
@@ -791,11 +861,17 @@ function inspectArtwork(kind, item, immediate = false) {
 	if (immediate) {
 		const showing = preview.value
 		if (showing?.pinned && showing.kind === kind && showing.key === key) closePreview()
-		else inspection.value = { kind, key, pinned: true }
+		else {
+			inspection.value = { kind, key, pinned: true }
+			previewHovered.value = true
+		}
 		return
 	}
 	if (inspection.value?.pinned) return
-	previewDelay = setTimeout(() => { inspection.value = { kind, key, pinned: false } }, 200)
+	previewDelay = setTimeout(() => {
+		inspection.value = { kind, key, pinned: false }
+		previewHovered.value = true
+	}, 200)
 }
 function closeInspectionOnEscape(event) {
 	if (event.key === "Escape") { closePreview(); closeBuilding() }
@@ -855,6 +931,10 @@ const hoveredBuilding = computed(() => {
 	const bonusActions = actable.value && focusableInter ? map.buildingBonusActions(name, g(), store.actions) : []
 	const bonusCrop = bonusActions.length ? bonusCropFor(name) : null
 	const bonus = bonusCrop ? { name, ...bonusCrop, actions: bonusActions, affordable: bonusActions.some((action) => map.canAffordAction(g(), action)), mode: "activate" } : null
+	// Single auxiliary action badge for this building, if applicable.
+	const singleAux = singleAuxDestinations.value.has(name) ? { x: r.x + r.w - 18, y: r.y + 1 } : null
+	// Route step numbers that fall on this building (e.g. "#2 ($2)").
+	const buildingRouteSteps = routeSteps.value.filter((s) => s.key.startsWith(name + "-"))
 	return {
 		name,
 		building,
@@ -864,6 +944,8 @@ const hoveredBuilding = computed(() => {
 		rect: r,
 		img: tile.img,
 		bonus,
+		singleAux,
+		routeSteps: buildingRouteSteps,
 		// Pieces standing on the tile ride along with the zoom, so the cattleman
 		// does not vanish behind the enlarged building.
 		ranchers: ranchers.value.filter((rn) => rn.loc === name),
@@ -919,8 +1001,15 @@ function runHotspot(opt, name, mode) {
 	controller.perform({ type: opt })
 }
 
-function clickBuildingRegion(region, mode = region.mode) {
+function clickBuildingRegion(region, mode = region.mode, event = null) {
 	if (!region.affordable) return
+	// The cattle market is run from the panel below the board; no map chooser needed.
+	if (region.actions.some((a) => a === ActionType.BUY_CATTLE || a === ActionType.DRAW_2_CATTLE_CARDS)) {
+		store.gameMessages.successText = t("row.cattleMarket.seeBelowBoard")
+		store.gameMessages.successPos = event ? { x: event.clientX, y: event.clientY } : null
+		return
+	}
+	store.gameMessages.successPos = null
 	if (region.actions.length === 1) {
 		runHotspot(region.actions[0], region.name, mode)
 		return
@@ -1012,7 +1101,8 @@ function hoverLocation(name) {
 }
 
 function unhoverLocation(name) {
-	if (hoveredMove.value === name) hoveredMove.value = null
+	// Don't clear hoveredMove here; it persists while a move is being planned
+	// so that route steps remain visible on zoomed tiles along the route.
 	leaveBuilding()
 }
 
@@ -1070,6 +1160,11 @@ function leaveTarget(t) {
 				<g v-for="c in cityGroups" :key="'city' + c.city" class="cityGroup previewSource" @mouseenter="inspectArtwork('city', c)" @mouseleave="leavePreview" @click="inspectArtwork('city', c, true)">
 					<circle v-for="(d, i) in c.discs" :key="i" :class="'disc ' + d.color" :cx="d.cx" :cy="d.cy" r="11" />
 					<rect class="city" :x="c.pos.rect.x" :y="c.pos.rect.y" width="52" height="50" rx="2" ry="2" />
+					<g v-if="cityDelivery(c.city)" class="cityDelivery">
+						<title>{{ t('row.map.cityDelivery', cityDelivery(c.city)) }}</title>
+						<text :x="c.pos.disc.cx" :y="c.pos.disc.cy - 5" text-anchor="middle" class="transport">{{ cityDelivery(c.city).transport ? '-' + cityDelivery(c.city).transport : '0' }}</text>
+						<text :x="c.pos.disc.cx" :y="c.pos.disc.cy + 4" text-anchor="middle" class="net">{{ cityDelivery(c.city).net >= 0 ? '+' : '' }}{{ cityDelivery(c.city).net }}</text>
+					</g>
 				</g>
 
 				<!-- railroad track spaces -->
@@ -1136,6 +1231,7 @@ function leaveTarget(t) {
 				</g>
 				<g class="teepees">
 					<image v-for="t in teepeeTiles" :key="'tp' + t.name" :href="t.img" :x="t.rect.x" :y="t.rect.y" width="33" height="39" />
+					<text v-if="tradeWithTribesActive" v-for="t in teepeeTiles" :key="'tpv' + t.name" class="teepeeValue" :x="t.rect.x + 16.5" :y="t.rect.y + 12" text-anchor="middle">{{ t.value }}</text>
 				</g>
 
 				<!-- location hit-rects: hover any location to peek at buildings (click handled by the top layer) -->
@@ -1229,7 +1325,7 @@ function leaveTarget(t) {
 					:aria-label="region.actions.map((a) => view.humanizeAction(a)).join(', ')"
 					@mouseenter="enterBuilding(region.name)"
 					@mouseleave="leaveBuilding"
-					@click.stop="clickBuildingRegion(region)"
+					@click.stop="clickBuildingRegion(region, region.mode, $event)"
 					@keydown.enter.prevent="clickBuildingRegion(region)"
 					@keydown.space.prevent="clickBuildingRegion(region)"
 				/>
@@ -1249,14 +1345,14 @@ function leaveTarget(t) {
 					:aria-label="bonus.actions.map((a) => view.humanizeAction(a)).join(', ')"
 					@mouseenter="enterBuilding(bonus.name)"
 					@mouseleave="leaveBuilding"
-					@click.stop="clickBuildingRegion(bonus)"
+					@click.stop="clickBuildingRegion(bonus, bonus.mode, $event)"
 					@keydown.enter.prevent="clickBuildingRegion(bonus)"
 					@keydown.space.prevent="clickBuildingRegion(bonus)"
 				/>
 
 				<!-- hovered token / city / station: zoomed in place like the buildings -->
 				<transition name="buildingZoom">
-					<g v-if="preview" :key="preview.kind + preview.key" class="buildingOverlay artZoom" :style="{ transformOrigin: preview.origin }" role="img" :aria-label="preview.label" @mouseenter="holdPreview" @mouseleave="leavePreview" @click.stop="clickPreview">
+					<g v-if="preview" :key="preview.kind + preview.key" class="buildingOverlay artZoom" :style="{ transformOrigin: preview.origin }" role="img" :aria-label="preview.label" @mouseenter="holdPreview(); previewHovered = true" @mouseleave="leavePreview" @click.stop="clickPreview">
 						<g :transform="preview.transform">
 							<svg :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" :viewBox="`${preview.rect.x} ${preview.rect.y} ${preview.rect.w} ${preview.rect.h}`">
 								<image :href="preview.href" :width="preview.sourceWidth" :height="preview.sourceHeight" />
@@ -1264,7 +1360,16 @@ function leaveTarget(t) {
 								<circle v-for="(disc, i) in preview.circles" :key="'d' + i" :class="'disc ' + disc.color" :cx="disc.cx" :cy="disc.cy" r="11" />
 								<text v-if="preview.points" class="points" :x="preview.points.x" :y="preview.points.y">{{ preview.points.value }}</text>
 							</svg>
-							<rect class="buildingOutline" :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" rx="2" ry="2" style="stroke-width: 2" />
+							<use v-if="preview.singleAux" href="#singleAuxIcon" :x="preview.singleAux.x" :y="preview.singleAux.y" width="17" height="17" />
+							<text v-if="preview.teepeeValue" class="teepeeValue" :x="preview.teepeeValue.x" :y="preview.teepeeValue.y" :transform="`translate(${preview.teepeeValue.x} ${preview.teepeeValue.y}) scale(${(1 + preview.scale) / (2 * preview.scale)}) translate(${-preview.teepeeValue.x} ${-preview.teepeeValue.y})`" text-anchor="middle">{{ preview.teepeeValue.value }}</text>
+							<text v-for="s in preview.routeSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" :transform="`translate(${s.cx} ${s.cy + 5}) scale(${(1 + preview.scale) / (2 * preview.scale)}) translate(${-s.cx} ${-(s.cy + 5)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
+							<rect class="buildingOutline previewOutline" :class="{ active: preview.active, over: preview.active && previewHovered }" :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" rx="2" ry="2" style="stroke-width: 2" />
+							<rect v-if="preview.highlight" class="previewHighlight" :class="{ over: previewHovered }" :x="preview.highlight.x" :y="preview.highlight.y" :width="preview.highlight.w" :height="preview.highlight.h" rx="2" ry="2" />
+							<g v-if="preview.delivery" class="cityDelivery">
+								<title>{{ t('row.map.cityDelivery', preview.delivery) }}</title>
+								<text :x="preview.disc.cx" :y="preview.disc.cy - 5" text-anchor="middle" class="transport">{{ preview.delivery.transport ? '-' + preview.delivery.transport : '0' }}</text>
+								<text :x="preview.disc.cx" :y="preview.disc.cy + 4" text-anchor="middle" class="net">{{ preview.delivery.net >= 0 ? '+' : '' }}{{ preview.delivery.net }}</text>
+							</g>
 						</g>
 					</g>
 				</transition>
@@ -1281,6 +1386,7 @@ function leaveTarget(t) {
 					>
 						<g :transform="hoveredBuilding.transform">
 							<image :href="hoveredBuilding.img" :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" />
+							<use v-if="hoveredBuilding.singleAux" href="#singleAuxIcon" :x="hoveredBuilding.singleAux.x" :y="hoveredBuilding.singleAux.y" width="17" height="17" />
 							<OriginalFeeHand v-if="hoveredBuilding.fee" :hand="hoveredBuilding.hand" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 62" :y="hoveredBuilding.rect.y - 34" :width="hoveredBuilding.hand === 'BOTH' ? 48 : 40" height="44" />
 							<text v-if="hoveredBuilding.fee" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 20" :y="hoveredBuilding.rect.y - 6" class="buildingId feeValue">{{ hoveredBuilding.fee }}</text>
 							<circle v-for="r in hoveredBuilding.ranchers" :key="'rn' + r.player" :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
@@ -1318,7 +1424,7 @@ function leaveTarget(t) {
 								tabindex="0"
 								role="button"
 								:aria-label="hoveredBuilding.bonus.actions.map((a) => view.humanizeAction(a)).join(', ')"
-								@click.stop="clickBuildingRegion(hoveredBuilding.bonus)"
+								@click.stop="clickBuildingRegion(hoveredBuilding.bonus, hoveredBuilding.bonus.mode, $event)"
 								@keydown.enter.prevent="clickBuildingRegion(hoveredBuilding.bonus)"
 								@keydown.space.prevent="clickBuildingRegion(hoveredBuilding.bonus)"
 							/>
@@ -1332,22 +1438,22 @@ function leaveTarget(t) {
 								tabindex="0"
 								role="button"
 								:aria-label="region.actions.map((a) => view.humanizeAction(a)).join(', ')"
-								@click.stop="clickBuildingRegion(region)"
+								@click.stop="clickBuildingRegion(region, region.mode, $event)"
 								@keydown.enter.prevent="clickBuildingRegion(region)"
 								@keydown.space.prevent="clickBuildingRegion(region)"
 							/>
+							<!-- Route step numbers go last so another player's disc can never cover them. -->
+							<text v-for="s in hoveredBuilding.routeSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" :transform="`translate(${s.cx} ${s.cy + 5}) scale(${(1 + hoveredBuilding.scale) / (2 * hoveredBuilding.scale)}) translate(${-s.cx} ${-(s.cy + 5)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
 						</g>
 					</g>
 				</transition>
 
 				<!-- steps of the hovered move, numbered so the route reads at a glance -->
-				<g v-if="routeSteps.length" class="routeNumbers">
-					<text v-for="s in routeSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" text-anchor="middle">{{ s.label }}</text>
+				<g v-if="visibleRouteSteps.length" class="routeNumbers">
+					<text v-for="s in visibleRouteSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" text-anchor="middle">{{ s.label }}</text>
 				</g>
 			</g>
 		</svg>
-
-<button v-if="canCancelFocus" type="button" class="actionsLineButton cancelMove" @click="cancelFocus">{{ t('panels.cancel') }}</button>
 
 		<div
 			v-if="chooser"
@@ -1412,6 +1518,10 @@ function leaveTarget(t) {
 	cursor: pointer;
 }
 .cityGroup:hover .city { stroke: black; }
+/* Delivery numbers on the crest's empty disc spot: transport cost (red), net income (green). */
+.cityDelivery text { font-size: 9px; font-weight: bold; paint-order: stroke; stroke: #ffffff; stroke-width: 1.5px; }
+.cityDelivery .transport { fill: #cc0000; }
+.cityDelivery .net { fill: #0a6c0a; }
 
 .station {
 	fill: rgb(0, 0, 0, 0.1);
@@ -1423,15 +1533,6 @@ function leaveTarget(t) {
 .stationGroup.selectable .station { stroke: #ffd400; stroke-width: 4; }
 .stationGroup.selectable:hover .station { stroke: #90ee90; stroke-width: 6; }
 .stationGroup:focus-visible .station { stroke: #177daf; stroke-width: 6; }
-
-/* Cancel an armed action without leaving the board. */
-.cancelMove {
-	position: absolute;
-	top: 6px;
-	right: 6px;
-	z-index: 11;
-	margin: 0;
-}
 
 .foresight { cursor: pointer; }
 .workerGroup { cursor: default; }
@@ -1461,6 +1562,16 @@ function leaveTarget(t) {
 	font-size: 10px;
 	font-weight: bold;
 	text-shadow: -1px -1px 0 #000, 1px 1px 0 #000;
+	pointer-events: none;
+}
+
+.teepeeValue {
+	fill: #ffe34a;
+	font-size: 11px;
+	font-weight: bold;
+	paint-order: stroke;
+	stroke: #242424;
+	stroke-width: 2.5px;
 	pointer-events: none;
 }
 
@@ -1513,6 +1624,11 @@ function leaveTarget(t) {
 /* Border of the 2x tile, drawn over its artwork so it is not lost behind it. */
 .buildingOutline { fill: none; stroke: black; stroke-width: 6; pointer-events: none; }
 .buildingOutline.active { stroke: #90ee90; }
+/* The board's target border: yellow while the pointer is outside, green while it is on the zoom. */
+.previewOutline.active { stroke: #ffd400; }
+.previewOutline.active.over { stroke: #90ee90; }
+.previewHighlight { fill: none; stroke: #ffd400; stroke-width: 2; pointer-events: none; }
+.previewHighlight.over { stroke: #90ee90; }
 .hotspot {
 	fill: rgb(255, 255, 0, 0.32);
 	stroke: #ffd400;
@@ -1542,7 +1658,7 @@ function leaveTarget(t) {
 .chooser .actionsLineButton:disabled { opacity: 0.4; cursor: default; }
 
 /* Numbered step markers on the route to the hovered destination, with its hand fee. */
-.routeNumbers text {
+.routeNumbers text, .routeNumber {
 	fill: white;
 	font-size: 14px;
 	font-weight: bold;

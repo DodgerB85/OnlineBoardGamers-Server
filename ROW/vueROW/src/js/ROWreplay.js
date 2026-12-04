@@ -185,7 +185,7 @@ export function buildReplayFrames(initial, history) {
 		if (!current) break
 		const rng = new JavaRandom(0)
 		if (current.rngState) rng.setState(current.rngState)
-		const game = deserializeGame(clone(current))
+		const game = deserializeGame(current)
 		try {
 			if (entry.adminChanges?.length) applyAdminChanges(game, entry.player, entry.adminChanges)
 			else if (entry.action) {
@@ -253,7 +253,7 @@ function viewFrame() {
 	const frame = store.replayFrames[store.replayIndex]
 	if (frame) {
 		model.restoreRng(frame)
-		store.setGame(deserializeGame(clone(frame)))
+		store.setGame(deserializeGame(frame))
 	}
 	store.touch()
 }
@@ -308,7 +308,7 @@ export function exitReplay() {
 		const snap = store.liveBeforeReplay
 		store.liveBeforeReplay = null
 		model.restoreRng(snap)
-		store.setGame(deserializeGame(clone(snap)))
+		store.setGame(deserializeGame(snap))
 	}
 	store.touch()
 }

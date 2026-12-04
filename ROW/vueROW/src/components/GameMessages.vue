@@ -10,6 +10,7 @@ let errorTimer = null
 
 function clearSuccess() {
 	store.gameMessages.successText = ""
+	store.gameMessages.successPos = null
 }
 
 function clearError() {
@@ -46,10 +47,20 @@ onUnmounted(() => {
 			<span class="gameMessageText" v-html="store.gameMessages.errorText"></span>
 			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearError">×</button>
 		</div>
-		<div v-if="store.gameMessages.successText" class="gameMessage success" role="status">
+		<div v-if="store.gameMessages.successText && !store.gameMessages.successPos" class="gameMessage success" role="status">
 			<span class="gameMessageText" v-html="store.gameMessages.successText"></span>
 			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearSuccess">×</button>
 		</div>
+	</div>
+	<!-- A message tied to a click sits just above the spot that was clicked. -->
+	<div
+		v-if="store.gameMessages.successText && store.gameMessages.successPos"
+		class="gameMessage success gameMessageAtPoint"
+		role="status"
+		:style="{ left: store.gameMessages.successPos.x + 'px', top: store.gameMessages.successPos.y + 'px' }"
+	>
+		<span class="gameMessageText" v-html="store.gameMessages.successText"></span>
+		<button type="button" class="gameMessageClose" aria-label="Close" @click="clearSuccess">×</button>
 	</div>
 </template>
 
@@ -89,6 +100,14 @@ onUnmounted(() => {
 	background-color: #e8ffe8;
 	border-color: #006400;
 	color: #006400;
+}
+
+/* Kept after .gameMessage so position: fixed wins over its position: relative. */
+.gameMessageAtPoint {
+	position: fixed;
+	z-index: 10000;
+	transform: translate(-50%, calc(-100% - 8px));
+	pointer-events: none;
 }
 
 .gameMessageClose {

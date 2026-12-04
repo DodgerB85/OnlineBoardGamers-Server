@@ -26,6 +26,8 @@
       "buy": "Compra mucche",
       "takeThree": "Prendi una carta con valore di allevamento 3",
       "selectToBuy": "Seleziona la carta o le carte da acquistare",
+      "selectSingleToBuy": "Seleziona una carta da acquistare",
+      "buySelectedHint": "Acquista questa carta o selezionane un'altra per acquistare entrambe con uno sconto",
       "notEnough": "Dollari o cowboy insufficienti per acquistare bovini",
       "drawTwoHint": "Fai clic sul mazzo di pesca per pescare 2 carte bovino per 1 cowboy ({cowboys} rimasti)",
       "confirmBuy": "Acquista",
@@ -33,7 +35,8 @@
       "drawPileTitle": "Mazzo di pesca ({count}) — carte bovino ancora da girare sul mercato",
       "drawTwo": "Pesca 2",
       "cowboyCost": "1 cowboy",
-      "priceTrack": "Prezzi del mercato del bestiame"
+      "priceTrack": "Prezzi del mercato del bestiame",
+      "seeBelowBoard": "Vedi il mercato del bestiame sotto il tabellone"
     },
     "buyCattleDialog": "Compra mucche",
     "popover": {
@@ -618,7 +621,11 @@
       "bonusStationMasterHint": "Fai clic su New York, poi scegli una tessera capostazione bonus.",
       "clickHighlighted": "Fai clic sull'elemento evidenziato sul tabellone o sulla tua plancia giocatore.",
       "otherActions": "Altre azioni",
-      "auxiliaryWrapperHint": "Scegli un'azione ausiliaria sulla tua plancia giocatore"
+      "auxiliaryWrapperHint": "Scegli un'azione ausiliaria sulla tua plancia giocatore",
+      "auxiliaryWrapperBuildingHint": "Usa il tuo edificio attuale, OPPURE scegli un'azione ausiliaria sulla tua plancia giocatore",
+      "placeWhiteDisc": "Posiziona un disco bianco dalla tua plancia giocatore sulla stazione",
+      "placeBlackOrWhiteDisc": "Posiziona un disco nero o bianco dalla tua plancia giocatore sulla stazione",
+      "objectiveHint": "Scegli una carta obiettivo visibile o pescane una a caso dallo stack"
     },
     "buildingInfo": {
       "label": "{building} — artigiani: {craftsmen}; {hand}; punti: {points}",
@@ -673,6 +680,7 @@
       "moveHereWithFees": "Muovi qui ({cost}$; {fees})",
       "playerFee": "{fee}$ a {player}",
       "deliveryOption": "Certificati: {certificates}  Reddito: ${income}  Trasporto: -${transport}",
+      "cityDelivery": "Costo di trasporto {transport} · Reddito netto {net}",
       "stayHere": "Resta qui"
     },
     "playerTable": {

@@ -107,6 +107,7 @@ async function saveNotesWithFeedback() {
 	savingNotes.value = true
 	try {
 		await saveNotes(personal.gameID, personal.notes)
+		store.gameMessages.successPos = null
 		store.gameMessages.successText = t("feedback.notesSaved")
 	} catch {
 		store.gameMessages.errorText = t("error.savingNotes")
@@ -129,6 +130,7 @@ async function submitBugReport() {
 	submittingBug.value = true
 	try {
 		const ok = await submitBug(personal.gameID, bugReport.value, model.serialize())
+		store.gameMessages.successPos = null
 		store.gameMessages.successText = ok ? t("feedback.bugSubmitted") : t("feedback.bugFailed")
 		if (ok) bugReport.value = ""
 	} catch {
