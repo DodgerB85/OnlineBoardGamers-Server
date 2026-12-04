@@ -13,6 +13,7 @@ node_modules
 staticfiles
 scratchpad
 Private
+private
 live.sql
 db.sqlite3
 .ruff_cache

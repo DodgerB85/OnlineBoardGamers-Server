@@ -17,8 +17,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 SAVE_ALL = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="name", cast=str))
@@ -30,7 +30,7 @@ if DEBUG:
 #    os.path.join(BASE_DIR, "OnlineBoardGamers" if DEBUG else "OnlineGaming")
 # )
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))

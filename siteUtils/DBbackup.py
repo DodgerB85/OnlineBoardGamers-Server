@@ -1,99 +1,173 @@
+"""Dump the production database and upload it to Google Drive.
+
+Runs from the app container or the legacy server:
+    python siteUtils/DBbackup.py
+
+The app image ships a MariaDB client, so the MariaDB sandbox header is stripped
+from the dump so the mysql client can restore it.
+"""
+
+import base64
 import datetime
+import json
 import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
+import django
+import requests
 from decouple import config
-from pydrive2.auth import GoogleAuth
-from pydrive2.drive import GoogleDrive
 
-# Configuration
-BACKUP_DIR_NAME = "~/mysql_backups"
-DAYS_TO_KEEP_BACKUP = 1
+BASE_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BASE_DIR))
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "OnlineBoardGamers.settings")
+
+BACKUP_DIR_NAME = config("G_DRIVE_BACKUP_DIR", default="~/mysql_backups")
+DAYS_TO_KEEP_BACKUP = config("G_DRIVE_BACKUP_DAYS", default=1, cast=int)
 FILE_PREFIX = "my_db_backup_"
 FILE_SUFFIX_DATE_FORMAT = "%Y%m%d%H%M%S"
-USERNAME = str(config("G_DRIVE_USERNAME", default="driveID", cast=str))
-DBNAME = USERNAME + "$default"
-GOOGLE_DRIVE_FOLDER_ID = config("G_DRIVE_FOLDER_ID", default="driveID", cast=str)
+GOOGLE_DRIVE_FOLDER_ID = config("G_DRIVE_FOLDER_ID", default="")
+CREDS_JSON = config("G_DRIVE_CREDS_JSON", default="")
+CREDS_B64 = config("G_DRIVE_CREDS_B64", default="")
+CREDS_FILE = BASE_DIR / "siteUtils" / "creds4.txt"
 
-# This gets the absolute path to the directory where THIS script is saved
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# This joins that path with the filename so it works regardless of where you run it from
-CREDS_FILE = os.path.join(SCRIPT_DIR, "creds4.txt")
-
-# Ensure backup directory exists
-backup_dir = os.path.expanduser(BACKUP_DIR_NAME)
-os.makedirs(backup_dir, exist_ok=True)
-
-# Get today's date and time
-timestamp = datetime.datetime.now().strftime(FILE_SUFFIX_DATE_FORMAT)
-backup_filename = os.path.join(backup_dir, f"{FILE_PREFIX}{timestamp}.sql")
-
-# Create database backup
-try:
-    os.system(
-        f"mysqldump -u {USERNAME} -h {USERNAME}.mysql.pythonanywhere-services.com "
-        f"--set-gtid-purged=OFF --no-tablespaces --column-statistics=0 '{DBNAME}' > {backup_filename}"
+def load_credentials():
+    if CREDS_B64.strip():
+        return json.loads(base64.b64decode(CREDS_B64))
+    if CREDS_JSON.strip():
+        return json.loads(CREDS_JSON)
+    if CREDS_FILE.exists():
+        return json.loads(CREDS_FILE.read_text(encoding="utf-8"))
+    raise RuntimeError(
+        "Set G_DRIVE_CREDS_B64 (or G_DRIVE_CREDS_JSON), or provide siteUtils/creds4.txt"
     )
-    if not os.path.exists(backup_filename):
-        raise FileNotFoundError(f"Backup file {backup_filename} was not created")
-    print(f"Created backup: {backup_filename}")
-except Exception as e:
-    print(f"ERROR FOUND: Error creating backup: {e}")
-    exit(1)
 
-# Delete old backup files
-try:
-    list_files = os.listdir(backup_dir)
-    back_date = (
-        datetime.datetime.now() - datetime.timedelta(days=DAYS_TO_KEEP_BACKUP)
-    ).strftime(FILE_SUFFIX_DATE_FORMAT)
-    length = len(FILE_PREFIX)
 
-    for f in list_files:
-        filename, ext = os.path.splitext(f)
-        if ext in (".sql", ".zip"):
-            suffix = filename[length:]
-            if suffix < back_date:
-                print(f"Deleting file: {f}")
-                os.remove(os.path.join(backup_dir, f))
-except FileNotFoundError:
-    print(f"ERROR FOUND: Directory not found: {backup_dir}")
-except Exception as e:
-    print(f"ERROR FOUND: Error deleting old files: {e}")
+def strip_mariadb_sandbox_header(path):
+    """MariaDB 11 dumps start with a directive that the mysql client rejects."""
+    with open(path, "rb") as dump_file:
+        first_line = dump_file.readline()
+        if b"enable the sandbox mode" not in first_line:
+            return
+        tmp_path = path.with_name(path.name + ".tmp")
+        with open(tmp_path, "wb") as tmp_file:
+            shutil.copyfileobj(dump_file, tmp_file)
+    os.replace(tmp_path, path)
 
-# Upload to Google Drive
-try:
-    gauth = GoogleAuth()
-    gauth.LoadCredentialsFile(CREDS_FILE)
-    if gauth.credentials is None:
-        print(
-            f"Issue: Attempting to Auth. Credentials file not found or invalid: {CREDS_FILE}"
+
+def dump_database(path):
+    from django.conf import settings
+
+    db = settings.DATABASES["default"]
+    if db["ENGINE"] != "django.db.backends.mysql":
+        raise RuntimeError("DBbackup only supports the MySQL production database")
+
+    dump_command = shutil.which("mysqldump") or shutil.which("mariadb-dump")
+    if dump_command is None:
+        raise RuntimeError("mysqldump is not installed in this container")
+
+    env = {**os.environ, "MYSQL_PWD": db["PASSWORD"] or ""}
+    options = [
+        "--single-transaction",
+        "--no-tablespaces",
+        "--skip-comments",
+        "--default-character-set=utf8mb4",
+    ]
+    # The app image ships a MariaDB client; PythonAnywhere uses the MySQL client.
+    version = subprocess.run(
+        [dump_command, "--version"], capture_output=True, text=True, check=True
+    ).stdout
+    if "mariadb" not in version.lower():
+        options += ["--set-gtid-purged=OFF", "--column-statistics=0"]
+    command = [
+        dump_command,
+        *options,
+        "--host",
+        db["HOST"],
+        "--port",
+        str(db.get("PORT") or 3306),
+        "--user",
+        db["USER"],
+        db["NAME"],
+    ]
+    with open(path, "wb") as dump_file:
+        subprocess.run(command, stdout=dump_file, env=env, check=True)
+    strip_mariadb_sandbox_header(path)
+
+
+def upload_to_drive(path, credentials):
+    token_response = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": credentials["client_id"],
+            "client_secret": credentials["client_secret"],
+            "refresh_token": credentials["refresh_token"],
+            "grant_type": "refresh_token",
+        },
+        timeout=30,
+    )
+    token_response.raise_for_status()
+    access_token = token_response.json()["access_token"]
+
+    metadata = {"name": path.name, "parents": [GOOGLE_DRIVE_FOLDER_ID]}
+    with open(path, "rb") as backup_file:
+        upload_response = requests.post(
+            "https://www.googleapis.com/upload/drive/v3/files",
+            params={
+                "uploadType": "multipart",
+                "fields": "id,webViewLink",
+                "supportsAllDrives": "true",
+            },
+            headers={"Authorization": f"Bearer {access_token}"},
+            files={
+                "metadata": (
+                    "metadata",
+                    json.dumps(metadata),
+                    "application/json; charset=UTF-8",
+                ),
+                "file": (path.name, backup_file, "application/sql"),
+            },
+            timeout=300,
         )
-        gauth.LocalWebserverAuth()
-    elif gauth.access_token_expired:
-        print("Issue: Access token expired, attempting to refresh")
-        gauth.Refresh()
-    else:
-        print("Credentials valid, authorizing")
-        gauth.Authorize()
+    upload_response.raise_for_status()
+    return upload_response.json()
 
-    # CRITICAL: Save credentials for the next run!
-    gauth.SaveCredentialsFile(CREDS_FILE)
-    print(f"Credentials saved/updated in: {CREDS_FILE}")
 
-    drive = GoogleDrive(gauth)
+def prune_local_backups(backup_dir):
+    cutoff = datetime.datetime.now() - datetime.timedelta(days=DAYS_TO_KEEP_BACKUP)
+    for backup_file in Path(backup_dir).glob(f"{FILE_PREFIX}*.sql"):
+        if datetime.datetime.fromtimestamp(backup_file.stat().st_mtime) < cutoff:
+            backup_file.unlink()
+            print(f"Deleted old backup: {backup_file}")
 
-    # Set file metadata
-    file_metadata = {
-        "title": f"{FILE_PREFIX}{timestamp}.sql",
-        "parents": [{"id": GOOGLE_DRIVE_FOLDER_ID}],
-    }
 
-    # Create and upload the file
-    gdrive_file = drive.CreateFile(file_metadata)
-    gdrive_file.SetContentFile(backup_filename)
-    gdrive_file.Upload()
-    print(f"Backup file uploaded to Google Drive. Link: {gdrive_file['alternateLink']}")
-except Exception as e:
-    print(f"ERROF FOUND: Error uploading to Google Drive: {e}")
-    exit(1)
+def main():
+    django.setup()
+
+    if not GOOGLE_DRIVE_FOLDER_ID:
+        raise RuntimeError("G_DRIVE_FOLDER_ID is not set")
+
+    backup_dir = Path(os.path.expanduser(BACKUP_DIR_NAME))
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.datetime.now().strftime(FILE_SUFFIX_DATE_FORMAT)
+    backup_filename = backup_dir / f"{FILE_PREFIX}{timestamp}.sql"
+
+    dump_database(backup_filename)
+    print(f"Created backup: {backup_filename}")
+
+    uploaded = upload_to_drive(backup_filename, load_credentials())
+    link = uploaded.get("webViewLink", uploaded.get("id", ""))
+    print(f"Uploaded to Google Drive: {link}")
+
+    prune_local_backups(backup_dir)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"ERROR: {error}")
+        sys.exit(1)

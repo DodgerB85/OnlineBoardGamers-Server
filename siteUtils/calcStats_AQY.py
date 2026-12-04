@@ -14,8 +14,8 @@ from django.db.models import Q
 DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(
@@ -29,7 +29,7 @@ if DEBUG:
     )
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))
