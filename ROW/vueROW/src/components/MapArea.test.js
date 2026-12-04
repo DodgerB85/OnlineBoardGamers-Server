@@ -7,7 +7,7 @@ import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions } from "../js/ROWindex"
-import { TRAIL_SPOTS } from "../js/ROWmap"
+import { JOB_MARKET, TRAIL_SPOTS } from "../js/ROWmap"
 
 it("keeps building action hotspots on their printed action panels", async () => {
 	const pinia = createPinia()
@@ -47,4 +47,26 @@ it("shows transport cost and net income on deliverable city crests", async () =>
 	expect(html).toContain('class="cityDelivery"')
 	expect(html).toContain("Transport cost")
 	expect(html).toContain("Net income")
+})
+
+it.each([2, 3, 4])("keeps the remaining job market workers in their columns after hires (%i players)", async (count) => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const players = ["RED", "BLUE", "YELLOW", "GREEN"].slice(0, count).map((color, i) => ({ name: `Player ${i + 1}`, color, type: "HUMAN" }))
+	const game = Game.start(players, defaultOptions("SECOND"), new JavaRandom(0))
+	game.currentPlayerState().balance = 50
+	const jm = game.getJobMarket()
+	expect(jm.getRow(0)).toHaveLength(count)
+	while (jm.getRow(0).length > 1) game.hireWorker(0, jm.getRow(0)[0], 0)
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const rowX = [...html.split('class="workerGroup').slice(1)]
+		.map((group) => /x="([\d.]+)"[^>]*y="([\d.]+)"/.exec(group))
+		.filter((match) => Number(match[2]) === JOB_MARKET.y0)
+		.map((match) => Number(match[1]))
+	// Every hired worker leaves its own column empty, so the last one never slides left.
+	expect(rowX).toEqual([JOB_MARKET.x + 3 * JOB_MARKET.workerW])
 })

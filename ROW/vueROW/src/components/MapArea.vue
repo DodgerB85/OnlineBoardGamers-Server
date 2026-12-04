@@ -613,14 +613,17 @@ const jobWorkers = computed(() => {
 	const playerCount = g().state.players.length
 	const out = []
 	jm.rows.forEach((row, ri) => {
-		// Reference: workers are right-aligned in the 4-wide row area.
-		const offset = (4 - Math.max(playerCount, row.workers.length)) * JOB_MARKET.workerW
+		// Workers are right-aligned in the 4-wide row area and keep the column they
+		// were placed on: a hired worker leaves a gap instead of moving the row.
+		const rowStart = 4 - playerCount
+		const taken = row.takenSlots ?? []
+		const slots = Array.from({ length: playerCount }, (_, slot) => slot).filter((slot) => !taken.includes(slot))
 		row.workers.forEach((w, ci) => {
 			out.push({
-				key: `${ri}-${ci}-${w}`,
+				key: `${ri}-${slots[ci]}-${w}`,
 				worker: w,
 				img: view.workerImage(w),
-				x: JOB_MARKET.x + offset + ci * JOB_MARKET.workerW,
+				x: JOB_MARKET.x + (rowStart + slots[ci]) * JOB_MARKET.workerW,
 				y: JOB_MARKET.y0 + ri * JOB_MARKET.rowStep,
 				row: ri,
 				hireable: !!hireActionFor(ri, w),
