@@ -83,6 +83,7 @@ export function savedPayload() {
 	const store = useModelStore()
 	const payload = { ...makeSavedPayload(getGame(), rng, store.history), turn: store.turn }
 	if (store.replayInitial) payload.replayInitial = store.replayInitial
+	if (Object.keys(store.displayNames).length) payload.displayNames = store.displayNames
 	return payload
 }
 
@@ -162,8 +163,9 @@ export function alignToCurrentPlayers(order) {
 
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
-	if (!payload || !Array.isArray(payload.history)) return
 	const store = useModelStore()
+	if (payload?.displayNames) store.displayNames = payload.displayNames
+	if (!payload || !Array.isArray(payload.history)) return
 	store.history.splice(0, store.history.length, ...payload.history)
 }
 
@@ -256,6 +258,7 @@ export function initGame() {
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
 	const freshGame = initFromGameData(gameData, players, options)
+	if (freshGame && initData.displayNames && Object.keys(initData.displayNames).length) store.displayNames = initData.displayNames
 
 	// OBG is authoritative for whose turn it is; align the engine to it, excluding
 	// seats the server reports as missing (resigned / kicked).

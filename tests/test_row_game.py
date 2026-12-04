@@ -55,18 +55,20 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.gameStatus, "ACTIVE")
         return game
 
-    def test_rematch_uses_practice_alias_without_using_notes(self):
+    def test_practice_alias_is_handed_over_once_from_creator_notes(self):
         response = self.client.post(reverse("ROW:createROWgame"), {
             "playerNumber": 2, "trainingGame": 102, "player2": "Trail Partner",
             "edition": "SECOND", "simmental": 1, "mode": "STRATEGIC",
         })
         self.assertEqual(response.status_code, 302)
         game = Game.objects.get(gameCode="ROW")
-        self.assertEqual(game.players.get(player=self.creator).notes, "")
+        self.assertEqual(json.loads(game.players.get(player=self.creator).notes), ["Trail Partner"])
         show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
         self.assertEqual(show.context["displayNames"], {"SHADOW": "Trail Partner"})
+        self.assertEqual(show.context["notes"], "")
+        self.assertEqual(game.players.get(player=self.creator).notes, "")
         rematch = self.client.get(reverse("createROWpage", args=[game.pk])).context["rematchOptions"]
-        self.assertEqual(rematch["playerNames"], ["Trail Partner"])
+        self.assertEqual(rematch["playerNames"], ["SHADOW"])
         self.assertCountEqual(rematch["startingOptions"], [102, 2, 4, 20])
 
     def test_creation_rejects_practice_with_garth(self):

@@ -15,7 +15,7 @@ import { BOT_NAME, COLOURS } from "./ROWreference"
 
 export function displayName(name) {
 	if (useModelStore().missingPlayers.includes(name)) return BOT_NAME
-	return globalThis.window?.initData?.displayNames?.[name] || name
+	return useModelStore().displayNames[name] || name
 }
 
 export function displayColour(player) {

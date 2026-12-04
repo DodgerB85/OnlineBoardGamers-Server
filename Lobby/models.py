@@ -404,8 +404,6 @@ class BaseGame(models.Model):
 
 
 class Game(BaseGame):
-    rowShadowNames = models.JSONField(default=list, blank=True)
-
     # Add this line to help the linter (type checking only)
     # if typing.TYPE_CHECKING:
     #    players: RelatedManager["GamePlayer"]

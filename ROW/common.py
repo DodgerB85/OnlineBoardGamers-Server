@@ -62,7 +62,7 @@ def create_row_game(
     max_players = 2
     game_status = "AVAILABLE"
     kickout_duration = 100
-    shadowNames = []
+    shadowNameNotes = ""
     usernames_to_notify = []
     invited_usernames = []
     stats_exclude = False
@@ -128,8 +128,7 @@ def create_row_game(
             stats_exclude = True
             # Only add shadow users for multi-player training games
             if max_players > 1:
-                shadow_users, shadow_names = SF_setupTrainingGameShadows(request, max_players)
-                shadowNames = json.loads(shadow_names)
+                shadow_users, shadowNameNotes = SF_setupTrainingGameShadows(request, max_players)
                 all_players.extend(shadow_users)
         elif "learningGame" in request.POST:
             starting_options.append(rf.SO_LEARNING_GAME)
@@ -195,7 +194,6 @@ def create_row_game(
             zoomLevels=json.dumps([16] * max_players),
             statsExcludedGame=stats_exclude,
             startingOptions=json.dumps(starting_options),
-            rowShadowNames=shadowNames,
             playerOrderSeed=player_order_seed,
         )
         if rfROW.SO_PRIVATE in starting_options and not tournamentObj:
@@ -216,6 +214,7 @@ def create_row_game(
                 game=new_game,
                 player=player,
                 seat_order=idx,
+                notes=shadowNameNotes if player == request.user else "",
             )
 
         actual_player_count = len(all_players)

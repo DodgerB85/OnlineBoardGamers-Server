@@ -100,7 +100,7 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True)),
             "currentPlayers": currentPlayersArr,
             "missingPlayers": json.dumps(presenter.getMissingPlayersNamesArray()),
-            "displayNames": dict(zip(rf.SHADOW_PLAYER_NAMES, currentGame.rowShadowNames)),
+            "displayNames": {},
         }
     )
 
@@ -115,6 +115,19 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
         return render(request, "ROW/showROWgame.html", returnData)
 
     returnData.update(result["involved_data"])
+
+    # A new practice game's aliases wait in the creator's notes; hand them over once and the client saves them.
+    user_gp = result["user_gp"]
+    if currentGame.gameData == "" and user_gp and user_gp.player_id == currentGame.creator_id and user_gp.notes and rf.SO_TRAINING_GAME in json.loads(currentGame.startingOptions or "[]"):
+        try:
+            returnData["displayNames"] = dict(zip(rf.SHADOW_PLAYER_NAMES, json.loads(user_gp.notes)))
+        except ValueError:
+            pass
+        else:
+            user_gp.notes = ""
+            user_gp.save(update_fields=["notes"])
+            returnData["notes"] = ""
+
     returnData.update(
         {
             "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),

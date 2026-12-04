@@ -2803,7 +2803,7 @@ def createROWpage(request, gameID=0):
             raise Http404(gettext("Game does not exist")) from None
 
         options = json.loads(currentGame.startingOptions or "[]")
-        player_names = currentGame.rowShadowNames if rf.SO_TRAINING_GAME in options else list(
+        player_names = list(
             currentGame.players.exclude(Q(player=request.user) | Q(player__username="RowAI") | Q(player=None))
             .order_by("seat_order").values_list("player__username", flat=True)
         )
@@ -2814,7 +2814,7 @@ def createROWpage(request, gameID=0):
                 "pace": currentGame.gamePace,
                 "playerNumber": currentGame.maxPlayers,
             },
-            "privateGame": currentGame.gameStatus == "PRIVATE" or rfROW.SO_PRIVATE in options,
+            "privateGame": rfROW.SO_PRIVATE in options,
             "startingOptions": options,
             "playerNames": player_names[:3],
             "kickoutDuration": currentGame.kickoutDuration,

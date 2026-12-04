@@ -180,7 +180,7 @@ export function buildReplayFrames(initial, history) {
 			continue
 		}
 		if (entry.type === "RESET_WHOLE_TURN") {
-			frames.push(clone(entry.snapshot?.v === 1 ? entry.snapshot : turnStart))
+			frames.push(clone(turnStart))
 			continue
 		}
 		const current = frames[frames.length - 1]

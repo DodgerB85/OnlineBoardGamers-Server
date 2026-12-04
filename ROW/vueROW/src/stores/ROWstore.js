@@ -54,6 +54,8 @@ export const useModelStore = defineStore("store", () => {
 	const saving = ref(false)
 	/** Players the server reports as missing (kicked out / resigned). */
 	const missingPlayers = ref([])
+	/** Practice-game aliases: {SHADOW: "chosen name"}, saved in gameData. */
+	const displayNames = ref({})
 	/** Active kickout votes: {voter: [targetUsername, voteTimeMs]}. */
 	const kickoutVotesData = ref({})
 	/** Votes required to kick out the timed-out player. */
@@ -168,6 +170,7 @@ export const useModelStore = defineStore("store", () => {
 		turn,
 		saving,
 		missingPlayers,
+		displayNames,
 		kickoutVotesData,
 		kickoutVoteThreshold,
 		deleteVotesData,

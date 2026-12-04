@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('Lobby', '0003_row_preferences_and_shadow_names'),
+        ('Lobby', '0003_profile_preferredrowoptions'),
         ('ROW', '0001_initial'),
     ]
 
