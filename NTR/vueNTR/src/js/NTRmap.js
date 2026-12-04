@@ -5,7 +5,6 @@
 import board from './NTRboard.json'
 
 export const BOARD_SIZE = { width: board.size[0], height: board.size[1] }
-export const VOIDS = board.voids
 
 // =============================================================================
 // LOCALES (ids are the numbers printed on the reference map)
