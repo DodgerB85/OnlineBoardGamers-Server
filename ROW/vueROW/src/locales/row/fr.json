@@ -28,6 +28,8 @@
       "buy": "Acheter des cartes de bétail",
       "takeThree": "Prends une carte de valeur d'élevage 3",
       "selectToBuy": "Sélectionne la ou les cartes à acheter",
+      "selectSingleToBuy": "Sélectionne une carte à acheter",
+      "buySelectedHint": "Achète cette carte ou sélectionnes-en une autre pour acheter les deux avec une réduction",
       "notEnough": "Pas assez de dollars ou de cow-boys pour acheter du bétail",
       "drawTwoHint": "Clique sur la pioche pour piocher 2 cartes de bétail pour 1 cow-boy ({cowboys} restants)",
       "confirmBuy": "Acheter",
@@ -35,7 +37,8 @@
       "drawPileTitle": "Pioche ({count}) — cartes de bétail encore à révéler sur le marché",
       "drawTwo": "Piocher 2",
       "cowboyCost": "1 cow-boy",
-      "priceTrack": "Prix du marché au bétail"
+      "priceTrack": "Prix du marché au bétail",
+      "seeBelowBoard": "Vois le marché au bétail sous le plateau"
     },
     "buyCattleDialog": "Acheter des cartes de bétail",
     "computerExplanation": "Je suis un ordinateur qui joue selon les règles de la <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">variante solo de Garth</a>.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Clique sur New York, puis choisis une tuile de chef de gare bonus.",
       "clickHighlighted": "Clique sur l'élément surligné du plateau ou de ton plateau de joueur.",
       "otherActions": "Autres actions",
-      "auxiliaryWrapperHint": "Choisissez une action auxiliaire sur votre plateau de joueur"
+      "auxiliaryWrapperHint": "Choisissez une action auxiliaire sur votre plateau de joueur",
+      "auxiliaryWrapperBuildingHint": "Utilisez votre bâtiment actuel, OU choisissez une action auxiliaire sur votre plateau de joueur",
+      "placeWhiteDisc": "Placez un disque blanc de votre plateau de joueur sur la station",
+      "placeBlackOrWhiteDisc": "Placez un disque noir ou blanc de votre plateau de joueur sur la station",
+      "objectiveHint": "Choisissez une carte objectif visible ou piochez-en une au hasard dans la pile"
     },
     "buildingInfo": {
       "label": "{building} — artisans : {craftsmen} ; {hand} ; points : {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Se déplacer ici ({cost}$ ; {fees})",
       "playerFee": "{fee}$ pour {player}",
       "deliveryOption": "Certificats : {certificates}  Revenu : ${income}  Transport : -${transport}",
+      "cityDelivery": "Coût de transport {transport} · Revenu net {net}",
       "stayHere": "Rester ici"
     },
     "playerTable": {

@@ -63,6 +63,7 @@ export async function saveGame(payload) {
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,
 		allRemainingPlayerSeats: payload.allRemainingPlayerSeats,
 		saveRewind: payload.saveRewind ?? true,
+		gameStart: payload.gameStart ?? false,
 		winnerUsername: payload.winner,
 		finalPositions: payload.finalPositions,
 	}

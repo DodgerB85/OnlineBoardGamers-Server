@@ -120,6 +120,48 @@ class ROWGameFlowTests(TestCase):
         reload = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
         self.assertEqual(reload.status_code, 200)
 
+    def test_game_start_save_is_the_first_rewind_point(self):
+        game = self._create_training_game()
+        opening = {"v": 1, "trail": {"playerLocations": {}}, "turn": 1}
+        start_data = json.dumps({"v": 1, "players": ["creator", "SHADOW"], "replayInitial": opening})
+        payload = {
+            "action": "saveGame",
+            "gameID": game.id,
+            "latestUpdate": game.latestUpdate,
+            "gameData": start_data,
+            "turn": 1,
+            "phase": 1,
+            "status": "ACTIVE",
+            "allIsCurrentPlayers": ["creator"],
+            "allRemainingPlayersInTurnOrder": ["creator", "SHADOW"],
+            "saveRewind": True,
+            "gameStart": True,
+        }
+        response = self._post_turn(payload)
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameData, start_data)
+        self.assertEqual(json.loads(game.rewindData), [start_data])
+
+        # Rewinding before the first turn ends returns the opening position.
+        response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.json()["gameData"], start_data)
+        game.refresh_from_db()
+
+        # Playing on from the opening must not duplicate the start point.
+        payload.update(
+            {
+                "latestUpdate": game.latestUpdate,
+                "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "turn": 2}),
+                "turn": 2,
+                "gameStart": False,
+            }
+        )
+        response = self._post_turn(payload)
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(json.loads(game.rewindData), [start_data])
+
     def test_stale_save_rejected(self):
         game = self._create_training_game()
         payload = {

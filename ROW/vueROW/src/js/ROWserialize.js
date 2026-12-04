@@ -133,6 +133,9 @@ export function serializeGame(game, rng) {
 export function deserializeGame(obj) {
     if (!obj || obj.v !== 1)
         throw new ROWException(ROWError.NOT_IMPLEMENTED);
+    // Callers pass live snapshots (reset/undo/replay). Detach them so the new
+    // game cannot mutate the snapshot through shared nested arrays/objects.
+    obj = JSON.parse(JSON.stringify(obj));
     const playerStates = {};
     for (const [name, ps] of Object.entries(obj.playerStates))
         playerStates[name] = deserializePlayerState(ps);
