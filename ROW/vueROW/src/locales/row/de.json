@@ -650,6 +650,7 @@
       "reset": "Zurücksetzen"
     },
     "ended": {
+      "jobMarketClosed": "Der Arbeitsmarkt hat geschlossen und alle letzten Züge sind beendet.",
       "finalStandings": "Endergebnis",
       "rematch": "Revanche",
       "title": "Spiel vorbei",
@@ -662,6 +663,9 @@
       "bgStatsQr": "QR-Code"
     },
     "history": {
+      "kickout": "Aus dem Spiel entfernt",
+      "rewind": "Spiel bis hierhin zurückgesetzt",
+      "admin": "Admin",
       "empty": "Noch keine Aktionen",
       "undo": "Rückgängig",
       "endTurn": "Zug beenden",

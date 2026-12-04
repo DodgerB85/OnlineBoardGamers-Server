@@ -278,6 +278,25 @@ def getGameStrings(game):
             "tournmentOpenSubject": gettext("UR: 1830 BC - Tournament Open for Signup"),
             "MTinviteSubject": gettext("UR: 1830 BC - Mini Tournament Invitation Received"),
         }
+    elif game == "ROW":
+        return {
+            "boxName": gettext("Ranchers of the Old West"),
+            "finishedSubject": gettext("Your Ranchers of the Old West game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Ranchers of the Old West"),
+            "clickHereToPlayText": gettext("Click here to play Ranchers of the Old West"),
+            "bugReportSubject": gettext("ROW Bug Report"),
+            "inviteSubject": gettext("Ranchers of the Old West - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Ranchers of the Old West - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Ranchers of the Old West - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Ranchers of the Old West - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Ranchers of the Old West - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Ranchers of the Old West game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Ranchers of the Old West"),
+            "lessThan2hoursSubject": gettext("Ranchers of the Old West - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Ranchers of the Old West - Turn Expired"),
+            "tournmentOpenSubject": gettext("Ranchers of the Old West - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Ranchers of the Old West - Mini Tournament Invitation Received"),
+        }
     elif game == "DDL":
         return {
             "boxName": gettext("Duck Dealer"),

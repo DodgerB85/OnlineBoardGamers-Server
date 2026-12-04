@@ -650,6 +650,7 @@
       "reset": "重置"
     },
     "ended": {
+      "jobMarketClosed": "劳工市场已关闭，所有最后回合均已完成。",
       "finalStandings": "最终排名",
       "rematch": "重赛",
       "title": "游戏结束",
@@ -662,6 +663,9 @@
       "bgStatsQr": "二维码"
     },
     "history": {
+      "kickout": "已被踢出",
+      "rewind": "将游戏回退至此",
+      "admin": "管理员",
       "empty": "还没有行动",
       "undo": "撤销",
       "endTurn": "结束回合",

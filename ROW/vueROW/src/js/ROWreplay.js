@@ -171,6 +171,8 @@ export function sanitizeCopyFrame(frame, playerName, rng = new JavaRandom(Math.f
 export function buildReplayFrames(initial, history) {
 	if (!initial || initial.v !== 1) return []
 	const frames = [clone(initial)]
+	let turnStart = frames[0]
+	const missing = []
 	for (const entry of [...(history ?? [])].reverse()) {
 		if (!entry || typeof entry !== "object") continue
 		if (entry.type === "UNDO") {
@@ -178,7 +180,7 @@ export function buildReplayFrames(initial, history) {
 			continue
 		}
 		if (entry.type === "RESET_WHOLE_TURN") {
-			if (entry.snapshot?.v === 1) frames.push(clone(entry.snapshot))
+			frames.push(clone(turnStart))
 			continue
 		}
 		const current = frames[frames.length - 1]
@@ -194,7 +196,18 @@ export function buildReplayFrames(initial, history) {
 				// triggering action's frame, so one undo still removes the whole step.
 				for (const followup of entry.followups ?? []) game.perform(entry.player, followup, rng)
 			}
-			else if (entry.type === "END_TURN") game.endTurn(entry.player, rng)
+			else if (entry.type === "END_TURN") {
+				game.endTurn(entry.player, rng)
+				model.skipMissingTurns(game, missing, rng)
+			}
+			else if (entry.type === "KICKOUT" || entry.type === "RESIGN") {
+				missing.push(entry.player)
+				model.skipMissingTurns(game, missing, rng)
+			}
+			else if (entry.type === "REWIND") {
+				frames.push(current)
+				continue
+			}
 			else if (entry.type === "SKIP") game.skip(entry.player)
 			else continue
 		} catch {
@@ -202,7 +215,9 @@ export function buildReplayFrames(initial, history) {
 			// showing a replay that silently diverges from the live game.
 			break
 		}
-		frames.push(clone(serializeGame(game, rng)))
+		const frame = clone(serializeGame(game, rng))
+		if (entry.type === "END_TURN" || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
+		frames.push(frame)
 	}
 	return frames
 }

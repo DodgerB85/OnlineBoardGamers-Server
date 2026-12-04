@@ -7,12 +7,13 @@
 {% block body %}
 <div class="page" id="extraStatsPage">
   <div class="page-header"><h1 class="page-title">{% translate "Extra game stats" %}</h1></div>
-  <p><a href="?demo=FCM">{% translate "Preview FCM graphs with synthetic data" %}</a></p>
+  {% if "FCM" not in hidden_game_codes %}<p><a href="?demo=FCM">{% translate "Preview FCM graphs with synthetic data" %}</a></p>{% endif %}
   <p>{% translate "Finished multiplayer matches, excluding practice, shadow and stats-excluded games. Refreshed hourly." %}</p>
   <div class="tab tabs" id="extraStatsGameTabs" role="tablist" aria-label="{% translate 'Games' %}">
     {% include "Lobby/game_tabs.html" %}
+    {% if "DDL" not in hidden_game_codes %}
     <button class="tab tablinks" id="DDL" type="button"><img src="{% static 'DDL/images/ddl_icon.svg' %}" alt="DDL game" title="DDL Game" class="statsIMG" width="36" height="36"></button>
-    <button class="tab tablinks" id="ROW" type="button"><img src="{% static 'ROW/images/row_icon.svg' %}" alt="ROW game" title="ROW Game" class="statsIMG" width="36" height="36"></button>
+    {% endif %}
   </div>
   <section class="card section" id="extraStatsPanel" role="tabpanel">
     <h2 id="extraStatsTitle"></h2>

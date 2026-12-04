@@ -10,7 +10,7 @@ import { decompress } from "../backend/ROW_IO"
 import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { COLOURS, SO_TRAINING_GAME, DEFAULT_ZOOM, Edition, Mode, BuildingsOption, PlayerOrderOption, Variant } from "./ROWreference"
+import { Status, COLOURS, SO_TRAINING_GAME, DEFAULT_ZOOM, Edition, Mode, BuildingsOption, PlayerOrderOption, Variant } from "./ROWreference"
 import { AI_NAME } from "./automa/index"
 import * as controller from "./ROWcontroller"
 
@@ -60,15 +60,15 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-export function recordHistory(type, player, params = [], action = null, snapshot = null, extra = null) {
+export function recordHistory(type, player, params = [], action = null, extra = null) {
 	const store = useModelStore()
-	const entry = { type, player, time: Date.now(), params }
+	const entry = { type, player, time: Date.now() }
+	if (params.length) entry.params = params
 	// Structured action data lets the replay rebuild the game from the initial position.
 	// shortcut: history is capped at 1000 entries, upgrade to a replay base snapshot if games grow longer.
 	if (action) entry.action = JSON.parse(JSON.stringify(action))
 	if (extra?.followups?.length) entry.followups = JSON.parse(JSON.stringify(extra.followups))
 	if (extra?.adminChanges?.length) entry.adminChanges = JSON.parse(JSON.stringify(extra.adminChanges))
-	if (snapshot) entry.snapshot = JSON.parse(JSON.stringify(snapshot))
 	store.history.unshift(entry)
 	if (store.history.length > 1000) store.history.length = 1000
 }
@@ -83,6 +83,7 @@ export function savedPayload() {
 	const store = useModelStore()
 	const payload = { ...makeSavedPayload(getGame(), rng, store.history), turn: store.turn }
 	if (store.replayInitial) payload.replayInitial = store.replayInitial
+	if (Object.keys(store.displayNames).length) payload.displayNames = store.displayNames
 	return payload
 }
 
@@ -119,19 +120,40 @@ export function turnQueue(playerOrder, current) {
  * OBG is authoritative for turn order; realign the engine when the persisted
  * state disagrees (e.g. a fresh game whose order was randomized client-side).
  */
+export function skipMissingTurns(game, missing, random) {
+	if (game.isEnded() || (!game.state.jobMarket.isClosed() && !game.state.playerOrder.some(name => !missing.includes(name)))) return false
+	let skipped = false
+	while (!game.isEnded() && missing.includes(game.currentPlayer)) {
+		if (game.state.status === Status.BIDDING) {
+			game.forceEndTurn(game.currentPlayer, random)
+		} else {
+			game.state.actionStack.clear()
+			game.endTurn(game.currentPlayer, random)
+		}
+		skipped = true
+	}
+	return skipped
+}
+
 export function alignToCurrentPlayers(order) {
 	const store = useModelStore()
 	const g = store.game
-	if (!g || g.isEnded() || !order || order.length === 0) return false
+	if (!g || g.isEnded()) return false
+	if (store.missingPlayers.length) {
+		const skipped = skipMissingTurns(g, store.missingPlayers, rng)
+		if (skipped) {
+			store.touch()
+			snapshotTurn()
+		}
+		return skipped
+	}
+	if (!order?.length) return false
 	const valid = order.filter((n) => g.state.playerStates[n])
 	if (valid.length === 0) return false
-	const same = valid.length === g.state.playerOrder.length && valid.every((n, i) => n === g.state.playerOrder[i]) && g.state.currentPlayer === valid[0]
+	const liveOrder = turnQueue(g.state.playerOrder, g.currentPlayer)
+	const same = valid.length === liveOrder.length && valid.every((name, index) => name === liveOrder[index])
 	if (same) return false
 	g.state.playerOrder = valid
-	// Keep `state.players` aligned with the server turn order so board order and
-	// engine iteration agree; final positions are mapped through initData.playerNames.
-	const byName = new Map(g.state.players.map((p) => [p.name, p]))
-	g.state.players = valid.map((n) => byName.get(n)).filter(Boolean)
 	g.state.currentPlayer = valid[0]
 	g.beginTurn(false)
 	store.touch()
@@ -141,8 +163,9 @@ export function alignToCurrentPlayers(order) {
 
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
-	if (!payload || !Array.isArray(payload.history)) return
 	const store = useModelStore()
+	if (payload?.displayNames) store.displayNames = payload.displayNames
+	if (!payload || !Array.isArray(payload.history)) return
 	store.history.splice(0, store.history.length, ...payload.history)
 }
 
@@ -160,13 +183,14 @@ export function initFromGameData(gameData, players, options) {
 	}
 	// An empty payload ({}) means a brand-new game; anything else is a
 	// corrupted/unrecognised state and must not silently start a fresh game.
-	const hasData = gameData && typeof gameData === "object" && Object.keys(gameData).length > 0
+	const hasData = gameData && typeof gameData === "object" && Object.keys(gameData).some(key => key !== "history")
 	if (hasData) {
 		store.gameMessages.errorText = i18n.global.t("error.loadGame")
 		return false
 	}
 	const game = Game.start(players, { ...defaultOptions(options.edition, options) }, rng)
 	store.setGame(game)
+	restoreHistoryFrom(gameData)
 	store.replayInitial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
 	snapshotTurn()
 	return true
@@ -234,6 +258,7 @@ export function initGame() {
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
 	const freshGame = initFromGameData(gameData, players, options)
+	if (freshGame && initData.displayNames && Object.keys(initData.displayNames).length) store.displayNames = initData.displayNames
 
 	// OBG is authoritative for whose turn it is; align the engine to it, excluding
 	// seats the server reports as missing (resigned / kicked).
