@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from Lobby.extraStats import decode_game_data, read_history
 from Lobby.models import Game, GamePlayer
 from Lobby.presenters import DDLpresenter
 
@@ -58,8 +57,8 @@ class DDLTests(TestCase):
         response = self.client.get(reverse("DDL:showDDLgame", args=[self.game.id]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'initData.gameData = "')
-        decoded = decode_game_data(self.game)
-        self.assertEqual(read_history(self.game, decoded), [(0, None)])
+        decoded = json.loads(gzip.decompress(base64.b64decode(self.game.gameData)))
+        self.assertEqual(decoded["history"], [[1, 0, {}, []]])
 
     def test_sealed_bids_are_revealed_only_when_all_are_in(self):
         body = {"action": "saveBid", "gameID": self.game.id, "bid": 4, "round": 1, "tiedPlayers": []}

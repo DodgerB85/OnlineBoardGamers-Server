@@ -164,7 +164,7 @@ A game can create, save and finish correctly and still be invisible. Grep each f
 - `Lobby/static/Lobby/Lobby.js` → `ALL_GAMES` (join/leave click parsing).
 - `Lobby/static/Lobby/playerInfo.js` — stats tab listener, stats div index, and the delete-training-game branch.
 - `Lobby/static/Lobby/stats.js` + `Lobby/templates/Lobby/game_tabs.html` — stats tab listener, tab button, fair-play div index and per-game player-count visibility if the game appears on the site stats page.
-- `Lobby/views.py` → `stats()` `game_codes` list and `GAME_META`; `Lobby/extraStats.py` → `read_history()` if the exported history format differs. Otherwise the game is missing from site stats.
+- `Lobby/views.py` → `stats()` `game_codes` list and `GAME_META`, otherwise the game is missing from site stats.
 - `Lobby/templates/Lobby/newMiniTournaments.html` — tile if mini tournaments are supported; the full mini-tournament checklist is in section 10.
 - `tests/test_game_creation_all_games.py` — add the game to `GAMES` (creation POST coverage) and `CREATE_PAGE_FIELDS` (create-page markup coverage).
 - `Lobby/templates/Lobby/gameDisplay/gameIcons.html` and `Lobby/templates/Lobby/admin/DBO.html` are already required in section 2; re-check them after UI additions.
