@@ -22,9 +22,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
 # Configure Django settings based on environment
-# This gets the folder containing the current file, then goes 2 levels up
-# Because the live and dev servers are in different folder names, we need to go up one from that
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="password", cast=str))
@@ -32,7 +31,7 @@ if DEBUG:
     os.environ["LOCAL_DB_PWD"] = str(config("LOCAL_DB_PWD", default="password", cast=str))
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-sys.path.append(os.path.join(BASE_DIR, "OnlineBoardGamers"))
+sys.path.append(str(BASE_DIR))
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
     "OnlineBoardGamers.settings",
