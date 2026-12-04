@@ -6,7 +6,7 @@ import MapArea from "./MapArea.vue"
 import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { ActionStack, Game, JavaRandom, defaultOptions } from "../js/ROWindex"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions } from "../js/ROWindex"
 import { TRAIL_SPOTS } from "../js/ROWmap"
 
 it("keeps building action hotspots on their printed action panels", async () => {
@@ -31,4 +31,20 @@ it("keeps building action hotspots on their printed action panels", async () => 
 	expect(y).toBeCloseTo(source.y + source.h * 176 / 376)
 	// The location bonus is printed away from the action panels and keeps its own hotspot.
 	expect(html).toContain('class="hotspot" x="420" y="742" width="33" height="22"')
+})
+
+it("shows transport cost and net income on deliverable city crests", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	game.getTrail().movePlayer(game.currentPlayer, "KANSAS_CITY")
+	game.state.actionStack = new ActionStack([PossibleAction.mandatory(ActionType.DELIVER_TO_CITY)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	expect(html).toContain('class="cityDelivery"')
+	expect(html).toContain("Transport cost")
+	expect(html).toContain("Net income")
 })

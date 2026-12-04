@@ -109,6 +109,8 @@
       "buy": "Comprar cartas de gado",
       "takeThree": "Pegue uma carta de valor de criação 3",
       "selectToBuy": "Selecione carta(s) para comprar",
+      "selectSingleToBuy": "Selecione uma carta para comprar",
+      "buySelectedHint": "Compre esta carta ou selecione outra para comprar ambas com desconto",
       "notEnough": "Dólares ou cowboys insuficientes para comprar gado",
       "drawTwoHint": "Clique no monte de compra para comprar 2 cartas de gado por 1 cowboy ({cowboys} restantes)",
       "confirmBuy": "Comprar",
@@ -116,7 +118,8 @@
       "drawPileTitle": "Monte de compra ({count}) — cartas de gado ainda a serem viradas para o mercado",
       "drawTwo": "Comprar 2",
       "cowboyCost": "1 cowboy",
-      "priceTrack": "Preços do mercado de gado"
+      "priceTrack": "Preços do mercado de gado",
+      "seeBelowBoard": "Veja o mercado de gado abaixo do tabuleiro"
     },
     "buyCattleDialog": "Compre cartas de gado",
     "computerExplanation": "Sou um computador usando a variante <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth</a>.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Clique em Nova Iorque e escolha uma peça de chefe de estação bónus.",
       "clickHighlighted": "Clique no elemento destacado no tabuleiro ou no seu tabuleiro de jogador.",
       "otherActions": "Outras ações",
-      "auxiliaryWrapperHint": "Escolha uma ação auxiliar no seu tabuleiro de jogador"
+      "auxiliaryWrapperHint": "Escolha uma ação auxiliar no seu tabuleiro de jogador",
+      "auxiliaryWrapperBuildingHint": "Use o seu edifício atual, OU escolha uma ação auxiliar no seu tabuleiro de jogador",
+      "placeWhiteDisc": "Coloque um disco branco do seu tabuleiro de jogador na estação",
+      "placeBlackOrWhiteDisc": "Coloque um disco preto ou branco do seu tabuleiro de jogador na estação",
+      "objectiveHint": "Escolha um cartão de objetivo visível ou retire um aleatório da pilha"
     },
     "buildingInfo": {
       "label": "{building} — artesãos: {craftsmen}; {hand}; pontos: {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Mover para aqui ({cost}$; {fees})",
       "playerFee": "{fee}$ para {player}",
       "deliveryOption": "Certificados: {certificates}  Renda: ${income}  Transporte: -${transport}",
+      "cityDelivery": "Custo de transporte {transport} · Rendimento líquido {net}",
       "stayHere": "Ficar aqui"
     },
     "playerTable": {

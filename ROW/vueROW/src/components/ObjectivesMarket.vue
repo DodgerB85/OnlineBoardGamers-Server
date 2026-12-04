@@ -78,8 +78,8 @@ function takeFromDrawStack() {
 .hint { margin-bottom: 4px; font-size: 13px; }
 #objectivesMarket > .objCard, #objectivesMarket > .drawStack { display: inline-block; vertical-align: top; margin: 2px; }
 .objCard { box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75); border: 3px solid #ffffff; border-radius: 6px; cursor: default; }
-/* Yellow = takeable, light green on mouseover, like the rest of the board. */
-.objCard.selectable { cursor: pointer; border-color: #ffd400; }
+/* Yellow = takeable, light green on mouseover; same width as cattle market cards. */
+.objCard.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
 .objCard.selectable:hover { border-color: #90ee90; }
 .drawStack {
 	position: relative;
@@ -91,7 +91,7 @@ function takeFromDrawStack() {
 	overflow: hidden;
 }
 .drawStack img { width: 100%; height: 100%; display: block; }
-.drawStack.selectable { cursor: pointer; border-color: #ffd400; }
+.drawStack.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
 .drawStack.selectable:hover { border-color: #90ee90; }
 .drawStack .count {
 	position: absolute;

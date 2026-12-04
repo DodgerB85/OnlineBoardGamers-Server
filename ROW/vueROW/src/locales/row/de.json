@@ -28,6 +28,8 @@
       "buy": "Rinderkarten kaufen",
       "takeThree": "Nimm eine Karte mit Zuchtwert 3",
       "selectToBuy": "Karte(n) zum Kaufen auswählen",
+      "selectSingleToBuy": "Karte zum Kaufen auswählen",
+      "buySelectedHint": "Diese Karte kaufen oder eine weitere wählen, um beide mit Rabatt zu kaufen",
       "notEnough": "Nicht genug Dollar oder Cowboys, um Rinder zu kaufen",
       "drawTwoHint": "Klicke auf den Nachziehstapel, um 2 Rinderkarten für 1 Cowboy zu ziehen ({cowboys} übrig)",
       "confirmBuy": "Kaufen",
@@ -35,7 +37,8 @@
       "drawPileTitle": "Nachziehstapel ({count}) — Rinderkarten, die noch offen in den Markt gelegt werden",
       "drawTwo": "2 ziehen",
       "cowboyCost": "1 Cowboy",
-      "priceTrack": "Preise am Viehmarkt"
+      "priceTrack": "Preise am Viehmarkt",
+      "seeBelowBoard": "Siehe Viehmarkt unterhalb des Bretts"
     },
     "buyCattleDialog": "Rinderkarten kaufen",
     "computerExplanation": "Ich bin ein Computer und spiele nach den Regeln der <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth-Solo-Variante</a>.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Klicke auf New York City und wähle dann ein Bonus-Bahnhofsvorsteher-Plättchen.",
       "clickHighlighted": "Klicke auf das hervorgehobene Element auf dem Spielbrett oder deinem Spielertableau.",
       "otherActions": "Andere Aktionen",
-      "auxiliaryWrapperHint": "Wähle eine Hilfsaktion auf deinem Spielertableau"
+      "auxiliaryWrapperHint": "Wähle eine Hilfsaktion auf deinem Spielertableau",
+      "auxiliaryWrapperBuildingHint": "Nutze dein aktuelles Gebäude ODER wähle eine Hilfsaktion auf deinem Spielertableau",
+      "placeWhiteDisc": "Lege eine weiße Scheibe von deinem Spielertableau auf die Station",
+      "placeBlackOrWhiteDisc": "Lege eine schwarze oder weiße Scheibe von deinem Spielertableau auf die Station",
+      "objectiveHint": "Wähle eine sichtbare Zielfkarte oder ziehe eine zufällige aus dem Stapel"
     },
     "buildingInfo": {
       "label": "{building} — Handwerker: {craftsmen}; {hand}; Punkte: {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Hierhin ziehen ({cost}$; {fees})",
       "playerFee": "{fee}$ an {player}",
       "deliveryOption": "Zertifikate: {certificates}  Einkommen: ${income}  Transport: -${transport}",
+      "cityDelivery": "Transportkosten {transport} · Nettoeinkommen {net}",
       "stayHere": "Hier bleiben"
     },
     "playerTable": {

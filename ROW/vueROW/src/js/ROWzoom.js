@@ -3,8 +3,8 @@ import { computed, onBeforeUnmount, shallowRef } from "vue"
 /**
  * Card/tile zoom, shared by CardView and the player-board building supply:
  * `zoom` grows the hovered element to `scale` times its size, centred on it and
- * kept inside the window. A tap or click pins it; leaving the element closes an
- * unpinned zoom.
+ * kept inside the window. A tap or click pins it for touch (where no mouseleave
+ * follows); moving the mouse off the element always closes it.
  *
  * The state is shared by every caller: the enlarged copy is one layer over the
  * page, so `zoom` only reports the enlargement this caller opened (an owner
@@ -40,9 +40,10 @@ export function useZoomPreview(scale = 2, delay = 200) {
 		const element = event.currentTarget
 		timer = setTimeout(() => zoomIn(element, subject, false), delay)
 	}
+	/** Leaving always closes this caller's zoom, pinned or not, so it can never stick. */
 	function leaveZoom() {
 		clearTimeout(timer)
-		if (isMine() && !zoom.value.pinned) closeZoom()
+		if (isMine()) closeZoom()
 	}
 	/** A tap or click pins the zoom; pinning the same subject again closes it. */
 	function pinZoom(event, subject) {

@@ -263,6 +263,18 @@ describe("printed building action regions", () => {
         expect(unfocusedBuildingActions(game, live, { location: "A", action: ActionType.MOVE_ENGINE_FORWARD })).toEqual([ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION]);
         expect(unfocusedBuildingActions(game, live, { location: "B", action: ActionType.MOVE_ENGINE_FORWARD })).toEqual(unfocusedBuildingActions(game, live, null));
     });
+    it("keeps the cattle market actions focused so the market below the board stays usable", () => {
+        const game = Game.start(players(2), defaultOptions(), new JavaRandom(0));
+        const trail = game.getTrail();
+        trail.getLocation("A").building = { name: "E", player: null };
+        trail.movePlayer(game.currentPlayer, "A");
+        const live = [...game.activateLocation(trail.getLocation("A")).getPossibleActions()];
+        expect(live).toEqual(expect.arrayContaining([ActionType.BUY_CATTLE, ActionType.DRAW_2_CATTLE_CARDS]));
+        const waiting = unfocusedBuildingActions(game, live, null);
+        expect(waiting).not.toContain(ActionType.BUY_CATTLE);
+        expect(waiting).not.toContain(ActionType.DRAW_2_CATTLE_CARDS);
+        expect(focusedActions(game, live, null)).toEqual(expect.arrayContaining([ActionType.BUY_CATTLE, ActionType.DRAW_2_CATTLE_CARDS]));
+    });
     it("gates a single-action building until its region is picked", () => {
         const game = Game.start(players(2), defaultOptions(), new JavaRandom(0));
         const trail = game.getTrail();

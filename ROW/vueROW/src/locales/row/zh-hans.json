@@ -28,6 +28,8 @@
       "buy": "购买牛只卡",
       "takeThree": "拿取一张育种值 3 的卡牌",
       "selectToBuy": "选择要购买的卡牌",
+      "selectSingleToBuy": "选择一张要购买的卡牌",
+      "buySelectedHint": "购买这张卡牌，或选择另一张以折扣价购买两张",
       "notEnough": "美元或牛仔不足以购买牛只",
       "drawTwoHint": "点击抽牌堆，用 1 名牛仔抽取 2 张牛只卡牌（剩余 {cowboys} 名）",
       "confirmBuy": "购买",
@@ -35,7 +37,8 @@
       "drawPileTitle": "抽牌堆（{count}）— 尚未翻到市场的牛只卡牌",
       "drawTwo": "抽 2 张",
       "cowboyCost": "1 名牛仔",
-      "priceTrack": "牛只市场价格"
+      "priceTrack": "牛只市场价格",
+      "seeBelowBoard": "见棋盘下方的牛只市场"
     },
     "buyCattleDialog": "购买牛只卡",
     "computerExplanation": "我是一个电脑玩家，使用<a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth 单人变体</a>规则。",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "点击纽约市，然后选择一枚奖励站长板块。",
       "clickHighlighted": "点击棋盘或玩家板上高亮的项目。",
       "otherActions": "其他行动",
-      "auxiliaryWrapperHint": "在您的玩家板上选择一个辅助动作"
+      "auxiliaryWrapperHint": "在您的玩家板上选择一个辅助动作",
+      "auxiliaryWrapperBuildingHint": "使用当前建筑，或在玩家板上选择辅助行动",
+      "placeWhiteDisc": "将玩家板上的白色圆片放到车站上",
+      "placeBlackOrWhiteDisc": "将玩家板上的黑色或白色圆片放到车站上",
+      "objectiveHint": "选择一张可见的目标卡，或从牌堆中随机抽一张"
     },
     "buildingInfo": {
       "label": "{building} — 工匠：{craftsmen}；{hand}；分数：{points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "移动到这里（{cost}$；{fees}）",
       "playerFee": "{fee}$ 给 {player}",
       "deliveryOption": "证书：{certificates}  收入：${income}  运输：-${transport}",
+      "cityDelivery": "运输成本 {transport} · 净收入 {net}",
       "stayHere": "留在这里"
     },
     "playerTable": {

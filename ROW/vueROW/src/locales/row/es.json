@@ -28,6 +28,8 @@
       "buy": "Comprar cartas de ganado",
       "takeThree": "Coge una carta de valor de cría 3",
       "selectToBuy": "Selecciona carta(s) para comprar",
+      "selectSingleToBuy": "Selecciona una carta para comprar",
+      "buySelectedHint": "Compra esta carta o selecciona otra para comprar ambas con descuento",
       "notEnough": "No tienes suficientes dólares o vaqueros para comprar ganado",
       "drawTwoHint": "Haz clic en el mazo de robo para robar 2 cartas de ganado por 1 vaquero ({cowboys} restantes)",
       "confirmBuy": "Comprar",
@@ -35,7 +37,8 @@
       "drawPileTitle": "Mazo de robo ({count}) — cartas de ganado que aún se voltearán al mercado",
       "drawTwo": "Robar 2",
       "cowboyCost": "1 vaquero",
-      "priceTrack": "Precios del mercado de ganado"
+      "priceTrack": "Precios del mercado de ganado",
+      "seeBelowBoard": "Consulta el mercado de ganado debajo del tablero"
     },
     "buyCattleDialog": "Comprar cartas de ganado",
     "computerExplanation": "Soy un ordenador que usa las reglas de la <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">variante en solitario de Garth</a>.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Haz clic en Nueva York y elige una loseta de jefe de estación de bonificación.",
       "clickHighlighted": "Haz clic en el elemento resaltado del tablero o de tu tablero de jugador.",
       "otherActions": "Otras acciones",
-      "auxiliaryWrapperHint": "Elige una acción auxiliar en tu tablero de jugador"
+      "auxiliaryWrapperHint": "Elige una acción auxiliar en tu tablero de jugador",
+      "auxiliaryWrapperBuildingHint": "Usa tu edificio actual, O elige una acción auxiliar en tu tablero de jugador",
+      "placeWhiteDisc": "Coloca un disco blanco de tu tablero de jugador en la estación",
+      "placeBlackOrWhiteDisc": "Coloca un disco negro o blanco de tu tablero de jugador en la estación",
+      "objectiveHint": "Elige una tarjeta de objetivo visible o roba una al azar de la pila"
     },
     "buildingInfo": {
       "label": "{building} — artesanos: {craftsmen}; {hand}; puntos: {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Mover aquí ({cost}$; {fees})",
       "playerFee": "{fee}$ para {player}",
       "deliveryOption": "Certificados: {certificates}  Ingresos: ${income}  Transporte: -${transport}",
+      "cityDelivery": "Coste de transporte {transport} · Ingreso neto {net}",
       "stayHere": "Quedarse aquí"
     },
     "playerTable": {

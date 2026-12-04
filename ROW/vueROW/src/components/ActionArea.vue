@@ -21,6 +21,11 @@ const g = () => store.getGame()
 const actions = computed(() => store.actions)
 /** Actions whose targets/choices may light up now (building regions gate the rest). */
 const focusedActions = computed(() => (store.game ? map.focusedActions(store.game, actions.value, store.focusedBuildingAction) : []))
+const canCancelFocus = computed(() => !!store.selectedAction || (!!store.focusedBuildingAction && focusedActions.value.includes(store.focusedBuildingAction.action)))
+function cancelFocus() {
+	store.clearAction()
+	store.focusedBuildingAction = null
+}
 const isBidding = computed(() => store.game?.state?.status === Status.BIDDING)
 const automaThinking = computed(() => store.game?.currentPlayer === AI_NAME)
 
@@ -103,12 +108,37 @@ const CARD_TARGET_ACTIONS = new Set([
 	ActionType.UPGRADE_SIMMENTAL,
 ])
 
-// When the auxiliary wrapper is active, the player must choose on the player board,
-// not via action area buttons.
-const auxiliaryWrapperActive = computed(() => 
-	focusedActions.value.includes(ActionType.SINGLE_AUXILIARY_ACTION) || 
-	focusedActions.value.includes(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)
+// Taking an objective card: pick one of the visible cards or draw a random one.
+const objectiveActive = computed(() =>
+	focusedActions.value.includes(ActionType.TAKE_OBJECTIVE_CARD) ||
+	focusedActions.value.includes(ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND)
 )
+
+// When the auxiliary wrapper is active, the player must choose on the player board,
+// not via action area buttons. An objective choice supersedes this hint.
+const auxiliaryWrapperActive = computed(() =>
+	!objectiveActive.value && (
+		focusedActions.value.includes(ActionType.SINGLE_AUXILIARY_ACTION) ||
+		focusedActions.value.includes(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)
+	)
+)
+/** A delivery or station upgrade owes a disc placement before the turn can continue. */
+const discPlacement = computed(() => {
+	if (actions.value.includes(ActionType.UNLOCK_BLACK_OR_WHITE)) return "blackOrWhite"
+	if (actions.value.includes(ActionType.UNLOCK_WHITE)) return "white"
+	return null
+})
+// Standing on (or just activated) a building whose actions are still live: its own
+// action is an alternative to the auxiliary one on the player board.
+const onUsableBuilding = computed(() => {
+	if (!store.game) return false
+	const game = g()
+	const ps = game.currentPlayerState()
+	for (const locName of [game.getTrail().currentLocation(game.currentPlayer), ps.getLastActivatedLocation()]) {
+		if (locName && map.buildingInteraction(locName, game, actions.value)?.mode === "activate") return true
+	}
+	return false
+})
 
 const directActions = computed(() => {
 	if (auxiliaryWrapperActive.value) return []
@@ -129,6 +159,10 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		</div>
 		<template v-else>
 		<template v-if="!isBidding">
+		<div v-if="discPlacement" class="group">
+			<div class="label">{{ discPlacement === 'white' ? t('row.actionArea.placeWhiteDisc') : t('row.actionArea.placeBlackOrWhiteDisc') }}</div>
+		</div>
+
 		<div v-if="canMove" class="group">
 			<div class="label">{{ t('row.actionArea.moveStepsLeft', { steps: stepsLeft }) }}</div>
 		</div>
@@ -167,8 +201,12 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 			<div class="label">{{ t('row.actionArea.engineHint') }}</div>
 		</div>
 
+		<div v-if="objectiveActive" class="group">
+			<div class="label">{{ t('row.actionArea.objectiveHint') }}</div>
+		</div>
+
 		<div v-if="auxiliaryWrapperActive" class="group">
-			<div class="label">{{ t('row.actionArea.auxiliaryWrapperHint') }}</div>
+			<div class="label">{{ t(onUsableBuilding ? 'row.actionArea.auxiliaryWrapperBuildingHint' : 'row.actionArea.auxiliaryWrapperHint') }}</div>
 			<div class="note">{{ t('row.actionArea.clickHighlighted') }}</div>
 		</div>
 
@@ -186,9 +224,10 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		</template>
 
 		<div class="group">
+			<button v-if="canCancelFocus" class="actionsLineButton" @click="cancelFocus">{{ t('panels.cancel') }}</button>
 			<button class="actionsLineButton" :disabled="!store.canUndo" @click="controller.undo()">{{ t('app.undo') }}</button>
 			<button class="actionsLineButton" @click="controller.resetWholeTurn()">{{ t('app.resetWholeTurn') }}</button>
-			<button class="actionsLineButton" :disabled="store.saving || store.game?.isEnded()" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
+			<button v-if="!discPlacement" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded()" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
 			<button v-if="store.canSkip" class="actionsLineButton" :disabled="store.saving" @click="controller.skip()">{{ t('action.skip') }}</button>
 		</div>
 		</template>

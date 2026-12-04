@@ -297,7 +297,7 @@ export async function rewind() {
 }
 
 /** Persist the whole state and hand the turn to the next player. */
-export async function persistTurn() {
+export async function persistTurn(gameStart = false) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (personal.gameID < 0) return true
@@ -324,12 +324,18 @@ export async function persistTurn() {
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
 			saveRewind: true,
+			gameStart,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
 			allRemainingPlayerSeats: rotated.map((name) => seatNames.indexOf(name)).filter((index) => index >= 0),
 		})
 		if (result.syncError) {
+			if (gameStart) {
+				// Another client persisted the opening first; adopt the server's copy.
+				await reloadFromServer()
+				return true
+			}
 			store.gameMessages.errorText = i18n.global.t("error.olderVersion")
 			return false
 		}
@@ -347,6 +353,21 @@ export async function persistTurn() {
 		store.gameMessages.errorText = i18n.global.t("error.savingGame")
 		return false
 	}
+}
+
+/** Persist the freshly generated opening so rewind has a start point. */
+export async function saveGameStart() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.gameID < 0 || personal.pov < 0) return
+	store.saving = true
+	let ok = false
+	try {
+		ok = await persistTurn(true)
+	} finally {
+		store.saving = false
+	}
+	if (ok) void runAutomaIfNeeded()
 }
 
 /** Re-fetch the persisted position (websocket message or polling fallback). */

@@ -156,19 +156,20 @@ export function initFromGameData(gameData, players, options) {
 		restoreReplayInitial(gameData)
 		if (Number.isFinite(Number(gameData.turn))) store.turn = Number(gameData.turn)
 		snapshotTurn()
-		return
+		return false
 	}
 	// An empty payload ({}) means a brand-new game; anything else is a
 	// corrupted/unrecognised state and must not silently start a fresh game.
 	const hasData = gameData && typeof gameData === "object" && Object.keys(gameData).length > 0
 	if (hasData) {
 		store.gameMessages.errorText = i18n.global.t("error.loadGame")
-		return
+		return false
 	}
 	const game = Game.start(players, { ...defaultOptions(options.edition, options) }, rng)
 	store.setGame(game)
 	store.replayInitial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
 	snapshotTurn()
+	return true
 }
 
 /** Initialise the store from the Django-rendered `window.initData` payload. */
@@ -232,7 +233,7 @@ export function initGame() {
 	}
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
-	initFromGameData(gameData, players, options)
+	const freshGame = initFromGameData(gameData, players, options)
 
 	// OBG is authoritative for whose turn it is; align the engine to it, excluding
 	// seats the server reports as missing (resigned / kicked).
@@ -251,7 +252,8 @@ export function initGame() {
 	}
 
 	setupLiveUpdates()
-	if (personal.pov !== -99) void controller.runAutomaIfNeeded()
+	if (freshGame && personal.pov >= 0 && personal.gameID > 0) void controller.saveGameStart()
+	else if (personal.pov !== -99) void controller.runAutomaIfNeeded()
 }
 
 /**

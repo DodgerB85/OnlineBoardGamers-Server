@@ -307,6 +307,9 @@ def _processROWturn(request):
         presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
         presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
         currentGame.gameData = jsonData["gameData"]
+        # Keep the redo anchor in the same representation as the loaded model.
+        if currentGame.rewindTempData:
+            currentGame.rewindTempData = currentGame.gameData
 
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
@@ -351,6 +354,9 @@ def performSaveROWGame(request, currentGame, jsonData):
 
     nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
 
+    # Rewind points are the position before the save, so a rewind restores the
+    # state before the last saved turn.
+    previous_game_data = currentGame.gameData
     currentGame.gameData = jsonData["gameData"]
     currentGame.turn = jsonData["turn"]
     currentGame.phase = jsonData["phase"]
@@ -390,8 +396,13 @@ def performSaveROWGame(request, currentGame, jsonData):
             if len(playerListToNotify) > 0:
                 presenter.sendYourTurnNotification("ROW", playerListToNotify, currentGame.id, presenter.getGameName(), currentGame, oldVer)
 
-    if jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
-        doSaveRewind(currentGame, jsonData)
+    if jsonData.get("gameStart"):
+        # The opening save is itself the first rewind point. Storing the exact
+        # payload lets the first end-turn save dedupe instead of adding a copy.
+        currentGame.rewindData = json.dumps([currentGame.gameData])
+        currentGame.rewindTempData = ""
+    elif jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
+        doSaveRewind(currentGame, jsonData, previous_game_data)
 
     presenter.clearKickoutVotes()
     currentGame.save()
@@ -405,8 +416,19 @@ def performSaveROWGame(request, currentGame, jsonData):
     )
 
 
-def doSaveRewind(currentGame, jsonData):
-    new_point = jsonData["gameData"]
+def doSaveRewind(currentGame, jsonData, previous_game_data):
+    new_point = previous_game_data
+
+    if not new_point or new_point.strip() in ("", "{}"):
+        # The first save has no stored position. The client's save already carries
+        # the opening position it generated, so rewind can still reach that board.
+        payload = jsonData["gameData"]
+        try:
+            payload = json.loads(payload) if isinstance(payload, str) else payload
+            opening = payload.get("replayInitial")
+        except (AttributeError, TypeError, ValueError):
+            opening = None
+        new_point = json.dumps(opening) if isinstance(opening, dict) else ""
 
     if currentGame.rewindData:
         try:
@@ -423,7 +445,8 @@ def doSaveRewind(currentGame, jsonData):
             currentRewindData.append(currentGame.rewindTempData)
         currentGame.rewindTempData = ""
 
-    if not currentRewindData or currentRewindData[-1] != new_point:
+    # An empty entry must never become a rewind point.
+    if new_point and (not currentRewindData or currentRewindData[-1] != new_point):
         currentRewindData.append(new_point)
         if len(currentRewindData) > 20:
             currentRewindData = currentRewindData[-20:]

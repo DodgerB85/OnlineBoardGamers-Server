@@ -28,6 +28,8 @@
       "buy": "Buy cattle cards",
       "takeThree": "Take a breeding value 3 card",
       "selectToBuy": "Select card(s) to buy",
+      "selectSingleToBuy": "Select card to buy",
+      "buySelectedHint": "Buy this card, or select another to buy both with a discount",
       "notEnough": "Not enough dollars or cowboys to buy cattle",
       "drawTwoHint": "Click the draw pile to draw 2 cattle cards for 1 cowboy ({cowboys} left)",
       "confirmBuy": "Buy",
@@ -35,7 +37,8 @@
       "drawPileTitle": "Draw pile ({count}) — cattle cards still to be turned face up into the market",
       "drawTwo": "Draw 2",
       "cowboyCost": "1 cowboy",
-      "priceTrack": "Cattle market prices"
+      "priceTrack": "Cattle market prices",
+      "seeBelowBoard": "See cow market below board"
     },
     "buyCattleDialog": "Buy cattle cards",
     "computerExplanation": "I'm a computer using <a href=\"https://boardgamegeek.com/filepage/151608/garth-specialized-automa-row-solo-play\" target=\"_new\">Garth solo variant</a> rules.",
@@ -616,7 +619,11 @@
       "bonusStationMasterHint": "Click New York City, then pick a bonus station master tile.",
       "clickHighlighted": "Click the highlighted item on the board or your player board.",
       "otherActions": "Other actions",
-      "auxiliaryWrapperHint": "Choose an auxiliary action on your player board"
+      "auxiliaryWrapperHint": "Choose an auxiliary action on your player board",
+      "auxiliaryWrapperBuildingHint": "Use your current building, OR choose an auxiliary action on your player board",
+      "placeWhiteDisc": "Place a white disc from your player board on to the station",
+      "placeBlackOrWhiteDisc": "Place a black or white disc from your player board on to the station",
+      "objectiveHint": "Pick a visible objective card, or draw a random one from the stack"
     },
     "buildingInfo": {
       "label": "{building} — craftsmen: {craftsmen}; {hand}; points: {points}",
@@ -671,6 +678,7 @@
       "moveHereWithFees": "Move here ({cost}$; {fees})",
       "playerFee": "{fee}$ to {player}",
       "deliveryOption": "Certificates: {certificates}  Income: ${income}  Transport: -${transport}",
+      "cityDelivery": "Transport cost {transport} · Net income {net}",
       "stayHere": "Stay Here"
     },
     "playerTable": {

@@ -44,7 +44,7 @@ export const useModelStore = defineStore("store", () => {
 	 * be walked one step at a time. Null until they click the first one.
 	 */
 	const movePlan = ref(null)
-	const gameMessages = reactive({ errorText: "", successText: "", rewindErrorText: "" })
+	const gameMessages = reactive({ errorText: "", successText: "", successPos: null, rewindErrorText: "" })
 	const history = reactive([])
 	const chatData = reactive([])
 
@@ -150,6 +150,7 @@ export const useModelStore = defineStore("store", () => {
 	function clearMessages() {
 		gameMessages.errorText = ""
 		gameMessages.successText = ""
+		gameMessages.successPos = null
 		gameMessages.rewindErrorText = ""
 	}
 

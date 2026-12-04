@@ -4,7 +4,7 @@
  * (GPL-3.0, Tom Wetjens). Cattle cards 80x115, objective cards use the same
  * frame; SIMMENTAL art lives under row2/cards.
  */
-import { computed } from "vue"
+import { computed, watch } from "vue"
 import { isCattleCard } from "../js/ROWcore"
 import { useZoomPreview } from "../js/ROWzoom"
 import ZoomOverlay from "./ZoomOverlay.vue"
@@ -34,6 +34,9 @@ const points = computed(() => (isCattleCard(props.card) ? props.card.points : 0)
 
 // ---- hover zoom ----
 const { zoom: zoomed, enterZoom, leaveZoom, pinZoom, closeZoom } = useZoomPreview()
+// A list keyed by index reuses this component for a different card after a buy
+// or discard; the old zoom must not stay pinned over the new artwork.
+watch(() => props.card, closeZoom)
 // The prop gates both previews: a card with an action on tap keeps its tap.
 function hoverZoom(event) {
 	if (props.zoom) enterZoom(event)
