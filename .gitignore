@@ -39,6 +39,7 @@ Lobby/sharedFunctions/emailCounter.txt
 
 # Exclude the entire 'Private' directory in the project root
 /Private/
+/private/
 
 # Exclude specific static directories
 /FCM/static/FCM/JS/
