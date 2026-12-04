@@ -2845,7 +2845,7 @@ var View = function (model) {
 		$(".marketSelectable").remove()
 		// Now you have an eligible div, so place it into the model
 		M.placeDealershipWindowIntoModel(index, dealership, MWsize)
-		C.enableSellingForDealership(dealership, true)
+		C.enableSellingForDealership(dealership)
 	}
 
 	this.componentMouseOnHighlight = function (e) {
@@ -3272,23 +3272,22 @@ var View = function (model) {
 		)
 	}
 
-	this.highlightEligibleCars = function (detailedEligibilities){
-
-		var str = MB_SMALL_SQUARE
+	this.highlightEligibleCars = function (detailedEligibilities) {
 		_.each(
 			detailedEligibilities,
 			function (detailedEligibility) {
 				//highlight the cars !
-				var [space, carType] = detailedEligibility
-				$("#demand-"+space+"-"+carType+" img")
-				.css({filter:"drop-shadow(2px 2px 0 green) drop-shadow(-2px -2px 0 green) drop-shadow(2px -2px 0 green) drop-shadow(-2px 2px 0 green)"})
-				.attr("class", "marketEligible")
+				var space = detailedEligibility[0]
+				var carType = detailedEligibility[1]
+				$("#demand-" + space + "-" + carType + " img")
+					.css({ filter: "drop-shadow(2px 2px 0 green) drop-shadow(-2px -2px 0 green) drop-shadow(2px -2px 0 green) drop-shadow(-2px 2px 0 green)" })
+					.addClass("marketEligible")
 			}
 		)
 	}
 
-	this.removeEligibleCarsHighlight = function (){
-		$(".marketEligible").css({filter:"none"}).off()
+	this.removeEligibleCarsHighlight = function () {
+		$(".marketEligible").removeClass("marketEligible").css({ filter: "none" })
 	}
 
 	this.getAvailableCardsDiv = function (colour, cards, reserve) {
@@ -3562,7 +3561,7 @@ var View = function (model) {
 			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership }, C.clickedOnDealership)
 		} else {
 			this.addHighlightsOnMouseOverToElement(dealershipSellingDiv, 3, false)
-			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks }, C.clickedOnDealershipOther)
+			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks, playerIndex: playerIndex }, C.clickedOnDealershipOther)
 		}
 
 		dealershipSellingDiv.append(stocksDiv)

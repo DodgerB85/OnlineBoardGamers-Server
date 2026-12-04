@@ -480,33 +480,35 @@ var pInfos = []
 		return false
 	}
 
-	this.getSellingNichesEligibilityForDealership = function (player, dealership) {
-		var ineligible = []
-		var eligible = []
-		var coveredIndexes = this.getCoveredIndexesOfMarketWindow(dealership[MW_IDX][0], dealership[MW_IDX][1], dealership[MW_IDX][2])
-		var stock = player.factory.getStockForDealership(dealership)
+	this.getSellingNichesEligibilityDetailForNiches = function (niches, stock) {
+		var detailedEligibility = []
 
-		for (var i = 0; i < coveredIndexes.length; i++) {
-			if ((this.marketBoard[coveredIndexes[i]][3] > 0 && stock[0] > 0) || (this.marketBoard[coveredIndexes[i]][4] > 0 && stock[1] > 0) || (this.marketBoard[coveredIndexes[i]][5] > 0 && stock[2] > 0)) eligible.push(coveredIndexes[i])
-			else ineligible.push(coveredIndexes[i])
+		for (var i = 0; i < niches.length; i++) {
+			var niche = niches[i]
+			if (this.marketBoard[niche][3] > 0 && stock[0] > 0) detailedEligibility.push([niche, 0])
+			if (this.marketBoard[niche][4] > 0 && stock[1] > 0) detailedEligibility.push([niche, 1])
+			if (this.marketBoard[niche][5] > 0 && stock[2] > 0) detailedEligibility.push([niche, 2])
 		}
 
-		return [eligible, ineligible]
-	}
-	this.getSellingNichesEligibilityDetailForDealership = function(player,dealership) {
-		var eligible = this.getSellingNichesEligibilityForDealership(player,dealership)[0]
-		var stock = player.factory.getStockForDealership(dealership)
-		var detailedEligibility = [];
-
-		for (var i = 0; i < eligible.length; i++) {
-			var niche = eligible[i];
-			if (this.marketBoard[niche][3] > 0 && stock[0]) detailedEligibility.push([niche,0])
-			if (this.marketBoard[niche][4] > 0 && stock[1]) detailedEligibility.push([niche,1])
-			if (this.marketBoard[niche][5] > 0 && stock[2]) detailedEligibility.push([niche,2])
-		}
 		return detailedEligibility
 	}
 
+	this.getSellingNichesEligibilityForDealership = function (player, dealership, stock) {
+		var ineligible = []
+		var eligible = []
+		var coveredIndexes = this.getCoveredIndexesOfMarketWindow(dealership[MW_IDX][0], dealership[MW_IDX][1], dealership[MW_IDX][2])
+		if (stock == undefined) stock = player.factory.getStockForDealership(dealership)
+		var detailedEligibility = this.getSellingNichesEligibilityDetailForNiches(coveredIndexes, stock)
+
+		for (var i = 0; i < detailedEligibility.length; i++) {
+			if (!eligible.includes(detailedEligibility[i][0])) eligible.push(detailedEligibility[i][0])
+		}
+		for (var i = 0; i < coveredIndexes.length; i++) {
+			if (!eligible.includes(coveredIndexes[i])) ineligible.push(coveredIndexes[i])
+		}
+
+		return [eligible, ineligible, detailedEligibility]
+	}
 	this.isNicheIndexEmpty = function (index) {
 		var MBniche = this.marketBoard[index]
 		var contents = 0
