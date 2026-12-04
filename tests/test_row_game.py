@@ -282,6 +282,12 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other"])
         self.assertEqual(json.loads(game.gameData)["history"][0]["type"], "RESIGN")
 
+    def test_missing_player_cannot_resign_again(self):
+        game, _other = self._active_two_player_game()
+        GamePlayer.objects.filter(game=game, player=self.creator).update(is_missing=True)
+        response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 403)
+
     def test_stale_resign_is_rejected(self):
         game, _other = self._active_two_player_game()
         response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": "1"})

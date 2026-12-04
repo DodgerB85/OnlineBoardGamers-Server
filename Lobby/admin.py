@@ -844,9 +844,6 @@ class URRMiniTournamentAdmin(TournamentAdmin):
         app_label = "URR"
 
 
-################### END Register Tournament objects to specific app
-
-
 @admin.register(ROWMiniTournament)
 class ROWMiniTournamentAdmin(TournamentAdmin):
     def get_queryset(self, request):

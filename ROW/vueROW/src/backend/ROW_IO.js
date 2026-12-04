@@ -67,7 +67,6 @@ export async function saveGame(payload) {
 		checkName: payload.actor,
 		winnerUsername: payload.winner,
 		finalPositions: payload.finalPositions,
-		finalPositionsSeats: payload.finalPositions,
 		winnerSeats: payload.finalPositions?.[0],
 	}
 	const response = await post("/ROW/processROWturn/", body)

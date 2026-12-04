@@ -402,7 +402,7 @@ def performSaveROWGame(request, currentGame, jsonData):
         presenter.endGame(
             request,
             jsonData["winnerUsername"],
-            jsonData.get("finalPositionsSeats", jsonData.get("finalPositions", [])),
+            jsonData["finalPositions"],
             (jsonData.get("tournamentData") if jsonData.get("tournamentData") else []),
             jsonData["gameID"],
             winnerSeats=jsonData.get("winnerSeats"),

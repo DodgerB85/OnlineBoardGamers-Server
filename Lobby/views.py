@@ -2303,7 +2303,8 @@ def profileROW(request):
     if request.method == "POST":
         colour = request.POST.get("rowColour", "")
         if colour not in colours:
-            return JsonResponse({"error": gettext("Invalid colour.")}, status=400)
+            messages.error(request, gettext("Invalid colour."))
+            return redirect("profileROW")
         profile.preferredROWoptions = json.dumps([colour])
         profile.save(update_fields=["preferredROWoptions"])
         messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
