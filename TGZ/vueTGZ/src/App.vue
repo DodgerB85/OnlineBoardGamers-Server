@@ -350,7 +350,7 @@ if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
 
 /********************************* */
 
-if (personal.name !== "admin" && personal.name !== "BotKickStarter" && personal.name !== "TGZtourneyAdmin") {
+if (personal.name !== "admin" && !rf.SUPER_USERS.includes(personal.name) && personal.name !== "TGZtourneyAdmin") {
 	// Context-menu suppression now lives on the map board only; the rest of the page keeps normal browser behaviour.
 }
 //map.newMap(2)

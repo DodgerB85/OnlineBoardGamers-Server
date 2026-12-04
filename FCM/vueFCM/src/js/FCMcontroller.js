@@ -2066,7 +2066,7 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 	// Check for last man standing game over here
 	let numNonPlayers = 0
 	for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) numNonPlayers++
-	if (numNonPlayers === store.players.length - 1 || (personal.trainingGame && numNonPlayers > 0 && personal.name !== "admin" && personal.name !== "BotKickStarter")) {
+	if (numNonPlayers === store.players.length - 1 || (personal.trainingGame && numNonPlayers > 0 && !rf.DEBUG_USERS.includes(personal.name))) {
 		model.endGame()
 		return
 	}

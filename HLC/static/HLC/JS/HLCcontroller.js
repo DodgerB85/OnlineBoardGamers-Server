@@ -684,7 +684,7 @@ $(".piece").on("click", function (e) {
 			}
 			C.enableFactoryExpansion()
 		})
-		if (global.name !== "BotKickStarter") $("#finishTurnButton").hide()
+		if (!SUPER_USERS.includes(global.name)) $("#finishTurnButton").hide()
 
 		V.render()
 		V.updateQSPdiv(this.currentPlayer())
@@ -742,7 +742,7 @@ this.actionLogFactoryBuild = function (player) {
 		this.currentPlayer().factory.showPossibleExpansionAreas()
 		if (M.trainingGame) V.render()
 
-		if (global.name === "BotKickStarter") C.addFinishTurnButton(M.gameFlow.turn, M.gameFlow.phase, gettext("End Turn"))
+		if (SUPER_USERS.includes(global.name)) C.addFinishTurnButton(M.gameFlow.turn, M.gameFlow.phase, gettext("End Turn"))
 	}
 
 	///////////////////////////////////////////////////// SANDBOX FACTORY /////////////////////////////////////////////////////////////////

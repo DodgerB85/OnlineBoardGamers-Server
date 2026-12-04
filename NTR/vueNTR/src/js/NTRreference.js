@@ -165,7 +165,7 @@ export const FOG_OF_WAR_REVEALED = "revealed"
 // Admin users
 export const SUPER_USERS = [
   'admin', 'DodgerB', 'Burmer', 'Batch', 'Beezy', 'Benkyo', 'BigBad',
-  'Brent', 'BotKickStarter', 'DodgerB', 'Dopple', 'Dycu', 'F1087',
+  'Brent', 'BotKickStarter', 'mihai_dev', 'DodgerB', 'Dopple', 'Dycu', 'F1087',
   'Ftep', 'Gauss', 'Hohohale', 'Jasonbartfast', 'JoshuaAcosta', 'Jungy',
   'Juni', 'Kawlos', 'Lemem', 'Melk0r', 'PhasingPlayer', 'RJ_E', 'Rastko',
   'RedWater', 'SaintJason', 'Shoopuffman', 'Steveth', 'Strange8ractor',
