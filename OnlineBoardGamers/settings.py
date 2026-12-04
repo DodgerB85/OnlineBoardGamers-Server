@@ -15,7 +15,7 @@ import sys
 from os.path import join
 from pathlib import Path
 
-from decouple import config
+from decouple import Csv, config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -24,6 +24,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = config("DEBUG", default=False, cast=bool)
 LOCAL_USER = config("LOCAL_USER", default=False, cast=bool)
 LOCAL_USER_SQLITE3 = config("LOCAL_USER_SQLITE3", default=False, cast=bool)
+GAMES_IN_DEV = frozenset(code.upper() for code in config("GAMES_IN_DEV", default="", cast=Csv()))
+SHOW_IN_DEV_GAME_TO = frozenset(config("SHOW_IN_DEV_GAME_TO", default="", cast=Csv()))
 
 # The test runner turns DEBUG off, which would make the hashed static storage
 # below demand a collected staticfiles.json. Tests render pages without it.
@@ -190,6 +192,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "Lobby.sharedFunctions.gameVisibility.game_visibility_context",
             ],
             "loaders": [
                 (

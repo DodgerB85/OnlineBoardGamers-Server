@@ -97,6 +97,8 @@
          height="50"
          width="50"
          title="NTR Game">
+{% elif gameCode == 'ROW' %}
+    <img src="{% static 'ROW/images/row_icon.svg' %}" class="gameIcon" alt="{% translate "Ranchers of the Old West" %}" width="50" height="50" title="{% translate "Ranchers of the Old West" %}">
 {% else %}
     <>
 {% endif %}

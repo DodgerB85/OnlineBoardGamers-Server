@@ -8,7 +8,6 @@ var global = {}
 
 
 document.addEventListener("DOMContentLoaded", function () {
-	let ALL_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR"]
 	//var forcerefresh;
 
 	// Update all times to local
@@ -26,13 +25,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var joinGameDivs = document.querySelectorAll(".availableLink")
 	for (let i = 0; i < joinGameDivs.length; i++) {
 		joinGameDivs[i].onclick = function () {
-			let gameName = this.parentNode.parentNode.id.slice(0, 2)
-			if (ALL_GAMES.includes(gameName)) {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-			} else {
-				gameName = this.parentNode.parentNode.id.slice(0, 3)
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-			}
+			const gameName = this.parentNode.parentNode.id.slice(0, 3)
+			_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 
 			if (this.parentNode.parentNode.classList.contains("learningGame")) {
 				// Create the div element
@@ -87,13 +81,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var leaveDeclineDivs = document.querySelectorAll(".leaveDeclineLink")
 	for (let i = 0; i < leaveDeclineDivs.length; i++) {
 		leaveDeclineDivs[i].onclick = function () {
-			let gameName = this.parentNode.parentNode.id.slice(0, 2)
-			if (ALL_GAMES.includes(gameName)) {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-			} else {
-				gameName = this.parentNode.parentNode.id.slice(0, 3)
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-			}
+			const gameName = this.parentNode.parentNode.id.slice(0, 3)
+			_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 
 			let csrftoken = getCookie("csrftoken")
 			var action

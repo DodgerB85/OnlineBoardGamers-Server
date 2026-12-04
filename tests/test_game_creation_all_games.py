@@ -9,6 +9,7 @@ from Lobby.models import Game, User
 # ``extra`` holds POST fields that game's create function indexes directly.
 GAMES = [
     {"code": "FCM", "url": "FCM:createFCMgame", "page": "createFCMpage", "extra": {"mapData": ""}},
+    {"code": "ROW", "url": "ROW:createROWgame", "page": "createROWpage", "extra": {}},
     {"code": "RNB", "url": "RNB:createRNBgame", "page": "createRNBpage", "extra": {}},
     {"code": "HLC", "url": "HLC:createHLCgame", "page": "createHLCpage", "extra": {}},
     {"code": "TGZ", "url": "TGZ:createTGZgame", "page": "createTGZpage", "extra": {}},
@@ -45,6 +46,7 @@ def messages(response):
 # dropping a seat or a game-type checkbox for one game.
 CREATE_PAGE_FIELDS = {
     "createFCMpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="fcmAI"']},
+    "createROWpage": {"seats": [2, 3, 4], "seat_rows": [2, 3, 4], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="edition"', 'id="rowAI"']},
     "createRNBpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [2, 3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['<option value="1">', 'id="useSoloMineRules"', 'id="useElectricity"', 'id="useManagement"', 'id="useArt"', 'id="useTrade"', 'id="useFundamentalResearch"', 'id="usePlanes"', 'id="useBombs"', 'id="useJumpStart"', 'id="etceteraToggle"']},
     "createHLCpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "experiencedGame"]},
     "createTGZpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "submit": "registerbtn"},

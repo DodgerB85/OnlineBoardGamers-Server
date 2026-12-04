@@ -859,6 +859,7 @@ def start_next_any_tournament_round(
     from NTR.common import create_ntr_game
     from RNB.common import create_rnb_game
     from TGZ.common import create_tgz_game
+    from ROW.common import create_row_game
     from URR.common import create_urr_game
     from WEB.common import create_web_game
 
@@ -968,6 +969,8 @@ def start_next_any_tournament_round(
             newGameID = create_lbr_game(request, tournamentObj, tournamentGameName, currentPlayers)
         elif tournamentObj.gameCode == "NTR":
             newGameID = create_ntr_game(request, tournamentObj, tournamentGameName, currentPlayers)
+        elif tournamentObj.gameCode == "ROW":
+            newGameID = create_row_game(request, tournamentObj, tournamentGameName, currentPlayers)
         elif tournamentObj.gameCode == "URR":
             newGameID = create_urr_game(request, tournamentObj, tournamentGameName, currentPlayers)
         else:

@@ -59,7 +59,11 @@ class HistoryTimingTests(SimpleTestCase):
         self.assertEqual(read_history(self.game("URR"), data), [(-1, CREATED), (0, CREATED + 100), (1, CREATED + 300)])
 
 
-@override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
+@override_settings(
+    STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+    GAMES_IN_DEV={"ROW"},
+    SHOW_IN_DEV_GAME_TO={"admin"},
+)
 class ExtraStatsTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -121,6 +125,7 @@ class ExtraStatsTests(TestCase):
         self.assertEqual(stats["cohorts"]["0"]["metrics"]["lifetime"]["average"], 4)
 
     def test_hidden_page_renders_at_both_urls_and_is_not_indexed(self):
+        self.client.force_login(User.objects.create_user(username="admin"))
         for url in [reverse("extraStats"), "/extraStats/"]:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
@@ -128,12 +133,15 @@ class ExtraStatsTests(TestCase):
             self.assertContains(response, "extraStatsData")
 
     def test_synthetic_preview_has_icon_tabs_and_does_not_change_games_or_cache(self):
+        self.client.force_login(User.objects.create_user(username="admin"))
         real_stats = collect_extra_stats()
         cache.set("extra_game_stats_v1", real_stats)
         count = Game.objects.count()
         response = self.client.get("/extraStats?demo=FCM")
         self.assertContains(response, 'id="extraStatsGameTabs"')
         self.assertContains(response, 'class="statsIMG"', count=13)
+        self.assertContains(response, 'id="ROW"')
+        self.assertIn("ROW", [game["gameCode"] for game in response.context["extra_stats"]])
         self.assertContains(response, '"isSynthetic": true')
         self.assertContains(response, 'Synthetic FCM preview')
         self.assertEqual(Game.objects.count(), count)
@@ -142,6 +150,7 @@ class ExtraStatsTests(TestCase):
 
     @override_settings(DEBUG=True, LOCAL_USER_SQLITE3=True, DEBUG_TOOLBAR_CONFIG={"SHOW_TOOLBAR_CALLBACK": lambda request: False})
     def test_empty_local_fcm_stats_automatically_show_preview(self):
+        self.client.force_login(User.objects.create_user(username="admin"))
         with patch("Lobby.extraStats.collect_extra_stats", return_value=collect_extra_stats()):
             response = self.client.get("/extraStats")
         self.assertContains(response, '"isSynthetic": true')

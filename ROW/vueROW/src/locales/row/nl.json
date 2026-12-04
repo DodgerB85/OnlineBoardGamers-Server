@@ -650,6 +650,7 @@
       "reset": "Resetten"
     },
     "ended": {
+      "jobMarketClosed": "De arbeidsmarkt is gesloten en alle laatste beurten zijn voltooid.",
       "finalStandings": "Eindstand",
       "rematch": "Revanche",
       "title": "Spel voorbij",
@@ -662,6 +663,9 @@
       "bgStatsQr": "QR-code"
     },
     "history": {
+      "kickout": "Uit het spel gezet",
+      "rewind": "Heeft het spel tot hier teruggezet",
+      "admin": "Beheerder",
       "empty": "Nog geen acties",
       "undo": "Ongedaan maken",
       "endTurn": "Beurt beëindigen",

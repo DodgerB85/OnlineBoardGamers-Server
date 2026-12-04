@@ -205,6 +205,8 @@ Two kinds of client exist per game:
 
 Source is authoritative; never hand-edit `*vuedist`. HTML shells are Django templates under `<GAME>/templates/<GAME>`, translated via `{% load i18n %}`.
 
+ROW keeps absent seats in the board rotation as passive RowBot seats. The client skips their turns before handing off to the next active player. The server persists resignation, kickout and rewind history, and a rewind cannot cross a resignation or kickout. A whole-turn reset records a replay marker and restores the turn-start position and RNG. Practice aliases wait in the creator's notes until the first page load, which hands them to the client and clears the notes; the client then saves them in `gameData`.
+
 ROW keeps the original board coordinates and artwork. Building tiles carry their printed ID and a fee-hand badge. The printed location bonus has its own clickable hotspot. `ROWartwork.js` crops printed board regions for zoom previews. Buildings, hazards and outlaw tokens (including foresight tokens) zoom on hover after a short delay. Cities and stations zoom on click. Hover or click the cattle market price track along the bottom edge to zoom the entire strip, including the extra prices in second edition. Moving the mouse away closes a hover preview. A second click or Escape closes a pinned preview. `ROWarrows.js` holds the hand-placed trail direction arrows, shown only from the top-menu toggle (`viewSettings.showTrailArrows`, off by default).
 
 ## Background jobs, site scripts and stats
@@ -222,6 +224,7 @@ ROW keeps the original board coordinates and artwork. Building tiles carry their
 
 - Settings: `OnlineBoardGamers/settings.py` — app list, middleware, `Q_CLUSTER`, per-game `*_USE_SOURCE_CODE` flags (serve source instead of built dist while developing, e.g. `FCM_USE_SOURCE_CODE`, `RNB_USE_SOURCE_CODE`).
 - Config comes from `.env` via `python-decouple` (`config(...)`): DB credentials, `ADMIN_DB_KEY`, email/dicord tokens. Production runs on PythonAnywhere with MySQL; the optional `docker-compose.prod.yml` stack runs its own MySQL, Gunicorn and nginx containers. Local dev can use the sqlite or docker-compose (MySQL 9) paths.
+- Set `GAMES_IN_DEV=ROW` and `SHOW_IN_DEV_GAME_TO=admin` in the server's `.env` to hide ROW from the lobby, game creation menus, tournament lists and stats except for the account named `admin`. Both settings accept comma-separated lists. Reload the server after editing them. Direct game URLs use the existing access rules.
 - Production security, HTTPS, secrets and the deliberately accepted exceptions are documented in [SECURITY.md](SECURITY.md). In particular: Cloudflare terminates HTTPS with Full (Strict); PythonAnywhere has Force HTTPS off; Django's `SECURE_SSL_REDIRECT` must be off for PythonAnywhere + Cloudflare, or the two redirect layers loop.
 - `SECRET_KEY_PRODUCTION` (production) and `SEECRET_KEY_HOME_SERVER` (development; typo is intentional) are separate keys. `TELEGRAM_WEBHOOK_SECRET` is optional but must be registered with Telegram when set.
 - Dev workflow: `A_Run_All_Servers.bat` starts Django + the Vue dev servers for active workspaces; games run at `http://localhost:8000`.

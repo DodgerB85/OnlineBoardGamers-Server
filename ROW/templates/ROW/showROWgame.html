@@ -81,6 +81,7 @@
     initData.myZoomLevel = {{ myZoomLevel }};
     initData.startingOptions = {{ startingOptions|safe }};
     initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
+    initData.displayNames = {{ displayNames|script_json }};
     initData.playerNames = {{ allPlayerListBySeat|script_json }};
     initData.currentPlayers = {{ currentPlayers|script_json }};
     initData.missingPlayers = {{ missingPlayers|script_json }};
@@ -109,6 +110,7 @@
     {% endif %}
 
     {% if user.is_authenticated %}
+    initData.preferredROWoptions = {{ preferredROWoptions|script_json }};
     initData.name = '{{ name|escapejs }}';
     initData.chatData = "{{ chatData }}";
     initData.latestUpdate = {{ latestUpdateLiteral }};

@@ -9,6 +9,26 @@
 import i18n from "../i18n"
 import { ActionType, Status } from "./ROWcore"
 import { ADMIN_FIELDS } from "./ROWadmin"
+import { useModelStore } from "../stores/ROWstore"
+import { usePersonalStore } from "../stores/ROWpersonal"
+import { BOT_NAME, COLOURS } from "./ROWreference"
+
+export function displayName(name) {
+	if (useModelStore().missingPlayers.includes(name)) return BOT_NAME
+	return useModelStore().displayNames[name] || name
+}
+
+export function displayColour(player) {
+	const colour = player?.color
+	if (!colour) return "red"
+	const preferred = globalThis.window?.initData?.preferredROWoptions?.[0]
+	const ownColour = useModelStore().state?.players.find(p => p.name === usePersonalStore().name)?.color
+	if (ownColour && COLOURS.includes(preferred)) {
+		if (colour === ownColour) return preferred.toLowerCase()
+		if (colour === preferred) return ownColour.toLowerCase()
+	}
+	return colour.toLowerCase()
+}
 
 const STATIC_BASE = "/static/ROW/"
 
@@ -106,6 +126,8 @@ const HISTORY_LABELS = {
 	END_TURN: "row.history.endTurn",
 	SKIP: "row.history.skip",
 	RESIGN: "row.history.resign",
+	KICKOUT: "row.history.kickout",
+	REWIND: "row.history.rewind",
 	ADMIN_EDIT: "row.history.adminEdit",
 }
 

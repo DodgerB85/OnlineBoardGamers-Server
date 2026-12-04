@@ -43,7 +43,7 @@ const showDebug = computed(() => rf.DEBUG_USERS.includes(personal.name))
 const waitingForTurn = computed(() => {
 	if (store.viewSettings.showReplay) return true
 	if (store.game?.isEnded()) return false
-	if (personal.trainingGame || personal.pov < 0) return false
+	if (personal.canPlay(store.currentPlayer) || personal.pov < 0) return false
 	return store.currentPlayer !== personal.name
 })
 const myTurn = computed(() => personal.canPlay(store.currentPlayer) && !store.viewSettings.showReplay && !store.viewSettings.performingRewind && !store.game?.isEnded())
@@ -64,7 +64,7 @@ const statusBanner = computed(() => ({
 	isMyTurn: myTurn.value,
 	isGameOver: !store.viewSettings.showReplay && !!store.game?.isEnded(),
 	isReplay: store.viewSettings.showReplay,
-	player: !myTurn.value && actingPlayer.value ? { name: actingPlayer.value.name, background: actingPlayer.value.color } : null,
+	player: !myTurn.value && actingPlayer.value ? { name: view.displayName(actingPlayer.value.name), background: view.displayColour(actingPlayer.value) } : null,
 }))
 
 let kickoutTimer = null

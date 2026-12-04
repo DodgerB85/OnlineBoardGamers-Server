@@ -51,10 +51,10 @@
         <meta property="og:site_name" content="Online Board Gamers">
         {% block description %}
             <meta name="description"
-                  content="{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe and more Splotter board games online for free with friends or solo." %}">
+                  content="{% if "ROW" in hidden_game_codes %}{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe and more Splotter board games online for free with friends or solo." %}{% else %}{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Ranchers of the Old West and more board games online for free with friends or solo." %}{% endif %}">
         {% endblock %}
         <meta name="keywords"
-              content="Food,Chain,Magnate,Online,Play,Board,Game,Games,Gamers,Horseless,Carriage,Bus,Great,Zimbabwe,Cannes,Antiquity,UR,1830,BC,Indonesia,Keyflower,Web">
+              content="Food,Chain,Magnate,Online,Play,Board,Game,Games,Gamers,Horseless,Carriage,Bus,Great,Zimbabwe,Cannes,Antiquity,UR,1830,BC,Indonesia,Keyflower,Web{% if "ROW" not in hidden_game_codes %},Ranchers of the Old West{% endif %}">
         {% block robots %}<meta name="robots" content="index, follow">{% endblock %}
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
         <meta name="language" content="English">
@@ -333,6 +333,9 @@
                         Keyflower designed and published by <a href="https://uk.linkedin.com/in/richard-breese-34153b13"
     target="_blank">R&D Games</a>. Permission Provided.
                     {% endblocktranslate %}
+                    {% if "ROW" not in hidden_game_codes %}
+                    <br><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a>
+                    {% endif %}
                 </p>
                 <p class="footer-text">
                     Summary icons from <a href="https://game-icons.net/">game-icons.net</a>

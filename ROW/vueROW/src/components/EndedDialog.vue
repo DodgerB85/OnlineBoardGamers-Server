@@ -23,12 +23,19 @@ const game = computed(() => {
 })
 const ended = computed(() => game.value?.isEnded() ?? false)
 const objectiveOutcomes = computed(() => Object.fromEntries(ranking.value.map(name => [name, game.value.scoreObjectives(game.value.playerState(name)).objectives])))
-const ranking = computed(() => (game.value && ended.value ? game.value.ranking() : []))
+const ranking = computed(() => {
+	if (!ended.value) return []
+	const names = game.value.ranking()
+	return [...names.filter(n => !store.missingPlayers.includes(n)), ...names.filter(n => store.missingPlayers.includes(n))]
+})
+const places = computed(() => Object.fromEntries(ranking.value.map(name => [
+	name, ranking.value.findIndex(other => score(other) === score(name) && store.missingPlayers.includes(other) === store.missingPlayers.includes(name)) + 1,
+])))
 const winners = computed(() => {
 	const r = ranking.value
 	if (r.length === 0) return new Set()
 	const top = game.value.getScore(r[0])
-	return new Set(r.filter((n) => game.value.getScore(n) === top))
+	return new Set(r.filter((n) => !store.missingPlayers.includes(n) && game.value.getScore(n) === top))
 })
 
 function score(name) {
@@ -134,16 +141,17 @@ const STAT_ROWS = [
 	<section v-if="ended && store.viewSettings.showEndedDialog" id="endedDialog" :aria-label="t('row.ended.title')">
 		<header class="resultsHeader">
 			<h2>{{ t('row.ended.title') }}</h2>
-			<a v-if="personal.pov >= 0" class="resultButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
+			<a v-if="personal.pov >= 0" class="actionsLineButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
 		</header>
 		<div class="resultsBody" tabindex="0" :aria-label="t('row.ended.finalStandings')">
-			<p v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].join(', ') }) }}</p>
+			<p v-if="game.state.jobMarket.isClosed()">{{ t('row.ended.jobMarketClosed') }}</p>
+			<p v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].map(view.displayName).join(', ') }) }}</p>
 			<table class="scoreTable">
 				<thead><tr>
 					<th scope="col"><img class="totalIcon" :src="'/static/ROW/images/row/icons/vp.jpg'" :alt="t('row.ended.total')" :title="t('row.ended.total')" /></th>
 					<th v-for="p in ranking" :key="p" scope="col" :class="{ winner: winners.has(p) }">
-						<div class="playerName"><span class="playerDot" :style="{ background: game.state.players.find(player => player.name === p)?.color?.toLowerCase() }"></span>{{ p }}</div>
-						<div class="playerTotal"><span v-if="winners.has(p)" class="place">★</span><strong>{{ score(p) }}</strong></div>
+						<div class="playerName"><span class="playerDot" :style="{ background: view.displayColour(game.state.players.find(player => player.name === p)) }"></span>{{ store.missingPlayers.includes(p) ? p : view.displayName(p) }}</div>
+						<div class="playerTotal"><span class="place">#{{ places[p] }}</span><strong>{{ score(p) }}</strong></div>
 					</th>
 				</tr></thead>
 				<tbody>
@@ -165,7 +173,7 @@ const STAT_ROWS = [
 				<summary>{{ t('row.statsHeader') }}</summary>
 				<div class="statsGrid">
 					<section v-for="s in stats" :key="s.name" class="playerStats">
-						<h3>{{ s.name }}</h3>
+						<h3>{{ store.missingPlayers.includes(s.name) ? s.name : view.displayName(s.name) }}</h3>
 						<dl><div v-for="[label, key] in STAT_ROWS" :key="key"><dt>{{ t(label) }}</dt><dd>{{ s[key] }}</dd></div></dl>
 						<h4>{{ t('row.stats.deliveries') }}</h4>
 						<dl><div v-for="(count, city) in s.deliveries" :key="city" :class="{ muted: !count }"><dt>{{ city.replaceAll('_', ' ') }}</dt><dd>{{ count }}</dd></div></dl>
@@ -175,9 +183,9 @@ const STAT_ROWS = [
 			<details v-if="bgStatsUrl" class="statistics">
 				<summary>{{ t('row.ended.bgStats') }}</summary>
 				<div class="exportActions">
-					<a class="resultButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
-					<button class="resultButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
-					<button class="resultButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
+					<a class="actionsLineButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
+					<button class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
+					<button class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
 					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
 				</div>
 			</details>
@@ -191,10 +199,6 @@ const STAT_ROWS = [
 
 h2 { margin: 4px 0 0; font-size: 20px; }
 .exportActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.resultButton { display: inline-flex; align-items: center; gap: 14px; background: transparent; color: #4b4438; border: 1px solid #bcb09d; border-radius: 5px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; text-decoration: none; }
-
-.resultButton:hover { background: #e0d7c7; }
-
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #98732d; outline-offset: 3px; }
 .resultsBody { max-height: 55vh; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; }
 .scoreTable { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fffdf7; border: 1px solid #d8d0c2; }

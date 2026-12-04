@@ -46,13 +46,13 @@ function playerByName(name) {
 function playerStyle(name) {
 	const player = playerByName(name)
 	if (!player) return {}
-	const colour = player.color.toLowerCase()
+	const colour = view.displayColour(player)
 	return { backgroundColor: colour, color: colour === "yellow" || colour === "white" ? "black" : "white", padding: "0 4px", border: "1px solid black" }
 }
 
 function playerMarkerStyle(name) {
 	const player = playerByName(name)
-	return player ? { backgroundColor: player.color.toLowerCase() } : {}
+	return player ? { backgroundColor: view.displayColour(player) } : {}
 }
 
 const playerInfo = computed(() => {
@@ -66,7 +66,7 @@ const playerInfo = computed(() => {
 		} catch {
 			ps = null
 		}
-		const color = player.color?.toLowerCase() ?? "red"
+		const color = view.displayColour(player)
 		return {
 			name: player.name,
 			buildings: (ps?.buildings ?? []).map((building) => ({
@@ -216,7 +216,7 @@ async function castVoteFor(topic) {
 			<div v-if="store.viewSettings.showInfo" class="panel infoPanel" role="region" :aria-label="t('topMenu.info')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
 				<h3>{{ t('topMenu.info') }}</h3>
 				<div v-for="p in playerInfo" :key="p.name" class="playerInfo">
-					<h4 :style="playerStyle(p.name)">{{ p.name }}</h4>
+					<h4 :style="playerStyle(p.name)">{{ view.displayName(p.name) }}</h4>
 					<div class="infoSection">
 						<h5><img class="infoIcon" :src="view.getImage('icon-objectives')" alt="" />{{ t('row.score.OBJECTIVE_CARDS') }}</h5>
 						<div v-if="p.objectives.length" class="infoObjectives">

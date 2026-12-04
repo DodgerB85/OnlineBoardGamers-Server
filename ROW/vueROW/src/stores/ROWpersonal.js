@@ -3,6 +3,7 @@
  */
 import { defineStore } from "pinia"
 import { ref } from "vue"
+import { SUPER_USERS } from "../js/ROWreference"
 
 export const usePersonalStore = defineStore("personal", () => {
 	const WSstatus = ref("WSconnecting")
@@ -31,7 +32,7 @@ export const usePersonalStore = defineStore("personal", () => {
 	function canPlay(currentPlayer) {
 		if (haltPlay.value) return false
 		// Practice/training games let the logged-in user drive every seat.
-		if (trainingGame.value) return true
+		if (trainingGame.value || SUPER_USERS.includes(name.value)) return true
 		if (pov.value < 0) return false
 		if (!name.value) return false
 		return name.value === currentPlayer

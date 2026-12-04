@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as replay from "../js/ROWreplay"
+import { turnQueue } from "../js/ROWmodel"
 import * as view from "../js/ROWview"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -12,6 +13,7 @@ const { Status } = rf
 const { t } = useI18n()
 const store = useModelStore()
 const personal = usePersonalStore()
+const seatNames = window.initData?.playerNames ?? []
 
 const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showHistory"]
 
@@ -65,7 +67,18 @@ function nextGame() {
 
 const nextURL = computed(() => String(window.initData?.nextURL ?? ""))
 const gameName = computed(() => String(window.initData?.gameName ?? ""))
-const players = computed(() => store.state?.players ?? [])
+const players = computed(() => {
+	store.version
+	const state = store.state
+	if (!state) return []
+	if (store.game.isEnded()) return state.players
+	return turnQueue(state.playerOrder, state.currentPlayer).map(name => state.players.find(p => p.name === name)).filter(Boolean)
+})
+
+function cyclePov() {
+	if (!rf.SUPER_USERS.includes(personal.name) || !seatNames.length) return
+	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % seatNames.length
+}
 const phaseLabel = computed(() => {
 	if (store.game?.isEnded()) return t("row.status.gameOver")
 	if (store.state?.status === Status.BIDDING) return t("row.bidding.title")
@@ -92,9 +105,6 @@ const kickoutText = computed(() => {
 	return `${m} : ${sec}`
 })
 
-function playerColor(color) {
-	return color ? color.toLowerCase() : "white"
-}
 </script>
 
 <template>
@@ -182,22 +192,22 @@ function playerColor(color) {
 				<span>{{ gameName }}</span>
 				<span v-if="store.turn">&nbsp;|&nbsp; {{ t('app.turn', { turn: store.turn }) }}</span>
 				<span>&nbsp;|&nbsp; {{ phaseLabel }}</span>
-				<span v-if="store.currentPlayer">&nbsp;|&nbsp; {{ store.currentPlayer }}</span>
+				<span v-if="store.currentPlayer">&nbsp;|&nbsp; {{ view.displayName(store.currentPlayer) }}</span>
 				<span v-if="store.missingPlayers.length" class="missing">&nbsp;|&nbsp; {{ t('app.missing', { players: store.missingPlayers.join(", ") }) }}</span>
 				<span v-if="store.gameMessages.rewindErrorText" class="error">&nbsp;|&nbsp; {{ store.gameMessages.rewindErrorText }}</span>
 			</div>
 			<div class="playerLine">
 				<span v-for="p in players" :key="p.name" class="playerChip" :class="{ current: p.name === store.currentPlayer }">
-					<span class="playerDot" :style="{ backgroundColor: playerColor(p.color) }"></span>{{ p.name }}
+					<span class="playerDot" :style="{ backgroundColor: view.displayColour(p) }"></span>{{ view.displayName(p.name) }}
 				</span>
 			</div>
 		</div>
 
 		<div id="topRight">
 			<div id="loggedInDiv" v-if="personal.name">
-				<span v-if="personal.pov >= 0" class="viewerName">{{ personal.name }}</span>
-				<span v-else class="viewerName" :title="personal.name">{{ t('topMenu.spectator') }}</span>
-				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
+				<button v-if="rf.SUPER_USERS.includes(personal.name)" type="button" class="viewerName" @click="cyclePov">{{ personal.name }}<template v-if="personal.pov >= 0"> ({{ view.displayName(seatNames[personal.pov]) }})</template></button>
+				<span v-else class="viewerName">{{ personal.name }}</span>
+				<div id="WSstatus" :class="personal.WSstatus"></div>
 				<div v-if="kickoutText" id="kickoutTimerSpan">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
 			</div>
 			<div id="zoomDiv">
@@ -317,6 +327,7 @@ function playerColor(color) {
 }
 #loggedInDiv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .viewerName { vertical-align: middle; }
+button.viewerName { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 #WSstatus {
 	border: 2px solid white;
 	border-radius: 100%;

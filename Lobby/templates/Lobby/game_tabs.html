@@ -1,34 +1,61 @@
-{% load static %}
+{% load static i18n %}
+{% if "FCM" not in hidden_game_codes %}
 <button class="tab tablinks" id="FCM">
   <img src="{% static 'FCM/images/burger_board.png' %}" alt="FCM game" title="FCM Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "HLC" not in hidden_game_codes %}
 <button class="tab tablinks" id="HLC">
   <img src="{% static 'HLC/images/icon_car.png' %}" alt="HLC game" title="HLC Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "BUS" not in hidden_game_codes %}
 <button class="tab tablinks" id="BUS">
   <img src="{% static 'BUS/images/bus_icon.png' %}" alt="Bus game" title="Bus Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "TGZ" not in hidden_game_codes %}
 <button class="tab tablinks" id="TGZ">
   <img src="{% static 'TGZ/images/tgz_icon.png' %}" alt="TGZ game" title="TGZ Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "CNS" not in hidden_game_codes %}
 <button class="tab tablinks" id="CNS">
   <img src="{% static 'CNS/images/cns_icon.png' %}" alt="CNS game" title="CNS Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "AQY" not in hidden_game_codes %}
 <button class="tab tablinks" id="AQY">
   <img src="{% static 'AQY/images/aqy_icon.png' %}" alt="AQY game" title="AQY Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "IND" not in hidden_game_codes %}
 <button class="tab tablinks" id="IND">
   <img src="{% static 'IND/images/ind_icon.png' %}" alt="IND game" title="IND Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "KFW" not in hidden_game_codes %}
 <button class="tab tablinks" id="KFW">
   <img src="{% static 'KFW/images/kfw_icon.png' %}" alt="KFW game" title="KFW Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "WEB" not in hidden_game_codes %}
 <button class="tab tablinks" id="WEB">
   <img src="{% static 'WEB/images/web_icon.png' %}" alt="WEB game" title="WEB Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "RNB" not in hidden_game_codes %}
 <button class="tab tablinks" id="RNB">
   <img src="{% static 'RNB/images/rnb_icon.png' %}" alt="RNB game" title="RNB Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "URR" not in hidden_game_codes %}
 <button class="tab tablinks" id="URR">
   <img src="{% static 'URR/images/urr_icon.png' %}" alt="URR game" title="URR Game" class="statsIMG" width="36" height="36">
 </button>
+{% endif %}
+{% if "ROW" not in hidden_game_codes %}
+<button class="tab tablinks" id="ROW">
+  <img src="{% static 'ROW/images/row_icon.svg' %}" alt="{% translate 'Ranchers of the Old West' %}" title="{% translate 'Ranchers of the Old West' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}

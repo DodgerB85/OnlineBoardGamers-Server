@@ -68,9 +68,11 @@ from user_visit.models import UserVisit
 
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
+import ROW.ROWconstants as rfROW
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
+from Lobby.sharedFunctions.gameVisibility import hidden_game_codes
 from Lobby.sharedFunctions.loginThrottle import (
     LOGIN_ACCOUNT_FAILURE_KEY,
     LOGIN_FAILURE_KEY,
@@ -904,7 +906,7 @@ def next_game_redirect(request):
     except (TypeError, ValueError):
         return redirect("/")
 
-    currentGamesList = list(Game.objects.filter(players__player=request.user, gameStatus="ACTIVE").exclude(players__is_missing=True, players__player=request.user).distinct().select_related("creator").prefetch_related("players__player"))
+    currentGamesList = list(Game.objects.filter(players__player=request.user, gameStatus="ACTIVE").exclude(gameCode__in=hidden_game_codes(request.user)).exclude(players__is_missing=True, players__player=request.user).distinct().select_related("creator").prefetch_related("players__player"))
 
     currentGamesList.sort(key=lambda instance: instance.latestUpdate, reverse=True)
 
@@ -1185,7 +1187,11 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW"]
+
+    hidden_codes = hidden_game_codes(request.user)
+    visible_codes = [code for code in game_codes if code not in hidden_codes]
+    cache_scope = ",".join(visible_codes)
 
     # Cache game counts for 2 minutes
     counts_map = cache.get("stats_game_counts")
@@ -1204,17 +1210,17 @@ def stats(request):
 
     # 4. Batch Fetch Latest Games with prefetched relationships
     # Cache latest games for 2 minutes
-    cache_key_active = "stats_latest_active_games"
-    cache_key_finished = "stats_latest_finished_games"
+    cache_key_active = f"stats_latest_active_games:{cache_scope}"
+    cache_key_finished = f"stats_latest_finished_games:{cache_scope}"
 
     raw_latest_active = cache.get(cache_key_active)
     if raw_latest_active is None:
-        raw_latest_active = list(Game.objects.filter(gameCode__in=game_codes, gameStatus="ACTIVE").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
+        raw_latest_active = list(Game.objects.filter(gameCode__in=visible_codes, gameStatus="ACTIVE").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
         cache.set(cache_key_active, raw_latest_active, 120)
 
     raw_latest_finished = cache.get(cache_key_finished)
     if raw_latest_finished is None:
-        raw_latest_finished = list(Game.objects.filter(gameCode__in=game_codes, gameStatus="FINISHED").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
+        raw_latest_finished = list(Game.objects.filter(gameCode__in=visible_codes, gameStatus="FINISHED").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
         cache.set(cache_key_finished, raw_latest_finished, 120)
 
     # 5. Build the Game Stats List
@@ -1230,10 +1236,11 @@ def stats(request):
         "WEB": {"name": "WEB", "gameCode": "WEB"},
         "RNB": {"name": "Roads & Boats", "gameCode": "RNB"},
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
+        "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
     }
 
     game_stats = []
-    for code in game_codes:
+    for code in visible_codes:
         c = counts_map.get(code, {"active_count": 0, "finished_count": 0})
         meta = GAME_META.get(code, {"name": code, "gameCode": code})
         game_stats.append({**meta, "active": c["active_count"], "finished": c["finished_count"]})
@@ -1244,7 +1251,7 @@ def stats(request):
 
     # Serialize games using prefetched data to avoid additional queries
     # Cache serialized data for 2 minutes to avoid expensive serialization on every request
-    serialized_cache_key = f"stats_serialized_games_{request.user.id}"
+    serialized_cache_key = f"stats_serialized_games_{request.user.id}:{cache_scope}"
     cached_serialized = cache.get(serialized_cache_key)
 
     if cached_serialized is None:
@@ -1319,6 +1326,14 @@ def stats(request):
         win_data = stats_json_data["win_data"]
         p_stats = stats_json_data["p_stats"]
 
+    # The files store one entry per game in game_codes order.
+    visible_positions = [(index, code) for index, code in enumerate(game_codes) if code not in hidden_codes]
+    win_stats = {
+        key: {code: values[index] if index < len(values) else [[], []] for index, code in visible_positions}
+        for key, values in {**win_data, **p_stats}.items()
+    }
+    fair_play = {code: fairPlayArr[index] if index < len(fairPlayArr) else [] for index, code in visible_positions}
+
     return render(
         request,
         "Lobby/stats.html",
@@ -1330,10 +1345,9 @@ def stats(request):
             "finishedGames": finishedGames,
             "tenGames": tenGamesJSON,
             "tenGamesFinished": tenGamesFinishedJSON,
-            "games": game_codes,
-            "fairPlayArr": fairPlayArr,
-            **win_data,
-            **p_stats,
+            "games": visible_codes,
+            "fairPlayArr": fair_play,
+            **win_stats,
         },
     )
 
@@ -1365,6 +1379,7 @@ def index(request):
     # start_time = time.time()
     user = request.user
     user_id = user.id
+    hidden_codes = hidden_game_codes(user)
     # show_timestamps = user.username in ["admin", "DodgerB"]
     recent_cutoff = (timezone.now() - timedelta(days=15)).timestamp() * 1000
 
@@ -1442,6 +1457,7 @@ def index(request):
     # This avoids the messy JOIN logic in the main query
     games_query = (
         Game.objects.filter(Q(id__in=player_game_ids) | Q(id__in=invited_game_ids) | Q(gameStatus="AVAILABLE", created__gte=recent_cutoff))
+        .exclude(gameCode__in=hidden_codes)
         .distinct()
         .select_related("creator")
         .prefetch_related(
@@ -1579,10 +1595,10 @@ def index(request):
 
     # --- Step 4: Mini Tournaments (Use select_related to save hits) ---
     # Combine these or use more prefetching if serialize() hits related objects
-    available_MT_qs = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").select_related("creator").order_by("-created")
+    available_MT_qs = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").exclude(gameCode__in=hidden_codes).select_related("creator").order_by("-created")
     available_MT = [item.serialize() for item in available_MT_qs]
 
-    current_MT_qs = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini", startingPlayers=user).select_related("creator")
+    current_MT_qs = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini", startingPlayers=user).exclude(gameCode__in=hidden_codes).select_related("creator")
     current_MT = [item.serialize() for item in current_MT_qs]
 
     # print_timestamp("Step 4: MT fetched")
@@ -1613,7 +1629,7 @@ def index(request):
             "finishedCount": len(finished_games),
             "listType": list_type,
             "myMoveGames": len(my_move_games_data),
-            "availableTournaments": available_tournaments,
+            "availableTournaments": [code for code in available_tournaments if code not in hidden_codes],
             "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
             "currentChat": current_chat,
             "currentTrade": current_trade,
@@ -2280,6 +2296,25 @@ def profileIND(request):
 
 
 @login_required
+def profileROW(request):
+    profile = request.user.profile
+    colours = {"": gettext("Default"), "RED": gettext("Red"), "BLUE": gettext("Blue"),
+               "YELLOW": gettext("Yellow"), "GREEN": gettext("Green")}
+    if request.method == "POST":
+        colour = request.POST.get("rowColour", "")
+        if colour not in colours:
+            messages.error(request, gettext("Invalid colour."))
+            return redirect("profileROW")
+        profile.preferredROWoptions = json.dumps([colour])
+        profile.save(update_fields=["preferredROWoptions"])
+        messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
+        return redirect("profileROW")
+
+    colour = json.loads(profile.preferredROWoptions or '[""]')[0]
+    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour})
+
+
+@login_required
 def profileRNB(request):
     if request.method == "POST":
         profile = Profile.objects.get(user=request.user)
@@ -2767,26 +2802,25 @@ def createROWpage(request, gameID=0):
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
 
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
-        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-
-        messages.success(request, (gettext("Game creation for rematch")))
-        return render(
-            request,
-            "Lobby/createROW.html",
-            {
-                "fillData": True,
-                "gameName": currentGame.presenter().getGameName(),
-                "gameDescription": currentGame.gameDescription,
-                "gamePace": currentGame.gamePace,
-                "playerNumber": currentGame.maxPlayers,
-                "playerNames": playerNames,
-                "kickoutDuration": currentGame.kickoutDuration,
-                "startingOptions": loadedStartingOptions,
-                "experienced": experienced,
-            },
+        options = json.loads(currentGame.startingOptions or "[]")
+        player_names = list(
+            currentGame.players.exclude(Q(player=request.user) | Q(player__username="RowAI") | Q(player=None))
+            .order_by("seat_order").values_list("player__username", flat=True)
         )
+        rematch = {
+            "fields": {
+                "name": currentGame.presenter().getGameName(),
+                "description": currentGame.gameDescription,
+                "pace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+            },
+            "privateGame": rfROW.SO_PRIVATE in options,
+            "startingOptions": options,
+            "playerNames": player_names[:3],
+            "kickoutDuration": currentGame.kickoutDuration,
+        }
+        messages.success(request, gettext("Game creation for rematch"))
+        return render(request, "Lobby/createROW.html", {"rematchOptions": rematch, "experienced": experienced})
 
     return HttpResponse(status=204)  # No Content
 
@@ -3187,6 +3221,7 @@ def playerInfo(request, usernameToProfile):
         messages.error(request, gettext("Player does not exist"))
         return render(request, "Lobby/playerInfo.html")
 
+    hidden_codes = hidden_game_codes(request.user)
     profileOfUser = userToProfile.profile
     FCMtournamentTrophies = json.loads(profileOfUser.FCMtournamentTrophies)
 
@@ -3215,8 +3250,12 @@ def playerInfo(request, usernameToProfile):
         8: "/static/WEB/images/web_icon.png",
     }
 
-    if len(FCMtournamentTrophies) > 1:
-        totals = [sum(col) for col in zip(*FCMtournamentTrophies[1:], strict=True)]
+    trophy_rows = [
+        (index, medals) for index, medals in enumerate(FCMtournamentTrophies[1:], start=1)
+        if game_names.get(index) not in hidden_codes
+    ]
+    if trophy_rows:
+        totals = [sum(col) for col in zip(*(medals for index, medals in trophy_rows), strict=True)]
 
         medal_names = ["gold", "silver", "bronze"]
         medal_images = [
@@ -3229,7 +3268,7 @@ def playerInfo(request, usernameToProfile):
             if total > 0:
                 trophyHTML += f'<div class="trophyHolderDiv"><img class="trophyIMG" src="{medal_image}"><div class="trophyNumberDiv">{total}</div></div>'
 
-        for index, game in enumerate(FCMtournamentTrophies[1:], start=1):
+        for index, game in trophy_rows:
             game_name = game_names.get(index, "")
             image_url = image_urls.get(index, "")
 
@@ -3250,7 +3289,7 @@ def playerInfo(request, usernameToProfile):
     total_finished_joint = 0
     total_wins_joint = 0
     jointGameStats = []
-    allGamesArr = []
+    allGamesArr = {}
 
     finishedGamesLastYear = 0
     kickedOutGamesLastYear = 0
@@ -3274,8 +3313,9 @@ def playerInfo(request, usernameToProfile):
     #        .distinct()
     #    )
 
+    visible_codes = [code for code in GAME_NAMES_MODELS if code not in hidden_codes]
     all_games = list(
-        Game.objects.filter(players__player_id=target_id, gameCode__in=GAME_NAMES_MODELS.keys())
+        Game.objects.filter(players__player_id=target_id, gameCode__in=visible_codes)
         .select_related("creator")
         .prefetch_related(
             Prefetch(
@@ -3295,7 +3335,7 @@ def playerInfo(request, usernameToProfile):
         games_by_type[game.gameCode].append(game)
 
     # Now process each game type with its games
-    for game_name in GAME_NAMES_MODELS:
+    for game_name in visible_codes:
         all_games_for_type = games_by_type.get(game_name, [])
 
         # Model-specific counters for the stats table
@@ -3420,7 +3460,7 @@ def playerInfo(request, usernameToProfile):
 
         all_pct = int(model_total_won / model_total_finished * 100) if model_total_finished > 0 else 0
         gameArr.extend([model_total_finished, model_total_won, all_pct])
-        allGamesArr.append(gameArr)
+        allGamesArr[game_name] = gameArr
 
     # Final calculations
     jointWinTotal = str(total_wins_joint)
@@ -3450,7 +3490,7 @@ def playerInfo(request, usernameToProfile):
             "usernameToProfile": usernameToProfile,
             "kickedOutGamesLastYear": kickedOutGamesLastYear,
             "fairPlayLastYear": fairPlayLastYear,
-            "games": GAME_NAMES_MODELS,
+            "games": visible_codes,
             "allGamesArr": allGamesArr,
             "jointWinTotal": jointWinTotal,
             "jointWinPercentage": jointWinPercentage,
@@ -3463,7 +3503,7 @@ def playerInfo(request, usernameToProfile):
 
 @login_required()
 def AllTournaments(request):
-    tournaments_MAIN = Tournament.objects.filter(tournamentCategory="Main").exclude(tournamentStatus=PENDING).order_by("-id").all()
+    tournaments_MAIN = Tournament.objects.filter(tournamentCategory="Main").exclude(gameCode__in=hidden_game_codes(request.user)).exclude(tournamentStatus=PENDING).order_by("-id").all()
 
     tournaments = sorted(
         tournaments_MAIN,
@@ -4626,10 +4666,11 @@ def dataCheck(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON data."}, status=400)
 
+    hidden_codes = hidden_game_codes(request.user)
     # 1. Check Available Count First (Lightest Queries)
-    available_count = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").count()
+    available_count = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").exclude(gameCode__in=hidden_codes).count()
 
-    available_count += Game.objects.filter(gameStatus="AVAILABLE").count()
+    available_count += Game.objects.filter(gameStatus="AVAILABLE").exclude(gameCode__in=hidden_codes).count()
 
     if available_count != jsonData.get("availableCount", 0):
         return JsonResponse({"latest": False})
@@ -4637,7 +4678,7 @@ def dataCheck(request):
     # 2. Check Invitations Count (Medium Queries)
     invitations_count = 0
 
-    invitations_count += Game.objects.filter(gameStatus="WAITING", invitedPlayers=request.user).count()
+    invitations_count += Game.objects.filter(gameStatus="WAITING", invitedPlayers=request.user).exclude(gameCode__in=hidden_codes).count()
 
     if invitations_count != jsonData.get("invitationsCount", 0):
         return JsonResponse({"latest": False})
@@ -4649,7 +4690,7 @@ def dataCheck(request):
     my_move_count = 0
 
     # Add all Game model games my move count
-    active_games = Game.objects.filter(gameStatus="ACTIVE", players__player=request.user).exclude(players__is_missing=True, players__player=request.user).prefetch_related("players__player").distinct()
+    active_games = Game.objects.filter(gameStatus="ACTIVE", players__player=request.user).exclude(gameCode__in=hidden_codes).exclude(players__is_missing=True, players__player=request.user).prefetch_related("players__player").distinct()
 
     for g in active_games:
         if g.presenter().quickIsMyMove(user_name):
@@ -5229,9 +5270,10 @@ def addPlayerToMTinvites(request):
 
 @login_required()
 def MiniTournaments(request):
-    available_MT_raw = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").order_by("-created")
-    current_MT_raw = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini").order_by("-created")
-    finished_MT_raw = Tournament.objects.filter(tournamentStatus="FN", tournamentCategory="Mini").order_by("-created")
+    tournaments = Tournament.objects.filter(tournamentCategory="Mini").exclude(gameCode__in=hidden_game_codes(request.user))
+    available_MT_raw = tournaments.filter(tournamentStatus="OP").order_by("-created")
+    current_MT_raw = tournaments.filter(tournamentStatus="IP").order_by("-created")
+    finished_MT_raw = tournaments.filter(tournamentStatus="FN").order_by("-created")
     available_MT = [available_MT_raw_item.serialize() for available_MT_raw_item in available_MT_raw]
     current_MT = [current_MT_raw_item.serialize() for current_MT_raw_item in current_MT_raw]
     finished_MT = [finished_MT_raw_item.serialize() for finished_MT_raw_item in finished_MT_raw]
@@ -5815,11 +5857,13 @@ def createAQYminiTournament(request):
 
 @login_required
 @rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
-def createURRminiTournament(request):
+def createMiniTournamentWithStandardOptions(request, game_code="URR"):
+    is_row = game_code == "ROW"
+    create_url = f"create{game_code}miniTournament"
     if request.method != "POST":
         return render(
             request,
-            "Lobby/createURR.html",
+            "Lobby/createROWminiTournament.html" if is_row else "Lobby/createURR.html",
             {
                 "experienced": False,
                 "MT_Creation": True,
@@ -5827,10 +5871,13 @@ def createURRminiTournament(request):
         )
 
     # Now it is a POST response
-    players_per_game = int(request.POST.get("playersPerGameMT", 3))
-    if players_per_game < 3 or players_per_game > 6:
-        messages.error(request, gettext("UR: 1830 BC games need 3 to 6 players"))
-        return HttpResponseRedirect(reverse("createURRminiTournament"))
+    try:
+        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+    except ValueError:
+        players_per_game = 0
+    if players_per_game not in (range(2, 5) if is_row else range(3, 7)):
+        messages.error(request, gettext("Ranchers of the Old West games need 2 to 4 players") if is_row else gettext("UR: 1830 BC games need 3 to 6 players"))
+        return HttpResponseRedirect(reverse(create_url))
 
     startingOptions = []
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
@@ -5838,7 +5885,7 @@ def createURRminiTournament(request):
     with transaction.atomic():
         newTournament = Tournament.objects.create(
             tournamentCategory="Mini",
-            gameCode="URR",
+            gameCode=game_code,
             tournamentName=request.POST["tournamentName"],
             tournamentDescription=request.POST["tournamentDescription"],
             tournamentStatus="OP",
@@ -6229,9 +6276,10 @@ def createKFWminiTournament(request):
 #####################################
 @login_required()
 def MainTournaments(request):
-    available_MainT_raw = Tournament.objects.filter(tournamentStatus=OPEN, tournamentCategory="Main").order_by("-created")
-    current_MainT_raw = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Main").order_by("-created")
-    finished_MainT_raw = Tournament.objects.filter(tournamentStatus="FN", tournamentCategory="Main").order_by("-created")
+    tournaments = Tournament.objects.filter(tournamentCategory="Main").exclude(gameCode__in=hidden_game_codes(request.user))
+    available_MainT_raw = tournaments.filter(tournamentStatus=OPEN).order_by("-created")
+    current_MainT_raw = tournaments.filter(tournamentStatus="IP").order_by("-created")
+    finished_MainT_raw = tournaments.filter(tournamentStatus="FN").order_by("-created")
     available_MainT = [available_MainT_raw_item.serialize() for available_MainT_raw_item in available_MainT_raw]
     current_MainT = [current_MainT_raw_item.serialize() for current_MainT_raw_item in current_MainT_raw]
     finished_MainT = [finished_MainT_raw_item.serialize() for finished_MainT_raw_item in finished_MainT_raw]

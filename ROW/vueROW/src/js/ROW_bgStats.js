@@ -29,6 +29,7 @@ export function buildBgStatsUrl() {
 
 	return window.OBGBgStats.buildUrl({
 		title: "Ranchers of the Old West",
+		bggId: game.edition === "SECOND" ? 341169 : 193738,
 		sourceGameId: "ROW",
 		sourcePlayId: personal.gameID,
 		playDate: store.history[0]?.time ?? Date.now(),

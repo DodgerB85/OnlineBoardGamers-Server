@@ -1,4 +1,5 @@
 {% load static i18n %}
+{% if game_code not in hidden_game_codes %}
 <button type="button" class="card game-card game-card-btn" data-game-card="{{ full_id|default:'' }}" aria-expanded="false">
   <div class="game-card-img {{ full_id|default:'' }}">
     <img src="{% static img %}" alt="{{ title }}">
@@ -9,3 +10,4 @@
     <p class="game-card-text">{{ tagline }}</p>
   </div>
 </button>
+{% endif %}

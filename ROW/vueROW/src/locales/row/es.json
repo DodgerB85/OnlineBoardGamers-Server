@@ -650,6 +650,7 @@
       "reset": "Restablecer"
     },
     "ended": {
+      "jobMarketClosed": "El mercado laboral ha cerrado y han terminado todos los turnos finales.",
       "finalStandings": "Clasificación final",
       "rematch": "Revancha",
       "title": "Fin de la partida",
@@ -662,6 +663,9 @@
       "bgStatsQr": "Código QR"
     },
     "history": {
+      "kickout": "Expulsado",
+      "rewind": "Retrocedió la partida hasta este punto",
+      "admin": "Administrador",
       "empty": "Aún no hay acciones",
       "undo": "Deshacer",
       "endTurn": "Terminar turno",
