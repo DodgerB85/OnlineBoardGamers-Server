@@ -442,6 +442,7 @@ var View = function (model) {
 							width: "34px",
 							height: "20px",
 						})
+						imgDiv.attr("id","demand-"+i+"-"+String(j - 3))
 						imgDiv.append(img)
 						numDiv = $("<div></div>")
 						numDiv.css({
@@ -3269,6 +3270,25 @@ var View = function (model) {
 			},
 			this
 		)
+	}
+
+	this.highlightEligibleCars = function (detailedEligibilities){
+
+		var str = MB_SMALL_SQUARE
+		_.each(
+			detailedEligibilities,
+			function (detailedEligibility) {
+				//highlight the cars !
+				var [space, carType] = detailedEligibility
+				$("#demand-"+space+"-"+carType+" img")
+				.css({filter:"drop-shadow(2px 2px 0 green) drop-shadow(-2px -2px 0 green) drop-shadow(2px -2px 0 green) drop-shadow(-2px 2px 0 green)"})
+				.attr("class", "marketEligible")
+			}
+		)
+	}
+
+	this.removeEligibleCarsHighlight = function (){
+		$(".marketEligible").css({filter:"none"}).off()
 	}
 
 	this.getAvailableCardsDiv = function (colour, cards, reserve) {
