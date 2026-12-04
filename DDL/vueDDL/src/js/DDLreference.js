@@ -12,9 +12,8 @@ import { ROAD_CELLS, JUNCTION_CELLS } from "./DDLroadCells.js"
 
 const t = i18n.global.t
 
-// Automated accounts only. A human or administrator here would bypass the turn
-// check and submit actions for whichever seat is active.
-export const SUPER_USERS = ["BotKickStarter"]
+// Accounts allowed to act for any seat. Server rights come from Profile.is_game_admin.
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
 export const DEBUG_USERS = []
 export const BOT_NAME = "DdlBot"
 

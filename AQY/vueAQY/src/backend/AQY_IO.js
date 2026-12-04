@@ -12,8 +12,8 @@ import { usePersonalStore } from "../stores/AQYpersonal.js"
 
 import i18n from "../i18n"
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["BotKickStarter", "admin"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
 export async function copyGameToNewPracticeGame() {
 	const store = useModelStore()

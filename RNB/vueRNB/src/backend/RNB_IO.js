@@ -1313,8 +1313,8 @@ export async function loadRewind() {
 			personal.allMyMoveData.splice(0)
 
 			if (!currentParam.includes(personal.pov)) currentParam.push(personal.pov)
-			if (personal.name !== "BotKickStarter") model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
-			else model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			if (rf.SUPER_USERS.includes(personal.name)) model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			else model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
 
 			// Re kick booted players
 			for (let i = 0; i < data.missingPlayers.length; i++) {

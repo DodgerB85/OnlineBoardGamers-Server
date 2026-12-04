@@ -258,7 +258,7 @@ function init() {
 
 	// BotKickStarter repairs the queue itself; the generic no-current kickstart
 	// would discard a factory queue the client can still rebuild from its model.
-	if (global.name === "BotKickStarter" && !global.openReplay) {
+	if (SUPER_USERS.includes(global.name) && !global.openReplay) {
 		IO.loadGame(C).then(function () {
 			IO.repairStuckGame()
 		})
@@ -448,7 +448,7 @@ function init() {
 	}
 
 	$("#loggedInDiv").click(function () {
-		if (global.name === "BotKickStarter") {
+		if (SUPER_USERS.includes(global.name)) {
 			global.superuser = true
 			var wasSpectator = global.pov == undefined || global.pov < 0
 			if (wasSpectator) global.pov = 0
@@ -476,7 +476,7 @@ function init() {
 		}
 	})
 
-	if (global.name === "admin" || global.name === "BotKickStarter") {
+	if (global.name === "admin" || SUPER_USERS.includes(global.name)) {
 		// Create the buttons
 		let button1 = $("<button>").text("Raw Save")
 		let button2 = $("<button>").text("Button 2")

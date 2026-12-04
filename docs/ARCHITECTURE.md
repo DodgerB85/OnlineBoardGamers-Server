@@ -69,7 +69,7 @@ All in `Lobby/models.py`:
 
 ## Admin flags
 
-Two independent booleans on `Profile` (`is_site_admin`, `is_game_admin`), read only through `Lobby/sharedFunctions/permissions.py` (`is_site_admin(user)`, `is_game_admin(user)`, `can_act_in_game(user, game)`). **`is_superuser` grants neither** — a superuser gets exactly what its Profile flags say, so grant it the flags like anyone else. The flags are the only source: views never authorize by username. Change them at `/admin` → *Lobby → Profiles* (both columns are list-filterable).
+Two independent booleans on `Profile` (`is_site_admin`, `is_game_admin`), read only through `Lobby/sharedFunctions/permissions.py` (`is_site_admin(user)`, `is_game_admin(user)`, `can_act_in_game(user, game)`). **`is_superuser` grants neither** — a superuser gets exactly what its Profile flags say, so grant it the flags like anyone else. The flags are the only source for normal game authorization; the sole username exception is HLC's `adminRepair` super-user gate (see below). Change them at `/admin` → *Lobby → Profiles* (both columns are list-filterable).
 
 ### `is_site_admin` — the site, never a running game
 
@@ -94,7 +94,7 @@ Three overlapping powers, each repeated per game in its `views.py`:
 
 It grants no `is_site_admin` page above.
 
-Client-side footnote: HLC's template sets `global.superuser = true` for the literal username `BotKickStarter` (`HLC/templates/HLC/HLCtemplate.html`) — a hardcoded per-game name, unrelated to Django's `is_superuser`. HLC also exempts its `adminRepair` action from the standard write gate for that username: the client reconciles bot seats in the game data with the server's missing flags, drops bots from the live queue, and the server persists the repaired model/queue.
+Client-side footnote: the super-user names live in one shared client list (`Lobby/static/Lobby/common/superUsers.js`, used by the standard Vue games), with NTR's legacy list in `NTR/vueNTR/src/backend/NTR_IO.js` and a local copy for HLC (`HLC/static/HLC/JS/HLCreference.js`). The list currently contains `BotKickStarter` and `mihai_dev`; it only unlocks client controls — server writes still require `Profile.is_game_admin`. HLC also exempts its `adminRepair` action from the standard write gate for those two usernames: the client reconciles bot seats in the game data with the server's missing flags, drops bots from the live queue, and the server persists the repaired model/queue.
 
 ## Presenters
 

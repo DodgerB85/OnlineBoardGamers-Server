@@ -455,10 +455,10 @@ def _processHLCturn(request):
     ##################################################
 
     elif jsonData["action"] == "adminRepair":
-        # BotKickStarter-only queue repair: the client reconciles its bot seats
+        # Super-user-only queue repair: the client reconciles its bot seats
         # and sends the repaired model/queue; the server drops the live seats
         # that the game data already treats as bots.
-        if request.user.username != "BotKickStarter":
+        if request.user.username not in ("BotKickStarter", "mihai_dev"):
             return JsonResponse({"error": gettext("Not allowed")}, status=403)
         if not latest_update_ok(request, jsonData["latestUpdate"], currentGame.latestUpdate, currentGame.gameData):
             return JsonResponse({"syncError": True}, safe=False)

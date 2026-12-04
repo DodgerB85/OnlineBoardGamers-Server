@@ -33,7 +33,7 @@ var Rules = (function () {
 	self.canPlay = function () {
 		if (replay.showingReplay) return false
 		if (global.haltPlay === true) return false
-		if (global.name === "BotKickStarter") {
+		if (SUPER_USERS.includes(global.name)) {
 			M.gameFlow.currentPlayer = global.pov
 			return true
 		}

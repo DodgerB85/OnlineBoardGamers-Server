@@ -5,7 +5,7 @@ import { useModelStore } from '../stores/NTRstore'
 
 const SUPER_USERS = [
   'admin', 'DodgerB', 'Burmer', 'Batch', 'Beezy', 'Benkyo', 'BigBad',
-  'Brent', 'BotKickStarter', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
+  'Brent', 'BotKickStarter', 'mihai_dev', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
   'F1087', 'Ftep', 'Gauss', 'Hohohale', 'Jasonbartfast', 'JoshuaAcosta',
   'Jungy', 'Juni', 'Kawlos', 'Lemem', 'Melk0r', 'PhasingPlayer', 'RJ_E',
   'Rastko', 'RedWater', 'SaintJason', 'Shoopuffman', 'Steveth', 'Strange8ractor',
@@ -17,7 +17,7 @@ const SUPER_USERS = [
 
 const DEBUG_USERS = [
   'admin', 'DodgerB', 'Burmer', 'Batch', 'Beezy', 'Benkyo', 'BigBad',
-  'Brent', 'BotKickStarter', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
+  'Brent', 'BotKickStarter', 'mihai_dev', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
   'F1087', 'Ftep', 'Gauss', 'Hohohale', 'Jasonbartfast', 'JoshuaAcosta',
   'Jungy', 'Juni', 'Kawlos', 'Lemem', 'Melk0r', 'PhasingPlayer', 'RJ_E',
   'Rastko', 'RedWater', 'SaintJason', 'Shoopuffman', 'Steveth', 'Strange8ractor',
