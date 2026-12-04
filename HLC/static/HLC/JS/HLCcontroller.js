@@ -921,18 +921,18 @@ this.actionLogFactoryBuild = function (player) {
 			V.drawMarketSquares(nichesEligibility[1], "red", "marketIneligible")
 		} else {
 			// Highlight the market window squares
-			var inelgibile = []
-			var eligiible = []
+			var ineligible = []
+			var eligible = []
 			var coveredIndexes = M.getCoveredIndexesOfMarketWindow(e.data.dealership[MW_IDX][0], e.data.dealership[MW_IDX][1], e.data.dealership[MW_IDX][2])
 			var stock = e.data.stocks
 
 			for (var i = 0; i < coveredIndexes.length; i++) {
-				if ((M.marketBoard[coveredIndexes[i]][3] > 0 && stock[0] > 0) || (M.marketBoard[coveredIndexes[i]][4] > 0 && stock[1] > 0) || (M.marketBoard[coveredIndexes[i]][5] > 0 && stock[2] > 0)) eligiible.push(coveredIndexes[i])
-				else inelgibile.push(coveredIndexes[i])
+				if ((M.marketBoard[coveredIndexes[i]][3] > 0 && stock[0] > 0) || (M.marketBoard[coveredIndexes[i]][4] > 0 && stock[1] > 0) || (M.marketBoard[coveredIndexes[i]][5] > 0 && stock[2] > 0)) eligible.push(coveredIndexes[i])
+				else ineligible.push(coveredIndexes[i])
 			}
 
-			V.drawMarketSquares(eligiible, "green", "marketSelectable")
-			V.drawMarketSquares(inelgibile, "red", "marketIneligible")
+			V.drawMarketSquares(eligible, "green", "marketSelectable")
+			V.drawMarketSquares(ineligible, "red", "marketIneligible")
 		}
 		$(".marketSelectable").mouseover(function () {
 			$(".marketSelectable").remove()
@@ -1054,8 +1054,9 @@ this.actionLogFactoryBuild = function (player) {
 	}
 
 	this.enableSellingForDealership = function (dealership, fromMWplacement) {
-		var sellingNichesEligibility = this.model.getSellingNichesEligibilityForDealership(C.currentPlayer(), dealership)
-		if (sellingNichesEligibility[0].length == 0) {
+		var sellingNichesEligibility = M.getSellingNichesEligibilityForDealership(C.currentPlayer(),dealership)
+		var sellingNichesDetailedEligibility = this.model.getSellingNichesEligibilityDetailForDealership(C.currentPlayer(), dealership)
+		if (sellingNichesDetailedEligibility.length == 0) {
 			M.historyObj.push(-1)
 			M.historyObjV2.push(-1)
 			$("#actions").empty()
@@ -1069,8 +1070,14 @@ this.actionLogFactoryBuild = function (player) {
 			if (!fromMWplacement) C.addResetButton()
 
 			V.drawMarketSquares(sellingNichesEligibility[0], "green", "marketSelectable")
-			V.drawMarketSquares(sellingNichesEligibility[1], "red", "marketIneligible")
+
+			V.highlightEligibleCars(sellingNichesDetailedEligibility)
+
+			$("#actions").empty()
+			$("#actions").append(gettext("Pick a niche to sell a car to"))
+
 			$("#wholeMarketBoardDiv .marketSelectable").on("click", { self: self, dealership: dealership }, C.processSalesClick)
+			$("#wholeMarketBoardDiv .marketEligible").on("click", { self: self, dealership: dealership }, C.processSalesClick)
 		}
 	}
 
@@ -1116,6 +1123,7 @@ this.actionLogFactoryBuild = function (player) {
 		V.render()
 
 		// remove highlights
+		V.removeEligibleCarsHighlight()
 		$(".marketSelectable").remove()
 		$(".marketSelectable").off()
 		$(".marketIneligible").remove()
