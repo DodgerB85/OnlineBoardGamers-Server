@@ -333,7 +333,9 @@
                         Keyflower designed and published by <a href="https://uk.linkedin.com/in/richard-breese-34153b13"
     target="_blank">R&D Games</a>. Permission Provided.
                     {% endblocktranslate %}
+                    {% if "ROW" not in hidden_game_codes %}
                     <br><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a>
+                    {% endif %}
                 </p>
                 <p class="footer-text">
                     Summary icons from <a href="https://game-icons.net/">game-icons.net</a>

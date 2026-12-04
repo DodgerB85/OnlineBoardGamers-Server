@@ -3,18 +3,8 @@ var global = {}
 document.addEventListener("DOMContentLoaded", function () {
 	// Update all times to local
 
-	document.querySelector("#FCM").addEventListener("click", () => show_playerStatsTab("FCM"))
-	document.querySelector("#HLC").addEventListener("click", () => show_playerStatsTab("HLC"))
-	document.querySelector("#BUS").addEventListener("click", () => show_playerStatsTab("BUS"))
-	document.querySelector("#TGZ").addEventListener("click", () => show_playerStatsTab("TGZ"))
-	document.querySelector("#CNS").addEventListener("click", () => show_playerStatsTab("CNS"))
-	document.querySelector("#AQY").addEventListener("click", () => show_playerStatsTab("AQY"))
-	document.querySelector("#IND").addEventListener("click", () => show_playerStatsTab("IND"))
-	document.querySelector("#KFW").addEventListener("click", () => show_playerStatsTab("KFW"))
-	document.querySelector("#WEB").addEventListener("click", () => show_playerStatsTab("WEB"))
-	document.querySelector("#RNB").addEventListener("click", () => show_playerStatsTab("RNB"))
-	document.querySelector("#URR").addEventListener("click", () => show_playerStatsTab("URR"))
-	document.querySelector("#ROW").addEventListener("click", () => show_playerStatsTab("ROW"))
+	const gameTabs = document.querySelectorAll("#playerStatsTabs .tablinks")
+	gameTabs.forEach((tab) => tab.addEventListener("click", () => show_playerStatsTab(tab.id)))
 
 	// Game list tabs: one list visible at a time, reusing the lobby tab strip.
 	var gamesTabs = document.querySelectorAll("#playerInfoGamesTabs [role='tab']")
@@ -127,8 +117,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 	}
 
-	global.game = "FCM"
-	show_playerStatsTab(global.game)
+	global.game = gameTabs[0]?.id
+	if (global.game) show_playerStatsTab(global.game)
 })
 
 function show_playerStatsTab(game) {
@@ -142,64 +132,15 @@ function show_playerStatsTab(game) {
 		playerStatsDiv[i].style.display = "none"
 	}
 
-	// Set up correct player display
-	if (game === "FCM") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "HLC") {
-		document.getElementsByClassName("players2")[1].style.display = "none"
-		document.getElementsByClassName("players6")[1].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "BUS") {
-		document.getElementsByClassName("players2")[2].style.display = "none"
-		document.getElementsByClassName("players6")[2].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "TGZ") {
-		document.getElementsByClassName("players6")[3].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "CNS") {
-		document.getElementsByClassName("players5")[4].style.display = "none"
-		document.getElementsByClassName("players6")[4].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "AQY") {
-		document.getElementsByClassName("players5")[5].style.display = "none"
-		document.getElementsByClassName("players6")[5].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "IND") {
-		document.getElementsByClassName("players6")[6].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "KFW") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "WEB") {
-		document.getElementsByClassName("players5")[8].style.display = "none"
-		document.getElementsByClassName("players6")[8].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "RNB") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "URR") {
-		document.getElementsByClassName("players2")[11].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	}
+	const panel = document.getElementById("playerStatsDiv" + game)
+	if (!panel) return
 
-	var divToDisplay = "playerStatsDiv"
-	if (game === "FCM") divToDisplay += "0"
-	else if (game === "HLC") divToDisplay += "1"
-	else if (game === "BUS") divToDisplay += "2"
-	else if (game === "TGZ") divToDisplay += "3"
-	else if (game === "CNS") divToDisplay += "4"
-	else if (game === "AQY") divToDisplay += "5"
-	else if (game === "IND") divToDisplay += "6"
-	else if (game === "KFW") divToDisplay += "7"
-	else if (game === "WEB") divToDisplay += "8"
-	else if (game === "RNB") divToDisplay += "9"
-	else if (game === "URR") divToDisplay += "11"
-	else if (game === "ROW") {
-		divToDisplay += "10"
-		document.getElementsByClassName("players5")[10].style.display = "none"
-		document.getElementsByClassName("players6")[10].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	}
-	// Show the correct Div
-	document.getElementById(divToDisplay).style.display = "block"
+	if (["HLC", "BUS", "URR"].includes(game)) panel.querySelector(".players2").style.display = "none"
+	if (["CNS", "AQY", "WEB", "ROW"].includes(game)) panel.querySelector(".players5").style.display = "none"
+	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW"].includes(game)) panel.querySelector(".players6").style.display = "none"
+
+	document.getElementById(game).classList.add("active")
+	panel.style.display = "block"
 }
 // get CSRF for javascript
 function getCookie(name) {

@@ -1,7 +1,9 @@
 {% load static i18n %}
+{% if game_code not in hidden_game_codes %}
 <a class="card game-card create-tile" href="{% url url %}">
   <div class="game-card-img" style="background-image:url('{% static img %}');">
     <img src="{% static img %}" alt="{{ title }}">
   </div>
   <div class="create-tile-label">{{ title }}</div>
 </a>
+{% endif %}

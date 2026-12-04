@@ -43,7 +43,9 @@
         <li>{% translate "Web" %}</li>
         <li>{% translate "Roads &amp; Boats" %}</li>
         <li>{% translate "UR: 1830 BC" %}</li>
+        {% if "ROW" not in hidden_game_codes %}
         <li><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">
