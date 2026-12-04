@@ -68,6 +68,7 @@ export async function saveGame(payload) {
 		winnerUsername: payload.winner,
 		finalPositions: payload.finalPositions,
 		winnerSeats: payload.finalPositions?.[0],
+		tournamentData: payload.tournamentData,
 	}
 	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) throw new Error("Network response was not ok")

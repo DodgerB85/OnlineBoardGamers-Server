@@ -161,6 +161,19 @@ export function alignToCurrentPlayers(order) {
 	return true
 }
 
+/** A rewind point saved before the opening can be history-only. Rebuild it from
+ *  the opening snapshot so the client never tries to deserialize `{history}`. */
+export function withHistoryOnlyFallback(payload, replayInitial) {
+	if (!payload || typeof payload !== "object" || payload.v === 1) return payload
+	const keys = Object.keys(payload)
+	if (keys.some((key) => key !== "history" && key !== "displayNames")) return payload
+	if (!replayInitial || replayInitial.v !== 1) return payload
+	const opening = JSON.parse(JSON.stringify(replayInitial))
+	opening.history = payload.history
+	opening.displayNames = payload.displayNames
+	return opening
+}
+
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
 	const store = useModelStore()

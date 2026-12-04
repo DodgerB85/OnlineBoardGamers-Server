@@ -436,10 +436,7 @@
                 <h2 class="card-title">{% translate "Game Preferences" %}</h2>
             </div>
 
-            <h3 class="profile-game-heading">{% translate "Antiquity, Indonesia and Roads & Boats" %}</h3>
-            <p style="font-size: 14px; margin: 0 0 10px;">
-                {% translate "These games have their own page with larger map and icon previews." %}
-            </p>
+            <h3 class="profile-game-heading" style="margin-bottom:10px;">{% translate "These games have their own page with larger map and icon previews." %}</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 {% if "AQY" not in hidden_game_codes %}
                 <a class="button button-ghost" href="{% url 'profileAQY' %}">{% translate "Antiquity Preferences" %} &rarr;</a>

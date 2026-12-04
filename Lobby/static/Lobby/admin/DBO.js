@@ -18,40 +18,9 @@ document.addEventListener('DOMContentLoaded', function () {
       event.preventDefault()
       event.stopPropagation();
 
-      let gameName;
-      if (this.parentNode.parentNode.id.slice(0, 3) === "FCM") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "FCM";
-
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "HLC") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "HLC";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "BUS") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "BUS";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "TGZ") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "TGZ";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "CNS") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "CNS";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "AQY") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "AQY";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "IND") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "IND";
-      }
-      else if (this.parentNode.parentNode.id.slice(0, 3) === "KFW") {
-        _gameID = parseInt(this.parentNode.parentNode.id.slice(11));
-        gameName = "KFW";
-      }
+      const row = this.parentNode.parentNode;
+      const gameName = row.id.slice(0, 3);
+      const _gameID = parseInt(row.id.slice(11), 10);
 
       let csrftoken = getCookie('csrftoken');
       var action = 'deleteTrgGame';

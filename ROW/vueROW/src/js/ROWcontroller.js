@@ -244,6 +244,7 @@ export async function rewind() {
 		}
 		let parsed = data.gameData
 		if (typeof parsed === "string") parsed = JSON.parse(parsed)
+		parsed = model.withHistoryOnlyFallback(parsed, store.replayInitial)
 		model.restoreRng(parsed)
 		store.setGame(deserializeGame(parsed))
 		model.restoreHistoryFrom(parsed)
@@ -309,6 +310,11 @@ export async function persistTurn(gameStart = false) {
 				.map((group) => group.filter((name) => !store.missingPlayers.includes(name)))
 				.filter((group) => group.length > 0)
 		: []
+	// Tournament scoring wants grouped names; later rows carry a tie-break value.
+	// ROW has no separate tie-break, so use the group's score.
+	const tournamentData = ended
+		? finalGroups.map((group, index) => (index === 0 ? [...group] : [...group, g.getScore(group[0])]))
+		: undefined
 	const seatNames = Array.isArray(window.initData?.playerNames) ? window.initData.playerNames : g.state.players.map((p) => p.name)
 	const order = g.state.playerOrder.length > 0 ? g.state.playerOrder : g.state.players.map((p) => p.name)
 	const current = g.currentPlayer
@@ -328,6 +334,7 @@ export async function persistTurn(gameStart = false) {
 			actor: store.history[0]?.type === "END_TURN" ? store.history[0].player : undefined,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
+			tournamentData,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
 			allRemainingPlayerSeats: rotated.map((name) => seatNames.indexOf(name)).filter((index) => index >= 0),
 		})
@@ -473,6 +480,7 @@ export async function resignGame() {
 			await reloadFromServer()
 			return
 		}
+		if (result.finishedGame) personal.finishedGame = true
 		await reloadFromServer()
 		broadcastGameUpdate()
 	} catch (error) {
@@ -504,6 +512,7 @@ export async function kickoutPlayer(kickedName) {
 			broadcastGameUpdate()
 			return
 		}
+		if (result.finishedGame) personal.finishedGame = true
 		personal.kickoutRequired = 0
 		store.kickoutVotesData = {}
 		await reloadFromServer()
