@@ -1,4 +1,5 @@
 import json
+import math
 import unittest
 from pathlib import Path
 
@@ -13,7 +14,7 @@ class NTRBoardDataTests(unittest.TestCase):
         for lid, locale in locales.items():
             self.assertIsInstance(locale["capacity"], int, lid)
             self.assertGreaterEqual(len(locale["polygon"]), 3, lid)
-        setups = [l["setup"]["commander"] for l in locales.values() if l["setup"]]
+        setups = [l["setup"] for l in locales.values() if l["setup"]]
         self.assertEqual(len(setups), 15)
 
     def test_approaches_join_two_known_locales(self):
@@ -25,6 +26,8 @@ class NTRBoardDataTests(unittest.TestCase):
             self.assertIn(b, BOARD["locales"])
             self.assertIn(approach["width"], ("narrow", "wide"))
             self.assertEqual(set(approach["penalties"]), {a, b})
+            # printed bars come in two sizes only: narrow and double-length wide
+            self.assertAlmostEqual(math.dist(*approach["line"]), {"narrow": 262, "wide": 522}[approach["width"]], delta=2, msg=aid)
 
     def test_every_locale_has_an_approach(self):
         touched = {lid for approach in BOARD["approaches"].values() for lid in approach["locales"]}
@@ -39,8 +42,18 @@ class NTRBoardDataTests(unittest.TestCase):
             for lid, kinds in approach["penalties"].items():
                 self.assertEqual(kinds, placed.get((aid, lid), []), (aid, lid))
 
+    def test_each_printed_bar_holds_one_approach(self):
+        known = set()
+        mids = {k: [(a["line"][0][i] + a["line"][-1][i]) / 2 for i in (0, 1)] for k, a in BOARD["approaches"].items()}
+        keys = list(mids)
+        for n, x in enumerate(keys):
+            for y in keys[n + 1:]:
+                if (x, y) not in known:
+                    self.assertGreater(math.dist(mids[x], mids[y]), 40, (x, y))
+
     def test_road_links_use_approaches_of_their_locale(self):
         for lid, links in BOARD["road_links"].items():
             for a, b, _cls in links:
                 self.assertIn(lid, BOARD["approaches"][a]["locales"])
                 self.assertIn(lid, BOARD["approaches"][b]["locales"])
+

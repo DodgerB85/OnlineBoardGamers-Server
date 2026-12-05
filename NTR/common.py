@@ -84,13 +84,8 @@ def create_ntr_game(
         game_pace = request.POST["pace"]
         kickout_duration = request.POST["kickoutDuration"]
 
-        # Practice is one human against one bot; the shared shadow accounts cannot
-        # fill a 4 or 8 seat team game.
         is_training_game = "trainingGame" in request.POST
-        team_play = "teamPlay" in request.POST and not is_training_game
-        max_players = int(request.POST.get("playerNumber", "2"))
-        if team_play and max_players == 2:
-            max_players = 4
+        max_players = 2
 
         scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
         starting_options.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
@@ -119,12 +114,6 @@ def create_ntr_game(
         if "experiencedGame" in request.POST:
             starting_options.append(rf.SO_EXPERIENCED_GAME)
             stats_exclude = True
-        if "frenchReinforcements" in request.POST:
-            starting_options.append(rfNTR.SO_FRENCH_REINFORCEMENTS)
-        if "santonFort" in request.POST:
-            starting_options.append(rfNTR.SO_SANTON_FORT)
-        if team_play:
-            starting_options.append(rfNTR.SO_TEAM_PLAY)
 
         if "privateGame" in request.POST:
             game_status = "PRIVATE"
@@ -135,11 +124,6 @@ def create_ntr_game(
     starting_map = json.dumps(
         {
             "scenario": rfNTR.SCENARIO_SLUGS[scenario_option],
-            "options": {
-                "french_reinforcements": rfNTR.SO_FRENCH_REINFORCEMENTS in starting_options,
-                "santon_fort": rfNTR.SO_SANTON_FORT in starting_options,
-                "team_play": rfNTR.SO_TEAM_PLAY in starting_options,
-            },
             "version": 1,
         }
     )

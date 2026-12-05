@@ -1,116 +1,69 @@
 <script setup>
-import { useModelStore } from '../stores/NTRstore'
-import { t } from '../i18n'
-import { ref, computed } from 'vue'
-
+import { computed, nextTick, ref, watch } from "vue"
+import { useModelStore } from "../stores/NTRstore.js"
+import * as view from "../js/NTRview"
+import { t } from "../i18n"
 const store = useModelStore()
-
-const expanded = ref(true)
-
-function toggleHistory() {
-  expanded.value = !expanded.value
-}
-
-const displayHistory = computed(() => {
-  if (!expanded.value) return []
-  return store.history.slice(0, 20)
+const newestFirst = ref(true)
+const toggleNewestFirst = ref(true)
+let sortTimer = null
+const historyPanel = ref(null)
+let previousFocus = null
+const entries = computed(() => {
+	const all = store.history.map((entry, index) => ({ ...entry, index }))
+	return newestFirst.value ? all.reverse() : all
 })
+watch(newestFirst, () => historyPanel.value?.scrollTo({ top: 0 }), { flush: "post" })
+watch(toggleNewestFirst, (value) => {
+	clearTimeout(sortTimer)
+	sortTimer = setTimeout(() => { newestFirst.value = value }, 400)
+})
+watch(() => store.viewSettings.showHistory, (isOpen) => {
+	if (!isOpen) return
+	previousFocus = document.activeElement
+	historyPanel.value.focus({ preventScroll: true })
+}, { flush: "post" })
 
-function formatTime(timestamp) {
-  const date = new Date(timestamp)
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-}
-
-function getSideClass(side) {
-  return side === 'ALLIED' ? 'allied' : 'french'
+function close() {
+	store.viewSettings.showHistory = false
+	nextTick(() => { if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true }) })
 }
 </script>
 
 <template>
-  <div id="historyTab" class="historyPanel">
-    <div class="historyHeader" @click="toggleHistory">
-      <span>{{ t('history.title') }}</span>
-      <span class="expandIcon">{{ expanded.value ? '▼' : '▲' }}</span>
-    </div>
-    <transition name="slideHistory">
-      <div v-show="expanded.value" class="historyContent">
-        <div v-for="(entry, idx) in displayHistory" :key="idx" class="historyEntry" :class="getSideClass(entry.side)">
-          <span class="time">{{ formatTime(entry.timestamp) }}</span>
-          <span class="round">R{{ entry.turn }}</span>
-          <span class="player">{{ entry.player }}</span>
-          <span class="action">{{ entry.action }}</span>
-        </div>
-        <div v-if="store.history.length === 0" class="noHistory">{{ t('history.empty') }}</div>
-        <div v-if="store.history.length > 20" class="moreHistory">
-          ... {{ store.history.length - 20 }} {{ t('history.more') }}
-        </div>
-      </div>
-    </transition>
-  </div>
+	<transition name="fade">
+		<div id="history" ref="historyPanel" v-if="store.viewSettings.showHistory" tabindex="-1" :aria-label="t('historyTab.aria')" @keydown.esc.stop.prevent="close">
+			<div class="historyControls"><div id="historyToggleDiv">
+				<span>{{ t("historyTab.oldestFirst") }}</span>
+				<label class="switch"><input type="checkbox" v-model="toggleNewestFirst" :aria-label="t('historyTab.newestFirst')" /><span class="slider round"></span></label>
+				<span>{{ t("historyTab.newestFirst") }}</span>
+			</div></div>
+			<div id="historyMainDiv">
+				<p v-if="!entries.length">{{ t("history.empty") }}</p>
+				<div v-for="entry in entries" :key="entry.index" class="log">
+					<div class="historyTimestamp">{{ entry.index + 1 }}</div>
+					<div class="container"><span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span><span>{{ t("history.actions." + entry.action) }}</span></div>
+				</div>
+			</div>
+		</div>
+	</transition>
 </template>
 
 <style scoped>
-.historyPanel {
-  background: white;
-  border: 1px solid #d0d8e0;
-  border-radius: 4px;
-  margin: 8px;
-  font-size: 0.75rem;
-  max-height: 300px;
-  overflow: hidden;
-}
-
-.historyHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 10px;
-  background: #f0f4f8;
-  border-bottom: 1px solid #d0d8e0;
-  cursor: pointer;
-  font-weight: bold;
-  color: #2c3e50;
-}
-
-.historyContent {
-  max-height: 250px;
-  overflow-y: auto;
-}
-
-.historyEntry {
-  display: flex;
-  gap: 8px;
-  padding: 4px 10px;
-  border-bottom: 1px solid #f0f0f0;
-  font-family: monospace;
-}
-
-.historyEntry:last-child { border-bottom: none; }
-
-.historyEntry.allied { border-left: 3px solid #e74c3c; }
-.historyEntry.french { border-left: 3px solid #3498db; }
-
-.time { color: #7f8c8d; min-width: 60px; }
-.round { color: #2c3e50; min-width: 35px; }
-.player { font-weight: bold; min-width: 80px; }
-.action { color: #34495e; flex: 1; }
-
-.noHistory, .moreHistory {
-  padding: 10px;
-  text-align: center;
-  color: #95a5a6;
-  font-style: italic;
-}
-
-.slideHistory-enter-active,
-.slideHistory-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slideHistory-enter-from,
-.slideHistory-leave-to {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-}
+#history { position: fixed; padding-top: 5px; left: 2px; top: var(--ntr-menu-height, 60px); width: 450px; max-width: calc(100vw - 4px); max-height: calc(100vh - var(--ntr-menu-height, 60px) - 12px); box-sizing: border-box; z-index: 9999; border: 2px solid black; background-color: #d4eafd; overflow-y: scroll; text-align: center; outline: none; scroll-padding-bottom: 8px; font-size: 16px; font-weight: 400; }
+.historyControls { background: #d4eafd; }
+#historyToggleDiv { display: flex; align-items: center; justify-content: center; padding: 5px; background: #d4eafd; font-size: 16px; font-weight: 400; }
+.switch { position: relative; display: inline-block; width: 60px; height: 34px; margin: 0 10px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; inset: 0; background-color: #2196f3; transition: .4s; border-radius: 34px; }
+.slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+input:checked + .slider:before { transform: translateX(26px); }
+input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
+.container { display: flex; align-items: center; }
+.log { direction: ltr; margin: 5px; border: #000 1px solid; text-align: left; padding: 3px; background-color: #d4eafd; line-height: 25px; }
+.historyTimestamp { font-size: 0.8em; }
+.historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; margin-right: 6px; color: white; border: 1px solid black; padding: 1px 6px; font-size: 0.9em; line-height: 1.4; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease-in-out; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+@media (max-width: 1050px) { .switch { height: 40px; }.slider { top: 3px; bottom: 3px; } }
 </style>

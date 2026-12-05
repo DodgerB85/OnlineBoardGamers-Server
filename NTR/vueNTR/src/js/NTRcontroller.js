@@ -1,314 +1,181 @@
-// NTRcontroller.js - Input handling, move validation and server saves
+// NTRcontroller.js - Player input: one act() applies an engine action, keeps the undo stack and decides when to save.
 
 import { useModelStore } from '../stores/NTRstore'
-import * as model from './NTRmodel'
+import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
+import { attackerGroups, CommandKind, emptySelection, errorText } from './NTRui'
+import { t } from '../i18n'
 import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
-
-let actionPhase = 'move' // 'move', 'attack', 'reveal'
-
-export function selectLocale(localeId) {
-  const store = useModelStore()
-  store.selection.locale = store.selection.locale === localeId ? null : localeId
-  return true
-}
-
-export function selectUnit(unitId) {
-  const store = useModelStore()
-  if (!store.myMove) return false
-
-  const unit = model.getUnitById(unitId)
-  if (!unit) return false
-
-  // Check if unit belongs to current player's side
-  const isAlliedTurn = store.phase === rf.PHASE_ALLIED_TURN
-  if ((isAlliedTurn && unit.side !== rf.SIDE_ALLIED) || (!isAlliedTurn && unit.side !== rf.SIDE_FRENCH)) {
-    return false
-  }
-
-  // Toggle unit selection
-  const idx = store.selection.units.findIndex(u => u.id === unitId)
-  if (idx >= 0) {
-    store.selection.units.splice(idx, 1)
-  } else {
-    store.selection.units.push(unit)
-  }
-  return true
-}
+import { exportSave, finishPayload, handoffSeats, isSavePoint, winnerSeatsOf } from './NTRsave'
 
 export function clearSelection() {
-  const store = useModelStore()
-  store.selection.units = []
-  store.selection.locale = null
+  useModelStore().selection = emptySelection()
 }
 
-export function setActionPhase(phase) {
-  actionPhase = phase
+// Map zoom, shared by the header buttons and the wheel: scales about the given page point (default the map centre).
+export function zoomMap(factor, clientX, clientY) {
+  const view = useModelStore().viewSettings.mapView
+  const rect = document.getElementById('mapArea').getBoundingClientRect()
+  const mx = clientX === undefined ? rect.width / 2 : clientX - rect.left
+  const my = clientY === undefined ? rect.height / 2 : clientY - rect.top
+  const scale = Math.max(0.5, Math.min(8, view.scale * factor))
+  view.x = mx - (mx - view.x) * (scale / view.scale)
+  view.y = my - (my - view.y) * (scale / view.scale)
+  view.scale = scale
 }
 
-export function canMoveUnit(unit, targetLocaleId) {
+export function fitMap() {
+  useModelStore().viewSettings.mapView = { x: 0, y: 0, scale: 1 }
+}
+
+// The position changed: whatever was being chosen no longer applies.
+function dropChoices() {
   const store = useModelStore()
-  if (!store.myMove) return { valid: false, reason: 'Not your turn' }
+  store.selection = emptySelection()
+  store.draft = {}
+}
 
-  const currentLocale = unit.locale
-  const adjacent = store.board.approaches.some(a =>
-    (a.from === currentLocale && a.to === targetLocaleId) ||
-    (a.to === currentLocale && a.from === targetLocaleId)
-  )
+const where = (position) => (position ? `${position.locale}/${position.approach ?? ''}` : 'off')
 
-  if (!adjacent) return { valid: false, reason: 'Target not adjacent' }
+// The units that march with a commander: those standing with it, but never the fixed battery.
+function corpsUnitIds(state, commanderId) {
+  const commander = state.commanders.find((candidate) => candidate.id === commanderId)
+  return state.units.filter((unit) => unit.commanderId === commanderId && !unit.fixed && where(unit.position) === where(commander.position)).map((unit) => unit.id)
+}
 
-  // Check approach capacity
-  const approach = store.board.approaches.find(a =>
-    (a.from === currentLocale && a.to === targetLocaleId) ||
-    (a.to === currentLocale && a.from === targetLocaleId)
-  )
+const ATTACK_PICK_STATES = [MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying]
 
-  if (approach) {
-    const unitsOnApproach = store.board.units.filter(u =>
-      (u.locale === currentLocale || u.locale === targetLocaleId) &&
-      u.side === unit.side
-    ).length
-
-    const capacity = approach.type === rf.APPROACH_WIDE ? rf.WIDE_APPROACH_CAPACITY : rf.NARROW_APPROACH_CAPACITY
-    if (unitsOnApproach >= capacity) {
-      return { valid: false, reason: 'Approach at capacity' }
+/** A piece was clicked on the map or in the panel: pick it to attack with, or select it to command. */
+export function clickPiece(id, kind) {
+  const store = useModelStore()
+  const state = store.engineState
+  if (!store.myMove) return
+  const piece = kind === 'commander' ? state.commanders.find((candidate) => candidate.id === id) : state.units.find((candidate) => candidate.id === id)
+  if (!piece || piece.playerId !== store.viewerId) return
+  if (ATTACK_PICK_STATES.includes(state.machineState)) {
+    if (kind === 'unit' && attackerGroups(state, true).some((group) => group.unitIds.includes(id))) {
+      const picked = store.draft.attackers ?? []
+      store.draft = { ...store.draft, attackers: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
     }
+    return
   }
-
-  return { valid: true }
+  if (state.machineState !== MachineState.Commanding) return
+  const sel = store.selection
+  const commanderId = kind === 'commander' ? id : piece.commanderId
+  if (kind === 'unit' && sel.kind !== CommandKind.Unit && commanderId && commanderId === sel.commanderId) {
+    if (piece.fixed) return
+    store.selection = { ...sel, units: sel.units.includes(id) ? sel.units.filter((other) => other !== id) : [...sel.units, id] }
+  } else if (kind === 'unit' && (sel.kind === CommandKind.Unit || !commanderId)) {
+    store.selection = { ...emptySelection(), kind: CommandKind.Unit, commanderId: commanderId ?? null, units: [id] }
+  } else if (commanderId) {
+    store.selection = { ...emptySelection(), commanderId, units: corpsUnitIds(state, commanderId) }
+  }
 }
 
-export function canAttack(targetLocaleId) {
+/** Corps / Detach / Unit Move: the same pieces, commanded another way. */
+export function setCommandKind(kind) {
   const store = useModelStore()
-  if (!store.myMove) return { valid: false, reason: 'Not your turn' }
-  if (store.selection.units.length === 0) return { valid: false, reason: 'No units selected' }
-  if (!targetLocaleId) return { valid: false, reason: 'No target locale' }
-
-  // Check if enemy units present
-  const isAlliedTurn = store.phase === rf.PHASE_ALLIED_TURN
-  const enemySide = isAlliedTurn ? rf.SIDE_FRENCH : rf.SIDE_ALLIED
-  const enemyUnits = model.getUnitsAtLocale(targetLocaleId, enemySide)
-
-  if (enemyUnits.length === 0) return { valid: false, reason: 'No enemy units at target' }
-
-  // Check if adjacent
-  const currentLocale = store.selection.units[0].locale
-  const adjacent = store.board.approaches.some(a =>
-    (a.from === currentLocale && a.to === targetLocaleId) ||
-    (a.to === currentLocale && a.from === targetLocaleId)
-  )
-
-  if (!adjacent) return { valid: false, reason: 'Target not adjacent' }
-
-  return { valid: true }
+  const sel = store.selection
+  const units = kind === CommandKind.Unit ? sel.units.slice(0, 1) : kind === CommandKind.Corps && sel.commanderId ? corpsUnitIds(store.engineState, sel.commanderId) : sel.units
+  store.selection = { ...sel, kind, units, threat: null }
 }
 
-export function executeMove(units, targetLocaleId) {
-  const results = []
-
-  for (const unit of units) {
-    const check = canMoveUnit(unit, targetLocaleId)
-    if (!check.valid) {
-      results.push({ unit: unit.id, success: false, reason: check.reason })
-      continue
-    }
-
-    model.moveUnit(unit.id, targetLocaleId)
-    results.push({ unit: unit.id, success: true })
-  }
-
-  clearSelection()
-  afterAction()
-  return results
-}
-
-export function executeAttack(units, targetLocaleId) {
+export function chooseThreat(approachId) {
   const store = useModelStore()
-  if (!canAttack(targetLocaleId).valid) return { success: false, reason: 'Invalid attack' }
-
-  const isAlliedTurn = store.phase === rf.PHASE_ALLIED_TURN
-  const enemySide = isAlliedTurn ? rf.SIDE_FRENCH : rf.SIDE_ALLIED
-  const enemyUnits = model.getUnitsAtLocale(targetLocaleId, enemySide)
-
-  // Simple combat: each attacking unit rolls dice vs each defending unit
-  const results = []
-  let attackerLosses = 0
-  let defenderLosses = 0
-
-  for (const attacker of units) {
-    for (const defender of enemyUnits) {
-      // Combat resolution (simplified)
-      const atkRoll = Math.floor(Math.random() * rf.COMBAT_DICE_SIDES) + 1
-      const defRoll = Math.floor(Math.random() * rf.COMBAT_DICE_SIDES) + 1
-
-      // Attacker strength modifies roll
-      const atkTotal = atkRoll + attacker.strength
-      const defTotal = defRoll + defender.strength
-
-      if (atkTotal > defTotal) {
-        // Defender takes hit
-        model.applyCombatLoss(defender.id, 1)
-        defenderLosses++
-        results.push({ attacker: attacker.id, defender: defender.id, result: 'hit' })
-      } else {
-        // Attacker takes hit
-        model.applyCombatLoss(attacker.id, 1)
-        attackerLosses++
-        results.push({ attacker: attacker.id, defender: defender.id, result: 'miss' })
-      }
-    }
-  }
-
-  store.addHistoryEntry({
-    turn: store.turn,
-    phase: store.phase,
-    player: isAlliedTurn ? 'Allied' : 'French',
-    action: `Attack on ${targetLocaleId}: ${attackerLosses} attacker losses, ${defenderLosses} defender losses`,
-    side: isAlliedTurn ? rf.SIDE_ALLIED : rf.SIDE_FRENCH,
-  })
-
-  clearSelection()
-  afterAction()
-
-  return { success: true, attackerLosses, defenderLosses, results }
+  store.selection = { ...store.selection, threat: store.selection.threat === approachId ? null : approachId }
 }
 
-export function executeReveal(units) {
-  const store = useModelStore()
-  if (!store.myMove) return { success: false, reason: 'Not your turn' }
-  if (units.length === 0) return { success: false, reason: 'No units selected' }
-
-  for (const unit of units) {
-    unit.revealed = true
-    // Also reveal in hidden data
-    const key = `${unit.locale}_${unit.id}`
-    store.hiddenData[key] = { ...unit, revealed: true }
-  }
-
-  store.addHistoryEntry({
-    turn: store.turn,
-    phase: store.phase,
-    player: store.phase === rf.PHASE_ALLIED_TURN ? 'Allied' : 'French',
-    action: `Revealed ${units.length} unit(s)`,
-    side: store.phase === rf.PHASE_ALLIED_TURN ? rf.SIDE_ALLIED : rf.SIDE_FRENCH,
-  })
-
-  clearSelection()
-  afterAction()
-
-  return { success: true }
+export function moveTo(target) {
+  return act({ type: ActionType.Move, order: target.order, to: target.to })
 }
 
-export function passTurn() {
+const sideName = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
+
+/**
+ * Play {type, ...payload} as the seat that is acting (the viewer; in a practice game whichever seat is up).
+ * Saves when the acting player changes or the game ends; otherwise the move stays local and can be undone.
+ */
+export function act(payload) {
   const store = useModelStore()
-  if (!store.myMove) return false
-
-  const nextPhase = store.phase === rf.PHASE_ALLIED_TURN ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
-  const nextTurn = nextPhase === rf.PHASE_ALLIED_TURN ? store.turn + 1 : store.turn
-
-  // Check for game end
-  if (nextTurn > rf.MAX_ROUNDS) {
-    store.phase = rf.PHASE_GAME_OVER
-  } else {
-    store.turn = nextTurn
-    store.phase = nextPhase
+  if (!store.myMove || store.viewSettings.showLoader) return false
+  const action = { ...payload, playerId: store.viewerId }
+  const before = store.engineState
+  let result
+  try {
+    result = applyActionDetailed(before, action)
+  } catch (error) {
+    store.gameMessages.errorText = errorText(error.message, t)
+    return false
   }
-
-  clearSelection()
-  afterAction()
+  store.gameMessages.errorText = ''
+  // A move that shows its player an enemy block cannot be taken back, nor anything before it.
+  store.undoStack = result.revealsInfo ? [] : [...store.undoStack, { state: before, length: store.actions.length }]
+  store.engineState = result.state
+  store.actions = [...store.actions, action]
+  dropChoices()
+  if (isSavePoint(before, result.state)) save()
   return true
 }
 
-export function reorganize() {
-  // Reorganize units within locale (consolidate steps)
+export function undo() {
   const store = useModelStore()
-  if (!store.myMove) return
-
-  // Group units by locale and type, merge same types
-  const groups = {}
-  for (const unit of store.board.units) {
-    const key = `${unit.locale}_${unit.type}_${unit.side}`
-    if (!groups[key]) groups[key] = []
-    groups[key].push(unit)
-  }
-
-  for (const key of Object.keys(groups)) {
-    const units = groups[key]
-    if (units.length > 1) {
-      // Keep strongest, absorb others
-      units.sort((a, b) => b.strength - a.strength)
-      const main = units[0]
-      for (let i = 1; i < units.length; i++) {
-        main.strength = Math.min(main.strength + units[i].strength, 4) // Max strength 4
-        store.board.units = store.board.units.filter(u => u.id !== units[i].id)
-      }
-    }
-  }
-
-  afterAction()
+  const last = store.undoStack[store.undoStack.length - 1]
+  if (!last || store.viewSettings.showLoader) return
+  store.engineState = last.state
+  store.actions = store.actions.slice(0, last.length)
+  store.undoStack = store.undoStack.slice(0, -1)
+  dropChoices()
 }
 
-export function forcedMarch() {
-  // Allow extra movement at cost of morale
+// Back to the last saved position or barrier
+export function reset() {
   const store = useModelStore()
-  if (!store.myMove) return
+  const first = store.undoStack[0]
+  if (!first || store.viewSettings.showLoader) return
+  store.engineState = first.state
+  store.actions = store.actions.slice(0, first.length)
+  store.undoStack = []
+  dropChoices()
+}
 
-  const sideKey = store.phase === rf.PHASE_ALLIED_TURN ? 'allied' : 'french'
-  if (store.board.morale[sideKey] <= 1) return // Can't forced march if morale too low
-
-  store.board.morale[sideKey] -= 1
-  store.addHistoryEntry({
-    turn: store.turn,
-    phase: store.phase,
-    player: store.phase === rf.PHASE_ALLIED_TURN ? 'Allied' : 'French',
-    action: 'Forced march (morale -1)',
-    side: store.phase === rf.PHASE_ALLIED_TURN ? rf.SIDE_ALLIED : rf.SIDE_FRENCH,
+// The server's current players are whoever the engine says must act next
+function save() {
+  const store = useModelStore()
+  const state = store.engineState
+  const gameData = exportSave(state, store.actions)
+  const usernames = store.players.map((player) => player.username)
+  const payload = { gameData, turn: store.turn, phase: store.phase }
+  if (state.victory) {
+    store.finishedGame = true
+    store.victory = { winner: sideName(winnerSeatsOf(state)[0]) }
+    Object.assign(payload, { status: 'FINISHED' }, finishPayload(winnerSeatsOf(state), usernames))
+  } else {
+    const seats = handoffSeats(state)
+    Object.assign(payload, { nextPlayer: seats.map((seat) => usernames[seat]), nextPlayerSeats: seats })
+    store.currentPlayers = payload.nextPlayer // the banner names who acts next without waiting for a poll
+  }
+  const length = store.actions.length
+  IO.saveGame(payload).then((saved) => {
+    if (!saved) return
+    store.gameData = gameData
+    store.savedActions = length
+    store.undoStack = []
   })
-
-  afterAction()
 }
 
-export function artilleryBombard() {
-  // Artillery can attack from 2 locales away; range-2 pathfinding is not
-  // implemented, so this spends nothing and sends nothing.
+// Resign / kickout: the server names a missing seat "NtrBot"; the remaining player's client records the win.
+export function resolveMissingSeats() {
   const store = useModelStore()
-  if (!store.myMove) return
-}
-
-// Every action ends here: persist the position, then decide whether the game is over.
-function afterAction() {
-  const store = useModelStore()
-  model.saveGameState()
-
-  const victory = model.checkVictory()
-  if (!victory) {
-    IO.saveGame()
-    return
-  }
-
-  store.phase = rf.PHASE_GAME_OVER
+  if (store.isGameOver || store.legacySave || store.practice || store.pov < 0) return
+  const seatsLeft = store.players.map((_, seat) => seat).filter((seat) => !store.players[seat].username.startsWith('NtrBot'))
+  if (seatsLeft.length === store.players.length || !seatsLeft.includes(store.pov)) return
   store.finishedGame = true
-  store.victory = victory
-  const finish = buildFinishPayload(victory)
-  IO.saveGame({ status: 'FINISHED', winner: finish.winner, winnerSeats: finish.winnerSeats, finalPositions: finish.finalPositions })
-}
-
-// The server marks winners by username and orders the result by seat index.
-function buildFinishPayload(victory) {
-  const store = useModelStore()
-  const seats = store.players.map((player, seat) => ({ player, seat }))
-
-  if (victory.winner === 'draw') {
-    // Nobody is marked as a winner; every seat shares the result.
-    return { winner: [], winnerSeats: [], finalPositions: seats.map(({ seat }) => seat) }
-  }
-
-  const winners = seats.filter(({ player }) => player.side === victory.winner)
-  const losers = seats.filter(({ player }) => player.side !== victory.winner)
-  return {
-    winner: winners.map(({ player }) => player.username),
-    winnerSeats: winners.map(({ seat }) => seat),
-    finalPositions: [...winners, ...losers].map(({ seat }) => seat),
-  }
+  store.victory = { winner: sideName(seatsLeft[0]) }
+  IO.saveGame({
+    gameData: exportSave(store.engineState, store.actions),
+    turn: store.turn,
+    phase: rf.PHASE_GAME_OVER,
+    status: 'FINISHED',
+    ...finishPayload(seatsLeft, store.players.map((player) => player.username)),
+  })
 }

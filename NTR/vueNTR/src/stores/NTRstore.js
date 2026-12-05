@@ -1,40 +1,56 @@
 import { defineStore } from 'pinia'
-import { reactive, ref, computed } from 'vue'
+import { reactive, ref, shallowRef, computed } from 'vue'
+import { MachineState, visibleFace } from '../js/engine/index.js'
+import { handoffSeats, playerIdOfSeat } from '../js/NTRsave'
+import * as rf from '../js/NTRreference'
+import { emptySelection } from '../js/NTRui'
+
+const sideOfSeat = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
 
 export const useModelStore = defineStore('model', () => {
   // Game metadata
   const gameID = ref(0)
   const gameName = ref('')
   const gameData = ref('')
-  const turn = ref(1)
-  const phase = ref(0) // 0=Allied, 1=French, 2=GameOver
-  const maxPlayers = ref(2)
   const finishedGame = ref(false)
   const latestUpdate = ref(0)
-  const myZoomLevel = ref(16)
   const pov = ref(-99) // -99=observer, -9=authenticated non-player, -1=admin, 0-7=player seat
 
   // Player data
   const players = ref([])
   const playerNames = ref([])
   const currentPlayers = ref([])
-  const scenario = ref(0)
-  const teamPlay = ref(false)
+  const scenario = ref('dec_01')
+  const practice = ref(false) // one user plays both seats
+  const legacySave = ref(false) // a v1 placeholder save: cannot be continued
+
+  // Engine position (plain JSON) and the actions applied from the opening state.
+  // savedActions = how many of them the server already has; undoStack = states before each local action since the last barrier.
+  const engineState = shallowRef(null)
+  const actions = shallowRef([])
+  const savedActions = ref(0)
+  const undoStack = shallowRef([])
+  // A position being reviewed in the replay; null while playing live
+  const replayState = shallowRef(null)
 
   // View settings
   const viewSettings = ref({
     showChat: false,
+    showBug: false,
+    showNotes: false,
+    showHistory: false,
+    showRewindPanel: false,
+    showResignPanel: false,
     showReplay: false,
-    replayAtBottom: true,
+    isSendingChat: false,
+    isSavingNotes: false,
+    mapView: { x: 0, y: 0, scale: 1 },
     generatingReplay: false,
     performingRewind: false,
     showLoader: false,
   })
 
   // Kickout data
-  const kickoutFlexiData = ref([])
-  const kickoutVotesData = ref({})
-  const kickoutVoteThreshold = ref(0)
   const secondsToNextKickout = ref(0)
   const kickoutRequired = ref(0)
 
@@ -42,138 +58,86 @@ export const useModelStore = defineStore('model', () => {
   const deleteVotesData = ref({})
   const statsExcludeVotesData = ref({})
 
-  // Chat
-  const chatData = ref('')
-
-  // Notes
+  const chatData = ref([]) // [name, ms, text], newest first
+  const connected = ref(true) // the last poll reached the server
   const notes = ref('')
 
-  // Fog of War / Hidden Info
-  const hiddenData = ref({}) // Server-authoritative hidden unit data
-  const playerHiddenData = ref({}) // Player's view of hidden data
-
-  // Corps assignments (for team play)
-  const corpsAssignments = ref({}) // seat_order -> corps_id
-
-  // Game board state (populated from gameData)
-  const board = ref({
-    locales: [],
-    approaches: [],
-    units: [], // All units on the board
-    morale: { allied: 12, french: 12 },
-    objectives: [], // Starred objective locales
-    round: 1,
-  })
-
-  // Move history
-  const history = ref([])
   const replayIndex = ref(-1)
 
-  // Shared selection, driven by the map and shown in the action panel
-  const selection = ref({ units: [], locale: null })
-  // Set when checkVictory() decides the game is over
+  // Shared by the map and the panel: the pieces picked to move (kind Corps/Detach/Unit) and the approach to threaten.
+  const selection = ref(emptySelection())
+  // Ids of the group of pieces last clicked on the map, listed by the inspector (any side)
+  const inspected = ref([])
+  // Choices being made in the panel (deployment, attack declaration, retreat...), dropped whenever the position changes.
+  const draft = ref({})
+  // Set when a game ends: {winner: 'ALLIED'|'FRENCH'}
   const victory = ref(null)
   // Save/sync feedback shown to the player
-  const gameMessages = reactive({ errorText: '', successText: '' })
+  const gameMessages = reactive({ errorText: '', successText: '', chatErrorText: '', notesErrorText: '' })
 
-  // Computed
-  const isAlliedTurn = computed(() => phase.value === 0)
-  const isFrenchTurn = computed(() => phase.value === 1)
-  const isGameOver = computed(() => phase.value === 2 || finishedGame.value)
-  const currentTurnString = computed(() => {
-    if (isGameOver.value) return 'Game Over'
-    return `Round ${turn.value} - ${isAlliedTurn.value ? 'Allied' : 'French'} Turn`
-  })
+  // The live position or the one being replayed
+  const viewState = computed(() => replayState.value ?? engineState.value)
+  const activeSeats = computed(() => (engineState.value ? handoffSeats(engineState.value) : []))
+  const turn = computed(() => Math.max(1, engineState.value?.rounds.count ?? 1))
+  const isGameOver = computed(() => finishedGame.value || engineState.value?.machineState === MachineState.EndOfGame)
+  // The server's phase column: the side that acts now
+  const phase = computed(() => (isGameOver.value ? rf.PHASE_GAME_OVER : activeSeats.value[0] === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN))
+  const isAlliedTurn = computed(() => phase.value === rf.PHASE_ALLIED_TURN)
+  const canResign = computed(() => pov.value >= 0 && !isGameOver.value && !practice.value && !legacySave.value)
   const myMove = computed(() => {
-    if (isGameOver.value) return false
-    if (pov.value < 0) return false
-    // Check if current player's seat matches the active side
-    const player = players.value[pov.value]
-    if (!player) return false
-    const isAllied = player.side === 'ALLIED'
-    return (isAllied && isAlliedTurn.value) || (!isAllied && isFrenchTurn.value)
+    if (isGameOver.value || legacySave.value || viewSettings.value.showReplay || pov.value < 0 || !players.value[pov.value]) return false
+    return practice.value || activeSeats.value.includes(pov.value)
+  })
+  // The seat "you" are: the acting seat in a practice game, else your own (negative for a spectator)
+  const viewerSeat = computed(() => (practice.value && pov.value >= 0 ? (activeSeats.value[0] ?? 0) : pov.value))
+  // Whose blocks the browser may show: the acting seat in a practice game, the viewer's own seat, nobody's for a spectator.
+  const viewerId = computed(() => {
+    return viewerSeat.value >= 0 ? playerIdOfSeat(viewerSeat.value) : undefined
   })
 
-  // Actions
-  function setGameData(data) {
-    gameData.value = data
-    parseGameData(data)
-  }
-
-  function parseGameData(data) {
-    if (!data) return
-    try {
-      const parsed = typeof data === 'string' ? JSON.parse(data) : data
-      if (parsed.board) {
-        board.value = { ...board.value, ...parsed.board }
+  // Units and commanders on the map as the viewer sees them; a face the viewer may not know is shown as unknown.
+  const board = computed(() => {
+    const state = viewState.value
+    if (!state) return { units: [], morale: { allied: 0, french: 0 } }
+    const sideOf = (playerId) => sideOfSeat(Number(playerId))
+    const units = state.units.filter((unit) => unit.position).map((unit) => {
+      const face = visibleFace(state, unit, viewerId.value)
+      return {
+        id: unit.id, kind: 'unit', side: sideOf(unit.playerId), locale: String(unit.position.locale), approach: unit.position.approach,
+        commanderId: unit.commanderId, type: face?.type ?? '?', strength: face?.strength ?? 0, guard: face?.guard === true,
+        fixed: unit.fixed === true, moved: (unit.movesThisTurn ?? 0) > 0, seen: unit.shown !== undefined, mine: unit.playerId === viewerId.value,
       }
-      if (parsed.turn !== undefined) turn.value = parsed.turn
-      if (parsed.phase !== undefined) phase.value = parsed.phase
-      if (parsed.morale) board.value.morale = parsed.morale
-    } catch (e) {
-      console.error('Failed to parse game data:', e)
-    }
-  }
+    })
+    const commanders = state.commanders.filter((commander) => commander.position && !commander.eliminated).map((commander) => ({
+      id: commander.id, kind: 'commander', side: sideOf(commander.playerId), locale: String(commander.position.locale), approach: commander.position.approach,
+      commanderId: commander.id, type: 'Commander', strength: 0, mine: commander.playerId === viewerId.value,
+    }))
+    return { units: [...units, ...commanders], morale: { allied: state.players[0].morale, french: state.players[1].morale } }
+  })
+
+  // One row per action applied, oldest first
+  const history = computed(() => actions.value.map((action) => ({
+    player: players.value[Number(action.playerId)]?.name ?? '',
+    action: action.type,
+    side: sideOfSeat(Number(action.playerId)),
+  })))
 
   function setPlayers(playerList) {
     players.value = playerList
     playerNames.value = playerList.map(p => p.name || p.username)
   }
 
-  function setCurrentPlayers(playerList) {
-    currentPlayers.value = playerList
-  }
-
-  function updateTurn(newTurn, newPhase) {
-    turn.value = newTurn
-    phase.value = newPhase
-  }
-
-  function addHistoryEntry(entry) {
-    history.value.unshift({ ...entry, timestamp: Date.now() })
-    if (history.value.length > 100) history.value.pop()
-  }
-
-  function setReplayIndex(idx) {
-    replayIndex.value = idx
-  }
-
-  function resetGame() {
-    gameID.value = 0
-    gameName.value = ''
-    gameData.value = ''
-    turn.value = 1
-    phase.value = 0
-    finishedGame.value = false
-    board.value = {
-      locales: [],
-      approaches: [],
-      units: [],
-      morale: { allied: 12, french: 12 },
-      objectives: [],
-      round: 1,
-    }
-    history.value = []
-    replayIndex.value = -1
-    selection.value = { units: [], locale: null }
-    victory.value = null
-    gameMessages.errorText = ''
-    gameMessages.successText = ''
-  }
-
   return {
     // State
-    gameID, gameName, gameData, turn, phase, maxPlayers, finishedGame,
-    latestUpdate, myZoomLevel, pov, players, playerNames, currentPlayers,
-    scenario, teamPlay, viewSettings, kickoutFlexiData, kickoutVotesData,
-    kickoutVoteThreshold, secondsToNextKickout, kickoutRequired,
-    deleteVotesData, statsExcludeVotesData, chatData, notes,
-    hiddenData, playerHiddenData, corpsAssignments, board, history, replayIndex,
-    selection, victory, gameMessages,
+    gameID, gameName, gameData, finishedGame,
+    latestUpdate, pov, players, playerNames, currentPlayers,
+    scenario, practice, legacySave, engineState, actions, savedActions, undoStack, replayState,
+    viewSettings, secondsToNextKickout, kickoutRequired,
+    deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
+    selection, inspected, draft, victory, gameMessages,
     // Computed
-    isAlliedTurn, isFrenchTurn, isGameOver, currentTurnString, myMove,
+    viewState, activeSeats, turn, phase, isAlliedTurn, isGameOver, canResign, myMove, viewerSeat, viewerId, board, history,
     // Actions
-    setGameData, parseGameData, setPlayers, setCurrentPlayers,
-    updateTurn, addHistoryEntry, setReplayIndex, resetGame,
+    setPlayers,
   }
 })

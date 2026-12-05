@@ -1,84 +1,46 @@
-// NTRreplay.js - Replay functionality
+// NTRreplay.js - Replay: positions are rebuilt in memory from the opening state and the saved actions, never stored.
 
+import { watch } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
+import { t } from '../i18n'
+import { openingState, rebuildPositions } from './NTRsave'
 
-let replayMode = false
-let replayIndex = -1
-let replayHistory = []
+let positions = [] // positions[i] is the position after the first i actions; positions[0] is the opening one
 
-export function startReplay() {
+// The menu and the replay panel only flip showReplay; build or drop the positions when it changes.
+export function initReplay() {
   const store = useModelStore()
-  if (store.history.length === 0) return false
-
-  replayMode = true
-  replayHistory = [...store.history].reverse() // Chronological order
-  replayIndex = 0
-  store.viewSettings.showReplay = true
-  store.viewSettings.generatingReplay = true
-
-  applyReplayStep(0)
-  store.viewSettings.generatingReplay = false
-  return true
+  watch(() => store.viewSettings.showReplay, (on) => (on ? startReplay() : exitReplay()))
 }
 
-export function exitReplay() {
+function startReplay() {
   const store = useModelStore()
-  replayMode = false
-  replayIndex = -1
-  store.viewSettings.showReplay = false
-  // Restore current game state
-  applyReplayStep(replayHistory.length - 1)
+  try {
+    positions = rebuildPositions(openingState(store.scenario, store.gameID), store.actions)
+  } catch {
+    // A record that does not replay from its opening position: stay on the live game.
+    store.gameMessages.errorText = t('replay.failed')
+    store.viewSettings.showReplay = false
+    return
+  }
+  jumpTo(positions.length - 1)
+}
+
+function exitReplay() {
+  const store = useModelStore()
+  positions = []
+  store.replayState = null
+  store.replayIndex = -1
 }
 
 export function performStep(direction) {
   const store = useModelStore()
-  if (!replayMode || replayHistory.length === 0) return
-
-  const newIndex = replayIndex + direction
-  if (newIndex < 0 || newIndex >= replayHistory.length) return
-
-  replayIndex = newIndex
-  applyReplayStep(replayIndex)
-  store.replayIndex = replayIndex
+  if (store.replayState) jumpTo(store.replayIndex + direction)
 }
 
 export function jumpTo(index) {
-  if (index < 0 || index >= replayHistory.length) return
-  replayIndex = index
-  applyReplayStep(replayIndex)
-}
-
-function applyReplayStep(index) {
   const store = useModelStore()
-  const entry = replayHistory[index]
-
-  if (!entry) return
-
-  // Restore game state to this point in history
-  // This would need full state snapshots in history entries
-  // For now, just update the display
-  store.turn = entry.turn
-  store.phase = entry.phase
-
-  // If we have board state in entry, restore it
-  if (entry.board) {
-    store.board = { ...store.board, ...entry.board }
-  }
-}
-
-export function recordHistoryEntry(entry) {
-  const store = useModelStore()
-  store.addHistoryEntry(entry)
-}
-
-export function getReplayInfo() {
-  return {
-    mode: replayMode,
-    index: replayIndex,
-    total: replayHistory.length,
-  }
-}
-
-export function isReplayMode() {
-  return replayMode
+  if (index < 0 || index >= positions.length) return
+  store.replayIndex = index
+  store.replayState = positions[index]
 }
