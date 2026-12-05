@@ -1,119 +1,35 @@
 <script setup>
+import { computed } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
 import * as replay from '../js/NTRreplay'
 
 const store = useModelStore()
+const last = computed(() => store.actions.length)
+// replayIndex counts the actions applied: 0 is the opening position, `last` the live one.
+const shown = computed(() => (store.replayState ? store.replayIndex : last.value))
+const action = computed(() => (shown.value > 0 ? t('history.actions.' + store.history[shown.value - 1]?.action) : ''))
 
-function stepBack() {
-  replay.performStep(-1)
-}
-
-function stepForward() {
-  replay.performStep(1)
-}
-
-function jumpToStart() {
-  replay.jumpTo(0)
-}
-
-function jumpToEnd() {
-  replay.jumpTo(store.history.length - 1)
-}
-
-function exitReplay() {
-  store.viewSettings.showReplay = false
-  store.replayIndex = -1
-}
 </script>
 
 <template>
-  <div id="replayArea" class="replayPanel" v-if="store.viewSettings.showReplay">
-    <div class="replayHeader">
-      <span>{{ t('replay.title') }}</span>
-      <button class="exitBtn" @click="exitReplay">✕</button>
-    </div>
-    <div class="replayControls">
-      <button @click="jumpToStart" :disabled="store.replayIndex <= 0" title="{{ t('replay.first') }}">⏮</button>
-      <button @click="stepBack" :disabled="store.replayIndex <= 0" title="{{ t('replay.prev') }}">◀</button>
-      <span class="replayPosition">{{ store.replayIndex + 1 }} / {{ store.history.length }}</span>
-      <button @click="stepForward" :disabled="store.replayIndex >= store.history.length - 1" title="{{ t('replay.next') }}">▶</button>
-      <button @click="jumpToEnd" :disabled="store.replayIndex >= store.history.length - 1" title="{{ t('replay.last') }}">⏭</button>
-    </div>
-    <div class="replayInfo">
-      <div v-if="store.replayIndex >= 0 && store.history[store.replayIndex]">
-        <strong>{{ t('replay.showing') }}</strong>
-        {{ store.history[store.replayIndex].action }}
-      </div>
-    </div>
-  </div>
+	<div id="replayArea" :aria-label="t('replay.title')" v-if="store.viewSettings.showReplay">
+		<b>{{ t("replay.title") }}</b>
+		<button class="actionsLineButton" :disabled="shown <= 0" :aria-label="t('replay.first')" @click="replay.jumpTo(0)">|&lt;</button>
+		<button class="actionsLineButton" :disabled="shown <= 0" @click="replay.performStep(-1)">&lt; {{ t("replay.prev") }}</button>
+		<input :aria-label="t('replay.title')" type="range" min="0" :max="last" :value="shown" @input="replay.jumpTo(Number($event.target.value))" />
+		<span>{{ shown }} / {{ last }}</span>
+		<button class="actionsLineButton" :disabled="shown >= last" @click="replay.performStep(1)">{{ t("replay.next") }} &gt;</button>
+		<button class="actionsLineButton" :disabled="shown >= last" :aria-label="t('replay.last')" @click="replay.jumpTo(last)">&gt;|</button>
+		<button class="actionsLineButton" @click="store.viewSettings.showHistory = !store.viewSettings.showHistory">{{ t("topMenu.history") }}</button>
+		<span class="replayStep">{{ shown === 0 ? t('replay.opening') : action }}</span>
+	</div>
 </template>
 
 <style scoped>
-.replayPanel {
-  background: white;
-  border: 1px solid #d0d8e0;
-  border-radius: 4px;
-  margin: 8px;
-  padding: 10px;
-  font-size: 0.85rem;
-}
-
-.replayHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  font-weight: bold;
-  color: #2c3e50;
-}
-
-.exitBtn {
-  background: none;
-  border: none;
-  font-size: 1.2rem;
-  cursor: pointer;
-  color: #95a5a6;
-}
-
-.exitBtn:hover { color: #e74c3c; }
-
-.replayControls {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.replayControls button {
-  padding: 6px 12px;
-  border: 1px solid #bdc3c7;
-  border-radius: 4px;
-  background: white;
-  cursor: pointer;
-  font-size: 1rem;
-  min-width: 40px;
-}
-
-.replayControls button:hover:not(:disabled) { background: #f0f4f8; }
-.replayControls button:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.replayPosition {
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  font-family: monospace;
-  font-weight: bold;
-  color: #2c3e50;
-  min-width: 80px;
-  text-align: center;
-}
-
-.replayInfo {
-  padding: 8px;
-  background: #f0f4f8;
-  border-radius: 4px;
-  text-align: center;
-  color: #34495e;
-}
+#replayArea { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; }
+#replayArea input { width: min(300px, 35vw); }
+.actionsLineButton { margin: 0; }
+.replayStep { flex-basis: 100%; }
+@media (max-width: 1050px) { .actionsLineButton, #replayArea input { min-height: 44px; box-sizing: border-box; } }
 </style>

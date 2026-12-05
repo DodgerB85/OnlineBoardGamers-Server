@@ -42,10 +42,10 @@ class NTRCreationTests(TestCase):
         User.objects.create_user(username="SHADOW", password="pw")
         self.client.force_login(self.creator)
 
-    def test_invited_game_waits_with_scenario_and_options(self):
+    def test_invited_game_waits_with_scenario(self):
         response = self.client.post(
             reverse("NTR:createNTRgame"),
-            base_post(player2="invited", scenario=str(rfNTR.SO_SCENARIO_DEC_02), frenchReinforcements="1"),
+            base_post(player2="invited", scenario=str(rfNTR.SO_SCENARIO_DEC_02)),
         )
 
         self.assertEqual(response.status_code, 302)
@@ -61,12 +61,9 @@ class NTRCreationTests(TestCase):
 
         starting_options = json.loads(created.startingOptions)
         self.assertIn(rfNTR.SO_SCENARIO_DEC_02, starting_options)
-        self.assertIn(rfNTR.SO_FRENCH_REINFORCEMENTS, starting_options)
 
         starting_map = json.loads(created.startingMap)
         self.assertEqual(starting_map["scenario"], "dec_02")
-        self.assertTrue(starting_map["options"]["french_reinforcements"])
-        self.assertFalse(starting_map["options"]["team_play"])
 
     def test_default_scenario_is_the_first_december(self):
         self.client.post(reverse("NTR:createNTRgame"), base_post())
@@ -75,30 +72,10 @@ class NTRCreationTests(TestCase):
         self.assertEqual(json.loads(created.startingMap)["scenario"], "dec_01")
         self.assertEqual(json.loads(created.startingOptions), [rfNTR.DEFAULT_SCENARIO])
 
-    def test_team_play_uses_four_or_eight_players(self):
-        # Team play is 4 or 8 seats; a posted 2 is corrected, and the player count
-        # decides the seat openings rather than a hardcoded 8.
-        cases = [("4", ["invited", "extra", "extra2"]), ("2", ["invited", "extra"])]
-        for player_number, invited in cases:
-            with self.subTest(playerNumber=player_number):
-                Game.objects.filter(gameCode="NTR").delete()
-                post = base_post(playerNumber=player_number, teamPlay="1")
-                for seat, username in enumerate(invited, start=2):
-                    post[f"player{seat}"] = username
-
-                self.client.post(reverse("NTR:createNTRgame"), post)
-
-                created = Game.objects.get(gameCode="NTR")
-                self.assertEqual(created.maxPlayers, 4)
-                self.assertEqual(created.invitedPlayers.count(), len(invited))
-                self.assertEqual(len(json.loads(created.zoomLevels)), 4)
-                self.assertIn(rfNTR.SO_TEAM_PLAY, json.loads(created.startingOptions))
-                self.assertTrue(json.loads(created.startingMap)["options"]["team_play"])
-
-    def test_practice_game_is_two_seats_and_cannot_be_team_play(self):
+    def test_practice_game_is_two_seats(self):
         response = self.client.post(
             reverse("NTR:createNTRgame"),
-            base_post(playerNumber="8", trainingGame="1", teamPlay="1"),
+            base_post(trainingGame="1"),
         )
 
         self.assertEqual(response.status_code, 302)
@@ -112,7 +89,6 @@ class NTRCreationTests(TestCase):
 
         starting_options = json.loads(created.startingOptions)
         self.assertIn(rf.SO_TRAINING_GAME, starting_options)
-        self.assertNotIn(rfNTR.SO_TEAM_PLAY, starting_options)
 
     def test_too_many_invites_rejected(self):
         response = self.client.post(reverse("NTR:createNTRgame"), base_post(player2="invited", player3="extra"))
@@ -128,28 +104,27 @@ class NTRMiniTournamentCreationTests(TestCase):
         self.creator = User.objects.create_user(username="creator", password="pw")
         self.client.force_login(self.creator)
 
-    def test_mini_tournament_stores_scenario_and_team_play(self):
+    def test_mini_tournament_stores_scenario(self):
         response = self.client.post(
             reverse("createNTRminiTournament"),
             {
                 "tournamentName": "Test Cup",
                 "tournamentDescription": "",
                 "tournamentFormat": "RR",
-                "playersPerGameMT": "4",
+                "playersPerGameMT": "2",
                 "totalPlayersMT": "8",
                 "invtedPlayersListMT": "[]",
                 "scenario": str(rfNTR.SO_SCENARIO_DEC_02),
-                "frenchReinforcements": "1",
             },
         )
 
         self.assertEqual(response.status_code, 302)
         tournament = Tournament.objects.get(gameCode="NTR")
         self.assertEqual(tournament.tournamentCategory, "Mini")
-        self.assertEqual(tournament.maxGamePlayers, 4)
+        self.assertEqual(tournament.maxGamePlayers, 2)
         self.assertEqual(
             json.loads(tournament.startingOptions),
-            [rfNTR.SO_SCENARIO_DEC_02, rfNTR.SO_TEAM_PLAY, rfNTR.SO_FRENCH_REINFORCEMENTS],
+            [rfNTR.SO_SCENARIO_DEC_02],
         )
 
 
@@ -166,9 +141,9 @@ class NTRTournamentCreationTests(TestCase):
             tournamentDescription="",
             tournamentStatus="OP",
             tournamentType="RR",
-            startingOptions=json.dumps([rfNTR.SO_SCENARIO_DEC_02, rfNTR.SO_TEAM_PLAY]),
-            maxTournamentPlayers=4,
-            maxGamePlayers=4,
+            startingOptions=json.dumps([rfNTR.SO_SCENARIO_DEC_02]),
+            maxTournamentPlayers=2,
+            maxGamePlayers=2,
             roundsBeforeKnockout=4,
             creator=self.creator,
         )
@@ -176,7 +151,7 @@ class NTRTournamentCreationTests(TestCase):
     def test_starting_the_mini_tournament_creates_ntr_games(self):
         from Lobby.sharedFunctions.sharedFunctions import SF_startAnyTournament
 
-        players = [User.objects.create_user(username=f"p{i}", password="pw") for i in range(4)]
+        players = [User.objects.create_user(username=f"p{i}", password="pw") for i in range(2)]
         self.tournament.startingPlayers.add(*players)
 
         request = self.factory.get("/")
@@ -186,11 +161,10 @@ class NTRTournamentCreationTests(TestCase):
 
         created = Game.objects.get(relatedMiniTournament=self.tournament)
         self.assertEqual(created.gameStatus, "ACTIVE")
-        self.assertEqual(created.maxPlayers, 4)
-        self.assertEqual(created.players.count(), 4)
+        self.assertEqual(created.maxPlayers, 2)
+        self.assertEqual(created.players.count(), 2)
         self.assertEqual(created.creator, self.admin)
         self.assertEqual(json.loads(created.startingMap)["scenario"], "dec_02")
-        self.assertTrue(json.loads(created.startingMap)["options"]["team_play"])
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -308,6 +282,19 @@ class NTRTurnTests(TestCase):
         self.assertEqual(self.game.gameData, "")
         self.assertEqual(str(self.game.latestUpdate), str(stale_latest_update + 1))
 
+    def test_spectator_save_and_resign_are_rejected_without_changing_the_game(self):
+        User.objects.create_user(username="spectator", password="pw")
+        self.client.login(username="spectator", password="pw")
+        for payload in (
+            self.save_payload(self.game.latestUpdate, "forged"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate},
+        ):
+            response = self.client.post(reverse("NTR:processNTRturn"), payload, content_type="application/json")
+            self.assertEqual(response.status_code, 403)
+        updated = Game.objects.get(id=self.game.id)
+        self.assertEqual(updated.gameData, "")
+        self.assertEqual(updated.latestUpdate, self.game.latestUpdate)
+
     def test_finishing_the_game_marks_the_winning_seat(self):
         winner_username = self.seat_usernames()[0]
 
@@ -336,28 +323,15 @@ class NTRTurnTests(TestCase):
         self.assertEqual(self.game.gameStatus, "FINISHED")
         self.assertEqual(self.game.players.filter(winner=True).count(), 0)
 
-    def test_team_play_marks_every_winner(self):
-        game = Game.objects.create(
-            gameCode="NTR",
-            creator=self.creator,
-            host=self.creator,
-            gameStatus="ACTIVE",
-            maxPlayers=4,
-            startingOptions=json.dumps([rfNTR.SO_TEAM_PLAY]),
+    def test_stale_resign_is_rejected(self):
+        response = self.client.post(
+            reverse("NTR:processNTRturn"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": "stale"},
+            content_type="application/json",
         )
-        team_users = [User.objects.create_user(username=f"team{i}", password="pw") for i in range(2)]
-        for seat, user in enumerate([self.creator, self.invited, *team_users]):
-            GamePlayer.objects.create(game=game, player=user, seat_order=seat)
 
-        request = RequestFactory().get("/")
-        request.user = self.creator
-        with patch("django_q.tasks.async_task"):
-            game.presenter().endGame(request, ["stale-a", "stale-b"], [2, 3, 0, 1], game.id, winnerSeats=[2, 3])
-
-        game.refresh_from_db()
-        self.assertEqual(game.gameStatus, "FINISHED")
-        winners = set(game.players.filter(winner=True).values_list("player__username", flat=True))
-        self.assertEqual(winners, {"team0", "team1"})
+        self.assertTrue(response.json()["syncError"])
+        self.assertEqual(Game.objects.get(id=self.game.id).latestUpdate, self.game.latestUpdate)
 
     def test_poll_reports_a_finished_game(self):
         old_latest_update = self.game.latestUpdate
@@ -376,6 +350,24 @@ class NTRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
+
+    def test_poll_names_a_resigned_seat_for_the_client_to_forfeit(self):
+        old_latest_update = self.game.latestUpdate
+        self.client.post(
+            reverse("NTR:processNTRturn"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": old_latest_update},
+            content_type="application/json",
+        )
+
+        response = self.client.post(
+            reverse("NTR:NTRdata", kwargs={"dataType": 3}),
+            {"gameID": self.game.id, "latestUpdate": old_latest_update},
+            content_type="application/json",
+        )
+
+        names = response.json()["playerNames"]
+        self.assertEqual(names.count("NtrBot"), 1)
+        self.assertIn("invited", names)
 
 
 class NTRJoinTests(TestCase):

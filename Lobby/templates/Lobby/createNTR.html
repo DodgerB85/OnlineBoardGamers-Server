@@ -58,8 +58,6 @@
                         <label class="form-label" for="playersPerGameMT">{% translate "Players Per Game" %}</label>
                         <select name="playersPerGameMT" id="playersPerGameMT" onchange="mtPlayersPerGameChanged()">
                             <option value=2 selected="selected">2</option>
-                            <option value=4>4 (Team Play)</option>
-                            <option value=8>8 (Team Play)</option>
                         </select>
                         <div class="form-help">{% translate "Games will use this player count unless there are not enough players to fill the last game" %}</div>
                     </div>
@@ -100,15 +98,13 @@
                         <span class="paceHelpIcon" role="button" tabindex="0" aria-expanded="false">?<span class="paceTooltip"><b>Live</b> &mdash; Play in one continuous session. Kickout options: 5, 10, or 20 minutes. No Flex-Time.<br><b>Fast</b> &mdash; Several moves per day in total. Kickout options: 12 hours or 1 day. For 12h+ kickouts, each player has one 24-hour Flex-Time bank for the whole game.<br><b>Standard</b> &mdash; About 1&ndash;2 moves per day in total (not per player). Kickout options: 1, 2, 3, or 5 days. Each player has one 24-hour Flex-Time bank for the whole game.<br><b>Slow</b> &mdash; At least one move per day in total (not per player). Kickout options: 1, 2, 3, or 5 days. Each player has one 24-hour Flex-Time bank for the whole game.<br><b>Casual</b> &mdash; No fixed schedule. Kickout options: 1, 2, 3, or 5 days. Each player has one 24-hour Flex-Time bank for the whole game.</span></span>
                         <div class="form-help" style="padding-left:0">{% translate 'Alters kickout options. All games update "live"' %}</div>
                         <div class="form-help" style="padding-left:0">{% translate "Setting speed to \"live\" or \"fast\" will stop \"your turn\" emails being sent if the last move was less than 30 minutes ago" %}</div>
-                        <div id="blitzWarningSpan" style="display:none;margin:4px 0 8px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--color-warn-bg);color:var(--color-warn);font-size:13px;font-weight:600;flex-basis:100%">{% translate "Careful, Live gives each player 5 minutes per move, not per game. With team play (8 players) each round can take longer, and a full game has up to 10 rounds." %}</div>
+                        <div id="blitzWarningSpan" style="display:none;margin:4px 0 8px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--color-warn-bg);color:var(--color-warn);font-size:13px;font-weight:600;flex-basis:100%">{% translate "Careful, Live gives each player 5 minutes per move, not per game." %}</div>
 
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="playerNumber">{% translate "Number of players" %}</label>
-                        <select name="playerNumber" id="playerNumber" onchange="playerNumberChanged();">
+                        <select name="playerNumber" id="playerNumber">
                             <option value="2" selected="selected">2</option>
-                            <option value="4">4 (Team Play)</option>
-                            <option value="8">8 (Team Play)</option>
                         </select>
                     </div>
                     <div class="form-row">
@@ -208,29 +204,6 @@
                     </div>
                     <div class="form-help">{% translate "The opening position for the first French and Allied turns" %}</div>
                 </div>
-
-                <div class="form-row">
-                    <label class="check-label">
-                        <input type="checkbox" class="myCheckbox" id="frenchReinforcements" name="frenchReinforcements" value="1">
-                        <div><div>{% translate "French Reinforcements" %}</div><div class="opt-help">{% translate "French must capture 3 objective locales instead of defending. Changes victory condition to aggressive." %}</div></div>
-                    </label>
-                </div>
-
-                <div class="form-row">
-                    <label class="check-label">
-                        <input type="checkbox" class="myCheckbox" id="santonFort" name="santonFort" value="1">
-                        <div><div>{% translate "Santon Fort" %}</div><div class="opt-help">{% translate "Adds defensive bonuses to Santon hill locale. Applies combat bonuses and path-blocking for Allied forces." %}</div></div>
-                    </label>
-                </div>
-
-                {% if not MT_Creation %}
-                <div class="form-row">
-                    <label class="check-label">
-                        <input type="checkbox" class="myCheckbox" id="teamPlay" name="teamPlay" value="12" onchange="validateOptions(this.id)">
-                        <div><div>{% translate "Team Play" %}</div><div class="opt-help">{% translate "Up to 8 players (4 per side). Each player commands specific Corps. Requires 4 or 8 players." %}</div></div>
-                    </label>
-                </div>
-                {% endif %}
 
             </div>
 

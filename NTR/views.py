@@ -139,9 +139,21 @@ def _processNTRturn(request):
         return performSaveGame(request, currentGame, jsonData, presenter)
 
     elif jsonData["action"] == "resign":
+        db_latest_update = currentGame.latestUpdate
+        latest_update = jsonData.get("latestUpdate", 0)
+        if str(latest_update) != str(db_latest_update):
+            message = (
+                f"SYNC ERROR IN: NTR resign - gameID: {currentGame.id} - User: {request.user.username} - JSON_LU: {latest_update} "
+                f"- DB_LU: {db_latest_update}"
+            )
+            SN_sendAdminErrorMessage(message)
+            return JsonResponse({"syncError": True}, safe=False)
+
         _missingPlayer = User.objects.get(username=request.user.username)
         presenter.addMissingPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
+        newVer = (int(db_latest_update) % 1000) + 1
+        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
         return JsonResponse({"latestUpdate": currentGame.latestUpdate}, safe=False)
 
@@ -327,6 +339,7 @@ def NTRdata(request, dataType=1):
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "finishedGame": currentGame.gameStatus == "FINISHED",
             "latestUpdate": currentGame.latestUpdate,
+            "playerNames": presenter.getAllPlayersOrderedySeatInArray(False, False),
         }
         return JsonResponse(returnData)
 
@@ -347,6 +360,7 @@ def NTRdata(request, dataType=1):
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "latestUpdate": currentGame.latestUpdate,
                 "finishedGame": currentGame.gameStatus == "FINISHED",
+                "playerNames": presenter.getAllPlayersOrderedySeatInArray(False, False),
             }
         )
 
