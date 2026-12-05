@@ -6,6 +6,7 @@ config==0.5.1
 Django==6.0.10
 django-user-visit==2.3
 gunicorn==27.0.1
+whitenoise==6.12.0
 idna==3.20
 mysqlclient==2.3.2
 python-decouple==3.8
