@@ -6,12 +6,14 @@ from django.test import TestCase
 
 import FCM.FCMconstants as rfFCM
 import RNB.RNBconstants as rfRNB
+import ROW.ROWconstants as rfROW
 from Lobby.sharedFunctions.sharedRefs import (
     SR_gamePaceString,
     SR_getFCMstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getROWstartingOptionsHTML,
     SR_getTimeNow,
     SR_getTournamentTypeDisplay,
     SR_getTournamentWinnerHTML,
@@ -111,6 +113,23 @@ class TestSRgetKFWstartingOptionsHTML(TestCase):
         result = SR_getKFWstartingOptionsHTML([3])
         self.assertIn("so_farmers.svg", result)
         self.assertIn("Use Farmers Expansion", result)
+
+
+class TestSRgetROWstartingOptionsHTML(TestCase):
+    def test_empty_options_return_empty_html(self):
+        self.assertEqual(SR_getROWstartingOptionsHTML([]), "")
+
+    def test_promo_options_render_icons(self):
+        options = [
+            (rfROW.SO_STATION_MASTER_PROMOS, "so_stationMasterPromos.svg", "Station master promos"),
+            (rfROW.SO_BUILDING_11, "so_building11.svg", "Building 11"),
+            (rfROW.SO_BUILDING_13, "so_building13.svg", "Building 13"),
+        ]
+        for option, filename, title in options:
+            with self.subTest(option=option):
+                result = SR_getROWstartingOptionsHTML([option])
+                self.assertIn(filename, result)
+                self.assertIn(title, result)
 
 
 class TestSRgetTournamentTypeDisplay(TestCase):
