@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackDecisions.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { DecisionKind } from './attackTypes.js'
 import { concludeAttack, concludeCombat, living, lose } from './attackResolution.js'
 import { currentAttack, defensePosition, isNamedDefender } from './attackState.js'

@@ -1,9 +1,8 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attack.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Only the enums and the order shapes the movement code needs. The attack chain adds its own data under state.attack.
 // MoveOrder: {kind, commanderId?, unitIds, road?: locale[], entryId?, continues?}
 // RoadMarch (state.roadMarch): {kind, commanderId?, unitIds, start?, startRoads?, entryId?, path, stopped?}
 // RevealedRide (state.revealedRide): {unitIds}
-// ThreatOrder, AttackPlan, DefensePlan, Attack (state.attack) and the decisions are documented in the tabletop source.
+// ThreatOrder, AttackPlan, DefensePlan and Attack (state.attack) are documented in README.md.
 
 export const CommandKind = { Corps: 'Corps', Detach: 'Detach', Unit: 'Unit' }
 

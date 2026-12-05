@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/components/battleMap.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Spec shapes (see austerlitz.js, which builds one from NTRboard.json):
 //   locales: [{id, capacity, name?, hill?, stars?, setup?}]
 //   borders: [{a, b, wide?, impassable?, aSymbols?, bSymbols?}]  symbols: I C A infantry/cavalry/artillery penalty, O obstructed

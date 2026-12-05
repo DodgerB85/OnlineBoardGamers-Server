@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/setup.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Deployment: {corps: [{commanderId, unitIds, approach?, offMap?}], detachments: [{unitId, position}], fixedBattery?: {unitId, approach?}}
 import { SANTON_LOCALE } from './austerlitz.js'
 import { MAX_CORPS_UNITS, Side, UnitType, commanderDefinition, commandersOf } from './pieces.js'

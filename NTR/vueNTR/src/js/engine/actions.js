@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/actions.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // PlaceBid, PassBid and ChooseSide are not ported.
 export const ActionType = {
   DeployArmy: 'DeployArmy',

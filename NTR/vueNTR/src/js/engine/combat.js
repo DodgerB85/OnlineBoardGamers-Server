@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/combat.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { Side, UnitType } from './pieces.js'
 import { ResultTermKind } from './attackTypes.js'
 

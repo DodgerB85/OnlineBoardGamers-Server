@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/turns.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { Side, sameFace } from './pieces.js'
 import { isLastRound } from './timeTrack.js'
 import { emptyTurnLimits } from './gameState.js'

@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/testing/battles.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Not ported: replayInPlayersView (it needs the server's visibility projection).
 import { AUSTERLITZ } from './austerlitz.js'
 import { Side } from './pieces.js'

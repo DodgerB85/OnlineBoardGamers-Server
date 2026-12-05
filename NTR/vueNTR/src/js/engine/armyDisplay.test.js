@@ -1,6 +1,5 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/armyDisplay.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// Skipped: 'fills in the display for a game begun before it was recorded' (the shim for tabletop saves is not ported).
-// 'shows both players the display' reads a viewFor() copy instead of tabletop's server projection.
+// Skipped: 'fills in the display for a game begun before it was recorded' (the shim for old saves is not ported).
+// 'shows both players the display' reads a viewFor() copy instead of a server-side projection.
 import { describe, expect, it } from 'vitest'
 import { STARTING_ARMIES, Side } from './pieces.js'
 import { TestGame, arrangeBattlefield, guard, infantry } from './harness.js'

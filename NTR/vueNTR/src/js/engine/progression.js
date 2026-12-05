@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/progression.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { Side } from './pieces.js'
 import { ROUNDS, isLastRound, roundDefinition, roundLabel } from './timeTrack.js'
 

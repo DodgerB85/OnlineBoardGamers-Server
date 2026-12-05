@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackOrders.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { UnitType } from './pieces.js'
 import { CommandKind } from './attackTypes.js'
 import { allCavalry, corpsHaltAlong, roadOrigin, traceRoadMove } from './movement.js'

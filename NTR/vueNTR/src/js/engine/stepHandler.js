@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/stateHandlers/stepStateHandler.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Split from stateHandlers.js so that attack.js can use it without an import cycle.
 import { MachineState } from './states.js'
 import { attackStep } from './attackState.js'

@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackDeclaration.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { SANTON_LOCALE } from './austerlitz.js'
 import { artilleryMayFire, resolveAttackOrders } from './attackOrders.js'
 import { closeApproach, concludeAttack, counterAttackCandidates, queueAdvance, resolveCombat } from './attackResolution.js'

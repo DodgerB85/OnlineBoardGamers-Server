@@ -24,7 +24,7 @@ export const zhHans = {
   rewind: { intro: '任何玩家都可以随时回退游戏。', courtesy: '请保持礼貌，仅在绝对必要时回退——请发送聊天消息通知其他玩家。', misuse: '滥用此功能将导致回退需要所有玩家同意。', rewind: '回退', previousTurn: '回退到上一个保存的回合', statsIntro: '如果所有玩家同意，本局可以从统计中排除（不计入胜负）', votesPlayers: '票数：{votes} - 玩家：{players}', voteExclude: '投票将本局排除出统计', deleteIntro: '如果所有玩家同意，本局将被删除', voteDelete: '投票删除本局' },
   resign: { title: '认输', question: '确定要认输吗？认输会破坏剩余玩家的游戏平衡。', carryOn: '如果可能的话，请继续游戏。', aim: '即使你认为无法获胜，你仍然可以争取更好的最终排名。', resignGame: '退出本局游戏', confirm: '确认认输', keepPlaying: '继续游戏', sync: '对局在此期间已变化；请刷新后重试。' },
   historyTab: { aria: '游戏历史', oldestFirst: '最早在前', newestFirst: '最新在前' },
-  footer: { credit: '《拿破仑的胜利》是 Bowen Simmons 设计的方块战棋游戏，出版商：', engine: '规则引擎与棋盘数据移植自 justinkwaugh/tabletop（MIT 许可，© 2025 Justin Waugh）。', implementation: 'Online Board Gamers 实现，作者 Mihai & DodgerB。已获授权。', icons: '菜单图标来自' },
+  footer: { credit: '《拿破仑的胜利》是 Bowen Simmons 设计的方块战棋游戏，出版商：', implementation: 'Online Board Gamers 实现，作者 Mihai & DodgerB。已获授权。', icons: '菜单图标来自' },
   io: { chatError: '发送聊天消息时出错', notesError: '保存笔记时出错', notesWebmaster: '抱歉，出现问题。请直接发邮件给网站管理员', bugSubmitted: '你的错误报告已提交', voteError: '投票时出错；请联系管理员' },
   app: { loading: '加载中…' },
   inspector: { title: '此处单位', empty: '点击地图上的一组单位以查看详情。', revealed: '已翻开', hidden: '隐藏（敌方）', marks: '色条上的标记', detached: '分遣单位', short: '分遣' },

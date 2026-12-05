@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/combat.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { describe, expect, it } from 'vitest'
 import { UnitType } from './pieces.js'
 import { ResultTermKind } from './attackTypes.js'

@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/visibility.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Hiding is browser-side: viewFor(state, viewerPlayerId) is the projection (no viewerPlayerId is a spectator).
 // Not ported: 'hides the deployment action from the other player' (server action projection).
 import { describe, expect, it } from 'vitest'

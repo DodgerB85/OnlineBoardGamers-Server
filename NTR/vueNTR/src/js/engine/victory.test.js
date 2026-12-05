@@ -1,5 +1,4 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/victory.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// validateGameResult of @tabletop/common is replaced by checking result and winningPlayerIds; the player's view is viewFor().
+// A game result is checked through result and winningPlayerIds; the player's view is viewFor().
 import { describe, expect, it } from 'vitest'
 import { assertExists } from './legality.js'
 import { AUSTERLITZ } from './austerlitz.js'

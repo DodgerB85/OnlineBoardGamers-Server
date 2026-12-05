@@ -5,7 +5,6 @@
 				{{ $t("footer.credit") }}
 				Simmons Games.
 			</p>
-			<p>{{ $t("footer.engine") }}</p>
 			<p>
 				{{ $t("footer.implementation") }}
 				<br />

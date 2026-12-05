@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/movement.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { LOCAL_ROAD_REACH, MAIN_ROAD_REACH } from './battleMap.js'
 import { FRENCH_REINFORCEMENT_MORALE, Side, UnitType } from './pieces.js'
 import { CommandKind } from './attackTypes.js'

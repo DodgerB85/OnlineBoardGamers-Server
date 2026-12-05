@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/pieces.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Units and commanders are plain objects in state. Unit: {id, playerId, face, shown?, commanderId?, position?, fixed?, movesThisTurn?,
 // enteredThisTurn?, enteredReserveThisTurn?, marchedReserves?, arrivedByRoad?: {locale, roads}, defendedApproach?, retreatedAfterCombat?}.
 // Commander: {id, playerId, position?, eliminated?, commandsThisTurn?, enteredThisTurn?, defendedApproach?}.

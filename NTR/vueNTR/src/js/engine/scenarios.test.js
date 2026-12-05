@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph-ui/scripts/build-scenarios.mjs @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Each position is built through the engine, as the script does, and compared with scenarios.golden.json: the key fields
 // (machine state, round, units, commanders, limits, morale, artillery fire, action types) of the UI repo's generated src/scenarios/*.json.
 // The script writes 14 positions, not 11. The golden holds sides, not player ids (the UI's p0/p1 are the Allies and French here too).

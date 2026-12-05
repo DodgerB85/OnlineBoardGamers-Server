@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/actions/undoBarrier.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Not ported: the two morale auction cases. Added: isUndoBarrier() agrees with the flag on the processed actions and changes nothing.
 import { describe, expect, it } from 'vitest'
 import { Side } from './pieces.js'

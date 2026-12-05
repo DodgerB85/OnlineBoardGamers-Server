@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/testing/harness.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Test harness. BattleGame (src/testing/battles.ts) is in battles.js.
 import { AUSTERLITZ } from './austerlitz.js'
 import { Side, UnitType, opposingSide } from './pieces.js'

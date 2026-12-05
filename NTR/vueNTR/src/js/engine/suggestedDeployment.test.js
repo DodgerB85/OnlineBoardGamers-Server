@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/testing/suggestedDeployment.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Skipped: the Santon cases (the optional rule is not ported); only the 2 December and 1 December deals without it run.
 import { describe, expect, it } from 'vitest'
 import { Side } from './pieces.js'

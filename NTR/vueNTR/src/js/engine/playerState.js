@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/playerState.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // A player is {playerId, side, morale, moraleLost, corpsCommandsUsed, independentCommandsUsed, heavyCavalryCommitted, guardCommitted,
 // guardAttackForfeited, armyDisplay, artilleryFire}. moraleLost counts points lost so far, for the night recovery (rule 14);
 // armyDisplay is the army's units face-up on its display (rule 6, step 5), public to both players;

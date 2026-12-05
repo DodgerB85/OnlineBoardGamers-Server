@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/determinism.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Not ported: 'either player Allies depending on the seed' and 'either player opens the morale auction' (seats fix the sides).
 import { describe, expect, it } from 'vitest'
 import { STARTING_ARMIES, Side, UnitType } from './pieces.js'

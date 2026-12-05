@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/victory.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { Star } from './battleMap.js'
 import { Side, UnitType } from './pieces.js'
 import { assert } from './legality.js'

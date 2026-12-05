@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attach.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { MAX_CORPS_UNITS } from './pieces.js'
 import { endRoadMarch } from './movement.js'
 import { commanderCanCommand } from './orders.js'

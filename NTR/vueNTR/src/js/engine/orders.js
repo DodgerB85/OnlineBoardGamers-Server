@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/orders.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { ALLIED_CORPS_COMMAND_LIMIT, INDEPENDENT_COMMANDS, Side, commanderDefinition } from './pieces.js'
 import { frenchArrivalRound } from './timeTrack.js'
 import { CommandKind } from './attackTypes.js'

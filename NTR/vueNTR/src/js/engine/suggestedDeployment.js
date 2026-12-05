@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/testing/suggestedDeployment.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // The Santon branches are not ported (the optional rule is out), so the French fixed battery always blocks an approach.
 import { ALLIED_ADVANCE_GUARD_CORPS, setupLocaleOf } from './setup.js'
 import { MAX_CORPS_UNITS, Side, UnitType, commanderDefinition, commandersOf } from './pieces.js'

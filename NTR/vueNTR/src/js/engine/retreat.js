@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/retreat.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { unitsAbreast } from './battleMap.js'
 import { UnitType } from './pieces.js'
 import { currentAttack, attackLocale, defenseLocale } from './attackState.js'

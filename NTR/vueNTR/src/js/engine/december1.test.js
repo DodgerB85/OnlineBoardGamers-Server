@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/december1.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { describe, expect, it } from 'vitest'
 import { assertExists } from './legality.js'
 import { AUSTERLITZ } from './austerlitz.js'

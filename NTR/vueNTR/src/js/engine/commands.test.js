@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/commands.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Not ported: 'the morale auction' and 'the first player choosing the army' (sides are fixed by seat).
 import { describe, expect, it } from 'vitest'
 import { Side, STARTING_MORALE } from './pieces.js'

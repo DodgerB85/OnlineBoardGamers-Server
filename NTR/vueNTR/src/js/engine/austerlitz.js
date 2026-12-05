@@ -1,7 +1,5 @@
-// Adapted from justinkwaugh/tabletop games/napoleons-triumph/src/components/austerlitz.ts and austerlitzData.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// Locales, capacities, stars, set-up commanders, widths, impassable borders and penalties come from NTRboard.json
-// (imported from their austerlitzData by NTR/tools/import_tabletop.py); border order, road groups, entries, hills
-// and names, which NTRboard.json does not carry, come from austerlitzExtra.json.
+// Locales, capacities, stars, set-up commanders, widths, impassable borders and penalties come from NTRboard.json;
+// border order, road groups, entries, hills and names, which NTRboard.json does not carry, come from austerlitzExtra.json.
 import board from '../NTRboard.json'
 import extra from './austerlitzExtra.json'
 import { BattleMap, Star } from './battleMap.js'

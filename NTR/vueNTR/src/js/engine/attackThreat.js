@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackThreat.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { assertExists, distinct, isLegal, legal } from './legality.js'
 import { isGuard } from './pieces.js'
 import { DefenseAwaits } from './attackTypes.js'

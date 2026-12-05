@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/wideAttack.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { describe, expect, it } from 'vitest'
 import { Side } from './pieces.js'
 import { ActionType } from './actions.js'

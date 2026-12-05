@@ -1,5 +1,4 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/initializer.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// Replaces @tabletop/common's state machine: one pure function per entry point, no mutation of the state passed in.
+// One pure function per entry point, no mutation of the state passed in.
 // state is plain JSON (see gameState.js); an action is {type, playerId, ...payload} (see README.md).
 import { performers } from './performers.js'
 import { Scenario } from './timeTrack.js'

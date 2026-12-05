@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackResolution.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { UnitType, sameFace } from './pieces.js'
 import { DecisionKind } from './attackTypes.js'
 import { attackLocale, currentAttack, defenseLocale } from './attackState.js'

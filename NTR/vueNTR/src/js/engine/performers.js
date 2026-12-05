@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/actions/{deployArmy,move,attach,endTurn,stayInReserve,acknowledgeReveal}.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // A performer is (game, action) => metadata | undefined. It validates, then mutates the Game (a private copy of the state).
 // Throw (legal(...)) to refuse; applyAction then returns nothing and the caller's state is untouched.
 import { ActionType } from './actions.js'

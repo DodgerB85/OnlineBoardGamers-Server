@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/components/timeTrack.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 export const Scenario = { December2: 'December2', December1: 'December1' }
 
 function dayRounds(day) {

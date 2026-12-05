@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/components/timeTrack.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { describe, expect, it } from 'vitest'
 import { ROUNDS, Scenario, hourLabel, roundLabel } from './timeTrack.js'
 

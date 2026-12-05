@@ -1,5 +1,4 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/legality.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// assert and assertExists replace the ones of @tabletop/common.
+// assert and assertExists are the local guards the engine throws with.
 
 export class IllegalPlay extends Error {}
 

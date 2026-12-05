@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/stateHandlers/{stepStateHandler,commanding,endingRide,rideRevealed,setup,endOfGame}.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // A handler is {actor(game) -> playerId, actions: [{type, allowed?(game, playerId)}], enter?(game), forcedAction?(game), onAction?(game, action) -> MachineState}.
 // enter runs on every arrival (also back into the same state), before the actor is marked active.
 // forcedAction, if it returns {type, ...payload}, is applied at once as a System action by the same player's authority.

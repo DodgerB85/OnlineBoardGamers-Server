@@ -1,4 +1,4 @@
-# NTR rules engine (JS port of justinkwaugh/tabletop napoleons-triumph @97c318af, MIT: see LICENSE-tabletop)
+# NTR rules engine
 
 Plain JS, no Vue, no store. Client owns the rules; the server only stores the JSON state. Tests: `npx vitest run src/js/engine`.
 
@@ -13,7 +13,7 @@ each `{...action, source:'User'|'System', metadata?, revealsInfo}`. `currentMach
 rounds:{count, open}, units[], commanders[], frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, winningPlayerIds, rng}`.
 Faces stay in state (`unit.face`, `unit.shown` = what the enemy saw); hiding is the browser's job. `rng` is the seeded generator (rng.js).
 
-## Layout (flat, one file per tabletop file, each starts with its source path)
+## Layout (flat, one file per module)
 pieces, timeTrack, battleMap, austerlitz (builds the map from ../NTRboard.json + austerlitzExtra.json), gameState (class `Game`), units, setup,
 sides, turns, orders, movement, leaders, attach, victory, legality, playerState, armyDisplay, progression, attackTypes (enums), attackState,
 actions (ActionType), states (MachineState), performers (core actions), stepHandler (stepHandler, playMachineState), stateHandlers,
@@ -25,10 +25,10 @@ A rule function takes `state`, which is a `Game`: `new Game(plain)` deep-copies,
 `game.dehydrate()` gives plain JSON. Validate with `legal(cond, reason)` before mutating. Set `game.revealed = true` for an action that cannot be undone.
 
 ## Action format
-`{type, playerId, ...payload}` with `type` from ActionType (payloads as in tabletop src/actions/*.ts: Move `{order, to}`, DeployArmy `{deployment}`,
+`{type, playerId, ...payload}` with `type` from ActionType (Move `{order, to}`, DeployArmy `{deployment}`,
 Attach `{commanderId, unitId}`, EndTurn/AcknowledgeReveal/StayInReserve `{}`). A turn needs `state.machineState`'s handler to list the type for that player.
 
-## The attack chain (rules 11 and 12; attack.js, ported from tabletop @97c318af)
+## The attack chain (rules 11 and 12; attack.js)
 `ThreatenAttack {approach, guardUnitId?, plan?}` (only from Commanding, not at night) creates `state.attack`; from then on `state.machineState` is read from
 the attack itself (`attackStep` in attackState.js) and `activePlayers` is the one player the step waits for. `plan` (what the attacker means to attack with)
 stays in `state.attack.attackPlan` for the browser to hide from the defender. Every step is one action by its actor; a step with nothing to decide is played

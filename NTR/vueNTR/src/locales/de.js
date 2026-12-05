@@ -323,7 +323,6 @@ export const de = {
   },
   footer: {
     credit: 'Napoleon\'s Triumph ist ein Blockspiel von Bowen Simmons, veröffentlicht von',
-    engine: 'Regelwerk und Brettdaten portiert von justinkwaugh/tabletop (MIT-Lizenz, © 2025 Justin Waugh).',
     implementation: 'Online-Board-Gamers-Umsetzung von Mihai & DodgerB. Mit Genehmigung.',
     icons: 'Menüsymbole von',
   },

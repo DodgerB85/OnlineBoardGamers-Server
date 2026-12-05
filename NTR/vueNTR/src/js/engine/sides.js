@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/sides.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Sides are fixed by seat and the morale auction is not ported: players[0] commands the Allies, players[1] the French.
 import { COMMANDERS, STARTING_ARMIES, STARTING_MORALE, Side, unitId } from './pieces.js'
 import { shuffle } from './rng.js'

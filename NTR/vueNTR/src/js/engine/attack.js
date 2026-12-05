@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/{actions/{threatenAttack,declareDefense,declareFeint,pressAttack,leadDefense,declareAttack,counterAttack,assignLosses,regroup,advance,retreat,occupy,gameAction}.ts,stateHandlers/attack.ts} @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // The attack chain (rules 11 and 12). Who acts in each state is the handler's actor; see README.md.
 import { ActionType } from './actions.js'
 import { DecisionKind } from './attackTypes.js'

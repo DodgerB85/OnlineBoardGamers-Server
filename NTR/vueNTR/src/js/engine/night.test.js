@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/night.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Added (not in the original): the night turn offers no attack, by day an attack is offered.
 import { describe, expect, it } from 'vitest'
 import { AUSTERLITZ } from './austerlitz.js'

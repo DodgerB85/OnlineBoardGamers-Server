@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/setup.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { describe, expect, it } from 'vitest'
 import { MAX_CORPS_UNITS, Side, UnitType, commanderDefinition } from './pieces.js'
 import { Scenario } from './timeTrack.js'

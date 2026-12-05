@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/leaders.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // The Santon rule is not ported, so state.santon is always false and these helpers never fire; they stay because the attack code calls them.
 import { SANTON_LOCALE } from './austerlitz.js'
 import { unitsAbreast } from './battleMap.js'

@@ -323,7 +323,6 @@ export const en = {
   },
   footer: {
     credit: 'Napoleon\'s Triumph is a block wargame by Bowen Simmons, published by',
-    engine: 'Rules engine and board data ported from justinkwaugh/tabletop (MIT licence, © 2025 Justin Waugh).',
     implementation: 'Online Board Gamers implementation by Mihai & DodgerB. Permissions Provided.',
     icons: 'Menu icons from',
   },

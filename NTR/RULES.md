@@ -510,7 +510,7 @@ Refer to these images for quick visual lookup during play.
 
 ---
 
-## Implementation notes (engine from justinkwaugh/tabletop @97c318af)
+## Implementation notes
 
 Page numbers are PDF pages of NT_Annotated_Rules_v1.4. Owner decisions are marked (owner). "interpretation" = rulebook silent or ambiguous; "deviation" = rulebook says otherwise.
 

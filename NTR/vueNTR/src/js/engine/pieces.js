@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/components/pieces.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // Faces are plain {type, strength, guard?}; typebox schemas are gone.
 
 export const Side = { French: 'French', Allied: 'Allied' }

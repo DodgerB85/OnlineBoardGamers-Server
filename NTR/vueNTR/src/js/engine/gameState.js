@@ -1,8 +1,7 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/gameState.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 // The game state is plain JSON:
 //   {scenario, santon (always false), machineState, activePlayerIds, players[], turnPlayerId, rounds: {count, open}, units[], commanders[],
 //    frenchReinforcementsEntered, limits, attack?, roadMarch?, revealedRide?, victory?, result?, winningPlayerIds, rng}
-// `Game` is the Hydrated class of tabletop made plain: new Game(state) deep-copies the state, the methods read and mutate that copy,
+// `Game` is a plain wrapper: new Game(state) deep-copies the state, the methods read and mutate that copy,
 // game.dehydrate() gives plain state back. A rule function that takes `state` takes a Game.
 import { AUSTERLITZ } from './austerlitz.js'
 import {

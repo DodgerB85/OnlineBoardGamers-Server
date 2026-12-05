@@ -1,5 +1,4 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/definition/playthrough.spec.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-// The Game Progress half only: tabletop's schema check on the report is dropped, the report itself is gameProgress(state).
+// The report is gameProgress(state); the schema check on it is dropped.
 import { describe, expect, it } from 'vitest'
 import { Side } from './pieces.js'
 import { ROUNDS, Scenario } from './timeTrack.js'

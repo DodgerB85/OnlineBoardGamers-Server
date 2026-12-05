@@ -1,5 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/actions/{attackEnd,lossRecord}.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
-
 /** The public record of an attack, kept by the action that ended it: the game state no longer has the attack once it is over. */
 export function endedAttackOf(attack, state) {
   const ended = structuredClone(attack)

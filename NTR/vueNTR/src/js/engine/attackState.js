@@ -1,4 +1,3 @@
-// Ported from justinkwaugh/tabletop games/napoleons-triumph/src/model/attackState.ts @97c318af, MIT License, Copyright (c) 2025 Justin Waugh
 import { assertExists } from './legality.js'
 import { MachineState } from './states.js'
 import { DefenseAwaits } from './attackTypes.js'
