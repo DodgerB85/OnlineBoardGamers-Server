@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -19,22 +19,35 @@ const labels = computed(() => store.playerNames.map((_, seat) => model.playerNam
 
 const HIDDEN_ROWS = new Set(["refresh"]);
 
+// Old saves have no turn field. Rebuilding the positions gives the real turn
+// for every row, including turns that ended automatically after a second action.
+const replayTurns = computed(() => {
+	if (!store.game || !replay.isReplayable(store.game)) return [];
+	try {
+		return replay.replayPositions(store.game).map((point) => point.turnNumber);
+	} catch {
+		return [];
+	}
+});
+
 const rows = computed(() => {
 	if (!store.game) return [];
 	let fallbackTurn = 1;
 	const out = [];
 	for (let index = 0; index < store.game.history.length; index++) {
 		const entry = store.game.history[index];
+		const rebuilt = replayTurns.value[index];
+		const rebuiltTurn = entry.a === "refresh" ? rebuilt : replayTurns.value[index - 1] || rebuilt;
 		out.push({
 			index,
 			seat: entry.s,
 			parts: historyParts(entry, labels.value, false),
 			pos: entry.p ?? entry.keep ?? null,
 			time: entry.t,
-			turn: entry.turn ?? fallbackTurn,
+			turn: entry.turn ?? rebuiltTurn ?? fallbackTurn,
 			hidden: HIDDEN_ROWS.has(entry.a),
 		});
-		// Older saves have no turn stamp; fall back to the explicit end-turn row.
+		// Last resort for saves that cannot be replayed.
 		if (entry.a === "endTurn") fallbackTurn += 1;
 	}
 	return out.filter((row) => !row.hidden);
@@ -70,7 +83,6 @@ function seek(row) {
 }
 
 function timeLabel(t) {
-	if (t == null) return "—";
 	const base = Number(personal.gameCreationTimestamp) || Date.now();
 	return new Date(base + Number(t) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -79,12 +91,31 @@ function playerColor(seat) {
 	return SEAT_COLOURS[seat] || "#555555";
 }
 
+// Fill the viewport down to the footer, like FCM's history tab, instead of
+// shrinking to the length of the current rows.
+function fitHeight() {
+	const el = panel.value;
+	if (!el) return;
+	const top = el.getBoundingClientRect().top;
+	const footer = document.getElementById("footer");
+	const bottom = footer ? Math.min(window.innerHeight, footer.getBoundingClientRect().top) : window.innerHeight;
+	el.style.height = `${Math.max(220, bottom - top - 8)}px`;
+}
+
 function close() {
 	store.viewSettings.showHistory = false;
 	store.viewSettings.historyHover = null;
 }
 
+onMounted(() => {
+	fitHeight();
+	window.addEventListener("resize", fitHeight);
+	window.addEventListener("scroll", fitHeight, { passive: true });
+});
+
 onBeforeUnmount(() => {
+	window.removeEventListener("resize", fitHeight);
+	window.removeEventListener("scroll", fitHeight);
 	store.viewSettings.historyHover = null;
 });
 </script>
@@ -115,7 +146,7 @@ onBeforeUnmount(() => {
 					@keydown.enter.prevent="seek(row)"
 					@keydown.space.prevent="seek(row)"
 				>
-					<div class="historyTime">{{ timeLabel(row.time) }}</div>
+					<div v-if="row.time != null" class="historyTime">{{ timeLabel(row.time) }}</div>
 					<div v-if="row.seat >= 0" class="historyPlayer">
 						<span class="historySeat" :style="dynastyStyle(row.seat, 22)" aria-hidden="true"></span>
 						<span class="historyPlayerName" :style="{ backgroundColor: playerColor(row.seat) }">{{ model.playerName(row.seat) }}</span>
@@ -138,6 +169,7 @@ onBeforeUnmount(() => {
 	top: calc(var(--lbr-menu-height, 60px) + 2px);
 	width: 450px;
 	max-width: calc(100vw - 4px);
+	height: calc(100vh - var(--lbr-menu-height, 60px) - 8px);
 	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 4px);
 	box-sizing: border-box;
 	z-index: 9999;

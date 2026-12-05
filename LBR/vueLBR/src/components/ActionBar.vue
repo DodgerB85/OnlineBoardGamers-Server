@@ -186,8 +186,12 @@ function decline() {
 	flex: 0 0 auto;
 	flex-wrap: wrap;
 	gap: 12px;
-	align-items: flex-start;
-	justify-content: space-between;
+	align-items: center;
+	justify-content: center;
+	width: fit-content;
+	max-width: 100%;
+	align-self: center;
+	margin: 0 auto;
 	padding: 8px 10px;
 	background: var(--lbr-panel);
 	border: 2px solid var(--lbr-panel-edge);
@@ -227,8 +231,8 @@ function decline() {
 	flex-wrap: wrap;
 	gap: 3px;
 	align-items: center;
-	justify-content: flex-end;
-	flex: 1 1 auto;
+	justify-content: center;
+	flex: 0 1 auto;
 }
 
 .action-controls :deep(.actionsLineButton),
@@ -360,7 +364,7 @@ function decline() {
 		max-height: 45vh;
 	}
 	.action-controls {
-		justify-content: flex-start;
+		justify-content: center;
 	}
 }
 </style>
