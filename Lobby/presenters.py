@@ -183,6 +183,7 @@ class GamePresenter:
             "ROW": "Row",
             "LBR": "Lbr",
             "BOB": "Bob",
+            "NTR": "Ntr",
         }
         prefix = game_code_map.get(self.gameObj.gameCode, "")
         bot_name = f"{prefix}Bot"

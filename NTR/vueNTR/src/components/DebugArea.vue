@@ -1,15 +1,18 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
-import { usePersonalStore } from '../stores/NTRpersonal'
 import { t } from '../i18n'
 
 const store = useModelStore()
-const personal = usePersonalStore()
 
 const debugTabs = ref('state')
 const logFilter = ref('')
 const customCommand = ref('')
+
+const filteredLogs = computed(() => {
+  const f = logFilter.value.toLowerCase()
+  return f ? debugLogs.value.filter((log) => log.message.toLowerCase().includes(f) || log.type.toLowerCase().includes(f)) : debugLogs.value
+})
 
 const debugLogs = ref([
   { time: Date.now(), type: 'info', message: 'Debug panel initialized' },
@@ -23,7 +26,7 @@ function addLog(type, message) {
 function sendCustomCommand() {
   if (!customCommand.value.trim()) return
   try {
-    const cmd = JSON.parse(customCommand.value)
+    JSON.parse(customCommand.value)
     addLog('cmd', `> ${customCommand.value}`)
     // Execute custom command
     new Function(customCommand.value)()
@@ -38,10 +41,9 @@ function exportGameState() {
     gameID: store.gameID,
     turn: store.turn,
     phase: store.phase,
-    board: store.board,
     players: store.players,
-    history: store.history,
-    hiddenData: store.hiddenData,
+    engineState: store.engineState,
+    actions: store.actions,
   }
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -55,23 +57,14 @@ function exportGameState() {
 
 function forceSync() {
   addLog('info', 'Forcing sync with server...')
-  import('../backend/NTR_IO').then(({ loadGame }) => {
+  import('../backend/NTR_IO').then(({ loadGame, importServerData }) => {
     loadGame(store.gameID).then(data => {
-      store.setGameData(data.gameData)
+      importServerData(data.gameData)
       addLog('success', 'Sync complete')
     }).catch(err => {
       addLog('error', `Sync failed: ${err.message}`)
     })
   })
-}
-
-function testFogOfWar() {
-  // Toggle fog on a random locale
-  if (store.board.locales.length > 0) {
-    const locale = store.board.locales[Math.floor(Math.random() * store.board.locales.length)]
-    locale.fogged = !locale.fogged
-    addLog('info', `Toggled fog on ${locale.id}: ${locale.fogged}`)
-  }
 }
 </script>
 
@@ -96,10 +89,8 @@ function testFogOfWar() {
         turn: store.turn,
         phase: store.phase,
         scenario: store.scenario,
-        teamPlay: store.teamPlay,
         morale: store.board.morale,
         unitsCount: store.board.units.length,
-        localesCount: store.board.locales.length,
         pov: store.pov,
         myMove: store.myMove,
       }, null, 2) }}</pre>
@@ -130,30 +121,12 @@ function testFogOfWar() {
       <div class="actionGrid">
         <button @click="exportGameState">{{ t('debug.exportState') }}</button>
         <button @click="forceSync">{{ t('debug.forceSync') }}</button>
-        <button @click="testFogOfWar">{{ t('debug.toggleFog') }}</button>
         <button @click="store.viewSettings.showReplay = !store.viewSettings.showReplay">{{ t('debug.toggleReplay') }}</button>
-        <button @click="store.turn++">{{ t('debug.nextTurn') }}</button>
-        <button @click="store.phase = (store.phase + 1) % 3">{{ t('debug.nextPhase') }}</button>
-        <button @click="store.board.morale.allied = Math.max(0, store.board.morale.allied - 1)">{{ t('debug.damageAllied') }}</button>
-        <button @click="store.board.morale.french = Math.max(0, store.board.morale.french - 1)">{{ t('debug.damageFrench') }}</button>
       </div>
     </div>
   </div>
 </template>
 
-<script>
-export default {
-  computed: {
-    filteredLogs() {
-      if (!this.logFilter) return this.debugLogs
-      return this.debugLogs.filter(log =>
-        log.message.toLowerCase().includes(this.logFilter.toLowerCase()) ||
-        log.type.toLowerCase().includes(this.logFilter.toLowerCase())
-      )
-    }
-  }
-}
-</script>
 
 <style scoped>
 .debugArea {
