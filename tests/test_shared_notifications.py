@@ -3,12 +3,18 @@ import time
 from unittest.mock import patch
 
 from django.test import TestCase
+from django.utils import translation
 
+import RNB.RNBconstants as rfRNB
 from Lobby.models import Profile, User
 from Lobby.sharedFunctions.sharedNotifications import (
+    SN_localizedPositionText,
+    SN_sendFixNextTurnNotification,
     SN_sendNextTurnNotification,
+    SN_sendPendingRNBturnNotification,
     SN_sendReminderEmail,
     SN_sendReminderExpiredEmail,
+    _SN_sendStuckTransactionNotification,
     is_admin_message_noise,
     shouldSendEmail,
 )
@@ -149,7 +155,8 @@ class TestReminderContent(TestCase):
             ["reminder_player"],
             1,
             "Test Game",
-            "Build Factory",
+            1,
+            3,
             30,
             notification_kind="factory_phase",
         )
@@ -157,6 +164,105 @@ class TestReminderContent(TestCase):
         message = mock_webhooks.call_args[0][1]
         self.assertIn("Build Factory is in progress", message)
         self.assertNotIn("Your turn at OnlineBoardGamers", message)
+
+
+class TestNotificationLanguage(TestCase):
+    def setUp(self):
+        self.english = User.objects.create_user(username="english_player", email="english@example.com", password="testpass123")
+        self.chinese = User.objects.create_user(username="chinese_player", email="chinese@example.com", password="testpass123")
+        for user in (self.english, self.chinese):
+            profile = user.profile
+            profile.email_confirmed = True
+            profile.emailNotifications = json.dumps([1] * 11)
+            profile.save()
+        self.chinese.profile.profileLanguage = "zh-hans"
+        self.chinese.profile.save()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_turn_notification_uses_each_recipients_profile_language(self, mock_email):
+        # Simulate the language left behind by an earlier task in the same Q worker.
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendNextTurnNotification(
+            "RNB",
+            ["chinese_player", "english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        messages = {call.args[3]: call.args[2] for call in mock_email.call_args_list}
+        with translation.override("zh-hans"):
+            chinese_phase = translation.gettext("Movement")
+        self.assertIn(chinese_phase, messages["chinese@example.com"])
+        self.assertIn("Movement", messages["english@example.com"])
+        self.assertNotIn(chinese_phase, messages["english@example.com"])
+
+        # The notification must not leave its last recipient's language active.
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_fix_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendFixNextTurnNotification(
+            "RNB",
+            ["english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_pending_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendPendingRNBturnNotification(
+            "RNB",
+            ["english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_stuck_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        _SN_sendStuckTransactionNotification(
+            "english_player",
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    def test_end_game_position_labels_use_send_time_language(self):
+        with translation.override("zh-hans"):
+            expected_first = translation.gettext("1st") + " - " + translation.gettext("Congratulations!")
+            expected_second = translation.gettext("2nd")
+            self.assertEqual(SN_localizedPositionText("1st - Congratulations!"), expected_first)
+            self.assertEqual(SN_localizedPositionText("Runner Up"), expected_second)
 
 
 class TestAdminMessageNoise(TestCase):

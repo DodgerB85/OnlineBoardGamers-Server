@@ -28,7 +28,7 @@ import Lobby.sharedFunctions.constants as rf
 # from django.http import HttpResponseRedirect
 from Lobby.models import Game, Profile, User
 from Lobby.sharedFunctions.hotStreaks import get_turn_nudge_message
-from Lobby.sharedFunctions.sharedRefs import DISCORD, SLACK, SR_valid_webhook_url
+from Lobby.sharedFunctions.sharedRefs import DISCORD, SLACK, SR_currentTurnString, SR_valid_webhook_url
 
 # Website Bots / AI / Shadow
 USERNAMES_NOT_TO_NOTIFY = [
@@ -427,9 +427,27 @@ def shouldSendEmail(emailType, username, profile, currentGamePace):
     # Final return
     return True
 
+
+def SN_localizedPositionText(posText):
+    """Translate a final-position label in the recipient's language at send time."""
+    if posText == "1st - Congratulations!":
+        return gettext("1st") + " - " + gettext("Congratulations!")
+    if posText == "Joint 1st - Congratulations!":
+        return gettext("Joint") + " " + gettext("1st") + " - " + gettext("Congratulations!")
+    if posText == "Runner Up":
+        return gettext("2nd")
+    if posText == "Joint Runner Up":
+        return gettext("Joint") + " " + gettext("2nd")
+    if posText == "Last":
+        return gettext("Last place")
+    if posText in ("2nd", "3rd", "4th", "5th", "6th", "Draw", "Out to sea", "Trapped in a dot matrix", "Lost in Antiquity", "Lost in Antiquity (POS ERROR)"):
+        return gettext(posText)
+    return posText
+
+
 # This is async
 def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, currentGamePace, currentGameName, excludeUsername=None):
-    # originalLang = get_language()
+    originalLang = get_language()
 
     # Pre-fetch users and profiles to avoid N+1 queries
     usernames = [entry[0] for entry in finalPositions]
@@ -449,7 +467,7 @@ def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, curren
 
             activate(profile.profileLanguage)
 
-            posText = entry[1]
+            posText = SN_localizedPositionText(entry[1])
 
             gameStrings = getGameStrings(gameCode)
 
@@ -504,7 +522,7 @@ def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, curren
         #    # Reset to system default so the next user starts clean
         #    deactivate()
 
-    # activate(originalLang)
+    activate(originalLang)
 
 # This is async schedule
 def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, gameName, expected_latestUpdate, expected_turn, expected_phase, expected_players, oldLatestUpdate, notification_kind=None):
@@ -532,15 +550,15 @@ def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, game
 
         # 5. Final Notification
         if newPlayerList:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendNextTurnNotification(gameCode, newPlayerList, gameID, gameName, turn_string, current_game.gamePace, oldLatestUpdate, notification_kind)
+            SN_sendNextTurnNotification(gameCode, newPlayerList, gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace, oldLatestUpdate, notification_kind)
 
     except Exception as e:
         print(f"Error in SN_sendNextTurnNotificationWithValidation: {e}")
 
 
 # This is used by the function above to ACTUALY send the notification
-def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurnString, currentGamePace, oldLatestUpdate=0, notification_kind=None):
+def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, currentGamePace, oldLatestUpdate=0, notification_kind=None):
+    originalLang = get_language()
     # Pre-fetch users and profiles to avoid N+1 queries
     valid_players = [player for player in playerList if player not in USERNAMES_NOT_TO_NOTIFY]
     users = User.objects.filter(username__in=valid_players).select_related('profile')
@@ -554,6 +572,7 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
         try:
             profile = user.profile
             activate(profile.profileLanguage)
+            turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
             # Set up language vars
 
             gameStrings = getGameStrings(gameCode)
@@ -562,11 +581,11 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
 
             if notification_kind == "factory_phase":
                 subject = gettext("Horseless Carriage - Build Factory is in progress")
-                messageText = user.username + ": " + gettext("Build Factory is in progress at OnlineBoardGamers - Horseless Carriage\n%(gameName)s - %(currentTurnString)s\nYou can submit your factory now, even if you are not first in Engineering Order. If your factory becomes the one blocking the queue, you will be alerted when your move time starts.") % {"gameName": gameName, "currentTurnString": currentGameTurnString}
+                messageText = user.username + ": " + gettext("Build Factory is in progress at OnlineBoardGamers - Horseless Carriage\n%(gameName)s - %(currentTurnString)s\nYou can submit your factory now, even if you are not first in Engineering Order. If your factory becomes the one blocking the queue, you will be alerted when your move time starts.") % {"gameName": gameName, "currentTurnString": turn_string}
                 emailTemplate = "HLC/yourTurnEmailFactoryStart.html"
             else:
                 subject = gameStrings["yourTurnSubject"]
-                messageText = user.username + ": " + gettext("Your turn at OnlineBoardGamers") + " - " + boxName + "\n" + gameName + " - " + currentGameTurnString
+                messageText = user.username + ": " + gettext("Your turn at OnlineBoardGamers") + " - " + boxName + "\n" + gameName + " - " + turn_string
                 emailTemplate = "Lobby/gameEmails/yourTurnEmail.html"
 
             # SEND EMAIL
@@ -580,7 +599,7 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
                             "domain": "www.onlineboardgamers.com",
                             "gameID": gameID,
                             "gameName": gameName,
-                            "currentTurnString": currentGameTurnString,
+                            "currentTurnString": turn_string,
                             "boxName": boxName,
                         },
                     )
@@ -626,6 +645,8 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
         except Exception as e:
             print(f"{player} /// ended the turn. SF {gameCode} sendNextTurnNotification.  Error no profile/other error trying to email /// {player} // {e}")
 
+    activate(originalLang)
+
 # This is async schedule
 def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, gameName, expected_latestUpdate, expected_turn, expected_phase):
     try:
@@ -649,14 +670,13 @@ def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, g
 
         # 5. Final Notification
         if playerName:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendFixNextTurnNotification(gameCode, [playerName], gameID, gameName, turn_string, current_game.gamePace)
+            SN_sendFixNextTurnNotification(gameCode, [playerName], gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_sendFixNextTurnNotificationWithValidation: {e}")
 
 # Used by above function to ACTUALLY send notifiation
-def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, turn_string, gamePace):
+def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, gamePace):
     originalLang = get_language()
 
     # Pre-fetch users and profiles to avoid N+1 queries
@@ -672,6 +692,7 @@ def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, turn_
         try:
             profile = user.profile
             activate(profile.profileLanguage)
+            turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
             # Set up language vars
 
             gameStrings = getGameStrings(gameCode)
@@ -743,15 +764,15 @@ def SN_sendPendingRNBturnNotificationWithValidation(gameCode, playerList, gameID
 
         # 5. Final Notification
         if newPlayerList:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendPendingRNBturnNotification(gameCode, newPlayerList, gameID, gameName, turn_string, current_game.gamePace)
+            SN_sendPendingRNBturnNotification(gameCode, newPlayerList, gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_sendPendingRNBturnNotificationWithValidation: {e}")
 
 
 # Used by above function to ACTUALLY send notifiation
-def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, turn_string, gamePace):
+def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, gamePace):
+    originalLang = get_language()
     for player in playerList:
         if player not in USERNAMES_NOT_TO_NOTIFY:
             try:
@@ -765,6 +786,7 @@ def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, tu
             try:
                 profile = Profile.objects.get(user=user)
                 activate(profile.profileLanguage)
+                turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
                 # Set up language vars
 
                 gameStrings = getGameStrings(gameCode)
@@ -808,7 +830,7 @@ def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, tu
             except Exception as e:
                 print(f"{user.username} /// ended the turn. SF {gameCode} sendNextTurnPENDINGNotification. Error no profile/other error trying to email. Player: {player}. Error: {e}")
 
-    # activate(originalLang)
+    activate(originalLang)
 
 
 def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_username):
@@ -831,15 +853,14 @@ def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_us
         if not submitting_username or submitting_username in USERNAMES_NOT_TO_NOTIFY:
             return
 
-        turn_string = current_game.presenter().currentTurnString()
         game_name = current_game.presenter().getGameName()
-        _SN_sendStuckTransactionNotification(submitting_username, game_id, game_name, turn_string, current_game.gamePace)
+        _SN_sendStuckTransactionNotification(submitting_username, game_id, game_name, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_notifyStuckRNBTransaction: {e}")
 
 
-def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_string, game_pace):
+def _SN_sendStuckTransactionNotification(username, game_id, game_name, currentGameTurn, currentGamePhase, game_pace):
     if username in USERNAMES_NOT_TO_NOTIFY:
         return
     try:
@@ -847,9 +868,11 @@ def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_stri
     except User.DoesNotExist:
         print(f"Error: could not find user in _SN_sendStuckTransactionNotification: {username}")
         return
+    originalLang = get_language()
     try:
         profile = user.profile
         activate(profile.profileLanguage)
+        turn_string = SR_currentTurnString("RNB", currentGameTurn, currentGamePhase)
         gameStrings = getGameStrings("RNB")
         subject = gettext("Your previous move may not have saved correctly")
         urlText = gameStrings["clickHereToPlayText"]
@@ -886,6 +909,7 @@ def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_stri
             SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
     except Exception as e:
         print(f"_SN_sendStuckTransactionNotification error for {username}: {e}")
+    activate(originalLang)
 
 
 # TODO async
@@ -964,10 +988,10 @@ def SN_sendInviteNotifications(playerNames, _gameName, _maxPlayers, _gameCode):
         if not user:
             print(f"Error: could not find user object in SN_sendInviteNotifications: {player}")
             continue
+        originalLang = get_language()
         try:
             profile = user.profile
 
-            originalLang = get_language()
             activate(profile.profileLanguage)
 
             gameStrings = getGameStrings(_gameCode)
@@ -1001,10 +1025,9 @@ def SN_sendInviteNotifications(playerNames, _gameName, _maxPlayers, _gameCode):
             if profile.discord_id != "" and profile.discord_id is not None:
                 SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
-            activate(originalLang)
-
         except Exception as e:
             print(player + ": Error sending invite. Game: " + _gameName + "  Player: " + player + " " + str(e))
+        activate(originalLang)
 
 
 # This is async
@@ -1018,10 +1041,10 @@ def SN_sendMiniTournamentInvite(playerNames, _gameCode, _MTname, _MTdescription,
         except Exception as e:
             print(f"Error: could not find user object {player} in SN_sendInviteNotifications" + str(e))
             continue
+        originalLang = get_language()
         try:
             profile = Profile.objects.get(user=user)
 
-            originalLang = get_language()
             activate(profile.profileLanguage)
 
             gameStrings = getGameStrings(_gameCode)
@@ -1072,10 +1095,9 @@ def SN_sendMiniTournamentInvite(playerNames, _gameCode, _MTname, _MTdescription,
             if profile.discord_id != "" and profile.discord_id is not None:
                 SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
-            activate(originalLang)
-
         except Exception as e:
             print(player + ": Error sending Mini Tournament invite. Game: " + _gameCode + "  Player: " + player + " " + str(e))
+        activate(originalLang)
 
 
 def SN_M_T_sendTournamentWinNotification(tournamentCategory, tournamentName, _playerName, _gameCode):
@@ -1591,16 +1613,7 @@ def SN_send24HourTimedOutReminderEmail(user_obj, profile_obj, allPlayerMyMoveGam
 
 # This is not async, but is only run from a script
 def SN_sendTournamentOpen(new_tournament, gameCode):
-    tournament_type_string = "Rounds"
-    if new_tournament.tournamentType == "KO":
-        tournament_type_string = "Knockout"
-    elif new_tournament.tournamentType == "TL":
-        tournament_type_string = "Two Lives"
-    elif new_tournament.tournamentType == "PT":
-        tournament_type_string = "Points"
-    elif new_tournament.tournamentType == "RR":
-        tournament_type_string = "Rounds"
-
+    originalLang = get_language()
     allUsers = User.objects.all()
     for _count, user in enumerate(allUsers, 1):
         try:
@@ -1608,9 +1621,18 @@ def SN_sendTournamentOpen(new_tournament, gameCode):
 
             activate(profile.profileLanguage)
 
+            if new_tournament.tournamentType == "KO":
+                tournament_type_string = gettext("Knockout")
+            elif new_tournament.tournamentType == "TL":
+                tournament_type_string = gettext("Two Lives")
+            elif new_tournament.tournamentType == "PT":
+                tournament_type_string = gettext("Points")
+            else:
+                tournament_type_string = gettext("Rounds")
+
             gameStrings = getGameStrings(gameCode)
             box_name = gameStrings["boxName"]
-            urlText = "Click here to view Tournaments"
+            urlText = gettext("Click here to view Tournaments")
 
             # SEND EMAIL
             if shouldSendEmail("tournamentOpen", user.username, profile, -1):
@@ -1643,6 +1665,8 @@ def SN_sendTournamentOpen(new_tournament, gameCode):
 
         except Exception as e:
             print(f"{user.username} Error. SN_sendTournamentAnnounce. Notifying {user.username}. Error: {e}")
+
+    activate(originalLang)
 
 
 def SN_sendEmail(emailTypeFlag, subject, message, toEmail):

@@ -60,38 +60,76 @@ class StatsPageTests(TestCase):
         self.assertContains(response, "ROW/images/row_icon.svg")
 
     @override_settings(GAMES_IN_DEV={"FCM", "ROW"}, SHOW_IN_DEV_GAME_TO={"admin"})
-    def test_development_games_are_visible_only_to_listed_accounts(self):
+    def test_development_game_discovery_is_hidden_but_players_keep_their_games(self):
         admin = User.objects.create_user(username="admin")
+        outsider = User.objects.create_user(username="outsider")
         now = str(int(timezone.now().timestamp() * 1000))
-        game = Game.objects.create(
-            gameCode="ROW", gameName="ROW visibility test", creator=admin, host=admin,
+        active_game = Game.objects.create(
+            gameCode="ROW", gameName="ROW active visibility test", creator=admin, host=admin,
             gameStatus="ACTIVE", maxPlayers=2, created=now, latestUpdate=now,
         )
-        GamePlayer.objects.create(game=game, player=admin, seat_order=0, is_current=True)
-        GamePlayer.objects.create(game=game, player=self.user, seat_order=1)
+        GamePlayer.objects.create(game=active_game, player=admin, seat_order=0)
+        GamePlayer.objects.create(game=active_game, player=self.user, seat_order=1, is_current=True)
 
-        pages = [
-            (reverse("newGamesPage"), reverse("createROWpage")),
-            (reverse("newMiniTournaments"), reverse("createROWminiTournament")),
-            (reverse("index"), game.gameName),
-            (reverse("playerInfo", args=[admin.username]), 'id="playerStatsDivROW"'),
-        ]
+        waiting_game = Game.objects.create(
+            gameCode="ROW", gameName="ROW waiting visibility test", creator=admin, host=admin,
+            gameStatus="WAITING", maxPlayers=2, created=now, latestUpdate=now,
+        )
+        GamePlayer.objects.create(game=waiting_game, player=admin, seat_order=0)
+        waiting_game.invitedPlayers.add(outsider)
+
+        available_game = Game.objects.create(
+            gameCode="ROW", gameName="ROW available visibility test", creator=admin, host=admin,
+            gameStatus="AVAILABLE", maxPlayers=2, created=now, latestUpdate=now,
+        )
+        available_game.invitedPlayers.add(outsider)
+
+        # Listed account: full development surfaces.
         self.client.force_login(admin)
-        for url, marker in pages:
-            with self.subTest(url=url, username=admin.username):
-                self.assertContains(self.client.get(url), marker)
+        self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createROWpage"))
+        self.assertContains(self.client.get(reverse("newMiniTournaments")), reverse("createROWminiTournament"))
+        index = self.client.get(reverse("index"))
+        self.assertContains(index, active_game.gameName)
+        self.assertContains(index, waiting_game.gameName)
+        self.assertContains(index, available_game.gameName)
+        self.assertContains(self.client.get(reverse("playerInfo", args=[admin.username])), 'id="playerStatsDivROW"')
         response = self.client.get(reverse("stats"))
         self.assertEqual(response.context["totalGames"], 1)
-        self.assertContains(response, game.gameName)
+        self.assertContains(response, active_game.gameName)
         self.assertContains(response, 'id="winTotalsTotalDivROW"')
 
+        # Unlisted player: sees their own active game and its turn count, not open discovery.
         self.client.force_login(self.user)
-        for url, marker in pages:
-            with self.subTest(url=url, username=self.user.username):
-                self.assertNotContains(self.client.get(url), marker)
+        index = self.client.get(reverse("index"))
+        self.assertContains(index, active_game.gameName)
+        self.assertNotContains(index, waiting_game.gameName)
+        self.assertNotContains(index, available_game.gameName)
+        self.assertEqual(index.context["myMoveGames"], 1)
+        response = self.client.post(
+            "/dataCheck/",
+            data=json.dumps({"availableCount": 0, "invitationsCount": 0, "myMoveCount": 1}),
+            content_type="application/json",
+        )
+        self.assertJSONEqual(response.content, {"latest": True})
+        self.assertNotContains(self.client.get(reverse("newGamesPage")), reverse("createROWpage"))
+        self.assertNotContains(self.client.get(reverse("newMiniTournaments")), reverse("createROWminiTournament"))
+        self.assertNotContains(self.client.get(reverse("playerInfo", args=[admin.username])), 'id="playerStatsDivROW"')
         response = self.client.get(reverse("stats"))
         self.assertEqual(response.context["totalGames"], 0)
-        self.assertNotContains(response, game.gameName)
+        self.assertNotContains(response, active_game.gameName)
         self.assertNotContains(response, 'id="winTotalsTotalDivROW"')
         self.assertNotContains(response, 'id="FCM"')
         self.assertContains(response, 'id="winTotalsTotalDivHLC"')
+
+        # Unlisted invitee: sees the invitation, but not the open available game.
+        self.client.force_login(outsider)
+        index = self.client.get(reverse("index"))
+        self.assertNotContains(index, active_game.gameName)
+        self.assertContains(index, waiting_game.gameName)
+        self.assertNotContains(index, available_game.gameName)
+        response = self.client.post(
+            "/dataCheck/",
+            data=json.dumps({"availableCount": 0, "invitationsCount": 1, "myMoveCount": 0}),
+            content_type="application/json",
+        )
+        self.assertJSONEqual(response.content, {"latest": True})
