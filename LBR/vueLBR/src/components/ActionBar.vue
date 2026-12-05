@@ -12,7 +12,7 @@ const store = useModelStore();
 
 const game = computed(() => store.game);
 const pending = computed(() => game.value?.pending || null);
-const myTurn = computed(() => model.isMyTurn());
+const myTurn = computed(() => store.replayIndex < 0 && model.isMyTurn());
 const saving = computed(() => store.viewSettings.saving);
 
 const support = computed(() => conflictStanding(game.value, pending.value));
@@ -52,6 +52,10 @@ function decline() {
 	</div>
 
 	<GameOverPanel v-else-if="game.gameOver" />
+
+	<div v-else-if="store.replayIndex >= 0" class="action-bar replay-bar">
+		{{ $t("panel.replayPaused") }}
+	</div>
 
 	<div v-else class="action-bar" :class="{ idle: !pending }">
 

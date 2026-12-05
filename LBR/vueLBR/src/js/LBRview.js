@@ -11,6 +11,7 @@ export function getImage(image) {
 	if (image === "icon-notebook") return new URL(`../../../static/LBR/images/icon-notebook.svg`, import.meta.url).href;
 	if (image === "icon-scroll") return new URL(`../../../static/LBR/images/icon-scroll.svg`, import.meta.url).href;
 	if (image === "icon-rewind") return new URL(`../../../static/LBR/images/icon-rewind.svg`, import.meta.url).href;
+	if (image === "icon-replay") return new URL(`../../../static/LBR/images/icon-replay.svg`, import.meta.url).href;
 	if (image === "resign") return "/static/LBR/images/resign.jpg";
 	return "";
 }
@@ -155,7 +156,7 @@ export function historyParts(entry, seatNames) {
 			return [{ text: `${name} swapped ${entry.n} tiles.` }];
 		case "pass":
 			return [{ text: `${name} passed an action.` }];
-		case "end":
+		case "endTurn":
 			return [{ text: `${name} ended their turn.` }];
 		case "support":
 			return [{ text: `${name} sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
@@ -169,14 +170,30 @@ export function historyParts(entry, seatNames) {
 			return [{ text: `${name} built the ` }, { monument: entry.t }, { text: ` monument.` }];
 		case "declineMonument":
 			return [{ text: `${name} declined a monument.` }];
+		case "warOrder":
+			return [{ text: `${name} chose the order of the conflicts.` }];
+		case "refresh":
+			return [{ text: "Tiles were refreshed from the bag." }];
+		case "kick":
+			return [{ text: `${name} was removed from the game.` }];
+		case "leave":
+			return [{ text: `${name} resigned; the AI took the seat.` }];
+		case "rewind":
+			return [{ text: entry.b >= 0 ? `${seatNames[entry.b] || "A player"} rewound the game to here.` : "Game rewound to here by admin." }];
 		case "evict": {
 			// Older saves did not record whose leader was evicted.
 			if (entry.c == null || entry.o == null) return [{ text: "A leader left the board (no adjacent temple)." }];
 			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : "An unknown player";
 			return [{ text: `${owner}'s ` }, leader(entry.o, entry.c), { text: ` leader left the board (no adjacent temple).` }];
 		}
-		case "over":
-			return [{ text: `Game over (${entry.r === "bag" ? "the bag is empty" : "only two treasures remain"}).` }];
+		case "over": {
+			const reasons = {
+				bag: "the bag is empty",
+				treasures: "only two treasures remain",
+				lastPlayer: "only one player is left",
+			};
+			return [{ text: `Game over (${reasons[entry.r] || entry.r}).` }];
+		}
 		default:
 			return [{ text: entry.a }];
 	}

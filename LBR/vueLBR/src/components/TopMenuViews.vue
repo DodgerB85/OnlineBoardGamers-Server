@@ -41,42 +41,42 @@ async function confirmResign() {
 <template>
 	<!-- BUG REPORT -->
 	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<h1>Report a bug</h1>
+		<h1>{{ $t("panel.bugTitle") }}</h1>
 		<p>
-			Describe what went wrong. The current position is sent with your report.
+			{{ $t("panel.bugIntro") }}
 			<br />
-			Please mention whether the problem was a wrong rule, a display error or a save failure.
+			{{ $t("panel.bugHint") }}
 		</p>
-		<div><textarea cols="150" rows="10" v-model="bugReportText" aria-label="Bug description"></textarea></div>
+		<div><textarea cols="150" rows="10" v-model="bugReportText" :aria-label="$t('panel.bugPlaceholder')"></textarea></div>
 		<div>
 			<button type="button" class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-				{{ submittingBug ? "Sending..." : "Send report" }}
+				{{ submittingBug ? $t("common.sending") : $t("panel.bugSend") }}
 			</button>
-			<button type="button" class="actionsLineButton" @click="store.viewSettings.showBug = false">Cancel</button>
+			<button type="button" class="actionsLineButton" @click="store.viewSettings.showBug = false">{{ $t("common.cancel") }}</button>
 		</div>
 	</div>
 
 	<!-- REWIND -->
 	<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel">
 		<div class="utilityHeading">
-			<b>Rewind</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" aria-label="Close rewind panel">×</button>
+			<b>{{ $t("panel.rewindTitle") }}</b>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" :aria-label="$t('common.close')">×</button>
 		</div>
-		<p>Return to the position before the last saved decision. This cannot be undone.</p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">Rewind</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">Cancel</button>
+		<p>{{ $t("panel.rewindIntro") }}</p>
+		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">{{ $t("panel.rewindTitle") }}</button>
+		<button type="button" class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">{{ $t("common.cancel") }}</button>
 	</div>
 
 	<!-- RESIGN -->
 	<div id="resignPanel" v-if="store.viewSettings.showResignPanel">
 		<div class="utilityHeading">
-			<b>Resign</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showResignPanel = false" aria-label="Close resign panel">×</button>
+			<b>{{ $t("panel.resignTitle") }}</b>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showResignPanel = false" :aria-label="$t('common.close')">×</button>
 		</div>
-		<p>Resign from this game? Your seat will be handed to the AI.</p>
-		<p><b>This cannot be undone.</b></p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmResign">Resign</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showResignPanel = false">Cancel</button>
+		<p>{{ $t("panel.resignIntro") }}</p>
+		<p><b>{{ $t("panel.resignWarning") }}</b></p>
+		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmResign">{{ $t("panel.resignTitle") }}</button>
+		<button type="button" class="actionsLineButton" @click="store.viewSettings.showResignPanel = false">{{ $t("common.cancel") }}</button>
 	</div>
 </template>
 
@@ -97,17 +97,17 @@ async function confirmResign() {
 #bugReport textarea { max-width: 90%; box-sizing: border-box; }
 #rewindPanel, #resignPanel {
 	position: fixed;
-	background-color: black;
-	border: 1px solid white;
-	padding: 5px;
+	background-color: #d4eafd;
+	border: 2px solid black;
+	padding: 5px 10px 10px;
 	width: 400px;
 	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
 	overflow-y: auto;
 	top: calc(var(--lbr-menu-height, 60px) + 4px);
 	left: 440px;
-	font-size: 18px;
+	font-size: 16px;
 	z-index: 10000;
-	color: white;
+	color: #302f27;
 }
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }

@@ -10,6 +10,7 @@ import {
 	canPlaceCatastrophe,
 	canPlaceLeader,
 	canPlaceTile,
+	computeStandings,
 	currentActor,
 } from "./LBRrules.js";
 
@@ -71,6 +72,7 @@ export function resetSelection() {
 
 function commit(action) {
 	const store = useModelStore();
+	if (store.replayIndex >= 0) return false;
 	if (!store.game || store.game.gameOver) {
 		store.gameMessages.errorText = ERROR_TEXT.gameOver;
 		return false;
@@ -268,9 +270,26 @@ export async function doResign() {
 	try {
 		await IO.resign();
 		await IO.checkForLatestData(true);
+		finishIfLastHumanStanding();
 	} catch {
 		store.gameMessages.errorText = "Could not resign.";
 	}
+}
+
+// Once a seat is handed to the AI, a game with one real player left has no
+// opponent. The rules engine still ranks by score, but the last player stands.
+export function finishIfLastHumanStanding() {
+	const store = useModelStore();
+	const game = store.game;
+	if (!game || game.gameOver) return false;
+	const humanSeats = Array.from({ length: game.numSeats }, (_, seat) => seat).filter((seat) => !store.aiSeats.includes(seat));
+	if (humanSeats.length !== 1) return false;
+	const rows = computeStandings(game).rows.filter((row) => humanSeats.includes(row.seat));
+	game.gameOver = true;
+	game.standings = { rows, winners: humanSeats };
+	game.history.push({ s: -1, a: "over", r: "lastPlayer" });
+	IO.saveGame();
+	return true;
 }
 
 export async function doRewind() {

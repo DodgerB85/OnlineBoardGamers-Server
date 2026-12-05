@@ -2,13 +2,13 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { createInitialState, currentActor, phaseOf } from "./LBRrules.js";
-import { SEAT_MARKS } from "./LBRreference.js";
+import { BOT_NAME, SEAT_MARKS } from "./LBRreference.js";
 
 const AI_LABELS = {
-	LBRAI: "LBR AI",
-	LBRAI2: "LBR AI 2",
-	LBRAI3: "LBR AI 3",
-	LBRAI4: "LBR AI 4",
+	LBRAI: BOT_NAME,
+	LBRAI2: `${BOT_NAME} 2`,
+	LBRAI3: `${BOT_NAME} 3`,
+	LBRAI4: `${BOT_NAME} 4`,
 };
 
 export function initGame() {
@@ -69,13 +69,21 @@ export function seatUsername(seat) {
 	return store.playerNames[seat] || "";
 }
 
+// The player's own name, even after the AI has taken the seat over. History
+// rows use this so a kicked or resigned seat still reads as its owner.
+export function playerName(seat) {
+	const store = useModelStore();
+	const username = store.playerNames[seat];
+	if (!username) return `Seat ${seat + 1}`;
+	return store.displayNames[username] || username;
+}
+
 export function seatName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
 	if (!username) return `Seat ${seat + 1}`;
-	if (isAiSeat(seat) && AI_LABELS[username]) return AI_LABELS[username];
-	const shown = store.displayNames[username] || username;
-	return isAiSeat(seat) ? `${shown} (AI)` : shown;
+	if (isAiSeat(seat)) return AI_LABELS[username] || BOT_NAME;
+	return store.displayNames[username] || username;
 }
 
 export function isAiSeat(seat) {

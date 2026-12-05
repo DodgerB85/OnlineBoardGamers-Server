@@ -47,7 +47,7 @@ Python edits reload automatically; Vue edits hot-reload from `<GAME>/vue<GAME>/s
 
 `initial_users.json` ships placeholder password hashes, so it is safe to load in production; the setup copies the admin hash onto those users in the local database.
 
-LBR AI seats on Windows need WSL: set `LBR_AI_BIN` to `LBR/ai-service/bin/lbr-policy.cmd` in `.env` (see [LBR/ai/README.md](LBR/ai/README.md)). Everything else works without it.
+LBR AI seats search in the browser while an eligible player has the game open. OBG uses Node.js to validate and apply each move. [LBR AI setup](LBR/ai/README.md)
 
 ## Quick setup (Linux / Ubuntu)
 

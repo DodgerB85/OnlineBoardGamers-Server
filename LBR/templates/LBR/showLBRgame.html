@@ -113,6 +113,23 @@
   initData.startingOptions = {{ startingOptions|safe }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.aiSeats = {{ aiSeats |script_json }};
+  initData.canPlayAi = {{ canPlayAi|yesno:"true,false" }};
+  {% if user.is_authenticated %}
+  initData.aiPolicy = {
+    glue: "{% static 'LBR/ai/tne.mjs' %}",
+    wasm: "{% static 'LBR/ai/tne_bg.wasm' %}",
+    models: {
+      "default": "{% static 'LBR/ai/best.bin' %}",
+      "twin-bends": "{% static 'LBR/ai/twin-bends.bin' %}",
+      "long-bend": "{% static 'LBR/ai/long-bend.bin' %}",
+      "the-fork": "{% static 'LBR/ai/the-fork.bin' %}"
+    },
+    sims: {{ aiSims|script_json }},
+    alpha: {{ aiAlpha|script_json }}
+  };
+  {% translate "The browser could not play the AI move. Reload the page to try again." as ai_error %}
+  initData.aiError = "{{ ai_error|escapejs }}";
+  {% endif %}
   initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.pov = {{ pov }};
   initData.turn = {{ turn }};
@@ -123,7 +140,7 @@
 
   {% if spoilerFree %}
   initData.spoilerFree = true;
-  initData.replayStep = {{ replayStep }}-1;
+  initData.replayStep = {{ replayStep }};
   {% endif %}
 
   {% if user.is_authenticated %}

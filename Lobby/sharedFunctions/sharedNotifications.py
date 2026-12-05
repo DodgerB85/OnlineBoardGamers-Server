@@ -317,6 +317,26 @@ def getGameStrings(game):
             "MTinviteSubject": gettext("Duck Dealer - Mini Tournament Invitation Received"),
         }
 
+    elif game == "LBR":
+        return {
+            "boxName": gettext("Land Between Rivers"),
+            "finishedSubject": gettext("Your Land Between Rivers game has finished"),
+            "yourTurnSubject": gettext("It is your turn at Land Between Rivers"),
+            "clickHereToPlayText": gettext("Click here to play LBR"),
+            "bugReportSubject": gettext("LBR Bug Report"),
+            "inviteSubject": gettext("Land Between Rivers - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Land Between Rivers - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Land Between Rivers - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Land Between Rivers - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Land Between Rivers - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Land Between Rivers game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for LBR"),
+            "lessThan2hoursSubject": gettext("Land Between Rivers - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Land Between Rivers - Turn Expired"),
+            "tournmentOpenSubject": gettext("Land Between Rivers - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Land Between Rivers - Mini Tournament Invitation Received"),
+        }
+
     # Provide a default return
     return {
         "boxName": gettext("Game"),

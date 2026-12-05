@@ -35,8 +35,8 @@ function clearNotes() {
 <template>
 	<div id="notesBox">
 		<div class="utilityHeading">
-			<h2>Private notes</h2>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showNotes = false" aria-label="Close notes">×</button>
+			<h2>{{ $t("panel.notes") }}</h2>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showNotes = false" :aria-label="$t('common.close')">×</button>
 		</div>
 		<p>Only you can see these notes. They are saved with the game.</p>
 		<p v-if="error" class="errorText" role="alert">{{ error }}</p>

@@ -41,7 +41,7 @@ function ownsHand(seat) {
 }
 
 function canPick(seat) {
-	return model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
+	return store.replayIndex < 0 && model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
 }
 
 function visible(seat) {
@@ -143,20 +143,20 @@ function chooseLeader(colour) {
 				</button>
 			</div>
 
-			<div class="card-controls" v-if="isMine(seat) && !store.game.gameOver">
+			<div class="card-controls" v-if="isMine(seat) && !store.game.gameOver && store.replayIndex < 0">
 				<template v-if="mode === 'swap'">
-					<button type="button" :disabled="!canPick(seat) || swapCount <= 0" @click="controller.swapSelected">
+					<button type="button" class="actionsLineButton" :disabled="!canPick(seat) || swapCount <= 0" @click="controller.swapSelected">
 						Confirm swap ({{ swapCount }}/6)
 					</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
+					<button type="button" class="actionsLineButton" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
 				</template>
 				<template v-else>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.selectSwapMode">Swap tiles</button>
-					<button v-if="leaderOnBoard(seat)" type="button" :disabled="!canPick(seat)" @click="controller.withdrawLeader(selectedColour)">
+					<button type="button" class="actionsLineButton" :disabled="!canPick(seat)" @click="controller.selectSwapMode">Swap tiles</button>
+					<button v-if="leaderOnBoard(seat)" type="button" class="actionsLineButton" :disabled="!canPick(seat)" @click="controller.withdrawLeader(selectedColour)">
 						Withdraw leader
 					</button>
-					<button v-if="mode !== 'idle'" type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.endTurn">Pass &amp; End Turn</button>
+					<button v-if="mode !== 'idle'" type="button" class="actionsLineButton" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
+					<button type="button" class="actionsLineButton" :disabled="!canPick(seat)" @click="controller.endTurn">Pass &amp; End Turn</button>
 				</template>
 			</div>
 

@@ -1,35 +1,47 @@
 <script setup>
+import { computed } from "vue";
+
 import { useModelStore } from "../stores/LBRstore.js";
 import * as model from "../js/LBRmodel.js";
 import { scoreRows } from "../js/LBRview.js";
 
 const store = useModelStore();
 
-function standings() {
-	return store.game?.standings || { rows: [], winners: [] };
-}
+const standings = computed(() => store.game?.standings || { rows: [], winners: [] });
+
+const reason = computed(() => {
+	const over = store.game?.history?.filter((entry) => entry.a === "over").pop();
+	if (!over) return "";
+	if (over.r === "bag") return "gameOver.reasonBag";
+	if (over.r === "lastPlayer") return "gameOver.reasonLastPlayer";
+	return "gameOver.reasonTreasures";
+});
+
+const winnerNames = computed(() => standings.value.winners.map((seat) => model.seatName(seat)).join(", "));
+
+const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
 </script>
 
 <template>
 	<div v-if="store.game && store.game.gameOver" class="panel game-over">
-		<h2>Game over</h2>
-		<p>The final scores are now visible.</p>
+		<h2>{{ $t("gameOver.title") }}</h2>
+		<p v-if="reason">{{ $t(reason) }}</p>
 		<table>
 			<thead>
 				<tr>
-					<th>Place</th>
-					<th>Player</th>
-					<th>Final score</th>
-					<th>Colours</th>
-					<th>Treasures</th>
+					<th>{{ $t("gameOver.place") }}</th>
+					<th>{{ $t("gameOver.player") }}</th>
+					<th>{{ $t("gameOver.score") }}</th>
+					<th>{{ $t("gameOver.colours") }}</th>
+					<th>{{ $t("gameOver.treasures") }}</th>
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="(row, index) in standings().rows" :key="row.seat" :class="{ winner: standings().winners.includes(row.seat) }">
+				<tr v-for="(row, index) in standings.rows" :key="row.seat" :class="{ winner: standings.winners.includes(row.seat) }">
 					<td>{{ index + 1 }}</td>
 					<td>
 						{{ model.seatName(row.seat) }}
-						<span v-if="standings().winners.includes(row.seat)" class="crown">★</span>
+						<span v-if="standings.winners.includes(row.seat)" class="crown">★</span>
 					</td>
 					<td>{{ row.score }}</td>
 					<td class="colours">
@@ -39,7 +51,13 @@ function standings() {
 				</tr>
 			</tbody>
 		</table>
-		<p class="note">Winner: {{ standings().winners.map(model.seatName).join(", ") }}. Ties on the final score share the win.</p>
+		<p class="note">
+			{{ $t(standings.winners.length > 1 ? "gameOver.jointWinner" : "gameOver.winner", { names: winnerNames }) }}
+			{{ $t("gameOver.tieNote") }}
+		</p>
+		<p v-if="rematchLink" class="rematch">
+			<a :href="rematchLink" class="actionsLineButton">{{ $t("gameOver.rematch") }}</a>
+		</p>
 	</div>
 </template>
 
@@ -96,5 +114,11 @@ tr.winner {
 .note {
 	font-size: 12px;
 	opacity: 0.8;
+}
+
+.rematch a {
+	display: inline-block;
+	text-decoration: none;
+	color: #302f27;
 }
 </style>

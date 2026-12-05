@@ -225,24 +225,11 @@ if DEBUG:
     COMPRESS_OFFLINE = False
 # END JS Minifier settings
 
-# LBR AI seats. The policy engine is vendored in LBR/ai-service (see
-# LBR/ai/README.md) and runs as a one-shot subprocess from the Django-Q worker;
-# node runs LBRrules.js headlessly to validate and apply its decisions.
-# LBR_AI_URL optionally replaces the local binary with a remote service that
-# answers {"state", "seat"} with {"action"}.
-LBR_AI_URL = config("LBR_AI_URL", default="")
-LBR_AI_BIN = config("LBR_AI_BIN", default=str(BASE_DIR / "LBR" / "ai-service" / "bin" / "lbr-policy"))
-LBR_AI_MODEL = config("LBR_AI_MODEL", default=str(BASE_DIR / "LBR" / "ai-service" / "models" / "best.bin"))
+# The browser searches. Node applies the submitted action through LBRrules.js.
 LBR_AI_SIMS = config("LBR_AI_SIMS", default=2000, cast=int)
 LBR_AI_ALPHA = config("LBR_AI_ALPHA", default=0.7, cast=float)
-LBR_AI_TIMEOUT = config("LBR_AI_TIMEOUT", default=30, cast=int)
 LBR_AI_NODE = config("LBR_AI_NODE", default="node")
 LBR_AI_STEP_TIMEOUT = config("LBR_AI_STEP_TIMEOUT", default=30, cast=int)
-LBR_AI_RETRY_SECONDS = config("LBR_AI_RETRY_SECONDS", default=60, cast=int)
-LBR_AI_MAX_ATTEMPTS = config("LBR_AI_MAX_ATTEMPTS", default=2, cast=int)
-# A crashed worker must not wedge a seat: a claim older than this is abandoned.
-# It must outlast a pending retry, or a poll starts a second retry chain.
-LBR_AI_CLAIM_SECONDS = config("LBR_AI_CLAIM_SECONDS", default=LBR_AI_RETRY_SECONDS + 30, cast=int)
 
 # ASYNC SETTINGS
 Q_CLUSTER = {

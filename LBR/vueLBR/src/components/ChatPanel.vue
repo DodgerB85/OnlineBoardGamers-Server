@@ -57,8 +57,8 @@ async function send() {
 	<div id="wholeChat" role="region" aria-label="Game chat">
 		<div class="chatHeading">
 			<span class="chatUser">{{ personal.name }}</span>
-			<h2>Chat</h2>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" aria-label="Close chat">×</button>
+			<h2>{{ $t("panel.chat") }}</h2>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" :aria-label="$t('common.close')">×</button>
 		</div>
 		<div id="chatBox">
 			<p v-if="chatErrorText" class="errorText" role="alert">{{ chatErrorText }}</p>
@@ -77,7 +77,7 @@ async function send() {
 				</div>
 				<div class="messageBody">{{ message[2] }}</div>
 			</div>
-			<p v-if="!store.chatMessages.length" class="empty">No messages yet.</p>
+			<p v-if="!store.chatMessages.length" class="empty">{{ $t("panel.noMessages") }}</p>
 		</div>
 	</div>
 </template>

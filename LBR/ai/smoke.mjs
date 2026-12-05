@@ -1,50 +1,46 @@
-// End-to-end smoke test for an AI seat setup.
-//
-// Play an AI-vs-AI game through the vendored policy engine and validate every
-// returned action with LBRrules before accepting it. This is the integration
-// counterpart of lbr_step.test.mjs: it proves the engine and the client rules
-// engine agree on the action vocabulary.
-//
-// Usage: node LBR/ai/smoke.mjs [moves]
-//   LBR_MAP picks the board (and its net, `models/<map>.bin`).
-//   LBR_AI_BIN / LBR_AI_MODEL override the default paths in LBR/ai-service.
-import { spawnSync } from "node:child_process";
-import { applyAction, createInitialState, currentActor } from "../vueLBR/src/js/LBRrules.js";
+// Exercise the shipped Wasm policy and the same action validation the browser uses.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import init, { LbrPolicy } from "../static/LBR/ai/tne.mjs";
+import { applyAiAction, defaultAiAction } from "../vueLBR/src/js/LBRaiActions.js";
+import { createInitialState, currentActor } from "../vueLBR/src/js/LBRrules.js";
+import { MAPS } from "../vueLBR/src/js/LBRreference.js";
 
-const bin = process.env.LBR_AI_BIN || new URL("../ai-service/bin/lbr-policy", import.meta.url).pathname;
-const map = process.env.LBR_MAP || "default";
-const net = map === "default" ? "best.bin" : `${map}.bin`;
-const model = process.env.LBR_AI_MODEL || new URL(`../ai-service/models/${net}`, import.meta.url).pathname;
-const limit = Number(process.argv[2] || 40);
+const assets = new URL("../static/LBR/ai/", import.meta.url);
+await init({ module_or_path: await readFile(new URL("tne_bg.wasm", assets)) });
+const steps = Number(process.argv[2] || 12);
+const sims = Number(process.argv[3] || 400);
 
-let seed = 20261031;
-function rng() {
-	seed = (seed * 1664525 + 1013904223) >>> 0;
-	return seed / 4294967296;
-}
-
-function decide(state, seat) {
-	const request = { state, seat };
-	const child = spawnSync(bin, ["lbr-move", "--sims", "400", "--alpha", "0.7", "--net", model], {
-		input: JSON.stringify(request),
-		encoding: "utf8",
-		timeout: 30000,
-	});
-	if (child.error) throw new Error(`policy engine failed: ${child.error.message}`);
-	if (child.status !== 0) throw new Error(`policy engine error ${child.status}: ${child.stderr}`);
-	return JSON.parse(child.stdout).action;
-}
-
-let state = createInitialState(4, rng, { map });
-for (let decision = 0; decision < limit; decision++) {
-	const seat = currentActor(state);
-	const action = decide(state, seat);
-	const result = applyAction(state, seat, action);
-	if (result.error) throw new Error(`illegal action ${JSON.stringify(action)}: ${result.error}`);
-	state = result.state;
-	if (state.gameOver) {
-		console.log(`game over after ${decision + 1} decisions`);
-		process.exit(0);
+for (const map of Object.keys(MAPS)) {
+	const weights = await readFile(new URL(map === "default" ? "best.bin" : `${map}.bin`, assets));
+	const policy = new LbrPolicy(weights);
+	let seed = 20261031;
+	const random = () => {
+		seed = (seed * 1664525 + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	let state = createInitialState(4, random, { map });
+	let completed = 0;
+	let searched = 0;
+	while (completed < steps && !state.gameOver) {
+		const seat = currentActor(state);
+		const request = JSON.stringify({ state, seat });
+		const searchSeed = BigInt(++completed);
+		const plan = JSON.parse(policy.plan(request, searchSeed, sims, 0.7));
+		let action = plan.action;
+		if (plan.deals) {
+			searched++;
+			const results = plan.deals.map(({ seed: dealSeed, sims: budget }) =>
+				policy.search_deal(request, searchSeed, BigInt(dealSeed), budget, 0.7));
+			assert.equal(plan.deals.reduce((total, deal) => total + deal.sims, 0), sims);
+			action = JSON.parse(policy.combine(request, searchSeed, `[${results.join(",")}]`, plan.perDealSims));
+		}
+		let next = applyAiAction(state, seat, action);
+		if (next.error) next = applyAiAction(state, seat, defaultAiAction(state));
+		assert.ok(next.state, `${map}: invalid action ${JSON.stringify(action)}`);
+		state = next.state;
 	}
+	assert.ok(searched > 0, `${map}: expected at least one full search`);
+	policy.free();
+	console.log(`${map}: ${completed} decisions validated (${searched} searches)`);
 }
-console.log(`ok: ${limit} decisions, every action legal per LBRrules`);

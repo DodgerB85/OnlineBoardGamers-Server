@@ -7,7 +7,9 @@ import * as model from "../js/LBRmodel.js";
 
 const store = useModelStore();
 
-const labels = computed(() => store.playerNames.map((_, seat) => model.seatName(seat)));
+const labels = computed(() => store.playerNames.map((_, seat) => model.playerName(seat)));
+
+const HIDDEN_ROWS = new Set(["refresh", "warOrder"]);
 
 const rows = computed(() => {
 	if (!store.game) return [];
@@ -17,7 +19,9 @@ const rows = computed(() => {
 			seat: entry.s,
 			parts: historyParts(entry, labels.value),
 			pos: entry.p ?? entry.keep ?? null,
+			hidden: HIDDEN_ROWS.has(entry.a),
 		}))
+		.filter((row) => !row.hidden)
 		.reverse();
 });
 
@@ -37,10 +41,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div id="history" aria-label="Game history">
+	<div id="history" :aria-label="$t('panel.history')">
 		<div class="historyHeading">
-			<h2>History</h2>
-			<button type="button" class="utilityClose" @click="close" aria-label="Close history">×</button>
+			<h2>{{ $t("panel.history") }}</h2>
+			<button type="button" class="utilityClose" @click="close" :aria-label="$t('common.close')">×</button>
 		</div>
 		<ol>
 			<li
@@ -70,7 +74,7 @@ onBeforeUnmount(() => {
 				</span>
 			</li>
 		</ol>
-		<p v-if="!rows.length" class="empty">No actions yet.</p>
+		<p v-if="!rows.length" class="empty">{{ $t("panel.noActions") }}</p>
 	</div>
 </template>
 

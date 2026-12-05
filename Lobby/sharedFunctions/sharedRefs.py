@@ -1122,8 +1122,30 @@ def SR_getKFWstartingOptionsHTML(startingOptionsArr):
 def SR_getLBRstartingOptionsHTML(startingOptionsArr):
     if not startingOptionsArr:
         return ""
+    mapNames = {
+        "map:default": gettext("Rulebook board"),
+        "map:twin-bends": gettext("Twin Bends"),
+        "map:long-bend": gettext("Long Bend"),
+        "map:the-fork": gettext("The Fork"),
+    }
     startingOptionsHTML = ""
     for option in startingOptionsArr:
+        if option in mapNames:
+            startingOptionsHTML += (
+                "<span class='startingOption startingOptionText' title='"
+                + gettext("Board")
+                + "'>"
+                + mapNames[option]
+                + "</span>"
+            )
+        if option == "finishRound":
+            startingOptionsHTML += (
+                "<span class='startingOption startingOptionText' title='"
+                + gettext("Play out the final round")
+                + "'>"
+                + gettext("Full round")
+                + "</span>"
+            )
         if option == rf.SO_LEARNING_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
         if option == rf.SO_EXPERIENCED_GAME:

@@ -14,6 +14,7 @@ export const useModelStore = defineStore("model", () => {
 	const currentPlayers = ref([]);
 	const missingPlayers = ref([]);
 	const aiSeats = ref([]);
+	const canPlayAi = ref(false);
 	const latestUpdate = ref(0);
 	const finishedGame = ref(false);
 	const chatData = ref("");
@@ -24,6 +25,11 @@ export const useModelStore = defineStore("model", () => {
 	const kickoutVotesData = ref({});
 	const kickoutVoteThreshold = ref(0);
 	const chatNotification = ref(false);
+	const connection = ref("online");
+	// Replay holds the live position aside and shows rebuilt positions in game.
+	const replayIndex = ref(-1);
+	const replayPoints = ref([]);
+	const liveGame = ref(null);
 	const gameMessages = reactive({ errorText: "", successText: "" });
 	const viewSettings = reactive({
 		showHistory: false,
@@ -32,6 +38,7 @@ export const useModelStore = defineStore("model", () => {
 		showBug: false,
 		showRewindPanel: false,
 		showResignPanel: false,
+		showReplayPanel: false,
 		mode: "idle",
 		selectedColour: null,
 		showGameOver: true,
@@ -52,6 +59,7 @@ export const useModelStore = defineStore("model", () => {
 		currentPlayers,
 		missingPlayers,
 		aiSeats,
+		canPlayAi,
 		latestUpdate,
 		finishedGame,
 		chatData,
@@ -62,6 +70,10 @@ export const useModelStore = defineStore("model", () => {
 		kickoutVotesData,
 		kickoutVoteThreshold,
 		chatNotification,
+		connection,
+		replayIndex,
+		replayPoints,
+		liveGame,
 		gameMessages,
 		viewSettings,
 		selectedSwap,

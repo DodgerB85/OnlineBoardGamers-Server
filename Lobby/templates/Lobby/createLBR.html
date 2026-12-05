@@ -23,7 +23,7 @@
         <form id="gameCreationForm" autocomplete="off" action="{% url 'LBR:createLBRgame' %}" method="post">
             {% csrf_token %}
 
-            <div class="setup-cards-grid">
+            <div class="setup-cards-grid setup-cards-grid-two">
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Setup Options" %}</h2></div>
                     <div class="form-row">

@@ -73,6 +73,10 @@ function drawTiles(bag, n, rng) {
 	return { tiles: out, short };
 }
 
+function takeTiles(bag, tiles) {
+	for (const c of COLOURS) bag[c] -= tiles[c];
+}
+
 function giveTiles(player, tiles) {
 	for (const c of COLOURS) player.hand[c] += tiles[c];
 }
@@ -118,10 +122,21 @@ export function createInitialState(numSeats, rng = Math.random, options = {}) {
 		}
 	}
 	for (let seat = 0; seat < numSeats; seat++) {
-		const drawn = drawTiles(state.bag, 6, rng);
-		giveTiles(state.players[seat], drawn.tiles);
+		if (options.hands) {
+			// Replay rebuilds the opening from the deal recorded in history.
+			giveTiles(state.players[seat], options.hands[seat]);
+			for (const c of COLOURS) state.bag[c] -= options.hands[seat][c];
+		} else {
+			const drawn = drawTiles(state.bag, 6, rng);
+			giveTiles(state.players[seat], drawn.tiles);
+		}
 	}
-	state.history.push({ s: -1, a: "start", n: numSeats });
+	state.history.push({
+		s: -1,
+		a: "start",
+		n: numSeats,
+		h: state.players.map((p) => ({ ...p.hand })),
+	});
 	return state;
 }
 
@@ -367,6 +382,9 @@ export function applyAction(state, seat, action) {
 			finishAction(s);
 			break;
 		case "endTurn":
+			// Recorded so replay can advance the turn; the automatic end after a
+			// second action is implied by that action and is not recorded.
+			s.history.push({ s: seat, a: "endTurn" });
 			endTurn(s);
 			break;
 		case "treasure":
@@ -531,9 +549,11 @@ function doSwap(s, seat, tiles) {
 		player.hand[c] -= tiles[c];
 		n += tiles[c];
 	}
-	const drawn = drawTiles(s.bag, n, Math.random);
+	const drawn = s.replaySwapDraw || drawTiles(s.bag, n, Math.random);
+	if (s.replaySwapDraw) takeTiles(s.bag, drawn.tiles);
 	giveTiles(player, drawn.tiles);
-	s.history.push({ s: seat, a: "swap", t: { ...tiles }, n });
+	s.replaySwapDraw = null;
+	s.history.push({ s: seat, a: "swap", t: { ...tiles }, n, d: { ...drawn.tiles } });
 	finishAction(s);
 	return null;
 }
@@ -679,6 +699,8 @@ function doWarOrder(s, seat, colour) {
 	if (!p || p.kind !== "warOrder" || p.seat !== seat) return "notYourTurn";
 	const conflict = s.war.conflicts.find((c) => c.colour === colour);
 	if (!conflict) return "badColour";
+	// Record the order choice so a replay fights the conflicts in the same order.
+	s.history.push({ s: seat, a: "warOrder", c: colour });
 	startWarSupport(s, conflict);
 	return null;
 }
@@ -858,15 +880,30 @@ function scoreMonuments(s) {
 }
 
 function refreshHands(s) {
+	const replay = s.replayRefresh;
+	if (replay) {
+		for (let seat = 0; seat < s.numSeats; seat++) {
+			takeTiles(s.bag, replay.d[seat]);
+			giveTiles(s.players[seat], replay.d[seat]);
+		}
+		s.replayRefresh = null;
+		return !!replay.short;
+	}
 	let short = false;
+	const draws = [];
 	for (let seat = 0; seat < s.numSeats; seat++) {
 		const p = s.players[seat];
 		const need = 6 - handTotal(p.hand);
-		if (need <= 0) continue;
+		if (need <= 0) {
+			draws.push(emptyHand());
+			continue;
+		}
 		const drawn = drawTiles(s.bag, need, Math.random);
 		giveTiles(p, drawn.tiles);
+		draws.push(drawn.tiles);
 		if (drawn.short) short = true;
 	}
+	s.history.push({ s: -1, a: "refresh", d: draws, short });
 	return short;
 }
 

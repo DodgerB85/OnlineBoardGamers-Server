@@ -366,3 +366,39 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
+
+
+class LBRSiteWiringTests(TestCase):
+    def test_game_strings_use_the_game_name(self):
+        from Lobby.sharedFunctions.sharedNotifications import getGameStrings
+
+        strings = getGameStrings("LBR")
+        self.assertEqual(str(strings["boxName"]), "Land Between Rivers")
+        self.assertEqual(str(strings["yourTurnSubject"]), "It is your turn at Land Between Rivers")
+
+    def test_turn_email_links_to_the_lbr_show_page(self):
+        from django.template.loader import render_to_string
+
+        html = render_to_string(
+            "Lobby/gameEmails/yourTurnEmail.html",
+            {
+                "game": "LBR",
+                "gameID": 123,
+                "domain": "example.com",
+                "user": "player",
+                "gameName": "Test Game",
+                "currentTurnString": "Turn 1",
+                "boxName": "Land Between Rivers",
+                "profile_url": "/profile/",
+            },
+        )
+        self.assertIn("/LBR/123/show/", html)
+
+    def test_history_event_is_appended_to_the_saved_state(self):
+        from LBR.views import append_history_event
+
+        game = Game(gameData=json.dumps({"history": [{"s": -1, "a": "start", "n": 2}], "v": 1}))
+        append_history_event(game, {"s": 0, "a": "kick", "b": 1})
+        saved = json.loads(game.gameData)
+        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1})
+        self.assertEqual(saved["v"], 1)

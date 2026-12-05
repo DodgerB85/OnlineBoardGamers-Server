@@ -2,12 +2,16 @@ import base64
 import gzip
 import json
 import time
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.translation import gettext
+
+from LBR.ai_submission import run_step, setup_options
 
 import Lobby.sharedFunctions.constants as rf
 from Lobby.gameViewHelpers import (
@@ -19,7 +23,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
@@ -59,10 +63,6 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     all_players = result["all_players"]
     user_gp = result["user_gp"]
 
-    from LBR.ai_worker import schedule_ai_turn
-
-    schedule_ai_turn(currentGame.id)
-
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
     returnData.update(
@@ -72,7 +72,9 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "pov": -99,
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True, False)),
             "currentPlayers": json.dumps(presenter.getArrayOfIsCurrentPlayers()),
-            "aiSeats": json.dumps(presenter.getAiSeatNumbers()),
+            **browser_ai_data(request, currentGame),
+            "aiSims": settings.LBR_AI_SIMS,
+            "aiAlpha": settings.LBR_AI_ALPHA,
         }
     )
 
@@ -106,6 +108,42 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     return render(request, "LBR/showLBRgame.html", returnData)
 
 
+def append_history_event(current_game, entry):
+    """Append a display-only history row (leave/kick/rewind) to the saved state.
+
+    The client owns gameplay, but these events are recorded by the server paths
+    that perform them, so the row survives the next save.
+    """
+    try:
+        game_data = json.loads(current_game.gameData)
+    except (TypeError, ValueError):
+        return
+    history = game_data.get("history")
+    if not isinstance(history, list):
+        return
+    history.append(entry)
+    current_game.gameData = json.dumps(game_data, separators=(",", ":"))
+
+
+def can_play_ai(user, game, seats):
+    if not user.is_authenticated or game.gameStatus != "ACTIVE":
+        return False
+    human_seats = [seat for seat in seats if seat.player_id and not (seat.is_ai or seat.is_kicked or seat.is_missing)]
+    return (
+        any(seat.player_id == user.id for seat in human_seats)
+        or is_game_admin(user)
+        or (not human_seats and user.id == game.creator_id)
+    )
+
+
+def browser_ai_data(request, game):
+    seats = list(game.players.all())
+    return {
+        "aiSeats": json.dumps(sorted(seat.seat_order for seat in seats if seat.is_ai or seat.is_missing or seat.is_kicked)),
+        "canPlayAi": can_play_ai(request.user, game, seats),
+    }
+
+
 def processLBRturn(request):
     return process_game_with_mutex(request, _processLBRturn, mutex_prefix="processTurn_")
 
@@ -125,30 +163,29 @@ def _processLBRturn(request):
 
     presenter = cast("LBRpresenter", currentGame.presenter())
 
+    action = jsonData.get("action")
+    if action == "aiMove":
+        return perform_ai_move(request, currentGame, jsonData, presenter)
+
     if not can_act_in_game(request.user, currentGame):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     if currentGame.players.filter(player=request.user, is_ai=True).exists():
         return JsonResponse({"error": gettext("This seat is played by the AI")}, status=403)
 
-    action = jsonData.get("action")
     if action == "saveGame":
         return performSaveGame(request, currentGame, jsonData, presenter)
     if action == "resign":
-        from LBR.ai_worker import schedule_ai_turn
-
         missingPlayer = User.objects.get(username=request.user.username)
         presenter.addMissingPlayer(missingPlayer)
         presenter.handSeatToAi(missingPlayer)
         presenter.checkForHostChange(missingPlayer)
+        append_history_event(currentGame, {"s": presenter.seatPosition(request.user.username), "a": "leave"})
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
-        schedule_ai_turn(currentGame.id)
         return JsonResponse({"latestUpdate": currentGame.latestUpdate}, safe=False)
     if action == "kickout":
-        from LBR.ai_worker import schedule_ai_turn
-
         latest_update = str(jsonData.get("latestUpdate", 0))
         participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
@@ -183,11 +220,18 @@ def _processLBRturn(request):
         # so a legacy row can still claim the turn; clear it explicitly.
         target_gp.is_current = False
         target_gp.save(update_fields=["is_current"])
+        append_history_event(
+            currentGame,
+            {
+                "s": target_gp.seat_order,
+                "a": "kick",
+                "b": presenter.seatPosition(request.user.username),
+            },
+        )
 
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
-        schedule_ai_turn(currentGame.id)
         return JsonResponse(
             {
                 "latestUpdate": currentGame.latestUpdate,
@@ -200,6 +244,67 @@ def _processLBRturn(request):
     if action == "loadRewind":
         return loadRewind(request, currentGame, jsonData, presenter)
     return HttpResponse(status=204)
+
+
+def perform_ai_move(request, game, payload, presenter):
+    if str(payload.get("latestUpdate")) != str(game.latestUpdate):
+        return JsonResponse({"syncError": True})
+
+    seats = list(game.players.select_related("player").order_by("seat_order"))
+    if not can_play_ai(request.user, game, seats):
+        return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
+
+    names = [seat.player.username if seat.player else "" for seat in seats]
+    move = payload.get("move")
+    if game.gameData:
+        state = json.loads(game.gameData)
+        seat_number = state["pending"]["seat"] if state.get("pending") else state["activeSeat"]
+        if not isinstance(move, dict):
+            return JsonResponse({"error": gettext("An AI move is required.")}, status=400)
+        step = {"state": state, "seat": seat_number, "action": move}
+    else:
+        if move is not None:
+            return JsonResponse({"error": gettext("The game has not been dealt yet.")}, status=400)
+        seat_number = 0
+        map_name, finish_round = setup_options(game)
+        step = {"mode": "init", "numSeats": len(seats), "map": map_name, "finishRound": finish_round}
+
+    actor = next((seat for seat in seats if seat.seat_order == seat_number), None)
+    if not actor or not actor.player or not (actor.is_ai or actor.is_kicked or actor.is_missing):
+        return JsonResponse({"error": gettext("This seat is played by a human.")}, status=403)
+
+    applied = run_step({**step, "playerNames": names})
+    if applied.get("error"):
+        return JsonResponse({"error": gettext("The AI proposed an illegal move.")}, status=400)
+
+    if not actor.is_ai:
+        actor.is_ai = True
+        actor.save(update_fields=["is_ai"])
+    save_lbr_state(
+        game,
+        presenter,
+        game_data=applied["stateJson"],
+        turn=applied["turn"],
+        phase=applied["phase"],
+        next_player_usernames=applied["nextPlayer"],
+        next_player_seats=applied["nextPlayerSeats"],
+        acting_username=actor.player.username,
+        check_name=actor.player.username,
+        status=applied["status"],
+        winner=applied["winner"],
+        winner_seats=applied["winnerSeats"],
+        final_positions=applied["finalPositions"],
+        save_rewind=applied["status"] != "FINISHED",
+        request=SimpleNamespace(user=actor.player),
+        track_availability=False,
+    )
+    return JsonResponse({
+        "latestUpdate": game.latestUpdate,
+        "gameData": game.gameData,
+        "finishedGame": game.gameStatus == "FINISHED",
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        **browser_ai_data(request, game),
+    })
 
 
 def performSaveGame(request, currentGame, jsonData, presenter):
@@ -262,15 +367,11 @@ def save_lbr_state(
     request,
     winner_seats=None,
     track_availability=True,
-    schedule_next_ai=True,
-    keep_ai_claim=False,
 ):
     """Apply one accepted position through the shared save path.
 
-    Used by the turn view and by the AI worker, so both paths share the
-    latestUpdate bookkeeping, notifications, rewind handling and endGame cleanup.
-    ``keep_ai_claim`` leaves ``autoMoves`` alone: the AI worker holds the turn
-    claim for its whole run, a human save releases it.
+    Both human and AI turns share the latestUpdate bookkeeping, notifications,
+    rewind handling and endGame cleanup.
     """
     old_ver = current_game.latestUpdate
     current_game.gameData = game_data
@@ -286,8 +387,7 @@ def save_lbr_state(
 
     new_ver = (int(old_ver) % 1000) + 1
     current_game.latestUpdate = str((int(time.time()) * 1000) + new_ver)
-    if not keep_ai_claim:
-        current_game.autoMoves = None
+    current_game.autoMoves = None
 
     presenter.setCurrentPlayersFromArrInTurnOrder(
         next_player_usernames,
@@ -339,12 +439,6 @@ def save_lbr_state(
     presenter.clearKickoutVotes()
     current_game.save()
 
-    if schedule_next_ai:
-        from LBR.ai_worker import schedule_ai_turn
-
-        schedule_ai_turn(current_game.id)
-
-
 def loadRewind(request, currentGame, jsonData, presenter):
     if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
         SN_sendAdminErrorMessage(
@@ -373,18 +467,18 @@ def loadRewind(request, currentGame, jsonData, presenter):
     currentGame.rewindTempData = json.dumps(loadDataArr)
     currentGame.rewindData = json.dumps(currentRewindDataArray)
     presenter.clearKickoutVotes()
+    append_history_event(
+        currentGame,
+        {"s": -1, "a": "rewind", "b": presenter.seatPosition(request.user.username)},
+    )
 
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
     currentGame.save()
 
-    from LBR.ai_worker import schedule_ai_turn
-
-    schedule_ai_turn(currentGame.id)
-
     return JsonResponse(
         {
-            "gameData": loadDataArr[0],
+            "gameData": currentGame.gameData,
             "latestUpdate": currentGame.latestUpdate,
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
         },
@@ -411,9 +505,6 @@ def LBRdata(request, dataType=1):
     presenter = cast("LBRpresenter", currentGame.presenter())
 
     if dataType == 1:
-        from LBR.ai_worker import schedule_ai_turn
-
-        schedule_ai_turn(currentGame.id)
         if currentGame.gameStatus == "FINISHED":
             user_gp = currentGame.players.filter(player=request.user).first()
             if user_gp and user_gp.is_pending_finish:
@@ -427,7 +518,7 @@ def LBRdata(request, dataType=1):
                 "latestUpdate": currentGame.latestUpdate,
                 "missingPlayers": presenter.getMissingPlayersNamesArray(),
                 "kickoutRequired": presenter.kickoutRequired(),
-                "aiSeats": json.dumps(presenter.getAiSeatNumbers()),
+                **browser_ai_data(request, currentGame),
             }
         )
 
@@ -437,14 +528,11 @@ def LBRdata(request, dataType=1):
         return JsonResponse({"chatData": currentGame.chatData})
 
     if dataType == 3:
-        from LBR.ai_worker import schedule_ai_turn
-
-        schedule_ai_turn(currentGame.id)
         kickout_data = {
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "kickoutRequired": presenter.kickoutRequired(),
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
-            "aiSeats": json.dumps(presenter.getAiSeatNumbers()),
+            **browser_ai_data(request, currentGame),
         }
         if int(jsonData["latestUpdate"]) == int(currentGame.latestUpdate):
             return JsonResponse({"latest": True, **kickout_data}, safe=False)

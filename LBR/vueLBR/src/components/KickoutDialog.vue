@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
+import * as controller from "../js/LBRcontroller.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
@@ -20,6 +21,7 @@ const visible = computed(
 		store.game &&
 		!store.game.gameOver &&
 		!store.finishedGame &&
+		store.replayIndex < 0 &&
 		store.kickoutRequired === 2 &&
 		!model.isMyTurn(),
 );
@@ -31,6 +33,8 @@ async function confirmKickout() {
 	confirming.value = false;
 	try {
 		await IO.kickout(model.actorUsername(), model.actorSeat());
+		await IO.checkForLatestData(true);
+		controller.finishIfLastHumanStanding();
 	} catch (error) {
 		store.gameMessages.errorText = error.message || "Could not start the kickout.";
 	} finally {

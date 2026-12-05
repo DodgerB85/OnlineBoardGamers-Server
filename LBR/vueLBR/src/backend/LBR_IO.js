@@ -27,9 +27,9 @@ function getCsrfToken() {
 	return "";
 }
 
-async function postJson(url, body, method = "POST") {
+async function postJson(url, body, { redirectOnForbidden = true } = {}) {
 	const response = await fetch(url, {
-		method,
+		method: "POST",
 		credentials: "same-origin",
 		headers: {
 			"Content-Type": "application/json",
@@ -38,7 +38,7 @@ async function postJson(url, body, method = "POST") {
 		body: JSON.stringify(body),
 	});
 	if (!response.ok) {
-		if (response.status === 403) {
+		if (response.status === 403 && redirectOnForbidden) {
 			window.location.href = "/login/";
 			return null;
 		}
@@ -113,6 +113,32 @@ async function doSaveGame() {
 	}
 }
 
+function setAiData(store, data) {
+	if (data.aiSeats) store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : JSON.parse(data.aiSeats);
+	if (data.canPlayAi !== undefined) store.canPlayAi = data.canPlayAi;
+}
+
+export async function submitAiMove(move, latestUpdate) {
+	const store = useModelStore();
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
+		action: "aiMove",
+		gameID: store.gameID,
+		latestUpdate,
+		move,
+	}, { redirectOnForbidden: false });
+	if (data.syncError) {
+		await checkForLatestData(true);
+		return;
+	}
+	if (store.latestUpdate !== latestUpdate) return;
+
+	store.game = JSON.parse(data.gameData);
+	store.latestUpdate = data.latestUpdate;
+	store.finishedGame = data.finishedGame;
+	store.secondsToNextKickout = data.secondsToNextKickout;
+	setAiData(store, data);
+}
+
 export async function loadGame() {
 	const store = useModelStore();
 	try {
@@ -124,7 +150,7 @@ export async function loadGame() {
 		store.latestUpdate = data.latestUpdate;
 		store.finishedGame = !!data.finishedGame;
 		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		if (data.aiSeats) store.aiSeats = JSON.parse(data.aiSeats);
+		setAiData(store, data);
 		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
 		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
 		if (data.gameData) store.game = JSON.parse(data.gameData);
@@ -140,17 +166,20 @@ export async function checkForLatestData(force = false) {
 	const personal = usePersonalStore();
 	if (!store.gameID || !personal.name) return;
 	if (!force && store.viewSettings.saving) return;
+	if (!force && store.replayIndex >= 0) return;
 
 	try {
+		const latestUpdate = store.latestUpdate;
 		const data = await postJson(`${API_BASE}data/3/`, {
 			gameID: store.gameID,
-			latestUpdate: store.latestUpdate,
+			latestUpdate,
 		});
-		if (!data) return;
+		store.connection = "online";
+		if (!data || latestUpdate !== store.latestUpdate) return;
 		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
 		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
 		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		if (data.aiSeats) store.aiSeats = JSON.parse(data.aiSeats);
+		setAiData(store, data);
 		if (data.latest) return;
 		store.latestUpdate = data.latestUpdate;
 		store.finishedGame = !!data.finishedGame;
@@ -164,6 +193,7 @@ export async function checkForLatestData(force = false) {
 			}
 		}
 	} catch (error) {
+		store.connection = "offline";
 		console.error("Error polling LBR game", error);
 	}
 }
