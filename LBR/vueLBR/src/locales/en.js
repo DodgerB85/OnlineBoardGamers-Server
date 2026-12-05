@@ -18,6 +18,7 @@ export default {
 		undo: "Undo",
 		resetTurn: "Reset turn",
 		passEndTurn: "Pass & End Turn",
+		resign: "Resign",
 	},
 	topMenu: {
 		home: "Home",

@@ -137,8 +137,9 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 
 // History lines are split into text and sprite parts so the panel can draw
 // tile, leader and monument icons inline instead of naming colours.
-export function historyParts(entry, seatNames) {
+export function historyParts(entry, seatNames, includeName = true) {
 	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
+	const who = includeName && name ? `${name} ` : "";
 	const loser = entry.l >= 0 ? seatNames[entry.l] || `Seat ${entry.l + 1}` : "";
 	const tile = (colour) => ({ tile: colour });
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
@@ -148,15 +149,15 @@ export function historyParts(entry, seatNames) {
 		case "start":
 			return [{ text: `Game started with ${entry.n} players.` }];
 		case "tile":
-			return [{ text: `${name} placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
+			return [{ text: `${who}placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
 		case "leader":
-			return [{ text: `${name} moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
+			return [{ text: `${who}moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
 		case "withdraw":
-			return [{ text: `${name} withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
+			return [{ text: `${who}withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
 		case "cat":
-			return [{ text: `${name} played a catastrophe ` }, catastrophe(), { text: ` at ${cellName(entry.p)}.` }];
+			return [{ text: `${who}played a catastrophe ` }, catastrophe(), { text: ` at ${cellName(entry.p)}.` }];
 		case "swap": {
-			const parts = [{ text: `${name} swapped ${entry.n} tiles: ` }];
+			const parts = [{ text: `${who}swapped ${entry.n} tiles: ` }];
 			for (const colour of ["R", "B", "G", "K"]) {
 				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push(tile(colour));
 			}
@@ -164,37 +165,37 @@ export function historyParts(entry, seatNames) {
 			return parts;
 		}
 		case "pass":
-			return [{ text: `${name} passed an action.` }];
+			return [{ text: `${who}passed an action.` }];
 		case "endTurn":
-			return [{ text: `${name} ended their turn.` }];
+			return [{ text: `${who}ended their turn.` }];
 		case "support":
-			return [{ text: `${name} sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
+			return [{ text: `${who}sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
 		case "war":
 			return [
-				{ text: `${name} won the ` },
+				{ text: `${who}won the ` },
 				tile(entry.c),
 				{ text: `${loser ? ` war against ${loser}` : " war"} and destroyed ${entry.n} tile(s).` },
 			];
 		case "revolt":
 			return [
-				{ text: `${name} won the ` },
+				{ text: `${who}won the ` },
 				tile(entry.c || "R"),
 				{ text: `${loser ? ` revolt against ${loser}` : " revolt"}.` },
 			];
 		case "treasure":
-			return [{ text: `${name} took ${entry.n} ` }, treasure(), { text: `, keeping the one at ${cellName(entry.keep)}.` }];
+			return [{ text: `${who}took ${entry.n} ` }, treasure(), { text: `, keeping the one at ${cellName(entry.keep)}.` }];
 		case "monument":
-			return [{ text: `${name} built the ` }, { monument: entry.t }, { text: ` monument.` }];
+			return [{ text: `${who}built the ` }, { monument: entry.t }, { text: ` monument.` }];
 		case "declineMonument":
-			return [{ text: `${name} declined a monument.` }];
+			return [{ text: `${who}declined a monument.` }];
 		case "warOrder":
-			return [{ text: `${name} chose the order of the conflicts.` }];
+			return [{ text: `${who}chose the order of the conflicts.` }];
 		case "refresh":
 			return [{ text: "Tiles were refreshed from the bag." }];
 		case "kick":
-			return [{ text: `${name} was removed from the game.` }];
+			return [{ text: `${who}was removed from the game.` }];
 		case "leave":
-			return [{ text: `${name} resigned; the AI took the seat.` }];
+			return [{ text: `${who}resigned; the AI took the seat.` }];
 		case "rewind":
 			return [{ text: entry.b >= 0 ? `${seatNames[entry.b] || "A player"} rewound the game to here.` : "Game rewound to here by admin." }];
 		case "evict": {

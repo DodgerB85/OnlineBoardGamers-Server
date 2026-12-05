@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
 import { cellName, colourName, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
@@ -9,6 +10,7 @@ import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
 
 const store = useModelStore();
+const personal = usePersonalStore();
 
 const game = computed(() => store.game);
 const pending = computed(() => game.value?.pending || null);
@@ -25,6 +27,7 @@ const selectedLeaderOnBoard = computed(() => {
 });
 const canUndo = computed(() => myTurn.value && !saving.value && store.undoStack.length > 0);
 const canReset = computed(() => myTurn.value && !saving.value && !!store.turnStart);
+const canResign = computed(() => myTurn.value && !personal.trainingGame && !store.finishedGame);
 
 const support = computed(() => conflictStanding(game.value, pending.value));
 const supportMax = computed(() => {
@@ -168,6 +171,9 @@ function decline() {
 					<button type="button" class="actionsLineButton" :disabled="!canUndo" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 					<button type="button" class="actionsLineButton" :disabled="!canReset" @click="controller.resetTurn">{{ $t("action.resetTurn") }}</button>
 					<button type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.endTurn">{{ $t("action.passEndTurn") }}</button>
+					<button v-if="canResign" type="button" class="actionsLineButton" :disabled="!canAct" @click="store.viewSettings.showResignPanel = true">
+						{{ $t("action.resign") }}
+					</button>
 				</template>
 			</template>
 		</div>

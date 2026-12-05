@@ -33,9 +33,7 @@ const seats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (
 const actorSeat = computed(() => (store.game ? model.actorSeat() : -1));
 const finished = computed(() => store.finishedGame || !!store.game?.gameOver);
 const replaying = computed(() => store.replayIndex >= 0);
-const canResign = computed(
-	() => isInvolved.value && !personal.trainingGame && store.game && !finished.value && !replaying.value && model.isMyTurn(),
-);
+
 const canRewind = computed(() => isInvolved.value && store.game && !finished.value && !replaying.value);
 const canReplay = computed(() => !!store.game && replay.isReplayable(store.game));
 
@@ -181,10 +179,6 @@ const showKickoutTimer = computed(
 				<span>{{ $t("topMenu.rewind") }}</span>
 			</button>
 
-			<button type="button" v-if="canResign" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showResignPanel }]" :aria-expanded="store.viewSettings.showResignPanel" @click="store.viewSettings.showResignPanel = !store.viewSettings.showResignPanel">
-				<img :src="view.getImage('resign')" alt="" />
-				<span>{{ $t("topMenu.resign") }}</span>
-			</button>
 		</div>
 
 		<div id="topInfos">

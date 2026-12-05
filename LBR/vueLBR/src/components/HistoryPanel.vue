@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
+import { SEAT_COLOURS } from "../js/LBRreference.js";
 import { dynastyStyle, historyParts } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
@@ -27,7 +28,7 @@ const rows = computed(() => {
 		out.push({
 			index,
 			seat: entry.s,
-			parts: historyParts(entry, labels.value),
+			parts: historyParts(entry, labels.value, false),
 			pos: entry.p ?? entry.keep ?? null,
 			time: entry.t,
 			turn: entry.turn ?? fallbackTurn,
@@ -74,6 +75,10 @@ function timeLabel(t) {
 	return new Date(base + Number(t) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function playerColor(seat) {
+	return SEAT_COLOURS[seat] || "#555555";
+}
+
 function close() {
 	store.viewSettings.showHistory = false;
 	store.viewSettings.historyHover = null;
@@ -99,6 +104,7 @@ onBeforeUnmount(() => {
 			<template v-for="row in visibleRows" :key="row.index">
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
 				<li
+					class="log"
 					:class="{ system: row.seat < 0, linked: row.pos != null, selectable: replaying, current: row.current }"
 					:role="replaying ? 'button' : null"
 					:tabindex="replaying ? 0 : null"
@@ -109,11 +115,14 @@ onBeforeUnmount(() => {
 					@keydown.enter.prevent="seek(row)"
 					@keydown.space.prevent="seek(row)"
 				>
-					<span class="line">
-						<span class="historyTime">{{ timeLabel(row.time) }}</span>
-						<span v-if="row.seat >= 0" class="historySeat" :style="dynastyStyle(row.seat, 20)" aria-hidden="true"></span>
+					<div class="historyTime">{{ timeLabel(row.time) }}</div>
+					<div v-if="row.seat >= 0" class="historyPlayer">
+						<span class="historySeat" :style="dynastyStyle(row.seat, 22)" aria-hidden="true"></span>
+						<span class="historyPlayerName" :style="{ backgroundColor: playerColor(row.seat) }">{{ model.playerName(row.seat) }}</span>
+					</div>
+					<div class="line">
 						<HistoryLine :parts="row.parts" />
-					</span>
+					</div>
 				</li>
 			</template>
 		</ol>
@@ -178,30 +187,46 @@ ol {
 	margin: 0;
 	font-size: 17px;
 }
-li {
-	border-bottom: 1px solid #adc2d0;
-	padding: 5px 2px;
+li.log {
+	margin: 5px;
+	padding: 4px;
+	border: 1px solid #000;
+	background-color: #d4eafd;
+	line-height: 1.5;
 }
 .line {
 	display: flex;
 	align-items: flex-start;
 	gap: 5px;
+	padding: 1px 2px;
 }
 .historyTime {
-	flex: 0 0 44px;
-	font-size: 12px;
+	font-size: 0.8em;
 	font-style: italic;
 	opacity: 0.75;
-	padding-top: 2px;
+}
+.historyPlayer {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin: 2px 0;
 }
 .historySeat {
 	flex: 0 0 auto;
 	background-repeat: no-repeat;
 	border-radius: 50%;
 }
+.historyPlayerName {
+	padding: 1px 6px;
+	border: 1px solid black;
+	color: #fff;
+	font-size: 0.9em;
+	font-weight: bold;
+	line-height: 1.4;
+}
 li.linked.selectable:hover,
 li.selectable:hover {
-	background: rgba(251, 242, 54, 0.25);
+	border-color: #fbf236;
 	cursor: pointer;
 }
 li.selectable:focus-visible {
