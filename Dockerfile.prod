@@ -1,11 +1,14 @@
 FROM python:3.13-alpine
 
-# mysqlclient needs the connector and a compiler only while pip builds it.
+# Runtime libraries: MySQL client, Node for the LBR AI policy engine, timezone data.
 RUN apk add --no-cache mariadb-connector-c-dev nodejs mysql-client tzdata
+
+# Build-only libraries for mysqlclient.
 RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=OnlineBoardGamers.settings
 
 WORKDIR /app
 
@@ -13,9 +16,49 @@ COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt \
     && apk del build-deps
 
-# Vue bundles are the committed *vuedist folders; init.sh collects them.
-COPY . /app/
+RUN adduser -D -u 1000 obg
+COPY --chown=obg:obg . /app/
+
+# Runtime-generated files (stats JSON, emailCounter.txt) live in one persistent
+# volume. The symlinks below keep the legacy relative paths the code already uses.
+RUN mkdir -p /app/generated/stats /app/staticfiles /app/logs && \
+    for d in \
+      AQY/AQYstats BOB/BOBstats BUS/BUSstats CNS/CNSstats \
+      FCM/FCMstats HLC/HLCstats IND/INDstats KFW/KFWstats \
+      Lobby/stats NTR/NTRstats RNB/RNBstats TGZ/TGZstats \
+      URR/URRstats WEB/WEBstats; do \
+        game="${d%%/*}"; \
+        mkdir -p "/app/generated/stats/$game"; \
+        rm -rf "/app/$d"; \
+        ln -s "/app/generated/stats/$game" "/app/$d"; \
+    done && \
+    touch /app/generated/emailCounter.txt && \
+    ln -sf /app/generated/emailCounter.txt /app/Lobby/sharedFunctions/emailCounter.txt && \
+    chown -R obg:obg /app/generated /app/staticfiles /app/logs
+
+USER obg
+
+# collectstatic and compress need settings to import. Use throwaway values;
+# the real values come from Coolify at runtime.
+RUN export SECRET_KEY_PRODUCTION=build-only \
+    OBG_EMAIL_HOST_USER=build@example.com \
+    OBG_EMAIL_APP_PWD=build-only \
+    PRODUCTION_DB_NAME=obg \
+    PRODUCTION_DB_USER=obg \
+    PRODUCTION_DB_HOST=db \
+    PRODUCTION_DB_PWD=build-only \
+    DEBUG=False LOCAL_USER=False && \
+    python manage.py collectstatic --noinput && \
+    python manage.py compress --force
 
 EXPOSE 8000
 
-CMD ["gunicorn", "OnlineBoardGamers.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "2", "--timeout", "120", "--graceful-timeout", "30", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["gunicorn", "OnlineBoardGamers.wsgi:application", \
+     "--bind", "0.0.0.0:8000", \
+     "--worker-class", "gthread", \
+     "--workers", "3", \
+     "--threads", "4", \
+     "--timeout", "120", \
+     "--graceful-timeout", "30", \
+     "--access-logfile", "-", \
+     "--error-logfile", "-"]

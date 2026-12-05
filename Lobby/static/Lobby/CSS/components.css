@@ -533,7 +533,7 @@ button {
     display: inline-block;
 }
 
-/* Text badge variant for games without dedicated starting-option artwork (ROW). */
+/* Text badge variant for starting options without dedicated artwork. */
 .startingOptionText {
     width: auto;
     height: auto;

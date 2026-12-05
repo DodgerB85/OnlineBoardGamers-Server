@@ -1194,11 +1194,11 @@ def SR_getROWstartingOptionsHTML(startingOptionsArr):
         if option == rfROW.SO_VARIANT_BALANCED:
             startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Balanced variant") + "'>Balanced</span>"
         if option == rfROW.SO_STATION_MASTER_PROMOS:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Station master promos") + "'>Promos</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_stationMasterPromos.svg' alt='" + gettext("Station master promos") + "' title='" + gettext("Station master promos") + "'>"
         if option == rfROW.SO_BUILDING_11:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Building 11") + "'>Bldg 11</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building11.svg' alt='" + gettext("Building 11") + "' title='" + gettext("Building 11") + "'>"
         if option == rfROW.SO_BUILDING_13:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Building 13") + "'>Bldg 13</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building13.svg' alt='" + gettext("Building 13") + "' title='" + gettext("Building 13") + "'>"
         if option in rfROW.AUTOMA_OPTIONS:
             startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Garth automa") + "'>Garth</span>"
 

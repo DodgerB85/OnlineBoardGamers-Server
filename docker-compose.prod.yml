@@ -42,13 +42,16 @@ services:
   init:
     build: *app-build
     command: ["sh", "docker/prod/init.sh"]
+    # Runs as root only for this one-shot: it can chown the volumes created by
+    # older root-run images before the app containers start as UID 1000.
+    user: root
     working_dir: /app
     env_file:
       - .env
     environment: *app-environment
     volumes:
       - static:/app/staticfiles
-      - ./logs:/app/logs
+      - logs:/app/logs
     depends_on:
       db:
         condition: service_healthy
@@ -64,7 +67,8 @@ services:
     environment: *app-environment
     volumes:
       - static:/app/staticfiles:ro
-      - ./logs:/app/logs
+      - logs:/app/logs
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -81,7 +85,8 @@ services:
     environment: *app-environment
     volumes:
       - static:/app/staticfiles:ro
-      - ./logs:/app/logs
+      - logs:/app/logs
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -104,3 +109,5 @@ services:
 volumes:
   db_data:
   static:
+  logs:
+  generated:
