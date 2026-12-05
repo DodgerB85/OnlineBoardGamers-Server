@@ -50,6 +50,7 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
     CSRF_COOKIE_SECURE = True
+    # Keep the PythonAnywhere origin in the default until the move is complete.
     CSRF_TRUSTED_ORIGINS = [
         origin.strip()
         for origin in config(
@@ -158,6 +159,7 @@ MIDDLEWARE = [
     # This MUST come first
     # 1. Always let security handle SSL/headers first
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "Lobby.middleware.AuthPageHeadersMiddleware",
     "Lobby.middleware.ForceTrailingSlashMiddleware",
     "Lobby.middleware.AdminLoginThrottleMiddleware",
@@ -299,17 +301,14 @@ elif LOCAL_USER:
         }
     }
 else:
-    # PythonAnywhere values are the defaults; the Docker stack overrides them.
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
-            "NAME": config("PRODUCTION_DB_NAME", default="OnlineGaming$default"),
-            "USER": config("PRODUCTION_DB_USER", default="OnlineGaming"),
+            "NAME": config("PRODUCTION_DB_NAME"),
+            "USER": config("PRODUCTION_DB_USER"),
             "PASSWORD": config("PRODUCTION_DB_PWD"),
-            "HOST": config(
-                "PRODUCTION_DB_HOST",
-                default="OnlineGaming.mysql.pythonanywhere-services.com",
-            ),
+            "HOST": config("PRODUCTION_DB_HOST"),
+            "PORT": config("PRODUCTION_DB_PORT", default="3306"),
             "OPTIONS": {
                 "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
                 "charset": "utf8mb4",
@@ -407,10 +406,13 @@ STORAGES = {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
             if TESTING
-            else "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         ),
     },
 }
+
+# Hashed static files never change, so cache them for a year.
+WHITENOISE_MAX_AGE = 31536000
 
 
 # Keep i18n if needed
