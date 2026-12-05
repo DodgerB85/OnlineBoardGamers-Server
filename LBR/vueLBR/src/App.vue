@@ -190,10 +190,12 @@ onUnmounted(() => {
 	<ReplayPanel />
 	<div v-if="isSpectator" class="observer-note">You are watching this game. The board is read-only.</div>
 	<div v-if="store.finishedGame && store.game && !store.game.gameOver" class="observer-note">This game is marked finished on the server.</div>
-	<HistoryPanel v-if="store.viewSettings.showHistory" />
+	<Transition name="fade-history">
+		<HistoryPanel v-if="store.viewSettings.showHistory" />
+	</Transition>
 	<ChatPanel v-if="store.viewSettings.showChat" />
 	<NotesPanel v-if="store.viewSettings.showNotes && personal.pov >= 0" />
-	<div id="wholeMiddleArea" class="game-area" :class="{ waiting: waitingBackground }">
+	<div id="wholeMiddleArea" class="game-area" :class="{ waiting: waitingBackground, 'history-open': store.viewSettings.showHistory }">
 		<aside class="player-rail left">
 			<PlayerPanel :seats="leftSeats" />
 		</aside>
@@ -214,12 +216,37 @@ onUnmounted(() => {
 	transition: background-color 1s, margin-left 0.2s ease-in-out;
 }
 
-@media (min-width: 1301px) {
-	#wholeMiddleArea.slideRight {
+.fade-history-enter-active,
+.fade-history-leave-active {
+	transition: opacity 0.5s ease-in-out;
+}
+
+.fade-history-leave-active {
+	pointer-events: none;
+}
+
+.fade-history-enter-from,
+.fade-history-leave-to {
+	opacity: 0;
+}
+
+@media (width > 1300px) {
+	#wholeMiddleArea {
+		min-width: 1050px;
+	}
+	#wholeMiddleArea.history-open {
 		margin-left: 460px;
 	}
-	#wholeMiddleArea.slideRight .player-rail.left {
-		display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wholeMiddleArea {
+		transition: background-color 1s;
+	}
+
+	.fade-history-enter-active,
+	.fade-history-leave-active {
+		transition: none;
 	}
 }
 

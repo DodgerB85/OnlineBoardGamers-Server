@@ -111,7 +111,6 @@ function close() {
 
 onMounted(() => {
 	fitHeight();
-	if (window.innerWidth > 1300) document.getElementById("wholeMiddleArea")?.classList.add("slideRight");
 	window.addEventListener("resize", fitHeight);
 	window.addEventListener("scroll", fitHeight, { passive: true });
 });
@@ -119,7 +118,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	window.removeEventListener("resize", fitHeight);
 	window.removeEventListener("scroll", fitHeight);
-	document.getElementById("wholeMiddleArea")?.classList.remove("slideRight");
 	store.viewSettings.historyHover = null;
 });
 </script>
