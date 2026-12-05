@@ -111,6 +111,8 @@ class StatsPageTests(TestCase):
             content_type="application/json",
         )
         self.assertJSONEqual(response.content, {"latest": True})
+        response = self.client.get(reverse("next_game"), {"current_id": 0, "current_code": "FCM"})
+        self.assertRedirects(response, f"/ROW/{active_game.id}/show/", fetch_redirect_response=False)
         self.assertNotContains(self.client.get(reverse("newGamesPage")), reverse("createROWpage"))
         self.assertNotContains(self.client.get(reverse("newMiniTournaments")), reverse("createROWminiTournament"))
         self.assertNotContains(self.client.get(reverse("playerInfo", args=[admin.username])), 'id="playerStatsDivROW"')
