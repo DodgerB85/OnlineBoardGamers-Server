@@ -81,7 +81,7 @@ function stampNewHistory(game, startIndex, beforeTurn, afterTurn) {
 	const elapsed = Math.max(0, Math.floor((Date.now() - base) / 1000));
 	for (let index = startIndex; index < game.history.length; index++) {
 		const entry = game.history[index];
-		if (entry.t === undefined) entry.t = elapsed;
+		if (entry.ts === undefined) entry.ts = elapsed;
 		if (entry.turn === undefined) entry.turn = entry.a === "refresh" ? afterTurn : beforeTurn;
 	}
 }

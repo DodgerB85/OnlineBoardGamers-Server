@@ -43,7 +43,9 @@ const rows = computed(() => {
 			seat: entry.s,
 			parts: historyParts(entry, labels.value, false),
 			pos: entry.p ?? entry.keep ?? null,
-			time: entry.t,
+			// Older rows of this build used `t`, which collides with swap/monument
+			// payloads; keep only a numeric legacy value.
+			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
 			turn: entry.turn ?? rebuiltTurn ?? fallbackTurn,
 			hidden: HIDDEN_ROWS.has(entry.a),
 		});
@@ -109,6 +111,7 @@ function close() {
 
 onMounted(() => {
 	fitHeight();
+	if (window.innerWidth > 1300) document.getElementById("wholeMiddleArea")?.classList.add("slideRight");
 	window.addEventListener("resize", fitHeight);
 	window.addEventListener("scroll", fitHeight, { passive: true });
 });
@@ -116,6 +119,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	window.removeEventListener("resize", fitHeight);
 	window.removeEventListener("scroll", fitHeight);
+	document.getElementById("wholeMiddleArea")?.classList.remove("slideRight");
 	store.viewSettings.historyHover = null;
 });
 </script>

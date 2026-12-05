@@ -123,9 +123,9 @@ def append_history_event(current_game, entry):
     history = game_data.get("history")
     if not isinstance(history, list):
         return
-    if "t" not in entry:
+    if "ts" not in entry:
         try:
-            entry["t"] = max(0, int(time.time()) - int(int(current_game.created) / 1000))
+            entry["ts"] = max(0, int(time.time()) - int(int(current_game.created) / 1000))
         except (TypeError, ValueError):
             pass
     entry.setdefault("turn", current_game.turn)
@@ -142,7 +142,7 @@ def stamp_new_history_entries(game_data, start_index, created, old_turn=1, new_t
             return game_data
         elapsed = max(0, int(time.time()) - int(int(created) / 1000))
         for entry in history[start_index:]:
-            entry.setdefault("t", 0 if entry.get("a") == "start" else elapsed)
+            entry.setdefault("ts", 0 if entry.get("a") == "start" else elapsed)
             entry.setdefault("turn", new_turn if entry.get("a") == "refresh" else old_turn)
         return json.dumps(data, separators=(",", ":"))
     except (TypeError, ValueError):
@@ -269,10 +269,10 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         currentGame.save()
     else:
         elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
-        event.setdefault("t", elapsed)
+        event.setdefault("ts", elapsed)
         event.setdefault("turn", currentGame.turn)
         final_position["history"].extend(
-            [event, {"s": -1, "a": "over", "r": "lastPlayer", "t": elapsed, "turn": currentGame.turn}]
+            [event, {"s": -1, "a": "over", "r": "lastPlayer", "ts": elapsed, "turn": currentGame.turn}]
         )
         winner_seats = final_position["standings"]["winners"]
         save_lbr_state(

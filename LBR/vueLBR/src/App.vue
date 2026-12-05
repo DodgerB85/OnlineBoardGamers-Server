@@ -211,7 +211,16 @@ onUnmounted(() => {
 <style scoped>
 #wholeMiddleArea {
 	background-color: #d4eafd;
-	transition: background-color 1s;
+	transition: background-color 1s, margin-left 0.2s ease-in-out;
+}
+
+@media (min-width: 1301px) {
+	#wholeMiddleArea.slideRight {
+		margin-left: 460px;
+	}
+	#wholeMiddleArea.slideRight .player-rail.left {
+		display: none;
+	}
 }
 
 #wholeMiddleArea.waiting {
