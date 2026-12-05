@@ -68,7 +68,7 @@ services:
     volumes:
       - static:/app/staticfiles:ro
       - logs:/app/logs
-      - stats:/app/stats
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -86,7 +86,7 @@ services:
     volumes:
       - static:/app/staticfiles:ro
       - logs:/app/logs
-      - stats:/app/stats
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -110,4 +110,4 @@ volumes:
   db_data:
   static:
   logs:
-  stats:
+  generated:
