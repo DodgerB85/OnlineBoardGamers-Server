@@ -27,9 +27,9 @@ function getCsrfToken() {
 	return "";
 }
 
-async function postJson(url, body, { redirectOnForbidden = true } = {}) {
+async function sendJson(url, method, body, { redirectOnForbidden = true } = {}) {
 	const response = await fetch(url, {
-		method: "POST",
+		method,
 		credentials: "same-origin",
 		headers: {
 			"Content-Type": "application/json",
@@ -48,15 +48,19 @@ async function postJson(url, body, { redirectOnForbidden = true } = {}) {
 	return response.json();
 }
 
+function postJson(url, body, options) {
+	return sendJson(url, "POST", body, options);
+}
+
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 
-export function saveGame() {
+export function saveGame({ saveRewind = true } = {}) {
 	const store = useModelStore();
 	savingCount += 1;
 	store.viewSettings.saving = true;
 	saveQueue = saveQueue
-		.then(doSaveGame)
+		.then(() => doSaveGame({ saveRewind }))
 		.finally(() => {
 			savingCount -= 1;
 			if (savingCount === 0) store.viewSettings.saving = false;
@@ -64,7 +68,7 @@ export function saveGame() {
 	return saveQueue;
 }
 
-async function doSaveGame() {
+async function doSaveGame({ saveRewind }) {
 	const store = useModelStore();
 	const personal = usePersonalStore();
 	if (!store.gameID || !store.game) return;
@@ -83,7 +87,7 @@ async function doSaveGame() {
 		nextPlayer,
 		nextPlayerSeats,
 		status,
-		saveRewind: status !== "FINISHED",
+		saveRewind: status !== "FINISHED" && saveRewind,
 		checkName: personal.name,
 	};
 	if (status === "FINISHED") {
@@ -121,6 +125,8 @@ function importPosition(store, data) {
 		else store.game = position;
 		store.viewSettings.mode = "idle";
 		store.viewSettings.selectedColour = null;
+		store.undoStack = [];
+		store.turnStart = null;
 	}
 	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
 	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
@@ -129,6 +135,14 @@ function importPosition(store, data) {
 	if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
 	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
 	if (data.latestUpdate !== undefined) store.latestUpdate = data.latestUpdate;
+	if (data.chatData !== undefined) applyChat(store, data.chatData);
+}
+
+function applyChat(store, chatData) {
+	if (!chatData || chatData === store.chatData) return;
+	store.chatData = chatData;
+	store.chatMessages = decompressChat(chatData);
+	if (!store.viewSettings.showChat) store.chatNotification = true;
 }
 
 export async function submitAiMove(move, latestUpdate) {
@@ -203,6 +217,53 @@ export async function sendChat(message) {
 	if (!data) return;
 	store.chatData = data.chatData || "";
 	store.chatMessages = decompressChat(store.chatData);
+}
+
+let zoomTimer = null;
+export function saveZoom(zoomLevel) {
+	const personal = usePersonalStore();
+	const store = useModelStore();
+	clearTimeout(zoomTimer);
+	zoomTimer = setTimeout(() => {
+		sendJson(`${API_BASE}saveZoomLBR/`, "PUT", {
+			action: "zoom",
+			gameID: store.gameID,
+			zoomLevel: String(Math.round(zoomLevel * 100)),
+			playerNumber: personal.pov,
+			allPlayers: personal.trainingGame,
+		}).catch(() => {});
+	}, 500);
+}
+
+export async function castVote(topic) {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const data = await postJson(`${API_BASE}castVote/`, { action: "castVote", topic, gameID: store.gameID });
+	if (!data?.voteChanged) return false;
+	store.gameMessages.successText = "Vote saved.";
+	if (topic === "delete_game_votes") {
+		personal.votedToDelete = true;
+		store.deleteVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
+	} else {
+		personal.votedToExclude = true;
+		store.statsExcludeVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
+	}
+	if (data.redirect_url) window.location.href = data.redirect_url;
+	return true;
+}
+
+export async function copyToPractice() {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const data = await postJson("/createGameCopy/", {
+		action: "copyGame",
+		gameID: store.gameID,
+		pov: personal.pov,
+		turn: store.game?.turnNumber || 1,
+		phase: store.game?.gameOver ? 1 : 0,
+		data: JSON.stringify(store.game),
+	});
+	return data?.newID ? data : null;
 }
 
 export async function saveNotes(notes) {

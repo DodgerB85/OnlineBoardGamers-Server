@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPinia, setActivePinia } from "pinia";
 
 import { applyAction, createInitialState, currentActor } from "./LBRrules.js";
-import { isReplayable, replayPositions, startReplay, stopReplay } from "./LBRreplay.js";
+import { isReplayable, previousOwnStep, replayPositions, startReplay, stopReplay } from "./LBRreplay.js";
 import { checkForLatestData, kickout } from "../backend/LBR_IO.js";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -77,6 +77,13 @@ test("every replay point matches the position saved after that history entry", (
 	assert.equal(last.turnNumber, state.turnNumber);
 	assert.equal(last.activeSeat, state.activeSeat);
 	assert.deepEqual(last.players.map((p) => p.hand), state.players.map((p) => p.hand));
+});
+
+test("replay finds the viewer's previous decision and skips automatic rows", () => {
+	const game = { history: [{ s: -1, a: "start" }, { s: 0, a: "tile" }, { s: -1, a: "refresh" }, { s: 1, a: "pass" }, { s: 0, a: "endTurn" }] };
+	assert.equal(previousOwnStep(game, 0, 5), 4);
+	assert.equal(previousOwnStep(game, 1, 5), 3);
+	assert.equal(previousOwnStep(game, 2, 5), null);
 });
 
 test("saves from before draw recording are not replayable", () => {

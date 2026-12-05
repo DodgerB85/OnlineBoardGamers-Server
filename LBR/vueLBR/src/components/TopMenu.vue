@@ -6,6 +6,7 @@ import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
 import * as view from "../js/LBRview.js";
 import * as replay from "../js/LBRreplay.js";
+import * as IO from "../backend/LBR_IO.js";
 import { SEAT_COLOURS } from "../js/LBRreference.js";
 import { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js";
 
@@ -32,8 +33,10 @@ const seats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (
 const actorSeat = computed(() => (store.game ? model.actorSeat() : -1));
 const finished = computed(() => store.finishedGame || !!store.game?.gameOver);
 const replaying = computed(() => store.replayIndex >= 0);
-const canResign = computed(() => isInvolved.value && !personal.trainingGame && store.game && !finished.value && !replaying.value);
-const canRewind = computed(() => isInvolved.value && !personal.trainingGame && store.game && !finished.value && !replaying.value);
+const canResign = computed(
+	() => isInvolved.value && !personal.trainingGame && store.game && !finished.value && !replaying.value && model.isMyTurn(),
+);
+const canRewind = computed(() => isInvolved.value && store.game && !finished.value && !replaying.value);
 const canReplay = computed(() => !!store.game && replay.isReplayable(store.game));
 
 function closePanels() {
@@ -78,7 +81,8 @@ function toggleReplay() {
 		return;
 	}
 	closePanels();
-	if (replay.startReplay(0)) store.viewSettings.showReplayPanel = true;
+	const lastStep = Math.max(0, (store.game?.history?.length || 1) - 1);
+	if (replay.startReplay(lastStep)) store.viewSettings.showReplayPanel = true;
 }
 
 function nextGame() {
@@ -101,10 +105,12 @@ function zoomBy(delta) {
 	const next = Math.round(Math.min(3, Math.max(0.5, currentZoom.value + delta)) * 100) / 100;
 	if (next === currentZoom.value) return;
 	store.viewSettings.boardZoom = next;
+	IO.saveZoom(next);
 }
 
 function fitMap() {
 	store.viewSettings.boardZoom = 1;
+	IO.saveZoom(1);
 }
 
 function kickoutText() {

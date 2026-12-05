@@ -37,6 +37,7 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 	<div v-if="store.game && store.game.gameOver" class="panel game-over">
 		<h2>{{ $t("gameOver.title") }}</h2>
 		<p v-if="reason">{{ $t(reason) }}</p>
+		<p class="scoreNote">{{ $t("gameOver.scoreNote") }}</p>
 		<table>
 			<thead>
 				<tr>
@@ -80,6 +81,12 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 </template>
 
 <style scoped>
+.scoreNote {
+	font-size: 12px;
+	opacity: 0.8;
+	margin: 0 0 6px;
+}
+
 .game-over table {
 	width: 100%;
 	border-collapse: collapse;

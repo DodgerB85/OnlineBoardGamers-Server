@@ -30,6 +30,12 @@ export const useModelStore = defineStore("model", () => {
 	const replayIndex = ref(-1);
 	const replayPoints = ref([]);
 	const liveGame = ref(null);
+	// Local edit history for the current turn: the state before each saved action
+	// and the state at the turn's start. Both are cleared by any imported position.
+	const undoStack = ref([]);
+	const turnStart = ref(null);
+	const statsExcludeVotesData = ref({});
+	const deleteVotesData = ref({});
 	const gameMessages = reactive({ errorText: "", successText: "" });
 	const viewSettings = reactive({
 		showHistory: false,
@@ -74,6 +80,10 @@ export const useModelStore = defineStore("model", () => {
 		replayIndex,
 		replayPoints,
 		liveGame,
+		undoStack,
+		turnStart,
+		statsExcludeVotesData,
+		deleteVotesData,
 		gameMessages,
 		viewSettings,
 		selectedSwap,

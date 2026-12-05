@@ -14,6 +14,17 @@ const game = computed(() => store.game);
 const pending = computed(() => game.value?.pending || null);
 const myTurn = computed(() => store.replayIndex < 0 && model.isMyTurn());
 const saving = computed(() => store.viewSettings.saving);
+const canAct = computed(() => myTurn.value && !saving.value);
+const mySeat = computed(() => model.mySeat());
+const mode = computed(() => store.viewSettings.mode);
+const selectedColour = computed(() => store.viewSettings.selectedColour);
+const swapCount = computed(() => controller.swapTotal());
+const selectedLeaderOnBoard = computed(() => {
+	if (mode.value !== "leader" || !selectedColour.value || mySeat.value < 0) return false;
+	return game.value?.players[mySeat.value]?.leaders[selectedColour.value] != null;
+});
+const canUndo = computed(() => myTurn.value && !saving.value && store.undoStack.length > 0);
+const canReset = computed(() => myTurn.value && !saving.value && !!store.turnStart);
 
 const support = computed(() => conflictStanding(game.value, pending.value));
 const supportMax = computed(() => {
@@ -57,34 +68,32 @@ function decline() {
 		{{ $t("panel.replayPaused") }}
 	</div>
 
-	<div v-else class="action-bar" :class="{ idle: !pending }">
+	<div v-else class="action-bar" :class="{ idle: !pending && !myTurn }">
 
 		<div class="action-controls">
 			<!-- Treasure decision -->
 			<template v-if="pending && pending.kind === 'treasure'">
 				<span class="decision-text">Keep one treasure from the highlighted group.</span>
-				<button
-					v-for="pos in pending.keepOptions"
-					:key="pos"
-					type="button"
-					class="actionsLineButton"
-					:disabled="!myTurn"
-					@click="keepTreasure(pos)"
-				>
-					Keep at {{ cellName(pos) }}
-				</button>
+				<template v-if="myTurn">
+					<button v-for="pos in pending.keepOptions" :key="pos" type="button" class="actionsLineButton" :disabled="saving" @click="keepTreasure(pos)">
+						Keep at {{ cellName(pos) }}
+					</button>
+					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
+				</template>
+				<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to keep a treasure.</span>
 			</template>
 
 			<!-- Choose which conflict to resolve first -->
 			<template v-else-if="pending && pending.kind === 'warOrder'">
 				<div class="decision-row">
-					<span class="decision-title">Choose the first conflict.</span>
+					<span class="decision-title">{{ myTurn ? "Choose the first conflict." : `Waiting for ${model.seatName(pending.seat)} to choose the first conflict.` }}</span>
 					<button
 						v-for="c in conflicts"
+						v-show="myTurn"
 						:key="c.colour"
 						type="button"
 						class="conflict-button"
-						:disabled="!myTurn"
+						:disabled="saving"
 						@click="order(c.colour)"
 					>
 						<span class="leader-badge" :style="leaderStyle(c.attacker, c.colour, 32)" aria-hidden="true"></span>
@@ -95,6 +104,7 @@ function decline() {
 						</span>
 						<span class="leader-badge" :style="leaderStyle(c.defender, c.colour, 32)" aria-hidden="true"></span>
 					</button>
+					<button v-if="myTurn && canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</div>
 			</template>
 
@@ -115,39 +125,50 @@ function decline() {
 					<span class="tie-note">A tie goes to the defender.</span>
 					<div v-if="myTurn" class="send-group">
 						<span class="decision-title">Send how many?</span>
-						<button
-							v-for="count in supportChoices"
-							:key="count"
-							type="button"
-							class="support-button"
-							:disabled="saving"
-							@click="sendSupport(count)"
-						>
+						<button v-for="count in supportChoices" :key="count" type="button" class="support-button" :disabled="saving" @click="sendSupport(count)">
 							<span class="mini-tile" :style="tileStyle(support.colour, 22)"></span>
 							{{ count }}
 						</button>
 					</div>
 					<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to send support.</span>
+					<button v-if="myTurn && canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</div>
 			</template>
 
 			<!-- Monument decision -->
 			<template v-else-if="pending && pending.kind === 'monument'">
 				<span class="decision-text">{{ colourName(pending.colour) }} square completed. Build a monument?</span>
-				<template v-for="offer in pending.offers" :key="offer.at">
-					<button
-						v-for="type in offer.types"
-						:key="type"
-						type="button"
-						class="actionsLineButton monument-button"
-						:disabled="!myTurn"
-						@click="build(offer.at, type)"
-					>
-						<span class="mini-monument" :style="monumentStyle(type, 24)"></span>
-						{{ monumentName(type) }} at {{ cellName(offer.at) }}
-					</button>
+				<template v-if="myTurn">
+					<template v-for="offer in pending.offers" :key="offer.at">
+						<button v-for="type in offer.types" :key="type" type="button" class="actionsLineButton monument-button" :disabled="saving" @click="build(offer.at, type)">
+							<span class="mini-monument" :style="monumentStyle(type, 24)"></span>
+							{{ monumentName(type) }} at {{ cellName(offer.at) }}
+						</button>
+					</template>
+					<button type="button" class="actionsLineButton" :disabled="saving" @click="decline">Decline</button>
+					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
-				<button type="button" class="actionsLineButton" :disabled="!myTurn" @click="decline">Decline</button>
+				<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to decide on a monument.</span>
+			</template>
+
+			<!-- Normal turn controls -->
+			<template v-else-if="myTurn">
+				<template v-if="mode === 'swap'">
+					<button type="button" class="actionsLineButton" :disabled="!canAct || swapCount <= 0" @click="controller.swapSelected">
+						{{ $t("action.confirmSwap", { count: swapCount }) }}
+					</button>
+					<button type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.resetSelection">{{ $t("common.cancel") }}</button>
+				</template>
+				<template v-else>
+					<button type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.selectSwapMode">{{ $t("action.swapTiles") }}</button>
+					<button v-if="selectedLeaderOnBoard" type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.withdrawLeader(selectedColour)">
+						{{ $t("action.withdrawLeader") }}
+					</button>
+					<button v-if="mode !== 'idle'" type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.resetSelection">{{ $t("common.cancel") }}</button>
+					<button type="button" class="actionsLineButton" :disabled="!canUndo" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
+					<button type="button" class="actionsLineButton" :disabled="!canReset" @click="controller.resetTurn">{{ $t("action.resetTurn") }}</button>
+					<button type="button" class="actionsLineButton" :disabled="!canAct" @click="controller.endTurn">{{ $t("action.passEndTurn") }}</button>
+				</template>
 			</template>
 		</div>
 	</div>

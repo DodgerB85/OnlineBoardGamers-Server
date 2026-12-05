@@ -18,6 +18,7 @@ import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/status
 
 import { useModelStore } from "./stores/LBRstore.js";
 import { usePersonalStore } from "./stores/LBRpersonal.js";
+import i18n from "./i18n";
 import * as model from "./js/LBRmodel.js";
 import * as controller from "./js/LBRcontroller.js";
 import * as IO from "./backend/LBR_IO.js";
@@ -34,7 +35,29 @@ if (!window.initData.spoilerFree) controller.bootGame();
 // A copied replay link opens straight into replay and does not poll live data.
 if (window.initData.spoilerFree && store.game) {
 	if (replay.startReplay(window.initData.replayStep || 0)) store.viewSettings.showReplayPanel = true;
+	else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
 }
+
+let wasMyTurn = model.isMyTurn();
+function playTurnSound() {
+	if (personal.yourTurnAudioType <= 0) return;
+	const src = personal.yourTurnAudioType === 2 ? "/static/Lobby/common/sounds/bell.mp3" : "/static/Lobby/common/sounds/beep.mp3";
+	new Audio(src).play().catch(() => {});
+}
+watch(
+	() => store.latestUpdate,
+	() => {
+		const now = model.isMyTurn();
+		if (now && !wasMyTurn && !personal.trainingGame && !window.initData.spoilerFree) playTurnSound();
+		wasMyTurn = now;
+	},
+);
+watch(
+	() => personal.pov,
+	() => {
+		wasMyTurn = model.isMyTurn();
+	},
+);
 
 const isSpectator = computed(() => personal.pov < 0);
 const seats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (_, i) => i));

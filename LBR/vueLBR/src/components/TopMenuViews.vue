@@ -1,11 +1,22 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
+import * as model from "../js/LBRmodel.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
+const personal = usePersonalStore();
+const canResign = computed(
+	() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0 && model.isMyTurn(),
+);
+const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0);
+
+watch(canResign, (value) => {
+	if (!value) store.viewSettings.showResignPanel = false;
+});
 const bugReportText = ref("");
 const submittingBug = ref(false);
 
@@ -36,6 +47,25 @@ async function confirmResign() {
 	await controller.doResign();
 	store.viewSettings.showResignPanel = false;
 }
+
+function voteCount(data) {
+	return Object.values(data || {}).filter(Boolean).length;
+}
+
+function voteNames(data) {
+	return Object.entries(data || {})
+		.filter(([, voted]) => voted)
+		.map(([name]) => name)
+		.join(", ");
+}
+
+async function castVote(topic) {
+	try {
+		await IO.castVote(topic);
+	} catch {
+		store.gameMessages.errorText = "Could not save the vote.";
+	}
+}
 </script>
 
 <template>
@@ -65,10 +95,19 @@ async function confirmResign() {
 		<p>{{ $t("panel.rewindIntro") }}</p>
 		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">{{ $t("panel.rewindTitle") }}</button>
 		<button type="button" class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">{{ $t("common.cancel") }}</button>
+		<template v-if="canVote">
+			<hr />
+			<p>{{ $t("panel.statsExcludeIntro") }}</p>
+			<p class="voteLine">{{ $t("panel.votes", { votes: voteCount(store.statsExcludeVotesData), players: voteNames(store.statsExcludeVotesData) || $t("panel.none") }) }}</p>
+			<button v-if="!personal.votedToExclude" type="button" class="actionsLineButton" @click="castVote('stats_exclude_votes')">{{ $t("panel.voteExclude") }}</button>
+			<p>{{ $t("panel.deleteIntro") }}</p>
+			<p class="voteLine">{{ $t("panel.votes", { votes: voteCount(store.deleteVotesData), players: voteNames(store.deleteVotesData) || $t("panel.none") }) }}</p>
+			<button v-if="!personal.votedToDelete" type="button" class="actionsLineButton" @click="castVote('delete_game_votes')">{{ $t("panel.voteDelete") }}</button>
+		</template>
 	</div>
 
 	<!-- RESIGN -->
-	<div id="resignPanel" v-if="store.viewSettings.showResignPanel">
+	<div id="resignPanel" v-if="store.viewSettings.showResignPanel && canResign">
 		<div class="utilityHeading">
 			<b>{{ $t("panel.resignTitle") }}</b>
 			<button type="button" class="utilityClose" @click="store.viewSettings.showResignPanel = false" :aria-label="$t('common.close')">×</button>
@@ -89,8 +128,16 @@ async function confirmResign() {
 	color: darkred;
 }
 #bugReport {
+	position: fixed;
+	top: calc(var(--lbr-menu-height, 60px) + 4px);
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(900px, calc(100vw - 4px));
+	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	z-index: 10000;
 	text-align: center;
-	margin-bottom: 10px;
 	border: 2px solid black;
 	background-color: lightblue;
 }
@@ -101,15 +148,17 @@ async function confirmResign() {
 	border: 2px solid black;
 	padding: 5px 10px 10px;
 	width: 400px;
+	max-width: calc(100vw - 4px);
 	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
 	overflow-y: auto;
 	top: calc(var(--lbr-menu-height, 60px) + 4px);
-	left: 440px;
+	left: max(2px, min(440px, calc(100vw - 404px)));
 	font-size: 16px;
 	z-index: 10000;
 	color: #302f27;
 }
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }
+.voteLine { font-size: 14px; }
 @media (max-width: 1050px) { .utilityHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>

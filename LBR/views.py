@@ -54,7 +54,7 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
         request,
         game_id,
         "LBR",
-        default_zoom=0,
+        default_zoom=100,
         settings_debug_key="LBR_USE_SOURCE_CODE",
     )
     if isinstance(result, HttpResponseRedirect):
@@ -123,8 +123,30 @@ def append_history_event(current_game, entry):
     history = game_data.get("history")
     if not isinstance(history, list):
         return
+    if "t" not in entry:
+        try:
+            entry["t"] = max(0, int(time.time()) - int(int(current_game.created) / 1000))
+        except (TypeError, ValueError):
+            pass
+    entry.setdefault("turn", current_game.turn)
     history.append(entry)
     current_game.gameData = json.dumps(game_data, separators=(",", ":"))
+
+
+def stamp_new_history_entries(game_data, start_index, created, old_turn=1, new_turn=1):
+    """Give server-generated history rows the elapsed-time and turn stamps the UI reads."""
+    try:
+        data = json.loads(game_data)
+        history = data.get("history")
+        if not isinstance(history, list):
+            return game_data
+        elapsed = max(0, int(time.time()) - int(int(created) / 1000))
+        for entry in history[start_index:]:
+            entry.setdefault("t", 0 if entry.get("a") == "start" else elapsed)
+            entry.setdefault("turn", new_turn if entry.get("a") == "refresh" else old_turn)
+        return json.dumps(data, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return game_data
 
 
 def can_play_ai(user, game, seats):
@@ -180,8 +202,8 @@ def _processLBRturn(request):
         return performSaveGame(request, currentGame, jsonData, presenter)
     if action == "resign":
         target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
-        if target_gp is None or currentGame.gameStatus != "ACTIVE":
-            return JsonResponse({"error": gettext("You cannot resign from this game.")}, status=403)
+        if target_gp is None or currentGame.gameStatus != "ACTIVE" or not presenter.isMyMove(request.user.username):
+            return JsonResponse({"error": gettext("You can only resign on your turn.")}, status=403)
         # Older tabs sent no version or standings when resigning.
         if ("latestUpdate" in jsonData or jsonData.get("finalRows") is not None) and str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True})
@@ -246,7 +268,12 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
     else:
-        final_position["history"].extend([event, {"s": -1, "a": "over", "r": "lastPlayer"}])
+        elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
+        event.setdefault("t", elapsed)
+        event.setdefault("turn", currentGame.turn)
+        final_position["history"].extend(
+            [event, {"s": -1, "a": "over", "r": "lastPlayer", "t": elapsed, "turn": currentGame.turn}]
+        )
         winner_seats = final_position["standings"]["winners"]
         save_lbr_state(
             currentGame,
@@ -318,8 +345,12 @@ def perform_ai_move(request, game, payload, presenter):
 
     names = [seat.player.username if seat.player else "" for seat in seats]
     move = payload.get("move")
+    old_history_len = 0
+    old_turn = 1
     if game.gameData:
         state = json.loads(game.gameData)
+        old_history_len = len(state.get("history", []))
+        old_turn = state.get("turnNumber", 1)
         seat_number = state["pending"]["seat"] if state.get("pending") else state["activeSeat"]
         if not isinstance(move, dict):
             return JsonResponse({"error": gettext("An AI move is required.")}, status=400)
@@ -345,7 +376,7 @@ def perform_ai_move(request, game, payload, presenter):
     save_lbr_state(
         game,
         presenter,
-        game_data=applied["stateJson"],
+        game_data=stamp_new_history_entries(applied["stateJson"], old_history_len, game.created, old_turn, applied["turn"]),
         turn=applied["turn"],
         phase=applied["phase"],
         next_player_usernames=applied["nextPlayer"],
@@ -356,7 +387,8 @@ def perform_ai_move(request, game, payload, presenter):
         winner=applied["winner"],
         winner_seats=applied["winnerSeats"],
         final_positions=applied["finalPositions"],
-        save_rewind=applied["status"] != "FINISHED",
+        save_rewind=applied["status"] != "FINISHED"
+        and (not game.gameData or applied["turn"] != old_turn),
         request=SimpleNamespace(user=actor.player),
         track_availability=False,
     )
@@ -586,6 +618,7 @@ def LBRdata(request, dataType=1):
         kickout_data = {
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "kickoutRequired": presenter.kickoutRequired(),
+            "chatData": currentGame.chatData,
             **browser_ai_data(request, currentGame),
         }
         if int(jsonData["latestUpdate"]) == int(currentGame.latestUpdate):
@@ -625,9 +658,6 @@ def _sendChatMessage(request):
             currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="LBR")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-
-        if not can_act_in_game(request.user, currentGame):
-            return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
         currentChatData = []
         base64_data = currentGame.chatData if currentGame.chatData else ""

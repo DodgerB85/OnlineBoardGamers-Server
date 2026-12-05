@@ -22,6 +22,21 @@ const INPUT_ACTIONS = {
 };
 const DERIVED_EVENTS = new Set(["evict", "revolt", "war"]);
 
+export function isDecisionEntry(entry) {
+	return !!entry && !!INPUT_ACTIONS[entry.a];
+}
+
+// Replay jumps need the previous decision made by this player, skipping
+// automatic and administrative rows.
+export function previousOwnStep(game, seat, beforeStep) {
+	if (!game) return null;
+	for (let index = beforeStep - 1; index > 0; index--) {
+		const entry = game.history[index];
+		if (entry?.s === seat && isDecisionEntry(entry)) return index;
+	}
+	return null;
+}
+
 // Saves made before draw recording cannot be replayed faithfully.
 export function isReplayable(game) {
 	return !!game && Array.isArray(game.history) && game.history.length > 0 && Array.isArray(game.history[0].h);

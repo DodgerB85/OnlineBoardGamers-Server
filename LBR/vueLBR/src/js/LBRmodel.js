@@ -22,6 +22,9 @@ export function initGame() {
 	personal.gameCreationTimestamp = data.gameCreationTimestamp || 0;
 	personal.chatNotification = !!data.chatNotification;
 	personal.isAdmin = personal.pov === -1;
+	personal.yourTurnAudioType = Number(data.yourTurnAudioType) || 0;
+	personal.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
+	store.viewSettings.boardZoom = personal.boardZoom;
 
 	const options = data.startingOptions || [];
 	personal.trainingGame = options.includes(102);
@@ -52,6 +55,11 @@ export function initGame() {
 	store.kickoutVotesData = data.kickoutVotesData || {};
 	store.kickoutVoteThreshold = data.kickoutVoteThreshold || 0;
 	store.chatNotification = !!data.chatNotification;
+	const readVotes = (value) => (typeof value === "string" ? JSON.parse(value || "{}") : value || {});
+	store.statsExcludeVotesData = readVotes(data.statsExcludeVotesData);
+	store.deleteVotesData = readVotes(data.deleteVotesData);
+	personal.votedToExclude = !!store.statsExcludeVotesData[personal.name];
+	personal.votedToDelete = !!store.deleteVotesData[personal.name];
 
 	if (data.gameData) {
 		try {

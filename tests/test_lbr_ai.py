@@ -110,6 +110,8 @@ class LBRAITakeoverTests(TestCase):
         seat_order = self.game.players.get(player=self.other).seat_order
         old_latest_update = self.game.latestUpdate
         game_data = self.game.gameData
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.other).update(is_current=True)
 
         response = self.client.post(
             reverse("LBR:processLBRturn"),
@@ -127,6 +129,8 @@ class LBRAITakeoverTests(TestCase):
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
 
     def test_resigned_player_becomes_a_spectator_and_cannot_save(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.other).update(is_current=True)
         self.client.post(
             reverse("LBR:processLBRturn"),
             {"action": "resign", "gameID": self.game.id},
@@ -155,6 +159,28 @@ class LBRAITakeoverTests(TestCase):
 
         response = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": self.game.id}))
         self.assertContains(response, "initData.pov = -9")
+
+    def test_resign_is_rejected_outside_your_turn(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.creator).update(is_current=True)
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "resign", "gameID": self.game.id},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.game.players.get(player=self.other).is_missing)
+
+    def test_a_logged_in_spectator_can_send_chat(self):
+        outsider = User.objects.create_user(username="outsider", password="pw")
+        self.client.force_login(outsider)
+        response = self.client.post(
+            reverse("LBR:sendChatMessage"),
+            {"action": "sendChatMessage", "gameID": self.game.id, "newEntry": ["forged", 0, "hello"]},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["chatData"])
 
     def test_ai_seat_is_not_a_kickout_target(self):
         self.client.force_login(self.creator)

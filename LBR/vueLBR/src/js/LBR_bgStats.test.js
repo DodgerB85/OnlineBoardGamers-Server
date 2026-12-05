@@ -24,6 +24,6 @@ test("BG Stats shares tied ranks, skips actual bots and leaves departed players 
 	const play = JSON.parse(new URL(buildBgStatsUrl()).searchParams.get("data"));
 	assert.equal(play.game.bggId, 42);
 	assert.deepEqual(play.players.map(({ name, rank, winner, score }) => [name, rank, winner, score]), [
-		["alice", 1, true, 7], ["bob", 1, true, 7], ["carol", 3, false, undefined],
+		["alice", 1, true, 7], ["bob", 1, true, 7], ["carol", 3, false, 0],
 	]);
 });

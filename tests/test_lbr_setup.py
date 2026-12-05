@@ -266,6 +266,8 @@ class LBRTurnTests(TestCase):
         self.assertEqual(winners, [self.seat_names[0]])
 
     def test_last_human_wins_in_the_resign_request(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.creator).update(is_current=True)
         self.game.gameData = json.dumps({"history": [{"a": "start"}], "turnNumber": 1})
         self.game.save(update_fields=["gameData"])
         departing_seat = self.game.players.get(player=self.creator).seat_order
@@ -296,6 +298,8 @@ class LBRTurnTests(TestCase):
         self.assertEqual([entry["a"] for entry in state["history"]], ["start", "leave", "over"])
 
     def test_only_human_can_end_a_game_against_ai_by_resigning(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.creator).update(is_current=True)
         self.game.players.filter(player=self.other).update(is_ai=True)
         self.game.gameData = json.dumps({"history": [{"a": "start"}]})
         self.game.save(update_fields=["gameData"])
@@ -341,7 +345,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.rewindData, '[["old"]]')
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
         self.assertEqual(response.json()["missingPlayers"], [target])
-        self.assertEqual(json.loads(response.json()["gameData"])["history"][-1], {"a": "kick", "s": 0, "b": 1})
+        self.assertEqual(json.loads(response.json()["gameData"])["history"][-1], {"a": "kick", "s": 0, "b": 1, "t": 0, "turn": 1})
 
     def test_kickout_can_repair_a_current_player_already_missing_and_kicked(self):
         self.game.kickoutDuration = 10
@@ -446,5 +450,5 @@ class LBRSiteWiringTests(TestCase):
         game = Game(gameData=json.dumps({"history": [{"s": -1, "a": "start", "n": 2}], "v": 1}))
         append_history_event(game, {"s": 0, "a": "kick", "b": 1})
         saved = json.loads(game.gameData)
-        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1})
+        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "t": 0, "turn": 0})
         self.assertEqual(saved["v"], 1)

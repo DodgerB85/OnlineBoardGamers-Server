@@ -12,9 +12,6 @@ export function buildBgStatsUrl() {
 		previousScore = score;
 	}
 	if (!groups.length) return undefined;
-	for (const name of store.missingPlayers) {
-		groups.push([{ name }]);
-	}
 
 	return window.OBGBgStats.buildUrl({
 		title: "Land Between Rivers",
@@ -23,5 +20,6 @@ export function buildBgStatsUrl() {
 		sourcePlayId: store.gameID,
 		playDate: Number(store.latestUpdate) || Date.now(),
 		groups,
+		outPlayers: store.missingPlayers.slice(),
 	});
 }

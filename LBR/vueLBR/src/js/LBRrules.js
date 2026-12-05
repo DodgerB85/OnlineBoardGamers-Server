@@ -136,6 +136,7 @@ export function createInitialState(numSeats, rng = Math.random, options = {}) {
 		a: "start",
 		n: numSeats,
 		h: state.players.map((p) => ({ ...p.hand })),
+		t: 0,
 	});
 	return state;
 }
@@ -762,7 +763,7 @@ function resolveRevolt(s, c) {
 	const loserPos = attackerWins ? c.defenderPos : c.attackerPos;
 	s.players[winner].score.R += 1;
 	removeLeader(s, loserPos);
-	s.history.push({ s: winner, a: "revolt", p: c.attackerPos });
+	s.history.push({ s: winner, a: "revolt", c: "R", p: c.attackerPos, l: winner === c.attacker ? c.defender : c.attacker });
 	s.revolt = null;
 	s.pending = null;
 	processFollowUp(s, s.followUp);
@@ -809,7 +810,14 @@ function resolveWarConflict(s, conflict) {
 	for (const pos of toRemove) {
 		for (const n of neighbours(pos)) evictIfNoTemple(s, n);
 	}
-	s.history.push({ s: winner, a: "war", c: colour, p: conflict.attackerPos, n: toRemove.length });
+	s.history.push({
+		s: winner,
+		a: "war",
+		c: colour,
+		p: conflict.attackerPos,
+		n: toRemove.length,
+		l: winner === conflict.attacker ? conflict.defender : conflict.attacker,
+	});
 
 	s.war.conflicts = s.war.conflicts.filter((c) => c !== conflict);
 	s.war.conflicts = s.war.conflicts.filter(

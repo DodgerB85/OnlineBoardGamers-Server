@@ -139,8 +139,11 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 // tile, leader and monument icons inline instead of naming colours.
 export function historyParts(entry, seatNames) {
 	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
+	const loser = entry.l >= 0 ? seatNames[entry.l] || `Seat ${entry.l + 1}` : "";
 	const tile = (colour) => ({ tile: colour });
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
+	const catastrophe = () => ({ catastrophe: true });
+	const treasure = () => ({ treasure: true });
 	switch (entry.a) {
 		case "start":
 			return [{ text: `Game started with ${entry.n} players.` }];
@@ -151,9 +154,15 @@ export function historyParts(entry, seatNames) {
 		case "withdraw":
 			return [{ text: `${name} withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
 		case "cat":
-			return [{ text: `${name} played a catastrophe at ${cellName(entry.p)}.` }];
-		case "swap":
-			return [{ text: `${name} swapped ${entry.n} tiles.` }];
+			return [{ text: `${name} played a catastrophe ` }, catastrophe(), { text: ` at ${cellName(entry.p)}.` }];
+		case "swap": {
+			const parts = [{ text: `${name} swapped ${entry.n} tiles: ` }];
+			for (const colour of ["R", "B", "G", "K"]) {
+				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push(tile(colour));
+			}
+			parts.push({ text: "." });
+			return parts;
+		}
 		case "pass":
 			return [{ text: `${name} passed an action.` }];
 		case "endTurn":
@@ -161,11 +170,19 @@ export function historyParts(entry, seatNames) {
 		case "support":
 			return [{ text: `${name} sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
 		case "war":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` war and destroyed ${entry.n} tile(s).` }];
+			return [
+				{ text: `${name} won the ` },
+				tile(entry.c),
+				{ text: `${loser ? ` war against ${loser}` : " war"} and destroyed ${entry.n} tile(s).` },
+			];
 		case "revolt":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` revolt.` }];
+			return [
+				{ text: `${name} won the ` },
+				tile(entry.c || "R"),
+				{ text: `${loser ? ` revolt against ${loser}` : " revolt"}.` },
+			];
 		case "treasure":
-			return [{ text: `${name} took ${entry.n} treasure(s), keeping the one at ${cellName(entry.keep)}.` }];
+			return [{ text: `${name} took ${entry.n} ` }, treasure(), { text: `, keeping the one at ${cellName(entry.keep)}.` }];
 		case "monument":
 			return [{ text: `${name} built the ` }, { monument: entry.t }, { text: ` monument.` }];
 		case "declineMonument":
