@@ -908,7 +908,7 @@ def next_game_redirect(request):
     except (TypeError, ValueError):
         return redirect("/")
 
-    currentGamesList = list(Game.objects.filter(players__player=request.user, gameStatus="ACTIVE").exclude(gameCode__in=hidden_game_codes(request.user)).exclude(players__is_missing=True, players__player=request.user).distinct().select_related("creator").prefetch_related("players__player"))
+    currentGamesList = list(Game.objects.filter(players__player=request.user, gameStatus="ACTIVE").exclude(players__is_missing=True, players__player=request.user).distinct().select_related("creator").prefetch_related("players__player"))
 
     currentGamesList.sort(key=lambda instance: instance.latestUpdate, reverse=True)
 
@@ -1456,10 +1456,14 @@ def index(request):
     invited_game_ids = list(Game.invitedPlayers.through.objects.filter(user=user).values_list("game_id", flat=True))
 
     # 2. Combine these IDs with the 'AVAILABLE' criteria in a single clean 'IN' clause
-    # This avoids the messy JOIN logic in the main query
+    # This avoids the messy JOIN logic in the main query.
+    # Dev games are hidden only from the open AVAILABLE list; players and invitees still see their own.
     games_query = (
-        Game.objects.filter(Q(id__in=player_game_ids) | Q(id__in=invited_game_ids) | Q(gameStatus="AVAILABLE", created__gte=recent_cutoff))
-        .exclude(gameCode__in=hidden_codes)
+        Game.objects.filter(
+            Q(id__in=player_game_ids)
+            | Q(id__in=invited_game_ids)
+            | (Q(gameStatus="AVAILABLE", created__gte=recent_cutoff) & ~Q(gameCode__in=hidden_codes))
+        )
         .distinct()
         .select_related("creator")
         .prefetch_related(
@@ -1577,7 +1581,7 @@ def index(request):
                     if serialized["chatNotification"]:
                         finished_chat = True
 
-        elif not is_blacklisted_game and status == "AVAILABLE":
+        elif not is_blacklisted_game and status == "AVAILABLE" and game.gameCode not in hidden_codes:
             available_games.append(serialized)
 
         elif is_invited and status in ["WAITING", "PRIVATE"]:
@@ -4679,7 +4683,7 @@ def dataCheck(request):
     # 2. Check Invitations Count (Medium Queries)
     invitations_count = 0
 
-    invitations_count += Game.objects.filter(gameStatus="WAITING", invitedPlayers=request.user).exclude(gameCode__in=hidden_codes).count()
+    invitations_count += Game.objects.filter(gameStatus="WAITING", invitedPlayers=request.user).count()
 
     if invitations_count != jsonData.get("invitationsCount", 0):
         return JsonResponse({"latest": False})
@@ -4691,7 +4695,7 @@ def dataCheck(request):
     my_move_count = 0
 
     # Add all Game model games my move count
-    active_games = Game.objects.filter(gameStatus="ACTIVE", players__player=request.user).exclude(gameCode__in=hidden_codes).exclude(players__is_missing=True, players__player=request.user).prefetch_related("players__player").distinct()
+    active_games = Game.objects.filter(gameStatus="ACTIVE", players__player=request.user).exclude(players__is_missing=True, players__player=request.user).prefetch_related("players__player").distinct()
 
     for g in active_games:
         if g.presenter().quickIsMyMove(user_name):
