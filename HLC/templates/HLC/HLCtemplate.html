@@ -340,6 +340,7 @@
     global.pov = {{ pov }};
     // This is used
     {% if user.username == 'BotKickStarter' %}global.pov = 0;{% endif %}
+    {% if user.username == 'mihai_dev' and pov < 0 %}global.pov = 0;{% endif %}
 
     {% if moveData %}global.move = {{ moveData | safe }};{% endif %}
 
@@ -397,7 +398,7 @@
     global.liveNotification = {{ liveNotification }};
     {% endif %}
 
-    {% if user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "BotKickStarter" %}
+    {% if user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "BotKickStarter" or user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "mihai_dev" %}
     // admin
     global.superuser = true;
     //global.pov = 0;

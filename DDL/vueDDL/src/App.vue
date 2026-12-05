@@ -63,7 +63,7 @@ onUnmounted(() => {
 })
 
 function showDebug() {
-	return personal.name === "admin" || personal.name === "BotKickStarter"
+	return personal.name === "admin" || rf.SUPER_USERS.includes(personal.name)
 }
 
 // Grey while a seated player waits for another player's turn and while replaying.

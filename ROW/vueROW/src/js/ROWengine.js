@@ -688,6 +688,10 @@ export class JobMarket {
         const idx = row.workers.indexOf(worker);
         if (idx < 0)
             throw new ROWException(ROWError.WORKER_NOT_AVAILABLE);
+        // Hired workers leave their printed column empty; the row never slides.
+        const taken = (row.takenSlots ??= []);
+        const freeSlots = Array.from({ length: row.workers.length + taken.length }, (_, slot) => slot).filter((slot) => !taken.includes(slot));
+        taken.push(freeSlots[idx]);
         row.workers.splice(idx, 1);
     }
     cost(rowIndex, worker) {

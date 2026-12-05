@@ -11,8 +11,8 @@ const t = (key, named) => i18n.global.t(key, named)
 import { useModelStore } from "../stores/WEBstore.js"
 import { usePersonalStore } from "../stores/WEBpersonal.js"
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["BotKickStarter", "admin"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
 export async function submitBug(bugContent) {
 	const store = useModelStore()
@@ -386,8 +386,8 @@ export async function loadRewind() {
 			window.initData.latestUpdate = data.latestUpdate
 
 			if (hiddenInfoRevealed && !currentParam.includes(personal.pov)) currentParam.push(personal.pov)
-			if (personal.name !== "BotKickStarter") model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
-			else model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			if (rf.SUPER_USERS.includes(personal.name)) model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			else model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
 
 			// Re kick booted players
 			for (let i = 0; i < data.missingPlayers.length; i++) {

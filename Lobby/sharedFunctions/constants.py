@@ -27,6 +27,7 @@ RESERVED_USERNAMES = {
     "UrBot",
     "WebBot",
     "admin",
+    "mihai_dev",
 }
 RESERVED_USERNAMES_CASEFOLD = {name.casefold() for name in RESERVED_USERNAMES}
 DELETE_VOTE_TOPIC: Final = "delete_game_votes"

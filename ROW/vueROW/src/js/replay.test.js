@@ -361,6 +361,9 @@ describe("Replay fixtures drive the real engine", () => {
                 }
                 const after = serializeGame(game);
                 const expected = toOurs(cmd.expectedState);
+                // The Java reference keeps no record of which printed column a hired
+                // worker left empty; the board shows a gap, so we track it per row.
+                after.jobMarket.rows = after.jobMarket.rows.map(({ takenSlots, ...row }) => row);
                 // RULES 7.3.7 moves the cattleman to START immediately after a normal Kansas
                 // City delivery; the Java reference leaves it at Kansas City until endTurn.
                 // Keep the Java fixtures but normalise that one deliberate rule difference.

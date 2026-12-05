@@ -442,6 +442,7 @@ var View = function (model) {
 							width: "34px",
 							height: "20px",
 						})
+						imgDiv.attr("id","demand-"+i+"-"+String(j - 3))
 						imgDiv.append(img)
 						numDiv = $("<div></div>")
 						numDiv.css({
@@ -1133,7 +1134,7 @@ var View = function (model) {
 
 		$("#wholeMarketScreenDiv").hide()
 		$("#eligibleComponentsDiv").hide()
-		if (global.name !== "BotKickStarter") $("#finishTurnButton").hide()
+		if (!SUPER_USERS.includes(global.name)) $("#finishTurnButton").hide()
 		$("#SSD").empty()
 
 		if (!Rules.isSimulPhase() && this.model.players[this.model.gameFlow.turnOrder[0]] === player) $("#eligibleComponentsDiv").show()
@@ -1143,7 +1144,7 @@ var View = function (model) {
 			}
 		}
 		if (M.trainingGame) $("#eligibleComponentsDiv").show()
-		if (global.name === "BotKickStarter") $("#eligibleComponentsDiv").show()
+		if (SUPER_USERS.includes(global.name)) $("#eligibleComponentsDiv").show()
 
 		if (Rules.canPlay() && global.currentPlayers.indexOf(player.name) > -1 && this.model.gameFlow.turn !== 0) {
 			// show sell summary Div
@@ -2844,7 +2845,7 @@ var View = function (model) {
 		$(".marketSelectable").remove()
 		// Now you have an eligible div, so place it into the model
 		M.placeDealershipWindowIntoModel(index, dealership, MWsize)
-		C.enableSellingForDealership(dealership, true)
+		C.enableSellingForDealership(dealership)
 	}
 
 	this.componentMouseOnHighlight = function (e) {
@@ -3271,6 +3272,24 @@ var View = function (model) {
 		)
 	}
 
+	this.highlightEligibleCars = function (detailedEligibilities) {
+		_.each(
+			detailedEligibilities,
+			function (detailedEligibility) {
+				//highlight the cars !
+				var space = detailedEligibility[0]
+				var carType = detailedEligibility[1]
+				$("#demand-" + space + "-" + carType + " img")
+					.css({ filter: "drop-shadow(2px 2px 0 green) drop-shadow(-2px -2px 0 green) drop-shadow(2px -2px 0 green) drop-shadow(-2px 2px 0 green)" })
+					.addClass("marketEligible")
+			}
+		)
+	}
+
+	this.removeEligibleCarsHighlight = function () {
+		$(".marketEligible").removeClass("marketEligible").css({ filter: "none" })
+	}
+
 	this.getAvailableCardsDiv = function (colour, cards, reserve) {
 		var div = $("<div></div>")
 		for (var i = 0; i < cards.length; i++) {
@@ -3542,7 +3561,7 @@ var View = function (model) {
 			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership }, C.clickedOnDealership)
 		} else {
 			this.addHighlightsOnMouseOverToElement(dealershipSellingDiv, 3, false)
-			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks }, C.clickedOnDealershipOther)
+			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks, playerIndex: playerIndex }, C.clickedOnDealershipOther)
 		}
 
 		dealershipSellingDiv.append(stocksDiv)

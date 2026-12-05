@@ -1,5 +1,7 @@
 import { usePersonalStore } from "../stores/BUSpersonal.js"
 
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+
 export const DELETE_VOTE_TOPIC = "delete_game_votes"
 export const STATS_EXCLUDE_VOTE_TOPIC = "stats_exclude_votes"
 export const KICKOUT_VOTE_TOPIC = "kickout_player_votes"
