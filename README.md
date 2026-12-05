@@ -25,7 +25,7 @@ Pick one of the routes below; both quick routes run Django plus every game's Vit
 
 Requirements:
 - Git.
-- Python 3.12+ (Django 6) and Node.js 22.12+ (Vite) on your PATH for the non-Docker routes.
+- Python 3.12+ (Django 6) and Node.js 22.22+ or 24.15+ (Vite) on your PATH for the non-Docker routes.
 - Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux) for the Docker route.
 
 The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 9 in a container.

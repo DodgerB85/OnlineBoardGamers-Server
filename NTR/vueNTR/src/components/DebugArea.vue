@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
+import { loadGame, importServerData } from '../backend/NTR_IO'
 
 const store = useModelStore()
 
@@ -57,13 +58,11 @@ function exportGameState() {
 
 function forceSync() {
   addLog('info', 'Forcing sync with server...')
-  import('../backend/NTR_IO').then(({ loadGame, importServerData }) => {
-    loadGame(store.gameID).then(data => {
-      importServerData(data.gameData)
-      addLog('success', 'Sync complete')
-    }).catch(err => {
-      addLog('error', `Sync failed: ${err.message}`)
-    })
+  loadGame(store.gameID).then(data => {
+    importServerData(data.gameData)
+    addLog('success', 'Sync complete')
+  }).catch(err => {
+    addLog('error', `Sync failed: ${err.message}`)
   })
 }
 </script>
