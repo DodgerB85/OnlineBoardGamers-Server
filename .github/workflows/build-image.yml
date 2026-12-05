@@ -1,0 +1,89 @@
+name: Build OBG image
+
+# Auto-deploy needs these repository secrets:
+# COOLIFY_TOKEN, COOLIFY_WEB_WEBHOOK, COOLIFY_WORKER_WEBHOOK,
+# COOLIFY_WEB_HEALTH_URL. Without them the image is built and pushed only.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: obg-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/dodgerb85/onlineboardgamers-server:main
+            ghcr.io/dodgerb85/onlineboardgamers-server:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Coolify web deploy, wait, then worker
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_WEB_WEBHOOK: ${{ secrets.COOLIFY_WEB_WEBHOOK }}
+          COOLIFY_WORKER_WEBHOOK: ${{ secrets.COOLIFY_WORKER_WEBHOOK }}
+          COOLIFY_WEB_HEALTH_URL: ${{ secrets.COOLIFY_WEB_HEALTH_URL }}
+        run: |
+          set -eu
+
+          if [ -z "$COOLIFY_TOKEN" ] || [ -z "$COOLIFY_WEB_WEBHOOK" ]; then
+            echo "Coolify secrets are not configured; image pushed, auto-deploy skipped."
+            exit 0
+          fi
+
+          echo "Triggering obg-web..."
+          curl --fail --silent --show-error --request POST "$COOLIFY_WEB_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN"
+
+          if [ -z "$COOLIFY_WEB_HEALTH_URL" ] || [ -z "$COOLIFY_WORKER_WEBHOOK" ]; then
+            echo "Web deploy triggered. Worker auto-deploy skipped: set COOLIFY_WEB_HEALTH_URL and COOLIFY_WORKER_WEBHOOK."
+            exit 0
+          fi
+
+          echo "Waiting for the web app to become reachable..."
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$COOLIFY_WEB_HEALTH_URL" || true)
+            if [ "$code" -ge 200 ] && [ "$code" -lt 500 ]; then
+              echo "Web reachable (HTTP $code)."
+              break
+            fi
+            if [ "$i" -eq 60 ]; then
+              echo "Web did not become reachable within 10 minutes; worker not deployed." >&2
+              exit 1
+            fi
+            sleep 10
+          done
+
+          echo "Triggering obg-worker..."
+          curl --fail --silent --show-error --request POST "$COOLIFY_WORKER_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN"
