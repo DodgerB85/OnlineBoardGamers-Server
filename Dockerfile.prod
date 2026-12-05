@@ -22,21 +22,22 @@ COPY --chown=obg:obg . /app/
 # Git on Windows may lose the executable bit on the committed Rust binary.
 RUN chmod +x /app/LBR/ai-service/bin/lbr-policy
 
-# Stats JSON files are generated at runtime. Point every app's stats directory
-# at one persistent volume so a redeploy does not delete the stats pages.
-RUN mkdir -p /app/stats /app/staticfiles /app/logs && \
+# Runtime-generated files (stats JSON, emailCounter.txt) live in one persistent
+# volume. The symlinks below keep the legacy relative paths the code already uses.
+RUN mkdir -p /app/generated/stats /app/staticfiles /app/logs && \
     for d in \
       AQY/AQYstats BOB/BOBstats BUS/BUSstats CNS/CNSstats \
       FCM/FCMstats HLC/HLCstats IND/INDstats KFW/KFWstats \
       Lobby/stats NTR/NTRstats RNB/RNBstats TGZ/TGZstats \
       URR/URRstats WEB/WEBstats; do \
-        mkdir -p "/app/stats/$(basename "$d")"; \
+        game="${d%%/*}"; \
+        mkdir -p "/app/generated/stats/$game"; \
         rm -rf "/app/$d"; \
-        ln -s "/app/stats/$(basename "$d")" "/app/$d"; \
+        ln -s "/app/generated/stats/$game" "/app/$d"; \
     done && \
-    touch /app/stats/emailCounter.txt && \
-    ln -sf /app/stats/emailCounter.txt /app/Lobby/sharedFunctions/emailCounter.txt && \
-    chown -R obg:obg /app/stats /app/staticfiles /app/logs
+    touch /app/generated/emailCounter.txt && \
+    ln -sf /app/generated/emailCounter.txt /app/Lobby/sharedFunctions/emailCounter.txt && \
+    chown -R obg:obg /app/generated /app/staticfiles /app/logs
 
 USER obg
 
