@@ -41,6 +41,8 @@ function closePanels() {
 	store.viewSettings.showChat = false;
 	store.viewSettings.showNotes = false;
 	store.viewSettings.showBug = false;
+	store.viewSettings.showRewindPanel = false;
+	store.viewSettings.showResignPanel = false;
 }
 
 function toggleChat() {
@@ -161,7 +163,7 @@ const showKickoutTimer = computed(
 				<span>{{ $t("topMenu.history") }}</span>
 			</button>
 
-			<button type="button" v-if="canReplay" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showReplayPanel }]" :aria-expanded="store.viewSettings.showReplayPanel" @click="toggleReplay">
+			<button type="button" v-if="canReplay" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showReplayPanel }]" :aria-expanded="store.viewSettings.showReplayPanel" :disabled="store.viewSettings.saving" @click="toggleReplay">
 				<img :src="view.getImage('icon-replay')" alt="" />
 				<span>{{ $t("topMenu.replay") }}</span>
 			</button>

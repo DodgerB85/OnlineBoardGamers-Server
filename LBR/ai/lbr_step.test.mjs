@@ -49,13 +49,16 @@ test("a legal action is applied by LBRrules", () => {
 	const next = JSON.parse(out.stateJson);
 	assert.equal(next.actionsUsed, 1);
 	assert.equal(next.activeSeat, 0);
+	assert.deepEqual(next.history.at(-1), { s: 0, a: "pass" });
 });
 
 test("illegal or malformed browser moves cannot be saved", () => {
 	const { state } = initialState(2, { map: "long-bend" });
 	const occupied = state.tiles.findIndex((code) => code !== 0);
+	const hand = state.players[0].hand;
+	const colour = Object.keys(hand).find((key) => hand[key] > 0);
 	for (const [action, expected] of [
-		[{ type: "placeTile", colour: "R", pos: occupied }, "occupied"],
+		[{ type: "placeTile", colour, pos: occupied }, "occupied"],
 		[{ type: "catastrophe", pos: "2" }, "badCell"],
 		[{ type: "catastrophe", pos: 15 }, "badCell"],
 		[{ type: "swap", tiles: { R: 0, B: 0 } }, "badSwap"],

@@ -17,8 +17,10 @@ const INPUT_ACTIONS = {
 	monument: (e) => ({ type: "monument", build: { at: e.p, type: e.t } }),
 	warOrder: (e) => ({ type: "warOrder", colour: e.c }),
 	support: (e) => ({ type: "support", count: e.n }),
+	pass: () => ({ type: "pass" }),
 	endTurn: () => ({ type: "endTurn" }),
 };
+const DERIVED_EVENTS = new Set(["evict", "revolt", "war"]);
 
 // Saves made before draw recording cannot be replayed faithfully.
 export function isReplayable(game) {
@@ -39,14 +41,31 @@ export function replayPositions(game) {
 		const entry = history[i];
 		const action = INPUT_ACTIONS[entry.a];
 		if (!action) {
-			points.push(points[i - 1]);
+			if (entry.a === "over" && entry.r === "lastPlayer") {
+				state = {
+					...state,
+					gameOver: true,
+					pending: null,
+					followUp: null,
+					war: null,
+					revolt: null,
+					standings: game.standings,
+				};
+				points.push(snapshot(state, history));
+			} else {
+				points.push(points[i - 1]);
+			}
 			continue;
 		}
-		const next = history[i + 1];
-		if (next && next.a === "refresh") state.replayRefresh = { d: next.d, short: next.short };
+		let next = i + 1;
+		while (DERIVED_EVENTS.has(history[next]?.a)) next++;
+		const refresh = history[next];
+		if (refresh?.a === "refresh") state.replayRefresh = { d: refresh.d, short: refresh.short };
 		if (entry.a === "swap") state.replaySwapDraw = { tiles: entry.d };
 		const result = applyAction(state, entry.s, action(entry));
 		if (result.error) {
+			state.replayRefresh = null;
+			state.replaySwapDraw = null;
 			points.push(points[i - 1]);
 			continue;
 		}
@@ -76,7 +95,7 @@ export function startReplay(step = 0) {
 		goToStep(step);
 		return true;
 	}
-	if (!isReplayable(store.game)) return false;
+	if (store.viewSettings.saving || !isReplayable(store.game)) return false;
 	store.liveGame = store.game;
 	store.replayPoints = replayPositions(store.game);
 	goToStep(step);
@@ -94,7 +113,8 @@ export function goToStep(step) {
 
 export function stopReplay() {
 	const store = useModelStore();
-	if (store.liveGame) store.game = store.liveGame;
+	if (store.replayIndex < 0) return;
+	store.game = store.liveGame;
 	store.liveGame = null;
 	store.replayPoints = [];
 	store.replayIndex = -1;

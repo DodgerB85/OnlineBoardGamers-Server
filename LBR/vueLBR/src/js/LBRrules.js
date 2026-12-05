@@ -379,6 +379,7 @@ export function applyAction(state, seat, action) {
 			err = doSwap(s, seat, action.tiles);
 			break;
 		case "pass":
+			s.history.push({ s: seat, a: "pass" });
 			finishAction(s);
 			break;
 		case "endTurn":

@@ -100,7 +100,7 @@
                                 {% endfor %}
                             </div>
                         </div>
-                        <div class="form-help">{% translate "Player 1 is always you. A seat that is kicked out or resigns is taken over by the AI, and its player becomes a spectator." %}</div>
+                        <div class="form-help">{% translate "Player 1 is always you. If the game continues after a resignation or kickout, the AI takes that seat." %}</div>
                     </div>
                     <div class="check-list">
                         <label class="check-label">
@@ -164,6 +164,7 @@
     setupData.kickoutDuration = "{{ kickoutDuration }}";
     setupData.playerNumber = {{ playerNumber }};
     setupData.playerNames = {{ playerNames |script_json }};
+    setupData.aiSeats = {{ aiSeats|script_json }};
     setupData.startingOptions = {{ startingOptions }};
     initGameCreation(true, setupData);
     {% else %}

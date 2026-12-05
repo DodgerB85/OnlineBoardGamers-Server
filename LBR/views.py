@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.translation import gettext
 
+from LBR.LBRconstants import PHASE_GAME_OVER
 from LBR.ai_submission import run_step, setup_options
 
 import Lobby.sharedFunctions.constants as rf
@@ -22,7 +24,7 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
     shared_save_zoom,
 )
-from Lobby.models import Game, User
+from Lobby.models import Game
 from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
@@ -141,6 +143,7 @@ def browser_ai_data(request, game):
     return {
         "aiSeats": json.dumps(sorted(seat.seat_order for seat in seats if seat.is_ai or seat.is_missing or seat.is_kicked)),
         "canPlayAi": can_play_ai(request.user, game, seats),
+        "missingPlayers": [seat.player.username for seat in seats if seat.player_id and (seat.is_missing or seat.is_kicked)],
     }
 
 
@@ -176,16 +179,13 @@ def _processLBRturn(request):
     if action == "saveGame":
         return performSaveGame(request, currentGame, jsonData, presenter)
     if action == "resign":
-        missingPlayer = User.objects.get(username=request.user.username)
-        presenter.addMissingPlayer(missingPlayer)
-        presenter.handSeatToAi(missingPlayer)
-        presenter.checkForHostChange(missingPlayer)
-        append_history_event(currentGame, {"s": presenter.seatPosition(request.user.username), "a": "leave"})
-        newVer = (int(currentGame.latestUpdate) % 1000) + 1
-        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
-        currentGame.save()
-        return JsonResponse({"latestUpdate": currentGame.latestUpdate}, safe=False)
-    if action == "kickout":
+        target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
+        if target_gp is None or currentGame.gameStatus != "ACTIVE":
+            return JsonResponse({"error": gettext("You cannot resign from this game.")}, status=403)
+        # Older tabs sent no version or standings when resigning.
+        if ("latestUpdate" in jsonData or jsonData.get("finalRows") is not None) and str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
+            return JsonResponse({"syncError": True})
+    elif action == "kickout":
         latest_update = str(jsonData.get("latestUpdate", 0))
         participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
@@ -205,45 +205,107 @@ def _processLBRturn(request):
                 f"SYNC ERROR IN: LBR kickout - gameID: {game_id} - User: {request.user.username} - JSON_LU: {latest_update} - DB_LU: {currentGame.latestUpdate}"
             )
             return JsonResponse({"syncError": True}, safe=False)
+    elif action == "loadRewind":
+        return loadRewind(request, currentGame, jsonData, presenter)
+    else:
+        return HttpResponse(status=204)
 
+    try:
+        final_position = prepare_departure_finish(currentGame, target_gp, jsonData.get("finalRows"))
+    except ValueError:
+        return JsonResponse({"error": gettext("Invalid final standings.")}, status=400)
+
+    return apply_departure(request, currentGame, presenter, target_gp, action, final_position)
+
+
+@transaction.atomic
+def apply_departure(request, currentGame, presenter, target_gp, action, final_position):
+    if action == "kickout":
         kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
 
-        missing_player = target_gp.player
-        presenter.addMissingPlayer(missing_player)
+    missing_player = target_gp.player
+    presenter.addMissingPlayer(missing_player)
+    if action == "kickout":
         presenter.addKickedPlayer(missing_player)
-        presenter.handSeatToAi(missing_player)
-        presenter.checkForHostChange(missing_player)
+    presenter.handSeatToAi(missing_player)
+    presenter.checkForHostChange(missing_player)
+    event = {"s": target_gp.seat_order, "a": "leave"}
+    if action == "kickout":
         # addMissingPlayer/addKickedPlayer no-op when the flags are already set,
         # so a legacy row can still claim the turn; clear it explicitly.
         target_gp.is_current = False
         target_gp.save(update_fields=["is_current"])
-        append_history_event(
-            currentGame,
-            {
-                "s": target_gp.seat_order,
-                "a": "kick",
-                "b": presenter.seatPosition(request.user.username),
-            },
-        )
+        event.update(a="kick", b=presenter.seatPosition(request.user.username))
 
+    if final_position is None:
+        append_history_event(currentGame, event)
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
-        return JsonResponse(
-            {
-                "latestUpdate": currentGame.latestUpdate,
-                "missingPlayers": presenter.getMissingPlayersNamesArray(),
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-            },
-            safe=False,
+    else:
+        final_position["history"].extend([event, {"s": -1, "a": "over", "r": "lastPlayer"}])
+        winner_seats = final_position["standings"]["winners"]
+        save_lbr_state(
+            currentGame,
+            presenter,
+            game_data=json.dumps(final_position, separators=(",", ":")),
+            turn=currentGame.turn,
+            phase=PHASE_GAME_OVER,
+            next_player_usernames=[],
+            acting_username=request.user.username,
+            check_name=request.user.username,
+            status="FINISHED",
+            winner=[],
+            winner_seats=winner_seats,
+            final_positions=winner_seats,
+            save_rewind=False,
+            request=request,
         )
 
-    if action == "loadRewind":
-        return loadRewind(request, currentGame, jsonData, presenter)
-    return HttpResponse(status=204)
+    return turn_position_response(request, currentGame, presenter)
+
+
+def prepare_departure_finish(game, departing_player, rows):
+    if rows is None:
+        return None
+
+    # The client scores the game. Validate the submitted seats against the roster.
+    remaining = list(game.players.filter(
+        player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
+    ).exclude(id=departing_player.id).values_list("seat_order", flat=True))
+    if game.gameStatus != "ACTIVE" or len(remaining) > 1 or not isinstance(rows, list) or len(rows) != len(remaining):
+        raise ValueError("Invalid remaining players")
+    for row in rows:
+        if (
+            not isinstance(row, dict) or set(row) != {"seat", "score", "total", "treasures", "scores"}
+            or type(row["seat"]) is not int or row["seat"] != remaining[0]
+            or any(type(row.get(field)) is not int for field in ("score", "total", "treasures"))
+            or not isinstance(row.get("scores"), dict) or set(row["scores"]) != set("RBGK")
+            or any(type(score) is not int for score in row["scores"].values())
+        ):
+            raise ValueError("Invalid score row")
+    position = json.loads(game.gameData)
+    if not isinstance(position, dict) or not isinstance(position.get("history"), list):
+        raise ValueError("Invalid saved position")
+    position.update(
+        gameOver=True, pending=None, followUp=None, war=None, revolt=None,
+        standings={"rows": rows, "winners": remaining},
+    )
+    return position
+
+
+def turn_position_response(request, game, presenter):
+    return JsonResponse({
+        "latestUpdate": game.latestUpdate,
+        "gameData": game.gameData,
+        "finishedGame": game.gameStatus == "FINISHED",
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        "kickoutRequired": presenter.kickoutRequired(),
+        **browser_ai_data(request, game),
+    })
 
 
 def perform_ai_move(request, game, payload, presenter):
@@ -298,13 +360,7 @@ def perform_ai_move(request, game, payload, presenter):
         request=SimpleNamespace(user=actor.player),
         track_availability=False,
     )
-    return JsonResponse({
-        "latestUpdate": game.latestUpdate,
-        "gameData": game.gameData,
-        "finishedGame": game.gameStatus == "FINISHED",
-        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-        **browser_ai_data(request, game),
-    })
+    return turn_position_response(request, game, presenter)
 
 
 def performSaveGame(request, currentGame, jsonData, presenter):
@@ -516,7 +572,6 @@ def LBRdata(request, dataType=1):
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
-                "missingPlayers": presenter.getMissingPlayersNamesArray(),
                 "kickoutRequired": presenter.kickoutRequired(),
                 **browser_ai_data(request, currentGame),
             }
@@ -531,7 +586,6 @@ def LBRdata(request, dataType=1):
         kickout_data = {
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "kickoutRequired": presenter.kickoutRequired(),
-            "missingPlayers": presenter.getMissingPlayersNamesArray(),
             **browser_ai_data(request, currentGame),
         }
         if int(jsonData["latestUpdate"]) == int(currentGame.latestUpdate):

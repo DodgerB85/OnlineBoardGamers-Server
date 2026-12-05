@@ -268,26 +268,38 @@ export function declineMonument() {
 export async function doResign() {
 	const store = useModelStore();
 	try {
-		await IO.resign();
-		await IO.checkForLatestData(true);
-		finishIfLastHumanStanding();
+		await IO.resign(departureFinalRows(usePersonalStore().pov));
 	} catch {
 		store.gameMessages.errorText = "Could not resign.";
 	}
 }
 
-// Once a seat is handed to the AI, a game with one real player left has no
-// opponent. The rules engine still ranks by score, but the last player stands.
+export function departureFinalRows(departingSeat) {
+	const store = useModelStore();
+	const rows = computeStandings(store.game).rows.filter(
+		({ seat }) => seat !== departingSeat && !model.isAiSeat(seat),
+	);
+	return rows.length < 2 ? rows : null;
+}
+
+// A survivor can also finish a game left active by an older client.
 export function finishIfLastHumanStanding() {
 	const store = useModelStore();
+	const personal = usePersonalStore();
 	const game = store.game;
-	if (!game || game.gameOver) return false;
-	const humanSeats = Array.from({ length: game.numSeats }, (_, seat) => seat).filter((seat) => !store.aiSeats.includes(seat));
-	if (humanSeats.length !== 1) return false;
-	const rows = computeStandings(game).rows.filter((row) => humanSeats.includes(row.seat));
-	game.gameOver = true;
-	game.standings = { rows, winners: humanSeats };
-	game.history.push({ s: -1, a: "over", r: "lastPlayer" });
+	if (!game || game.gameOver || store.finishedGame || store.replayIndex >= 0 || store.viewSettings.saving || !store.missingPlayers.length) return false;
+	const rows = departureFinalRows();
+	if (rows?.length !== 1 || model.seatUsername(rows[0].seat) !== personal.name) return false;
+	store.game = {
+		...game,
+		gameOver: true,
+		pending: null,
+		followUp: null,
+		war: null,
+		revolt: null,
+		standings: { rows, winners: [rows[0].seat] },
+		history: [...game.history, { s: -1, a: "over", r: "lastPlayer" }],
+	};
 	IO.saveGame();
 	return true;
 }

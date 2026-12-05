@@ -1,11 +1,14 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
+import { buildBgStatsUrl } from "../js/LBR_bgStats.js";
 import { scoreRows } from "../js/LBRview.js";
 
 const store = useModelStore();
+const personal = usePersonalStore();
 
 const standings = computed(() => store.game?.standings || { rows: [], winners: [] });
 
@@ -13,13 +16,21 @@ const reason = computed(() => {
 	const over = store.game?.history?.filter((entry) => entry.a === "over").pop();
 	if (!over) return "";
 	if (over.r === "bag") return "gameOver.reasonBag";
-	if (over.r === "lastPlayer") return "gameOver.reasonLastPlayer";
+	if (over.r === "lastPlayer") return standings.value.winners.length ? "gameOver.reasonLastPlayer" : "gameOver.reasonNoPlayers";
 	return "gameOver.reasonTreasures";
 });
 
 const winnerNames = computed(() => standings.value.winners.map((seat) => model.seatName(seat)).join(", "));
 
 const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
+const bgStatsUrl = computed(() =>
+	window.initData.bgStatsEnabled === 1 && store.replayIndex < 0 && !store.viewSettings.saving &&
+	store.game?.gameOver && store.game.standings && store.playerNames.includes(personal.name)
+		? buildBgStatsUrl()
+		: undefined,
+);
+const showBgStatsQr = ref(false);
+const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? window.OBGQR.toSvg(bgStatsUrl.value) : "");
 </script>
 
 <template>
@@ -51,13 +62,20 @@ const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameI
 				</tr>
 			</tbody>
 		</table>
-		<p class="note">
+		<p v-if="winnerNames" class="note">
 			{{ $t(standings.winners.length > 1 ? "gameOver.jointWinner" : "gameOver.winner", { names: winnerNames }) }}
 			{{ $t("gameOver.tieNote") }}
 		</p>
 		<p v-if="rematchLink" class="rematch">
 			<a :href="rematchLink" class="actionsLineButton">{{ $t("gameOver.rematch") }}</a>
 		</p>
+		<div v-if="bgStatsUrl" class="bgStats">
+			<a :href="bgStatsUrl" target="_blank" rel="noopener">{{ $t("gameOver.bgStats") }}</a>
+			<button type="button" class="actionsLineButton" :aria-expanded="showBgStatsQr" @click="showBgStatsQr = !showBgStatsQr">
+				{{ $t("gameOver.bgStatsQr") }}
+			</button>
+			<div v-if="bgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('gameOver.bgStats')" v-html="bgStatsQr"></div>
+		</div>
 	</div>
 </template>
 
@@ -120,5 +138,12 @@ tr.winner {
 	display: inline-block;
 	text-decoration: none;
 	color: #302f27;
+}
+
+.bgStatsQr :deep(svg) {
+	display: block;
+	width: 100%;
+	max-width: 564px;
+	height: auto;
 }
 </style>

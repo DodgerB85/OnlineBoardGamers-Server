@@ -78,6 +78,10 @@
     }
     </style>
     <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    {% if bgStatsEnabled %}
+    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    {% endif %}
     {% if settingsDEBUG %}
       <script type="module" src="http://localhost:3069/static/@vite/client"></script>
       <script type="module" src="http://localhost:3069/static/main.js"></script>
@@ -113,6 +117,7 @@
   initData.startingOptions = {{ startingOptions|safe }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.aiSeats = {{ aiSeats |script_json }};
+  initData.missingPlayers = {{ missingPlayers|script_json }};
   initData.canPlayAi = {{ canPlayAi|yesno:"true,false" }};
   {% if user.is_authenticated %}
   initData.aiPolicy = {
@@ -147,6 +152,7 @@
   initData.name = '{{ name|escapejs }}';
   initData.chatData = "{{ chatData }}";
   initData.latestUpdate = {{ latestUpdateLiteral }};
+  initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
   initData.nextURL = '{{ nextURL|safe }}';
   {% if chatNotification %}
   initData.chatNotification = true;

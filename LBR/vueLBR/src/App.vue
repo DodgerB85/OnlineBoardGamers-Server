@@ -30,7 +30,7 @@ const personal = usePersonalStore();
 model.initGame();
 store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
-controller.bootGame();
+if (!window.initData.spoilerFree) controller.bootGame();
 // A copied replay link opens straight into replay and does not poll live data.
 if (window.initData.spoilerFree && store.game) {
 	if (replay.startReplay(window.initData.replayStep || 0)) store.viewSettings.showReplayPanel = true;
@@ -107,7 +107,17 @@ async function playAi() {
 	}
 }
 
-watch([aiToAct, () => store.latestUpdate], playAi);
+let legacyFinishVersion;
+function continueLiveGame() {
+	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
+	if (controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
+	else playAi();
+}
+
+watch([aiToAct, () => store.latestUpdate], continueLiveGame);
+watch(() => store.replayIndex, (index) => {
+	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
+});
 
 let pollTimer = null;
 let kickoutTimer = null;
@@ -127,7 +137,7 @@ function onKeydown(event) {
 }
 
 onMounted(async () => {
-	document.addEventListener("visibilitychange", playAi);
+	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
 	schedulePoll();
 	kickoutTimer = setInterval(() => {
@@ -135,13 +145,13 @@ onMounted(async () => {
 	}, 1000);
 	document.addEventListener("keydown", onKeydown);
 	await ready;
-	playAi();
+	continueLiveGame();
 });
 
 onUnmounted(() => {
 	aiClosed = true;
 	aiPolicy?.close();
-	document.removeEventListener("visibilitychange", playAi);
+	document.removeEventListener("visibilitychange", continueLiveGame);
 	if (pollTimer) clearTimeout(pollTimer);
 	if (kickoutTimer) clearInterval(kickoutTimer);
 	document.removeEventListener("keydown", onKeydown);

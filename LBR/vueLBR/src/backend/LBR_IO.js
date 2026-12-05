@@ -113,9 +113,22 @@ async function doSaveGame() {
 	}
 }
 
-function setAiData(store, data) {
+function importPosition(store, data) {
+	if (data.gameData !== undefined) {
+		const position = data.gameData ? JSON.parse(data.gameData) : null;
+		// A response already in flight can arrive after the replay opens.
+		if (store.replayIndex >= 0) store.liveGame = position;
+		else store.game = position;
+		store.viewSettings.mode = "idle";
+		store.viewSettings.selectedColour = null;
+	}
+	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
+	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
 	if (data.aiSeats) store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : JSON.parse(data.aiSeats);
 	if (data.canPlayAi !== undefined) store.canPlayAi = data.canPlayAi;
+	if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
+	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
+	if (data.latestUpdate !== undefined) store.latestUpdate = data.latestUpdate;
 }
 
 export async function submitAiMove(move, latestUpdate) {
@@ -132,30 +145,18 @@ export async function submitAiMove(move, latestUpdate) {
 	}
 	if (store.latestUpdate !== latestUpdate) return;
 
-	store.game = JSON.parse(data.gameData);
-	store.latestUpdate = data.latestUpdate;
-	store.finishedGame = data.finishedGame;
-	store.secondsToNextKickout = data.secondsToNextKickout;
-	setAiData(store, data);
+	importPosition(store, data);
 }
 
 export async function loadGame() {
 	const store = useModelStore();
 	try {
+		const latestUpdate = store.latestUpdate;
 		const data = await postJson(`${API_BASE}data/1/`, {
 			gameID: store.gameID,
-			latestUpdate: store.latestUpdate,
+			latestUpdate,
 		});
-		if (!data) return;
-		store.latestUpdate = data.latestUpdate;
-		store.finishedGame = !!data.finishedGame;
-		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		setAiData(store, data);
-		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
-		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-		if (data.gameData) store.game = JSON.parse(data.gameData);
-		store.viewSettings.mode = "idle";
-		store.viewSettings.selectedColour = null;
+		if (data && latestUpdate === store.latestUpdate) importPosition(store, data);
 	} catch (error) {
 		console.error("Error loading LBR game", error);
 	}
@@ -175,23 +176,7 @@ export async function checkForLatestData(force = false) {
 			latestUpdate,
 		});
 		store.connection = "online";
-		if (!data || latestUpdate !== store.latestUpdate) return;
-		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
-		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		setAiData(store, data);
-		if (data.latest) return;
-		store.latestUpdate = data.latestUpdate;
-		store.finishedGame = !!data.finishedGame;
-		if (data.gameData) {
-			try {
-				store.game = JSON.parse(data.gameData);
-				store.viewSettings.mode = "idle";
-				store.viewSettings.selectedColour = null;
-			} catch (error) {
-				console.error("Could not parse incoming LBR game data", error);
-			}
-		}
+		if (data && latestUpdate === store.latestUpdate && !store.viewSettings.saving) importPosition(store, data);
 	} catch (error) {
 		store.connection = "offline";
 		console.error("Error polling LBR game", error);
@@ -244,29 +229,30 @@ export async function submitBug(description) {
 
 export async function loadRewind() {
 	const store = useModelStore();
+	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "loadRewind",
 		gameID: store.gameID,
-		latestUpdate: store.latestUpdate,
+		latestUpdate,
 	});
 	if (!data) return;
 	if (data.errorMessage) {
 		store.gameMessages.errorText = data.errorMessage;
 		return;
 	}
-	store.game = JSON.parse(data.gameData);
-	store.latestUpdate = data.latestUpdate;
-	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
+	if (latestUpdate === store.latestUpdate) importPosition(store, data);
 }
 
-export async function kickout(target, targetSeat) {
+export async function kickout(target, targetSeat, finalRows) {
 	const store = useModelStore();
+	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "kickout",
 		gameID: store.gameID,
-		latestUpdate: store.latestUpdate,
+		latestUpdate,
 		kickedName: target,
 		kickedSeat: targetSeat,
+		finalRows,
 	});
 	if (!data) return null;
 	if (data.syncError) {
@@ -278,19 +264,34 @@ export async function kickout(target, targetSeat) {
 		store.gameMessages.successText = "Kickout vote recorded. Waiting for the other players.";
 		return data;
 	}
-	store.latestUpdate = data.latestUpdate;
-	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-	await checkForLatestData(true);
+	if (latestUpdate === store.latestUpdate) {
+		if (data.gameData === undefined) await checkForLatestData(true);
+		else importPosition(store, data);
+	}
 	return data;
 }
 
-export async function resign() {
+export async function resign(finalRows) {
 	const store = useModelStore();
-	return postJson(`${API_BASE}processLBRturn/`, {
+	const latestUpdate = store.latestUpdate;
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "resign",
 		gameID: store.gameID,
+		latestUpdate,
+		finalRows,
 	});
+	if (!data) return;
+	if (data.syncError) {
+		await checkForLatestData(true);
+		store.gameMessages.errorText = "Another player moved first - loading the latest position.";
+		return;
+	}
+	if (latestUpdate === store.latestUpdate) {
+		if (data.gameData === undefined) await checkForLatestData(true);
+		else importPosition(store, data);
+	}
+	const personal = usePersonalStore();
+	if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
 }
 
 export function decompressChat(base64) {

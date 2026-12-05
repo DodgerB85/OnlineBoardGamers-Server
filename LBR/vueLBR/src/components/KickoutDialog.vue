@@ -32,9 +32,8 @@ async function confirmKickout() {
 	submitting.value = true;
 	confirming.value = false;
 	try {
-		await IO.kickout(model.actorUsername(), model.actorSeat());
-		await IO.checkForLatestData(true);
-		controller.finishIfLastHumanStanding();
+		const seat = model.actorSeat();
+		await IO.kickout(model.actorUsername(), seat, controller.departureFinalRows(seat));
 	} catch (error) {
 		store.gameMessages.errorText = error.message || "Could not start the kickout.";
 	} finally {

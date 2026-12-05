@@ -5,11 +5,12 @@ import unittest
 from unittest.mock import patch
 
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from LBR.ai_submission import STEP_SCRIPT
 from Lobby.models import Game, User
+from tests.test_lbr_setup import TEST_STORAGES
 
 
 def base_post(**overrides):
@@ -75,6 +76,15 @@ class LBRAISeatCreationTests(TestCase):
         game = Game.objects.get(gameCode="LBR")
         self.assertFalse(game.invitedPlayers.filter(username__startswith="LBRAI").exists())
         self.assertEqual(game.invitedPlayers.count(), 1)
+
+    @override_settings(STORAGES=TEST_STORAGES)
+    def test_rematch_prefills_ai_seats_as_toggles(self):
+        User.objects.create_user(username="SHADOW")
+        self.client.post(reverse("LBR:createLBRgame"), base_post(ai2="1"))
+        game = Game.objects.get(gameCode="LBR")
+        response = self.client.get(reverse("createLBRpage", args=[game.id]))
+        self.assertContains(response, 'setupData.playerNames = [""];')
+        self.assertContains(response, "setupData.aiSeats = [2];")
 
 
 class LBRAITakeoverTests(TestCase):

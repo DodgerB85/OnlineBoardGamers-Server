@@ -41,6 +41,7 @@ export function initGame() {
 		store.displayNames[shadowNames[i]] = labels[i];
 	}
 	store.currentPlayers = Array.isArray(data.currentPlayers) ? data.currentPlayers : [];
+	store.missingPlayers = data.missingPlayers || [];
 	store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : [];
 	store.latestUpdate = data.latestUpdate || 0;
 	store.finishedGame = !!data.finishedGame;

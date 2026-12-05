@@ -265,10 +265,55 @@ class LBRTurnTests(TestCase):
         winners = list(self.game.players.filter(winner=True).values_list("player__username", flat=True))
         self.assertEqual(winners, [self.seat_names[0]])
 
+    def test_last_human_wins_in_the_resign_request(self):
+        self.game.gameData = json.dumps({"history": [{"a": "start"}], "turnNumber": 1})
+        self.game.save(update_fields=["gameData"])
+        departing_seat = self.game.players.get(player=self.creator).seat_order
+        winner_seat = self.game.players.get(player=self.other).seat_order
+        row = {"seat": winner_seat, "score": 0, "total": 0, "treasures": 0, "scores": dict.fromkeys("RBGK", 0)}
+        payload = {
+            "action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "finalRows": [row],
+        }
+        url = reverse("LBR:processLBRturn")
+        for invalid, expected_status in (
+            ({"latestUpdate": "stale"}, 200),
+            ({"finalRows": [{**row, "seat": departing_seat}]}, 400),
+        ):
+            response = self.client.post(url, {**payload, **invalid}, content_type="application/json")
+            self.assertEqual(response.status_code, expected_status)
+            if expected_status == 200:
+                self.assertEqual(response.json(), {"syncError": True})
+            self.assertFalse(self.game.players.get(player=self.creator).is_missing)
+
+        response = self.client.post(url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "FINISHED")
+        self.assertTrue(self.game.players.get(player=self.other).winner)
+        self.assertFalse(self.game.players.get(player=self.creator).winner)
+        state = json.loads(response.json()["gameData"])
+        self.assertEqual(state["standings"], {"rows": [row], "winners": [winner_seat]})
+        self.assertEqual([entry["a"] for entry in state["history"]], ["start", "leave", "over"])
+
+    def test_only_human_can_end_a_game_against_ai_by_resigning(self):
+        self.game.players.filter(player=self.other).update(is_ai=True)
+        self.game.gameData = json.dumps({"history": [{"a": "start"}]})
+        self.game.save(update_fields=["gameData"])
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "finalRows": []},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["finishedGame"])
+        self.assertFalse(self.game.players.filter(winner=True).exists())
+        self.assertEqual(json.loads(response.json()["gameData"])["standings"], {"rows": [], "winners": []})
+
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
         self.game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
         self.game.rewindData = "[[\"old\"]]"
+        self.game.gameData = json.dumps({"history": [{"a": "start"}]})
         self.game.save()
         old_latest_update = self.game.latestUpdate
 
@@ -296,6 +341,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.rewindData, '[["old"]]')
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
         self.assertEqual(response.json()["missingPlayers"], [target])
+        self.assertEqual(json.loads(response.json()["gameData"])["history"][-1], {"a": "kick", "s": 0, "b": 1})
 
     def test_kickout_can_repair_a_current_player_already_missing_and_kicked(self):
         self.game.kickoutDuration = 10

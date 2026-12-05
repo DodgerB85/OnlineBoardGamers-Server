@@ -206,7 +206,9 @@ the creator's. A mixed game is a normal game: the AI seats take their turns
 through the same save path as a human, and `activeSeat`/`pending.seat` in
 `gameData` is the AI's `seat_order`.
 
-A seat that is kicked out or resigns is **taken over by the AI in place**: the
+A seat that is kicked out or resigns is **taken over by the AI in place** if
+at least two human players remain. Otherwise the game ends with the remaining
+human as the winner, or without a winner if nobody remains. During a takeover the
 `GamePlayer` keeps its `seat_order` and `player`, the blob is not reset, and the
 former human sees the game as a spectator (`pov = -9`) and can no longer save.
 The player can inspect the AI's subsequent moves in the history like any other
