@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ActionStack, ActionType, CattleType, Edition, Game, Hand, HazardType, JavaRandom, PossibleAction, Unlockable, defaultOptions } from "./ROWindex";
+import { ActionStack, ActionType, CattleType, Edition, Game, Hand, HazardType, JavaRandom, PossibleAction, Unlockable, Worker, defaultOptions } from "./ROWindex";
 
 /**
  * Drives a batch of commands the replay corpus does not reach, so `coverage.test.js`
@@ -134,6 +134,41 @@ describe("Coverage: objective actions", () => {
 });
 
 describe("Coverage: hiring and unlocks", () => {
+	it("does not offer the second engineer's Jersey bonus when no Jersey is in hand", () => {
+		const game = freshGame(2);
+		const ps = game.currentPlayerState();
+		ps.balance = 50;
+		ps.workers[Worker.ENGINEER] = 1;
+		setHand(game, [cattle(CattleType.GUERNSEY, 2)]);
+		const jm = game.getJobMarket();
+		jm.rows[0].workers = ["ENGINEER"];
+		jm.currentRowIndex = 1;
+		game.state.actionStack = ActionStack.initial([
+			PossibleAction.anyActions([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2]),
+		]);
+		run(game, { type: ActionType.HIRE_WORKER, row: 0, worker: "ENGINEER" });
+		expect(ps.workers[Worker.ENGINEER]).toBe(2);
+		expect(game.possibleActions().has(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)).toBe(false);
+		// The follow-up hire that was blocked by the impossible bonus is available.
+		expect(game.possibleActions().has(ActionType.HIRE_WORKER_PLUS_2)).toBe(true);
+	});
+	it("offers the second engineer's Jersey bonus when a Jersey is in hand", () => {
+		const game = freshGame(2);
+		const ps = game.currentPlayerState();
+		ps.balance = 50;
+		ps.workers[Worker.ENGINEER] = 1;
+		setHand(game, [cattle(CattleType.JERSEY, 1)]);
+		const jm = game.getJobMarket();
+		jm.rows[0].workers = ["ENGINEER"];
+		jm.currentRowIndex = 1;
+		game.state.actionStack = ActionStack.initial([
+			PossibleAction.anyActions([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2]),
+		]);
+		run(game, { type: ActionType.HIRE_WORKER, row: 0, worker: "ENGINEER" });
+		expect(ps.workers[Worker.ENGINEER]).toBe(2);
+		expect(game.possibleActions().has(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)).toBe(true);
+		expect(game.canSkip()).toBe(true);
+	});
 	for (const [type, discount] of [[ActionType.HIRE_WORKER_MINUS_1, -1], [ActionType.HIRE_WORKER_MINUS_2, -2]]) {
 		it(`performs ${type}`, () => {
 			const game = freshGame(2);
