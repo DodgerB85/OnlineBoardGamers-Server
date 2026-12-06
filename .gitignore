@@ -85,3 +85,6 @@ siteUtils/client_secrets.json
 live.sql
 .codeiumignore
 /scratchpad/
+
+# Rust build output
+/PPF/engine/target/
