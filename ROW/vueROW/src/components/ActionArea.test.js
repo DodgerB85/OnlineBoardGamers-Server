@@ -44,3 +44,53 @@ it("asks for the owed disc placement and hides End Turn", async () => {
 	expect(html).toContain("Place a white disc from your player board on to the station")
 	expect(html).not.toContain("End Turn")
 })
+
+function activeGame() {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "One"
+	personal.pov = 0
+	personal.trainingGame = false
+	personal.automaGame = false
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const render = () => renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
+	return { store, personal, game, render }
+}
+
+it("offers Resign in the action bar left of Undo", async () => {
+	const { render } = activeGame()
+	const html = await render()
+	expect(html).toContain('class="actionsLineButton resignButton"')
+	expect(html).not.toContain("Cannot Resign")
+})
+
+it("hides Resign in practice and automa games", async () => {
+	const practice = activeGame()
+	practice.personal.trainingGame = true
+	expect(await practice.render()).not.toContain("resignSlot")
+
+	const automa = activeGame()
+	automa.personal.automaGame = true
+	expect(await automa.render()).not.toContain("resignSlot")
+})
+
+it("blocks Resign once the job market token is on its last two rows or gone", async () => {
+	const { game, store, render } = activeGame()
+	const jm = game.getJobMarket()
+
+	jm.currentRowIndex = jm.rows.length - 2
+	store.touch()
+	let html = await render()
+	expect(html).toContain("Cannot Resign: Game nearly over")
+	expect(html).not.toContain('class="actionsLineButton resignButton"')
+
+	jm.currentRowIndex = jm.rows.length
+	store.touch()
+	html = await render()
+	expect(html).toContain("Cannot Resign: Game nearly over")
+	expect(html).not.toContain('class="actionsLineButton resignButton"')
+})

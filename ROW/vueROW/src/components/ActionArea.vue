@@ -27,6 +27,28 @@ function cancelFocus() {
 	store.clearAction()
 	store.focusedBuildingAction = null
 }
+function openResign() {
+	store.viewSettings.showResignPanel = true
+}
+const canResign = computed(() => {
+	store.version
+	const activePlayers = (store.state?.players ?? []).filter((player) => !store.missingPlayers.includes(player.name))
+	return (
+		personal.pov >= 0 &&
+		!personal.automaGame &&
+		!personal.trainingGame &&
+		!store.viewSettings.showReplay &&
+		!store.game?.isEnded() &&
+		activePlayers.length > 1 &&
+		!store.missingPlayers.includes(personal.name)
+	)
+})
+/** The job market token is gone or on one of the last two rows. */
+const gameNearlyOver = computed(() => {
+	store.version
+	const jm = store.game?.getJobMarket?.()
+	return !!jm && (jm.isClosed() || jm.currentRowIndex >= jm.rows.length - 2)
+})
 const isBidding = computed(() => store.game?.state?.status === Status.BIDDING)
 const automaThinking = computed(() => store.game?.currentPlayer === AI_NAME)
 /** Draw-up-to / discard-as-many flow counters (null when not in that flow). */
@@ -251,6 +273,10 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 
 		<div class="group">
 			<button v-if="canCancelFocus" class="actionsLineButton" @click="cancelFocus">{{ t('panels.cancel') }}</button>
+			<span v-if="canResign" class="resignSlot">
+				<button v-if="!gameNearlyOver" class="actionsLineButton resignButton" @click="openResign">{{ t('topMenu.resign') }}</button>
+				<span v-else class="resignBlocked">{{ t('row.actionArea.cannotResign') }}</span>
+			</span>
 			<button class="actionsLineButton" :disabled="!store.canUndo" @click="controller.undo()">{{ t('app.undo') }}</button>
 			<button class="actionsLineButton" @click="controller.resetWholeTurn()">{{ t('app.resetWholeTurn') }}</button>
 			<button v-if="!discPlacement" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded() || !!drawDiscard" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
@@ -265,6 +291,8 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 #actionBar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 6px; }
 .group { border: 1px solid #999; border-radius: 5px; padding: 5px; background: #f4f7d7; max-width: 460px; }
 .group .actionsLineButton { margin: 4px; }
+.resignSlot { display: inline-flex; align-items: center; margin-right: 14px; }
+.resignBlocked { padding: 4px; color: darkred; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }
 .permanentWarning { margin-top: 3px; padding: 3px 5px; border-radius: 4px; background: #ffd400; color: #000; font-size: 12px; font-weight: bold; }

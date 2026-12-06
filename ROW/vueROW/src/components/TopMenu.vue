@@ -50,11 +50,6 @@ function zoom(dir) {
 	controller.persistZoom(personal.zoom)
 }
 
-function openResign() {
-	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	store.viewSettings.showResignPanel = true
-}
-
 function openResults() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
 	store.viewSettings.showResignPanel = false
@@ -89,17 +84,6 @@ const canReplay = computed(
 		store.replayFrames.length > 1 ||
 		(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry.action || entry.type === "END_TURN" || entry.type === "SKIP")),
 )
-const canResign = computed(() => {
-	const activePlayers = (store.state?.players ?? []).filter((player) => !store.missingPlayers.includes(player.name))
-	return (
-		personal.pov >= 0 &&
-		!personal.trainingGame &&
-		!store.viewSettings.showReplay &&
-		!store.game?.isEnded() &&
-		activePlayers.length > 1 &&
-		!store.missingPlayers.includes(personal.name)
-	)
-})
 const kickoutText = computed(() => {
 	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""
 	const s = Math.max(0, personal.secondsToNextKickout)
@@ -183,11 +167,6 @@ const kickoutText = computed(() => {
 			<button v-if="personal.pov >= 0 && !store.game?.isEnded()" type="button" class="topMenuItem" :disabled="store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind" :title="t('topMenu.rewind')" @click="loadRewind">
 				<img :src="view.getImage('icon-rewind')" alt="" />
 				<span>{{ t('topMenu.rewind') }}</span>
-			</button>
-
-			<button v-if="canResign" type="button" class="topMenuItem" aria-haspopup="dialog" :aria-label="t('topMenu.resign')" @click="openResign">
-				<img :src="view.getImage('resign')" alt="" />
-				<span>{{ t('topMenu.resign') }}</span>
 			</button>
 		</div>
 
