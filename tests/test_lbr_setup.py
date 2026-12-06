@@ -214,6 +214,24 @@ class LBRTurnTests(TestCase):
         self.assertFalse(self.game.players.get(player__username=self.seat_names[0]).is_current)
         self.assertEqual(json.loads(self.game.rewindData), [[game_data]])
 
+    def test_save_after_rewind_does_not_duplicate_the_rewound_point(self):
+        rewound = json.dumps({"turnNumber": 1, "pending": None})
+        self.game.rewindData = json.dumps([[rewound]])
+        self.game.rewindTempData = json.dumps([rewound])
+        self.game.save()
+        game_data = json.dumps({"turnNumber": 2, "pending": None})
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            self.save_payload(self.game.latestUpdate, game_data),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(json.loads(self.game.rewindData), [[rewound], [game_data]])
+        self.assertEqual(self.game.rewindTempData, "")
+
     def test_stale_save_is_rejected_without_changing_the_game(self):
         stale_latest_update = int(self.game.latestUpdate) - 1
 
