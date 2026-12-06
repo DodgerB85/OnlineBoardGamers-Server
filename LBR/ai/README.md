@@ -13,7 +13,7 @@ the site's current headers.
 The browser submits a proposed AI action and the position's `latestUpdate`.
 Django checks the logged-in user, version and seat under the game mutex, then
 applies the action to the saved position with the Rust rules engine
-(`LBR/engine/lbr-rules`). The browser only receives an AI seat's hand when its request is
+(`LBR/engine/lbr-web`). The browser only receives an AI seat's hand when its request is
 allowed to run the AI. A stale submission reloads the position. A rejected
 action cannot change it.
 
@@ -49,12 +49,12 @@ cp /tmp/lbr-policy-wasm/tne_bg.wasm <OBG>/LBR/static/LBR/ai/lbr_policy_bg.wasm
 
 Open an LBR game with AI seats to verify worker loading and turn handoff.
 Run `node LBR/ai/smoke.mjs` to exercise the shipped policy on the supported
-maps. The server side needs no Node process: `LBR/engine/lbr-rules` validates proposals.
+maps. The server side needs no Node process: the donor engine behind `LBR/engine/lbr-web` validates proposals.
 
 ## Migrating from the Node rules step
 
 Deploy the new `LBR/lbr_rules.so`, the Wasm engine and the Vue build together.
 The old native binary and `LBR_AI_URL` / `LBR_AI_BIN` settings were already
 gone. `LBR_AI_NODE` and `LBR_AI_STEP_TIMEOUT` are no longer used and can be
-removed from the environment. Existing seat and game data need no migration;
-old positions gain a private bag order the first time they are opened.
+removed from the environment. Positions saved by the old client-side rules are
+not migrated; deploy the new rules version and start new games.

@@ -209,27 +209,6 @@ export function newGame(num_seats, map, finish_round, seed, hands_json) {
 
 /**
  * @param {string} state_json
- * @param {number} seed
- * @returns {string}
- */
-export function prepare(state_json, seed) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-        const val2 = +seed;
-        const ptr0 = passStringToWasm0(state_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.prepare(ptr0, len0, val2);
-        deferred3_0 = ret[0];
-        deferred3_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-}
-
-/**
- * @param {string} state_json
  * @param {number} pov
  * @param {string} visible_seats_json
  * @param {boolean} reveal_scores
@@ -323,6 +302,9 @@ export function standings(state_json) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
+            throw new Error(getStringFromWasm0(arg0, arg1));
+        },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             table.set(0, undefined);

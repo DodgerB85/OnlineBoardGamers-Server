@@ -1,7 +1,8 @@
 """Server-side Land Between Rivers rules binding.
 
-The Rust crate in ``LBR/engine`` is the single rules source. It is compiled
-for Django as ``LBR/lbr_rules.so`` and for the browser as WebAssembly.
+The donor engine in ``LBR/engine`` is the single rules source. The thin
+``lbr-web`` adapter is compiled for Django as ``LBR/lbr_rules.so`` and for the
+browser as WebAssembly.
 """
 
 import json
@@ -12,7 +13,7 @@ try:
 except ImportError:  # pragma: no cover - deployment/build mistake
     _native = None
 
-RULES_VERSION = _native.rules_version() if _native else 2
+RULES_VERSION = _native.rules_version() if _native else 3
 
 
 class EngineError(Exception):
@@ -21,7 +22,7 @@ class EngineError(Exception):
 
 def _extension():
     if _native is None:
-        raise EngineError("The LBR rules extension is not built. Run LBR/engine/build_native.sh.")
+        raise EngineError("The LBR rules extension is not built. Run LBR/engine/lbr-web/build_native.sh.")
     return _native
 
 
@@ -49,17 +50,6 @@ def new_state(num_seats, map_name, finish_round, display_names=None):
     if display_names:
         state["displayNames"] = display_names
     return state
-
-
-def prepare(state):
-    """Give an older position the private seed and bag order it now needs."""
-    state = load(state)
-    if state.get("seed") is not None and isinstance(state.get("bagOrder"), list):
-        return state
-    prepared = load(_extension().prepare(json.dumps(state), secrets.randbits(63)))
-    if "error" in prepared:
-        raise EngineError(prepared["error"])
-    return prepared
 
 
 def apply_actions(state, seat, actions):

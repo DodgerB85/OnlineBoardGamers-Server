@@ -31,12 +31,11 @@ process.stdout.write(JSON.stringify(current));
 class NativeWasmParityTests(SimpleTestCase):
     def test_the_same_position_and_actions_produce_the_same_state(self):
         state = rules_engine.new_state(3, "the-fork", True)
-        # The browser never receives the private seed; apply the same position.
+        # The browser never receives the private deal or RNG state. A single
+        # pass does not draw, so the public position stays comparable.
         state.pop("seed", None)
-        steps = [
-            {"seat": 0, "action": {"type": "pass"}},
-            {"seat": 0, "action": {"type": "pass"}},
-        ]
+        state.pop("rng", None)
+        steps = [{"seat": 0, "action": {"type": "pass"}}]
         native = rules_engine.apply_actions(state, 0, [step["action"] for step in steps])
 
         process = subprocess.run(

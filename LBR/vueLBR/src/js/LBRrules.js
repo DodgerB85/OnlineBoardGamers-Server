@@ -6,8 +6,8 @@
 
 let engine = null;
 
-export const VERSION = 2;
-export let RULES_VERSION = 2;
+export const VERSION = 3;
+export let RULES_VERSION = 3;
 
 export const PHASE_TURN = 0;
 export const PHASE_GAME_OVER = 1;

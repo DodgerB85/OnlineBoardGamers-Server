@@ -29,7 +29,7 @@ Several board games by Splotter and friends are implemented as browser clients (
 
 The design rule: **the client owns the rules; the server owns the truth of what was last submitted.** The server rarely validates a move's legality — it verifies *who* is allowed to write and *whether the write is fresh* (see stale-write protection below).
 
-Land Between Rivers is the one deliberate exception. Its rules live in the LBR engine repository, checked out as the `LBR/engine` submodule, in the `lbr-rules` crate, which is compiled both for Django and for the browser. The browser computes legal choices and previews moves locally; Django validates and applies every submitted action batch to the private position, then derives the next actor and standings. `Game.gameData` is the private LBR position (all hands, bag contents/order and seed); every response is a projection for that viewer. This is the pattern for future games that need hidden information, not a change to the other games.
+Land Between Rivers is the one deliberate exception. Its rules live in the LBR engine repository, checked out as the `LBR/engine` submodule, in the donor engine (`TnEGame`). The thin `lbr-web` crate there only maps the LBR JSON state to and from that engine and exposes the Django and browser bindings; it contains no rules. The browser computes legal choices and previews moves locally; Django validates and applies every submitted action batch to the private position, then derives the next actor and standings. `Game.gameData` is the private LBR position (all hands, bag contents, RNG state and seed); every response is a projection for that viewer. This is the pattern for future games that need hidden information, not a change to the other games.
 
 ## Apps and URL layout
 

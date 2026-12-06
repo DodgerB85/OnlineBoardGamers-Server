@@ -64,12 +64,7 @@ def shadow_display_names(game):
 def ensure_state(game):
     """Return the private position, dealing it on the server the first time."""
     if game.gameData:
-        state = rules_engine.load(game.gameData)
-        if state.get("seed") is None or not isinstance(state.get("bagOrder"), list):
-            state = rules_engine.prepare(state)
-            game.gameData = json.dumps(state, separators=(",", ":"))
-            game.save(update_fields=["gameData"])
-        return state
+        return rules_engine.load(game.gameData)
 
     map_name, finish_round = setup_options(game)
     state = rules_engine.new_state(

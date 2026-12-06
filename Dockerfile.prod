@@ -23,7 +23,7 @@ COPY --chown=obg:obg . /app/
 # browser uses the committed Wasm build in LBR/static/LBR/engine, so only the
 # Django module is built here.
 RUN apk add --no-cache --virtual rust-deps rust cargo gcc musl-dev && \
-    cd /app/LBR/engine/lbr-rules && \
+    cd /app/LBR/engine/lbr-web && \
     RUSTFLAGS="-C target-cpu=generic" CARGO_HOME=/tmp/cargo CARGO_TARGET_DIR=/tmp/lbr-target cargo build --release --features python && \
     cp /tmp/lbr-target/release/liblbr_rules.so /app/LBR/lbr_rules.so && \
     rm -rf /tmp/lbr-target /tmp/cargo && \
