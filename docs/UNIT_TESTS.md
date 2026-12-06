@@ -69,7 +69,7 @@ To run only the Node suite: `node --test tests/*.test.js`. Pass the glob rather 
 
 ## LBR frontend checks
 
-Run `node --test LBR/vueLBR/src/js/LBRrules.test.js LBR/vueLBR/src/js/LBRview.test.js` from the repo root. The rules test covers the rulebook setup, tile scoring, revolts, wars (including support and protected temples), treasure priority, monuments, catastrophes, leader eviction, the three-player attacker order, both game-end conditions, and a seeded random playout that must finish with valid leader bookkeeping. The view test covers hand selection for swapping tiles (each tile is picked on its own and clicking it again puts only it back, up to six), the "Need" colours (lowest scores after treasure cubes, all four when level), and history lines (tile/leader icon parts and the evicted leader's owner).
+Run `npm --prefix LBR/vueLBR test` from the repo root. The suite covers rules, hand selection, score and history display, replay reconstruction and live updates, kickout history, and BG Stats export. Run `node --test LBR/ai/lbr_step.test.mjs` to check browser AI proposal validation.
 
 ## URR frontend checks
 

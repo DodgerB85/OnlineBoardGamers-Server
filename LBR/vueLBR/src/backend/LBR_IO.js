@@ -27,7 +27,7 @@ function getCsrfToken() {
 	return "";
 }
 
-async function postJson(url, body, method = "POST") {
+async function sendJson(url, method, body, { redirectOnForbidden = true } = {}) {
 	const response = await fetch(url, {
 		method,
 		credentials: "same-origin",
@@ -38,7 +38,7 @@ async function postJson(url, body, method = "POST") {
 		body: JSON.stringify(body),
 	});
 	if (!response.ok) {
-		if (response.status === 403) {
+		if (response.status === 403 && redirectOnForbidden) {
 			window.location.href = "/login/";
 			return null;
 		}
@@ -48,15 +48,19 @@ async function postJson(url, body, method = "POST") {
 	return response.json();
 }
 
+function postJson(url, body, options) {
+	return sendJson(url, "POST", body, options);
+}
+
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 
-export function saveGame() {
+export function saveGame({ saveRewind = true } = {}) {
 	const store = useModelStore();
 	savingCount += 1;
 	store.viewSettings.saving = true;
 	saveQueue = saveQueue
-		.then(doSaveGame)
+		.then(() => doSaveGame({ saveRewind }))
 		.finally(() => {
 			savingCount -= 1;
 			if (savingCount === 0) store.viewSettings.saving = false;
@@ -64,7 +68,7 @@ export function saveGame() {
 	return saveQueue;
 }
 
-async function doSaveGame() {
+async function doSaveGame({ saveRewind }) {
 	const store = useModelStore();
 	const personal = usePersonalStore();
 	if (!store.gameID || !store.game) return;
@@ -83,7 +87,7 @@ async function doSaveGame() {
 		nextPlayer,
 		nextPlayerSeats,
 		status,
-		saveRewind: status !== "FINISHED",
+		saveRewind: status !== "FINISHED" && saveRewind,
 		checkName: personal.name,
 	};
 	if (status === "FINISHED") {
@@ -113,23 +117,60 @@ async function doSaveGame() {
 	}
 }
 
+function importPosition(store, data) {
+	if (data.gameData !== undefined) {
+		const position = data.gameData ? JSON.parse(data.gameData) : null;
+		// A response already in flight can arrive after the replay opens.
+		if (store.replayIndex >= 0) store.liveGame = position;
+		else store.game = position;
+		store.viewSettings.mode = "idle";
+		store.viewSettings.selectedColour = null;
+		store.undoStack = [];
+		store.turnStart = null;
+	}
+	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
+	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
+	if (data.aiSeats) store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : JSON.parse(data.aiSeats);
+	if (data.canPlayAi !== undefined) store.canPlayAi = data.canPlayAi;
+	if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
+	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
+	if (data.latestUpdate !== undefined) store.latestUpdate = data.latestUpdate;
+	if (data.chatData !== undefined) applyChat(store, data.chatData);
+}
+
+function applyChat(store, chatData) {
+	if (!chatData || chatData === store.chatData) return;
+	store.chatData = chatData;
+	store.chatMessages = decompressChat(chatData);
+	if (!store.viewSettings.showChat) store.chatNotification = true;
+}
+
+export async function submitAiMove(move, latestUpdate) {
+	const store = useModelStore();
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
+		action: "aiMove",
+		gameID: store.gameID,
+		latestUpdate,
+		move,
+	}, { redirectOnForbidden: false });
+	if (data.syncError) {
+		await checkForLatestData(true);
+		return;
+	}
+	if (store.latestUpdate !== latestUpdate) return;
+
+	importPosition(store, data);
+}
+
 export async function loadGame() {
 	const store = useModelStore();
 	try {
+		const latestUpdate = store.latestUpdate;
 		const data = await postJson(`${API_BASE}data/1/`, {
 			gameID: store.gameID,
-			latestUpdate: store.latestUpdate,
+			latestUpdate,
 		});
-		if (!data) return;
-		store.latestUpdate = data.latestUpdate;
-		store.finishedGame = !!data.finishedGame;
-		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		if (data.aiSeats) store.aiSeats = JSON.parse(data.aiSeats);
-		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
-		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-		if (data.gameData) store.game = JSON.parse(data.gameData);
-		store.viewSettings.mode = "idle";
-		store.viewSettings.selectedColour = null;
+		if (data && latestUpdate === store.latestUpdate) importPosition(store, data);
 	} catch (error) {
 		console.error("Error loading LBR game", error);
 	}
@@ -140,30 +181,18 @@ export async function checkForLatestData(force = false) {
 	const personal = usePersonalStore();
 	if (!store.gameID || !personal.name) return;
 	if (!force && store.viewSettings.saving) return;
+	if (!force && store.replayIndex >= 0) return;
 
 	try {
+		const latestUpdate = store.latestUpdate;
 		const data = await postJson(`${API_BASE}data/3/`, {
 			gameID: store.gameID,
-			latestUpdate: store.latestUpdate,
+			latestUpdate,
 		});
-		if (!data) return;
-		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-		if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
-		if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-		if (data.aiSeats) store.aiSeats = JSON.parse(data.aiSeats);
-		if (data.latest) return;
-		store.latestUpdate = data.latestUpdate;
-		store.finishedGame = !!data.finishedGame;
-		if (data.gameData) {
-			try {
-				store.game = JSON.parse(data.gameData);
-				store.viewSettings.mode = "idle";
-				store.viewSettings.selectedColour = null;
-			} catch (error) {
-				console.error("Could not parse incoming LBR game data", error);
-			}
-		}
+		store.connection = "online";
+		if (data && latestUpdate === store.latestUpdate && !store.viewSettings.saving) importPosition(store, data);
 	} catch (error) {
+		store.connection = "offline";
 		console.error("Error polling LBR game", error);
 	}
 }
@@ -190,6 +219,53 @@ export async function sendChat(message) {
 	store.chatMessages = decompressChat(store.chatData);
 }
 
+let zoomTimer = null;
+export function saveZoom(zoomLevel) {
+	const personal = usePersonalStore();
+	const store = useModelStore();
+	clearTimeout(zoomTimer);
+	zoomTimer = setTimeout(() => {
+		sendJson(`${API_BASE}saveZoomLBR/`, "PUT", {
+			action: "zoom",
+			gameID: store.gameID,
+			zoomLevel: String(Math.round(zoomLevel * 100)),
+			playerNumber: personal.pov,
+			allPlayers: personal.trainingGame,
+		}).catch(() => {});
+	}, 500);
+}
+
+export async function castVote(topic) {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const data = await postJson(`${API_BASE}castVote/`, { action: "castVote", topic, gameID: store.gameID });
+	if (!data?.voteChanged) return false;
+	store.gameMessages.successText = "Vote saved.";
+	if (topic === "delete_game_votes") {
+		personal.votedToDelete = true;
+		store.deleteVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
+	} else {
+		personal.votedToExclude = true;
+		store.statsExcludeVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
+	}
+	if (data.redirect_url) window.location.href = data.redirect_url;
+	return true;
+}
+
+export async function copyToPractice() {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const data = await postJson("/createGameCopy/", {
+		action: "copyGame",
+		gameID: store.gameID,
+		pov: personal.pov,
+		turn: store.game?.turnNumber || 1,
+		phase: store.game?.gameOver ? 1 : 0,
+		data: JSON.stringify(store.game),
+	});
+	return data?.newID ? data : null;
+}
+
 export async function saveNotes(notes) {
 	const store = useModelStore();
 	return postJson(`${API_BASE}saveNotesLBR/`, { gameID: store.gameID, notes });
@@ -214,29 +290,30 @@ export async function submitBug(description) {
 
 export async function loadRewind() {
 	const store = useModelStore();
+	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "loadRewind",
 		gameID: store.gameID,
-		latestUpdate: store.latestUpdate,
+		latestUpdate,
 	});
 	if (!data) return;
 	if (data.errorMessage) {
 		store.gameMessages.errorText = data.errorMessage;
 		return;
 	}
-	store.game = JSON.parse(data.gameData);
-	store.latestUpdate = data.latestUpdate;
-	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
+	if (latestUpdate === store.latestUpdate) importPosition(store, data);
 }
 
-export async function kickout(target, targetSeat) {
+export async function kickout(target, targetSeat, finalRows) {
 	const store = useModelStore();
+	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "kickout",
 		gameID: store.gameID,
-		latestUpdate: store.latestUpdate,
+		latestUpdate,
 		kickedName: target,
 		kickedSeat: targetSeat,
+		finalRows,
 	});
 	if (!data) return null;
 	if (data.syncError) {
@@ -248,19 +325,34 @@ export async function kickout(target, targetSeat) {
 		store.gameMessages.successText = "Kickout vote recorded. Waiting for the other players.";
 		return data;
 	}
-	store.latestUpdate = data.latestUpdate;
-	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
-	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
-	await checkForLatestData(true);
+	if (latestUpdate === store.latestUpdate) {
+		if (data.gameData === undefined) await checkForLatestData(true);
+		else importPosition(store, data);
+	}
 	return data;
 }
 
-export async function resign() {
+export async function resign(finalRows) {
 	const store = useModelStore();
-	return postJson(`${API_BASE}processLBRturn/`, {
+	const latestUpdate = store.latestUpdate;
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "resign",
 		gameID: store.gameID,
+		latestUpdate,
+		finalRows,
 	});
+	if (!data) return;
+	if (data.syncError) {
+		await checkForLatestData(true);
+		store.gameMessages.errorText = "Another player moved first - loading the latest position.";
+		return;
+	}
+	if (latestUpdate === store.latestUpdate) {
+		if (data.gameData === undefined) await checkForLatestData(true);
+		else importPosition(store, data);
+	}
+	const personal = usePersonalStore();
+	if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
 }
 
 export function decompressChat(base64) {

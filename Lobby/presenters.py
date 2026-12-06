@@ -8,7 +8,9 @@ import gzip
 import json
 import random
 import time
+from functools import partial
 
+from django.db import transaction
 from django.urls import reverse
 from django.utils.html import escape
 from django.utils.translation import gettext
@@ -3820,14 +3822,18 @@ class LBRpresenter(GamePresenter):
                 posText = "Last"
             convertedFinalPositions.append([username, posText, pos])
 
-        async_task(
-            "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
-            "LBR",
-            [row for row in convertedFinalPositions if row[0] not in self.getAiPlayerUsernames()],
-            _gameID,
-            self.gameObj.gamePace,
-            self.getGameName(),
-            request.user.username,
+        ai_usernames = self.getAiPlayerUsernames()
+        transaction.on_commit(
+            partial(
+                async_task,
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "LBR",
+                [row for row in convertedFinalPositions if row[0] not in ai_usernames],
+                _gameID,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            ),
         )
 
         finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]

@@ -198,11 +198,6 @@ def create_lbr_game(
             "LBR",
         )
 
-    if starts_now:
-        from LBR.ai_worker import schedule_ai_turn
-
-        schedule_ai_turn(new_game.id)
-
     if "trainingGame" in request.POST:
         messages.success(request, gettext("Your Practice game has started"))
         return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))

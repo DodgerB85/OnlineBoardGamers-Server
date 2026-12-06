@@ -14,10 +14,6 @@ function initGameCreation(fillData, setupData = {}) {
 		document.getElementById("playerNumber").value = setupData.playerNumber
 		selectPlayers()
 
-		for (var i = 0; i < setupData.playerNames.length; i++) {
-			document.getElementById("player" + String(i + 2)).value = setupData.playerNames[i]
-		}
-
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
 
@@ -28,6 +24,15 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		if (startingOptions.includes(110)) document.getElementById("learningGame").checked = true
 		if (startingOptions.includes(120)) document.getElementById("experiencedGame").checked = true
+		const aiSeats = setupData.aiSeats || []
+		if (!startingOptions.includes(102)) {
+			for (var i = 0; i < setupData.playerNames.length; i++) {
+				const seat = i + 2
+				document.getElementById("player" + seat).value = setupData.playerNames[i]
+				document.getElementById("ai" + seat).checked = aiSeats.includes(seat)
+			}
+			syncAiSeats()
+		}
 		const mapOption = startingOptions.find((option) => typeof option === "string" && option.startsWith("map:"))
 		if (mapOption) document.getElementById("mapName").value = mapOption.slice(4)
 		document.getElementById("finishRound").checked = startingOptions.includes("finishRound")

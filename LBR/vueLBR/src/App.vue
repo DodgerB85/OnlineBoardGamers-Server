@@ -1,6 +1,6 @@
 <script setup>
 import GameMessages from "./components/GameMessages.vue"
-import { computed, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, watch } from "vue";
 
 import TopMenu from "./components/TopMenu.vue";
 import TopMenuViews from "./components/TopMenuViews.vue";
@@ -10,6 +10,7 @@ import BoardArea from "./components/BoardArea.vue";
 import ActionBar from "./components/ActionBar.vue";
 import PlayerPanel from "./components/PlayerPanel.vue";
 import HistoryPanel from "./components/HistoryPanel.vue";
+import ReplayPanel from "./components/ReplayPanel.vue";
 import ChatPanel from "./components/ChatPanel.vue";
 import NotesPanel from "./components/NotesPanel.vue";
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue";
@@ -17,16 +18,46 @@ import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/status
 
 import { useModelStore } from "./stores/LBRstore.js";
 import { usePersonalStore } from "./stores/LBRpersonal.js";
+import i18n from "./i18n";
 import * as model from "./js/LBRmodel.js";
 import * as controller from "./js/LBRcontroller.js";
 import * as IO from "./backend/LBR_IO.js";
+import * as replay from "./js/LBRreplay.js";
+import { createAiPolicy } from "./js/LBRai.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
 
 model.initGame();
+store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
-controller.bootGame();
+if (!window.initData.spoilerFree) controller.bootGame();
+// A copied replay link opens straight into replay and does not poll live data.
+if (window.initData.spoilerFree && store.game) {
+	if (replay.startReplay(window.initData.replayStep || 0)) store.viewSettings.showReplayPanel = true;
+	else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
+}
+
+let wasMyTurn = model.isMyTurn();
+function playTurnSound() {
+	if (personal.yourTurnAudioType <= 0) return;
+	const src = personal.yourTurnAudioType === 2 ? "/static/Lobby/common/sounds/bell.mp3" : "/static/Lobby/common/sounds/beep.mp3";
+	new Audio(src).play().catch(() => {});
+}
+watch(
+	() => store.latestUpdate,
+	() => {
+		const now = model.isMyTurn();
+		if (now && !wasMyTurn && !personal.trainingGame && !window.initData.spoilerFree) playTurnSound();
+		wasMyTurn = now;
+	},
+);
+watch(
+	() => personal.pov,
+	() => {
+		wasMyTurn = model.isMyTurn();
+	},
+);
 
 const isSpectator = computed(() => personal.pov < 0);
 const seats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (_, i) => i));
@@ -36,18 +67,79 @@ const rightSeats = computed(() => (seats.value.includes(mySeat.value) ? [mySeat.
 const leftSeats = computed(() => seats.value.filter((seat) => seat !== mySeat.value));
 
 const LBR_SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
+// Grey while a seated player waits for someone else, and while replaying; blue
+// on your own turn, for spectators, for practice games and at game over.
+const waitingBackground = computed(() => {
+	if (!store.game || store.game.gameOver || store.finishedGame) return false;
+	if (personal.trainingGame) return false;
+	if (store.replayIndex >= 0) return true;
+	if (personal.pov < 0) return false;
+	return !model.isMyTurn();
+});
 const statusBanner = computed(() => {
 	const actor = model.actorSeat();
 	const isMyTurn = model.isMyTurn();
 	const isGameOver = !!store.game?.gameOver || store.finishedGame;
+	const isReplay = store.replayIndex >= 0;
 	return {
 		labels: getStatusBannerLabels(window.initData.locale, {}),
 		phase: "",
-		action: isGameOver ? "" : model.turnText(),
-		isMyTurn,
-		isGameOver,
-		player: !isMyTurn && !isGameOver && actor >= 0 ? { name: model.seatName(actor), background: LBR_SEAT_COLOURS[actor] || "#555555" } : null,
+		action: isGameOver || isReplay ? "" : model.turnText(),
+		isMyTurn: isMyTurn && !isReplay,
+		isReplay,
+		isGameOver: isGameOver && !isReplay,
+		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 ? { name: model.seatName(actor), background: LBR_SEAT_COLOURS[actor] || "#555555" } : null,
 	};
+});
+
+let aiPolicy = null;
+let aiRunning = false;
+let aiClosed = false;
+let failedAiVersion;
+const aiToAct = computed(() => {
+	if (!store.canPlayAi || store.finishedGame || store.game?.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
+		return false;
+	}
+	return store.aiSeats.includes(store.game ? model.actorSeat() : 0);
+});
+
+async function playAi() {
+	if (aiClosed || aiRunning || !aiToAct.value || document.hidden) return;
+	const latestUpdate = store.latestUpdate;
+	if (latestUpdate === failedAiVersion) return;
+	aiRunning = true;
+	try {
+		let move = null;
+		if (store.game) {
+			aiPolicy ||= createAiPolicy(window.initData.aiPolicy);
+			move = await aiPolicy.decide(store.game, model.actorSeat());
+		}
+		if (!aiClosed && !document.hidden && aiToAct.value && store.latestUpdate === latestUpdate) {
+			await IO.submitAiMove(move, latestUpdate);
+			if (store.gameMessages.errorText === window.initData.aiError) store.gameMessages.errorText = "";
+		}
+	} catch (error) {
+		if (!aiClosed && store.latestUpdate === latestUpdate) {
+			failedAiVersion = latestUpdate;
+			console.error("LBR AI move failed", error);
+			store.gameMessages.errorText = window.initData.aiError;
+		}
+	} finally {
+		aiRunning = false;
+		if (store.latestUpdate !== latestUpdate) playAi();
+	}
+}
+
+let legacyFinishVersion;
+function continueLiveGame() {
+	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
+	if (controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
+	else playAi();
+}
+
+watch([aiToAct, () => store.latestUpdate], continueLiveGame);
+watch(() => store.replayIndex, (index) => {
+	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
 });
 
 let pollTimer = null;
@@ -55,7 +147,7 @@ let kickoutTimer = null;
 
 function schedulePoll() {
 	pollTimer = setTimeout(async () => {
-		if (!document.hidden) await IO.checkForLatestData();
+		if (!document.hidden && store.replayIndex < 0) await IO.checkForLatestData();
 		schedulePoll();
 	}, IO.pollIntervalMs(store.game, store.aiSeats));
 }
@@ -67,16 +159,22 @@ function onKeydown(event) {
 	controller.resetSelection();
 }
 
-onMounted(() => {
-	IO.checkForLatestData(true);
+onMounted(async () => {
+	document.addEventListener("visibilitychange", continueLiveGame);
+	const ready = IO.checkForLatestData(true);
 	schedulePoll();
 	kickoutTimer = setInterval(() => {
 		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
 	}, 1000);
 	document.addEventListener("keydown", onKeydown);
+	await ready;
+	continueLiveGame();
 });
 
 onUnmounted(() => {
+	aiClosed = true;
+	aiPolicy?.close();
+	document.removeEventListener("visibilitychange", continueLiveGame);
 	if (pollTimer) clearTimeout(pollTimer);
 	if (kickoutTimer) clearInterval(kickoutTimer);
 	document.removeEventListener("keydown", onKeydown);
@@ -89,12 +187,15 @@ onUnmounted(() => {
 	<GameStatusBanner v-bind="statusBanner" />
 	<TopMenuViews />
 	<KickoutDialog />
+	<ReplayPanel />
 	<div v-if="isSpectator" class="observer-note">You are watching this game. The board is read-only.</div>
 	<div v-if="store.finishedGame && store.game && !store.game.gameOver" class="observer-note">This game is marked finished on the server.</div>
-	<HistoryPanel v-if="store.viewSettings.showHistory" />
+	<Transition name="fade-history">
+		<HistoryPanel v-if="store.viewSettings.showHistory" />
+	</Transition>
 	<ChatPanel v-if="store.viewSettings.showChat" />
 	<NotesPanel v-if="store.viewSettings.showNotes && personal.pov >= 0" />
-	<div class="game-area">
+	<div id="wholeMiddleArea" class="game-area" :class="{ waiting: waitingBackground, 'history-open': store.viewSettings.showHistory }">
 		<aside class="player-rail left">
 			<PlayerPanel :seats="leftSeats" />
 		</aside>
@@ -110,6 +211,49 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+#wholeMiddleArea {
+	background-color: #d4eafd;
+	transition: background-color 1s, margin-left 0.2s ease-in-out;
+}
+
+.fade-history-enter-active,
+.fade-history-leave-active {
+	transition: opacity 0.5s ease-in-out;
+}
+
+.fade-history-leave-active {
+	pointer-events: none;
+}
+
+.fade-history-enter-from,
+.fade-history-leave-to {
+	opacity: 0;
+}
+
+@media (width > 1300px) {
+	#wholeMiddleArea {
+		min-width: 1050px;
+	}
+	#wholeMiddleArea.history-open {
+		margin-left: 460px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wholeMiddleArea {
+		transition: background-color 1s;
+	}
+
+	.fade-history-enter-active,
+	.fade-history-leave-active {
+		transition: none;
+	}
+}
+
+#wholeMiddleArea.waiting {
+	background-color: #d7d7d7;
+}
+
 .observer-note {
 	background: #fff9e9;
 	border-bottom: 1px solid #aa9b77;

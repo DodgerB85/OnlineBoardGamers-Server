@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -14,8 +14,6 @@ const sending = ref(false);
 const chatErrorText = ref("");
 
 const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
-
-const canSend = computed(() => personal.pov >= 0 || personal.isAdmin);
 
 onMounted(() => {
 	IO.loadChat().catch(() => {});
@@ -57,16 +55,13 @@ async function send() {
 	<div id="wholeChat" role="region" aria-label="Game chat">
 		<div class="chatHeading">
 			<span class="chatUser">{{ personal.name }}</span>
-			<h2>Chat</h2>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" aria-label="Close chat">×</button>
+			<h2>{{ $t("panel.chat") }}</h2>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" :aria-label="$t('common.close')">×</button>
 		</div>
 		<div id="chatBox">
 			<p v-if="chatErrorText" class="errorText" role="alert">{{ chatErrorText }}</p>
-			<template v-if="canSend">
-				<div><textarea rows="6" v-model="text" aria-label="Chat message"></textarea></div>
-				<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? "Sending…" : "Send" }}</button></div>
-			</template>
-			<p v-else class="spectatorNote">Spectators can read the chat but cannot send messages.</p>
+			<div><textarea rows="6" v-model="text" aria-label="Chat message"></textarea></div>
+			<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? "Sending…" : "Send" }}</button></div>
 		</div>
 		<div id="messageList">
 			<div class="chatentry" v-for="(message, index) in store.chatMessages" :key="index">
@@ -77,7 +72,7 @@ async function send() {
 				</div>
 				<div class="messageBody">{{ message[2] }}</div>
 			</div>
-			<p v-if="!store.chatMessages.length" class="empty">No messages yet.</p>
+			<p v-if="!store.chatMessages.length" class="empty">{{ $t("panel.noMessages") }}</p>
 		</div>
 	</div>
 </template>
@@ -117,7 +112,7 @@ async function send() {
 .chatentry .author { font-weight: bold; line-height: 1.2; }
 .chatentry .header .date { font-size: 0.7em; font-style: italic; float: none; margin-left: auto; }
 .chatentry .messageBody { overflow: auto; white-space: pre-wrap; }
-.spectatorNote, .empty { font-size: 14px; opacity: 0.8; }
+.empty { font-size: 14px; opacity: 0.8; }
 .errorText {
 	width: 100%;
 	font-weight: bolder;

@@ -2610,8 +2610,12 @@ def createLBRpage(request, gameID=0):
             currentGame = Game.objects.get(id=gameID, gameCode="LBR")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        playerNames = ["" if gp.is_ai else gp.player.username for gp in opponents]
+        aiSeats = [seat for seat, gp in enumerate(opponents, start=2) if gp.is_ai]
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
 
@@ -2626,6 +2630,7 @@ def createLBRpage(request, gameID=0):
                 "gamePace": currentGame.gamePace,
                 "playerNumber": currentGame.maxPlayers,
                 "playerNames": playerNames,
+                "aiSeats": aiSeats,
                 "kickoutDuration": currentGame.kickoutDuration,
                 "startingOptions": loadedStartingOptions,
                 "experienced": experienced,

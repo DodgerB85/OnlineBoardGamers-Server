@@ -48,6 +48,12 @@ export const MONUMENT_COLOURS = {
 
 export const START_TILES = { R: 57, B: 36, G: 30, K: 30 };
 
+// Seat colours for turn-order chips and names.
+export const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
+
+// Display name for a seat the AI has taken over.
+export const BOT_NAME = "LBR AI";
+
 // Board layouts from the donor engine. Row 0 is the top; x = river, t =
 // starting temple + treasure. Every board keeps the 16-column storage stride;
 // width/height are the playable corner of it. Keys are stored in the game state,

@@ -10,6 +10,8 @@ import {
 	canPlaceCatastrophe,
 	canPlaceLeader,
 	canPlaceTile,
+	cloneState,
+	computeStandings,
 	currentActor,
 } from "./LBRrules.js";
 
@@ -58,8 +60,10 @@ export function bootGame() {
 	});
 	game.displayNames = { ...store.displayNames };
 	store.game = game;
+	store.undoStack = [];
+	store.turnStart = null;
 	store.gameMessages.successText = "The game has started.";
-	IO.saveGame();
+	IO.saveGame({ saveRewind: true });
 }
 
 export function resetSelection() {
@@ -69,8 +73,23 @@ export function resetSelection() {
 	for (const colour of COLOURS) store.selectedSwap[colour] = {};
 }
 
+// New history rows get an elapsed-seconds stamp at the moment they are saved,
+// so the panel can show when each decision happened without storing prose.
+function stampNewHistory(game, startIndex, beforeTurn, afterTurn) {
+	const personal = usePersonalStore();
+	const base = Number(personal.gameCreationTimestamp) || Date.now();
+	const elapsed = Math.max(0, Math.floor((Date.now() - base) / 1000));
+	for (let index = startIndex; index < game.history.length; index++) {
+		const entry = game.history[index];
+		if (entry.ts === undefined) entry.ts = elapsed;
+		if (entry.turn === undefined) entry.turn = entry.a === "refresh" ? afterTurn : beforeTurn;
+	}
+}
+
 function commit(action) {
 	const store = useModelStore();
+	if (store.replayIndex >= 0) return false;
+	if (store.viewSettings.saving) return false;
 	if (!store.game || store.game.gameOver) {
 		store.gameMessages.errorText = ERROR_TEXT.gameOver;
 		return false;
@@ -80,6 +99,9 @@ function commit(action) {
 		store.gameMessages.errorText = ERROR_TEXT.notYourTurn;
 		return false;
 	}
+	const before = cloneState(store.game);
+	const beforeTurn = before.turnNumber;
+	const beforeHistory = before.history.length;
 	const result = applyAction(store.game, seat, action);
 	if (result.error) {
 		store.gameMessages.errorText = errorText(result.error);
@@ -87,9 +109,42 @@ function commit(action) {
 	}
 	store.gameMessages.errorText = "";
 	store.game = result.state;
+	stampNewHistory(store.game, beforeHistory, beforeTurn, store.game.turnNumber);
+	const turnEnded = store.game.gameOver || store.game.turnNumber !== beforeTurn;
+	const handedToOtherSeat = currentActor(store.game) !== seat;
+	if (turnEnded || handedToOtherSeat) {
+		store.undoStack = [];
+		store.turnStart = store.game.gameOver ? null : cloneState(store.game);
+	} else {
+		if (!store.turnStart) store.turnStart = cloneState(before);
+		store.undoStack.push(before);
+	}
 	resetSelection();
 	if (store.game.gameOver) store.gameMessages.successText = "Game over.";
-	IO.saveGame();
+	// Keep the first actions of a turn local until the turn or the decision
+	// passes to another seat. This halves the saved states and lets the turn
+	// be undone without a server round-trip.
+	if (turnEnded || handedToOtherSeat) IO.saveGame({ saveRewind: turnEnded });
+	return true;
+}
+
+// Undo and Reset work on the unsaved local actions of the current turn; the
+// server still holds the turn's opening position, so they need no save.
+export function undoLastAction() {
+	const store = useModelStore();
+	if (store.replayIndex >= 0 || store.viewSettings.saving || !store.undoStack.length) return false;
+	store.game = store.undoStack.pop();
+	resetSelection();
+	return true;
+}
+
+export function resetTurn() {
+	const store = useModelStore();
+	if (store.replayIndex >= 0 || store.viewSettings.saving || !store.turnStart) return false;
+	store.game = cloneState(store.turnStart);
+	store.undoStack = [];
+	store.turnStart = cloneState(store.game);
+	resetSelection();
 	return true;
 }
 
@@ -266,11 +321,40 @@ export function declineMonument() {
 export async function doResign() {
 	const store = useModelStore();
 	try {
-		await IO.resign();
-		await IO.checkForLatestData(true);
+		await IO.resign(departureFinalRows(usePersonalStore().pov));
 	} catch {
 		store.gameMessages.errorText = "Could not resign.";
 	}
+}
+
+export function departureFinalRows(departingSeat) {
+	const store = useModelStore();
+	const rows = computeStandings(store.game).rows.filter(
+		({ seat }) => seat !== departingSeat && !model.isAiSeat(seat),
+	);
+	return rows.length < 2 ? rows : null;
+}
+
+// A survivor can also finish a game left active by an older client.
+export function finishIfLastHumanStanding() {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const game = store.game;
+	if (!game || game.gameOver || store.finishedGame || store.replayIndex >= 0 || store.viewSettings.saving || !store.missingPlayers.length) return false;
+	const rows = departureFinalRows();
+	if (rows?.length !== 1 || model.seatUsername(rows[0].seat) !== personal.name) return false;
+	store.game = {
+		...game,
+		gameOver: true,
+		pending: null,
+		followUp: null,
+		war: null,
+		revolt: null,
+		standings: { rows, winners: [rows[0].seat] },
+		history: [...game.history, { s: -1, a: "over", r: "lastPlayer" }],
+	};
+	IO.saveGame();
+	return true;
 }
 
 export async function doRewind() {

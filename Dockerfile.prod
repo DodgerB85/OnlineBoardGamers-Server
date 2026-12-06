@@ -19,9 +19,6 @@ RUN pip install --no-cache-dir -r requirements.txt \
 RUN adduser -D -u 1000 obg
 COPY --chown=obg:obg . /app/
 
-# Git on Windows may lose the executable bit on the committed Rust binary.
-RUN chmod +x /app/LBR/ai-service/bin/lbr-policy
-
 # Runtime-generated files (stats JSON, emailCounter.txt) live in one persistent
 # volume. The symlinks below keep the legacy relative paths the code already uses.
 RUN mkdir -p /app/generated/stats /app/staticfiles /app/logs && \

@@ -1,5 +1,4 @@
-// Rules-step tests: the AI service's chosen action must be legal per LBRrules,
-// and an illegal one must fall back to a legal default rather than reach the DB.
+// Validate browser proposals against the saved position.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -47,35 +46,36 @@ test("a legal action is applied by LBRrules", () => {
 	const { state } = initialState(2);
 	const { status, out } = run({ state, seat: 0, action: { type: "pass" }, playerNames: ["a", "b"] });
 	assert.equal(status, 0);
-	assert.equal(out.fallback, false);
 	const next = JSON.parse(out.stateJson);
 	assert.equal(next.actionsUsed, 1);
 	assert.equal(next.activeSeat, 0);
+	assert.deepEqual(next.history.at(-1), { s: 0, a: "pass" });
 });
 
-test("an illegal action falls back to a legal one and is reported", () => {
-	const { state } = initialState(2);
+test("illegal or malformed browser moves cannot be saved", () => {
+	const { state } = initialState(2, { map: "long-bend" });
 	const occupied = state.tiles.findIndex((code) => code !== 0);
-	const { status, out } = run({
-		state,
-		seat: 0,
-		action: { type: "placeTile", colour: "R", pos: occupied },
-		playerNames: ["a", "b"],
-	});
-	assert.equal(status, 0);
-	assert.equal(out.fallback, true);
-	assert.equal(out.rejectedAction.error, "occupied");
-	const next = JSON.parse(out.stateJson);
-	assert.equal(next.actionsUsed, 1);
+	const hand = state.players[0].hand;
+	const colour = Object.keys(hand).find((key) => hand[key] > 0);
+	for (const [action, expected] of [
+		[{ type: "placeTile", colour, pos: occupied }, "occupied"],
+		[{ type: "catastrophe", pos: "2" }, "badCell"],
+		[{ type: "catastrophe", pos: 15 }, "badCell"],
+		[{ type: "swap", tiles: { R: 0, B: 0 } }, "badSwap"],
+	]) {
+		const { status, out } = run({ state, seat: 0, action, playerNames: ["a", "b"] });
+		assert.equal(status, 0);
+		assert.deepEqual(out, { error: expected });
+	}
 });
 
-test("pending decisions fall back to the rules-derived default", () => {
+test("a normal action cannot bypass a pending decision", () => {
 	const { state } = initialState(2);
-	const pendingState = { ...state, pending: { kind: "monument", seat: 0, colour: "R", offers: [] } };
-	const { status, out } = run({ state: pendingState, seat: 0, action: { type: "monument", build: { at: 0, type: "RG" } }, playerNames: ["a", "b"] });
-	assert.equal(status, 0);
-	assert.equal(out.fallback, true);
-	const next = JSON.parse(out.stateJson);
+	state.pending = { kind: "monument", seat: 0, colour: "R", offers: [] };
+	const request = { state, seat: 0, playerNames: ["a", "b"] };
+	assert.deepEqual(run({ ...request, action: { type: "pass" } }).out, { error: "badAction" });
+
+	const next = JSON.parse(run({ ...request, action: { type: "monument", build: null } }).out.stateJson);
 	assert.equal(next.pending, null);
 	assert.equal(next.actionsUsed, 1);
 });

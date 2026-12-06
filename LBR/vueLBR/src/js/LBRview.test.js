@@ -37,3 +37,11 @@ test("history uses tile icons and names the evicted leader's owner", () => {
 	assert.deepEqual(evict[1], { leader: { seat: 0, colour: "K" } });
 	assert.deepEqual(historyParts({ s: 1, a: "evict", p: 5 }, names), [{ text: "A leader left the board (no adjacent temple)." }]);
 });
+
+test("history names the loser in a war and draws swapped tiles", () => {
+	const names = ["Ann", "Bob"];
+	const war = historyParts({ s: 0, a: "war", c: "R", n: 2, l: 1 }, names);
+	assert.equal(war[2].text, " war against Bob and destroyed 2 tile(s).");
+	const swap = historyParts({ s: 0, a: "swap", n: 2, t: { R: 1, B: 1 } }, names);
+	assert.deepEqual(swap.filter((part) => part.tile), [{ tile: "R" }, { tile: "B" }]);
+});

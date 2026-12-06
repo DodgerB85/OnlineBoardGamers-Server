@@ -7,6 +7,12 @@ app_name = "LBR"
 urlpatterns = [
     path("", views.index, name="index"),
     path("<int:game_id>/show/", views.showLBRgame, name="showLBRgame"),
+    path(
+        "<int:game_id>/replay/<int:replayStep>/",
+        views.showLBRgame,
+        {"spoilerFree": True},
+        name="showLBRreplayStep",
+    ),
     path("help/", views.LBRhelp, name="LBRhelp"),
     path("createLBRgame/", views.createLBRgame, name="createLBRgame"),
     path("bugEntry/", views.bugEntry, name="bugEntry"),

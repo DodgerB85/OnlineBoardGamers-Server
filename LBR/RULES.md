@@ -206,14 +206,16 @@ the creator's. A mixed game is a normal game: the AI seats take their turns
 through the same save path as a human, and `activeSeat`/`pending.seat` in
 `gameData` is the AI's `seat_order`.
 
-A seat that is kicked out or resigns is **taken over by the AI in place**: the
+A seat that is kicked out or resigns is **taken over by the AI in place** if
+at least two human players remain. Otherwise the game ends with the remaining
+human as the winner, or without a winner if nobody remains. During a takeover the
 `GamePlayer` keeps its `seat_order` and `player`, the blob is not reset, and the
 former human sees the game as a spectator (`pov = -9`) and can no longer save.
 The player can inspect the AI's subsequent moves in the history like any other
 seat.
 
-The AI never runs in the browser. `LBR/ai_worker.py` asks the external Rust
-service for one action at a time until a human seat must act (so one queued
-task resolves the whole turn), `LBR/ai/lbr_step.mjs` validates and applies each
-action with `LBRrules.js`, and each result is saved through `save_lbr_state`. See
-[`ai/README.md`](ai/README.md) for deployment and the decision limits.
+AI seats wait for an eligible player to open the live game. Web Workers run
+the Rust policy in the browser and submit one proposed action at a time.
+Django checks the game version and actor, then runs the same `LBRrules.js` to
+apply the action to the saved position. Each result goes through
+`save_lbr_state`. [LBR AI setup](ai/README.md)
