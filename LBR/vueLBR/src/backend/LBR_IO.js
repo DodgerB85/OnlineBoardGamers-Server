@@ -4,6 +4,7 @@ import { ungzip } from "pako";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor, phaseOf } from "../js/LBRrules.js";
+import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
 const API_BASE = "/LBR/";
 export const POLL_INTERVAL_MS = 5000;
@@ -110,6 +111,7 @@ async function doSaveGame({ saveRewind }) {
 		store.latestUpdate = data.latestUpdate;
 		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
 		store.gameMessages.errorText = "";
+		broadcastGameUpdate(data.latestUpdate);
 	} catch (error) {
 		console.error("Error saving LBR game", error);
 		store.gameMessages.errorText = "Could not save the move. Reloading the last saved position.";
@@ -160,6 +162,7 @@ export async function submitAiMove(move, latestUpdate) {
 	if (store.latestUpdate !== latestUpdate) return;
 
 	importPosition(store, data);
+	broadcastGameUpdate(data.latestUpdate);
 }
 
 export async function loadGame() {
@@ -217,6 +220,7 @@ export async function sendChat(message) {
 	if (!data) return;
 	store.chatData = data.chatData || "";
 	store.chatMessages = decompressChat(store.chatData);
+	broadcastChatUpdate();
 }
 
 let zoomTimer = null;
@@ -302,6 +306,7 @@ export async function loadRewind() {
 		return;
 	}
 	if (latestUpdate === store.latestUpdate) importPosition(store, data);
+	broadcastGameUpdate(data.latestUpdate);
 }
 
 export async function kickout(target, targetSeat, finalRows) {
@@ -329,6 +334,7 @@ export async function kickout(target, targetSeat, finalRows) {
 		if (data.gameData === undefined) await checkForLatestData(true);
 		else importPosition(store, data);
 	}
+	broadcastGameUpdate(data.latestUpdate);
 	return data;
 }
 
@@ -351,6 +357,7 @@ export async function resign(finalRows) {
 		if (data.gameData === undefined) await checkForLatestData(true);
 		else importPosition(store, data);
 	}
+	broadcastGameUpdate(data.latestUpdate);
 	const personal = usePersonalStore();
 	if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
 }

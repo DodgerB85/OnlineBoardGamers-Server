@@ -510,11 +510,9 @@ def save_lbr_state(
         if current_game.rewindData != "":
             currentRewindData = json.loads(current_game.rewindData)
         if current_game.rewindTempData:
-            if not currentRewindData or (
-                currentRewindData[-1] != current_game.rewindTempData
-                and game_data != current_game.rewindTempData
-            ):
-                currentRewindData.append(json.loads(current_game.rewindTempData))
+            temp_point = json.loads(current_game.rewindTempData)
+            if not currentRewindData or (currentRewindData[-1] != temp_point and [game_data] != temp_point):
+                currentRewindData.append(temp_point)
             current_game.rewindTempData = ""
         if not currentRewindData:
             currentRewindData.append([game_data])
