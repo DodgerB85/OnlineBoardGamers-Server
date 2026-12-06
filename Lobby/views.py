@@ -4583,6 +4583,16 @@ def create_game_copy(request):
         return JsonResponse({"error": "Not a player in this game."}, status=403)
 
     data = jsonData.get("data")
+    if source_game.gameCode == "LBR":
+        # LBR positions are private on the server; the client only holds a
+        # projected view. Copy the authoritative state instead.
+        from LBR import gameplay
+
+        state = gameplay.ensure_state(source_game)
+        state = {key: value for key, value in state.items() if key != "lastActionID"}
+        data = json.dumps(state, separators=(",", ":"))
+        jsonData["turn"] = state.get("turnNumber", 1)
+        jsonData["phase"] = 1 if state.get("gameOver") else 0
     if not data:
         return JsonResponse({"error": "No game data."}, status=400)
 

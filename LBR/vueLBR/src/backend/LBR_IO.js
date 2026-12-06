@@ -3,7 +3,7 @@ import { ungzip } from "pako";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { currentActor, phaseOf } from "../js/LBRrules.js";
+import { RULES_VERSION, currentActor } from "../js/LBRrules.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
 const API_BASE = "/LBR/";
@@ -44,7 +44,7 @@ async function sendJson(url, method, body, { redirectOnForbidden = true } = {}) 
 			return null;
 		}
 		const errorData = await response.json().catch(() => ({}));
-		throw new Error(errorData.error || `HTTP error ${response.status}`);
+		throw Object.assign(new Error(errorData.error || `HTTP error ${response.status}`), { reload: !!errorData.reload });
 	}
 	return response.json();
 }
@@ -56,12 +56,20 @@ function postJson(url, body, options) {
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 
-export function saveGame({ saveRewind = true } = {}) {
+function newActionId() {
+	if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+	return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+// Send the whole local batch at once. The server applies every action to its
+// private position and returns the viewer's next visible position.
+export function submitActions(actions) {
+	if (!actions.length) return Promise.resolve();
 	const store = useModelStore();
 	savingCount += 1;
 	store.viewSettings.saving = true;
 	saveQueue = saveQueue
-		.then(() => doSaveGame({ saveRewind }))
+		.then(() => doSubmitActions(actions))
 		.finally(() => {
 			savingCount -= 1;
 			if (savingCount === 0) store.viewSettings.saving = false;
@@ -69,37 +77,18 @@ export function saveGame({ saveRewind = true } = {}) {
 	return saveQueue;
 }
 
-async function doSaveGame({ saveRewind }) {
+async function doSubmitActions(actions) {
 	const store = useModelStore();
-	const personal = usePersonalStore();
-	if (!store.gameID || !store.game) return;
-
-	const game = store.game;
-	const status = game.gameOver ? "FINISHED" : "ACTIVE";
-	const nextPlayer = status === "FINISHED" ? [] : [store.playerNames[currentActor(game)]];
-	const nextPlayerSeats = status === "FINISHED" ? [] : [currentActor(game)];
-	const postData = {
-		action: "saveGame",
-		gameID: store.gameID,
-		latestUpdate: store.latestUpdate,
-		gameData: JSON.stringify(game),
-		turn: game.turnNumber,
-		phase: phaseOf(game),
-		nextPlayer,
-		nextPlayerSeats,
-		status,
-		saveRewind: status !== "FINISHED" && saveRewind,
-		checkName: personal.name,
-	};
-	if (status === "FINISHED") {
-		const standings = game.standings || { rows: [], winners: [] };
-		postData.winner = standings.winners.map((seat) => store.playerNames[seat]);
-		postData.winnerSeats = standings.winners;
-		postData.finalPositions = standings.rows.map((row) => row.seat);
-	}
-
+	if (!store.gameID) return;
 	try {
-		const data = await postJson(`${API_BASE}processLBRturn/`, postData);
+		const data = await postJson(`${API_BASE}processLBRturn/`, {
+			action: "move",
+			gameID: store.gameID,
+			latestUpdate: store.latestUpdate,
+			rulesVersion: RULES_VERSION,
+			actionID: newActionId(),
+			actions,
+		});
 		if (!data) return;
 		if (data.syncError) {
 			store.gameMessages.errorText = "Another player moved first - loading the latest position.";
@@ -108,13 +97,16 @@ async function doSaveGame({ saveRewind }) {
 			await loadGame();
 			return;
 		}
-		store.latestUpdate = data.latestUpdate;
-		if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
+		importPosition(store, data);
 		store.gameMessages.errorText = "";
 		broadcastGameUpdate(data.latestUpdate);
 	} catch (error) {
-		console.error("Error saving LBR game", error);
-		store.gameMessages.errorText = "Could not save the move. Reloading the last saved position.";
+		console.error("Error saving LBR move", error);
+		store.gameMessages.errorText = error.message || "Could not save the move. Reloading the last saved position.";
+		if (error.reload) {
+			window.location.reload();
+			return;
+		}
 		await loadGame();
 	}
 }
@@ -128,7 +120,8 @@ function importPosition(store, data) {
 		store.viewSettings.mode = "idle";
 		store.viewSettings.selectedColour = null;
 		store.undoStack = [];
-		store.turnStart = null;
+		store.pendingActions = [];
+		store.turnStart = position ? JSON.parse(JSON.stringify(position)) : null;
 	}
 	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
 	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
@@ -153,6 +146,8 @@ export async function submitAiMove(move, latestUpdate) {
 		action: "aiMove",
 		gameID: store.gameID,
 		latestUpdate,
+		rulesVersion: RULES_VERSION,
+		actionID: newActionId(),
 		move,
 	}, { redirectOnForbidden: false });
 	if (data.syncError) {
@@ -292,6 +287,30 @@ export async function submitBug(description) {
 	return false;
 }
 
+export async function loadReplay() {
+	const store = useModelStore();
+	const data = await postJson(`${API_BASE}replay/`, { gameID: store.gameID });
+	return data && Array.isArray(data.positions) ? data : null;
+}
+
+export async function finishLastPlayer() {
+	const store = useModelStore();
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
+		action: "finish",
+		gameID: store.gameID,
+		latestUpdate: store.latestUpdate,
+		actionID: newActionId(),
+	}, { redirectOnForbidden: false });
+	if (!data) return null;
+	if (data.syncError) {
+		await checkForLatestData(true);
+		return null;
+	}
+	importPosition(store, data);
+	broadcastGameUpdate(data.latestUpdate);
+	return data;
+}
+
 export async function loadRewind() {
 	const store = useModelStore();
 	const latestUpdate = store.latestUpdate;
@@ -309,7 +328,7 @@ export async function loadRewind() {
 	broadcastGameUpdate(data.latestUpdate);
 }
 
-export async function kickout(target, targetSeat, finalRows) {
+export async function kickout(target, targetSeat) {
 	const store = useModelStore();
 	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
@@ -318,7 +337,6 @@ export async function kickout(target, targetSeat, finalRows) {
 		latestUpdate,
 		kickedName: target,
 		kickedSeat: targetSeat,
-		finalRows,
 	});
 	if (!data) return null;
 	if (data.syncError) {
@@ -338,14 +356,13 @@ export async function kickout(target, targetSeat, finalRows) {
 	return data;
 }
 
-export async function resign(finalRows) {
+export async function resign() {
 	const store = useModelStore();
 	const latestUpdate = store.latestUpdate;
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
 		action: "resign",
 		gameID: store.gameID,
 		latestUpdate,
-		finalRows,
 	});
 	if (!data) return;
 	if (data.syncError) {

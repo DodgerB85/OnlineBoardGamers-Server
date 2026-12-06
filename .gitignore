@@ -85,3 +85,8 @@ siteUtils/client_secrets.json
 live.sql
 .codeiumignore
 /scratchpad/
+
+# LBR Rust engine build output (run LBR/engine/build_native.sh)
+/LBR/engine/target/
+/LBR/engine/out/
+/LBR/lbr_rules.so

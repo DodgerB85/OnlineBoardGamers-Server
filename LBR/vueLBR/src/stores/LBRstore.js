@@ -34,6 +34,8 @@ export const useModelStore = defineStore("model", () => {
 	// and the state at the turn's start. Both are cleared by any imported position.
 	const undoStack = ref([]);
 	const turnStart = ref(null);
+	// Local actions applied since the last server commit, sent together.
+	const pendingActions = ref([]);
 	const statsExcludeVotesData = ref({});
 	const deleteVotesData = ref({});
 	const gameMessages = reactive({ errorText: "", successText: "" });
@@ -82,6 +84,7 @@ export const useModelStore = defineStore("model", () => {
 		liveGame,
 		undoStack,
 		turnStart,
+		pendingActions,
 		statsExcludeVotesData,
 		deleteVotesData,
 		gameMessages,

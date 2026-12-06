@@ -32,11 +32,12 @@ const personal = usePersonalStore();
 model.initGame();
 store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
-if (!window.initData.spoilerFree) controller.bootGame();
 // A copied replay link opens straight into replay and does not poll live data.
 if (window.initData.spoilerFree && store.game) {
-	if (replay.startReplay(window.initData.replayStep || 0)) store.viewSettings.showReplayPanel = true;
-	else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
+	replay.startReplay(window.initData.replayStep || 0).then((started) => {
+		if (started) store.viewSettings.showReplayPanel = true;
+		else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
+	});
 }
 
 let wasMyTurn = model.isMyTurn();
@@ -98,10 +99,10 @@ let aiRunning = false;
 let aiClosed = false;
 let failedAiVersion;
 const aiToAct = computed(() => {
-	if (!store.canPlayAi || store.finishedGame || store.game?.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
+	if (!store.game || !store.canPlayAi || store.finishedGame || store.game.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
 		return false;
 	}
-	return store.aiSeats.includes(store.game ? model.actorSeat() : 0);
+	return store.aiSeats.includes(model.actorSeat());
 });
 
 async function playAi() {
@@ -132,9 +133,9 @@ async function playAi() {
 }
 
 let legacyFinishVersion;
-function continueLiveGame() {
+async function continueLiveGame() {
 	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
-	if (controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
+	if (await controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
 	else playAi();
 }
 

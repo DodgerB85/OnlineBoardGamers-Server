@@ -111,6 +111,11 @@
   initData.gameID = {{ gameID }};
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
+  initData.rulesVersion = {{ rulesVersion|script_json }};
+  initData.engine = {
+    glue: "{% static 'LBR/engine/lbr_rules.mjs' %}",
+    wasm: "{% static 'LBR/engine/lbr_rules_bg.wasm' %}"
+  };
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};

@@ -1,0 +1,25 @@
+[package]
+name = "lbr-rules"
+version = "2.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "lbr_rules"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+
+[features]
+default = []
+python = ["dep:pyo3"]
+wasm = ["dep:wasm-bindgen"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

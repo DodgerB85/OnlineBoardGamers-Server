@@ -19,6 +19,7 @@ urlpatterns = [
     path("sendChatMessage/", views.sendChatMessage, name="sendChatMessage"),
     path("saveNotesLBR/", views.saveNotesLBR, name="saveNotesLBR"),
     path("processLBRturn/", views.processLBRturn, name="processLBRturn"),
+    path("replay/", views.LBRreplayData, name="LBRreplayData"),
     path("data/<int:dataType>/", views.LBRdata, name="LBRdata"),
     path("saveZoomLBR/", views.saveZoomLBR, name="saveZoomLBR"),
     path("castVote/", views.castVote, name="castVoteLBR"),
