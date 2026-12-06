@@ -511,8 +511,11 @@ ALL_DATA = generate_stats_data(schism_games=False)
 
 file_path = BASE_DIR / "TGZ" / "TGZstats" / "TGZ_stats.json"
 
-with open(file_path, mode="w") as filehandle:
+# Write then swap in, so TGZstats never reads a half-written file.
+tmp_path = file_path.with_name(file_path.name + ".tmp")
+with open(tmp_path, mode="w") as filehandle:
     json.dump(ALL_DATA, filehandle, indent=4)
+os.replace(tmp_path, file_path)
 
 
 # Generate schism stats
@@ -520,8 +523,10 @@ ALL_DATA_SCHISM = generate_stats_data(schism_games=True)
 
 file_path_schism = BASE_DIR / "TGZ" / "TGZstats" / "TGZ_stats_schism.json"
 
-with open(file_path_schism, mode="w") as filehandle:
+tmp_path = file_path_schism.with_name(file_path_schism.name + ".tmp")
+with open(tmp_path, mode="w") as filehandle:
     json.dump(ALL_DATA_SCHISM, filehandle, indent=4)
+os.replace(tmp_path, file_path_schism)
 
 # Calculate and print execution time
 calc_time = time.perf_counter() - start_calc_time

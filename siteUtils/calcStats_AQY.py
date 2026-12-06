@@ -431,8 +431,11 @@ ALL_DATA = generate_stats_data()
 
 file_path = BASE_DIR / "AQY" / "AQYstats" / "AQY_stats.json"
 
-with open(file_path, mode="w") as filehandle:
+# Write then swap in, so AQYstats never reads a half-written file.
+tmp_path = file_path.with_name(file_path.name + ".tmp")
+with open(tmp_path, mode="w") as filehandle:
     json.dump(ALL_DATA, filehandle, indent=4)
+os.replace(tmp_path, file_path)
 
 # Calculate and print execution time
 calc_time = time.perf_counter() - start_calc_time
