@@ -73,7 +73,7 @@ Never cut:
 Production HTTPS uses Cloudflare only: Full (Strict) + Always Use HTTPS, PythonAnywhere Force HTTPS off, and Django `SECURE_SSL_REDIRECT` off on PythonAnywhere + Cloudflare. Do not add a second redirect layer.
 
 ## Build and test traps
-Prefer JPG for image assets when possible; compression saves space.
+Prefer WebP for new raster assets: lossy `quality=85` is ~25–35% smaller than JPEG and every browser we target reads it. Keep JPEG only for `GAME_BOX_IMAGES` in `Lobby/views.py` (it feeds `og:image`/`twitter:image` on join links, where some social crawlers still fail on WebP). Many games build asset paths as `name + ".jpg"`, so a new WebP asset needs its builder changed in the same commit. Leave `NTR/static/NTR/images/map.jpg` byte-identical: `NTR/tools/detect_printed_marks.py` derives `NTRprinted.json` from it and even a high-quality re-encode loses printed marks (175 → 164 at q85).
 Frontend source is `<GAME>/vue<GAME>/src`. `<GAME>/static/<GAME>/<GAME>vuedist` is build output: never edit it by hand, and never include dist/build output in a commit.
 `npm run build` leaves a stray `images/` dir in the dist folder (RNB also `help/`); delete it after building. The `<game>.bat` scripts hardcode the maintainer's Windows paths and don't run here.
 Backend tests: root `/tests/test_*.py`, plain `unittest`, `manage.py test tests.test_x`. No pytest, no per-app `tests.py`. Frontend tests: `npm test`, only FCM, IND, ROW, KFW, RNB. Vitest lives in `src/**/*.test.js`; RNB's `npm test` also runs its legacy `tests/*.test.js` Node suite.
