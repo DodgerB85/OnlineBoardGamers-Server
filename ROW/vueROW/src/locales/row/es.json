@@ -242,6 +242,8 @@
         "DRAW_4_CARDS": "Roba 4 y descarta 4",
         "DRAW_5_CARDS": "Roba 5 y descarta 5",
         "DRAW_6_CARDS": "Roba 6 y descarta 6",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "Roba 2 cartas de ganado y añádelas al mercado de ganado",
         "EXTRAORDINARY_DELIVERY": "Entrega extraordinaria",
         "GAIN_1_CERTIFICATE": "Obtén 1 certificado",
@@ -623,8 +625,20 @@
       "auxiliaryWrapperBuildingHint": "Usa tu edificio actual, O elige una acción auxiliar en tu tablero de jugador",
       "placeWhiteDisc": "Coloca un disco blanco de tu tablero de jugador en la estación",
       "placeBlackOrWhiteDisc": "Coloca un disco negro o blanco de tu tablero de jugador en la estación",
-      "objectiveHint": "Elige una tarjeta de objetivo visible o roba una al azar de la pila"
+      "objectiveHint": "Elige una tarjeta de objetivo visible o roba una al azar de la pila",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — artesanos: {craftsmen}; {hand}; puntos: {points}",
       "handNone": "sin límite de mano",

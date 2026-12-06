@@ -56,7 +56,7 @@ export function serialize() {
 
 export function actionParams(action) {
 	return Object.entries(action)
-		.filter(([k]) => k !== "type")
+		.filter(([k]) => k !== "type" && k !== "upTo")
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
