@@ -467,7 +467,7 @@ function selectCard(card) {
 		</section>
 		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
-			<span v-if="discardsNeeded" class="handHint">{{ t('row.actionArea.discardsNeeded', { count: discardsNeeded }) }}</span>
+			<span v-if="drawDiscard" class="handHint">{{ t('row.actionArea.drawDiscardSummary', { draws: drawsLeft, discards: discardsNeeded }) }}</span>
 			<template v-if="!readonly">
 				<CardView
 					v-for="(card, i) in hand"

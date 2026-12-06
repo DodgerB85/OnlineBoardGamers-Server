@@ -2765,15 +2765,18 @@ export class Game {
                 return [PossibleAction.optionalAction(ActionType.PLACE_CHEAP_BUILDING)];
         }
         else if (worker === Worker.ENGINEER) {
-            if (count === 2)
+            // Don't offer a Jersey discard with no Jersey: the impossible optional
+            // action blocks the job-market follow-up until the player skips it.
+            const hasJersey = ps.hand.some((c) => isCattleCard(c) && c.type === CattleType.JERSEY);
+            if (count === 2 && hasJersey)
                 return [PossibleAction.optionalAction(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)];
-            if (count === 3)
+            if (count === 3 && hasJersey)
                 return [PossibleAction.optionalAction(ActionType.DISCARD_1_JERSEY_TO_GAIN_2_DOLLARS)];
             if (count === 4)
                 return [PossibleAction.optionalAction(ActionType.HIRE_WORKER_MINUS_2)];
-            if (count === 5)
+            if (count === 5 && hasJersey)
                 return [PossibleAction.optionalAction(ActionType.DISCARD_1_JERSEY_TO_GAIN_2_CERTIFICATES)];
-            if (count === 6)
+            if (count === 6 && hasJersey)
                 return [PossibleAction.optionalAction(ActionType.DISCARD_1_JERSEY_TO_GAIN_4_DOLLARS)];
         }
         return [];
