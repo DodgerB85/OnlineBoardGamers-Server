@@ -34,6 +34,16 @@ def can_view_practice_hands(game, user):
     return user.is_authenticated and user.id == game.creator_id and is_training(game)
 
 
+def round_number(seat_turn, num_seats):
+    return (seat_turn - 1) // num_seats + 1
+
+
+def project_history_rounds(history, num_seats):
+    for entry in history:
+        if "turn" in entry:
+            entry["turn"] = round_number(entry["turn"], num_seats)
+
+
 def shadow_display_names(game):
     """Take the practice-game labels the creator typed out of their notes."""
     if not game.players.filter(player__username__in=rf.SHADOW_PLAYER_NAMES).exists():
@@ -92,16 +102,25 @@ def projection(game, pov, user):
     except rules_engine.EngineError:
         logger.exception("LBR projection failed for game %s", game.id)
         return ""
+    # Rust tracks seat turns for move processing. The table counts full rounds.
+    projected["turnNumber"] = round_number(state["turnNumber"], state["numSeats"])
+    project_history_rounds(projected["history"], state["numSeats"])
     return json.dumps(projected, separators=(",", ":"))
 
 
 def replay_data(game, pov, user):
     state = ensure_state(game)
     practice = can_view_practice_hands(game, user)
-    return rules_engine.replay(
+    replay = rules_engine.replay(
         state,
         pov,
         range(state["numSeats"]) if practice else (),
         practice,
         reveal_scores=practice,
     )
+    history = replay["history"]
+    project_history_rounds(history, state["numSeats"])
+    for position, entry in zip(replay["positions"], history):
+        position["turnNumber"] = entry.get("turn", 1)
+        position["history"] = history
+    return replay

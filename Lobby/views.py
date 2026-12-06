@@ -4593,7 +4593,7 @@ def create_game_copy(request):
         state = gameplay.ensure_state(source_game)
         state = {key: value for key, value in state.items() if key != "lastActionID"}
         data = json.dumps(state, separators=(",", ":"))
-        jsonData["turn"] = state.get("turnNumber", 1)
+        jsonData["turn"] = gameplay.round_number(state["turnNumber"], state["numSeats"])
         jsonData["phase"] = 1 if state.get("gameOver") else 0
     if not data:
         return JsonResponse({"error": "No game data."}, status=400)

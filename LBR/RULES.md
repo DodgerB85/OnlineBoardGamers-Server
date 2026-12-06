@@ -164,6 +164,9 @@ raw colour points, then lower seat index. 2-player exact tie is a draw.
 
 ## Client state
 
+The displayed turn number advances once all seats have played. The engine
+still ends each seat's turn after its actions and pending decisions.
+
 The server stores the full position. The browser receives a view with the
 public board, its own hand, and the total tile count in the bag. Opponents'
 colour scores stay hidden until game end. Replay keeps hands private, including

@@ -121,7 +121,7 @@ def append_history_event(current_game, entry):
             entry["ts"] = max(0, int(time.time()) - int(int(current_game.created) / 1000))
         except (TypeError, ValueError):
             pass
-    entry.setdefault("turn", current_game.turn)
+    entry.setdefault("turn", game_data["turnNumber"])
     history.append(entry)
     current_game.gameData = json.dumps(game_data, separators=(",", ":"))
 
@@ -484,7 +484,7 @@ def commit_state(
         currentGame,
         presenter,
         game_data=game_data,
-        turn=new_state.get("turnNumber", old_turn),
+        turn=gameplay.round_number(new_state["turnNumber"], new_state["numSeats"]),
         phase=PHASE_GAME_OVER if finished else PHASE_TURN,
         next_player_usernames=next_players,
         next_player_seats=next_seats,
@@ -532,17 +532,18 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
     else:
         elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
         event.setdefault("ts", elapsed)
-        event.setdefault("turn", currentGame.turn)
+        seat_turn = final_position["turnNumber"]
+        event.setdefault("turn", seat_turn)
         final_position["history"].insert(-1, event)
         for entry in final_position["history"][-2:]:
             entry.setdefault("ts", elapsed)
-            entry.setdefault("turn", currentGame.turn)
+            entry.setdefault("turn", seat_turn)
         winner_seats = final_position["standings"]["winners"]
         save_lbr_state(
             currentGame,
             presenter,
             game_data=json.dumps(final_position, separators=(",", ":")),
-            turn=final_position.get("turnNumber", currentGame.turn),
+            turn=gameplay.round_number(seat_turn, final_position["numSeats"]),
             phase=PHASE_GAME_OVER,
             next_player_usernames=[],
             next_player_seats=[],
@@ -703,7 +704,7 @@ def loadRewind(request, currentGame, jsonData, presenter):
     currentGame.gameData = json.dumps(rewound, separators=(",", ":"))
     currentGame.rewindTempData = json.dumps(loadDataArr)
     currentGame.rewindData = json.dumps(currentRewindDataArray)
-    currentGame.turn = rewound.get("turnNumber", currentGame.turn)
+    currentGame.turn = gameplay.round_number(rewound["turnNumber"], rewound["numSeats"])
     currentGame.phase = PHASE_GAME_OVER if rewound.get("gameOver") else PHASE_TURN
     presenter.clearKickoutVotes()
     actor = state_actor(rewound)

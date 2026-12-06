@@ -55,14 +55,14 @@ export function resetSelection() {
 
 // New history rows get an elapsed-seconds stamp at the moment they are saved,
 // so the panel can show when each decision happened without storing prose.
-function stampNewHistory(game, startIndex, beforeTurn, afterTurn) {
+function stampNewHistory(game, startIndex) {
 	const personal = usePersonalStore();
 	const base = Number(personal.gameCreationTimestamp) || Date.now();
 	const elapsed = Math.max(0, Math.floor((Date.now() - base) / 1000));
 	for (let index = startIndex; index < game.history.length; index++) {
 		const entry = game.history[index];
 		if (entry.ts === undefined) entry.ts = elapsed;
-		if (entry.turn === undefined) entry.turn = entry.a === "refresh" ? afterTurn : beforeTurn;
+		if (entry.turn === undefined) entry.turn = game.turnNumber;
 	}
 }
 
@@ -98,7 +98,6 @@ function commit(action) {
 		return false;
 	}
 	const before = cloneState(store.game);
-	const beforeTurn = before.turnNumber;
 	const beforeHistory = before.history.length;
 	const result = applyAction(store.game, seat, action);
 	if (result.error) {
@@ -106,7 +105,7 @@ function commit(action) {
 		return false;
 	}
 	store.gameMessages.errorText = "";
-	const turnEnded = result.state.gameOver || result.state.turnNumber !== beforeTurn;
+	const turnEnded = result.state.gameOver || result.state.activeSeat !== before.activeSeat;
 	const handedToOtherSeat = currentActor(result.state) !== seat;
 	const needsDraw = action.type === "swap";
 	if (needsDraw || turnEnded || handedToOtherSeat) {
@@ -121,7 +120,7 @@ function commit(action) {
 	}
 	store.game = result.state;
 	store.pendingActions.push(action);
-	stampNewHistory(store.game, beforeHistory, beforeTurn, store.game.turnNumber);
+	stampNewHistory(store.game, beforeHistory);
 	resetSelection();
 	if (!store.undoStack.length) store.turnStart = cloneState(before);
 	store.undoStack.push(before);

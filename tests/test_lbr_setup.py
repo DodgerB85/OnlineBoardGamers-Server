@@ -285,17 +285,32 @@ class LBRTurnTests(TestCase):
         state = json.loads(self.game.gameData)
         self.assertEqual(state["actionsUsed"], 0)
         self.assertEqual(state["activeSeat"], (self.seat + 1) % 2)
-        self.assertEqual(self.game.turn, 2)
+        self.assertEqual(self.game.turn, 1)
         self.assertTrue(self.game.players.get(player__username=self.seat_names[(self.seat + 1) % 2]).is_current)
         self.assertFalse(self.game.players.get(player__username=self.seat_names[self.seat]).is_current)
         self.assertTrue(state.get("lastActionID"))
-        self.assertTrue(response.json()["gameData"])
+        self.assertEqual(json.loads(response.json()["gameData"])["turnNumber"], 1)
         self.assertEqual(response.json()["latestUpdate"], self.game.latestUpdate)
 
         # The previous private position is the rewind point.
         rewind = json.loads(self.game.rewindData)
         self.assertEqual(len(rewind), 1)
         self.assertEqual(json.loads(rewind[-1][0])["actionsUsed"], 0)
+
+        self.act_as((self.seat + 1) % 2)
+        response = self.submit([{"type": "pass"}, {"type": "pass"}])
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.turn, 2)
+        projected = json.loads(response.json()["gameData"])
+        self.assertEqual(projected["turnNumber"], 2)
+        self.assertEqual([entry["turn"] for entry in projected["history"] if entry["a"] == "pass"], [1, 1, 1, 1])
+
+        replay = self.client.post(
+            reverse("LBR:LBRreplayData"), {"gameID": self.game.id}, content_type="application/json",
+        ).json()
+        self.assertEqual(replay["positions"][0]["turnNumber"], 1)
+        self.assertEqual(replay["positions"][-1]["turnNumber"], 2)
 
     def test_stale_move_is_rejected_without_changing_the_game(self):
         self.act_as(self.seat)
@@ -695,8 +710,10 @@ class LBRSiteWiringTests(TestCase):
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
 
-        game = Game(gameData=json.dumps({"history": [{"s": -1, "a": "start", "n": 2}], "v": 1}))
+        game = Game(turn=2, gameData=json.dumps({
+            "history": [{"s": -1, "a": "start", "n": 2}], "turnNumber": 3, "v": 1,
+        }))
         append_history_event(game, {"s": 0, "a": "kick", "b": 1})
         saved = json.loads(game.gameData)
-        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "ts": 0, "turn": 0})
+        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "ts": 0, "turn": 3})
         self.assertEqual(saved["v"], 1)
