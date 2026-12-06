@@ -2,13 +2,13 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { createInitialState, currentActor, phaseOf } from "./LBRrules.js";
-import { SEAT_MARKS } from "./LBRreference.js";
+import { BOT_NAME, SEAT_MARKS } from "./LBRreference.js";
 
 const AI_LABELS = {
-	LBRAI: "LBR AI",
-	LBRAI2: "LBR AI 2",
-	LBRAI3: "LBR AI 3",
-	LBRAI4: "LBR AI 4",
+	LBRAI: BOT_NAME,
+	LBRAI2: `${BOT_NAME} 2`,
+	LBRAI3: `${BOT_NAME} 3`,
+	LBRAI4: `${BOT_NAME} 4`,
 };
 
 export function initGame() {
@@ -22,6 +22,9 @@ export function initGame() {
 	personal.gameCreationTimestamp = data.gameCreationTimestamp || 0;
 	personal.chatNotification = !!data.chatNotification;
 	personal.isAdmin = personal.pov === -1;
+	personal.yourTurnAudioType = Number(data.yourTurnAudioType) || 0;
+	personal.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
+	store.viewSettings.boardZoom = personal.boardZoom;
 
 	const options = data.startingOptions || [];
 	personal.trainingGame = options.includes(102);
@@ -41,6 +44,7 @@ export function initGame() {
 		store.displayNames[shadowNames[i]] = labels[i];
 	}
 	store.currentPlayers = Array.isArray(data.currentPlayers) ? data.currentPlayers : [];
+	store.missingPlayers = data.missingPlayers || [];
 	store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : [];
 	store.latestUpdate = data.latestUpdate || 0;
 	store.finishedGame = !!data.finishedGame;
@@ -51,6 +55,11 @@ export function initGame() {
 	store.kickoutVotesData = data.kickoutVotesData || {};
 	store.kickoutVoteThreshold = data.kickoutVoteThreshold || 0;
 	store.chatNotification = !!data.chatNotification;
+	const readVotes = (value) => (typeof value === "string" ? JSON.parse(value || "{}") : value || {});
+	store.statsExcludeVotesData = readVotes(data.statsExcludeVotesData);
+	store.deleteVotesData = readVotes(data.deleteVotesData);
+	personal.votedToExclude = !!store.statsExcludeVotesData[personal.name];
+	personal.votedToDelete = !!store.deleteVotesData[personal.name];
 
 	if (data.gameData) {
 		try {
@@ -69,13 +78,21 @@ export function seatUsername(seat) {
 	return store.playerNames[seat] || "";
 }
 
+// The player's own name, even after the AI has taken the seat over. History
+// rows use this so a kicked or resigned seat still reads as its owner.
+export function playerName(seat) {
+	const store = useModelStore();
+	const username = store.playerNames[seat];
+	if (!username) return `Seat ${seat + 1}`;
+	return store.displayNames[username] || username;
+}
+
 export function seatName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
 	if (!username) return `Seat ${seat + 1}`;
-	if (isAiSeat(seat) && AI_LABELS[username]) return AI_LABELS[username];
-	const shown = store.displayNames[username] || username;
-	return isAiSeat(seat) ? `${shown} (AI)` : shown;
+	if (isAiSeat(seat)) return AI_LABELS[username] || BOT_NAME;
+	return store.displayNames[username] || username;
 }
 
 export function isAiSeat(seat) {

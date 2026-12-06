@@ -265,10 +265,59 @@ class LBRTurnTests(TestCase):
         winners = list(self.game.players.filter(winner=True).values_list("player__username", flat=True))
         self.assertEqual(winners, [self.seat_names[0]])
 
+    def test_last_human_wins_in_the_resign_request(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.creator).update(is_current=True)
+        self.game.gameData = json.dumps({"history": [{"a": "start"}], "turnNumber": 1})
+        self.game.save(update_fields=["gameData"])
+        departing_seat = self.game.players.get(player=self.creator).seat_order
+        winner_seat = self.game.players.get(player=self.other).seat_order
+        row = {"seat": winner_seat, "score": 0, "total": 0, "treasures": 0, "scores": dict.fromkeys("RBGK", 0)}
+        payload = {
+            "action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "finalRows": [row],
+        }
+        url = reverse("LBR:processLBRturn")
+        for invalid, expected_status in (
+            ({"latestUpdate": "stale"}, 200),
+            ({"finalRows": [{**row, "seat": departing_seat}]}, 400),
+        ):
+            response = self.client.post(url, {**payload, **invalid}, content_type="application/json")
+            self.assertEqual(response.status_code, expected_status)
+            if expected_status == 200:
+                self.assertEqual(response.json(), {"syncError": True})
+            self.assertFalse(self.game.players.get(player=self.creator).is_missing)
+
+        response = self.client.post(url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "FINISHED")
+        self.assertTrue(self.game.players.get(player=self.other).winner)
+        self.assertFalse(self.game.players.get(player=self.creator).winner)
+        state = json.loads(response.json()["gameData"])
+        self.assertEqual(state["standings"], {"rows": [row], "winners": [winner_seat]})
+        self.assertEqual([entry["a"] for entry in state["history"]], ["start", "leave", "over"])
+
+    def test_only_human_can_end_a_game_against_ai_by_resigning(self):
+        self.game.players.update(is_current=False)
+        self.game.players.filter(player=self.creator).update(is_current=True)
+        self.game.players.filter(player=self.other).update(is_ai=True)
+        self.game.gameData = json.dumps({"history": [{"a": "start"}]})
+        self.game.save(update_fields=["gameData"])
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "finalRows": []},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["finishedGame"])
+        self.assertFalse(self.game.players.filter(winner=True).exists())
+        self.assertEqual(json.loads(response.json()["gameData"])["standings"], {"rows": [], "winners": []})
+
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
         self.game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
         self.game.rewindData = "[[\"old\"]]"
+        self.game.gameData = json.dumps({"history": [{"a": "start"}]})
         self.game.save()
         old_latest_update = self.game.latestUpdate
 
@@ -296,6 +345,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.rewindData, '[["old"]]')
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
         self.assertEqual(response.json()["missingPlayers"], [target])
+        self.assertEqual(json.loads(response.json()["gameData"])["history"][-1], {"a": "kick", "s": 0, "b": 1, "ts": 0, "turn": 1})
 
     def test_kickout_can_repair_a_current_player_already_missing_and_kicked(self):
         self.game.kickoutDuration = 10
@@ -366,3 +416,39 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
+
+
+class LBRSiteWiringTests(TestCase):
+    def test_game_strings_use_the_game_name(self):
+        from Lobby.sharedFunctions.sharedNotifications import getGameStrings
+
+        strings = getGameStrings("LBR")
+        self.assertEqual(str(strings["boxName"]), "Land Between Rivers")
+        self.assertEqual(str(strings["yourTurnSubject"]), "It is your turn at Land Between Rivers")
+
+    def test_turn_email_links_to_the_lbr_show_page(self):
+        from django.template.loader import render_to_string
+
+        html = render_to_string(
+            "Lobby/gameEmails/yourTurnEmail.html",
+            {
+                "game": "LBR",
+                "gameID": 123,
+                "domain": "example.com",
+                "user": "player",
+                "gameName": "Test Game",
+                "currentTurnString": "Turn 1",
+                "boxName": "Land Between Rivers",
+                "profile_url": "/profile/",
+            },
+        )
+        self.assertIn("/LBR/123/show/", html)
+
+    def test_history_event_is_appended_to_the_saved_state(self):
+        from LBR.views import append_history_event
+
+        game = Game(gameData=json.dumps({"history": [{"s": -1, "a": "start", "n": 2}], "v": 1}))
+        append_history_event(game, {"s": 0, "a": "kick", "b": 1})
+        saved = json.loads(game.gameData)
+        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "ts": 0, "turn": 0})
+        self.assertEqual(saved["v"], 1)

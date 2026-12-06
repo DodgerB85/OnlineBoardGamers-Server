@@ -12,6 +12,10 @@ export const usePersonalStore = defineStore("personal", () => {
 	const isAdmin = ref(false);
 	const gameCreationTimestamp = ref(0);
 	const selectedSeat = ref(0);
+	const yourTurnAudioType = ref(0);
+	const boardZoom = ref(1);
+	const votedToExclude = ref(false);
+	const votedToDelete = ref(false);
 
 	return {
 		name,
@@ -24,5 +28,9 @@ export const usePersonalStore = defineStore("personal", () => {
 		isAdmin,
 		gameCreationTimestamp,
 		selectedSeat,
+		yourTurnAudioType,
+		boardZoom,
+		votedToExclude,
+		votedToDelete,
 	};
 });
