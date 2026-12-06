@@ -119,11 +119,19 @@ class TestSRgetROWstartingOptionsHTML(TestCase):
     def test_empty_options_return_empty_html(self):
         self.assertEqual(SR_getROWstartingOptionsHTML([]), "")
 
-    def test_promo_options_render_icons(self):
+    def test_each_option_renders_its_icon(self):
         options = [
+            (rfROW.SO_SECOND_EDITION, "so_secondEdition.svg", "Second edition"),
+            (rfROW.SO_RTTN, "so_railsToTheNorth.svg", "Rails to the North"),
+            (rfROW.SO_SIMMENTAL, "so_simmental.svg", "Simmental cattle"),
+            (rfROW.SO_MODE_STRATEGIC, "so_strategic.svg", "Strategic mode"),
+            (rfROW.SO_BUILDINGS_BEGINNER, "so_beginnerBuildings.svg", "Beginner buildings"),
+            (rfROW.SO_PLAYER_ORDER_BIDDING, "so_bidding.svg", "Bidding for player order"),
+            (rfROW.SO_VARIANT_BALANCED, "so_balanced.svg", "Balanced variant"),
             (rfROW.SO_STATION_MASTER_PROMOS, "so_stationMasterPromos.svg", "Station master promos"),
             (rfROW.SO_BUILDING_11, "so_building11.svg", "Building 11"),
             (rfROW.SO_BUILDING_13, "so_building13.svg", "Building 13"),
+            (rfROW.SO_AUTOMA_EASY, "so_garth.svg", "Garth automa"),
         ]
         for option, filename, title in options:
             with self.subTest(option=option):

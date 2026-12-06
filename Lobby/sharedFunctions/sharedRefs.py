@@ -1180,19 +1180,19 @@ def SR_getROWstartingOptionsHTML(startingOptionsArr):
         if option == rf.SO_EXPERIENCED_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
         if option == rfROW.SO_SECOND_EDITION:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Second edition") + "'>2nd ed</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_secondEdition.svg' alt='" + gettext("Second edition") + "' title='" + gettext("Second edition") + "'>"
         if option == rfROW.SO_RTTN:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Rails to the North") + "'>RttN</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_railsToTheNorth.svg' alt='" + gettext("Rails to the North") + "' title='" + gettext("Rails to the North") + "'>"
         if option == rfROW.SO_SIMMENTAL:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Simmental cattle") + "'>Sim</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_simmental.svg' alt='" + gettext("Simmental cattle") + "' title='" + gettext("Simmental cattle") + "'>"
         if option == rfROW.SO_MODE_STRATEGIC:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Strategic mode") + "'>Strategic</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_strategic.svg' alt='" + gettext("Strategic mode") + "' title='" + gettext("Strategic mode") + "'>"
         if option == rfROW.SO_BUILDINGS_BEGINNER:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Beginner buildings") + "'>Beginner</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_beginnerBuildings.svg' alt='" + gettext("Beginner buildings") + "' title='" + gettext("Beginner buildings") + "'>"
         if option == rfROW.SO_PLAYER_ORDER_BIDDING:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Bidding for player order") + "'>Bidding</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_bidding.svg' alt='" + gettext("Bidding for player order") + "' title='" + gettext("Bidding for player order") + "'>"
         if option == rfROW.SO_VARIANT_BALANCED:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Balanced variant") + "'>Balanced</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_balanced.svg' alt='" + gettext("Balanced variant") + "' title='" + gettext("Balanced variant") + "'>"
         if option == rfROW.SO_STATION_MASTER_PROMOS:
             startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_stationMasterPromos.svg' alt='" + gettext("Station master promos") + "' title='" + gettext("Station master promos") + "'>"
         if option == rfROW.SO_BUILDING_11:
@@ -1200,7 +1200,7 @@ def SR_getROWstartingOptionsHTML(startingOptionsArr):
         if option == rfROW.SO_BUILDING_13:
             startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building13.svg' alt='" + gettext("Building 13") + "' title='" + gettext("Building 13") + "'>"
         if option in rfROW.AUTOMA_OPTIONS:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Garth automa") + "'>Garth</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_garth.svg' alt='" + gettext("Garth automa") + "' title='" + gettext("Garth automa") + "'>"
 
     return startingOptionsHTML
 

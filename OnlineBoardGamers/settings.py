@@ -487,6 +487,12 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,  # Prevent propagation to root logger
         },
+        # The root logger drops INFO, so the one-time node path report needs this.
+        "LBR.ai_submission": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "FCM.views": {
             "handlers": ["fcm_file", "console"],
             "level": "DEBUG",

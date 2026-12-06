@@ -398,8 +398,11 @@ if __name__ == "__main__":
 
     file_path = BASE_DIR / "IND" / "INDstats" / "IND_stats.json"
 
-    with open(file_path, mode="w") as filehandle:
+    # Write then swap in, so INDstats never reads a half-written file.
+    tmp_path = file_path.with_name(file_path.name + ".tmp")
+    with open(tmp_path, mode="w") as filehandle:
         json.dump(ALL_DATA, filehandle, indent=4)
+    os.replace(tmp_path, file_path)
 
     # Calculate and print execution time
     calc_time = time.perf_counter() - start_calc_time
