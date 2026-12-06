@@ -532,18 +532,8 @@ export function playerBuildingAction(name, edition, cowboys) {
         case "4a":
             return PossibleAction.anyActions([A.REMOVE_HAZARD_FOR_5_DOLLARS, A.MOVE_2_FORWARD]);
         case "4b": {
-            const choices = [PossibleAction.optionalAction(A.DRAW_CARD)];
-            if (cowboys > 1)
-                choices.push(PossibleAction.optionalAction(A.DRAW_2_CARDS));
-            if (cowboys > 2)
-                choices.push(PossibleAction.optionalAction(A.DRAW_3_CARDS));
-            if (cowboys > 3)
-                choices.push(PossibleAction.optionalAction(A.DRAW_4_CARDS));
-            if (cowboys > 4)
-                choices.push(PossibleAction.optionalAction(A.DRAW_5_CARDS));
-            if (cowboys > 5)
-                choices.push(PossibleAction.optionalAction(A.DRAW_6_CARDS));
-            return PossibleAction.any([PossibleAction.choice(choices), PossibleAction.mandatory(A.MOVE_3_FORWARD)]);
+            const choices = cowboys > 0 ? [PossibleAction.optionalAction(A.DRAW_UP_TO_COWBOYS)] : [];
+            return PossibleAction.any([...choices, PossibleAction.mandatory(A.MOVE_3_FORWARD)]);
         }
         case "5a":
             return edition === Edition.SECOND ? PossibleAction.anyActions([A.DISCARD_CATTLE_CARD_TO_GAIN_7_DOLLARS, A.SINGLE_OR_DOUBLE_AUXILIARY_ACTION]) : PossibleAction.anyActions([A.HIRE_WORKER_MINUS_1, A.MOVE_ENGINE_FORWARD]);

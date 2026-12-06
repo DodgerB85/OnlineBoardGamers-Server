@@ -10,8 +10,20 @@ import { usePersonalStore } from "../stores/ROWpersonal"
 import { decompress, loadChat, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
 import { broadcastGameUpdate } from "../backend/ROWwebsocket"
 import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
+import { HIDDEN_INFO_ACTIONS } from "./ROWcore"
 import { AI_NAME, playAutomaTurns } from "./automa/index"
 import { applyAdminChanges } from "./ROWadmin"
+
+export function isHiddenInfoAction(actionType) {
+	return HIDDEN_INFO_ACTIONS.has(actionType)
+}
+
+/** Coalesces mid-turn saves triggered by hidden-information reveals. */
+let midTurnSavePromise = null
+let midTurnSaveDirty = false
+let endingTurn = false
+/** Set for the one submit that follows a confirmation dialog. */
+let permanentActionConfirmed = false
 
 /** Engine errors are ROWError codes; show the translated text when there is one. */
 function errorText(error) {
@@ -41,8 +53,18 @@ export function submit(action) {
 	const store = useModelStore()
 	const g = store.getGame()
 	store.gameMessages.errorText = ""
+	const confirmed = permanentActionConfirmed
+	permanentActionConfirmed = false
 	if (!canAct()) {
 		store.gameMessages.errorText = i18n.global.t("error.notYourTurn")
+		return false
+	}
+	if (!g.getDrawDiscardState?.()) store.permanentDrawFlowConfirmed = false
+	// Warn before a hidden deck reveal: it moves the reset checkpoint past the
+	// reveal, so the turn can no longer be reset to before this action. The
+	// draw-up-to flow only needs the warning once.
+	if (isHiddenInfoAction(action.type) && !confirmed && !(action.type === ActionType.DRAW_UP_TO_CARD && store.permanentDrawFlowConfirmed)) {
+		store.pendingPermanentAction = action
 		return false
 	}
 	const before = captureUndo()
@@ -63,11 +85,56 @@ export function submit(action) {
 	}
 	store.clearAction()
 	store.clearMovePlan()
-	store.undoSnapshot = g.canUndo() ? before : null
+	const revealsHiddenInfo = isHiddenInfoAction(action.type)
+	store.undoSnapshot = revealsHiddenInfo ? null : g.canUndo() ? before : null
 	model.recordHistory(action.type, g.currentPlayer, model.actionParams(action), action, { followups })
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
+	// A revealed card is already committed; move the reset point past it and persist
+	// immediately so a refresh cannot hand the player a different card.
+	if (revealsHiddenInfo) model.snapshotTurn()
 	store.touch()
+	if (revealsHiddenInfo) void scheduleMidTurnSave()
 	return true
+}
+
+/** Apply the hidden-info action the player just confirmed as permanent. */
+export function confirmPermanentAction() {
+	const store = useModelStore()
+	const action = store.pendingPermanentAction
+	if (!action) return false
+	store.pendingPermanentAction = null
+	if (action.type === ActionType.DRAW_UP_TO_CARD) store.permanentDrawFlowConfirmed = true
+	permanentActionConfirmed = true
+	return submit(action)
+}
+
+export function cancelPermanentAction() {
+	useModelStore().pendingPermanentAction = null
+}
+
+/**
+ * Persist a hidden-information reveal without ending the turn. Saves are
+ * coalesced: a burst of reveals writes the latest state once, not once each.
+ */
+function scheduleMidTurnSave() {
+	midTurnSaveDirty = true
+	if (midTurnSavePromise) return midTurnSavePromise
+	midTurnSavePromise = (async () => {
+		try {
+			while (midTurnSaveDirty) {
+				midTurnSaveDirty = false
+				await persistTurn(false, true)
+			}
+		} finally {
+			midTurnSavePromise = null
+		}
+	})()
+	return midTurnSavePromise
+}
+
+/** Wait for the in-flight mid-turn save, if any, without scheduling another. */
+export function waitForMidTurnSave() {
+	return midTurnSavePromise ?? Promise.resolve()
 }
 
 /**
@@ -122,13 +189,16 @@ export function commitMove(steps) {
 export async function endTurn() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (store.saving) return
+	if (store.saving || endingTurn) return
 	const g = store.getGame()
 	store.gameMessages.errorText = ""
 	if (!canAct()) {
 		store.gameMessages.errorText = i18n.global.t("error.notYourTurn")
 		return
 	}
+	endingTurn = true
+	await waitForMidTurnSave()
+	endingTurn = false
 	const endingPlayer = g.currentPlayer
 	store.focusedBuildingAction = null
 	const before = captureUndo()
@@ -155,6 +225,7 @@ export async function endTurn() {
 	}
 	store.clearAction()
 	store.undoSnapshot = null
+	store.permanentDrawFlowConfirmed = false
 	model.recordHistory("END_TURN", endingPlayer)
 	store.touch()
 	// Snapshot after the automa has played, so "Reset Whole Turn" restores the next
@@ -196,7 +267,7 @@ export function skip() {
 	store.touch()
 }
 
-/** Restore the start-of-turn snapshot (IND's resetWholeTurn). */
+/** Restore the last checkpoint snapshot (IND's resetWholeTurn). */
 export function resetWholeTurn() {
 	const store = useModelStore()
 	const snap = store.wholeTurnResetData
@@ -206,6 +277,7 @@ export function resetWholeTurn() {
 	store.clearMovePlan()
 	store.focusedBuildingAction = null
 	store.undoSnapshot = null
+	store.permanentDrawFlowConfirmed = false
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
 	model.recordHistory("RESET_WHOLE_TURN", player)
@@ -229,6 +301,7 @@ export async function rewind() {
 	store.viewSettings.performingRewind = true
 	store.gameMessages.rewindErrorText = ""
 	try {
+		await waitForMidTurnSave()
 		const data = await loadRewind(personal.gameID, personal.latestUpdate)
 		if (data.syncError) {
 			store.gameMessages.rewindErrorText = i18n.global.t("error.olderVersion")
@@ -297,8 +370,8 @@ export async function rewind() {
 	}
 }
 
-/** Persist the whole state and hand the turn to the next player. */
-export async function persistTurn(gameStart = false) {
+/** Persist the whole state and hand the turn to the next player, or checkpoint mid-turn. */
+export async function persistTurn(gameStart = false, midTurn = false) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (personal.gameID < 0) return true
@@ -329,7 +402,8 @@ export async function persistTurn(gameStart = false) {
 			status: ended ? "FINISHED" : "ACTIVE",
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
-			saveRewind: true,
+			saveRewind: !midTurn,
+			midTurnSave: midTurn,
 			gameStart,
 			actor: store.history[0]?.type === "END_TURN" ? store.history[0].player : undefined,
 			winner: ended ? finalGroups[0] : undefined,

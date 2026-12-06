@@ -22,6 +22,14 @@ import { CERTIFICATE_STEPS } from "../js/ROWengine"
 import { useModelStore } from "../stores/ROWstore.js"
 
 const { ActionType } = rf
+const DRAW_ACTIONS = new Set([
+	ActionType.DRAW_CARD,
+	ActionType.DRAW_2_CARDS,
+	ActionType.DRAW_3_CARDS,
+	ActionType.DRAW_4_CARDS,
+	ActionType.DRAW_5_CARDS,
+	ActionType.DRAW_6_CARDS,
+])
 const { t } = useI18n()
 const store = useModelStore()
 
@@ -1001,7 +1009,7 @@ function runHotspot(opt, name, mode) {
 		store.selectAction(opt)
 		return
 	}
-	controller.perform({ type: opt })
+	controller.perform(DRAW_ACTIONS.has(opt) ? { type: opt, upTo: true } : { type: opt })
 }
 
 function clickBuildingRegion(region, mode = region.mode, event = null) {

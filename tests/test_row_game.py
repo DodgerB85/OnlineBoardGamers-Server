@@ -246,6 +246,64 @@ class ROWGameFlowTests(TestCase):
         reload = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
         self.assertEqual(reload.status_code, 200)
 
+    def test_mid_turn_save_persists_without_handing_over_or_adding_rewind(self):
+        game = self._create_training_game()
+        # Make the acting user the current seat so the normal save path would
+        # record availability and accept the payload's handover array.
+        game.players.update(is_current=False)
+        game.players.filter(player=self.creator).update(is_current=True)
+        old_latest = game.latestUpdate
+        old_rewind = game.rewindData
+        profile = self.creator.profile
+        before_move = list(profile.availabilityMoveCounts)
+        before_turn = list(profile.availabilityTurnCounts)
+        payload = {
+            "action": "saveGame",
+            "gameID": game.id,
+            "latestUpdate": game.latestUpdate,
+            # A malicious client must not be able to hand the turn to another seat here.
+            "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "midTurn": True}),
+            "turn": 1,
+            "phase": 1,
+            "status": "ACTIVE",
+            "allIsCurrentPlayers": ["SHADOW"],
+            "allRemainingPlayersInTurnOrder": ["SHADOW", "creator"],
+            "saveRewind": False,
+            "midTurnSave": True,
+        }
+        response = self._post_turn(payload)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertNotIn("syncError", body)
+
+        game.refresh_from_db()
+        self.assertEqual(json.loads(game.gameData)["midTurn"], True)
+        self.assertNotEqual(game.latestUpdate, old_latest)
+        self.assertEqual(game.rewindData, old_rewind)
+        self.assertTrue(game.players.get(player=self.creator).is_current)
+        self.assertFalse(game.players.get(player__username="SHADOW").is_current)
+
+        profile.refresh_from_db()
+        self.assertEqual(profile.availabilityMoveCounts, before_move)
+        self.assertEqual(profile.availabilityTurnCounts, before_turn)
+
+        # A normal save after the checkpoint still advances the turn normally.
+        follow_up = {
+            **payload,
+            "latestUpdate": game.latestUpdate,
+            "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "afterMidTurn": True}),
+            "allIsCurrentPlayers": ["SHADOW"],
+            "allRemainingPlayersInTurnOrder": ["SHADOW", "creator"],
+            "midTurnSave": False,
+            "saveRewind": False,
+        }
+        response = self._post_turn(follow_up)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("syncError", response.json())
+        game.refresh_from_db()
+        self.assertFalse(game.players.get(player=self.creator).is_current)
+        self.assertTrue(game.players.get(player__username="SHADOW").is_current)
+
     def test_game_start_save_is_the_first_rewind_point(self):
         game = self._create_training_game()
         opening = {"v": 1, "trail": {"playerLocations": {}}, "turn": 1}

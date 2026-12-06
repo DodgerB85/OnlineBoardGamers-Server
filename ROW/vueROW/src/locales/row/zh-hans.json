@@ -242,6 +242,8 @@
         "DRAW_4_CARDS": "抽 4 张并弃 4 张",
         "DRAW_5_CARDS": "抽 5 张并弃 5 张",
         "DRAW_6_CARDS": "抽 6 张并弃 6 张",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "抽 2 张牛只卡并加入牛只市场",
         "EXTRAORDINARY_DELIVERY": "特殊运送",
         "GAIN_1_CERTIFICATE": "获得 1 个证书",
@@ -623,8 +625,20 @@
       "auxiliaryWrapperBuildingHint": "使用当前建筑，或在玩家板上选择辅助行动",
       "placeWhiteDisc": "将玩家板上的白色圆片放到车站上",
       "placeBlackOrWhiteDisc": "将玩家板上的黑色或白色圆片放到车站上",
-      "objectiveHint": "选择一张可见的目标卡，或从牌堆中随机抽一张"
+      "objectiveHint": "选择一张可见的目标卡，或从牌堆中随机抽一张",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — 工匠：{craftsmen}；{hand}；分数：{points}",
       "handNone": "无手牌上限",

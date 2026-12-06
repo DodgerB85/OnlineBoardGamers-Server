@@ -113,6 +113,15 @@ const AUX_ROW_DEFS = [
 	{ id: "aux-move-engine-backwards", y: 204, single: ActionType.PAY_1_DOLLAR_AND_MOVE_ENGINE_1_BACKWARDS_TO_GAIN_1_CERTIFICATE, double: ActionType.PAY_2_DOLLARS_AND_MOVE_ENGINE_2_BACKWARDS_TO_GAIN_2_CERTIFICATES },
 	{ id: "aux-move-engine-forward", y: 288, single: ActionType.PAY_1_DOLLAR_TO_MOVE_ENGINE_1_FORWARD, double: ActionType.PAY_2_DOLLARS_TO_MOVE_ENGINE_2_FORWARD },
 ]
+const DRAW_ACTIONS = new Set([
+	ActionType.DRAW_UP_TO_CARD,
+	ActionType.DRAW_CARD,
+	ActionType.DRAW_2_CARDS,
+	ActionType.DRAW_3_CARDS,
+	ActionType.DRAW_4_CARDS,
+	ActionType.DRAW_5_CARDS,
+	ActionType.DRAW_6_CARDS,
+])
 
 // The two printed helper circles: left = single action, right = double action.
 const AUX_CIRCLE_X = { single: 38, double: 138 }
@@ -163,7 +172,7 @@ function runAuxiliaryAction(action) {
 		store.selectAction(action)
 		return
 	}
-	controller.perform({ type: action })
+	controller.perform(DRAW_ACTIONS.has(action) ? { type: action, upTo: true } : { type: action })
 }
 
 const hoveredAuxRow = ref(null)
@@ -258,6 +267,9 @@ const pairToDiscard = computed(() => {
 // Personal collections + card stacks (public info; shown on every board).
 const drawStackSize = computed(() => ps.value?.drawStack.length ?? 0)
 const discardSize = computed(() => ps.value?.discardPile.length ?? 0)
+const drawDiscard = computed(() => (actable.value && game.value ? game.value.getDrawDiscardState?.() ?? null : null))
+const drawsLeft = computed(() => drawDiscard.value?.drawsLeft ?? 0)
+const discardsNeeded = computed(() => drawDiscard.value?.discardsNeeded ?? 0)
 const showStack = ref(null) // "draw" | "discard" | "objectives" | "buildings"
 const playedObjectives = computed(() => (ps.value?.objectives ?? []).map((id) => OBJECTIVE_CARD_TYPES[id]).filter(Boolean))
 /** Private buildings still in this player's supply, in their own color. */
@@ -318,14 +330,6 @@ const CERT_GAINS = new Set([
 	ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL,
 	ActionType.GAIN_1_CERTIFICATE_PER_BELL,
 ])
-const DRAW_ACTIONS = new Set([
-	ActionType.DRAW_CARD,
-	ActionType.DRAW_2_CARDS,
-	ActionType.DRAW_3_CARDS,
-	ActionType.DRAW_4_CARDS,
-	ActionType.DRAW_5_CARDS,
-	ActionType.DRAW_6_CARDS,
-])
 const EXCHANGE_ACTIONS = new Set([ActionType.GAIN_EXCHANGE_TOKEN, ActionType.USE_EXCHANGE_TOKEN])
 
 const liveDollarGains = computed(() => focusedActions.value.filter((a) => DOLLAR_GAINS.has(a)))
@@ -360,12 +364,24 @@ function collectCerts() {
 function clickExchange() {
 	if (actable.value) performLive(liveExchange.value)
 }
+function performDraw(action) {
+	controller.perform({ type: action, upTo: true })
+}
 function clickDrawPile() {
 	if (!actable.value || !liveDraws.value.length) {
 		toggleStack("draw")
 		return
 	}
-	performLive(liveDraws.value)
+	// The draw-up-to flow draws one card per click; a setup action starts it.
+	if (liveDraws.value.includes(ActionType.DRAW_UP_TO_CARD)) {
+		controller.perform({ type: ActionType.DRAW_UP_TO_CARD })
+		return
+	}
+	if (liveDraws.value.length === 1) {
+		performDraw(liveDraws.value[0])
+		return
+	}
+	menu.value = liveDraws.value.map((a) => ({ label: view.humanizeAction(a), run: () => performDraw(a) }))
 }
 
 function isCattle(card) {
@@ -422,6 +438,7 @@ function selectCard(card) {
 		<div class="collections">
 			<span class="stack" :class="{ drawable: canDraw }" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
+				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
 			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
@@ -450,6 +467,7 @@ function selectCard(card) {
 		</section>
 		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
+			<span v-if="discardsNeeded" class="handHint">{{ t('row.actionArea.discardsNeeded', { count: discardsNeeded }) }}</span>
 			<template v-if="!readonly">
 				<CardView
 					v-for="(card, i) in hand"
@@ -596,6 +614,21 @@ function selectCard(card) {
 .collections .stack img { width: 100%; height: 100%; display: block; }
 .collections .stack.discard img { filter: grayscale(0.6); }
 .collections .stack b { position: absolute; right: 1px; bottom: 0; color: #fff; font-size: 13px; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+.collections .stack .drawLeft {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	min-width: 20px;
+	padding: 1px 4px;
+	border-radius: 10px;
+	background: #ffd400;
+	color: #000;
+	font-size: 12px;
+	font-weight: bold;
+	text-align: center;
+	line-height: 16px;
+}
 .collections .stack .stackLabel {
 	position: absolute;
 	left: 0;
@@ -632,6 +665,7 @@ function selectCard(card) {
 /* The trays and the hand sit above a pinned zoom's dismiss layer, so tapping
    another card or tile switches the zoom instead of only closing it. */
 .hand { position: relative; z-index: 30; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; min-height: 58px; }
+.handHint { flex-basis: 100%; text-align: center; font-weight: bold; color: #000; background: #ffd400; border-radius: 4px; padding: 2px 6px; }
 .handCard { cursor: default; }
 .handCard.back { width: 80px; height: 115px; border: 1px solid #ffffff; border-radius: 5px; overflow: hidden; flex: none; }
 .handCard.back img { width: 100%; height: 100%; display: block; }

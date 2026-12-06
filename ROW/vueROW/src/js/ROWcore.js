@@ -211,6 +211,8 @@ export var ActionType;
     ActionType["DRAW_4_CARDS"] = "DRAW_4_CARDS";
     ActionType["DRAW_5_CARDS"] = "DRAW_5_CARDS";
     ActionType["DRAW_6_CARDS"] = "DRAW_6_CARDS";
+    ActionType["DRAW_UP_TO_COWBOYS"] = "DRAW_UP_TO_COWBOYS";
+    ActionType["DRAW_UP_TO_CARD"] = "DRAW_UP_TO_CARD";
     ActionType["DRAW_2_CATTLE_CARDS"] = "DRAW_2_CATTLE_CARDS";
     ActionType["GAIN_1_DOLLAR"] = "GAIN_1_DOLLAR";
     ActionType["GAIN_2_DOLLARS"] = "GAIN_2_DOLLARS";
@@ -314,6 +316,25 @@ export var ActionType;
     ActionType["UPGRADE_STATION_TOWN"] = "UPGRADE_STATION_TOWN";
     ActionType["TAKE_BONUS_STATION_MASTER"] = "TAKE_BONUS_STATION_MASTER";
 })(ActionType || (ActionType = {}));
+/** Draw-or-discard actions: legacy fixed draws and the new draw-up-to flow. */
+export const DRAW_DISCARD_ACTION_TYPES = new Set([
+    ActionType.DISCARD_CARD,
+    ActionType.DRAW_CARD,
+    ActionType.DRAW_2_CARDS,
+    ActionType.DRAW_3_CARDS,
+    ActionType.DRAW_4_CARDS,
+    ActionType.DRAW_5_CARDS,
+    ActionType.DRAW_6_CARDS,
+    ActionType.DRAW_UP_TO_COWBOYS,
+    ActionType.DRAW_UP_TO_CARD,
+]);
+/** Actions that reveal a card from a hidden deck; the reset point moves past them. */
+export const HIDDEN_INFO_ACTIONS = new Set([
+    ActionType.DRAW_UP_TO_CARD,
+    ActionType.DRAW_2_CATTLE_CARDS,
+    ActionType.TAKE_OBJECTIVE_CARD,
+    ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND,
+]);
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
@@ -735,6 +756,8 @@ class WhenThen extends Repeat {
         else if (action === this.then) {
             if (this.thens === 0)
                 throw new ROWException(ROWError.CANNOT_PERFORM_ACTION);
+            // Once the player starts discarding, the draw loop is closed.
+            this.atMost = 0;
             this.thens--;
         }
     }
@@ -742,6 +765,9 @@ class WhenThen extends Repeat {
         if (this.thens > 0)
             throw new ROWException(ROWError.CANNOT_SKIP_ACTION);
         super.skip();
+    }
+    canSkip() {
+        return this.thens === 0 && super.canSkip();
     }
     isFinal() {
         return this.thens === 0 && super.isFinal();
@@ -786,6 +812,24 @@ function hasStartedRepeat(possible) {
     if (possible instanceof AnyAction)
         return possible.actions.some(hasStartedRepeat);
     return false;
+}
+/** The live draw-up-to-then-discard counters, if that flow is on the stack. */
+function drawDiscardState(possible) {
+    if (possible instanceof WhenThen && possible.when === ActionType.DRAW_UP_TO_CARD && !possible.isFinal())
+        return { drawsLeft: possible.atMost, discardsNeeded: possible.thens };
+    if (possible instanceof AnyAction) {
+        for (const a of possible.actions) {
+            const state = drawDiscardState(a);
+            if (state)
+                return state;
+        }
+    }
+    if (possible instanceof Repeat && possible.current) {
+        const state = drawDiscardState(possible.current);
+        if (state)
+            return state;
+    }
+    return null;
 }
 export class ActionStack {
     constructor(actions = [], immediateActions = []) {
@@ -871,6 +915,15 @@ export class ActionStack {
     /** True while a repeatable action (e.g. Buy Cattle) is between repetitions. */
     hasStartedRepeat() {
         return [...this.immediateActions, ...this.actions].some(hasStartedRepeat);
+    }
+    /** Remaining draws and owed discards for the live draw-up-to flow. */
+    getDrawDiscardState() {
+        for (const possible of [...this.immediateActions, ...this.actions]) {
+            const state = drawDiscardState(possible);
+            if (state)
+                return state;
+        }
+        return null;
     }
     /** The next pending action type when it is mandatory, otherwise null. */
     pendingMandatoryAction() {

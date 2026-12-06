@@ -322,6 +322,8 @@
         "DRAW_4_CARDS": "Comprar 4 e descartar 4",
         "DRAW_5_CARDS": "Comprar 5 e descartar 5",
         "DRAW_6_CARDS": "Comprar 6 e descartar 6",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "Comprar 2 cartas de gado e adiciona-as ao mercado de gado",
         "EXTRAORDINARY_DELIVERY": "Fazer entrega extraordinária",
         "GAIN_1_CERTIFICATE": "Ganhar 1 certificado",
@@ -623,8 +625,20 @@
       "auxiliaryWrapperBuildingHint": "Use o seu edifício atual, OU escolha uma ação auxiliar no seu tabuleiro de jogador",
       "placeWhiteDisc": "Coloque um disco branco do seu tabuleiro de jogador na estação",
       "placeBlackOrWhiteDisc": "Coloque um disco preto ou branco do seu tabuleiro de jogador na estação",
-      "objectiveHint": "Escolha um cartão de objetivo visível ou retire um aleatório da pilha"
+      "objectiveHint": "Escolha um cartão de objetivo visível ou retire um aleatório da pilha",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — artesãos: {craftsmen}; {hand}; pontos: {points}",
       "handNone": "sem limite de mão",

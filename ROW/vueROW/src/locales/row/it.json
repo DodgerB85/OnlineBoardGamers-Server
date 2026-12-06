@@ -240,6 +240,8 @@
         "DRAW_4_CARDS": "Pesca 4 e scarta 4",
         "DRAW_5_CARDS": "Pesca 5 e scarta 5",
         "DRAW_6_CARDS": "Pesca 6 e scarta 6",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "Aggiungi 2 mucche dal mazzo al mercato bovino",
         "EXTRAORDINARY_DELIVERY": "Consegna straordinaria",
         "GAIN_1_CERTIFICATE": "Guadagna 1 certificato",
@@ -625,8 +627,20 @@
       "auxiliaryWrapperBuildingHint": "Usa il tuo edificio attuale, OPPURE scegli un'azione ausiliaria sulla tua plancia giocatore",
       "placeWhiteDisc": "Posiziona un disco bianco dalla tua plancia giocatore sulla stazione",
       "placeBlackOrWhiteDisc": "Posiziona un disco nero o bianco dalla tua plancia giocatore sulla stazione",
-      "objectiveHint": "Scegli una carta obiettivo visibile o pescane una a caso dallo stack"
+      "objectiveHint": "Scegli una carta obiettivo visibile o pescane una a caso dallo stack",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — artigiani: {craftsmen}; {hand}; punti: {points}",
       "handNone": "nessun limite di mano",
