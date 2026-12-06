@@ -1,0 +1,126 @@
+# Which card back image belongs to which card number, after the duplicates
+# were removed. Original source: page N of the 120-page print PDF
+# "Card Backs (Grayscale)/Pax_Pamir(3.26.15)Cardback_ 1-120.pdf".
+# Card N's front is "Card Fronts (Color)/Pax_Pamir(3.26.15)Cardfront_ N.jpg".
+# <card number>  <back image>
+
+  1  cardback_pax_pamir_logo
+  2  cardback_pax_pamir_logo
+  3  cardback_pax_pamir_logo
+  4  cardback_pax_pamir_logo
+  5  cardback_pax_pamir_logo
+  6  cardback_pax_pamir_logo
+  7  cardback_pax_pamir_logo
+  8  cardback_pax_pamir_logo
+  9  cardback_pax_pamir_logo
+ 10  cardback_pax_pamir_logo
+ 11  cardback_pax_pamir_logo
+ 12  cardback_pax_pamir_logo
+ 13  cardback_pax_pamir_logo
+ 14  cardback_pax_pamir_logo
+ 15  cardback_pax_pamir_logo
+ 16  cardback_pax_pamir_logo
+ 17  cardback_pax_pamir_logo
+ 18  cardback_pax_pamir_logo
+ 19  cardback_pax_pamir_logo
+ 20  cardback_pax_pamir_logo
+ 21  cardback_pax_pamir_logo
+ 22  cardback_pax_pamir_logo
+ 23  cardback_pax_pamir_logo
+ 24  cardback_pax_pamir_logo
+ 25  cardback_pax_pamir_logo
+ 26  cardback_pax_pamir_logo
+ 27  cardback_pax_pamir_logo
+ 28  cardback_pax_pamir_logo
+ 29  cardback_pax_pamir_logo
+ 30  cardback_pax_pamir_logo
+ 31  cardback_pax_pamir_logo
+ 32  cardback_pax_pamir_logo
+ 33  cardback_pax_pamir_logo
+ 34  cardback_pax_pamir_logo
+ 35  cardback_pax_pamir_logo
+ 36  cardback_pax_pamir_logo
+ 37  cardback_pax_pamir_logo
+ 38  cardback_pax_pamir_logo
+ 39  cardback_pax_pamir_logo
+ 40  cardback_pax_pamir_logo
+ 41  cardback_pax_pamir_logo
+ 42  cardback_pax_pamir_logo
+ 43  cardback_pax_pamir_logo
+ 44  cardback_pax_pamir_logo
+ 45  cardback_pax_pamir_logo
+ 46  cardback_pax_pamir_logo
+ 47  cardback_pax_pamir_logo
+ 48  cardback_pax_pamir_logo
+ 49  cardback_pax_pamir_logo
+ 50  cardback_pax_pamir_logo
+ 51  cardback_pax_pamir_logo
+ 52  cardback_pax_pamir_logo
+ 53  cardback_pax_pamir_logo
+ 54  cardback_pax_pamir_logo
+ 55  cardback_pax_pamir_logo
+ 56  cardback_pax_pamir_logo
+ 57  cardback_pax_pamir_logo
+ 58  cardback_pax_pamir_logo
+ 59  cardback_pax_pamir_logo
+ 60  cardback_pax_pamir_logo
+ 61  cardback_pax_pamir_logo
+ 62  cardback_pax_pamir_logo
+ 63  cardback_pax_pamir_logo
+ 64  cardback_pax_pamir_logo
+ 65  cardback_pax_pamir_logo
+ 66  cardback_pax_pamir_logo
+ 67  cardback_pax_pamir_logo
+ 68  cardback_pax_pamir_logo
+ 69  cardback_pax_pamir_logo
+ 70  cardback_pax_pamir_logo
+ 71  cardback_pax_pamir_logo
+ 72  cardback_pax_pamir_logo
+ 73  cardback_pax_pamir_logo
+ 74  cardback_pax_pamir_logo
+ 75  cardback_pax_pamir_logo
+ 76  cardback_pax_pamir_logo
+ 77  cardback_pax_pamir_logo
+ 78  cardback_pax_pamir_logo
+ 79  cardback_pax_pamir_logo
+ 80  cardback_pax_pamir_logo
+ 81  cardback_pax_pamir_logo
+ 82  cardback_pax_pamir_logo
+ 83  cardback_pax_pamir_logo
+ 84  cardback_pax_pamir_logo
+ 85  cardback_pax_pamir_logo
+ 86  cardback_pax_pamir_logo
+ 87  cardback_pax_pamir_logo
+ 88  cardback_pax_pamir_logo
+ 89  cardback_pax_pamir_logo
+ 90  cardback_pax_pamir_logo
+ 91  cardback_pax_pamir_logo
+ 92  cardback_pax_pamir_logo
+ 93  cardback_pax_pamir_logo
+ 94  cardback_units_and_modes
+ 95  cardback_units_and_modes
+ 96  cardback_units_and_modes
+ 97  cardback_units_and_modes
+ 98  cardback_units_and_modes
+ 99  cardback_pax_pamir_logo
+100  cardback_pax_pamir_logo
+101  cardback_pax_pamir_logo
+102  cardback_pax_pamir_logo
+103  cardback_war
+104  cardback_xenophobia
+105  cardback_uprising
+106  cardback_trade
+107  cardback_card_anatomy
+108  cardback_card_anatomy
+109  cardback_card_anatomy
+110  cardback_card_anatomy
+111  cardback_card_anatomy
+112  cardback_east_india_company
+113  cardback_russia
+114  cardback_punjab_history
+115  cardback_punjab_map
+116  cardback_kabul
+117  cardback_kandahar
+118  cardback_herat
+119  cardback_persia
+120  cardback_transcaopia
