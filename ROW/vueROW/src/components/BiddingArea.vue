@@ -16,7 +16,7 @@ const store = useModelStore()
 
 const game = () => store.game
 const bidding = computed(() => game()?.state?.status === Status.BIDDING)
-const canBid = computed(() => bidding.value && controller.canAct())
+const canBid = computed(() => bidding.value && controller.canAct() && store.actions.includes(ActionType.PLACE_BID))
 const playerCount = computed(() => game()?.state?.playerOrder?.length ?? 0)
 
 const bids = computed(() => {
