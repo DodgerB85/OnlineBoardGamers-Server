@@ -5,10 +5,10 @@ import unittest
 from unittest.mock import patch
 
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from LBR.ai_submission import STEP_SCRIPT
+from LBR.ai_submission import STEP_SCRIPT, run_step
 from Lobby.models import Game, User
 from tests.test_lbr_setup import TEST_STORAGES
 
@@ -37,6 +37,13 @@ def initial_state_json(num_seats, names):
     if process.returncode != 0:
         raise RuntimeError(process.stderr)
     return json.loads(process.stdout)["stateJson"]
+
+
+class LBRAIStepCommandTests(SimpleTestCase):
+    @override_settings(LBR_AI_NODE="/nonexistent/node")
+    def test_a_missing_node_binary_names_the_setting(self):
+        with self.assertRaisesMessage(RuntimeError, "LBR_AI_NODE '/nonexistent/node'"):
+            run_step({"mode": "init", "numSeats": 2, "playerNames": ["a", "b"]})
 
 
 class LBRAISeatCreationTests(TestCase):
