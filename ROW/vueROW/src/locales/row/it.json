@@ -633,6 +633,7 @@
       "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
       "drawsLeft": "{count} draw(s) left",
       "discardsNeeded": "Discard {count} card(s)",
+      "drawDiscardSummary": "Remaining draws: {draws} · Discards required: {discards}",
       "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
     "permanentAction": {
