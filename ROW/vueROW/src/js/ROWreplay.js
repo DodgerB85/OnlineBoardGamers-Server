@@ -4,7 +4,7 @@
  */
 import * as model from "./ROWmodel"
 import { deserializeGame, serializeGame } from "./ROWfuncs"
-import { JavaRandom, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
+import { JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
 import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
 import { PHASE_GAME_OVER, PHASE_MAIN } from "./ROWreference"
 import i18n from "../i18n"
@@ -216,7 +216,7 @@ export function buildReplayFrames(initial, history) {
 			break
 		}
 		const frame = clone(serializeGame(game, rng))
-		if (entry.type === "END_TURN" || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
+		if (entry.type === "END_TURN" || HIDDEN_INFO_ACTIONS.has(entry.type) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
 		frames.push(frame)
 	}
 	return frames
