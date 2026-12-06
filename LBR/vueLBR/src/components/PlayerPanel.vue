@@ -20,7 +20,6 @@ const shownSeats = computed(() => props.seats ?? allSeats.value);
 const mySeat = computed(() => model.mySeat());
 const mode = computed(() => store.viewSettings.mode);
 const selectedColour = computed(() => store.viewSettings.selectedColour);
-const swapCount = computed(() => controller.swapTotal());
 
 function seatPlayer(seat) {
 	return store.game.players[seat];
@@ -41,7 +40,7 @@ function ownsHand(seat) {
 }
 
 function canPick(seat) {
-	return model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
+	return store.replayIndex < 0 && model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
 }
 
 function visible(seat) {
@@ -64,11 +63,6 @@ function need(seat) {
 
 function leaderSelected(colour) {
 	return mode.value === "leader" && selectedColour.value === colour;
-}
-
-// A leader picked from the map (the card only shows the ones off the board).
-function leaderOnBoard(seat) {
-	return mode.value === "leader" && leaderPos(seat, selectedColour.value) != null;
 }
 
 function tileSelected(colour) {
@@ -141,23 +135,6 @@ function chooseLeader(colour) {
 				>
 					<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
 				</button>
-			</div>
-
-			<div class="card-controls" v-if="isMine(seat) && !store.game.gameOver">
-				<template v-if="mode === 'swap'">
-					<button type="button" :disabled="!canPick(seat) || swapCount <= 0" @click="controller.swapSelected">
-						Confirm swap ({{ swapCount }}/6)
-					</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
-				</template>
-				<template v-else>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.selectSwapMode">Swap tiles</button>
-					<button v-if="leaderOnBoard(seat)" type="button" :disabled="!canPick(seat)" @click="controller.withdrawLeader(selectedColour)">
-						Withdraw leader
-					</button>
-					<button v-if="mode !== 'idle'" type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.endTurn">Pass &amp; End Turn</button>
-				</template>
 			</div>
 
 			<div class="stats">
@@ -292,13 +269,6 @@ function chooseLeader(colour) {
 
 .actions-left {
 	font-weight: bold;
-}
-
-.card-controls {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin: 9px 0;
 }
 
 .missing {

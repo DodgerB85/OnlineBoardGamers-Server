@@ -11,6 +11,7 @@ export function getImage(image) {
 	if (image === "icon-notebook") return new URL(`../../../static/LBR/images/icon-notebook.svg`, import.meta.url).href;
 	if (image === "icon-scroll") return new URL(`../../../static/LBR/images/icon-scroll.svg`, import.meta.url).href;
 	if (image === "icon-rewind") return new URL(`../../../static/LBR/images/icon-rewind.svg`, import.meta.url).href;
+	if (image === "icon-replay") return new URL(`../../../static/LBR/images/icon-replay.svg`, import.meta.url).href;
 	if (image === "resign") return "/static/LBR/images/resign.jpg";
 	return "";
 }
@@ -136,47 +137,81 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 
 // History lines are split into text and sprite parts so the panel can draw
 // tile, leader and monument icons inline instead of naming colours.
-export function historyParts(entry, seatNames) {
+export function historyParts(entry, seatNames, includeName = true) {
 	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
+	const who = includeName && name ? `${name} ` : "";
+	const loser = entry.l >= 0 ? seatNames[entry.l] || `Seat ${entry.l + 1}` : "";
 	const tile = (colour) => ({ tile: colour });
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
+	const catastrophe = () => ({ catastrophe: true });
+	const treasure = () => ({ treasure: true });
 	switch (entry.a) {
 		case "start":
 			return [{ text: `Game started with ${entry.n} players.` }];
 		case "tile":
-			return [{ text: `${name} placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
+			return [{ text: `${who}placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
 		case "leader":
-			return [{ text: `${name} moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
+			return [{ text: `${who}moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
 		case "withdraw":
-			return [{ text: `${name} withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
+			return [{ text: `${who}withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
 		case "cat":
-			return [{ text: `${name} played a catastrophe at ${cellName(entry.p)}.` }];
-		case "swap":
-			return [{ text: `${name} swapped ${entry.n} tiles.` }];
+			return [{ text: `${who}played a catastrophe ` }, catastrophe(), { text: ` at ${cellName(entry.p)}.` }];
+		case "swap": {
+			const parts = [{ text: `${who}swapped ${entry.n} tiles: ` }];
+			for (const colour of ["R", "B", "G", "K"]) {
+				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push(tile(colour));
+			}
+			parts.push({ text: "." });
+			return parts;
+		}
 		case "pass":
-			return [{ text: `${name} passed an action.` }];
-		case "end":
-			return [{ text: `${name} ended their turn.` }];
+			return [{ text: `${who}passed an action.` }];
+		case "endTurn":
+			return [{ text: `${who}ended their turn.` }];
 		case "support":
-			return [{ text: `${name} sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
+			return [{ text: `${who}sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
 		case "war":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` war and destroyed ${entry.n} tile(s).` }];
+			return [
+				{ text: `${who}won the ` },
+				tile(entry.c),
+				{ text: `${loser ? ` war against ${loser}` : " war"} and destroyed ${entry.n} tile(s).` },
+			];
 		case "revolt":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` revolt.` }];
+			return [
+				{ text: `${who}won the ` },
+				tile(entry.c || "R"),
+				{ text: `${loser ? ` revolt against ${loser}` : " revolt"}.` },
+			];
 		case "treasure":
-			return [{ text: `${name} took ${entry.n} treasure(s), keeping the one at ${cellName(entry.keep)}.` }];
+			return [{ text: `${who}took ${entry.n} ` }, treasure(), { text: `, keeping the one at ${cellName(entry.keep)}.` }];
 		case "monument":
-			return [{ text: `${name} built the ` }, { monument: entry.t }, { text: ` monument.` }];
+			return [{ text: `${who}built the ` }, { monument: entry.t }, { text: ` monument.` }];
 		case "declineMonument":
-			return [{ text: `${name} declined a monument.` }];
+			return [{ text: `${who}declined a monument.` }];
+		case "warOrder":
+			return [{ text: `${who}chose the order of the conflicts.` }];
+		case "refresh":
+			return [{ text: "Tiles were refreshed from the bag." }];
+		case "kick":
+			return [{ text: `${who}was removed from the game.` }];
+		case "leave":
+			return [{ text: `${who}resigned; the AI took the seat.` }];
+		case "rewind":
+			return [{ text: entry.b >= 0 ? `${seatNames[entry.b] || "A player"} rewound the game to here.` : "Game rewound to here by admin." }];
 		case "evict": {
 			// Older saves did not record whose leader was evicted.
 			if (entry.c == null || entry.o == null) return [{ text: "A leader left the board (no adjacent temple)." }];
 			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : "An unknown player";
 			return [{ text: `${owner}'s ` }, leader(entry.o, entry.c), { text: ` leader left the board (no adjacent temple).` }];
 		}
-		case "over":
-			return [{ text: `Game over (${entry.r === "bag" ? "the bag is empty" : "only two treasures remain"}).` }];
+		case "over": {
+			const reasons = {
+				bag: "the bag is empty",
+				treasures: "only two treasures remain",
+				lastPlayer: "only one player is left",
+			};
+			return [{ text: `Game over (${reasons[entry.r] || entry.r}).` }];
+		}
 		default:
 			return [{ text: entry.a }];
 	}
