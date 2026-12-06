@@ -330,18 +330,35 @@ class LBRBrowserAITests(TestCase):
             for call in self.schedule.call_args_list
         ))
 
-    def test_eligible_browser_receives_the_ai_hand(self):
+    def test_only_the_ai_search_gets_the_current_bot_hand(self):
+        search_url = reverse("LBR:LBRdata", kwargs={"dataType": 4})
+        payload = {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate}
+        self.set_actor(self.human.seat_order)
+        self.assertTrue(self.client.post(search_url, payload, content_type="application/json").json()["syncError"])
+        self.set_actor(self.ai.seat_order)
+
         response = self.client.post(
             reverse("LBR:LBRdata", kwargs={"dataType": 1}),
             {"gameID": self.game.id},
             content_type="application/json",
         )
         projected = json.loads(response.json()["gameData"])
-        self.assertEqual(sum(projected["players"][self.ai.seat_order]["hand"].values()), 6)
+        self.assertEqual(sum(projected["players"][self.ai.seat_order]["hand"].values()), 0)
         self.assertEqual(sum(projected["players"][self.human.seat_order]["hand"].values()), 6)
+
+        search = self.client.post(search_url, payload, content_type="application/json")
+        self.assertEqual(search.status_code, 200)
+        self.assertIn("no-store", search["Cache-Control"])
+        players = search.json()["position"]["players"]
+        self.assertEqual(sum(players[self.ai.seat_order]["hand"].values()), 6)
+        self.assertEqual(sum(players[self.human.seat_order]["hand"].values()), 0)
+
+        replay = self.client.post(reverse("LBR:LBRreplayData"), payload, content_type="application/json")
+        self.assertEqual(sum(replay.json()["positions"][0]["players"][self.ai.seat_order]["hand"].values()), 0)
 
         spectator = User.objects.create_user(username="spectator", password="pw")
         self.client.force_login(spectator)
+        self.assertEqual(self.client.post(search_url, payload, content_type="application/json").status_code, 403)
         response = self.client.post(
             reverse("LBR:LBRdata", kwargs={"dataType": 1}),
             {"gameID": self.game.id},

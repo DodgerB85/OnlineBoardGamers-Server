@@ -111,11 +111,10 @@ async function playAi() {
 	if (latestUpdate === failedAiVersion) return;
 	aiRunning = true;
 	try {
-		let move = null;
-		if (store.game) {
-			aiPolicy ||= createAiPolicy(window.initData.aiPolicy);
-			move = await aiPolicy.decide(store.game, model.actorSeat());
-		}
+		const position = await IO.loadAiPosition(latestUpdate);
+		if (!position || aiClosed || document.hidden || !aiToAct.value || store.latestUpdate !== latestUpdate) return;
+		aiPolicy ||= createAiPolicy(window.initData.aiPolicy);
+		const move = await aiPolicy.decide(position, model.actorSeat());
 		if (!aiClosed && !document.hidden && aiToAct.value && store.latestUpdate === latestUpdate) {
 			await IO.submitAiMove(move, latestUpdate);
 			if (store.gameMessages.errorText === window.initData.aiError) store.gameMessages.errorText = "";

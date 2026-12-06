@@ -64,7 +64,6 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     user_gp = result["user_gp"]
 
     gameplay.ensure_state(currentGame)
-    ai_eligible = can_play_ai(request.user, currentGame, list(currentGame.players.all()))
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
@@ -83,18 +82,20 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     )
 
     if not result["is_authenticated"]:
-        returnData["gameData"] = gameplay.projection(currentGame, -99, False)
+        returnData["gameData"] = gameplay.projection(currentGame, -99, request.user)
         return render(request, "LBR/showLBRgame.html", returnData)
 
     returnData.update(result["auth_data"])
     returnData["pov"] = -9
 
     if not result["is_involved"]:
-        returnData["gameData"] = gameplay.projection(currentGame, -9, ai_eligible)
+        returnData["gameData"] = gameplay.projection(currentGame, -9, request.user)
         return render(request, "LBR/showLBRgame.html", returnData)
 
     returnData.update(result["involved_data"])
-    returnData["gameData"] = gameplay.projection(currentGame, returnData["pov"], ai_eligible)
+    if user_gp and (user_gp.is_ai or user_gp.is_missing or user_gp.is_kicked):
+        returnData["pov"] = -9
+    returnData["gameData"] = gameplay.projection(currentGame, returnData["pov"], request.user)
     if user_gp is not None and user_gp.player_id == currentGame.creator_id:
         user_gp.refresh_from_db()
         returnData["notes"] = user_gp.notes
@@ -200,9 +201,11 @@ def _processLBRturn(request):
         target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
         if target_gp is None or currentGame.gameStatus != "ACTIVE" or not presenter.isMyMove(request.user.username):
             return JsonResponse({"error": gettext("You can only resign on your turn.")}, status=403)
-        if "latestUpdate" in jsonData and str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
+        if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True})
     elif action == "kickout":
+        if currentGame.gameStatus != "ACTIVE":
+            return JsonResponse({"error": gettext("The game is not active.")}, status=403)
         latest_update = str(jsonData.get("latestUpdate", 0))
         participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
@@ -229,7 +232,7 @@ def _processLBRturn(request):
 
     try:
         final_position = prepare_departure_finish(currentGame, target_gp)
-    except ValueError:
+    except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Invalid final standings.")}, status=400)
 
     return apply_departure(request, currentGame, presenter, target_gp, action, final_position)
@@ -240,6 +243,14 @@ def state_actor(state):
     if isinstance(pending, dict) and isinstance(pending.get("seat"), int):
         return pending["seat"]
     return state.get("activeSeat", 0)
+
+
+def bot_actor(state, seats):
+    actor = state_actor(state)
+    return next(
+        (gp for gp in seats if gp.seat_order == actor and gp.player_id and (gp.is_ai or gp.is_missing or gp.is_kicked)),
+        None,
+    )
 
 
 MOVE_ERROR_TEXT = {
@@ -280,18 +291,16 @@ def pov_for_user(game, user):
     if not user.is_authenticated:
         return -99
     gp = game.players.filter(player=user).first()
-    if gp is None or gp.is_missing or gp.is_kicked:
+    if gp is None or gp.is_ai or gp.is_missing or gp.is_kicked:
         return -9
     return gp.seat_order
 
 
 def move_response(request, game, presenter):
-    seats = list(game.players.all())
-    can_ai = can_play_ai(request.user, game, seats)
     pov = pov_for_user(game, request.user)
     return JsonResponse({
         "latestUpdate": game.latestUpdate,
-        "gameData": gameplay.projection(game, pov, can_ai),
+        "gameData": gameplay.projection(game, pov, request.user),
         "finishedGame": game.gameStatus == "FINISHED",
         "secondsToNextKickout": presenter.getSecondsToNextKickout(),
         "kickoutRequired": presenter.kickoutRequired(),
@@ -343,6 +352,9 @@ def perform_move(request, currentGame, jsonData, presenter):
     if state_actor(state) != seat:
         return JsonResponse({"error": gettext("It is not your turn."), "reload": True}, status=409)
 
+    if any(action.get("type") == "swap" for action in actions[:-1]):
+        return JsonResponse({"error": gettext("Submit the swap before choosing another action.")}, status=400)
+
     try:
         new_state = rules_engine.apply_actions(state, seat, actions)
     except rules_engine.EngineError as error:
@@ -367,9 +379,8 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
     if jsonData.get("rulesVersion") != rules_engine.RULES_VERSION:
         return JsonResponse({"error": gettext("This game needs a reload."), "reload": True}, status=409)
 
-    seat = state_actor(state)
-    actor = next((game_player for game_player in seats if game_player.seat_order == seat), None)
-    if not actor or not actor.player or not (actor.is_ai or actor.is_missing or actor.is_kicked):
+    actor = bot_actor(state, seats)
+    if actor is None:
         return JsonResponse({"error": gettext("This seat is played by a human.")}, status=403)
 
     move = jsonData.get("move")
@@ -377,7 +388,7 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
         return JsonResponse({"error": gettext("An AI move is required.")}, status=400)
 
     try:
-        new_state = rules_engine.apply_actions(state, seat, [move])
+        new_state = rules_engine.apply_actions(state, actor.seat_order, [move])
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("The AI proposed an illegal move.")}, status=400)
 
@@ -463,6 +474,11 @@ def commit_state(
         old_turn,
         new_state.get("turnNumber", old_turn),
     )
+    drew_tiles = old_state["bag"] != new_state["bag"]
+    if drew_tiles:
+        # A draw reveals information that restoring a position cannot undo.
+        currentGame.rewindData = ""
+        currentGame.rewindTempData = ""
 
     save_lbr_state(
         currentGame,
@@ -478,7 +494,7 @@ def commit_state(
         winner=winner_names,
         winner_seats=winner_seats,
         final_positions=final_positions,
-        save_rewind=not finished,
+        save_rewind=not finished and not drew_tiles,
         rewind_point=old_data,
         request=request,
         track_availability=track_availability,
@@ -547,8 +563,8 @@ def prepare_departure_finish(game, departing_player):
     remaining = list(game.players.filter(
         player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
     ).exclude(id=departing_player.id).values_list("seat_order", flat=True))
-    if game.gameStatus != "ACTIVE" or len(remaining) > 1:
-        raise ValueError("Invalid remaining players")
+    if len(remaining) > 1:
+        return None
 
     # The server derives the end position instead of trusting client scores.
     state = gameplay.ensure_state(game)
@@ -680,8 +696,9 @@ def loadRewind(request, currentGame, jsonData, presenter):
     while loadDataArr[0] == currentGame.gameData and currentRewindDataArray:
         loadDataArr = currentRewindDataArray.pop()
 
-    currentGame.gameData = loadDataArr[0]
-    rewound = rules_engine.load(currentGame.gameData)
+    rewound = rules_engine.load(loadDataArr[0])
+    if rewound["bag"] != rules_engine.load(currentGame.gameData)["bag"]:
+        return JsonResponse({"errorMessage": gettext("You cannot rewind past a draw.")})
     rewound.pop("lastActionID", None)
     currentGame.gameData = json.dumps(rewound, separators=(",", ":"))
     currentGame.rewindTempData = json.dumps(loadDataArr)
@@ -708,7 +725,7 @@ def loadRewind(request, currentGame, jsonData, presenter):
             "gameData": gameplay.projection(
                 currentGame,
                 pov_for_user(currentGame, request.user),
-                can_play_ai(request.user, currentGame, list(currentGame.players.all())),
+                request.user,
             ),
             "latestUpdate": currentGame.latestUpdate,
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
@@ -737,8 +754,19 @@ def LBRdata(request, dataType=1):
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         raise Http404(gettext("Game does not exist"))
     presenter = cast("LBRpresenter", currentGame.presenter())
+    if dataType == 4:
+        seats = list(currentGame.players.all())
+        if not can_play_ai(request.user, currentGame, seats):
+            return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
+        if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
+            return JsonResponse({"syncError": True})
+        state = gameplay.ensure_state(currentGame)
+        actor = bot_actor(state, seats)
+        if actor is None:
+            return JsonResponse({"syncError": True})
+        return JsonResponse({"position": rules_engine.project(state, actor.seat_order)}, headers={"Cache-Control": "no-store"})
+
     gameplay.ensure_state(currentGame)
-    ai_eligible = can_play_ai(request.user, currentGame, list(currentGame.players.all()))
     pov = pov_for_user(currentGame, request.user)
 
     if dataType == 1:
@@ -749,7 +777,7 @@ def LBRdata(request, dataType=1):
                 user_gp.save()
         return JsonResponse(
             {
-                "gameData": gameplay.projection(currentGame, pov, ai_eligible),
+                "gameData": gameplay.projection(currentGame, pov, request.user),
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
@@ -777,7 +805,7 @@ def LBRdata(request, dataType=1):
         return JsonResponse(
             {
                 "latest": False,
-                "gameData": gameplay.projection(currentGame, pov, ai_eligible),
+                "gameData": gameplay.projection(currentGame, pov, request.user),
                 "latestUpdate": currentGame.latestUpdate,
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 **kickout_data,
@@ -797,16 +825,11 @@ def LBRreplayData(request):
         raise Http404(gettext("Game does not exist")) from None
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         raise Http404(gettext("Game does not exist"))
-    ai_eligible = can_play_ai(
-        request.user,
-        currentGame,
-        list(currentGame.players.all()) if request.user.is_authenticated else [],
-    )
     try:
         data = gameplay.replay_data(
             currentGame,
             pov_for_user(currentGame, request.user),
-            ai_eligible,
+            request.user,
         )
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Replay is not available for this game.")}, status=400)

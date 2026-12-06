@@ -30,7 +30,7 @@ const link = computed(() => {
 });
 
 const canCopyPractice = computed(
-	() => !!store.game?.gameOver && personal.pov >= 0 && !store.viewSettings.saving && !window.initData?.spoilerFree,
+	() => personal.trainingGame && !store.finishedGame && personal.pov >= 0 && !store.viewSettings.saving && !window.initData?.spoilerFree,
 );
 
 function go(step) {

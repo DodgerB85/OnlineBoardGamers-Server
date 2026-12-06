@@ -42,6 +42,22 @@ class LBRCreationTests(TestCase):
             User.objects.create_user(username=name, password="pw")
         self.client.force_login(self.creator)
 
+    def test_owner_can_copy_an_active_practice_game(self):
+        self.client.post(
+            reverse("LBR:createLBRgame"),
+            base_post(playerNumber="3", trainingGame="1", player2="One", player3="Two"),
+        )
+        source = Game.objects.get(gameCode="LBR")
+        response = self.client.post(
+            reverse("createGameCopy"),
+            {"action": "copyGame", "gameID": source.id},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        copy = Game.objects.get(pk=response.json()["newID"])
+        self.assertEqual(json.loads(copy.gameData), json.loads(source.gameData))
+        self.assertEqual(copy.rewindData, "")
+
     def test_invited_game_waits_with_three_seats(self):
         response = self.client.post(
             reverse("LBR:createLBRgame"),
@@ -326,12 +342,17 @@ class LBRTurnTests(TestCase):
         colour = next(name for name in "RBGK" if hand[name] > 0)
         action = {"type": "swap", "tiles": {"R": 0, "B": 0, "G": 0, "K": 0}}
         action["tiles"][colour] = 1
+        response = self.submit([action, {"type": "pass"}])
+        self.assertEqual(response.status_code, 400)
+        self.game.refresh_from_db()
+        self.assertEqual(json.loads(self.game.gameData), self.state)
+
+        before_swap = self.game.gameData
         payload = self.payload([action], actionID="swap-action")
         first = self.client.post(reverse("LBR:processLBRturn"), payload, content_type="application/json")
         self.assertEqual(first.status_code, 200)
         self.game.refresh_from_db()
         committed = self.game.gameData
-        first_draw = json.loads(committed)["history"][-1]["d"]
         first_hand = json.loads(first.json()["gameData"])["players"][self.seat]["hand"]
 
         retry = self.client.post(reverse("LBR:processLBRturn"), payload, content_type="application/json")
@@ -340,6 +361,76 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.gameData, committed)
         self.assertEqual(json.loads(retry.json()["gameData"])["players"][self.seat]["hand"], first_hand)
         self.assertNotIn("d", json.loads(retry.json()["gameData"])["history"][-1])
+        self.assertEqual(self.game.rewindData, "")
+
+        # A rewind point from before this change cannot cross the draw either.
+        self.game.rewindData = json.dumps([[before_swap]])
+        self.game.save(update_fields=["rewindData"])
+        rewind = self.submit([], action="loadRewind")
+        self.assertIn("errorMessage", rewind.json())
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameData, committed)
+
+    def test_multiplayer_position_cannot_be_copied_to_practice(self):
+        response = self.client.post(
+            reverse("createGameCopy"),
+            {"action": "copyGame", "gameID": self.game.id},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Game.objects.filter(gameCode="LBR").count(), 1)
+
+    def test_departure_keeps_three_player_game_active_with_two_humans(self):
+        outsider = User.objects.get(username="outsider")
+        turn_url = reverse("LBR:processLBRturn")
+        for action in ("resign", "kickout"):
+            with self.subTest(action=action):
+                self.client.force_login(self.creator)
+                self.client.post(
+                    reverse("LBR:createLBRgame"),
+                    base_post(player2=self.other.username, player3=outsider.username),
+                )
+                game = Game.objects.filter(gameCode="LBR").latest("id")
+                for user in (self.other, outsider):
+                    self.client.force_login(user)
+                    self.client.post(
+                        reverse("joinGame", kwargs={"gameType": "LBR"}),
+                        {"gameID": game.id, "source": "ajax", "action": ""},
+                        content_type="application/json",
+                    )
+                game.refresh_from_db()
+                actor = game.players.get(seat_order=0)
+                remaining = list(game.players.exclude(pk=actor.pk).select_related("player"))
+                payload = {"action": action, "gameID": game.id, "latestUpdate": game.latestUpdate}
+                if action == "resign":
+                    self.client.force_login(actor.player)
+                    response = self.client.post(turn_url, payload, content_type="application/json")
+                else:
+                    game.kickoutDuration = 10
+                    game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
+                    game.save(update_fields=["kickoutDuration", "latestUpdate"])
+                    payload.update(latestUpdate=game.latestUpdate, kickedSeat=actor.seat_order)
+                    self.client.force_login(remaining[0].player)
+                    vote = self.client.post(turn_url, payload, content_type="application/json")
+                    self.assertTrue(vote.json()["voteCast"])
+                    self.client.force_login(remaining[1].player)
+                    response = self.client.post(turn_url, payload, content_type="application/json")
+
+                self.assertEqual(response.status_code, 200)
+                game.refresh_from_db()
+                actor.refresh_from_db()
+                self.assertEqual(game.gameStatus, "ACTIVE")
+                self.assertTrue(actor.is_ai and actor.is_missing)
+                self.assertEqual(actor.is_kicked, action == "kickout")
+                history = json.loads(game.gameData)["history"]
+                self.assertEqual(history[-1]["a"], "leave" if action == "resign" else "kick")
+
+                self.client.force_login(remaining[0].player)
+                replay = self.client.post(
+                    reverse("LBR:LBRreplayData"), {"gameID": game.id}, content_type="application/json",
+                )
+                opening = replay.json()["positions"][0]
+                self.assertEqual(sum(opening["players"][actor.seat_order]["hand"].values()), 0)
 
     def test_finishing_marks_the_winner_and_final_positions(self):
         self.game.players.update(is_current=False)

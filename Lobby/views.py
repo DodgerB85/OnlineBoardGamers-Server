@@ -4588,6 +4588,8 @@ def create_game_copy(request):
         # projected view. Copy the authoritative state instead.
         from LBR import gameplay
 
+        if not gameplay.can_view_practice_hands(source_game, request.user) or source_game.gameStatus != "ACTIVE":
+            return JsonResponse({"error": gettext("Only an active LBR practice game can be copied.")}, status=403)
         state = gameplay.ensure_state(source_game)
         state = {key: value for key, value in state.items() if key != "lastActionID"}
         data = json.dumps(state, separators=(",", ":"))
@@ -4648,7 +4650,8 @@ def create_game_copy(request):
                 )
                 shadow_index += 1
 
-        new_game.rewindData = json.dumps([data])
+        if source_game.gameCode != "LBR":
+            new_game.rewindData = json.dumps([data])
         new_game.save()
 
     return JsonResponse({"response": "ok", "newID": new_game.id})

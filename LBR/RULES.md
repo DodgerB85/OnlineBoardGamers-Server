@@ -162,42 +162,22 @@ raw colour points, then lower seat index. 2-player exact tie is a draw.
   adjacent temple leaves the board. Facedown tiles still connect the kingdom
   but do not support leaders, do not count in wars and cannot be destroyed.
 
-## Client state model
+## Client state
 
-`gameData` is a JSON object (plain, not compressed — state is small):
-
-```js
-{
-  v: 1,
-  tiles: Int[176],        // 0 empty, 1 R, 2 B, 3 G, 4 K, 5 monument/facedown
-  leaders: [{seat, colour}|null; 176],
-  treasures: Bool[176],
-  catastrophes: Bool[176],
-  unification: number,     // -1 when none
-  monuments: [{type:'RG', at: index}],
-  availableMonuments: ['RG', ...],
-  players: [{hand:{R,B,G,K}, score:{R,B,G,K}, treasures, catastrophes, leaders:{R:index|null,...}}],
-  bag: {R,B,G,K},
-  activeSeat: number,
-  actionsUsed: number,      // 0,1,2
-  pending: null | {kind,...},
-  history: [{seat, text, ...}],
-  gameOver: bool,
-  finalStandings: null | [{seat, score, treasures, total}],
-}
-```
+The server stores the full position. The browser receives a view with the
+public board, its own hand, and the total tile count in the bag. Opponents'
+colour scores stay hidden until game end. Replay keeps hands private, including
+after the game ends. An active practice game can be copied by its owner.
 
 `pending` kinds: `treasure`, `revoltSupport`, `warOrder`, `warSupport`,
-`monument`. `pending.seat` is the player who must decide; `nextPlayer` sent to
-the server is that seat, so `is_current` follows the decision maker.
+`monument`. `pending.seat` is the player who must decide, so the server sets
+`is_current` for that seat.
 
 Treasure and monument checks are queued in rule order after the triggering
 action; the active seat resumes control after a decision made by another seat.
 
-Hands and colour scores are private: opponents' hands are shown as counts and
-their scores as hidden until game end. (The server stores one public blob, as
-the other Vue games do; a player inspecting the network payload can see more
-than the UI shows.)
+The server commits a swap before revealing its draw. Rewind cannot cross a
+committed draw.
 
 ## AI seats
 
@@ -215,7 +195,6 @@ The player can inspect the AI's subsequent moves in the history like any other
 seat.
 
 AI seats wait for an eligible player to open the live game. Web Workers run
-the Rust policy in the browser and submit one proposed action at a time.
-Django checks the game version and actor, then runs the same `LBRrules.js` to
-apply the action to the saved position. Each result goes through
-`save_lbr_state`. [LBR AI setup](ai/README.md)
+the Rust policy in the browser with the current bot's hand and submit one
+proposed action at a time. Django checks the game version and actor, then uses
+the native Rust engine to apply the action. [LBR AI setup](ai/README.md)

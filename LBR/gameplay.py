@@ -30,12 +30,8 @@ def is_training(game):
     return rf.SO_TRAINING_GAME in options
 
 
-def visible_ai_seats(game):
-    return sorted(
-        gp.seat_order
-        for gp in game.players.select_related("player")
-        if gp.player_id and gp.seat_order is not None and (gp.is_ai or gp.is_missing or gp.is_kicked)
-    )
+def can_view_practice_hands(game, user):
+    return user.is_authenticated and user.id == game.creator_id and is_training(game)
 
 
 def shadow_display_names(game):
@@ -80,18 +76,18 @@ def ensure_state(game):
     return state
 
 
-def projection(game, pov, can_play_ai):
+def projection(game, pov, user):
     if not game.gameData:
         return ""
     state = rules_engine.load(game.gameData)
-    training = is_training(game)
+    practice = can_view_practice_hands(game, user)
     try:
         projected = rules_engine.project(
             state,
             pov,
-            list(range(state.get("numSeats", 0))) if training else visible_ai_seats(game),
-            can_play_ai,
-            reveal_scores=training,
+            range(state["numSeats"]) if practice else (),
+            practice,
+            reveal_scores=practice,
         )
     except rules_engine.EngineError:
         logger.exception("LBR projection failed for game %s", game.id)
@@ -99,13 +95,13 @@ def projection(game, pov, can_play_ai):
     return json.dumps(projected, separators=(",", ":"))
 
 
-def replay_data(game, pov, can_play_ai):
+def replay_data(game, pov, user):
     state = ensure_state(game)
-    training = is_training(game)
+    practice = can_view_practice_hands(game, user)
     return rules_engine.replay(
         state,
         pov,
-        list(range(state.get("numSeats", 0))) if training else visible_ai_seats(game),
-        can_play_ai,
-        reveal_scores=training,
+        range(state["numSeats"]) if practice else (),
+        practice,
+        reveal_scores=practice,
     )

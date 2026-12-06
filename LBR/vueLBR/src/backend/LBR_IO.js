@@ -140,6 +140,16 @@ function applyChat(store, chatData) {
 	if (!store.viewSettings.showChat) store.chatNotification = true;
 }
 
+export async function loadAiPosition(latestUpdate) {
+	const store = useModelStore();
+	const data = await postJson(`${API_BASE}data/4/`, {
+		gameID: store.gameID,
+		latestUpdate,
+	}, { redirectOnForbidden: false });
+	if (data.syncError) await checkForLatestData(true);
+	return data.position;
+}
+
 export async function submitAiMove(move, latestUpdate) {
 	const store = useModelStore();
 	const data = await postJson(`${API_BASE}processLBRturn/`, {
@@ -258,9 +268,6 @@ export async function copyToPractice() {
 		action: "copyGame",
 		gameID: store.gameID,
 		pov: personal.pov,
-		turn: store.game?.turnNumber || 1,
-		phase: store.game?.gameOver ? 1 : 0,
-		data: JSON.stringify(store.game),
 	});
 	return data?.newID ? data : null;
 }
