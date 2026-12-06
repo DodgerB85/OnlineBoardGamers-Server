@@ -280,10 +280,11 @@ test("two treasures left at the end of a turn finish the game", () => {
 	treasure(s, 0, 10);
 	put(s, 0, 11, 1);
 	treasure(s, 0, 11);
+	s.players[0].score = { R: 1, B: 1, G: 1, K: 1 };
 	s = act(s, 0, { type: "endTurn" });
 	assert.equal(s.gameOver, true);
 	assert.equal(s.standings.rows.length, 2);
-	assert.equal(s.standings.winners.length >= 1, true);
+	assert.deepEqual(s.standings.winners, [0]);
 });
 
 test("an empty bag ends the game when a hand refreshes", () => {
