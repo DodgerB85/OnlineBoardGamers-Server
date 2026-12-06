@@ -242,6 +242,8 @@
         "DRAW_4_CARDS": "Pioche 4 et défausse 4",
         "DRAW_5_CARDS": "Pioche 5 et défausse 5",
         "DRAW_6_CARDS": "Pioche 6 et défausse 6",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "Pioche 2 cartes de bétail et ajoute-les au marché au bétail",
         "EXTRAORDINARY_DELIVERY": "Livraison extraordinaire",
         "GAIN_1_CERTIFICATE": "Gagne 1 certificat",
@@ -623,8 +625,20 @@
       "auxiliaryWrapperBuildingHint": "Utilisez votre bâtiment actuel, OU choisissez une action auxiliaire sur votre plateau de joueur",
       "placeWhiteDisc": "Placez un disque blanc de votre plateau de joueur sur la station",
       "placeBlackOrWhiteDisc": "Placez un disque noir ou blanc de votre plateau de joueur sur la station",
-      "objectiveHint": "Choisissez une carte objectif visible ou piochez-en une au hasard dans la pile"
+      "objectiveHint": "Choisissez une carte objectif visible ou piochez-en une au hasard dans la pile",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — artisans : {craftsmen} ; {hand} ; points : {points}",
       "handNone": "aucune limite de main",

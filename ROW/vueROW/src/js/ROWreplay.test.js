@@ -88,6 +88,30 @@ describe("ROW replay rebuilding", () => {
 		expect(frames.at(-1)).toEqual(expected)
 	})
 
+	it("resets to the post-reveal checkpoint, not the turn start", () => {
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		const player = game.currentPlayer
+		game.state.actionStack = ActionStack.initial([
+			PossibleAction.mandatory(ActionType.DRAW_2_CATTLE_CARDS),
+			PossibleAction.mandatory(ActionType.GAIN_1_DOLLAR),
+		])
+		const initial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const draw = { type: ActionType.DRAW_2_CATTLE_CARDS }
+		const gain = { type: ActionType.GAIN_1_DOLLAR }
+		game.perform(player, draw, rng)
+		const checkpoint = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		game.perform(player, gain, rng)
+
+		const frames = buildReplayFrames(initial, [
+			{ type: "RESET_WHOLE_TURN", player },
+			{ type: gain.type, player, action: gain },
+			{ type: draw.type, player, action: draw },
+		])
+		expect(frames).toHaveLength(4)
+		expect(frames.at(-1)).toEqual(checkpoint)
+	})
+
 	it("skips a missing seat without removing it and replays the same position", () => {
 		const rng = new JavaRandom(9)
 		const game = Game.start(players, defaultOptions(), rng)

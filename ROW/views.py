@@ -430,6 +430,7 @@ def performSaveROWGame(request, currentGame, jsonData):
     latest_update = jsonData.get("latestUpdate", 0)
     game_id = currentGame.id
     presenter = cast("ROWpresenter", currentGame.presenter())
+    mid_turn_save = bool(jsonData.get("midTurnSave"))
 
     # A finished game is final: ignore late saves from stale tabs.
     if currentGame.gameStatus == "FINISHED":
@@ -472,8 +473,9 @@ def performSaveROWGame(request, currentGame, jsonData):
     newVer = (int(db_latest_update) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=nameToUse, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
-    presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
+    if not mid_turn_save:
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=nameToUse, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
+        presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
 
     # SAVE BEFORE NOTIFICATIONS
     currentGame.save()
@@ -487,7 +489,7 @@ def performSaveROWGame(request, currentGame, jsonData):
             jsonData["gameID"],
             winnerSeats=jsonData.get("winnerSeats"),
         )
-    else:
+    elif not mid_turn_save:
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
         allIsCurrentPlayers = jsonData["allIsCurrentPlayers"]
         if len(allIsCurrentPlayers) > 0 and rf.SO_TRAINING_GAME not in loadedStartingOptions:
@@ -495,15 +497,16 @@ def performSaveROWGame(request, currentGame, jsonData):
             if len(playerListToNotify) > 0:
                 presenter.sendYourTurnNotification("ROW", playerListToNotify, currentGame.id, presenter.getGameName(), currentGame, oldVer)
 
-    if jsonData.get("gameStart"):
+    if jsonData.get("gameStart") and not mid_turn_save:
         # The opening save is itself the first rewind point. Storing the exact
         # payload lets the first end-turn save dedupe instead of adding a copy.
         currentGame.rewindData = json.dumps([currentGame.gameData])
         currentGame.rewindTempData = ""
-    elif jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
+    elif not mid_turn_save and jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
         doSaveRewind(currentGame, jsonData, previous_game_data)
 
-    presenter.clearKickoutVotes()
+    if not mid_turn_save:
+        presenter.clearKickoutVotes()
     currentGame.save()
 
     return JsonResponse(

@@ -92,7 +92,7 @@ Observed URR taste, to adapt to the new game's needs:
 - Prefer local confirmation/cancel controls to browser alerts. Preserve ordinary keyboard operation, labels, safe text rendering and reduced motion. Currency images still need accessible units. Keep user-facing text translated; do not store translated display prose as game state.
 - Explain automatic sequences through recorded history/playback where helpful. Animation presents recorded outcomes, never drives game rules or saves. Manual stepping must show the same state, including waiting/returned resources.
 
-Follow the [show-page shell contract](../ADDING_A_NEW_GAME.md#show-page-shell). Verify the Django template and Vite config use the same dev port, entry URL and static paths. URR required both a port correction and a Django-image proxy after the initial implementation. Use existing permissioned artwork where available, prefer JPG when suitable, and keep temporary extraction sheets out of the deliverable.
+Follow the show-page shell contract above. Verify the Django template and Vite config use the same dev port, entry URL and static paths. URR required both a port correction and a Django-image proxy after the initial implementation. Use existing permissioned artwork where available, prefer WebP for new raster art (JPEG only for the join-link box art, which some social previews still need as `.jpg`), and keep temporary extraction sheets out of the deliverable.
 
 ## Verify observable outcomes
 

@@ -10,6 +10,7 @@ import { AI_NAME } from "../js/automa/index"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 import EndedDialog from "./EndedDialog.vue"
+import PermanentActionDialog from "./PermanentActionDialog.vue"
 import TurnNudge from "./utils/TurnNudge.vue"
 
 const { ActionType, Hand, Status } = rf
@@ -28,6 +29,25 @@ function cancelFocus() {
 }
 const isBidding = computed(() => store.game?.state?.status === Status.BIDDING)
 const automaThinking = computed(() => store.game?.currentPlayer === AI_NAME)
+/** Draw-up-to / discard-as-many flow counters (null when not in that flow). */
+const drawDiscard = computed(() => {
+	store.version
+	return store.game ? store.game.getDrawDiscardState?.() ?? null : null
+})
+const discardsPending = computed(() => (drawDiscard.value?.discardsNeeded ?? 0) > 0)
+const drawDiscardLabel = computed(() => {
+	const state = drawDiscard.value
+	if (!state) return ""
+	if (state.drawsLeft > 0 && state.discardsNeeded > 0)
+		return t("row.actionArea.drawDiscardBoth", { draws: state.drawsLeft, discards: state.discardsNeeded })
+	if (state.drawsLeft > 0)
+		return t("row.actionArea.drawDiscardDraw", { draws: state.drawsLeft })
+	return t("row.actionArea.drawDiscardDiscard", { discards: state.discardsNeeded })
+})
+const DRAW_DISCARD_UI_ACTIONS = new Set([
+	ActionType.DRAW_UP_TO_COWBOYS,
+	ActionType.DRAW_UP_TO_CARD,
+])
 
 // --- Moves on the trail (done by clicking the map, not from here) ---
 const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
@@ -142,7 +162,7 @@ const onUsableBuilding = computed(() => {
 
 const directActions = computed(() => {
 	if (auxiliaryWrapperActive.value) return []
-	return focusedActions.value.filter((a) => a !== ActionType.PLACE_BRANCHLET && a !== ActionType.PLACE_BID && !map.MARKET_DRAW_ACTIONS.has(a) && !TARGET_ACTIONS.has(a) && !CARD_TARGET_ACTIONS.has(a) && !map.engineMoveRange(a, g()) && !buildingActionSet.value.has(a))
+	return focusedActions.value.filter((a) => a !== ActionType.PLACE_BRANCHLET && a !== ActionType.PLACE_BID && !map.MARKET_DRAW_ACTIONS.has(a) && !DRAW_DISCARD_UI_ACTIONS.has(a) && !TARGET_ACTIONS.has(a) && !CARD_TARGET_ACTIONS.has(a) && !map.engineMoveRange(a, g()) && !buildingActionSet.value.has(a))
 })
 
 const cardActions = computed(() => focusedActions.value.filter((a) => CARD_TARGET_ACTIONS.has(a)))
@@ -153,6 +173,7 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 
 <template>
 	<EndedDialog />
+	<PermanentActionDialog />
 	<div v-if="!store.game?.isEnded()" id="actionBar">
 		<div v-if="!controller.canAct()" class="group">
 			<div class="label">{{ store.saving ? t('app.saving') : automaThinking ? t('row.status.garthThinking') : t('app.waitingForOthers') }}</div>
@@ -210,6 +231,11 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 			<div class="note">{{ t('row.actionArea.clickHighlighted') }}</div>
 		</div>
 
+		<div v-if="drawDiscard" class="group">
+			<div class="label">{{ drawDiscardLabel }}</div>
+			<div class="permanentWarning">{{ t('row.actionArea.permanentDrawWarning') }}</div>
+		</div>
+
 		<div v-if="cardActions.length" class="group">
 			<div class="label">{{ discardOnly ? t('row.actionArea.clickCardToDiscard') : t('row.actionArea.cardActionsHint') }}</div>
 			<div v-for="a in cardActions" :key="a" class="note">{{ view.humanizeAction(a) }}</div>
@@ -227,8 +253,8 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 			<button v-if="canCancelFocus" class="actionsLineButton" @click="cancelFocus">{{ t('panels.cancel') }}</button>
 			<button class="actionsLineButton" :disabled="!store.canUndo" @click="controller.undo()">{{ t('app.undo') }}</button>
 			<button class="actionsLineButton" @click="controller.resetWholeTurn()">{{ t('app.resetWholeTurn') }}</button>
-			<button v-if="!discPlacement" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded()" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
-			<button v-if="store.canSkip" class="actionsLineButton" :disabled="store.saving" @click="controller.skip()">{{ t('action.skip') }}</button>
+			<button v-if="!discPlacement" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded() || !!drawDiscard" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
+			<button v-if="store.canSkip && !discardsPending" class="actionsLineButton" :disabled="store.saving" @click="controller.skip()">{{ t('action.skip') }}</button>
 		</div>
 		</template>
 		<TurnNudge v-if="!store.viewSettings.showReplay && personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
@@ -241,6 +267,7 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 .group .actionsLineButton { margin: 4px; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }
+.permanentWarning { margin-top: 3px; padding: 3px 5px; border-radius: 4px; background: #ffd400; color: #000; font-size: 12px; font-weight: bold; }
 .supply { display: flex; flex-wrap: wrap; gap: 3px; }
 .buildingTile { width: 44px; height: 52px; border: 2px solid #ffffff; border-radius: 4px; cursor: pointer; background: #fff; }
 .buildingTile:hover { border-color: black; }

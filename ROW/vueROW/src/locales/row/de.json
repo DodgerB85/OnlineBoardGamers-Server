@@ -242,6 +242,8 @@
         "DRAW_4_CARDS": "Ziehe 4 und lege 4 ab",
         "DRAW_5_CARDS": "Ziehe 5 und lege 5 ab",
         "DRAW_6_CARDS": "Ziehe 6 und lege 6 ab",
+        "DRAW_UP_TO_COWBOYS": "Draw up to your cowboys and discard as many as drawn",
+        "DRAW_UP_TO_CARD": "Draw a card",
         "DRAW_2_CATTLE_CARDS": "Ziehe 2 Rinderkarten und füge sie dem Rindermarkt hinzu",
         "EXTRAORDINARY_DELIVERY": "Außerordentliche Lieferung",
         "GAIN_1_CERTIFICATE": "Erhalte 1 Zertifikat",
@@ -623,8 +625,20 @@
       "auxiliaryWrapperBuildingHint": "Nutze dein aktuelles Gebäude ODER wähle eine Hilfsaktion auf deinem Spielertableau",
       "placeWhiteDisc": "Lege eine weiße Scheibe von deinem Spielertableau auf die Station",
       "placeBlackOrWhiteDisc": "Lege eine schwarze oder weiße Scheibe von deinem Spielertableau auf die Station",
-      "objectiveHint": "Wähle eine sichtbare Zielfkarte oder ziehe eine zufällige aus dem Stapel"
+      "objectiveHint": "Wähle eine sichtbare Zielfkarte oder ziehe eine zufällige aus dem Stapel",
+      "drawDiscardBoth": "Draw up to {draws} more, or discard {discards}.",
+      "drawDiscardDraw": "Draw up to {draws} more card(s) from the draw pile.",
+      "drawDiscardDiscard": "Discard {discards} card(s) from your hand.",
+      "drawsLeft": "{count} draw(s) left",
+      "discardsNeeded": "Discard {count} card(s)",
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
     },
+    "permanentAction": {
+      "title": "This action is permanent",
+      "body": "{action}: this reveals hidden information. You will not be able to reset the turn to before this action.",
+      "confirm": "Continue"
+    },
+
     "buildingInfo": {
       "label": "{building} — Handwerker: {craftsmen}; {hand}; Punkte: {points}",
       "handNone": "kein Handlimit",

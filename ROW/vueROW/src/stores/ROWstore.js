@@ -37,6 +37,10 @@ export const useModelStore = defineStore("store", () => {
 	})
 
 	const selectedAction = ref(null)
+	/** Hidden-info action waiting for the "this is permanent" confirmation dialog. */
+	const pendingPermanentAction = ref(null)
+	/** The player already confirmed the permanent warning for this draw-up-to flow. */
+	const permanentDrawFlowConfirmed = ref(false)
 	/** Building action region the player clicked; kept while a repeatable action remains. */
 	const focusedBuildingAction = ref(null)
 	/**
@@ -161,6 +165,8 @@ export const useModelStore = defineStore("store", () => {
 		game,
 		viewSettings,
 		selectedAction,
+		pendingPermanentAction,
+		permanentDrawFlowConfirmed,
 		focusedBuildingAction,
 		plannedSteps,
 		moveStepsLeft,

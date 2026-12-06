@@ -12,7 +12,7 @@
  * bidding, the Garth automa, the balanced cattle-market variant and end-of-game
  * scoring.
  */
-import { ActionStack, ActionType, CattleType, City, DiscColor, Edition, ROWError, ROWException, Hand, HazardType, PossibleAction, ScoreCategory, Status, Task, Teepee, Unlockable, UNLOCKABLE_INFO, Variant, Worker, handFee, isCattleCard, isObjectiveCard, shuffle, } from "./ROWcore";
+import { ActionStack, ActionType, CattleType, City, DiscColor, Edition, ROWError, ROWException, Hand, HazardType, PossibleAction, ScoreCategory, Status, Task, Teepee, Unlockable, UNLOCKABLE_INFO, Variant, Worker, DRAW_DISCARD_ACTION_TYPES, handFee, isCattleCard, isObjectiveCard, shuffle, } from "./ROWcore";
 import { buildTrailNodes, buildingNumbersForOptions, cityStrip, TRACK_NEXT, TRACK_PREVIOUS, CATTLE_COSTS, STATION_MASTERS_ORIGINAL, STATION_MASTERS_PROMOS, STATION_MASTERS_SECOND_EDITION, STATION_MASTERS_RTTN, CITY_INFO, RTTN_TRACK, RTTN_BIG_TOWNS, RTTN_MEDIUM_TOWN_DEAL_ORDER, MEDIUM_TOWN_TILES, cattleMarketLimit, createCattleSet, createKcSet1, createKcSet2, createKcSet3, jobMarketInitialWorkerCount, JOB_MARKET_CATTLE, JOB_MARKET_COST, NEUTRAL_BUILDING_LOCATIONS, neutralBuildingAction, numberOfSignals, OBJECTIVE_CARD_TYPES, OBJECTIVE_DRAW_STACK, playerBuildingAction, playerBuildingInfo, STATIONS, STARTING_OBJECTIVE_IDS, } from "./ROWdata";
 import { createGarth, lowestBidPossible } from "./automa/garth";
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -49,6 +49,20 @@ function mediumTownTileAction(tile) {
         default:
             throw new ROWException(ROWError.NOT_IMPLEMENTED);
     }
+}
+/**
+ * Start a draw-up-to-then-discard flow: the player draws one card per click,
+ * up to `max`, then discards one card per draw. Once discarding starts the draw
+ * loop closes (WhenThen sets atMost = 0).
+ */
+function drawUpToImmediate(ps, max) {
+    if (max <= 0 || ps.drawStack.length + ps.discardPile.length === 0)
+        throw new ROWException(max <= 0 ? ROWError.CANNOT_PERFORM_ACTION : ROWError.NOT_ENOUGH_CARDS);
+    return {
+        immediate: [PossibleAction.whenThen(1, max, ActionType.DRAW_UP_TO_CARD, ActionType.DISCARD_CARD)],
+        actions: [],
+        canUndo: false,
+    };
 }
 /**
  * Structural copy of the game state that keeps class instances and Maps intact, so a command that
@@ -1690,13 +1704,17 @@ export class Game {
     pendingMandatoryAction() {
         return this.state.actionStack.pendingMandatoryAction();
     }
+    /** Remaining draws / owed discards for the live draw-up-to flow. */
+    getDrawDiscardState() {
+        return this.state.actionStack.getDrawDiscardState();
+    }
     /** Java's Action.UseExchangeToken.canPerform. */
     canUseExchangeToken() {
         if (!this.isRailsToTheNorth() && this.edition !== Edition.SECOND)
             return false;
         const ps = this.currentPlayerState();
         const stack = this.state.actionStack;
-        return ps.exchangeTokens > 0 && !stack.canPerform(ActionType.DRAW_CARD) && !stack.canPerform(ActionType.DRAW_2_CARDS) && !stack.canPerform(ActionType.DISCARD_CARD) && ps.hand.length > 0;
+        return ps.exchangeTokens > 0 && ![...DRAW_DISCARD_ACTION_TYPES].some((a) => stack.canPerform(a)) && ps.hand.length > 0;
     }
     canPlayObjectiveCard() {
         if (!this.currentPlayer)
@@ -1997,6 +2015,8 @@ export class Game {
                 return { immediate: [], actions: [], canUndo: true };
             }
             case ActionType.DRAW_CARD: {
+                if (action.upTo)
+                    return drawUpToImmediate(ps, 1);
                 if (!ps.drawCard(rng))
                     throw new ROWException(ROWError.NOT_ENOUGH_CARDS);
                 return { immediate: [PossibleAction.mandatory(ActionType.DISCARD_CARD)], actions: [], canUndo: false };
@@ -2007,10 +2027,19 @@ export class Game {
             case ActionType.DRAW_5_CARDS:
             case ActionType.DRAW_6_CARDS: {
                 const n = action.type === ActionType.DRAW_2_CARDS ? 2 : action.type === ActionType.DRAW_3_CARDS ? 3 : action.type === ActionType.DRAW_4_CARDS ? 4 : action.type === ActionType.DRAW_5_CARDS ? 5 : 6;
+                if (action.upTo)
+                    return drawUpToImmediate(ps, n);
                 const actual = ps.drawCards(n, rng);
                 if (actual === 0)
                     throw new ROWException(ROWError.NOT_ENOUGH_CARDS);
                 return { immediate: [PossibleAction.repeat(actual, actual, ActionType.DISCARD_CARD)], actions: [], canUndo: false };
+            }
+            case ActionType.DRAW_UP_TO_COWBOYS:
+                return drawUpToImmediate(ps, ps.getNumberOfCowboys());
+            case ActionType.DRAW_UP_TO_CARD: {
+                if (!ps.drawCard(rng))
+                    throw new ROWException(ROWError.NOT_ENOUGH_CARDS);
+                return { immediate: [], actions: [], canUndo: false };
             }
             case ActionType.GAIN_1_DOLLAR:
                 ps.gainDollars(1);

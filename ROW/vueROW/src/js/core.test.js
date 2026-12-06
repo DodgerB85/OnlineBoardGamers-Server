@@ -91,6 +91,16 @@ describe("PossibleAction state machine (PossibleActionTest)", () => {
         wt.perform(ActionType.GAIN_2_DOLLARS);
         expect(wt.isFinal()).toBe(true);
     });
+    it("whenThen closes the 'when' loop once 'then' starts", () => {
+        const wt = PossibleAction.whenThen(1, 3, ActionType.DRAW_UP_TO_CARD, ActionType.DISCARD_CARD);
+        wt.perform(ActionType.DRAW_UP_TO_CARD);
+        expect(wt.canPerform(ActionType.DRAW_UP_TO_CARD)).toBe(true);
+        expect(wt.canPerform(ActionType.DISCARD_CARD)).toBe(true);
+        expect(wt.canSkip()).toBe(false);
+        wt.perform(ActionType.DISCARD_CARD);
+        expect(wt.canPerform(ActionType.DRAW_UP_TO_CARD)).toBe(false);
+        expect(wt.isFinal()).toBe(true);
+    });
     it("pendingMandatoryAction sees a bare mandatory action but not an optional one", () => {
         const mandatory = new ActionStack([], [PossibleAction.mandatory(ActionType.GAIN_EXCHANGE_TOKEN)]);
         expect(mandatory.pendingMandatoryAction()).toBe(ActionType.GAIN_EXCHANGE_TOKEN);
