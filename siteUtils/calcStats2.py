@@ -468,11 +468,14 @@ for gameCode in GAME_CODES:
             "data_winTotalsThreeMonths6p_E.json": winTotalsThreeMonths6p_E,
         }
 
-        # 3. Write all files in a single loop
+        # 3. Write all files in a single loop (swapped in, so a reader never
+        # sees a half-written file)
         for filename, data_obj in stats_map.items():
             file_path = os.path.join(game_stats_base, filename)
-            with open(file_path, mode="w") as filehandle:
+            tmp_path = file_path + ".tmp"
+            with open(tmp_path, mode="w") as filehandle:
                 json.dump(data_obj, filehandle)
+            os.replace(tmp_path, file_path)
 
     calc_time = time.perf_counter() - start_calc_time
     game_calc_time = time.perf_counter() - game_start_calc_time
@@ -510,12 +513,14 @@ files_to_write = [
     ("win1mArr6p_E.json", win1mArr6p_E),
 ]
 
-# Write data to JSON files
+# Write data to JSON files (swapped in, so a reader never sees a half-written file)
 for filename, data in files_to_write:
     file_path = os.path.join(lobby_stats_dir, filename)
     try:
-        with open(file_path, mode="w") as filehandle:
+        tmp_path = file_path + ".tmp"
+        with open(tmp_path, mode="w") as filehandle:
             json.dump(data, filehandle)
+        os.replace(tmp_path, file_path)
         # print(f"Saved data to {file_path}")
     except Exception as e:
         print(f"Error writing to {file_path}: {e}")
