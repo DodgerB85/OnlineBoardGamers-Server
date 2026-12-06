@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="height:128px;width:128px">
+  <defs>
+    <filter id="outline" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="dilated"/>
+      <feFlood flood-color="#1b1b1b" result="color"/>
+      <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+      <feMerge>
+        <feMergeNode in="outline"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#87c2c8"/>
+  <g filter="url(#outline)" fill="#ffffff">
+    <path d="M140 450 216 240" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
+    <path d="M372 450 296 240" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
+    <rect x="136" y="420" width="240" height="16" rx="8"/>
+    <rect x="158" y="360" width="196" height="16" rx="8"/>
+    <rect x="182" y="300" width="148" height="16" rx="8"/>
+    <rect x="204" y="240" width="104" height="16" rx="8"/>
+    <rect x="244" y="90" width="24" height="100" rx="12"/>
+    <path d="M256 36 326 116 186 116Z"/>
+  </g>
+</svg>
