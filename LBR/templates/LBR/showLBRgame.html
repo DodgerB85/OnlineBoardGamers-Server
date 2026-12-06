@@ -126,8 +126,8 @@
   initData.canPlayAi = {{ canPlayAi|yesno:"true,false" }};
   {% if user.is_authenticated %}
   initData.aiPolicy = {
-    glue: "{% static 'LBR/ai/tne.mjs' %}",
-    wasm: "{% static 'LBR/ai/tne_bg.wasm' %}",
+    glue: "{% static 'LBR/ai/lbr_policy.mjs' %}",
+    wasm: "{% static 'LBR/ai/lbr_policy_bg.wasm' %}",
     models: {
       "default": "{% static 'LBR/ai/best.bin' %}",
       "twin-bends": "{% static 'LBR/ai/twin-bends.bin' %}",

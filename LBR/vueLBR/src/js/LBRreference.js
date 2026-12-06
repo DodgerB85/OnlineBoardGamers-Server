@@ -57,7 +57,7 @@ export const BOT_NAME = "LBR AI";
 // Board layouts from the donor engine. Row 0 is the top; x = river, t =
 // starting temple + treasure. Every board keeps the 16-column storage stride;
 // width/height are the playable corner of it. Keys are stored in the game state,
-// so they must match the Rust policy registry in src/maps.rs of MihaiAnca13/tigris.
+// so they must match the Rust policy registry in `LBR/engine/src/maps.rs`.
 export const BOARD_ROWS = [
 	"....xxxxx.t.x...",
 	".t..x.......x..t",

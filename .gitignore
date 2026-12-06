@@ -86,7 +86,5 @@ live.sql
 .codeiumignore
 /scratchpad/
 
-# LBR Rust engine build output (run LBR/engine/build_native.sh)
-/LBR/engine/target/
-/LBR/engine/out/
+# LBR rules native module (run LBR/engine/lbr-rules/build_native.sh)
 /LBR/lbr_rules.so

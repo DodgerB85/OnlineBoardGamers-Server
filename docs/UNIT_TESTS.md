@@ -69,9 +69,10 @@ To run only the Node suite: `node --test tests/*.test.js`. Pass the glob rather 
 
 ## LBR checks
 
-Build the native binding first with `LBR/engine/build_native.sh`. Run the Rust
-rules tests with `cd LBR/engine && cargo test`. They cover the rulebook cases,
-draws, replay and the per-seat projection.
+Initialise the engine submodule (`git submodule update --init LBR/engine`).
+Build the native binding with `LBR/engine/lbr-rules/build_native.sh`. Run the
+Rust rules tests with `cd LBR/engine/lbr-rules && cargo test`. They cover the
+rulebook cases, draws, replay and the per-seat projection.
 
 Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
 same rules through the browser facade, plus hand selection, score and history

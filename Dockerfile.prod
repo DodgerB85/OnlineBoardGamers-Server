@@ -19,11 +19,12 @@ RUN pip install --no-cache-dir -r requirements.txt \
 RUN adduser -D -u 1000 obg
 COPY --chown=obg:obg . /app/
 
-# Compile the native LBR rules binding. The browser uses the committed Wasm
-# build in LBR/static/LBR/engine, so only the Django module is built here.
+# Compile the native LBR rules binding from the LBR engine submodule. The
+# browser uses the committed Wasm build in LBR/static/LBR/engine, so only the
+# Django module is built here.
 RUN apk add --no-cache --virtual rust-deps rust cargo gcc musl-dev && \
-    cd /app/LBR/engine && \
-    CARGO_HOME=/tmp/cargo CARGO_TARGET_DIR=/tmp/lbr-target cargo build --release --features python && \
+    cd /app/LBR/engine/lbr-rules && \
+    RUSTFLAGS="-C target-cpu=generic" CARGO_HOME=/tmp/cargo CARGO_TARGET_DIR=/tmp/lbr-target cargo build --release --features python && \
     cp /tmp/lbr-target/release/liblbr_rules.so /app/LBR/lbr_rules.so && \
     rm -rf /tmp/lbr-target /tmp/cargo && \
     apk del rust-deps

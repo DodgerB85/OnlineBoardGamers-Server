@@ -1,0 +1,3 @@
+[submodule "lbr-engine"]
+	path = LBR/engine
+	url = git@github.com:MihaiAnca13/Land-Between-Rivers.git
