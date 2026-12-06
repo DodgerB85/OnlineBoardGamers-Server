@@ -22,6 +22,7 @@ import i18n from "./i18n";
 import * as model from "./js/LBRmodel.js";
 import * as controller from "./js/LBRcontroller.js";
 import * as IO from "./backend/LBR_IO.js";
+import * as WS from "./backend/LBRwebsocket.js";
 import * as replay from "./js/LBRreplay.js";
 import { createAiPolicy } from "./js/LBRai.js";
 
@@ -163,6 +164,7 @@ onMounted(async () => {
 	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
 	schedulePoll();
+	if (!window.initData.spoilerFree) WS.startWebSocket();
 	kickoutTimer = setInterval(() => {
 		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
 	}, 1000);
