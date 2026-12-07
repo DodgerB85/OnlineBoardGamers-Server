@@ -1388,13 +1388,8 @@ export function giveRestaurantRangesForHouse(number) {
 		}
 	}
 
-	// 6. Rural Penalty
-	if (number === rf.ruralAreaNum(store.startingOptions)) {
-		for (let k = 0; k < res.length; k++) {
-			if (res[k] !== -99) res[k]++
-		}
-	}
-
+	// RMA: the freeway square is the origin, so rangeToRestaurantsFromIndex
+	// already charges the offramp -> board step; no extra rural penalty.
 	return res
 }
 

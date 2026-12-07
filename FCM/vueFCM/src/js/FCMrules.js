@@ -2266,7 +2266,6 @@ export function processCoffee(houseNum, winner, usedFryChefs, coffeeEarnings, hi
 	const store = useModelStore()
 	const winnerIdx = winner.playerIndex
 	let coffeeDist = winner.distance
-	if (houseNum === rf.ruralAreaNum(store.startingOptions)) coffeeDist--
 
 	if (plyr.hasMilestone(winnerIdx, rf.FIRST_MARKETEER_USED)) coffeeDist += 2
 	if (plyr.hasMilestone(winnerIdx, rf.SOMEONE_SELLS_YOUR_DEMAND)) coffeeDist++
