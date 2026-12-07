@@ -20,3 +20,5 @@ db.sqlite3
 .pytest_cache
 siteUtils/creds4.txt
 siteUtils/client_secrets.json
+**/target
+LBR/engine/lbr-web/out
