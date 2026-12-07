@@ -4,8 +4,10 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { cloneState, createInitialState } from "./LBRrules.js";
+import { cloneState, createInitialState, initEngine } from "./LBRrules.js";
 import { resetTurn, undoLastAction } from "./LBRcontroller.js";
+
+await initEngine();
 
 function changed(opening) {
 	const next = cloneState(opening);

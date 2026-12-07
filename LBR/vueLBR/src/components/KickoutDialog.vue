@@ -4,7 +4,6 @@ import { computed, ref } from "vue";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
-import * as controller from "../js/LBRcontroller.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
@@ -33,7 +32,7 @@ async function confirmKickout() {
 	confirming.value = false;
 	try {
 		const seat = model.actorSeat();
-		await IO.kickout(model.actorUsername(), seat, controller.departureFinalRows(seat));
+		await IO.kickout(model.actorUsername(), seat);
 	} catch (error) {
 		store.gameMessages.errorText = error.message || "Could not start the kickout.";
 	} finally {

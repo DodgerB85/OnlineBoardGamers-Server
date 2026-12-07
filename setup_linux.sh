@@ -3,6 +3,10 @@ set -e
 
 echo "Setting up local development environment..."
 
+if [ -d ".git" ]; then
+    git submodule update --init --recursive
+fi
+
 # Virtual environment
 if [ ! -d ".venv_local" ]; then
     echo "Creating virtual environment..."

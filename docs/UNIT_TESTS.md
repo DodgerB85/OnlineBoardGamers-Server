@@ -67,9 +67,22 @@ Run `npm test` from `RNB/vueRNB/`. It runs both suites:
 
 To run only the Node suite: `node --test tests/*.test.js`. Pass the glob rather than the `tests` directory: on Windows, Node 21+ treats a bare directory as a path and fails.
 
-## LBR frontend checks
+## LBR checks
 
-Run `npm --prefix LBR/vueLBR test` from the repo root. The suite covers rules, hand selection, score and history display, replay reconstruction and live updates, kickout history, and BG Stats export. Run `node --test LBR/ai/lbr_step.test.mjs` to check browser AI proposal validation.
+Initialise the engine submodule (`git submodule update --init LBR/engine`).
+Build the native binding with `LBR/engine/lbr-web/build_native.sh`. The rules
+are the donor engine's tests (`cd LBR/engine && cargo test --lib`). The
+JSON/binding adapter tests are in `LBR/engine/lbr-web` (`cargo test`); together
+they cover the rulebook cases, draws, replay and the per-seat projection.
+
+Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
+same rules through the browser facade, plus hand selection, score and history
+display, server replay, live updates, kickout history, and BG Stats export.
+The Django tests cover server-authoritative moves, stale and retried batches,
+the private deal, visibility by seat and AI hand delivery:
+`manage.py test tests.test_lbr_setup tests.test_lbr_ai`. `tests.test_lbr_parity`
+applies the same position and actions through the native and Wasm bindings and
+compares the result.
 
 ## URR frontend checks
 

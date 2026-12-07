@@ -3783,6 +3783,11 @@ class LBRpresenter(GamePresenter):
 
         self.gameObj.save()
 
+        # The server owns the opening deal and the private bag order.
+        from LBR.gameplay import ensure_state
+
+        ensure_state(self.gameObj)
+
         if not self.gameObj.players.filter(player__username="SHADOW").exists():
             playerListToNotify = [
                 gp.player.username

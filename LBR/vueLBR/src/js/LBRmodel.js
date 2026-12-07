@@ -1,7 +1,7 @@
 // LBR model: init from the page payload and shared read-only helpers.
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { createInitialState, currentActor, phaseOf } from "./LBRrules.js";
+import { currentActor } from "./LBRrules.js";
 import { BOT_NAME, SEAT_MARKS } from "./LBRreference.js";
 
 const AI_LABELS = {
@@ -179,13 +179,4 @@ export function turnText() {
 		if (game.pending.kind === "monument") return `Turn ${game.turnNumber}: ${seatName(game.pending.seat)} may build a monument`;
 	}
 	return `Turn ${game.turnNumber}: ${seatName(game.activeSeat)} (${2 - game.actionsUsed} actions)`;
-}
-
-export function phaseForSave() {
-	const store = useModelStore();
-	return store.game ? phaseOf(store.game) : 0;
-}
-
-export function newGameState(numSeats, rng = Math.random, options = {}) {
-	return createInitialState(numSeats, rng, options);
 }

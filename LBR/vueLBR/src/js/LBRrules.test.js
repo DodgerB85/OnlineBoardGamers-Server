@@ -8,12 +8,16 @@ import {
 	canPlaceCatastrophe,
 	canPlaceLeader,
 	canPlaceTile,
-	currentActor,
-	kingdomAt,
-	boardTreasureCount,
 	computeStandings,
+	currentActor,
+	initEngine,
+	legalCells,
 	playerScore,
 } from "./LBRrules.js";
+
+await initEngine();
+
+const boardTreasureCount = (state) => state.treasures.filter(Boolean).length;
 
 // A blank board with the rulebook's bag and no starting temples, so each test
 // can build the exact position it needs.
@@ -246,15 +250,6 @@ test("scores after treasures use the lowest colour", () => {
 	assert.deepEqual(standings.winners, [0]);
 });
 
-test("kingdom membership follows connectable cells only", () => {
-	const s = blank();
-	put(s, 3, 3, 1);
-	leader(s, 0, "R", 3, 4);
-	const k = kingdomAt(s, idx(3, 3));
-	assert.equal(k.map.has(idx(3, 4)), true);
-	assert.equal(k.hasLeader, true);
-});
-
 function mulberry32(seed) {
 	let a = seed >>> 0;
 	return () => {
@@ -285,10 +280,11 @@ test("two treasures left at the end of a turn finish the game", () => {
 	treasure(s, 0, 10);
 	put(s, 0, 11, 1);
 	treasure(s, 0, 11);
+	s.players[0].score = { R: 1, B: 1, G: 1, K: 1 };
 	s = act(s, 0, { type: "endTurn" });
 	assert.equal(s.gameOver, true);
 	assert.equal(s.standings.rows.length, 2);
-	assert.equal(s.standings.winners.length >= 1, true);
+	assert.deepEqual(s.standings.winners, [0]);
 });
 
 test("an empty bag ends the game when a hand refreshes", () => {
@@ -317,18 +313,12 @@ test("random legal play always reaches a finished game", () => {
 		} else {
 			const moves = [];
 			for (const colour of ["R", "B", "G", "K"]) {
-				for (let pos = 0; pos < 176; pos++) {
-					if (canPlaceTile(s, seat, colour, pos) === null) moves.push({ type: "placeTile", colour, pos });
-				}
+				for (const pos of legalCells(s, seat, "tile", colour)) moves.push({ type: "placeTile", colour, pos });
 			}
 			for (const colour of ["R", "B", "G", "K"]) {
-				for (let pos = 0; pos < 176; pos++) {
-					if (canPlaceLeader(s, seat, colour, pos) === null) moves.push({ type: "placeLeader", colour, pos });
-				}
+				for (const pos of legalCells(s, seat, "leader", colour)) moves.push({ type: "placeLeader", colour, pos });
 			}
-			for (let pos = 0; pos < 176; pos++) {
-				if (canPlaceCatastrophe(s, seat, pos) === null) moves.push({ type: "catastrophe", pos });
-			}
+			for (const pos of legalCells(s, seat, "catastrophe", "")) moves.push({ type: "catastrophe", pos });
 			moves.push({ type: "pass" });
 			if (s.players[seat].treasures > 0) moves.push({ type: "endTurn" });
 			const r = rng();

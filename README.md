@@ -35,9 +35,11 @@ The quick routes use SQLite, so you don't need a MySQL server. The Docker route 
 1. Clone the repo and open a terminal in its root:
 
    ```bat
-   git clone https://github.com/DodgerB85/OnlineBoardGamers-Server
+   git clone --recurse-submodules https://github.com/DodgerB85/OnlineBoardGamers-Server
    cd OnlineBoardGamers-Server
    ```
+
+   If the repo is already cloned, run `git submodule update --init` once; LBR builds its Rust rules from `LBR/engine`.
 
 2. Run `QuickSetup.bat` from the repo root (double-click it, or run it in cmd/PowerShell). It creates `.venv_local`, installs the Python and npm dependencies for every game, writes `.env` from `.env.docker` (switched to SQLite), runs the migrations, creates the `admin` superuser, and loads the development users.
 3. Run `QuickRun.bat` from the repo root. It starts Django, the Django-Q worker, and all 14 game Vite servers in separate windows.
@@ -47,7 +49,7 @@ Python edits reload automatically; Vue edits hot-reload from `<GAME>/vue<GAME>/s
 
 `initial_users.json` ships placeholder password hashes, so it is safe to load in production; the setup copies the admin hash onto those users in the local database.
 
-LBR AI seats search in the browser while an eligible player has the game open. OBG uses Node.js to validate and apply each move. [LBR AI setup](LBR/ai/README.md)
+LBR AI seats search in the browser while an eligible player has the game open. Django applies each move with the Rust rules engine in the LBR engine submodule; no Node runtime is needed. [LBR AI setup](LBR/ai/README.md)
 
 ## Quick setup (Linux / Ubuntu)
 
