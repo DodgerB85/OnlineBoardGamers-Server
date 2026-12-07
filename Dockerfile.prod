@@ -1,6 +1,6 @@
 FROM python:3.13-alpine
 
-# Runtime libraries: MySQL client, timezone data, and curl for Coolify's HTTP healthcheck.
+# Runtime libraries: MySQL client, timezone data, and curl for the host panel's HTTP healthcheck.
 RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl
 
 # Build-only libraries for mysqlclient.
@@ -56,7 +56,7 @@ RUN mkdir -p /app/generated/stats /app/staticfiles /app/logs && \
 USER obg
 
 # collectstatic and compress need settings to import. Use throwaway values;
-# the real values come from Coolify at runtime.
+# the real values come from the host panel at runtime.
 RUN export SECRET_KEY_PRODUCTION=build-only \
     OBG_EMAIL_HOST_USER=build@example.com \
     OBG_EMAIL_APP_PWD=build-only \
