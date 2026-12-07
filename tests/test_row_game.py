@@ -257,6 +257,16 @@ class ROWGameFlowTests(TestCase):
         reload = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
         self.assertEqual(reload.status_code, 200)
 
+    def test_show_page_passes_compressed_game_data_as_a_string(self):
+        game = self._create_training_game()
+        game.gameData = encode_row_game({"v": 1, "status": "STARTED"})
+        game.save(update_fields=["gameData"])
+
+        response = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'initData.gameData = "')
+        self.assertNotContains(response, "initData.gameData = JSON.parse")
+
     def test_mid_turn_save_persists_without_handing_over_or_adding_rewind(self):
         game = self._create_training_game()
         # Make the acting user the current seat so the normal save path would
