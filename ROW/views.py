@@ -140,41 +140,26 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
 
 def _decode_row_game_data(game_data):
-    """Return (payload, was_compressed). Production payloads are gzip+base64;
-    plain JSON stays readable for older/debug saves and the test fixtures."""
-    if not game_data:
-        return {}, False
-    try:
-        raw = safe_gzip_decompress(base64.b64decode(game_data)).decode("utf-8")
-        return json.loads(raw), True
-    except (TypeError, ValueError, OSError, zlib.error):
-        pass
-    try:
-        return json.loads(game_data), False
-    except (TypeError, ValueError):
-        return {}, False
+    """Decode the compact gzip+base64 model stored in gameData."""
+    raw = safe_gzip_decompress(base64.b64decode(game_data)).decode("utf-8")
+    return json.loads(raw)
 
 
-def _encode_row_game_data(payload, compressed):
+def _encode_row_game_data(payload):
     text = json.dumps(payload, separators=(",", ":"))
-    if not compressed:
-        return text
     return base64.b64encode(gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
 
 
 def append_row_history(game_data, event_type, player_index, created):
-    payload, compressed = _decode_row_game_data(game_data)
-    if isinstance(payload, list):
-        if len(payload) <= rfROW.EXPORT_HISTORY or payload[0] != rfROW.EXPORT_VERSION:
-            return game_data
-        history = payload[rfROW.EXPORT_HISTORY]
-        if not isinstance(history, list):
-            history = payload[2] = []
-    elif isinstance(payload, dict):
-        history = payload.setdefault("history", [])
-    else:
-        payload = {}
-        history = payload["history"] = []
+    try:
+        payload = _decode_row_game_data(game_data)
+    except (TypeError, ValueError, OSError, zlib.error):
+        return game_data
+    if not isinstance(payload, list) or len(payload) <= rfROW.EXPORT_HISTORY or payload[0] != rfROW.EXPORT_VERSION:
+        return game_data
+    history = payload[rfROW.EXPORT_HISTORY]
+    if not isinstance(history, list):
+        history = payload[rfROW.EXPORT_HISTORY] = []
     try:
         base = int(created) // 1000
     except (TypeError, ValueError):
@@ -190,7 +175,7 @@ def append_row_history(game_data, event_type, player_index, created):
         if history:
             history[0][2] += dropped[2]
     history.append([event_type, player_index if player_index is not None else -1, delta])
-    return _encode_row_game_data(payload, compressed)
+    return _encode_row_game_data(payload)
 
 
 def _finishIfOnePlayerLeft(request, currentGame, presenter):
@@ -215,15 +200,15 @@ def _finishIfOnePlayerLeft(request, currentGame, presenter):
         positions.append([gp.seat_order])
         tournament_data.append([gp.player.username, 0])
 
-    payload, compressed = _decode_row_game_data(currentGame.gameData)
+    try:
+        payload = _decode_row_game_data(currentGame.gameData)
+    except (TypeError, ValueError, OSError, zlib.error):
+        payload = None
     if isinstance(payload, list) and len(payload) > 1 and payload[0] == rfROW.EXPORT_VERSION:
         state = payload[rfROW.EXPORT_STATE]
         if isinstance(state, list) and len(state) > rfROW.STATE_STATUS:
             state[rfROW.STATE_STATUS] = rfROW.STATUS_ENDED
-            currentGame.gameData = _encode_row_game_data(payload, compressed)
-    elif isinstance(payload, dict) and payload.get("v") == 1:
-        payload["status"] = "ENDED"
-        currentGame.gameData = _encode_row_game_data(payload, compressed)
+            currentGame.gameData = _encode_row_game_data(payload)
 
     currentGame.phase = rfROW.PHASE_GAME_OVER
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
@@ -578,7 +563,10 @@ def doSaveRewind(currentGame, jsonData, previous_game_data):
         # The first save has no stored position. The client's save already carries
         # the opening position it generated, so rewind can still reach that board.
         game_data = jsonData["gameData"]
-        payload = _decode_row_game_data(game_data)[0] if isinstance(game_data, str) else game_data
+        try:
+            payload = _decode_row_game_data(game_data)
+        except (TypeError, ValueError, OSError, zlib.error):
+            payload = None
         new_point = ""
         if isinstance(payload, list) and len(payload) > rfROW.EXPORT_OPENING and payload[0] == rfROW.EXPORT_VERSION:
             opening = payload[rfROW.EXPORT_OPENING]
@@ -586,11 +574,7 @@ def doSaveRewind(currentGame, jsonData, previous_game_data):
             # already stored the full opening payload, so this fallback is skipped.
             if isinstance(opening, list) and opening and opening[0] != rfROW.SETUP_RECIPE:
                 display_names = payload[rfROW.EXPORT_DISPLAY_NAMES] if len(payload) > rfROW.EXPORT_DISPLAY_NAMES else None
-                new_point = _encode_row_game_data([payload[0], opening, [], 1, None, display_names], True)
-        elif isinstance(payload, dict):
-            opening = payload.get("replayInitial")
-            if isinstance(opening, dict):
-                new_point = json.dumps(opening)
+                new_point = _encode_row_game_data([payload[0], opening, [], 1, None, display_names])
 
     if currentGame.rewindData:
         try:

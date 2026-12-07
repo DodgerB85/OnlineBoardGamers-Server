@@ -318,7 +318,6 @@ export async function rewind() {
 		}
 		let parsed = data.gameData
 		if (typeof parsed === "string") parsed = importROWmodel(parsed)
-		parsed = model.withHistoryOnlyFallback(parsed, store.replayInitial)
 		model.restoreRng(parsed)
 		store.setGame(deserializeGame(parsed))
 		model.restoreHistoryFrom(parsed)

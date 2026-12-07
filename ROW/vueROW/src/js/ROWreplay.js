@@ -3,7 +3,7 @@
  * position, snapshot each step, then restore the live position on exit.
  */
 import * as model from "./ROWmodel"
-import { deserializeGame, expandAction, expandHistoryAction, serializeGame } from "./ROWfuncs"
+import { deserializeGame, expandAction, expandHistoryAction, exportROWmodelFromState, serializeGame } from "./ROWfuncs"
 import { JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
 import * as rf from "./ROWreference"
 import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
@@ -292,7 +292,7 @@ export async function copyGameToNewPracticeGame() {
 	// own private cards and re-randomise every other hidden zone.
 	const playerName = personal.name || store.state?.players?.[personal.pov]?.name || ""
 	const snapshot = store.game?.isEnded() ? clone(frame) : sanitizeCopyFrame(frame, playerName)
-	const data = { ...snapshot, history: [], replayInitial: snapshot, turn: store.turn }
+	const data = exportROWmodelFromState(snapshot, store.turn)
 	let csrftoken = ""
 	for (const cookie of document.cookie.split(";")) {
 		const [key, ...rest] = cookie.trim().split("=")
@@ -308,7 +308,7 @@ export async function copyGameToNewPracticeGame() {
 				pov: personal.pov,
 				turn: store.turn,
 				phase: store.game?.isEnded() ? PHASE_GAME_OVER : PHASE_MAIN,
-				data: JSON.stringify(data),
+				data,
 			}),
 			headers: { "X-CSRFToken": csrftoken },
 		})

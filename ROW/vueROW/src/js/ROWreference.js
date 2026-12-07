@@ -269,7 +269,6 @@ export const HISTORY_SYSTEM_NAMES = {
 	[HIST_KICKOUT]: "KICKOUT",
 	[HIST_REWIND]: "REWIND",
 }
-export const HISTORY_CODE_BY_NAME = Object.fromEntries(Object.entries(HISTORY_SYSTEM_NAMES).map(([code, name]) => [name, Number(code)]))
 export const ACTION_VALUES = Object.values(ActionType)
 // shortcut: codes follow ActionType order. Inserting an action in the middle
 // changes existing codes, so bump EXPORT_VERSION before any save must survive.

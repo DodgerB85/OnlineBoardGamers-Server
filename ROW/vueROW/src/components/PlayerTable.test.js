@@ -6,7 +6,7 @@ import PlayerTable from "./PlayerTable.vue"
 import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions } from "../js/ROWindex"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Unlockable, defaultOptions } from "../js/ROWindex"
 
 it("counts the buildings in a player's own supply on their board", async () => {
 	const pinia = createPinia()
@@ -39,6 +39,15 @@ it("shows the Rails to the North extension and its branchlet auxiliary action", 
 	const html = await renderToString(createSSRApp(PlayerTable, { playerName: "One" }).use(pinia).use(i18n))
 	expect(html).toContain("player_rttn_red.jpg")
 	expect(html).toContain("Discard &#39;2&#39; cattle card to place branchlet")
+	// All 15 branchlet tokens cover the five bells; the 2x action is under its disc.
+	expect((html.match(/class="branchletToken"/g) ?? []).length).toBe(15)
+	expect(html).toContain("rttnDisc")
+
+	game.playerState("One").branchlets = 13
+	game.playerState("One").unlocked[Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET] = 2
+	const after = await renderToString(createSSRApp(PlayerTable, { playerName: "One" }).use(pinia).use(i18n))
+	expect((after.match(/class="branchletToken"/g) ?? []).length).toBe(13)
+	expect(after).not.toContain("rttnDisc")
 })
 
 it("shows the draw/discard summary as soon as the draw flow starts", async () => {
