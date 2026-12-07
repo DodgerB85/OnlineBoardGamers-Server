@@ -31,7 +31,7 @@
             <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
             <script type="module"
                     crossorigin=""
-                    src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+                    data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
         {% endif %}
         <div>
             <noscript>
@@ -41,7 +41,7 @@
                 <div id="loadingText">Loading Map Editor........</div>
             </div>
         </div>
-        <script>
+        <script data-cfasync="false">
 var initData = {};
 
 ///////////////////////

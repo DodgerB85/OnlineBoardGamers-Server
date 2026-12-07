@@ -251,11 +251,11 @@
     }
 
     </style>
-    <script src="{% static 'Lobby/common/msgPack.js' %}"></script>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/msgPack.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3042/static/@vite/client"></script>
@@ -264,7 +264,7 @@
       <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -362,7 +362,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
   /*const yearElement = document.getElementById('year');
 
   //const startYear = new Date().getFullYear();
