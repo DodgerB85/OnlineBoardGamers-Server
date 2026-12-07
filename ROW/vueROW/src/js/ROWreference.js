@@ -140,8 +140,6 @@ export const EXPORT_LENGTH = 6
 export const SETUP_RECIPE = -1
 export const SETUP_RECIPE_SEED = 1
 export const SETUP_RECIPE_PLAYERS = 2
-export const SETUP_RECIPE_EDITION = 3
-export const SETUP_RECIPE_OPTIONS = 4
 
 // Compact state slots.
 export const STATE_EDITION = 0
@@ -321,7 +319,8 @@ export const EDITION_VALUES = [Edition.FIRST, Edition.SECOND]
 export const STATUS_VALUES = [Status.STARTED, Status.BIDDING, Status.ENDED]
 export const MODE_VALUES = [Mode.ORIGINAL, Mode.STRATEGIC]
 export const BUILDINGS_VALUES = [BuildingsOption.RANDOMIZED, BuildingsOption.BEGINNER]
-export const PLAYER_ORDER_VALUES = [PlayerOrderOption.RANDOMIZED, PlayerOrderOption.BIDDING]
+export const PLAYER_ORDER_FIXED = "FIXED"
+export const PLAYER_ORDER_VALUES = [PlayerOrderOption.RANDOMIZED, PlayerOrderOption.BIDDING, PLAYER_ORDER_FIXED]
 export const VARIANT_VALUES = [Variant.ORIGINAL, Variant.BALANCED]
 export const DIFFICULTY_VALUES = ["EASY", "MEDIUM", "HARD", "VERY_HARD"]
 export const CATTLE_TYPE_VALUES = Object.values(CattleType)
