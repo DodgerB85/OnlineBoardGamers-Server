@@ -1,7 +1,7 @@
 {% extends "Lobby/layout.html" %}
 {% load static i18n compress %}
 {% block head %}
-    <link href="{% static 'Lobby/CSS/lobby_new.css' %}?v=20" rel="stylesheet" />
+    <link href="{% static 'Lobby/CSS/lobby_new.css' %}?v=21" rel="stylesheet" />
 {% endblock head %}
 {% block body %}
     {% compress js %}
@@ -10,6 +10,17 @@
     {% endcompress %}
     <div class="lobby" id="lobbyPage">
         {% include "Lobby/messages.html" %}
+        {% if show_migration_banner %}
+            <div class="news-banner migration-banner">
+                <span>
+                    {% blocktranslate trimmed %}
+                        OBG is moving to a new home. Expect up to 1 hour of downtime on
+                        Wednesday 9 December 2026, from 02:00 to 03:00 UTC
+                        (10:00 to 11:00 Hong Kong time). Your games and data will be preserved.
+                    {% endblocktranslate %}
+                </span>
+            </div>
+        {% endif %}
         <div class="lobby-social">
             {% include "Lobby/socialButtons.html" %}
         </div>
