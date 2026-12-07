@@ -86,7 +86,10 @@ live.sql
 .codeiumignore
 /scratchpad/
 
-# LBR rules native module (run LBR/engine/lbr-rules/build_native.sh)
+# LBR rules native module (run LBR/engine/lbr-web/build_native.sh, or LBR/Compile_Engine.cmd on Windows)
 /LBR/lbr_rules.so
+/LBR/lbr_rules.pyd
+# Vue client builds (produced by tools/build_vue.mjs and Dockerfile.prod)
+/*/static/*/*vuedist/
 # Rust build output
 /PPF/engine/target/

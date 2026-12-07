@@ -33,8 +33,8 @@ collection when deploying. `LBR_AI_SIMS` (default `2000`) and `LBR_AI_ALPHA`
 
 The weights are the donor's `runs/<map>/best.bin` files trained by the per-map
 pipeline in `LBR/engine` at commit `cf81336`. They use the donor's 243-input
-feature format. The game and models are first-party. The engine includes the MIT-licensed
-`minimax-local` crate.
+feature format. The game and models are first-party. The engine and its
+`minimax-local` crate are MIT-licensed (`LBR/engine/LICENSE`).
 
 ## Rebuilding the policy
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActionType, CattleType, Game, JavaRandom, defaultOptions } from "./ROWindex";
 import { neutralBuildingAction, playerBuildingAction } from "./ROWdata";
-import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, cattlePrice, cheapestMovePerDestination, focusedActions, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
+import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, cattlePrice, cheapestMovePerDestination, focusedActions, routeStepFees, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
 
 function players(n) {
     const colors = ["RED", "BLUE", "YELLOW", "GREEN"];
@@ -160,6 +160,41 @@ describe("trailRoute", () => {
     });
     it("returns null where the steps do not join up", () => {
         expect(trailRoute(bareTrail(), "G", ["E"])).toBeNull();
+    });
+});
+
+describe("routeStepFees", () => {
+    function bareGame() {
+        const game = Game.start(players(2), defaultOptions("SECOND"), new JavaRandom(0));
+        for (const loc of game.getTrail().locations.values()) {
+            loc.building = null;
+            loc.hazard = null;
+            loc.teepee = null;
+        }
+        return game;
+    }
+
+    it("carries the running total onto steps that add no fee", () => {
+        const game = bareGame();
+        game.getTrail().getLocation("FLOOD-1").hazard = { type: "FLOOD", hand: "GREEN", points: 1 };
+        game.getTrail().getLocation("FLOOD-3").hazard = { type: "FLOOD", hand: "GREEN", points: 1 };
+        game.currentPlayerState().balance = 5;
+        expect(routeStepFees(game, ["FLOOD-1", "FLOOD-2", "FLOOD-3"])).toEqual([
+            { fee: 2, cumulative: 2 },
+            { fee: 0, cumulative: 2 },
+            { fee: 2, cumulative: 4 },
+        ]);
+    });
+
+    it("caps each fee at the balance left after the previous step", () => {
+        const game = bareGame();
+        game.getTrail().getLocation("FLOOD-1").hazard = { type: "FLOOD", hand: "GREEN", points: 1 };
+        game.getTrail().getLocation("FLOOD-2").hazard = { type: "FLOOD", hand: "GREEN", points: 1 };
+        game.currentPlayerState().balance = 1;
+        expect(routeStepFees(game, ["FLOOD-1", "FLOOD-2"])).toEqual([
+            { fee: 1, cumulative: 1 },
+            { fee: 0, cumulative: 1 },
+        ]);
     });
 });
 

@@ -39,13 +39,9 @@ if grep -q '^LOCAL_DB_HOST="db"' .env; then
     sed -i 's/LOCAL_USER_SQLITE3=False/LOCAL_USER_SQLITE3=True/' .env
 fi
 
-# Vue dependencies
-for game in AQY/vueAQY BUS/vueBUS CNS/vueCNS DDL/vueDDL FCM/vueFCM IND/vueIND KFW/vueKFW LBR/vueLBR NTR/vueNTR RNB/vueRNB ROW/vueROW TGZ/vueTGZ URR/vueURR WEB/vueWEB; do
-    if [ -f "$game/package.json" ]; then
-        echo "Installing npm dependencies for $game..."
-        (cd "$game" && npm install) || echo "Warning: npm install failed for $game"
-    fi
-done
+# Vue clients. Their *vuedist output is gitignored, so this is the only build.
+echo "Building Vue clients..."
+node tools/build_vue.mjs
 
 # Database
 echo "Running database migrations..."

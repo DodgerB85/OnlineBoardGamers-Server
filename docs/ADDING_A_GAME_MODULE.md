@@ -55,7 +55,7 @@ Implement the rules in the Vue workspace (`FCM/vueFCM/src`: `model/`, `controlle
 
 - read `startingOptions` (the init payload sends both the literal JSON and the pre-rendered icon HTML — the client should rely on the ids),
 - add the rules/boards/content and its own tests in `FCM/vueFCM/src/js/*.test.js` (existing module examples: `stadium.test.js`, `laborMarket.*.test.js`, `draftModules.test.js`, `coffee.*.test.js`),
-- build with `FCM/vueFCM/FCM.bat` (never bare `npm run build`; it also deletes the generated `images/` folder from the dist).
+- build with `node tools/build_vue.mjs` (it also deletes the generated `images/` folder from the dist).
 
 ### 7. Help page and tests
 

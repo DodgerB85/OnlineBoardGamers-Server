@@ -22,7 +22,10 @@ class EngineError(Exception):
 
 def _extension():
     if _native is None:
-        raise EngineError("The LBR rules extension is not built. Run LBR/engine/lbr-web/build_native.sh.")
+        raise EngineError(
+            "The LBR rules extension is not built. Run LBR/engine/lbr-web/build_native.sh "
+            "(Windows: LBR/Compile_Engine.cmd)."
+        )
     return _native
 
 
