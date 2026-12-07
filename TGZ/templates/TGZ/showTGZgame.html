@@ -76,10 +76,10 @@
       }
     }
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDEBUG %}
       <script type="module" src="http://localhost:3006/static/@vite/client"></script>
@@ -88,7 +88,7 @@
       <link href="{% static 'TGZ/TGZvuedist/main.css' %}?" rel="stylesheet" />
       <script type="module"
               crossorigin="anonymous"
-              src="{% static 'TGZ/TGZvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'TGZ/TGZvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -103,7 +103,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
   var initData = {};
 
   ///////////////////////
