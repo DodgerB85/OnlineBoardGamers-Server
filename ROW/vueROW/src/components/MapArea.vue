@@ -272,12 +272,18 @@ const routeSteps = computed(() => {
 	if (!game.value) return []
 	const target = hoveredMove.value ? moveTargets.value.get(hoveredMove.value) : null
 	if (!target || target.steps.length < 2) return []
+	const fees = map.routeStepFees(g(), target.steps)
 	return target.steps
 		.map((name, i) => {
-			const c = center(name)
-			if (!c) return null
-			const cost = stepCost(name)
-			return { key: `${name}-${i}`, label: `#${i + 1}${cost ? ` ($${cost})` : ""}`, cx: c.cx, cy: c.cy }
+			const s = spot(name)
+			if (!s) return null
+			const cumulative = fees[i].cumulative
+			return {
+				key: `${name}-${i}`,
+				label: `#${i + 1}${cumulative > 0 ? ` ($${cumulative})` : ""}`,
+				cx: s.x + s.w / 2,
+				cy: s.y + Math.min(12, s.h * 0.18),
+			}
 		})
 		.filter(Boolean)
 })
@@ -288,15 +294,6 @@ const visibleRouteSteps = computed(() => {
 	if (!zoomedName) return routeSteps.value
 	return routeSteps.value.filter((s) => !s.key.startsWith(zoomedName + "-"))
 })
-
-/** What walking onto `name` costs this turn: its hand fee, capped at the balance the way buildMove caps it. */
-function stepCost(name) {
-	const game = g()
-	const loc = game.getTrail().getLocation(name)
-	// Own private buildings never charge a hand fee; neutral buildings have no hand.
-	if (loc.kind === "BUILDING" && loc.building && (loc.building.player === null || loc.building.player === game.currentPlayer)) return 0
-	return Math.min(game.currentPlayerState().balance, handFee(loc.getHand(game.edition), game.state.players.length))
-}
 
 /** Top edge of the spot the planned walk has reached: where the Stay Here popup hangs. */
 const stayHereAt = computed(() => {
@@ -534,9 +531,15 @@ const ranchers = computed(() => {
 	for (const [player, loc] of Object.entries(g().getTrail().playerLocations)) (byLoc[loc] ??= []).push(player)
 	const out = []
 	for (const [loc, players] of Object.entries(byLoc)) {
-		const c = center(loc)
-		if (!c) continue
-		players.forEach((p, i) => out.push({ player: p, loc, color: colorByPlayer.value[p] ?? "red", x: c.cx + i * 10 - ((players.length - 1) * 10) / 2, y: c.cy }))
+		const s = spot(loc)
+		if (!s) continue
+		// Printed building action panels start at 176/376 of the tile. Keep the
+		// 9px halo fully above that line, with 2px to spare.
+		const actionTop = s.y + s.h * (176 / 376)
+		const y = g().getTrail().getLocation(loc)?.kind === "BUILDING"
+			? actionTop - 9 - 2
+			: s.y + Math.min(28, s.h * 0.4)
+		players.forEach((p, i) => out.push({ player: p, loc, color: colorByPlayer.value[p] ?? "red", x: s.x + s.w / 2 + i * 10 - ((players.length - 1) * 10) / 2, y }))
 	}
 	return out
 })
@@ -1283,7 +1286,10 @@ function leaveTarget(t) {
 
 				<!-- ranchers -->
 				<g class="ranchers">
-					<circle v-for="r in ranchers" :key="'r' + r.player" :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+					<g v-for="r in ranchers" :key="'r' + r.player">
+						<circle class="rancherHalo" :cx="r.x" :cy="r.y" r="9" />
+						<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+					</g>
 				</g>
 
 				<!-- Rails to the North: medium town tiles and branchlets on the strip -->
@@ -1373,7 +1379,7 @@ function leaveTarget(t) {
 							</svg>
 							<use v-if="preview.singleAux" href="#singleAuxIcon" :x="preview.singleAux.x" :y="preview.singleAux.y" width="17" height="17" />
 							<text v-if="preview.teepeeValue" class="teepeeValue" :x="preview.teepeeValue.x" :y="preview.teepeeValue.y" :transform="`translate(${preview.teepeeValue.x} ${preview.teepeeValue.y}) scale(${(1 + preview.scale) / (2 * preview.scale)}) translate(${-preview.teepeeValue.x} ${-preview.teepeeValue.y})`" text-anchor="middle">{{ preview.teepeeValue.value }}</text>
-							<text v-for="s in preview.routeSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" :transform="`translate(${s.cx} ${s.cy + 5}) scale(${(1 + preview.scale) / (2 * preview.scale)}) translate(${-s.cx} ${-(s.cy + 5)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
+							<text v-for="s in preview.routeSteps" :key="s.key" :x="s.cx" :y="s.cy" :transform="`translate(${s.cx} ${s.cy}) scale(${(1 + preview.scale) / (2 * preview.scale)}) translate(${-s.cx} ${-(s.cy)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
 							<rect class="buildingOutline previewOutline" :class="{ active: preview.active, over: preview.active && previewHovered }" :x="preview.mapRect.x" :y="preview.mapRect.y" :width="preview.mapRect.w" :height="preview.mapRect.h" rx="2" ry="2" style="stroke-width: 2" />
 							<rect v-if="preview.highlight" class="previewHighlight" :class="{ over: previewHovered }" :x="preview.highlight.x" :y="preview.highlight.y" :width="preview.highlight.w" :height="preview.highlight.h" rx="2" ry="2" />
 							<g v-if="preview.delivery" class="cityDelivery">
@@ -1400,7 +1406,10 @@ function leaveTarget(t) {
 							<use v-if="hoveredBuilding.singleAux" href="#singleAuxIcon" :x="hoveredBuilding.singleAux.x" :y="hoveredBuilding.singleAux.y" width="17" height="17" />
 							<OriginalFeeHand v-if="hoveredBuilding.fee" :hand="hoveredBuilding.hand" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 62" :y="hoveredBuilding.rect.y - 34" :width="hoveredBuilding.hand === 'BOTH' ? 48 : 40" height="44" />
 							<text v-if="hoveredBuilding.fee" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 20" :y="hoveredBuilding.rect.y - 6" class="buildingId feeValue">{{ hoveredBuilding.fee }}</text>
-							<circle v-for="r in hoveredBuilding.ranchers" :key="'rn' + r.player" :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+							<g v-for="r in hoveredBuilding.ranchers" :key="'rn' + r.player">
+								<circle class="rancherHalo" :cx="r.x" :cy="r.y" r="9" />
+								<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+							</g>
 							<rect
 								class="buildingOutline"
 								:class="{ active: hoveredBuilding.active }"
@@ -1454,14 +1463,14 @@ function leaveTarget(t) {
 								@keydown.space.prevent="clickBuildingRegion(region)"
 							/>
 							<!-- Route step numbers go last so another player's disc can never cover them. -->
-							<text v-for="s in hoveredBuilding.routeSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" :transform="`translate(${s.cx} ${s.cy + 5}) scale(${(1 + hoveredBuilding.scale) / (2 * hoveredBuilding.scale)}) translate(${-s.cx} ${-(s.cy + 5)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
+							<text v-for="s in hoveredBuilding.routeSteps" :key="s.key" :x="s.cx" :y="s.cy" :transform="`translate(${s.cx} ${s.cy}) scale(${(1 + hoveredBuilding.scale) / (2 * hoveredBuilding.scale)}) translate(${-s.cx} ${-(s.cy)})`" text-anchor="middle" class="routeNumber">{{ s.label }}</text>
 						</g>
 					</g>
 				</transition>
 
 				<!-- steps of the hovered move, numbered so the route reads at a glance -->
 				<g v-if="visibleRouteSteps.length" class="routeNumbers">
-					<text v-for="s in visibleRouteSteps" :key="s.key" :x="s.cx" :y="s.cy + 5" text-anchor="middle">{{ s.label }}</text>
+					<text v-for="s in visibleRouteSteps" :key="s.key" :x="s.cx" :y="s.cy" text-anchor="middle">{{ s.label }}</text>
 				</g>
 			</g>
 		</svg>
@@ -1600,6 +1609,8 @@ function leaveTarget(t) {
 }
 
 .disc, .engine, .rancher { stroke: black; stroke-width: 0.5; }
+/* White disc ring + dark outline so player pieces stand out on any tile artwork. */
+.rancherHalo { fill: #ffffff; stroke: #1b1b1b; stroke-width: 1.5; pointer-events: none; }
 .disc.red, .engine.red, .rancher.red { fill: red; }
 .disc.blue, .engine.blue, .rancher.blue { fill: blue; }
 .disc.yellow, .engine.yellow, .rancher.yellow { fill: yellow; }

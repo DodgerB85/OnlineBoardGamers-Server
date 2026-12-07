@@ -31,18 +31,36 @@ it("offers the current building next to the auxiliary action on the player board
 	expect(html).toContain("Use your current building, OR choose an auxiliary action on your player board")
 })
 
-it("asks for the owed disc placement and hides End Turn", async () => {
+it("replaces End Turn with a concise required action", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
 	const store = useModelStore()
 	usePersonalStore().trainingGame = true
 	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
-	game.state.actionStack = new ActionStack([PossibleAction.mandatory(ActionType.UNLOCK_WHITE)])
+	const render = () => renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
 	store.setGame(game)
 	i18n.global.locale.value = "en"
-	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
-	expect(html).toContain("Place a white disc from your player board on to the station")
-	expect(html).not.toContain("End Turn")
+
+	// Kansas City: each mandatory subphase gets a short instruction, never End Turn.
+	for (const [type, label] of [
+		[ActionType.CHOOSE_FORESIGHT_1, "Pick #1 Tile"],
+		[ActionType.CHOOSE_FORESIGHT_2, "Pick #2 Tile"],
+		[ActionType.CHOOSE_FORESIGHT_3, "Pick #3 Tile"],
+		[ActionType.DELIVER_TO_CITY, "Pick Delivery City"],
+		[ActionType.UNLOCK_WHITE, "Remove Player Disc"],
+		[ActionType.UNLOCK_BLACK_OR_WHITE, "Remove Player Disc"],
+	]) {
+		game.state.actionStack = ActionStack.initial([PossibleAction.mandatory(type)])
+		store.touch()
+		const html = await render()
+		expect(html).toContain(label)
+		expect(html).not.toContain("End Turn")
+	}
+
+	// Once nothing is mandatory, End Turn comes back.
+	game.state.actionStack = ActionStack.initial([PossibleAction.optionalAction(ActionType.GAIN_1_DOLLAR)])
+	store.touch()
+	expect(await render()).toContain("End Turn")
 })
 
 function activeGame() {

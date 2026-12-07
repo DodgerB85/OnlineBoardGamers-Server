@@ -164,11 +164,33 @@ const auxiliaryWrapperActive = computed(() =>
 		focusedActions.value.includes(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)
 	)
 )
-/** A delivery or station upgrade owes a disc placement before the turn can continue. */
-const discPlacement = computed(() => {
-	if (actions.value.includes(ActionType.UNLOCK_BLACK_OR_WHITE)) return "blackOrWhite"
-	if (actions.value.includes(ActionType.UNLOCK_WHITE)) return "white"
-	return null
+/** A non-skippable action that must be finished before End Turn can work. */
+const pendingAction = computed(() => {
+	store.version
+	const game = store.game
+	if (!game || game.isEnded()) return null
+	const stack = game.getActionStack()
+	if (stack.isEmpty() || game.canSkip()) return null
+	return game.pendingMandatoryAction() ?? "REQUIRED"
+})
+const pendingActionLabel = computed(() => {
+	switch (pendingAction.value) {
+		case ActionType.CHOOSE_FORESIGHT_1: return t("row.actionArea.pickTile", { n: 1 })
+		case ActionType.CHOOSE_FORESIGHT_2: return t("row.actionArea.pickTile", { n: 2 })
+		case ActionType.CHOOSE_FORESIGHT_3: return t("row.actionArea.pickTile", { n: 3 })
+		case ActionType.DELIVER_TO_CITY: return t("row.actionArea.pickDeliveryCity")
+		case ActionType.UNLOCK_WHITE:
+		case ActionType.UNLOCK_BLACK_OR_WHITE: return t("row.actionArea.removePlayerDisc")
+		case ActionType.TAKE_BONUS_STATION_MASTER: return t("row.actionArea.pickStationMaster")
+		case ActionType.APPOINT_STATION_MASTER: return t("row.actions.buttons.APPOINT_STATION_MASTER")
+		case ActionType.DOWNGRADE_STATION: return t("row.actionArea.removeStationDisc")
+		case ActionType.MOVE: return t("row.actions.buttons.MOVE")
+		case ActionType.PLACE_BID: return t("row.actions.buttons.PLACE_BID")
+		case ActionType.DISCARD_CARD: return t("row.actions.buttons.DISCARD_CARD")
+		case ActionType.REMOVE_CARD: return t("row.actions.buttons.REMOVE_CARD")
+		case ActionType.TAKE_OBJECTIVE_CARD: return t("row.actions.buttons.TAKE_OBJECTIVE_CARD")
+		default: return t("row.actionArea.completeRequiredAction")
+	}
 })
 // Standing on (or just activated) a building whose actions are still live: its own
 // action is an alternative to the auxiliary one on the player board.
@@ -202,10 +224,6 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		</div>
 		<template v-else>
 		<template v-if="!isBidding">
-		<div v-if="discPlacement" class="group">
-			<div class="label">{{ discPlacement === 'white' ? t('row.actionArea.placeWhiteDisc') : t('row.actionArea.placeBlackOrWhiteDisc') }}</div>
-		</div>
-
 		<div v-if="canMove" class="group">
 			<div class="label">{{ t('row.actionArea.moveStepsLeft', { steps: stepsLeft }) }}</div>
 		</div>
@@ -279,7 +297,8 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 			</span>
 			<button class="actionsLineButton" :disabled="!store.canUndo" @click="controller.undo()">{{ t('app.undo') }}</button>
 			<button class="actionsLineButton" @click="controller.resetWholeTurn()">{{ t('app.resetWholeTurn') }}</button>
-			<button v-if="!discPlacement" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded() || !!drawDiscard" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
+			<button v-if="!pendingAction" class="actionsLineButton" :disabled="store.saving || store.game?.isEnded() || !!drawDiscard" @click="controller.endTurn()">{{ t('action.endTurn') }}</button>
+			<span v-else class="mustActHint">{{ pendingActionLabel }}</span>
 			<button v-if="store.canSkip && !discardsPending" class="actionsLineButton" :disabled="store.saving" @click="controller.skip()">{{ t('action.skip') }}</button>
 		</div>
 		</template>
@@ -293,6 +312,7 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 .group .actionsLineButton { margin: 4px; }
 .resignSlot { display: inline-flex; align-items: center; margin-right: 14px; }
 .resignBlocked { padding: 4px; color: darkred; font-size: 12px; font-weight: bold; }
+.mustActHint { display: inline-flex; align-items: center; padding: 4px 8px; color: #5a1a00; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }
 .permanentWarning { margin-top: 3px; padding: 3px 5px; border-radius: 4px; background: #ffd400; color: #000; font-size: 12px; font-weight: bold; }

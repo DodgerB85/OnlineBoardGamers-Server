@@ -202,7 +202,7 @@ Anything a new game needs already lives here — games should call these, not fo
 
 Two kinds of client exist per game:
 
-- **Vue workspaces** `vue<CODE>/src` (e.g. `FCM/vueFCM/src` with `model/`, `controller/`, `js/`, `stores/`) — the modern clients. Built artifacts land in `static/<CODE>/<CODE>vuedist/` and are served by Django. Builds fill the dist and delete the generated `images/` folder (see `FCM/vueFCM/FCM.bat`).
+- **Vue workspaces** `vue<CODE>/src` (e.g. `FCM/vueFCM/src` with `model/`, `controller/`, `js/`, `stores/`) — the modern clients. Built artifacts land in `static/<CODE>/<CODE>vuedist/` and are served by Django. Builds fill the dist and delete the generated `images/` folder (`node tools/build_vue.mjs`; `Dockerfile.prod` runs it with `--ci`).
 - **Legacy static JS** in `static/<CODE>/<CODE>dist/` or `JS/` for older clients.
 
 Source is authoritative; never hand-edit `*vuedist`. HTML shells are Django templates under `<GAME>/templates/<GAME>`, translated via `{% load i18n %}`.

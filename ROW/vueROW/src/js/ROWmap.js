@@ -11,7 +11,7 @@
  * component.
  */
 import { ActionType } from "./ROWreference"
-import { CattleType, isCattleCard, isObjectiveCard } from "./ROWcore"
+import { CattleType, handFee, isCattleCard, isObjectiveCard } from "./ROWcore"
 import { JOB_MARKET_COST, CATTLE_COSTS, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
 
 /** Trail location rectangles, keyed by engine location name. */
@@ -327,6 +327,22 @@ export function moveDestination(m) {
 /** Dollars a move really costs, counting hand fees paid to other players as well as the bank. */
 export function moveTotalCost(move) {
 	return move.cost + Object.values(move.playerFees ?? {}).reduce((sum, fee) => sum + fee, 0)
+}
+
+/** The fee actually paid on each step of a route and the running total, matching Trail.buildMove. */
+export function routeStepFees(game, steps) {
+	let remaining = game.playerState(game.currentPlayer).balance
+	let cumulative = 0
+	return steps.map((name) => {
+		const loc = game.getTrail().getLocation(name)
+		let fee = 0
+		// Own private buildings never charge a hand fee; neutral buildings have no hand.
+		if (!(loc.kind === "BUILDING" && loc.building && (loc.building.player === null || loc.building.player === game.currentPlayer)))
+			fee = Math.min(remaining, handFee(loc.getHand(game.edition), game.state.players.length))
+		remaining -= fee
+		cumulative += fee
+		return { fee, cumulative }
+	})
 }
 
 /** Cheapest route to each destination, preferring fewer steps when the total cost ties. */

@@ -29,6 +29,13 @@ RUN apk add --no-cache --virtual rust-deps rust cargo gcc musl-dev && \
     rm -rf /tmp/lbr-target /tmp/cargo && \
     apk del rust-deps
 
+# Compile every Vue client from source; the *vuedist output is gitignored, so the
+# image is the only place it exists. Node is removed again below.
+RUN apk add --no-cache --virtual vue-deps nodejs npm && \
+    node tools/build_vue.mjs --ci && \
+    rm -rf /root/.npm /app/*/vue*/node_modules && \
+    apk del vue-deps
+
 # Runtime-generated files (stats JSON, emailCounter.txt) live in one persistent
 # volume. The symlinks below keep the legacy relative paths the code already uses.
 RUN mkdir -p /app/generated/stats /app/staticfiles /app/logs && \

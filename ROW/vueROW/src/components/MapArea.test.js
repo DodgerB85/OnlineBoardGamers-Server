@@ -33,6 +33,24 @@ it("keeps building action hotspots on their printed action panels", async () => 
 	expect(html).toContain('class="hotspot" x="420" y="742" width="33" height="22"')
 })
 
+it("puts player pieces on the building artwork with a contrast halo", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	game.getTrail().movePlayer(game.currentPlayer, "A")
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const halo = html.match(/class="rancherHalo" cx="[^"]+" cy="([^"]+)"/)
+	expect(halo).not.toBeNull()
+	const source = TRAIL_SPOTS.A
+	// The halo's bottom edge stays above the printed action panels (176/376).
+	expect(Number(halo[1]) + 9).toBeLessThan(source.y + source.h * (176 / 376))
+	expect(html).toContain('class="rancher red"')
+})
+
 it("shows transport cost and net income on deliverable city crests", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
