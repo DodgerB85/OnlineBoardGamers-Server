@@ -6,6 +6,7 @@ import i18n from "../i18n"
 import { JavaRandom, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
 import { deserializeGame, serializeGame, savedPayload as makeSavedPayload } from "./ROWfuncs"
+import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
 import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
 import { useModelStore } from "../stores/ROWstore"
@@ -219,7 +220,7 @@ export function initGame() {
 	personal.name = String(initData.name ?? "")
 	personal.pov = Number(initData.pov ?? -99)
 	personal.latestUpdate = Number(initData.latestUpdate ?? 0)
-	personal.gameCreationTimestamp = Number(initData.gameCreationTimestamp ?? 0)
+	personal.gameCreationTimestamp = Number(initData.gameCreationTimestamp ?? 0) / 1000
 	personal.notes = String(initData.notes ?? "")
 	personal.finishedGame = Boolean(initData.finishedGame)
 	personal.secondsToNextKickout = Number(initData.secondsToNextKickout ?? 99999)
@@ -279,14 +280,13 @@ export function initGame() {
 	alignToCurrentPlayers(serverCurrentPlayers)
 
 	const chat = initData.chatData
-	if (typeof chat === "string" && chat.length > 0) {
-		try {
-			// The server stores chat as gzip+base64, not plain base64 JSON.
-			const parsed = decompress(chat)
-			if (Array.isArray(parsed)) store.chatData.splice(0, store.chatData.length, ...parsed)
-		} catch {
-			/* ignore malformed chat */
-		}
+	try {
+		// The server stores chat as gzip+base64, not plain base64 JSON.
+		const parsed = typeof chat === "string" && chat.length > 0 ? decompress(chat) : []
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat(parsed))
+	} catch {
+		/* ignore malformed chat */
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat([]))
 	}
 
 	setupLiveUpdates()
