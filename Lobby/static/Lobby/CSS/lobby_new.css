@@ -80,6 +80,10 @@
     color: var(--color-accent-strong);
     font-weight: 700;
 }
+.migration-banner {
+    background: linear-gradient(135deg, rgba(255, 200, 100, 0.3), rgba(216, 164, 74, 0.2));
+    border-color: var(--color-amber);
+}
 .news-dismiss {
     flex-shrink: 0;
     background: none;
