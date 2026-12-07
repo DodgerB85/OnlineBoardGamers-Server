@@ -227,11 +227,9 @@ if DEBUG:
     COMPRESS_OFFLINE = False
 # END JS Minifier settings
 
-# The browser searches. Node applies the submitted action through LBRrules.js.
+# The browser searches; Django applies the submitted action with the Rust rules engine.
 LBR_AI_SIMS = config("LBR_AI_SIMS", default=2000, cast=int)
 LBR_AI_ALPHA = config("LBR_AI_ALPHA", default=0.7, cast=float)
-LBR_AI_NODE = config("LBR_AI_NODE", default="node")
-LBR_AI_STEP_TIMEOUT = config("LBR_AI_STEP_TIMEOUT", default=30, cast=int)
 
 # ASYNC SETTINGS
 Q_CLUSTER = {

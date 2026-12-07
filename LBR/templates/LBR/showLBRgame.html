@@ -111,6 +111,11 @@
   initData.gameID = {{ gameID }};
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
+  initData.rulesVersion = {{ rulesVersion|script_json }};
+  initData.engine = {
+    glue: "{% static 'LBR/engine/lbr_rules.mjs' %}",
+    wasm: "{% static 'LBR/engine/lbr_rules_bg.wasm' %}"
+  };
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
@@ -121,8 +126,8 @@
   initData.canPlayAi = {{ canPlayAi|yesno:"true,false" }};
   {% if user.is_authenticated %}
   initData.aiPolicy = {
-    glue: "{% static 'LBR/ai/tne.mjs' %}",
-    wasm: "{% static 'LBR/ai/tne_bg.wasm' %}",
+    glue: "{% static 'LBR/ai/lbr_policy.mjs' %}",
+    wasm: "{% static 'LBR/ai/lbr_policy_bg.wasm' %}",
     models: {
       "default": "{% static 'LBR/ai/best.bin' %}",
       "twin-bends": "{% static 'LBR/ai/twin-bends.bin' %}",

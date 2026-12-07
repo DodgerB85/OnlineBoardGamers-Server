@@ -24,7 +24,7 @@ Start with [docs/ADDING_A_NEW_GAME.md](../ADDING_A_NEW_GAME.md), [docs/ARCHITECT
 
 URR is useful for deterministic actions, local drafts, contextual map selection and derived history. Its water engine, nation timing, fixed board and compact array slots belong to URR. Copy only the behavior the new game needs; remove unrelated simultaneous-turn queues, stack transactions, phase constants, debug fixtures and placeholder controls from the scaffold.
 
-Keep the server's existing ownership of persistence, authorization and turn coordination. Implement move legality and gameplay in the client. A typical client split is plain-data rules/actions, model/store, controller, IO and Vue components; follow the chosen game's existing conventions rather than imposing URR's filenames or module layout everywhere. In URR, namespace imports such as `rules.canExchangeBarahshum(...)` were explicitly adopted; retain that style when working there.
+Keep the server's existing ownership of persistence, authorization and turn coordination. For a requested Rust backend, follow the [Rust backend guide](../rust-backend.md) and use LBR as the reference. For other games, implement move legality and gameplay in the client. A typical client split is rules/actions, model/store, controller, IO and Vue components. Follow the chosen game's conventions.
 
 ## Complete the site integration
 

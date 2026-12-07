@@ -19,25 +19,12 @@ const labels = computed(() => store.playerNames.map((_, seat) => model.playerNam
 
 const HIDDEN_ROWS = new Set(["refresh"]);
 
-// Old saves have no turn field. Rebuilding the positions gives the real turn
-// for every row, including turns that ended automatically after a second action.
-const replayTurns = computed(() => {
-	if (!store.game || !replay.isReplayable(store.game)) return [];
-	try {
-		return replay.replayPositions(store.game).map((point) => point.turnNumber);
-	} catch {
-		return [];
-	}
-});
-
 const rows = computed(() => {
 	if (!store.game) return [];
 	let fallbackTurn = 1;
 	const out = [];
 	for (let index = 0; index < store.game.history.length; index++) {
 		const entry = store.game.history[index];
-		const rebuilt = replayTurns.value[index];
-		const rebuiltTurn = entry.a === "refresh" ? rebuilt : replayTurns.value[index - 1] || rebuilt;
 		out.push({
 			index,
 			seat: entry.s,
@@ -46,7 +33,7 @@ const rows = computed(() => {
 			// Older rows of this build used `t`, which collides with swap/monument
 			// payloads; keep only a numeric legacy value.
 			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
-			turn: entry.turn ?? rebuiltTurn ?? fallbackTurn,
+			turn: entry.turn ?? fallbackTurn,
 			hidden: HIDDEN_ROWS.has(entry.a),
 		});
 		// Last resort for saves that cannot be replayed.
