@@ -82,7 +82,7 @@ export function importROWmodel(input) {
 	const state = expandGameState(parsed[rf.EXPORT_STATE])
 	const opening = parsed[rf.EXPORT_OPENING]
 	const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
-	const replayInitial = recipe ? expandSetupRecipe(opening) : opening ? expandGameState(opening) : null
+	const replayInitial = recipe ? expandSetupRecipe(opening, state) : opening ? expandGameState(opening) : null
 	const history = parsed[rf.EXPORT_HISTORY]
 	return {
 		...state,
@@ -91,11 +91,10 @@ export function importROWmodel(input) {
 		replayInitial,
 		setupSeed: recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null,
 		setupPlayers: recipe
-			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map(([name, color, computer]) => ({
-				name,
-				color: typeof color === "number" ? rf.COLOURS[color] : color,
-				type: computer ? "COMPUTER" : "HUMAN",
-			}))
+			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? [])
+				.map((index) => state.players?.[index])
+				.filter(Boolean)
+				.map((player) => ({ ...player }))
 			: null,
 		displayNames: parsed[rf.EXPORT_DISPLAY_NAMES] ?? undefined,
 	}

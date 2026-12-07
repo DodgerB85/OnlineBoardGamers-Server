@@ -313,16 +313,15 @@ function expandTile(tile) {
 }
 
 function compactTrail(trail, playerIndex) {
+    const locations = Object.entries(trail.locations ?? {}).filter(([, location]) => location.building || location.teepee || location.hazard);
     return [
         Object.entries(trail.playerLocations ?? {}).map(([name, location]) => [playerIndexOf(playerIndex, name), indexAt(rf.TRAIL_LOCATION_VALUES, location)]),
-        Object.entries(trail.locations ?? {})
-            .filter(([, location]) => location.building || location.teepee || location.hazard)
-            .map(([name, location]) => trimTrailingDefaults([
-                indexAt(rf.TRAIL_LOCATION_VALUES, name),
-                location.building ? [indexAt(rf.BUILDING_VALUES, location.building.name), playerIndexOf(playerIndex, location.building.player)] : -1,
-                location.teepee ? indexAt(rf.TEEPEE_VALUES, location.teepee) : -1,
-                location.hazard ? compactHazard(location.hazard) : -1,
-            ])),
+        locations.map(([name, location]) => trimTrailingDefaults([
+            indexAt(rf.TRAIL_LOCATION_VALUES, name),
+            location.building ? [indexAt(rf.BUILDING_VALUES, location.building.name), playerIndexOf(playerIndex, location.building.player)] : -1,
+            location.teepee ? indexAt(rf.TEEPEE_VALUES, location.teepee) : -1,
+            location.hazard ? compactHazard(location.hazard) : -1,
+        ])),
     ];
 }
 function expandTrail(tuple, playerName) {
@@ -758,27 +757,19 @@ export function compactGameState(game, rng, options = {}) {
     return compactSerializedState(serializeGame(game, rng), options);
 }
 
-/** Tiny setup recipe: seed + players + options rebuild the whole opening. */
+/** Tiny setup recipe: seed + original input player order rebuilds the opening. */
 export function compactSetupRecipe(state, seed, players) {
     const input = players ?? (state.players ?? []).map((player) => ({ ...player }));
-    return [
-        rf.SETUP_RECIPE,
-        seed,
-        input.map((player) => [player.name, indexAt(rf.COLOURS, player.color), player.type === "COMPUTER" ? 1 : 0]),
-        indexAt(rf.EDITION_VALUES, state.edition),
-        compactOptions(state.options ?? {}),
-    ];
+    const order = input.map((player) => (state.players ?? []).findIndex((entry) => entry.name === player.name)).filter((index) => index >= 0);
+    return [rf.SETUP_RECIPE, seed, order];
 }
-export function expandSetupRecipe(recipe) {
-    const edition = valueAt(rf.EDITION_VALUES, recipe?.[rf.SETUP_RECIPE_EDITION]);
-    const options = expandOptions(recipe?.[rf.SETUP_RECIPE_OPTIONS], edition);
+export function expandSetupRecipe(recipe, state) {
     const rng = new JavaRandom(Number(recipe?.[rf.SETUP_RECIPE_SEED]));
-    const players = (recipe?.[rf.SETUP_RECIPE_PLAYERS] ?? []).map(([name, color, computer]) => ({
-        name,
-        color: valueAt(rf.COLOURS, color),
-        type: computer ? "COMPUTER" : "HUMAN",
-    }));
-    const game = Game.start(players, options, rng);
+    const players = (recipe?.[rf.SETUP_RECIPE_PLAYERS] ?? [])
+        .map((index) => state.players?.[index])
+        .filter(Boolean)
+        .map((player) => ({ ...player }));
+    const game = Game.start(players, state.options, rng);
     return serializeGame(game, rng);
 }
 
@@ -833,6 +824,9 @@ export function expandGameState(tuple) {
     const playerName = (index) => (typeof index === "number" ? playerNames[index] ?? null : null);
     const expandedOptions = expandOptions(tuple?.[rf.STATE_OPTIONS], expandedEdition);
     const objectiveCards = tuple?.[rf.STATE_OBJECTIVE_CARDS] ?? [];
+    const kcPiles = tuple?.[rf.STATE_KC_SUPPLY];
+    const foresightSpaces = tuple?.[rf.STATE_FORESIGHTS];
+    const startingObjectiveCards = tuple?.[rf.STATE_STARTING_OBJECTIVES];
     return {
         v: 1,
         edition: expandedEdition,
@@ -850,17 +844,17 @@ export function expandGameState(tuple) {
         railroadTrack: expandRailroadTrack(tuple?.[rf.STATE_RAILROAD], playerNames, expandedEdition, expandedOptions.railsToTheNorth),
         jobMarket: expandJobMarket(tuple?.[rf.STATE_JOB_MARKET]),
         cattleMarket: expandCattleMarket(tuple?.[rf.STATE_CATTLE_MARKET]),
-        kcSupply: { piles: (tuple?.[rf.STATE_KC_SUPPLY] ?? []).map((pile) => (pile ?? []).map(expandTile)) },
+        kcSupply: { piles: Array.isArray(kcPiles) ? kcPiles.map((pile) => (pile ?? []).map(expandTile)) : [[], [], []] },
         foresights: {
-            spaces: (tuple?.[rf.STATE_FORESIGHTS] ?? [[0, 0], [0, 0], [0, 0]]).map((column) =>
+            spaces: (Array.isArray(foresightSpaces) ? foresightSpaces : [[0, 0], [0, 0], [0, 0]]).map((column) =>
                 (column ?? []).map((tile) => (tile ? expandTile(tile) : null)),
             ),
         },
         objectiveCards: {
-            drawStack: (objectiveCards[0] ?? []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
-            available: (objectiveCards[1] ?? []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
+            drawStack: (objectiveCards?.[0] ?? []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
+            available: (objectiveCards?.[1] ?? []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
         },
-        startingObjectiveCards: (tuple?.[rf.STATE_STARTING_OBJECTIVES] ?? []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
+        startingObjectiveCards: (Array.isArray(startingObjectiveCards) ? startingObjectiveCards : []).map((card) => valueAt(rf.OBJECTIVE_ID_VALUES, card)),
         canUndo: !!tuple?.[rf.STATE_CAN_UNDO],
         deliveryDisplayOnly: !!tuple?.[rf.STATE_DELIVERY_VIEW],
         actionStack: expandActionStack(tuple?.[rf.STATE_ACTION_STACK]),
