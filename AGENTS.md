@@ -1,5 +1,8 @@
 # AGENTS.md
 
+## Hosting terminology — local only
+Never name the hosting provider or the deployment platform in tracked files, docs, comments, commit messages, branches, issues, PRs, PDFs or screenshots. Use neutral wording: "the live server", "the host platform", "the deployment platform", "the reverse proxy". Never commit the server IP. The full rule is in `private/AGENTS_HOSTING.md` (gitignored).
+
 ## Git — commit only on explicit instruction
 Do not run `git commit`, `git commit --amend`, `git rebase`, `git reset`, `git cherry-pick`, or any other command that creates or rewrites a commit unless the user explicitly instructs it. When instructed, stage only the files named or clearly implied by the instruction (`git add <paths>`), never `git add -A`, `git add .` or `git add -u` unless the user explicitly asks for everything, and leave unrelated changes in the working tree. Without an explicit instruction, leave every change uncommitted for the user to review.
 

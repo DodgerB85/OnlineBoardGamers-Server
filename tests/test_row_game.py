@@ -352,7 +352,7 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameData, start_data)
-        self.assertEqual(json.loads(game.rewindData), [start_data])
+        self.assertEqual(json.loads(game.rewindData), [[start_data, {}, {}]])
 
         # Rewinding before the first turn ends returns the opening position.
         response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
@@ -376,7 +376,7 @@ class ROWGameFlowTests(TestCase):
         response = self._post_turn(payload)
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
-        self.assertEqual(json.loads(game.rewindData), [rewound])
+        self.assertEqual(json.loads(game.rewindData), [[rewound, {}, {}]])
 
     def test_compressed_first_save_keeps_an_opening_rewind_point(self):
         game, _other = self._active_two_player_game()
@@ -399,9 +399,9 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         points = json.loads(game.rewindData)
         self.assertEqual(len(points), 1)
-        restored = decode_row_game(points[0])
-        self.assertEqual(restored[1], ["OPENING"])
-        self.assertEqual(restored[2], [])
+        restored = decode_row_game(points[0][0])
+        self.assertEqual(restored[rfROW.EXPORT_OPENING], ["OPENING"])
+        self.assertEqual(restored[rfROW.EXPORT_HISTORY], [])
 
     def test_stale_save_rejected(self):
         game = self._create_training_game()

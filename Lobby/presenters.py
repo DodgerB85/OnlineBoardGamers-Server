@@ -636,7 +636,7 @@ class GamePresenter:
         # to hit the DB here. Leaving moveDataJSON behind is not harmless: the RNB
         # client's kickstart-recovery block replays allStackData on load, so stale
         # moves can be re-applied to an already-finished game.
-        self.gameObj.players.update(moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
+        self.gameObj.players.update(hiddenData=None, moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
 
     def sendInviteNotifications(self, playerNames, _gameName, _maxPlayers, _gameCode):
         from django_q.tasks import async_task
@@ -3154,10 +3154,11 @@ class KFWpresenter(GamePresenter):
             if not gp.player:
                 continue
             [startingMeeples, meeple_bag] = self.pull_items_from_bag(8, meeple_bag)
-            gp.moveDataJSON = {"hidden": [startingMeeples, [0, 0, 0], []]}
+            gp.hiddenData = [startingMeeples, [0, 0, 0], []]
+            gp.moveDataJSON = None
             gp.currentMoveTime = ""
             gp.currentMoveData = ""
-        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["moveDataJSON", "currentMoveTime", "currentMoveData"])
+        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["hiddenData", "moveDataJSON", "currentMoveTime", "currentMoveData"])
         self.gameObj.serverData = json.dumps([meeple_bag, skills_bag])
 
         self.gameObj.save()
@@ -3206,8 +3207,7 @@ class KFWpresenter(GamePresenter):
         rows = []
         for gp in game_players:
             display_name = gp.player.username if gp.player else f"Seat {gp.seat_order}"
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else None
-            hidden = state.get("hidden") if state else None
+            hidden = gp.hiddenData
             if not (isinstance(hidden, list) and len(hidden) >= 3):
                 hidden = [[0, 0, 0, 0], [0, 0, 0], []]
             rows.append([display_name, hidden[0], hidden[1], hidden[2]])
@@ -3217,10 +3217,8 @@ class KFWpresenter(GamePresenter):
         for row, gp in zip(rows, self.gameObj.players.order_by("seat_order")):
             if not isinstance(row, list) or len(row) < 4:
                 continue
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else {}
-            state["hidden"] = row[1:4]
-            gp.moveDataJSON = state
-            gp.save(update_fields=["moveDataJSON"])
+            gp.hiddenData = row[1:4]
+            gp.save(update_fields=["hiddenData"])
 
     def restoreHiddenDataRows(self, rows):
         self.saveAllHiddenDataRows(rows)

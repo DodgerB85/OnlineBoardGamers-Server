@@ -141,6 +141,22 @@ export const SETUP_RECIPE = -1
 export const SETUP_RECIPE_SEED = 1
 export const SETUP_RECIPE_PLAYERS = 2
 
+// Hidden payloads (client-owned; the server stores them opaquely).
+export const HIDDEN_VERSION = 1
+// Common hidden blob: [version, cattleDraw, objectiveDraw, kcPiles, rng, startingObjectives]
+export const HIDDEN_COMMON_CATTLE = 1
+export const HIDDEN_COMMON_OBJECTIVE = 2
+export const HIDDEN_COMMON_KC = 3
+export const HIDDEN_COMMON_RNG = 4
+export const HIDDEN_COMMON_STARTING_OBJECTIVES = 5
+// Player hidden blob: [version, draw, hand, discard, automa, turn, hiddenHistory]
+export const HIDDEN_PLAYER_DRAW = 1
+export const HIDDEN_PLAYER_HAND = 2
+export const HIDDEN_PLAYER_DISCARD = 3
+export const HIDDEN_PLAYER_AUTOMA = 4
+export const HIDDEN_PLAYER_TURN = 5
+export const HIDDEN_PLAYER_HISTORY = 6
+
 // Compact state slots.
 export const STATE_EDITION = 0
 export const STATE_OPTIONS = 1
@@ -270,6 +286,27 @@ export const HISTORY_SYSTEM_NAMES = {
 	[HIST_REWIND]: "REWIND",
 }
 export const ACTION_VALUES = Object.values(ActionType)
+// Actions whose history params identify a card held in hand (or removed from
+// the game). Public history rows omit these params; the actor's hidden history
+// carries them until the final reveal.
+export const HIDDEN_HISTORY_ACTIONS = new Set([
+	ActionType.DISCARD_CARD,
+	ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET,
+	ActionType.REMOVE_CARD,
+	ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND,
+	ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES,
+	ActionType.DISCARD_PAIR_TO_GAIN_3_DOLLARS,
+	ActionType.DISCARD_PAIR_TO_GAIN_4_DOLLARS,
+	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE,
+	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_3_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND,
+	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_6_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND,
+	ActionType.DISCARD_CATTLE_CARD_TO_GAIN_7_DOLLARS,
+	ActionType.MOVE_ENGINE_1_BACKWARDS_TO_REMOVE_1_CARD,
+	ActionType.MOVE_ENGINE_1_BACKWARDS_TO_REMOVE_1_CARD_AND_GAIN_1_DOLLAR,
+	ActionType.MOVE_ENGINE_2_BACKWARDS_TO_REMOVE_2_CARDS,
+	ActionType.MOVE_ENGINE_2_BACKWARDS_TO_REMOVE_2_CARDS_AND_GAIN_2_DOLLARS,
+	ActionType.UPGRADE_SIMMENTAL,
+])
 // shortcut: codes follow ActionType order. Inserting an action in the middle
 // changes existing codes, so bump EXPORT_VERSION before any save must survive.
 export const ACTION_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]))

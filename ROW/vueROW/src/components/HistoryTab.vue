@@ -20,10 +20,12 @@ let previousFocus = null
 const rows = computed(() => {
 	store.version
 	let time = Number(personal.gameCreationTimestamp) || 0
-	return store.history.map((entry) => {
-		const [event, playerIndex, delta, params] = entry
+	return store.history.map((entry, index) => {
+		const [event, playerIndex, delta, publicParams] = entry
 		time += Number(delta) || 0
 		const playerName = model.playerNameByIndex(playerIndex)
+		const hidden = playerName ? store.hiddenHistory?.[playerName]?.find(([i]) => i === index) : null
+		const params = hidden ? hidden[1] : publicParams
 		const player = (store.state?.players ?? []).find((p) => p.name === playerName)
 		const colour = player ? view.displayColour(player) : "#777"
 		const eventName = rf.historyEventName(event)

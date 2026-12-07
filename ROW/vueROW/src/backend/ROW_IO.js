@@ -55,6 +55,7 @@ export async function saveGame(payload) {
 		gameID: payload.gameID,
 		latestUpdate: payload.latestUpdate,
 		gameData: payload.gameData,
+		hiddenData: payload.hiddenData,
 		turn: payload.turn,
 		phase: payload.phase,
 		status: payload.status,
@@ -117,6 +118,13 @@ export async function loadRewind(gameID, latestUpdate) {
 	return response.json()
 }
 
+/** Reveal all seats' hidden state to the current player so final scoring can run. */
+export async function loadFinalReveal(gameID, latestUpdate) {
+	const response = await post("/ROW/data/4/", { gameID, latestUpdate })
+	if (!response.ok) throw new Error("Network response was not ok")
+	return response.json()
+}
+
 export async function updateDataFromLoadRewind(payload) {
 	const response = await post("/ROW/processROWturn/", {
 		action: "updateDataFromLoadRewind",
@@ -125,6 +133,7 @@ export async function updateDataFromLoadRewind(payload) {
 		turn: payload.turn,
 		phase: payload.phase,
 		gameData: payload.gameData,
+		hiddenData: payload.hiddenData,
 		allIsCurrentPlayers: payload.allIsCurrentPlayers,
 		allRemainingPlayersInTurnOrder: payload.allRemainingPlayersInTurnOrder,
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,
