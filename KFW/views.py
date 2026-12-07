@@ -183,12 +183,12 @@ def _processKFWturn(request):
         incomingData = presenter.decompressData(jsonData["gameData"])
         meeplesRequired = incomingData[0]
         skillsRequired = incomingData[1]
-        serverDataArr = json.loads(currentGame.KFWserverData)
+        serverDataArr = presenter.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
         [meeplesPulled, meeple_bag] = presenter.pull_items_from_bag(meeplesRequired, meeple_bag)
         [skillsPulled, skills_bag] = presenter.pull_items_from_bag(skillsRequired, skills_bag, True)
-        currentGame.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        currentGame.serverData = json.dumps([meeple_bag, skills_bag])
         currentGame.save()
         returnData = presenter.compressData([meeplesPulled, skillsPulled])
         return JsonResponse(
@@ -347,7 +347,7 @@ def _processKFWturn(request):
                 currentRewindData.append(
                     [
                         jsonData["data"],
-                        json.loads(currentGame.KFWserverData),
+                        presenter.serverDataArray(),
                         presenter.getAllHiddenDataRows(),
                     ]
                 )
@@ -357,7 +357,7 @@ def _processKFWturn(request):
                     currentRewindData.append(
                         [
                             jsonData["data"],
-                            json.loads(currentGame.KFWserverData),
+                            presenter.serverDataArray(),
                             presenter.getAllHiddenDataRows(),
                         ]
                     )
@@ -578,7 +578,7 @@ def _processKFWturn(request):
 
             ####################################
             currentGame.gameData = loadDataArr[0]
-            currentGame.KFWserverData = json.dumps(loadDataArr[1])
+            currentGame.serverData = json.dumps(loadDataArr[1])
             presenter.restoreHiddenDataRows(loadDataArr[2])
             ####################################
 
@@ -615,7 +615,7 @@ def _processKFWturn(request):
 
         currentGame.gameData = loadDataArr[0]
 
-        currentGame.KFWserverData = json.dumps(loadDataArr[1])
+        currentGame.serverData = json.dumps(loadDataArr[1])
         presenter.restoreHiddenDataRows(loadDataArr[2])
 
         currentGame.rewindTempData = json.dumps(loadDataArr)
@@ -745,7 +745,7 @@ def _processKFWturn(request):
         returnData1 = [] if currentGame.gameStatus == "FINISHED" else [row[1:] for row in presenter.getAllHiddenDataRows()]
         gameData1 = presenter.compressData(returnData1)
         # data3
-        serverDataArr = json.loads(currentGame.KFWserverData)
+        serverDataArr = presenter.serverDataArray()
         meepleArr = serverDataArr[0]
         skillsArr = serverDataArr[1]
         gameData3 = presenter.compressData([meepleArr, skillsArr])
@@ -835,7 +835,7 @@ def bugEntry(request):
     return shared_bug_entry(
         request,
         "KFW",
-        extra_info_fn=lambda g: "Options: " + g.startingOptions + " ServerData: " + g.KFWserverData + " Players: " + str([(gp.seat_order, gp.is_current, bool(gp.currentMoveData), gp.moveDataJSON is not None) for gp in g.players.all()]),
+        extra_info_fn=lambda g: "Options: " + g.startingOptions + " ServerData: " + g.serverData + " Players: " + str([(gp.seat_order, gp.is_current, bool(gp.currentMoveData), gp.moveDataJSON is not None) for gp in g.players.all()]),
     )
 
 
