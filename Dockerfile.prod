@@ -1,7 +1,7 @@
 FROM python:3.13-alpine
 
-# Runtime libraries: MySQL client, timezone data.
-RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata
+# Runtime libraries: MySQL client, timezone data, and curl for Coolify's HTTP healthcheck.
+RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl
 
 # Build-only libraries for mysqlclient.
 RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
