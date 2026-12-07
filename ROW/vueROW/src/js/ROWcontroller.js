@@ -5,6 +5,7 @@
 import * as model from "./ROWmodel"
 import i18n from "../i18n"
 import { deserializeGame, finalPositionsFor, serializeGame } from "./ROWfuncs"
+import { normalizeChat } from "./ROWchat"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { decompress, loadChat, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
@@ -525,7 +526,7 @@ export async function reloadChat() {
 	try {
 		const raw = await loadChat(personal.gameID)
 		const parsed = decompress(raw)
-		if (Array.isArray(parsed)) store.chatData.splice(0, store.chatData.length, ...parsed)
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat(parsed))
 	} catch (error) {
 		console.error("Error reloading chat:", error)
 	}
