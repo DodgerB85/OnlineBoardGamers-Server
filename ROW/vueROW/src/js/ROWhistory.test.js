@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
-import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex, restoreHistoryFrom } from "./ROWmodel"
+import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
 import { compactAction } from "./ROWfuncs"
 import { ActionType } from "./ROWcore"
 import * as rf from "./ROWreference"
@@ -48,20 +48,6 @@ it("omits params for an action that has only a type", () => {
 it("keeps the first param slot empty when only a follow-up has parameters", () => {
 	const followup = { type: ActionType.GAIN_2_DOLLARS }
 	expect(actionHistoryParams({ type: ActionType.GAIN_1_DOLLAR }, [followup])).toEqual([null, compactAction(followup)])
-})
-
-it("migrates legacy string history rows on load", () => {
-	const store = setup()
-	restoreHistoryFrom({
-		history: [
-			["MOVE", 0, 2, [{ type: ActionType.MOVE, steps: ["A"] }]],
-			["END_TURN", 1, 1],
-		],
-	})
-	expect(store.history).toEqual([
-		[rf.actionCode(ActionType.MOVE), 0, 2, [[rf.ACTION_PARAM_BIT.steps, [rf.TRAIL_LOCATION_VALUES.indexOf("A")]]]],
-		[rf.HIST_END_TURN, 1, 1],
-	])
 })
 
 it("maps compact player indexes both ways", () => {

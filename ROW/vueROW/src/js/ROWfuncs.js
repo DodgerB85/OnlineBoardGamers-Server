@@ -63,22 +63,16 @@ export function exportROWmodel(game, rng, forGameOver = false) {
 	return compress(payload)
 }
 
-/** Read `exportROWmodel` output (plain JSON is accepted for old/debug payloads). */
+/** Read `exportROWmodel` output. */
 export function importROWmodel(input) {
-	if (typeof input !== "string") return input
-	if (!input.trim()) return {}
+	if (!input || input.trim() === "" || input.trim() === "{}") return {}
 	let parsed
 	try {
 		parsed = decompress(input)
 	} catch {
-		try {
-			parsed = JSON.parse(input)
-		} catch {
-			return { corrupt: true }
-		}
+		return { corrupt: true }
 	}
-	if (!Array.isArray(parsed)) return parsed
-	if (parsed[0] !== rf.EXPORT_VERSION) return { corrupt: true }
+	if (!Array.isArray(parsed) || parsed[0] !== rf.EXPORT_VERSION) return { corrupt: true }
 	const state = expandGameState(parsed[rf.EXPORT_STATE])
 	const opening = parsed[rf.EXPORT_OPENING]
 	const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
@@ -98,6 +92,14 @@ export function importROWmodel(input) {
 			: null,
 		displayNames: parsed[rf.EXPORT_DISPLAY_NAMES] ?? undefined,
 	}
+}
+
+/** Encode an arbitrary snapshot as a copy-game payload (no setup seed). */
+export function exportROWmodelFromState(state, turn) {
+	const compact = compactSerializedState(state)
+	const payload = [rf.EXPORT_VERSION, compact, [], turn, compact, null]
+	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
+	return compress(payload)
 }
 
 export function booleanToInt(b) {
