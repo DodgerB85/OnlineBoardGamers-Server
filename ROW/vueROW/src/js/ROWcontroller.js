@@ -11,6 +11,7 @@ import { usePersonalStore } from "../stores/ROWpersonal"
 import { decompress, loadChat, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
 import { broadcastGameUpdate } from "../backend/ROWwebsocket"
 import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
+import * as rf from "./ROWreference"
 import { HIDDEN_INFO_ACTIONS } from "./ROWcore"
 import { AI_NAME, playAutomaTurns } from "./automa/index"
 import { applyAdminChanges } from "./ROWadmin"
@@ -88,7 +89,7 @@ export function submit(action) {
 	store.clearMovePlan()
 	const revealsHiddenInfo = isHiddenInfoAction(action.type)
 	store.undoSnapshot = revealsHiddenInfo ? null : g.canUndo() ? before : null
-	model.addHistory(action.type, model.playerIndexByName(g.currentPlayer), 0, model.actionHistoryParams(action, followups))
+	model.addHistory(rf.actionCode(action.type), model.playerIndexByName(g.currentPlayer), 0, model.actionHistoryParams(action, followups))
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
 	// A revealed card is already committed; move the reset point past it and persist
 	// immediately so a refresh cannot hand the player a different card.
@@ -155,7 +156,7 @@ export function adminEdit(changes) {
 	store.focusedBuildingAction = null
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.addHistory("ADMIN_EDIT", model.playerIndexByName(player), 0, changes)
+	model.addHistory(rf.HIST_ADMIN_EDIT, model.playerIndexByName(player), 0, changes)
 	store.touch()
 	return true
 }
@@ -170,7 +171,7 @@ export function undo() {
 	store.clearAction()
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.addHistory("UNDO", model.playerIndexByName(g.currentPlayer))
+	model.addHistory(rf.HIST_UNDO, model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -226,7 +227,7 @@ export async function endTurn() {
 	store.clearAction()
 	store.undoSnapshot = null
 	store.permanentDrawFlowConfirmed = false
-	model.addHistory("END_TURN", model.playerIndexByName(endingPlayer))
+	model.addHistory(rf.HIST_END_TURN, model.playerIndexByName(endingPlayer))
 	store.touch()
 	// Snapshot after the automa has played, so "Reset Whole Turn" restores the next
 	// human turn rather than Garth's (which a human cannot act on).
@@ -246,7 +247,7 @@ export async function endTurn() {
 		store.setGame(deserializeGame(before))
 		store.wholeTurnResetData = prevTurnSnapshot
 		if (store.replayFrames.length > prevFrameCount) store.replayFrames.pop()
-		if (store.history.at(-1)?.[0] === "END_TURN") store.history.pop()
+		if (store.history.at(-1)?.[0] === rf.HIST_END_TURN) store.history.pop()
 		store.turn--
 		store.undoSnapshot = null
 		store.touch()
@@ -263,7 +264,7 @@ export function skip() {
 	g.skip(g.currentPlayer)
 	store.focusedBuildingAction = null
 	store.clearAction()
-	model.addHistory("SKIP", model.playerIndexByName(g.currentPlayer))
+	model.addHistory(rf.HIST_SKIP, model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -280,7 +281,7 @@ export function resetWholeTurn() {
 	store.permanentDrawFlowConfirmed = false
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.addHistory("RESET_WHOLE_TURN", model.playerIndexByName(player))
+	model.addHistory(rf.HIST_RESET_WHOLE_TURN, model.playerIndexByName(player))
 	store.touch()
 }
 
@@ -405,7 +406,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			saveRewind: !midTurn,
 			midTurnSave: midTurn,
 			gameStart,
-			actor: store.history.at(-1)?.[0] === "END_TURN" ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
+			actor: store.history.at(-1)?.[0] === rf.HIST_END_TURN ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
 			tournamentData,

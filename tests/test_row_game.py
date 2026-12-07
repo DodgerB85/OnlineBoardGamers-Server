@@ -343,7 +343,7 @@ class ROWGameFlowTests(TestCase):
         rewound = response.json()["gameData"]
         restored = json.loads(rewound)
         [entry] = restored.pop("history")
-        self.assertEqual(entry[:2], ["REWIND", game.players.get(player=self.creator).seat_order])
+        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, game.players.get(player=self.creator).seat_order])
         self.assertEqual(restored, json.loads(start_data))
         game.refresh_from_db()
 
@@ -458,7 +458,7 @@ class ROWGameFlowTests(TestCase):
         self.assertFalse(creator_gp.is_current)
         self.assertTrue(other_gp.is_current)
         self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other", "row-third"])
-        self.assertEqual(json.loads(game.gameData)["history"][0][:2], ["RESIGN", 0])
+        self.assertEqual(json.loads(game.gameData)["history"][0][:2], [rfROW.HIST_RESIGN, 0])
 
     @patch("django_q.tasks.async_task")
     def test_resign_with_two_players_ends_the_game(self, async_task):
@@ -478,7 +478,8 @@ class ROWGameFlowTests(TestCase):
     @patch("django_q.tasks.async_task")
     def test_compressed_game_data_survives_resign_and_end_of_game(self, async_task):
         game, _other = self._active_two_player_game()
-        game.gameData = encode_row_game({"v": 1, "status": "ACTIVE"})
+        state = [0, [], rfROW.STATUS_VALUES.index("STARTED")]
+        game.gameData = encode_row_game([rfROW.EXPORT_VERSION, state, [], 1, None, None])
         game.save(update_fields=["gameData"])
 
         response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
@@ -488,8 +489,8 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertFalse(game.gameData.startswith("{"))
         payload = decode_row_game(game.gameData)
-        self.assertEqual(payload["status"], "ENDED")
-        self.assertEqual(payload["history"][0][:2], ["RESIGN", 0])
+        self.assertEqual(payload[rfROW.EXPORT_STATE][rfROW.STATE_STATUS], rfROW.STATUS_ENDED)
+        self.assertEqual(payload[rfROW.EXPORT_HISTORY][0][:2], [rfROW.HIST_RESIGN, 0])
 
     def test_last_active_player_cannot_resign(self):
         game, other = self._active_two_player_game()
@@ -549,7 +550,7 @@ class ROWGameFlowTests(TestCase):
         self.assertTrue(GamePlayer.objects.get(game=game, player=other).is_kicked)
         self.assertTrue(GamePlayer.objects.get(game=game, player=self.creator).winner)
         [entry] = json.loads(game.gameData)["history"]
-        self.assertEqual(entry[:2], ["KICKOUT", 1])
+        self.assertEqual(entry[:2], [rfROW.HIST_KICKOUT, 1])
 
     @patch("django_q.tasks.async_task")
     def test_end_game_maps_seat_positions_and_puts_missing_players_last(self, async_task):

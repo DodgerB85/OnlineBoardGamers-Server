@@ -3,8 +3,9 @@
  * position, snapshot each step, then restore the live position on exit.
  */
 import * as model from "./ROWmodel"
-import { deserializeGame, serializeGame } from "./ROWfuncs"
-import { ActionType, JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
+import { deserializeGame, expandAction, expandHistoryAction, serializeGame } from "./ROWfuncs"
+import { JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
+import * as rf from "./ROWreference"
 import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
 import { PHASE_GAME_OVER, PHASE_MAIN } from "./ROWreference"
 import i18n from "../i18n"
@@ -179,11 +180,12 @@ export function buildReplayFrames(initial, history) {
 		if (!Array.isArray(entry)) continue
 		const [event, playerIndex, , params] = entry
 		const player = playerName(playerIndex)
-		if (event === "UNDO") {
+		const actionType = rf.actionTypeByCode(event)
+		if (event === rf.HIST_UNDO) {
 			if (frames.length > 1) frames.pop()
 			continue
 		}
-		if (event === "RESET_WHOLE_TURN") {
+		if (event === rf.HIST_RESET_WHOLE_TURN) {
 			frames.push(clone(turnStart))
 			continue
 		}
@@ -193,27 +195,26 @@ export function buildReplayFrames(initial, history) {
 		if (current.rngState) rng.setState(current.rngState)
 		const game = deserializeGame(current)
 		try {
-			if (event === "ADMIN_EDIT") applyAdminChanges(game, player, params ?? [])
-			else if (event === "END_TURN") {
+			if (event === rf.HIST_ADMIN_EDIT) applyAdminChanges(game, player, params ?? [])
+			else if (event === rf.HIST_END_TURN) {
 				game.endTurn(player, rng)
 				model.skipMissingTurns(game, missing, rng)
 			}
-			else if (event === "KICKOUT" || event === "RESIGN") {
+			else if (event === rf.HIST_KICKOUT || event === rf.HIST_RESIGN) {
 				missing.push(player)
 				model.skipMissingTurns(game, missing, rng)
 			}
-			else if (event === "REWIND") {
+			else if (event === rf.HIST_REWIND) {
 				frames.push(current)
 				continue
 			}
-			else if (event === "SKIP") game.skip(player)
-			else if (Object.prototype.hasOwnProperty.call(ActionType, event)) {
-				// The event is the action type; params[0] holds only its extra fields.
-				const action = { ...(params?.[0] ?? {}), type: event }
-				game.perform(player, action, rng)
+			else if (event === rf.HIST_SKIP) game.skip(player)
+			else if (actionType) {
+				// The event is the action code; params[0] holds only its extra fields.
+				game.perform(player, expandHistoryAction(event, params?.[0]), rng)
 				// Automatic follow-ups (e.g. a delivery's exchange token) share their
 				// triggering action's frame, so one undo still removes the whole step.
-				for (const followup of params?.slice(1) ?? []) game.perform(player, followup, rng)
+				for (const followup of params?.slice(1) ?? []) game.perform(player, expandAction(followup), rng)
 			}
 			else continue
 		} catch {
@@ -222,7 +223,7 @@ export function buildReplayFrames(initial, history) {
 			break
 		}
 		const frame = clone(serializeGame(game, rng))
-		if (event === "END_TURN" || HIDDEN_INFO_ACTIONS.has(event) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
+		if (event === rf.HIST_END_TURN || HIDDEN_INFO_ACTIONS.has(actionType) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
 		frames.push(frame)
 	}
 	return frames

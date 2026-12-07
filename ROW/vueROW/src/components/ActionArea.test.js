@@ -96,6 +96,15 @@ it("hides Resign in practice and automa games", async () => {
 	expect(await automa.render()).not.toContain("resignSlot")
 })
 
+it("shows the draw-two hint that belongs to the cattle draw pile", async () => {
+	const { game, store, render } = activeGame()
+	game.state.actionStack = ActionStack.initial([PossibleAction.optionalAction(ActionType.DRAW_2_CATTLE_CARDS)])
+	store.touch()
+	const html = await render()
+	expect(html).toContain("Other actions")
+	expect(html).toContain("Click the draw pile to draw 2 cattle cards")
+})
+
 it("blocks Resign once the job market token is on its last two rows or gone", async () => {
 	const { game, store, render } = activeGame()
 	const jm = game.getJobMarket()

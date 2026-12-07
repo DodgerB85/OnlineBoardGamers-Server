@@ -4,6 +4,7 @@ import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Worker, defa
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import * as controller from "./ROWcontroller"
+import * as rf from "./ROWreference"
 import { saveGame } from "../backend/ROW_IO"
 
 vi.mock("../backend/ROW_IO", async (importOriginal) => {
@@ -117,5 +118,6 @@ describe("hidden-information checkpoints", () => {
 		expect(controller.submit({ type: ActionType.GAIN_1_DOLLAR })).toBe(true)
 		await controller.waitForMidTurnSave()
 		expect(saveGame).not.toHaveBeenCalled()
+		expect(store.history.at(-1).slice(0, 2)).toEqual([rf.actionCode(ActionType.GAIN_1_DOLLAR), 0])
 	})
 })

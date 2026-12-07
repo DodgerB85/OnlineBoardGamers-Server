@@ -5,13 +5,14 @@
 import i18n from "../i18n"
 import { JavaRandom, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
-import { deserializeGame, exportROWmodel, importROWmodel, serializeGame } from "./ROWfuncs"
+import { compactAction, compactHistoryActionParams, deserializeGame, expandHistoryAction, exportROWmodel, importROWmodel, serializeGame } from "./ROWfuncs"
 import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
 import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { Status, COLOURS, SO_TRAINING_GAME, DEFAULT_ZOOM, Edition, Mode, BuildingsOption, PlayerOrderOption, Variant } from "./ROWreference"
+import * as rf from "./ROWreference"
 import { AI_NAME } from "./automa/index"
 import * as controller from "./ROWcontroller"
 
@@ -61,13 +62,13 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-/** Replay payload without duplicating the event's own action type. */
+/** Replay payload as compact action tuples, without repeating the action code. */
 export function actionHistoryParams(action, followups = []) {
-	const { type, ...rest } = action
-	const params = Object.keys(rest).length ? [rest] : []
+	const first = compactHistoryActionParams(action)
+	const params = first == null ? [] : [first]
 	if (followups.length) {
-		if (!params.length) params.push(null)
-		params.push(...followups)
+		if (params.length === 0) params.push(null)
+		for (const followup of followups) params.push(compactAction(followup))
 	}
 	return params.length ? params : null
 }
@@ -87,10 +88,10 @@ export function playerNameByIndex(index) {
 }
 
 /**
- * Compact history row: [event, playerIndex, secondsSincePreviousEntry, params].
- * Oldest first. Action params store [{ extra fields }, ...followups] without
- * duplicating the action type; admin edits store the change list; turn/system
- * events store no params.
+ * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params].
+ * Oldest first. `eventCode` is `rf.HIST_*` or `rf.actionCode(ActionType)`;
+ * params[0] is the action's mask/value payload (or null when only follow-ups
+ * exist), and later entries are full compact follow-up actions.
  */
 export function addHistory(event, playerIndex, timeOffset = 0, params = null) {
 	const store = useModelStore()
@@ -101,7 +102,7 @@ export function addHistory(event, playerIndex, timeOffset = 0, params = null) {
 	const stored = params == null ? null : JSON.parse(JSON.stringify(params))
 	store.history.push(stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored])
 	// shortcut: history is capped at 1000 entries, upgrade to a replay base snapshot if games grow longer.
-	if (store.history.length > 1000) {
+	if (store.history.length > rf.HISTORY_LIMIT) {
 		const dropped = store.history.shift()
 		store.history[0][2] += dropped[2]
 	}
@@ -119,8 +120,16 @@ export function savedPayload(forGameOver = false) {
 
 /** Restore the replay starting position carried in a saved payload. */
 export function restoreReplayInitial(payload) {
-	if (!payload?.replayInitial) return
-	useModelStore().replayInitial = JSON.parse(JSON.stringify(payload.replayInitial))
+	const store = useModelStore()
+	if (!payload?.replayInitial) {
+		store.replayInitial = null
+		store.setupSeed = null
+		store.setupPlayers = null
+		return
+	}
+	store.replayInitial = JSON.parse(JSON.stringify(payload.replayInitial))
+	store.setupSeed = payload.setupSeed != null ? Number(payload.setupSeed) : null
+	store.setupPlayers = Array.isArray(payload.setupPlayers) ? payload.setupPlayers.map((player) => ({ ...player })) : null
 }
 
 /** Detach a serialized copy of the current (turn-start) position + RNG. */
@@ -204,12 +213,35 @@ export function withHistoryOnlyFallback(payload, replayInitial) {
 	return opening
 }
 
+/** Legacy string events (dev saves) become the numeric history codes. */
+function historyCode(event) {
+	if (typeof event !== "string") return event
+	return rf.HISTORY_CODE_BY_NAME[event] ?? rf.actionCode(event) ?? event
+}
+
+function migrateHistoryEntry(entry) {
+	if (!Array.isArray(entry) || typeof entry[0] !== "string") return entry
+	const [event, player, delta, params] = entry
+	const code = historyCode(event)
+	if (code === event || code === rf.HIST_ADMIN_EDIT || code < rf.HIST_ACTION_BASE || !Array.isArray(params)) {
+		return [code, player, delta, ...(params === undefined ? [] : [params])]
+	}
+	const [action, ...followups] = params
+	const migrated = []
+	if (action != null) migrated.push(compactHistoryActionParams(action))
+	if (followups.length) {
+		if (migrated.length === 0) migrated.push(null)
+		for (const followup of followups) migrated.push(compactAction(followup))
+	}
+	return migrated.length ? [code, player, delta, migrated] : [code, player, delta]
+}
+
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
 	const store = useModelStore()
 	if (payload?.displayNames) store.displayNames = payload.displayNames
 	if (!payload || !Array.isArray(payload.history)) return
-	store.history.splice(0, store.history.length, ...payload.history)
+	store.history.splice(0, store.history.length, ...payload.history.map(migrateHistoryEntry))
 }
 
 export function initFromGameData(gameData, players, options) {
@@ -288,11 +320,13 @@ export function initGame() {
 	const names = initData.playerNames ?? []
 	personal.automaGame = names.includes(AI_NAME)
 	const players = names.map((name, i) => ({ name, color: COLOURS[i % COLOURS.length], type: name === AI_NAME ? "COMPUTER" : "HUMAN" }))
+	store.setupPlayers = players.map((player) => ({ ...player }))
 
 	let gameData = initData.gameData
 	if (typeof gameData === "string") gameData = importROWmodel(gameData)
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
+	store.setupSeed = Number(initData.gameID ?? Date.now())
 	const freshGame = initFromGameData(gameData, players, options)
 	if (freshGame && initData.displayNames && Object.keys(initData.displayNames).length) store.displayNames = initData.displayNames
 

@@ -3,9 +3,12 @@
  * Mirrors the role of FCMfuncs / RNBfuncs.
  */
 import { shuffle as coreShuffle } from "./ROWcore"
-import { compactGameState, compactSerializedState, expandGameState, ROW_EXPORT_VERSION, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { compactGameState, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import * as rf from "./ROWreference"
 import { compress, decompress } from "../backend/ROW_IO"
 import { useModelStore } from "../stores/ROWstore"
+
+export { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction } from "./ROWserialize"
 
 export function shuffle(array, rnd) {
 	return coreShuffle(array, rnd)
@@ -33,23 +36,30 @@ export function deserializeGame(obj) {
 
 /**
  * Persisted model: gzip+base64 of
- * [version, compact state, history, turn, compact opening, display names].
+ * [version, compact state, history, turn, opening recipe/state, display names].
  * `forGameOver` drops turn-only data (action stack, RNG state).
  */
 export function exportROWmodel(game, rng, forGameOver = false) {
 	const store = useModelStore()
+	const displayNames = Object.fromEntries(Object.entries(store.displayNames).filter(([name, value]) => name !== value))
+	const opening = store.replayInitial
+		? store.setupSeed != null && store.setupPlayers
+			? compactSetupRecipe(store.replayInitial, store.setupSeed, store.setupPlayers)
+			: compactSerializedState(store.replayInitial)
+		: null
 	const payload = [
-		ROW_EXPORT_VERSION,
+		rf.EXPORT_VERSION,
 		compactGameState(game, rng, { forGameOver }),
 		store.history.slice(),
 		store.turn,
-		store.replayInitial ? compactSerializedState(store.replayInitial) : null,
-		Object.keys(store.displayNames).length ? store.displayNames : null,
+		opening,
+		Object.keys(displayNames).length ? displayNames : null,
 	]
+	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
 	// Debug: inspect the exact JSON that gzip+base64 would hide.
 	const detached = JSON.parse(JSON.stringify(payload))
-	console.log("[ROW] history (oldest first)", detached[2])
-	console.log("[ROW] pre-compressed export", detached)
+	console.log("[ROW] history (oldest first)", JSON.stringify(detached[rf.EXPORT_HISTORY]))
+	console.log("[ROW] pre-compressed export", JSON.stringify(detached))
 	return compress(payload)
 }
 
@@ -68,14 +78,26 @@ export function importROWmodel(input) {
 		}
 	}
 	if (!Array.isArray(parsed)) return parsed
-	if (parsed[0] !== ROW_EXPORT_VERSION) return { corrupt: true }
-	const [, state, history, turn, replayInitial, displayNames] = parsed
+	if (parsed[0] !== rf.EXPORT_VERSION) return { corrupt: true }
+	const state = expandGameState(parsed[rf.EXPORT_STATE])
+	const opening = parsed[rf.EXPORT_OPENING]
+	const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+	const replayInitial = recipe ? expandSetupRecipe(opening) : opening ? expandGameState(opening) : null
+	const history = parsed[rf.EXPORT_HISTORY]
 	return {
-		...expandGameState(state),
+		...state,
 		history: Array.isArray(history) ? history : [],
-		turn,
-		replayInitial: replayInitial ? expandGameState(replayInitial) : null,
-		displayNames: displayNames ?? undefined,
+		turn: parsed[rf.EXPORT_TURN],
+		replayInitial,
+		setupSeed: recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null,
+		setupPlayers: recipe
+			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map(([name, color, computer]) => ({
+				name,
+				color: typeof color === "number" ? rf.COLOURS[color] : color,
+				type: computer ? "COMPUTER" : "HUMAN",
+			}))
+			: null,
+		displayNames: parsed[rf.EXPORT_DISPLAY_NAMES] ?? undefined,
 	}
 }
 
