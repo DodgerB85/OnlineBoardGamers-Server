@@ -4,6 +4,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as model from "../js/ROWmodel"
 import * as view from "../js/ROWview"
+import * as rf from "../js/ROWreference"
+import { expandHistoryAction } from "../js/ROWfuncs"
 import { formatTimestamp } from "../js/ROWchat"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -24,17 +26,18 @@ const rows = computed(() => {
 		const playerName = model.playerNameByIndex(playerIndex)
 		const player = (store.state?.players ?? []).find((p) => p.name === playerName)
 		const colour = player ? view.displayColour(player) : "#777"
-		const action = { ...(params?.[0] ?? {}), type: event }
+		const eventName = rf.historyEventName(event)
+		const action = rf.actionTypeByCode(event) ? expandHistoryAction(event, params?.[0]) : null
 		return {
 			playerLabel: playerIndex === -1 ? t("row.history.admin") : view.displayName(playerName),
 			playerStyle: {
 				backgroundColor: colour,
 				color: colour === "yellow" || colour === "white" ? "black" : "white",
 			},
-			label: view.humanizeAction(event),
-			detail: event === "ADMIN_EDIT"
+			label: view.humanizeAction(eventName),
+			detail: event === rf.HIST_ADMIN_EDIT
 				? view.describeAdminChanges(params ?? [])
-				: Object.keys(action).length > 1 ? model.actionParams(action).join(" · ") : "",
+				: action && Object.keys(action).length > 1 ? model.actionParams(action).join(" · ") : "",
 			timestamp: formatTimestamp(time),
 		}
 	})

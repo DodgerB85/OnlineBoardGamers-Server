@@ -4,7 +4,9 @@ import { renderToString } from "vue/server-renderer"
 import { createPinia, setActivePinia } from "pinia"
 import HistoryTab from "./HistoryTab.vue"
 import i18n from "../i18n"
-import { Game, JavaRandom, defaultOptions } from "../js/ROWindex"
+import { ActionType, Game, JavaRandom, defaultOptions } from "../js/ROWindex"
+import { compactHistoryActionParams } from "../js/ROWfuncs"
+import * as rf from "../js/ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 
@@ -19,8 +21,8 @@ it("shows boxed history rows with player, time, action and details", async () =>
 	store.setGame(game)
 	store.viewSettings.showHistory = true
 	store.history.splice(0, store.history.length,
-		["MOVE", 1, 0, [{ steps: ["E", "F"] }]],
-		["END_TURN", 0, 10],
+		[rf.actionCode(ActionType.MOVE), 1, 0, [compactHistoryActionParams({ type: ActionType.MOVE, steps: ["E", "F"] })]],
+		[rf.HIST_END_TURN, 0, 10],
 	)
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))

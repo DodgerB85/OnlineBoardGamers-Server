@@ -6,7 +6,7 @@
  * constants import point (`import * as rf from "./ROWreference"`).
  */
 
-export {
+import {
 	ActionType,
 	CattleType,
 	CATTLE_DEFAULT_VALUE,
@@ -28,6 +28,40 @@ export {
 	Task,
 	ROWError,
 } from "./ROWcore"
+import {
+	CITY_INFO,
+	OBJECTIVE_CARD_TYPES,
+	STATION_MASTERS_ORIGINAL,
+	STATION_MASTERS_PROMOS,
+	STATION_MASTERS_SECOND_EDITION,
+	STATION_MASTERS_RTTN,
+	MEDIUM_TOWN_TILES,
+	RTTN_TRACK,
+	buildTrailNodes,
+} from "./ROWdata"
+
+export {
+	ActionType,
+	CattleType,
+	CATTLE_DEFAULT_VALUE,
+	Worker,
+	HazardType,
+	Hand,
+	Teepee,
+	City,
+	DiscColor,
+	Unlockable,
+	UNLOCKABLE_INFO,
+	ScoreCategory,
+	Edition,
+	Status,
+	Mode,
+	BuildingsOption,
+	PlayerOrderOption,
+	Variant,
+	Task,
+	ROWError,
+}
 
 // ---------------------------------------------------------------------------
 // Users / bots / votes (mirror the other games)
@@ -88,3 +122,238 @@ export const RTTN_SHIFT = 195
 export const DEFAULT_ZOOM = 16
 export const MIN_ZOOM = 8
 export const MAX_ZOOM = 28
+
+// ---------------------------------------------------------------------------
+// Persisted model (ROWfuncs / ROWserialize)
+//
+// Storage uses fixed positional arrays and indexes into these tables. Never
+// store an enum name or a player name more than once; import rebuilds it.
+// These constants are the client mirror of ROW/ROWconstants.py.
+// ---------------------------------------------------------------------------
+export const EXPORT_VERSION = 1
+export const EXPORT_STATE = 1
+export const EXPORT_HISTORY = 2
+export const EXPORT_TURN = 3
+export const EXPORT_OPENING = 4
+export const EXPORT_DISPLAY_NAMES = 5
+export const EXPORT_LENGTH = 6
+export const SETUP_RECIPE = -1
+export const SETUP_RECIPE_SEED = 1
+export const SETUP_RECIPE_PLAYERS = 2
+export const SETUP_RECIPE_EDITION = 3
+export const SETUP_RECIPE_OPTIONS = 4
+
+// Compact state slots.
+export const STATE_EDITION = 0
+export const STATE_OPTIONS = 1
+export const STATE_STATUS = 2
+export const STATE_PLAYERS = 3
+export const STATE_PLAYER_ORDER = 4
+export const STATE_CURRENT_PLAYER = 5
+export const STATE_PLAYER_STATES = 6
+export const STATE_TRAIL = 7
+export const STATE_RAILROAD = 8
+export const STATE_JOB_MARKET = 9
+export const STATE_CATTLE_MARKET = 10
+export const STATE_KC_SUPPLY = 11
+export const STATE_FORESIGHTS = 12
+export const STATE_OBJECTIVE_CARDS = 13
+export const STATE_STARTING_OBJECTIVES = 14
+export const STATE_CAN_UNDO = 15
+export const STATE_DELIVERY_VIEW = 16
+export const STATE_ACTION_STACK = 17
+export const STATE_RNG = 18
+
+// Player state slots.
+export const PS_DRAW = 0
+export const PS_HAND = 1
+export const PS_DISCARD = 2
+export const PS_WORKERS = 3
+export const PS_BUILDINGS = 4
+export const PS_UNLOCKED = 5
+export const PS_OBJECTIVES = 6
+export const PS_STATION_MASTERS = 7
+export const PS_TEEPEES = 8
+export const PS_HAZARDS = 9
+export const PS_BID = 10
+export const PS_TEMP_CERTIFICATES = 11
+export const PS_BALANCE = 12
+export const PS_JOB_MARKET_TOKEN = 13
+export const PS_COWBOYS_USED = 14
+export const PS_LOCATIONS_ACTIVATED = 15
+export const PS_TURNS = 16
+export const PS_STOPS = 17
+export const PS_LAST_ENGINE_MOVE = 18
+export const PS_LAST_UPGRADED_STATION = 19
+export const PS_PENDING_STATION_UPGRADE = 20
+export const PS_EXCHANGE_TOKENS = 21
+export const PS_BRANCHLETS = 22
+export const PS_LAST_BRANCHLET = 23
+export const PS_AUTOMA = 24
+
+// Options slots and flag bits.
+export const OPTION_MODE = 0
+export const OPTION_BUILDINGS = 1
+export const OPTION_PLAYER_ORDER = 2
+export const OPTION_VARIANT = 3
+export const OPTION_FLAGS = 4
+export const OPTION_DIFFICULTY = 5
+export const OPTION_FLAG_SIMMENTAL = 1
+export const OPTION_FLAG_STATION_MASTER_PROMOS = 2
+export const OPTION_FLAG_BUILDING_11 = 4
+export const OPTION_FLAG_BUILDING_13 = 8
+export const OPTION_FLAG_RTTN = 16
+
+// Embedded tuple slots.
+export const PLAYER_NAME = 0
+export const PLAYER_COLOUR = 1
+export const PLAYER_COMPUTER = 2
+export const BUILDING_NAME = 0
+export const BUILDING_PLAYER = 1
+export const HAZARD_TYPE = 0
+export const HAZARD_HAND = 1
+export const HAZARD_POINTS = 2
+export const TILE_KIND = 0
+export const TILE_VALUE = 1
+export const TILE_HAND = 2
+export const TILE_POINTS = 3
+export const TRAIL_PLAYER_LOCATIONS = 0
+export const TRAIL_LOCATIONS = 1
+export const RAILROAD_PLAYERS = 0
+export const RAILROAD_CITIES = 1
+export const RAILROAD_STATIONS = 2
+export const RAILROAD_BRANCHLETS = 3
+export const RAILROAD_MEDIUM_TOWNS = 4
+export const RAILROAD_BONUS_STATION_MASTERS = 5
+export const RAILROAD_STATION_OWNERS = 0
+export const RAILROAD_STATION_WORKER = 1
+export const RAILROAD_STATION_MASTER = 2
+export const JOB_MARKET_ROWS = 0
+export const JOB_MARKET_ROW_INDEX = 1
+export const JOB_ROW_WORKERS = 0
+export const JOB_ROW_TAKEN = 1
+export const CATTLE_MARKET_DRAW = 0
+export const CATTLE_MARKET_AVAILABLE = 1
+export const CATTLE_MARKET_SIMMENTAL = 2
+
+// Card / tile / action-stack tags.
+export const CARD_CATTLE = 0
+export const CARD_OBJECTIVE = 1
+export const CARD_RAW = 2
+export const CARD_STRING = 3
+export const TILE_TEEPEE = 0
+export const TILE_HAZARD = 1
+export const TILE_WORKER = 2
+export const STACK_MANDATORY = 0
+export const STACK_ANY = 1
+export const STACK_CHOICE = 2
+export const STACK_REPEAT = 3
+export const STACK_WHEN_THEN = 4
+
+// History event codes. System events use 0-15; action events start at 16.
+export const HIST_END_TURN = 0
+export const HIST_SKIP = 1
+export const HIST_UNDO = 2
+export const HIST_RESET_WHOLE_TURN = 3
+export const HIST_ADMIN_EDIT = 4
+export const HIST_RESIGN = 5
+export const HIST_KICKOUT = 6
+export const HIST_REWIND = 7
+export const HIST_ACTION_BASE = 16
+export const HISTORY_LIMIT = 1000
+export const HISTORY_SYSTEM_NAMES = {
+	[HIST_END_TURN]: "END_TURN",
+	[HIST_SKIP]: "SKIP",
+	[HIST_UNDO]: "UNDO",
+	[HIST_RESET_WHOLE_TURN]: "RESET_WHOLE_TURN",
+	[HIST_ADMIN_EDIT]: "ADMIN_EDIT",
+	[HIST_RESIGN]: "RESIGN",
+	[HIST_KICKOUT]: "KICKOUT",
+	[HIST_REWIND]: "REWIND",
+}
+export const HISTORY_CODE_BY_NAME = Object.fromEntries(Object.entries(HISTORY_SYSTEM_NAMES).map(([code, name]) => [name, Number(code)]))
+export const ACTION_VALUES = Object.values(ActionType)
+// shortcut: codes follow ActionType order. Inserting an action in the middle
+// changes existing codes, so bump EXPORT_VERSION before any save must survive.
+export const ACTION_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]))
+export const ACTION_BY_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [HIST_ACTION_BASE + index, action]))
+export const HISTORY_ENTRIES_TO_IGNORE = [HIST_REWIND, HIST_KICKOUT, HIST_RESIGN]
+export function actionCode(action) {
+	return ACTION_CODE[action]
+}
+export function actionTypeByCode(code) {
+	return ACTION_BY_CODE[code] ?? null
+}
+export function historyEventName(code) {
+	return HISTORY_SYSTEM_NAMES[code] ?? actionTypeByCode(code)
+}
+
+/** Fixed parameter order for compact history/action-stack actions. Append only. */
+export const ACTION_PARAM_KEYS = [
+	"steps",
+	"to",
+	"city",
+	"certificates",
+	"position",
+	"points",
+	"row",
+	"worker",
+	"cattleCards",
+	"cowboys",
+	"dollars",
+	"card",
+	"objectiveCard",
+	"cattleType",
+	"unlock",
+	"station",
+	"location",
+	"building",
+	"town",
+	"stationMaster",
+	"upTo",
+]
+export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
+
+// ---------------------------------------------------------------------------
+// Compact value tables (indexes persisted instead of names)
+// ---------------------------------------------------------------------------
+export const EDITION_VALUES = [Edition.FIRST, Edition.SECOND]
+export const STATUS_VALUES = [Status.STARTED, Status.BIDDING, Status.ENDED]
+export const MODE_VALUES = [Mode.ORIGINAL, Mode.STRATEGIC]
+export const BUILDINGS_VALUES = [BuildingsOption.RANDOMIZED, BuildingsOption.BEGINNER]
+export const PLAYER_ORDER_VALUES = [PlayerOrderOption.RANDOMIZED, PlayerOrderOption.BIDDING]
+export const VARIANT_VALUES = [Variant.ORIGINAL, Variant.BALANCED]
+export const DIFFICULTY_VALUES = ["EASY", "MEDIUM", "HARD", "VERY_HARD"]
+export const CATTLE_TYPE_VALUES = Object.values(CattleType)
+export const CATTLE_CARD_VALUE = { ...CATTLE_DEFAULT_VALUE, [CattleType.SIMMENTAL]: 2 }
+export const WORKER_VALUES = Object.values(Worker)
+export const HAZARD_TYPE_VALUES = Object.values(HazardType)
+export const HAND_VALUES = Object.values(Hand)
+export const TEEPEE_VALUES = Object.values(Teepee)
+export const UNLOCKABLE_VALUES = Object.values(Unlockable)
+export const CITY_VALUES = Object.keys(CITY_INFO)
+export const TOWN_VALUES = Object.keys(RTTN_TRACK)
+export const TRAIL_LOCATION_VALUES = [
+	...new Set([...buildTrailNodes(Edition.FIRST), ...buildTrailNodes(Edition.SECOND)].map((node) => node.name)),
+]
+export const OBJECTIVE_ID_VALUES = Object.keys(OBJECTIVE_CARD_TYPES)
+export const BUILDING_VALUES = [
+	"A",
+	"B",
+	"C",
+	"D",
+	"E",
+	"F",
+	"G",
+	...Array.from({ length: 13 }, (_, index) => [`${index + 1}a`, `${index + 1}b`]).flat(),
+]
+export const MEDIUM_TOWN_TILE_VALUES = MEDIUM_TOWN_TILES
+export const STATION_MASTER_VALUES = [
+	...new Set([
+		...STATION_MASTERS_ORIGINAL,
+		...STATION_MASTERS_SECOND_EDITION,
+		...STATION_MASTERS_PROMOS,
+		...STATION_MASTERS_RTTN,
+	]),
+]
+export const GARTH_CARD_VALUES = Array.from({ length: 15 }, (_, index) => `GARTH_${index + 1}`)
