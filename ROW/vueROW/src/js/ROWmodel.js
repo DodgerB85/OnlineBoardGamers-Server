@@ -200,48 +200,12 @@ export function alignToCurrentPlayers(order) {
 	return true
 }
 
-/** A rewind point saved before the opening can be history-only. Rebuild it from
- *  the opening snapshot so the client never tries to deserialize `{history}`. */
-export function withHistoryOnlyFallback(payload, replayInitial) {
-	if (!payload || typeof payload !== "object" || payload.v === 1) return payload
-	const keys = Object.keys(payload)
-	if (keys.some((key) => key !== "history" && key !== "displayNames")) return payload
-	if (!replayInitial || replayInitial.v !== 1) return payload
-	const opening = JSON.parse(JSON.stringify(replayInitial))
-	opening.history = payload.history
-	opening.displayNames = payload.displayNames
-	return opening
-}
-
-/** Legacy string events (dev saves) become the numeric history codes. */
-function historyCode(event) {
-	if (typeof event !== "string") return event
-	return rf.HISTORY_CODE_BY_NAME[event] ?? rf.actionCode(event) ?? event
-}
-
-function migrateHistoryEntry(entry) {
-	if (!Array.isArray(entry) || typeof entry[0] !== "string") return entry
-	const [event, player, delta, params] = entry
-	const code = historyCode(event)
-	if (code === event || code === rf.HIST_ADMIN_EDIT || code < rf.HIST_ACTION_BASE || !Array.isArray(params)) {
-		return [code, player, delta, ...(params === undefined ? [] : [params])]
-	}
-	const [action, ...followups] = params
-	const migrated = []
-	if (action != null) migrated.push(compactHistoryActionParams(action))
-	if (followups.length) {
-		if (migrated.length === 0) migrated.push(null)
-		for (const followup of followups) migrated.push(compactAction(followup))
-	}
-	return migrated.length ? [code, player, delta, migrated] : [code, player, delta]
-}
-
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
 	const store = useModelStore()
 	if (payload?.displayNames) store.displayNames = payload.displayNames
 	if (!payload || !Array.isArray(payload.history)) return
-	store.history.splice(0, store.history.length, ...payload.history.map(migrateHistoryEntry))
+	store.history.splice(0, store.history.length, ...payload.history)
 }
 
 export function initFromGameData(gameData, players, options) {

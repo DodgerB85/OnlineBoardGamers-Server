@@ -1,7 +1,7 @@
 # AGENTS.md
 
-## Git — NEVER COMMIT
-Do not run `git commit`, `git commit --amend`, `git rebase`, `git reset`, `git cherry-pick`, or any other command that creates or rewrites a commit. Do not stage files with `git add` unless the user explicitly asks. Leave every change in the working tree so the user can review and commit it themselves. This applies even when the user asks you to "commit" a specific file: stop and let the user do it.
+## Git — commit only on explicit instruction
+Do not run `git commit`, `git commit --amend`, `git rebase`, `git reset`, `git cherry-pick`, or any other command that creates or rewrites a commit unless the user explicitly instructs it. When instructed, stage only the files named or clearly implied by the instruction (`git add <paths>`), never `git add -A`, `git add .` or `git add -u` unless the user explicitly asks for everything, and leave unrelated changes in the working tree. Without an explicit instruction, leave every change uncommitted for the user to review.
 
 ## Taste — the Zen of Python (PEP 20)
 Beautiful is better than ugly. Explicit is better than implicit.

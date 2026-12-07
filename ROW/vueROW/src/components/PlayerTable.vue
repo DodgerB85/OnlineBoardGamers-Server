@@ -216,6 +216,23 @@ function openBranchletAux(double = false) {
 	controller.perform({ type: auxWrapper.value })
 }
 
+// The five printed bell spaces in player_rttn_*.jpg. Setup puts three branchlet
+// tokens on each; the leftmost occupied space is emptied first.
+const RTTN_BELL_X = [378, 446.5, 515, 583, 652]
+const branchletTokens = computed(() => {
+	const left = Math.max(0, Math.min(15, ps.value?.branchlets ?? 0))
+	const occupied = Math.ceil(left / 3)
+	const first = RTTN_BELL_X.length - occupied
+	return RTTN_BELL_X.flatMap((cx, i) => {
+		if (i < first) return []
+		const count = i === first ? left - 3 * (occupied - 1) : 3
+		return Array.from({ length: count }, (_, k) => ({ cx, cy: 120 - k * 16 }))
+	})
+})
+
+// The extra player disc sits on the 2x action until its unlock is bought.
+const RTTN_DISC = { u: Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET, cx: 269, cy: 110, black: false, nth: 2 }
+
 // Unlock discs: [unlockable, cx, cy, color] (white = first disc of a pair).
 const DISCS = [
 	{ u: Unlockable.AUX_GAIN_DOLLAR, cx: 138, cy: 67, black: false, nth: 2 },
@@ -624,7 +641,7 @@ function selectCard(card) {
 			<circle
 				class="action"
 				:class="{ selectable: branchletDoubleAvailable, disabled: !branchletDoubleAvailable }"
-				cx="264"
+				cx="269"
 				cy="110"
 				r="48"
 				:tabindex="branchletDoubleAvailable ? 0 : undefined"
@@ -635,6 +652,31 @@ function selectCard(card) {
 				@keydown.space.prevent="openBranchletAux(true)"
 			>
 				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<!-- branchlet supply: house-shaped tokens covering the printed bells -->
+			<path
+				v-for="(b, i) in branchletTokens"
+				:key="'blt' + i"
+				class="branchletToken"
+				:transform="`translate(${b.cx},${b.cy})`"
+				d="M0 -11 L12 -3 L12 9 L-12 9 L-12 -3 Z"
+			/>
+			<circle
+				v-if="!unlocked(RTTN_DISC.u, 2)"
+				class="disc rttnDisc"
+				:class="[discUnlockAction(RTTN_DISC) ? 'selectable' : 'disabled']"
+				:style="{ fill: color }"
+				:cx="RTTN_DISC.cx"
+				:cy="RTTN_DISC.cy"
+				r="44"
+				:tabindex="discUnlockAction(RTTN_DISC) ? 0 : undefined"
+				role="button"
+				:aria-label="RTTN_DISC.u"
+				@click="unlock(RTTN_DISC)"
+				@keydown.enter.prevent="unlock(RTTN_DISC)"
+				@keydown.space.prevent="unlock(RTTN_DISC)"
+			>
+				<title>{{ RTTN_DISC.u }}</title>
 			</circle>
 		</svg>
 		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">
@@ -770,6 +812,7 @@ function selectCard(card) {
 	margin-top: -1px;
 	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
 }
+.branchletToken { fill: #2f4fa3; stroke: #101c3d; stroke-width: 1.2; }
 
 .certificateMarker { pointer-events: none; }
 .certificateMarker rect { fill: #ffd400; stroke: #242424; stroke-width: 3; }

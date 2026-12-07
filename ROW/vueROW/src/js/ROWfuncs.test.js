@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, serializeGame } from "./ROWindex"
-import { compactHistoryActionParams, exportROWmodel, importROWmodel } from "./ROWfuncs"
+import { compactHistoryActionParams, exportROWmodel, exportROWmodelFromState, importROWmodel } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 
@@ -88,6 +88,17 @@ describe("compact export", () => {
 		expect(serializeGame(deserializeGame(restored.replayInitial), restoredRng)).toEqual(opening)
 	})
 
+	it("exports a copied snapshot without a setup seed", () => {
+		const { game, rng } = richGame()
+		const raw = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const restored = importROWmodel(exportROWmodelFromState(raw, 4))
+		expect(restored.setupSeed).toBeNull()
+		expect(restored.history).toEqual([])
+		const restoredRng = new JavaRandom(0)
+		restoredRng.setState(restored.rngState)
+		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
+	})
+
 	it("drops turn-only data when the game is over", () => {
 		const { game, rng } = richGame()
 		expect(game.isEnded()).toBe(true)
@@ -104,8 +115,7 @@ describe("compact export", () => {
 		expect(ended.ranking().map((name) => ended.getScore(name))).toEqual(game.ranking().map((name) => game.getScore(name)))
 	})
 
-	it("accepts an uncompressed JSON payload", () => {
-		const raw = { v: 1, status: "ENDED", history: [[rf.HIST_END_TURN, 0, 1]] }
-		expect(importROWmodel(JSON.stringify(raw))).toEqual(raw)
+	it("rejects a plain JSON payload", () => {
+		expect(importROWmodel(JSON.stringify({ v: 1, status: "ENDED" }))).toEqual({ corrupt: true })
 	})
 })
