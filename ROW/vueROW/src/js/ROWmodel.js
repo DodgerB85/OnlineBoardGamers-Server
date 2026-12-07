@@ -308,7 +308,7 @@ export function initGame() {
 		// The server (playerOrderSeed) already shuffled the seats and sent them in
 		// `playerNames`, so the engine must keep that order. Only bidding still
 		// reorders the seats in-game.
-		playerOrder: (initData.playerOrder ?? PlayerOrderOption.RANDOMIZED) === PlayerOrderOption.BIDDING ? PlayerOrderOption.BIDDING : "FIXED",
+		playerOrder: (initData.playerOrder ?? PlayerOrderOption.RANDOMIZED) === PlayerOrderOption.BIDDING ? PlayerOrderOption.BIDDING : rf.PLAYER_ORDER_FIXED,
 		variant: initData.variant ?? Variant.ORIGINAL,
 		railsToTheNorth: Boolean(initData.railsToTheNorth),
 		simmental: Boolean(initData.simmental),
