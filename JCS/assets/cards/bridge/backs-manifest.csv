@@ -1,0 +1,95 @@
+page,row,col,file,duplicate_of,title,copies_in_group
+1,1,1,page-01.webp,,,9
+1,1,2,page-01.webp,page-01.webp,,9
+1,1,3,page-01.webp,page-01.webp,,9
+1,2,1,page-01.webp,page-01.webp,,9
+1,2,2,page-01.webp,page-01.webp,,9
+1,2,3,page-01.webp,page-01.webp,,9
+1,3,1,page-01.webp,page-01.webp,,9
+1,3,2,page-01.webp,page-01.webp,,9
+1,3,3,page-01.webp,page-01.webp,,9
+2,1,1,p02-r1c1.webp,,,8
+2,1,2,p02-r1c1.webp,p02-r1c1.webp,,8
+2,2,1,p02-r1c1.webp,p02-r1c1.webp,,8
+2,2,2,p02-r1c1.webp,p02-r1c1.webp,,8
+2,2,3,p02-r1c1.webp,p02-r1c1.webp,,8
+2,3,1,p02-r1c1.webp,p02-r1c1.webp,,8
+2,3,2,p02-r1c1.webp,p02-r1c1.webp,,8
+2,3,3,p02-r1c1.webp,p02-r1c1.webp,,8
+2,1,3,p02-r1c3.webp,,,1
+3,1,1,page-03.webp,,,9
+3,1,2,page-03.webp,page-03.webp,,9
+3,1,3,page-03.webp,page-03.webp,,9
+3,2,1,page-03.webp,page-03.webp,,9
+3,2,2,page-03.webp,page-03.webp,,9
+3,2,3,page-03.webp,page-03.webp,,9
+3,3,1,page-03.webp,page-03.webp,,9
+3,3,2,page-03.webp,page-03.webp,,9
+3,3,3,page-03.webp,page-03.webp,,9
+4,1,1,p04-r1c1.webp,,,3
+4,1,2,p04-r1c1.webp,p04-r1c1.webp,,3
+4,1,3,p04-r1c1.webp,p04-r1c1.webp,,3
+4,2,1,p04-r2c1.webp,,,4
+4,2,2,p04-r2c1.webp,p04-r2c1.webp,,4
+4,3,1,p04-r2c1.webp,p04-r2c1.webp,,4
+4,3,2,p04-r2c1.webp,p04-r2c1.webp,,4
+4,2,3,p04-r2c3.webp,,,2
+4,3,3,p04-r2c3.webp,p04-r2c3.webp,,2
+5,1,1,p05-r1c1.webp,,,5
+5,1,2,p05-r1c1.webp,p05-r1c1.webp,,5
+5,2,1,p05-r1c1.webp,p05-r1c1.webp,,5
+5,2,2,p05-r1c1.webp,p05-r1c1.webp,,5
+5,3,1,p05-r1c1.webp,p05-r1c1.webp,,5
+5,1,3,p05-r1c3.webp,,,4
+5,2,3,p05-r1c3.webp,p05-r1c3.webp,,4
+5,3,2,p05-r1c3.webp,p05-r1c3.webp,,4
+5,3,3,p05-r1c3.webp,p05-r1c3.webp,,4
+6,1,1,p06-r1c1.webp,,,5
+6,1,2,p06-r1c1.webp,p06-r1c1.webp,,5
+6,2,1,p06-r1c1.webp,p06-r1c1.webp,,5
+6,2,2,p06-r1c1.webp,p06-r1c1.webp,,5
+6,3,1,p06-r1c1.webp,p06-r1c1.webp,,5
+6,1,3,p06-r1c3.webp,,,4
+6,2,3,p06-r1c3.webp,p06-r1c3.webp,,4
+6,3,2,p06-r1c3.webp,p06-r1c3.webp,,4
+6,3,3,p06-r1c3.webp,p06-r1c3.webp,,4
+7,1,1,p07-r1c1.webp,,Candidates: pieces of Directors. Court Consider the CHAIRMAN in Directors.,1
+7,1,2,p07-r1c2.webp,,Deregulation The Deregulation rules are in effect. Debtor’s Prison -1,1
+7,1,3,p07-r1c3.webp,,,1
+7,2,1,p07-r2c1.webp,,Candidates: cers-,1
+7,2,2,p07-r2c2.webp,,Candidates: writers. Consider OF G N R PPI AGE SHI,1
+7,2,3,p07-r2c3.webp,,"ce Governors Candidates: Chairman. writers. offi any none, Consider except",1
+7,3,1,p07-r3c1.webp,,Candidates: writers Presidency. with Governors associated Consider F and this,1
+7,3,2,p07-r3c2.webp,,Candidates: writers Presidency. with Governors associated Consider F and this,1
+7,3,3,p07-r3c3.webp,,Candidates: writers Presidency. with Governors associated Consider F and this,1
+8,1,1,p08-r1c1.webp,,Candidates: writers Presidency. in cers Consider offi F and this,1
+8,1,2,p08-r1c2.webp,,Candidates: writers. Consider HINA OF T EN C END IN,1
+8,1,3,p08-r1c3.webp,,Candidates: the writers. any,1
+8,2,1,p08-r2c1.webp,,Candidates: writers Presidency. in cers Consider offi OF and this,1
+8,2,2,p08-r2c2.webp,,Candidates: writers Presidency. in cers Consider offi OF and this,1
+8,2,3,p08-r2c3.webp,,Candidates: writers Presidency. in cers Consider offi OF and this,1
+8,3,1,p08-r3c1.webp,,Candidates: writers Presidency. in cers Consider offi RABAD F and,1
+8,3,2,p08-r3c2.webp,,Candidates: writers Presidency. in cers Consider offi F and this,1
+8,3,3,p08-r3c3.webp,,Candidates: writers Presidency. in cers Consider offi F and this,1
+9,1,1,p09-r1c1.webp,,Situation in India 1 1 2 1 2 2 1,1
+9,1,2,p09-r1c2.webp,,Situation in India 1 0 1 2 1 1 1,1
+9,1,3,p09-r1c3.webp,,Candidates: writers Presidency. in cers Consider offi F and this,1
+9,2,1,p09-r2c1.webp,,COMPANY FAILURE,5
+9,2,2,p09-r2c1.webp,p09-r2c1.webp,COMPANY FAILURE,5
+9,3,1,p09-r2c1.webp,p09-r2c1.webp,COMPANY FAILURE,5
+9,3,2,p09-r2c1.webp,p09-r2c1.webp,COMPANY FAILURE,5
+9,3,3,p09-r2c1.webp,p09-r2c1.webp,COMPANY FAILURE,5
+9,2,3,p09-r2c3.webp,,Situation in India 1 2 2 1 2 Legend Dome,1
+10,1,1,p10-r1c1.webp,,BOMBAY MADRAS BENGAL,3
+10,2,2,p10-r1c1.webp,p10-r1c1.webp,BOMBAY MADRAS BENGAL,3
+10,2,3,p10-r1c1.webp,p10-r1c1.webp,BOMBAY MADRAS BENGAL,3
+10,1,2,p10-r1c2.webp,,Steps of Region Loss 1. Tarnish the Commander’s Name. ,1
+10,1,3,p10-r1c3.webp,,COMPANY FAILURE,1
+10,2,1,p10-r2c1.webp,,BOMBAY BENGAL MADRAS,1
+10,3,1,p10-r3c1.webp,,MADRAS BENGAL BOMBAY,3
+10,3,2,p10-r3c1.webp,p10-r3c1.webp,MADRAS BENGAL BOMBAY,3
+10,3,3,p10-r3c1.webp,p10-r3c1.webp,MADRAS BENGAL BOMBAY,3
+11,1,1,p11-r1c1.webp,,BENGAL BOMBAY MADRAS,3
+11,1,2,p11-r1c1.webp,p11-r1c1.webp,BENGAL BOMBAY MADRAS,3
+11,1,3,p11-r1c1.webp,p11-r1c1.webp,BENGAL BOMBAY MADRAS,3
+11,2,3,p11-r2c3.webp,,"Dividing Loot First, take cash from the bank equal to",1
