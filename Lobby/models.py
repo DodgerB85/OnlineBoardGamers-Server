@@ -544,6 +544,10 @@ class GamePlayer(models.Model):
 
     moveDataJSON = models.JSONField(default=list, null=True, blank=True)
 
+    # Per-seat hidden information. Opaque to the server: the game's client owns
+    # the format, and only this seat (or a training/admin viewer) receives it.
+    hiddenData = models.JSONField(default=None, null=True, blank=True)
+
     # Per-player votes: {topic: choice}. A kickout choice is
     # [target GamePlayer id, vote_time_ms]. Cleared when the game ends.
     votesJSON = models.JSONField(default=dict, null=True, blank=True)

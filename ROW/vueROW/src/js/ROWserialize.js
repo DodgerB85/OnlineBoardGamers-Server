@@ -119,8 +119,8 @@ export function serializeGame(game, rng) {
         cattleMarket: { drawStack: s.cattleMarket.drawStack, market: s.cattleMarket.market, simmental: s.cattleMarket.simmental },
         kcSupply: { piles: s.kcSupply.piles },
         foresights: { spaces: s.foresights.spaces },
-        objectiveCards: { drawStack: s.objectiveCards.drawStack.map((c) => c.id), available: s.objectiveCards.available.map((c) => c.id) },
-        startingObjectiveCards: s.startingObjectiveCards.map((c) => c.id),
+        objectiveCards: { drawStack: s.objectiveCards.drawStack.map((c) => c?.id), available: s.objectiveCards.available.map((c) => c?.id) },
+        startingObjectiveCards: s.startingObjectiveCards.map((c) => c?.id),
         canUndo: s.canUndo,
         deliveryDisplayOnly: !!s.deliveryDisplayOnly,
         actionStack: s.actionStack.serialize(),
@@ -240,6 +240,7 @@ function trimTrailingDefaults(values) {
 }
 
 function compactCard(card) {
+    if (card == null) return null;
     if (typeof card === "string") return [rf.CARD_STRING, card];
     if (card && typeof card === "object") {
         const type = rf.CATTLE_TYPE_VALUES.indexOf(card.type);
@@ -265,6 +266,12 @@ function expandCard(card) {
 }
 function compactCards(cards) {
     return (cards ?? []).map(compactCard);
+}
+function hiddenCards(cards) {
+    return (cards ?? []).map(() => null);
+}
+function hiddenValues(values) {
+    return (values ?? []).map(() => null);
 }
 function expandCards(cards) {
     return (cards ?? []).map(expandCard);
@@ -440,8 +447,8 @@ function expandJobMarket(tuple) {
     };
 }
 
-function compactCattleMarket(market) {
-    return [compactCards(market.drawStack), compactCards(market.market), market.simmental ? 1 : 0];
+function compactCattleMarket(market, hidden = false) {
+    return [hidden ? hiddenCards(market.drawStack) : compactCards(market.drawStack), compactCards(market.market), market.simmental ? 1 : 0];
 }
 function expandCattleMarket(tuple) {
     return {
@@ -451,13 +458,13 @@ function expandCattleMarket(tuple) {
     };
 }
 
-function compactAutoma(state) {
+function compactAutoma(state, hidden = false) {
     if (!state) return null;
     return [
         indexAt(rf.DIFFICULTY_VALUES, state.difficulty),
         indexAt(rf.WORKER_VALUES, state.specialization),
-        valuesAt(rf.GARTH_CARD_VALUES, state.drawStack),
-        valuesAt(rf.GARTH_CARD_VALUES, state.discardPile),
+        hidden ? hiddenCards(state.drawStack) : valuesAt(rf.GARTH_CARD_VALUES, state.drawStack),
+        hidden ? hiddenCards(state.discardPile) : valuesAt(rf.GARTH_CARD_VALUES, state.discardPile),
     ];
 }
 function expandAutoma(tuple) {
@@ -471,11 +478,11 @@ function expandAutoma(tuple) {
     };
 }
 
-function compactPlayerState(state) {
+function compactPlayerState(state, hidden = false) {
     const out = [];
-    out[rf.PS_DRAW] = compactCards(state.drawStack);
-    out[rf.PS_HAND] = compactCards(state.hand);
-    out[rf.PS_DISCARD] = compactCards(state.discardPile);
+    out[rf.PS_DRAW] = hidden ? hiddenCards(state.drawStack) : compactCards(state.drawStack);
+    out[rf.PS_HAND] = hidden ? hiddenCards(state.hand) : compactCards(state.hand);
+    out[rf.PS_DISCARD] = hidden ? hiddenCards(state.discardPile) : compactCards(state.discardPile);
     out[rf.PS_WORKERS] = rf.WORKER_VALUES.map((worker) => state.workers?.[worker] ?? 0);
     out[rf.PS_BUILDINGS] = valuesAt(rf.BUILDING_VALUES, state.buildings);
     out[rf.PS_UNLOCKED] = rf.UNLOCKABLE_VALUES.map((unlock) => state.unlocked?.[unlock] ?? 0);
@@ -497,7 +504,7 @@ function compactPlayerState(state) {
     out[rf.PS_EXCHANGE_TOKENS] = state.exchangeTokens ?? 1;
     out[rf.PS_BRANCHLETS] = state.branchlets ?? 15;
     out[rf.PS_LAST_BRANCHLET] = state.lastPlacedBranchlet ? indexAt(rf.TOWN_VALUES, state.lastPlacedBranchlet) : -1;
-    out[rf.PS_AUTOMA] = compactAutoma(state.automaState) ?? -1;
+    out[rf.PS_AUTOMA] = hidden ? -1 : compactAutoma(state.automaState) ?? -1;
     return trimTrailingDefaults(out);
 }
 function expandPlayerState(tuple, player) {
@@ -773,7 +780,7 @@ export function expandSetupRecipe(recipe, state) {
     return serializeGame(game, rng);
 }
 
-export function compactSerializedState(s, { forGameOver = false, keepRng = false } = {}) {
+export function compactSerializedState(s, { forGameOver = false, keepRng = false, hidden = false } = {}) {
     const players = s.players ?? [];
     const playerIndex = new Map(players.map((player, index) => [player.name, index]));
     const state = [];
@@ -791,28 +798,29 @@ export function compactSerializedState(s, { forGameOver = false, keepRng = false
     state[rf.STATE_CURRENT_PLAYER] = playerIndexOf(playerIndex, s.currentPlayer);
     state[rf.STATE_PLAYER_STATES] = Object.entries(s.playerStates ?? {}).map(([name, playerState]) => [
         playerIndexOf(playerIndex, name),
-        compactPlayerState(playerState),
+        compactPlayerState(playerState, hidden),
     ]);
     state[rf.STATE_TRAIL] = compactTrail(s.trail ?? {}, playerIndex);
     state[rf.STATE_RAILROAD] = compactRailroadTrack(s.railroadTrack ?? {}, playerIndex);
     state[rf.STATE_JOB_MARKET] = compactJobMarket(s.jobMarket ?? {});
-    state[rf.STATE_CATTLE_MARKET] = compactCattleMarket(s.cattleMarket ?? {});
-    state[rf.STATE_KC_SUPPLY] = (s.kcSupply?.piles ?? []).map((pile) => (pile ?? []).map(compactTile));
+    state[rf.STATE_CATTLE_MARKET] = compactCattleMarket(s.cattleMarket ?? {}, hidden);
+    state[rf.STATE_KC_SUPPLY] = hidden
+        ? (s.kcSupply?.piles ?? []).map((pile) => hiddenValues(pile))
+        : (s.kcSupply?.piles ?? []).map((pile) => (pile ?? []).map(compactTile));
     state[rf.STATE_FORESIGHTS] = (s.foresights?.spaces ?? []).map((column) => (column ?? []).map((tile) => (tile ? compactTile(tile) : 0)));
     state[rf.STATE_OBJECTIVE_CARDS] = [
-        valuesAt(rf.OBJECTIVE_ID_VALUES, s.objectiveCards?.drawStack),
+        hidden ? hiddenValues(s.objectiveCards?.drawStack) : valuesAt(rf.OBJECTIVE_ID_VALUES, s.objectiveCards?.drawStack),
         valuesAt(rf.OBJECTIVE_ID_VALUES, s.objectiveCards?.available),
     ];
-    state[rf.STATE_STARTING_OBJECTIVES] = valuesAt(rf.OBJECTIVE_ID_VALUES, s.startingObjectiveCards);
-    state[rf.STATE_CAN_UNDO] = s.canUndo ? 1 : 0;
-    state[rf.STATE_DELIVERY_VIEW] = s.deliveryDisplayOnly ? 1 : 0;
-    state[rf.STATE_ACTION_STACK] = compactActionStack(s.actionStack, forGameOver);
-    state[rf.STATE_RNG] = forGameOver && !keepRng ? null : s.rngState;
+    state[rf.STATE_STARTING_OBJECTIVES] = hidden ? hiddenValues(s.startingObjectiveCards) : valuesAt(rf.OBJECTIVE_ID_VALUES, s.startingObjectiveCards);
+    state[rf.STATE_CAN_UNDO] = hidden ? 0 : s.canUndo ? 1 : 0;
+    state[rf.STATE_DELIVERY_VIEW] = hidden ? 0 : s.deliveryDisplayOnly ? 1 : 0;
+    state[rf.STATE_ACTION_STACK] = hidden ? [] : compactActionStack(s.actionStack, forGameOver);
+    state[rf.STATE_RNG] = hidden || (forGameOver && !keepRng) ? null : s.rngState;
     return trimTrailing(state);
 }
 
-export function expandGameState(tuple) {
-    const expandedEdition = valueAt(rf.EDITION_VALUES, tuple?.[rf.STATE_EDITION]);
+export function expandGameState(tuple) {    const expandedEdition = valueAt(rf.EDITION_VALUES, tuple?.[rf.STATE_EDITION]);
     const expandedPlayers = (tuple?.[rf.STATE_PLAYERS] ?? []).map((player) => {
         const out = {};
         out.name = player[rf.PLAYER_NAME];
@@ -860,4 +868,88 @@ export function expandGameState(tuple) {
         actionStack: expandActionStack(tuple?.[rf.STATE_ACTION_STACK]),
         rngState: tuple?.[rf.STATE_RNG] ?? undefined,
     };
+}
+
+// ---------------------------------------------------------------------------
+// Hidden payloads. The public state is the same compact shape with hidden
+// arrays replaced by null placeholders (lengths keep the UI counts correct).
+// The server stores these blobs opaquely; only the client merges them.
+// ---------------------------------------------------------------------------
+export function compactCommonHidden(s, { forGameOver = false } = {}) {
+    return [
+        rf.HIDDEN_VERSION,
+        compactCards(s.cattleMarket?.drawStack),
+        valuesAt(rf.OBJECTIVE_ID_VALUES, s.objectiveCards?.drawStack),
+        (s.kcSupply?.piles ?? []).map((pile) => (pile ?? []).map(compactTile)),
+        forGameOver ? null : (s.rngState ?? null),
+        valuesAt(rf.OBJECTIVE_ID_VALUES, s.startingObjectiveCards),
+    ];
+}
+export function expandCommonHidden(tuple) {
+    return {
+        drawStack: expandCards(tuple?.[rf.HIDDEN_COMMON_CATTLE]),
+        objectiveDrawStack: (tuple?.[rf.HIDDEN_COMMON_OBJECTIVE] ?? []).map((id) => valueAt(rf.OBJECTIVE_ID_VALUES, id)),
+        kcPiles: (tuple?.[rf.HIDDEN_COMMON_KC] ?? []).map((pile) => (pile ?? []).map(expandTile)),
+        rngState: tuple?.[rf.HIDDEN_COMMON_RNG] ?? undefined,
+        startingObjectiveCards: (tuple?.[rf.HIDDEN_COMMON_STARTING_OBJECTIVES] ?? []).map((id) => valueAt(rf.OBJECTIVE_ID_VALUES, id)),
+    };
+}
+export function compactPlayerHidden(s, playerName, { turn = true, hiddenHistory = null } = {}) {
+    const ps = s.playerStates?.[playerName];
+    if (!ps) return null;
+    const isCurrent = s.currentPlayer === playerName;
+    const turnTuple = isCurrent && turn ? [compactActionStack(s.actionStack, false), s.canUndo ? 1 : 0, s.deliveryDisplayOnly ? 1 : 0] : null;
+    return [
+        rf.HIDDEN_VERSION,
+        compactCards(ps.drawStack),
+        compactCards(ps.hand),
+        compactCards(ps.discardPile),
+        compactAutoma(ps.automaState),
+        turnTuple,
+        hiddenHistory ?? [],
+    ];
+}
+export function expandPlayerHidden(tuple) {
+    const turn = tuple?.[rf.HIDDEN_PLAYER_TURN];
+    return {
+        drawStack: expandCards(tuple?.[rf.HIDDEN_PLAYER_DRAW]),
+        hand: expandCards(tuple?.[rf.HIDDEN_PLAYER_HAND]),
+        discardPile: expandCards(tuple?.[rf.HIDDEN_PLAYER_DISCARD]),
+        automaState: expandAutoma(tuple?.[rf.HIDDEN_PLAYER_AUTOMA]),
+        turn: turn
+            ? {
+                actionStack: expandActionStack(turn[0]),
+                canUndo: !!turn[1],
+                deliveryDisplayOnly: !!turn[2],
+            }
+            : null,
+        hiddenHistory: tuple?.[rf.HIDDEN_PLAYER_HISTORY] ?? [],
+    };
+}
+export function applyCommonHidden(state, tuple) {
+    const hidden = expandCommonHidden(tuple);
+    if (state.cattleMarket) state.cattleMarket.drawStack = hidden.drawStack;
+    if (state.objectiveCards) state.objectiveCards.drawStack = hidden.objectiveDrawStack;
+    if (state.kcSupply) state.kcSupply.piles = hidden.kcPiles;
+    state.rngState = hidden.rngState;
+    state.startingObjectiveCards = hidden.startingObjectiveCards;
+}
+export function applyPlayerHidden(state, playerName, tuple) {
+    const ps = state.playerStates?.[playerName];
+    if (!ps) return;
+    const hidden = expandPlayerHidden(tuple);
+    ps.drawStack = hidden.drawStack;
+    ps.hand = hidden.hand;
+    ps.discardPile = hidden.discardPile;
+    ps.automaState = hidden.automaState;
+    if (hidden.turn) {
+        state.actionStack = hidden.turn.actionStack;
+        state.canUndo = hidden.turn.canUndo;
+        state.deliveryDisplayOnly = hidden.turn.deliveryDisplayOnly;
+        state.turnDataLoaded = true;
+    }
+    if (hidden.hiddenHistory?.length) {
+        state.hiddenHistory = state.hiddenHistory ?? {};
+        state.hiddenHistory[playerName] = hidden.hiddenHistory;
+    }
 }

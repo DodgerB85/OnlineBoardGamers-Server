@@ -13,6 +13,9 @@ const personal = usePersonalStore()
 const copyMessage = ref("")
 const spinoffSuccessText = ref("")
 const spinoffErrorText = ref("")
+// shortcut: a copied replay frame still needs its hidden blobs remapped onto the
+// practice seats; keep this control hidden until copyGame sends hiddenData.
+const canCopyPractice = false
 
 async function copyGameToNewPracticeGame() {
 	spinoffErrorText.value = ""
@@ -71,7 +74,7 @@ function copyToClipboard() {
 			:aria-label="t('app.replayStep')" @input="replay.goToReplayStep($event.target.value)" />
 		<span class="frame">{{ t("app.frame", { current: store.replayIndex + 1, total: store.replayFrames.length }) }}</span>
 		<button class="actionsLineButton" :disabled="store.replayIndex >= store.replayFrames.length - 1" @click="replay.performStep(1)">{{ t("app.forward") }} &gt;</button>
-		<button v-if="personal.pov >= 0" class="actionsLineButton" @click="copyGameToNewPracticeGame">{{ t("app.copyThisGame") }}<br />{{ t("app.toNewGame") }}</button>
+		<button v-if="canCopyPractice && personal.pov >= 0" class="actionsLineButton" @click="copyGameToNewPracticeGame">{{ t("app.copyThisGame") }}<br />{{ t("app.toNewGame") }}</button>
 		<button id="copyURLbutton" class="actionsLineButton" @click="copyToClipboard">{{ t("app.copyUrl") }}</button>
 		<button class="actionsLineButton" @click="replay.exitReplay()">{{ t("app.exitReplay") }}</button>
 		<div id="popup" class="popup">{{ copyMessage }}</div>

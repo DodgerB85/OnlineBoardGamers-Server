@@ -81,8 +81,10 @@ const phaseLabel = computed(() => {
 })
 const canReplay = computed(
 	() =>
-		store.replayFrames.length > 1 ||
-		(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)),
+		store.viewSettings.showReplay ||
+		(!!store.game?.isEnded() &&
+			(store.replayFrames.length > 1 ||
+				(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)))),
 )
 const kickoutText = computed(() => {
 	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""

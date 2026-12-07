@@ -22,6 +22,24 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
+it("stores hidden action params outside the public history", () => {
+	const store = setup()
+	const params = actionHistoryParams({ type: ActionType.DISCARD_CARD, card: { type: "JERSEY", value: 1, points: 0 } })
+	addHistory(rf.actionCode(ActionType.DISCARD_CARD), 0, 0, params, true)
+	expect(store.history[0].slice(0, 2)).toEqual([rf.actionCode(ActionType.DISCARD_CARD), 0])
+	expect(store.hiddenHistory.One).toEqual([[0, params]])
+})
+
+it("merges hidden history back into the public rows at game end", async () => {
+	const store = setup()
+	const params = actionHistoryParams({ type: ActionType.DISCARD_CARD, card: { type: "JERSEY", value: 1, points: 0 } })
+	addHistory(rf.actionCode(ActionType.DISCARD_CARD), 0, 0, params, true)
+	const { mergeHiddenHistory } = await import("./ROWmodel")
+	mergeHiddenHistory()
+	expect(store.history[0][3]).toEqual(params)
+	expect(store.hiddenHistory).toEqual({})
+})
+
 it("stores oldest-first rows with second deltas and no keys", () => {
 	const store = setup()
 	const now = vi.spyOn(Date, "now")
