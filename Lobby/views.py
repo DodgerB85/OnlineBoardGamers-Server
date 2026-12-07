@@ -1637,7 +1637,6 @@ def index(request):
             "myMoveGames": len(my_move_games_data),
             "availableTournaments": [code for code in available_tournaments if code not in hidden_codes],
             "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
-            "show_migration_banner": timezone.now() < datetime.datetime(2026, 12, 9, 2, 0, tzinfo=datetime.timezone.utc),
             "currentChat": current_chat,
             "currentTrade": current_trade,
             "finishedChat": finished_chat,
