@@ -4,7 +4,7 @@
  */
 import * as model from "./ROWmodel"
 import i18n from "../i18n"
-import { deserializeGame, finalPositionsFor, serializeGame } from "./ROWfuncs"
+import { deserializeGame, finalPositionsFor, importROWmodel, serializeGame } from "./ROWfuncs"
 import { normalizeChat } from "./ROWchat"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
@@ -88,7 +88,7 @@ export function submit(action) {
 	store.clearMovePlan()
 	const revealsHiddenInfo = isHiddenInfoAction(action.type)
 	store.undoSnapshot = revealsHiddenInfo ? null : g.canUndo() ? before : null
-	model.recordHistory(action.type, g.currentPlayer, model.actionParams(action), action, { followups })
+	model.addHistory(action.type, model.playerIndexByName(g.currentPlayer), 0, model.actionHistoryParams(action, followups))
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
 	// A revealed card is already committed; move the reset point past it and persist
 	// immediately so a refresh cannot hand the player a different card.
@@ -155,7 +155,7 @@ export function adminEdit(changes) {
 	store.focusedBuildingAction = null
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.recordHistory("ADMIN_EDIT", player, [], null, { adminChanges: changes })
+	model.addHistory("ADMIN_EDIT", model.playerIndexByName(player), 0, changes)
 	store.touch()
 	return true
 }
@@ -170,7 +170,7 @@ export function undo() {
 	store.clearAction()
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.recordHistory("UNDO", g.currentPlayer)
+	model.addHistory("UNDO", model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -219,7 +219,6 @@ export async function endTurn() {
 		store.setGame(deserializeGame(before))
 		store.wholeTurnResetData = prevTurnSnapshot
 		if (store.replayFrames.length > prevFrameCount) store.replayFrames.pop()
-		if (store.history[0]?.type === "END_TURN") store.history.shift()
 		store.undoSnapshot = null
 		store.touch()
 		return
@@ -227,7 +226,7 @@ export async function endTurn() {
 	store.clearAction()
 	store.undoSnapshot = null
 	store.permanentDrawFlowConfirmed = false
-	model.recordHistory("END_TURN", endingPlayer)
+	model.addHistory("END_TURN", model.playerIndexByName(endingPlayer))
 	store.touch()
 	// Snapshot after the automa has played, so "Reset Whole Turn" restores the next
 	// human turn rather than Garth's (which a human cannot act on).
@@ -247,7 +246,7 @@ export async function endTurn() {
 		store.setGame(deserializeGame(before))
 		store.wholeTurnResetData = prevTurnSnapshot
 		if (store.replayFrames.length > prevFrameCount) store.replayFrames.pop()
-		if (store.history[0]?.type === "END_TURN") store.history.shift()
+		if (store.history.at(-1)?.[0] === "END_TURN") store.history.pop()
 		store.turn--
 		store.undoSnapshot = null
 		store.touch()
@@ -264,7 +263,7 @@ export function skip() {
 	g.skip(g.currentPlayer)
 	store.focusedBuildingAction = null
 	store.clearAction()
-	model.recordHistory("SKIP", g.currentPlayer)
+	model.addHistory("SKIP", model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -281,7 +280,7 @@ export function resetWholeTurn() {
 	store.permanentDrawFlowConfirmed = false
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.recordHistory("RESET_WHOLE_TURN", player)
+	model.addHistory("RESET_WHOLE_TURN", model.playerIndexByName(player))
 	store.touch()
 }
 
@@ -317,7 +316,7 @@ export async function rewind() {
 			return
 		}
 		let parsed = data.gameData
-		if (typeof parsed === "string") parsed = JSON.parse(parsed)
+		if (typeof parsed === "string") parsed = importROWmodel(parsed)
 		parsed = model.withHistoryOnlyFallback(parsed, store.replayInitial)
 		model.restoreRng(parsed)
 		store.setGame(deserializeGame(parsed))
@@ -344,7 +343,7 @@ export async function rewind() {
 			latestUpdate: personal.latestUpdate,
 			turn: store.turn,
 			phase: ended ? PHASE_GAME_OVER : PHASE_MAIN,
-			gameData: model.savedPayload(),
+			gameData: model.savedPayload(ended),
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
@@ -397,7 +396,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 		const result = await saveGame({
 			gameID: personal.gameID,
 			latestUpdate: personal.latestUpdate,
-			gameData: model.savedPayload(),
+			gameData: model.savedPayload(ended),
 			turn: store.turn,
 			phase: ended ? PHASE_GAME_OVER : PHASE_MAIN,
 			status: ended ? "FINISHED" : "ACTIVE",
@@ -406,7 +405,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			saveRewind: !midTurn,
 			midTurnSave: midTurn,
 			gameStart,
-			actor: store.history[0]?.type === "END_TURN" ? store.history[0].player : undefined,
+			actor: store.history.at(-1)?.[0] === "END_TURN" ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
 			tournamentData,
@@ -472,7 +471,7 @@ export async function reloadFromServer() {
 		if (data.latest) return
 		if (String(data.latestUpdate) === String(personal.latestUpdate)) return
 		let gd = data.gameData
-		if (typeof gd === "string") gd = JSON.parse(gd)
+		if (typeof gd === "string") gd = importROWmodel(gd)
 		if (gd && typeof gd === "object" && gd.v === 1) {
 			store.clearAction()
 			store.undoSnapshot = null

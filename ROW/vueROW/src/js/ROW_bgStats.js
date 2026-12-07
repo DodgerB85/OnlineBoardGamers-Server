@@ -27,12 +27,14 @@ export function buildBgStatsUrl() {
 		else groups.push([{ name, score }])
 	}
 
+	const elapsed = store.history.reduce((sum, entry) => sum + (entry[2] ?? 0), 0)
+	const created = Number(personal.gameCreationTimestamp) || Date.now() / 1000
 	return window.OBGBgStats.buildUrl({
 		title: "Ranchers of the Old West",
 		bggId: game.edition === "SECOND" ? 341169 : 193738,
 		sourceGameId: "ROW",
 		sourcePlayId: personal.gameID,
-		playDate: store.history[0]?.time ?? Date.now(),
+		playDate: (created + elapsed) * 1000,
 		groups,
 		outPlayers,
 	})

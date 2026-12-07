@@ -685,6 +685,8 @@
       "bgStatsQr": "QR code"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "empty": "No actions yet",
       "undo": "Undo",
       "endTurn": "End turn",

@@ -686,6 +686,8 @@
       "bgStatsQr": "Código QR"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "kickout": "Expulsado",
       "rewind": "Retrocedió la partida hasta este punto",
       "admin": "Administrador",

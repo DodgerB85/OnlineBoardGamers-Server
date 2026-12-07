@@ -27,8 +27,9 @@ function setup(game) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	personal.gameID = 77
+	personal.gameCreationTimestamp = 1700000000
 	store.game = game
-	store.history.splice(0, store.history.length, { type: "END", player: "alice", time: 1700000000000, params: [] })
+	store.history.splice(0, store.history.length, ["END", -1, 0])
 	return store
 }
 

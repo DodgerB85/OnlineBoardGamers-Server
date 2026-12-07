@@ -35,7 +35,7 @@ function put(url, body) {
 
 export function compress(data) {
 	const json = JSON.stringify(data)
-	const bytes = gzipSync(strToU8(json))
+	const bytes = gzipSync(strToU8(json), { level: 9, mtime: 0 })
 	let binary = ""
 	for (const b of bytes) binary += String.fromCharCode(b)
 	return btoa(binary)
@@ -54,7 +54,7 @@ export async function saveGame(payload) {
 		action: "saveGame",
 		gameID: payload.gameID,
 		latestUpdate: payload.latestUpdate,
-		gameData: JSON.stringify(payload.gameData),
+		gameData: payload.gameData,
 		turn: payload.turn,
 		phase: payload.phase,
 		status: payload.status,
@@ -124,7 +124,7 @@ export async function updateDataFromLoadRewind(payload) {
 		latestUpdate: payload.latestUpdate,
 		turn: payload.turn,
 		phase: payload.phase,
-		gameData: JSON.stringify(payload.gameData),
+		gameData: payload.gameData,
 		allIsCurrentPlayers: payload.allIsCurrentPlayers,
 		allRemainingPlayersInTurnOrder: payload.allRemainingPlayersInTurnOrder,
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,

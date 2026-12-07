@@ -3,6 +3,15 @@ import { usePersonalStore } from "../stores/ROWpersonal"
 
 const ABSOLUTE_TIMESTAMP = 1e9
 
+/** Local dd/mm/yyyy hh:mm:ss, accepting seconds or milliseconds. */
+export function formatTimestamp(value) {
+	const raw = Number(value)
+	if (!Number.isFinite(raw) || raw <= 0) return ""
+	const d = new Date(raw < 1e12 ? raw * 1000 : raw)
+	const pad = (n) => String(n).padStart(2, "0")
+	return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 /**
  * Convert stored chat timestamps to absolute seconds and append the local
  * welcome message. New entries store seconds since the previous message; old

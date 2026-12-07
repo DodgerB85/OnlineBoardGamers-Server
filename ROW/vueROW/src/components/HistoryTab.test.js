@@ -1,0 +1,35 @@
+import { expect, it } from "vitest"
+import { createSSRApp } from "vue"
+import { renderToString } from "vue/server-renderer"
+import { createPinia, setActivePinia } from "pinia"
+import HistoryTab from "./HistoryTab.vue"
+import i18n from "../i18n"
+import { Game, JavaRandom, defaultOptions } from "../js/ROWindex"
+import { useModelStore } from "../stores/ROWstore"
+import { usePersonalStore } from "../stores/ROWpersonal"
+
+it("shows boxed history rows with player, time, action and details", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	store.setGame(game)
+	store.viewSettings.showHistory = true
+	store.history.splice(0, store.history.length,
+		["MOVE", 1, 0, [{ steps: ["E", "F"] }]],
+		["END_TURN", 0, 10],
+	)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html).toContain("Oldest first")
+	expect(html).toContain("End turn")
+	expect(html).toContain("Move your cattleman")
+	expect(html).toContain("steps")
+	expect(html).toMatch(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)
+	// Newest first by default.
+	expect(html.indexOf("End turn")).toBeLessThan(html.indexOf("Move your cattleman"))
+})

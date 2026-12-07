@@ -686,6 +686,8 @@
       "bgStatsQr": "Code QR"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "kickout": "Exclu",
       "rewind": "A ramené la partie à ce point",
       "admin": "Admin",

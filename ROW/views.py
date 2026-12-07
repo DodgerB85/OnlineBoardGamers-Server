@@ -2,6 +2,7 @@ import base64
 import gzip
 import json
 import time
+import zlib
 from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.decorators import login_required
@@ -32,6 +33,9 @@ from .common import create_row_game
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 
 ROW_DB_LOCK_NAME = "lockROWgame_"
+# Must match ROW_EXPORT_VERSION and the compact state's slot order in ROWserialize.js.
+ROW_EXPORT_VERSION = 1
+ROW_STATE_STATUS = 2
 
 if TYPE_CHECKING:
     from Lobby.presenters import ROWpresenter
@@ -138,12 +142,58 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
     return render(request, "ROW/showROWgame.html", returnData)
 
 
-def append_row_history(game_data, event_type, player):
-    payload = json.loads(game_data or "{}")
-    history = payload.setdefault("history", [])
-    history.insert(0, {"type": event_type, "player": player, "time": int(time.time() * 1000)})
-    del history[1000:]
-    return json.dumps(payload, separators=(",", ":"))
+def _decode_row_game_data(game_data):
+    """Return (payload, was_compressed). Production payloads are gzip+base64;
+    plain JSON stays readable for older/debug saves and the test fixtures."""
+    if not game_data:
+        return {}, False
+    try:
+        raw = safe_gzip_decompress(base64.b64decode(game_data)).decode("utf-8")
+        return json.loads(raw), True
+    except (TypeError, ValueError, OSError, zlib.error):
+        pass
+    try:
+        return json.loads(game_data), False
+    except (TypeError, ValueError):
+        return {}, False
+
+
+def _encode_row_game_data(payload, compressed):
+    text = json.dumps(payload, separators=(",", ":"))
+    if not compressed:
+        return text
+    return base64.b64encode(gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
+
+
+def append_row_history(game_data, event_type, player_index, created):
+    payload, compressed = _decode_row_game_data(game_data)
+    if isinstance(payload, list):
+        if len(payload) <= 2 or payload[0] != ROW_EXPORT_VERSION:
+            return game_data
+        history = payload[2]
+        if not isinstance(history, list):
+            history = payload[2] = []
+    elif isinstance(payload, dict):
+        history = payload.setdefault("history", [])
+    else:
+        payload = {}
+        history = payload["history"] = []
+    try:
+        base = int(created) // 1000
+    except (TypeError, ValueError):
+        base = int(time.time())
+    used = sum(
+        int(entry[2])
+        for entry in history
+        if isinstance(entry, list) and len(entry) > 2 and isinstance(entry[2], (int, float))
+    )
+    delta = max(0, int(time.time()) - base - used)
+    while len(history) >= 1000:
+        dropped = history.pop(0)
+        if history:
+            history[0][2] += dropped[2]
+    history.append([event_type, player_index if player_index is not None else -1, delta])
+    return _encode_row_game_data(payload, compressed)
 
 
 def _finishIfOnePlayerLeft(request, currentGame, presenter):
@@ -168,13 +218,15 @@ def _finishIfOnePlayerLeft(request, currentGame, presenter):
         positions.append([gp.seat_order])
         tournament_data.append([gp.player.username, 0])
 
-    try:
-        payload = json.loads(currentGame.gameData or "{}")
-    except (TypeError, ValueError):
-        payload = {}
-    if isinstance(payload, dict) and payload.get("v") == 1:
+    payload, compressed = _decode_row_game_data(currentGame.gameData)
+    if isinstance(payload, list) and len(payload) > 1 and payload[0] == ROW_EXPORT_VERSION:
+        state = payload[1]
+        if isinstance(state, list) and len(state) > ROW_STATE_STATUS:
+            state[ROW_STATE_STATUS] = "ENDED"
+            currentGame.gameData = _encode_row_game_data(payload, compressed)
+    elif isinstance(payload, dict) and payload.get("v") == 1:
         payload["status"] = "ENDED"
-        currentGame.gameData = json.dumps(payload, separators=(",", ":"))
+        currentGame.gameData = _encode_row_game_data(payload, compressed)
 
     currentGame.phase = rfROW.PHASE_GAME_OVER
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
@@ -263,7 +315,7 @@ def _processROWturn(request):
         if currentGame.players.filter(is_missing=False, is_kicked=False).count() <= 1:
             return JsonResponse({"error": gettext("The last active player cannot resign.")}, status=403)
 
-        history_data = append_row_history(currentGame.gameData, "RESIGN", request.user.username)
+        history_data = append_row_history(currentGame.gameData, "RESIGN", player.seat_order, currentGame.created)
         was_current = player.is_current
         presenter.addMissingPlayer(request.user)
         presenter.checkForHostChange(request.user)
@@ -324,7 +376,7 @@ def _processROWturn(request):
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
 
-        history_data = append_row_history(currentGame.gameData, "KICKOUT", target_gp.player.username)
+        history_data = append_row_history(currentGame.gameData, "KICKOUT", target_gp.seat_order, currentGame.created)
         was_current = target_gp.pk in live_current_ids
         _missingPlayer = target_gp.player
         presenter.addMissingPlayer(_missingPlayer)
@@ -377,8 +429,12 @@ def _processROWturn(request):
         while len(currentRewindDataArray) > 0 and loadData == currentGame.gameData:
             loadData = currentRewindDataArray.pop()
 
-        actor = -1 if is_game_admin(request.user) else request.user.username
-        currentGame.gameData = append_row_history(loadData, "REWIND", actor)
+        actor = -1
+        if not is_game_admin(request.user):
+            actor_gp = currentGame.players.filter(player=request.user).first()
+            if actor_gp and actor_gp.seat_order is not None:
+                actor = actor_gp.seat_order
+        currentGame.gameData = append_row_history(loadData, "REWIND", actor, currentGame.created)
         PwipeAllMoveData(currentGame)
         currentGame.rewindTempData = currentGame.gameData
         currentGame.rewindData = json.dumps(currentRewindDataArray)
@@ -524,13 +580,18 @@ def doSaveRewind(currentGame, jsonData, previous_game_data):
     if not new_point or new_point.strip() in ("", "{}"):
         # The first save has no stored position. The client's save already carries
         # the opening position it generated, so rewind can still reach that board.
-        payload = jsonData["gameData"]
-        try:
-            payload = json.loads(payload) if isinstance(payload, str) else payload
+        game_data = jsonData["gameData"]
+        payload = _decode_row_game_data(game_data)[0] if isinstance(game_data, str) else game_data
+        new_point = ""
+        if isinstance(payload, list) and len(payload) > 4 and payload[0] == ROW_EXPORT_VERSION:
+            opening = payload[4]
+            if isinstance(opening, list):
+                display_names = payload[5] if len(payload) > 5 else None
+                new_point = _encode_row_game_data([payload[0], opening, [], 1, None, display_names], True)
+        elif isinstance(payload, dict):
             opening = payload.get("replayInitial")
-        except (AttributeError, TypeError, ValueError):
-            opening = None
-        new_point = json.dumps(opening) if isinstance(opening, dict) else ""
+            if isinstance(opening, dict):
+                new_point = json.dumps(opening)
 
     if currentGame.rewindData:
         try:
