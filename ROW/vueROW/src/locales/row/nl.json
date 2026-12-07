@@ -686,6 +686,8 @@
       "bgStatsQr": "QR-code"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "kickout": "Uit het spel gezet",
       "rewind": "Heeft het spel tot hier teruggezet",
       "admin": "Beheerder",

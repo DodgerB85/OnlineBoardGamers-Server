@@ -2,9 +2,10 @@
  * Serialization for the ROW game state (the persisted `gameData`).
  * Mirrors the field set of ROW.serialize but as a plain JSON document.
  */
-import { ActionStack, JavaRandom, ROWError, ROWException } from "./ROWcore";
+import { ActionStack, JavaRandom, ROWError, ROWException, Unlockable, Worker } from "./ROWcore";
 import { CattleMarket, Foresights, Game, JobMarket, KansasCitySupply, ObjectiveCards, PlayerState, RailroadTrack, Trail } from "./ROWengine";
-import { OBJECTIVE_CARD_TYPES, STATIONS } from "./ROWdata";
+import { OBJECTIVE_CARD_TYPES, STATIONS, cityStrip } from "./ROWdata";
+import { COLOURS } from "./ROWreference";
 import { deserializeGarth } from "./automa/garth";
 function serializePlayerState(ps) {
     return {
@@ -200,4 +201,311 @@ class ObjectiveCardsFromData extends ObjectiveCards {
         this.drawStack = drawStackIds.map((id) => OBJECTIVE_CARD_TYPES[id]);
         this.available = availableIds.map((id) => OBJECTIVE_CARD_TYPES[id]);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Compact persisted form.
+//
+// `serializeGame` is the in-memory snapshot shape. Storage uses this tuple form
+// instead: fixed slots, a player name inside its own state dropped, cattle cards
+// and Kansas City tiles as value tuples, objective cards as static ids, and
+// defaults that `deserializeGame` can rebuild left out. ROWfuncs compresses the
+// result to gzip+base64.
+// ---------------------------------------------------------------------------
+export const ROW_EXPORT_VERSION = 1;
+
+function compactCard(card) {
+    if (typeof card === "string") return [3, card];
+    if (card && typeof card === "object") {
+        if (card.value !== undefined) return [0, card.type, card.points, card.value];
+        if (card.id) return [1, card.id];
+    }
+    return [2, card];
+}
+function expandCard(card) {
+    if (card?.[0] === 0) return { type: card[1], points: card[2], value: card[3] };
+    if (card?.[0] === 1) return OBJECTIVE_CARD_TYPES[card[1]] ?? { id: card[1] };
+    if (card?.[0] === 3) return card[1];
+    return card?.[1] ?? null;
+}
+function compactCards(cards) {
+    return (cards ?? []).map(compactCard);
+}
+function expandCards(cards) {
+    return (cards ?? []).map(expandCard);
+}
+
+function compactTrail(trail) {
+    return [
+        trail.playerLocations ?? {},
+        Object.entries(trail.locations ?? {})
+            .filter(([, loc]) => loc.building || loc.teepee || loc.hazard)
+            .map(([name, loc]) => [name, loc.building ?? null, loc.teepee ?? null, loc.hazard ?? null]),
+    ];
+}
+function expandTrail(tuple) {
+    const [playerLocations, locations] = tuple ?? [];
+    return {
+        playerLocations: playerLocations ?? {},
+        locations: Object.fromEntries(
+            (locations ?? []).map(([name, building, teepee, hazard]) => [
+                name,
+                { building: building ?? null, teepee: teepee ?? null, hazard: hazard ?? null },
+            ]),
+        ),
+    };
+}
+
+function compactRailroadTrack(rt) {
+    return [
+        Object.fromEntries(Object.entries(rt.players ?? {}).filter(([, space]) => space !== "0")),
+        Object.fromEntries(Object.entries(rt.cities ?? {}).filter(([, players]) => players.length > 0)),
+        (rt.stations ?? []).map((st) =>
+            st.upgradedBy?.length || st.stationMaster || st.worker
+                ? [st.upgradedBy ?? [], st.stationMaster ?? null, st.worker ?? null]
+                : null,
+        ),
+        rt.branchlets ?? {},
+        rt.mediumTownTiles ?? {},
+        rt.bonusStationMasters ?? [],
+    ];
+}
+function expandRailroadTrack(tuple, playerNames, edition, railsToTheNorth) {
+    const [players, cities, stations, branchlets, mediumTownTiles, bonusStationMasters] = tuple ?? [];
+    const allCities = Object.fromEntries(cityStrip(edition, !!railsToTheNorth).map((city) => [city, []]));
+    const allPlayers = Object.fromEntries((playerNames ?? []).map((name) => [name, "0"]));
+    return {
+        players: { ...allPlayers, ...(players ?? {}) },
+        cities: { ...allCities, ...(cities ?? {}) },
+        stations: (stations ?? []).map((st) => ({
+            upgradedBy: st?.[0] ?? [],
+            stationMaster: st?.[1] ?? null,
+            worker: st?.[2] ?? null,
+        })),
+        branchlets: branchlets ?? {},
+        mediumTownTiles: mediumTownTiles ?? {},
+        bonusStationMasters: bonusStationMasters ?? [],
+    };
+}
+
+function compactJobMarket(jm) {
+    return [
+        (jm.rows ?? []).map((row) => (row.takenSlots?.length ? [row.workers ?? [], row.takenSlots] : [row.workers ?? []])),
+        jm.currentRowIndex ?? 0,
+    ];
+}
+function expandJobMarket(tuple) {
+    const [rows, currentRowIndex] = tuple ?? [];
+    return {
+        rows: (rows ?? []).map((row) =>
+            row?.[1]?.length ? { workers: row[0] ?? [], takenSlots: row[1] } : { workers: row?.[0] ?? [] },
+        ),
+        currentRowIndex: currentRowIndex ?? 0,
+    };
+}
+
+function compactCattleMarket(cm) {
+    return [compactCards(cm.drawStack), compactCards(cm.market), cm.simmental ? 1 : 0];
+}
+function expandCattleMarket(tuple) {
+    const [drawStack, market, simmental] = tuple ?? [];
+    return { drawStack: expandCards(drawStack), market: expandCards(market), simmental: !!simmental };
+}
+
+function compactTile(tile) {
+    if (tile.teepee) return [0, tile.teepee];
+    if (tile.hazard) return [1, tile.hazard.type, tile.hazard.hand, tile.hazard.points];
+    if (tile.worker) return [2, tile.worker];
+    return null;
+}
+function expandTile(tile) {
+    if (!tile) return null;
+    if (tile[0] === 0) return { teepee: tile[1] };
+    if (tile[0] === 1) return { hazard: { type: tile[1], hand: tile[2], points: tile[3] } };
+    if (tile[0] === 2) return { worker: tile[1] };
+    return null;
+}
+
+function compactPlayerState(ps) {
+    return [
+        compactCards(ps.drawStack),
+        compactCards(ps.hand),
+        compactCards(ps.discardPile),
+        Object.values(Worker).map((w) => ps.workers?.[w] ?? 0),
+        ps.buildings ?? [],
+        Object.values(Unlockable).map((u) => ps.unlocked?.[u] ?? 0),
+        ps.objectives ?? [],
+        ps.stationMasters ?? [],
+        ps.teepees ?? [],
+        ps.hazards ?? [],
+        ps.bid ?? null,
+        ps.tempCertificates ?? 0,
+        ps.balance ?? 0,
+        ps.jobMarketToken ? 1 : 0,
+        ps.numberOfCowboysUsedInTurn ?? 0,
+        ps.locationsActivatedInTurn ?? [],
+        ps.turns ?? 0,
+        ps.stops ?? {},
+        ps.lastEngineMove ?? 0,
+        ps.lastUpgradedStation ?? -1,
+        ps.pendingStationUpgrade ?? null,
+        ps.exchangeTokens ?? 1,
+        ps.branchlets ?? 15,
+        ps.lastPlacedBranchlet ?? null,
+        ps.automaState,
+    ];
+}
+function expandPlayerState(tuple, player) {
+    const [
+        drawStack,
+        hand,
+        discardPile,
+        workers,
+        buildings,
+        unlocked,
+        objectives,
+        stationMasters,
+        teepees,
+        hazards,
+        bid,
+        tempCertificates,
+        balance,
+        jobMarketToken,
+        numberOfCowboysUsedInTurn,
+        locationsActivatedInTurn,
+        turns,
+        stops,
+        lastEngineMove,
+        lastUpgradedStation,
+        pendingStationUpgrade,
+        exchangeTokens,
+        branchlets,
+        lastPlacedBranchlet,
+        automaState,
+    ] = tuple ?? [];
+    return {
+        player,
+        drawStack: expandCards(drawStack),
+        hand: expandCards(hand),
+        discardPile: expandCards(discardPile),
+        workers: Object.fromEntries(Object.values(Worker).map((w, i) => [w, workers?.[i] ?? 0])),
+        buildings: buildings ?? [],
+        unlocked: Object.fromEntries(Object.values(Unlockable).map((u, i) => [u, unlocked?.[i] ?? 0])),
+        objectives: objectives ?? [],
+        stationMasters: stationMasters ?? [],
+        teepees: teepees ?? [],
+        hazards: hazards ?? [],
+        bid: bid ?? null,
+        tempCertificates: tempCertificates ?? 0,
+        balance: balance ?? 0,
+        jobMarketToken: !!jobMarketToken,
+        numberOfCowboysUsedInTurn: numberOfCowboysUsedInTurn ?? 0,
+        locationsActivatedInTurn: locationsActivatedInTurn ?? [],
+        turns: turns ?? 0,
+        stops: stops ?? {},
+        lastEngineMove: lastEngineMove ?? 0,
+        lastUpgradedStation: lastUpgradedStation ?? -1,
+        pendingStationUpgrade: pendingStationUpgrade ?? null,
+        exchangeTokens: exchangeTokens ?? 1,
+        branchlets: branchlets ?? 15,
+        lastPlacedBranchlet: lastPlacedBranchlet ?? null,
+        automaState: automaState ?? null,
+    };
+}
+
+function compactActionStack(stack, forGameOver) {
+    if (forGameOver || (!stack?.actions?.length && !stack?.immediateActions?.length)) return [];
+    return [stack.actions, stack.immediateActions];
+}
+function expandActionStack(stack) {
+    // Never return undefined: deserializeGame uses that to call beginTurn().
+    return { actions: stack?.[0] ?? [], immediateActions: stack?.[1] ?? [] };
+}
+
+export function compactGameState(game, rng, options = {}) {
+    return compactSerializedState(serializeGame(game, rng), options);
+}
+
+export function compactSerializedState(s, { forGameOver = false, keepRng = false } = {}) {
+    return [
+        s.edition,
+        s.options,
+        s.status,
+        (s.players ?? []).map((p) => {
+            const colour = COLOURS.indexOf(p.color);
+            return [p.name, colour >= 0 ? colour : p.color, p.type === "COMPUTER" ? 1 : 0];
+        }),
+        s.playerOrder,
+        s.currentPlayer,
+        Object.entries(s.playerStates ?? {}).map(([name, ps]) => [name, compactPlayerState(ps)]),
+        compactTrail(s.trail ?? {}),
+        compactRailroadTrack(s.railroadTrack ?? {}),
+        compactJobMarket(s.jobMarket ?? {}),
+        compactCattleMarket(s.cattleMarket ?? {}),
+        (s.kcSupply?.piles ?? []).map((pile) => (pile ?? []).map(compactTile)),
+        (s.foresights?.spaces ?? []).map((col) => (col ?? []).map((tile) => (tile ? compactTile(tile) : null))),
+        [s.objectiveCards?.drawStack ?? [], s.objectiveCards?.available ?? []],
+        s.startingObjectiveCards,
+        s.canUndo ? 1 : null,
+        s.deliveryDisplayOnly ? 1 : null,
+        compactActionStack(s.actionStack, forGameOver),
+        forGameOver && !keepRng ? null : s.rngState,
+    ];
+}
+
+export function expandGameState(tuple) {
+    const [
+        edition,
+        options,
+        status,
+        players,
+        playerOrder,
+        currentPlayer,
+        playerStates,
+        trail,
+        railroadTrack,
+        jobMarket,
+        cattleMarket,
+        kcPiles,
+        foresightSpaces,
+        objectiveCards,
+        startingObjectiveCards,
+        canUndo,
+        deliveryDisplayOnly,
+        actionStack,
+        rngState,
+    ] = tuple ?? [];
+    const expandedPlayers = (players ?? []).map((p) => ({
+        name: p[0],
+        color: typeof p[1] === "number" ? COLOURS[p[1]] : p[1],
+        type: p[2] ? "COMPUTER" : "HUMAN",
+    }));
+    return {
+        v: 1,
+        edition,
+        options,
+        status,
+        players: expandedPlayers,
+        playerOrder,
+        currentPlayer,
+        playerStates: Object.fromEntries(
+            (playerStates ?? []).map(([name, ps]) => [name, expandPlayerState(ps, name)]),
+        ),
+        trail: expandTrail(trail),
+        railroadTrack: expandRailroadTrack(railroadTrack, expandedPlayers.map((p) => p.name), edition, options?.railsToTheNorth),
+        jobMarket: expandJobMarket(jobMarket),
+        cattleMarket: expandCattleMarket(cattleMarket),
+        kcSupply: { piles: (kcPiles ?? []).map((pile) => (pile ?? []).map(expandTile)) },
+        foresights: {
+            spaces: (foresightSpaces ?? [[null, null], [null, null], [null, null]]).map((col) =>
+                (col ?? []).map((tile) => (tile ? expandTile(tile) : null)),
+            ),
+        },
+        objectiveCards: { drawStack: objectiveCards?.[0] ?? [], available: objectiveCards?.[1] ?? [] },
+        startingObjectiveCards: startingObjectiveCards ?? [],
+        canUndo: !!canUndo,
+        deliveryDisplayOnly: !!deliveryDisplayOnly,
+        actionStack: expandActionStack(actionStack),
+        rngState: rngState ?? undefined,
+    };
 }

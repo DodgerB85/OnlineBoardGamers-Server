@@ -686,6 +686,8 @@
       "bgStatsQr": "二维码"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "kickout": "已被踢出",
       "rewind": "将游戏回退至此",
       "admin": "管理员",
