@@ -61,12 +61,10 @@
         <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
         <script type="module"
                 crossorigin=""
-                src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
     {% endif %}
-    {% compress js %}
-        <script src="{% static 'RNB/soloHighscores.js' %}"></script>
-    {% endcompress %}
-    <script>
+    <script data-cfasync="false" src="{% static 'RNB/soloHighscores.js' %}"></script>
+    <script data-cfasync="false">
     window.initData = {
         locale: "{{ LANGUAGE_CODE|default:'en-gb' }}",
         showMapOnly: true,
@@ -145,7 +143,7 @@
         </div>
     </div>
     {% block script %}
-        <script>
+        <script data-cfasync="false">
         document.addEventListener('DOMContentLoaded', function () {
             // Load solo maps when page loads
             loadSoloMaps();
