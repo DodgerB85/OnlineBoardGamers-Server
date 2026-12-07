@@ -5,7 +5,7 @@
 import i18n from "../i18n"
 import { JavaRandom, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
-import { deserializeGame, serializeGame, savedPayload as makeSavedPayload } from "./ROWfuncs"
+import { deserializeGame, exportROWmodel, importROWmodel, serializeGame } from "./ROWfuncs"
 import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
 import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
@@ -61,17 +61,50 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-export function recordHistory(type, player, params = [], action = null, extra = null) {
+/** Replay payload without duplicating the event's own action type. */
+export function actionHistoryParams(action, followups = []) {
+	const { type, ...rest } = action
+	const params = Object.keys(rest).length ? [rest] : []
+	if (followups.length) {
+		if (!params.length) params.push(null)
+		params.push(...followups)
+	}
+	return params.length ? params : null
+}
+
+function seatNames() {
+	if (typeof window !== "undefined" && Array.isArray(window.initData?.playerNames) && window.initData.playerNames.length)
+		return window.initData.playerNames
+	return getGame().state.playerOrder
+}
+
+export function playerIndexByName(name) {
+	return seatNames().indexOf(name)
+}
+
+export function playerNameByIndex(index) {
+	return seatNames()[index] ?? null
+}
+
+/**
+ * Compact history row: [event, playerIndex, secondsSincePreviousEntry, params].
+ * Oldest first. Action params store [{ extra fields }, ...followups] without
+ * duplicating the action type; admin edits store the change list; turn/system
+ * events store no params.
+ */
+export function addHistory(event, playerIndex, timeOffset = 0, params = null) {
 	const store = useModelStore()
-	const entry = { type, player, time: Date.now() }
-	if (params.length) entry.params = params
-	// Structured action data lets the replay rebuild the game from the initial position.
+	const personal = usePersonalStore()
+	let time = Math.round(Date.now() / 1000 - personal.gameCreationTimestamp + timeOffset)
+	for (const entry of store.history) time -= entry[2]
+	time = Math.max(0, time)
+	const stored = params == null ? null : JSON.parse(JSON.stringify(params))
+	store.history.push(stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored])
 	// shortcut: history is capped at 1000 entries, upgrade to a replay base snapshot if games grow longer.
-	if (action) entry.action = JSON.parse(JSON.stringify(action))
-	if (extra?.followups?.length) entry.followups = JSON.parse(JSON.stringify(extra.followups))
-	if (extra?.adminChanges?.length) entry.adminChanges = JSON.parse(JSON.stringify(extra.adminChanges))
-	store.history.unshift(entry)
-	if (store.history.length > 1000) store.history.length = 1000
+	if (store.history.length > 1000) {
+		const dropped = store.history.shift()
+		store.history[0][2] += dropped[2]
+	}
 }
 
 /** Restore the RNG seed captured in a serialized snapshot, if present. */
@@ -80,12 +113,8 @@ export function restoreRng(serialized) {
 	if (state && rng instanceof JavaRandom) rng.setState(state)
 }
 
-export function savedPayload() {
-	const store = useModelStore()
-	const payload = { ...makeSavedPayload(getGame(), rng, store.history), turn: store.turn }
-	if (store.replayInitial) payload.replayInitial = store.replayInitial
-	if (Object.keys(store.displayNames).length) payload.displayNames = store.displayNames
-	return payload
+export function savedPayload(forGameOver = false) {
+	return exportROWmodel(getGame(), rng, forGameOver)
 }
 
 /** Restore the replay starting position carried in a saved payload. */
@@ -261,14 +290,7 @@ export function initGame() {
 	const players = names.map((name, i) => ({ name, color: COLOURS[i % COLOURS.length], type: name === AI_NAME ? "COMPUTER" : "HUMAN" }))
 
 	let gameData = initData.gameData
-	if (typeof gameData === "string") {
-		try {
-			gameData = JSON.parse(gameData)
-		} catch {
-			// A non-empty string that will not parse is corrupted save data.
-			gameData = gameData.trim() === "" || gameData.trim() === "{}" ? {} : { corrupt: true }
-		}
-	}
+	if (typeof gameData === "string") gameData = importROWmodel(gameData)
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
 	const freshGame = initFromGameData(gameData, players, options)

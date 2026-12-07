@@ -3,7 +3,9 @@
  * Mirrors the role of FCMfuncs / RNBfuncs.
  */
 import { shuffle as coreShuffle } from "./ROWcore"
-import { serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { compactGameState, compactSerializedState, expandGameState, ROW_EXPORT_VERSION, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { compress, decompress } from "../backend/ROW_IO"
+import { useModelStore } from "../stores/ROWstore"
 
 export function shuffle(array, rnd) {
 	return coreShuffle(array, rnd)
@@ -29,9 +31,52 @@ export function deserializeGame(obj) {
 	return deserializeGameImpl(obj)
 }
 
-/** Serialized game plus the history log, for persistence. */
-export function savedPayload(game, rng, history) {
-	return { ...serializeGame(game, rng), history: history.slice() }
+/**
+ * Persisted model: gzip+base64 of
+ * [version, compact state, history, turn, compact opening, display names].
+ * `forGameOver` drops turn-only data (action stack, RNG state).
+ */
+export function exportROWmodel(game, rng, forGameOver = false) {
+	const store = useModelStore()
+	const payload = [
+		ROW_EXPORT_VERSION,
+		compactGameState(game, rng, { forGameOver }),
+		store.history.slice(),
+		store.turn,
+		store.replayInitial ? compactSerializedState(store.replayInitial) : null,
+		Object.keys(store.displayNames).length ? store.displayNames : null,
+	]
+	// Debug: inspect the exact JSON that gzip+base64 would hide.
+	const detached = JSON.parse(JSON.stringify(payload))
+	console.log("[ROW] history (oldest first)", detached[2])
+	console.log("[ROW] pre-compressed export", detached)
+	return compress(payload)
+}
+
+/** Read `exportROWmodel` output (plain JSON is accepted for old/debug payloads). */
+export function importROWmodel(input) {
+	if (typeof input !== "string") return input
+	if (!input.trim()) return {}
+	let parsed
+	try {
+		parsed = decompress(input)
+	} catch {
+		try {
+			parsed = JSON.parse(input)
+		} catch {
+			return { corrupt: true }
+		}
+	}
+	if (!Array.isArray(parsed)) return parsed
+	if (parsed[0] !== ROW_EXPORT_VERSION) return { corrupt: true }
+	const [, state, history, turn, replayInitial, displayNames] = parsed
+	return {
+		...expandGameState(state),
+		history: Array.isArray(history) ? history : [],
+		turn,
+		replayInitial: replayInitial ? expandGameState(replayInitial) : null,
+		displayNames: displayNames ?? undefined,
+	}
 }
 
 export function booleanToInt(b) {

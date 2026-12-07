@@ -5,7 +5,7 @@ import * as model from "../js/ROWmodel"
 import * as rf from "../js/ROWreference"
 import * as view from "../js/ROWview"
 import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
-import { nextChatDelta, normalizeChat } from "../js/ROWchat"
+import { formatTimestamp, nextChatDelta, normalizeChat } from "../js/ROWchat"
 import CardView from "./CardView.vue"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -54,15 +54,6 @@ function playerStyle(name) {
 function playerMarkerStyle(name) {
 	const player = playerByName(name)
 	return player ? { backgroundColor: view.displayColour(player) } : {}
-}
-
-function chatTimestamp(value) {
-	const raw = Number(value)
-	if (!Number.isFinite(raw) || raw <= 0) return ""
-	// Current ROW entries store milliseconds; accept legacy seconds too.
-	const d = new Date(raw < 1e12 ? raw * 1000 : raw)
-	const pad = (n) => String(n).padStart(2, "0")
-	return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 const playerInfo = computed(() => {
@@ -218,7 +209,7 @@ async function castVoteFor(topic) {
 						<div class="header">
 							<span class="author" :style="playerStyle(m[0])">{{ m[0] }}</span>
 							<span v-if="playerByName(m[0])" class="chatMarker" :style="playerMarkerStyle(m[0])"></span>
-							<span class="date">{{ chatTimestamp(m[1]) }}</span>
+							<span class="date">{{ formatTimestamp(m[1]) }}</span>
 						</div>
 						<div class="messageBody">{{ m[2] }}</div>
 					</div>

@@ -4,7 +4,7 @@
  */
 import * as model from "./ROWmodel"
 import { deserializeGame, serializeGame } from "./ROWfuncs"
-import { JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
+import { ActionType, JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
 import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
 import { PHASE_GAME_OVER, PHASE_MAIN } from "./ROWreference"
 import i18n from "../i18n"
@@ -166,20 +166,24 @@ export function sanitizeCopyFrame(frame, playerName, rng = new JavaRandom(Math.f
 
 /**
  * Pure replay builder so the action history can be tested without the store.
- * `history` is newest-first, matching the stored history log.
+ * `history` is oldest-first; each row is [event, playerIndex, time, params].
  */
 export function buildReplayFrames(initial, history) {
 	if (!initial || initial.v !== 1) return []
 	const frames = [clone(initial)]
 	let turnStart = frames[0]
 	const missing = []
-	for (const entry of [...(history ?? [])].reverse()) {
-		if (!entry || typeof entry !== "object") continue
-		if (entry.type === "UNDO") {
+	const seats = initial.playerOrder ?? initial.players?.map((player) => player.name) ?? []
+	const playerName = (index) => seats[index] ?? null
+	for (const entry of history ?? []) {
+		if (!Array.isArray(entry)) continue
+		const [event, playerIndex, , params] = entry
+		const player = playerName(playerIndex)
+		if (event === "UNDO") {
 			if (frames.length > 1) frames.pop()
 			continue
 		}
-		if (entry.type === "RESET_WHOLE_TURN") {
+		if (event === "RESET_WHOLE_TURN") {
 			frames.push(clone(turnStart))
 			continue
 		}
@@ -189,26 +193,28 @@ export function buildReplayFrames(initial, history) {
 		if (current.rngState) rng.setState(current.rngState)
 		const game = deserializeGame(current)
 		try {
-			if (entry.adminChanges?.length) applyAdminChanges(game, entry.player, entry.adminChanges)
-			else if (entry.action) {
-				game.perform(entry.player, entry.action, rng)
-				// Automatic follow-ups (e.g. a delivery's exchange token) share their
-				// triggering action's frame, so one undo still removes the whole step.
-				for (const followup of entry.followups ?? []) game.perform(entry.player, followup, rng)
-			}
-			else if (entry.type === "END_TURN") {
-				game.endTurn(entry.player, rng)
+			if (event === "ADMIN_EDIT") applyAdminChanges(game, player, params ?? [])
+			else if (event === "END_TURN") {
+				game.endTurn(player, rng)
 				model.skipMissingTurns(game, missing, rng)
 			}
-			else if (entry.type === "KICKOUT" || entry.type === "RESIGN") {
-				missing.push(entry.player)
+			else if (event === "KICKOUT" || event === "RESIGN") {
+				missing.push(player)
 				model.skipMissingTurns(game, missing, rng)
 			}
-			else if (entry.type === "REWIND") {
+			else if (event === "REWIND") {
 				frames.push(current)
 				continue
 			}
-			else if (entry.type === "SKIP") game.skip(entry.player)
+			else if (event === "SKIP") game.skip(player)
+			else if (Object.prototype.hasOwnProperty.call(ActionType, event)) {
+				// The event is the action type; params[0] holds only its extra fields.
+				const action = { ...(params?.[0] ?? {}), type: event }
+				game.perform(player, action, rng)
+				// Automatic follow-ups (e.g. a delivery's exchange token) share their
+				// triggering action's frame, so one undo still removes the whole step.
+				for (const followup of params?.slice(1) ?? []) game.perform(player, followup, rng)
+			}
 			else continue
 		} catch {
 			// Stop at the first action this version cannot rebuild rather than
@@ -216,7 +222,7 @@ export function buildReplayFrames(initial, history) {
 			break
 		}
 		const frame = clone(serializeGame(game, rng))
-		if (entry.type === "END_TURN" || HIDDEN_INFO_ACTIONS.has(entry.type) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
+		if (event === "END_TURN" || HIDDEN_INFO_ACTIONS.has(event) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
 		frames.push(frame)
 	}
 	return frames
