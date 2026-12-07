@@ -128,7 +128,7 @@ To move an existing database, start only the database (`docker compose -f docker
 
 Updates are `git pull` followed by `docker compose -f docker-compose.prod.yml up -d --build`. Follow logs with `docker compose -f docker-compose.prod.yml logs -f obs worker web`.
 
-The deploy image builds every Vue client from source (`node tools/build_vue.mjs --ci`); the `*vuedist` bundles are gitignored build output. Locally run `node tools/build_vue.mjs` after changing Vue source.
+The deploy image builds every Vue client from source (`node tools/build_vue.mjs --ci`). The `*vuedist` bundles are tracked in git while PythonAnywhere is still live; ignore them again after cutover. Locally run `node tools/build_vue.mjs` after changing Vue source.
 
 ## Production
 PA runs the Django server; there's a qcluster for async tasks (not currently used due technical limitations on PA that I'm in the process of working around), and the scripts in ./siteUtils generally run once a day to perform upkeep / notification emails.
