@@ -902,17 +902,6 @@ Factory.prototype.collapseFactoryAfterExpansion = function () {
 	rowsToRemove.sort(function (a, b) {
 		return b - a
 	})
-	var firstUsedRow = 0
-	for (i = 0; i < this.factoryCoords.length; i++) {
-		if (this.factoryCoords[i] !== OUT_OF_BOUNDS) {
-			firstUsedRow = parseInt(i / this.width)
-			break
-		}
-	}
-	var componenetUpshift = 0
-	for (i = 0; i < rowsToRemove.length; i++) {
-		if (rowsToRemove[i] < firstUsedRow) componenetUpshift++
-	}
 	// remove rows from coords and update new height
 	for (i = 0; i < rowsToRemove.length; i++) {
 		this.factoryCoords.splice(rowsToRemove[i] * this.width, this.width)
@@ -931,20 +920,6 @@ Factory.prototype.collapseFactoryAfterExpansion = function () {
 	colsToRemove.sort(function (a, b) {
 		return b - a
 	})
-	var firstUsedCol = 0
-	for (x = 0; x < this.width; x++) {
-		for (y = 0; y < this.height; y++) {
-			if (this.factoryCoords[x + y * this.width] !== OUT_OF_BOUNDS) {
-				firstUsedCol = x
-				break
-			}
-		}
-		if (firstUsedCol > 0) break
-	}
-	var componenetLeftshift = 0
-	for (i = 0; i < colsToRemove.length; i++) {
-		if (colsToRemove[i] < firstUsedCol) componenetLeftshift++
-	}
 	// remove cols from coords and update new width
 	// Chop off every bottom of the column, and work up
 	for (y = this.height - 1; y >= 0; y--) {
@@ -955,7 +930,7 @@ Factory.prototype.collapseFactoryAfterExpansion = function () {
 	this.width = this.width - colsToRemove.length
 
 	// Now Alter the index of the components
-	this.shiftIndexesOfAllComponents(originalWidth, originalHeight, componenetLeftshift, componenetUpshift)
+	this.shiftIndexesOfAllComponents(originalWidth, originalHeight, 0, 0, colsToRemove, rowsToRemove)
 
 	// Now place all components back into the model
 	for (i = 0; i < this.factoryComponents.length; i++) {
@@ -963,29 +938,38 @@ Factory.prototype.collapseFactoryAfterExpansion = function () {
 	}
 }
 
-Factory.prototype.shiftIndexesOfAllComponents = function (originalWidth, originalHeight, leftShift, upShift) {
+Factory.prototype.shiftIndexesOfAllComponents = function (originalWidth, originalHeight, leftShift, upShift, removedCols, removedRows) {
 	var i = 0
 	// Main index
 	var originalCoords = []
 
-	originalCoords = this.getOriginalCoordsForIndex(this.mainFactoryIndex, originalWidth, originalHeight)
-	originalCoords[0] -= leftShift
-	originalCoords[1] -= upShift
+	// removedCols/removedRows are the fully empty rows and columns that collapse
+	// took out. There can be gaps in the middle of the factory, so each index is
+	// shifted by how many removed rows/columns are before it - not by a single
+	// global shift, which would leave anything right of a gap too far right.
+	function shiftCoords(coords) {
+		if (removedCols == undefined) {
+			coords[0] -= leftShift
+			coords[1] -= upShift
+		} else {
+			for (var c = 0; c < removedCols.length; c++) if (removedCols[c] < coords[0]) coords[0]--
+			for (var r = 0; r < removedRows.length; r++) if (removedRows[r] < coords[1]) coords[1]--
+		}
+		return coords
+	}
+
+	originalCoords = shiftCoords(this.getOriginalCoordsForIndex(this.mainFactoryIndex, originalWidth, originalHeight))
 
 	this.mainFactoryIndex = this.getIndexForCoord(originalCoords)
 
 	// Expansion indexes
 	for (i = 0; i < this.factoryExpansions.length; i++) {
-		originalCoords = this.getOriginalCoordsForIndex(this.factoryExpansions[i][0], originalWidth, originalHeight)
-		originalCoords[0] -= leftShift
-		originalCoords[1] -= upShift
+		originalCoords = shiftCoords(this.getOriginalCoordsForIndex(this.factoryExpansions[i][0], originalWidth, originalHeight))
 		this.factoryExpansions[i][0] = this.getIndexForCoord(originalCoords)
 	}
 	// Componenets
 	for (i = 0; i < this.factoryComponents.length; i++) {
-		originalCoords = this.getOriginalCoordsForIndex(this.factoryComponents[i][1], originalWidth, originalHeight)
-		originalCoords[0] -= leftShift
-		originalCoords[1] -= upShift
+		originalCoords = shiftCoords(this.getOriginalCoordsForIndex(this.factoryComponents[i][1], originalWidth, originalHeight))
 		this.factoryComponents[i][1] = this.getIndexForCoord(originalCoords)
 	}
 }
