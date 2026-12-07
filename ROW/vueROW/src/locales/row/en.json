@@ -7,6 +7,7 @@
       "bid": "Bid",
       "waiting": "Waiting for the other players to bid…"
     },
+    "welcomeChat": "Welcome to Ranchers of the Old West Online!\n\nIf you have any suggestions, questions or comments, then please do contact the webmaster at the email address in Contact (top right in the lobby). Thanks!",
     "buildingsDialog": "Available Buildings",
     "objectivesDialog": "Objectives and Tiles",
     "discardPileDialog": "Discard Pile",
