@@ -525,6 +525,10 @@ const teepeeTiles = computed(() => {
 /** Trade with the Indians is active: show each teepee's money value. */
 const tradeWithTribesActive = computed(() => focusedLiveActions.value.includes(ActionType.TRADE_WITH_TRIBES))
 
+// +20% from the old 7/9px pieces; still overlaps a neighbour by under 50%.
+const RANCHER_RADIUS = 8.4
+const RANCHER_HALO_RADIUS = 10.8
+
 const ranchers = computed(() => {
 	if (!game.value) return []
 	const byLoc = {}
@@ -534,10 +538,10 @@ const ranchers = computed(() => {
 		const s = spot(loc)
 		if (!s) continue
 		// Printed building action panels start at 176/376 of the tile. Keep the
-		// 9px halo fully above that line, with 2px to spare.
+		// halo fully above that line, with 2px to spare.
 		const actionTop = s.y + s.h * (176 / 376)
 		const y = g().getTrail().getLocation(loc)?.kind === "BUILDING"
-			? actionTop - 9 - 2
+			? actionTop - RANCHER_HALO_RADIUS - 2
 			: s.y + Math.min(28, s.h * 0.4)
 		players.forEach((p, i) => out.push({ player: p, loc, color: colorByPlayer.value[p] ?? "red", x: s.x + s.w / 2 + i * 10 - ((players.length - 1) * 10) / 2, y }))
 	}
@@ -1064,7 +1068,7 @@ const hitTargets = computed(() => {
 	}
 	// Rails to the North: towns the player may put a branchlet on.
 	if (focusedLiveActions.value.includes(ActionType.PLACE_BRANCHLET)) {
-		const allowed = new Set(g().possibleTowns(g().currentPlayer))
+		const allowed = new Set(g().getRailroadTrack().possibleTowns(g().currentPlayer))
 		for (const [name, sp] of Object.entries(RTTN_TOWN_SPOTS)) {
 			if (!allowed.has(name)) continue
 			out.push({ key: "town:" + name, type: "town", name, x: sp.x, y: sp.y - shift.value, w: 36, h: 36, rx: 2, transform: null })
@@ -1287,8 +1291,8 @@ function leaveTarget(t) {
 				<!-- ranchers -->
 				<g class="ranchers">
 					<g v-for="r in ranchers" :key="'r' + r.player">
-						<circle class="rancherHalo" :cx="r.x" :cy="r.y" r="9" />
-						<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+						<circle class="rancherHalo" :cx="r.x" :cy="r.y" :r="RANCHER_HALO_RADIUS" />
+						<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" :r="RANCHER_RADIUS" />
 					</g>
 				</g>
 
@@ -1407,8 +1411,8 @@ function leaveTarget(t) {
 							<OriginalFeeHand v-if="hoveredBuilding.fee" :hand="hoveredBuilding.hand" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 62" :y="hoveredBuilding.rect.y - 34" :width="hoveredBuilding.hand === 'BOTH' ? 48 : 40" height="44" />
 							<text v-if="hoveredBuilding.fee" :x="hoveredBuilding.rect.x + hoveredBuilding.rect.w - 20" :y="hoveredBuilding.rect.y - 6" class="buildingId feeValue">{{ hoveredBuilding.fee }}</text>
 							<g v-for="r in hoveredBuilding.ranchers" :key="'rn' + r.player">
-								<circle class="rancherHalo" :cx="r.x" :cy="r.y" r="9" />
-								<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" r="7" />
+								<circle class="rancherHalo" :cx="r.x" :cy="r.y" :r="RANCHER_HALO_RADIUS" />
+								<circle :class="'rancher ' + r.color" :cx="r.x" :cy="r.y" :r="RANCHER_RADIUS" />
 							</g>
 							<rect
 								class="buildingOutline"

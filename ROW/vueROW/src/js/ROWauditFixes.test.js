@@ -172,6 +172,23 @@ describe("Audit fixes: auxiliary action unlocking", () => {
 		for (const a of actions2) for (const act of a.getPossibleActions()) offered2.add(act);
 		expect(offered2.has(ActionType.DRAW_2_CARDS)).toBe(true);
 	});
+
+	it("turns the RTTN auxiliary action into a branchlet placement", () => {
+		const game = Game.start(players(2), defaultOptions(Edition.FIRST, { buildings: "BEGINNER", railsToTheNorth: true }), new JavaRandom(1));
+		const ps = game.currentPlayerState();
+		ps.hand = [cattle(CattleType.GUERNSEY, 2)];
+		arm(game, ActionType.SINGLE_AUXILIARY_ACTION);
+		run(game, { type: ActionType.SINGLE_AUXILIARY_ACTION });
+		expect(Array.from(game.possibleActions())).toContain(ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET);
+
+		run(game, { type: ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET, cattleType: CattleType.GUERNSEY });
+		expect(Array.from(game.possibleActions())).toContain(ActionType.PLACE_BRANCHLET);
+
+		const town = game.getRailroadTrack().possibleTowns(ps.player)[0];
+		run(game, { type: ActionType.PLACE_BRANCHLET, town });
+		expect(game.getRailroadTrack().hasBranchlet(town, ps.player)).toBe(true);
+		expect(ps.branchlets).toBe(14);
+	});
 });
 
 describe("Audit fixes: station master", () => {

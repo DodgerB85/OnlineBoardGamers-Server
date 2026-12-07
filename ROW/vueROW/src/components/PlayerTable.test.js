@@ -25,6 +25,22 @@ it("counts the buildings in a player's own supply on their board", async () => {
 	expect(html).not.toContain('class="tray"')
 })
 
+it("shows the Rails to the North extension and its branchlet auxiliary action", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "One"
+	personal.trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions("FIRST", { railsToTheNorth: true }), new JavaRandom(0))
+	game.state.actionStack = ActionStack.initial([PossibleAction.optionalAction(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(PlayerTable, { playerName: "One" }).use(pinia).use(i18n))
+	expect(html).toContain("player_rttn_red.jpg")
+	expect(html).toContain("Discard &#39;2&#39; cattle card to place branchlet")
+})
+
 it("shows the draw/discard summary as soon as the draw flow starts", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)

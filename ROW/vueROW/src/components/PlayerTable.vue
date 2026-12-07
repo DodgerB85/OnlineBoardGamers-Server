@@ -71,6 +71,7 @@ const playerCount = computed(() => game.value?.state.players.length ?? 2)
 
 const edition = computed(() => game.value?.edition ?? "FIRST")
 const SECOND = computed(() => edition.value === "SECOND")
+const rttn = computed(() => !!game.value?.isRailsToTheNorth())
 
 // Worker tiles: the reference draws count-1 tiles (the last one is the "free" worker).
 const cowboys = computed(() => Math.max(0, (ps.value?.getNumberOfCowboys() ?? 0) - 1))
@@ -188,6 +189,31 @@ function activateAuxiliaryAction(action) {
 	// The wrapper only opens the choice; the clicked circle is the player's pick.
 	if (!controller.perform({ type: auxWrapper.value })) return
 	runAuxiliaryAction(action)
+}
+
+/** RttN's extra auxiliary circle only opens the wrapper; the next click is a 2-value card. */
+const branchletAction = ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET
+const branchletCards = computed(() => {
+	const cards = ps.value?.hand ?? []
+	return cards.filter((card) => map.cardActionsFor(card, cards, [branchletAction]).length > 0)
+})
+const branchletSingleAvailable = computed(
+	() =>
+		actable.value &&
+		!!auxWrapper.value &&
+		(ps.value?.branchlets ?? 0) > 0 &&
+		branchletCards.value.length > 0 &&
+		auxActionAvailable(branchletAction),
+)
+const branchletDoubleAvailable = computed(() =>
+	branchletSingleAvailable.value &&
+	auxWrapper.value === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION &&
+	(ps.value?.hasAllUnlocked(Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET) ?? false),
+)
+
+function openBranchletAux(double = false) {
+	if (!branchletSingleAvailable.value || (double && !branchletDoubleAvailable.value)) return
+	controller.perform({ type: auxWrapper.value })
 }
 
 // Unlock discs: [unlockable, cx, cy, color] (white = first disc of a pair).
@@ -577,6 +603,40 @@ function selectCard(card) {
 				<text x="222" y="224" text-anchor="middle" class="cowboysRemaining">{{ ps.cowboysRemaining() }}/{{ ps.getNumberOfCowboys() }}</text>
 			</g>
 		</svg>
+		<!-- Rails to the North player-board extension: 1x/2x branchlet auxiliary action. -->
+		<svg v-if="rttn" class="player-rttn-board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 204">
+			<image :href="`/static/ROW/images/row/player_rttn_${color}.jpg`" x="0" y="0" width="700" height="204" />
+			<circle
+				class="action"
+				:class="{ selectable: branchletSingleAvailable, disabled: !branchletSingleAvailable }"
+				cx="62"
+				cy="110"
+				r="48"
+				:tabindex="branchletSingleAvailable ? 0 : undefined"
+				role="button"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(false)"
+				@keydown.enter.prevent="openBranchletAux(false)"
+				@keydown.space.prevent="openBranchletAux(false)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<circle
+				class="action"
+				:class="{ selectable: branchletDoubleAvailable, disabled: !branchletDoubleAvailable }"
+				cx="264"
+				cy="110"
+				r="48"
+				:tabindex="branchletDoubleAvailable ? 0 : undefined"
+				role="button"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(true)"
+				@keydown.enter.prevent="openBranchletAux(true)"
+				@keydown.space.prevent="openBranchletAux(true)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+		</svg>
 		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">
 			<div class="stackDialogHead">
 				{{ showStack === "draw" ? t('row.playerTable.drawPileValueOrder') : t('row.playerTable.discardPile') }} ({{ showStack === "draw" ? drawStackSize : discardSize }})
@@ -701,6 +761,13 @@ function selectCard(card) {
 	height: auto;
 	display: block;
 	background-color: #7b706f;
+	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
+}
+.player-rttn-board {
+	width: 100%;
+	height: auto;
+	display: block;
+	margin-top: -1px;
 	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
 }
 
