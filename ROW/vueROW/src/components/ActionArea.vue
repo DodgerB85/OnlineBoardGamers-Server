@@ -78,6 +78,8 @@ const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, fo
 
 // --- Hire worker ---
 const hiring = computed(() => map.WORKER_ACTIONS.some((a) => focusedActions.value.includes(a)))
+/** DRAW_2_CATTLE_CARDS is performed by clicking the cattle draw pile. */
+const drawingTwo = computed(() => controller.canAct() && focusedActions.value.includes(ActionType.DRAW_2_CATTLE_CARDS))
 
 // --- Buildings ---
 const buildingActions = computed(() => focusedActions.value.filter((a) => a === ActionType.PLACE_BUILDING || a === ActionType.PLACE_CHEAP_BUILDING || a === ActionType.PLACE_BUILDING_FOR_FREE))

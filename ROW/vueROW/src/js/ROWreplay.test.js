@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions, serializeGame } from "./ROWindex"
-import { finalPositionsFor } from "./ROWfuncs"
+import { compactAction, compactHistoryActionParams, finalPositionsFor } from "./ROWfuncs"
+import * as rf from "./ROWreference"
 import { skipMissingTurns, withHistoryOnlyFallback } from "./ROWmodel"
 import { buildReplayFrames } from "./ROWreplay"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
@@ -19,7 +20,7 @@ describe("ROW replay rebuilding", () => {
 		const move = { type: ActionType.MOVE, steps: game.possibleMoves(player)[0].steps }
 		game.perform(player, move, rng)
 
-		const frames = buildReplayFrames(initial, [[move.type, initial.playerOrder.indexOf(player), 0, [{ steps: move.steps }]]])
+		const frames = buildReplayFrames(initial, [[rf.actionCode(move.type), initial.playerOrder.indexOf(player), 0, [compactHistoryActionParams(move)]]])
 		expect(frames).toHaveLength(2)
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
@@ -35,7 +36,7 @@ describe("ROW replay rebuilding", () => {
 		game.perform(player, action, rng)
 		game.perform(player, followup, rng)
 
-		const frames = buildReplayFrames(initial, [[action.type, initial.playerOrder.indexOf(player), 0, [null, followup]]])
+		const frames = buildReplayFrames(initial, [[rf.actionCode(action.type), initial.playerOrder.indexOf(player), 0, [null, compactAction(followup)]]])
 		expect(frames).toHaveLength(2)
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
@@ -63,7 +64,7 @@ describe("ROW replay rebuilding", () => {
 		expect(changes.find((c) => c.field === "balance")).toMatchObject({ from: initial.playerStates[player].balance, to: initial.playerStates[player].balance + 5 })
 		expect(changes.find((c) => c.field === "cowboys")).toMatchObject({ from: initial.playerStates[player].workers.COWBOY, to: initial.playerStates[player].workers.COWBOY + 1 })
 
-		const frames = buildReplayFrames(initial, [["ADMIN_EDIT", initial.playerOrder.indexOf(player), 0, changes]])
+		const frames = buildReplayFrames(initial, [[rf.HIST_ADMIN_EDIT, initial.playerOrder.indexOf(player), 0, changes]])
 		expect(frames).toHaveLength(2)
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
@@ -80,9 +81,9 @@ describe("ROW replay rebuilding", () => {
 		const action = { type: ActionType.MOVE, steps: game.possibleMoves(player)[0].steps }
 
 		const frames = buildReplayFrames(initial, [
-			["END_TURN", initial.playerOrder.indexOf(openingPlayer), 0],
-			[action.type, initial.playerOrder.indexOf(player), 0, [{ steps: action.steps }]],
-			["RESET_WHOLE_TURN", initial.playerOrder.indexOf(player), 0],
+			[rf.HIST_END_TURN, initial.playerOrder.indexOf(openingPlayer), 0],
+			[rf.actionCode(action.type), initial.playerOrder.indexOf(player), 0, [compactHistoryActionParams(action)]],
+			[rf.HIST_RESET_WHOLE_TURN, initial.playerOrder.indexOf(player), 0],
 		])
 		expect(frames).toHaveLength(4)
 		expect(frames.at(-1)).toEqual(expected)
@@ -105,9 +106,9 @@ describe("ROW replay rebuilding", () => {
 
 		const idx = initial.playerOrder.indexOf(player)
 		const frames = buildReplayFrames(initial, [
-			[draw.type, idx, 0],
-			[gain.type, idx, 0],
-			["RESET_WHOLE_TURN", idx, 0],
+			[rf.actionCode(draw.type), idx, 0],
+			[rf.actionCode(gain.type), idx, 0],
+			[rf.HIST_RESET_WHOLE_TURN, idx, 0],
 		])
 		expect(frames).toHaveLength(4)
 		expect(frames.at(-1)).toEqual(checkpoint)
@@ -122,7 +123,7 @@ describe("ROW replay rebuilding", () => {
 		expect(game.currentPlayer).not.toBe(missing)
 		expect(game.state.players.map(p => p.name)).toContain(missing)
 		const frames = buildReplayFrames(initial, [
-			["KICKOUT", initial.playerOrder.indexOf(missing), 0],
+			[rf.HIST_KICKOUT, initial.playerOrder.indexOf(missing), 0],
 		])
 		expect(frames.at(-1)).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
@@ -131,7 +132,7 @@ describe("ROW replay rebuilding", () => {
 		const rng = new JavaRandom(9)
 		const game = Game.start(players, defaultOptions(), rng)
 		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))
-		const history = [["RESET_WHOLE_TURN", 0, 1]]
+		const history = [[rf.HIST_RESET_WHOLE_TURN, 0, 1]]
 
 		const payload = withHistoryOnlyFallback({ history, displayNames: { SHADOW: "Trail Partner" } }, opening)
 		expect(payload.v).toBe(1)

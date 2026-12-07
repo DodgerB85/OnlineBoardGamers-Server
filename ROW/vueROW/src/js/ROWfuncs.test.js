@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { Game, JavaRandom, defaultOptions, deserializeGame, serializeGame } from "./ROWindex"
-import { exportROWmodel, importROWmodel } from "./ROWfuncs"
+import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, serializeGame } from "./ROWindex"
+import { compactHistoryActionParams, exportROWmodel, importROWmodel } from "./ROWfuncs"
+import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 
 const PLAYERS = [
@@ -26,7 +27,7 @@ describe("compact export", () => {
 		const store = useModelStore()
 		store.game = game
 		store.turn = 9
-		store.history = [["MOVE", 0, 3, [{ steps: ["A"] }]], ["END_TURN", 0, 4]]
+		store.history = [[rf.actionCode(ActionType.MOVE), 0, 3, [compactHistoryActionParams({ type: ActionType.MOVE, steps: ["A"] })]], [rf.HIST_END_TURN, 0, 4]]
 		store.replayInitial = opening
 		store.displayNames = { SHADOW: "Alice" }
 
@@ -53,6 +54,40 @@ describe("compact export", () => {
 		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
 	})
 
+	it("round-trips a live action stack with nested possible actions", () => {
+		const rng = new JavaRandom(5)
+		const game = Game.start(PLAYERS, defaultOptions("FIRST", { buildings: "BEGINNER" }), rng)
+		game.state.actionStack = new ActionStack(
+			[PossibleAction.mandatory(ActionType.MOVE)],
+			[
+				PossibleAction.repeat(0, 2, ActionType.GAIN_1_DOLLAR),
+				PossibleAction.whenThen(0, 2, ActionType.DRAW_UP_TO_CARD, ActionType.DISCARD_CARD),
+			],
+		)
+		const raw = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const restored = importROWmodel(exportROWmodel(game, rng))
+		const restoredRng = new JavaRandom(0)
+		restoredRng.setState(restored.rngState)
+		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
+	})
+
+	it("reconstructs the opening from the setup seed", () => {
+		const seed = 11
+		const rng = new JavaRandom(seed)
+		const game = Game.start(PLAYERS, defaultOptions("FIRST", { buildings: "BEGINNER", difficulty: "EASY" }), rng)
+		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const store = useModelStore()
+		store.setupSeed = seed
+		store.setupPlayers = PLAYERS.map((player) => ({ ...player }))
+		store.replayInitial = opening
+
+		const restored = importROWmodel(exportROWmodel(game, rng))
+		expect(restored.setupSeed).toBe(seed)
+		const restoredRng = new JavaRandom(0)
+		restoredRng.setState(restored.replayInitial.rngState)
+		expect(serializeGame(deserializeGame(restored.replayInitial), restoredRng)).toEqual(opening)
+	})
+
 	it("drops turn-only data when the game is over", () => {
 		const { game, rng } = richGame()
 		expect(game.isEnded()).toBe(true)
@@ -70,7 +105,7 @@ describe("compact export", () => {
 	})
 
 	it("accepts an uncompressed JSON payload", () => {
-		const raw = { v: 1, status: "ENDED", history: [["END_TURN", 0, 1]] }
+		const raw = { v: 1, status: "ENDED", history: [[rf.HIST_END_TURN, 0, 1]] }
 		expect(importROWmodel(JSON.stringify(raw))).toEqual(raw)
 	})
 })
