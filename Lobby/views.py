@@ -4581,6 +4581,10 @@ def create_game_copy(request):
         raise Http404(gettext("Game does not exist"))
     if not source_game.players.filter(player=request.user).exists():
         return JsonResponse({"error": "Not a player in this game."}, status=403)
+    if source_game.gameCode == "ROW":
+        # ROW hidden blobs would have to be remapped onto the practice seats;
+        # until that exists, do not create a copy with missing hands/decks.
+        return JsonResponse({"error": gettext("ROW game copies are not available yet.")}, status=403)
 
     data = jsonData.get("data")
     if source_game.gameCode == "LBR":

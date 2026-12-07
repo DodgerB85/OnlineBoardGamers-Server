@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions, serializeGame } from "./ROWindex"
+import { createPinia, setActivePinia } from "pinia"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Status, defaultOptions, serializeGame } from "./ROWindex"
 import { compactAction, compactHistoryActionParams, finalPositionsFor } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { skipMissingTurns } from "./ROWmodel"
-import { buildReplayFrames } from "./ROWreplay"
+import { buildReplayFrames, enterReplay } from "./ROWreplay"
+import { useModelStore } from "../stores/ROWstore"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
 
 const players = [
@@ -23,6 +25,29 @@ describe("ROW replay rebuilding", () => {
 		const frames = buildReplayFrames(initial, [[rf.actionCode(move.type), initial.playerOrder.indexOf(player), 0, [compactHistoryActionParams(move)]]])
 		expect(frames).toHaveLength(2)
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
+	})
+
+	it("does not enter replay until the game has ended", () => {
+		setActivePinia(createPinia())
+		const store = useModelStore()
+		const rng = new JavaRandom(9)
+		const game = Game.start(players, defaultOptions(), rng)
+		store.setGame(game)
+		const frame = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		store.replayFrames = [frame, frame]
+		const previousWindow = globalThis.window
+		globalThis.window = { initData: {} }
+
+		try {
+			enterReplay()
+			expect(store.viewSettings.showReplay).toBe(false)
+
+			game.state.status = Status.ENDED
+			enterReplay()
+			expect(store.viewSettings.showReplay).toBe(true)
+		} finally {
+			globalThis.window = previousWindow
+		}
 	})
 
 	it("applies automatic follow-ups in the same frame as their action", () => {

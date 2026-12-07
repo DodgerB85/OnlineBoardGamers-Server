@@ -4,6 +4,7 @@ import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptio
 import { compactHistoryActionParams, exportROWmodel, exportROWmodelFromState, importROWmodel } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
+import { applyFinalReveal } from "./ROWmodel"
 
 const PLAYERS = [
 	{ name: "Alice", color: "RED", type: "COMPUTER" },
@@ -31,12 +32,12 @@ describe("compact export", () => {
 		store.replayInitial = opening
 		store.displayNames = { SHADOW: "Alice" }
 
-		const encoded = exportROWmodel(game, rng)
-		expect(encoded.startsWith("{")).toBe(false)
+		const exported = exportROWmodel(game, rng, false, { allPlayers: true })
+		expect(exported.gameData.startsWith("{")).toBe(false)
 		const raw = serializeGame(game, rng)
-		expect(encoded.length).toBeLessThan(JSON.stringify(raw).length / 2)
+		expect(exported.gameData.length).toBeLessThan(JSON.stringify(raw).length / 2)
 
-		const restored = importROWmodel(encoded)
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
 		expect(restored.history).toEqual(store.history)
 		expect(restored.turn).toBe(9)
 		expect(restored.displayNames).toEqual({ SHADOW: "Alice" })
@@ -54,6 +55,39 @@ describe("compact export", () => {
 		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
 	})
 
+	it("hides other seats' hands while keeping their counts", () => {
+		const { game, rng } = richGame()
+		const exported = exportROWmodel(game, rng)
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
+		const current = restored.currentPlayer
+		const other = restored.players.map((p) => p.name).find((name) => name !== current)
+		expect(restored.playerStates[current].hand.some((card) => card && card.value !== undefined)).toBe(true)
+		expect(restored.playerStates[other].hand.length).toBe(game.playerState(other).hand.length)
+		expect(restored.playerStates[other].hand.every((card) => card === null)).toBe(true)
+		expect(restored.cattleMarket.drawStack.length).toBe(game.state.cattleMarket.drawStack.length)
+	})
+
+	it("carries hidden history in the actor's hidden payload", () => {
+		const { game, rng } = richGame()
+		const store = useModelStore()
+		const params = [[rf.ACTION_PARAM_BIT.card, rf.CARD_STRING]]
+		store.hiddenHistory = { [game.currentPlayer]: [[0, params]] }
+		const exported = exportROWmodel(game, rng)
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
+		expect(restored.hiddenHistory[game.currentPlayer]).toEqual([[0, params]])
+	})
+
+	it("merges every seat at the final reveal and restores final scores", () => {
+		const { game, rng } = richGame()
+		const exported = exportROWmodel(game, rng, false, { allPlayers: true })
+		const ownBlob = exported.hiddenData.players[game.currentPlayer]
+		const publicView = importROWmodel(exported.gameData, { playerName: game.currentPlayer, player: ownBlob })
+		useModelStore().setGame(deserializeGame(publicView))
+		applyFinalReveal(exported.hiddenData)
+		const revealed = useModelStore().getGame()
+		expect(revealed.ranking().map((name) => revealed.getScore(name))).toEqual(game.ranking().map((name) => game.getScore(name)))
+	})
+
 	it("round-trips a live action stack with nested possible actions", () => {
 		const rng = new JavaRandom(5)
 		const game = Game.start(PLAYERS, defaultOptions("FIRST", { buildings: "BEGINNER" }), rng)
@@ -65,7 +99,8 @@ describe("compact export", () => {
 			],
 		)
 		const raw = JSON.parse(JSON.stringify(serializeGame(game, rng)))
-		const restored = importROWmodel(exportROWmodel(game, rng))
+		const exported = exportROWmodel(game, rng, false, { allPlayers: true })
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
 		const restoredRng = new JavaRandom(0)
 		restoredRng.setState(restored.rngState)
 		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
@@ -81,30 +116,30 @@ describe("compact export", () => {
 		store.setupPlayers = PLAYERS.map((player) => ({ ...player }))
 		store.replayInitial = opening
 
-		const restored = importROWmodel(exportROWmodel(game, rng))
+		const exported = exportROWmodel(game, rng, false, { allPlayers: true })
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
 		expect(restored.setupSeed).toBe(seed)
 		const restoredRng = new JavaRandom(0)
 		restoredRng.setState(restored.replayInitial.rngState)
 		expect(serializeGame(deserializeGame(restored.replayInitial), restoredRng)).toEqual(opening)
 	})
 
-	it("exports a copied snapshot without a setup seed", () => {
+	it("exports a copied snapshot as public data", () => {
 		const { game, rng } = richGame()
 		const raw = JSON.parse(JSON.stringify(serializeGame(game, rng)))
 		const restored = importROWmodel(exportROWmodelFromState(raw, 4))
 		expect(restored.setupSeed).toBeNull()
 		expect(restored.history).toEqual([])
-		const restoredRng = new JavaRandom(0)
-		restoredRng.setState(restored.rngState)
-		expect(serializeGame(deserializeGame(restored), restoredRng)).toEqual(raw)
+		expect(restored.cattleMarket.drawStack).toHaveLength(raw.cattleMarket.drawStack.length)
+		expect(restored.playerStates[raw.currentPlayer].hand.every((card) => card === null)).toBe(true)
 	})
 
 	it("drops turn-only data when the game is over", () => {
 		const { game, rng } = richGame()
 		expect(game.isEnded()).toBe(true)
 		useModelStore().game = game
-		const encoded = exportROWmodel(game, rng, true)
-		const restored = importROWmodel(encoded)
+		const exported = exportROWmodel(game, rng, true, { allPlayers: true })
+		const restored = importROWmodel(exported.gameData, exported.hiddenData)
 		expect(restored.rngState).toBeUndefined()
 		expect(restored.canUndo).toBe(false)
 		expect(restored.deliveryDisplayOnly).toBe(false)

@@ -15,7 +15,10 @@ accepted. It is not a claim that every game is cheat-proof.
   write, stale-version checks and payload limits; it does not try to prove that
   every move follows the rules. LBR is the exception: its Rust engine validates
   every submitted action batch server-side and returns a per-viewer projection
-  of the private position.
+  of the private position. ROW stores its hidden data in `Game.serverData` /
+  `GamePlayer.hiddenData` and projects it per viewer; a malicious client can
+  still fabricate its own hidden state, which is accepted under the client-rules
+  model.
 - Production currently runs on PythonAnywhere behind Cloudflare. The Docker
   Compose stack, `QuickSetup.bat` and `setup_linux.sh` are development paths,
   not production.

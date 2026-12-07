@@ -956,10 +956,10 @@ export class ActionStack {
     }
 }
 export function isCattleCard(card) {
-    return card.value !== undefined;
+    return card?.value !== undefined;
 }
 export function isObjectiveCard(card) {
-    return card.tasks !== undefined;
+    return card?.tasks !== undefined;
 }
 export function defaultOptions(edition = Edition.FIRST, extra = {}) {
     return {

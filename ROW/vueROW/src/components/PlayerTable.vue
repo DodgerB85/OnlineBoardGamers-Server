@@ -331,7 +331,7 @@ function displayOrder(a, b) {
 }
 const viewedCards = computed(() => {
 	const p = ps.value
-	if (!p) return []
+	if (!p || readonly.value) return []
 	if (showStack.value === "draw") return [...p.drawStack].sort(displayOrder)
 	if (showStack.value === "discard") return [...p.discardPile]
 	return []
@@ -411,6 +411,7 @@ function performDraw(action) {
 	controller.perform({ type: action, upTo: true })
 }
 function clickDrawPile() {
+	if (readonly.value) return
 	if (!actable.value || !liveDraws.value.length) {
 		toggleStack("draw")
 		return
@@ -474,7 +475,7 @@ function selectCard(card) {
 		<div class="header">
 			<strong>{{ view.displayName(ps.player) }}</strong>
 			<span class="balance" :class="{ selectable: canCollectDollars }" @click="collectDollars">${{ ps.balance }}</span>
-			<span v-if="ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
+			<span v-if="!readonly && ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
 			<span :class="{ selectable: canCollectCerts }" @click="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
 			<span>{{ t('row.playerTable.engine', { space: store.game?.getRailroadTrack().currentSpace(ps.player) }) }}</span>
 		</div>
@@ -483,7 +484,7 @@ function selectCard(card) {
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
 				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
-			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="toggleStack('discard')">
+			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
 			</span>
 			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">

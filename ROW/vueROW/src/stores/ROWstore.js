@@ -50,6 +50,8 @@ export const useModelStore = defineStore("store", () => {
 	const movePlan = ref(null)
 	const gameMessages = reactive({ errorText: "", successText: "", successPos: null, rewindErrorText: "" })
 	const history = reactive([])
+	/** Per-player history params that are not in the public history rows. */
+	const hiddenHistory = reactive({})
 	const chatData = reactive([])
 
 	/** OBG turn number (round-ish), persisted with each save. */
@@ -176,6 +178,7 @@ export const useModelStore = defineStore("store", () => {
 		moveStepsLeft,
 		gameMessages,
 		history,
+		hiddenHistory,
 		chatData,
 		turn,
 		saving,

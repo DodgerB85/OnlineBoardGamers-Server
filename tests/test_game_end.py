@@ -77,6 +77,7 @@ def _dirty_game_and_players(game_code, with_moves=True):
             is_current=idx == 0,
             seat_order=idx,
             moveDataJSON=[dict(STALE_MOVE)] if with_moves else [],
+            hiddenData=[["dirty"]] if with_moves else None,
             currentMoveTime="1700000000000" if with_moves else "",
             currentMoveData="dirty" if with_moves else "",
             flexiSecondsUsed=300,
@@ -102,6 +103,7 @@ class GameEndCleanupTests(TestCase):
                 # would pass trivially if the fields were never populated.
                 for gp in game.players.all():
                     self.assertTrue(gp.moveDataJSON, f"{game_code}: moveDataJSON fixture is not dirty")
+                    self.assertTrue(gp.hiddenData, f"{game_code}: hiddenData fixture is not dirty")
                     self.assertNotEqual(gp.currentMoveData, "", f"{game_code}: currentMoveData fixture is not dirty")
                     self.assertGreater(gp.flexiSecondsUsed, 0, f"{game_code}: flexiSecondsUsed fixture is not dirty")
                     self.assertIsNotNone(gp.remainingTurnOrder, f"{game_code}: remainingTurnOrder fixture is not dirty")
@@ -111,6 +113,7 @@ class GameEndCleanupTests(TestCase):
 
                 for gp in game.players.all():
                     self.assertIsNone(gp.moveDataJSON, f"{game_code}: moveDataJSON survived game end")
+                    self.assertIsNone(gp.hiddenData, f"{game_code}: hiddenData survived game end")
                     self.assertEqual(gp.currentMoveTime, "", f"{game_code}: currentMoveTime survived game end")
                     self.assertEqual(gp.currentMoveData, "", f"{game_code}: currentMoveData survived game end")
                     self.assertEqual(gp.flexiSecondsUsed, 0, f"{game_code}: flexiSecondsUsed survived game end")
@@ -129,6 +132,7 @@ class GameEndCleanupTests(TestCase):
         # Re-read from the database rather than trusting the in-memory objects.
         for gp in GamePlayer.objects.filter(game=game):
             self.assertIsNone(gp.moveDataJSON)
+            self.assertIsNone(gp.hiddenData)
             self.assertEqual(gp.currentMoveTime, "")
             self.assertEqual(gp.currentMoveData, "")
             self.assertEqual(gp.flexiSecondsUsed, 0)
@@ -172,6 +176,7 @@ class GameEndCleanupTests(TestCase):
         # And the leftover per-player state is gone via the real endGame path.
         for gp in GamePlayer.objects.filter(game=game):
             self.assertIsNone(gp.moveDataJSON)
+            self.assertIsNone(gp.hiddenData)
             self.assertEqual(gp.currentMoveTime, "")
             self.assertEqual(gp.currentMoveData, "")
             self.assertEqual(gp.flexiSecondsUsed, 0)

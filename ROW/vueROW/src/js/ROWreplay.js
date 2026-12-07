@@ -235,6 +235,7 @@ export function enterReplay() {
 	const personal = usePersonalStore()
 	if (store.viewSettings.showReplay) return
 	const g = store.game
+	if (!g || !g.isEnded()) return
 	store.liveBeforeReplay = g ? clone(serializeGame(g, model.getRng())) : null
 
 	if (store.replayInitial && !personal.automaGame) {
