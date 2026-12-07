@@ -1,0 +1,167 @@
+page,row,col,file,duplicate_of,title,copies_in_group
+1,1,1,p01-r1c1.webp,,D R YA SHIP Diligence 1 £ D 2 £,1
+1,1,2,p01-r1c2.webp,,D R YA SHIP Constant Friend 1 £ C 2,1
+1,1,3,p01-r1c3.webp,,D R YA SHIP Britannia 1 £ B 2 £,1
+1,1,4,p01-r1c4.webp,,D R YA SHIP Atlas 1 £ A 2 £,1
+1,2,1,p01-r2c1.webp,,PYARD SHI Hampshire 1 £ H 2 £,1
+1,2,2,p01-r2c2.webp,,PYARD SHI Ganges 1 £ G 2 £,1
+1,2,3,p01-r2c3.webp,,PYARD SHI Fortitude 1 £ F 2 £,1
+1,2,4,p01-r2c4.webp,,PYARD SHI Eliza 1 £ E 2 £,1
+1,3,1,p01-r3c1.webp,,PYARD I Flora SH 1 £ Lady L 2 £,1
+1,3,2,p01-r3c2.webp,,PYARD George I SH 1 £ King K 2 £,1
+1,3,3,p01-r3c3.webp,,PYARD I SH James 1 £ 2 J £,1
+1,3,4,p01-r3c4.webp,,PYARD Indefatigable I SH 1 £ 2 I £,1
+1,4,1,p01-r4c1.webp,,D YAR IP Recovery SH 1 £ R 2 £,1
+1,4,2,p01-r4c2.webp,,D YAR IP Charlotte SH Queen 1 £ Q 2,1
+1,4,3,p01-r4c3.webp,,D YAR IP Dinn SH 1 Obra £ O 2,1
+1,4,4,p01-r4c4.webp,,D YAR IP SH Neptune 1 £ N 2 £,1
+2,1,1,p02-r1c1.webp,,D R YA SHIP Walpole 1 £ W 2 £,1
+2,1,2,p02-r1c2.webp,,D R YA SHIP Union 1 £ U 2 £,1
+2,1,3,p02-r1c3.webp,,D R YA SHIP istleworth 1 £ Th T 2,1
+2,1,4,p02-r1c4.webp,,D R YA SHIP Samaritan 1 £ 2 S £,1
+2,2,1,p02-r2c1.webp,,2 LUXURY 4 £,5
+2,2,2,p02-r2c1.webp,p02-r2c1.webp,2 LUXURY 4 £,5
+2,3,1,p02-r2c1.webp,p02-r2c1.webp,2 LUXURY 4 £,5
+2,3,2,p02-r2c1.webp,p02-r2c1.webp,2 LUXURY 4 £,5
+2,3,3,p02-r2c1.webp,p02-r2c1.webp,2 LUXURY 4 £,5
+2,2,3,p02-r2c3.webp,,PYARD SHI Zenobia 1 £ Z 2 £,1
+2,2,4,p02-r2c4.webp,,PYARD SHI York 1 £ Y 2 £,1
+2,3,4,p02-r3c4.webp,,2 LUXURY 4 £,1
+2,4,1,p02-r4c1.webp,,2 Y UR X LU 4 £,2
+2,4,2,p02-r4c1.webp,p02-r4c1.webp,2 Y UR X LU 4 £,2
+2,4,3,p02-r4c3.webp,,2 Y UR X LU 4 £,2
+2,4,4,p02-r4c3.webp,p02-r4c3.webp,2 Y UR X LU 4 £,2
+3,1,1,p03-r1c1.webp,,2 Y R XU LU 4 £,2
+3,1,2,p03-r1c1.webp,p03-r1c1.webp,2 Y R XU LU 4 £,2
+3,1,3,p03-r1c3.webp,,2 Y R XU LU 4 £,2
+3,1,4,p03-r1c3.webp,p03-r1c3.webp,2 Y R XU LU 4 £,2
+3,2,1,p03-r2c1.webp,,WORKSHOP INVESTED,7
+3,2,2,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,3,1,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,3,2,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,4,1,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,4,2,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,4,3,p03-r2c1.webp,p03-r2c1.webp,WORKSHOP INVESTED,7
+3,2,3,p03-r2c3.webp,,2 LUXURY 4 £,2
+3,2,4,p03-r2c3.webp,p03-r2c3.webp,2 LUXURY 4 £,2
+3,3,3,p03-r3c3.webp,,WORKSHOP INVESTED,3
+3,3,4,p03-r3c3.webp,p03-r3c3.webp,WORKSHOP INVESTED,3
+3,4,4,p03-r3c3.webp,p03-r3c3.webp,WORKSHOP INVESTED,3
+4,1,1,p04-r1c1.webp,,WORKSHOP INVESTED,5
+4,1,2,p04-r1c1.webp,p04-r1c1.webp,WORKSHOP INVESTED,5
+4,1,3,p04-r1c1.webp,p04-r1c1.webp,WORKSHOP INVESTED,5
+4,2,1,p04-r1c1.webp,p04-r1c1.webp,WORKSHOP INVESTED,5
+4,2,2,p04-r1c1.webp,p04-r1c1.webp,WORKSHOP INVESTED,5
+4,1,4,p04-r1c4.webp,,WORKSHOP INVESTED,5
+4,2,3,p04-r1c4.webp,p04-r1c4.webp,WORKSHOP INVESTED,5
+4,2,4,p04-r1c4.webp,p04-r1c4.webp,WORKSHOP INVESTED,5
+4,3,3,p04-r1c4.webp,p04-r1c4.webp,WORKSHOP INVESTED,5
+4,3,4,p04-r1c4.webp,p04-r1c4.webp,WORKSHOP INVESTED,5
+4,3,1,p04-r3c1.webp,,CLARIFICATIONS display. gaining the retirements applies the during applies from,1
+4,3,2,p04-r3c2.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+4,4,1,p04-r4c1.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+4,4,2,p04-r4c2.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+4,4,3,p04-r4c3.webp,,CLARIFICATIONS cannot because card. office phase,1
+4,4,4,p04-r4c4.webp,,CLARIFICATIONS another. their may from they during from may player,1
+5,1,1,p05-r1c1.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+5,1,2,p05-r1c2.webp,,CLARIFICATIONS cannot because card. office phase,1
+5,1,3,p05-r1c3.webp,,CLARIFICATIONS another. their may from they during from may player,1
+5,1,4,p05-r1c4.webp,,CLARIFICATIONS display. gaining the retirements applies the during applies from,1
+5,2,1,p05-r2c1.webp,,CLARIFICATIONS cannot because card. office phase,1
+5,2,2,p05-r2c2.webp,,CLARIFICATIONS another. their may from they during from may player,1
+5,2,3,p05-r2c3.webp,,CLARIFICATIONS display. gaining the retirements the during applies from card.,1
+5,2,4,p05-r2c4.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+5,3,1,p05-r3c1.webp,,CLARIFICATIONS another. their may from they during from may player,1
+5,3,2,p05-r3c2.webp,,CLARIFICATIONS display. gaining the retirements the during applies from card.,1
+5,3,3,p05-r3c3.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+5,3,4,p05-r3c4.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+5,4,1,p05-r4c1.webp,,CLARIFICATIONS display. gaining the retirements the during applies from card.,1
+5,4,2,p05-r4c2.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+5,4,3,p05-r4c3.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+5,4,4,p05-r4c4.webp,,CLARIFICATIONS cannot because card. office phase,1
+6,1,1,p06-r1c1.webp,,CLARIFICATIONS a office. appointing is when an office it not,1
+6,1,2,p06-r1c2.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+6,1,3,p06-r1c3.webp,,CLARIFICATIONS cannot because card. office phase,1
+6,1,4,p06-r1c4.webp,,CLARIFICATIONS another. their may from they during from may player,1
+6,2,1,p06-r2c1.webp,,CLARIFICATIONS cast. are these votes are vote policy let law.,1
+6,2,2,p06-r2c2.webp,,CLARIFICATIONS cannot because card. office phase,1
+6,2,3,p06-r2c3.webp,,CLARIFICATIONS another. their may from they during from may player,1
+6,2,4,p06-r2c4.webp,,CLARIFICATIONS display. gaining the retirements the during applies from card.,1
+6,3,1,p06-r3c1.webp,,a a 1710 E A R LY C O MPAN,2
+6,4,1,p06-r3c1.webp,p06-r3c1.webp,a a 1710 E A R LY C O MPAN,2
+6,3,2,p06-r3c2.webp,,a a 1710 EARLY C OMPAN Y a a,6
+6,3,3,p06-r3c2.webp,p06-r3c2.webp,a a 1710 EARLY CO MPAN Y a a,6
+6,3,4,p06-r3c2.webp,p06-r3c2.webp,a a 1710 EARLY CO MPA N Y a a,6
+6,4,2,p06-r3c2.webp,p06-r3c2.webp,a a 1710 EARLY C OMPAN Y a a,6
+6,4,3,p06-r3c2.webp,p06-r3c2.webp,a a 1710 EARLY CO MPAN Y a a,6
+6,4,4,p06-r3c2.webp,p06-r3c2.webp,a a 1710 EARLY CO MPA N Y a a,6
+7,1,1,p07-r1c1.webp,,a a 1710 E A R LY C O MPAN,2
+7,2,1,p07-r1c1.webp,p07-r1c1.webp,a a 1710 E A R LY C O MPAN,2
+7,1,2,p07-r1c2.webp,,a a 1710 EARLY C OMPAN Y a a,7
+7,1,3,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY CO MPAN Y a a,7
+7,1,4,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY CO MPA N Y a a,7
+7,2,2,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY C OMPAN Y a a,7
+7,2,3,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY CO MPAN Y a a,7
+7,2,4,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY CO MPA N Y a a,7
+7,3,3,p07-r1c2.webp,p07-r1c2.webp,a a 1710 EARLY CO MPAN Y a a,7
+7,3,1,p07-r3c1.webp,,a a 1758 T H E C O M PAN,2
+7,4,1,p07-r3c1.webp,p07-r3c1.webp,a a 1758 T H E C O M PAN,2
+7,3,2,p07-r3c2.webp,,a a 1758 THE C OMPAN Y U ND ER,2
+7,4,2,p07-r3c2.webp,p07-r3c2.webp,a a 1758 THE C OMPAN Y U ND ER,2
+7,3,4,p07-r3c4.webp,,a a 1710 EARLY CO MPA N Y a a,1
+7,4,3,p07-r4c3.webp,,a a 1758 THE CO MPAN Y UNDER S IEGE,1
+7,4,4,p07-r4c4.webp,,a a 1758 THE CO MPAN Y UNDER S IEG,1
+8,1,1,p08-r1c1.webp,,a a 1758 T H E C O M PAN,3
+8,2,1,p08-r1c1.webp,p08-r1c1.webp,a a 1758 T H E C O M PAN,3
+8,3,1,p08-r1c1.webp,p08-r1c1.webp,a a 1758 T H E C O M PAN,3
+8,1,2,p08-r1c2.webp,,a a 1758 THE C OMPAN Y U ND ER,3
+8,2,2,p08-r1c2.webp,p08-r1c2.webp,a a 1758 THE C OMPAN Y U ND ER,3
+8,3,2,p08-r1c2.webp,p08-r1c2.webp,a a 1758 THE C OMPAN Y U ND ER,3
+8,1,3,p08-r1c3.webp,,a a 1758 THE CO MPAN Y UNDER S IEGE,3
+8,2,3,p08-r1c3.webp,p08-r1c3.webp,a a 1758 THE CO MPAN Y UNDER S IEGE,3
+8,3,3,p08-r1c3.webp,p08-r1c3.webp,a a 1758 THE CO MPAN Y UNDER S IEGE,3
+8,1,4,p08-r1c4.webp,,a a 1758 THE CO MPAN Y UNDER S IEG,3
+8,2,4,p08-r1c4.webp,p08-r1c4.webp,a a 1758 THE CO MPAN Y UNDER S IEG,3
+8,3,4,p08-r1c4.webp,p08-r1c4.webp,a a 1758 THE CO MPAN Y UNDER S IEG,3
+8,4,1,p08-r4c1.webp,,a a 1813 P O S T M O N,1
+8,4,2,p08-r4c2.webp,,a a 1813 P OS T MONO PO LY a,1
+8,4,3,p08-r4c3.webp,,a a 1813 PO S T MO NO PO LY,2
+8,4,4,p08-r4c3.webp,p08-r4c3.webp,a a 1813 PO S T MO NO P OLY,2
+9,1,1,p09-r1c1.webp,,a a 1813 P O S T M O N,3
+9,2,1,p09-r1c1.webp,p09-r1c1.webp,a a 1813 P O S T M O N,3
+9,3,1,p09-r1c1.webp,p09-r1c1.webp,a a 1813 P O S T M O N,3
+9,1,2,p09-r1c2.webp,,a a 1813 P OS T MONO PO LY a,3
+9,2,2,p09-r1c2.webp,p09-r1c2.webp,a a 1813 P OS T MONO PO LY a,3
+9,3,2,p09-r1c2.webp,p09-r1c2.webp,a a 1813 P OS T MONO PO LY a,3
+9,1,3,p09-r1c3.webp,,a a 1813 PO S T MO NO PO LY,5
+9,1,4,p09-r1c3.webp,p09-r1c3.webp,a a 1813 PO S T MO NO P OLY,5
+9,2,3,p09-r1c3.webp,p09-r1c3.webp,a a 1813 PO S T MO NO PO LY,5
+9,2,4,p09-r1c3.webp,p09-r1c3.webp,a a 1813 PO S T MO NO P OLY,5
+9,3,3,p09-r1c3.webp,p09-r1c3.webp,a a 1813 PO S T MO NO PO LY,5
+9,3,4,p09-r3c4.webp,,a a 1813 PO S T MO NO P OLY,1
+9,4,1,p09-r4c1.webp,,,2
+9,4,2,p09-r4c1.webp,p09-r4c1.webp,,2
+9,4,3,p09-r4c3.webp,,a a 1813 PO S T MO NO PO LY,2
+9,4,4,p09-r4c3.webp,p09-r4c3.webp,a a 1813 PO S T MO NO P OLY,2
+10,1,1,p10-r1c1.webp,,,2
+10,1,2,p10-r1c1.webp,p10-r1c1.webp,,2
+10,1,3,p10-r1c3.webp,,,2
+10,1,4,p10-r1c3.webp,p10-r1c3.webp,,2
+10,2,1,p10-r2c1.webp,,,2
+10,2,2,p10-r2c1.webp,p10-r2c1.webp,,2
+10,2,3,p10-r2c3.webp,,,2
+10,2,4,p10-r2c3.webp,p10-r2c3.webp,,2
+10,3,1,p10-r3c1.webp,,,2
+10,3,2,p10-r3c1.webp,p10-r3c1.webp,,2
+10,3,3,p10-r3c3.webp,,,2
+10,3,4,p10-r3c3.webp,p10-r3c3.webp,,2
+10,4,1,p10-r4c1.webp,,,2
+10,4,2,p10-r4c1.webp,p10-r4c1.webp,,2
+10,4,3,p10-r4c3.webp,,,2
+10,4,4,p10-r4c3.webp,p10-r4c3.webp,,2
+11,1,1,p11-r1c1.webp,,,2
+11,1,2,p11-r1c1.webp,p11-r1c1.webp,,2
+11,1,3,p11-r1c3.webp,,,2
+11,1,4,p11-r1c3.webp,p11-r1c3.webp,,2
+11,2,3,p11-r2c3.webp,,,2
+11,2,4,p11-r2c3.webp,p11-r2c3.webp,,2

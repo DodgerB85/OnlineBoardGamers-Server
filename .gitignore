@@ -88,3 +88,5 @@ live.sql
 
 # LBR rules native module (run LBR/engine/lbr-rules/build_native.sh)
 /LBR/lbr_rules.so
+# Rust build output
+/PPF/engine/target/
