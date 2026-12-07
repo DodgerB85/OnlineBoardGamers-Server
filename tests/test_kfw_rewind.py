@@ -20,7 +20,7 @@ class KfwRewindHiddenDataTests(TestCase):
             phase=4,
             maxPlayers=2,
             startingOptions="[]",
-            KFWserverData=json.dumps([[0, 0, 0, 0], [0, 0, 0]]),
+            serverData=json.dumps([[0, 0, 0, 0], [0, 0, 0]]),
         )
         self.gp_alice = GamePlayer.objects.create(game=self.game, player=self.alice, seat_order=0, is_current=True)
         self.gp_bob = GamePlayer.objects.create(game=self.game, player=self.bob, seat_order=1)

@@ -148,7 +148,7 @@ class KFWFinalScoringTests(TestCase):
         self.gp_two.moveDataJSON = {"hidden": [[0, 0, 0, 0], [0, 0, 0], []]}
         self.gp_one.save(update_fields=["moveDataJSON"])
         self.gp_two.save(update_fields=["moveDataJSON"])
-        self.game.KFWserverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
+        self.game.serverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
         self.set_moves("final-a", "final-b")
         self.game.save()
 
@@ -214,7 +214,7 @@ class KFWTrainingFinalScoringTests(TestCase):
         for gp in (self.gp_one, self.gp_two):
             gp.moveDataJSON = {"hidden": [[0, 0, 0, 0], [0, 0, 0], []]}
             gp.save(update_fields=["moveDataJSON"])
-        self.game.KFWserverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
+        self.game.serverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
         self.game.save()
         self.client.force_login(self.player_one)
 
