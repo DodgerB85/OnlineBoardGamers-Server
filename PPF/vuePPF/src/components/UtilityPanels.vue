@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import { seatColours } from "../labels.js";
+import { decisionTitle, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
 const props = defineProps({
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
-	events: Array, busy: Boolean, practice: Boolean, votes: Object, locale: String,
+	events: Array, historyError: String, historyLoading: Boolean, replayLink: Function, replayStep: Number,
+	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
 });
 const emit = defineEmits(["close", "notes"]);
@@ -18,6 +19,29 @@ const saving = ref(false);
 const newestFirst = ref(true);
 const orderedEvents = computed(() => newestFirst.value ? [...props.events].reverse() : props.events);
 const dateFormat = new Intl.DateTimeFormat(props.locale || "en", { dateStyle: "short", timeStyle: "short" });
+
+function historyLabel(row) {
+	if (row.kind === "start") return t("Game started");
+	if (row.kind === "rewind") return t("Rewound the game");
+	if (row.kind === "resign") return t("Resigned");
+	if (row.kind === "kickout") return t("Was kicked out");
+	if (row.kind === "setupLoyalty") return t("Chose a starting loyalty");
+	if (row.kind !== "turn") return decisionTitle(row.kind);
+	if (row.choice == null) return t("Started an offer");
+	if (row.choice === "done") return t("Ended turn");
+	if (typeof row.choice === "string") return t(readable(row.choice));
+	if (row.choice.ability) return t(readable(row.choice.ability.ability));
+	return t(readable(Object.keys(row.choice)[0]));
+}
+
+function historyDetail(row) {
+	if (row.card) return row.card;
+	if (row.choice === "yes") return t("Yes");
+	if (row.choice === "no") return t("No");
+	if (row.choice?.player != null) return props.playerNames[row.choice.player];
+	if (row.choice?.amount != null) return String(row.choice.amount);
+	return "";
+}
 
 watch(() => props.panel, (panel) => {
 	status.value = "";
@@ -71,14 +95,24 @@ async function submit(kind, value) {
 				<h2>{{ t("History") }}</h2>
 				<button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
 			</div>
-			<p>{{ t("Events from the latest position. Full history and replay are unavailable.") }}</p>
+			<p v-if="historyError" class="errorText" role="alert">{{ historyError }}</p>
+			<p v-if="historyLoading && !events.length" role="status">{{ t("Loading history…") }}</p>
 			<button v-if="events.length > 1" type="button" class="actionsLineButton" @click="newestFirst = !newestFirst">
 				{{ newestFirst ? t("Oldest first") : t("Newest first") }}
 			</button>
 			<ol v-if="events.length">
-				<li v-for="(event, index) in orderedEvents" :key="index" class="log" :class="{ system: event.system }">{{ event.text }}</li>
+				<li v-for="event in orderedEvents" :key="event.step" class="log"
+					:class="{ system: event.kind === 'start' || event.finished }">
+					<div class="entryHeading">
+						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat] }">{{ playerNames[event.seat] }}</span>
+						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
+					</div>
+					<a :href="replayLink(event.step)" :aria-current="replayStep === event.step ? 'step' : undefined">{{ historyLabel(event) }}</a>
+					<div v-if="historyDetail(event)">{{ historyDetail(event) }}</div>
+					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
+					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
+				</li>
 			</ol>
-			<p v-else>{{ t("No events in this position.") }}</p>
 		</section>
 
 		<section v-else-if="panel === 'notes'" id="notesBox" class="utility centred" :aria-label="t('Notes')">
@@ -146,6 +180,9 @@ textarea { width: 90%; resize: vertical; font: inherit; }
 time { font-size: 12px; font-style: italic; }
 .messageBody { white-space: pre-wrap; }
 ol { padding: 0; margin: 0; list-style: none; }
+.log time { margin-left: auto; }
+.log a[aria-current] { font-weight: bold; }
+.system a { color: #d4eafd; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoices { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
 .voteChoices p { margin-bottom: 0; }

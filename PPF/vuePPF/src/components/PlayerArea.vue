@@ -6,6 +6,15 @@ import { t } from "../protocol.js";
 
 defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map });
 defineEmits(["inspect"]);
+
+function finishReason(reason) {
+	return ({
+		finalTopple: t("Final Topple"),
+		supremacy: t("Supremacy"),
+		resign: t("Resignation"),
+		kickout: t("Kickout"),
+	})[reason];
+}
 </script>
 
 <template>
@@ -13,7 +22,7 @@ defineEmits(["inspect"]);
 		<h2 id="resultsTitle">{{ t("Game overview") }}</h2>
 		<p v-if="view.winner != null"><strong>{{ t("Winner") }} · {{ playerName(view.winner) }}</strong>
 			<span v-if="view.winningEmpire"> · {{ empireName(view.winningEmpire) }}</span>
-			<span v-if="view.endReason"> · {{ view.endReason === "finalTopple" ? t("Final Topple") : t("Supremacy") }}</span>
+			<span v-if="view.endReason"> · {{ finishReason(view.endReason) }}</span>
 		</p>
 		<table>
 			<thead>

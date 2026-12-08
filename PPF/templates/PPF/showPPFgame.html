@@ -73,6 +73,8 @@
     show: "{% url 'PPF:showPPFgame' gameID %}",
     turn: "{% url 'PPF:processPPFturn' %}",
     poll: "{% url 'PPF:PPFdata' 3 %}",
+    history: "{% url 'PPF:PPFdata' 4 %}",
+    replay: "{% url 'PPF:showPPFreplayStep' gameID 0 %}",
     chatRead: "{% url 'PPF:PPFdata' 2 %}",
     chatSend: "{% url 'PPF:sendChatMessage' %}",
     notes: "{% url 'PPF:saveNotesPPF' %}",
@@ -84,6 +86,7 @@
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
   initData.rulesVersion = {{ rulesVersion|script_json }};
+  initData.latestUpdate = {{ positionVersion|script_json }};
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
@@ -92,6 +95,9 @@
   initData.missingPlayers = {{ missingPlayers|script_json }};
   initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.pov = {{ pov }};
+  initData.canSwitchSeats = {{ canSwitchSeats|yesno:"true,false" }};
+  initData.selectedSeat = {{ selectedSeat|script_json }};
+  initData.replayLast = {{ replayLast }};
   initData.turn = {{ turn }};
   initData.phase = {{ phase }};
   initData.deleteVotesData = {{ deleteVotesData |script_json }};
@@ -101,12 +107,12 @@
   {% if spoilerFree %}
   initData.spoilerFree = true;
   initData.replayStep = {{ replayStep }};
+  initData.history = {{ history|script_json }};
   {% endif %}
 
   {% if user.is_authenticated %}
   initData.name = '{{ name|escapejs }}';
   initData.chatData = "{{ chatData }}";
-  initData.latestUpdate = {{ latestUpdateLiteral }};
   initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
   initData.nextURL = '{{ nextURL|escapejs }}';
   {% if chatNotification %}

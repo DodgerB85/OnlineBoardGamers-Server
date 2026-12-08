@@ -11,9 +11,6 @@ from django.shortcuts import render
 from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 
-from PPF import gameplay, rules_engine
-from PPF.PPFconstants import PHASE_GAME_OVER, PHASE_TURN
-
 from Lobby.gameViewHelpers import (
     build_show_game_data,
     process_game_with_mutex,
@@ -27,6 +24,8 @@ from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
+from PPF import gameplay, rules_engine
+from PPF.PPFconstants import PHASE_GAME_OVER, PHASE_TURN
 
 if TYPE_CHECKING:
     from Lobby.presenters import PPFpresenter
@@ -59,6 +58,16 @@ def pov_for_user(game, user):
     return gp.seat_order
 
 
+def requested_seat(request, game, value):
+    if value is None:
+        return None, None
+    if not is_game_admin(request.user):
+        return None, JsonResponse({"error": gettext("Only game admins can switch seats.")}, status=403)
+    if str(value) not in {str(seat) for seat in range(game.maxPlayers)}:
+        return None, JsonResponse({"error": gettext("Invalid seat")}, status=404)
+    return int(value), None
+
+
 @never_cache  # responses carry the viewer's private hand
 def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
     result = build_show_game_data(request, game_id, "PPF", default_zoom=100, settings_debug_key="PPF_USE_SOURCE_CODE")
@@ -67,7 +76,10 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     currentGame = result["game"]
     presenter = cast("PPFpresenter", currentGame.presenter())
-    gameplay.ensure_state(currentGame)
+    selected_seat, error = requested_seat(request, currentGame, request.GET.get("seat"))
+    if error is not None:
+        return error
+    state = gameplay.ensure_state(currentGame)
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
@@ -79,6 +91,10 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "currentPlayers": json.dumps(presenter.getArrayOfIsCurrentPlayers()),
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
             "rulesVersion": rules_engine.RULES_VERSION,
+            "positionVersion": currentGame.latestUpdate,
+            "canSwitchSeats": is_game_admin(request.user),
+            "selectedSeat": selected_seat,
+            "replayLast": len(rules_engine.timeline(state)),
         }
     )
     if result["is_authenticated"]:
@@ -86,22 +102,56 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
         if result["is_involved"]:
             returnData.update(result["involved_data"])
     returnData["pov"] = pov_for_user(currentGame, request.user)
-    returnData["gameData"] = gameplay.projection(currentGame, returnData["pov"])
+    if spoilerFree:
+        player_names = json.loads(returnData["allPlayerListBySeat"])
+        history = gameplay.history(currentGame, request.user, selected_seat, replayStep)
+        returnData.update(
+            gameData=json.dumps(history["view"], separators=(",", ":")),
+            history=history["rows"],
+            replayStep=history["step"],
+            finishedGame=history["view"]["over"],
+            missingPlayers=[player_names[seat] for seat in history["departed"]],
+            turn=history["view"]["turn"],
+            phase=PHASE_GAME_OVER if history["view"]["over"] else PHASE_TURN,
+            KickoutFlexiDataArray=[],
+            deleteVotesData="{}",
+            statsExcludeVotesData="{}",
+            kickoutVotesData="{}",
+            kickoutRequired=0,
+            secondsToNextKickout=-1,
+            currentPlayers="[]",
+            chatData="",
+            chatNotification=False,
+            nextURL="",
+            positionVersion=None,
+        )
+    else:
+        seat = returnData["pov"] if selected_seat is None else selected_seat
+        returnData["gameData"] = gameplay.projection(currentGame, seat)
     return render(request, "PPF/showPPFgame.html", returnData)
 
 
-def move_response(request, game, presenter):
-    return JsonResponse(
-        {
-            "latestUpdate": game.latestUpdate,
-            "gameData": gameplay.projection(game, pov_for_user(game, request.user)),
-            "finishedGame": game.gameStatus == "FINISHED",
-            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-            "kickoutRequired": presenter.kickoutRequired(),
-            "missingPlayers": presenter.getMissingPlayersNamesArray(),
-            "rulesVersion": rules_engine.RULES_VERSION,
-        }
-    )
+def poll_status(presenter):
+    return {
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        "kickoutRequired": presenter.kickoutRequired(),
+        "rulesVersion": rules_engine.RULES_VERSION,
+    }
+
+
+def position_data(request, game, presenter, selected_seat):
+    seat = pov_for_user(game, request.user) if selected_seat is None else selected_seat
+    return {
+        "latestUpdate": game.latestUpdate,
+        "gameData": gameplay.projection(game, seat),
+        "finishedGame": game.gameStatus == "FINISHED",
+        "missingPlayers": presenter.getMissingPlayersNamesArray(),
+        **poll_status(presenter),
+    }
+
+
+def move_response(request, game, presenter, selected_seat=None):
+    return JsonResponse(position_data(request, game, presenter, selected_seat))
 
 
 @never_cache
@@ -121,16 +171,23 @@ def _processPPFturn(request):
         raise Http404(gettext("Game does not exist")) from None
 
     presenter = cast("PPFpresenter", currentGame.presenter())
-    if currentGame.gameStatus != "ACTIVE":
-        return JsonResponse({"error": gettext("The game is not active.")}, status=403)
+    selected_seat, error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if error is not None:
+        return error
     if not can_act_in_game(request.user, currentGame):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     action = jsonData.get("action")
-    if action == "move":
-        return perform_move(request, currentGame, jsonData, presenter)
+    if action in ("move", "preview"):
+        return perform_move(request, currentGame, jsonData, presenter, selected_seat)
+    if currentGame.gameStatus != "ACTIVE":
+        return JsonResponse({"error": gettext("The game is not active.")}, status=403)
     if action == "loadRewind":
-        return loadRewind(request, currentGame, jsonData, presenter)
+        if selected_seat is None and pov_for_user(currentGame, request.user) < 0 and not is_game_admin(request.user):
+            return JsonResponse({"error": gettext("You are not an active player in this game")}, status=403)
+        return loadRewind(request, currentGame, jsonData, presenter, selected_seat)
+    if action in ("resign", "kickout") and gameplay.is_training(currentGame):
+        return JsonResponse({"error": gettext("Players cannot leave a seat in a practice game.")}, status=403)
     if action == "resign":
         target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
         if target_gp is None or not presenter.isMyMove(request.user.username):
@@ -156,12 +213,14 @@ def _processPPFturn(request):
     else:
         return HttpResponse(status=204)
 
-    return apply_departure(request, currentGame, presenter, target_gp, action)
+    return apply_departure(request, currentGame, presenter, target_gp, action, selected_seat)
 
 
-def perform_move(request, currentGame, jsonData, presenter):
+def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     actions = jsonData.get("actions")
     action_id = jsonData.get("actionID")
+    version = str(jsonData.get("latestUpdate"))
+    preview = jsonData["action"] == "preview"
     if (
         not isinstance(actions, list)
         or not 1 <= len(actions) <= MAX_BATCH
@@ -170,37 +229,53 @@ def perform_move(request, currentGame, jsonData, presenter):
     ):
         return JsonResponse({"error": gettext("Invalid move.")}, status=400)
 
+    if currentGame.gameStatus not in ("ACTIVE", "FINISHED"):
+        return JsonResponse({"error": gettext("The game is not active.")}, status=403)
     state = gameplay.ensure_state(currentGame)
-    # A retry of a committed batch returns the committed position.
-    if state.get("lastActionID") == action_id:
-        return move_response(request, currentGame, presenter)
+    receipt = [request.user.id, selected_seat, action_id, version, actions]
+    if not preview and state.get("receipt") == receipt:
+        return move_response(request, currentGame, presenter, selected_seat)
 
-    if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
-        SN_sendAdminErrorMessage(
-            f"SYNC ERROR IN: PPF move - gameID: {currentGame.id} - User: {request.user.username} - JSON_LU: {jsonData.get('latestUpdate')} - DB_LU: {currentGame.latestUpdate}"
-        )
-        return JsonResponse({"syncError": True}, safe=False)
-
+    if version != str(currentGame.latestUpdate):
+        return JsonResponse({"syncError": True})
+    if currentGame.gameStatus != "ACTIVE":
+        return JsonResponse({"error": gettext("The game is not active.")}, status=403)
     if jsonData.get("rulesVersion") != rules_engine.RULES_VERSION:
         return JsonResponse({"error": gettext("This game needs a reload."), "reload": True}, status=409)
 
-    hotseat = gameplay.is_training(currentGame) and (request.user.id == currentGame.creator_id or is_game_admin(request.user))
-    seat = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).values_list("seat_order", flat=True).first()
-    if seat is None and not hotseat:
-        return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
+    seat = selected_seat
+    if seat is None:
+        if gameplay.is_training(currentGame) and request.user.id == currentGame.creator_id:
+            seat = -2
+        else:
+            seat = pov_for_user(currentGame, request.user)
+            if seat < 0:
+                return JsonResponse({"error": gettext("You are not an active player in this game")}, status=403)
 
-    # The engine rejects an entry whose seat is not the one that must decide,
-    # so a batch cannot run into a decision that belongs to another player.
-    log = list(state["log"])
     try:
-        for action in actions:
-            actor = rules_engine.run({**state, "log": log}, -1)["actor"] if hotseat else seat
-            log.append([actor, action])
-        new_state, result = gameplay.play_departed({**state, "log": log}, gameplay.departed_seats(currentGame))
+        batch = rules_engine.batch(state, actions, seat, preview)
+        if preview:
+            if batch.get("commitRequired"):
+                return JsonResponse({"commitRequired": True})
+            return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":"))})
+
+        log = [*state["log"], *batch["entries"]]
+        departed = gameplay.departed_seats(currentGame)
+        if not batch["over"] and batch["actor"] in departed:
+            new_state, result = gameplay.play_departed({**state, "log": log}, departed)
+        else:
+            new_state, result = {**state, "log": log}, batch
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("That move is not legal."), "reload": True}, status=400)
 
-    return commit_state(request, currentGame, presenter, state, new_state, result, action_id)
+    # Rewinding hotseat across a handoff would expose both seats' hands.
+    revealed = (
+        batch["revealed"]
+        or len(new_state["log"]) != len(log)
+        or (gameplay.is_training(currentGame) and batch["actor"] != batch["entries"][0][0])
+    )
+    new_state["receipt"] = receipt
+    return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed)
 
 
 def finish_order(winner, present_seats):
@@ -210,38 +285,63 @@ def finish_order(winner, present_seats):
 
 
 @transaction.atomic
-def commit_state(request, currentGame, presenter, old_state, new_state, result, action_id):
-    new_state = {**new_state, "lastActionID": action_id}
+def commit_state(request, currentGame, presenter, old_state, new_state, result, selected_seat, revealed=False, event=None):
+    now = int(time.time())
+    entries = [*rules_engine.timeline(old_state)]
+    if event:
+        entries.append(event)
+    entries.extend([seat, choice, now] for seat, choice in new_state["log"][len(old_state["log"]):])
+    new_state["timeline"] = entries
     finished = result["over"]
-    # A deck draw reveals a card that restoring a position cannot hide again.
-    drew = rules_engine.run(old_state, -1)["deck"] != result["deck"]
-    if drew:
+    if revealed:
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
     present = [gp.seat_order for gp in currentGame.players.all() if not (gp.is_missing or gp.is_kicked)]
+    acting_username = request.user.username
+    if selected_seat is not None and not event and not gameplay.is_training(currentGame):
+        acting_username = presenter.getSeatNameMap().get(selected_seat, acting_username)
     save_ppf_state(
         currentGame,
         presenter,
-        game_data=json.dumps(new_state, separators=(",", ":")),
+        game_data=rules_engine.dump(new_state),
         phase=PHASE_GAME_OVER if finished else PHASE_TURN,
         next_seats=[] if finished else [result["actor"]],
-        acting_username=request.user.username,
+        acting_username=acting_username,
         finished=finished,
         winner_seats=[result["winner"]] if finished and result["winner"] is not None else [],
         final_positions=finish_order(result["winner"], present) if finished else [],
-        rewind_point=None if finished or drew else json.dumps(old_state, separators=(",", ":")),
+        rewind_point=None if finished or revealed else json.dumps({"to": len(old_state["log"])}),
         request=request,
     )
-    return move_response(request, currentGame, presenter)
+    return move_response(request, currentGame, presenter, selected_seat)
 
 
 @transaction.atomic
-def apply_departure(request, currentGame, presenter, target_gp, action):
+def apply_departure(request, currentGame, presenter, target_gp, action, selected_seat):
     if action == "kickout":
         kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
+
+    state = gameplay.ensure_state(currentGame)
+    departed = gameplay.departed_seats(currentGame) | {target_gp.seat_order}
+    remaining = list(
+        currentGame.players.filter(player__isnull=False).exclude(seat_order__in=departed).values_list("seat_order", flat=True)
+    )
+    event = {"kind": action, "seat": target_gp.seat_order, "time": int(time.time())}
+    new_state = dict(state)
+    new_state.pop("receipt", None)
+    if len(remaining) <= 1:
+        winner = remaining[0] if remaining else None
+        result = {"over": True, "winner": winner}
+        event.update(finished=True, winner=winner)
+    else:
+        try:
+            new_state, result = gameplay.play_departed(new_state, departed)
+        except rules_engine.EngineError:
+            SN_sendAdminErrorMessage(f"PPF departed seat could not finish its decisions - gameID: {currentGame.id}")
+            return JsonResponse({"error": gettext("The departed seat could not finish its turn.")}, status=400)
 
     missing_player = target_gp.player
     presenter.addMissingPlayer(missing_player)
@@ -250,34 +350,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action):
         target_gp.is_current = False
         target_gp.save(update_fields=["is_current"])
     presenter.checkForHostChange(missing_player)
-
-    state = gameplay.ensure_state(currentGame)
-    remaining = list(
-        currentGame.players.filter(player__isnull=False, is_missing=False, is_kicked=False).values_list("seat_order", flat=True)
-    )
-    if len(remaining) <= 1:
-        # The engine has no early finish: the last player standing wins.
-        save_ppf_state(
-            currentGame,
-            presenter,
-            game_data=currentGame.gameData,
-            phase=PHASE_GAME_OVER,
-            next_seats=[],
-            acting_username=request.user.username,
-            finished=True,
-            winner_seats=remaining,
-            final_positions=remaining,
-            rewind_point=None,
-            request=request,
-        )
-        return move_response(request, currentGame, presenter)
-
-    try:
-        new_state, result = gameplay.play_departed(state, gameplay.departed_seats(currentGame))
-    except rules_engine.EngineError:
-        SN_sendAdminErrorMessage(f"PPF departed seat could not finish its decisions - gameID: {currentGame.id}")
-        return JsonResponse({"error": gettext("The departed seat could not finish its turn.")}, status=400)
-    return commit_state(request, currentGame, presenter, state, new_state, result, f"{action}-{time.time_ns()}")
+    return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, True, event)
 
 
 def save_ppf_state(
@@ -341,7 +414,7 @@ def save_ppf_state(
 
 
 @transaction.atomic
-def loadRewind(request, currentGame, jsonData, presenter):
+def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
     if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
         SN_sendAdminErrorMessage(f"SYNC ERROR IN: PPF loadRewind - gameID: {currentGame.id} - User: {request.user.username}")
         return JsonResponse({"syncError": True}, safe=False)
@@ -355,12 +428,29 @@ def loadRewind(request, currentGame, jsonData, presenter):
     while loadDataArr[0] == currentGame.gameData and currentRewindDataArray:
         loadDataArr = currentRewindDataArray.pop()
 
-    rewound = rules_engine.load(loadDataArr[0])
+    state = rules_engine.load(currentGame.gameData)
+    saved_point = json.loads(loadDataArr[0])
+    # Existing rewind stacks contain a full snapshot instead of a log index.
+    length = saved_point["to"] if "to" in saved_point else len(rules_engine.load(saved_point)["log"])
+    result = rules_engine.run(state, -1)
+    if length < result["lastReveal"] or (gameplay.is_training(currentGame) and length < result["lastHandoff"]):
+        return JsonResponse({"errorMessage": gettext("You cannot rewind past a private reveal.")})
+    if length >= len(state["log"]):
+        return JsonResponse({"errorMessage": no_data})
+
+    seat = selected_seat if selected_seat is not None else pov_for_user(currentGame, request.user)
+    if seat < 0:
+        seat = 255
+    rewound = {
+        "config": state["config"],
+        "log": state["log"][:length],
+        "timeline": [
+            *rules_engine.timeline(state),
+            {"kind": "rewind", "seat": seat, "time": int(time.time()), "to": length},
+        ],
+    }
     result = rules_engine.run(rewound, -1)
-    if result["deck"] != rules_engine.run(rules_engine.load(currentGame.gameData), -1)["deck"]:
-        return JsonResponse({"errorMessage": gettext("You cannot rewind past a draw.")})
-    rewound.pop("lastActionID", None)
-    currentGame.gameData = json.dumps(rewound, separators=(",", ":"))
+    currentGame.gameData = rules_engine.dump(rewound)
     currentGame.rewindTempData = json.dumps(loadDataArr)
     currentGame.rewindData = json.dumps(currentRewindDataArray)
     currentGame.phase = PHASE_TURN
@@ -370,12 +460,12 @@ def loadRewind(request, currentGame, jsonData, presenter):
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
     currentGame.save()
-    return move_response(request, currentGame, presenter)
+    return move_response(request, currentGame, presenter, selected_seat)
 
 
 @never_cache
 def PPFdata(request, dataType=1):
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated and dataType not in (3, 4):
         return JsonResponse({"error": "Not authenticated"}, status=401)
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
@@ -390,6 +480,13 @@ def PPFdata(request, dataType=1):
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         raise Http404(gettext("Game does not exist"))
 
+    selected_seat, error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if error is not None:
+        return error
+    if dataType == 4:
+        history = gameplay.history(currentGame, request.user, selected_seat)
+        return JsonResponse({"history": history["rows"], "last": history["last"]})
+
     presenter = cast("PPFpresenter", currentGame.presenter())
     gameplay.ensure_state(currentGame)
 
@@ -399,7 +496,7 @@ def PPFdata(request, dataType=1):
             if user_gp and user_gp.is_pending_finish:
                 user_gp.is_pending_finish = False
                 user_gp.save()
-        return move_response(request, currentGame, presenter)
+        return move_response(request, currentGame, presenter, selected_seat)
 
     if dataType == 2:
         presenter.removeChatNotification(request.user)
@@ -407,24 +504,11 @@ def PPFdata(request, dataType=1):
         return JsonResponse({"chatData": currentGame.chatData})
 
     if dataType == 3:
-        kickout_data = {
-            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-            "kickoutRequired": presenter.kickoutRequired(),
-            "chatData": currentGame.chatData,
-            "rulesVersion": rules_engine.RULES_VERSION,
-        }
-        if str(jsonData.get("latestUpdate")) == str(currentGame.latestUpdate):
-            return JsonResponse({"latest": True, **kickout_data}, safe=False)
-        return JsonResponse(
-            {
-                "latest": False,
-                "gameData": gameplay.projection(currentGame, pov_for_user(currentGame, request.user)),
-                "latestUpdate": currentGame.latestUpdate,
-                "finishedGame": currentGame.gameStatus == "FINISHED",
-                "missingPlayers": presenter.getMissingPlayersNamesArray(),
-                **kickout_data,
-            }
-        )
+        latest = str(jsonData.get("latestUpdate")) == str(currentGame.latestUpdate)
+        data = poll_status(presenter) if latest else position_data(request, currentGame, presenter, selected_seat)
+        if request.user.is_authenticated:
+            data["chatData"] = currentGame.chatData
+        return JsonResponse({"latest": latest, **data})
 
     return HttpResponse(status=204)
 

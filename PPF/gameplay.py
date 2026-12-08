@@ -62,8 +62,44 @@ def projection(game, seat):
     if not game.gameData:
         return ""
     try:
-        view = rules_engine.run(rules_engine.load(game.gameData), seat)["view"]
+        state = rules_engine.load(game.gameData)
+        view = rules_engine.run(state, seat)["view"]
+        if game.gameStatus == "FINISHED" and not view["over"]:
+            # Older departures recorded the winner only in GamePlayer.
+            winner = game.players.filter(winner=True).values_list("seat_order", flat=True).first()
+            view.update(over=True, winner=winner, options=[])
+            entries = rules_engine.timeline(state)
+            if entries and isinstance(entries[-1], dict):
+                view["endReason"] = entries[-1]["kind"]
     except rules_engine.EngineError:
         logger.exception("PPF projection failed for game %s", game.id)
         return ""
     return json.dumps(view, separators=(",", ":"))
+
+
+def history(game, user, selected_seat=None, step=None):
+    state = ensure_state(game)
+    entries = rules_engine.timeline(state)
+    if selected_seat is not None:
+        seat = selected_seat
+    elif is_training(game) and user.id == game.creator_id:
+        seat = -2
+    else:
+        seat = -1
+        if user.is_authenticated:
+            gp = game.players.filter(player=user).first()
+            if gp and (
+                not (gp.is_missing or gp.is_kicked)
+                or any(isinstance(entry, dict) and entry["kind"] in ("resign", "kickout")
+                       and entry["seat"] == gp.seat_order for entry in entries)
+            ):
+                seat = gp.seat_order
+    last = len(entries)
+    step = last if step is None else min(step, last)
+    result = rules_engine.history(state, entries[:step], seat, selected_seat is not None)
+    if step == last and game.gameStatus == "FINISHED" and not result["view"]["over"]:
+        result["view"].update(
+            over=True, winner=game.players.filter(winner=True).values_list("seat_order", flat=True).first()
+        )
+    result["rows"][0]["time"] = int(game.created) // 1000
+    return {**result, "step": step, "last": last}

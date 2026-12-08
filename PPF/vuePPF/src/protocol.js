@@ -1,8 +1,12 @@
 export const t = (message) => globalThis.gettext?.(message) ?? message;
 
-export function makeMove(gameID, latestUpdate, rulesVersion, option, actionID) {
-	// The next set of options arrives only after this choice is committed.
-	return { action: "move", gameID, latestUpdate, rulesVersion, actionID, actions: [option] };
+export function makeMove(gameID, latestUpdate, rulesVersion, actions, actionID) {
+	return { action: "move", gameID, latestUpdate, rulesVersion, actionID, actions };
+}
+
+export function replayURL(base, step, seat) {
+	const url = base.replace(/0\/$/, step + "/");
+	return seat == null ? url : url + "?seat=" + seat;
 }
 
 export function chatTimes(rows, created) {

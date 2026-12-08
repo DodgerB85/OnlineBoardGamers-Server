@@ -7,16 +7,17 @@ import { t } from "../protocol.js";
 const props = defineProps({
 	init: Object, panel: String, participant: Boolean, finished: Boolean, busy: Boolean,
 	actor: Number, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
-	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean,
+	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayURL: String, replaying: Boolean,
 });
-const emit = defineEmits(["panel", "zoom"]);
+const emit = defineEmits(["panel", "zoom", "seat"]);
 const menuItems = computed(() => [
-	["chat", t("Chat"), "chat", !!props.init.name],
+	["chat", t("Chat"), "chat", !!props.init.name && !props.replaying],
 	["bug", t("Bug"), "stop", props.participant],
 	["next", t("Next"), "nextGame", !!props.init.nextURL],
 	["rules", t("Rules"), "rulebook", true],
 	["notes", t("Notes"), "notebook", props.participant],
 	["history", t("History"), "scroll", true],
+	["replay", t("Replay"), "replay", !!props.replayURL],
 	["rewind", t("Rewind"), "rewind", props.participant && !props.finished],
 ].filter(([, , , visible]) => visible));
 const icon = (name) => `${props.init.iconBase}icon-${name}.svg`;
@@ -38,6 +39,9 @@ const timer = computed(() => {
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<a v-else-if="key === 'next' && !busy" :href="init.nextURL" class="topMenuItem" :title="t('Next game')">
+					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
+				</a>
+				<a v-else-if="key === 'replay'" :href="replayURL" class="topMenuItem">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<button v-else type="button" class="topMenuItem"
@@ -68,6 +72,11 @@ const timer = computed(() => {
 				<span v-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
 			</div>
 			<div id="zoomDiv">
+				<select v-if="init.canSwitchSeats" :value="init.selectedSeat ?? ''" :aria-label="t('View as seat')"
+					:disabled="busy" @change="emit('seat', $event)">
+					<option value="">{{ t("Own view") }}</option>
+					<option v-for="(_, seat) in init.playerNames" :key="seat" :value="seat">{{ playerName(seat) }}</option>
+				</select>
 				<button type="button" @click="emit('zoom', 100, true)" :title="t('Fit board')">{{ t("Fit") }}</button>
 				<button type="button" @click="emit('zoom', zoom + 25)" :disabled="zoom >= 200" :aria-label="t('Zoom in')">+</button>
 				<button type="button" @click="emit('zoom', zoom - 25)" :disabled="zoom <= 50" :aria-label="t('Zoom out')">−</button>

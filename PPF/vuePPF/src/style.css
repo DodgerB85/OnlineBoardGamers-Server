@@ -41,3 +41,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #footer .cover { float: left; height: 100px; margin-right: 10px; }
 #footer a { color: #d4eafd; }
 @media (max-width: 880px) { .boardAndMarket { grid-template-columns: minmax(0, 1fr); } }
+
+#replayArea {
+	display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+	background: #d4eafd; border: 1px solid black; padding: 8px;
+}
+#replayArea input { width: min(300px, 30vw); }
+#replayArea .actionsLineButton { margin: 0; text-decoration: none; }

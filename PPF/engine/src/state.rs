@@ -3948,8 +3948,11 @@ impl State {
                 } else {
                     json!(self.hands[p].len())
                 };
+                let loyalty_visible = self.setup_done == self.players
+                    || viewer.is_none()
+                    || (viewer == Some(p as u8) && p < self.setup_done as usize);
                 json!({
-                    "loyalty": crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize],
+                    "loyalty": loyalty_visible.then(|| crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize]),
                     "rupees": self.rupees[p],
                     "hand": hands,
                     "tableau": self.tableaus[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>(),
@@ -3961,7 +3964,7 @@ impl State {
                     "tableauSize": self.tableau_size(p as u8),
                     "handSize": self.hand_size(p as u8),
                     "influence": ([Empire::Britain, Empire::Russia, Empire::Afghan]
-                        .map(|e| self.influence(p as u8, e))),
+                        .map(|e| if loyalty_visible { self.influence(p as u8, e) } else { 0 })),
                 })
             })
             .collect();
@@ -4144,7 +4147,7 @@ impl State {
                 "location": location, "owner": owner,
             }),
             Pending::Offer { to, rupees, card } => json!({
-                "to": to, "rupees": rupees, "card": card,
+                "to": to, "rupees": rupees, "card": card, "offeredCard": card.map(card_value),
             }),
             Pending::PlayCost {
                 card: id,
@@ -4175,16 +4178,20 @@ impl State {
                     .unwrap_or((self.decision.player, 0));
                 json!({ "player": player, "remaining": remaining })
             }
-            DecisionKind::OfferResponse
+            DecisionKind::OfferRupees
+            | DecisionKind::OfferCard
+            | DecisionKind::OfferResponse
+            | DecisionKind::PlayPay
+            | DecisionKind::DiscountAmount
+            | DecisionKind::DiscountResponse
                 if viewer.is_some()
                     && viewer != Some(self.current_player())
-                    && viewer != Some(self.decision.player) =>
+                    && !(matches!(
+                        self.decision.kind,
+                        DecisionKind::OfferResponse | DecisionKind::DiscountResponse
+                    ) && viewer == Some(self.decision.player)) =>
             {
-                // Only the two parties see the offered hand card.
-                match self.pending {
-                    Pending::Offer { to, rupees, .. } => json!({ "to": to, "rupees": rupees }),
-                    _ => Value::Null,
-                }
+                Value::Null
             }
             _ => context,
         };
@@ -4228,7 +4235,7 @@ impl State {
             "locations": locations,
             "connections": connections,
             "spies": spies,
-            "favor": self.favor,
+            "favor": if self.setup_done == self.players { self.favor } else { [None; 3] },
             "decision": {
                 "player": self.decision.player,
                 "kind": serde_json::to_value(self.decision.kind).unwrap_or(Value::Null),
@@ -5247,9 +5254,13 @@ mod tests {
         assert_eq!(state.decision.kind, DecisionKind::OfferRupees);
         state.apply(Action::Amount(2)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::OfferCard);
+        assert!(state.view(Some(q))["context"].is_null());
         state.apply(Action::Card(id)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::OfferResponse);
         assert_eq!(state.decision.player, q);
+        assert_eq!(state.view(Some(p))["context"]["card"], id);
+        assert_eq!(state.view(Some(q))["context"]["card"], id);
+        assert!(state.view(Some(255))["context"].is_null());
         state.apply(Action::Yes).unwrap();
         assert_eq!(state.rupees[p as usize], 4);
         assert_eq!(state.rupees[q as usize], 6);
