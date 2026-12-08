@@ -1,9 +1,9 @@
 //! Phases V and VI: Bonuses and Revenue.
 
 use crate::action::*;
+use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
-use crate::stubs::BmWindow;
 
 impl State {
     pub(crate) fn ph_bonuses(&mut self) -> bool {
@@ -114,9 +114,15 @@ impl State {
                     if self.ctx.k > self.expectations() {
                         self.set_standing(1);
                     }
+                    self.ctx.j = 6;
+                }
+                // scandals and the Envoy to the Mughals, before Events in India
+                _ => {
+                    if self.bm_window(BmWindow::AfterRevenue) {
+                        return true;
+                    }
                     return self.go(Phase::Events);
                 }
-                _ => return self.go(Phase::Events),
             }
         }
     }
@@ -167,11 +173,10 @@ impl State {
             self.ctx.k += shares;
         } else {
             // finished: expectation check happens in the phase
-            self.ctx.flag = true;
             if self.ctx.k > self.expectations() {
                 self.set_standing(1);
             }
-            self.ctx.j = 99;
+            self.ctx.j = 6;
         }
     }
 }

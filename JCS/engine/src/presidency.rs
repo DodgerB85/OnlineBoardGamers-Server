@@ -16,14 +16,6 @@ impl State {
         self.treasury[Office::President(p).ix()]
     }
 
-    fn pos_actor(&self, pos: u32, p: u8) -> Option<u8> {
-        match pos {
-            TRADE => self.president_seat(p),
-            COMMANDER => self.armies[p as usize].commander,
-            r => self.holder(Office::Governor(r as u8)),
-        }
-    }
-
     pub(crate) fn op_presidency(&mut self, p: u8) -> bool {
         let pres = Office::President(p);
         loop {
@@ -899,9 +891,5 @@ impl State {
             _ => {}
         }
         self.ctx.j = 30;
-    }
-
-    pub(crate) fn pos_actor_unused(&self, pos: u32, p: u8) -> Option<u8> {
-        self.pos_actor(pos, p)
     }
 }

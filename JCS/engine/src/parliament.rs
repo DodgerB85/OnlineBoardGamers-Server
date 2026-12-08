@@ -1,0 +1,939 @@
+//! Phase VIII: Parliament Meets, voting, policies, laws and the Deregulation vote.
+
+use crate::action::*;
+use crate::data::*;
+use crate::state::*;
+
+const HOME: [u8; 3] = [BOMBAY, MADRAS, BENGAL];
+
+fn is_dilemma(l: u8) -> bool {
+    data().laws[l as usize].kind == "dilemma"
+}
+
+fn icon_matches(sp: (u8, usize, bool), icon: &str) -> bool {
+    match icon {
+        "tax" => sp.0 == 0,
+        "bonus" => sp.0 == 1,
+        "power" => sp.0 == 2,
+        "social" => sp.1 == TOK_SOCIAL,
+        "company_shares" => sp.1 == TOK_SHARES,
+        "shipping" => sp.1 == TOK_SHIPPING,
+        "manufacturing" => sp.1 == TOK_MANUF,
+        _ => false,
+    }
+}
+
+impl State {
+    // ============================================================ law selection
+
+    pub(crate) fn ph_parliament(&mut self) -> bool {
+        loop {
+            match self.ctx.j {
+                // draw the first law
+                0 => {
+                    self.vote = VoteS::default();
+                    self.ctx.j = 1;
+                    if !self.draw_law() {
+                        // no law to vote on this turn
+                        return self.go(Phase::Upkeep);
+                    }
+                }
+                // choose among the drawn laws
+                1 => {
+                    let l = *self.vote.drawn.last().unwrap();
+                    if data().laws[l as usize].id == "old_ideas_made_new" {
+                        if self.law_discard.is_empty() {
+                            // ignore it, shuffle it back and draw a new law
+                            self.vote.drawn.pop();
+                            self.law_deck.push(l);
+                            let mut d = std::mem::take(&mut self.law_deck);
+                            self.shuffle(&mut d);
+                            self.law_deck = d;
+                            self.draw_law();
+                            continue;
+                        }
+                        self.vote.old_ideas = true;
+                        self.ctx.j = 2;
+                        self.decide(self.pm, Kind::OldIdeas);
+                        return true;
+                    }
+                    self.decide(self.pm, Kind::ChooseLaw);
+                    return true;
+                }
+                // law chosen: impeachment picks an officeholder first
+                3 => {
+                    let l = self.vote.law.unwrap();
+                    if data().laws[l as usize].id == "public_demands_impeachment"
+                        && self.vote.impeach.is_none()
+                    {
+                        self.decide(self.pm, Kind::Impeach);
+                        return true;
+                    }
+                    self.ctx.j = 4;
+                }
+                4 => {
+                    let l = self.vote.law.unwrap();
+                    if self.pick_policies(l).len() > 1 {
+                        self.decide(self.pm, Kind::PickPolicy);
+                        return true;
+                    }
+                    self.vote.policy = self.pick_policies(l).first().copied();
+                    self.ctx.j = 5;
+                }
+                // Tax Collectors: with the Prime Minister's consent the policy also taxes windows
+                5 => {
+                    if self.vote.policy.is_some() && !self.ctx.flag {
+                        self.ctx.flag = true;
+                        let holder =
+                            (0..self.n()).find(|&s| self.card_in_hand(s, "tax_collectors"));
+                        if let Some(h) = holder {
+                            self.decide(h, Kind::TaxCollectors);
+                            return true;
+                        }
+                    }
+                    if self.ctx.k == 1 {
+                        self.ctx.k = 2;
+                        self.decide(self.pm, Kind::TaxCollectorsConsent);
+                        return true;
+                    }
+                    self.ctx.j = 7;
+                }
+                7 => {
+                    self.ctx.j = 6;
+                    self.vote.support = data().laws[self.vote.law.unwrap() as usize]
+                        .law_vote
+                        .unwrap_or(0);
+                    self.push(Phase::Vote);
+                    return false;
+                }
+                // after the vote
+                _ => {
+                    let mut deck = std::mem::take(&mut self.law_deck);
+                    if self.vote.old_ideas {
+                        // shuffle discards, this turn's cards and Old Ideas into the deck
+                        deck.append(&mut self.law_discard);
+                        deck.append(&mut self.vote.drawn);
+                        self.shuffle(&mut deck);
+                    }
+                    self.law_deck = deck;
+                    if self.failed_pending {
+                        self.end_game(true);
+                        return false;
+                    }
+                    return self.go(Phase::Upkeep);
+                }
+            }
+        }
+    }
+
+    /// Reveal the next law from the deck. Returns false if there is none.
+    fn draw_law(&mut self) -> bool {
+        if self.law_deck.is_empty() {
+            let mut d = std::mem::take(&mut self.law_discard);
+            self.shuffle(&mut d);
+            self.law_deck = d;
+        }
+        match self.law_deck.pop() {
+            Some(l) => {
+                self.vote.drawn.push(l);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub(crate) fn legal_choose_law(&self) -> Vec<Action> {
+        let last = *self.vote.drawn.last().unwrap();
+        if is_dilemma(last) {
+            return vec![Action::Select(last)];
+        }
+        let mut v: Vec<Action> = self.vote.drawn.iter().map(|&l| Action::Select(l)).collect();
+        if self.vote.drawn.len() < 3 && !(self.law_deck.is_empty() && self.law_discard.is_empty()) {
+            v.push(Action::DrawLaw);
+        }
+        v
+    }
+
+    pub(crate) fn do_choose_law(&mut self, a: Action) {
+        match a {
+            Action::DrawLaw => {
+                self.draw_law();
+                self.ctx.j = 1;
+            }
+            Action::Select(l) => {
+                if !self.vote.old_ideas {
+                    let drawn = std::mem::take(&mut self.vote.drawn);
+                    self.law_discard
+                        .extend(drawn.into_iter().filter(|&x| x != l));
+                }
+                self.vote.law = Some(l);
+                self.ctx.j = 3;
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn legal_old_ideas(&self) -> Vec<Action> {
+        self.law_discard.iter().map(|&l| Action::Law(l)).collect()
+    }
+
+    pub(crate) fn do_old_ideas(&mut self, a: Action) {
+        if let Action::Law(l) = a {
+            self.law_discard.retain(|&x| x != l);
+            self.vote.law = Some(l);
+            self.ctx.j = 3;
+        }
+    }
+
+    pub(crate) fn legal_impeach(&self) -> Vec<Action> {
+        Office::all()
+            .filter(|&o| self.holder(o).is_some())
+            .map(Action::Office)
+            .collect()
+    }
+
+    pub(crate) fn do_impeach(&mut self, a: Action) {
+        if let Action::Office(o) = a {
+            self.vote.impeach = Some(o);
+        }
+    }
+
+    /// Dial spaces reached turning clockwise and counter-clockwise to the first
+    /// match for the law's icon (one entry if both directions meet the same space).
+    fn pick_policies(&self, l: u8) -> Vec<usize> {
+        let Some(icon) = data().laws[l as usize].policy_type.as_deref() else {
+            return vec![];
+        };
+        let n = DIAL.len();
+        let find = |step: usize| {
+            (1..n)
+                .map(|k| (self.dial + k * step) % n)
+                .find(|&i| icon_matches(DIAL[i], icon))
+        };
+        let mut v: Vec<usize> = [find(1), find(n - 1)].into_iter().flatten().collect();
+        v.dedup();
+        v
+    }
+
+    pub(crate) fn legal_pick_policy(&self) -> Vec<Action> {
+        let l = self.vote.law.unwrap();
+        let p = self.pick_policies(l);
+        // Policy(0) clockwise, Policy(1) counter-clockwise
+        let cw = (0..DIAL.len())
+            .map(|k| (self.dial + k + 1) % DIAL.len())
+            .find(|i| p.contains(i));
+        p.iter()
+            .map(|&i| Action::Policy((Some(i) != cw) as u8))
+            .collect()
+    }
+
+    pub(crate) fn do_pick_policy(&mut self, a: Action) {
+        let l = self.vote.law.unwrap();
+        let p = self.pick_policies(l);
+        let cw = (0..DIAL.len())
+            .map(|k| (self.dial + k + 1) % DIAL.len())
+            .find(|i| p.contains(i));
+        if let Action::Policy(d) = a {
+            self.vote.policy = if d == 0 {
+                cw
+            } else {
+                p.iter().copied().find(|&i| Some(i) != cw)
+            };
+        }
+        self.ctx.j = 5;
+    }
+
+    pub(crate) fn do_tax_collectors(&mut self, a: Action) {
+        if a == Action::Yes {
+            if self.decision.seat == Some(self.pm) {
+                self.vote.window_extra = true;
+            } else {
+                self.ctx.k = 1;
+            }
+        }
+    }
+
+    pub(crate) fn do_tax_collectors_consent(&mut self, a: Action) {
+        self.vote.window_extra = a == Action::Yes;
+    }
+
+    // ============================================================ Deregulation vote
+
+    /// The special session before the London Season (1758 and long 1710).
+    pub(crate) fn start_dereg_vote(&mut self) {
+        let lined = self.standing_lined() as i32 + self.debt_lined() as i32;
+        let mut support = if lined >= 2 { 6 } else { 2 };
+        if self.law_on("writer_privileges") {
+            support += 5;
+        }
+        self.vote = VoteS {
+            support,
+            ..VoteS::default()
+        };
+        self.push(Phase::Vote);
+    }
+
+    pub(crate) fn do_dereg_call(&mut self, a: Action) {
+        if a == Action::Yes {
+            self.ctx.i = 1;
+            self.start_dereg_vote();
+        } else {
+            self.ctx.i = 2;
+        }
+    }
+
+    // ============================================================ voting
+
+    fn vote_price(&self) -> u32 {
+        if self.law_on("masses_demand_franchise") {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn item_votes(&self, e: Ent) -> u32 {
+        match e {
+            Ent::Shipyard(_) => 1,
+            Ent::Workshop(_) => 2,
+            Ent::Luxury(_) => 0,
+            Ent::Prestige(c) => {
+                let id = data().london[c as usize].id.as_str();
+                let tok = self.vote.policy.map(|p| DIAL[p].1);
+                match id {
+                    s if s.starts_with("rotten_borough") => {
+                        if self.law_on("masses_demand_franchise") {
+                            1
+                        } else {
+                            3
+                        }
+                    }
+                    "labour_newspaper" if matches!(tok, Some(TOK_MANUF | TOK_SHIPPING)) => 4,
+                    "social_magazine" if matches!(tok, Some(TOK_SOCIAL | TOK_SHARES)) => 4,
+                    _ => 0,
+                }
+            }
+        }
+    }
+
+    fn can_vote_dir(&self, s: u8, d: Dir) -> bool {
+        match d {
+            Dir::For => self.vote.against.get(s as usize).copied().unwrap_or(0) == 0,
+            // the Prime Minister may only oppose the Deregulation vote
+            Dir::Against => s != self.pm || self.vote.law.is_none(),
+        }
+    }
+
+    pub(crate) fn ph_vote(&mut self) -> bool {
+        let n = self.n();
+        loop {
+            match self.ctx.j {
+                0 => {
+                    self.vote.against = vec![0; n as usize];
+                    self.vote.cast_in_round = false;
+                    self.opp_leader = None;
+                    self.ctx.i = 0;
+                    self.ctx.j = 1;
+                }
+                1 => {
+                    if self.ctx.i < n as usize {
+                        let seat = (self.pm + self.ctx.i as u8) % n;
+                        self.decide(seat, Kind::Vote);
+                        return true;
+                    }
+                    if !self.vote.cast_in_round {
+                        self.ctx.j = 3;
+                        continue;
+                    }
+                    self.ctx.j = 2;
+                    self.decide(self.pm, Kind::VoteMore);
+                    return true;
+                }
+                // 3: resolve the vote
+                3 => self.resolve_vote(),
+                // 10: a new Prime Minister moves the policy
+                10 => {
+                    self.decide(self.pm, Kind::NewPm);
+                    return true;
+                }
+                20..=29 => {
+                    if self.ph_policy() {
+                        return true;
+                    }
+                }
+                30..=39 => {
+                    if self.ph_law_effect() {
+                        return true;
+                    }
+                }
+                _ => {
+                    self.vote.used.clear();
+                    return self.pop();
+                }
+            }
+        }
+    }
+
+    pub(crate) fn legal_vote(&self) -> Vec<Action> {
+        let s = self.decision.seat.unwrap();
+        let mut v = vec![Action::Done];
+        let price = self.vote_price();
+        let cash = self.players[s as usize].cash / price;
+        for d in [Dir::For, Dir::Against] {
+            if !self.can_vote_dir(s, d) {
+                continue;
+            }
+            for c in 1..=cash {
+                v.push(Action::Cast { dir: d, cash: c });
+            }
+            for e in self.ents(s) {
+                if self.item_votes(e) > 0 && !self.vote.used.contains(&(s, e)) {
+                    v.push(Action::UseVoter(d, VoteItem::Ent(e)));
+                }
+            }
+        }
+        v
+    }
+
+    pub(crate) fn do_vote(&mut self, a: Action) {
+        let s = self.decision.seat.unwrap();
+        let (dir, votes) = match a {
+            Action::Cast { dir, cash } => {
+                let price = self.vote_price();
+                self.players[s as usize].cash -= cash * price;
+                (dir, cash)
+            }
+            Action::UseVoter(dir, VoteItem::Ent(e)) => {
+                self.vote.used.push((s, e));
+                (dir, self.item_votes(e))
+            }
+            _ => {
+                self.ctx.i += 1;
+                return;
+            }
+        };
+        self.vote.cast_in_round = true;
+        match dir {
+            Dir::For => self.vote.support += votes as i32,
+            Dir::Against => {
+                self.vote.support -= votes as i32;
+                self.vote.against[s as usize] += votes;
+                self.update_opposition();
+            }
+        }
+    }
+
+    /// The most votes against; a tie keeps the current holder.
+    fn update_opposition(&mut self) {
+        let max = self.vote.against.iter().copied().max().unwrap_or(0);
+        if max == 0 {
+            return;
+        }
+        if let Some(h) = self.opp_leader {
+            if self.vote.against[h as usize] == max {
+                return;
+            }
+        }
+        let n = self.n();
+        self.opp_leader = (0..n)
+            .map(|k| (self.pm + k) % n)
+            .find(|&s| self.vote.against[s as usize] == max);
+    }
+
+    pub(crate) fn legal_vote_more(&self) -> Vec<Action> {
+        vec![Action::Yes, Action::No]
+    }
+
+    pub(crate) fn do_vote_more(&mut self, a: Action) {
+        if a == Action::Yes {
+            self.ctx.i = 0;
+            self.vote.cast_in_round = false;
+            self.ctx.j = 1;
+        } else {
+            self.ctx.j = 3;
+        }
+    }
+
+    // ============================================================ resolution
+
+    fn resolve_vote(&mut self) {
+        let pass = self.vote.support >= 0;
+        let Some(l) = self.vote.law else {
+            // Deregulation: no policy, and a failure leaves the Prime Minister in power
+            if pass {
+                self.deregulate();
+            } else if self.share_vp < 3 {
+                self.share_vp += 1;
+            }
+            self.ctx.j = 99;
+            return;
+        };
+        let id = data().laws[l as usize].id.as_str();
+        self.ctx.n = 0;
+        self.ctx.k = 0;
+        self.ctx.flag2 = false;
+        if pass {
+            if id != "old_ideas_made_new" {
+                self.passed.push(l);
+                self.players[self.pm as usize].laws += 1;
+            }
+            self.ctx.j = 20;
+            return;
+        }
+        self.law_discard.push(l);
+        self.fail_effect(id);
+        if let Some(o) = self.opp_leader.take() {
+            self.pm = o;
+        }
+        self.ctx.j = if self.vote.policy.is_some() { 10 } else { 99 };
+    }
+
+    fn fail_effect(&mut self, id: &str) {
+        match id {
+            "public_demands_impeachment" => self.set_standing(-1),
+            "relief_demanded_for_indian_famine" => {
+                for r in HOME {
+                    self.turmoil(r);
+                }
+                for r in self.regions.iter_mut().filter(|r| r.ctrl.is_some()) {
+                    r.unrest += 1;
+                }
+            }
+            "war_against_france" => {
+                if let Some(t) = self.storm_regions() {
+                    self.foreign_in(t, None, &mut [false; REGIONS]);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn deregulate(&mut self) {
+        self.deregulated = true;
+        self.debt -= self.debt / 2;
+        self.standing = 4;
+        self.players[self.pm as usize].laws += 1;
+        let l = data().law_ix("industry_subsidy") as u8;
+        if self.passed.contains(&l) {
+            self.passed.retain(|&x| x != l);
+            self.law_discard.push(l);
+        }
+        // the Deregulation card's law token is flipped: it stays out of the law deck
+    }
+
+    pub(crate) fn legal_new_pm(&self) -> Vec<Action> {
+        // Policy(0) clockwise, Policy(1) counter-clockwise
+        vec![Action::Policy(0), Action::Policy(1)]
+    }
+
+    pub(crate) fn do_new_pm(&mut self, a: Action) {
+        let n = DIAL.len();
+        let p = self.vote.policy.unwrap();
+        self.vote.policy = Some(if a == Action::Policy(0) {
+            (p + 1) % n
+        } else {
+            (p + n - 1) % n
+        });
+        self.ctx.j = 20;
+    }
+
+    // ============================================================ policy
+
+    /// Items of a taxable target a player owns.
+    fn tax_items(&self, s: u8, t: usize) -> Vec<TaxItem> {
+        if t == TOK_SHARES {
+            return (0..self.shares_of(s)).map(|_| TaxItem::Share).collect();
+        }
+        self.ents(s)
+            .into_iter()
+            .filter(|&e| self.ent_token(e) == t)
+            .map(TaxItem::Ent)
+            .collect()
+    }
+
+    fn window_items(&self, s: u8) -> Vec<TaxItem> {
+        let mut v: Vec<TaxItem> = self
+            .ents(s)
+            .into_iter()
+            .filter(|&e| self.ent_windows(e) > 0)
+            .map(TaxItem::Ent)
+            .collect();
+        for (i, p) in self.prizes.iter().enumerate() {
+            if PRIZES[i].2 > 0 && p.contains(&s) {
+                v.push(TaxItem::Prize(i as u8));
+            }
+        }
+        v
+    }
+
+    fn take_back(&mut self, s: u8, it: TaxItem) {
+        match it {
+            TaxItem::Share => {
+                if let Some(p) = self.court.iter().position(|&x| x == s) {
+                    self.court.remove(p);
+                } else if self.chairman() == Some(s) {
+                    self.vacate(Office::Chairman);
+                }
+            }
+            TaxItem::Prize(i) => {
+                let slot = &mut self.prizes[i as usize];
+                if let Some(p) = slot.iter().position(|&x| x == s) {
+                    slot.remove(p);
+                    self.players[s as usize].vp -= PRIZES[i as usize].3;
+                }
+            }
+            TaxItem::Ent(Ent::Shipyard(i)) => self.sy_owner[i as usize] = None,
+            TaxItem::Ent(Ent::Workshop(i)) => self.ws_owner[i as usize] = None,
+            TaxItem::Ent(Ent::Luxury(i)) => {
+                self.lux_owner[i as usize] = None;
+                self.players[s as usize].vp -= 2;
+            }
+            TaxItem::Ent(Ent::Prestige(c)) => self.card_loc[c as usize] = CardLoc::Discard,
+        }
+    }
+
+    /// Enact the selected policy consequence (twice after Indian Famine).
+    fn ph_policy(&mut self) -> bool {
+        let Some(p) = self.vote.policy else {
+            self.ctx.j = 30;
+            return false;
+        };
+        let (cons, tok, window) = DIAL[p];
+        let n = self.n() as usize;
+        match cons {
+            0 => {
+                // ctx.n: seat cursor, ctx.k: 0 target tax, 1 window tax
+                while self.ctx.n < n as u32 {
+                    let s = (self.pm + self.ctx.n as u8) % n as u8;
+                    if self.ctx.k == 0 {
+                        let items = self.tax_items(s, tok);
+                        let pay = (items.len() as u32).min(self.players[s as usize].cash);
+                        self.players[s as usize].cash -= pay;
+                        let owed = items.len() - pay as usize;
+                        self.ctx.cur = owed as u32;
+                        self.ctx.k = 2;
+                    }
+                    if self.ctx.k == 2 {
+                        let items = self.tax_items(s, tok);
+                        if self.ctx.cur as usize >= items.len() {
+                            for it in items {
+                                self.take_back(s, it);
+                            }
+                            self.ctx.cur = 0;
+                        }
+                        if self.ctx.cur > 0 {
+                            self.decide(s, Kind::TaxPay);
+                            return true;
+                        }
+                        self.ctx.k = 1;
+                    }
+                    if self.ctx.k == 1 {
+                        if (window && !self.law_on("window_tax_repeal")) || self.vote.window_extra {
+                            if self.players[s as usize].cash >= self.windows_of(s) {
+                                let w = self.windows_of(s);
+                                self.players[s as usize].cash -= w;
+                            } else {
+                                self.decide(s, Kind::TaxPay);
+                                return true;
+                            }
+                        }
+                        self.ctx.k = 0;
+                        self.ctx.n += 1;
+                    }
+                }
+            }
+            1 => {
+                for s in 0..n as u8 {
+                    let c = self.tax_items(s, tok).len() as u32;
+                    self.gain(s, c);
+                }
+            }
+            _ => {
+                if self.swap_power(tok) {
+                    return true;
+                }
+            }
+        }
+        // Indian Famine: the consequence happens a second time
+        let l = self.vote.law.unwrap();
+        if data().laws[l as usize].id == "relief_demanded_for_indian_famine"
+            && self.passed.contains(&l)
+            && !self.vote.twice
+        {
+            self.vote.twice = true;
+            self.ctx.n = 0;
+            self.ctx.k = 0;
+            return false;
+        }
+        self.dial = p;
+        self.ctx.j = if self.passed.contains(&l) { 30 } else { 99 };
+        false
+    }
+
+    pub(crate) fn legal_tax_pay(&self) -> Vec<Action> {
+        let s = self.decision.seat.unwrap();
+        let items = if self.ctx.k == 2 {
+            let (_, tok, _) = DIAL[self.vote.policy.unwrap()];
+            self.tax_items(s, tok)
+        } else {
+            self.window_items(s)
+        };
+        let mut v: Vec<Action> = items.iter().map(|&i| Action::Return(i)).collect();
+        v.dedup();
+        v
+    }
+
+    pub(crate) fn do_tax_pay(&mut self, a: Action) {
+        let s = self.decision.seat.unwrap();
+        if let Action::Return(it) = a {
+            self.take_back(s, it);
+            if self.ctx.k == 2 {
+                self.ctx.cur -= 1;
+            }
+        }
+    }
+
+    /// Swap the target's Power marker with the next higher one; at the top, swap
+    /// two others (the Prime Minister picks). Returns true when a decision is needed.
+    fn swap_power(&mut self, tok: usize) -> bool {
+        let pos = self.power_pos[tok];
+        if pos != 0 {
+            let up = if pos == 1 { 0 } else { 1 };
+            let other = (0..4).find(|&t| self.power_pos[t] == up).unwrap();
+            self.power_pos.swap(tok, other);
+            return false;
+        }
+        if self.ctx.flag {
+            self.ctx.flag = false;
+            return false;
+        }
+        self.ctx.flag = true;
+        self.decide(self.pm, Kind::PowerSwap);
+        true
+    }
+
+    pub(crate) fn legal_power_swap(&self) -> Vec<Action> {
+        let tok = DIAL[self.vote.policy.unwrap()].1;
+        let others: Vec<usize> = (0..4).filter(|&t| t != tok).collect();
+        let mut v = vec![];
+        for i in 0..3 {
+            for j in i + 1..3 {
+                v.push(Action::Amount((others[i] * 4 + others[j]) as u32));
+            }
+        }
+        v
+    }
+
+    pub(crate) fn do_power_swap(&mut self, a: Action) {
+        if let Action::Amount(x) = a {
+            self.power_pos.swap((x / 4) as usize, (x % 4) as usize);
+        }
+    }
+
+    // ============================================================ immediate law effects
+
+    fn ph_law_effect(&mut self) -> bool {
+        let l = self.vote.law.unwrap();
+        let id = data().laws[l as usize].id.as_str();
+        let n = self.n();
+        match id {
+            "calico_acts" => {
+                for s in 0..n {
+                    let c = self
+                        .ents(s)
+                        .iter()
+                        .filter(|&&e| self.ent_token(e) == TOK_MANUF)
+                        .count();
+                    self.gain(s, 2 * c as u32);
+                }
+            }
+            "envoy_to_china" => self.offices[Office::China.ix()].in_play = true,
+            "army_spending" => {
+                for a in 0..3 {
+                    let out = self.regiments_in_play();
+                    let add = (REGIMENTS as u32 - out).min(2);
+                    self.armies[a].regiments += add as u8;
+                }
+            }
+            "debt_restructure" => self.debt = 0,
+            "governor_general" => self.governor_general(),
+            "writer_privileges" => self.discard_law("writer_graft_reform"),
+            "writer_graft_reform" => self.discard_law("writer_privileges"),
+            "company_aids_government" => self.share_vp = (self.share_vp + 1).min(3),
+            "public_demands_impeachment" => {
+                if let Some(o) = self.vote.impeach {
+                    self.vacate(o);
+                }
+            }
+            "war_against_france" => return self.war_cuts(),
+            _ => {}
+        }
+        self.ctx.j = 99;
+        false
+    }
+
+    fn discard_law(&mut self, id: &str) {
+        let l = data().law_ix(id) as u8;
+        if self.passed.contains(&l) {
+            self.passed.retain(|&x| x != l);
+            self.law_discard.push(l);
+        }
+    }
+
+    /// The Director of Trade becomes Governor General; Governors become pensioners.
+    fn governor_general(&mut self) {
+        let t = self.holder(Office::Trade);
+        self.offices[Office::Trade.ix()].in_play = false;
+        self.offices[Office::Trade.ix()].holder = None;
+        self.offices[Office::GovernorGeneral.ix()].in_play = true;
+        self.offices[Office::GovernorGeneral.ix()].holder = t;
+        for r in 0..REGIONS as u8 {
+            let g = Office::Governor(r);
+            if let Some(h) = self.holder(g) {
+                self.pensioners.push(h);
+            }
+            self.vacate(g);
+            self.offices[g.ix()].in_play = false;
+            self.regions[r as usize].ship = false;
+        }
+    }
+
+    /// War Against France: three non-extra ships, then three officers/regiments.
+    /// ctx.k counts ships removed, ctx.n pieces removed.
+    fn war_cuts(&mut self) -> bool {
+        if self.ctx.k < 3 && !self.war_ships().is_empty() {
+            self.decide(self.pm, Kind::WarShips);
+            return true;
+        }
+        if self.ctx.n < 3 && !self.war_pieces().is_empty() {
+            self.decide(self.pm, Kind::WarOfficers);
+            return true;
+        }
+        self.ctx.j = 99;
+        false
+    }
+
+    fn war_ships(&self) -> Vec<Action> {
+        let mut v = vec![];
+        for (i, s) in self.ships.iter().enumerate() {
+            if matches!(s.loc, ShipLoc::Zone(_) | ShipLoc::Firm(_)) {
+                v.push(Action::Card(i as u8));
+            }
+        }
+        for z in 0..ZONES as u8 {
+            if self.company_ships[z as usize] > 0 {
+                v.push(Action::Zone(z));
+            }
+        }
+        v
+    }
+
+    fn war_pieces(&self) -> Vec<Action> {
+        let mut v = vec![];
+        for (a, army) in self.armies.iter().enumerate() {
+            if army.regiments + army.exhausted_regiments > 0 {
+                v.push(Action::Army(a as u8));
+            }
+            let mut owners: Vec<u8> = army.officers.iter().map(|o| o.0).collect();
+            owners.sort();
+            owners.dedup();
+            for o in owners {
+                v.push(Action::Appoint {
+                    army: a as u8,
+                    seat: o,
+                });
+            }
+        }
+        v
+    }
+
+    pub(crate) fn legal_war_ships(&self) -> Vec<Action> {
+        self.war_ships()
+    }
+
+    pub(crate) fn do_war_ships(&mut self, a: Action) {
+        match a {
+            Action::Card(i) => self.sink(i as usize),
+            Action::Zone(z) => self.company_ships[z as usize] -= 1,
+            _ => {}
+        }
+        self.ctx.k += 1;
+    }
+
+    pub(crate) fn legal_war_pieces(&self) -> Vec<Action> {
+        self.war_pieces()
+    }
+
+    pub(crate) fn do_war_pieces(&mut self, a: Action) {
+        match a {
+            Action::Army(i) => {
+                let army = &mut self.armies[i as usize];
+                if army.regiments > 0 {
+                    army.regiments -= 1;
+                } else {
+                    army.exhausted_regiments -= 1;
+                }
+            }
+            Action::Appoint { army, seat } => {
+                let o = &mut self.armies[army as usize].officers;
+                if let Some(p) = o.iter().position(|x| x.0 == seat) {
+                    o.remove(p);
+                }
+            }
+            _ => {}
+        }
+        self.ctx.n += 1;
+    }
+}
+
+#[cfg(test)]
+impl State {
+    fn cast_for_test(&mut self, seat: u8, cash: u32) {
+        self.decision = Decision {
+            seat: Some(seat),
+            kind: Kind::Vote,
+        };
+        self.do_vote(Action::Cast {
+            dir: Dir::For,
+            cash,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game() -> State {
+        State::new(Config {
+            players: 4,
+            scenario: Scenario::S1710,
+            seed: 3,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn policy_stops_at_first_matching_space() {
+        let s = game();
+        let tax = data().law_ix("army_spending") as u8;
+        // dial starts on 13 (power, manufacturing): clockwise 0 is the first tax, counter-clockwise 12
+        assert_eq!(s.pick_policies(tax), vec![0, 12]);
+    }
+
+    #[test]
+    fn votes_move_the_marker() {
+        let mut s = game();
+        s.vote = VoteS {
+            support: -1,
+            ..VoteS::default()
+        };
+        s.vote.against = vec![0; 4];
+        s.players[0].cash = 5;
+        s.cast_for_test(0, 1);
+        assert_eq!(s.vote.support, 0);
+        assert_eq!(s.players[0].cash, 4);
+        // 0 support passes, -1 fails
+        assert!(s.vote.support >= 0);
+    }
+}

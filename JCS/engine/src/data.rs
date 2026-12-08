@@ -171,8 +171,6 @@ pub struct BridgeCard {
     pub kind: String,
     pub name: String,
     #[serde(default)]
-    pub text: String,
-    #[serde(default)]
     pub card_no: Option<u32>,
     #[serde(default)]
     pub power: Option<i32>,
@@ -182,8 +180,6 @@ pub struct BridgeCard {
     pub retirement_discount: Option<u32>,
     #[serde(default)]
     pub windows: Option<u32>,
-    #[serde(default)]
-    pub votes: Option<u32>,
     #[serde(default)]
     pub enterprise_type: Option<String>,
     #[serde(default)]
@@ -196,13 +192,10 @@ pub struct BridgeCard {
     pub rank: Option<u32>,
     #[serde(default)]
     pub initial_dice_pool: Option<u32>,
-    #[serde(default)]
-    pub initial_support: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct SetupCard {
-    pub id: String,
     pub name: String,
     pub scenario: String,
     pub extra: bool,
@@ -211,11 +204,8 @@ pub struct SetupCard {
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct MiniCard {
-    pub id: String,
     pub kind: String,
     pub name: String,
-    #[serde(default)]
-    pub text: String,
     #[serde(default)]
     pub scenario: Option<String>,
     #[serde(default)]
@@ -230,14 +220,12 @@ pub struct Data {
     pub tiles: Vec<TileDef>,
     pub tile_region: Vec<u8>,
     pub allies: Vec<AllyDef>,
-    pub bridge: Vec<BridgeCard>,
     /// London Season cards: blackmail 0..10, spouses 10..20, prestige enterprises 20..30.
     pub london: Vec<BridgeCard>,
     pub laws: Vec<BridgeCard>,
     pub failures: Vec<BridgeCard>,
     pub offices: Vec<BridgeCard>,
     pub setup: Vec<SetupCard>,
-    pub shipyards: Vec<MiniCard>,
     /// order index sorted by region north-to-south: NORTH rank
     pub north_rank: Vec<u8>,
 }
@@ -246,14 +234,6 @@ static DATA: OnceLock<Data> = OnceLock::new();
 
 pub fn data() -> &'static Data {
     DATA.get_or_init(load)
-}
-
-pub fn region_ix(name: &str) -> u8 {
-    data()
-        .regions
-        .iter()
-        .position(|r| r.name == name)
-        .unwrap_or_else(|| panic!("region {name}")) as u8
 }
 
 fn load() -> Data {
@@ -329,17 +309,11 @@ fn load() -> Data {
         .iter()
         .filter(|c| c.kind == "setup")
         .map(|c| SetupCard {
-            id: c.id.clone(),
             name: c.name.clone(),
             scenario: c.scenario.clone().unwrap_or_default(),
             extra: c.extra.unwrap_or(false),
             contents: c.contents.clone(),
         })
-        .collect();
-    let shipyards = mini
-        .iter()
-        .filter(|c| c.kind == "shipyard")
-        .cloned()
         .collect();
     Data {
         regions,
@@ -347,13 +321,11 @@ fn load() -> Data {
         tiles,
         tile_region,
         allies: board.tokens.local_alliances,
-        bridge,
         london,
         laws,
         failures,
         offices,
         setup,
-        shipyards,
         north_rank,
     }
 }
@@ -405,7 +377,6 @@ mod tests {
         assert_eq!(d.failures.len(), 6);
         assert_eq!(d.offices.len(), 17);
         assert_eq!(d.setup.len(), 54);
-        assert_eq!(d.shipyards.len(), 22);
         assert_eq!(d.allies.len(), 7);
         for r in 0..REGIONS as u8 {
             assert_eq!(d.orders_north(r).len(), d.regions[r as usize].orders.len());

@@ -255,6 +255,10 @@ pub struct VoteS {
     pub window_extra: bool,
     pub dilemma: bool,
     pub drawn: Vec<u8>,
+    pub old_ideas: bool,
+    pub impeach: Option<Office>,
+    /// The policy consequence was already enacted once (Indian Famine).
+    pub twice: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -323,6 +327,22 @@ pub struct State {
     pub discount_left: Vec<u32>,
     pub special_used: Vec<bool>,
     pub boc_used: bool,
+    /// Final Scoring: only the firm special retirement is open.
+    pub final_special_only: bool,
+    /// Seats whose Governor was removed by a Region Loss this turn.
+    pub lost_governors: Vec<u8>,
+    pub failure_card: Option<u8>,
+    /// Blackmail window scratch: seat cursor, card being targeted, card being cancelled.
+    pub bm_cursor: u8,
+    pub bm_card: Option<u8>,
+    pub bm_attempt: Option<(u8, u8, u32)>,
+    pub bm_cancel: u8,
+    pub bm_family_done: bool,
+    /// Firm proposal waiting for consent: (action, proposer), seats still to ask, weight said yes.
+    pub firm_prop: Option<(Action, u8)>,
+    pub firm_ask: Vec<u8>,
+    pub firm_yes: u32,
+    pub winner: Option<u8>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,
     pub letters_active: Vec<bool>,
@@ -359,17 +379,6 @@ impl State {
         }
     }
 
-    pub(crate) fn note(&mut self, s: String) {
-        self.log.push(s);
-        if self.log.len() > 200 {
-            self.log.remove(0);
-        }
-    }
-}
-
-// ---------------------------------------------------------------- queries
-
-impl State {
     pub fn n(&self) -> u8 {
         self.players.len() as u8
     }

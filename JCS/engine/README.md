@@ -7,44 +7,63 @@ optional `wasm` feature. Seeded splitmix64 RNG; the engine rolls dice and shuffl
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
 
-## Status: PARTIAL
+## Status
 
-Implemented: setup (all scenarios), London (attrition, retirement, prestige, spouse
-compliance), Family, new shares, Hiring (incl. Chairman election), Company Operation
-(Chairman, Trade/Governor General, Shipping, Military, Presidencies: trade, commander
-deploy, governors; China), Bonuses, Revenue (expenses, loans, Royal Protection,
-dividends), turn loop to game end.
+All phases are implemented: setup, London Season, Family, Firms, Hiring, Company Operation,
+Bonuses, Revenue, Events in India, Parliament (laws, dilemmas, policy dial, voting,
+opposition, Deregulation vote), Upkeep, Final Scoring (power award, Court and workshops,
+final retirement or failure card, tie-breaks), binding transfers and blackmail windows.
 
-NOT implemented (pass-through stubs in `src/stubs.rs`):
-- Parliament and the Vote phase (laws, dilemmas, policy dial, opposition, taxes), including
-  the Deregulation vote (the Deregulation call can only be declined).
-- Events in India (storm die, event tiles, region loss, attacks on the Company, Elephant's March).
-- Upkeep refresh steps (only the turn counter advances).
-- Final scoring, failure cards, winner.
-- Firms (formation, strategy, expenses, dividends).
-- Blackmail windows and effects; scandal play.
-- Transfers other than cash.
-- Tests of the rulebook worked examples (loot division is coded but not unit-tested).
+Not implemented (gaps):
+- Blackmail: Mercantile Connection and Diplomatic Connection (reroll after a check) have no
+  window. Scandals are playable only in the post-Revenue window, not when taken from the display.
+- Promise cards: only "consent to nepotism", "take 2 pounds or less" (`CallPromise`) and
+  "vote with my enterprises" are wired. "Take my London card" and "take my officeholder's bonus"
+  are informal (unenforced). Coalition votes on behalf of another player are not modelled.
+- Emergency mergers for a firm facing dissolution; optional (forgone) firm dividends.
+- Prize-space policy targets (the dial has none in the data); Lady Newcome's one-turn vote lock.
+- Attrition of the Chairman/Tenure Limits edge cases beyond the rule text, the Crown AI, solo
+  and 2-player modes, the draft variant (out of scope).
 
-Tests: `cargo test` runs random playouts for all scenarios and 3-6 players, illegal-action
-immutability, determinism, cash transfer, view hiding. Clippy clean; wasm32 check passes.
+Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
+Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
+blackmail, plus random playouts for all scenarios and 3-6 players that check component limits,
+illegal-action immutability and determinism. Clippy is clean; the wasm32 check passes.
 
 ## Rule interpretations
 - Chairman setup card gives one Chairman slot piece (no extra court share); "2 Prize" is one piece on prize slot 2.
 - "Commander ... in X Presidency" on a setup card means a commander plus a writer there.
 - Out of family pieces: the engine auto-takes from the lowest-VP prize slot.
 - Letters of Introduction is a flag on `Retire`; spouse discounts apply automatically once per season.
-- Promise cards are transferable; only nepotism consent and vote-with-enterprises have effect.
 - Military Oversight skips the nepotism consent; Board of Control is offered per major office only.
-- Local alliances: once per turn.
-- Sepoy Recruitment: regiments are free of expenses (reading of the rule text).
+- Local alliances: once per turn; every alliance returns to its Army box at Upkeep.
+- Sepoy Recruitment: regiments are free of expenses, and each unrest counts twice in attacks.
 - A repeat family action with nothing left to buy is skipped.
+- Events: the event location is the region on the back of the new top tile; if the stack is empty
+  the discards are reshuffled. Defence exhausts regiments, officers, then alliances automatically
+  (all refresh in Upkeep, so the choice has no effect). A region loss always closes the region's orders.
+  The flag of a new empire is any flag not in use (star marks are not in the data).
+  A Foreign Invasion rolls its own storm die. A fully-formed empire's Elephant fizzles.
+- Policy: the dial stops at the first space strictly after the marker that shows the law's icon
+  as consequence or target. A failed law's new Prime Minister moves the policy one space either way.
+  A unpaid tax item is chosen by its owner; an unpaid share comes from the Court first.
+  Votes: passes at 0 or more; the Prime Minister may oppose only the Deregulation vote;
+  Rotten Boroughs are 1 vote and votes cost 2 after Masses Demand Franchise.
+  Old Ideas Made New puts discards, this turn's cards and itself back into the deck after the vote.
+- Final Scoring: workshops score 1 each only when the Company failed (invested ones never);
+  the failure card is drawn first so Industry's Greed can cancel firm scoring;
+  Debtor's Prison pieces are -1 VP each; a power tie for most gives the lower award to each tied player.
+- Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
+  dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
+  Expenses come out of the London treasury first. The Firms phase stops after 40 actions.
+- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
 
 ## Data TODOs
 - Prize slot 1 VP is unprinted (0 used).
 - Scenario last turns read from the printed bars (`TODO(data)` in `setup.rs`).
-- Border shape marks and redirect arrow shapes, read by eye from the board image (`BORDER_SHAPE`).
-- Firm value track values are not in the data files.
-- Foreign Invasion tile shape.
+- Storm die face numbers (events per face) read from the die image.
+- Border shape marks, redirect arrow shapes and the clockwise order of neighbours.
+- Firm Value track: expense and VP per space are provisional (`scoring.rs`); the last space is a guess.
+- Which flags carry the star (new empires), and the Foreign Invasion tile shape.
 - Elephant tail/head reading of the setup art.
 - Policy dial and northernmost-order ranks were read from images, not data files.

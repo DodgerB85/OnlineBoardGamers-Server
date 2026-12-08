@@ -173,6 +173,11 @@ pub enum Action {
         from: u8,
         to: u8,
     },
+    /// Call in a promise card (only "take £2 or less from me" has an effect).
+    CallPromise {
+        guarantor: u8,
+        kind: u8,
+    },
     GivePromise {
         from: u8,
         to: u8,
@@ -256,7 +261,7 @@ pub enum Action {
         dir: Dir,
         cash: u32,
     },
-    UseVoter(VoteItem),
+    UseVoter(Dir, VoteItem),
     DrawLaw,
     Select(u8),
     Policy(u8),
@@ -350,11 +355,11 @@ pub enum Kind {
     OldIdeas,
     Impeach,
     PickPolicy,
+    PowerSwap,
     TaxCollectors,
     TaxCollectorsConsent,
     NewPm,
     TaxPay,
-    FamineAgain,
     WarShips,
     WarOfficers,
     // london
@@ -383,7 +388,6 @@ pub enum Kind {
     DebtConsent,
     ChairmanAllocate,
     Envoy,
-    EnvoySpend,
     EnvoyChoose,
     EnvoyMove,
     Shipping,
@@ -398,7 +402,6 @@ pub enum Kind {
     AllyBuy,
     DeployTarget,
     DeployExhaust,
-    DeployCheck,
     Administer,
     AdministerChoose,
     GovernSpend,
@@ -410,10 +413,7 @@ pub enum Kind {
     // revenue / events
     RoyalProtection,
     Dividends,
-    DefenceExhaust,
-    CommanderStandIn,
     // upkeep
-    Upkeep,
     // blackmail
     BlackmailWindow,
     BlackmailCancel,

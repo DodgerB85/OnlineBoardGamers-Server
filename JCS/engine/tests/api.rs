@@ -115,3 +115,62 @@ fn games_reach_the_end() {
         }
     }
 }
+
+/// Component limits that must hold after every action.
+fn check_limits(s: &State) {
+    for (i, p) in s.players.iter().enumerate() {
+        assert!(
+            s.pieces_out(i as u8) <= 18,
+            "family pieces out for seat {i}"
+        );
+        let _ = p;
+    }
+    let towers: u32 = s.regions.iter().map(|r| r.tower as u32).sum();
+    assert!(towers <= 20, "towers {towers}");
+    assert!(s.regiments_in_play() <= 20, "regiments");
+    assert!(s.debt <= 8 && s.standing <= 7);
+}
+
+#[test]
+fn limits_hold_and_every_phase_is_reached() {
+    use std::collections::HashSet;
+    let mut kinds: HashSet<String> = HashSet::new();
+    for sc in [
+        Scenario::S1710,
+        Scenario::S1758,
+        Scenario::S1813,
+        Scenario::Long1710,
+    ] {
+        for seed in 0..40u64 {
+            let mut s = State::new(cfg(3 + (seed % 4) as u8, sc, seed)).unwrap();
+            let mut r = seed.wrapping_mul(0x9E3779B97F4A7C15) | 1;
+            for _ in 0..30_000 {
+                let acts = s.legal_actions();
+                if acts.is_empty() {
+                    break;
+                }
+                kinds.insert(format!("{:?}", s.decision.kind));
+                r ^= r << 13;
+                r ^= r >> 7;
+                r ^= r << 17;
+                let a = acts[(r % acts.len() as u64) as usize].clone();
+                s = s.apply(&a).unwrap();
+                check_limits(&s);
+            }
+        }
+    }
+    eprintln!("{kinds:?}");
+    for k in [
+        "Vote",
+        "ChooseLaw",
+        "Retire",
+        "Hire",
+        "FamilyPick",
+        "TaxPay",
+        "FirmsAct",
+        "FirmStrategy",
+        "Dividends",
+    ] {
+        assert!(kinds.contains(k), "never reached {k}: {kinds:?}");
+    }
+}

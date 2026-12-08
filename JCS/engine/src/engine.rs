@@ -13,7 +13,9 @@ impl State {
         use Kind::*;
         match self.decision.kind {
             Retire => self.legal_retire(),
-            Prestige | Compliance => self.legal_prestige(),
+            Prestige => self.legal_prestige(),
+            // the owner may trade first (transfers), then the restriction is enforced
+            Compliance => vec![Action::Done],
             FamilyPick => self.legal_family_pick(),
             FamilyBuy => self.legal_family_buy(),
             FamilyExtra => self.legal_family_extra(),
@@ -51,45 +53,27 @@ impl State {
             RoyalProtection => self.legal_royal_protection(),
             Dividends => self.legal_dividends(),
             // TODO(stub): Parliament, events, firms and blackmail windows are not built.
-            DeregCall => vec![Action::No],
+            DeregCall | TaxCollectors | TaxCollectorsConsent => vec![Action::Yes, Action::No],
+            FirmsAct => self.legal_firms_act(self.decision.seat.unwrap()),
+            FirmConsent => self.legal_firm_consent(),
+            FirmStrategy => self.legal_firm_strategy(),
+            FirmFill => self.legal_firm_fill(),
+            FirmEmergency => self.legal_firm_emergency(),
+            FirmDividend => self.legal_firm_dividend(),
+            BlackmailWindow => self.legal_blackmail_window(),
+            BlackmailCancel => self.legal_blackmail_cancel(),
+            Vote => self.legal_vote(),
+            VoteMore => self.legal_vote_more(),
+            ChooseLaw => self.legal_choose_law(),
+            OldIdeas => self.legal_old_ideas(),
+            Impeach => self.legal_impeach(),
+            PickPolicy => self.legal_pick_policy(),
+            PowerSwap => self.legal_power_swap(),
+            NewPm => self.legal_new_pm(),
+            TaxPay => self.legal_tax_pay(),
+            WarShips => self.legal_war_ships(),
+            WarOfficers => self.legal_war_pieces(),
             _ => vec![],
-        }
-    }
-
-    /// Binding transfers the given player may make now.
-    pub fn legal_transfers(&self, seat: u8) -> Vec<Action> {
-        let mut v = vec![];
-        if self.phase == Phase::Over {
-            return v;
-        }
-        let have = self.players[seat as usize].cash;
-        for to in 0..self.n() {
-            if to != seat && have > 0 {
-                v.push(Action::GiveCash {
-                    from: seat,
-                    to,
-                    amount: have,
-                });
-            }
-        }
-        v
-    }
-
-    fn transfer(&mut self, a: &Action) -> R {
-        match *a {
-            Action::GiveCash { from, to, amount } => {
-                if from >= self.n() || to >= self.n() || from == to {
-                    return Err(Illegal("bad seat"));
-                }
-                if amount == 0 || self.players[from as usize].cash < amount {
-                    return Err(Illegal("not enough cash"));
-                }
-                self.players[from as usize].cash -= amount;
-                self.players[to as usize].cash += amount;
-                Ok(())
-            }
-            // TODO(stub): enterprise, blackmail, share and promise transfers.
-            _ => Err(Illegal("transfer not implemented")),
         }
     }
 
@@ -101,6 +85,7 @@ impl State {
                 | Action::GiveBlackmail { .. }
                 | Action::GiveShare { .. }
                 | Action::GivePromise { .. }
+                | Action::CallPromise { .. }
         )
     }
 
@@ -127,7 +112,12 @@ impl State {
         use Kind::*;
         match self.decision.kind {
             Retire => self.do_retire(a),
-            Prestige | Compliance => self.do_prestige(a),
+            Prestige => self.do_prestige(a),
+            Compliance => {
+                let seat = self.decision.seat.unwrap();
+                self.comply(seat);
+                self.ctx.flag = false;
+            }
             FamilyPick => self.do_family_pick(a),
             FamilyBuy => self.do_family_buy(a),
             FamilyExtra => self.do_family_extra(a),
@@ -164,7 +154,28 @@ impl State {
             AdministerChoose => self.do_administer_choose(a),
             RoyalProtection => self.do_royal_protection(a),
             Dividends => self.do_dividends(a),
-            DeregCall => self.ctx.i = 2,
+            DeregCall => self.do_dereg_call(a),
+            TaxCollectors => self.do_tax_collectors(a),
+            TaxCollectorsConsent => self.do_tax_collectors_consent(a),
+            FirmsAct => self.do_firms_act(a),
+            FirmConsent => self.do_firm_consent(a),
+            FirmStrategy => self.do_firm_strategy(a),
+            FirmFill => self.do_firm_fill(a),
+            FirmEmergency => self.do_firm_emergency(a),
+            FirmDividend => self.do_firm_dividend(a),
+            BlackmailWindow => self.do_blackmail_window(a),
+            BlackmailCancel => self.do_blackmail_cancel(a),
+            Vote => self.do_vote(a),
+            VoteMore => self.do_vote_more(a),
+            ChooseLaw => self.do_choose_law(a),
+            OldIdeas => self.do_old_ideas(a),
+            Impeach => self.do_impeach(a),
+            PickPolicy => self.do_pick_policy(a),
+            PowerSwap => self.do_power_swap(a),
+            NewPm => self.do_new_pm(a),
+            TaxPay => self.do_tax_pay(a),
+            WarShips => self.do_war_ships(a),
+            WarOfficers => self.do_war_pieces(a),
             _ => {}
         }
     }
@@ -174,6 +185,14 @@ impl State {
     pub fn view(&self, seat: Option<u8>) -> State {
         let mut v = self.clone();
         v.rng = 0;
+        // other managers' strategy cards stay facedown until revealed
+        for (m, f) in v.firms.iter_mut().enumerate() {
+            if let Some(st) = f.as_mut().and_then(|f| f.strategy.as_mut()) {
+                if !st.revealed && Some(m as u8) != seat {
+                    st.zone = Some(255);
+                }
+            }
+        }
         v.london_deck.clear();
         v.law_deck.clear();
         v.tile_stack.clear();

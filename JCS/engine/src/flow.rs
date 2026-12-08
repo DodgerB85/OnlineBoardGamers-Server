@@ -1,6 +1,7 @@
 //! Turn skeleton, the London Season, Family and Hiring phases, and shared helpers.
 
 use crate::action::*;
+use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
 
@@ -94,14 +95,6 @@ impl State {
         self.supply(s) > 0 || self.prizes.iter().any(|p| p.contains(&s))
     }
 
-    pub(crate) fn tix(o: Office) -> usize {
-        if o == Office::GovernorGeneral {
-            Office::Trade.ix()
-        } else {
-            o.ix()
-        }
-    }
-
     pub(crate) fn trophies_lose_half(&mut self, s: u8) {
         let t = self.players[s as usize].trophies;
         self.players[s as usize].trophies = t - t.div_ceil(2);
@@ -167,6 +160,8 @@ impl State {
         self.regions_lost = 0;
         self.loans_this_turn = 0;
         self.boc_used = false;
+        self.lost_governors.clear();
+        self.bm_family_done = false;
         for s in self.immature.iter_mut() {
             *s = 0;
         }
@@ -211,6 +206,15 @@ impl State {
         if self.turns_played == 0 {
             return self.go(Phase::Family);
         }
+        self.roll_attrition();
+        self.go(Phase::Retire);
+        self.ctx.flag2 = false;
+        self.prepare_retirements();
+        false
+    }
+
+    /// Every officeholder rolls for attrition (rulebook "Attrition").
+    pub(crate) fn roll_attrition(&mut self) {
         let tenure = self.law_on("tenure_limits");
         for o in Office::all() {
             let Some(_h) = self.holder(o) else { continue };
@@ -226,17 +230,16 @@ impl State {
                 _ => self.retire_office(o),
             }
         }
-        let n = self.players.len();
-        self.go(Phase::Retire);
-        self.ctx.flag2 = false;
-        for s in 0..n {
+    }
+
+    pub(crate) fn prepare_retirements(&mut self) {
+        for s in 0..self.players.len() {
             self.discount_left[s] = self.spouse_discount(s as u8);
             self.special_used[s] = false;
             self.retired_cost[s] = 0;
             self.retired_count[s] = 0;
             self.letters_active[s] = false;
         }
-        false
     }
 
     // ------------------------------------------------------------ London: retirements
@@ -264,7 +267,7 @@ impl State {
         let highgate = self.card_in_hand(seat, "lord_highgate");
         let cap = self.dividend_cap(seat);
         let mut sources = vec![];
-        if self.pensioners.contains(&seat) {
+        if self.pensioners.contains(&seat) && !self.final_special_only {
             sources.push(RetireFrom::Pensioner);
         }
         // A firm special retirement is also allowed in Final Scoring.
@@ -755,6 +758,12 @@ impl State {
     }
 
     fn ph_family(&mut self) -> bool {
+        if !self.bm_family_done {
+            if self.bm_window(BmWindow::BeforeFamily) {
+                return true;
+            }
+            self.bm_family_done = true;
+        }
         let order = self.family_order();
         loop {
             if self.ctx.i >= order.len() {

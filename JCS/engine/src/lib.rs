@@ -1,16 +1,19 @@
-// TODO(stub): data tables and helpers for unbuilt phases (events, parliament, firms) are unused for now.
-#![allow(dead_code, clippy::collapsible_if, clippy::needless_range_loop)]
+#![allow(clippy::collapsible_if, clippy::needless_range_loop)]
 mod action;
+mod blackmail;
 mod data;
 mod engine;
+mod events;
+mod firms;
 mod flow;
 mod hiring;
 mod ops;
+mod parliament;
 mod presidency;
 mod revenue;
+mod scoring;
 mod setup;
 mod state;
-mod stubs;
 
 pub use action::*;
 pub use state::*;
