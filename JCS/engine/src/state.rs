@@ -174,6 +174,15 @@ pub struct Firm {
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct PendingRoll {
+    /// A Deploy check (else a President's Trade check) of this Presidency.
+    pub deploy: bool,
+    pub pres: u8,
+    pub dice: u32,
+    pub roll: crate::flow::Roll,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Strat {
     /// None is Hobnob.
     pub zone: Option<u8>,
@@ -265,6 +274,9 @@ pub struct VoteS {
     pub impeach: Option<Office>,
     /// The policy consequence was already enacted once (Indian Famine).
     pub twice: bool,
+    /// Guarantors whose "Vote with my enterprises" promise was used this vote.
+    #[serde(default)]
+    pub proxied: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -336,6 +348,12 @@ pub struct State {
     pub discount_left: Vec<u32>,
     pub special_used: Vec<bool>,
     pub boc_used: bool,
+    /// Enterprises transferred by a Lady Newcome holder this turn: no votes.
+    #[serde(default)]
+    pub vote_locked: Vec<Ent>,
+    /// A Trade or Deploy check waiting for a Connection card to be played (or not).
+    #[serde(default)]
+    pub pending_roll: Option<PendingRoll>,
     /// Final Scoring: only the firm special retirement is open.
     pub final_special_only: bool,
     /// Seats whose Governor was removed by a Region Loss this turn.

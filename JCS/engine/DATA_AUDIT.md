@@ -17,10 +17,10 @@ Printed VP diamonds under them: -1, 0, 1/2, 1/2, 1, 1, 1, 1 1/2, 1 1/2, 2.
 - Emergency investment lowers value by 1 per investment; the floor is space 1 (engine saturates at 0).
 - Rules also say final-scoring fractions are rounded down after totalling (engine already does `h / 2`; with negative halves use floor division).
 
-## 2. Storm die faces (`events.rs` FACES) - CONFIRMED (one caveat)
+## 2. Storm die faces (`events.rs` FACES) - CONFIRMED by owner (faces 4, 4, 2E, 1, 3S, 2W)
 Images show five faces: 4 (no storm), 2 with E, 1 with three storm clouds, 3 with S, 2 with W.
 Engine table matches: (3 storms, 1), (E, 2), (W, 2), (S, 3), (none, 4) x2.
-Caveat: "4 on two faces" comes only from `assets/README.md` (Wood Manifest p4, not in the repo). A d6 with five distinct images must repeat one; I cannot verify from the images which one. A photo of the physical die (or the Wood Manifest p4) would settle it. The rules never give a count per face.
+Owner confirmed the repeated face is 4 (faces 4, 4, 2E, 1, 3S, 2W).
 
 ## 3. Elephant border shapes (`data.rs` BORDER_SHAPE) - CORRECTED (table was 10 of 24)
 Reading: every region carries exactly one circle, one triangle and one square mark printed inside the region, next to the border it names ("from R, shape s -> neighbour"). 24 marks in total. Confirmed against the rules examples: Mysore circle -> Bombay (p.30), Mysore triangle -> Hyderabad (p.31), Mysore square -> Madras by elimination (p.32 shows the square border). Note the shape comes from the tile just resolved; the destination region comes from the new top tile (engine does this right), so all 24 pairs can occur.
@@ -59,7 +59,8 @@ Derived from the map geometry (bearing of each shared border from the region cen
 ## 7. Which flags carry the star - CONFIRMED
 `assets/README.md` and the PDF: each colour has one large flag (with star, capital) and four small plain flags. PDF p.30/31: "place any flag with a star still in the supply". So three empires at most, one per colour. Engine `free_flag` (any of 3 colours not in use) is equivalent. Scenario cards print flags in grey only, so flag colour on setup is arbitrary (engine uses colour 0); harmless.
 
-## 8. Elephant redirect arrow / fully-formed empires (`events.rs`, fizzles) - STILL UNKNOWN
+## 8. Elephant redirect arrow / fully-formed empires (`events.rs`) - IMPLEMENTED
+The redirect arrow is the shape icon on the tile (PDF p.30, circled in red; ● circle for Foreign Invasion), i.e. the shape passed to `march`. Engine: tail on the neighbour across that border of the capital, head at the capital (looming Rebellion). Older note follows.
 The "Elephant redirect arrow" is almost certainly the red circular arrow around the shape at the bottom of every tile back (it is the icon circled in red in the rules example on p.30). If so its shape is just the tile's own shape, and the rule says: when every neighbour is already dominated, put the Elephant on that shape's border pointing "at the empire's capital". The text does not say what that means when the acting region is itself the capital. The engine fizzles (Elephant inside the region). Needs a designer ruling or errata, not a component. Rare (Delhi with 4 or Bombay with 5 dominated neighbours).
 
 ## 9. Sea zones per region (`board.json` `sea_zones_touching` = "UNREADABLE") - STILL UNKNOWN, unused
@@ -100,7 +101,5 @@ Only Hastings, Welsh and Sykes were identified from the punchboard; the other th
 - README rule interpretations that are guesses by design (auto-exhaust order in defence, Out of Family Pieces auto-picks lowest prize instead of letting the player choose, board.json `badge` meaning). Not data audits; left alone.
 
 ## What the owner must supply
-1. A ruling or errata on the "Fully-Formed Empires / Elephant redirect arrow" rule (item 8).
-2. Photo of the storm die (or Wood Manifest p4) to confirm which face repeats "4" (item 2).
-3. Scans of the six family boards for names (item 17), only if names ever matter.
-4. Optional: a second look at the Punjab circle, Bengal square and Madras square marks on a physical board, to confirm which neighbour each points at (item 3).
+1. Scans of the six family boards for names (item 17), only if names ever matter.
+2. Optional: a second look at the Punjab circle, Bengal square and Madras square marks on a physical board, to confirm which neighbour each points at (item 3).

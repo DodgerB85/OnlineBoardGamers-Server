@@ -5,13 +5,14 @@ use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Chk {
     Success,
     Failure,
     Catastrophe,
 }
 
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Roll {
     pub kind: Chk,
     pub successes: u32,
@@ -130,10 +131,8 @@ impl State {
                 Phase::FinalScoring => self.ph_final(),
                 Phase::Over => true,
             };
-            if waiting {
-                return;
-            }
-            // Standing on the leftmost space ends the game at once (Events finishes first)
+            // Standing on the leftmost space ends the game at once, even with a decision
+            // pending (Events finishes first)
             if self.failed_pending
                 && self.ending.is_none()
                 && !matches!(
@@ -143,6 +142,10 @@ impl State {
             {
                 self.stack.clear();
                 self.end_game(true);
+                continue;
+            }
+            if waiting {
+                return;
             }
         }
     }
@@ -173,6 +176,7 @@ impl State {
         self.regions_lost = 0;
         self.loans_this_turn = 0;
         self.boc_used = false;
+        self.vote_locked.clear();
         self.lost_governors.clear();
         self.bm_family_done = false;
         for s in self.immature.iter_mut() {
@@ -399,6 +403,12 @@ impl State {
     // ------------------------------------------------------------ London: prestige
 
     fn ph_prestige(&mut self) -> bool {
+        if self.ctx.k > 0 {
+            if self.bm_window(BmWindow::Display) {
+                return true;
+            }
+            self.ctx.k = 0;
+        }
         if self.ctx.flag {
             let seat = self.ctx.seat;
             self.decide(seat, Kind::Compliance);
@@ -503,6 +513,9 @@ impl State {
             Action::TakeCard(c) => {
                 self.display.retain(|&x| x != c);
                 self.give_london_card(seat, c);
+                if data().london[c as usize].id.starts_with("scandal_") {
+                    self.ctx.k = c as u32 + 1;
+                }
             }
             Action::DiscardCard(c) => {
                 self.display.retain(|&x| x != c);

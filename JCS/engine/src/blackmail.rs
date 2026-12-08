@@ -2,6 +2,7 @@
 
 use crate::action::*;
 use crate::data::*;
+use crate::flow::{Chk, Roll};
 use crate::state::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -9,6 +10,10 @@ pub(crate) enum BmWindow {
     BeforeFamily,
     Revenue,
     AfterRevenue,
+    /// The seat that just took a scandal from the display may play it at once.
+    Display,
+    /// After a Trade or Deploy check: the Connection cards.
+    Reroll,
 }
 
 impl BmWindow {
@@ -21,13 +26,19 @@ impl BmWindow {
                 "scandal_in_india",
                 "envoy_to_the_mughals",
             ],
+            BmWindow::Display => &["scandal_on_leadenhall_street", "scandal_in_india"],
+            BmWindow::Reroll => &["mercantile_connection", "diplomatic_connection"],
         }
     }
 }
 
 impl State {
     fn window_now(&self) -> BmWindow {
+        if self.pending_roll.is_some() {
+            return BmWindow::Reroll;
+        }
         match self.phase {
+            Phase::Prestige => BmWindow::Display,
             Phase::Family => BmWindow::BeforeFamily,
             Phase::Revenue if self.ctx.j == 0 => BmWindow::Revenue,
             _ => BmWindow::AfterRevenue,
@@ -37,7 +48,15 @@ impl State {
     fn playable(&self, s: u8, w: BmWindow) -> Vec<u8> {
         w.cards()
             .iter()
+            // only the card that matches the check
+            .filter(|id| {
+                self.pending_roll.is_none_or(|c| {
+                    id.starts_with(if c.deploy { "diplomatic" } else { "mercantile" })
+                })
+            })
             .map(|id| data().card_ix(id) as u8)
+            // ctx.k - 1: the card just taken from the display
+            .filter(|&c| w != BmWindow::Display || c as u32 + 1 == self.ctx.k)
             .filter(|&c| self.card_loc[c as usize] == CardLoc::Hand(s))
             .collect()
     }
@@ -225,6 +244,21 @@ impl State {
             "scandal_on_leadenhall_street" | "scandal_in_india" => {
                 self.vacate(Office::from_ix(target as usize))
             }
+            "mercantile_connection" | "diplomatic_connection" => {
+                // half as many dice, rounding down; none left is a failure
+                let c = self.pending_roll.unwrap();
+                let dice = c.dice / 2;
+                let roll = if dice == 0 {
+                    Roll {
+                        kind: Chk::Failure,
+                        successes: 0,
+                    }
+                } else {
+                    self.roll_check(dice)
+                };
+                self.pending_roll = Some(PendingRoll { dice, roll, ..c });
+                self.bm_cursor = 0;
+            }
             "envoy_to_the_mughals" => {
                 let (r, h) = ((target / 10) as u8, target % 10);
                 self.elephant = Elephant {
@@ -311,28 +345,32 @@ impl State {
                 }
                 self.promises[guarantor as usize][kind as usize] = to;
             }
-            Action::CallPromise { guarantor, kind } => {
-                // "Take £2 or less from me": the holder is the current decider, else the call is refused
-                let holder = self.decision.seat.ok_or(Illegal("no decision"))?;
-                if guarantor >= self.n()
-                    || kind != 2
-                    || self.promises[guarantor as usize][2] != holder
-                {
-                    return Err(Illegal("promise cannot be called"));
-                }
-                let amt = self.players[guarantor as usize].cash.min(2);
-                self.players[guarantor as usize].cash -= amt;
-                self.players[holder as usize].cash += amt;
-                self.promises[guarantor as usize][2] = guarantor;
-            }
             _ => return Err(Illegal("not a transfer")),
         }
+        Ok(())
+    }
+
+    /// "Take £2 or less from me": the holder may call it at any time.
+    pub(crate) fn call_promise(&mut self, holder: u8, guarantor: u8, kind: u8) -> R {
+        if self.ending.is_some() {
+            return Err(Illegal("game over"));
+        }
+        if guarantor >= self.n() || kind != 2 || self.promises[guarantor as usize][2] != holder {
+            return Err(Illegal("promise cannot be called"));
+        }
+        let amt = self.players[guarantor as usize].cash.min(2);
+        self.players[guarantor as usize].cash -= amt;
+        self.players[holder as usize].cash += amt;
+        self.promises[guarantor as usize][2] = guarantor;
         Ok(())
     }
 
     fn give_enterprise(&mut self, from: u8, to: u8, item: Ent) -> R {
         if !self.ents(from).contains(&item) {
             return Err(Illegal("giver does not own it"));
+        }
+        if self.card_in_hand(from, "lady_newcome") {
+            self.vote_locked.push(item);
         }
         let barred = |id: &str| self.card_in_hand(to, id);
         match item {
@@ -366,6 +404,12 @@ impl State {
             return v;
         }
         let cash = self.players[seat as usize].cash;
+        for g in (0..self.n()).filter(|&g| g != seat && self.promises[g as usize][2] == seat) {
+            v.push(Action::CallPromise {
+                guarantor: g,
+                kind: 2,
+            });
+        }
         for to in (0..self.n()).filter(|&t| t != seat) {
             for amount in [1, cash].into_iter().filter(|&a| a > 0 && a <= cash) {
                 v.push(Action::GiveCash {
@@ -501,5 +545,77 @@ mod tests {
         let moved = s.players[seat as usize].cash - cash;
         assert!(moved >= 2 && moved.is_multiple_of(2) && s.balance == 50 - moved as i32);
         assert_eq!(s.card_loc[c as usize], CardLoc::Played(seat));
+    }
+
+    #[test]
+    fn connection_forces_a_reroll_with_half_the_dice() {
+        // card text: "reroll any Trade roll with half as many dice, rounding down; zero dice is a failure"
+        for (dice, left) in [(7, 3), (1, 0)] {
+            let mut s = game();
+            s.card_loc[data().card_ix("man_on_the_inside")] = CardLoc::Deck;
+            let c = data().card_ix("mercantile_connection");
+            s.card_loc[c] = CardLoc::Hand(1);
+            let roll = Roll {
+                kind: Chk::Success,
+                successes: 1,
+            };
+            s.checked(false, 0, dice, roll);
+            assert!(s.pending_roll.is_some());
+            assert!(s.bm_window(BmWindow::Reroll));
+            // the Diplomatic Connection does not fit a Trade check
+            assert_eq!(
+                s.legal_blackmail_window(),
+                vec![Action::Done, Action::Play(c as u8)]
+            );
+            s.do_blackmail_window(Action::Play(c as u8));
+            assert!(!s.bm_window(BmWindow::Reroll));
+            let p = s.pending_roll.unwrap();
+            assert_eq!(p.dice, left);
+            if left == 0 {
+                assert_eq!(p.roll.kind, Chk::Failure);
+            }
+            assert_eq!(s.card_loc[c], CardLoc::Played(1));
+        }
+    }
+
+    #[test]
+    fn a_scandal_taken_from_the_display_is_playable_at_once() {
+        let mut s = game();
+        let c = data().card_ix("scandal_on_leadenhall_street") as u8;
+        s.card_loc[data().card_ix("man_on_the_inside")] = CardLoc::Deck;
+        s.card_loc[c as usize] = CardLoc::Display;
+        s.display = vec![c];
+        s.phase = Phase::Prestige;
+        s.ctx = Ctx::default();
+        s.ctx.list = vec![0];
+        s.decide(0, Kind::Prestige);
+        let s = s.apply(0, &Action::TakeCard(c)).unwrap();
+        assert_eq!(s.decision.kind, Kind::BlackmailWindow);
+        let s = s.apply(0, &Action::Play(c)).unwrap();
+        let o = s.legal_actions().into_iter().find_map(|a| match a {
+            Action::Office(o) => Some(o),
+            _ => None,
+        });
+        let o = o.expect("a target office");
+        let s = s.apply(0, &Action::Office(o)).unwrap();
+        assert_eq!(s.holder(o), None);
+        assert_eq!(s.card_loc[c as usize], CardLoc::Played(0));
+    }
+
+    #[test]
+    fn take_two_promise_is_callable_at_any_time() {
+        let mut s = game();
+        s.players[1].cash = 5;
+        s.players[2].cash = 0;
+        s.promises[1][2] = 2; // seat 2 holds seat 1's promise; seat 0 is the one deciding
+        let call = Action::CallPromise {
+            guarantor: 1,
+            kind: 2,
+        };
+        assert!(s.legal_transfers(2).contains(&call));
+        assert!(s.apply(0, &call).is_err());
+        let s = s.apply(2, &call).unwrap();
+        assert_eq!((s.players[1].cash, s.players[2].cash), (3, 2));
+        assert_eq!(s.promises[1][2], 1, "the promise is spent");
     }
 }

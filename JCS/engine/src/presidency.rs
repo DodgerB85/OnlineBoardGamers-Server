@@ -1,8 +1,9 @@
 //! Presidency operations: Trade, Commander (Deploy), Governors (Administer), and firm order filling.
 
 use crate::action::*;
+use crate::blackmail::BmWindow;
 use crate::data::*;
-use crate::flow::Chk;
+use crate::flow::{Chk, Roll};
 use crate::state::*;
 
 const TRADE: u32 = 1000;
@@ -358,7 +359,43 @@ impl State {
         let ix = Office::President(p).ix();
         self.treasury[ix] -= n;
         let dice = n - self.ctx.list.len() as u32;
-        let r = self.roll_check(dice);
+        let roll = self.roll_check(dice);
+        self.checked(false, p, dice, roll);
+    }
+
+    /// A check was rolled: open the Connection window if someone holds the card, else resolve.
+    pub(crate) fn checked(&mut self, deploy: bool, pres: u8, dice: u32, roll: Roll) {
+        let card = data().card_ix(if deploy {
+            "diplomatic_connection"
+        } else {
+            "mercantile_connection"
+        });
+        if matches!(self.card_loc[card], CardLoc::Hand(_)) {
+            self.pending_roll = Some(PendingRoll {
+                deploy,
+                pres,
+                dice,
+                roll,
+            });
+        } else {
+            self.resolve_check(deploy, pres, roll);
+        }
+    }
+
+    /// The pending check stands (no Connection played): apply its result.
+    pub(crate) fn finish_check(&mut self) -> bool {
+        if self.bm_window(BmWindow::Reroll) {
+            return true;
+        }
+        let c = self.pending_roll.take().unwrap();
+        self.resolve_check(c.deploy, c.pres, c.roll);
+        false
+    }
+
+    fn resolve_check(&mut self, deploy: bool, p: u8, r: Roll) {
+        if deploy {
+            return self.deploy_result(p, r.kind);
+        }
         match r.kind {
             Chk::Success => {
                 self.traded[p as usize] = true;
@@ -727,8 +764,12 @@ impl State {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
         self.ctx.cur = 0;
-        let cmd = self.armies[p as usize].commander.unwrap();
-        let kind = self.roll_check(dice).kind;
+        let roll = self.roll_check(dice);
+        self.checked(true, p, dice, roll);
+    }
+
+    fn deploy_result(&mut self, p: u8, kind: Chk) {
+        let (r, cmd) = (self.ctx.target, self.armies[p as usize].commander.unwrap());
         // 3. check for losses after every attempt, whatever its result
         self.deploy_losses(p);
         match kind {

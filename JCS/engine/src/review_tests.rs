@@ -64,6 +64,19 @@ fn elephant_follows_the_printed_border_marks() {
 }
 
 #[test]
+fn fully_formed_empire_points_a_neighbour_at_the_capital() {
+    // PDF p.30: all Mysore's neighbours dominated: Elephant on the circle border (Bombay),
+    // pointing at the capital, so the next Crisis is Bombay's rebellion against Mysore.
+    let mut s = game();
+    s.cap[0] = Some(MYSORE);
+    for r in [MYSORE, BOMBAY, HYDERABAD, MADRAS] {
+        s.regions[r as usize].flag = Some(0);
+    }
+    s.march(Some(MYSORE), Some(0));
+    assert_eq!((s.elephant.tail, s.elephant.head), (BOMBAY, Some(MYSORE)));
+}
+
+#[test]
 fn foreign_invasion_uses_the_circle() {
     // PDF p.33: "perform an Elephant's March using the circle for the shape"
     let t = data()
@@ -279,6 +292,18 @@ fn failure_ends_the_game_at_once() {
     let mut s = game();
     s.phase = Phase::Bonuses;
     s.ctx = Ctx::default();
+    s.failed_pending = true;
+    s.advance();
+    assert_eq!(s.ending, Some(Ending::Failed));
+}
+
+#[test]
+fn failure_ends_the_game_even_with_a_decision_pending() {
+    // rulebook "Revenue"/"Parliament": Standing on the leftmost space goes to Final Scoring immediately
+    let mut s = game();
+    s.phase = Phase::Vote;
+    s.ctx = Ctx::default();
+    s.ctx.j = 10; // the new Prime Minister's policy move is pending
     s.failed_pending = true;
     s.advance();
     assert_eq!(s.ending, Some(Ending::Failed));

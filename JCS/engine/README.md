@@ -18,13 +18,14 @@ opposition, Deregulation vote), Upkeep, Final Scoring (power award, Court and wo
 final retirement or failure card, tie-breaks), binding transfers and blackmail windows.
 
 Not implemented (gaps):
-- Blackmail: Mercantile Connection and Diplomatic Connection (reroll after a check) have no
-  window. Scandals are playable only in the post-Revenue window, not when taken from the display.
-- Promise cards: only "consent to nepotism" (the holder chooses to spend it, `HirePromise`), "take 2 pounds or less" (`CallPromise`) and
-  "vote with my enterprises" are wired. "Take my London card" and "take my officeholder's bonus"
-  are informal (unenforced). Coalition votes on behalf of another player are not modelled.
+- Blackmail: the Mercantile Connection also applies only to a President's Trade check (not a firm's
+  strategy roll); the Diplomatic Connection to a Deploy check.
+- Promise cards: "consent to nepotism" (`HirePromise`), "take 2 pounds or less" (`CallPromise`, any
+  time, any seat) and "vote with my enterprises" (against only, spent after the vote) are wired.
+  "Take my London card" and "take my officeholder's bonus" are informal (unenforced).
+  Coalition votes on behalf of another player are not modelled.
 - Emergency mergers for a firm facing dissolution; optional (forgone) firm dividends.
-- Prize-space policy targets (the dial has none in the data); Lady Newcome's one-turn vote lock.
+- Prize-space policy targets (the dial has none in the data).
 - Attrition of the Chairman/Tenure Limits edge cases beyond the rule text, the Crown AI, solo
   and 2-player modes, the draft variant (out of scope).
 
@@ -46,10 +47,14 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   the discards are reshuffled. Defence exhausts regiments, officers, then alliances automatically
   (all refresh in Upkeep, so the choice has no effect). A region loss always closes the region's orders.
   The flag of a new empire is any flag not in use (star marks are not in the data).
-  A Foreign Invasion rolls its own storm die. A fully-formed empire's Elephant fizzles.
+  A Foreign Invasion rolls its own storm die. In a fully-formed empire the Elephant goes on the
+  capital's border for the march shape (circle when none), its tail across it, head at the capital.
 - Policy: the dial stops at the first space strictly after the marker that shows the law's icon
   as consequence or target. A failed law's new Prime Minister moves the policy one space either way.
   A unpaid tax item is chosen by its owner; an unpaid share comes from the Court first.
+  The Opposition Leader marker stays until a law fails (a tie keeps the previous holder); Lady Newcome's
+  holder has no vote icons, and enterprises she transfers cannot vote that turn; a scandal taken from the
+  display may be played at once; Standing on the leftmost space ends the game even mid-decision.
   Votes: passes at 0 or more; the Prime Minister may oppose only the Deregulation vote;
   Rotten Boroughs are 1 vote and votes cost 2 after Masses Demand Franchise.
   Old Ideas Made New puts discards, this turn's cards and itself back into the deck after the vote.
@@ -62,8 +67,5 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
 
 ## Data TODOs
-- Storm die face numbers (events per face) read from the die image.
-- Fully-formed empire: the Elephant "points at the capital" but the capital is the acting region
-  itself, so it fizzles (DATA_AUDIT item 8).
 - Elephant tail/head reading of the setup art.
 - Policy dial and northernmost-order ranks were read from images, not data files.

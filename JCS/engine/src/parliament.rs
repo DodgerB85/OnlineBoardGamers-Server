@@ -293,6 +293,9 @@ impl State {
     }
 
     fn item_votes(&self, e: Ent) -> u32 {
+        if self.vote_locked.contains(&e) {
+            return 0;
+        }
         match e {
             Ent::Shipyard(_) => 1,
             Ent::Workshop(_) => 2,
@@ -316,6 +319,23 @@ impl State {
         }
     }
 
+    /// (owner, enterprise) a seat may vote with: its own (none under Lady Newcome) and those of a
+    /// guarantor whose "Vote with my enterprises" promise it holds (void under Lady Newcome).
+    fn voting_items(&self, s: u8) -> Vec<(u8, Ent)> {
+        let mut v = vec![];
+        for g in 0..self.n() {
+            let own = g == s && !self.card_in_hand(s, "lady_newcome");
+            let promised = g != s
+                && self.vote.law.is_some()
+                && self.promises[g as usize][4] == s
+                && !self.card_in_hand(g, "lady_newcome");
+            if own || promised {
+                v.extend(self.ents(g).into_iter().map(|e| (g, e)));
+            }
+        }
+        v
+    }
+
     fn can_vote_dir(&self, s: u8, d: Dir) -> bool {
         match d {
             Dir::For => self.vote.against.get(s as usize).copied().unwrap_or(0) == 0,
@@ -331,7 +351,6 @@ impl State {
                 0 => {
                     self.vote.against = vec![0; n as usize];
                     self.vote.cast_in_round = false;
-                    self.opp_leader = None;
                     self.ctx.i = 0;
                     self.ctx.j = 1;
                 }
@@ -351,6 +370,12 @@ impl State {
                 }
                 // 3: resolve the vote
                 3 => self.resolve_vote(),
+                // 11: Tax Collectors: a card holder who won the vote as Opposition Leader may add a window tax
+                11 => {
+                    self.ctx.j = 20;
+                    self.decide(self.pm, Kind::TaxCollectors);
+                    return true;
+                }
                 // 10: a new Prime Minister moves the policy
                 10 => {
                     self.decide(self.pm, Kind::NewPm);
@@ -386,8 +411,11 @@ impl State {
             for c in 1..=cash {
                 v.push(Action::Cast { dir: d, cash: c });
             }
-            for e in self.ents(s) {
-                if self.item_votes(e) > 0 && !self.vote.used.contains(&(s, e)) {
+            for (owner, e) in self.voting_items(s) {
+                if d == Dir::For && owner != s {
+                    continue; // "Vote with my enterprises" opposes the law
+                }
+                if self.item_votes(e) > 0 && !self.vote.used.contains(&(owner, e)) {
                     v.push(Action::UseVoter(d, VoteItem::Ent(e)));
                 }
             }
@@ -404,7 +432,11 @@ impl State {
                 (dir, cash)
             }
             Action::UseVoter(dir, VoteItem::Ent(e)) => {
-                self.vote.used.push((s, e));
+                let owner = self.voting_items(s).iter().find(|x| x.1 == e).unwrap().0;
+                if owner != s {
+                    self.vote.proxied.push(owner);
+                }
+                self.vote.used.push((owner, e));
                 (dir, self.item_votes(e))
             }
             _ => {
@@ -457,6 +489,10 @@ impl State {
     // ============================================================ resolution
 
     fn resolve_vote(&mut self) {
+        // a "Vote with my enterprises" promise is spent once its holder used it
+        for g in std::mem::take(&mut self.vote.proxied) {
+            self.promises[g as usize][4] = g;
+        }
         let pass = self.vote.support >= 0;
         let Some(l) = self.vote.law else {
             // Deregulation: no policy, and a failure leaves the Prime Minister in power
@@ -534,7 +570,11 @@ impl State {
         } else {
             (p + n - 1) % n
         });
-        self.ctx.j = 20;
+        self.ctx.j = if self.card_in_hand(self.pm, "tax_collectors") {
+            11
+        } else {
+            20
+        };
     }
 
     // ============================================================ policy
@@ -935,5 +975,100 @@ mod tests {
         assert_eq!(s.players[0].cash, 4);
         // 0 support passes, -1 fails
         assert!(s.vote.support >= 0);
+    }
+
+    #[test]
+    fn vote_promise_and_lady_newcome() {
+        let mut s = game();
+        s.pm = 0;
+        s.vote.law = Some(0);
+        s.vote.against = vec![0; 4];
+        s.ws_owner[0] = Some(1); // a workshop: 2 votes
+        s.promises[1][4] = 2;
+        s.decision = Decision {
+            seat: Some(2),
+            kind: Kind::Vote,
+        };
+        let w = Action::UseVoter(Dir::Against, VoteItem::Ent(Ent::Workshop(0)));
+        assert!(s.legal_vote().contains(&w));
+        assert!(
+            !s.legal_vote()
+                .contains(&Action::UseVoter(Dir::For, VoteItem::Ent(Ent::Workshop(0))))
+        );
+        s.do_vote(w.clone());
+        assert_eq!(s.vote.support, -2);
+        s.resolve_vote();
+        assert_eq!(s.promises[1][4], 1, "the promise is spent");
+        // Lady Newcome voids it, and her holder's enterprises lose their vote icons
+        s.promises[1][4] = 2;
+        s.card_loc[data().card_ix("lady_newcome")] = CardLoc::Hand(1);
+        s.vote.used.clear();
+        assert!(!s.legal_vote().contains(&w));
+        s.decision.seat = Some(1);
+        assert!(
+            !s.legal_vote()
+                .iter()
+                .any(|a| matches!(a, Action::UseVoter(..)))
+        );
+    }
+
+    #[test]
+    fn lady_newcome_locks_transferred_enterprises() {
+        let mut s = game();
+        s.ws_owner[0] = Some(1);
+        s.card_loc[data().card_ix("lady_newcome")] = CardLoc::Hand(1);
+        s.transfer(&Action::GiveEnterprise {
+            from: 1,
+            to: 2,
+            item: Ent::Workshop(0),
+        })
+        .unwrap();
+        assert_eq!(s.item_votes(Ent::Workshop(0)), 0);
+        s.begin_turn();
+        assert_eq!(s.item_votes(Ent::Workshop(0)), 2);
+    }
+
+    #[test]
+    fn opposition_leader_with_tax_collectors_may_add_a_window_tax() {
+        let mut s = game();
+        s.pm = 1; // the Opposition Leader, now Prime Minister after the failed vote
+        s.card_loc[data().card_ix("tax_collectors")] = CardLoc::Hand(1);
+        s.stack = vec![(Phase::Upkeep, Ctx::default())];
+        s.phase = Phase::Vote;
+        s.ctx = Ctx::default();
+        s.vote.law = Some(data().law_ix("army_spending") as u8);
+        s.vote.policy = Some(0);
+        s.decide(1, Kind::NewPm);
+        let s = s.apply(1, &Action::Policy(0)).unwrap();
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(1),
+                kind: Kind::TaxCollectors
+            }
+        );
+        let s = s.apply(1, &Action::Yes).unwrap();
+        assert!(s.vote.window_extra);
+    }
+
+    #[test]
+    fn opposition_leader_marker_persists_and_breaks_ties() {
+        // rulebook Parliament: "If there is a tie, the previous holder will continue to hold it."
+        let mut s = game();
+        s.pm = 0;
+        s.opp_leader = Some(3);
+        s.vote.against = vec![0, 0, 1, 1];
+        s.update_opposition();
+        assert_eq!(s.opp_leader, Some(3));
+        s.vote.against = vec![0, 0, 2, 1];
+        s.update_opposition();
+        assert_eq!(s.opp_leader, Some(2));
+        // a new vote does not return the marker
+        s.stack = vec![(Phase::Upkeep, Ctx::default())];
+        s.phase = Phase::Vote;
+        s.ctx = Ctx::default();
+        s.vote.law = Some(0);
+        s.advance();
+        assert_eq!(s.opp_leader, Some(2));
     }
 }

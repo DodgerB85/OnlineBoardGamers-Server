@@ -812,8 +812,6 @@ After moving the Elephant, determine its position using the following procedure:
 
 > See PDF p.30: *Elephant's March* example: after resolving the Crisis event, the Elephant moves to the region indicated on the top of the draw stack, Mysore. Because Mysore is sovereign, the Elephant takes an offensive posture, and points across the border marked with the circle (into Bombay).
 
-The text in the image provides context: The artist illustrates these key figures participating in parade. During this period, while conflicts were ongoing between 'the Company' (presumably East India Company) and the Maratha Confederacy, Hastings made significant efforts to maintain alliances specifically with Hyderabad against their mutual adversaries. This strategy ultimately led to a subsidiary alliance being established by Nizam for cooperation with The Company.
-
 ### Events Described
 
 All of the events in India are described in the following sections.

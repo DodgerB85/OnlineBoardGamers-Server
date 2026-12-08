@@ -103,13 +103,16 @@ impl State {
                 | Action::GiveBlackmail { from, .. }
                 | Action::GiveShare { from, .. }
                 | Action::GivePromise { from, .. } => Some(from),
-                // the promise holder is the seat that is deciding
-                _ => self.decision.seat,
+                // the promise holder is whoever calls it, at any time
+                _ => Some(seat),
             };
             if giver != Some(seat) {
                 return Err(Illegal("not your transfer"));
             }
-            s.transfer(a)?;
+            match *a {
+                Action::CallPromise { guarantor, kind } => s.call_promise(seat, guarantor, kind)?,
+                _ => s.transfer(a)?,
+            }
             return Ok(s);
         }
         if self.decision.seat != Some(seat) {

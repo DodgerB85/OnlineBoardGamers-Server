@@ -235,6 +235,8 @@ impl State {
             discount_left: vec![0; n],
             special_used: vec![false; n],
             boc_used: false,
+            vote_locked: vec![],
+            pending_roll: None,
             final_special_only: false,
             lost_governors: vec![],
             failure_card: None,

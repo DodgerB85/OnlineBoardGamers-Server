@@ -6,7 +6,6 @@ use crate::data::*;
 use crate::state::*;
 
 /// Storm die faces: (zone 0 W / 1 S / 2 E, -1 none, -2 all three; events).
-// TODO(data): face numbers read from the die image; the rulebook text has none.
 const FACES: [(i8, u32); 6] = [(-2, 1), (2, 2), (0, 2), (1, 3), (-1, 4), (-1, 4)];
 const TOWER_SUPPLY: u32 = 20;
 
@@ -211,8 +210,18 @@ impl State {
                         .flag
                         .is_none_or(|f| self.regions[r as usize].flag != Some(f))
                 });
-            // A fully-formed empire fizzles: the redirect rule is unclear (DATA_AUDIT item 8).
-            self.elephant = Elephant { tail: r, head };
+            self.elephant = match head {
+                Some(head) => Elephant {
+                    tail: r,
+                    head: Some(head),
+                },
+                // Fully-formed empire: the Elephant sits on the redirect-shape border,
+                // across it a dominated region pointing at the capital (a looming Rebellion).
+                None => Elephant {
+                    tail: BORDER_SHAPE[r as usize][shape.unwrap_or(0) as usize],
+                    head: Some(r),
+                },
+            };
         }
     }
 

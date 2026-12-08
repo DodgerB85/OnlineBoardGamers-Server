@@ -23,6 +23,12 @@ impl State {
 
     pub(crate) fn ph_operation(&mut self) -> bool {
         loop {
+            if self.pending_roll.is_some() {
+                if self.finish_check() {
+                    return true;
+                }
+                continue;
+            }
             let step = self.ctx.i;
             if self.ctx.j == 90 || self.ctx.j == 91 || self.ctx.j == 92 {
                 if self.op_post() {
