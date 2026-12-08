@@ -23,7 +23,7 @@ pub const ZONES: usize = 4;
 pub const CHINA: u8 = 3;
 
 /// Prize boxes: (cost, upkeep, windows, victory points).
-// TODO(data): slot 1 prints only its cost; its VP is not printed (0 used).
+// Slot 1 prints only its cost: no upkeep, windows or VP diamond.
 pub const PRIZES: [(u32, u32, u32, i32); 5] = [
     (2, 0, 0, 0),
     (4, 1, 1, 2),
@@ -83,20 +83,29 @@ pub const NORTH: [&[&str]; REGIONS] = [
     &["MAD-H", "MAD-A"],
 ];
 
-/// Elephant border shapes: (region, shape 0 circle 1 triangle 2 square) -> neighbour.
-// TODO(data): marks are tiny on the board. Only the pairs that event tiles use are
-// listed, read from which side of each border the mark sits on.
-pub const BORDER_SHAPE: [(u8, u8, u8); 10] = [
-    (PUNJAB, 0, BOMBAY),
-    (DELHI, 1, BENGAL),
-    (BENGAL, 1, DELHI),
-    (BOMBAY, 2, HYDERABAD),
-    (BOMBAY, 0, MARATHA),
-    (MARATHA, 0, BOMBAY),
-    (HYDERABAD, 1, MARATHA),
-    (MYSORE, 2, MADRAS),
-    (MADRAS, 1, MYSORE),
-    (MADRAS, 0, HYDERABAD),
+/// Elephant border marks printed in each region, by shape (0 circle, 1 triangle, 2 square):
+/// the neighbour whose border carries the mark (DATA_AUDIT item 3).
+pub const BORDER_SHAPE: [[u8; 3]; REGIONS] = [
+    [BOMBAY, BOMBAY, DELHI],
+    [MARATHA, BENGAL, PUNJAB],
+    [MARATHA, DELHI, DELHI],
+    [MARATHA, PUNJAB, HYDERABAD],
+    [BOMBAY, BENGAL, DELHI],
+    [MADRAS, MARATHA, BOMBAY],
+    [BOMBAY, HYDERABAD, MADRAS],
+    [HYDERABAD, MYSORE, MYSORE],
+];
+
+/// Neighbours of each region in clockwise order on the map (DATA_AUDIT item 6).
+pub const CLOCKWISE: [&[u8]; REGIONS] = [
+    &[DELHI, BOMBAY],
+    &[BENGAL, MARATHA, BOMBAY, PUNJAB],
+    &[MARATHA, DELHI],
+    &[PUNJAB, DELHI, MARATHA, HYDERABAD, MYSORE],
+    &[DELHI, BENGAL, HYDERABAD, BOMBAY],
+    &[MARATHA, MADRAS, MYSORE, BOMBAY],
+    &[BOMBAY, HYDERABAD, MADRAS],
+    &[HYDERABAD, MYSORE],
 ];
 
 #[derive(Deserialize, Clone, Debug)]

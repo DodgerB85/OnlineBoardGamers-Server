@@ -52,6 +52,11 @@ impl State {
 
     pub(crate) fn vacate(&mut self, o: Office) {
         let s = &mut self.offices[o.ix()];
+        // the Chairman marker stays with the family that lost the office
+        if o == Office::Chairman && s.holder.is_some() {
+            self.chair_marker_seat = s.holder;
+        }
+        let s = &mut self.offices[o.ix()];
         s.holder = None;
         s.fatigue = 0;
     }
@@ -59,9 +64,6 @@ impl State {
     /// Retire the officeholder to the Pensioners box.
     pub(crate) fn retire_office(&mut self, o: Office) {
         if let Some(h) = self.holder(o) {
-            if o == Office::Chairman {
-                self.chair_marker_seat = Some(h);
-            }
             self.pensioners.push(h);
             self.vacate(o);
         }
@@ -130,6 +132,17 @@ impl State {
             };
             if waiting {
                 return;
+            }
+            // Standing on the leftmost space ends the game at once (Events finishes first)
+            if self.failed_pending
+                && self.ending.is_none()
+                && !matches!(
+                    self.phase,
+                    Phase::Events | Phase::FinalScoring | Phase::Over
+                )
+            {
+                self.stack.clear();
+                self.end_game(true);
             }
         }
     }
@@ -405,14 +418,8 @@ impl State {
     }
 
     pub(crate) fn can_hold_card(&self, seat: u8, c: u8) -> bool {
-        let id = data().london[c as usize].id.as_str();
-        match id {
-            _ if (c as usize) < 10 => !self.card_in_hand(seat, "esther_summerson"),
-            _ => {
-                let _ = id;
-                true
-            }
-        }
+        // blackmail (or an opaque facedown card in a view) needs a spouse that allows it
+        (10..OPAQUE).contains(&c) || !self.card_in_hand(seat, "esther_summerson")
     }
 
     pub(crate) fn legal_prestige(&self) -> Vec<Action> {
@@ -477,20 +484,14 @@ impl State {
         if self.card_in_hand(s, "violet_effingham") {
             for i in 0..SHIPYARDS {
                 if self.sy_owner[i] == Some(s) {
+                    // a ship fitted on a firm stays in play
                     self.sy_owner[i] = None;
-                    if let ShipLoc::Firm(m) = self.ships[i].loc {
-                        if let Some(f) = self.firms[m as usize].as_mut() {
-                            f.ships.retain(|&x| x != i as u8);
-                        }
-                        self.ships[i].loc = ShipLoc::Yard;
-                    }
                 }
             }
         }
         if self.card_in_hand(s, "joseph_sedley") {
             if self.chairman() == Some(s) {
                 self.vacate(Office::Chairman);
-                self.court.push(s);
             }
             self.court.retain(|&x| x != s);
         }
@@ -540,8 +541,10 @@ impl State {
                         .any(|i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
             }
             FamAct::Workshop => {
-                cash >= self.workshop_cost(seat, extra)
-                    && !self.card_in_hand(seat, "john_thorpe")
+                cash >= self.workshop_cost(
+                    extra,
+                    self.players[seat as usize].marker == Some(FamAct::Workshop),
+                ) && !self.card_in_hand(seat, "john_thorpe")
                     && self.ws_owner.contains(&None)
             }
             FamAct::Share => {
@@ -561,11 +564,11 @@ impl State {
         }
     }
 
-    pub(crate) fn workshop_cost(&self, seat: u8, extra: bool) -> u32 {
-        let p = &self.players[seat as usize];
-        // Industry Subsidy: £3 unless the opportunity marker is on the workshop space
-        // (a player without a marker always benefits). Not for the Calico Acts extra action.
-        if self.law_on("industry_subsidy") && !extra && p.marker != Some(FamAct::Workshop) {
+    /// Industry Subsidy: £3 unless the opportunity marker was already on the workshop
+    /// space before this action (a player without a marker always benefits). Not for the
+    /// Calico Acts extra action.
+    pub(crate) fn workshop_cost(&self, extra: bool, marker_on_space: bool) -> u32 {
+        if self.law_on("industry_subsidy") && !extra && !marker_on_space {
             3
         } else {
             5
@@ -596,6 +599,9 @@ impl State {
     /// Writer box choices.
     pub(crate) fn legal_family_buy(&self) -> Vec<Action> {
         let seat = self.decision.seat.unwrap();
+        if !self.can_take_piece(seat) {
+            return vec![];
+        }
         match self.ctx.a {
             Some(Action::Family(FamAct::Share)) => (0..5)
                 .filter(|&i| {
@@ -615,7 +621,7 @@ impl State {
     }
 
     /// Perform one use of a family action. Returns true if it needs a sub-decision.
-    fn fam_use(&mut self, seat: u8, act: FamAct, extra: bool) -> bool {
+    pub(crate) fn fam_use(&mut self, seat: u8, act: FamAct, extra: bool) -> bool {
         match act {
             FamAct::Writer | FamAct::Share => {
                 self.ctx.a = Some(Action::Family(act));
@@ -631,29 +637,33 @@ impl State {
                 false
             }
             FamAct::Luxury => {
-                if self.pay(seat, 4) {
-                    let i = self.lux_owner.iter().position(|o| o.is_none()).unwrap();
-                    self.lux_owner[i] = Some(seat);
-                    self.players[seat as usize].vp += 2;
+                // a repeat use may find the supply empty: check before paying
+                if let Some(i) = self.lux_owner.iter().position(|o| o.is_none()) {
+                    if self.pay(seat, 4) {
+                        self.lux_owner[i] = Some(seat);
+                        self.players[seat as usize].vp += 2;
+                    }
                 }
                 false
             }
             FamAct::Shipyard => {
-                if self.pay(seat, 2) {
-                    if let Some(i) = (0..SHIPYARDS)
-                        .find(|&i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
-                    {
+                if let Some(i) = (0..SHIPYARDS)
+                    .find(|&i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
+                {
+                    if self.pay(seat, 2) {
                         self.sy_owner[i] = Some(seat);
                     }
                 }
                 false
             }
             FamAct::Workshop => {
-                let cost = self.workshop_cost(seat, extra);
-                if self.pay(seat, cost) {
-                    let i = self.ws_owner.iter().position(|o| o.is_none()).unwrap();
-                    self.ws_owner[i] = Some(seat);
-                    self.foundry_bonus();
+                // the marker already moved: a second use (n == 2) means it was on the space
+                let cost = self.workshop_cost(extra, self.ctx.n == 2);
+                if let Some(i) = self.ws_owner.iter().position(|o| o.is_none()) {
+                    if self.pay(seat, cost) {
+                        self.ws_owner[i] = Some(seat);
+                        self.foundry_bonus();
+                    }
                 }
                 false
             }

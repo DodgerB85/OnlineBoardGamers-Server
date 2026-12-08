@@ -9,7 +9,8 @@ impl State {
     pub(crate) fn ph_bonuses(&mut self) -> bool {
         for i in 0..SHIPYARDS {
             if let Some(o) = self.sy_owner[i] {
-                if matches!(self.ships[i].loc, ShipLoc::Zone(_)) {
+                // fitted in a sea zone or on a firm's charter (Purchase Shipyard; Acquiring Ships as a Firm)
+                if self.ships[i].loc != ShipLoc::Yard {
                     self.gain(o, 1);
                 }
             }
@@ -93,7 +94,8 @@ impl State {
                     self.ctx.j = 4;
                 }
                 4 => {
-                    if self.balance < self.expectations() as i32 {
+                    // failure from the loans ends the game at once, before the Expectations step
+                    if !self.failed_pending && self.balance < self.expectations() as i32 {
                         self.set_standing(-1);
                     }
                     if self.failed_pending {

@@ -11,6 +11,8 @@ mod ops;
 mod parliament;
 mod presidency;
 mod revenue;
+#[cfg(test)]
+mod review_tests;
 mod scoring;
 mod setup;
 mod state;

@@ -11,6 +11,8 @@ pub const LONDON_CARDS: usize = 30;
 pub const SHIP_PIECES: u32 = 14;
 pub const REGIMENTS: u8 = 20;
 pub const TOWERS: u32 = 20;
+/// In a view, a facedown display card is `OPAQUE + slot`.
+pub const OPAQUE: u8 = 250;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Illegal(pub &'static str);
@@ -220,6 +222,10 @@ pub struct Ctx {
     pub cand: Option<Cand>,
     pub office: Option<Office>,
     pub amounts: Vec<u32>,
+    /// Deploy: officers that survived the loss checks so far.
+    pub survivors: Vec<u8>,
+    /// Order filling: (initiative, filler) still waiting; `amounts` holds the chosen order.
+    pub queue: Vec<(i32, u32)>,
     pub units: Vec<Unit>,
     pub pieces: Vec<Piece>,
     pub cards: Vec<u8>,
@@ -304,6 +310,9 @@ pub struct State {
     pub ws_invested: [bool; WORKSHOPS],
     pub lux_owner: [Option<u8>; LUXURIES],
     pub card_loc: [CardLoc; LONDON_CARDS],
+    /// Views only: facedown blackmail cards each seat holds (the ids are hidden).
+    #[serde(default)]
+    pub bm_counts: Vec<u8>,
     pub london_deck: Vec<u8>,
     pub display: Vec<u8>,
     pub law_deck: Vec<u8>,

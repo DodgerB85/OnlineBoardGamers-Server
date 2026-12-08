@@ -134,14 +134,14 @@ impl State {
     }
 
     fn score_firms(&mut self) {
-        let mut halves = vec![0u32; self.players.len()];
+        let mut halves = vec![0i32; self.players.len()];
         for f in self.firms.iter().flatten() {
             for &s in &f.shares {
                 halves[s as usize] += firm_vp_halves(f.value);
             }
         }
         for (s, h) in halves.into_iter().enumerate() {
-            self.players[s].vp += (h / 2) as i32;
+            self.players[s].vp += h.div_euclid(2);
         }
         for k in 0..self.prison.len() {
             let s = self.prison[k] as usize;
@@ -268,15 +268,16 @@ impl State {
     }
 }
 
-/// Firm value track.
-// TODO(data): the Value track's printed spaces are not in the data files. Provisional:
-// the marker position is the printed value (the expense in pounds), worth 1/2 VP per share per step.
+/// Firm Value track: 10 spaces numbered 1..=10 (rules p.42). The space number is the expense.
 pub(crate) fn firm_expense(value: u8) -> u32 {
     value as u32
 }
 
-pub(crate) fn firm_vp_halves(value: u8) -> u32 {
-    value as u32
+/// Printed VP per share under each space (-1, 0, 1/2, 1/2, 1, 1, 1, 1 1/2, 1 1/2, 2), in halves.
+const VALUE_HALF_VP: [i32; 10] = [-2, 0, 1, 1, 2, 2, 2, 3, 3, 4];
+
+pub(crate) fn firm_vp_halves(value: u8) -> i32 {
+    VALUE_HALF_VP[value as usize - 1]
 }
 
 #[cfg(test)]

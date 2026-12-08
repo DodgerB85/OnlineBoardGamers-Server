@@ -25,7 +25,7 @@ fn playout(mut s: State, seed: u64, cap: usize) -> (State, usize) {
         r ^= r << 17;
         let a = acts[(r % acts.len() as u64) as usize].clone();
         s = s
-            .apply(&a)
+            .apply(s.decision.seat.unwrap(), &a)
             .unwrap_or_else(|e| panic!("legal action rejected: {a:?} {e:?}"));
     }
     (s, cap)
@@ -63,7 +63,10 @@ fn bad_player_count_rejected() {
 fn illegal_action_does_not_mutate() {
     let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
     let before = serde_json::to_string(&s).unwrap();
-    assert!(s.apply(&Action::Amount(9999)).is_err());
+    assert!(
+        s.apply(s.decision.seat.unwrap(), &Action::Amount(9999))
+            .is_err()
+    );
     assert_eq!(before, serde_json::to_string(&s).unwrap());
 }
 
@@ -84,21 +87,57 @@ fn cash_transfer_conserves_cash() {
     let from = (0..3).find(|&i| s.players[i as usize].cash > 0).unwrap();
     let to = (from + 1) % 3;
     let t = s
-        .apply(&Action::GiveCash {
+        .apply(
             from,
-            to,
-            amount: 1,
-        })
+            &Action::GiveCash {
+                from,
+                to,
+                amount: 1,
+            },
+        )
         .unwrap();
     assert_eq!(before, total_cash(&t));
 }
 
 #[test]
-fn view_hides_seed_and_decks() {
+fn view_hides_seed_decks_and_facedown_blackmail() {
     let s = State::new(cfg(4, Scenario::S1710, 9)).unwrap();
     let v = s.view(Some(0));
-    assert!(serde_json::to_string(&v).unwrap().contains("\"rng\":0"));
-    assert!(v.london_deck.is_empty());
+    let json = serde_json::to_string(&v).unwrap();
+    assert!(json.contains("\"rng\":0") && json.contains("\"seed\":0"));
+    assert!(v.london_deck.iter().all(|&c| c == 255));
+    assert_eq!(v.london_deck.len(), s.london_deck.len());
+    assert!(v.display.iter().all(|&c| c >= 10));
+    assert!(v.card_loc[..10].iter().all(|l| *l == CardLoc::Deck));
+}
+
+#[test]
+fn view_hides_ids_held_by_others_but_not_the_owner() {
+    let mut s = State::new(cfg(4, Scenario::S1710, 9)).unwrap();
+    s.card_loc[3] = CardLoc::Hand(1);
+    s.card_loc[4] = CardLoc::Hand(1);
+    assert_eq!(s.view(Some(1)).card_loc[3], CardLoc::Hand(1));
+    let v = s.view(Some(2));
+    assert!(v.card_loc[..10].iter().all(|l| *l == CardLoc::Deck));
+    assert_eq!(v.bm_counts[1], 2);
+}
+
+#[test]
+fn only_the_deciding_seat_may_act_and_a_view_can_list_moves() {
+    let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
+    let seat = s.decision.seat.unwrap();
+    let a = s.legal_actions()[0].clone();
+    assert!(s.apply((seat + 1) % 4, &a).is_err());
+    assert!(s.apply(seat, &a).is_ok());
+    let give = Action::GiveCash {
+        from: 1,
+        to: 2,
+        amount: 1,
+    };
+    assert!(s.apply(0, &give).is_err());
+    let v: State =
+        serde_json::from_str(&serde_json::to_string(&s.view(Some(seat))).unwrap()).unwrap();
+    assert_eq!(v.legal_actions().len(), s.legal_actions().len());
 }
 
 #[test]
@@ -154,7 +193,7 @@ fn limits_hold_and_every_phase_is_reached() {
                 r ^= r >> 7;
                 r ^= r << 17;
                 let a = acts[(r % acts.len() as u64) as usize].clone();
-                s = s.apply(&a).unwrap();
+                s = s.apply(s.decision.seat.unwrap(), &a).unwrap();
                 check_limits(&s);
             }
         }

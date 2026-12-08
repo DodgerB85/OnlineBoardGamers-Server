@@ -42,8 +42,6 @@ impl Scenario {
         }
     }
     /// First turn on the Turn track and the last turn of the scenario.
-    // TODO(data): the scenario end turns are read from the printed bars on the Turn
-    // track (the scenario cards' fronts do not state them in the inputs).
     fn turns(self) -> (u8, u8) {
         match self {
             Scenario::S1710 => (1, 5),
@@ -214,6 +212,7 @@ impl State {
             ws_invested: [false; WORKSHOPS],
             lux_owner: [None; LUXURIES],
             card_loc: [CardLoc::Deck; LONDON_CARDS],
+            bm_counts: vec![],
             london_deck: vec![],
             display: vec![],
             law_deck: vec![],
@@ -471,9 +470,12 @@ impl State {
                 }
             }
             "trophy" => self.players[seat as usize].trophies += num,
-            // "2 Prize": one family member on the second prize box (VP 2).
+            // "2 Prize": one family member on the prize box printed with 2 VP.
             "prize" => {
-                let slot = (num as usize).saturating_sub(1);
+                let slot = PRIZES
+                    .iter()
+                    .position(|p| p.3 == num as i32)
+                    .expect("setup prize names a prize box by its VP");
                 self.prizes[slot].push(seat);
                 self.players[seat as usize].vp += PRIZES[slot].3;
             }
@@ -484,7 +486,7 @@ impl State {
             "private_firm" => {
                 self.firms[seat as usize] = Some(Firm {
                     shares: vec![seat],
-                    value: 0,
+                    value: 1,
                     london: val["treasury_cash"].as_u64().unwrap_or(0) as u32,
                     india: 0,
                     ships: vec![],

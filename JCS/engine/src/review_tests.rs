@@ -1,0 +1,329 @@
+//! Regression tests for rules fixed after review; expected values come from the rulebook.
+
+use crate::action::*;
+use crate::data::*;
+use crate::scoring::firm_vp_halves;
+use crate::state::*;
+
+fn game() -> State {
+    let mut s = State::new(Config {
+        players: 4,
+        scenario: Scenario::S1710,
+        seed: 3,
+    })
+    .unwrap();
+    for r in s.regions.iter_mut() {
+        r.flag = None;
+        r.ctrl = None;
+        r.unrest = 0;
+        r.tower = 0;
+    }
+    s.cap = [None; 3];
+    s
+}
+
+fn firm(shares: Vec<u8>, initiative: Option<i32>) -> Firm {
+    Firm {
+        shares,
+        value: 5,
+        london: 0,
+        india: 0,
+        ships: vec![],
+        dividend: None,
+        strategy: None,
+        initiative,
+        has_traded: false,
+    }
+}
+
+#[test]
+fn value_track_vp_per_share() {
+    // Rules p.42: -1, 0, 1/2, 1/2, 1, 1, 1, 1 1/2, 1 1/2, 2 under spaces 1..10 (in halves here)
+    let printed = [-2, 0, 1, 1, 2, 2, 2, 3, 3, 4];
+    for v in 1..=10u8 {
+        assert_eq!(firm_vp_halves(v), printed[v as usize - 1]);
+    }
+}
+
+#[test]
+fn elephant_follows_the_printed_border_marks() {
+    // Rules p.30-32 example: Mysore circle -> Bombay, triangle -> Hyderabad, square -> Madras
+    for (shape, head) in [(0, BOMBAY), (1, HYDERABAD), (2, MADRAS)] {
+        let mut s = game();
+        s.march(Some(MYSORE), Some(shape));
+        assert_eq!(s.elephant.head, Some(head));
+    }
+    // a neighbour already dominated by the acting region is skipped, going clockwise:
+    // Mysore's clockwise order is Bombay, Hyderabad, Madras
+    let mut s = game();
+    s.regions[MYSORE as usize].flag = Some(0);
+    s.cap[0] = Some(MYSORE);
+    s.regions[BOMBAY as usize].flag = Some(0);
+    s.march(Some(MYSORE), Some(0));
+    assert_eq!(s.elephant.head, Some(HYDERABAD));
+}
+
+#[test]
+fn foreign_invasion_uses_the_circle() {
+    // PDF p.33: "perform an Elephant's March using the circle for the shape"
+    let t = data()
+        .tiles
+        .iter()
+        .find(|t| t.event == "foreign_invasion")
+        .unwrap();
+    assert_eq!(t.shape.as_deref(), Some("circle"));
+}
+
+#[test]
+fn setup_prize_is_named_by_its_vp() {
+    // 1813 card "2 Prize": the prize box printed with 2 VP (the £4 box, slot 1)
+    let mut seen = false;
+    for seed in 0..60 {
+        let s = State::new(Config {
+            players: 4,
+            scenario: Scenario::S1813,
+            seed,
+        })
+        .unwrap();
+        assert!(s.prizes[0].is_empty());
+        seen |= !s.prizes[1].is_empty();
+    }
+    assert!(seen);
+}
+
+#[test]
+fn deploy_loss_check_runs_after_a_failed_attempt() {
+    // Rulebook Deploy step 3: roll a die per exhausted officer, a 6 returns it (every attempt)
+    let mut s = game();
+    s.armies[0].commander = Some(0);
+    s.armies[0].officers = vec![(1, true); 60];
+    s.ctx.amounts = vec![1; 60];
+    s.ctx.target = BOMBAY;
+    s.ctx.cur = 0;
+    s.deploy_roll(0); // no dice: a catastrophe, not a success
+    assert!(s.armies[0].officers.len() < 60);
+    assert_eq!(s.armies[0].officers.len(), s.ctx.survivors.len());
+}
+
+#[test]
+fn second_use_with_an_empty_supply_neither_panics_nor_pays() {
+    let mut s = game();
+    s.players[0].cash = 10;
+    s.lux_owner = [Some(1); LUXURIES];
+    s.ws_owner = [Some(1); WORKSHOPS];
+    s.sy_owner = [Some(1); SHIPYARDS];
+    for act in [FamAct::Luxury, FamAct::Workshop, FamAct::Shipyard] {
+        s.fam_use(0, act, false);
+    }
+    assert_eq!(s.players[0].cash, 10);
+}
+
+#[test]
+fn industry_subsidy_uses_the_marker_before_placement() {
+    // Law text: £3 if your token is not on the workshop space; not for Calico Acts
+    let mut s = game();
+    s.ws_owner = [None; WORKSHOPS];
+    s.passed.push(data().law_ix("industry_subsidy") as u8);
+    assert_eq!(s.workshop_cost(false, false), 3);
+    assert_eq!(s.workshop_cost(false, true), 5);
+    assert_eq!(s.workshop_cost(true, false), 5);
+    // the marker already moved to the workshop space; n == 1 means it was elsewhere before
+    s.players[0].cash = 10;
+    s.ctx.n = 1;
+    s.fam_use(0, FamAct::Workshop, false);
+    assert_eq!(s.players[0].cash, 7);
+}
+
+#[test]
+fn ships_can_go_to_china_only_when_its_office_is_in_play() {
+    let mut s = game();
+    s.treasury[Office::Shipping.ix()] = 2;
+    s.extra_ships[0] = 1;
+    s.offices[Office::China.ix()].in_play = false;
+    let to_china = |s: &State| {
+        s.legal_envoy_moves()
+            .iter()
+            .any(|a| matches!(a, Action::Move { to: 3, .. }))
+    };
+    assert!(!to_china(&s));
+    assert!(!s.legal_shipping().contains(&Action::LeaseShip(3)));
+    s.offices[Office::China.ix()].in_play = true;
+    assert!(to_china(&s));
+    assert!(s.legal_shipping().contains(&Action::LeaseShip(3)));
+}
+
+#[test]
+fn takeover_needs_a_majority_of_shares_not_everyone() {
+    // Rulebook Hostile Takeovers: consent of players holding a majority of the shares
+    let mut s = game();
+    s.firms = vec![None; 4];
+    s.firms[1] = Some(firm(vec![1, 2, 2, 0, 0], None));
+    let take = Action::Takeover { manager: 1 };
+    s.firm_prop = Some((take.clone(), 0));
+    s.firm_ask = vec![1, 2];
+    s.firm_yes = 0;
+    s.do_firm_consent(Action::No); // the manager refuses, the proposal lives on
+    assert!(s.firm_prop.is_some());
+    s.do_firm_consent(Action::Yes); // 2 shares + the proposer's 2 of 5
+    assert!(s.consents_enough(&take, 0));
+    // 1 + the proposer's 1 of 5 is not a majority
+    s.firms[1] = Some(firm(vec![1, 1, 2, 3, 0], None));
+    s.firm_prop = Some((take.clone(), 0));
+    s.firm_ask = vec![1, 2];
+    s.firm_yes = 0;
+    s.do_firm_consent(Action::No);
+    s.do_firm_consent(Action::Yes);
+    assert!(!s.consents_enough(&take, 0));
+}
+
+#[test]
+fn shuffle_with_an_empty_stack_marches_last() {
+    // Rulebook Shuffle: "In the rare instance the draw stack is empty, perform the March last"
+    let mut s = game();
+    s.tile_stack.clear();
+    s.tile_discard = vec![0, 1, 2];
+    let t = data()
+        .tiles
+        .iter()
+        .position(|t| t.event == "shuffle")
+        .unwrap();
+    s.event_tile(t as u8);
+    let top = *s.tile_stack.last().unwrap();
+    assert_eq!(s.elephant.tail, data().tile_region[top as usize]);
+}
+
+#[test]
+fn firm_ties_break_by_windows_then_clockwise_from_the_pm() {
+    let mut s = game();
+    s.pm = 0;
+    s.lux_owner = [None; LUXURIES];
+    s.firms = vec![None; 4];
+    s.firms[1] = Some(firm(vec![1], Some(0)));
+    s.firms[2] = Some(firm(vec![2], Some(0)));
+    s.lux_owner[0] = Some(2); // a luxury is one window
+    s.ctx = Ctx::default();
+    s.firm_revenue_wait();
+    assert_eq!(&s.ctx.list[..2], &[2, 1]);
+}
+
+#[test]
+fn order_filling_ties_are_decided_by_the_operating_president() {
+    let mut s = game();
+    s.offices[Office::President(0).ix()].holder = Some(2);
+    s.traded[0] = true;
+    assert_eq!(s.tie_decider(0), 2);
+    // vacant or did not trade: the Chairman marker decides
+    s.traded[0] = false;
+    assert_eq!(s.tie_decider(0), s.chair_seat());
+    s.ctx.queue = vec![(1, 0xFFFF), (1, 3), (2, 1)];
+    assert_eq!(
+        s.legal_fill_order(),
+        vec![Action::Select(255), Action::Select(3)]
+    );
+}
+
+#[test]
+fn violet_effingham_keeps_ships_fitted_on_firms() {
+    // Rules: "any fitted ships connected to returned shipyards will still remain in play"
+    let mut s = game();
+    s.card_loc[data().card_ix("violet_effingham")] = CardLoc::Hand(0);
+    s.sy_owner = [None; SHIPYARDS];
+    s.sy_owner[0] = Some(0);
+    s.ships[0].loc = ShipLoc::Firm(0);
+    let mut f = firm(vec![0], None);
+    f.ships = vec![0];
+    s.firms = vec![None; 4];
+    s.firms[0] = Some(f);
+    s.comply(0);
+    assert_eq!(s.sy_owner[0], None);
+    assert_eq!(s.ships[0].loc, ShipLoc::Firm(0));
+    assert!(s.firms[0].as_ref().unwrap().ships.contains(&0));
+}
+
+#[test]
+fn shipyard_bonus_counts_a_ship_fitted_on_a_firm() {
+    // "Shipyards provide a £1 bonus each turn if their ship has been fitted"
+    let mut s = game();
+    s.sy_owner = [None; SHIPYARDS];
+    s.ws_owner = [None; WORKSHOPS];
+    s.ships[0].loc = ShipLoc::Firm(1);
+    s.sy_owner[0] = Some(2);
+    s.passed.clear();
+    let cash = s.players[2].cash;
+    s.ph_bonuses();
+    assert_eq!(s.players[2].cash, cash + 1);
+}
+
+#[test]
+fn nepotism_promise_is_a_consumable_choice_of_the_holder() {
+    let mut s = game();
+    s.training = vec![0];
+    s.ctx.office = Some(Office::Trade);
+    s.ctx.cand = Some(Cand {
+        owner: 0,
+        from: CandFrom::Training,
+    });
+    s.ctx.list = vec![1];
+    s.promises[1][0] = 0; // seat 0 holds seat 1's "My consent for nepotism"
+    assert_eq!(s.promise_offered(), Some(0));
+    s.do_hire_promise(Action::No); // declining asks the guarantor instead
+    assert_eq!(s.promise_offered(), None);
+    s.ctx.flag = false;
+    s.do_hire_promise(Action::Yes);
+    assert_eq!(s.promises[1][0], 1, "the promise is spent");
+    assert_eq!(s.holder(Office::Trade), Some(0));
+}
+
+#[test]
+fn failure_ends_the_game_at_once() {
+    let mut s = game();
+    s.phase = Phase::Bonuses;
+    s.ctx = Ctx::default();
+    s.failed_pending = true;
+    s.advance();
+    assert_eq!(s.ending, Some(Ending::Failed));
+}
+
+#[test]
+fn losing_the_chairmanship_leaves_the_marker() {
+    let mut s = game();
+    let h = s.chairman().unwrap();
+    s.vacate(Office::Chairman);
+    assert_eq!(s.chair_seat(), h);
+}
+
+// ---- Elephant rulings (RulesPal FAQ summarising BGG, designer rulings; https://rulespal.com/john-company/faq)
+
+#[test]
+fn dominated_region_rebels_instead_of_invading() {
+    let mut s = game();
+    s.regions[MARATHA as usize].flag = Some(0);
+    s.regions[MARATHA as usize].tower = 3;
+    s.cap[0] = Some(MARATHA);
+    s.regions[BOMBAY as usize].flag = Some(0);
+    s.regions[BOMBAY as usize].tower = 1;
+    s.elephant = Elephant {
+        tail: BOMBAY,
+        head: Some(HYDERABAD),
+    };
+    s.crisis(3, None, &mut [false; REGIONS]); // 1 + 3 > 3: the rebellion succeeds
+    assert_eq!(s.regions[BOMBAY as usize].flag, None);
+    assert_eq!(s.regions[HYDERABAD as usize].flag, None);
+}
+
+#[test]
+fn conquest_recentres_an_elephant_in_or_behind_the_region_only() {
+    let conquer = |tail, head| {
+        let mut s = game();
+        s.regions[MYSORE as usize].tower = 1;
+        s.regions[MYSORE as usize].dome = true;
+        s.elephant = Elephant { tail, head };
+        s.deploy_success(0, MYSORE, 0);
+        s.elephant
+    };
+    // tail in the region: Elephant moves to its centre
+    assert_eq!(conquer(MYSORE, Some(MADRAS)).head, None);
+    // merely facing it: stays
+    let e = conquer(MADRAS, Some(MYSORE));
+    assert_eq!((e.tail, e.head), (MADRAS, Some(MYSORE)));
+}

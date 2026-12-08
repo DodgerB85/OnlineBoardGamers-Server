@@ -196,16 +196,14 @@ impl State {
                 head: Some(c),
             };
         } else {
-            let adj = &data().regions[r as usize].adj;
-            let mut start = 0;
-            // TODO(data): without a printed shape pair the first neighbour is used.
-            if let Some(sh) = shape {
-                if let Some(&(_, _, n)) = BORDER_SHAPE.iter().find(|b| b.0 == r && b.1 == sh) {
-                    start = adj.iter().position(|&a| a == n).unwrap_or(0);
-                }
-            }
-            // already-dominated neighbours are skipped, going on in listed order
-            // TODO(data): the board's clockwise order of neighbours is not in the data.
+            let adj = CLOCKWISE[r as usize];
+            let start = shape
+                .and_then(|sh| {
+                    let n = BORDER_SHAPE[r as usize][sh as usize];
+                    adj.iter().position(|&a| a == n)
+                })
+                .unwrap_or(0);
+            // already-dominated neighbours are skipped, going on clockwise
             let head = (0..adj.len())
                 .map(|k| adj[(start + k) % adj.len()])
                 .find(|&n| {
@@ -213,7 +211,7 @@ impl State {
                         .flag
                         .is_none_or(|f| self.regions[r as usize].flag != Some(f))
                 });
-            // TODO(data): fully-formed empires (redirect arrow shape unknown) fizzle.
+            // A fully-formed empire fizzles: the redirect rule is unclear (DATA_AUDIT item 8).
             self.elephant = Elephant { tail: r, head };
         }
     }
@@ -238,7 +236,7 @@ impl State {
     // ------------------------------------------------------------ flags
 
     fn free_flag(&self) -> Option<u8> {
-        // TODO(data): which flags carry the star is not in the data; any free flag may form an empire.
+        // each colour has one starred flag, so any free colour may form an empire (DATA_AUDIT item 7)
         (0..3u8).find(|&f| {
             self.cap[f as usize].is_none() && self.regions.iter().all(|r| r.flag != Some(f))
         })
@@ -281,7 +279,7 @@ impl State {
 
     // ------------------------------------------------------------ tiles
 
-    fn event_tile(&mut self, t: u8) {
+    pub(crate) fn event_tile(&mut self, t: u8) {
         let tile = &data().tiles[t as usize];
         let shape = Self::tile_shape(t);
         let mut cas: Cas = [false; REGIONS];
@@ -306,7 +304,9 @@ impl State {
                 }
             }
             "shuffle" => {
-                if !self.tile_stack.is_empty() {
+                // with an empty draw stack the March comes last (rulebook, Shuffle)
+                let was_empty = self.tile_stack.is_empty();
+                if !was_empty {
                     self.march(None, shape);
                 }
                 self.tile_stack.push(t);
@@ -317,7 +317,7 @@ impl State {
                 st.extend(d);
                 self.tile_stack = st;
                 shuffled = true;
-                if self.tile_stack.len() == 1 {
+                if was_empty {
                     self.march(None, shape);
                 }
             }
@@ -384,7 +384,7 @@ impl State {
     }
 
     /// Rulebook "Crisis": the Elephant's tail attacks the region it faces.
-    fn crisis(&mut self, md: i32, shape: Option<u8>, cas: &mut Cas) {
+    pub(crate) fn crisis(&mut self, md: i32, shape: Option<u8>, cas: &mut Cas) {
         let e = self.elephant;
         let t = e.tail as usize;
         let mut ambition = None;
@@ -404,8 +404,10 @@ impl State {
                 }
             }
             Some(h) => {
-                if self.sovereign_of(e.tail) == Some(h) {
-                    self.rebellion(e.tail, h, md, cas);
+                // a dominated region never invades, it can only rebel against its capital
+                // (designer ruling summarised in the RulesPal FAQ, https://rulespal.com/john-company/faq)
+                if let Some(c) = self.sovereign_of(e.tail) {
+                    self.rebellion(e.tail, c, md, cas);
                 } else if self.regions[h as usize].ctrl.is_some() {
                     let s = self.empire_strength(e.tail) as i32 + md + self.unrest_str(h);
                     let lost = self.attack_company(

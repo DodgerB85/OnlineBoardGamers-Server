@@ -1,4 +1,3 @@
-use crate::action::Action;
 use crate::state::{Config, State};
 use wasm_bindgen::prelude::*;
 
@@ -18,42 +17,17 @@ pub fn resolve_config(config_json: &str) -> Result<String, JsValue> {
     serde_json::to_string(&config).map_err(err)
 }
 
-/// Thin JSON wrapper: JS sends actions from `options` and draws the view.
-#[wasm_bindgen]
-pub struct Game {
-    state: State,
-    viewer: Option<u8>,
+/// The browser holds only the server's view (never the full state, seed or hidden
+/// cards) and uses it to highlight moves. The server applies the real action.
+#[wasm_bindgen(js_name = legalActions)]
+pub fn legal_actions(view_json: &str) -> Result<String, JsValue> {
+    let view: State = serde_json::from_str(view_json).map_err(err)?;
+    serde_json::to_string(&view.legal_actions()).map_err(err)
 }
 
-#[wasm_bindgen]
-impl Game {
-    #[wasm_bindgen(constructor)]
-    pub fn new(config_json: &str) -> Result<Game, JsValue> {
-        let config: Config = serde_json::from_str(config_json).map_err(err)?;
-        let state = State::new(config).map_err(err)?;
-        Ok(Game {
-            state,
-            viewer: None,
-        })
-    }
-
-    /// Restrict the view to one seat (`None` shows the full state).
-    pub fn seat(&mut self, player: Option<u8>) {
-        self.viewer = player;
-    }
-
-    pub fn view(&self) -> String {
-        serde_json::to_string(&self.state.view(self.viewer)).unwrap()
-    }
-
-    pub fn options(&self) -> String {
-        serde_json::to_string(&self.state.legal_actions()).unwrap()
-    }
-
-    #[wasm_bindgen(js_name = sendAction)]
-    pub fn send_action(&mut self, action_json: &str) -> Result<String, JsValue> {
-        let action: Action = serde_json::from_str(action_json).map_err(err)?;
-        self.state = self.state.apply(&action).map_err(err)?;
-        Ok(self.view())
-    }
+/// Binding transfers a seat could make from this view.
+#[wasm_bindgen(js_name = legalTransfers)]
+pub fn legal_transfers(view_json: &str, seat: u8) -> Result<String, JsValue> {
+    let view: State = serde_json::from_str(view_json).map_err(err)?;
+    serde_json::to_string(&view.legal_transfers(seat)).map_err(err)
 }

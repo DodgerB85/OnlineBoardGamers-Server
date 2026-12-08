@@ -21,7 +21,7 @@ impl State {
             FamilyExtra => self.legal_family_extra(),
             Hire => self.legal_hire(),
             HirePreference => self.legal_hire_preference(),
-            HireConsent => vec![Action::Yes, Action::No],
+            HireConsent | HirePromise => vec![Action::Yes, Action::No],
             ChairmanSupport => self.legal_chairman_support(),
             ChairmanPick => self.legal_chairman_pick(),
             ChairmanDebt => self.legal_chairman_debt(),
@@ -52,12 +52,12 @@ impl State {
             AdministerChoose => self.legal_administer_choose(),
             RoyalProtection => self.legal_royal_protection(),
             Dividends => self.legal_dividends(),
-            // TODO(stub): Parliament, events, firms and blackmail windows are not built.
             DeregCall | TaxCollectors | TaxCollectorsConsent => vec![Action::Yes, Action::No],
             FirmsAct => self.legal_firms_act(self.decision.seat.unwrap()),
             FirmConsent => self.legal_firm_consent(),
             FirmStrategy => self.legal_firm_strategy(),
             FirmFill => self.legal_firm_fill(),
+            FillOrder => self.legal_fill_order(),
             FirmEmergency => self.legal_firm_emergency(),
             FirmDividend => self.legal_firm_dividend(),
             BlackmailWindow => self.legal_blackmail_window(),
@@ -89,23 +89,52 @@ impl State {
         )
     }
 
-    /// Apply an action. The input state is never changed; an illegal action
-    /// returns an error.
-    pub fn apply(&self, a: &Action) -> Result<State, Illegal> {
+    /// Apply an action taken by `seat`. The input state is never changed; an
+    /// illegal action, or one from a seat that may not act, returns an error.
+    pub fn apply(&self, seat: u8, a: &Action) -> Result<State, Illegal> {
         if self.phase == Phase::Over {
             return Err(Illegal("game over"));
         }
         let mut s = self.clone();
         if Self::is_transfer(a) {
+            let giver = match *a {
+                Action::GiveCash { from, .. }
+                | Action::GiveEnterprise { from, .. }
+                | Action::GiveBlackmail { from, .. }
+                | Action::GiveShare { from, .. }
+                | Action::GivePromise { from, .. } => Some(from),
+                // the promise holder is the seat that is deciding
+                _ => self.decision.seat,
+            };
+            if giver != Some(seat) {
+                return Err(Illegal("not your transfer"));
+            }
             s.transfer(a)?;
             return Ok(s);
         }
-        if !self.legal_actions().contains(a) {
+        if self.decision.seat != Some(seat) {
+            return Err(Illegal("not your decision"));
+        }
+        let a = self.resolve_opaque(a);
+        if !self.legal_actions().contains(&a) {
             return Err(Illegal("illegal action"));
         }
-        s.step(a.clone());
+        s.step(a);
         s.advance();
         Ok(s)
+    }
+
+    /// A viewer names a facedown display card by `OPAQUE + slot`.
+    fn resolve_opaque(&self, a: &Action) -> Action {
+        let real = |c: u8| match c.checked_sub(OPAQUE) {
+            Some(slot) => self.display.get(slot as usize).copied().unwrap_or(c),
+            None => c,
+        };
+        match *a {
+            Action::TakeCard(c) => Action::TakeCard(real(c)),
+            Action::DiscardCard(c) => Action::DiscardCard(real(c)),
+            _ => a.clone(),
+        }
     }
 
     fn step(&mut self, a: Action) {
@@ -124,6 +153,7 @@ impl State {
             Hire => self.do_hire(a),
             HirePreference => self.do_hire_preference(a),
             HireConsent => self.do_hire_consent(a),
+            HirePromise => self.do_hire_promise(a),
             ChairmanSupport => self.do_chairman_support(a),
             ChairmanPick => self.do_chairman_pick(a),
             ChairmanDebt => self.do_chairman_debt(a),
@@ -161,6 +191,7 @@ impl State {
             FirmConsent => self.do_firm_consent(a),
             FirmStrategy => self.do_firm_strategy(a),
             FirmFill => self.do_firm_fill(a),
+            FillOrder => self.do_fill_order(a),
             FirmEmergency => self.do_firm_emergency(a),
             FirmDividend => self.do_firm_dividend(a),
             BlackmailWindow => self.do_blackmail_window(a),
@@ -180,11 +211,14 @@ impl State {
         }
     }
 
-    /// The state as one seat sees it: facedown blackmail of others, the RNG
-    /// and the deck orders are removed.
+    /// The state as one seat sees it: the seed, deck orders and facedown
+    /// blackmail (others' hands and the display) are hidden. Hidden cards show
+    /// as `CardLoc::Deck`; `bm_counts` says how many each seat holds and a
+    /// facedown display card is `OPAQUE + slot`.
     pub fn view(&self, seat: Option<u8>) -> State {
         let mut v = self.clone();
         v.rng = 0;
+        v.config.seed = 0;
         // other managers' strategy cards stay facedown until revealed
         for (m, f) in v.firms.iter_mut().enumerate() {
             if let Some(st) = f.as_mut().and_then(|f| f.strategy.as_mut()) {
@@ -193,16 +227,24 @@ impl State {
                 }
             }
         }
-        v.london_deck.clear();
-        v.law_deck.clear();
-        v.tile_stack.clear();
-        for (i, loc) in v.card_loc.iter_mut().enumerate() {
-            if i < 10 {
-                if let CardLoc::Hand(o) = *loc {
-                    if Some(o) != seat {
-                        *loc = CardLoc::Hand(255);
-                    }
+        // order is secret, the size is public (Becky Sharp, "can draw")
+        for d in [&mut v.london_deck, &mut v.law_deck, &mut v.tile_stack] {
+            d.fill(255);
+        }
+        v.bm_counts = vec![0; self.players.len()];
+        for i in 0..10 {
+            if let CardLoc::Hand(o) = v.card_loc[i] {
+                v.bm_counts[o as usize] += 1;
+                if Some(o) != seat {
+                    v.card_loc[i] = CardLoc::Deck;
                 }
+            } else if v.card_loc[i] == CardLoc::Display {
+                v.card_loc[i] = CardLoc::Deck;
+            }
+        }
+        for (slot, c) in v.display.iter_mut().enumerate() {
+            if *c < 10 {
+                *c = OPAQUE + slot as u8;
             }
         }
         v

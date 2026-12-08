@@ -10,8 +10,7 @@ const INVEST: u32 = 5;
 const SHIP_COST: u32 = 3;
 /// Rulebook: Firms phase has no set order; this caps actions so a loop of consented takeovers ends.
 const MAX_FIRM_ACTIONS: u32 = 40;
-// TODO(data): the Value track's last space is not in the data; the marker stops here.
-const MAX_VALUE: u8 = 12;
+const MAX_VALUE: u8 = 10;
 
 impl State {
     fn manager_of(&self, s: u8) -> Option<&Firm> {
@@ -76,7 +75,7 @@ impl State {
         let n = self.n() as usize;
         loop {
             if self.firm_prop.is_some() {
-                // consents in order; any "no" cancels (handled in do_firm_consent)
+                // consents in order; any "no" cancels, except in a takeover (do_firm_consent)
                 if let Some(&s) = self.firm_ask.first() {
                     self.decide(s, Kind::FirmConsent);
                     return true;
@@ -86,6 +85,10 @@ impl State {
                     self.exec_firm(who, &a);
                     self.ctx.k = 0;
                     self.ctx.n += 1;
+                } else {
+                    // a takeover without a majority is dropped
+                    self.ctx.k += 1;
+                    self.ctx.i += 1;
                 }
                 continue;
             }
@@ -231,7 +234,8 @@ impl State {
                     .map_or(0, |f| f.shares.iter().filter(|&&x| x == s).count());
                 self.firm_yes += w as u32;
             }
-        } else {
+        } else if !matches!(self.firm_prop, Some((Action::Takeover { .. }, _))) {
+            // any "no" cancels, except in a takeover where shares decide
             self.firm_prop = None;
             self.firm_ask.clear();
             self.ctx.k += 1;
@@ -240,7 +244,7 @@ impl State {
     }
 
     /// All asked seats said yes (checked as they answer); a takeover also needs a majority.
-    fn consents_enough(&self, a: &Action, who: u8) -> bool {
+    pub(crate) fn consents_enough(&self, a: &Action, who: u8) -> bool {
         match a {
             Action::Takeover { manager } => {
                 let total = self.manager_of(*manager).map_or(0, |f| f.shares.len()) as u32;
@@ -261,7 +265,7 @@ impl State {
                 self.spend_source(s, with);
                 self.firms[s as usize] = Some(Firm {
                     shares: vec![s],
-                    value: 0,
+                    value: 1,
                     london: INVEST,
                     india: 0,
                     ships: vec![],
@@ -531,7 +535,10 @@ impl State {
                     None => {}
                 }
             }
-            with.sort_by_key(|x| x.0);
+            // ties: most windows first, then clockwise from the Prime Minister (stable sort)
+            let windows = |m: u8| std::cmp::Reverse(self.windows_of(m));
+            with.sort_by_key(|x| (x.0, windows(x.1)));
+            without.sort_by_key(|&m| windows(m));
             self.ctx.list = with
                 .into_iter()
                 .map(|x| x.1 as u32)
@@ -647,7 +654,7 @@ impl State {
                 self.invest(s, manager, with);
                 // lower the firm's value one space per emergency investment
                 let f = self.firms[manager as usize].as_mut().unwrap();
-                f.value = f.value.saturating_sub(1);
+                f.value = f.value.saturating_sub(1).max(1);
                 if f.london + f.india >= self.firm_expenses(manager) {
                     self.ctx.seat = self.n();
                 }

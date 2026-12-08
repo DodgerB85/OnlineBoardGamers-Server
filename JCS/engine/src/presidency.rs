@@ -74,8 +74,25 @@ impl State {
                 // ---- order filling queue (Company and firms)
                 12 => {
                     if self.ctx.amounts.is_empty() {
-                        self.ctx.j = 1;
-                        continue;
+                        if self.ctx.queue.is_empty() {
+                            self.ctx.j = 1;
+                            continue;
+                        }
+                        let low = self.ctx.queue.iter().map(|e| e.0).min().unwrap();
+                        let tied: Vec<(i32, u32)> = self
+                            .ctx
+                            .queue
+                            .iter()
+                            .filter(|e| e.0 == low)
+                            .copied()
+                            .collect();
+                        if tied.len() == 1 {
+                            self.next_filler(tied[0].1);
+                            continue;
+                        }
+                        let d = self.tie_decider(p);
+                        self.decide(d, Kind::FillOrder);
+                        return true;
                     }
                     let who = self.ctx.amounts[0];
                     if who == COMPANY {
@@ -161,9 +178,9 @@ impl State {
                     // firms fill after the Commander and Governors when the Company did not trade
                     if self.ctx.flag2 {
                         self.ctx.flag2 = false;
-                        let q = self.firm_queue(p, false);
+                        let q = self.firm_queue(p);
                         if !q.is_empty() {
-                            self.ctx.amounts = q;
+                            self.ctx.queue = q;
                             self.ctx.j = 12;
                             continue;
                         }
@@ -347,8 +364,8 @@ impl State {
                 self.traded[p as usize] = true;
                 let ships = self.ships_in_zone(p);
                 let init = ships as i32 - r.successes as i32;
-                let queue = self.firm_queue_with_company(p, init);
-                self.ctx.amounts = queue;
+                self.ctx.queue = self.firm_queue_with_company(p, init);
+                self.ctx.amounts.clear();
                 self.ctx.k = ships;
                 self.ctx.cards.clear();
                 self.ctx.flag = false;
@@ -366,38 +383,55 @@ impl State {
         }
     }
 
-    /// Initiative order; ties go to the Company, then clockwise from the Chairman marker.
-    fn firm_queue_with_company(&mut self, p: u8, init: i32) -> Vec<u32> {
-        let mut entries: Vec<(i32, u32, u32)> = vec![(init, 0, COMPANY)];
-        let order = self.clockwise(self.chair_seat());
-        for (rank, &s) in order.iter().enumerate() {
-            if let Some(f) = &self.firms[s as usize] {
-                if f.strategy.is_some_and(|st| st.zone == Some(p)) {
-                    if let Some(i) = f.initiative {
-                        entries.push((i, 1 + rank as u32, s as u32));
-                    }
-                }
-            }
-        }
-        entries.sort();
-        entries.into_iter().map(|e| e.2).collect()
+    /// Fillers with their initiative: the Company (it traded) and the firms of this zone.
+    fn firm_queue_with_company(&mut self, p: u8, init: i32) -> Vec<(i32, u32)> {
+        let mut q = self.firm_queue(p);
+        q.push((init, COMPANY));
+        q
     }
 
-    /// Firms alone (vacant President or no successful Trade).
-    fn firm_queue(&mut self, p: u8, _with_company: bool) -> Vec<u32> {
-        let mut entries: Vec<(i32, u32, u32)> = vec![];
-        let order = self.clockwise(self.chair_seat());
-        for (rank, &s) in order.iter().enumerate() {
-            if let Some(f) = &self.firms[s as usize] {
-                if f.strategy.is_some_and(|st| st.zone == Some(p)) {
-                    if let Some(i) = f.initiative {
-                        entries.push((i, rank as u32, s as u32));
-                    }
-                }
-            }
+    /// Firms of this Presidency's zone that traded, with their initiative.
+    fn firm_queue(&mut self, p: u8) -> Vec<(i32, u32)> {
+        (0..self.n())
+            .filter_map(|s| {
+                let f = self.firms[s as usize].as_ref()?;
+                let i = f
+                    .initiative
+                    .filter(|_| f.strategy.is_some_and(|st| st.zone == Some(p)))?;
+                Some((i, s as u32))
+            })
+            .collect()
+    }
+
+    /// Ties in initiative: the operating President decides; if the President is vacant
+    /// or did not trade, the Chairman marker does (rulebook, Filling Orders as a Firm).
+    pub(crate) fn tie_decider(&self, p: u8) -> u8 {
+        match self.president_seat(p) {
+            Some(s) if self.traded[p as usize] => s,
+            _ => self.chair_seat(),
         }
-        entries.sort();
-        entries.into_iter().map(|e| e.2).collect()
+    }
+
+    fn next_filler(&mut self, who: u32) {
+        let pos = self.ctx.queue.iter().position(|e| e.1 == who).unwrap();
+        self.ctx.queue.remove(pos);
+        self.ctx.amounts.push(who);
+    }
+
+    pub(crate) fn legal_fill_order(&self) -> Vec<Action> {
+        let low = self.ctx.queue.iter().map(|e| e.0).min().unwrap();
+        self.ctx
+            .queue
+            .iter()
+            .filter(|e| e.0 == low)
+            .map(|e| Action::Select(if e.1 == COMPANY { TOKEN } else { e.1 as u8 }))
+            .collect()
+    }
+
+    pub(crate) fn do_fill_order(&mut self, a: Action) {
+        if let Action::Select(x) = a {
+            self.next_filler(if x == TOKEN { COMPANY } else { x as u32 });
+        }
     }
 
     /// Writer placement options for the Company.
@@ -628,6 +662,7 @@ impl State {
                 self.ctx.cur = 0;
                 self.ctx.used_other = 0;
                 self.ctx.amounts.clear();
+                self.ctx.survivors.clear();
                 self.ctx.j = 23;
             }
             _ => self.ctx.j = 1,
@@ -688,12 +723,15 @@ impl State {
         }
     }
 
-    fn deploy_roll(&mut self, p: u8) {
+    pub(crate) fn deploy_roll(&mut self, p: u8) {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
         self.ctx.cur = 0;
         let cmd = self.armies[p as usize].commander.unwrap();
-        match self.roll_check(dice).kind {
+        let kind = self.roll_check(dice).kind;
+        // 3. check for losses after every attempt, whatever its result
+        self.deploy_losses(p);
+        match kind {
             Chk::Failure => {}
             Chk::Catastrophe => {
                 self.trophies_lose_half(cmd);
@@ -707,11 +745,13 @@ impl State {
         }
     }
 
-    fn deploy_success(&mut self, p: u8, r: u8, cmd: u8) {
-        // 3. loss check: a 6 returns the officer to its owner's supply
-        let used: Vec<u8> = self.ctx.amounts.iter().map(|&x| x as u8).collect();
-        let mut survivors: Vec<u8> = vec![];
-        for o in used {
+    /// Roll a die per officer exhausted in this attempt (never regiments): a 6 returns
+    /// the officer to its owner's supply. Survivors are kept for the loot.
+    pub(crate) fn deploy_losses(&mut self, p: u8) {
+        for o in std::mem::take(&mut self.ctx.amounts)
+            .into_iter()
+            .map(|x| x as u8)
+        {
             if self.die() == 6 {
                 if let Some(pos) = self.armies[p as usize]
                     .officers
@@ -721,9 +761,13 @@ impl State {
                     self.armies[p as usize].officers.remove(pos);
                 }
             } else {
-                survivors.push(o);
+                self.ctx.survivors.push(o);
             }
         }
+    }
+
+    pub(crate) fn deploy_success(&mut self, p: u8, r: u8, cmd: u8) {
+        let survivors = std::mem::take(&mut self.ctx.survivors);
         // 1. divide loot
         let reg = self.regions[r as usize];
         let mut loot = reg.tower as u32 * 4

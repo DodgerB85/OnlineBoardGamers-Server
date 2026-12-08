@@ -162,7 +162,7 @@
       {"tile": 14, "region": "Hyderabad", "event": "leader", "rebellion_modifier": 4, "shape": "triangle", "shape_note": "small mark beside the burst; role UNREADABLE"},
       {"tile": 15, "region": "Madras", "event": "peace", "shape": "triangle"},
       {"tile": 16, "region": "Mysore", "event": "peace", "shape": "square"},
-      {"tile": 17, "region": "Maratha", "event": "foreign_invasion"},
+      {"tile": 17, "region": "Maratha", "event": "foreign_invasion", "shape": "circle"},
       {"tile": 18, "region": "Madras", "event": "shuffle", "shape": "circle"},
       {"tile": 19, "region": "Bombay", "event": "leader", "rebellion_modifier": 2, "shape": "square", "shape_note": "small mark beside the burst; role UNREADABLE"},
       {"tile": 20, "region": "Punjab", "event": "leader", "rebellion_modifier": 3, "shape": "circle", "shape_note": "small mark beside the burst; role UNREADABLE"}

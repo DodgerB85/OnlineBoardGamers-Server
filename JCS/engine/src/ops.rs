@@ -321,6 +321,11 @@ impl State {
             .collect()
     }
 
+    /// Sea zones ships may be sent to: China counts only while its office is in play.
+    pub(crate) fn open_zones(&self) -> impl Iterator<Item = u8> + '_ {
+        (0..ZONES as u8).filter(|&z| z != CHINA || self.in_play(Office::China))
+    }
+
     fn envoy_possible(&self) -> bool {
         !self.in_play(Office::China) || !self.closed_orders_outside_company().is_empty()
     }
@@ -400,7 +405,7 @@ impl State {
             }
         }
         for from in 0..ZONES as u8 {
-            for to in 0..ZONES as u8 {
+            for to in self.open_zones() {
                 if to == from {
                     continue;
                 }
@@ -553,7 +558,7 @@ impl State {
     pub(crate) fn legal_govern_choose(&self) -> Vec<Action> {
         let mut v = vec![];
         if self.total_ship_pieces() < SHIP_PIECES {
-            for z in 0..ZONES as u8 {
+            for z in self.open_zones() {
                 v.push(Action::Zone(z));
             }
         }
@@ -628,7 +633,7 @@ impl State {
         let mut v = vec![];
         let t = self.treasury[2];
         let pieces = self.total_ship_pieces();
-        for z in 0..3u8 {
+        for z in self.open_zones() {
             if t >= 2 && pieces < SHIP_PIECES {
                 v.push(Action::LeaseShip(z));
             }

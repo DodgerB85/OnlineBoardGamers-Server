@@ -1,9 +1,12 @@
 # jcs-engine
 
 Rust rules engine for John Company, 2nd edition (3-6 players). Same shape as `PPF/engine`:
-`State::new(config)`, `legal_actions()`, `apply(&action)` (returns a new state or an error,
-never mutates), `view(seat)` (hides facedown blackmail, the RNG seed and deck orders),
-optional `wasm` feature. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
+`State::new(config)`, `legal_actions()`, `apply(seat, &action)` (returns a new state or an error,
+never mutates; only the deciding seat, or the `from` of a transfer, may act), `view(seat)` (hides the
+RNG seed, deck orders and facedown blackmail: others' hands show as `bm_counts`, a facedown display
+card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. The wasm API is
+stateless over views: `legalActions(viewJson)`, `legalTransfers(viewJson, seat)`; the server applies
+actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
 
@@ -17,7 +20,7 @@ final retirement or failure card, tie-breaks), binding transfers and blackmail w
 Not implemented (gaps):
 - Blackmail: Mercantile Connection and Diplomatic Connection (reroll after a check) have no
   window. Scandals are playable only in the post-Revenue window, not when taken from the display.
-- Promise cards: only "consent to nepotism", "take 2 pounds or less" (`CallPromise`) and
+- Promise cards: only "consent to nepotism" (the holder chooses to spend it, `HirePromise`), "take 2 pounds or less" (`CallPromise`) and
   "vote with my enterprises" are wired. "Take my London card" and "take my officeholder's bonus"
   are informal (unenforced). Coalition votes on behalf of another player are not modelled.
 - Emergency mergers for a firm facing dissolution; optional (forgone) firm dividends.
@@ -59,11 +62,8 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
 
 ## Data TODOs
-- Prize slot 1 VP is unprinted (0 used).
-- Scenario last turns read from the printed bars (`TODO(data)` in `setup.rs`).
 - Storm die face numbers (events per face) read from the die image.
-- Border shape marks, redirect arrow shapes and the clockwise order of neighbours.
-- Firm Value track: expense and VP per space are provisional (`scoring.rs`); the last space is a guess.
-- Which flags carry the star (new empires), and the Foreign Invasion tile shape.
+- Fully-formed empire: the Elephant "points at the capital" but the capital is the acting region
+  itself, so it fizzles (DATA_AUDIT item 8).
 - Elephant tail/head reading of the setup art.
 - Policy dial and northernmost-order ranks were read from images, not data files.

@@ -7,7 +7,7 @@ glyphs; use the PDF for anything printed as a symbol.
 
 Verdicts: CONFIRMED, CORRECTED, STILL UNKNOWN.
 
-## 1. Firm Value track (`scoring.rs` firm_expense/firm_vp_halves, `firms.rs` MAX_VALUE, `FormFirm` value 0) - CORRECTED
+## 1. Firm Value track (`scoring.rs` firm_expense/firm_vp_halves, `firms.rs` MAX_VALUE, `FormFirm` value 0) - CORRECTED  (applied)
 Source: Rules PDF p.42, Walsh & Co. firm charter image (zoomed). The track has 10 spaces numbered 1..10.
 Printed VP diamonds under them: -1, 0, 1/2, 1/2, 1, 1, 1, 1 1/2, 1 1/2, 2.
 - Expense is the space number: the p.42 example puts the cube on 5 and pays "£5 for the value". So `firm_expense` = value is right.

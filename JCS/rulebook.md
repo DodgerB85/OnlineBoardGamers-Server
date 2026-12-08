@@ -1,4 +1,4 @@
-Image /page/0/Picture/0 description: The image is a vertical floral design featuring intricate red maroon-colored foliage scrolls with flowers and berries against a white background.
+> **Note.** This file is an automated conversion of *John Company Rules.pdf*. **The PDF is authoritative.** "See PDF p.N" refers to the printed page number of the PDF (page 1 is the cover). Figures, icons and tracks are not reproduced; where a figure carries rules content it is summarised or transcribed and marked. Conventions: the pointing-hand bullet is written "-"; rules that the PDF marks with a margin icon (edge rules) are written as bullets with a bold title; text in green income boxes (marked with a £ in the margin) is shown as a blockquote starting with **£**.
 
 ### John Company Second Edition
 
@@ -16,11 +16,7 @@ John Company engages very seriously with its theme. It is meant as a frank portr
 
 #### THE BOARD
 
-John Company's board has four main areas. On the far left there are five prize boxes where players will score the majority of their points. The middle left contains tracks which show the Company's health and boxes to hold various pieces and cards. The map on the right side displays the political status and potential profitability
-
-of India. Lastly, there is a red ribbon which starts in the top left and proceeds along the bottom edge of the map, ending in the Bay of Bengal. This ribbon charts the course of play through the game's phases and the operations of the different company offices.
-
-Image /page/1/Picture/4 description: This image is a strategic board game setup depicting the British Raj in India during colonial times. The left side features player avatars labeled 'Lords', with icons representing different roles or factions such as Diplomacy, Military Power, and Economic Influence. There are various symbols indicating events like rebellion (represented by skulls) and special actions for players to take turns on their respective paths. A vertical red track runs down the center-left of the board, marking progress through stages in a campaign-like sequence. To the right is a detailed map divided into provinces or regions shaded with different colors—green, brown, yellow, gray—and labeled numerically from 1 to 9 for identification and strategic purposes. Each province has small icons signifying landmarks such as forts (e.g., Fort William), temples like Rani ki Vav, historical figures in the region’s power structure including 'Silas' on a separate panel marked with an icon of two crossed swords at position E6.
+John Company's board has four main areas. On the far left there are five prize boxes where players will score the majority of their points. The middle left contains tracks which show the Company's health and boxes to hold various pieces and cards. The map on the right side displays the political status and potential profitability of India. Lastly, there is a red ribbon which starts in the top left and proceeds along the bottom edge of the map, ending in the Bay of Bengal. This ribbon charts the course of play through the game's phases and the operations of the different company offices.
 
 #### RULEBOOKS AND AIDS
 
@@ -30,23 +26,15 @@ There are two main rulebooks: this one and the Crown Handbook which is used for 
 
 Each of the game's six families has several game pieces, including 18 family members, 1 victory point marker, 5 promise cards, 1 glass opportunity marker, a family board, 2 firm cubes and 4 firm strategy cards.
 
-Image /page/1/Picture/9 description: A player's family members are their most important resource and will be used in the game to mark many things, including their control of various company positions, their shares in the Company, and the vast estates they have purchased.
-
-Image /page/1/Picture/10 description: The image contains two oval portraits with intricate line art depicting human faces.
-
-Image /page/1/Picture/11 description: The image displays two cards overlapping each other. The card on the top is pink with a decorative border featuring floral patterns in darker shades of red/pink along its edges. It has text written inside which reads, 'Take my officeholder's bonus,' followed by smaller print stating 'GUARANTEED BY THE' and then 'Penyon Family'. Below this section lies another card that appears green but partially covered as only a small part is visible; it also seems to have decorative borders similar to the first one. The text on its surface isn't fully discernible due to being mostly obscured by the top pink card.
+A player's family members are their most important resource and will be used in the game to mark many things, including their control of various company positions, their shares in the Company, and the vast estates they have purchased.
 
 #### India Pieces
 
 John Company uses several different types of pieces to track the political fortunes of India. There are 20 tower levels and 8 domes, one for each region. There are 3 sets of metal flags, which are used to track the size of the empires which might emerge on the subcontinent. Events are resolved using a set of 20 event tiles. There are 8 control/loot tokens used to track which regions have been looted by the Company and the Presidency associated with them. Finally, there is a resin Elephant used to indicate a looming political Crisis.
 
-Image /page/1/Picture/14 description: The image contains various illustrated items including two hexagonal structures with a star on top of one flag, an ornate circular object featuring an eagle in the center surrounded by red patterns within multiple concentric circles. There are also monetary denominations displayed as '\$7' and '£5' on separate cards.
-
 #### WOODEN PAWNS AND OTHER CUBES
 
 There are 6 pawns in three colors which are used as markers to indicate the status of various tracks. Red pawns mark Company Standing, Balance, and Debt. Black pawns mark the game turn and votes. The silver pawn can be used to keep track of the current phase. There are 30 orange cubes that are used to mark fatigue when placed on office cards and unrest when placed on Company-controlled regions. The 12 red Crown promise cubes are used in the solo and two-player game.
-
-Image /page/1/Picture/17 description: This image features two brown cubes positioned against a plain white background.
 
 #### MONEY SUPPLY
 
@@ -56,93 +44,59 @@ The game includes coins in the following denominations and quantities: £1 (40),
 
 There are 10 Crown AI cards and a Crown board which are used in the solo and two-player games.
 
-Image /page/1/Picture/22 description: The image is a gold coin featuring the profile of William I on one side.
-
 ### ENTERPRISES (SMALL CARDS)
 
 There are 58 small enterprises in the three enterprise types: 22 shipyards (shipping), 20 workshops (manufacturing), and 16 luxuries (social). Shipyards, workshops, and luxuries generally share the same points of card anatomy, described to the right.
 
-# GENERAL ANATOMY Cost Enterprise Type Income Votes
+> See PDF p.3: General Anatomy figure of an enterprise card, labelling Cost, Enterprise Type, Income and Votes.
 
 #### OFFICE CARDS
 
 There are 17 office cards used to track which player controls which office. If an office is vacant, its office card is placed facedown on the Vacant Offices box on the board. Some offices are not in play at the start of the game and should be placed nearby.
 
-Image /page/2/Picture/5 description: Two cards are shown in the image. One card is titled "CHAIRMAN" with a number '1' on it which indicates its rank or position within this context. It also mentions that they have been chosen by "Court of Directors" and includes an illustration of a chair, suggesting their role as leader or head of organization. The other card represents "MILITARY AFFAIRS", emphasizing the area where decisions are made regarding military matters. This particular piece has various icons indicating actions like transferring two pieces (with accompanying arrow symbol), assigning Officers-in-Training with specific instructions such as "THEN, assign Officers-in-Training" followed by a diagram showing three figures likely representing trainees or personnel involved in this process; and finally "LATER, appoint Commanders", implying progression over time from training to leadership roles. There's also an illustration of two crossed swords on the top right corner which symbolizes military strength or authority.
-
 #### PRESTIGE AND BLACKMAIL CARDS
 
 Prestige cards (20) and blackmail cards (10) are usually won in the London Season and grant special bonuses. Prestige cards with an icon in the top right also count as enterprises. Many of these cards have special powers which are described in text on the card.
-
-Image /page/2/Picture/8 description: The image displays two cards side-by-side. The card on the left is titled 'The Prime Minister's Car.' It features an illustration of a brown dog pulling open red curtains to reveal itself behind them, with text stating that it can be played anytime during turn before any phase starts and allows swapping adjacent power markers between families for 2 tokens (denoted by ‘2’ at the bottom left corner). The card on the right is labeled 'LABOUR NEWSPAPER,' depicting an illustration of three people in period clothing; one appears to hold a newspaper while another points towards it. This particular item costs two coins and serves as part of voting or shipping policy decisions within gameplay.
 
 #### Law Cards
 
 Law cards (26) are used by the Prime Minister player during the Parliament Meets phase. These cards can change the fundamental rules of the game or present challenges which the players must all face together. If a law is passed, it is placed faceup near the board and the remainder are kept in a stack near the Prime Minister. One law card, the Deregulation card (with Debtor's Prison on back), is used only in certain scenarios.
 
-Image /page/2/Picture/11 description: A card titled "WRITER GRAFT REFORM" with text indicating it is a law before Parliament. The main body of the card describes that writer bonuses are paid to the Company Balance track instead, noting writers still make money from Windfall events. It also states if the Writer Privileges law is in effect, this one should be discarded. At the bottom left corner, there's "POWER" with a value of 0.
-
 #### COMPANY FAILURE CARDS
 
 John Company ends either with the success of the Company or its failure. When the Company is successful, players will compete in one final retirement, where they may score additional points. If the Company fails, a random Company failure card (6) is drawn to determine whom the fickle public will blame for this disaster. Most failure cards inflict some sort of scoring penalty.
-
-Image /page/2/Picture/14 description: A card featuring the title 'MILITARY REBUKED!' with an illustration of several figures in a military context. Below the main title, there is additional text explaining that each player's score should be lowered by half the sum of their officers, commanders, and trophies (with rounding down).
 
 #### SETUP CARDS AND SCENARIO CARDS
 
 John Company has several scenarios which are described on 3 scenario cards. Players use the matching set of setup cards (18 each) to create their starting positions.
 
-Image /page/2/Picture/17 description: The image depicts two cards overlapping each other. The top card is an orange rectangle with the text '1710 EARLY COMPANY' in black font at the center. Below this main title, there appears to be additional smaller and less legible printed information which might include details about company standing or specific terms related to a historical context. The bottom partially visible card has similar formatting but is light green instead of orange. It also features '1710 EARLY COMPANY' in black text at its center. Surrounding the title on both cards are small decorative icons, possibly representing early business-related symbols such as coins or seals.
-
 #### SHIPS
 
 There are 22 player-owned ships. These ships are placed on shipyards when unfitted and then placed on the map or on firms when fitted. If fatigued, they are turned to their fatigued side. There are also 14 other ships used by the Company. On one side, they are extra ships, which are under short-term leases and will only trade for a single turn before returning to the supply. On the other side, they are Company ships that are built and maintained by the Company.
-
-Image /page/2/Picture/20 description: A triangular label with a ship illustration on it. The text "James" is written below the image of the ship.
 
 #### PRIME MINISTER
 
 One player will always be the Prime Minister and keeps the Prime Minister dial in their play area. The Prime Minister's arm is used to indicate the proposed policy that will be enacted if the current law passes.
 
-Image /page/2/Picture/23 description: REGIMENTS AND LOCAL ALLIANCES
+#### REGIMENTS AND LOCAL ALLIANCES
 
 There are 20 regiments and 7 local alliance pieces which strengthen Company armies.
-
-Image /page/2/Picture/25 description: A wooden plaque with the number '2' on it, labeled as 'ARCOT'. Below this text are two small figures of men in red military uniforms. Above them is a circular diagram divided into colored sections with various symbols and words like 'POWER', 'BONUS', etc.
-
-Image /page/2/Picture/26 description: The image depicts three individuals in red military uniforms from the colonial era standing outdoors with a drum placed on the ground next to them. One person is pointing at something while another holds what appears to be sheet music or instructions, and they all wear tricorn hats.
 
 ### Closed/Filled Orders
 
 There are 17 pieces used to mark closed orders in India and those filled by the Company or firms.
 
-Image /page/3/Picture/2 description: The image features two oval-shaped signs placed side by side on a light-colored background. The left sign is dark gray with the word 'Closed' written in white script font across its center, accented by decorative floral patterns along its edges. Adjacent to it, the right sign has an illustration of what appears to be Alexander Hamilton within and around concentric ovals; this oval also carries a horizontal band displaying the text 'Filled'. This juxtaposition suggests contrasting statuses or conditions.
-
 ### Power Tokens
 
 There are 4 power tokens that track the power status of the 3 different enterprise types and of Company shares. These are placed on the Power track and will shift in position depending mostly on the passage of certain policies.
-
-Image /page/3/Picture/5 description: The image features four colorful square tiles arranged in a slightly overlapping manner on a light beige background with subtle decorative patterns. Each tile is uniquely colored—pink, red, yellow, and blue—and contains an icon or symbol at its center.
-
-- The pink-tiled displays a black top hat centrally placed within it.
-- Moving clockwise to the next square (red), there's an intricate crest featuring crossed bones with two arrows passing through them. This design is also centered on this red tile.
-- Continuing further, we encounter another distinct element—a blue-colored rectangular shape that holds what appears to be a stylized black anchor at its center.
-
-Upon careful observation of the yellow-tiled square located adjacent and slightly behind these three primary ones (pink-red-blue), it presents an ornate oval-shaped frame or medallion in dark tones, centrally positioned against this light-toned backdrop.
 
 ### Office Overlays
 
 There are 8 different Governor overlays, which are added to the map if a region becomes Company-controlled. The family member serving as Governor is placed on top of the overlay. In addition, there is one Superintendent of Trade in China overlay used to hold both the family member in that position and any ships assigned to Trade in China. There is also one Governor General overlay which is placed on the ribbon if that office is in play.
 
-Image /page/3/Picture/8 description: \*\*Figure 3.36:\*\* A circular emblem featuring a turtle within concentric circles.
-
-2-2
-
 ### Other Pieces, Markers and Dice
 
 There are 6 dividers, used to show writer affiliation. There is a Chairman marker and an Opposition Leader marker which are given to the player(s) with that office or title. There's a Company share victory point token used in some scenarios. There are also 18 trophy/passed law pieces. Finally, there are 10 standard dice, and 1 storm die.
-
-*TROPHY*
 
 # **Setup**
 
@@ -155,15 +109,16 @@ There are 6 dividers, used to show writer affiliation. There is a Chairman marke
 - **7.** Place the tower levels, domes, and flags near the right side of the board.
 - **8.** Place the laws, office, prestige, blackmail, and setup cards nearby.
 - **9.** Place each loot token in the matching region (£ side face up).
+- **10.** Next, choose a scenario.
 
-- Ƙ **The 1710 Scenario** should be played first.
-- Ƙ **The 1758 Scenario** is recommended for those who have played the 1710 scenario a couple times. Here, the Company begins with its monopoly, but this can be broken, opening the gates of India to private firms.
-- Ƙ **The 1813 Scenario** is the most advanced scenario. In it, the Company starts without its monopoly, and players may start private trading firms. This scenario is best with 5 or 6 players.
-- Ƙ **The Long 1710 Scenario** is intended for players who have the time to play through the full history of the Company. This scenario begins identically to the 1710 scenario, but it gives players the tools of Deregulation. This scenario may go up to 8 turns and often takes twice as long as the other scenarios.
+- **The 1710 Scenario** should be played first.
+- **The 1758 Scenario** is recommended for those who have played the 1710 scenario a couple times. Here, the Company begins with its monopoly, but this can be broken, opening the gates of India to private firms.
+- **The 1813 Scenario** is the most advanced scenario. In it, the Company starts without its monopoly, and players may start private trading firms. This scenario is best with 5 or 6 players.
+- **The Long 1710 Scenario** is intended for players who have the time to play through the full history of the Company. This scenario begins identically to the 1710 scenario, but it gives players the tools of Deregulation. This scenario may go up to 8 turns and often takes twice as long as the other scenarios.
 
 After choosing a scenario, take the matching scenario setup card. Follow any instructions on the front of the card, taking components as needed and using pawns to mark the listed position on various tracks. Then, set up the regions of India as shown on the card. Place a black pawn on the space with the matching date on the Turn track, and the arm on the Prime Minister dial to point to the matching date.
 
-Image /page/4/Figure/0 description: This is a general layout for setting up the board game \*1710\* before setup cards are placed. The image shows various components including ship supplies like coins (pennies), small enterprise tiles, decks of card packs such as Chairman and Company Failure in red/black colors with 'Chairman' labeled on one set while another pack is partially visible under 'Small enterprises'. A large section displays the main game board which features a map divided into regions marked by numbers indicating cities like Bombay, Madras Bengal. To its right are event tiles represented visually through circular icons displaying symbols for unrest/fatigue regiments presidency dividers closed filled order tokens dice any other pieces including some brown rectangular blocks possibly representing goods or resources. Below this central part of the board is an instruction advising players to keep their family boards along with promise cards strategy cards firm cubes when playing under regulation mode as well as mentioning trays being used for organization purposes.
+> See PDF p.5: general table layout for 1710 before setup cards (board in the centre; ship supplies and bank, small enterprises, decks of cards, event tiles, supplies of unrest/fatigue, regiments, Presidency dividers, closed/filled order tokens, dice and other pieces, Prime Minister dial). Each player's area should contain their family board, family pieces, promise cards and, if playing with Deregulation, their firm cubes and strategy cards. Players are encouraged to use the game's trays to organize the table.
 
 Next, take the player setup cards matching the date of the chosen scenario. If playing with 5 players, add 3 of that scenario's extra cards. If playing with 6 players, add 6. Shuffle these cards together.
 
@@ -171,7 +126,7 @@ Next, deal out the setup cards evenly among the players. Each player should take
 
 Then, complete setup:
 
-- 11. Set any remaining office cards near the board.
+- **11.** Set any remaining office cards near the board.
 - **12.** Build the London Season Display. Shuffle the prestige cards and blackmail cards together and deal three. Prestige cards should be placed faceup, blackmail cards should be placed facedown.
 - **13.** Shuffle the remaining law cards and place them near the board.
 
@@ -179,27 +134,17 @@ Then, complete setup:
 
 Instead of drawing random setup cards, players may wish to draft starting positions using the following procedure. After setup cards are dealt, each player selects one and then passes the remainder to the player to their left. Continue doing this until no cards remain.
 
-Image /page/4/Picture/9 description: The image is a black-and-white illustration divided into four sections, each representing different military roles or stages of training. From left to right, the first section shows an arm holding a feather quill pen labeled 'Writer.' The second section depicts a flintlock pistol pointing diagonally upwards and downward on its axis under the label 'Officer.' The third part illustrates two similar pistols positioned against what appears to be military barracks or buildings with chimneys in front of them, captioned 'Officer-in-Training.' Lastly, there is an icon resembling a tricorn hat facing rightward next to text labeled 'Commander.' Each section visually represents its respective role through simple line art drawings.
+> See PDF p.5: setup-card icons: Writer, Officer, Officer-in-Training, Commander.
 
 Place family member pieces in the corresponding box on the board depending on the icon. Commanders should be placed on the matching slot in their Armies (they do not have office cards).
 
-Image /page/4/Picture/11 description: The image is a yellow card with the title 'WORKSHOP' at the top center in black text on a white background. In the upper left corner of the card, there's a purple circle containing the number '£5'. Below this price tag and slightly to the right are two large gear icons: one completely covering part of another (overlapping), both with numbers inside them; specifically, they have zeros in black text on gray backgrounds.
+> See PDF p.5: icons for the remaining setup-card items below: workshop, shipyard, luxury, Court of Directors (Company share).
 
 Take a workshop.
 
-Image /page/4/Picture/13 description: The image is a screenshot from the game Shipyard featuring two triangular cards with an anchor symbol on one side of each card. One triangle shows '£2' at its top left corner followed by '\$1' in another part, while below these symbols are visible names: James.
-
 Take a shipyard. Place the matching ship in the indicated sea zone or place on shipyard if unfitted.
 
-Image /page/4/Picture/15 description: A pink card with the text 'LUXURY' at the top center within a white rectangular banner that also has '\$4' written on its left side. There is an illustration of a dog in black and purple tones to the right, below which there's another small icon featuring two overlapping hats (one larger than the other). To the bottom-left corner outside the card lies one such hat standing upright next to it’s base (which resembles either stairs or steps), while on its top-right section inside this same pink area is a diamond-shaped emblem containing the number '2'.
-
-Take a luxury.
-Increase your
-victory point marker
-by 2 for each
-starting luxury.
-
-Image /page/4/Picture/17 description: A document titled 'Court of Directors' with the number '1' on it. There is a red arrow pointing from an emblem labeled 'VECI' to the word 'CHAIRMAN'. A gavel icon appears next to this.
+Take a luxury. Increase your victory point marker by 2 for each starting luxury.
 
 Place a family member in the Court of Directors. It is now referred to as a Company share.
 
@@ -217,7 +162,7 @@ Players maintain a play area that contains everything they own. All information 
 
 In John Company, cash always has a location, and its location determines how it can be spent, traded, or paid. You can spend cash in your family treasury on various family actions, retirements, upkeep, taxes, and negotiations. Cash within a Company office can only be spent by that office.
 
-Some Company positions will reward players with extra income during their actions. In the rules, these payments are highlighted by boxes like this one.
+> **£** Some Company positions will reward players with extra income during their actions. In the rules, these payments are highlighted by boxes like this one.
 
 #### THE PRESIDENCIES
 
@@ -239,9 +184,17 @@ The map is divided into eight regions, each roughly corresponding to a different
 
 When a region conquers another region, it either forms an empire or expands its existing empire. All empires are composed of one capital region (marked by a flag with a star) and at least one dominated region (marked by a smaller version of that flag). Empires combine the strengths of their regions when attacking and defending in many situations, as described later in the rules.
 
-M **Empire Decline.** If an empire is ever reduced to only its capital region, return its flag to the supply. It is no longer an empire.
+- **Empire Decline.** If an empire is ever reduced to only its capital region, return its flag to the supply. It is no longer an empire.
 
-Image /page/6/Figure/3 description: The image is an illustrative map titled 'READING INDIA EXAMPLE', depicting various regions with numerical values indicating strengths or currencies (e.g., £3, £6, £5), and symbols representing different strategic elements such as cubes marked with numbers like 2 and unrest tokens. Specific areas are labeled: Hyderabad's combined strength of 3 is indicated by a fortress icon showing £7 in the north-west; Mysore extends southward from this empire shown within dotted lines covering its territory, also having strengths including one region at £1 adjacent to it marked with '£3'. Bombay appears as an overlayed sovereign area denoted without any numerical strength yet noted explicitly stating it has a sovereignty of 0. Madras is another labeled location controlled by the Company that contains unrest cubes affecting combat potential against this entity and features two separate icons: one representing £5 value next to its name, alongside Governor overlays signifying control dynamics here too; there exists loot tokens marked with £7 placed outside but linked via dotted lines indicating their relation or influence over those regions. In addition, textual instructions explain gameplay mechanics like orders covered by 'Closed Order Token' cannot be fulfilled and certain conditions tied back into strategic elements present on the map including potential for strength changes due to unrest within Madras impacting combat strengths.
+> See PDF p.7: *Reading India Example* (annotated map). Its notes read:
+>
+> - The order on the right will generate £7 if filled by a President. (The small number is used in deregulation.)
+> - Orders covered by a closed order token cannot be filled.
+> - On this map there is one empire whose capital is Hyderabad and extends into Mysore. Its combined strength is 3 (2+1).
+> - Bombay is a sovereign region with a strength of 0.
+> - Madras is currently controlled by the Company and has its Governor sitting on a Governor overlay. Its strength depends on the status of the Army of Madras.
+> - Currently there are 2 unrest cubes in Madras which will increase the strength of attacks against the Company in that region.
+> - Hyderabad and Mysore also still have loot tokens, which are taken only after their conquest.
 
 ### The Looming Crisis (The Elephant)
 
@@ -249,8 +202,8 @@ India is always faced with a looming Crisis. This is represented by the Elephant
 
 It indicates one of two types of Crisis:
 
-- Ƙ **Impending Invasions.** When the Elephant is placed on a border between two regions, the acting region (with the Elephant's tail) is getting ready to invade the region the Elephant faces.
-- Ƙ **Impending Rebellions.** If the Elephant is in the center of a region or facing the region that dominates it, the acting region is getting ready to rebel against its sovereign.
+- **Impending Invasions.** When the Elephant is placed on a border between two regions, the acting region (with the Elephant's tail) is getting ready to invade the region the Elephant faces.
+- **Impending Rebellions.** If the Elephant is in the center of a region or facing the region that dominates it, the acting region is getting ready to rebel against its sovereign.
 
 Invasions and Rebellions are described in detail in the Events in India phase.
 
@@ -268,19 +221,13 @@ Negotiations involving immediate transfers are binding. All other negotiations a
 
 Further transferring details are described here:
 
-Ƙ **Enterprises and Blackmail Cards.** You may trade any enterprise card. You may allow others to peek at your facedown blackmail cards and trade them, but they cannot be traded faceup. *Remember to adjust the victory point total if transferring* 
+- **Enterprises and Blackmail Cards.** You may trade any enterprise card. You may allow others to peek at your facedown blackmail cards and trade them, but they cannot be traded faceup. *Remember to adjust the victory point total if transferring luxuries.*
 
-Ƙ **Family Cash.** You may freely transfer money from your family's treasury to the treasuries of other families.
+- **Family Cash.** You may freely transfer money from your family's treasury to the treasuries of other families.
 
-*luxuries.*
+- **Shares**. When exchanging these pieces, the player gaining the piece should return the previous owner's piece to their supply and place a family member from their supply in its place. You may not transfer the Chairman.
 
-Ƙ **Shares**. When exchanging these pieces, the player gaining the piece should return the previous owner's piece to their supply and place a family member from their supply in its place. You may not transfer the Chairman.
-
-Ƙ **Promise Cards.** You may trade promise cards with any player, including returning them to their guarantor or giving them to a third party.
-
-Image /page/7/Picture/11 description: The image displays the number '8'. It is a black numeral centered on a plain white background.
-
-Image /page/8/Picture/0 description: An illustration depicting a chaotic scene with several individuals in period clothing engaged in what appears to be an argument or scuffle on the steps of a grand building. One character is pointing emphatically while another holds onto his hat, which has been knocked off amidst the commotion. The background features ornate railings and architectural details.
+- **Promise Cards.** You may trade promise cards with any player, including returning them to their guarantor or giving them to a third party.
 
 # **Game End**
 
@@ -292,22 +239,18 @@ Once the game is over, players may not negotiate, cash in promises, or play blac
 
 Final scoring has several steps which are described in the list below. Any ties after Final Scoring are broken in favor of the player with the most window icons and then in Prime Minister order (clockwise, starting with the Prime Minister).
 
-Image /page/8/Picture/6 description: A diamond-shaped icon with a black outline and decorative flourishes at the corners, set against a light background. The text 'Victory Point Icon' is displayed below the image.
+> See PDF p.9: Victory Point icon (beside the Final Scoring text) and Power icon (beside the Power Award step).
 
 - **1. Power Award.** Each player totals their power. Power comes from these sources:
-  - Ƙ **Power Track.** Each enterprise *(remember: some prestige cards are enterprises)* or Company share is worth the amount of power indicated next to its token on the Power track. The bottom two spaces are worth 0 power.
-  - Ƙ **Prime Minister and Laws.** Each passed law token in your play area is worth +1 power. The Prime Minister grants its holder +2 power.
-  - Ƙ **Cards.** Some blackmail cards and one spouse are worth power. Power for blackmail cards in your player area is gained if the card is faceup or down.
-  - Ƙ **Trophies.** Each trophy token in your play area is worth +1 power.
+  - **Power Track.** Each enterprise *(remember: some prestige cards are enterprises)* or Company share is worth the amount of power indicated next to its token on the Power track. The bottom two spaces are worth 0 power.
+  - **Prime Minister and Laws.** Each passed law token in your play area is worth +1 power. The Prime Minister grants its holder +2 power.
+  - **Cards.** Some blackmail cards and one spouse are worth power. Power for blackmail cards in your player area is gained if the card is faceup or down.
+  - **Trophies.** Each trophy token in your play area is worth +1 power.
 
 The players with the most and second most power gain victory points depending on which turn was the final game turn, as indicated by the table on the board. **If players are tied for the most power, award the lower value to the tied players only, and no other power award is given. Players tied for second place get nothing.**
 
 - **2. Score Court and Workshops.** If the Company survived, each Company share is worth the number of victory points indicated on the Court. If the Company failed, players lower their score by that number instead for each, and players score 1 for each workshop they own. Scores may drop below zero.
-  - **3. Final Retirement or Consequence of Failure.** If the Company survived, all players roll for attrition and retire any pensioners. No prestige cards are gained. If the Company failed, draw one Company failure card and resolve it.
-
-Image /page/8/Picture/15 description: The image is a black-and-white logo featuring an oval shape with two curved lines at the bottom.
-
-*Power Icon*
+- **3. Final Retirement or Consequence of Failure.** If the Company survived, all players roll for attrition and retire any pensioners. No prestige cards are gained. If the Company failed, draw one Company failure card and resolve it.
 
 # **Sequence of Play**
 
@@ -321,10 +264,7 @@ John Company is a procedural game played over a set number of game turns. Each g
 - **VI. Revenue.** The Company pays its expenses, the Chairman may pay dividends, and the Company adjusts its Standing.
 - **VII. Events in India.** Storms and events in India are resolved.
 - **VIII. Parliament Meets.** Parliament meets to vote on a law.
-  - **IX. Upkeep and Refresh.** Players pay upkeep on their prizes and prepare for the next game turn.
-
-Image /page/9/Picture/11 description: This image depicts a political cartoon titled "The Political-Banditti Assailing the Savior of India" by James Gillray from 1786. In the center is Warren Hastings, Governor General of India, seated on a horse labeled as the "SHIELD of HONOUR." He holds documents reading "Easter Gems for the BRITISH CROWN" and "Lacks RUPES to the revenue,
-AFTER CAN SUBSISTATION". Three figures assail him: Charles James Fox with a document stating "Provided by W.Hastings, Presented to the Company", Edmund Burke aiming his sword labeled "CARCASES" at Hastings' leg, and Frederick North also wielding a weapon. The scene represents Gillray's portrayal of these individuals as highway robbers attacking Warren Hastings.
+- **IX. Upkeep and Refresh.** Players pay upkeep on their prizes and prepare for the next game turn.
 
 # **I. The London Season**
 
@@ -336,22 +276,16 @@ This step should be completed simultaneously by all players.
 
 Roll one die for each office card you hold. **Each fatigue on a card adds +1 to the result of that office's die roll.** The result determines what happens:
 
-- Ƙ 1 or 2: Nothing happens.
-- Ƙ 3 or 4: Add a fatigue to the office card.
-- Ƙ 5 or more: That officeholder retires. Move the family member holding that office to the Pensioners box on the board. Then, flip the office card to its vacant side and place it in the Vacant Offices box nearby. Any fatigue that was on the office card should be returned to the supply.
-- M **The Stress of Being Chairman.** When rolling for the Chairman, add +1 to the result.
-
-Image /page/10/Picture/9 description: A brown cube with a rough texture is displayed against a light background. The word 'Fatigue' appears below the image.
-
- *(and Unrest) Cube*
+- 1 or 2: Nothing happens.
+- 3 or 4: Add a fatigue to the office card.
+- 5 or more: That officeholder retires. Move the family member holding that office to the Pensioners box on the board. Then, flip the office card to its vacant side and place it in the Vacant Offices box nearby. Any fatigue that was on the office card should be returned to the supply.
+- **The Stress of Being Chairman.** When rolling for the Chairman, add +1 to the result.
 
 ### Retirements
 
 Starting with the Chairman (or former Chairman if the office is vacant) and going clockwise, each player may retire their pensioner(s). For each pensioner, choose a prize on the left side of the board, pay the cost indicated on the top left of the prize box, and move your pensioner to that box. Increase your victory point marker by the amount listed.
 
 *Note: most prizes also have an upkeep value listed to the right of their cost which must be paid during the Upkeep and Refresh phase. In addition, many prizes also have window tax icons, which may need to be paid for during the Parliament Meets phase.*
-
-Image /page/10/Picture/13 description: A window tax icon depicting a rectangular building with multiple panes of glass in the windows.
 
 Instead of paying the cost of your retirements directly to the bank, set it near your player area. It will be used to determine turn order in the next step and should be paid to the bank at the end of the London Season.
 
@@ -363,19 +297,7 @@ Yellow rolls a die for each office. Both offices have a fatigue so the rolls are
 
 Finally, players perform the Retirements step. Yellow goes first and retires to the £4 prize. Blue opts for the £8 prize.
 
-Image /page/10/Picture/20 description: A card titled 'MANAGER OF SHIPPING' is depicted in the image. Below this title, there is a portrait of an individual wearing 18th-century attire with dark hair and beige clothing.
-
-The text on the card reads: 'Fit ships until your office has £2 or less remaining.' This instruction indicates that you must continue to allocate resources for ship fitting as long as at least £2 remains in use. The phrase 'office' refers to a player's personal reserve, which is used primarily during their turn.
-
-Beneath this text are various symbols: A blue triangle with the number 3 inside it, signifying that ships must be placed until there remain exactly three or fewer at your port; An inverted red hexagon containing an image of two overlapping triangles (which might represent a specific type of resource), and next to which is another similar symbol but facing upwards rather than downwards.
-
-To the left side below these symbols lies what appears to be some kind of die with six sides showing dots arranged differently on each face.
-
-Image /page/10/Picture/21 description: The image shows two character cards from a game. The card on the left is labeled 'DIRECTOR OF TRADE' and has text indicating special envoy actions, success conditions, trade details with India (Dad), opening an order in regions not controlled by the Company or open trade with China, then transferring pieces; after which President of A is mentioned but cut off partially as 'A er a success you may not Trade again this turn'. It also mentions filling orders and increasing company balance. The card on the right is labeled 'PRESIDENT MADRAS' showing an illustration (partially visible) with text about deciding order operations, taking trade actions possibly leading to gain of £1 per order by players and each dice pool.
-
-There are two red six-sided dice next to their respective cards: one die near Director shows a 4 on top face; another similarly positioned beside President Madras showing up side down but with visible dots suggesting it might be for gameplay mechanics like movement or action selection.
-
-Image /page/10/Picture/22 description: The image displays two circular icons with portraits of individuals in black silhouettes against yellow (top) and blue backgrounds (bottom). Each icon is connected by red arrows pointing to distinct rectangular cards depicting large houses. The top card features a countryside house labeled '①' at the bottom-left corner, along with numeric values '4' on its left side within an oval shape containing a symbol resembling a small tower or chimney. To the right of this value and below it is another number '2'. Similarly, the lower rectangular card shows a grander estate building marked as '④', accompanied by two numbers: '8' in black text to its upper-left inside that same style (oval with symbols) shape, followed directly beneath or slightly overlapping ‘4’.
+> See PDF p.11: example figure: the Manager of Shipping, Director of Trade and President of Madras office cards with the dice rolled, and the two prizes (£4 and £8) the pensioners retire to.
 
 ### Prestige Cards
 
@@ -393,12 +315,12 @@ Then, **discard any remaining cards** and refill the London Season Display to th
 
 The different types of prestige and blackmail cards are described below:
 
-Ƙ Spouses usually increase your family's victory points, but most come with a restriction you must follow for the rest of the game. Spouses **cannot** be transferred. If a restriction requires you to discard or trade enterprises/shares, players must negotiate any trades immediately after they take the spouse. Regarding Violet Effingham, any fitted ships connected to returned shipyards will still remain in play, but their attached shipyards may not be purchased during the Family Action phase if the ship is in play.
+- Spouses usually increase your family's victory points, but most come with a restriction you must follow for the rest of the game. Spouses **cannot** be transferred. If a restriction requires you to discard or trade enterprises/shares, players must negotiate any trades immediately after they take the spouse. Regarding Violet Effingham, any fitted ships connected to returned shipyards will still remain in play, but their attached shipyards may not be purchased during the Family Action phase if the ship is in play.
 
 Most spouses also have a retirement discount that lowers the cost of a retirement by the amount shown. These discounts can be stacked, but may only be used by you alone. Each discount may be used once per London Season and once per Final Scoring. *Note: these discounts will lower the amount you spend in retirement, which can influence the order in which prestige cards are taken.*
 
-- Ƙ Enterprises on prestige cards offer special powers which a player may use. These enterprises may be worth power during Final Scoring like other enterprises of their type and are likewise affected by policies during the Parliament Meets phase. These enterprises can be transferred.
-- Ƙ Blackmails offer one-time effects. After they are used they are placed in your player area faceup and **cannot** be transferred. At the end of the game, all blackmail cards in a player's area *(faceup or down)* count for power during Final Scoring.
+- Enterprises on prestige cards offer special powers which a player may use. These enterprises may be worth power during Final Scoring like other enterprises of their type and are likewise affected by policies during the Parliament Meets phase. These enterprises can be transferred.
+- Blackmails offer one-time effects. After they are used they are placed in your player area faceup and **cannot** be transferred. At the end of the game, all blackmail cards in a player's area *(faceup or down)* count for power during Final Scoring.
 
 #### *LONDON DISPLAY IN ACTION*
 
@@ -408,9 +330,9 @@ First, Blue peeks at the blackmail card, but decides to take Lord Highgate. No r
 
 Yellow peeks at the blackmail card and decides to pick it.
 
-Finally, the remaining card is discarded and three new cards are placed in the London Season Display. <sup>19</sup>
+Finally, the remaining card is discarded and three new cards are placed in the London Season Display.
 
-Image /page/11/Picture/17 description: The image shows a display from the 'London Season Display' featuring two characters. On the left is Lord Highgate with text below stating he may only retire to 8 or 12 victory point prizes, and it notes that you cannot transfer this card (marked as SPOUSE). He has three points (-2) indicated on his character portrait which shows a figure in blue attire holding what appears to be an eyeglass. On the right is Lady Glencora with text explaining she removes your opportunity marker from the game when taking any action and notes extra actions can still occur under certain conditions (laws), along with another note about no additional writer if there are four or more vacancies, also marked as SPOUSE cannot transfer this card (-2). Her character portrait is of a figure in pink attire holding flowers. A black bordered space to the far right contains decorative elements.
+> See PDF p.12: London Season Display in the example: two faceup spouse cards (Lord Highgate and Lady Glencora) and one facedown blackmail card.
 
 # **II. Family**
 
@@ -424,44 +346,30 @@ Starting with the player with the Chairman title and proceeding clockwise, each 
 
 If a player's opportunity marker was already on the action they chose at the start of this phase, they may take that action twice instead. *Example: your opportunity marker is on the purchase shipyard action. This turn you could take that action twice. If you take a different action, you will only take it once.*
 
-- M **Extra Actions.** Some laws enable players to take an additional action after they have taken their main action. **Only the most recently-passed extra action can be used.** This action does not benefit from a player's opportunity marker, nor does a player move their opportunity marker to the space corresponding to the extra action.
-- M **No Action.** Rarely, players may be unable to take a family action. In these cases, no action is taken and their opportunity token should be placed in their supply of pieces. *In practice this only happens if a player has no family pieces, prizes, or money.*
-
-Image /page/12/Picture/8 description: The image is a black-and-white illustration of a hand holding a quill pen in its grasp. The drawing style appears to be vintage or classical, with fine lines creating the details of the feathered writing instrument and fingers.
+- **Extra Actions.** Some laws enable players to take an additional action after they have taken their main action. **Only the most recently-passed extra action can be used.** This action does not benefit from a player's opportunity marker, nor does a player move their opportunity marker to the space corresponding to the extra action.
+- **No Action.** Rarely, players may be unable to take a family action. In these cases, no action is taken and their opportunity token should be placed in their supply of pieces. *In practice this only happens if a player has no family pieces, prizes, or money.*
 
 #### **Enlist Writer**
 
 Place one family member in one of the three regional Writers boxes. **If there are four or more vacant offices, you may place an additional writer once this turn.** *This might allow you to place two or three writers in a turn depending on the location of your opportunity marker.* 
 
-Image /page/12/Picture/11 description: The image is a black-and-white illustration featuring a flintlock pistol prominently in the foreground with its barrel pointing diagonally upwards to the right. Behind the gun stands an architectural structure resembling a large building or mansion, characterized by classical design elements such as tall windows and columns.
-
 #### **Enlist Officer**
 
 Place one family member in the Officers-in-Training box.
-
-Image /page/12/Picture/14 description: The image is a black-and-white illustration of a top hat. The style mimics woodcut or linocut prints. A wide brim curves down at the front with an upturned edge, and there's visible texture in both shading for volume (on left side) and etching lines on right side.
 
 #### **Purchase Luxury**
 
 Pay £4 to the bank and take one luxury. Each luxury gives you 2 victory points as long as they are in your possession. Adjust your victory point marker to reflect your purchase. Each luxury has a window tax icon, which may need to be paid for during the Parliament Meets phase. Each luxury counts as a social enterprise.
 
-Image /page/12/Picture/17 description: The image depicts a window with six panes arranged in two rows of three each. Below the illustration is the text 'Window Tax'. The overall style suggests an old-fashioned or historical context.
-
-*Icon*
-
 #### **Purchase Shipyard**
 
 Pay £2 to the bank and take one shipyard. Place the matching ship token on the shipyard in the space indicated. Shipyards provide a £1 bonus each turn if their ship has been fitted and provide a single vote in the Parliament Meets phase. Each shipyard counts as a shipping enterprise.
-
-Image /page/12/Picture/21 description: A black-and-white illustration of a gear with multiple teeth.
 
 #### **Purchase Workshop**
 
 Pay £5 to the bank and take one workshop. A workshop provides a £1 bonus each turn and two votes in the Parliament Meets phase. If the Company fails, it is worth 1 victory point during Final Scoring. Each workshop counts as a manufacturing enterprise.
 
 #### **Seek Share**
-
-Image /page/13/Picture/1 description: A heart-shaped emblem with the letters "V", "E", "I", and "C" arranged in a cross pattern. Above the letter "V", there is an upward-pointing arrow or chevron, which also incorporates stylized elements resembling two parallel lines on either side of it.
 
 Place a family member on an empty space on the Stock Exchange track above the Court of Directors and pay the price printed on that space to the bank. These family members may become shares at the end of the Family phase. Once shares, they may provide income through dividends and will be worth victory points at the end of the game if the Company survives. If the Company fails, they will cost victory points instead.
 
@@ -481,12 +389,12 @@ In this phase, all vacant offices in the Company are filled through hiring.
 
 Offices are hired in ascending order using the number on the back of each office card. Vacant offices can only be hired by certain officeholders who choose from a specific pool of candidates. The hiring office and the available candidates are listed on the back of the office card. Once a candidate is hired, move that family member to the new office and give that player the matching office card.
 
-- M **Nepotism.** You may select your own family member to hire, but you must have the verbal consent of every other player in that office's candidate pool. This does not apply to electing the Chairman.
-- M **Promotions.** Some higher offices *(like the Director of Trade)* are hired from family members who already hold offices. Whenever a family member is promoted in this way, their previously held office card should be flipped over and added to the stack of vacant offices in the appropriate order (ascending). **Any fatigue tokens on the promoted officeholder's previous card are moved over to the new office card.**
+- **Nepotism.** You may select your own family member to hire, but you must have the verbal consent of every other player in that office's candidate pool. This does not apply to electing the Chairman.
+- **Promotions.** Some higher offices *(like the Director of Trade)* are hired from family members who already hold offices. Whenever a family member is promoted in this way, their previously held office card should be flipped over and added to the stack of vacant offices in the appropriate order (ascending). **Any fatigue tokens on the promoted officeholder's previous card are moved over to the new office card.**
 
 **No Candidates or Hirer?** In some circumstances there may be no eligible candidates for an office. When this happens the office is skipped in the hiring process and will remain vacant through the turn, taking no actions (including hiring others). If the office responsible for hiring a candidate is vacant, that office is skipped.
 
-Image /page/14/Figure/0 description: The Company's Structure
+> See PDF p.15: *The Company's Structure* diagram, showing who hires or promotes into each office (legend: Hires, Becomes; Gained through Family Action; Army Position; Company Office). Boxes: Chairman, Director of Trade, S. of Trade in China, Manager of Shipping, Presidents, Military Affairs, Governors, Commanders, Officers, Officers-in-Training, Writers, Company Shares. The text below gives the same rules.
 
 Each office is hired in a different manner described below.
 
@@ -502,36 +410,25 @@ If no candidate can receive the necessary support, the former Chairman picks any
 
 An Empty Court? In some scenarios it is possible for the Court to be empty. In this case the former Chairman will automatically become the next Chairman, and should place a family member from their supply to the Chairman slot. If empty, they must take from a prize if possible. If that is not possible, there will be no Chairman.
 
-Image /page/14/Figure/8 description: A game board for a Chairman election with illustrations of four characters labeled as Court of Directors members (Yellow #1, Pink x3, Blue). The Yellow character has been chosen to be the Chairman. The image includes textual information about shares and conditions required for becoming chairman.
+> **Chairman election example (PDF p.15).** There are 5 shares in the Court of Directors box. In order to become Chairman, a player with a share in the Court requires the support of a majority of shares. In this case, 3 shares will do the trick. If no one can get the support, Blue, as the former Chairman, will choose anyone in the Court. For this reason Yellow and Pink decide to work together. Yellow would like to be the Chairman and offers Pink £1 and a promise card if Pink will throw their support behind Yellow. Pink consents and Yellow is elected Chairman.
 
 *The rest of hiring is mostly a straightforward affair. Players learning the game should feel free to read this hiring example and then skip the remainder of this section.*
 
-Image /page/15/Figure/1 description: The image displays the text 'GENERAL HIRING' in bold, black font against a plain white background.
+#### *GENERAL HIRING*
 
 The Chairman (Pink) must hire the Director of Trade and can choose any other officeholder except a Governor to fill the job. Here are the current candidates:
 
-Image /page/15/Picture/3 description: Two cards are shown. The left card is titled "PRESIDENT OF BOMBAY" and includes text about ordering the order of operations, taking trade actions such as 'Success' which allows players to gain £1 per die rolled in a dice pool for each success achieved on page 60 (BOMBAY). The right card is titled "MILITARY AFFAIRS" with instructions involving transferring two pieces and assigning officers-in-training, followed by appointing commanders to military affairs on the same piece of paper.
-
-Image /page/15/Picture/4 description: The image is of a card from the board game 'Carcassonne'. The top text reads "PRESIDENT OF MADRAS". Below that, it says "Decide the order of operations.
-May take Trade actions:"
-
-There are two sections for Dice Pool and Success:
-- \*\*Dice Pool\*\* section has a dice icon and specifies "For each other region declared" with a corresponding action of "Players gain £1 per order."
-- \*\*Success\*\* section details that you can fill orders, increase the Company Balance, earning you gain £1 per order.
-
-At the bottom left corner is a note stating: "After one season it may not Trade again this time." The card has an illustration of George Washington and includes page number 62 in small text at the lower right. The overall design follows Carcassonne's characteristic art style with pastel colors, detailed borders, and strategic game mechanics.
-
-Image /page/15/Picture/5 description: The image is a card titled "MANAGER OF SHIPPING." It features an illustration of a person in historical attire. The text on the card provides instructions for placing ships: "Fit ships until your office has £2 or less remaining." There are three different ship icons with costs: a triangle labeled "£2," a square icon (possibly representing \$3), and a diamond-shaped red label that says "For play of all games". The bottom part states, "Place listed ships in any sea zone."
+> See PDF p.16: current candidates: Pink: President of Bombay and Military Affairs; Yellow: President of Madras; Blue: Manager of Shipping.
 
 Pink would like to promote Military Affairs to the office, but can only do so if they can secure the consent of both Yellow and Blue thanks to the Nepotism rule. Yellow and Blue decide to withhold consent.
 
-Image /page/15/Picture/7 description: The image is a blue card with decorative borders. It contains text that reads 'My consent for nepotism.' Below this, it states 'GUARANTEED BY THE Hastings Family'.
+> See PDF p.16: the promise card "Consent to Nepotism" (guaranteed by the Hastings Family).
 
 Yellow offers £1 to Pink for the promotion. Blue matches the offer and then includes the promise card "Consent to Nepotism." This would allow Pink to ignore Blue when checking for Nepotism later. Pink agrees and promotes the Manager of Shipping.
 
 First, Blue moves their officeholder family member to the Director of Trade spot and takes the Director of Trade's office card. The fatigue on the Shipping office is moved over to the new office card. Then, place the Shipping office card in the Vacant Offices stack.
 
-Image /page/15/Picture/10 description: The image is a timeline showing various positions within an organization. It starts with 'DIRECTOR OF TRADE' followed by 'MANAGER OF SHIPPING', then 'MILITARY AFFAIRS', and finally 'PRESIDENCY OF BOMBAY'. Each position is represented by a circular icon containing either text or imagery related to the role. There is also a red arrow pointing from 'GOVERNOR GENERAL' back to 'DIRECTOR OF TRADE'. The background of the timeline has faint illustrations, including coins, documents, and other symbols associated with governance and trade.
+> See PDF p.16: strip of offices on the board (Director of Trade, Manager of Shipping, Military Affairs, President of Bombay) with an arrow showing the family member moving to the Director of Trade spot.
 
 ### Director of Trade
 
@@ -543,7 +440,7 @@ The Chairman hires any writer for this position.
 
 ### Military Affairs
 
-The Chairman hires any Commander in a Presidential Army for this position. If there are none, they may hire any officer, or, if none, any piece in the Officersin-Training box.
+The Chairman hires any Commander in a Presidential Army for this position. If there are none, they may hire any officer, or, if none, any piece in the Officers-in-Training box.
 
 ### Presidents
 
@@ -563,8 +460,8 @@ The Chairman hires any writer for this position.
 
 Starting with the Chairman, each Company office acts in order, left to right, following the red ribbon on the game board. The Chairman is responsible for making sure players realize whose turn it is to act and that this phase proceeds in a timely fashion. Use of a gavel or bell is encouraged.
 
-- M **Vacant Offices.** Sometimes offices will remain vacant if there were no eligible candidates to hire or if the hiring office was vacant. In this case, the office is skipped.
-- M **No Dead Actions.** A player cannot take an action that would have no effect or chance of success *e.g. trading without having a ship to fill an order or deploying without a dice to trigger potential officer losses.*
+- **Vacant Offices.** Sometimes offices will remain vacant if there were no eligible candidates to hire or if the hiring office was vacant. In this case, the office is skipped.
+- **No Dead Actions.** A player cannot take an action that would have no effect or chance of success *e.g. trading without having a ship to fill an order or deploying without a dice to trigger potential officer losses.*
 
 ### Success Checks
 
@@ -574,15 +471,13 @@ When making a check, first, decide on the amount of resources you want to spend 
 
 Then, remove dice equal to the penalty. Finally, roll the dice. Use the **lowest rolled value** to determine one of three results.
 
-- Ƙ 1 or 2 is a success.
-- Ƙ 3 or 4 is a failure. **The check may be attempted again if there are sufficient resources.**
-- Ƙ 5 or 6 is a catastrophic failure. The office will take no further actions. The acting officeholder is immediately returned to its player's supply, and that office card is flipped and placed in the Vacant Offices box. Any fatigue that was on the office card should be returned to the supply.
+- 1 or 2 is a success.
+- 3 or 4 is a failure. **The check may be attempted again if there are sufficient resources.**
+- 5 or 6 is a catastrophic failure. The office will take no further actions. The acting officeholder is immediately returned to its player's supply, and that office card is flipped and placed in the Vacant Offices box. Any fatigue that was on the office card should be returned to the supply.
 
 *Note: some offices will use the result of a check in other ways, as detailed in their rules.*
 
-| Chance | of | Success |
-|--------|----|---------|
-|        |    |         |
+**Chance of Success**
 
 |                      | 1d6 | 2d6 | 3d6 | 4d6 | 5d6 | 6d6 | 7d6 |
 |----------------------|-----|-----|-----|-----|-----|-----|-----|
@@ -591,8 +486,6 @@ Then, remove dice equal to the penalty. Finally, roll the dice. Use the **lowest
 | Catastrophic Failure | 33% | 11% | 4%  | 1%  | <1% | <1% | <1% |
 
 ### Chairman
-
-Image /page/17/Picture/1 description: The image depicts a gavel resting on its sound block. The illustration is in black and white, showing the details of the wooden texture.
 
 The Chairman may first increase Company Debt and then must allocate the Company Balance.
 
@@ -604,9 +497,7 @@ Then, allocate **all funds** on the Company Balance track to any other office tr
 
 The Company has 2 Debt and a Balance of £3, which was carried over from the previous turn. Since the office treasuries are mostly empty, the Chairman wishes to raise additional cash. The Chairman may increase the Company Debt marker up to 6 spaces with the support of a majority of the Court. The Chairman doesn't wish to beg and so chooses to increase it 3 spaces. This adds £15 to the Balance for a total of £18.
 
-Image /page/17/Picture/7 description: The image is a visual representation of company metrics over several time periods (c4 to c16). It features two sections labeled 'Company Skraking' on the top row and 'Company Debt' on the bottom row. The Company Skraking section contains icons representing different states: Expectations, Emergency Loans During This Turn (-2), Less Than Expenses (<3), More Than Dividends (>8), Region Loss During This Turn (<<), with corresponding values c4 to c16. A red pawn is positioned at the starting point of 'Company Skraking'. The Company Debt section shows a progression from 0 to 8, marked by circles and an arrow pointing right towards position 5 on this scale.
-
-Image /page/17/Picture/8 description: A black-and-white illustration of a human head with curly hair blowing out an elongated tongue or stream from the mouth.
+> See PDF p.18: Company Standing track (top) and Company Debt track (bottom, spaces 0 to 8). Standing runs from the failure space at the left through Expectations £4 (star), £6, £8, £10, £12, £14, £16. Icons printed under the track (arrows show spaces moved left or right) cover: emergency loans during this turn, less than expectations, more than expectations in dividends, region loss during this turn. See the PDF for the exact arrows. In the example the Debt marker moves from 2 to 5.
 
 ### Director of Trade
 
@@ -618,28 +509,24 @@ Make a check. Each £1 you spend gives you one die. There is no penalty.
 
 **If you are successful,** choose one of the following:
 
-- Ƙ **Open trade with China.** Create the Superintendent of Trade in China by placing the office overlay to the right of the board near the Bengal Presidency and taking its office card from the stack of unused offices. The office should be hired immediately.
-- Ƙ **Open an Order.** Open one closed order in any region in India that is **not controlled** by the Company.
+- **Open trade with China.** Create the Superintendent of Trade in China by placing the office overlay to the right of the board near the Bengal Presidency and taking its office card from the stack of unused offices. The office should be hired immediately.
+- **Open an Order.** Open one closed order in any region in India that is **not controlled** by the Company.
 
 Then, you may make up to two transfers. In each, move one writer or ship from one Presidency or sea zone to any other.
 
-Image /page/17/Figure/17 description: The image shows a section titled 'SPECIAL ENVOY'. It details the process where the Director of Trade spends £3 on a Special Envoy with successful check results leading to opening an order. Bengal is marked as Company-controlled, restricting further orders via this method and directing towards Maratha instead. Numerical values like £4 (with sub-values 2), €3 (£1) are shown in circular nodes connected by lines, indicating potential costs or routes. Red dice icons symbolize chance elements within the game mechanics.
+> See PDF p.18: Special Envoy example. The Director of Trade decides to spend £3 on a Special Envoy. Their check is successful and they choose to open an order. Because Bengal is Company-controlled, the Director of Trade cannot open its second order by Special Envoy. Instead, they decide to open the order in Maratha.
 
 ### Manager of Shipping
-
-Image /page/18/Picture/1 description: The image is a black-and-white line drawing of a sailing ship with multiple sails.
 
 The Manager of Shipping fits, buys, and leases ships on behalf of the Company.
 
 You must spend funds in your treasury until it has at most £2 remaining. Funds can be spent to:
 
-- Ƙ **Lease Extra Ships.** Pay £2 to the bank to place an extra ship from the general supply in a sea zone. Extra ships are ships on short-term leases that will be returned to the supply during the Refresh step.
-- Ƙ **Fit Ships on Shipyards.** Pay £3 to the bank to take a ship from a shipyard and place it in any of the three sea zones. *Note: this does not require the shipyard owner's consent.*
-- Ƙ **Buy Company Ships.** If there are no ships on shipyards, pay £5 to the bank and place a Company ship from the general supply in a sea zone.
+- **Lease Extra Ships.** Pay £2 to the bank to place an extra ship from the general supply in a sea zone. Extra ships are ships on short-term leases that will be returned to the supply during the Refresh step.
+- **Fit Ships on Shipyards.** Pay £3 to the bank to take a ship from a shipyard and place it in any of the three sea zones. *Note: this does not require the shipyard owner's consent.*
+- **Buy Company Ships.** If there are no ships on shipyards, pay £5 to the bank and place a Company ship from the general supply in a sea zone.
 
 ### Military Affairs
-
-Image /page/18/Picture/8 description: The image is a black-and-white illustration of an old-fashioned cannon on wheels. The main body of the cannon extends horizontally from left to right with cylindrical barrels at both ends for loading ammunition. It features two prominent wheel assemblies positioned underneath its barrel, which are designed in such a way that they allow mobility and rotation.
 
 Military Affairs moves officers and regiments between Armies, assigns new officers, and assigns Commanders.
 
@@ -659,29 +546,15 @@ The Army of Madras has no Commander, so Military Affairs chooses between Blue an
 
 The Commander of the Army of Bengal no longer has the most pieces, so a new Commander will be appointed. Military Affairs opts to appoint their own officer, and Pink's Commander reverts to an officer. Because this isn't hiring, Blue disregards the Nepotism rule.
 
-Image /page/18/Picture/18 description: The image is a three-panel illustration showing the British colonial armies in India during different periods.
-
-First Panel:
-A label at the top reads "ARMY OF BOMBAY". Below this, there are two oval portraits with circular frames: one blue and white featuring an anonymous figure (possibly George Anson or another prominent historical personality), labeled as a commander; next to it is a pink portrait of what appears to be Robert Clive. In the center at the bottom left corner lies "ARMY OF BOMBAY" again, this time in yellow.
-
-Second Panel:
-A label reads "ARMY OF MADRAS" (the word is split across two lines; only "MADRAS" remains on display). Below it are three portraits: one blue and white with a figure facing left, the second oval portrait shows an individual wearing glasses labeled as a 'General', in yellow. A red arrow points from this panel to the next.
-
-Third Panel:
-At its core is "ARMY BEF AL" (likely short for Bombay East Frontier). This section contains five portraits within circular frames: two blue-and-white ones on top, both depicting figures facing left; one pink portrait of an individual in a military uniform and below that are the letters "AL". A red arrow connects this panel back to the previous one.
-
-Overall:
-The image is composed of three vertically stacked rectangular sections with illustrations representing historical British colonial armies in India—the Bombay Army, Madras Army, and East Bombay Frontier Force (BEF AL)—each marked by distinctive portraits and labels.
+> See PDF p.19: figure of the Armies of Bombay, Madras and Bengal with the pieces described in the example above (arrows show the Commander changes).
 
 ### Presidency Operations
-
-Image /page/19/Picture/1 description: A black-and-white illustration of a crown with decorative elements.
 
 Each President generates revenue for the Company with the Trade action and decides the order in which they, their Commander, and their Governor(s) act.
 
 Commanders and Governors are not required to take any actions but they must be given the opportunity to act. Each position must finish all of its actions before the next one may begin *(players may flip their family members facedown after to track which have acted)*. The Trade action can be taken anytime during a Presidency's operations so long as it does not interrupt another position.
 
-M **Vacant President.** If a President is vacant, the Chairman will decide the order of the Commander and Governor(s). A Chairman acting in this way cannot approve local alliance purchases or take the Trade action.
+- **Vacant President.** If a President is vacant, the Chairman will decide the order of the Commander and Governor(s). A Chairman acting in this way cannot approve local alliance purchases or take the Trade action.
 
 #### **Trade**
 
@@ -694,29 +567,23 @@ You may fill open orders in India using the Trade action, starting from your Pre
 
 **If successful,** place one writer on an open, empty order space **for each ship** in this Presidency's sea zone. You must place as many writers as possible, but can only place them in the declared regions. The first writer must be placed on the Presidency's home port (marked with a thick black line). After that order is filled, additional writers must be adjacent to a writer you already placed. For each order filled, increase the Company Balance by the amount listed on the order.
 
-- M **Out of Writers?** If all writers have been placed and ships remain to fill additional orders, place filled order tokens (on the reverse of the closed order token) on the orders to show they have been filled.
-- M **Home Region Privileges.** A President may not fill an order in another President's home region *(even if that President is vacant)*.
-- M **One Trade.** Each President may only successfully trade at most once per game turn.
+- **Out of Writers?** If all writers have been placed and ships remain to fill additional orders, place filled order tokens (on the reverse of the closed order token) on the orders to show they have been filled.
+- **Home Region Privileges.** A President may not fill an order in another President's home region *(even if that President is vacant)*.
+- **One Trade.** Each President may only successfully trade at most once per game turn.
 
-Then, you take £1 from the bank for each order you filled.
+> **£** Then, you take £1 from the bank for each order you filled.
 
-Image /page/19/Picture/16 description: The image displays a large white pound sterling symbol (£) on a light green background.
-
-Finally, each player takes £1 from the bank for each of their writers you 20 placed on an order.
+> **£** Finally, each player takes £1 from the bank for each of their writers you placed on an order.
 
 **The Association of Writers:** If a writer is ever placed on an order adjacent to a writer from a different Presidency, place a Presidency divider on the connection so that the affiliation of writers is kept separate during the Refresh step.
 
-Image /page/20/Figure/1 description: The image is an illustration related to trading in Madras, Mysore, and Hyderabad. It shows a map with various regions such as Mumbai (MADRAS), Mysore, Bengal Presidency of India, Nagaon, Assam, East Bengal Presidency under British rule during the colonial era between 1753-94. There are several icons including dice indicating trade success or failure based on number rolled which determines if there's a successful order placed represented by red octagon tokens filled with 'Filled' label while some remain empty showing unsuccessful attempts; also blue triangular ship symbols possibly representing naval power involved in these transactions alongside yellow circular face portraits maybe signifying historical figures like Warren Hastings who played significant roles during this period.
-
-Image /page/20/Figure/2 description: The image is a political cartoon titled "Blood on Thunder Fording the Red Sea" (1788) by James Gillray, depicting Warren Hastings being borne aloft over Mount Sinai while carrying two large bags of money labeled £4,000 each. Lord Chancellor Edward Thurlow supports him from beneath.
+> See PDF p.21: *Trading* example. The President of Madras wants to trade in Madras, Mysore, and Hyderabad. They spend £6 for six dice but must subtract two dice because they are trading with two regions that are not their home region. Four dice are rolled and the trade is successful. They place three writers and then one filled order token. Because they had five ships, they could have chosen to trade in 4 regions but didn't want to contend with the extra dice penalty. The President of Madras then increases the Company Balance track by £22 and takes £5 from the bank as a bonus (£4 for their President's bonus and £1 for their placed writer). Yellow then takes £2 for their placed writers.
 
 ### Commanders
 
-Image /page/21/Picture/1 description: This is a black pirate hat with white trim along the brim and two ribbon-like adornments hanging from one side.
-
 First, you may request funds from your President to purchase any local alliances located in your Army box and shift them to the top of the Army box. The cost of each is listed on the alliance piece and is paid from your President's treasury.
 
-M **Local Alliances.** Local alliances are temporary Army pieces. Their strength can be used for two purposes: the Deploy action and to defend against threats in India during the Events in India phase. Each piece can only be used once on the turn they are purchased, and its strength cannot be split among more than one purpose.
+- **Local Alliances.** Local alliances are temporary Army pieces. Their strength can be used for two purposes: the Deploy action and to defend against threats in India during the Events in India phase. Each piece can only be used once on the turn they are purchased, and its strength cannot be split among more than one purpose.
 
 Then you may take the Deploy action as many times as you wish and can afford.
 
@@ -728,9 +595,11 @@ The procedure for deploying is as follows:
 - **2.** Make a check. Each officer or regiment you exhaust gives you one die. In addition, each local alliance in your Army you exhaust will give you the number of dice indicated on the piece. To exhaust an officer, regiment, or local alliance, move it to the bottom half of its respective Army box. Subtract the strength of the region from your total number of dice. If the region is part of an empire, also subtract the strength of every region associated with it. *Remember: as with any check, if it is unsuccessful, you may attempt it again so long as it did not end in catastrophic failure and you have sufficient resources. Also, note that regions that are Company-controlled never reduce your dice as they have a strength of zero when defending.*
 - **3.** Check for losses. Each player must roll a die for each of their officers that were exhausted in this action *(never regiments!)*. For each 6 rolled, they must return one of their officers to their supply.
 
-Image /page/21/Figure/10 description: The image depicts an instructional scene about deploying forces within a game context titled 'DEPLOYING'. It shows various locations such as Madras, Hyderabad, and Mysore on the map with associated loot values of £4 for Hyderabadi houses. The text explains that though Commander has options to deploy in Company-controlled areas or other regions like Mysoor and Bombay, they are planning a profitable move by attacking places generating different amounts of gold (£9 from Madras). For example: Mysoor would generate £15 loot with strength while Hyderabad yields less but still valuable. After deciding on targeting Hyderabadi (yielding £7) the commander exhausts 3 officers and uses two regiments rolling five dice after subtracting due to region's strengths; this roll turns out successful as no sixes were rolled.
+> See PDF p.22: *Deploying* example. The Commander of Madras is taking the Deploy action. Their options are Madras (Company-controlled), Hyderabad, and Mysore. Though Madras has a closed order which a Deploy action could open, the Commander is looking to make a profit. Mysore would generate £9 loot with 3 strength (since it is part of an empire based in Bombay). Hyderabad would generate £15 loot with 2 strength. The Commander decides to attack Hyderabad and exhausts 3 officers and 2 regiments for 5 dice. Two dice are subtracted because of the region's strength. The roll is a success. Then, all players with officers used in the Deploy must check for losses. No sixes are rolled so all are safe.
 
 #### If successful, perform the following steps:
+
+> **£** Step 1 below is in a green income box in the PDF (p.23).
 
 1. Divide Loot. Gather cash from the bank based on the target region:
 
@@ -738,9 +607,7 @@ Image /page/21/Figure/10 description: The image depicts an instructional scene a
 |------------------|---------------------------|
 | +£4              | +£4 to +£9                |
 
-Loot Minimum. If there is less cash than the number of officers + 1 (that were used in this action and that survived), increase it by the difference from the bank.
-
-Image /page/22/Picture/4 description: The image contains the letter '£' which is a symbol representing pounds sterling.
+  - **Loot Minimum.** If there is less cash than the number of officers + 1 (that were used in this action and that survived), increase it by the difference from the bank.
 
 Distribute this cash among those that participated and survived the Deploy action. First, give yourself £1 (the Commander's share) and £1 for each of your officers. Then continue clockwise to the next player and give them £1 for each of their officers. Continue clockwise in this fashion until all players with officers have been paid or no further cash remains. After paying players, if cash remains, give £1 to the bank for each regiment and local alliance (regardless of strength). If cash remains, continue distributing as described, starting with your Commander's share and officers.
 
@@ -748,31 +615,15 @@ Distribute this cash among those that participated and survived the Deploy actio
 
 When it comes to dividing loot, Hyderabad is worth £15: £4 for each tower level and £7 for the loot token. The Army of Madras is under the command of Pink and used the following pieces in the action:
 
-Image /page/22/Picture/8 description: The image features two oval portraits of historical figures with the text "Three Officers" below them.
-
-Image /page/22/Picture/9 description: The image is a yellow circular emblem featuring the profile of Marie Curie's face within it.
-
-Image /page/22/Picture/10 description: The image is a circular emblem with a stylized profile of an individual facing left. The figure has dark hair styled in waves or curls at the back.
-
-Image /page/22/Picture/11 description: The image is an illustration of two military figures in red uniforms with white cross belts standing next to a small drum. One figure appears to be giving instructions or conducting the other. Both are wearing tricorn hats and holding muskets. The scene suggests some form of drill or ceremony involving musical instruments.
-
-Image /page/22/Picture/12 description: This image displays two identical illustrations placed side by side within rounded rectangular frames. Each illustration features a historical military scene where soldiers in red uniforms with white pants are interacting next to black drums.
-
-Two Regiments
+> See PDF p.23: pieces used in the example: three officers (one each from Pink, Yellow and Blue) and two regiments.
 
 The current seating order from the Commander is Pink, Yellow, then Blue. In the first round, Pink takes £2 (one for an officer and one for the Commander's share), Yellow takes £1, Blue takes £1, and £2 is paid to the bank for the regiments. Loot still remains so payouts continue for a second round where everyone is paid again. After the second round, £3 remains, so payouts continue for a third round, and Pink takes £2 and Yellow £1.
 
-Final Loot Payouts
+> See PDF p.23: *Final Loot Payouts*: Pink £6, Yellow £3, Blue £2, Bank £4.
 
-Image /page/22/Picture/17 description: A pink rectangle with a circular emblem in the center featuring '£6' surrounded by dots.
-
-Image /page/22/Picture/18 description: The image features a circular coin with the number '3' displayed prominently in its center. The text on the left of the numeral is '£', indicating that it represents three British pounds.
-
-Image /page/22/Picture/19 description: The image displays a coin with the value of £2.
-
-- 2. Take Trophies. Take one trophy token for each level in the targeted region's tower (since you are the Commander). Then, remove the tower and dome. If it was a capital, remove all matching flags.
-- 3. Impose Order. Open all orders and remove any unrest in the region.
-- 4. Form Governorship. If the region is not Company-controlled, move the region's loot/control token to the space above the President's box with the region symbol side faceup. This region is now associated with this President. Place the matching Governor overlay in the region. Finally, take the matching Governor card from the stack of unused offices and place it in the Vacant Offices box. This region is now Company-controlled.
+2. Take Trophies. Take one trophy token for each level in the targeted region's tower (since you are the Commander). Then, remove the tower and dome. If it was a capital, remove all matching flags.
+3. Impose Order. Open all orders and remove any unrest in the region.
+4. Form Governorship. If the region is not Company-controlled, move the region's loot/control token to the space above the President's box with the region symbol side faceup. This region is now associated with this President. Place the matching Governor overlay in the region. Finally, take the matching Governor card from the stack of unused offices and place it in the Vacant Offices box. This region is now Company-controlled.
   - Elephant Redirect. If the Elephant was in the invaded region and faced another region, place it in the center of the invaded region to show that it now intends to rebel against the Company.
 
 If the Deploy action is a catastrophic failure, first return half (rounding up) of your trophies to the supply and return the Commander to your supply.
@@ -789,11 +640,11 @@ Governors take a series of Administer actions using a diminishing dice pool. Fir
 
 Make a check using the number of dice remaining in the pool. There is no penalty.
 
-Image /page/23/Picture/6 description: The image displays text related to game rules involving currency (£). The left side features a large pound symbol (£), while adjacent explanatory text outlines conditions for taking money: if successful, gain £1 and select from three options; additionally, another £1 is gained after an unsuccessful previous roll.
+> **£** **If successful,** take £1 then choose one of the three following options. If the previous roll was not a success, take an additional £1.
 
-- Ƙ **Build Company Ship.** Building a ship occurs over two successful actions. If there is no Company ship in your region, place one there. If there is already a Company ship in your region, move that ship to the sea zone associated with your President. *Note: a ship in a region represents a ship that is partially built and has no other effect.*
-- Ƙ **Commission Regiment.** Place a regiment from the supply in the Army associated with your President. Regiments are treated as officers, but any loot they earn is paid to the bank and they cannot be removed through a loss check.
-- Ƙ **Tax.** Add £2 from the bank to either the Company Balance or your President's treasury. You may not split this amount. **Each time you choose this after your first time this turn, add one unrest to the region.**
+- **Build Company Ship.** Building a ship occurs over two successful actions. If there is no Company ship in your region, place one there. If there is already a Company ship in your region, move that ship to the sea zone associated with your President. *Note: a ship in a region represents a ship that is partially built and has no other effect.*
+- **Commission Regiment.** Place a regiment from the supply in the Army associated with your President. Regiments are treated as officers, but any loot they earn is paid to the bank and they cannot be removed through a loss check.
+- **Tax.** Add £2 from the bank to either the Company Balance or your President's treasury. You may not split this amount. **Each time you choose this after your first time this turn, add one unrest to the region.**
 
 **If the check did not succeed,** add an unrest to the region.
 
@@ -806,8 +657,6 @@ The Governor of Madras decides to take the Administer action. They have 4 dice i
 Their first roll is a success and they decide to tax. They add £2 to their President's treasury.
 
 They decide to Administer again. They once more decide to tax and add £2 to their President's treasury. Because this was their second tax, they must also add an unrest to the region.
-
-Image /page/23/Picture/16 description: The image is a board game setup featuring several elements arranged on a map background. There are multiple red dice showing various numbers of dots (indicating different values), wooden crates labeled with values like '€5' and '€6', circular tokens displaying monetary symbols such as '£4'. A triangular token also shows the symbol '€4.' Arrows indicate movement or connections between these elements, suggesting gameplay mechanics involving resource management. The map includes a region marked 'Madras Presidency,' hinting at historical trade routes.
 
 They only have two dice in their pool, but are desperate for more cash and decide to Administer again. It's a failure! They add one unrest.
 
@@ -827,31 +676,20 @@ This office acts after the Presidency of Bengal operates.
 
 To trade in China, make a check. Roll one die for each ship in your office's treasury. This check may only be attempted once and cannot be attempted if there are no export icons in Company-controlled regions.
 
-Image /page/24/Picture/6 description: A stack of square blocks with a circular border around them, featuring the letters 'E', 'T', and an inverted triangle symbol on one block. The text below reads 'Export Icon'.
+> See PDF p.25: Export icon (a stack of crates).
 
-**£**
-
-**If successful,** increase the Company Balance by £4 for each export icon in all Company-controlled regions. Then, you take £1 from the bank for each export icon in all Company-controlled regions.
+> **£** **If successful,** increase the Company Balance by £4 for each export icon in all Company-controlled regions. Then, you take £1 from the bank for each export icon in all Company-controlled regions.
 
 #### *TRADING IN CHINA*
 
 The Superintendent of Trade in China decides to trade and will roll 3 dice (one for each ship here).
 
-Image /page/24/Picture/11 description: The image is red with a white circle in the center.
-
-Image /page/24/Picture/12 description: A red square with three white circles arranged in a vertical line.
-
-Image /page/24/Picture/13 description: The image displays a red die showing the number five with white dots.
 
 The check succeeds. The Superintendent increases the Company Balance track by £16 (£4 for each export icon in all Company-controlled regions). As a bonus, Blue takes £4 (£1 for each export icon).
 
-Image /page/24/Picture/15 description: The image features a beige background with three blue triangles arranged in the center. Each triangle contains an illustration of a sailing ship.
-
-Image /page/24/Picture/16 description: The image depicts an interior view of a large industrial or warehouse-like building with high ceilings supported by numerous vertical columns. The central aisle is lined with rows of barrels on both sides. Several individuals are scattered throughout the space, engaged in various activities such as handling items and working around the equipment.
-
 ### Governor General
 
-The Governor General is created by passing a law of the same name. When passed, all Governors immediately become pensioners. Remove any Governor overlays on the map and any partially-built Company ships. No new Governors are created (or overlays placed) when additional regions become Companycontrolled. *Note: the printed Company icons on the board show players which regions are Company-controlled when the Governor General is in play.*
+The Governor General is created by passing a law of the same name. When passed, all Governors immediately become pensioners. Remove any Governor overlays on the map and any partially-built Company ships. No new Governors are created (or overlays placed) when additional regions become Company-controlled. *Note: the printed Company icons on the board show players which regions are Company-controlled when the Governor General is in play.*
 
 The player holding the Director of Trade card should replace it with the Governor General card and place the Governor General overlay on the ribbon. Any fatigue on the Director of Trade office card should be moved to the new office card. Return all Governor cards and the Director of Trade card to the box.
 
@@ -870,19 +708,17 @@ The procedure for governing is as follows:
 - **1.** Make a check. Each £1 you spend gives you one die. There is no penalty.
 - **2.** For each 6 rolled, place one unrest **in each** Company-controlled region.
 
-Image /page/25/Picture/11 description: The image displays a large white pound sterling symbol (£) set against a light green background.
-
-**If you are successful,** take £1 for each region that is Company-controlled.
+> **£** **If you are successful,** take £1 for each region that is Company-controlled.
 
 Then, **for each** region that is Company-controlled, choose one of the following *(note: you must choose an option!)*:
 
-- Ƙ **Governor General's Shipbuilding.** Place a Company ship in any sea zone (including China).
-- Ƙ **Governor General's Commission Regiment.** Place a regiment from the supply in any Army.
-- Ƙ **Governor General's Tax.** Either increase the Company Balance by £2 or place £2 in any Company treasury except your own. Then place an unrest in a Company-controlled region. If you make this choice multiple times in a single turn, you must place the unrest in a different region for each.
+- **Governor General's Shipbuilding.** Place a Company ship in any sea zone (including China).
+- **Governor General's Commission Regiment.** Place a regiment from the supply in any Army.
+- **Governor General's Tax.** Either increase the Company Balance by £2 or place £2 in any Company treasury except your own. Then place an unrest in a Company-controlled region. If you make this choice multiple times in a single turn, you must place the unrest in a different region for each.
 
 **If the check did not succeed,** place 1 unrest in each Company-controlled region.
 
-M **One Govern.** The Governor General may only successfully 26 govern at most once per game turn.
+- **One Govern.** The Governor General may only successfully govern at most once per game turn.
 
 # **V. Bonuses**
 
@@ -898,8 +734,8 @@ During this phase, the Company's Standing will often be adjusted. If the Standin
 
 First, lower the Company Balance marker by £1 for each debt as indicated by the Company Debt track, each regiment and officer in an Army (do not include Commanders), and each ship in the three sea zones.
 
-- M **Emergency Loans.** If the Company cannot pay its expenses, emergency loans **must** be taken to cover those expenses. For each emergency loan taken, move the Company Debt marker one space to the right and add £5 to the Company Balance track. If the Company Debt marker is already on the rightmost space, you still take out emergency loans but do not advance the Company Debt marker further. Do this until all expenses have been met. Emergency loan advancements of the Company Debt marker do not incur expenses during this game turn. Finally, set the Company Balance to zero.
-- M **Public Embarrassment.** Lower the Company's Standing one space to the left if one or two emergency loans were taken this turn. Lower it two spaces if three or more emergency loans were taken this turn.
+- **Emergency Loans.** If the Company cannot pay its expenses, emergency loans **must** be taken to cover those expenses. For each emergency loan taken, move the Company Debt marker one space to the right and add £5 to the Company Balance track. If the Company Debt marker is already on the rightmost space, you still take out emergency loans but do not advance the Company Debt marker further. Do this until all expenses have been met. Emergency loan advancements of the Company Debt marker do not incur expenses during this game turn. Finally, set the Company Balance to zero.
+- **Public Embarrassment.** Lower the Company's Standing one space to the left if one or two emergency loans were taken this turn. Lower it two spaces if three or more emergency loans were taken this turn.
 
 ### Check Expectations
 
@@ -911,7 +747,7 @@ Finally, the Chairman may pay out dividends.
 
 The cost of each dividend is equal to the number of Company shares. When a dividend is paid, lower the Balance by an amount equal to the number of Company shares. Each player takes £1 for each of their Company shares. Multiple dividends may be paid. *Remember: the Chairman counts as a Company share for dividends.*
 
-M **Public Enthusiasm.** Advance Standing one space to the right if more total cash was paid in dividends than Expectations.
+- **Public Enthusiasm.** Advance Standing one space to the right if more total cash was paid in dividends than Expectations.
 
 # **VII. Events in India**
 
@@ -921,11 +757,11 @@ During this phase, roll the storm die, resolve any storms and then resolve a num
 
 Roll the storm die. The resulting face indicates which ships are subject to storms and how many events occur in India.
 
-- M **Storms.** If one of the three sea zones is rolled, roll a die for each ship in that sea zone except Company and Extra ships. If the die face with three storms is rolled, you must check for all sea zones.
+- **Storms.** If one of the three sea zones is rolled, roll a die for each ship in that sea zone except Company and Extra ships. If the die face with three storms is rolled, you must check for all sea zones.
   - On a 1 or 2, nothing happens to the ship. On a 3 or 4, flip the ship to its fatigued side. If the ship is already fatigued, the ship is sunk and should be returned to its shipyard. On a 5 or 6, the ship is sunk and returned to its shipyard. When a ship is returned to a shipyard, it should be flipped to its non-fatigued side.
-- M **Events in India.** After resolving any storms, resolve as many events in India as indicated by the number on the storm die. For each event in India, flip one tile from the draw stack. These events will often open or close orders, alter a region's strength, and may lead to Cascades. **The location of the event often depends on the back of the top tile in the India draw stack.**
+- **Events in India.** After resolving any storms, resolve as many events in India as indicated by the number on the storm die. For each event in India, flip one tile from the draw stack. These events will often open or close orders, alter a region's strength, and may lead to Cascades. **The location of the event often depends on the back of the top tile in the India draw stack.**
 
-Image /page/27/Picture/7 description: This image shows a section titled "FLIPPING AN EVENT" with two distinct circular cards or tiles displayed side by side within decorative frames against a light blue background. The left card is labeled 'TURMOIL' and includes the text: 'Close northernmost open order. If all are closed, perform Cascade (close orders in connected regions).' Below this image description of both images it states that the newly drawn event tile is Turmoil which will occur in the region of Maratha since its now top card on draw stack.
+> See PDF p.28: *Flipping an Event* example: the newly drawn event tile is Turmoil. This will occur in the region of Maratha as this card is now the top tile of the draw stack.
 
 #### Writer Loss
 
@@ -955,32 +791,26 @@ The Commander then loses half (round up) of their trophies. They have 3 trophies
 
 Next, each player rolls a die for each officer in the Army associated with the region. Pink rolls 1 die and Yellow rolls 1. Yellow rolls a 6 and must lose an officer.
 
-Image /page/28/Picture/11 description: The image is a stylized illustration depicting various objects connected to circular nodes labeled with numbers from £3 to £6. Each object appears associated with specific numerical values. There are distinct items such as an ornate hat, cubes, and another ambiguous item in the center. One of the circles contains what seems to be a portrait within it.
-
-Image /page/28/Picture/12 description: The image is a card from the board game 'Army of Bengal.' It features portraits of historical figures within oval frames. The top left portrait has yellow background, while the other two have pink backgrounds. There are also small illustrations showing soldiers and drums in square tiles below these profiles. A brown token labeled 'Jagat Seth' with the number '2' is visible next to it.
+> See PDF p.29: illustrations for the Region Loss example (the Army of Bengal and its pieces; the map of Maratha and Bengal before and after).
 
 Next, the region is cleaned up and restored to local authority. The Governor and its office card are returned to their supply. The Governor overlay and unrest is added to the supply. The region's control token is returned to the region. *Note: a region only generates its loot bonus once!*
 
 Finally, every order in the region is then closed and a dome with one level is placed in the region. Finally, the Company lowers its Standing. This is the first region loss this turn so the Company's Standing is lowered by one. *Note: as this was an Attack on the Company, additional attacks will occur if there are other regions with unrest.*
 
-Image /page/28/Picture/15 description: The image is a stylized map with various icons representing different locations or points of interest. There are coins labeled with monetary values (£3 and £4), an illustration of what appears to be the Maratha Empire on one side, closed signs (labeled 'Closed'), another coin icon similar to those marked by flags at both ends but specifically for a central location, all set against different color backgrounds indicating distinct regions or territories.
-
 ### Elephant's March
 
 After resolving some events, the Elephant will move. First, check for Imperial Ambitions. Otherwise, it will move to the region pictured on the top of the draw stack.
 
-M **Imperial Ambitions.** After resolving a successful Invasion Crisis, the Elephant will always be moved to the successful capital's region, regardless of which tile is on top of the draw stack.
+- **Imperial Ambitions.** After resolving a successful Invasion Crisis, the Elephant will always be moved to the successful capital's region, regardless of which tile is on top of the draw stack.
 
 After moving the Elephant, determine its position using the following procedure:
 
-- Ƙ If the region is Company-controlled, put the Elephant in the center of the region.
-- Ƙ If the region is currently dominated by another region, place the Elephant on the border facing its current sovereign to indicate a looming Rebellion.
-- Ƙ If the region is sovereign, place the Elephant on the border matching the shape (circle, triangle, or square) printed on the tile to indicate a looming Invasion. The Elephant should be facing towards the region on the other side of that border. If the Elephant faces a region that is already dominated by the acting region (with the Elephant's tail), use the first clockwise region from that border where this is not true.
-  - M **Fully-Formed Empires.** In the rare instance that all neighbors are dominated, place the Elephant on the border matching the shape on the Elephant redirect arrow and position it so that it is pointing at the empire's
+- If the region is Company-controlled, put the Elephant in the center of the region.
+- If the region is currently dominated by another region, place the Elephant on the border facing its current sovereign to indicate a looming Rebellion.
+- If the region is sovereign, place the Elephant on the border matching the shape (circle, triangle, or square) printed on the tile to indicate a looming Invasion. The Elephant should be facing towards the region on the other side of that border. If the Elephant faces a region that is already dominated by the acting region (with the Elephant's tail), use the first clockwise region from that border where this is not true.
+  - **Fully-Formed Empires.** In the rare instance that all neighbors are dominated, place the Elephant on the border matching the shape on the Elephant redirect arrow and position it so that it is pointing at the empire's capital.
 
-Image /page/29/Picture/8 description: This image features two circular icons at the top: one labeled "RESOLVE CRISIS" with a +3 symbol and another representing Mysore. Below this is text describing an event called "ELEPHANT'S MARCH." It explains that after resolving the Crisis event, the Elephant moves to Mysore on the draw stack due to its sovereign status in India and assumes an offensive posture towards Bombay, indicated by a red arrow pointing into Bombay on the map below. The bottom of the image includes artwork titled "Procession on an Elephant (ca. 1700) by Venkatchellum." A small section shows numbered icons (€3, €5, €4 and £7) with arrows indicating movement paths between different locations on a stylized geographical map.
-
-Image /page/29/Figure/9 description: The image is an illustration titled 'Three Noblemen in Procession on an Elephant (ca. 1790) by Venkatchellum.' Painted during or around Hyderabad under the rule of Nizam Ali Khan, it depicts three important noblemen marching alongside both Indian and British soldiers atop an elaborately decorated elephant with a canopy for seating.
+> See PDF p.30: *Elephant's March* example: after resolving the Crisis event, the Elephant moves to the region indicated on the top of the draw stack, Mysore. Because Mysore is sovereign, the Elephant takes an offensive posture, and points across the border marked with the circle (into Bombay).
 
 The text in the image provides context: The artist illustrates these key figures participating in parade. During this period, while conflicts were ongoing between 'the Company' (presumably East India Company) and the Maratha Confederacy, Hastings made significant efforts to maintain alliances specifically with Hyderabad against their mutual adversaries. This strategy ultimately led to a subsidiary alliance being established by Nizam for cooperation with The Company.
 
@@ -988,43 +818,31 @@ The text in the image provides context: The artist illustrates these key figures
 
 All of the events in India are described in the following sections.
 
-Image /page/30/Picture/2 description: A circular beige token with the word 'TURMOIL' at the top in bold black letters. Below it is an illustration of a round dark-colored coin or disc, labeled 'Close'. Underneath the image are instructions: 'Close northernmost open order. If all are closed, perform Cascade (close orders in connected regions).'
-
 #### **Turmoil**
 
 Close the northernmost open order in the region pictured on the top of the draw stack. Any writer on the order is returned to that player's supply. If all orders in this region are already closed, perform a Cascade.
-
-Image /page/30/Picture/5 description: The image is a circular sign with the title 'WINDFALL' at the top. Below this there is an illustration of two hands exchanging coins, and next to it appears a coin symbol labeled '£1'. Underneath these elements are some descriptive text that reads: 'Gain for writers here and in adjacent regions.' The background has a subtle beige or light brown color with faint patterns.
 
 #### **Windfall**
 
 Players take £1 from the bank for each writer they have on an order in the region pictured on the top of the draw stack and all adjacent regions i.e. regions that share a border with that region.
 
-Image /page/30/Picture/8 description: The image is a circular card with the title 'SHUFFLE' at the top. Below that are two icons labeled 'Invade or Rebel?' Each icon has an arrow pointing to it, one on each side. The text below reads: 'Shuffle this tile in with the deck. Then shuffle the discards and place them on top.'
-
 #### **Shuffle**
 
 First, perform the Elephant's March. Then, shuffle this tile in with the remainder of the draw stack. Finally, shuffle the discards and place them on top of the draw stack, facedown. In the rare instance the draw stack is empty, perform the Elephant's March last.
-
-Image /page/30/Picture/11 description: In this image, there is a circular diagram labeled "LEADER" at the top center. Below it are two symbols side by side: on the left is a plus sign (+) and an illustration of a brown loaf (or possibly bread), with text below that reads "Strengthen if sovereign." On the right symbol is a red starburst or explosion icon, next to which is a number +4 in white font. Underneath this diagram are two lines separated by a slash: "Rebellion if dominated."
 
 #### **Leader**
 
 If the region pictured on the top of the draw stack is sovereign, add a tower level to it. Otherwise, treat this event as a Rebellion **in the pictured region** with a strength modifier equal to the number on the explosion symbol (see Crisis rules).
 
-M **Elephant Redirect.** If the Elephant was fully within a Companycontrolled region that successfully rebelled, perform an Elephant's March. *(Otherwise this event does not move the Elephant.)*
-
-Image /page/30/Picture/15 description: The image is a circular card from the game Catan. The title at the top reads "PEACE" in bold text. Below this are two symbols representing resources: one for wood (brown) on the left with a plus sign, and one for wheat (orange) on the right also with a plus sign. Between these resource icons is an icon of stone or iron ore represented by gray stones forming part of what appears to be either "Elephant" or other game-specific representation. Red arrows curve from both sides towards this center point suggesting movement between resources while black circles flank each side, possibly indicating regions.
+- **Elephant Redirect.** If the Elephant was fully within a Company-controlled region that successfully rebelled, perform an Elephant's March. *(Otherwise this event does not move the Elephant.)*
 
 #### **Peace**
 
 Open any orders that are connected through the border the Elephant stands on. Then add one tower level to each region touching the Elephant that is not controlled by the Company. If the Elephant was wholly within a region (indicating a potential Rebellion), open all orders in that region and remove any unrest in this region. **Then, perform the Elephant's March.**
 
-Image /page/30/Figure/18 description: The image is a game board showing two regions: 'MYSORE' on one side (with an order level of 2) and another area labeled with various numeric values (\$3, \$6, £7). There's also text indicating that the Elephant moves to Mysore pointing towards Hyderabad across the border marked by a triangle. The description explains details about opening orders in Madras due to this event.
+> See PDF p.31: *Peace Example*. The newly-drawn event tile is Peace. This event occurs in the location of the Elephant which is on the border of Mysore and Madras. The order in Madras is now opened and Mysore will have its tower increased from 2 to 3 levels. *Note: the other order in Madras remains closed and it does not remove the unrest cube as the Elephant was not fully within Madras.* Lastly, the Elephant Marches to Mysore and will point to Hyderabad across the border marked with the triangle.
 
 #### **Crisis**
-
-Image /page/31/Picture/1 description: This image is a circular card or token with the text 'RESOLVE CRISIS' at the top. Below this title, there is an illustration of what appears to be two stacked stone blocks and some smaller stones scattered around them. A black starburst icon containing '+1' is present on the right side near the center.
 
 Like Peace, the location of the Crisis is determined by the placement of the Elephant piece, not by the top tile of the draw stack. The Elephant's tail *(where it is walking from)* indicates the attacker. The Elephant's head *(where it is walking to)* indicates the defender. **After resolving a Crisis, perform the Elephant's March.**
 
@@ -1034,8 +852,8 @@ If the attacker is a sovereign region, resolve an Invasion. Determine whether th
 
 If the Invasion succeeded, remove any flag on the defending region's dome and place a flag matching the attacker.
 
-- M **Shattered Empire.** If the defending region was a capital, any flags matching its empire are returned to the supply.
-- M **New Empire.** If the attacker was successful and does not have a flag, place any flag with a star still in the supply on their dome. If none remain, a new empire cannot be formed and no flag is added to the attacker or defender.
+- **Shattered Empire.** If the defending region was a capital, any flags matching its empire are returned to the supply.
+- **New Empire.** If the attacker was successful and does not have a flag, place any flag with a star still in the supply on their dome. If none remain, a new empire cannot be formed and no flag is added to the attacker or defender.
 
 If the Invasion failed, remove one tower level from the attacker.
 
@@ -1047,44 +865,38 @@ When a Rebellion is successful the attacking region is now sovereign. Return its
 
 If the Rebellion failed, remove one tower level from the capital.
 
-Image /page/31/Figure/13 description: The image displays a circular card with the text 'RESOLVE CRISIS' at the top. Below this is an illustration of two gray elephants facing each other, and beneath them are lines indicating '+1'. At the bottom left corner it reads 'Imperial Ambitions?', followed by 'OR OTHERWISE', which has a checkbox symbol next to it labeled 'Top of Stack'. On the right side there's another red square with the text 'BONUS OR RIOT!'
-
-Image /page/31/Picture/14 description: The image is a circular emblem featuring an illustration of a person in traditional attire playing the harmonium with one hand on their head. The background includes white dots resembling stars against a green backdrop. Surrounding the central scene is a decorative border consisting of concentric circles: black, orange and red stripes followed by another set of similar colors outside it. At the bottom curve inside this outermost circle there appears to be text that reads 'Hyderabad'.
+> See PDF p.32: *Mysore Invades* example.
 
 The new event tile is a +1 Crisis. The Elephant is currently located on the border of Mysore and Hyderabad, which means Mysore will attempt to invade Hyderabad.
 
 Hyderabad is part of an empire, so its defense will be 2 (1 for Hyderabad + 1 for Madras). Mysore's strength is 3 (2 for Mysore + 1 for the Crisis tile).
 
-#### *MYSORE INVADES*
-
 Mysore's strength is greater, so the Invasion is successful. A new empire is created. In addition, because Hyderabad was previously a capital, all other regions in that empire lose their flag.
 
 Finally, the Elephant Marches. Normally it would move to Hyderabad, but because the Invasion was successful, the Imperial Ambitions rule (p. 30) is triggered. The Elephant will move to Mysore's square border next.
 
-Image /page/31/Picture/20 description: A game board featuring a map with various colored regions labeled 'HYDERABAD', 'BANGALORE', 'MADRAS'. There are several brown buildings marked with circular tokens displaying numbers (e.g., £4, £3, £7). Red arrows indicate movement directions between the locations. A gray elephant figure is centered on an area of green and yellow tiles.
+> See PDF p.32: map of the Mysore Invades example (arrows show Mysore invading Hyderabad and the Elephant's new position).
 
 #### Attacks Against the Company
 
 Both Invasions and Rebellions against Company-controlled regions are resolved the same way. Whenever attacked by any type of Crisis, the Company must resolve the Crisis (called the primary Crisis) and then must resolve an additional Rebellion Crisis **in each other region with unrest cubes** using the following rules:
 
-- Ƙ **Order of Resolution.** Always resolve the primary Crisis first. Then, starting with the Commander of the Army of Bombay and proceeding downwards, each Commander resolves attacks in regions associated with their Presidency in any order.
-  - M **Vacant Commander.** If the Commander is vacant, Military Affairs will act in its stead *(choosing which pieces to exhaust etc.)* If that office is also vacant, the Chairman will choose. The player acting as Commander will not lose or gain trophies.
-- Ƙ **Attack Strength.** In the primary Crisis, calculate strength depending on the Crisis type (Invasion or Rebellion). In addition, add one to the strength for every unrest in this region. In other regions, the strength of each Rebellion is equal to the number of unrest in that region.
-- Ƙ **Mounting Defense.** The Commander associated with the region must exhaust pieces in the Army equal to the strength of the Crisis or as many as possible. If the newly-exhausted pieces do not equal the strength of the Crisis, the Crisis succeeds. Perform the steps of Region Loss (page 29).
+- **Order of Resolution.** Always resolve the primary Crisis first. Then, starting with the Commander of the Army of Bombay and proceeding downwards, each Commander resolves attacks in regions associated with their Presidency in any order.
+  - **Vacant Commander.** If the Commander is vacant, Military Affairs will act in its stead *(choosing which pieces to exhaust etc.)* If that office is also vacant, the Chairman will choose. The player acting as Commander will not lose or gain trophies.
+- **Attack Strength.** In the primary Crisis, calculate strength depending on the Crisis type (Invasion or Rebellion). In addition, add one to the strength for every unrest in this region. In other regions, the strength of each Rebellion is equal to the number of unrest in that region.
+- **Mounting Defense.** The Commander associated with the region must exhaust pieces in the Army equal to the strength of the Crisis or as many as possible. If the newly-exhausted pieces do not equal the strength of the Crisis, the Crisis succeeds. Perform the steps of Region Loss (page 29).
   - If the attack failed, remove all unrest in the attacked region and the Commander associated with the region should take a trophy token.
-- M **Failed and Successful Invasions.** If the primary Crisis was an Invasion that failed, remove one tower level from the attacking region if possible. If it was successful follow the rules of empire creation and growth as described on the previous page.
+- **Failed and Successful Invasions.** If the primary Crisis was an Invasion that failed, remove one tower level from the attacking region if possible. If it was successful follow the rules of empire creation and growth as described on the previous page.
 
 #### **Foreign Invasion**
-
-Image /page/32/Picture/9 description: The image is of a round label or token with the title 'FOREIGN INVASION' at the top in bold text. Below the title, there is an illustration of a dragon-like creature facing left.
 
 Roll the storm die and resolve an Invasion Crisis and/or Attack against the Company in each region linked to a storm *(Bombay for West Indian, Madras for South Indian, and Bengal for East Indian)*. If all storms are rolled, resolve this event once in each. If no storms are rolled, resolve this event in the region on the top card of the draw stack instead.
 
 For each event, roll a die. Treat this like an Invasion with strength equal to the roll. In addition to those rules, if the Foreign Invasion is successful:
 
-- Ƙ Close every open order in the region. If all orders are already closed, perform a Cascade.
-- Ƙ Return any flag on this region's dome to the supply. If it was a capital, return all flags of that color to the supply. If Company-controlled, return its dome to the board. In any case, set the region's strength to half the strength of the Invasion (round down).
-- M **Elephant Redirect.** If the Elephant was fully within a Companycontrolled region that was invaded, perform an Elephant's March using for the shape. *(Otherwise this event does not move the Elephant.)*
+- Close every open order in the region. If all orders are already closed, perform a Cascade.
+- Return any flag on this region's dome to the supply. If it was a capital, return all flags of that color to the supply. If Company-controlled, return its dome to the board. In any case, set the region's strength to half the strength of the Invasion (round down).
+- **Elephant Redirect.** If the Elephant was fully within a Company-controlled region that was invaded, perform an Elephant's March using ● for the shape. *(Otherwise this event does not move the Elephant.)*
 
 ### VIII. Parliament Meets
 
@@ -1096,20 +908,12 @@ Each space on the Policy track has two elements, a policy consequence and a targ
 
 There are three policy consequences:
 
-Image /page/33/Picture/5 description: A pink banner with the word "TAX" written on it in bold black letters.
+> See PDF p.34: banners for the three policy consequences (Tax, Bonus, Power) and the Window Tax icon.
 
-- Tax. Each player must pay £1 to the bank for each target they own. For each they cannot pay for, the target should be returned to its supply (this includes the Chairman!). Any fitted ships connected to returned shipyards remain in play, but their attached shipyards may not be taken during the Family Action phase if the ship is in play.
-  - Window Tax. Some tax policy spaces have a window icon. If a law passes and a policy space with this icon is selected, all players must pay cash equal to the number of window icons associated with each of their family members on a prize and each of their enterprises. If they cannot, the enterprise or family member on the prize is returned to its supply.
+- **Tax.** Each player must pay £1 to the bank for each target they own. For each they cannot pay for, the target should be returned to its supply (this includes the Chairman!). Any fitted ships connected to returned shipyards remain in play, but their attached shipyards may not be taken during the Family Action phase if the ship is in play.
+  - **Window Tax.** Some tax policy spaces have a window icon. If a law passes and a policy space with this icon is selected, all players must pay cash equal to the number of window icons associated with each of their family members on a prize and each of their enterprises. If they cannot, the enterprise or family member on the prize is returned to its supply.
 
-Image /page/33/Picture/8 description: A black-and-white illustration of a window with six panes arranged in two rows (three on top, three on the bottom) is shown. Below this drawing, there is text that reads "Window Tax".
-
-Vindow Tax Icon
-
-Image /page/33/Picture/10 description: The image is a light green banner with the word 'BONUS' written in black, capital letters.
-
-Image /page/33/Picture/11 description: A light purple banner with the word 'POWER' written in bold black capital letters.
-
-- Bonus. Each player takes £1 from the bank for each target they own.
+- **Bonus.** Each player takes £1 from the bank for each target they own.
 - **Power.** Swap the position of the Power marker matching the target with the next higher Power marker. If the target's Power marker is already in the highest position, swap the position of any two other Power markers.
 
 Next, the Prime Minister reads the text of the law aloud and marks its starting support *(printed on bottom right of law)* using the Votes marker on its track. The Prime Minister should allow some time for debate before proceeding to voting.
@@ -1118,15 +922,9 @@ Next, the Prime Minister reads the text of the law aloud and marks its starting 
 
 The Prime Minister first reveals Calico Acts which has very little support among the players. The Prime Minister decides to try their luck and flips a second law. This is a dilemma and must be picked.
 
-Image /page/33/Picture/17 description: An image containing text related to 'Calico Acts'. The top section is labeled 'Law before Parliament' with the heading 'CALICO ACTS'. Below this are three distinct sections. The first, titled 'Extra Action', explains that after taking any family action(s), one may buy a workshop and gain £2 for each manufacturing enterprise owned when passed.
+> See PDF p.34: the Calico Acts law and the dilemma law "Masses Demand Franchise!" (policy icon: social enterprise), and the Prime Minister dial with the two candidate policy spaces circled.
 
-Image /page/33/Figure/18 description: A card from a game titled 'Dilemma before Parliament' with the title 'Masses Demand Franchise!' It states that if passed, Rotten Boroughs are now only worth one vote each and votes will cost £2 instead of £1. If failed, nothing happens. The bottom left corner has an image of a top hat next to two open books or folders, indicating +1 in the card's rules section.
-
-icon shows a social enterprise, they must choose the first matching space either clockwise or counterclockwise from the current policy marker.
-
-If they go clockwise, they arrive
-
-Next, the Prime Minister picks a policy. Because the
+Next, the Prime Minister picks a policy. Because the icon shows a social enterprise, they must choose the first matching space either clockwise or counterclockwise from the current policy marker.
 
 If they go clockwise, they arrive at a power policy. If they go counterclockwise, they will tax social enterprises and windows.
 
@@ -1138,7 +936,7 @@ Starting with the Prime Minister, players take turns voting. After a player has 
 
 A player's votes come from several sources. Each £1 they spend from their family treasury is worth 1 vote. In addition, any card in their play area is worth votes equal to the number of vote icons on the card. When casting these votes, rotate the card to indicate it has been used. *It will be rotated back after the vote is resolved.*
 
-Image /page/34/Picture/3 description: A black-and-white illustration of a ballot box with an envelope being inserted into it.
+> See PDF p.35: Vote icon.
 
 As players vote, adjust the Votes marker one space for each vote cast. Players may advance or lower the marker. There is no limit to the number of votes that can be cast. If the Votes marker would advance beyond the end of either side of the track, place cash from the bank near its position to track additional votes. If it would be moved in the opposite direction, subtract any cash before moving it in that direction.
 
@@ -1148,24 +946,20 @@ Any player who votes against the law is part of the opposition. Once a player vo
 
 A player who previously voted for the law may change their mind and join the opposition with later votes.
 
-- M **The Opposition Leader.** The player who has cast the most votes against the law is the Opposition Leader and should take the Opposition Leader marker. If there is a tie, the previous holder will continue to hold it.
-- M **Coalitions in Opposition.** Players may cast votes on behalf of another player with that player's consent. This player must have voted against the law or commit to doing so. These votes should be added to their total when determining the Opposition Leader.
-- M **The Prime Minister's Honor.** The Prime Minister cannot vote against the current law or consent to their enterprises being used to vote for that purpose. However, their enterprises may be used to vote against a law if their "Vote with my enterprises..."
-
-Image /page/34/Picture/11 description: The image depicts a large crowd of protesters gathered in front of what appears to be industrial buildings or factories. The scene shows various individuals holding banners with messages such as 'Vote for the People's Charter' and other slogans, indicating they are advocating for political reform related to voting rights.
-
-Text extracted from within the image: 
+- **The Opposition Leader.** The player who has cast the most votes against the law is the Opposition Leader and should take the Opposition Leader marker. If there is a tie, the previous holder will continue to hold it.
+- **Coalitions in Opposition.** Players may cast votes on behalf of another player with that player's consent. This player must have voted against the law or commit to doing so. These votes should be added to their total when determining the Opposition Leader.
+- **The Prime Minister's Honor.** The Prime Minister cannot vote against the current law or consent to their enterprises being used to vote for that purpose. However, their enterprises may be used to vote against a law if their "Vote with my enterprises..." promise is used.
 
 ### Resolving the Vote
 
 When voting stops, the law passes or fails depending on the position of the Votes marker. There are two possible outcomes:
 
-- Ƙ If the law has -1 support or less, it fails. Discard the law, resolving any "If Failed" effects if it is a dilemma. Then, the player with the Opposition Leader token returns it to the supply and takes the Prime Minister wheel. Finally, the new Prime Minister moves the selected policy to either adjacent space on the Policy track and then resolves its effect.
-- Ƙ Otherwise, the law passes. Place the law near the board next to the other passed laws. The Prime Minister should take a passed law token into their play area. Then, resolve the policy consequence in the space selected and then any immediate effects of the law.
+- If the law has -1 support or less, it fails. Discard the law, resolving any "If Failed" effects if it is a dilemma. Then, the player with the Opposition Leader token returns it to the supply and takes the Prime Minister wheel. Finally, the new Prime Minister moves the selected policy to either adjacent space on the Policy track and then resolves its effect.
+- Otherwise, the law passes. Place the law near the board next to the other passed laws. The Prime Minister should take a passed law token into their play area. Then, resolve the policy consequence in the space selected and then any immediate effects of the law.
 
 Finally, return any cards used for votes to their regular orientation.
 
-M **Legislated Company Failure.** If a law causes the Company to fail, the game is over. Finish resolving the vote then perform Final Scoring.
+- **Legislated Company Failure.** If a law causes the Company to fail, the game is over. Finish resolving the vote then perform Final Scoring.
 
 ### The Vote to Deregulate
 
@@ -1183,11 +977,11 @@ Everyone must pay for their family members on prizes. Each is paid for individua
 
 Players now prepare the board for the next turn. If it is the final turn of the game, skip this step and proceed to Final Scoring (page 9).
 
-- Ƙ Return writers to their associated Presidency.
-- Ƙ Return filled order tokens and Presidency dividers to the supply.
-- Ƙ Return all extra ships to the supply.
-- Ƙ Any exhausted officers and regiments become active. Any active local alliances are exhausted.
-- 36 <sup>Ƙ</sup> Then, advance the turn marker and proceed with the first phase.
+- Return writers to their associated Presidency.
+- Return filled order tokens and Presidency dividers to the supply.
+- Return all extra ships to the supply.
+- Any exhausted officers and regiments become active. Any active local alliances are exhausted.
+- Then, advance the turn marker and proceed with the first phase.
 
 *The next section is only used when players are playing games with Deregulation.* 
 
@@ -1203,8 +997,8 @@ Players may now own shares in and manage firms. Firms can trade in India indepen
 
 Each firm has two treasury boxes: the London treasury and the India treasury.
 
-- M **London Treasury.** The London treasury is used to pay expenses and fit new ships. Any cash raised from investments is placed in this treasury. *Note: players may not transfer cash in their family treasury to or from firm treasuries!*
-- M **India Treasury.** The India treasury holds revenue gained from trade in India. This treasury is used to pay dividends and expenses. Any remainder is then transferred to the London treasury.
+- **London Treasury.** The London treasury is used to pay expenses and fit new ships. Any cash raised from investments is placed in this treasury. *Note: players may not transfer cash in their family treasury to or from firm treasuries!*
+- **India Treasury.** The India treasury holds revenue gained from trade in India. This treasury is used to pay dividends and expenses. Any remainder is then transferred to the London treasury.
 
 #### **Dissolving a Firm**
 
@@ -1214,7 +1008,7 @@ If all shareholders consent, a firm may be dissolved following the firm dissolut
 
 During the London Season phase, each player with at least one firm share may take one additional retirement using a piece from their supply instead of a pensioner. The total amount of money spent for this retirement cannot exceed the value of the highest total dividend paid out by a firm in which they own a share. **This retirement is otherwise like any other retirement a player can make with a pensioner.** *Note: even if a player owns shares in multiple firms, only one special retirement can be taken! Furthermore, note that discounts on spouses can be used to retire on prizes with a value higher than the dividend paid by a firm.*
 
-M **Disreputable Firms.** A firm that has not yet placed its dividend cube or that has its dividend cube on the zero space may not be used for any special retirement.
+- **Disreputable Firms.** A firm that has not yet placed its dividend cube or that has its dividend cube on the zero space may not be used for any special retirement.
 
 #### **Firms in Final Scoring**
 
@@ -1232,8 +1026,8 @@ The first step of the Firms phase has no set order and players can take the foll
 
 Two of the actions described in this section use Company shares. These rules are restricted by the two caveats described below:
 
-- M **Weak Company Shares.** If the Company Standing and/or Debt marker is on a lined space, you may not use Company shares to form a firm or invest.
-- M **Immature Company Shares.** You may not invest with a Company share that was created this turn. You may not avoid this rule by trading your share to another player. *(Players may find it helpful to flip over any newly-created Company shares until the end of the turn to show that they cannot be invested.)*
+- **Weak Company Shares.** If the Company Standing and/or Debt marker is on a lined space, you may not use Company shares to form a firm or invest.
+- **Immature Company Shares.** You may not invest with a Company share that was created this turn. You may not avoid this rule by trading your share to another player. *(Players may find it helpful to flip over any newly-created Company shares until the end of the turn to show that they cannot be invested.)*
 
 #### **Forming a Firm**
 
@@ -1245,14 +1039,14 @@ With the consent of the firm's manager, players may invest in a firm. For each i
 
 To invest, a player must first either return one of their Company shares to its supply or flip one of their workshops to its invested side.
 
-- M **Invested Workshops.** An invested workshop is not scored if the Company fails and no longer generates a bonus.
-- M **Firm Share Limit.** Firms may only have 10 shares. A firm with 10 shares may still be invested in, but will not create any further shares.
+- **Invested Workshops.** An invested workshop is not scored if the Company fails and no longer generates a bonus.
+- **Firm Share Limit.** Firms may only have 10 shares. A firm with 10 shares may still be invested in, but will not create any further shares.
 
 #### **Acquiring Ships as a Firm**
 
 A firm manager may spend cash from the firm's London treasury to the bank to fit ships on shipyards which are placed on the firm's charter. Each costs £3. **Unlike the Company, a firm manager may only fit ships with the consent of shipyard owner.**
 
-M **Player-owned Company Ship Buyback.** A firm manager may buy any player-owned ship in the Company with its owner's consent by spending cash from the firm's London treasury. An unfatigued ship costs £3 and a fatigued ship costs £2. Any money spent should be added to the Shipping office's treasury.
+- **Player-owned Company Ship Buyback.** A firm manager may buy any player-owned ship in the Company with its owner's consent by spending cash from the firm's London treasury. An unfatigued ship costs £3 and a fatigued ship costs £2. Any money spent should be added to the Shipping office's treasury.
 
 *Note: unlike the Company, firms may not acquire Company ships or extra ships.* 
 
@@ -1270,7 +1064,7 @@ As part of a merger, players may negotiate for the transfer of firm shares to ot
 
 **In order for a negotiated merger to take place, all involved firms must have the full consent of every shareholder.** All merger negotiations are considered a single immediate transfer *(and therefore binding)*.
 
-Image /page/38/Figure/11 description: The image shows an illustration of an old man sitting in a chair with his legs crossed while holding up what appears to be paper or parchment inscribed with cursive text that is too small and unclear for precise interpretation.
+After a merger is agreed to, all secondary firms transfer and consolidate their treasuries, shareholders, and ships into a single firm. Then, the secondary firms flip to their family side.
 
 ### Firm Strategy
 
@@ -1288,7 +1082,7 @@ At the start of a Presidency's Operations *(before any actions are taken)*, any 
 
 Orders are filled after the President has made a successful roll while taking the Trade action. A President's roll determines their initiative like a firm and counts all ships in their Presidency's sea zone.
 
-M **Vacant Presidency or Failure to Trade.** If the President is vacant or does not trade (for any reason), ties in initiative are decided by the Chairman marker. Firms with strategies associated with this Presidency fill orders after its Commander or Governors have had a chance to act.
+- **Vacant Presidency or Failure to Trade.** If the President is vacant or does not trade (for any reason), ties in initiative are decided by the Chairman marker. Firms with strategies associated with this Presidency fill orders after its Commander or Governors have had a chance to act.
 
 Players then fill orders starting with the firm or Company with the lowest initiative and proceeding to the highest. When it is their turn, the President or firm manager trading in the associated Presidency fills as many orders as possible. Any ties in initiative are decided by the operating President.
 
@@ -1296,17 +1090,11 @@ Firms fill a number of open orders up to the number of ships they own **plus one
 
 You may only fill each order once. When a firm first fills an order, mark it with a filled order token. Then, add the value of the order(s) to your firm's India treasury.
 
-M **Previously-Filled Orders.** Firms may fill orders previously filled this turn by other firms or the Company. The Company may fill orders previously filled by firms this turn. The filling of a previously-filled order will generate half of its listed value, rounding down.
+- **Previously-Filled Orders.** Firms may fill orders previously filled this turn by other firms or the Company. The Company may fill orders previously filled by firms this turn. The filling of a previously-filled order will generate half of its listed value, rounding down.
 
-Finally, advance your firm's Value marker one space for each £6 you added to the 40 firm's India treasury this turn.
+Finally, advance your firm's Value marker one space for each £6 you added to the firm's India treasury this turn.
 
-Image /page/40/Figure/0 description: The image depicts a game board titled 'TRADING WITH FIRMS,' showing various regions marked with coins displaying denominations like £7, £5, and £4. The map features areas labeled Madras (Pink) and Presidency of Bengal along the bottom edge.
-
-On the left side of the screen is an instructional text block detailing gameplay mechanics involving initiative values calculated by rolling dice against a firm's number of ships for both Green’s Firm from South Indian Ocean with £4, showing 2 successes out of their roll. The President resumes operations and declares regions outside home territory while spending £7.
-
-Dice icons appear scattered throughout the left section—three red six-sided die illustrations indicating initiative rolls—and several colored triangles representing different ship types: Red for ships stationed at Madras, Blue elsewhere on board but unclear location, Yellow near Presidency of Bengal. The lower right corner contains more text describing how firms fill trade orders based on their number of available fleets and gain bonuses upon completing tasks.
-
-Overall layout combines textual instructions with visual elements including dice icons, monetary denominations represented by coins placed across the map's regions, ship type indicators via colored triangles, all framed within a light blue border surrounding 'TRADING WITH FIRMS' title.
+> See PDF p.41: *Trading with Firms* example. The President of Madras (Pink) is about to begin Presidency operations. Green's firm reveals that their strategy is set on the South Indian Ocean at £4. Green rolls and is successful. They have 2 ships and rolled 3 successes so they announce that their initiative value is -1. That's a very good result! The President resumes their operation and later decides to Trade and declares two regions outside of their home and rolls 5 dice (spending £7). Their initiative value is 2 (4 ships minus 2 successes). Orders are filled in initiative order. Green's firm fills the two orders in Madras and the one in Hyderabad (£16 total). *Remember: firms fill one more order than they have ships!* Green then advances their Value marker 2 spaces (1 for every £6 generated in Trade) and the £16 is added to the firm's India treasury. The President goes next. They fill those same orders but only take half their value and fill an additional order in Maratha with their last ship (£9 total). The President then takes their bonus of £4 and each writer placed generates £1 (£2 for Yellow, £1 for Pink).
 
 ### Firm Expenses and Dividends
 
@@ -1316,15 +1104,15 @@ At the start of the Revenue phase, before the Company pays expenses, firms will 
 
 Each firm must pay for the following expenses:
 
-- Ƙ Pay £1 for each ship on the firm's charter.
-- Ƙ Pay £1 for each share in the firm's Share box or pay £ equal to the firm value, whichever is higher.
+- Pay £1 for each ship on the firm's charter.
+- Pay £1 for each share in the firm's Share box or pay £ equal to the firm value, whichever is higher.
 
 Expenses can be paid from a firm's London and/or India treasury.
 
 **If a firm cannot pay expenses it must be dissolved.** Move each share piece to the Debtor's Prison box on the Deregulation card *(pieces here lower a player's score by one victory point)*. All ships owned by the firm are returned to their matching shipyard. The manager of the firm then flips their firm's charter back to the family side. *Note: any workshops invested in the firm will remain on their invested side for the rest of the game!*
 
-- M **Emergency Investments.** A firm facing dissolution may receive investments from any player and use that money to cover expenses following the Court and Workshops Investment rules (page 38). Any cash remaining after expenses are paid is lost. Finally, lower the firm's value by 1 space per emergency investment received. *Note: if a firm has 10 shares, it is still possible to invest in a firm, but no new shares are generated.*
-- M **Emergency Mergers.** A firm facing dissolution may participate in a negotiated merger with one other firm at this time. As part of the merger, the other firm must first pay their own expenses (if it hasn't already done so), and pay any outstanding expenses owed by the firm facing dissolution.
+- **Emergency Investments.** A firm facing dissolution may receive investments from any player and use that money to cover expenses following the Court and Workshops Investment rules (page 38). Any cash remaining after expenses are paid is lost. Finally, lower the firm's value by 1 space per emergency investment received. *Note: if a firm has 10 shares, it is still possible to invest in a firm, but no new shares are generated.*
+- **Emergency Mergers.** A firm facing dissolution may participate in a negotiated merger with one other firm at this time. As part of the merger, the other firm must first pay their own expenses (if it hasn't already done so), and pay any outstanding expenses owed by the firm facing dissolution.
 
 #### Firm Dividends
 
@@ -1350,7 +1138,13 @@ First, expenses must be paid. £2 are paid for the ships. Next, £5 must be paid
 
 Next, Green decides to pay out dividends. Each dividend costs £4 (£3 for shares, £1 for the manager). They opt to pay out 3 dividends. Green takes £6, Pink and Blue both get £3 each. The firm's dividend cube is then place on the 12 space on the Company Balance track. This number will be referred to during special retirements.
 
-Image /page/41/Picture/12 description: The image is a board game component for 'Walsh & Co.' titled 'Firm Charter'. It includes sections labeled 'Firms Phase', 'Trading', 'London Treasury', 'Value/India Value', and various symbols representing ships, shares (with portraits of two individuals), expenses, family action icons. Specific details include: Firms phase allows fitting or merging firms with a value scale from 0 to 1½; Trading involves revealing strategy once per round starting at presidency level I; London Treasury has £4 shown for India treasury and Trade Bid section indicates 'You must have at least one ship to trade.' Expense rules state payment of \$13 each week (or share), dividends paid if value is higher, etc. Family action icons include a bell, hat, key, cannon, guitar.
+> See PDF p.42: Firm Charter (Walsh & Co. shown). The Value track runs from 1 to 10; the victory points printed under each Value space (read from the figure; check against the PDF) are:
+>
+> | Value space | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+> |---|---|---|---|---|---|---|---|---|---|---|
+> | Victory points per firm share | -1 | 0 | 1/2 | 1/2 | 1 | 1 | 1 | 1 1/2 | 1 1/2 | 2 |
+>
+> The charter also has boxes for Ships, Shares (max 10), London treasury, India treasury, Firm Strategy and Trade Bid, and a Family Action row.
 
 During the next London Season, Green, Pink, and Blue will be allowed to spend money on one special retirement from their supply who may retire to any prize up to a cost of £12.
 
@@ -1393,10 +1187,10 @@ A player holding the Player Button may transfer it to the other player as part o
 
 You can adjust the difficulty of the Crown as follows:
 
-- Ƙ **Easy.** 5 promise cards are available to each player, which can be traded for promise cubes (see Crown family board).
-- Ƙ **Normal.** Promise cards are not available for trading for promise cubes.
-- Ƙ **Hard.** As Normal, but also give 4 more promise cubes to the Crown (2 from each player in 2P).
-- Ƙ **Expert.** As Hard, but also give the Crown 3 extra setup cards.
+- **Easy.** 5 promise cards are available to each player, which can be traded for promise cubes (see Crown family board).
+- **Normal.** Promise cards are not available for trading for promise cubes.
+- **Hard.** As Normal, but also give 4 more promise cubes to the Crown (2 from each player in 2P).
+- **Expert.** As Hard, but also give the Crown 3 extra setup cards.
 
 ### Before you Begin Play
 
@@ -1408,7 +1202,7 @@ The Crown Handbook will be used to determine the behavior and interactions of th
 
 Throughout the game, players can modify the actions of the Crown by spending promise cubes. Players can gain promise cubes by acting in ways that are beneficial to the Crown. When playing with two players, promise cubes may be used in negotiations and traded between players at anytime.
 
-Image /page/44/Picture/0 description: The image is a two-panel game board. The left panel has three sections labeled 'BENGAL,' 'BOMBAY,' and 'MADRAS.' Each section features an icon: Bengal with a tiger, Bombay with a fish, and Madras with a turtle. There are numbered callouts indicating the order of play (1st for BENGAL) or position in sequence.
+> See PDF p.45: annotated AI cards. Callouts: (1) black arrow: first Presidency, with white arrow (6) second Presidency (example: Bengal, Madras, Bombay); (2) finger: direction; (3) shaded splay position; (4) Company Expectations chart (£4, £6, £8+), each row showing a climate icon; (5) region priority list at the bottom.
 
 The right panel displays another game board titled 'Company Expectations,' showing different values (£4, £6, £8+). It includes icons representing various companies: an anchor and peacock icon under £4; a lion's head inside a red hexagon next to the 2nd place marker (value of £6); finally for higher expectations, another animal symbol in pink with a bull-like appearance. The top left section shows '3' on one side while numbered positions like first or second are indicated elsewhere.
 
@@ -1432,20 +1226,17 @@ When the Crown must decide between regions, use the region priority given at the
 
 In most phases, promise cubes can be exchanged to/from the Crown in a closed economy via a favor. There are two kinds of favors: favors that require you to pay promise cubes to the Crown (indicated with a red box) and favors that force the Crown to give you promise cubes (indicated with a blue box). Most favors are listed in the Crown Handbook. Favors have two critical restrictions:
 
-- M Favors are only available during the resolution of the indicated phase or step.
-- M You may perform favors as many times as you wish, but you may never perform a favor you cannot fully pay, though you can perform a favor that will gain you less promise cubes than are available from the Crown.
+- Favors are only available during the resolution of the indicated phase or step.
+- You may perform favors as many times as you wish, but you may never perform a favor you cannot fully pay, though you can perform a favor that will gain you less promise cubes than are available from the Crown.
 
 Some additional favors are listed on the Crown's family board. Unlike favors in the Crown Handbook, these favors can be taken at any time during the timing window described on the Crown's family board.
 
 Here are some examples of favors:
 
-Image /page/45/Picture/6 description: An image showing a red hexagonal gemstone next to the text '+1' on its left. To the right of the icon is written 'Fit a Crown ship.'
-
-Fit a Crown ship
-
-Image /page/45/Picture/8 description: A red diamond-shaped figure with black shading on the left side is next to the number '-1' and text 'Fit a specific ship.'
-
-# Fit a specific ship.
+> See PDF p.46: example favors:
+>
+> - Blue box (the Crown gives you cubes): **+1** promise cube: Fit a Crown ship.
+> - Red box (you pay the Crown): **-1** promise cube: Fit a specific ship.
 
 *In the first example, you may gain one promise cube for each ship owned by the Crown that you fit. In the second, you may pay one promise cube to the Crown in order to get the Manager of Shipping (if under Crown control) to fit one of your ships.*
 
@@ -1457,11 +1248,7 @@ The word "most" refers to having comparatively more or equal of something, with 
 
 If the Crown faces more than one option, the soloist (or the player holding the Button) may make a free choice between them when the rules do not otherwise make a distinction.
 
-The "longest" and "shortest" trade route refers to the maximum number of orders a President could fill in one go, irrespective
-
-Image /page/45/Picture/16 description: The image is a simple line drawing depicting several small shapes arranged in what appears to be an organized pattern. These shapes could represent individual elements such as icons or symbols. There are no discernible texts within the actual content of the illustration apart from any descriptive text that might have been present before it was cropped out.
-
-Image /page/45/Picture/17 description: The image depicts a caricature of an old man with exaggerated features. He has white hair tied in a ponytail at the back top left corner of his head. His face is roundish chubby, and he appears to be red in color around mouth area. The eyes are squinted shut on both sides as if being blown out by force or perhaps due to wind. There's no text present within this image.
+The "longest" and "shortest" trade route refers to the maximum number of orders a President could fill in one go, irrespective of number of ships.
 
 # **Notes**
 
@@ -1473,9 +1260,7 @@ Image /page/45/Picture/17 description: The image depicts a caricature of an old 
 
 **Design of the Crown:** Richard Wilkins
 
-**Art:** Janek Lipiński (board, portraits, icons, textures), Amita Pai (ganjifa paintings), Amarjeet
-
-Bitke (sculpts), Corey DeVore (sculpts)
+**Art:** Janek Lipiński (board, portraits, icons, textures), Amita Pai (ganjifa paintings), Amarjeet Bitke (sculpts), Corey DeVore (sculpts)
 
 **Editor:** Travis D. Hill
 
@@ -1511,4 +1296,4 @@ For those looking to go deeper, a full picture of how the Company operated and m
 
 Finally, for those interested in exploring some of the bigger questions of national identity and culture, I would suggest starting with Benedict Anderson's *Imagined Communities* (1983), Edward Said's *Culture and Imperialism* (1993), and Saree Makdisi's *Making England Western* (2014).
 
-Image /page/47/Picture/7 description: The image displays the Creative Commons logo with two concentric circles enclosing 'CC' at the center left of a bold text reading 'creative commons'. The year '2023' is visible in small print above and slightly to the right.
+John Company: Second Edition, Second Printing, 2023. Game Published by Wehrlegig Games llc. This game is licensed under Creative Commons license BY–NC–SA 4.0.

@@ -375,11 +375,15 @@ pub enum Kind {
     FirmConsent,
     FirmStrategy,
     FirmFill,
+    /// Tied initiative: pick who fills orders next.
+    FillOrder,
     FirmEmergency,
     FirmDividend,
     // hiring
     Hire,
     HireConsent,
+    /// The hirer may spend a nepotism-consent promise instead of asking its guarantor.
+    HirePromise,
     HirePreference,
     ChairmanSupport,
     ChairmanPick,

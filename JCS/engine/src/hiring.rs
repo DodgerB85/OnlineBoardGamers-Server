@@ -220,8 +220,7 @@ impl State {
         let mut seats: Vec<u32> = vec![];
         for c in self.pool(o) {
             let s = c.owner;
-            // A "Consent to nepotism" promise held by the hirer stands in for that player's consent.
-            if s != hirer && !seats.contains(&(s as u32)) && self.promises[s as usize][0] != hirer {
+            if s != hirer && !seats.contains(&(s as u32)) {
                 seats.push(s as u32);
             }
         }
@@ -258,15 +257,39 @@ impl State {
         }
     }
 
-    pub(crate) fn do_hire_consent(&mut self, a: Action) {
-        let o = self.ctx.office.unwrap();
+    /// The hirer may spend a "My consent for nepotism" promise held from the seat being asked.
+    /// Its back text limits it to hiring an office (never a Commander or a Chairman election).
+    pub(crate) fn promise_offered(&self) -> Option<u8> {
+        let s = *self.ctx.list.first()? as u8;
+        let hirer = self.ctx.cand?.owner;
+        (!self.ctx.flag && self.promises[s as usize][0] == hirer).then_some(hirer)
+    }
+
+    pub(crate) fn do_hire_promise(&mut self, a: Action) {
         if a == Action::Yes {
-            self.ctx.list.remove(0);
-            if self.ctx.list.is_empty() {
-                let c = self.ctx.cand.take().unwrap();
-                self.hire(o, c);
-                self.ctx.k = 0;
-            }
+            let s = self.ctx.list[0] as usize;
+            // spent: the card goes back to its guarantor
+            self.promises[s][0] = s as u8;
+            self.consent_given();
+        } else {
+            self.ctx.flag = true;
+        }
+    }
+
+    fn consent_given(&mut self) {
+        let o = self.ctx.office.unwrap();
+        self.ctx.list.remove(0);
+        if self.ctx.list.is_empty() {
+            let c = self.ctx.cand.take().unwrap();
+            self.hire(o, c);
+            self.ctx.k = 0;
+        }
+    }
+
+    pub(crate) fn do_hire_consent(&mut self, a: Action) {
+        self.ctx.flag = false;
+        if a == Action::Yes {
+            self.consent_given();
         } else {
             let c = self.ctx.cand.take().unwrap();
             self.ctx.rejected.push(c);
@@ -354,6 +377,10 @@ impl State {
                     return true;
                 }
                 3 => {
+                    if let Some(hirer) = self.promise_offered() {
+                        self.decide(hirer, Kind::HirePromise);
+                        return true;
+                    }
                     let s = self.ctx.list[0] as u8;
                     self.decide(s, Kind::HireConsent);
                     return true;
