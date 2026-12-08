@@ -1,6 +1,6 @@
 <script setup>
 import GameCard from "./GameCard.vue";
-import { backURL, icons } from "../art.js";
+import { backURL, favorCards, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -89,9 +89,7 @@ function finishReason(reason) {
 			</div>
 			<div v-if="view.favor.some((holder) => holder === seat)" class="courtStats">
 				<template v-for="(name, i) in empireNames()" :key="name">
-					<span v-if="view.favor[i] === seat" class="chip" :title="t('Favor') + ' · ' + name" :aria-label="t('Favor') + ' · ' + name" role="img">
-						<img :src="icons['faction-' + empires[i]]" alt="" class="ico faction" />{{ t("Favor") }}
-					</span>
+					<img v-if="view.favor[i] === seat" :src="favorCards[i]" class="favorCard" :alt="t('Favor') + ' · ' + name" :title="t('Favor') + ' · ' + name" />
 				</template>
 			</div>
 			<div v-if="targets && seat === view.decision?.player && empires.some((e) => targets.has('empire:' + e))" class="courtStats">
@@ -135,6 +133,7 @@ function finishReason(reason) {
 .chip svg, .gift svg { width: 18px; height: 18px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
 .ico { width: 20px; height: 20px; object-fit: contain; }
+.favorCard { width: 44px; border-radius: 3px; box-shadow: 0 1px 2px #0006; }
 .ico.faction { width: auto; height: 24px; border-radius: 2px; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
