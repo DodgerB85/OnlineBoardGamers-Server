@@ -1,5 +1,5 @@
 <script setup>
-import { boardURL } from "../art.js";
+import { boardURL, regimeCard } from "../art.js";
 import { empireColours, empireNames, empires, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -44,10 +44,9 @@ const copies = (mark) => Array.from({ length: mark.count > 4 ? 1 : mark.count })
 		<div class="mapScroll">
 			<svg class="map" viewBox="0 0 1000 500" :style="{ width: zoom + '%' }" role="img" :aria-label="t('Pax Pamir map')">
 				<image :href="boardURL" width="1000" height="500" />
-				<g class="regime">
-					<rect x="121" y="305" width="84" height="34" rx="4" />
-					<text x="163" y="322">{{ readable(view.regime) }}</text>
-				</g>
+				<image class="regime" :href="regimeCard(view.regime)" x="122" y="223" width="81" height="116" preserveAspectRatio="xMidYMid meet">
+					<title>{{ t("Current regime") }} · {{ readable(view.regime) }}</title>
+				</image>
 				<path v-for="(empire, i) in wheelOrder" :key="empire" :d="sector(wheel.start[i])" v-bind="hit(`empire:${empire}`, empireNames()[empires.indexOf(empire)])"
 					@click="pick(`empire:${empire}`)" @keydown.enter.prevent="pick(`empire:${empire}`)" @keydown.space.prevent="pick(`empire:${empire}`)">
 					<title>{{ empireNames()[empires.indexOf(empire)] }}</title>
@@ -119,8 +118,6 @@ const copies = (mark) => Array.from({ length: mark.count > 4 ? 1 : mark.count })
 .pieceGroup.legalTarget { cursor: pointer; }
 .pieceGroup.legalTarget .halo { fill: #ffe14a; fill-opacity: .55; stroke: #b88a00; stroke-width: 2; pointer-events: all; }
 .pieceGroup:focus { outline: none; }
-.regime rect { fill: #f3e7c9; stroke: #6f604b; stroke-width: 2; }
-.map .regime text { fill: #24211b; stroke: none; font: bold 14px Georgia, serif; }
 .cylinderSupply { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .cylinderSupply span { display: inline-flex; align-items: center; gap: 4px; }
 .cylinderSupply .top { fill-opacity: .6; }

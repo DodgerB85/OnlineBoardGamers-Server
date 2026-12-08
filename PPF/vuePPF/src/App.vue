@@ -411,7 +411,9 @@ onBeforeUnmount(() => {
 		@panel="togglePanel" @zoom="setZoom" />
 	<GameStatusBanner :labels="statusLabels" :phase="view && !gameOver ? readable(view.regime) : ''"
 		:action="title" :is-my-turn="myTurn" :is-game-over="gameOver" :is-replay="replay"
-		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }" />
+		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
+		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
+	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-link="replayLink"
 		:replay-step="replay ? init.replayStep : null" :busy="disabled || !!draft" :practice="practice"

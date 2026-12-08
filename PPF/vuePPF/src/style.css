@@ -51,3 +51,4 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #replayArea input { width: min(300px, 30vw); }
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
+.phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
