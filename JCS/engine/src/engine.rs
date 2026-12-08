@@ -256,6 +256,11 @@ impl State {
         for d in [&mut v.london_deck, &mut v.law_deck, &mut v.tile_stack] {
             d.fill(255);
         }
+        // "Take my London card": its holder may peek at the display blackmail
+        let peek = seat.is_some_and(|s| {
+            (self.decision.kind == Kind::LondonPromise && self.decision.seat == Some(s))
+                || (self.phase == Phase::Prestige && self.ctx.n == s as u32 + 1)
+        });
         v.bm_counts = vec![0; self.players.len()];
         for i in 0..10 {
             if let CardLoc::Hand(o) = v.card_loc[i] {
@@ -263,12 +268,12 @@ impl State {
                 if Some(o) != seat {
                     v.card_loc[i] = CardLoc::Deck;
                 }
-            } else if v.card_loc[i] == CardLoc::Display {
+            } else if v.card_loc[i] == CardLoc::Display && !peek {
                 v.card_loc[i] = CardLoc::Deck;
             }
         }
         for (slot, c) in v.display.iter_mut().enumerate() {
-            if *c < 10 {
+            if *c < 10 && !peek {
                 *c = OPAQUE + slot as u8;
             }
         }

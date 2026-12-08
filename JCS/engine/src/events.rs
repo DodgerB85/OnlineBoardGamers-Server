@@ -30,7 +30,7 @@ impl State {
         }
         if !self.ctx.flag {
             self.ctx.flag = true;
-            self.pending_defence.clear();
+            self.defence_answers.clear();
             let face = FACES[self.below(6)];
             let zones: Vec<u8> = match face.0 {
                 -2 => vec![0, 1, 2],
@@ -41,18 +41,19 @@ impl State {
             self.ctx.n = face.1;
         }
         loop {
-            let more = (self.ctx.i as u32) < self.ctx.n;
-            // the defence choice only matters while more events are to come
-            if let Some(d) = self.pending_defence.first().filter(|_| more) {
-                let seat = self.armies[d.army as usize].commander.unwrap_or(self.pm);
+            if let Some(q) = &self.defence_ask {
+                let seat = q.seat;
                 self.decide(seat, Kind::DefenceChoice);
                 return true;
             }
-            self.pending_defence.clear();
-            if !more {
+            if (self.ctx.i as u32) >= self.ctx.n {
                 break;
             }
+            // an attack on the Company may need a Commander's choice: run the tile on a snapshot
+            // and, if one is needed, restore it and replay the tile once the answer is in
+            let backup = Box::new(self.clone());
             self.ctx.i += 1;
+            self.defence_cursor = 0;
             if self.tile_stack.is_empty() {
                 self.reshuffle_discards();
             }
@@ -60,6 +61,12 @@ impl State {
                 break;
             };
             self.event_tile(t);
+            if let Some(q) = self.defence_ask.take() {
+                *self = *backup;
+                self.defence_ask = Some(q);
+            } else {
+                self.defence_answers.clear();
+            }
         }
         if self.failed_pending {
             self.end_game(true);
@@ -539,26 +546,42 @@ impl State {
     pub(crate) fn attack_company(&mut self, atk: Atk, cas: &mut Cas) -> bool {
         let lost = self.company_defence(atk, cas);
         for p in 0..3u8 {
-            for r in 0..REGIONS as u8 {
-                let reg = self.regions[r as usize];
-                if r != atk.region && reg.ctrl == Some(p) && reg.unrest > 0 {
-                    let a = Atk {
-                        region: r,
-                        strength: self.unrest_str(r),
-                        attacker: None,
-                        tower: None,
-                    };
-                    self.company_defence(a, cas);
-                }
+            // each Commander resolves the Rebellions in the Presidency's regions in any order
+            let mut todo: Vec<u8> = (0..REGIONS as u8)
+                .filter(|&r| {
+                    let reg = self.regions[r as usize];
+                    r != atk.region && reg.ctrl == Some(p) && reg.unrest > 0
+                })
+                .collect();
+            while !todo.is_empty() && self.defence_ask.is_none() {
+                let r = match todo[..] {
+                    [r] => r,
+                    _ if self.phase != Phase::Events => todo[0],
+                    _ => match self.pick(p, true, todo.iter().map(|&r| r as u32).collect()) {
+                        Some(r) => r as u8,
+                        None => return lost,
+                    },
+                };
+                todo.retain(|&x| x != r);
+                let a = Atk {
+                    region: r,
+                    strength: self.unrest_str(r),
+                    attacker: None,
+                    tower: None,
+                };
+                self.company_defence(a, cas);
             }
         }
         lost
     }
 
     /// The Commander exhausts pieces equal to the strength or as many as possible.
-    /// All Army pieces refresh in Upkeep, so which ones are exhausted makes no
-    /// difference: the engine exhausts regiments, officers, then alliances.
+    /// In Events the Commander picks which allies when more than one set would do (units are
+    /// interchangeable); when the attack cannot be met everything is exhausted.
     fn company_defence(&mut self, atk: Atk, cas: &mut Cas) -> bool {
+        if self.defence_ask.is_some() {
+            return false; // an aborted run, thrown away by `ph_events`
+        }
         let r = atk.region;
         let Some(p) = self.regions[r as usize].ctrl else {
             return false;
@@ -566,18 +589,23 @@ impl State {
         let pi = p as usize;
         let mut need = atk.strength.max(0) as u32;
         let have = self.active_defence(p);
-        self.pending_defence.retain(|d| d.army != p);
-        let before = DefenceUndo {
-            army: p,
-            need,
-            regiments: self.armies[pi].regiments,
-            officers: (0..self.armies[pi].officers.len())
-                .filter(|&k| !self.armies[pi].officers[k].1)
-                .collect(),
-            allies: (0..7u8)
-                .filter(|&i| self.ally_army(i as usize) == p && self.ally_active[i as usize] == 1)
-                .collect(),
-        };
+        let met = have as i32 >= atk.strength;
+        let masks = self.defence_masks(p, need);
+        let mut chosen = None;
+        if met && masks.len() > 1 && self.phase == Phase::Events {
+            match self.pick(p, false, masks) {
+                Some(m) => chosen = Some(m),
+                None => return false,
+            }
+        }
+        if let Some(mask) = chosen {
+            for (k, i) in self.active_allies(p).into_iter().enumerate() {
+                if mask >> k & 1 == 1 {
+                    self.ally_active[i] = 2;
+                    need = need.saturating_sub(data().allies[i].strength);
+                }
+            }
+        }
         let a = &mut self.armies[pi];
         let take = a.regiments.min(need.min(255) as u8);
         a.regiments -= take;
@@ -590,16 +618,15 @@ impl State {
             o.1 = true;
             need -= 1;
         }
-        for i in 0..7usize {
-            if need > 0 && self.ally_army(i) == p && self.ally_active[i] == 1 {
-                self.ally_active[i] = 2;
-                need = need.saturating_sub(data().allies[i].strength);
+        if chosen.is_none() {
+            for i in self.active_allies(p) {
+                if need > 0 {
+                    self.ally_active[i] = 2;
+                    need = need.saturating_sub(data().allies[i].strength);
+                }
             }
         }
-        if have as i32 >= atk.strength {
-            if self.defence_masks(&before).len() > 1 {
-                self.pending_defence.push(before);
-            }
+        if met {
             self.regions[r as usize].unrest = 0;
             if let Some(c) = self.armies[pi].commander {
                 self.players[c as usize].trophies += 1;
@@ -610,55 +637,63 @@ impl State {
         true
     }
 
-    /// Ally sets (bitmask over `allies`) that, with the active units, cover the need.
-    fn defence_masks(&self, d: &DefenceUndo) -> Vec<u32> {
-        let units = d.regiments as u32 + d.officers.len() as u32;
-        (0..1u32 << d.allies.len())
-            .filter(|m| {
-                let ally: u32 = (0..d.allies.len())
-                    .filter(|k| m >> k & 1 == 1)
-                    .map(|k| data().allies[d.allies[k] as usize].strength)
-                    .sum();
-                units + ally >= d.need
-            })
+    fn active_allies(&self, p: u8) -> Vec<usize> {
+        (0..7)
+            .filter(|&i| self.ally_army(i) == p && self.ally_active[i] == 1)
             .collect()
+    }
+
+    /// Ally sets (bitmask over `active_allies`) that, with the active units, cover the need.
+    fn defence_masks(&self, p: u8, need: u32) -> Vec<u32> {
+        let allies = self.active_allies(p);
+        let a = &self.armies[p as usize];
+        let units = a.regiments as u32 + a.officers.iter().filter(|o| !o.1).count() as u32;
+        let sum = |m: u32| -> u32 {
+            (0..allies.len())
+                .filter(|k| m >> k & 1 == 1)
+                .map(|k| data().allies[allies[k]].strength)
+                .sum()
+        };
+        (0..1u32 << allies.len())
+            .filter(|&m| units + sum(m) >= need)
+            // no ally in the set is superfluous (the others alone would not reach the strength)
+            .filter(|&m| (0..allies.len()).all(|k| m >> k & 1 == 0 || sum(m & !(1 << k)) < need))
+            .collect()
+    }
+
+    /// The player acting as the Commander of an Army: the Commander, else Military Affairs, else the Chairman.
+    pub(crate) fn acting_commander(&self, p: u8) -> u8 {
+        self.armies[p as usize]
+            .commander
+            .or(self.holder(Office::Military))
+            .or(self.chairman())
+            .unwrap_or(self.pm)
+    }
+
+    /// An answer given for this choice, or None after asking (the tile is then replayed).
+    fn pick(&mut self, army: u8, order: bool, options: Vec<u32>) -> Option<u32> {
+        if let Some(&a) = self.defence_answers.get(self.defence_cursor) {
+            self.defence_cursor += 1;
+            return Some(a);
+        }
+        self.defence_ask = Some(DefQ {
+            seat: self.acting_commander(army),
+            order,
+            options,
+        });
+        None
     }
 
     pub(crate) fn legal_defence_choice(&self) -> Vec<Action> {
-        let d = &self.pending_defence[0];
-        self.defence_masks(d)
-            .into_iter()
-            .map(Action::Amount)
-            .collect()
+        let q = self.defence_ask.as_ref().unwrap();
+        q.options.iter().map(|&o| Action::Amount(o)).collect()
     }
 
     pub(crate) fn do_defence_choice(&mut self, a: Action) {
-        let d = self.pending_defence.remove(0);
-        let Action::Amount(mask) = a else { return };
-        let ar = &mut self.armies[d.army as usize];
-        // undo the automatic choice, then exhaust the chosen allies and units for the rest
-        let taken = d.regiments - ar.regiments;
-        ar.regiments = d.regiments;
-        ar.exhausted_regiments -= taken;
-        for &k in &d.officers {
-            ar.officers[k].1 = false;
+        if let Action::Amount(x) = a {
+            self.defence_answers.push(x);
         }
-        let mut need = d.need;
-        for (k, &i) in d.allies.iter().enumerate() {
-            self.ally_active[i as usize] = 1;
-            if mask >> k & 1 == 1 {
-                self.ally_active[i as usize] = 2;
-                need = need.saturating_sub(data().allies[i as usize].strength);
-            }
-        }
-        let ar = &mut self.armies[d.army as usize];
-        let regs = ar.regiments.min(need.min(255) as u8);
-        ar.regiments -= regs;
-        ar.exhausted_regiments += regs;
-        need -= regs as u32;
-        for &k in d.officers.iter().take(need as usize) {
-            ar.officers[k].1 = true;
-        }
+        self.defence_ask = None;
     }
 
     fn active_defence(&self, p: u8) -> u32 {

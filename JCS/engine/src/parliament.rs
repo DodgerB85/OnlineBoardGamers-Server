@@ -327,6 +327,8 @@ impl State {
             let own = g == s && !self.card_in_hand(s, "lady_newcome");
             let promised = g != s
                 && self.vote.law.is_some()
+                // played after the law and policy are proposed, before any votes are cast
+                && (!self.vote.cast_any || self.vote.proxied.contains(&g))
                 && self.promises[g as usize][4] == s
                 && !self.card_in_hand(g, "lady_newcome");
             if own || promised {
@@ -338,7 +340,10 @@ impl State {
 
     fn can_vote_dir(&self, s: u8, d: Dir) -> bool {
         match d {
-            Dir::For => self.vote.against.get(s as usize).copied().unwrap_or(0) == 0,
+            Dir::For => {
+                self.vote.against.get(s as usize).copied().unwrap_or(0) == 0
+                    && !self.vote.committed.contains(&s)
+            }
             // the Prime Minister may only oppose the Deregulation vote
             Dir::Against => s != self.pm || self.vote.law.is_none(),
         }
@@ -350,6 +355,9 @@ impl State {
             match self.ctx.j {
                 0 => {
                     self.vote.against = vec![0; n as usize];
+                    self.vote.for_votes = vec![false; n as usize];
+                    self.vote.committed.clear();
+                    self.vote.cast_any = false;
                     self.vote.cast_in_round = false;
                     self.ctx.i = 0;
                     self.ctx.j = 1;
@@ -416,7 +424,15 @@ impl State {
                 v.push(Action::Cast { dir: d, cash: c });
                 if d == Dir::Against && self.vote.law.is_some() {
                     for to in (0..self.n()).filter(|&t| t != s) {
-                        if self.vote.against[to as usize] > 0 && self.can_vote_dir(to, d) {
+                        // the helped seat voted against, or commits to (it has not voted for)
+                        if !self
+                            .vote
+                            .for_votes
+                            .get(to as usize)
+                            .copied()
+                            .unwrap_or(false)
+                            && self.can_vote_dir(to, d)
+                        {
                             v.push(Action::Coalition { to, cash: c });
                         }
                     }
@@ -446,6 +462,7 @@ impl State {
                 self.players[s as usize].cash -= cash * self.vote_price();
                 self.vote.coalition = Some((s, to, cash));
                 self.vote.cast_in_round = true;
+                self.vote.cast_any = true;
                 return;
             }
             Action::UseVoter(dir, VoteItem::Ent(e)) => {
@@ -462,8 +479,14 @@ impl State {
             }
         };
         self.vote.cast_in_round = true;
+        self.vote.cast_any = true;
         match dir {
-            Dir::For => self.vote.support += votes as i32,
+            Dir::For => {
+                self.vote.support += votes as i32;
+                if let Some(f) = self.vote.for_votes.get_mut(s as usize) {
+                    *f = true;
+                }
+            }
             Dir::Against => {
                 self.vote.support -= votes as i32;
                 self.vote.against[s as usize] += votes;
@@ -477,6 +500,7 @@ impl State {
         if a == Action::Yes {
             self.vote.support -= cash as i32;
             self.vote.against[to as usize] += cash;
+            self.vote.committed.push(to);
             self.update_opposition();
         } else {
             self.players[caster as usize].cash += cash * self.vote_price();
@@ -1112,6 +1136,7 @@ mod tests {
             s.pm = 0;
             s.vote.law = Some(0);
             s.vote.against = vec![0, 0, 2, 0];
+            s.vote.for_votes = vec![false, false, false, true];
             s.players[1].cash = 3;
             s.stack = vec![(Phase::Upkeep, Ctx::default())];
             s.phase = Phase::Vote;
@@ -1123,7 +1148,11 @@ mod tests {
             assert!(legal.contains(&Action::Coalition { to: 2, cash: 2 }));
             assert!(
                 !legal.contains(&Action::Coalition { to: 3, cash: 1 }),
-                "3 has not voted against"
+                "3 voted for"
+            );
+            assert!(
+                !legal.contains(&Action::Coalition { to: 1, cash: 1 }),
+                "no coalition with yourself"
             );
             let s = s.apply(1, &Action::Coalition { to: 2, cash: 2 }).unwrap();
             assert_eq!(
@@ -1155,5 +1184,43 @@ mod tests {
         assert_eq!((s.chairman(), s.court.clone()), (None, vec![1, 2]));
         s.take_back(1, TaxItem::Share);
         assert_eq!(s.court, vec![2]);
+    }
+
+    #[test]
+    fn a_coalition_partner_who_has_not_voted_is_committed_to_against() {
+        // rulebook: the helped player "must have voted against the law or commit to doing so"
+        let mut s = game();
+        s.pm = 0;
+        s.vote.law = Some(0);
+        s.vote.against = vec![0; 4];
+        s.vote.for_votes = vec![false; 4];
+        s.players[1].cash = 2;
+        s.decide(1, Kind::Vote);
+        assert!(
+            s.legal_vote()
+                .contains(&Action::Coalition { to: 2, cash: 1 })
+        );
+        s.vote.coalition = Some((1, 2, 1));
+        s.decide(2, Kind::CoalitionConsent);
+        s.do_coalition_consent(Action::Yes);
+        assert!(!s.can_vote_dir(2, Dir::For));
+        assert!(s.can_vote_dir(2, Dir::Against));
+    }
+
+    #[test]
+    fn the_vote_promise_must_be_played_before_any_votes_are_cast() {
+        let mut s = game();
+        s.pm = 0;
+        s.vote.law = Some(0);
+        s.vote.against = vec![0; 4];
+        s.ws_owner[0] = Some(1);
+        s.promises[1][4] = 2;
+        s.decide(2, Kind::Vote);
+        let w = Action::UseVoter(Dir::Against, VoteItem::Ent(Ent::Workshop(0)));
+        assert!(s.legal_vote().contains(&w));
+        s.vote.cast_any = true; // someone else already voted
+        assert!(!s.legal_vote().contains(&w));
+        s.vote.proxied.push(1); // unless the promise was already played
+        assert!(s.legal_vote().contains(&w));
     }
 }

@@ -173,15 +173,13 @@ pub struct Firm {
     pub has_traded: bool,
 }
 
-/// A successful defence whose exhausted pieces the Commander may re-choose.
+/// A choice the acting Commander must make during an attack on the Company (Events only).
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct DefenceUndo {
-    pub army: u8,
-    pub need: u32,
-    /// Before the defence: active regiments, active officer indexes, active allies.
-    pub regiments: u8,
-    pub officers: Vec<usize>,
-    pub allies: Vec<u8>,
+pub struct DefQ {
+    pub seat: u8,
+    /// Region to resolve next (`order`), else a bitmask of the army's active allies to exhaust.
+    pub order: bool,
+    pub options: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -294,9 +292,15 @@ pub struct VoteS {
     /// Guarantors whose "Vote with my enterprises" promise was used this vote.
     #[serde(default)]
     pub proxied: Vec<u8>,
+    /// Any vote was cast yet (a "Vote with my enterprises" promise must be played before).
+    #[serde(default)]
+    pub cast_any: bool,
     /// Coalition votes waiting for consent: (caster, beneficiary, votes).
     #[serde(default)]
     pub coalition: Option<(u8, u8, u32)>,
+    /// Seats a coalition partner voted for: against-only for the rest of the vote.
+    #[serde(default)]
+    pub committed: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -401,8 +405,13 @@ pub struct State {
     /// Out-of-pieces takes waiting for the owner to pick the prize box: (seat, box taken from so far).
     #[serde(default)]
     pub pending_take: Vec<(u8, u8)>,
+    /// Events replay: the tile is re-run from a snapshot with the answers given so far.
     #[serde(default)]
-    pub pending_defence: Vec<DefenceUndo>,
+    pub defence_ask: Option<DefQ>,
+    #[serde(default)]
+    pub defence_answers: Vec<u32>,
+    #[serde(default)]
+    pub defence_cursor: usize,
     pub winner: Option<u8>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,

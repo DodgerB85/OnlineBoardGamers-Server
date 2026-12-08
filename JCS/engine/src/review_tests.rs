@@ -640,9 +640,10 @@ fn out_of_pieces_the_owner_picks_the_prize_box() {
 }
 
 #[test]
-fn defence_may_be_met_by_an_ally_instead_of_units() {
-    // rulebook: allies' strength can defend; units or an ally (not split) cover an attack of strength 2
+fn the_commander_picks_the_allies_before_the_defence() {
+    // rulebook "Mounting Defense": the Commander exhausts pieces equal to the strength
     let mut s = game();
+    s.phase = Phase::Events;
     s.regions[BOMBAY as usize].ctrl = Some(0);
     let a = (0..7)
         .find(|&i| s.ally_army(i) == 0 && data().allies[i].strength >= 2)
@@ -651,15 +652,40 @@ fn defence_may_be_met_by_an_ally_instead_of_units() {
     s.armies[0].regiments = 1;
     s.armies[0].exhausted_regiments = 0;
     s.armies[0].officers = vec![(0, false)];
+    s.armies[0].commander = Some(3);
     let atk = crate::events::Atk {
         region: BOMBAY,
         strength: 2,
         attacker: None,
         tower: None,
     };
+    // the units alone or the ally alone: the Commander is asked, nothing is exhausted yet
+    let backup = s.clone();
+    s.attack_company(atk, &mut [false; REGIONS]);
+    let q = s.defence_ask.clone().unwrap();
+    assert_eq!((q.seat, q.order, q.options.clone()), (3, false, vec![0, 1]));
+    // replay from the snapshot with the answer "the ally"
+    let mut s = backup;
+    s.defence_answers = vec![1];
     let lost = s.attack_company(atk, &mut [false; REGIONS]);
-    assert!(!lost);
-    // by default the units go first
+    assert!(!lost && s.defence_ask.is_none());
+    assert_eq!(
+        (
+            s.armies[0].regiments,
+            s.armies[0].officers[0].1,
+            s.ally_active[a]
+        ),
+        (1, false, 2)
+    );
+    // and "no ally": both units
+    let mut s = game();
+    s.phase = Phase::Events;
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.ally_active[a] = 1;
+    s.armies[0].regiments = 1;
+    s.armies[0].officers = vec![(0, false)];
+    s.defence_answers = vec![0];
+    s.attack_company(atk, &mut [false; REGIONS]);
     assert_eq!(
         (
             s.armies[0].regiments,
@@ -668,14 +694,57 @@ fn defence_may_be_met_by_an_ally_instead_of_units() {
         ),
         (0, true, 1)
     );
-    assert_eq!(
-        s.legal_defence_choice(),
-        vec![Action::Amount(0), Action::Amount(1)]
-    );
-    s.do_defence_choice(Action::Amount(1));
-    assert_eq!(
-        (s.armies[0].regiments, s.armies[0].exhausted_regiments),
-        (1, 0)
-    );
-    assert_eq!((s.armies[0].officers[0].1, s.ally_active[a]), (false, 2));
+}
+
+#[test]
+fn a_vacant_commander_is_replaced_by_military_affairs_then_the_chairman() {
+    let mut s = game();
+    s.armies[0].commander = None;
+    s.offices[Office::Military.ix()].holder = Some(2);
+    assert_eq!(s.acting_commander(0), 2);
+    s.offices[Office::Military.ix()].holder = None;
+    s.offices[Office::Chairman.ix()].holder = Some(1);
+    assert_eq!(s.acting_commander(0), 1);
+}
+
+#[test]
+fn a_commander_orders_the_secondary_rebellions_of_the_presidency() {
+    // rulebook "Order of Resolution": each Commander resolves attacks in any order
+    let mut s = game();
+    s.phase = Phase::Events;
+    s.armies[0].commander = Some(1);
+    for r in [BOMBAY, MARATHA, HYDERABAD] {
+        s.regions[r as usize].ctrl = Some(0);
+    }
+    s.regions[MARATHA as usize].unrest = 1;
+    s.regions[HYDERABAD as usize].unrest = 1;
+    let atk = crate::events::Atk {
+        region: BOMBAY,
+        strength: 0,
+        attacker: None,
+        tower: None,
+    };
+    s.attack_company(atk, &mut [false; REGIONS]);
+    let q = s.defence_ask.clone().unwrap();
+    assert_eq!((q.seat, q.order), (1, true));
+    assert_eq!(q.options, vec![MARATHA as u32, HYDERABAD as u32]);
+}
+
+#[test]
+fn the_london_promise_holder_may_peek_at_the_display() {
+    // back text: "You may peek at blackmails in the display"
+    let mut s = game();
+    let c = 3u8; // a blackmail card
+    s.card_loc[c as usize] = CardLoc::Display;
+    s.display = vec![c];
+    s.promises[0][1] = 2;
+    s.phase = Phase::Prestige;
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![0];
+    s.advance();
+    assert_eq!(s.decision.kind, Kind::LondonPromise);
+    assert_eq!(s.view(Some(2)).display, vec![c]);
+    assert_ne!(s.view(Some(1)).display, vec![c]);
+    let s = s.apply(2, &Action::Yes).unwrap();
+    assert_eq!(s.view(Some(2)).display, vec![c]);
 }
