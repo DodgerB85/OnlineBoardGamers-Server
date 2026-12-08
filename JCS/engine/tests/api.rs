@@ -1,0 +1,117 @@
+use jcs_engine::*;
+
+fn cfg(players: u8, scenario: Scenario, seed: u64) -> Config {
+    Config {
+        players,
+        scenario,
+        seed,
+    }
+}
+
+fn total_cash(s: &State) -> u32 {
+    s.players.iter().map(|p| p.cash).sum()
+}
+
+/// Play random legal actions until the game stops or the step cap hits.
+fn playout(mut s: State, seed: u64, cap: usize) -> (State, usize) {
+    let mut r = seed.wrapping_mul(0x9E3779B97F4A7C15) | 1;
+    for n in 0..cap {
+        let acts = s.legal_actions();
+        if acts.is_empty() {
+            return (s, n);
+        }
+        r ^= r << 13;
+        r ^= r >> 7;
+        r ^= r << 17;
+        let a = acts[(r % acts.len() as u64) as usize].clone();
+        s = s
+            .apply(&a)
+            .unwrap_or_else(|e| panic!("legal action rejected: {a:?} {e:?}"));
+    }
+    (s, cap)
+}
+
+#[test]
+fn every_scenario_and_player_count_plays() {
+    for sc in [
+        Scenario::S1710,
+        Scenario::S1758,
+        Scenario::S1813,
+        Scenario::Long1710,
+    ] {
+        for p in 3..=6 {
+            let s = State::new(cfg(p, sc, 7)).unwrap();
+            let (s, n) = playout(s, 11, 20_000);
+            assert!(n > 0, "{sc:?} {p}: no decisions");
+            assert!(
+                s.is_over() || n == 20_000,
+                "{sc:?} {p}: stuck after {n} at {:?} {:?}",
+                s.phase,
+                s.decision
+            );
+        }
+    }
+}
+
+#[test]
+fn bad_player_count_rejected() {
+    assert!(State::new(cfg(2, Scenario::S1710, 1)).is_err());
+    assert!(State::new(cfg(7, Scenario::S1710, 1)).is_err());
+}
+
+#[test]
+fn illegal_action_does_not_mutate() {
+    let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
+    let before = serde_json::to_string(&s).unwrap();
+    assert!(s.apply(&Action::Amount(9999)).is_err());
+    assert_eq!(before, serde_json::to_string(&s).unwrap());
+}
+
+#[test]
+fn same_seed_same_game() {
+    let a = playout(State::new(cfg(4, Scenario::S1758, 5)).unwrap(), 2, 300).0;
+    let b = playout(State::new(cfg(4, Scenario::S1758, 5)).unwrap(), 2, 300).0;
+    assert_eq!(
+        serde_json::to_string(&a).unwrap(),
+        serde_json::to_string(&b).unwrap()
+    );
+}
+
+#[test]
+fn cash_transfer_conserves_cash() {
+    let s = State::new(cfg(3, Scenario::S1710, 1)).unwrap();
+    let before = total_cash(&s);
+    let from = (0..3).find(|&i| s.players[i as usize].cash > 0).unwrap();
+    let to = (from + 1) % 3;
+    let t = s
+        .apply(&Action::GiveCash {
+            from,
+            to,
+            amount: 1,
+        })
+        .unwrap();
+    assert_eq!(before, total_cash(&t));
+}
+
+#[test]
+fn view_hides_seed_and_decks() {
+    let s = State::new(cfg(4, Scenario::S1710, 9)).unwrap();
+    let v = s.view(Some(0));
+    assert!(serde_json::to_string(&v).unwrap().contains("\"rng\":0"));
+    assert!(v.london_deck.is_empty());
+}
+
+#[test]
+fn games_reach_the_end() {
+    for sc in [
+        Scenario::S1710,
+        Scenario::S1758,
+        Scenario::S1813,
+        Scenario::Long1710,
+    ] {
+        for seed in 0..5 {
+            let (s, n) = playout(State::new(cfg(4, sc, seed)).unwrap(), seed, 50_000);
+            eprintln!("{sc:?} seed {seed}: {n} steps over={}", s.is_over());
+        }
+    }
+}

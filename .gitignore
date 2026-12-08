@@ -95,3 +95,4 @@ live.sql
 # /*/static/*/*vuedist/
 # Rust build output
 /PPF/engine/target/
+/JCS/engine/target/
