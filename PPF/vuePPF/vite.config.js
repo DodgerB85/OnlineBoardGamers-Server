@@ -8,12 +8,17 @@ export default defineConfig(({ command }) => ({
 	customLogger: quietAssetLogger(createLogger),
 	plugins: [vue()],
 	root: resolve("./src"),
+	resolve: {
+		alias: { "@common": resolve("../../Lobby/static/Lobby/common") },
+	},
 	server: {
 		host: "0.0.0.0",
 		port: 3072,
+		origin: "http://localhost:3072",
+		strictPort: true,
 		open: false,
 		proxy: {
-			// The card and map images are absolute /static/PPF paths; serve them from Django.
+			// Serve the copied game menu icons from Django.
 			"/static/PPF": {
 				target: process.env.VITE_DJANGO_URL || "http://localhost:8000",
 				changeOrigin: true,
@@ -28,7 +33,7 @@ export default defineConfig(({ command }) => ({
 			allow: ["..", "../..", "/static", resolve("../static"), resolve("../../static"), resolve("../../")],
 		},
 	},
-	base: command === "serve" ? "/static/" : "/static/PPF/",
+	base: command === "serve" ? "/static/" : "/static/PPF/PPFvuedist/",
 	build: {
 		outDir: resolve("../static/PPF/PPFvuedist"),
 		assetsDir: "./assets",
@@ -45,11 +50,8 @@ export default defineConfig(({ command }) => ({
 				assetFileNames: (assetInfo) => {
 					const info = assetInfo.name.split(".");
 					const extType = info[info.length - 1];
-					if (/\.(jpg|png|jpe?g|gif|svg|webp|webm|mp3)$/.test(assetInfo.name)) {
-						return `images/[name].${extType}`;
-					}
 					if (extType === "css") return `[name].${extType}`;
-					return `[name]-[hash].${extType}`;
+					return "assets/[name]-[hash][extname]";
 				},
 			},
 		},

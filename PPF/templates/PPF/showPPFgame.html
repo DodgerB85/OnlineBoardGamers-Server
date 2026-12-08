@@ -7,7 +7,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=1460, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="title" content="Online Board Gamers - PPF">
     <meta name="robots" content="noindex, follow">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
@@ -40,6 +40,7 @@
 
     </style>
     <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% url 'javascript-catalog' %}"></script>
     {% if bgStatsEnabled %}
     <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
     <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
@@ -68,13 +69,25 @@
 
   initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
   initData.gameID = {{ gameID }};
+  initData.urls = {
+    show: "{% url 'PPF:showPPFgame' gameID %}",
+    turn: "{% url 'PPF:processPPFturn' %}",
+    poll: "{% url 'PPF:PPFdata' 3 %}",
+    chatRead: "{% url 'PPF:PPFdata' 2 %}",
+    chatSend: "{% url 'PPF:sendChatMessage' %}",
+    notes: "{% url 'PPF:saveNotesPPF' %}",
+    zoom: "{% url 'PPF:saveZoomPPF' %}",
+    vote: "{% url 'PPF:castVotePPF' %}",
+    bug: "{% url 'PPF:bugEntry' %}",
+  };
+  initData.iconBase = "{% static 'PPF/images/' %}";
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
   initData.rulesVersion = {{ rulesVersion|script_json }};
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
-  initData.startingOptions = {{ startingOptions|safe }};
+  initData.startingOptions = {{ startingOptions|script_json }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.missingPlayers = {{ missingPlayers|script_json }};
   initData.currentPlayers = {{ currentPlayers |script_json }};
@@ -95,7 +108,7 @@
   initData.chatData = "{{ chatData }}";
   initData.latestUpdate = {{ latestUpdateLiteral }};
   initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
-  initData.nextURL = '{{ nextURL|safe }}';
+  initData.nextURL = '{{ nextURL|escapejs }}';
   {% if chatNotification %}
   initData.chatNotification = true;
   {% endif %}
