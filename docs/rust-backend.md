@@ -7,3 +7,44 @@ Use one Rust rules crate with a native Django binding and a WASM build. LBR is t
 - **Project every response.** Derive a view for the authenticated viewer. Keep human hands private through reload, replay, and after the game ends. A practice copy must preserve the source game's visibility. LBR allows copying an active practice game owned by the requester. Use per-seat storage such as `GamePlayer.moveDataJSON` where appropriate. LBR stores the canonical position together on the server.
 - **Give the bot only what it needs.** Fetch the current bot's position on demand, scoped to the current version and an eligible browser. Give it public information plus its own hand. Keep that hand out of normal responses, the UI, and replay. A seat becoming a bot cannot expose its earlier human hands.
 - **Preserve the game lifecycle.** Test resignation and kickout with multiple humans remaining as well as the last-player finish. Verify native/WASM parity, stale and illegal actions, first-action swap and retry, rewind, and visibility on each response and copy path. Keep replay payloads small and measure peak CPU and database reads and writes before launch.
+
+## Engine location, builds and releases
+
+Add each item only when the game needs it. An engine that nothing builds or
+serves yet (PPF today) needs none of this.
+
+**Where the engine lives.** Two layouts:
+
+- **In this repo** (`<GAME>/engine`, like PPF). The default. The engine changes
+  in the same PR as the game. No tags, no submodule bump.
+- **Separate repo as a submodule** (LBR, because the engine has its own
+  training runs, nets and CI). Pin the submodule to a release tag, never a
+  branch commit. The OBG adapter (`lbr-web`) must be on the engine's `main`
+  before tagging. Release order: engine PR → tag → move the submodule →
+  rebuild the assets → OBG PR.
+
+**When the server loads a native module:**
+
+- Build it in a Rust stage of `Dockerfile.prod` ([LBR's](../Dockerfile.prod)).
+  On Alpine the `cdylib` needs `RUSTFLAGS=-C target-feature=-crt-static` and the
+  runtime image needs `libgcc`.
+- Pin an exact Rust version in the engine's `rust-toolchain.toml`, not `stable`.
+
+**When the browser loads Wasm (or other engine output such as AI nets):**
+
+- One build path: a script that exports a Docker stage into the repo
+  ([`tools/build_lbr_engine.sh`](../tools/build_lbr_engine.sh)). Never copy
+  builds by hand. The image always uses fresh builds; the committed copies exist
+  only for the git-pull deploy.
+- Byte-identical output needs the same toolchain and the same paths, so only
+  Docker produces the committed files. Strip symbols (`-C strip=symbols`).
+- CI rebuilds and fails when the committed copies differ
+  ([`lbr-engine.yml`](../.github/workflows/lbr-engine.yml)). List every output:
+  LBR has the rules Wasm, the AI policy Wasm and the default net.
+
+**Engine CI.** If `.cargo/config.toml` sets `target-cpu=native`, override it in
+CI (`RUSTFLAGS=-C target-cpu=generic`). Cached proc-macros built for one
+runner's CPU crash rustc on another.
+
+**After any engine change** run the engine, adapter, server and browser tests.
+Browser tests that hand-build a position can break on a legitimate rules change.
