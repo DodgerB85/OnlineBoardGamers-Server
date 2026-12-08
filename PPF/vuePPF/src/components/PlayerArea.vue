@@ -50,7 +50,7 @@ function finishReason(reason) {
 			</h2>
 			<div class="courtStats">
 				<span class="chip" :title="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" :aria-label="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" role="img">
-					<img :src="icons['faction-' + view.players[seat].loyalty]" alt="" class="ico" />{{ empireName(view.players[seat].loyalty) }}
+					<img :src="icons['faction-' + view.players[seat].loyalty]" alt="" class="ico faction" />{{ empireName(view.players[seat].loyalty) }}
 				</span>
 				<span class="chip" :title="t('Rupees')" :aria-label="t('Rupees') + ' ' + view.players[seat].rupees" role="img">
 					<span class="rupee">{{ view.players[seat].rupees }}</span>
@@ -59,19 +59,19 @@ function finishReason(reason) {
 					<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2" :fill="seatColours[seat]" stroke="#222" stroke-width="1.2"/></svg>{{ view.players[seat].cubesLeft }}
 				</span>
 				<span class="chip" :title="t('military stars')" :aria-label="t('military stars') + ' ' + view.players[seat].militaryStars" role="img">
-					<img :src="icons['star-military']" alt="" class="ico" />{{ view.players[seat].militaryStars }}
+					<img :src="icons['suit-military']" alt="" class="ico" />{{ view.players[seat].militaryStars }}
 				</span>
 				<span class="chip" :title="t('tax shelter')" :aria-label="t('tax shelter') + ' ' + view.players[seat].taxShelter" role="img">
-					<img :src="icons['stat-tax-shelter']" alt="" class="ico" />{{ view.players[seat].taxShelter }}
+					<img :src="icons['suit-economic']" alt="" class="ico" />{{ view.players[seat].taxShelter }}
 				</span>
 				<span v-if="view.flags.badal" class="chip" :title="t('Badal')" :aria-label="t('Badal') + ' ' + view.badal[seat]" role="img">
 					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0114 15z" fill="#aab" stroke="#445" stroke-width="1.2"/></svg>{{ view.badal[seat] }}
 				</span>
 				<span class="chip" :title="t('Tableau')" :aria-label="t('Tableau') + ' ' + view.players[seat].tableau.length + ' / ' + view.players[seat].tableauSize" role="img">
-					<img :src="icons['stat-tableau-size']" alt="" class="ico" />{{ view.players[seat].tableau.length }}/{{ view.players[seat].tableauSize }}
+					<img :src="icons['suit-political']" alt="" class="ico" />{{ view.players[seat].tableau.length }}/{{ view.players[seat].tableauSize }}
 				</span>
 				<span class="chip" :title="t('Hand')" :aria-label="t('Hand') + ' ' + (view.players[seat].hand.length ?? view.players[seat].hand) + ' / ' + view.players[seat].handSize" role="img">
-					<img :src="icons['stat-hand-size']" alt="" class="ico" />{{ view.players[seat].hand.length ?? view.players[seat].hand }}/{{ view.players[seat].handSize }}
+					<img :src="icons['suit-intelligence']" alt="" class="ico" />{{ view.players[seat].hand.length ?? view.players[seat].hand }}/{{ view.players[seat].handSize }}
 				</span>
 			</div>
 			<div class="courtStats">
@@ -90,7 +90,7 @@ function finishReason(reason) {
 			<div v-if="view.favor.some((holder) => holder === seat)" class="courtStats">
 				<template v-for="(name, i) in empireNames()" :key="name">
 					<span v-if="view.favor[i] === seat" class="chip" :title="t('Favor') + ' · ' + name" :aria-label="t('Favor') + ' · ' + name" role="img">
-						<img :src="icons['faction-' + empires[i]]" alt="" class="ico" />{{ t("Favor") }}
+						<img :src="icons['faction-' + empires[i]]" alt="" class="ico faction" />{{ t("Favor") }}
 					</span>
 				</template>
 			</div>
@@ -134,7 +134,8 @@ function finishReason(reason) {
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
-.ico { width: 18px; height: 18px; object-fit: contain; }
+.ico { width: 20px; height: 20px; object-fit: contain; }
+.ico.faction { width: auto; height: 24px; border-radius: 2px; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
 .legal { outline: 3px solid gold; outline-offset: 1px; cursor: pointer; }

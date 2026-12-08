@@ -33,16 +33,14 @@ Khyber Knives art is unused: the engine has no expansion cards yet (only the Bad
 
 ## Icons
 
-Cut from the board legend (`action-*`), card fronts (`suit-*`, `star-*`, `faction-*`), the player aid
-card 108 (`stat-*`) and rulebook page 4 (`piece-*`, line drawings made transparent).
+Cut from the board legend (`action-*`), card fronts (`suit-*`, `star-*`, `faction-*`) and rulebook page 4 (`piece-*`, line drawings made transparent).
 
 | File | Used in |
 |---|---|
-| suit-{military,intelligence,political,economic} | exported by `art.js`, not placed yet |
-| star-{military,intelligence,political,economic} | military star chip (`star-military`) |
-| stat-tableau-size, stat-hand-size, stat-tax-shelter | PlayerArea stat chips |
+| suit-{military,intelligence,political,economic} | PlayerArea stat chips: military stars, hand size (intelligence), tableau size (political), tax shelter (economic) |
+| star-{military,intelligence,political,economic} | exported by `art.js`, not placed yet |
 | faction-{britain,russia,afghan} | PlayerArea loyalty and favor chips |
-| action-{travel,counter-espionage,assassinate,bribe,campaign,commerce,gifts,tax} | exported by `art.js`, not placed yet |
+| action-{travel,counter-espionage,assassinate,bribe,campaign,commerce,gifts,tax} | card ability choices (App.vue) |
 | piece-{army,tribe,road,spy} | exported by `art.js`; board pieces keep their coloured SVG shapes |
 
 No printed art exists for the rupee (physical white discs, drawn in CSS as `.rupee`), the Badal
