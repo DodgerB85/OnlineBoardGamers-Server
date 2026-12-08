@@ -3,7 +3,7 @@ import { t } from "./protocol.js";
 export const empires = ["britain", "russia", "afghan"];
 export const empireNames = () => [t("Britain"), t("Russia"), t("Afghan")];
 export const empireName = (empire) => empireNames()[empires.indexOf(empire)] ?? t("Undecided");
-export const empireColours = ["#245d8c", "#9d281e", "#326b44"];
+export const empireColours = ["#c62f2c", "#1b6ea8", "#1f7f45"]; // printed faction colours: Britain red, Russia blue, Afghan green
 export const seatColours = ["#693e7b", "#9a5917", "#256e79", "#8d3759", "#53586d"];
 
 export function readable(word) {

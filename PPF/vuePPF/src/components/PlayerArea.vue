@@ -1,6 +1,6 @@
 <script setup>
 import GameCard from "./GameCard.vue";
-import { backURL } from "../art.js";
+import { backURL, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -50,28 +50,28 @@ function finishReason(reason) {
 			</h2>
 			<div class="courtStats">
 				<span class="chip" :title="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" :aria-label="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" role="img">
-					<i class="badge" :style="{ background: empireColours[empires.indexOf(view.players[seat].loyalty)] ?? '#888' }"></i>{{ empireName(view.players[seat].loyalty) }}
+					<img :src="icons['faction-' + view.players[seat].loyalty]" alt="" class="ico" />{{ empireName(view.players[seat].loyalty) }}
 				</span>
 				<span class="chip" :title="t('Rupees')" :aria-label="t('Rupees') + ' ' + view.players[seat].rupees" role="img">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#e0b32a" stroke="#8a6a0c" stroke-width="1.5"/><text x="10" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#5c4506">₹</text></svg>{{ view.players[seat].rupees }}
+					<span class="rupee">{{ view.players[seat].rupees }}</span>
 				</span>
 				<span class="chip" :title="t('cubes in supply')" :aria-label="t('cubes in supply') + ' ' + view.players[seat].cubesLeft" role="img">
 					<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2" :fill="seatColours[seat]" stroke="#222" stroke-width="1.2"/></svg>{{ view.players[seat].cubesLeft }}
 				</span>
 				<span class="chip" :title="t('military stars')" :aria-label="t('military stars') + ' ' + view.players[seat].militaryStars" role="img">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L1.4 7.8l6-.8z" fill="#f2c230" stroke="#8a6a0c" stroke-width="1"/></svg>{{ view.players[seat].militaryStars }}
+					<img :src="icons['star-military']" alt="" class="ico" />{{ view.players[seat].militaryStars }}
 				</span>
 				<span class="chip" :title="t('tax shelter')" :aria-label="t('tax shelter') + ' ' + view.players[seat].taxShelter" role="img">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l7 2.5v6c0 4-3 7-7 8.5C6 17 3 14 3 10V4z" fill="#8fa6b8" stroke="#33485a" stroke-width="1.2"/></svg>{{ view.players[seat].taxShelter }}
+					<img :src="icons['stat-tax-shelter']" alt="" class="ico" />{{ view.players[seat].taxShelter }}
 				</span>
 				<span v-if="view.flags.badal" class="chip" :title="t('Badal')" :aria-label="t('Badal') + ' ' + view.badal[seat]" role="img">
 					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0114 15z" fill="#aab" stroke="#445" stroke-width="1.2"/></svg>{{ view.badal[seat] }}
 				</span>
 				<span class="chip" :title="t('Tableau')" :aria-label="t('Tableau') + ' ' + view.players[seat].tableau.length + ' / ' + view.players[seat].tableauSize" role="img">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2" width="12" height="16" rx="1.5" fill="#fff" stroke="#333" stroke-width="1.3"/><path d="M7 7h6M7 10h6M7 13h4" stroke="#333"/></svg>{{ view.players[seat].tableau.length }}/{{ view.players[seat].tableauSize }}
+					<img :src="icons['stat-tableau-size']" alt="" class="ico" />{{ view.players[seat].tableau.length }}/{{ view.players[seat].tableauSize }}
 				</span>
 				<span class="chip" :title="t('Hand')" :aria-label="t('Hand') + ' ' + (view.players[seat].hand.length ?? view.players[seat].hand) + ' / ' + view.players[seat].handSize" role="img">
-					<img :src="backURL" alt="" class="miniBack" />{{ view.players[seat].hand.length ?? view.players[seat].hand }}/{{ view.players[seat].handSize }}
+					<img :src="icons['stat-hand-size']" alt="" class="ico" />{{ view.players[seat].hand.length ?? view.players[seat].hand }}/{{ view.players[seat].handSize }}
 				</span>
 			</div>
 			<div class="courtStats">
@@ -90,7 +90,7 @@ function finishReason(reason) {
 			<div v-if="view.favor.some((holder) => holder === seat)" class="courtStats">
 				<template v-for="(name, i) in empireNames()" :key="name">
 					<span v-if="view.favor[i] === seat" class="chip" :title="t('Favor') + ' · ' + name" :aria-label="t('Favor') + ' · ' + name" role="img">
-						<i class="badge" :style="{ background: empireColours[i] }"></i>{{ t("Favor") }}
+						<img :src="icons['faction-' + empires[i]]" alt="" class="ico" />{{ t("Favor") }}
 					</span>
 				</template>
 			</div>
@@ -134,7 +134,7 @@ function finishReason(reason) {
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
-.miniBack { height: 18px; }
+.ico { width: 18px; height: 18px; object-fit: contain; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
 .legal { outline: 3px solid gold; outline-offset: 1px; cursor: pointer; }

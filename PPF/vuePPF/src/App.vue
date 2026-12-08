@@ -6,7 +6,7 @@ import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import MarketArea from "./components/MarketArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
-import { backURL, cardArt } from "./art.js";
+import { backURL, cardArt, icons } from "./art.js";
 import { cardIndex, decisionTitle, describeOption, empireName, optionCard, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import "./style.css";
@@ -93,6 +93,7 @@ function pick(key) {
 	if (key.startsWith("card:")) return inspect(cards.value.get(entries[0].card));
 	if (entries.length) pickKey.value = key;
 }
+const abilityIcon = (option) => option?.ability && icons["action-" + option.ability.ability.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())];
 const cardOptions = computed(() => labelledOptions.value.filter(({ card }) => card === selectedCard.value?.id));
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay &&
@@ -453,7 +454,7 @@ onBeforeUnmount(() => {
 						<div v-if="myTurn" :key="latestUpdate" class="choiceList">
 							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}</span>
 							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
-								:disabled="disabled" @click="choose(entry.option)">{{ entry.label }}</button>
+								:disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
 							<button v-if="pickKey" type="button" class="actionsLineButton" @click="pickKey = null">{{ t("Cancel") }}</button>
 						</div>
 					</template>
@@ -495,7 +496,7 @@ onBeforeUnmount(() => {
 				<p v-if="selectedCard.prize">{{ t("Loyalty prize") }} · {{ empireName(selectedCard.prize) }}</p>
 				<div v-if="cardOptions.length" class="choiceList">
 					<button v-for="entry in cardOptions" :key="entry.index" type="button" class="actionsLineButton"
-						:disabled="disabled" @click="choose(entry.option)">{{ entry.label }}</button>
+						:disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
 				</div>
 			</div>
 		</template>

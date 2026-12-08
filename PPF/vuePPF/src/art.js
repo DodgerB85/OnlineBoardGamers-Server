@@ -1,21 +1,24 @@
-import boardURL from "../../tempAssets/Pax Pamir Print Files/Pax_Pamir(5.1.2015)_Mounted_Board_Back.webp?url";
+import boardURL from "../../assets/board/board.webp?url";
 import rulesURL from "../../Pax_Pamir_Rules_5.1.2015.pdf?url";
-import backURL from "../../tempAssets/Pax Pamir Print Files/Card Backs (Grayscale)/cardback_pax_pamir_logo.webp?url";
+import backURL from "../../assets/cards/backs/pax-pamir-logo.webp?url";
 
+// Engine cards: 1-93 draw deck, 99-102 topples. 94-98 and 103-120 are loyalty, regime, aid, favor and region cards the view never shows.
 const frontURLs = import.meta.glob([
-	"../../tempAssets/**/Pax_Pamir*Cardfront_ [1-9].webp",
-	"../../tempAssets/**/Pax_Pamir*Cardfront_ [1-8][0-9].webp",
-	"../../tempAssets/**/Pax_Pamir*Cardfront_ 9[0-39].webp",
-	"../../tempAssets/**/Pax_Pamir*Cardfront_ 10[0-2].webp",
+	"../../assets/cards/fronts/0[0-9][0-9].webp",
+	"../../assets/cards/fronts/10[0-2].webp",
 ], {
 	eager: true,
 	import: "default",
 	query: "?url",
 });
 const cardURLs = new Map(Object.entries(frontURLs).map(([path, url]) => [
-	Number(path.match(/ (\d+)\.webp$/)[1]),
+	Number(path.match(/(\d+)\.webp$/)[1]),
 	url,
 ]));
+
+// icons["suit-military"], icons["action-tax"], icons["faction-britain"], ...
+const iconURLs = import.meta.glob("../../assets/icons/*.webp", { eager: true, import: "default", query: "?url" });
+export const icons = Object.fromEntries(Object.entries(iconURLs).map(([path, url]) => [path.match(/([^/]+)\.webp$/)[1], url]));
 
 export { boardURL, rulesURL, backURL };
 export const cardArt = (card) => cardURLs.get(card.number);

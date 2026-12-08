@@ -27,6 +27,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .boardAndMarket { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; }
 .supply { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
+.rupee { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.7em; height: 1.7em; padding: 0 3px; border-radius: 50%; border: 2px solid #4a4a4a; background: #fff; color: #222; font-weight: 700; font-size: 13px; line-height: 1; }
 .marketSlot { min-width: 0; }
 .emptySlot { display: grid; place-items: center; aspect-ratio: .7; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
 .errorText, .notice { margin: 0; padding: 6px 10px; background: lightgoldenrodyellow; text-align: center; }
@@ -49,3 +50,4 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 }
 #replayArea input { width: min(300px, 30vw); }
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
+.abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }

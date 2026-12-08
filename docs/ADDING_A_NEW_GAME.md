@@ -4,7 +4,7 @@ For the implementation workflow, UI conventions and lessons from URR's developme
 
 If the game is being built with a Rust backend, follow the [Rust backend guide](rust-backend.md) alongside this checklist. LBR is the reference implementation.
 
-Every game is one Django app named after its 3-letter game code, registered in a handful of shared lists. Use an existing simple game as your template — **`WEB`** (or `DDL`/`URR`) is the cleanest reference; `RNB` shows solo/map handling and `FCM` shows the most complex case (modules, stats).
+Every game is one Django app named after its 3-letter game code, registered in a handful of shared lists. Use an existing simple game as your template — **`WEB`** (or `DDL`/`URR`) is the cleanest reference; `RNB` shows solo/map handling and `FCM` shows the most complex case (modules, stats). When unsure how something should look or behave in the UI, look at `FCM` first: it is the most complete game. Do not copy from unfinished games; if unsure whether a game is finished, ask the user.
 
 The values below are a checklist; grep each item to see it in use in existing games.
 
@@ -133,7 +133,13 @@ Players make a move by clicking what they would touch at the table: a region, ro
 - Rules stay in the client engine: it lists the legal options; the view only maps each option to its target (PPF `labels.js::optionTarget`) and highlights those. Clicks still go through the engine, so a highlight is a hint, not the guard.
 - Show state with game art and icons, not prose: pieces drawn on the map in player/faction colour (FCM `boardHouseImg` with a count overlaid, URR `assets.getPlayerMarkerImage`), money and resources as an icon with a number (URR `CurrencyText`/`CurrencyIcon`), card spies/markers as pieces on the card. Text belongs in tooltips, aria labels and history. No "Map pieces" text list instead of drawing the pieces.
 - Layout: design for a 1440x900 window. The central play areas (map, market or other shared board) take most of the space and are fully visible below the header without zooming or scrolling; the action strip is compact and must not push the board down. Player boards/courts go beside or below them.
+- Use the game's own icons, exactly as the rulebook defines them. Before drawing any icon, find it in the rulebook, board or cards and extract it (crop the board/card art or render the rulebook PDF page) into `<GAME>/assets/icons/`. A stat chip uses the icon the rules tie to that stat (in PPF the suit icons drive hand size, court size, tax shelter and military stars; money is the rulebook's coin). A generic coin, star or shield that only looks similar is wrong; "we had not extracted it yet" is not a reason to invent one.
+- Never cover important card or board art with overlays. Put information where the physical game puts it: PPF prints market prices as a cost row above the market columns, so the UI does too; tokens sitting on a card go in a small corner badge.
 - Card captions under card art make cards of uneven height when names wrap; the name is on the art, so put it in `aria-label`/`title`.
+
+#### Game assets
+
+Source art (print files, rulebook, expansion files) lives in `<GAME>/assets/`, organised by kind (`board/`, `cards/fronts`, `cards/backs`, `icons/`, `rules/`, `expansion/<name>/…`) with a short `README.md` saying what the frontend uses. Do not leave a `tempAssets/` dump: move what you use into `assets/` during development, and check every card or piece the engine can show has art (expansions included).
 
 #### Verify visual consistency
 

@@ -2,7 +2,7 @@
 
 Rust rules engine for **Pax Pamir, first edition (Sierra Madre Games, 2015)**.
 It follows `PPF/rulebook.md` and the printed `Pax_Pamir_Rules_5.1.2015.pdf`,
-using the card faces in `PPF/tempAssets` for the 93-card deck.
+using the card faces in `PPF/assets/cards/fronts` for the 93-card deck.
 
 The crate is plain Rust plus `serde`. A `wasm` feature adds a thin wasm-bindgen
 wrapper, the same split used by `bob-app/engine`.

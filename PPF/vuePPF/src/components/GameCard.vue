@@ -22,7 +22,7 @@ const click = () => emit(props.legal ? "pick" : "inspect", props.card);
 			<template v-for="zone in ['center', 'patriot', 'prize']" :key="zone">
 				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" :class="zone"
 					:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6" r="4.5" :fill="seatColours[seat]" stroke="#fff" stroke-width="1.5" /><path d="M2 19c0-5 3.5-8 8-8s8 3 8 8z" :fill="seatColours[seat]" stroke="#fff" stroke-width="1.5" /></svg>
+					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 3.5v8L10 18l-7-4.5v-8z" :fill="seatColours[seat]" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" /><path d="M3 5.5L10 9l7-3.5M10 9v9" fill="none" stroke="#fff" stroke-width="1.2" /></svg>
 					<b v-if="count > 1">{{ count }}</b>
 				</span>
 			</template>
