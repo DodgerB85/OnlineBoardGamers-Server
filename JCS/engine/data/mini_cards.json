@@ -1,0 +1,3353 @@
+[
+  {
+    "file": "fronts/p01-r1c1.webp",
+    "back": "backs/p01-r1c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Atlas",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_atlas",
+    "kind": "shipyard",
+    "name": "Atlas"
+  },
+  {
+    "file": "fronts/p01-r1c2.webp",
+    "back": "backs/p01-r1c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Britannia",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_britannia",
+    "kind": "shipyard",
+    "name": "Britannia"
+  },
+  {
+    "file": "fronts/p01-r1c3.webp",
+    "back": "backs/p01-r1c2.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Constant Friend",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_constant_friend",
+    "kind": "shipyard",
+    "name": "Constant Friend"
+  },
+  {
+    "file": "fronts/p01-r1c4.webp",
+    "back": "backs/p01-r1c1.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Diligence",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_diligence",
+    "kind": "shipyard",
+    "name": "Diligence"
+  },
+  {
+    "file": "fronts/p01-r2c1.webp",
+    "back": "backs/p01-r2c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Eliza",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_eliza",
+    "kind": "shipyard",
+    "name": "Eliza"
+  },
+  {
+    "file": "fronts/p01-r2c2.webp",
+    "back": "backs/p01-r2c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Fortitude",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_fortitude",
+    "kind": "shipyard",
+    "name": "Fortitude"
+  },
+  {
+    "file": "fronts/p01-r2c3.webp",
+    "back": "backs/p01-r2c2.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Ganges",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_ganges",
+    "kind": "shipyard",
+    "name": "Ganges"
+  },
+  {
+    "file": "fronts/p01-r2c4.webp",
+    "back": "backs/p01-r2c1.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Hampshire",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_hampshire",
+    "kind": "shipyard",
+    "name": "Hampshire"
+  },
+  {
+    "file": "fronts/p01-r3c1.webp",
+    "back": "backs/p01-r3c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Indefatigable",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_indefatigable",
+    "kind": "shipyard",
+    "name": "Indefatigable"
+  },
+  {
+    "file": "fronts/p01-r3c2.webp",
+    "back": "backs/p01-r3c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "James",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_james",
+    "kind": "shipyard",
+    "name": "James"
+  },
+  {
+    "file": "fronts/p01-r3c3.webp",
+    "back": "backs/p01-r3c2.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "King George",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_king_george",
+    "kind": "shipyard",
+    "name": "King George"
+  },
+  {
+    "file": "fronts/p01-r3c4.webp",
+    "back": "backs/p01-r3c1.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Lady Flora",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_lady_flora",
+    "kind": "shipyard",
+    "name": "Lady Flora"
+  },
+  {
+    "file": "fronts/p01-r4c1.webp",
+    "back": "backs/p01-r4c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Neptune",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_neptune",
+    "kind": "shipyard",
+    "name": "Neptune"
+  },
+  {
+    "file": "fronts/p01-r4c2.webp",
+    "back": "backs/p01-r4c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Obra Dinn",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_obra_dinn",
+    "kind": "shipyard",
+    "name": "Obra Dinn"
+  },
+  {
+    "file": "fronts/p01-r4c3.webp",
+    "back": "backs/p01-r4c2.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Queen Charlotte",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_queen_charlotte",
+    "kind": "shipyard",
+    "name": "Queen Charlotte"
+  },
+  {
+    "file": "fronts/p01-r4c4.webp",
+    "back": "backs/p01-r4c1.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Recovery",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_recovery",
+    "kind": "shipyard",
+    "name": "Recovery"
+  },
+  {
+    "file": "fronts/p02-r1c1.webp",
+    "back": "backs/p02-r1c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Samaritan",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_samaritan",
+    "kind": "shipyard",
+    "name": "Samaritan"
+  },
+  {
+    "file": "fronts/p02-r1c2.webp",
+    "back": "backs/p02-r1c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Thistleworth",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_thistleworth",
+    "kind": "shipyard",
+    "name": "Thistleworth"
+  },
+  {
+    "file": "fronts/p02-r1c3.webp",
+    "back": "backs/p02-r1c2.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Union",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_union",
+    "kind": "shipyard",
+    "name": "Union"
+  },
+  {
+    "file": "fronts/p02-r1c4.webp",
+    "back": "backs/p02-r1c1.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Walpole",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_walpole",
+    "kind": "shipyard",
+    "name": "Walpole"
+  },
+  {
+    "file": "fronts/p02-r2c1.webp",
+    "back": "backs/p02-r2c4.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "York",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_york",
+    "kind": "shipyard",
+    "name": "York"
+  },
+  {
+    "file": "fronts/p02-r2c2.webp",
+    "back": "backs/p02-r2c3.webp",
+    "cost": 2,
+    "income": 1,
+    "votes": 1,
+    "vp": 0,
+    "ship_name": "Zenobia",
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "shipyard_zenobia",
+    "kind": "shipyard",
+    "name": "Zenobia"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r2c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_01",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r2c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_02",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r3c4.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_03",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r2c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_04",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r2c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_05",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r2c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_06",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r4c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_07",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r4c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_08",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r4c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_09",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p02-r2c3.webp",
+    "back": "backs/p02-r4c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_10",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c1.webp",
+    "back": "backs/p03-r1c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_11",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c1.webp",
+    "back": "backs/p03-r1c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_12",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c1.webp",
+    "back": "backs/p03-r1c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_13",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c1.webp",
+    "back": "backs/p03-r2c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_14",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c1.webp",
+    "back": "backs/p03-r2c3.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_15",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r1c4.webp",
+    "back": "backs/p03-r1c1.webp",
+    "cost": 4,
+    "income": 0,
+    "votes": 0,
+    "vp": 2,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "luxury_16",
+    "kind": "luxury",
+    "name": "LUXURY"
+  },
+  {
+    "file": "fronts/p03-r2c3.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_01",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r2c3.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_02",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r3c1.webp",
+    "back": "backs/p03-r3c3.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_03",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r3c1.webp",
+    "back": "backs/p03-r3c3.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_04",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r3c1.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_05",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r3c4.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_06",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r4c1.webp",
+    "back": "backs/p03-r3c3.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_07",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r4c1.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_08",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r4c1.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_09",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p03-r4c4.webp",
+    "back": "backs/p03-r2c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_10",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c4.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_11",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_12",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_13",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c4.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_14",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c4.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_15",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c1.webp",
+    "back": "backs/p04-r1c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_16",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c4.webp",
+    "back": "backs/p04-r1c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_17",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r1c4.webp",
+    "back": "backs/p04-r1c1.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_18",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r3c1.webp",
+    "back": "backs/p04-r1c4.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_19",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r3c1.webp",
+    "back": "backs/p04-r1c4.webp",
+    "cost": 5,
+    "income": 1,
+    "votes": 2,
+    "vp": 0,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "IF FAIL 1",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "workshop_20",
+    "kind": "workshop",
+    "name": "WORKSHOP"
+  },
+  {
+    "file": "fronts/p04-r3c3.webp",
+    "back": "backs/p04-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_larkins_consent",
+    "kind": "promise",
+    "name": "Larkins"
+  },
+  {
+    "file": "fronts/p04-r3c4.webp",
+    "back": "backs/p04-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_larkins_london",
+    "kind": "promise",
+    "name": "Larkins"
+  },
+  {
+    "file": "fronts/p04-r4c1.webp",
+    "back": "backs/p04-r4c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_larkins_take_2",
+    "kind": "promise",
+    "name": "Larkins"
+  },
+  {
+    "file": "fronts/p04-r4c2.webp",
+    "back": "backs/p04-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_larkins_officeholder",
+    "kind": "promise",
+    "name": "Larkins"
+  },
+  {
+    "file": "fronts/p04-r4c3.webp",
+    "back": "backs/p04-r4c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_larkins_vote",
+    "kind": "promise",
+    "name": "Larkins"
+  },
+  {
+    "file": "fronts/p04-r4c4.webp",
+    "back": "backs/p04-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_hastings_consent",
+    "kind": "promise",
+    "name": "Hastings"
+  },
+  {
+    "file": "fronts/p05-r1c1.webp",
+    "back": "backs/p05-r1c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_hastings_london",
+    "kind": "promise",
+    "name": "Hastings"
+  },
+  {
+    "file": "fronts/p05-r1c2.webp",
+    "back": "backs/p05-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_hastings_take_2",
+    "kind": "promise",
+    "name": "Hastings"
+  },
+  {
+    "file": "fronts/p05-r1c3.webp",
+    "back": "backs/p05-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_hastings_officeholder",
+    "kind": "promise",
+    "name": "Hastings"
+  },
+  {
+    "file": "fronts/p05-r1c4.webp",
+    "back": "backs/p05-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_hastings_vote",
+    "kind": "promise",
+    "name": "Hastings"
+  },
+  {
+    "file": "fronts/p05-r2c1.webp",
+    "back": "backs/p05-r2c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_walsh_consent",
+    "kind": "promise",
+    "name": "Walsh"
+  },
+  {
+    "file": "fronts/p05-r2c2.webp",
+    "back": "backs/p05-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_walsh_london",
+    "kind": "promise",
+    "name": "Walsh"
+  },
+  {
+    "file": "fronts/p05-r2c3.webp",
+    "back": "backs/p05-r2c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_walsh_take_2",
+    "kind": "promise",
+    "name": "Walsh"
+  },
+  {
+    "file": "fronts/p05-r2c4.webp",
+    "back": "backs/p05-r2c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_walsh_officeholder",
+    "kind": "promise",
+    "name": "Walsh"
+  },
+  {
+    "file": "fronts/p05-r3c1.webp",
+    "back": "backs/p05-r3c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_walsh_vote",
+    "kind": "promise",
+    "name": "Walsh"
+  },
+  {
+    "file": "fronts/p05-r3c2.webp",
+    "back": "backs/p05-r3c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_benyon_consent",
+    "kind": "promise",
+    "name": "Benyon"
+  },
+  {
+    "file": "fronts/p05-r3c3.webp",
+    "back": "backs/p05-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_benyon_london",
+    "kind": "promise",
+    "name": "Benyon"
+  },
+  {
+    "file": "fronts/p05-r3c4.webp",
+    "back": "backs/p05-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_benyon_take_2",
+    "kind": "promise",
+    "name": "Benyon"
+  },
+  {
+    "file": "fronts/p05-r4c1.webp",
+    "back": "backs/p05-r4c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_benyon_officeholder",
+    "kind": "promise",
+    "name": "Benyon"
+  },
+  {
+    "file": "fronts/p05-r4c2.webp",
+    "back": "backs/p05-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_benyon_vote",
+    "kind": "promise",
+    "name": "Benyon"
+  },
+  {
+    "file": "fronts/p05-r4c3.webp",
+    "back": "backs/p05-r4c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_sykes_consent",
+    "kind": "promise",
+    "name": "Sykes"
+  },
+  {
+    "file": "fronts/p05-r4c4.webp",
+    "back": "backs/p05-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_sykes_london",
+    "kind": "promise",
+    "name": "Sykes"
+  },
+  {
+    "file": "fronts/p06-r1c1.webp",
+    "back": "backs/p06-r1c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_sykes_take_2",
+    "kind": "promise",
+    "name": "Sykes"
+  },
+  {
+    "file": "fronts/p06-r1c2.webp",
+    "back": "backs/p06-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_sykes_officeholder",
+    "kind": "promise",
+    "name": "Sykes"
+  },
+  {
+    "file": "fronts/p06-r1c3.webp",
+    "back": "backs/p06-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_sykes_vote",
+    "kind": "promise",
+    "name": "Sykes"
+  },
+  {
+    "file": "fronts/p06-r1c4.webp",
+    "back": "backs/p06-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "My consent for nepotism.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_paxton_consent",
+    "kind": "promise",
+    "name": "Paxton"
+  },
+  {
+    "file": "fronts/p06-r2c1.webp",
+    "back": "backs/p06-r2c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my card from the London Season Display.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_paxton_london",
+    "kind": "promise",
+    "name": "Paxton"
+  },
+  {
+    "file": "fronts/p06-r2c2.webp",
+    "back": "backs/p06-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take £2 or less from me.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_paxton_take_2",
+    "kind": "promise",
+    "name": "Paxton"
+  },
+  {
+    "file": "fronts/p06-r2c3.webp",
+    "back": "backs/p06-r2c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Take my officeholder's bonus.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_paxton_officeholder",
+    "kind": "promise",
+    "name": "Paxton"
+  },
+  {
+    "file": "fronts/p06-r2c4.webp",
+    "back": "backs/p06-r2c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Vote with my enterprises as if you owned them.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "promise_paxton_vote",
+    "kind": "promise",
+    "name": "Paxton"
+  },
+  {
+    "file": "fronts/p06-r3c1.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "CHAIRMAN",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Chairman"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1710_chairman",
+    "kind": "setup",
+    "name": "Chairman"
+  },
+  {
+    "file": "fronts/p06-r3c2.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MANAGER OF SHIPPING",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Manager of Shipping"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1710_manager_of_shipping",
+    "kind": "setup",
+    "name": "Manager of Shipping"
+  },
+  {
+    "file": "fronts/p06-r3c3.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BENGAL",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bengal"
+      },
+      {
+        "company_share": 1
+      }
+    ],
+    "id": "setup_1710_president_of_bengal",
+    "kind": "setup",
+    "name": "President of Bengal"
+  },
+  {
+    "file": "fronts/p06-r3c4.webp",
+    "back": "backs/p06-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF MADRAS",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Madras"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1710_president_of_madras",
+    "kind": "setup",
+    "name": "President of Madras"
+  },
+  {
+    "file": "fronts/p06-r4c1.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BOMBAY",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bombay"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1710_president_of_bombay",
+    "kind": "setup",
+    "name": "President of Bombay"
+  },
+  {
+    "file": "fronts/p06-r4c2.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Prime Minister / Random Blackmail Card",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Prime Minister"
+      },
+      {
+        "random_blackmail": 1
+      }
+    ],
+    "id": "setup_1710_prime_minister",
+    "kind": "setup",
+    "name": "Prime Minister"
+  },
+  {
+    "file": "fronts/p06-r4c3.webp",
+    "back": "backs/p06-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "& place ship in West Indian",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "ship_placed": 1,
+        "sea_zone": "West Indian"
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1710_place_ship_west_indian",
+    "kind": "setup",
+    "name": "Place ship West Indian"
+  },
+  {
+    "file": "fronts/p06-r4c4.webp",
+    "back": "backs/p06-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF BOMBAY / in Bombay Presidency",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Bombay",
+          "presidency": "Bombay"
+        }
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1710_commander_of_the_army_of_bombay",
+    "kind": "setup",
+    "name": "Commander of the Army of Bombay"
+  },
+  {
+    "file": "fronts/p07-r1c1.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF MADRAS / in Madras Presidency",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Madras",
+          "presidency": "Madras"
+        }
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1710_commander_of_the_army_of_madras_1",
+    "kind": "setup",
+    "name": "Commander of the Army of Madras"
+  },
+  {
+    "file": "fronts/p07-r1c1.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF MADRAS / in Madras Presidency",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Madras",
+          "presidency": "Madras"
+        }
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1710_commander_of_the_army_of_madras_2",
+    "kind": "setup",
+    "name": "Commander of the Army of Madras"
+  },
+  {
+    "file": "fronts/p07-r1c3.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "DIRECTOR OF TRADE / & place ship in South Indian",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Director of Trade"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "South Indian"
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1710_director_of_trade",
+    "kind": "setup",
+    "name": "Director of Trade"
+  },
+  {
+    "file": "fronts/p07-r1c4.webp",
+    "back": "backs/p07-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MILITARY AFFAIRS / & place ship in East Indian",
+    "scenario": "1710",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Military Affairs"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1710_military_affairs",
+    "kind": "setup",
+    "name": "Military Affairs"
+  },
+  {
+    "file": "fronts/p07-r2c1.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "officer_in_training": 3
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1710_extra_officers_in_training_3",
+    "kind": "setup",
+    "name": "Officers-in-Training (3)"
+  },
+  {
+    "file": "fronts/p07-r2c2.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "(both unfitted)",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "unfitted_ship": 2
+      }
+    ],
+    "id": "setup_1710_extra_two_unfitted_ships",
+    "kind": "setup",
+    "name": "Two unfitted ships"
+  },
+  {
+    "file": "fronts/p07-r2c3.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "RANDOM BLACKMAIL CARD",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "random_blackmail": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1710_extra_random_blackmail_card_1",
+    "kind": "setup",
+    "name": "Random Blackmail Card"
+  },
+  {
+    "file": "fronts/p07-r2c3.webp",
+    "back": "backs/p07-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "RANDOM BLACKMAIL CARD",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "random_blackmail": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1710_extra_random_blackmail_card_2",
+    "kind": "setup",
+    "name": "Random Blackmail Card"
+  },
+  {
+    "file": "fronts/p07-r2c4.webp",
+    "back": "backs/p07-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1710_extra_company_share",
+    "kind": "setup",
+    "name": "Company share"
+  },
+  {
+    "file": "fronts/p07-r3c1.webp",
+    "back": "backs/p07-r3c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1710",
+    "extra": true,
+    "contents": [
+      {
+        "luxury": 1
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1710_extra_luxury",
+    "kind": "setup",
+    "name": "Luxury"
+  },
+  {
+    "file": "fronts/p07-r3c3.webp",
+    "back": "backs/p07-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "CHAIRMAN",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Chairman"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1758_chairman",
+    "kind": "setup",
+    "name": "Chairman"
+  },
+  {
+    "file": "fronts/p07-r3c4.webp",
+    "back": "backs/p07-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MANAGER OF SHIPPING / & place ship in East Indian",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Manager of Shipping"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1758_manager_of_shipping",
+    "kind": "setup",
+    "name": "Manager of Shipping"
+  },
+  {
+    "file": "fronts/p07-r4c1.webp",
+    "back": "backs/p07-r4c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BENGAL",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bengal"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1758_president_of_bengal",
+    "kind": "setup",
+    "name": "President of Bengal"
+  },
+  {
+    "file": "fronts/p07-r4c2.webp",
+    "back": "backs/p07-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF MADRAS / in the Army of Bengal",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Madras"
+      },
+      {
+        "workshop": 1
+      },
+      {
+        "officer": {
+          "army_of": "Bengal"
+        }
+      }
+    ],
+    "id": "setup_1758_president_of_madras",
+    "kind": "setup",
+    "name": "President of Madras"
+  },
+  {
+    "file": "fronts/p07-r4c3.webp",
+    "back": "backs/p07-r3c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BOMBAY",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bombay"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1758_president_of_bombay",
+    "kind": "setup",
+    "name": "President of Bombay"
+  },
+  {
+    "file": "fronts/p07-r4c4.webp",
+    "back": "backs/p07-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Prime Minister / Random Blackmail Card / (unfitted)",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Prime Minister"
+      },
+      {
+        "random_blackmail": 1
+      },
+      {
+        "unfitted_ship": 1
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1758_prime_minister",
+    "kind": "setup",
+    "name": "Prime Minister"
+  },
+  {
+    "file": "fronts/p08-r1c1.webp",
+    "back": "backs/p08-r1c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "GOVERNOR OF BENGAL / & place ships in West & South Indian",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Governor of Bengal"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "West Indian"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "South Indian"
+      }
+    ],
+    "id": "setup_1758_governor_of_bengal",
+    "kind": "setup",
+    "name": "Governor of Bengal"
+  },
+  {
+    "file": "fronts/p08-r1c2.webp",
+    "back": "backs/p08-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF BOMBAY / in Bombay Presidency / Trophy",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Bombay",
+          "presidency": "Bombay"
+        }
+      },
+      {
+        "trophy": 1
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1758_commander_of_the_army_of_bombay",
+    "kind": "setup",
+    "name": "Commander of the Army of Bombay"
+  },
+  {
+    "file": "fronts/p08-r1c3.webp",
+    "back": "backs/p08-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF MADRAS / in Madras Presidency / Trophy",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Madras",
+          "presidency": "Madras"
+        }
+      },
+      {
+        "trophy": 1
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1758_commander_of_the_army_of_madras",
+    "kind": "setup",
+    "name": "Commander of the Army of Madras"
+  },
+  {
+    "file": "fronts/p08-r1c4.webp",
+    "back": "backs/p08-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF BENGAL / in Bengal Presidency / Trophy",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Bengal",
+          "presidency": "Bengal"
+        }
+      },
+      {
+        "trophy": 1
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1758_commander_of_the_army_of_bengal",
+    "kind": "setup",
+    "name": "Commander of the Army of Bengal"
+  },
+  {
+    "file": "fronts/p08-r2c1.webp",
+    "back": "backs/p08-r1c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "DIRECTOR OF TRADE / & place ship in East Indian",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Director of Trade"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1758_director_of_trade",
+    "kind": "setup",
+    "name": "Director of Trade"
+  },
+  {
+    "file": "fronts/p08-r2c2.webp",
+    "back": "backs/p08-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MILITARY AFFAIRS / & place ship in East Indian",
+    "scenario": "1758",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Military Affairs"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1758_military_affairs",
+    "kind": "setup",
+    "name": "Military Affairs"
+  },
+  {
+    "file": "fronts/p08-r2c3.webp",
+    "back": "backs/p08-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "officer_in_training": 1
+      },
+      {
+        "workshop": 1
+      }
+    ],
+    "id": "setup_1758_extra_officer_in_training_and_workshop",
+    "kind": "setup",
+    "name": "Officer-in-Training and workshop"
+  },
+  {
+    "file": "fronts/p08-r2c4.webp",
+    "back": "backs/p08-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "luxury": 1
+      }
+    ],
+    "id": "setup_1758_extra_luxury_1",
+    "kind": "setup",
+    "name": "Luxury"
+  },
+  {
+    "file": "fronts/p08-r2c4.webp",
+    "back": "backs/p08-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "luxury": 1
+      }
+    ],
+    "id": "setup_1758_extra_luxury_2",
+    "kind": "setup",
+    "name": "Luxury"
+  },
+  {
+    "file": "fronts/p08-r3c1.webp",
+    "back": "backs/p08-r1c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "RANDOM BLACKMAIL CARD",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "random_blackmail": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1758_extra_random_blackmail_card_p08_r3c1",
+    "kind": "setup",
+    "name": "Random Blackmail Card"
+  },
+  {
+    "file": "fronts/p08-r3c2.webp",
+    "back": "backs/p08-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "(unfitted)",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "company_share": 1
+      },
+      {
+        "unfitted_ship": 1
+      }
+    ],
+    "id": "setup_1758_extra_company_share_and_unfitted_ship",
+    "kind": "setup",
+    "name": "Company share and unfitted ship"
+  },
+  {
+    "file": "fronts/p08-r3c4.webp",
+    "back": "backs/p08-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "RANDOM BLACKMAIL CARD",
+    "scenario": "1758",
+    "extra": true,
+    "contents": [
+      {
+        "random_blackmail": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1758_extra_random_blackmail_card_p08_r3c4",
+    "kind": "setup",
+    "name": "Random Blackmail Card"
+  },
+  {
+    "file": "fronts/p08-r4c1.webp",
+    "back": "backs/p08-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "CHAIRMAN / 2 Prize",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Chairman"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "prize": 2
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1813_chairman",
+    "kind": "setup",
+    "name": "Chairman"
+  },
+  {
+    "file": "fronts/p08-r4c2.webp",
+    "back": "backs/p08-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MANAGER OF SHIPPING / & place ship in East Indian",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Manager of Shipping"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1813_manager_of_shipping",
+    "kind": "setup",
+    "name": "Manager of Shipping"
+  },
+  {
+    "file": "fronts/p08-r4c3.webp",
+    "back": "backs/p08-r4c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BENGAL / in the Army of Bengal",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bengal"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "officer": {
+          "army_of": "Bengal"
+        }
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1813_president_of_bengal",
+    "kind": "setup",
+    "name": "President of Bengal"
+  },
+  {
+    "file": "fronts/p08-r4c4.webp",
+    "back": "backs/p08-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF MADRAS / COMMANDER OF THE ARMY OF BENGAL",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Madras"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "commander": {
+          "army_of": "Bengal",
+          "presidency": null
+        }
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1813_president_of_madras",
+    "kind": "setup",
+    "name": "President of Madras"
+  },
+  {
+    "file": "fronts/p09-r1c1.webp",
+    "back": "backs/p09-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "PRESIDENT OF BOMBAY / 2 Prize / (unfitted)",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "President of Bombay"
+      },
+      {
+        "company_share": 1
+      },
+      {
+        "prize": 2
+      },
+      {
+        "unfitted_ship": 1
+      }
+    ],
+    "id": "setup_1813_president_of_bombay",
+    "kind": "setup",
+    "name": "President of Bombay"
+  },
+  {
+    "file": "fronts/p09-r1c2.webp",
+    "back": "backs/p09-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "Prime Minister / Random Blackmail Card / & place ship in West Indian",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Prime Minister"
+      },
+      {
+        "random_blackmail": 1
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "West Indian"
+      }
+    ],
+    "id": "setup_1813_prime_minister",
+    "kind": "setup",
+    "name": "Prime Minister"
+  },
+  {
+    "file": "fronts/p09-r1c3.webp",
+    "back": "backs/p09-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "GOVERNOR GENERAL / & place ship in South Indian / £1",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Governor General"
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "South Indian"
+      },
+      {
+        "cash": 1
+      }
+    ],
+    "id": "setup_1813_governor_general",
+    "kind": "setup",
+    "name": "Governor General"
+  },
+  {
+    "file": "fronts/p09-r1c4.webp",
+    "back": "backs/p09-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "MILITARY AFFAIRS / in Madras Presidency / COMMANDER OF THE ARMY OF MADRAS / Two Trophies",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Military Affairs"
+      },
+      {
+        "commander": {
+          "army_of": "Madras",
+          "presidency": "Madras"
+        }
+      },
+      {
+        "trophy": 2
+      }
+    ],
+    "id": "setup_1813_military_affairs",
+    "kind": "setup",
+    "name": "Military Affairs"
+  },
+  {
+    "file": "fronts/p09-r2c1.webp",
+    "back": "backs/p09-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "in Bengal Presidency / in the Army of Bengal / PRIVATE FIRM (1 share, £8 in treasury) or £3 if dealt to the Crown",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "writer": {
+          "presidency": "Bengal"
+        }
+      },
+      {
+        "officer": {
+          "army_of": "Bengal"
+        }
+      },
+      {
+        "private_firm": {
+          "company_shares": 1,
+          "treasury_cash": 8,
+          "cash_if_dealt_to_crown": 3
+        }
+      }
+    ],
+    "id": "setup_1813_writer_officer_and_private_firm_bengal",
+    "kind": "setup",
+    "name": "Writer, officer and private firm (Bengal)"
+  },
+  {
+    "file": "fronts/p09-r2c2.webp",
+    "back": "backs/p09-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "COMMANDER OF THE ARMY OF BOMBAY / in Bombay Presidency / & place ship in West Indian / £4",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "commander": {
+          "army_of": "Bombay",
+          "presidency": "Bombay"
+        }
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "West Indian"
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1813_commander_of_the_army_of_bombay",
+    "kind": "setup",
+    "name": "Commander of the Army of Bombay"
+  },
+  {
+    "file": "fronts/p09-r2c3.webp",
+    "back": "backs/p09-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "workshop": 2
+      }
+    ],
+    "id": "setup_1813_two_workshops",
+    "kind": "setup",
+    "name": "Two workshops"
+  },
+  {
+    "file": "fronts/p09-r2c4.webp",
+    "back": "backs/p09-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "S. OF TRADE IN CHINA / 1 Company Ship / & place ship in East Indian",
+    "scenario": "1813",
+    "extra": false,
+    "contents": [
+      {
+        "office": "Superintendent of Trade in China"
+      },
+      {
+        "company_ship": 1
+      },
+      {
+        "ship_placed": 1,
+        "sea_zone": "East Indian"
+      },
+      {
+        "workshop": 1
+      }
+    ],
+    "id": "setup_1813_superintendent_of_trade_in_china",
+    "kind": "setup",
+    "name": "Superintendent of Trade in China"
+  },
+  {
+    "file": "fronts/p09-r3c1.webp",
+    "back": "backs/p09-r3c4.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "(unfitted)",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "unfitted_ship": 1
+      },
+      {
+        "workshop": 1
+      },
+      {
+        "cash": 3
+      }
+    ],
+    "id": "setup_1813_extra_unfitted_ship_and_workshop",
+    "kind": "setup",
+    "name": "Unfitted ship and workshop"
+  },
+  {
+    "file": "fronts/p09-r3c2.webp",
+    "back": "backs/p09-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "(both unfitted)",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "unfitted_ship": 2
+      },
+      {
+        "cash": 4
+      }
+    ],
+    "id": "setup_1813_extra_two_unfitted_ships",
+    "kind": "setup",
+    "name": "Two unfitted ships"
+  },
+  {
+    "file": "fronts/p09-r3c3.webp",
+    "back": "backs/p09-r1c2.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "company_share": 2
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1813_extra_two_company_shares",
+    "kind": "setup",
+    "name": "Two company shares"
+  },
+  {
+    "file": "fronts/p09-r3c4.webp",
+    "back": "backs/p09-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "luxury": 1
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1813_extra_luxury",
+    "kind": "setup",
+    "name": "Luxury"
+  },
+  {
+    "file": "fronts/p09-r4c1.webp",
+    "back": "backs/p09-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "workshop": 2
+      }
+    ],
+    "id": "setup_1813_extra_two_workshops",
+    "kind": "setup",
+    "name": "Two workshops"
+  },
+  {
+    "file": "fronts/p09-r4c2.webp",
+    "back": "backs/p09-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "TWO RANDOM BLACKMAIL CARDS",
+    "scenario": "1813",
+    "extra": true,
+    "contents": [
+      {
+        "random_blackmail": 2
+      },
+      {
+        "cash": 2
+      }
+    ],
+    "id": "setup_1813_extra_two_random_blackmail_cards",
+    "kind": "setup",
+    "name": "Two random blackmail cards"
+  },
+  {
+    "file": "fronts/p09-r4c3.webp",
+    "back": "backs/p09-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_hastings_west_indian",
+    "kind": "firm_strategy",
+    "name": "Hastings & Co."
+  },
+  {
+    "file": "fronts/p09-r4c4.webp",
+    "back": "backs/p09-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_hastings_east_indian",
+    "kind": "firm_strategy",
+    "name": "Hastings & Co."
+  },
+  {
+    "file": "fronts/p10-r1c1.webp",
+    "back": "backs/p10-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_hastings_south_indian",
+    "kind": "firm_strategy",
+    "name": "Hastings & Co."
+  },
+  {
+    "file": "fronts/p10-r1c2.webp",
+    "back": "backs/p10-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_hastings_hobnob",
+    "kind": "firm_strategy",
+    "name": "Hastings & Co."
+  },
+  {
+    "file": "fronts/p10-r1c3.webp",
+    "back": "backs/p10-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_benyon_west_indian",
+    "kind": "firm_strategy",
+    "name": "Benyon & Co."
+  },
+  {
+    "file": "fronts/p10-r1c4.webp",
+    "back": "backs/p10-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_benyon_east_indian",
+    "kind": "firm_strategy",
+    "name": "Benyon & Co."
+  },
+  {
+    "file": "fronts/p10-r2c1.webp",
+    "back": "backs/p10-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_benyon_south_indian",
+    "kind": "firm_strategy",
+    "name": "Benyon & Co."
+  },
+  {
+    "file": "fronts/p10-r2c2.webp",
+    "back": "backs/p10-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_benyon_hobnob",
+    "kind": "firm_strategy",
+    "name": "Benyon & Co."
+  },
+  {
+    "file": "fronts/p10-r2c3.webp",
+    "back": "backs/p10-r2c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_paxton_west_indian",
+    "kind": "firm_strategy",
+    "name": "Paxton & Co."
+  },
+  {
+    "file": "fronts/p10-r2c4.webp",
+    "back": "backs/p10-r2c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_paxton_east_indian",
+    "kind": "firm_strategy",
+    "name": "Paxton & Co."
+  },
+  {
+    "file": "fronts/p10-r3c1.webp",
+    "back": "backs/p10-r3c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_paxton_south_indian",
+    "kind": "firm_strategy",
+    "name": "Paxton & Co."
+  },
+  {
+    "file": "fronts/p10-r3c2.webp",
+    "back": "backs/p10-r3c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_paxton_hobnob",
+    "kind": "firm_strategy",
+    "name": "Paxton & Co."
+  },
+  {
+    "file": "fronts/p10-r3c3.webp",
+    "back": "backs/p10-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_larkins_west_indian",
+    "kind": "firm_strategy",
+    "name": "Larkins & Co."
+  },
+  {
+    "file": "fronts/p10-r3c4.webp",
+    "back": "backs/p10-r3c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_larkins_east_indian",
+    "kind": "firm_strategy",
+    "name": "Larkins & Co."
+  },
+  {
+    "file": "fronts/p10-r4c1.webp",
+    "back": "backs/p10-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_larkins_south_indian",
+    "kind": "firm_strategy",
+    "name": "Larkins & Co."
+  },
+  {
+    "file": "fronts/p10-r4c2.webp",
+    "back": "backs/p10-r4c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_larkins_hobnob",
+    "kind": "firm_strategy",
+    "name": "Larkins & Co."
+  },
+  {
+    "file": "fronts/p10-r4c3.webp",
+    "back": "backs/p10-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_walsh_west_indian",
+    "kind": "firm_strategy",
+    "name": "Walsh & Co."
+  },
+  {
+    "file": "fronts/p10-r4c4.webp",
+    "back": "backs/p10-r4c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_walsh_east_indian",
+    "kind": "firm_strategy",
+    "name": "Walsh & Co."
+  },
+  {
+    "file": "fronts/p11-r1c1.webp",
+    "back": "backs/p11-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_walsh_south_indian",
+    "kind": "firm_strategy",
+    "name": "Walsh & Co."
+  },
+  {
+    "file": "fronts/p11-r1c2.webp",
+    "back": "backs/p11-r1c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_walsh_hobnob",
+    "kind": "firm_strategy",
+    "name": "Walsh & Co."
+  },
+  {
+    "file": "fronts/p11-r1c3.webp",
+    "back": "backs/p11-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "West Indian",
+    "text": "Sailing in the West Indian Ocean and filling orders starting in the home port of Bombay.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_sykes_west_indian",
+    "kind": "firm_strategy",
+    "name": "Sykes & Co."
+  },
+  {
+    "file": "fronts/p11-r1c4.webp",
+    "back": "backs/p11-r1c1.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "East Indian",
+    "text": "Sailing in the East Indian Ocean and filling orders starting in the home port of Bengal.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_sykes_east_indian",
+    "kind": "firm_strategy",
+    "name": "Sykes & Co."
+  },
+  {
+    "file": "fronts/p11-r2c1.webp",
+    "back": "backs/p11-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": "South Indian",
+    "text": "Sailing in the South Indian Ocean and filling orders starting in the home port of Madras.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_sykes_south_indian",
+    "kind": "firm_strategy",
+    "name": "Sykes & Co."
+  },
+  {
+    "file": "fronts/p11-r2c2.webp",
+    "back": "backs/p11-r2c3.webp",
+    "cost": null,
+    "income": null,
+    "votes": null,
+    "vp": null,
+    "ship_name": null,
+    "sea_zone": null,
+    "text": "The firm must still pay expenses after any firms that trade but does not alter the location of its dividend cube.",
+    "scenario": null,
+    "extra": null,
+    "contents": [],
+    "id": "firm_sykes_hobnob",
+    "kind": "firm_strategy",
+    "name": "Sykes & Co."
+  }
+]
