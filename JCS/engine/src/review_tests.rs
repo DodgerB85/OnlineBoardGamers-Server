@@ -352,3 +352,218 @@ fn conquest_recentres_an_elephant_in_or_behind_the_region_only() {
     let e = conquer(MADRAS, Some(MYSORE));
     assert_eq!((e.tail, e.head), (MADRAS, Some(MYSORE)));
 }
+
+#[test]
+fn board_of_control_reaches_governors_and_commanders() {
+    // law text: after any office except the Chairman has acted, the PM may remove its officeholder
+    let mut s = game();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.offices[Office::Governor(BOMBAY).ix()].holder = Some(1);
+    s.armies[0].commander = Some(2);
+    s.ctx.office = Some(Office::President(0));
+    let t = s.boc_targets(Office::President(0));
+    assert!(t.contains(&Action::Office(Office::Governor(BOMBAY))));
+    assert!(t.contains(&Action::Army(0)));
+    assert!(
+        !s.boc_targets(Office::Chairman)
+            .contains(&Action::Office(Office::Chairman))
+    );
+    s.do_board_of_control(Action::Army(0));
+    assert_eq!(s.armies[0].commander, None);
+    assert!(s.boc_used);
+}
+
+#[test]
+fn oversight_appointing_your_own_officer_needs_consent() {
+    // law text: "following the rules for hiring and Nepotism"
+    for consent in [true, false] {
+        let mut s = game();
+        s.pm = 0;
+        s.armies[0].commander = None;
+        s.armies[0].officers = vec![(0, false), (1, false)];
+        s.phase = Phase::Operation;
+        s.bm_seen.push(Phase::Operation);
+        s.ctx = Ctx::default();
+        s.ctx.i = 3;
+        s.ctx.j = 92;
+        s.ctx.k = 1;
+        s.ctx.target = 0;
+        s.ctx.office = Some(Office::Military);
+        s.decide(0, Kind::OversightAppoint);
+        let s = s.apply(0, &Action::Seat(0)).unwrap();
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(1),
+                kind: Kind::OversightConsent
+            }
+        );
+        let s = s
+            .apply(1, if consent { &Action::Yes } else { &Action::No })
+            .unwrap();
+        if consent {
+            assert_eq!(s.armies[0].commander, Some(0));
+        } else {
+            assert_eq!(s.decision.kind, Kind::OversightAppoint);
+            assert!(!s.legal_actions().contains(&Action::Seat(0)));
+        }
+    }
+}
+
+#[test]
+fn officeholders_bonus_promise_takes_the_bonus_after_the_office_acts() {
+    // card: "Use during the Company phase after an office has acted"; a removed Governor leaves no bonus
+    for removed in [false, true] {
+        let mut s = game();
+        let g = Office::Governor(0);
+        s.regions[0].ctrl = Some(0);
+        s.offices[g.ix()].holder = if removed { None } else { Some(1) };
+        s.bonus_log = vec![(g.ix() as u8, 1, 2)];
+        s.promises[1][3] = 2;
+        s.players[1].cash = 5;
+        s.players[2].cash = 0;
+        s.phase = Phase::Operation;
+        s.bm_seen.push(Phase::Operation);
+        s.ctx = Ctx::default();
+        s.ctx.i = 4;
+        s.ctx.j = 90;
+        s.ctx.office = Some(Office::President(0));
+        s.advance();
+        if removed {
+            assert_ne!(s.decision.kind, Kind::BonusPromise);
+            continue;
+        }
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(2),
+                kind: Kind::BonusPromise
+            }
+        );
+        let s = s.apply(2, &Action::Yes).unwrap();
+        assert_eq!((s.players[1].cash, s.players[2].cash), (3, 2));
+        assert_eq!(s.promises[1][3], 1);
+    }
+}
+
+#[test]
+fn london_promise_lets_the_holder_pick_in_the_guarantors_slot() {
+    // card: "Take my card from the London Season Display"
+    let mut s = game();
+    let c = 22u8; // a prestige card
+    s.card_loc[c as usize] = CardLoc::Display;
+    s.display = vec![c];
+    s.promises[0][1] = 2;
+    s.phase = Phase::Prestige;
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![0];
+    s.advance();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(2),
+            kind: Kind::LondonPromise
+        }
+    );
+    let s = s.apply(2, &Action::Yes).unwrap();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(2),
+            kind: Kind::Prestige
+        }
+    );
+    assert_eq!(s.promises[0][1], 0, "the promise is spent");
+    let s = s.apply(2, &Action::TakeCard(c)).unwrap();
+    assert_eq!(s.card_loc[c as usize], CardLoc::Hand(2));
+}
+
+#[test]
+fn governor_generals_tax_puts_unrest_in_a_different_region_each_time() {
+    // rulebook "Governor General's Tax": a different region for each choice in a turn
+    let mut s = game();
+    s.regions[0].ctrl = Some(0);
+    s.regions[1].ctrl = Some(1);
+    s.ctx = Ctx::default();
+    s.ctx.j = 2;
+    let bal = s.balance;
+    s.do_govern_choose(Action::Tax { to_company: true });
+    assert_eq!(s.ctx.j, 3, "two regions: the Governor General chooses");
+    assert_eq!(
+        s.legal_govern_region(),
+        vec![Action::Region(0), Action::Region(1)]
+    );
+    s.do_govern_region(Action::Region(1));
+    assert_eq!((s.regions[1].unrest, s.regions[0].unrest), (1, 0));
+    s.do_govern_choose(Action::Tax { to_company: true });
+    assert_eq!(
+        (s.ctx.j, s.regions[0].unrest),
+        (2, 1),
+        "one region left: automatic"
+    );
+    assert_eq!(s.balance, bal + 4);
+}
+
+#[test]
+fn chairman_may_take_debt_between_allocations() {
+    // rulebook Chairman: "increase Debt as they allocate"; the first three steps need no consent
+    let mut s = game();
+    s.debt = 0;
+    s.balance = 2;
+    s.ctx = Ctx::default();
+    s.ctx.j = 2;
+    for _ in 0..3 {
+        assert!(s.legal_allocate().contains(&Action::TakeDebt));
+        s.do_allocate(Action::TakeDebt);
+    }
+    assert_eq!((s.debt, s.balance, s.ctx.j), (3, 17, 2));
+    // the fourth goes to a consent poll and then back to allocating
+    s.do_allocate(Action::TakeDebt);
+    assert_eq!(s.ctx.j, 1);
+    assert!(s.ctx.flag2);
+}
+
+#[test]
+fn a_failed_trade_may_be_retried_after_the_other_positions() {
+    let mut s = game();
+    s.ctx = Ctx::default();
+    s.ctx.pos = vec![1001]; // the Commander still has to act
+    s.resolve_check(
+        false,
+        0,
+        crate::flow::Roll {
+            kind: crate::flow::Chk::Failure,
+            successes: 0,
+        },
+    );
+    assert_eq!(s.ctx.pos, vec![1001, 1000]);
+    assert_eq!(s.ctx.j, 1);
+}
+
+#[test]
+fn special_envoy_can_continue_after_china_is_created() {
+    // rulebook: "The Special Envoy action can be taken multiple times"
+    let mut s = game();
+    s.ctx = Ctx::default();
+    s.offices[Office::China.ix()].in_play = true;
+    s.hire_now(Office::China, 0);
+    let j = s.stack.last().map_or(s.ctx.j, |c| c.1.j);
+    assert_eq!(
+        j, 0,
+        "back to the Envoy stage, not straight to the transfers"
+    );
+}
+
+#[test]
+fn chairman_election_shares_can_be_split_between_candidates() {
+    let mut s = game();
+    s.court = vec![1, 1, 2];
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![1];
+    s.ctx.amounts = vec![0; 4];
+    s.decide(1, Kind::ChairmanSupport);
+    s.do_chairman_support(Action::Seat(0));
+    assert_eq!(s.ctx.i, 0, "one share still to place");
+    s.do_chairman_support(Action::Seat(2));
+    assert_eq!((s.ctx.i, s.ctx.amounts.clone()), (1, vec![1, 0, 1, 0]));
+}

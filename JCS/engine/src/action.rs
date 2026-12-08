@@ -190,6 +190,8 @@ pub enum Action {
     No,
     Seat(u8),
     Amount(u32),
+    /// Chairman: take one more Company Debt step while allocating.
+    TakeDebt,
     Region(u8),
     Order(u8),
     Office(Office),
@@ -262,6 +264,11 @@ pub enum Action {
         cash: u32,
     },
     UseVoter(Dir, VoteItem),
+    /// Cast votes against on behalf of another seat that already voted against (it must consent).
+    Coalition {
+        to: u8,
+        cash: u32,
+    },
     DrawLaw,
     Select(u8),
     Policy(u8),
@@ -341,6 +348,8 @@ pub enum VoteItem {
 pub enum TaxItem {
     Ent(Ent),
     Share,
+    /// The Chairman's own share slot.
+    ChairShare,
     Prize(u8),
 }
 
@@ -351,6 +360,8 @@ pub enum Kind {
     DeregCall,
     Vote,
     VoteMore,
+    /// A coalition partner consents (or not) to votes cast on its behalf.
+    CoalitionConsent,
     ChooseLaw,
     OldIdeas,
     Impeach,
@@ -366,6 +377,8 @@ pub enum Kind {
     Retire,
     Prestige,
     Compliance,
+    /// The holder of "take my London card" may pick in the guarantor's place.
+    LondonPromise,
     // family
     FamilyPick,
     FamilyBuy,
@@ -378,7 +391,13 @@ pub enum Kind {
     /// Tied initiative: pick who fills orders next.
     FillOrder,
     FirmEmergency,
+    /// A firm facing dissolution may propose an emergency merger.
+    FirmMerge,
     FirmDividend,
+    /// The manager chooses how much of the expenses come out of the London treasury.
+    FirmPayFrom,
+    /// After a merger: whose share leaves a firm that has more than ten.
+    MergeDrop,
     // hiring
     Hire,
     HireConsent,
@@ -410,14 +429,21 @@ pub enum Kind {
     AdministerChoose,
     GovernSpend,
     GovernChoose,
+    /// Governor General's Tax: which Company region gets the unrest.
+    GovernRegion,
     ChinaTrade,
     BoardOfControl,
     MilitaryOversight,
     OversightAppoint,
+    /// The holder of "take my officeholder's bonus" may claim the bonus just earned.
+    BonusPromise,
+    /// Nepotism: another officer owner in the army consents to the Prime Minister's own appointment.
+    OversightConsent,
     // revenue / events
     RoyalProtection,
     Dividends,
-    // upkeep
+    /// Upkeep: pay one prize now, or return its family member.
+    UpkeepPay,
     // blackmail
     BlackmailWindow,
     BlackmailCancel,

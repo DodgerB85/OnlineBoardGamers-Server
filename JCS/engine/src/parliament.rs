@@ -355,6 +355,10 @@ impl State {
                     self.ctx.j = 1;
                 }
                 1 => {
+                    if let Some((_, to, _)) = self.vote.coalition {
+                        self.decide(to, Kind::CoalitionConsent);
+                        return true;
+                    }
                     if self.ctx.i < n as usize {
                         let seat = (self.pm + self.ctx.i as u8) % n;
                         self.decide(seat, Kind::Vote);
@@ -410,6 +414,13 @@ impl State {
             }
             for c in 1..=cash {
                 v.push(Action::Cast { dir: d, cash: c });
+                if d == Dir::Against && self.vote.law.is_some() {
+                    for to in (0..self.n()).filter(|&t| t != s) {
+                        if self.vote.against[to as usize] > 0 && self.can_vote_dir(to, d) {
+                            v.push(Action::Coalition { to, cash: c });
+                        }
+                    }
+                }
             }
             for (owner, e) in self.voting_items(s) {
                 if d == Dir::For && owner != s {
@@ -430,6 +441,12 @@ impl State {
                 let price = self.vote_price();
                 self.players[s as usize].cash -= cash * price;
                 (dir, cash)
+            }
+            Action::Coalition { to, cash } => {
+                self.players[s as usize].cash -= cash * self.vote_price();
+                self.vote.coalition = Some((s, to, cash));
+                self.vote.cast_in_round = true;
+                return;
             }
             Action::UseVoter(dir, VoteItem::Ent(e)) => {
                 let owner = self.voting_items(s).iter().find(|x| x.1 == e).unwrap().0;
@@ -452,6 +469,17 @@ impl State {
                 self.vote.against[s as usize] += votes;
                 self.update_opposition();
             }
+        }
+    }
+
+    pub(crate) fn do_coalition_consent(&mut self, a: Action) {
+        let (caster, to, cash) = self.vote.coalition.take().unwrap();
+        if a == Action::Yes {
+            self.vote.support -= cash as i32;
+            self.vote.against[to as usize] += cash;
+            self.update_opposition();
+        } else {
+            self.players[caster as usize].cash += cash * self.vote_price();
         }
     }
 
@@ -582,7 +610,12 @@ impl State {
     /// Items of a taxable target a player owns.
     fn tax_items(&self, s: u8, t: usize) -> Vec<TaxItem> {
         if t == TOK_SHARES {
-            return (0..self.shares_of(s)).map(|_| TaxItem::Share).collect();
+            let court = self.court.iter().filter(|&&x| x == s).count();
+            let mut v = vec![TaxItem::Share; court];
+            if self.chairman() == Some(s) {
+                v.push(TaxItem::ChairShare);
+            }
+            return v;
         }
         self.ents(s)
             .into_iter()
@@ -611,10 +644,9 @@ impl State {
             TaxItem::Share => {
                 if let Some(p) = self.court.iter().position(|&x| x == s) {
                     self.court.remove(p);
-                } else if self.chairman() == Some(s) {
-                    self.vacate(Office::Chairman);
                 }
             }
+            TaxItem::ChairShare => self.vacate(Office::Chairman),
             TaxItem::Prize(i) => {
                 let slot = &mut self.prizes[i as usize];
                 if let Some(p) = slot.iter().position(|&x| x == s) {
@@ -1070,5 +1102,58 @@ mod tests {
         s.vote.law = Some(0);
         s.advance();
         assert_eq!(s.opp_leader, Some(2));
+    }
+
+    #[test]
+    fn coalition_votes_count_for_the_partner_if_it_consents() {
+        // rulebook: votes on behalf of another player, with consent, count toward the Opposition Leader
+        for yes in [true, false] {
+            let mut s = game();
+            s.pm = 0;
+            s.vote.law = Some(0);
+            s.vote.against = vec![0, 0, 2, 0];
+            s.players[1].cash = 3;
+            s.stack = vec![(Phase::Upkeep, Ctx::default())];
+            s.phase = Phase::Vote;
+            s.ctx = Ctx::default();
+            s.ctx.j = 1;
+            s.ctx.i = 1;
+            s.decide(1, Kind::Vote);
+            let legal = s.legal_vote();
+            assert!(legal.contains(&Action::Coalition { to: 2, cash: 2 }));
+            assert!(
+                !legal.contains(&Action::Coalition { to: 3, cash: 1 }),
+                "3 has not voted against"
+            );
+            let s = s.apply(1, &Action::Coalition { to: 2, cash: 2 }).unwrap();
+            assert_eq!(
+                s.decision,
+                Decision {
+                    seat: Some(2),
+                    kind: Kind::CoalitionConsent
+                }
+            );
+            let s = s
+                .apply(2, if yes { &Action::Yes } else { &Action::No })
+                .unwrap();
+            assert_eq!(s.players[1].cash, if yes { 1 } else { 3 });
+            assert_eq!(s.vote.against[2], if yes { 4 } else { 2 });
+            assert_eq!(s.vote.support, if yes { -2 } else { 0 });
+        }
+    }
+
+    #[test]
+    fn a_shareholder_chooses_which_share_to_return() {
+        let mut s = game();
+        s.court = vec![1, 2];
+        s.offices[Office::Chairman.ix()].holder = Some(1);
+        assert_eq!(
+            s.tax_items(1, TOK_SHARES),
+            vec![TaxItem::Share, TaxItem::ChairShare]
+        );
+        s.take_back(1, TaxItem::ChairShare);
+        assert_eq!((s.chairman(), s.court.clone()), (None, vec![1, 2]));
+        s.take_back(1, TaxItem::Share);
+        assert_eq!(s.court, vec![2]);
     }
 }

@@ -11,19 +11,70 @@ const AWARD: [(u8, i32, i32); 3] = [(3, 3, 1), (6, 5, 2), (8, 8, 4)];
 impl State {
     // ============================================================ IX. Upkeep and Refresh
 
-    pub(crate) fn ph_upkeep(&mut self) -> bool {
-        // family members on prizes must be paid for
+    /// Prize slots of a seat's pieces whose upkeep is not yet paid.
+    fn upkeep_owed(&self, s: u8) -> Vec<usize> {
+        let mut owed = vec![];
         for slot in 0..5 {
-            let seats = self.prizes[slot].clone();
-            let mut keep = vec![];
-            for s in seats {
-                if self.pay(s, PRIZES[slot].1) {
-                    keep.push(s);
-                } else {
-                    self.players[s as usize].vp -= PRIZES[slot].3;
-                }
+            let paid = self
+                .ctx
+                .cards
+                .iter()
+                .filter(|&&c| c as usize == slot)
+                .count();
+            let held = self.prizes[slot].iter().filter(|&&x| x == s).count();
+            owed.extend((paid..held).map(|_| slot));
+        }
+        owed
+    }
+
+    pub(crate) fn legal_upkeep_pay(&self) -> Vec<Action> {
+        let s = self.decision.seat.unwrap();
+        let mut slots = self.upkeep_owed(s);
+        slots.dedup();
+        let mut v = vec![];
+        for slot in slots {
+            if self.players[s as usize].cash >= PRIZES[slot].1 {
+                v.push(Action::Select(slot as u8));
             }
-            self.prizes[slot] = keep;
+            v.push(Action::Return(TaxItem::Prize(slot as u8)));
+        }
+        v
+    }
+
+    pub(crate) fn do_upkeep_pay(&mut self, a: Action) {
+        let s = self.decision.seat.unwrap();
+        match a {
+            Action::Select(slot) => {
+                self.players[s as usize].cash -= PRIZES[slot as usize].1;
+                self.ctx.cards.push(slot);
+            }
+            Action::Return(TaxItem::Prize(slot)) => {
+                let p = self.prizes[slot as usize]
+                    .iter()
+                    .position(|&x| x == s)
+                    .unwrap();
+                self.prizes[slot as usize].remove(p);
+                self.players[s as usize].vp -= PRIZES[slot as usize].3;
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn ph_upkeep(&mut self) -> bool {
+        // family members on prizes must be paid for, each one on its own
+        while self.ctx.i < self.n() as usize {
+            let s = self.ctx.i as u8;
+            let owed = self.upkeep_owed(s);
+            let total: u32 = owed.iter().map(|&slot| PRIZES[slot].1).sum();
+            if self.players[s as usize].cash >= total {
+                self.players[s as usize].cash -= total;
+                self.ctx.i += 1;
+                self.ctx.cards.clear();
+            } else {
+                // short: the player chooses what to pay (and may trade first)
+                self.decide(s, Kind::UpkeepPay);
+                return true;
+            }
         }
         self.turns_played += 1;
         if self.turn >= self.last_turn {
@@ -330,5 +381,46 @@ mod tests {
         assert!(s.orders[0].writer.is_none() && s.orders[0].filled == 0);
         assert_eq!(s.armies[0].exhausted_regiments, 0);
         assert!(s.armies[0].officers.iter().all(|o| !o.1));
+    }
+
+    #[test]
+    fn short_of_cash_the_player_picks_which_prize_to_pay() {
+        // rulebook Upkeep: each prize is paid individually (2 and 3 here); unpaid ones return, losing their value
+        let mut s = game();
+        for p in s.prizes.iter_mut() {
+            p.clear();
+        }
+        s.prizes[2] = vec![0];
+        s.prizes[3] = vec![0];
+        s.players[0].cash = 3;
+        let vp = s.players[0].vp;
+        s.phase = Phase::Upkeep;
+        s.ctx = Ctx::default();
+        s.advance();
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(0),
+                kind: Kind::UpkeepPay
+            }
+        );
+        assert_eq!(
+            s.legal_actions(),
+            vec![
+                Action::Select(2),
+                Action::Return(TaxItem::Prize(2)),
+                Action::Select(3),
+                Action::Return(TaxItem::Prize(3))
+            ]
+        );
+        s.do_upkeep_pay(Action::Select(3));
+        assert_eq!(s.players[0].cash, 0);
+        assert_eq!(
+            s.legal_upkeep_pay(),
+            vec![Action::Return(TaxItem::Prize(2))]
+        );
+        s.do_upkeep_pay(Action::Return(TaxItem::Prize(2)));
+        assert_eq!(s.players[0].vp, vp - 4);
+        assert!(s.prizes[2].is_empty() && s.prizes[3] == vec![0]);
     }
 }

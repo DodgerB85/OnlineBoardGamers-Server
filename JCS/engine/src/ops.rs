@@ -2,6 +2,7 @@
 //! Presidencies are in `presidency.rs`.
 
 use crate::action::*;
+use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
 
@@ -23,6 +24,13 @@ impl State {
 
     pub(crate) fn ph_operation(&mut self) -> bool {
         loop {
+            // a sub-phase (China hiring) was pushed: let `advance` run it
+            if self.phase != Phase::Operation {
+                return false;
+            }
+            if self.bm_gate(BmWindow::Envoy) {
+                return true;
+            }
             if self.pending_roll.is_some() {
                 if self.finish_check() {
                     return true;
@@ -56,10 +64,14 @@ impl State {
         let o = self.ctx.office;
         if self.ctx.j == 90 {
             if let Some(o) = o {
+                if let Some((i, holder)) = self.claimable_bonus(o) {
+                    self.ctx.cur = i as u32;
+                    self.decide(holder, Kind::BonusPromise);
+                    return true;
+                }
                 if self.law_on("board_of_control")
                     && !self.boc_used
-                    && o != Office::Chairman
-                    && self.holder(o).is_some()
+                    && !self.boc_targets(o).is_empty()
                 {
                     self.decide(self.pm, Kind::BoardOfControl);
                     return true;
@@ -82,22 +94,90 @@ impl State {
                 self.decide(self.pm, Kind::OversightAppoint);
                 return true;
             }
+            if self.ctx.k == 2 {
+                if let Some(&s) = self.ctx.list.get(self.ctx.i) {
+                    self.decide(s as u8, Kind::OversightConsent);
+                    return true;
+                }
+                self.make_commander(self.ctx.target as usize, self.pm);
+                self.op_next();
+                return false;
+            }
         }
         self.op_next();
         false
     }
 
+    /// A bonus earned by an office that just acted (a Presidency includes its Governors) whose
+    /// guarantor's "take my officeholder's bonus" promise is held: (log index, holder).
+    fn claimable_bonus(&self, o: Office) -> Option<(usize, u8)> {
+        let acted = |ix: u8| {
+            let b = Office::from_ix(ix as usize);
+            b == o
+                || matches!((o, b), (Office::President(p), Office::Governor(r))
+                    if self.regions[r as usize].ctrl == Some(p))
+        };
+        self.bonus_log
+            .iter()
+            .enumerate()
+            .find_map(|(i, &(ix, seat, n))| {
+                let holder = self.promises[seat as usize][3];
+                // a Governor removed this turn leaves no bonus to take
+                (n > 0
+                    && acted(ix)
+                    && holder != seat
+                    && self.holder(Office::from_ix(ix as usize)) == Some(seat))
+                .then_some((i, holder))
+            })
+    }
+
+    pub(crate) fn do_bonus_promise(&mut self, a: Action) {
+        let (_, seat, n) = self.bonus_log[self.ctx.cur as usize];
+        self.bonus_log[self.ctx.cur as usize].2 = 0;
+        if a == Action::Yes {
+            let holder = self.promises[seat as usize][3];
+            let amt = n.min(self.players[seat as usize].cash);
+            self.players[seat as usize].cash -= amt;
+            self.gain(holder, amt);
+            self.promises[seat as usize][3] = seat;
+        }
+    }
+
+    /// Officeholders that just acted: the office itself, and for a Presidency its Commander and Governors.
+    pub(crate) fn boc_targets(&self, o: Office) -> Vec<Action> {
+        let mut v = vec![];
+        if o != Office::Chairman && self.holder(o).is_some() {
+            v.push(Action::Office(o));
+        }
+        if let Office::President(p) = o {
+            for r in 0..REGIONS as u8 {
+                if self.regions[r as usize].ctrl == Some(p)
+                    && self.holder(Office::Governor(r)).is_some()
+                {
+                    v.push(Action::Office(Office::Governor(r)));
+                }
+            }
+            if self.armies[p as usize].commander.is_some() {
+                v.push(Action::Army(p));
+            }
+        }
+        v
+    }
+
     pub(crate) fn legal_board_of_control(&self) -> Vec<Action> {
-        vec![Action::Yes, Action::No]
+        let mut v = vec![Action::No];
+        v.extend(self.boc_targets(self.ctx.office.unwrap()));
+        v
     }
 
     pub(crate) fn do_board_of_control(&mut self, a: Action) {
-        if a == Action::Yes {
-            if let Some(o) = self.ctx.office {
-                self.vacate(o);
-                self.boc_used = true;
-            }
+        match a {
+            Action::Office(o) => self.vacate(o),
+            // the Commander's piece returns to its supply
+            Action::Army(p) => self.armies[p as usize].commander = None,
+            _ => {}
         }
+        self.boc_used |= a != Action::No;
         self.ctx.j = 91;
     }
 
@@ -128,14 +208,42 @@ impl State {
         let mut seats: Vec<u8> = self.armies[a].officers.iter().map(|o| o.0).collect();
         seats.sort();
         seats.dedup();
+        // a refused Nepotism appointment cannot be repeated
+        seats.retain(|&s| !(self.ctx.flag && s == self.pm));
         seats.into_iter().map(Action::Seat).collect()
     }
 
     pub(crate) fn do_oversight_appoint(&mut self, a: Action) {
-        if let Action::Seat(s) = a {
-            self.make_commander(self.ctx.target as usize, s);
+        let Action::Seat(s) = a else {
+            return self.op_next();
+        };
+        let army = self.ctx.target as usize;
+        // Nepotism: the Prime Minister's own family needs every other officer owner's consent
+        let mut others: Vec<u32> = self.armies[army]
+            .officers
+            .iter()
+            .map(|o| o.0 as u32)
+            .filter(|&o| o != s as u32)
+            .collect();
+        others.sort();
+        others.dedup();
+        if s == self.pm && !others.is_empty() {
+            self.ctx.list = others;
+            self.ctx.i = 0;
+            self.ctx.k = 2;
+        } else {
+            self.make_commander(army, s);
+            self.op_next();
         }
-        self.op_next();
+    }
+
+    pub(crate) fn do_oversight_consent(&mut self, a: Action) {
+        if a == Action::Yes {
+            self.ctx.i += 1;
+        } else {
+            self.ctx.flag = true;
+            self.ctx.k = 1;
+        }
     }
 
     // ------------------------------------------------------------ Chairman
@@ -176,6 +284,10 @@ impl State {
                 }
                 self.ctx.flag = false;
                 self.ctx.k = 0;
+                if self.ctx.flag2 {
+                    self.ctx.flag2 = false;
+                    self.ctx.j = 2;
+                }
                 false
             }
             2 => {
@@ -211,6 +323,7 @@ impl State {
         if let Action::Amount(n) = a {
             self.debt += n as u8;
             self.balance += 5 * n as i32;
+            self.ctx.pool = n;
             self.ctx.j = if n == 3 { 1 } else { 2 };
         }
     }
@@ -242,12 +355,35 @@ impl State {
     }
 
     pub(crate) fn legal_allocate(&self) -> Vec<Action> {
-        (0..=self.balance.max(0) as u32)
+        let mut v: Vec<Action> = (0..=self.balance.max(0) as u32)
             .map(Action::Amount)
-            .collect()
+            .collect();
+        // rulebook: "increase Debt as they allocate"; beyond three steps a majority must consent
+        if self.debt < DEBT_MAX {
+            v.push(Action::TakeDebt);
+        }
+        v
     }
 
     pub(crate) fn do_allocate(&mut self, a: Action) {
+        if a == Action::TakeDebt {
+            if self.ctx.pool < 3 {
+                self.debt += 1;
+                self.balance += 5;
+                self.ctx.pool += 1;
+            } else {
+                // a consent poll, then back to allocating
+                self.ctx.flag2 = true;
+                self.ctx.flag = true;
+                let ch = self.chairman().unwrap();
+                self.ctx.k = self.shares_of(ch);
+                self.ctx.list = (0..self.n())
+                    .filter(|&s| s != ch && self.shares_of(s) > 0)
+                    .map(|s| s as u32)
+                    .collect();
+                self.ctx.j = 1;
+            }
+        }
         if let Action::Amount(n) = a {
             let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
             let idx = self.ctx.n as usize;
@@ -297,7 +433,8 @@ impl State {
                 self.op_done(o);
                 false
             }
-            20 => self.hire_now(Office::China, 2),
+            // the Special Envoy may be taken again after China is created
+            20 => self.hire_now(Office::China, 0),
             _ => {
                 self.op_done(o);
                 false
@@ -306,7 +443,7 @@ impl State {
     }
 
     /// Run the hiring machinery for one office now (China, created mid-turn). Returns to stage `ret`.
-    fn hire_now(&mut self, o: Office, ret: usize) -> bool {
+    pub(crate) fn hire_now(&mut self, o: Office, ret: usize) -> bool {
         self.ctx.j = ret;
         if self.holder(o).is_none() && !self.pool(o).is_empty() && self.chairman().is_some() {
             self.push(Phase::Hiring);
@@ -503,11 +640,35 @@ impl State {
                 self.ctx.j = 1;
                 false
             }
+            3 => {
+                self.decide(h, Kind::GovernRegion);
+                true
+            }
             _ => {
                 self.op_done(o);
                 false
             }
         }
+    }
+
+    /// Company regions that have not yet had unrest from a Tax this turn.
+    fn tax_regions(&self) -> Vec<u8> {
+        self.company_regions()
+            .into_iter()
+            .filter(|r| !self.ctx.list.contains(&(*r as u32)))
+            .collect()
+    }
+
+    pub(crate) fn legal_govern_region(&self) -> Vec<Action> {
+        self.tax_regions().into_iter().map(Action::Region).collect()
+    }
+
+    pub(crate) fn do_govern_region(&mut self, a: Action) {
+        if let Action::Region(r) = a {
+            self.ctx.list.push(r as u32);
+            self.regions[r as usize].unrest += 1;
+        }
+        self.ctx.j = 2;
     }
 
     pub(crate) fn legal_govern_spend(&self) -> Vec<Action> {
@@ -541,7 +702,7 @@ impl State {
                 self.governed = true;
                 let regions = self.company_regions().len() as u32;
                 let h = self.holder(o).unwrap();
-                self.gain(h, regions + if zam == 2 { 3 } else { 0 });
+                self.bonus(o, h, regions + if zam == 2 { 3 } else { 0 });
                 self.ctx.j = 2;
                 self.ctx.k = 0;
                 self.ctx.list.clear();
@@ -606,13 +767,11 @@ impl State {
                     Action::Office(o) => self.treasury[o.ix()] += 2,
                     _ => self.balance += 2,
                 }
-                let r = self
-                    .company_regions()
-                    .into_iter()
-                    .find(|r| !self.ctx.list.contains(&(*r as u32)))
-                    .unwrap();
-                self.ctx.list.push(r as u32);
-                self.regions[r as usize].unrest += 1;
+                // the Governor General picks the region unless only one is left
+                match self.tax_regions()[..] {
+                    [r] => self.do_govern_region(Action::Region(r)),
+                    _ => self.ctx.j = 3,
+                }
             }
             _ => {}
         }
@@ -921,7 +1080,7 @@ impl State {
             match r.kind {
                 crate::flow::Chk::Success => {
                     self.balance += (per * e) as i32;
-                    self.gain(h, e);
+                    self.bonus(Office::China, h, e);
                 }
                 crate::flow::Chk::Failure => {}
                 crate::flow::Chk::Catastrophe => self.vacate(Office::China),

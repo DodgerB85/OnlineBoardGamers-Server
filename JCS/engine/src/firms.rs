@@ -8,8 +8,6 @@ use crate::state::*;
 const SHARE_LIMIT: usize = 10;
 const INVEST: u32 = 5;
 const SHIP_COST: u32 = 3;
-/// Rulebook: Firms phase has no set order; this caps actions so a loop of consented takeovers ends.
-const MAX_FIRM_ACTIONS: u32 = 40;
 const MAX_VALUE: u8 = 10;
 
 impl State {
@@ -74,6 +72,9 @@ impl State {
         }
         let n = self.n() as usize;
         loop {
+            if self.merge_drop_pending() {
+                return true;
+            }
             if self.firm_prop.is_some() {
                 // consents in order; any "no" cancels, except in a takeover (do_firm_consent)
                 if let Some(&s) = self.firm_ask.first() {
@@ -92,7 +93,7 @@ impl State {
                 }
                 continue;
             }
-            if self.ctx.k as usize >= n || self.ctx.n >= MAX_FIRM_ACTIONS {
+            if self.ctx.k as usize >= n {
                 return self.go(Phase::FirmStrategy);
             }
             let seat = (self.pm + self.ctx.i as u8) % self.n();
@@ -171,6 +172,8 @@ impl State {
             }
             v.push(Action::Dissolve { manager: s });
         }
+        // shortcut: one identical consent proposal per proposer per phase, so consent loops end
+        v.retain(|a| !self.ctx.tried.iter().any(|(p, t)| *p == s && t == a));
         v
     }
 
@@ -189,7 +192,18 @@ impl State {
             self.ctx.i += 1;
             return;
         }
-        let ask: Vec<u8> = match &a {
+        let ask = self.firm_consent_seats(&a, s);
+        if !ask.is_empty() {
+            self.ctx.tried.push((s, a.clone()));
+        }
+        self.firm_prop = Some((a, s));
+        self.firm_ask = ask;
+        self.firm_yes = 0;
+    }
+
+    /// Seats whose consent a proposal by `s` needs.
+    fn firm_consent_seats(&self, a: &Action, s: u8) -> Vec<u8> {
+        match a {
             Action::Invest { manager, .. } if *manager != s => vec![*manager],
             Action::FirmShip { owner, .. } if *owner != s => vec![*owner],
             Action::Buyback { ship, .. } => self.sy_owner[*ship as usize]
@@ -215,10 +229,7 @@ impl State {
                 .filter(|&x| x != s)
                 .collect(),
             _ => vec![],
-        };
-        self.firm_prop = Some((a, s));
-        self.firm_ask = ask;
-        self.firm_yes = 0;
+        }
     }
 
     pub(crate) fn legal_firm_consent(&self) -> Vec<Action> {
@@ -238,8 +249,11 @@ impl State {
             // any "no" cancels, except in a takeover where shares decide
             self.firm_prop = None;
             self.firm_ask.clear();
-            self.ctx.k += 1;
-            self.ctx.i += 1;
+            // (an emergency merger in Revenue is dropped by its own step)
+            if self.phase == Phase::Firms {
+                self.ctx.k += 1;
+                self.ctx.i += 1;
+            }
         }
     }
 
@@ -350,7 +364,44 @@ impl State {
         k.india += g.india;
         k.ships.extend(g.ships);
         k.shares.extend(g.shares);
-        k.shares.truncate(SHARE_LIMIT);
+        if k.shares.len() > SHARE_LIMIT {
+            self.merge_excess = Some(keep);
+        }
+    }
+
+    /// True while the merged firm must still drop shares (the decision is set).
+    fn merge_drop_pending(&mut self) -> bool {
+        match self.merge_excess {
+            Some(k)
+                if self
+                    .manager_of(k)
+                    .is_some_and(|f| f.shares.len() > SHARE_LIMIT) =>
+            {
+                self.decide(k, Kind::MergeDrop);
+                true
+            }
+            _ => {
+                self.merge_excess = None;
+                false
+            }
+        }
+    }
+
+    pub(crate) fn legal_merge_drop(&self) -> Vec<Action> {
+        let k = self.merge_excess.unwrap();
+        let mut owners = self.manager_of(k).unwrap().shares.clone();
+        owners.sort();
+        owners.dedup();
+        owners.into_iter().map(Action::Seat).collect()
+    }
+
+    pub(crate) fn do_merge_drop(&mut self, a: Action) {
+        let (Some(k), Action::Seat(o)) = (self.merge_excess, a) else {
+            return;
+        };
+        let sh = &mut self.firms[k as usize].as_mut().unwrap().shares;
+        let p = sh.iter().rposition(|&x| x == o).unwrap();
+        sh.remove(p);
     }
 
     /// Share pieces go to the Debtor's Prison, ships back to their yards, the charter flips.
@@ -548,6 +599,9 @@ impl State {
             self.ctx.cur = 0;
         }
         loop {
+            if self.merge_drop_pending() {
+                return true;
+            }
             if self.ctx.i >= self.ctx.list.len() {
                 return false;
             }
@@ -561,8 +615,13 @@ impl State {
                     let need = self.firm_expenses(m);
                     let f = self.manager_of(m).unwrap();
                     if f.london + f.india >= need {
-                        self.pay_firm(m, need);
-                        self.ctx.cur = 2;
+                        // the manager picks the treasury unless only one split is possible
+                        if need.saturating_sub(f.india) < need.min(f.london) {
+                            self.ctx.cur = 6;
+                        } else {
+                            self.pay_firm(m, need);
+                            self.ctx.cur = 2;
+                        }
                     } else {
                         self.ctx.cur = 1;
                         self.ctx.seat = 0;
@@ -582,6 +641,14 @@ impl State {
                     }
                     let need = self.firm_expenses(m);
                     let f = self.manager_of(m).unwrap();
+                    if f.london + f.india < need
+                        && !self.ctx.flag2
+                        && !self.merge_partners(m).is_empty()
+                    {
+                        self.ctx.flag2 = true;
+                        self.decide(m, Kind::FirmMerge);
+                        return true;
+                    }
                     if f.london + f.india >= need {
                         self.pay_firm(m, need);
                         // any cash left after expenses is lost
@@ -593,6 +660,23 @@ impl State {
                         self.dissolve(m);
                         self.ctx.i += 1;
                         self.ctx.cur = 0;
+                        self.ctx.flag2 = false;
+                    }
+                }
+                6 => {
+                    self.decide(m, Kind::FirmPayFrom);
+                    return true;
+                }
+                // an emergency merger waits for the shareholders' consent
+                5 => {
+                    if let Some(&s) = self.firm_ask.first() {
+                        self.decide(s, Kind::FirmConsent);
+                        return true;
+                    }
+                    let proposal = self.firm_prop.take();
+                    match proposal {
+                        Some((Action::Merge { with }, _)) => self.emergency_merge(m, with),
+                        _ => self.ctx.cur = 1,
                     }
                 }
                 2 => {
@@ -616,6 +700,7 @@ impl State {
                     self.ctx.k = 0;
                     self.ctx.i += 1;
                     self.ctx.cur = 0;
+                    self.ctx.flag2 = false;
                 }
             }
         }
@@ -661,6 +746,101 @@ impl State {
             }
             _ => self.ctx.seat += 1,
         }
+    }
+
+    fn unpaid(&self, o: u8) -> bool {
+        self.ctx.list[self.ctx.i..].contains(&(o as u32))
+    }
+
+    /// Other firms that can pay their own expenses (if still unpaid) and what `m` owes.
+    fn merge_partners(&self, m: u8) -> Vec<u8> {
+        let mine = self.manager_of(m).map_or(0, |f| f.london + f.india);
+        let owed = self.firm_expenses(m);
+        (0..self.n())
+            .filter(|&o| o != m)
+            .filter(|&o| {
+                let Some(f) = self.manager_of(o) else {
+                    return false;
+                };
+                let own = if self.unpaid(o) {
+                    self.firm_expenses(o)
+                } else {
+                    0
+                };
+                (f.london + f.india)
+                    .checked_sub(own)
+                    .is_some_and(|rest| rest + mine >= owed)
+            })
+            .collect()
+    }
+
+    pub(crate) fn legal_firm_merge(&self) -> Vec<Action> {
+        let m = self.ctx.list[self.ctx.i] as u8;
+        let mut v = vec![Action::Done];
+        v.extend(
+            self.merge_partners(m)
+                .into_iter()
+                .map(|with| Action::Merge { with }),
+        );
+        v
+    }
+
+    pub(crate) fn do_firm_merge(&mut self, a: Action) {
+        let m = self.ctx.list[self.ctx.i] as u8;
+        if let Action::Merge { .. } = a {
+            self.firm_ask = self.firm_consent_seats(&a, m);
+            self.firm_prop = Some((a, m));
+            self.firm_yes = 0;
+            self.ctx.cur = 5;
+        }
+    }
+
+    /// The other firm pays its own expenses first, then what `m` owes; the firms merge.
+    fn emergency_merge(&mut self, m: u8, o: u8) {
+        if self.unpaid(o) {
+            self.pay_firm(o, self.firm_expenses(o));
+        }
+        let mut owed = self.firm_expenses(m);
+        let own = self
+            .manager_of(m)
+            .map_or(0, |f| f.london + f.india)
+            .min(owed);
+        self.pay_firm(m, own);
+        owed -= own;
+        self.pay_firm(o, owed);
+        self.merge(m, o);
+        // the surviving firm takes the place of both in the order, expenses done
+        let keep = if self.firms[m as usize].is_some() {
+            m
+        } else {
+            o
+        };
+        let at = self.ctx.i;
+        self.ctx.list[at] = keep as u32;
+        let mut tail = self.ctx.list.split_off(at + 1);
+        tail.retain(|&x| x != m as u32 && x != o as u32);
+        self.ctx.list.extend(tail);
+        self.ctx.cur = 2;
+        self.ctx.flag2 = false;
+    }
+
+    pub(crate) fn legal_firm_pay_from(&self) -> Vec<Action> {
+        let m = self.decision.seat.unwrap();
+        let need = self.firm_expenses(m);
+        let f = self.manager_of(m).unwrap();
+        (need.saturating_sub(f.india)..=need.min(f.london))
+            .map(Action::Amount)
+            .collect()
+    }
+
+    pub(crate) fn do_firm_pay_from(&mut self, a: Action) {
+        let m = self.decision.seat.unwrap();
+        let Action::Amount(london) = a else { return };
+        let need = self.firm_expenses(m);
+        let f = self.firms[m as usize].as_mut().unwrap();
+        f.london -= london;
+        f.india -= need - london;
+        self.ctx.cur = 2;
     }
 
     pub(crate) fn legal_firm_dividend(&self) -> Vec<Action> {
@@ -723,8 +903,14 @@ mod tests {
         s.ctx = Ctx::default();
         let mut paid = 0;
         while s.firm_revenue_wait() {
-            assert_eq!(s.decision.kind, Kind::FirmDividend);
             s.decision.seat = Some(green);
+            // the manager pays all £7 of expenses from London (any split from 0 to 7 is legal)
+            if s.decision.kind == Kind::FirmPayFrom {
+                assert_eq!(s.legal_firm_pay_from().len(), 8);
+                s.do_firm_pay_from(Action::Amount(7));
+                continue;
+            }
+            assert_eq!(s.decision.kind, Kind::FirmDividend);
             if paid < 3 {
                 s.do_firm_dividend(Action::Dividend);
                 paid += 1;
@@ -770,5 +956,89 @@ mod tests {
         assert!(!s.firm_revenue_wait());
         assert!(s.firms[0].is_none());
         assert_eq!(s.prison.len(), 2);
+    }
+
+    fn firm_of(shares: Vec<u8>) -> Firm {
+        Firm {
+            shares,
+            value: 5,
+            london: 0,
+            india: 0,
+            ships: vec![],
+            dividend: None,
+            strategy: None,
+            initiative: None,
+            has_traded: false,
+        }
+    }
+
+    #[test]
+    fn an_identical_consent_proposal_is_made_once_per_phase() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+        })
+        .unwrap();
+        s.firms = vec![Some(firm_of(vec![0, 1])), Some(firm_of(vec![1, 2])), None];
+        let merge = Action::Merge { with: 1 };
+        assert!(s.legal_firms_act(0).contains(&merge));
+        s.decide(0, Kind::FirmsAct);
+        s.do_firms_act(merge.clone());
+        assert!(!s.legal_firms_act(0).contains(&merge));
+        assert!(s.legal_firms_act(1).contains(&Action::Merge { with: 0 }));
+    }
+
+    #[test]
+    fn emergency_merger_pays_the_partners_expenses_then_the_debt() {
+        // rulebook "Emergency Mergers": the other firm pays its own expenses, then what the failing firm owes
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+        })
+        .unwrap();
+        let mut poor = firm_of(vec![0]);
+        poor.value = 2;
+        let mut rich = firm_of(vec![1, 2]);
+        rich.london = 20;
+        s.firms = vec![Some(poor), Some(rich), None];
+        s.ctx = Ctx::default();
+        s.ctx.list = vec![0, 1];
+        let (owed, own) = (s.firm_expenses(0), s.firm_expenses(1));
+        assert!(owed > 0);
+        assert_eq!(s.merge_partners(0), vec![1]);
+        s.emergency_merge(0, 1);
+        let f = s.firms[1].as_ref().expect("the higher value firm remains");
+        assert!(s.firms[0].is_none());
+        assert_eq!(f.london, 20 - own - owed);
+        assert_eq!(f.shares, vec![1, 2, 0]);
+        assert_eq!(s.ctx.list, vec![1]);
+    }
+
+    #[test]
+    fn a_merged_firm_drops_shares_over_ten_by_choice() {
+        // rulebook "Mergers": excess shares return to their owner's supply
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+        })
+        .unwrap();
+        let mut a = firm_of(vec![0, 0, 0, 0, 0, 0, 0, 1]);
+        a.value = 6;
+        s.firms = vec![Some(a), Some(firm_of(vec![2, 2, 2, 2])), None];
+        s.merge(0, 1);
+        assert_eq!(s.firms[0].as_ref().unwrap().shares.len(), 12);
+        assert!(s.merge_drop_pending());
+        assert_eq!(
+            s.legal_merge_drop(),
+            vec![Action::Seat(0), Action::Seat(1), Action::Seat(2)]
+        );
+        s.do_merge_drop(Action::Seat(2));
+        s.do_merge_drop(Action::Seat(0));
+        assert!(!s.merge_drop_pending());
+        let sh = &s.firms[0].as_ref().unwrap().shares;
+        assert_eq!((sh.len(), sh.iter().filter(|&&x| x == 2).count()), (10, 3));
     }
 }

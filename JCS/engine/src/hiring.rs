@@ -1,6 +1,7 @@
 //! Phase III: Hiring (rulebook "Hiring"), including the Chairman election.
 
 use crate::action::*;
+use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
 
@@ -299,6 +300,9 @@ impl State {
     }
 
     pub(crate) fn ph_hiring(&mut self) -> bool {
+        if self.ctx.only.is_none() && self.bm_gate(BmWindow::Envoy) {
+            return true;
+        }
         loop {
             match self.ctx.k {
                 0 => {
@@ -427,19 +431,26 @@ impl State {
     }
 
     pub(crate) fn legal_chairman_support(&self) -> Vec<Action> {
-        (0..self.n())
+        // each Seat backs one share, so a voter may split shares between candidates; Done keeps the rest
+        let mut v: Vec<Action> = (0..self.n())
             .filter(|&c| self.shares_of(c) > 0)
             .map(Action::Seat)
-            .collect()
+            .collect();
+        v.push(Action::Done);
+        v
     }
 
     pub(crate) fn do_chairman_support(&mut self, a: Action) {
         let seat = self.decision.seat.unwrap();
         if let Action::Seat(c) = a {
-            self.ctx.amounts[c as usize] +=
-                self.court.iter().filter(|&&x| x == seat).count() as u32;
+            self.ctx.amounts[c as usize] += 1;
+            self.ctx.cur += 1;
+            if self.ctx.cur < self.court.iter().filter(|&&x| x == seat).count() as u32 {
+                return;
+            }
         }
         self.ctx.i += 1;
+        self.ctx.cur = 0;
     }
 
     pub(crate) fn legal_chairman_pick(&self) -> Vec<Action> {

@@ -10,6 +10,8 @@ pub(crate) enum BmWindow {
     BeforeFamily,
     Revenue,
     AfterRevenue,
+    /// Between the Family phase and Events: the Envoy to the Mughals only.
+    Envoy,
     /// The seat that just took a scandal from the display may play it at once.
     Display,
     /// After a Trade or Deploy check: the Connection cards.
@@ -26,6 +28,7 @@ impl BmWindow {
                 "scandal_in_india",
                 "envoy_to_the_mughals",
             ],
+            BmWindow::Envoy => &["envoy_to_the_mughals"],
             BmWindow::Display => &["scandal_on_leadenhall_street", "scandal_in_india"],
             BmWindow::Reroll => &["mercantile_connection", "diplomatic_connection"],
         }
@@ -39,6 +42,8 @@ impl State {
         }
         match self.phase {
             Phase::Prestige => BmWindow::Display,
+            Phase::TurnStart | Phase::Retire => BmWindow::BeforeFamily,
+            Phase::Hiring | Phase::Operation | Phase::Events => BmWindow::Envoy,
             Phase::Family => BmWindow::BeforeFamily,
             Phase::Revenue if self.ctx.j == 0 => BmWindow::Revenue,
             _ => BmWindow::AfterRevenue,
@@ -59,6 +64,18 @@ impl State {
             .filter(|&c| w != BmWindow::Display || c as u32 + 1 == self.ctx.k)
             .filter(|&c| self.card_loc[c as usize] == CardLoc::Hand(s))
             .collect()
+    }
+
+    /// Offer an "any time" window once per phase and turn. Returns true while a decision is pending.
+    pub(crate) fn bm_gate(&mut self, w: BmWindow) -> bool {
+        if self.bm_seen.contains(&self.phase) {
+            return false;
+        }
+        if self.bm_window(w) {
+            return true;
+        }
+        self.bm_seen.push(self.phase);
+        false
     }
 
     /// Offer the window to each seat with a playable card, Prime Minister first.
@@ -617,5 +634,34 @@ mod tests {
         let s = s.apply(2, &call).unwrap();
         assert_eq!((s.players[1].cash, s.players[2].cash), (3, 2));
         assert_eq!(s.promises[1][2], 1, "the promise is spent");
+    }
+
+    #[test]
+    fn envoy_and_ministers_ear_are_playable_before_family_and_events() {
+        // card texts: Ear "anytime on a turn before the Family phase"; Envoy "anytime before Events in India"
+        let mut s = game();
+        let ear = data().card_ix("the_prime_ministers_ear");
+        let envoy = data().card_ix("envoy_to_the_mughals");
+        s.card_loc[ear] = CardLoc::Hand(1);
+        s.card_loc[envoy] = CardLoc::Hand(1);
+        for (phase, cards) in [
+            (Phase::Retire, vec![ear as u8, envoy as u8]),
+            (Phase::Operation, vec![envoy as u8]),
+            (Phase::Events, vec![envoy as u8]),
+        ] {
+            s.phase = phase;
+            s.bm_seen.clear();
+            s.bm_cursor = 0;
+            assert!(s.bm_gate(window_for(phase)), "{phase:?}");
+            assert_eq!(s.playable(1, s.window_now()), cards, "{phase:?}");
+        }
+    }
+
+    fn window_for(p: Phase) -> BmWindow {
+        if p == Phase::Retire {
+            BmWindow::BeforeFamily
+        } else {
+            BmWindow::Envoy
+        }
     }
 }

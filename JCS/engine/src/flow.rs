@@ -25,6 +25,12 @@ impl State {
         self.players[s as usize].cash += n;
     }
 
+    /// An officeholder's bonus: cash that a "take my officeholder's bonus" promise can claim.
+    pub(crate) fn bonus(&mut self, o: Office, s: u8, n: u32) {
+        self.gain(s, n);
+        self.bonus_log.push((o.ix() as u8, s, n));
+    }
+
     pub(crate) fn pay(&mut self, s: u8, n: u32) -> bool {
         let p = &mut self.players[s as usize];
         if p.cash < n {
@@ -179,6 +185,8 @@ impl State {
         self.vote_locked.clear();
         self.lost_governors.clear();
         self.bm_family_done = false;
+        self.bm_seen.clear();
+        self.bonus_log.clear();
         for s in self.immature.iter_mut() {
             *s = 0;
         }
@@ -200,6 +208,9 @@ impl State {
     // ------------------------------------------------------------ turn start
 
     fn ph_turn_start(&mut self) -> bool {
+        if self.bm_gate(BmWindow::BeforeFamily) {
+            return true;
+        }
         let sc = self.config.scenario;
         let can = matches!(sc, Scenario::S1758 | Scenario::Long1710)
             && !self.deregulated
@@ -368,6 +379,9 @@ impl State {
     }
 
     fn ph_retire(&mut self) -> bool {
+        if self.bm_gate(BmWindow::BeforeFamily) {
+            return true;
+        }
         let order = self.clockwise(self.chair_seat());
         while self.ctx.i < order.len() {
             let seat = order[self.ctx.i];
@@ -415,7 +429,18 @@ impl State {
             return true;
         }
         if self.ctx.i < self.ctx.list.len() && !self.display.is_empty() {
-            let seat = self.ctx.list[self.ctx.i] as u8;
+            let guarantor = self.ctx.list[self.ctx.i] as u8;
+            let holder = self.promises[guarantor as usize][1];
+            if holder != guarantor && !self.ctx.flag2 && self.ctx.n == 0 {
+                self.ctx.flag2 = true;
+                self.decide(holder, Kind::LondonPromise);
+                return true;
+            }
+            let seat = if self.ctx.n > 0 {
+                self.ctx.n as u8 - 1
+            } else {
+                guarantor
+            };
             self.decide(seat, Kind::Prestige);
             return true;
         }
@@ -507,6 +532,15 @@ impl State {
         }
     }
 
+    /// "Take my card from the London Season Display": the holder picks in the guarantor's slot.
+    pub(crate) fn do_london_promise(&mut self, a: Action) {
+        if a == Action::Yes {
+            let guarantor = self.ctx.list[self.ctx.i] as usize;
+            self.ctx.n = self.promises[guarantor][1] as u32 + 1;
+            self.promises[guarantor][1] = guarantor as u8;
+        }
+    }
+
     pub(crate) fn do_prestige(&mut self, a: Action) {
         let seat = self.decision.seat.unwrap();
         match a {
@@ -529,6 +563,8 @@ impl State {
             _ => {}
         }
         self.ctx.i += 1;
+        self.ctx.n = 0;
+        self.ctx.flag2 = false;
     }
 
     // ------------------------------------------------------------ Family

@@ -248,6 +248,9 @@ pub struct Ctx {
     pub cur: u32,
     pub target: u8,
     pub acting: u8,
+    /// Firms: consent proposals already made this phase, by proposer.
+    #[serde(default)]
+    pub tried: Vec<(u8, Action)>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -277,6 +280,9 @@ pub struct VoteS {
     /// Guarantors whose "Vote with my enterprises" promise was used this vote.
     #[serde(default)]
     pub proxied: Vec<u8>,
+    /// Coalition votes waiting for consent: (caster, beneficiary, votes).
+    #[serde(default)]
+    pub coalition: Option<(u8, u8, u32)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -365,10 +371,19 @@ pub struct State {
     pub bm_attempt: Option<(u8, u8, u32)>,
     pub bm_cancel: u8,
     pub bm_family_done: bool,
+    /// Phases of this turn whose "any time" blackmail window was already offered.
+    #[serde(default)]
+    pub bm_seen: Vec<Phase>,
+    /// Cash earned as an officeholder's bonus this turn: (office, seat, amount).
+    #[serde(default)]
+    pub bonus_log: Vec<(u8, u8, u32)>,
     /// Firm proposal waiting for consent: (action, proposer), seats still to ask, weight said yes.
     pub firm_prop: Option<(Action, u8)>,
     pub firm_ask: Vec<u8>,
     pub firm_yes: u32,
+    /// A merged firm (by manager seat) that still has more than ten shares.
+    #[serde(default)]
+    pub merge_excess: Option<u8>,
     pub winner: Option<u8>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,

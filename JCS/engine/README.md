@@ -22,9 +22,11 @@ Not implemented (gaps):
   strategy roll); the Diplomatic Connection to a Deploy check.
 - Promise cards: "consent to nepotism" (`HirePromise`), "take 2 pounds or less" (`CallPromise`, any
   time, any seat) and "vote with my enterprises" (against only, spent after the vote) are wired.
-  "Take my London card" and "take my officeholder's bonus" are informal (unenforced).
-  Coalition votes on behalf of another player are not modelled.
-- Emergency mergers for a firm facing dissolution; optional (forgone) firm dividends.
+  "Take my London card" is asked of its holder at the guarantor's slot in the last London step
+  (no peeking at the display); "take my officeholder's bonus" claims the cash the guarantor's office
+  just earned (President order bonus, Governor Administer, Governor General, China), never loot.
+  Coalition votes: against only, for a seat that already voted against, and it must consent.
+- Emergency merger: the partner's own expenses are paid first; shareholder consent uses the normal firm consent flow.
 - Prize-space policy targets (the dial has none in the data).
 - Attrition of the Chairman/Tenure Limits edge cases beyond the rule text, the Crown AI, solo
   and 2-player modes, the draft variant (out of scope).
@@ -39,7 +41,7 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - "Commander ... in X Presidency" on a setup card means a commander plus a writer there.
 - Out of family pieces: the engine auto-takes from the lowest-VP prize slot.
 - Letters of Introduction is a flag on `Retire`; spouse discounts apply automatically once per season.
-- Military Oversight skips the nepotism consent; Board of Control is offered per major office only.
+- Military Oversight: appointing the Prime Minister's own officer needs every other officer owner's consent (no promise cards). Board of Control is offered after a Presidency for the President, its Governors and its Commander.
 - Local alliances: once per turn; every alliance returns to its Army box at Upkeep.
 - Sepoy Recruitment: regiments are free of expenses, and each unrest counts twice in attacks.
 - A repeat family action with nothing left to buy is skipped.
@@ -63,7 +65,7 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Debtor's Prison pieces are -1 VP each; a power tie for most gives the lower award to each tied player.
 - Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
-  Expenses come out of the London treasury first. The Firms phase stops after 40 actions.
+  Expenses come out of the London treasury first. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
 
 ## Data TODOs

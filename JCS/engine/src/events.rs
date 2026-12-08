@@ -2,6 +2,7 @@
 //! has no effect on play (see README interpretations).
 
 use crate::action::Office;
+use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
 
@@ -24,6 +25,9 @@ pub(crate) struct Atk {
 
 impl State {
     pub(crate) fn ph_events(&mut self) -> bool {
+        if self.bm_gate(BmWindow::Envoy) {
+            return true;
+        }
         let face = FACES[self.below(6)];
         let zones: Vec<u8> = match face.0 {
             -2 => vec![0, 1, 2],

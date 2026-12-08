@@ -392,7 +392,7 @@ impl State {
         false
     }
 
-    fn resolve_check(&mut self, deploy: bool, p: u8, r: Roll) {
+    pub(crate) fn resolve_check(&mut self, deploy: bool, p: u8, r: Roll) {
         if deploy {
             return self.deploy_result(p, r.kind);
         }
@@ -409,7 +409,11 @@ impl State {
                 self.ctx.n = 0;
                 self.ctx.j = 12;
             }
-            Chk::Failure => self.ctx.j = 10,
+            // the failed Trade may be tried again now or after the other positions
+            Chk::Failure => {
+                self.ctx.pos.push(TRADE);
+                self.ctx.j = 1;
+            }
             Chk::Catastrophe => {
                 self.vacate(Office::President(p));
                 self.ctx.j = 1;
@@ -556,7 +560,7 @@ impl State {
         if self.law_on("trade_regulations") {
             self.balance += filled as i32;
         } else if let Some(s) = pres {
-            self.gain(s, filled);
+            self.bonus(Office::President(p), s, filled);
         }
         // Writers' owners
         let per = if self.law_on("writer_privileges") {
@@ -916,7 +920,11 @@ impl State {
         self.ctx.pool -= 1;
         match roll.kind {
             Chk::Success => {
-                self.gain(g, if self.ctx.prev_fail { 2 } else { 1 });
+                self.bonus(
+                    Office::Governor(r),
+                    g,
+                    if self.ctx.prev_fail { 2 } else { 1 },
+                );
                 self.ctx.prev_fail = false;
                 self.ctx.j = 31;
             }
