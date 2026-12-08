@@ -174,15 +174,14 @@ test("treasures are taken by the trader, keeping one farthest from the edge", ()
 	let s = blank();
 	put(s, 0, 10, 1);
 	treasure(s, 0, 10);
-	leader(s, 0, "G", 0, 9);
 	put(s, 1, 9, 1);
 	treasure(s, 1, 9);
 	put(s, 1, 10, 1);
 	treasure(s, 1, 10);
 	put(s, 2, 9, 1);
 	treasure(s, 2, 9);
-	// A quiet catastrophe triggers the end-of-action treasure check.
-	s = act(s, 0, { type: "catastrophe", pos: idx(5, 5) });
+	// Placing the green trader into the kingdom ends an action with 4 treasures.
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(0, 9) });
 	assert.equal(s.pending.kind, "treasure");
 	assert.deepEqual(s.pending.keepOptions, [idx(2, 9)]);
 	s = act(s, 0, { type: "treasure", keep: idx(2, 9) });
