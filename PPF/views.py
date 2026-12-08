@@ -464,6 +464,28 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
 
 
 @never_cache
+def PPFreplayData(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST request required."}, status=400)
+    jsonData = json.loads(request.body)
+    try:
+        currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="PPF")
+    except Game.DoesNotExist:
+        raise Http404(gettext("Game does not exist")) from None
+    if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
+        raise Http404(gettext("Game does not exist"))
+    selected_seat, error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if error is not None:
+        return error
+    try:
+        data = gameplay.replay_data(currentGame, request.user, selected_seat)
+    except rules_engine.EngineError:
+        return JsonResponse({"error": gettext("Replay is not available for this game.")}, status=400)
+    data["rulesVersion"] = rules_engine.RULES_VERSION
+    return JsonResponse(data)
+
+
+@never_cache
 def PPFdata(request, dataType=1):
     if not request.user.is_authenticated and dataType not in (3, 4):
         return JsonResponse({"error": "Not authenticated"}, status=401)

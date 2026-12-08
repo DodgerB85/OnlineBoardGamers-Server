@@ -96,3 +96,7 @@ def batch(state, actions, seat, preview):
 
 def history(state, entries, seat, admin):
     return decode_result(_extension().history(json.dumps(state["config"]), json.dumps(entries), seat, admin))
+
+
+def replay(state, entries, seat, admin):
+    return decode_result(_extension().replay(json.dumps(state["config"]), json.dumps(entries), seat, admin))

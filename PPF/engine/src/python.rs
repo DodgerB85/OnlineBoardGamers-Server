@@ -208,7 +208,24 @@ fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) ->
     })
 }
 
-fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool) -> Result<Value, Value> {
+fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>) -> Value {
+    let seat = if viewer == -2 {
+        state.decision.player
+    } else {
+        u8::try_from(viewer).unwrap_or(SPECTATOR)
+    };
+    let mut view = state.view(Some(seat));
+    view["options"] = json!([]);
+    if let Some((winner, reason)) = finish {
+        view["over"] = json!(true);
+        view["winner"] = json!(winner);
+        view["endReason"] = json!(reason);
+    }
+    view
+}
+
+// `all` also returns the view after every prefix (index = step) in "views".
+fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool) -> Result<Value, Value> {
     let initial = opening(config)?;
     let mut state = initial.clone();
     let mut log = Vec::new();
@@ -216,6 +233,10 @@ fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool) -> Result
     let mut departed = Vec::new();
     let mut finish = None;
     let mut viewer = viewer;
+    let mut views = Vec::new();
+    if all {
+        views.push(step_view(&state, viewer, &finish));
+    }
     for (index, entry) in entries.iter().enumerate() {
         let step = index + 1;
         let mut row = match entry {
@@ -270,27 +291,28 @@ fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool) -> Result
         };
         row["step"] = json!(step);
         rows.push(row);
+        if all {
+            views.push(step_view(&state, viewer, &finish));
+        }
     }
-    let seat = if viewer == -2 {
-        state.decision.player
-    } else {
-        u8::try_from(viewer).unwrap_or(SPECTATOR)
-    };
-    let mut view = state.view(Some(seat));
-    view["options"] = json!([]);
-    if let Some((winner, reason)) = finish {
-        view["over"] = json!(true);
-        view["winner"] = json!(winner);
-        view["endReason"] = json!(reason);
-    }
-    Ok(json!({"rows": rows, "view": view, "departed": departed}))
+    let view = step_view(&state, viewer, &finish);
+    Ok(json!({"rows": rows, "view": view, "views": views, "departed": departed}))
 }
 
 #[pyfunction]
 fn history(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
     let result = serde_json::from_str::<Vec<Entry>>(entries)
         .map_err(|e| json!({"error": format!("history: {e}")}))
-        .and_then(|entries| timeline(config, &entries, viewer, admin));
+        .and_then(|entries| timeline(config, &entries, viewer, admin, false));
+    result.unwrap_or_else(|error| error).to_string()
+}
+
+#[pyfunction]
+#[pyo3(name = "replay")]
+fn replay_all(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
+    let result = serde_json::from_str::<Vec<Entry>>(entries)
+        .map_err(|e| json!({"error": format!("replay: {e}")}))
+        .and_then(|entries| timeline(config, &entries, viewer, admin, true));
     result.unwrap_or_else(|error| error).to_string()
 }
 
@@ -300,6 +322,7 @@ fn ppf_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(run, module)?)?;
     module.add_function(wrap_pyfunction!(batch, module)?)?;
     module.add_function(wrap_pyfunction!(history, module)?)?;
+    module.add_function(wrap_pyfunction!(replay_all, module)?)?;
     Ok(())
 }
 
@@ -355,5 +378,30 @@ mod tests {
         )
         .unwrap();
         assert!(commit["deck"].as_u64().unwrap() < deck as u64);
+    }
+
+    #[test]
+    fn replay_positions_equal_history_of_every_prefix() {
+        let config = r#"{"players":3,"seed":7}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries = Vec::new();
+        for _ in 0..60 {
+            let Some(action) = passive(&state) else { break };
+            let seat = state.decision.player;
+            apply(&mut state, seat, action).unwrap();
+            entries.push(json!([seat, action, 1]));
+        }
+        entries.push(json!({"kind": "resign", "seat": 1, "time": 2}));
+        for (viewer, admin) in [(0, false), (1, false), (-1, false), (-2, false), (1, true)] {
+            let all = serde_json::from_value::<Vec<Entry>>(json!(entries)).unwrap();
+            let full = timeline(config, &all, viewer, admin, true).unwrap();
+            let views = full["views"].as_array().unwrap();
+            assert_eq!(views.len(), entries.len() + 1);
+            for k in 0..=entries.len() {
+                let prefix = serde_json::from_value::<Vec<Entry>>(json!(entries[..k])).unwrap();
+                let one = timeline(config, &prefix, viewer, admin, false).unwrap();
+                assert_eq!(views[k], one["view"], "viewer {viewer} step {k}");
+            }
+        }
     }
 }

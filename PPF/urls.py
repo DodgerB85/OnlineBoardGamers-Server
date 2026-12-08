@@ -18,6 +18,7 @@ urlpatterns = [
     path("sendChatMessage/", views.sendChatMessage, name="sendChatMessage"),
     path("saveNotesPPF/", views.saveNotesPPF, name="saveNotesPPF"),
     path("processPPFturn/", views.processPPFturn, name="processPPFturn"),
+    path("replay/", views.PPFreplayData, name="PPFreplayData"),
     path("data/<int:dataType>/", views.PPFdata, name="PPFdata"),
     path("saveZoomPPF/", views.saveZoomPPF, name="saveZoomPPF"),
     path("castVote/", views.castVote, name="castVotePPF"),

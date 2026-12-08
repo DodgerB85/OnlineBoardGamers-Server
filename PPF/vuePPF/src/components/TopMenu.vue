@@ -7,7 +7,7 @@ import { t } from "../protocol.js";
 const props = defineProps({
 	init: Object, panel: String, participant: Boolean, finished: Boolean, busy: Boolean,
 	actor: Number, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
-	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayURL: String, replaying: Boolean,
+	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayUrl: String, replaying: Boolean,
 });
 const emit = defineEmits(["panel", "zoom", "seat"]);
 const menuItems = computed(() => [
@@ -17,7 +17,7 @@ const menuItems = computed(() => [
 	["rules", t("Rules"), "rulebook", true],
 	["notes", t("Notes"), "notebook", props.participant],
 	["history", t("History"), "scroll", true],
-	["replay", t("Replay"), "replay", !!props.replayURL],
+	["replay", t("Replay"), "replay", !!props.replayUrl],
 	["rewind", t("Rewind"), "rewind", props.participant && !props.finished],
 ].filter(([, , , visible]) => visible));
 const icon = (name) => `${props.init.iconBase}icon-${name}.svg`;
@@ -39,9 +39,6 @@ const timer = computed(() => {
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<a v-else-if="key === 'next' && !busy" :href="init.nextURL" class="topMenuItem" :title="t('Next game')">
-					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
-				</a>
-				<a v-else-if="key === 'replay'" :href="replayURL" class="topMenuItem">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<button v-else type="button" class="topMenuItem"

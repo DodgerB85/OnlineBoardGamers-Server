@@ -77,29 +77,51 @@ def projection(game, seat):
     return json.dumps(view, separators=(",", ":"))
 
 
-def history(game, user, selected_seat=None, step=None):
-    state = ensure_state(game)
-    entries = rules_engine.timeline(state)
+def viewer_seat(game, user, selected_seat, entries):
     if selected_seat is not None:
-        seat = selected_seat
-    elif is_training(game) and user.id == game.creator_id:
-        seat = -2
-    else:
-        seat = -1
-        if user.is_authenticated:
-            gp = game.players.filter(player=user).first()
-            if gp and (
-                not (gp.is_missing or gp.is_kicked)
-                or any(isinstance(entry, dict) and entry["kind"] in ("resign", "kickout")
-                       and entry["seat"] == gp.seat_order for entry in entries)
-            ):
-                seat = gp.seat_order
-    last = len(entries)
-    step = last if step is None else min(step, last)
-    result = rules_engine.history(state, entries[:step], seat, selected_seat is not None)
-    if step == last and game.gameStatus == "FINISHED" and not result["view"]["over"]:
+        return selected_seat
+    if is_training(game) and user.id == game.creator_id:
+        return -2
+    if user.is_authenticated:
+        gp = game.players.filter(player=user).first()
+        if gp and (
+            not (gp.is_missing or gp.is_kicked)
+            or any(isinstance(entry, dict) and entry["kind"] in ("resign", "kickout")
+                   and entry["seat"] == gp.seat_order for entry in entries)
+        ):
+            return gp.seat_order
+    return -1
+
+
+def finish_position(game, result):
+    """Patch the live view and the start row the way the page needs them."""
+    if game.gameStatus == "FINISHED" and not result["view"]["over"]:
         result["view"].update(
             over=True, winner=game.players.filter(winner=True).values_list("seat_order", flat=True).first()
         )
     result["rows"][0]["time"] = int(game.created) // 1000
+
+
+def history(game, user, selected_seat=None, step=None):
+    state = ensure_state(game)
+    entries = rules_engine.timeline(state)
+    seat = viewer_seat(game, user, selected_seat, entries)
+    last = len(entries)
+    step = last if step is None else min(step, last)
+    result = rules_engine.history(state, entries[:step], seat, selected_seat is not None)
+    if step == last:
+        finish_position(game, result)
+    else:
+        result["rows"][0]["time"] = int(game.created) // 1000
     return {**result, "step": step, "last": last}
+
+
+def replay_data(game, user, selected_seat=None):
+    """Every position (index = step) and the history rows, for one viewer."""
+    state = ensure_state(game)
+    entries = rules_engine.timeline(state)
+    seat = viewer_seat(game, user, selected_seat, entries)
+    result = rules_engine.replay(state, entries, seat, selected_seat is not None)
+    finish_position(game, result)
+    result["views"][-1] = result["view"]
+    return {"rows": result["rows"], "views": result["views"], "departed": result["departed"], "last": len(entries)}

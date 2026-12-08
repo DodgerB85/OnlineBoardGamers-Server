@@ -154,3 +154,17 @@ export function describeOption(option, view, playerName, cards) {
 	const [[kind, value]] = Object.entries(option);
 	return describe(kind, value);
 }
+
+export function historyLabel(row) {
+	if (row.kind === "start") return t("Game started");
+	if (row.kind === "rewind") return t("Rewound the game");
+	if (row.kind === "resign") return t("Resigned");
+	if (row.kind === "kickout") return t("Was kicked out");
+	if (row.kind === "setupLoyalty") return t("Chose a starting loyalty");
+	if (row.kind !== "turn") return decisionTitle(row.kind);
+	if (row.choice == null) return t("Started an offer");
+	if (row.choice === "done") return t("Ended turn");
+	if (typeof row.choice === "string") return t(readable(row.choice));
+	if (row.choice.ability) return t(readable(row.choice.ability.ability));
+	return t(readable(Object.keys(row.choice)[0]));
+}

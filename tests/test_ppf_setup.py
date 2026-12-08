@@ -305,3 +305,19 @@ class PPFTurnTests(TestCase):
         self.assertEqual(len(json.loads(self.replay(3).context["gameData"])["players"][actor]["hand"]), 1)
         self.assertEqual(self.submit([], action="loadRewind").status_code, 200)
         self.assertEqual(json.loads(self.replay(4).context["gameData"])["players"][actor]["hand"], [])
+
+    def test_replay_last_position_matches_history_and_hides_the_other_hand(self):
+        actor = self.finish_setup()
+        other = 1 - actor
+        data = gameplay.replay_data(self.game, User.objects.get(username=self.names[actor]))
+        live = gameplay.history(self.game, User.objects.get(username=self.names[actor]))
+        self.assertEqual(data["views"][-1], live["view"])
+        self.assertEqual(data["rows"], live["rows"])
+        self.assertEqual(len(data["views"]), data["last"] + 1)
+        self.assertEqual(data["views"][2], gameplay.history(self.game, User.objects.get(username=self.names[actor]), None, 2)["view"])
+        for view in data["views"]:
+            self.assertFalse(isinstance(view["players"][other]["hand"], list))
+        response = self.client.post(
+            reverse("PPF:PPFreplayData"), json.dumps({"gameID": self.game.id}), content_type="application/json"
+        )
+        self.assertEqual(response.json()["last"], data["last"])

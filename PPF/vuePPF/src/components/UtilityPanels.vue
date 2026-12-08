@@ -1,15 +1,15 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import { decisionTitle, readable, seatColours } from "../labels.js";
+import { historyLabel, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
 const props = defineProps({
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
-	events: Array, historyError: String, historyLoading: Boolean, replayLink: Function, replayStep: Number,
+	events: Array, historyError: String, historyLoading: Boolean, replayStep: Number,
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
 });
-const emit = defineEmits(["close", "notes"]);
+const emit = defineEmits(["close", "notes", "step"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
 const bugDraft = ref("");
@@ -19,20 +19,6 @@ const saving = ref(false);
 const newestFirst = ref(true);
 const orderedEvents = computed(() => newestFirst.value ? [...props.events].reverse() : props.events);
 const dateFormat = new Intl.DateTimeFormat(props.locale || "en", { dateStyle: "short", timeStyle: "short" });
-
-function historyLabel(row) {
-	if (row.kind === "start") return t("Game started");
-	if (row.kind === "rewind") return t("Rewound the game");
-	if (row.kind === "resign") return t("Resigned");
-	if (row.kind === "kickout") return t("Was kicked out");
-	if (row.kind === "setupLoyalty") return t("Chose a starting loyalty");
-	if (row.kind !== "turn") return decisionTitle(row.kind);
-	if (row.choice == null) return t("Started an offer");
-	if (row.choice === "done") return t("Ended turn");
-	if (typeof row.choice === "string") return t(readable(row.choice));
-	if (row.choice.ability) return t(readable(row.choice.ability.ability));
-	return t(readable(Object.keys(row.choice)[0]));
-}
 
 function historyDetail(row) {
 	if (row.card) return row.card;
@@ -107,7 +93,7 @@ async function submit(kind, value) {
 						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat] }">{{ playerNames[event.seat] }}</span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a :href="replayLink(event.step)" :aria-current="replayStep === event.step ? 'step' : undefined">{{ historyLabel(event) }}</a>
+					<a href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event) }}</a>
 					<div v-if="historyDetail(event)">{{ historyDetail(event) }}</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
 					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
