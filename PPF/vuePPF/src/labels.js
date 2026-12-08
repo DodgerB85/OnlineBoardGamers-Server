@@ -77,6 +77,26 @@ export function optionCard(option, view) {
 	);
 }
 
+// The on-screen thing a player clicks for an option; null keeps it a button (done, yes/no, amounts, spy steps).
+export function optionTarget(option, view) {
+	if (typeof option !== "object") return null;
+	const card = optionCard(option, view);
+	if (card != null) return `card:${card}`;
+	const [[kind, value]] = Object.entries(option);
+	if (kind === "location") return `location:${value}`;
+	if (kind === "connection") return `connection:${value}`;
+	if (kind === "player" || kind === "offer") return `player:${value}`;
+	if (kind === "loyalty" || kind === "empire") return `empire:${value}`;
+	if (kind === "gift" || kind === "slot") return `gift:${value}`;
+	if (kind === "attack") return value === "army" ? "attack:army" : "tribe" in value ? `attack:tribe:${value.tribe}` : `connection:${value.road}`;
+	if (kind === "recycle") {
+		const [[source, id]] = Object.entries(value);
+		if (source === "army" || source === "tribe") return `location:${id}`;
+		if (source === "road") return `connection:${id}`;
+	}
+	return null;
+}
+
 export function describeOption(option, view, playerName, cards) {
 	const card = (id) => cards.get(id)?.name ?? `#${id + 1}`;
 	const location = (id) => view.locations[id]?.name ?? `#${id + 1}`;

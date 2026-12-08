@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
-import { describeOption, optionCard } from "./labels.js";
+import { describeOption, optionCard, optionTarget } from "./labels.js";
 
 test("the move payload contains the engine's exact option and the supplied retry ID", () => {
 	const option = Object.freeze({ recycle: Object.freeze({ spy: Object.freeze({ card: 0, zone: "patriot" }) }) });
@@ -36,4 +36,17 @@ test("chat reads newest-first deltas and legacy absolute timestamps", () => {
 test("replay links keep the requested admin seat when moving between steps", () => {
 	assert.equal(replayURL("/PPF/10/replay/0/", 18, 0), "/PPF/10/replay/18/?seat=0");
 	assert.equal(replayURL("/PPF/10/replay/0/", 1, null), "/PPF/10/replay/1/");
+});
+
+test("options map to the board, card or player they are clicked on", () => {
+	const view = { market: [[{ card: { id: 0 }, cost: 0 }]] };
+	assert.equal(optionTarget({ purchase: { row: 0, col: 0 } }, view), "card:0");
+	assert.equal(optionTarget({ ability: { card: 7, ability: "tax" } }, view), "card:7");
+	assert.equal(optionTarget({ connection: 3 }, view), "connection:3");
+	assert.equal(optionTarget({ recycle: { army: 2 } }, view), "location:2");
+	assert.equal(optionTarget({ attack: { road: 4 } }, view), "connection:4");
+	assert.equal(optionTarget({ attack: { tribe: 1 } }, view), "attack:tribe:1");
+	assert.equal(optionTarget({ offer: 2 }, view), "player:2");
+	assert.equal(optionTarget({ amount: 3 }, view), null);
+	assert.equal(optionTarget("done", view), null);
 });

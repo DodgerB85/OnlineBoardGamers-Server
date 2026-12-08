@@ -4,10 +4,10 @@ import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
-import GameCard from "./components/GameCard.vue";
+import MarketArea from "./components/MarketArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import { backURL, cardArt } from "./art.js";
-import { cardIndex, decisionTitle, describeOption, empireName, optionCard, readable, seatColours } from "./labels.js";
+import { cardIndex, decisionTitle, describeOption, empireName, optionCard, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import "./style.css";
 
@@ -75,8 +75,24 @@ const labelledOptions = computed(() => myTurn.value ? view.value.options.map((op
 	option,
 	index,
 	card: optionCard(option, view.value),
+	target: optionTarget(option, view.value),
 	label: describeOption(option, view.value, playerName, cards.value),
 })) : []);
+// Options grouped by the thing clicked for them; whatever has no target stays a button.
+const targets = computed(() => {
+	const map = new Map();
+	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
+	return map;
+});
+const buttonOptions = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : labelledOptions.value.filter(({ target }) => !target));
+const pickKey = ref(null);
+function pick(key) {
+	const entries = targets.value.get(key) ?? [];
+	pickKey.value = null;
+	if (entries.length === 1) return choose(entries[0].option);
+	if (key.startsWith("card:")) return inspect(cards.value.get(entries[0].card));
+	if (entries.length) pickKey.value = key;
+}
 const cardOptions = computed(() => labelledOptions.value.filter(({ card }) => card === selectedCard.value?.id));
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay &&
@@ -236,6 +252,7 @@ function commitDraft(payload = draft.value) {
 async function choose(option) {
 	if (disabled.value || !myTurn.value) return;
 	inspector.value?.close();
+	pickKey.value = null;
 	const actionID = draft.value?.actionID ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 	const actions = [...(draft.value?.actions ?? []), option];
 	const payload = makeMove(init.gameID, latestUpdate.value, rulesVersion.value, actions, actionID);
@@ -434,8 +451,10 @@ onBeforeUnmount(() => {
 							<span v-if="view.context.defender">{{ empireName(view.context.defender) }}</span>
 						</div>
 						<div v-if="myTurn" :key="latestUpdate" class="choiceList">
-							<button v-for="entry in labelledOptions" :key="entry.index" type="button" class="actionsLineButton"
+							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}</span>
+							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(entry.option)">{{ entry.label }}</button>
+							<button v-if="pickKey" type="button" class="actionsLineButton" @click="pickKey = null">{{ t("Cancel") }}</button>
 						</div>
 					</template>
 					<div v-if="draft" class="gameUtilities">
@@ -455,33 +474,10 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" />
-					<section aria-labelledby="marketTitle" class="marketSection">
-						<h2 id="marketTitle">{{ t("Market") }}</h2>
-						<div class="supply">
-							<span>{{ t("Deck") }} · {{ view.deck }}</span><span>{{ t("Topples left") }} · {{ view.topplesLeft }}</span>
-							<span>{{ t("Discard") }} · {{ view.discard }}</span>
-							<span v-if="view.flags.badal">{{ t("Badal bank") }} · {{ view.badalBank }}</span>
-							<span v-if="view.lastSupremacy">{{ t("Last supremacy") }} · {{ empireName(view.lastSupremacy) }}</span>
-						</div>
-						<div class="marketGrid">
-							<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
-								<div v-for="(slot, col) in row" :key="col" class="marketSlot">
-									<template v-if="slot">
-										<GameCard :card="slot.card" @inspect="inspect" />
-										<div class="slotInfo">
-											<span :title="t('Price')">{{ slot.cost }} ₹</span>
-											<span v-if="slot.rupees" :title="t('Rupees on card')">+{{ slot.rupees }} ₹</span>
-										</div>
-										<div v-if="slot.blocked" class="slotInfo">{{ t("Blocked") }}</div>
-									</template>
-									<div v-else class="emptySlot" :aria-label="t('Empty market slot')">–</div>
-								</div>
-							</template>
-						</div>
-					</section>
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" @inspect="inspect" @pick="pick" />
 				</div>
-				<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" @inspect="inspect" />
+				<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" @inspect="inspect" @pick="pick" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>

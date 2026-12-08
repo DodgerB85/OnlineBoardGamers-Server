@@ -12,22 +12,23 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .actionsLineButton:active:not(:disabled) { background: darkgray; }
 #wholeMiddleArea { min-height: calc(100dvh - 211px); background: #d4eafd; transition: background-color 1s, padding-left .2s; }
 #wholeMiddleArea.waiting { background: #ccc; }
-.tableArea { width: min(100%, 1680px); margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+.tableArea { width: min(100%, 1680px); margin: 0 auto; padding: 8px; display: grid; gap: 8px; }
 @media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
 @media (prefers-reduced-motion: reduce) { #wholeMiddleArea { transition: none; } }
-.tableArea h2 { font-size: 19px; margin: 0 0 6px; }
-.actionArea, .boardSection, .marketSection { padding: 10px 12px; border: 1px solid #abc2d2; background: #edf5fc; min-width: 0; }
+.tableArea h2 { font-size: 16px; margin: 0 0 4px; }
+.actionArea, .boardSection, .marketSection { padding: 6px 8px; border: 1px solid #abc2d2; background: #edf5fc; min-width: 0; }
 .decisionDetail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 14px; }
 .choiceList, .gameUtilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .choiceList .actionsLineButton, .gameUtilities .actionsLineButton { margin: 0; }
-.actionArea .choiceList { max-height: 12rem; overflow: auto; padding: 3px; margin: -3px; }
+.actionArea h2 { display: inline; margin-right: 10px; }
+.actionArea .choiceList { display: inline-flex; max-height: 4.5rem; overflow: auto; padding: 3px; margin: -3px; }
 .gameUtilities:not(:first-child) { margin-top: 8px; }
-.boardAndMarket { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+/* 1440x900 target: map and market fill the first screen side by side. */
+.boardAndMarket { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; }
 .supply { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
 .marketSlot { min-width: 0; }
 .emptySlot { display: grid; place-items: center; aspect-ratio: .7; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
-.slotInfo { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 12px; padding: 3px 0 0; }
 .errorText, .notice { margin: 0; padding: 6px 10px; background: lightgoldenrodyellow; text-align: center; }
 .errorText { color: darkred; font-weight: bold; }
 .cardInspector { width: min(680px, calc(100vw - 24px)); background: #d4eafd; padding: 12px; }
