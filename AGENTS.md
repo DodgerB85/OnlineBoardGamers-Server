@@ -83,7 +83,7 @@ deletes the stray `images/` dir the Vite configs leave (RNB also `help/`).
 `Dockerfile.prod` runs the same script, so the image always builds the dist
 from source. The dist is tracked in git again until PythonAnywhere is retired
 (it deploys with `git pull` and has no build step); re-ignore it after cutover.
-Rust-backed games: follow `docs/rust-backend.md` "Engine location, builds and releases". LBR's engine assets come only from `tools/build_lbr_engine.sh`; never copy them by hand.
+Rust-backed games: follow `docs/rust-backend.md` "Engine location, builds and releases"; never copy engine builds by hand.
 The `<game>.bat` scripts hardcode the maintainer's
 Windows paths and don't run here.
 Backend tests: root `/tests/test_*.py`, plain `unittest`, `manage.py test tests.test_x`. No pytest, no per-app `tests.py`. Frontend tests: `npm test`, only FCM, IND, ROW, KFW, RNB. Vitest lives in `src/**/*.test.js`; RNB's `npm test` also runs its legacy `tests/*.test.js` Node suite.
