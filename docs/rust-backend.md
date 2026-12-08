@@ -30,8 +30,10 @@ Rocket Loader attributes) applies unchanged.
 
 ## Engine location, builds and releases
 
-Add each item only when the game needs it. An engine that nothing builds or
-serves yet (PPF today) needs none of this.
+Add each item only when the game needs it. PPF builds only the native module
+(`PPF/engine/build_native.sh`, a `ppf-engine` stage in `Dockerfile.prod`): its
+browser draws the server's per-seat view and sends back one of its `options`,
+so it ships no Wasm.
 
 **Where the engine lives.** Two layouts:
 

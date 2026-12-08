@@ -150,6 +150,19 @@ services:
     ports:
       - "3069:3069"
 
+  ppf:
+    build:
+      context: ./PPF/vuePPF
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./PPF/vuePPF/src:/app/src
+      - ./PPF/static/PPF:/static/PPF
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3072:3072"
+
   ntr:
     build:
       context: ./NTR/vueNTR

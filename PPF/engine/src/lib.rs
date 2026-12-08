@@ -2,6 +2,8 @@ pub mod action;
 pub mod cards;
 pub mod map;
 pub mod state;
+#[cfg(feature = "python")]
+mod python;
 #[cfg(feature = "wasm")]
 mod wasm;
 

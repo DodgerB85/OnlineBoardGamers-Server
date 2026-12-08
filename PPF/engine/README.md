@@ -16,6 +16,10 @@ cargo clippy --all-targets
 cargo check --features wasm --target wasm32-unknown-unknown
 ```
 
+Django loads the `python` feature as `PPF/ppf_engine.so`; build it with
+`sh build_native.sh`. `src/python.rs` replays a saved `{config, log}` and
+returns the viewer's projection.
+
 `rust-toolchain.toml` installs the wasm target. To build the browser package
 after installing wasm-pack:
 

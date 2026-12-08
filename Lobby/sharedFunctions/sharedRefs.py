@@ -13,6 +13,7 @@ import AQY.AQYconstants as rfAQY
 import DDL.DDLconstants as rfDDL
 import FCM.FCMconstants as rfFCM
 import LBR.LBRconstants as rfLBR
+import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
@@ -49,6 +50,7 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("ROW", gettext_lazy("Ranchers of the Old West")),
     ("NTR", gettext_lazy("Napoleon's Triumph")),
     ("LBR", gettext_lazy("Land Between Rivers")),
+    ("PPF", gettext_lazy("Pax Pamir")),
 ]
 
 SR_WEBHOOK_CHOICES = {
@@ -603,6 +605,9 @@ def SR_currentTurnString(gameCode, turn, phase):
         if phase == rfLBR.PHASE_GAME_OVER:
             currentTurnString += " - " + gettext("Game End")
         return currentTurnString
+
+    elif gameCode == "PPF":
+        return gettext("Game End") if phase == rfPPF.PHASE_GAME_OVER else gettext("Playing")
 
 
 def SR_timeControlString(kickoutDuration):

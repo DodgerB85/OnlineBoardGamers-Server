@@ -337,6 +337,26 @@ def getGameStrings(game):
             "MTinviteSubject": gettext("Land Between Rivers - Mini Tournament Invitation Received"),
         }
 
+    elif game == "PPF":
+        return {
+            "boxName": gettext("Pax Pamir"),
+            "finishedSubject": gettext("Your Pax Pamir game has finished"),
+            "yourTurnSubject": gettext("It is your turn at Pax Pamir"),
+            "clickHereToPlayText": gettext("Click here to play Pax Pamir"),
+            "bugReportSubject": gettext("Pax Pamir Bug Report"),
+            "inviteSubject": gettext("Pax Pamir - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Pax Pamir - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Pax Pamir - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Pax Pamir - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Pax Pamir - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Pax Pamir game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Pax Pamir"),
+            "lessThan2hoursSubject": gettext("Pax Pamir - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Pax Pamir - Turn Expired"),
+            "tournmentOpenSubject": gettext("Pax Pamir - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Pax Pamir - Mini Tournament Invitation Received"),
+        }
+
     # Provide a default return
     return {
         "boxName": gettext("Game"),
