@@ -176,7 +176,7 @@ The mechanical parts of G1 are explicit decisions filled by the other player:
   accepts or declines. On acceptance the rupees and card move; a card needs
   hand room.
 - `campaignConsent` -> `consentResponse`: when a Campaign wants Intel, the
-  attacker can ask the owner of a matching spy. That owner accepts or declines
+  attacker can ask the owner of a spy at the attack location. That owner accepts or declines
   in `consentResponse`; only an accepted consent enables the Intel bypass.
   Asking a second owner after a refusal is allowed until the attacker gives up
   or one owner consents.
@@ -213,9 +213,17 @@ These are deliberate, and none changes the common case:
 - **Badal acquisition and spending are decisions.** A harmed player chooses
   whether to take a token (and from whom when the bank is empty), and each
   rank-based Special Action asks whether to spend tokens before it runs.
-- **Campaign attacks resolve around the location picked in step 1.** Moving
-  armies is a repositioning step; step 3 says "the Location", so the attack is
-  checked there and on its adjacent connections, not in the destination.
+- **Campaign attacks where the armies end up.** E12 runs move, then defender,
+  then attack, so the attack (and the Intel consent) is at the destination when
+  armies moved, otherwise at the location picked in step 1.
+- **A card may act on the turn it is played.** Playing it does not count as the
+  card's one action (E1).
+- **Bribing a foreign Patriot leaves the Loyalty change optional** ("may enact",
+  E7); a declined change keeps the Patriot, which counts for its own Empire.
+- **The starting Loyalty card is discarded on any Loyalty change** (E4), so its
+  +1 influence goes with it; a player left with no Loyalty card, Patriot or
+  Prize defaults to Afghan (glossary, LOYALTY).
+- **European Arms has no rank cap**: a rank-3 attack can be boosted to 4.
 - **Done is allowed at any time**, including before two actions. The rulebook
   says both "up to two" and "at least two"; passing an empty action is the
   practical reading.
