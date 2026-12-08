@@ -1,7 +1,10 @@
 # AGENTS.md
 
-## Git — NEVER COMMIT
-Do not run `git commit`, `git commit --amend`, `git rebase`, `git reset`, `git cherry-pick`, or any other command that creates or rewrites a commit. Do not stage files with `git add` unless the user explicitly asks. Leave every change in the working tree so the user can review and commit it themselves. This applies even when the user asks you to "commit" a specific file: stop and let the user do it.
+## Hosting terminology — local only
+Never name the hosting provider or the deployment platform in tracked files, docs, comments, commit messages, branches, issues, PRs, PDFs or screenshots. Use neutral wording: "the live server", "the host platform", "the deployment platform", "the reverse proxy". Never commit the server IP. The full rule is in `private/AGENTS_HOSTING.md` (gitignored).
+
+## Git — commit only on explicit instruction
+Do not run `git commit`, `git commit --amend`, `git rebase`, `git reset`, `git cherry-pick`, or any other command that creates or rewrites a commit unless the user explicitly instructs it. When instructed, stage only the files named or clearly implied by the instruction (`git add <paths>`), never `git add -A`, `git add .` or `git add -u` unless the user explicitly asks for everything, and leave unrelated changes in the working tree. Without an explicit instruction, leave every change uncommitted for the user to review.
 
 ## Taste — the Zen of Python (PEP 20)
 Beautiful is better than ugly. Explicit is better than implicit.
@@ -75,7 +78,13 @@ Production HTTPS uses Cloudflare only: Full (Strict) + Always Use HTTPS, PythonA
 ## Build and test traps
 Prefer WebP for new raster assets: lossy `quality=85` is ~25–35% smaller than JPEG and every browser we target reads it. Keep JPEG only for `GAME_BOX_IMAGES` in `Lobby/views.py` (it feeds `og:image`/`twitter:image` on join links, where some social crawlers still fail on WebP). Many games build asset paths as `name + ".jpg"`, so a new WebP asset needs its builder changed in the same commit. Leave `NTR/static/NTR/images/map.jpg` byte-identical: `NTR/tools/detect_printed_marks.py` derives `NTRprinted.json` from it and even a high-quality re-encode loses printed marks (175 → 164 at q85).
 Frontend source is `<GAME>/vue<GAME>/src`. `<GAME>/static/<GAME>/<GAME>vuedist` is build output: never edit it by hand, and never include dist/build output in a commit.
-`npm run build` leaves a stray `images/` dir in the dist folder (RNB also `help/`); delete it after building. The `<game>.bat` scripts hardcode the maintainer's Windows paths and don't run here.
+Build it with `node tools/build_vue.mjs` (`--ci` for a clean install); it also
+deletes the stray `images/` dir the Vite configs leave (RNB also `help/`).
+`Dockerfile.prod` runs the same script, so the image always builds the dist
+from source. The dist is tracked in git again until PythonAnywhere is retired
+(it deploys with `git pull` and has no build step); re-ignore it after cutover.
+The `<game>.bat` scripts hardcode the maintainer's
+Windows paths and don't run here.
 Backend tests: root `/tests/test_*.py`, plain `unittest`, `manage.py test tests.test_x`. No pytest, no per-app `tests.py`. Frontend tests: `npm test`, only FCM, IND, ROW, KFW, RNB. Vitest lives in `src/**/*.test.js`; RNB's `npm test` also runs its legacy `tests/*.test.js` Node suite.
 If you change behavior described in `/docs/`, update that doc.
 

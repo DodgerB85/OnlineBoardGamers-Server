@@ -2,6 +2,7 @@ import base64
 import gzip
 import json
 import time
+import zlib
 from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.decorators import login_required
@@ -18,7 +19,7 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
     shared_save_zoom,
 )
-from Lobby.models import Game
+from Lobby.models import Game, GamePlayer
 from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
@@ -67,8 +68,12 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
     presenter = cast("ROWpresenter", currentGame.presenter())
 
     returnData = {**result["base_data"]}
-    # The ROW client reads the whole model as plain JSON out of gameData.
+    # The ROW client decodes the compact gzip+base64 model from gameData.
     returnData["gameData"] = returnData["gameData"] if returnData["gameData"] else "{}"
+    returnData["hiddenData"] = json.dumps(_row_hidden_for_viewer(request, currentGame))
+    if spoilerFree:
+        opening = _row_server_data(currentGame).get("opening", "") if currentGame.gameStatus == "FINISHED" else ""
+        returnData["hiddenData"] = json.dumps({"opening": opening} if opening else {})
 
     # Edition is carried as a starting option.
     loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
@@ -105,14 +110,14 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
     )
 
     if not result["is_authenticated"]:
-        return render(request, "ROW/showROWgame.html", returnData)
+        return _render_row_game(request, returnData)
 
     returnData.update(result["auth_data"])
     returnData["pov"] = -1 if is_game_admin(request.user) else -9
     returnData["preferredROWoptions"] = json.loads(getattr(result["user_profile"], "preferredROWoptions", "") or "[-1]")
 
     if not result["is_involved"]:
-        return render(request, "ROW/showROWgame.html", returnData)
+        return _render_row_game(request, returnData)
 
     returnData.update(result["involved_data"])
 
@@ -135,15 +140,185 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
         }
     )
 
-    return render(request, "ROW/showROWgame.html", returnData)
+    return _render_row_game(request, returnData)
 
 
-def append_row_history(game_data, event_type, player):
-    payload = json.loads(game_data or "{}")
-    history = payload.setdefault("history", [])
-    history.insert(0, {"type": event_type, "player": player, "time": int(time.time() * 1000)})
-    del history[1000:]
-    return json.dumps(payload, separators=(",", ":"))
+def _decode_row_game_data(game_data):
+    """Decode the compact gzip+base64 model stored in gameData."""
+    raw = safe_gzip_decompress(base64.b64decode(game_data)).decode("utf-8")
+    return json.loads(raw)
+
+
+def _encode_row_game_data(payload):
+    text = json.dumps(payload, separators=(",", ":"))
+    return base64.b64encode(gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
+
+
+def _row_server_data(game):
+    """ROW's common hidden blob lives in a small JSON envelope in Game.serverData."""
+    try:
+        data = json.loads(game.serverData) if game.serverData else {}
+    except (TypeError, ValueError):
+        data = {}
+    return data if isinstance(data, dict) else {}
+
+
+def _row_all_player_hidden(game):
+    return {
+        gp.player.username: gp.hiddenData
+        for gp in game.players.select_related("player").all()
+        if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
+    }
+
+
+def _row_is_training(game):
+    try:
+        return rf.SO_TRAINING_GAME in json.loads(game.startingOptions or "[]")
+    except (TypeError, ValueError):
+        return False
+
+
+def _row_hidden_for_viewer(request, game, *, reveal_all=False, current_name=None):
+    """Project the hidden blobs for this viewer; the server never decodes them."""
+    user_gp = None
+    if request.user.is_authenticated:
+        user_gp = game.players.select_related("player").filter(player=request.user).first()
+        if user_gp and (user_gp.is_missing or user_gp.is_kicked):
+            user_gp = None
+    training = _row_is_training(game)
+    training_viewer = training and request.user.is_authenticated and game.creator_id == request.user.id
+    admin = request.user.is_authenticated and is_game_admin(request.user)
+    finished = game.gameStatus == "FINISHED"
+    server_data = _row_server_data(game)
+    current_gp = game.players.select_related("player").filter(is_current=True).first()
+    if current_name is None and current_gp and current_gp.player:
+        current_name = current_gp.player.username
+    ai_turn = bool(current_name and current_name.startswith("RowAI"))
+    is_current = bool(user_gp and current_name == user_gp.player.username)
+    common = server_data.get("common", "") if reveal_all or training_viewer or admin or is_current or (user_gp and ai_turn) else ""
+    opening = server_data.get("opening", "") if finished or reveal_all or training_viewer or admin else ""
+    if reveal_all or training_viewer or admin:
+        players = _row_all_player_hidden(game)
+    elif user_gp:
+        players = {user_gp.player.username: user_gp.hiddenData} if user_gp.hiddenData else {}
+        # Any participant may run Garth, so its hidden deck is not kept from them.
+        for gp in game.players.select_related("player").all():
+            if gp.player and gp.player.username.startswith("RowAI") and gp.hiddenData:
+                players[gp.player.username] = gp.hiddenData
+    else:
+        players = {}
+    return {"common": common, "opening": opening, "players": players}
+
+
+def _row_apply_saved_hidden(request, game, hidden, *, game_start=False, allow_all=False):
+    """Store the client's hidden blobs after validating which seats it may write."""
+    if isinstance(hidden, str):
+        try:
+            hidden = json.loads(hidden) if hidden.strip() else None
+        except ValueError:
+            hidden = None
+    if not isinstance(hidden, dict):
+        return
+    user_gp = game.players.select_related("player").filter(player=request.user).first()
+    current_gp = game.players.select_related("player").filter(is_current=True).first()
+    hidden_name = hidden.get("playerName")
+    target_gp = game.players.select_related("player").filter(player__username=hidden_name).first() if hidden_name else None
+    training = _row_is_training(game)
+    training_owner = training and game.creator_id == request.user.id
+    admin = is_game_admin(request.user)
+    all_allowed = training_owner or admin or allow_all or (game_start and game.creator_id == request.user.id)
+    seat_allowed = bool(
+        target_gp
+        and (
+            target_gp.pk == (user_gp.pk if user_gp else None)
+            or target_gp.pk == (current_gp.pk if current_gp else None)
+            or target_gp.is_missing
+            or target_gp.is_kicked
+            or str(hidden_name).startswith("RowAI")
+        )
+    )
+    server_data = _row_server_data(game)
+    if all_allowed or seat_allowed:
+        if hidden.get("common"):
+            server_data["common"] = hidden["common"]
+        if hidden.get("opening"):
+            server_data["opening"] = hidden["opening"]
+        if server_data:
+            game.serverData = json.dumps(server_data, separators=(",", ":"))
+    updates = []
+    player_rows = hidden.get("players") if isinstance(hidden.get("players"), dict) else {}
+    if player_rows:
+        for name, blob in player_rows.items():
+            if not isinstance(blob, str) or not blob:
+                continue
+            gp = game.players.select_related("player").filter(player__username=name).first()
+            if not gp:
+                continue
+            writable = all_allowed or (
+                gp.pk == (user_gp.pk if user_gp else None)
+                or gp.pk == (current_gp.pk if current_gp else None)
+                or gp.is_missing
+                or gp.is_kicked
+                or name.startswith("RowAI")
+            )
+            if writable:
+                gp.hiddenData = blob
+                updates.append(gp)
+    elif isinstance(hidden.get("player"), str) and hidden["player"]:
+        if target_gp and seat_allowed:
+            target_gp.hiddenData = hidden["player"]
+            updates.append(target_gp)
+    if updates:
+        GamePlayer.objects.bulk_update(updates, ["hiddenData"])
+
+
+def _row_hidden_snapshot(game):
+    return {"server": _row_server_data(game), "players": _row_all_player_hidden(game)}
+
+
+def _row_current_name(public_data):
+    try:
+        payload = _decode_row_game_data(public_data)
+        state = payload[rfROW.EXPORT_STATE]
+        player = state[rfROW.STATE_PLAYERS][state[rfROW.STATE_CURRENT_PLAYER]]
+        return player[0]
+    except (TypeError, ValueError, IndexError, KeyError, OSError, zlib.error):
+        return None
+
+
+def _render_row_game(request, data):
+    response = render(request, "ROW/showROWgame.html", data)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+
+def append_row_history(game_data, event_type, player_index, created):
+    try:
+        payload = _decode_row_game_data(game_data)
+    except (TypeError, ValueError, OSError, zlib.error):
+        return game_data
+    if not isinstance(payload, list) or len(payload) <= rfROW.EXPORT_HISTORY or payload[0] != rfROW.EXPORT_VERSION:
+        return game_data
+    history = payload[rfROW.EXPORT_HISTORY]
+    if not isinstance(history, list):
+        history = payload[rfROW.EXPORT_HISTORY] = []
+    try:
+        base = int(created) // 1000
+    except (TypeError, ValueError):
+        base = int(time.time())
+    used = sum(
+        int(entry[2])
+        for entry in history
+        if isinstance(entry, list) and len(entry) > 2 and isinstance(entry[2], (int, float))
+    )
+    delta = max(0, int(time.time()) - base - used)
+    while len(history) >= rfROW.HISTORY_LIMIT:
+        dropped = history.pop(0)
+        if history:
+            history[0][2] += dropped[2]
+    history.append([event_type, player_index if player_index is not None else -1, delta])
+    return _encode_row_game_data(payload)
 
 
 def _finishIfOnePlayerLeft(request, currentGame, presenter):
@@ -169,12 +344,14 @@ def _finishIfOnePlayerLeft(request, currentGame, presenter):
         tournament_data.append([gp.player.username, 0])
 
     try:
-        payload = json.loads(currentGame.gameData or "{}")
-    except (TypeError, ValueError):
-        payload = {}
-    if isinstance(payload, dict) and payload.get("v") == 1:
-        payload["status"] = "ENDED"
-        currentGame.gameData = json.dumps(payload, separators=(",", ":"))
+        payload = _decode_row_game_data(currentGame.gameData)
+    except (TypeError, ValueError, OSError, zlib.error):
+        payload = None
+    if isinstance(payload, list) and len(payload) > 1 and payload[0] == rfROW.EXPORT_VERSION:
+        state = payload[rfROW.EXPORT_STATE]
+        if isinstance(state, list) and len(state) > rfROW.STATE_STATUS:
+            state[rfROW.STATE_STATUS] = rfROW.STATUS_ENDED
+            currentGame.gameData = _encode_row_game_data(payload)
 
     currentGame.phase = rfROW.PHASE_GAME_OVER
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
@@ -263,8 +440,10 @@ def _processROWturn(request):
         if currentGame.players.filter(is_missing=False, is_kicked=False).count() <= 1:
             return JsonResponse({"error": gettext("The last active player cannot resign.")}, status=403)
 
-        history_data = append_row_history(currentGame.gameData, "RESIGN", request.user.username)
+        history_data = append_row_history(currentGame.gameData, rfROW.HIST_RESIGN, player.seat_order, currentGame.created)
         was_current = player.is_current
+        player.hiddenData = None
+        player.save(update_fields=["hiddenData"])
         presenter.addMissingPlayer(request.user)
         presenter.checkForHostChange(request.user)
         currentGame.gameData = history_data
@@ -324,8 +503,10 @@ def _processROWturn(request):
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
 
-        history_data = append_row_history(currentGame.gameData, "KICKOUT", target_gp.player.username)
+        history_data = append_row_history(currentGame.gameData, rfROW.HIST_KICKOUT, target_gp.seat_order, currentGame.created)
         was_current = target_gp.pk in live_current_ids
+        target_gp.hiddenData = None
+        target_gp.save(update_fields=["hiddenData"])
         _missingPlayer = target_gp.player
         presenter.addMissingPlayer(_missingPlayer)
         presenter.addKickedPlayer(_missingPlayer)
@@ -374,13 +555,33 @@ def _processROWturn(request):
             return JsonResponse({"errorMessage": gettext("No rewind data. Rewind limit reached. Please play on to generate more rewind data")}, safe=False)
 
         loadData = currentRewindDataArray.pop() if currentRewindDataArray else ""
-        while len(currentRewindDataArray) > 0 and loadData == currentGame.gameData:
+        while len(currentRewindDataArray) > 0 and (loadData if isinstance(loadData, str) else (loadData[0] if loadData else "")) == currentGame.gameData:
             loadData = currentRewindDataArray.pop()
 
-        actor = -1 if is_game_admin(request.user) else request.user.username
-        currentGame.gameData = append_row_history(loadData, "REWIND", actor)
+        if isinstance(loadData, str):
+            public_data, server_data, player_data = loadData, {}, {}
+            legacy_rewind = True
+        else:
+            public_data = loadData[0] if len(loadData) > 0 else ""
+            server_data = loadData[1] if len(loadData) > 1 and isinstance(loadData[1], dict) else {}
+            player_data = loadData[2] if len(loadData) > 2 and isinstance(loadData[2], dict) else {}
+            legacy_rewind = False
+
+        actor = -1
+        if not is_game_admin(request.user):
+            actor_gp = currentGame.players.filter(player=request.user).first()
+            if actor_gp and actor_gp.seat_order is not None:
+                actor = actor_gp.seat_order
+        currentGame.gameData = append_row_history(public_data, rfROW.HIST_REWIND, actor, currentGame.created)
+        if not legacy_rewind:
+            currentGame.serverData = json.dumps(server_data, separators=(",", ":")) if server_data else ""
+            currentGame.players.update(hiddenData=None)
+            for gp in currentGame.players.select_related("player").all():
+                if gp.player and gp.player.username in player_data:
+                    gp.hiddenData = player_data[gp.player.username]
+                    gp.save(update_fields=["hiddenData"])
         PwipeAllMoveData(currentGame)
-        currentGame.rewindTempData = currentGame.gameData
+        currentGame.rewindTempData = json.dumps([currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)])
         currentGame.rewindData = json.dumps(currentRewindDataArray)
 
         presenter.clearKickoutVotes()
@@ -391,6 +592,9 @@ def _processROWturn(request):
         return JsonResponse(
             {
                 "gameData": currentGame.gameData,
+                "hiddenData": json.dumps(
+                    _row_hidden_for_viewer(request, currentGame, current_name=_row_current_name(currentGame.gameData))
+                ),
                 "latestUpdate": currentGame.latestUpdate,
                 "missingPlayers": presenter.getMissingPlayersNamesArray(),
             },
@@ -408,7 +612,7 @@ def _processROWturn(request):
         currentGame.gameData = jsonData["gameData"]
         # Keep the redo anchor in the same representation as the loaded model.
         if currentGame.rewindTempData:
-            currentGame.rewindTempData = currentGame.gameData
+            currentGame.rewindTempData = json.dumps([currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)])
 
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
@@ -457,7 +661,15 @@ def performSaveROWGame(request, currentGame, jsonData):
     # Rewind points are the position before the save, so a rewind restores the
     # state before the last saved turn.
     previous_game_data = currentGame.gameData
+    previous_hidden = _row_hidden_snapshot(currentGame)
     currentGame.gameData = jsonData["gameData"]
+    _row_apply_saved_hidden(
+        request,
+        currentGame,
+        jsonData.get("hiddenData"),
+        game_start=bool(jsonData.get("gameStart")),
+        allow_all=bool(jsonData.get("gameStart") and (not previous_game_data or previous_game_data.strip() in ("", "{}"))),
+    )
     currentGame.turn = jsonData["turn"]
     currentGame.phase = jsonData["phase"]
 
@@ -499,11 +711,11 @@ def performSaveROWGame(request, currentGame, jsonData):
 
     if jsonData.get("gameStart") and not mid_turn_save:
         # The opening save is itself the first rewind point. Storing the exact
-        # payload lets the first end-turn save dedupe instead of adding a copy.
-        currentGame.rewindData = json.dumps([currentGame.gameData])
+        # payload plus hidden state lets the first end-turn save dedupe it.
+        currentGame.rewindData = json.dumps([[currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)]])
         currentGame.rewindTempData = ""
     elif not mid_turn_save and jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
-        doSaveRewind(currentGame, jsonData, previous_game_data)
+        doSaveRewind(currentGame, jsonData, previous_game_data, previous_hidden)
 
     if not mid_turn_save:
         presenter.clearKickoutVotes()
@@ -518,19 +730,12 @@ def performSaveROWGame(request, currentGame, jsonData):
     )
 
 
-def doSaveRewind(currentGame, jsonData, previous_game_data):
-    new_point = previous_game_data
-
-    if not new_point or new_point.strip() in ("", "{}"):
-        # The first save has no stored position. The client's save already carries
-        # the opening position it generated, so rewind can still reach that board.
-        payload = jsonData["gameData"]
-        try:
-            payload = json.loads(payload) if isinstance(payload, str) else payload
-            opening = payload.get("replayInitial")
-        except (AttributeError, TypeError, ValueError):
-            opening = None
-        new_point = json.dumps(opening) if isinstance(opening, dict) else ""
+def doSaveRewind(currentGame, jsonData, previous_game_data, previous_hidden):
+    if not previous_game_data or previous_game_data.strip() in ("", "{}"):
+        # First save without the gameStart flag: the new position is the point.
+        new_point = [currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)]
+    else:
+        new_point = [previous_game_data, previous_hidden.get("server", {}), previous_hidden.get("players", {})]
 
     if currentGame.rewindData:
         try:
@@ -543,8 +748,12 @@ def doSaveRewind(currentGame, jsonData, previous_game_data):
         currentRewindData = []
 
     if currentGame.rewindTempData:
-        if not currentRewindData or currentRewindData[-1] != currentGame.rewindTempData:
-            currentRewindData.append(currentGame.rewindTempData)
+        try:
+            temp_point = json.loads(currentGame.rewindTempData)
+        except (TypeError, ValueError):
+            temp_point = currentGame.rewindTempData
+        if not currentRewindData or currentRewindData[-1] != temp_point:
+            currentRewindData.append(temp_point)
         currentGame.rewindTempData = ""
 
     # An empty entry must never become a rewind point.
@@ -646,6 +855,17 @@ def ROWdata(request, dataType=1):
 
     presenter = cast("ROWpresenter", currentGame.presenter())
 
+    if dataType == 4:
+        user_gp = currentGame.players.select_related("player").filter(player=request.user).first()
+        current_gp = currentGame.players.select_related("player").filter(is_current=True).first()
+        ai_turn = bool(current_gp and current_gp.player and current_gp.player.username.startswith("RowAI"))
+        training_owner = _row_is_training(currentGame) and currentGame.creator_id == request.user.id
+        if not is_game_admin(request.user) and not training_owner and not (user_gp and (user_gp.is_current or ai_turn)):
+            return JsonResponse({"error": gettext("Only the current player can reveal hidden data.")}, status=403)
+        response = JsonResponse({"hiddenData": json.dumps(_row_hidden_for_viewer(request, currentGame, reveal_all=True))})
+        response["Cache-Control"] = "private, no-store"
+        return response
+
     if dataType == 1:
         if currentGame.gameStatus == "FINISHED":
             user_gp = currentGame.players.filter(player=request.user).first()
@@ -655,6 +875,7 @@ def ROWdata(request, dataType=1):
         return JsonResponse(
             {
                 "gameData": currentGame.gameData if currentGame.gameData else "{}",
+                "hiddenData": json.dumps(_row_hidden_for_viewer(request, currentGame)),
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
@@ -693,6 +914,7 @@ def ROWdata(request, dataType=1):
             {
                 "latest": False,
                 "gameData": currentGame.gameData if currentGame.gameData else "{}",
+                "hiddenData": json.dumps(_row_hidden_for_viewer(request, currentGame)),
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,

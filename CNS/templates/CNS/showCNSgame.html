@@ -155,10 +155,10 @@
 }
 
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3012/static/@vite/client"></script>
@@ -167,7 +167,7 @@
       <link href="{% static 'CNS/CNSvuedist/main.css' %}?" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'CNS/CNSvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'CNS/CNSvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -193,7 +193,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
     var initData = {};
     initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
 

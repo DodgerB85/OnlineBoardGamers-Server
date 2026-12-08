@@ -50,6 +50,8 @@ export const useModelStore = defineStore("store", () => {
 	const movePlan = ref(null)
 	const gameMessages = reactive({ errorText: "", successText: "", successPos: null, rewindErrorText: "" })
 	const history = reactive([])
+	/** Per-player history params that are not in the public history rows. */
+	const hiddenHistory = reactive({})
 	const chatData = reactive([])
 
 	/** OBG turn number (round-ish), persisted with each save. */
@@ -78,6 +80,10 @@ export const useModelStore = defineStore("store", () => {
 
 	/** Starting position + RNG for rebuilding the replay from the recorded actions. */
 	const replayInitial = ref(null)
+	/** Original input player order for replayInitial; null for copied/custom openings. */
+	const setupPlayers = ref(null)
+	/** Seed + options that generated replayInitial; null for copied/custom openings. */
+	const setupSeed = ref(null)
 	/** Client-side replay frames (one per rebuilt action, or turn starts for old/automa games). */
 	const replayFrames = ref([])
 	const replayIndex = ref(-1)
@@ -172,6 +178,7 @@ export const useModelStore = defineStore("store", () => {
 		moveStepsLeft,
 		gameMessages,
 		history,
+		hiddenHistory,
 		chatData,
 		turn,
 		saving,
@@ -185,6 +192,8 @@ export const useModelStore = defineStore("store", () => {
 		undoSnapshot,
 		liveBeforeReplay,
 		replayInitial,
+		setupPlayers,
+		setupSeed,
 		replayFrames,
 		replayIndex,
 		state,

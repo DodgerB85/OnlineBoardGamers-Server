@@ -4,12 +4,14 @@
  */
 import * as model from "./ROWmodel"
 import i18n from "../i18n"
-import { deserializeGame, finalPositionsFor, serializeGame } from "./ROWfuncs"
+import { deserializeGame, finalPositionsFor, importROWmodel, serializeGame } from "./ROWfuncs"
+import { normalizeChat } from "./ROWchat"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { decompress, loadChat, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
+import { decompress, loadChat, loadFinalReveal, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
 import { broadcastGameUpdate } from "../backend/ROWwebsocket"
 import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
+import * as rf from "./ROWreference"
 import { HIDDEN_INFO_ACTIONS } from "./ROWcore"
 import { AI_NAME, playAutomaTurns } from "./automa/index"
 import { applyAdminChanges } from "./ROWadmin"
@@ -22,6 +24,8 @@ export function isHiddenInfoAction(actionType) {
 let midTurnSavePromise = null
 let midTurnSaveDirty = false
 let endingTurn = false
+/** The final all-seat reveal is fetched once, when the game ends. */
+let finalRevealLoaded = false
 /** Set for the one submit that follows a confirmation dialog. */
 let permanentActionConfirmed = false
 
@@ -87,7 +91,13 @@ export function submit(action) {
 	store.clearMovePlan()
 	const revealsHiddenInfo = isHiddenInfoAction(action.type)
 	store.undoSnapshot = revealsHiddenInfo ? null : g.canUndo() ? before : null
-	model.recordHistory(action.type, g.currentPlayer, model.actionParams(action), action, { followups })
+	model.addHistory(
+		rf.actionCode(action.type),
+		model.playerIndexByName(g.currentPlayer),
+		0,
+		model.actionHistoryParams(action, followups),
+		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
+	)
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
 	// A revealed card is already committed; move the reset point past it and persist
 	// immediately so a refresh cannot hand the player a different card.
@@ -154,7 +164,7 @@ export function adminEdit(changes) {
 	store.focusedBuildingAction = null
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.recordHistory("ADMIN_EDIT", player, [], null, { adminChanges: changes })
+	model.addHistory(rf.HIST_ADMIN_EDIT, model.playerIndexByName(player), 0, changes)
 	store.touch()
 	return true
 }
@@ -169,7 +179,7 @@ export function undo() {
 	store.clearAction()
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.recordHistory("UNDO", g.currentPlayer)
+	model.addHistory(rf.HIST_UNDO, model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -218,7 +228,6 @@ export async function endTurn() {
 		store.setGame(deserializeGame(before))
 		store.wholeTurnResetData = prevTurnSnapshot
 		if (store.replayFrames.length > prevFrameCount) store.replayFrames.pop()
-		if (store.history[0]?.type === "END_TURN") store.history.shift()
 		store.undoSnapshot = null
 		store.touch()
 		return
@@ -226,7 +235,7 @@ export async function endTurn() {
 	store.clearAction()
 	store.undoSnapshot = null
 	store.permanentDrawFlowConfirmed = false
-	model.recordHistory("END_TURN", endingPlayer)
+	model.addHistory(rf.HIST_END_TURN, model.playerIndexByName(endingPlayer))
 	store.touch()
 	// Snapshot after the automa has played, so "Reset Whole Turn" restores the next
 	// human turn rather than Garth's (which a human cannot act on).
@@ -246,7 +255,7 @@ export async function endTurn() {
 		store.setGame(deserializeGame(before))
 		store.wholeTurnResetData = prevTurnSnapshot
 		if (store.replayFrames.length > prevFrameCount) store.replayFrames.pop()
-		if (store.history[0]?.type === "END_TURN") store.history.shift()
+		if (store.history.at(-1)?.[0] === rf.HIST_END_TURN) store.history.pop()
 		store.turn--
 		store.undoSnapshot = null
 		store.touch()
@@ -263,7 +272,7 @@ export function skip() {
 	g.skip(g.currentPlayer)
 	store.focusedBuildingAction = null
 	store.clearAction()
-	model.recordHistory("SKIP", g.currentPlayer)
+	model.addHistory(rf.HIST_SKIP, model.playerIndexByName(g.currentPlayer))
 	store.touch()
 }
 
@@ -280,7 +289,7 @@ export function resetWholeTurn() {
 	store.permanentDrawFlowConfirmed = false
 	model.restoreRng(snap)
 	store.setGame(deserializeGame(snap))
-	model.recordHistory("RESET_WHOLE_TURN", player)
+	model.addHistory(rf.HIST_RESET_WHOLE_TURN, model.playerIndexByName(player))
 	store.touch()
 }
 
@@ -316,12 +325,12 @@ export async function rewind() {
 			return
 		}
 		let parsed = data.gameData
-		if (typeof parsed === "string") parsed = JSON.parse(parsed)
-		parsed = model.withHistoryOnlyFallback(parsed, store.replayInitial)
+		if (typeof parsed === "string") parsed = importROWmodel(parsed, data.hiddenData)
 		model.restoreRng(parsed)
 		store.setGame(deserializeGame(parsed))
 		model.restoreHistoryFrom(parsed)
 		model.restoreReplayInitial(parsed)
+		if (model.ensureTurnActions(store.getGame(), !!parsed.turnDataLoaded)) store.touch()
 		if (Number.isFinite(Number(parsed.turn))) store.turn = Number(parsed.turn)
 		personal.latestUpdate = Number(data.latestUpdate ?? personal.latestUpdate)
 		window.initData.latestUpdate = data.latestUpdate
@@ -338,12 +347,14 @@ export async function rewind() {
 		model.snapshotTurn()
 
 		// Write the rewound position back so the server stays in sync.
+		const saved = model.savedPayload(ended)
 		const result = await updateDataFromLoadRewind({
 			gameID: personal.gameID,
 			latestUpdate: personal.latestUpdate,
 			turn: store.turn,
 			phase: ended ? PHASE_GAME_OVER : PHASE_MAIN,
-			gameData: model.savedPayload(),
+			gameData: saved.gameData,
+			hiddenData: saved.hiddenData,
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
@@ -375,8 +386,25 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (personal.gameID < 0) return true
-	const g = store.getGame()
-	const ended = g.isEnded()
+	let g = store.getGame()
+	let ended = g.isEnded()
+	if (ended && !finalRevealLoaded) {
+		try {
+			const reveal = await loadFinalReveal(personal.gameID, personal.latestUpdate)
+			if (!reveal.hiddenData) throw new Error("The final hidden reveal was empty")
+			model.applyFinalReveal(reveal.hiddenData)
+			g = store.getGame()
+			ended = g.isEnded()
+			finalRevealLoaded = true
+		} catch (error) {
+			console.error("Could not reveal the final hidden state:", error)
+			store.gameMessages.errorText = i18n.global.t("error.savingGame")
+			return false
+		}
+	} else if (!ended) {
+		finalRevealLoaded = false
+	}
+	if (ended) model.mergeHiddenHistory()
 	const finalGroups = ended
 		? g
 				.rankingGroups()
@@ -392,11 +420,24 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 	const order = g.state.playerOrder.length > 0 ? g.state.playerOrder : g.state.players.map((p) => p.name)
 	const current = g.currentPlayer
 	const rotated = model.turnQueue(order, current).filter((p) => p === current || !store.missingPlayers.includes(p))
+	const lastEntry = store.history.at(-1)
+	const actorName =
+		lastEntry && (lastEntry[0] === rf.HIST_END_TURN || lastEntry[0] === rf.HIST_SKIP)
+			? model.playerNameByIndex(lastEntry[1])
+			: current
+	const alsoPlayers = personal.automaGame && g.state.playerStates?.[AI_NAME]?.automaState ? [AI_NAME] : []
 	try {
+		const saved = model.savedPayload(ended, {
+			allPlayers: gameStart || personal.trainingGame,
+			playerName: actorName,
+			alsoPlayers,
+			turn: (midTurn || gameStart) && !ended,
+		})
 		const result = await saveGame({
 			gameID: personal.gameID,
 			latestUpdate: personal.latestUpdate,
-			gameData: model.savedPayload(),
+			gameData: saved.gameData,
+			hiddenData: saved.hiddenData,
 			turn: store.turn,
 			phase: ended ? PHASE_GAME_OVER : PHASE_MAIN,
 			status: ended ? "FINISHED" : "ACTIVE",
@@ -405,7 +446,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			saveRewind: !midTurn,
 			midTurnSave: midTurn,
 			gameStart,
-			actor: store.history[0]?.type === "END_TURN" ? store.history[0].player : undefined,
+			actor: store.history.at(-1)?.[0] === rf.HIST_END_TURN ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
 			winner: ended ? finalGroups[0] : undefined,
 			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
 			tournamentData,
@@ -471,7 +512,7 @@ export async function reloadFromServer() {
 		if (data.latest) return
 		if (String(data.latestUpdate) === String(personal.latestUpdate)) return
 		let gd = data.gameData
-		if (typeof gd === "string") gd = JSON.parse(gd)
+		if (typeof gd === "string") gd = importROWmodel(gd, data.hiddenData)
 		if (gd && typeof gd === "object" && gd.v === 1) {
 			store.clearAction()
 			store.undoSnapshot = null
@@ -479,6 +520,7 @@ export async function reloadFromServer() {
 			store.setGame(deserializeGame(gd))
 			model.restoreHistoryFrom(gd)
 			model.restoreReplayInitial(gd)
+			if (model.ensureTurnActions(store.getGame(), !!gd.turnDataLoaded)) store.touch()
 			if (Number.isFinite(Number(data.turn))) store.turn = Number(data.turn)
 			else if (Number.isFinite(Number(gd.turn))) store.turn = Number(gd.turn)
 			// ROW keeps missing seats in the engine while the server queues live players.
@@ -506,6 +548,7 @@ export async function runAutomaIfNeeded() {
 	if (!g || g.isEnded() || g.currentPlayer !== AI_NAME) return
 	store.saving = true
 	try {
+		if (model.ensureTurnActions(g)) store.touch()
 		playAutomaTurns(g, model.getRng())
 		store.touch()
 		await persistTurn()
@@ -525,7 +568,7 @@ export async function reloadChat() {
 	try {
 		const raw = await loadChat(personal.gameID)
 		const parsed = decompress(raw)
-		if (Array.isArray(parsed)) store.chatData.splice(0, store.chatData.length, ...parsed)
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat(parsed))
 	} catch (error) {
 		console.error("Error reloading chat:", error)
 	}

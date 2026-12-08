@@ -97,18 +97,18 @@
         #loadingContainer { transform: translate(-50%, -50%) scale(0.7); }
       }
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
-    <script src="{% static 'Lobby/common/msgPack.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/msgPack.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3054/static/@vite/client"></script>
       <script type="module" src="http://localhost:3054/static/main.js"></script>
     {% else %}
       <link href="{% static 'URR/URRvuedist/main.css' %}?" rel="stylesheet" />
-      <script type="module" crossorigin="" src="{% static 'URR/URRvuedist/main.js' %}"></script>
+      <script type="module" crossorigin="" data-cfasync="false" src="{% static 'URR/URRvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -133,7 +133,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
     var initData = {};
     initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
     initData.gameID = {{ gameID }};

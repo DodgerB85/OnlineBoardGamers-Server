@@ -71,7 +71,7 @@ class KFWIssue53Tests(TestCase):
                     game=self.game,
                     player=self.player_one,
                     seat_order=0,
-                    moveDataJSON={"hidden": [[0, 0, 0, 0], [0, 0, 0], []]},
+                    hiddenData=[[0, 0, 0, 0], [0, 0, 0], []],
                     currentMoveTime="1710000000001",
                     currentMoveData="prebuild-a",
                 ),
@@ -79,7 +79,7 @@ class KFWIssue53Tests(TestCase):
                     game=self.game,
                     player=self.player_two,
                     seat_order=1,
-                    moveDataJSON={"hidden": [[0, 0, 0, 0], [0, 0, 0], []]},
+                    hiddenData=[[0, 0, 0, 0], [0, 0, 0], []],
                     currentMoveTime="1710000000002",
                     currentMoveData="prebuild-b",
                 ),
@@ -87,7 +87,7 @@ class KFWIssue53Tests(TestCase):
                     game=self.game,
                     player=self.player_three,
                     seat_order=2,
-                    moveDataJSON={"hidden": [[0, 0, 0, 0], [0, 0, 0], []]},
+                    hiddenData=[[0, 0, 0, 0], [0, 0, 0], []],
                     currentMoveTime="1710000000003",
                     currentMoveData="prebuild-c",
                 ),
@@ -144,11 +144,11 @@ class KFWFinalScoringTests(TestCase):
         )
         self.gp_one = GamePlayer.objects.create(game=self.game, player=self.player_one, seat_order=0)
         self.gp_two = GamePlayer.objects.create(game=self.game, player=self.player_two, seat_order=1)
-        self.gp_one.moveDataJSON = {"hidden": [[0, 0, 0, 0], [0, 0, 0], []]}
-        self.gp_two.moveDataJSON = {"hidden": [[0, 0, 0, 0], [0, 0, 0], []]}
-        self.gp_one.save(update_fields=["moveDataJSON"])
-        self.gp_two.save(update_fields=["moveDataJSON"])
-        self.game.KFWserverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
+        self.gp_one.hiddenData = [[0, 0, 0, 0], [0, 0, 0], []]
+        self.gp_two.hiddenData = [[0, 0, 0, 0], [0, 0, 0], []]
+        self.gp_one.save(update_fields=["hiddenData"])
+        self.gp_two.save(update_fields=["hiddenData"])
+        self.game.serverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
         self.set_moves("final-a", "final-b")
         self.game.save()
 
@@ -212,9 +212,9 @@ class KFWTrainingFinalScoringTests(TestCase):
         self.gp_one = GamePlayer.objects.create(game=self.game, player=self.player_one, seat_order=0, is_current=True)
         self.gp_two = GamePlayer.objects.create(game=self.game, player=self.player_two, seat_order=1)
         for gp in (self.gp_one, self.gp_two):
-            gp.moveDataJSON = {"hidden": [[0, 0, 0, 0], [0, 0, 0], []]}
-            gp.save(update_fields=["moveDataJSON"])
-        self.game.KFWserverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
+            gp.hiddenData = [[0, 0, 0, 0], [0, 0, 0], []]
+            gp.save(update_fields=["hiddenData"])
+        self.game.serverData = json.dumps([[0, 0, 0, 0], [0, 0, 0]])
         self.game.save()
         self.client.force_login(self.player_one)
 

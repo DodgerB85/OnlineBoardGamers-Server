@@ -50,16 +50,17 @@
       @keyframes loadingSpin { to { transform: rotate(360deg); } }
     </style>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3060/static/@vite/client"></script>
       <script type="module" src="http://localhost:3060/static/main.js"></script>
     {% else %}
       {# Manifest-hashed URLs: a changed bundle gets a new URL instead of a stale cached main.js. #}
+      {# Keep Cloudflare Rocket Loader off the module script: it preloads it as a classic script. #}
       <link href="{% static 'ROW/ROWvuedist/main.css' %}" rel="stylesheet" />
-      <script type="module" crossorigin="" src="{% static 'ROW/ROWvuedist/main.js' %}"></script>
+      <script type="module" crossorigin="" data-cfasync="false" src="{% static 'ROW/ROWvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -71,12 +72,13 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
     var initData = {};
     initData.locale = "{{ LANGUAGE_CODE|default:'en' }}";
     initData.gameID = {{ gameID }};
     initData.gameName = "{{ gameName|escapejs }}";
-    initData.gameData = JSON.parse('{{ gameData|default:"{}"|escapejs }}');
+    initData.gameData = "{{ gameData|default:"{}"|escapejs }}";
+    initData.hiddenData = "{{ hiddenData|default:"{}"|escapejs }}";
     initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
     initData.myZoomLevel = {{ myZoomLevel }};
     initData.startingOptions = {{ startingOptions|safe }};

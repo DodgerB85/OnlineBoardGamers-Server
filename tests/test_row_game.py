@@ -1,3 +1,5 @@
+import base64
+import gzip
 import json
 import time
 from unittest.mock import patch
@@ -17,6 +19,21 @@ from ROW import ROWconstants as rfROW
 
 def messages(response):
     return [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def encode_row_game(payload):
+    text = json.dumps(payload, separators=(",", ":"))
+    return base64.b64encode(gzip.compress(text.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
+
+
+def decode_row_game(value):
+    return json.loads(gzip.decompress(base64.b64decode(value)).decode("utf-8"))
+
+
+def row_payload(state=None, history=None, turn=1, opening=None, display_names=None):
+    if state is None:
+        state = [0, [], rfROW.STATUS_VALUES.index("STARTED")]
+    return encode_row_game([rfROW.EXPORT_VERSION, state, history or [], turn, opening, display_names])
 
 
 class ROWGameFlowTests(TestCase):
@@ -134,7 +151,7 @@ class ROWGameFlowTests(TestCase):
             "action": "saveGame",
             "gameID": game.id,
             "latestUpdate": game.latestUpdate,
-            "gameData": json.dumps({"v": 1, "status": "ENDED"}),
+            "gameData": row_payload(),
             "turn": 1,
             "phase": 2,
             "status": "FINISHED",
@@ -221,7 +238,7 @@ class ROWGameFlowTests(TestCase):
             "action": "saveGame",
             "gameID": game.id,
             "latestUpdate": game.latestUpdate,
-            "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"]}),
+            "gameData": row_payload(),
             "turn": 1,
             "phase": 1,
             "status": "ACTIVE",
@@ -239,12 +256,22 @@ class ROWGameFlowTests(TestCase):
         self.assertIn("latestUpdate", body)
 
         game.refresh_from_db()
-        self.assertEqual(json.loads(game.gameData)["v"], 1)
+        self.assertEqual(decode_row_game(game.gameData)[0], 1)
         self.assertNotEqual(game.latestUpdate, old_latest)
 
         # Reloading the show page must not blow up on stored state.
         reload = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
         self.assertEqual(reload.status_code, 200)
+
+    def test_show_page_passes_compressed_game_data_as_a_string(self):
+        game = self._create_training_game()
+        game.gameData = row_payload()
+        game.save(update_fields=["gameData"])
+
+        response = self.client.get(reverse("ROW:showROWgame", kwargs={"game_id": game.id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'initData.gameData = "')
+        self.assertNotContains(response, "initData.gameData = JSON.parse")
 
     def test_mid_turn_save_persists_without_handing_over_or_adding_rewind(self):
         game = self._create_training_game()
@@ -262,7 +289,7 @@ class ROWGameFlowTests(TestCase):
             "gameID": game.id,
             "latestUpdate": game.latestUpdate,
             # A malicious client must not be able to hand the turn to another seat here.
-            "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "midTurn": True}),
+            "gameData": row_payload(["MID_TURN"]),
             "turn": 1,
             "phase": 1,
             "status": "ACTIVE",
@@ -277,7 +304,7 @@ class ROWGameFlowTests(TestCase):
         self.assertNotIn("syncError", body)
 
         game.refresh_from_db()
-        self.assertEqual(json.loads(game.gameData)["midTurn"], True)
+        self.assertEqual(decode_row_game(game.gameData)[1], ["MID_TURN"])
         self.assertNotEqual(game.latestUpdate, old_latest)
         self.assertEqual(game.rewindData, old_rewind)
         self.assertTrue(game.players.get(player=self.creator).is_current)
@@ -291,7 +318,7 @@ class ROWGameFlowTests(TestCase):
         follow_up = {
             **payload,
             "latestUpdate": game.latestUpdate,
-            "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "afterMidTurn": True}),
+            "gameData": row_payload(["AFTER_MID_TURN"]),
             "allIsCurrentPlayers": ["SHADOW"],
             "allRemainingPlayersInTurnOrder": ["SHADOW", "creator"],
             "midTurnSave": False,
@@ -306,8 +333,8 @@ class ROWGameFlowTests(TestCase):
 
     def test_game_start_save_is_the_first_rewind_point(self):
         game = self._create_training_game()
-        opening = {"v": 1, "trail": {"playerLocations": {}}, "turn": 1}
-        start_data = json.dumps({"v": 1, "players": ["creator", "SHADOW"], "replayInitial": opening})
+        start_state = [0, [], rfROW.STATUS_VALUES.index("STARTED")]
+        start_data = row_payload(state=start_state, opening=["OPENING"])
         payload = {
             "action": "saveGame",
             "gameID": game.id,
@@ -325,22 +352,23 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertEqual(game.gameData, start_data)
-        self.assertEqual(json.loads(game.rewindData), [start_data])
+        self.assertEqual(json.loads(game.rewindData), [[start_data, {}, {}]])
 
         # Rewinding before the first turn ends returns the opening position.
         response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
         rewound = response.json()["gameData"]
-        restored = json.loads(rewound)
-        [entry] = restored.pop("history")
-        self.assertEqual((entry["type"], entry["player"]), ("REWIND", "creator"))
-        self.assertEqual(restored, json.loads(start_data))
+        restored = decode_row_game(rewound)
+        [entry] = restored[rfROW.EXPORT_HISTORY]
+        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, game.players.get(player=self.creator).seat_order])
+        self.assertEqual(restored[rfROW.EXPORT_STATE], start_state)
+        self.assertEqual(restored[rfROW.EXPORT_OPENING], ["OPENING"])
         game.refresh_from_db()
 
         # Playing on from the opening must not duplicate the start point.
         payload.update(
             {
                 "latestUpdate": game.latestUpdate,
-                "gameData": json.dumps({"v": 1, "players": ["creator", "SHADOW"], "turn": 2}),
+                "gameData": row_payload(["TURN_2"], turn=2),
                 "turn": 2,
                 "gameStart": False,
             }
@@ -348,7 +376,32 @@ class ROWGameFlowTests(TestCase):
         response = self._post_turn(payload)
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
-        self.assertEqual(json.loads(game.rewindData), [rewound])
+        self.assertEqual(json.loads(game.rewindData), [[rewound, {}, {}]])
+
+    def test_compressed_first_save_keeps_an_opening_rewind_point(self):
+        game, _other = self._active_two_player_game()
+        game.gameData = ""
+        game.save(update_fields=["gameData"])
+        payload = {
+            "action": "saveGame",
+            "gameID": game.id,
+            "latestUpdate": game.latestUpdate,
+            "gameData": encode_row_game([1, ["FIRST"], [], 1, ["OPENING"], None]),
+            "turn": 2,
+            "phase": 1,
+            "status": "ACTIVE",
+            "allIsCurrentPlayers": ["creator"],
+            "allRemainingPlayersInTurnOrder": ["creator", "row-other"],
+            "saveRewind": True,
+        }
+        response = self._post_turn(payload)
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        points = json.loads(game.rewindData)
+        self.assertEqual(len(points), 1)
+        restored = decode_row_game(points[0][0])
+        self.assertEqual(restored[rfROW.EXPORT_OPENING], ["OPENING"])
+        self.assertEqual(restored[rfROW.EXPORT_HISTORY], [])
 
     def test_stale_save_rejected(self):
         game = self._create_training_game()
@@ -387,7 +440,7 @@ class ROWGameFlowTests(TestCase):
             created=latest,
             latestUpdate=latest,
             kickoutDuration=kickout_duration,
-            gameData="{}",
+            gameData=row_payload(),
             startingOptions="[]",
             zoomLevels="[16,16]",
             serverCurrentPlayerNamesInTurnOrder=["creator", "row-other"],
@@ -424,12 +477,12 @@ class ROWGameFlowTests(TestCase):
         self.assertFalse(creator_gp.is_current)
         self.assertTrue(other_gp.is_current)
         self.assertEqual(game.serverCurrentPlayerNamesInTurnOrder, ["row-other", "row-third"])
-        self.assertEqual(json.loads(game.gameData)["history"][0]["type"], "RESIGN")
+        self.assertEqual(decode_row_game(game.gameData)[rfROW.EXPORT_HISTORY][0][:2], [rfROW.HIST_RESIGN, 0])
 
     @patch("django_q.tasks.async_task")
     def test_resign_with_two_players_ends_the_game(self, async_task):
         game, other = self._active_two_player_game()
-        game.gameData = '{"v":1}'
+        game.gameData = row_payload()
         game.save(update_fields=["gameData"])
         response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
         self.assertEqual(response.status_code, 200)
@@ -439,7 +492,24 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.gameStatus, "FINISHED")
         self.assertTrue(GamePlayer.objects.get(game=game, player=other).winner)
         self.assertFalse(GamePlayer.objects.get(game=game, player=self.creator).winner)
-        self.assertEqual(json.loads(game.gameData)["status"], "ENDED")
+        self.assertEqual(decode_row_game(game.gameData)[rfROW.EXPORT_STATE][rfROW.STATE_STATUS], rfROW.STATUS_ENDED)
+
+    @patch("django_q.tasks.async_task")
+    def test_compressed_game_data_survives_resign_and_end_of_game(self, async_task):
+        game, _other = self._active_two_player_game()
+        state = [0, [], rfROW.STATUS_VALUES.index("STARTED")]
+        game.gameData = encode_row_game([rfROW.EXPORT_VERSION, state, [], 1, None, None])
+        game.save(update_fields=["gameData"])
+
+        response = self._post_turn({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json().get("finishedGame"))
+
+        game.refresh_from_db()
+        self.assertFalse(game.gameData.startswith("{"))
+        payload = decode_row_game(game.gameData)
+        self.assertEqual(payload[rfROW.EXPORT_STATE][rfROW.STATE_STATUS], rfROW.STATUS_ENDED)
+        self.assertEqual(payload[rfROW.EXPORT_HISTORY][0][:2], [rfROW.HIST_RESIGN, 0])
 
     def test_last_active_player_cannot_resign(self):
         game, other = self._active_two_player_game()
@@ -498,8 +568,8 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.gameStatus, "FINISHED")
         self.assertTrue(GamePlayer.objects.get(game=game, player=other).is_kicked)
         self.assertTrue(GamePlayer.objects.get(game=game, player=self.creator).winner)
-        [entry] = json.loads(game.gameData)["history"]
-        self.assertEqual((entry["type"], entry["player"]), ("KICKOUT", other.username))
+        [entry] = decode_row_game(game.gameData)[rfROW.EXPORT_HISTORY]
+        self.assertEqual(entry[:2], [rfROW.HIST_KICKOUT, 1])
 
     @patch("django_q.tasks.async_task")
     def test_end_game_maps_seat_positions_and_puts_missing_players_last(self, async_task):

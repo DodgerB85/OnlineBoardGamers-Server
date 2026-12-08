@@ -71,6 +71,7 @@ const playerCount = computed(() => game.value?.state.players.length ?? 2)
 
 const edition = computed(() => game.value?.edition ?? "FIRST")
 const SECOND = computed(() => edition.value === "SECOND")
+const rttn = computed(() => !!game.value?.isRailsToTheNorth())
 
 // Worker tiles: the reference draws count-1 tiles (the last one is the "free" worker).
 const cowboys = computed(() => Math.max(0, (ps.value?.getNumberOfCowboys() ?? 0) - 1))
@@ -190,6 +191,48 @@ function activateAuxiliaryAction(action) {
 	runAuxiliaryAction(action)
 }
 
+/** RttN's extra auxiliary circle only opens the wrapper; the next click is a 2-value card. */
+const branchletAction = ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET
+const branchletCards = computed(() => {
+	const cards = ps.value?.hand ?? []
+	return cards.filter((card) => map.cardActionsFor(card, cards, [branchletAction]).length > 0)
+})
+const branchletSingleAvailable = computed(
+	() =>
+		actable.value &&
+		!!auxWrapper.value &&
+		(ps.value?.branchlets ?? 0) > 0 &&
+		branchletCards.value.length > 0 &&
+		auxActionAvailable(branchletAction),
+)
+const branchletDoubleAvailable = computed(() =>
+	branchletSingleAvailable.value &&
+	auxWrapper.value === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION &&
+	(ps.value?.hasAllUnlocked(Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET) ?? false),
+)
+
+function openBranchletAux(double = false) {
+	if (!branchletSingleAvailable.value || (double && !branchletDoubleAvailable.value)) return
+	controller.perform({ type: auxWrapper.value })
+}
+
+// The five printed bell spaces in player_rttn_*.jpg. Setup puts three branchlet
+// tokens on each; the leftmost occupied space is emptied first.
+const RTTN_BELL_X = [378, 446.5, 515, 583, 652]
+const branchletTokens = computed(() => {
+	const left = Math.max(0, Math.min(15, ps.value?.branchlets ?? 0))
+	const occupied = Math.ceil(left / 3)
+	const first = RTTN_BELL_X.length - occupied
+	return RTTN_BELL_X.flatMap((cx, i) => {
+		if (i < first) return []
+		const count = i === first ? left - 3 * (occupied - 1) : 3
+		return Array.from({ length: count }, (_, k) => ({ cx, cy: 120 - k * 16 }))
+	})
+})
+
+// The extra player disc sits on the 2x action until its unlock is bought.
+const RTTN_DISC = { u: Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET, cx: 269, cy: 110, black: false, nth: 2 }
+
 // Unlock discs: [unlockable, cx, cy, color] (white = first disc of a pair).
 const DISCS = [
 	{ u: Unlockable.AUX_GAIN_DOLLAR, cx: 138, cy: 67, black: false, nth: 2 },
@@ -288,7 +331,7 @@ function displayOrder(a, b) {
 }
 const viewedCards = computed(() => {
 	const p = ps.value
-	if (!p) return []
+	if (!p || readonly.value) return []
 	if (showStack.value === "draw") return [...p.drawStack].sort(displayOrder)
 	if (showStack.value === "discard") return [...p.discardPile]
 	return []
@@ -368,6 +411,7 @@ function performDraw(action) {
 	controller.perform({ type: action, upTo: true })
 }
 function clickDrawPile() {
+	if (readonly.value) return
 	if (!actable.value || !liveDraws.value.length) {
 		toggleStack("draw")
 		return
@@ -431,7 +475,7 @@ function selectCard(card) {
 		<div class="header">
 			<strong>{{ view.displayName(ps.player) }}</strong>
 			<span class="balance" :class="{ selectable: canCollectDollars }" @click="collectDollars">${{ ps.balance }}</span>
-			<span v-if="ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
+			<span v-if="!readonly && ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
 			<span :class="{ selectable: canCollectCerts }" @click="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
 			<span>{{ t('row.playerTable.engine', { space: store.game?.getRailroadTrack().currentSpace(ps.player) }) }}</span>
 		</div>
@@ -440,7 +484,7 @@ function selectCard(card) {
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
 				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
-			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="toggleStack('discard')">
+			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
 			</span>
 			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">
@@ -577,6 +621,65 @@ function selectCard(card) {
 				<text x="222" y="224" text-anchor="middle" class="cowboysRemaining">{{ ps.cowboysRemaining() }}/{{ ps.getNumberOfCowboys() }}</text>
 			</g>
 		</svg>
+		<!-- Rails to the North player-board extension: 1x/2x branchlet auxiliary action. -->
+		<svg v-if="rttn" class="player-rttn-board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 204">
+			<image :href="`/static/ROW/images/row/player_rttn_${color}.jpg`" x="0" y="0" width="700" height="204" />
+			<circle
+				class="action"
+				:class="{ selectable: branchletSingleAvailable, disabled: !branchletSingleAvailable }"
+				cx="62"
+				cy="110"
+				r="48"
+				:tabindex="branchletSingleAvailable ? 0 : undefined"
+				role="button"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(false)"
+				@keydown.enter.prevent="openBranchletAux(false)"
+				@keydown.space.prevent="openBranchletAux(false)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<circle
+				class="action"
+				:class="{ selectable: branchletDoubleAvailable, disabled: !branchletDoubleAvailable }"
+				cx="269"
+				cy="110"
+				r="48"
+				:tabindex="branchletDoubleAvailable ? 0 : undefined"
+				role="button"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(true)"
+				@keydown.enter.prevent="openBranchletAux(true)"
+				@keydown.space.prevent="openBranchletAux(true)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<!-- branchlet supply: house-shaped tokens covering the printed bells -->
+			<path
+				v-for="(b, i) in branchletTokens"
+				:key="'blt' + i"
+				class="branchletToken"
+				:transform="`translate(${b.cx},${b.cy})`"
+				d="M0 -11 L12 -3 L12 9 L-12 9 L-12 -3 Z"
+			/>
+			<circle
+				v-if="!unlocked(RTTN_DISC.u, 2)"
+				class="disc rttnDisc"
+				:class="[discUnlockAction(RTTN_DISC) ? 'selectable' : 'disabled']"
+				:style="{ fill: color }"
+				:cx="RTTN_DISC.cx"
+				:cy="RTTN_DISC.cy"
+				r="44"
+				:tabindex="discUnlockAction(RTTN_DISC) ? 0 : undefined"
+				role="button"
+				:aria-label="RTTN_DISC.u"
+				@click="unlock(RTTN_DISC)"
+				@keydown.enter.prevent="unlock(RTTN_DISC)"
+				@keydown.space.prevent="unlock(RTTN_DISC)"
+			>
+				<title>{{ RTTN_DISC.u }}</title>
+			</circle>
+		</svg>
 		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">
 			<div class="stackDialogHead">
 				{{ showStack === "draw" ? t('row.playerTable.drawPileValueOrder') : t('row.playerTable.discardPile') }} ({{ showStack === "draw" ? drawStackSize : discardSize }})
@@ -703,6 +806,14 @@ function selectCard(card) {
 	background-color: #7b706f;
 	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
 }
+.player-rttn-board {
+	width: 100%;
+	height: auto;
+	display: block;
+	margin-top: -1px;
+	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
+}
+.branchletToken { fill: #2f4fa3; stroke: #101c3d; stroke-width: 1.2; }
 
 .certificateMarker { pointer-events: none; }
 .certificateMarker rect { fill: #ffd400; stroke: #242424; stroke-width: 3; }

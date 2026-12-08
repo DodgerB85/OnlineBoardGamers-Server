@@ -33,6 +33,26 @@ it("keeps building action hotspots on their printed action panels", async () => 
 	expect(html).toContain('class="hotspot" x="420" y="742" width="33" height="22"')
 })
 
+it("puts player pieces on the building artwork with a contrast halo", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	game.getTrail().movePlayer(game.currentPlayer, "A")
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const halo = html.match(/class="rancherHalo" cx="[^"]+" cy="([^"]+)"/)
+	expect(halo).not.toBeNull()
+	const source = TRAIL_SPOTS.A
+	// The halo's bottom edge stays above the printed action panels (176/376).
+	expect(Number(halo[1]) + 10.8).toBeLessThan(source.y + source.h * (176 / 376))
+	expect(html).toContain('r="10.8"')
+	expect(html).toContain('r="8.4"')
+	expect(html).toContain('class="rancher red"')
+})
+
 it("shows transport cost and net income on deliverable city crests", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
@@ -47,6 +67,21 @@ it("shows transport cost and net income on deliverable city crests", async () =>
 	expect(html).toContain('class="cityDelivery"')
 	expect(html).toContain("Transport cost")
 	expect(html).toContain("Net income")
+})
+
+it("lights the accessible towns when a branchlet can be placed", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions("FIRST", { railsToTheNorth: true }), new JavaRandom(0))
+	game.state.actionStack = new ActionStack([PossibleAction.mandatory(ActionType.PLACE_BRANCHLET)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const towns = game.getRailroadTrack().possibleTowns(game.currentPlayer)
+	expect(towns.length).toBeGreaterThan(0)
+	expect((html.match(/class="hit"/g) ?? []).length).toBe(towns.length)
 })
 
 it.each([2, 3, 4])("keeps the remaining job market workers in their columns after hires (%i players)", async (count) => {

@@ -636,7 +636,7 @@ class GamePresenter:
         # to hit the DB here. Leaving moveDataJSON behind is not harmless: the RNB
         # client's kickstart-recovery block replays allStackData on load, so stale
         # moves can be re-applied to an already-finished game.
-        self.gameObj.players.update(moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
+        self.gameObj.players.update(hiddenData=None, moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
 
     def sendInviteNotifications(self, playerNames, _gameName, _maxPlayers, _gameCode):
         from django_q.tasks import async_task
@@ -3045,6 +3045,12 @@ class HLCpresenter(GamePresenter):
 
 
 class KFWpresenter(GamePresenter):
+    def serverDataArray(self):
+        """KFW's starting bags when the generic field has not been initialised."""
+        if not self.gameObj.serverData:
+            self.gameObj.serverData = json.dumps([[40, 40, 40, 0], [16, 16, 16]])
+        return json.loads(self.gameObj.serverData)
+
     def endGame(self, request, _winner, _finalPositions, _gameID):
         from django_q.tasks import async_task
 
@@ -3054,7 +3060,7 @@ class KFWpresenter(GamePresenter):
 
         self.gameObj.rewindData = ""
         self.gameObj.rewindTempData = ""
-        self.gameObj.KFWserverData = ""
+        self.gameObj.serverData = ""
         self.gameObj.kickoutFlexiData = ""
         self.gameObj.gameStatus = "FINISHED"
 
@@ -3138,7 +3144,8 @@ class KFWpresenter(GamePresenter):
         # Set current players to first player
         self.setCurrentPlayersFromArrInTurnOrder([allPlayersL[0]])
 
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        # New generic field is empty until the game starts; keep KFW's starting bags.
+        serverDataArr = self.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
 
@@ -3147,11 +3154,12 @@ class KFWpresenter(GamePresenter):
             if not gp.player:
                 continue
             [startingMeeples, meeple_bag] = self.pull_items_from_bag(8, meeple_bag)
-            gp.moveDataJSON = {"hidden": [startingMeeples, [0, 0, 0], []]}
+            gp.hiddenData = [startingMeeples, [0, 0, 0], []]
+            gp.moveDataJSON = None
             gp.currentMoveTime = ""
             gp.currentMoveData = ""
-        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["moveDataJSON", "currentMoveTime", "currentMoveData"])
-        self.gameObj.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["hiddenData", "moveDataJSON", "currentMoveTime", "currentMoveData"])
+        self.gameObj.serverData = json.dumps([meeple_bag, skills_bag])
 
         self.gameObj.save()
 
@@ -3199,8 +3207,7 @@ class KFWpresenter(GamePresenter):
         rows = []
         for gp in game_players:
             display_name = gp.player.username if gp.player else f"Seat {gp.seat_order}"
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else None
-            hidden = state.get("hidden") if state else None
+            hidden = gp.hiddenData
             if not (isinstance(hidden, list) and len(hidden) >= 3):
                 hidden = [[0, 0, 0, 0], [0, 0, 0], []]
             rows.append([display_name, hidden[0], hidden[1], hidden[2]])
@@ -3210,10 +3217,8 @@ class KFWpresenter(GamePresenter):
         for row, gp in zip(rows, self.gameObj.players.order_by("seat_order")):
             if not isinstance(row, list) or len(row) < 4:
                 continue
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else {}
-            state["hidden"] = row[1:4]
-            gp.moveDataJSON = state
-            gp.save(update_fields=["moveDataJSON"])
+            gp.hiddenData = row[1:4]
+            gp.save(update_fields=["hiddenData"])
 
     def restoreHiddenDataRows(self, rows):
         self.saveAllHiddenDataRows(rows)
@@ -3320,7 +3325,7 @@ class KFWpresenter(GamePresenter):
             gameData1 = self.compressData(returnData1)
 
             ### GAME DATA 3
-            serverDataArr = json.loads(self.gameObj.KFWserverData)
+            serverDataArr = self.serverDataArray()
             meepleArr = serverDataArr[0]
             skillsArr = serverDataArr[1]
             returnData3 = [meepleArr, skillsArr]
@@ -3386,9 +3391,9 @@ class KFWpresenter(GamePresenter):
         return json.loads(safe_gzip_decompress(bytearray(base64.b64decode(string_to_decompress))).decode("utf-8"))
 
     def getGameData3compressed(self):
-        if self.gameObj.KFWserverData == "":
+        if self.gameObj.serverData == "":
             return ""
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        serverDataArr = json.loads(self.gameObj.serverData)
         meepleArr = serverDataArr[0]
         skillsArr = serverDataArr[1]
         if self.isTrainingGame():
@@ -3459,7 +3464,7 @@ class KFWpresenter(GamePresenter):
         if len(dataArr) > 0:
             newInformation[2] = dataArr[0][0]
         allPlayersHiddenData = self.getAllHiddenDataRows()
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        serverDataArr = self.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
 
@@ -3641,7 +3646,7 @@ class KFWpresenter(GamePresenter):
                     skills_bag[num] += 1
 
         self.saveAllHiddenDataRows(allPlayersHiddenData)
-        self.gameObj.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        self.gameObj.serverData = json.dumps([meeple_bag, skills_bag])
 
         return newInformation
 

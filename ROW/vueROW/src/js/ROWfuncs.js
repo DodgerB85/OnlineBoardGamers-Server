@@ -3,7 +3,12 @@
  * Mirrors the role of FCMfuncs / RNBfuncs.
  */
 import { shuffle as coreShuffle } from "./ROWcore"
-import { serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { applyCommonHidden, applyPlayerHidden, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import * as rf from "./ROWreference"
+import { compress, decompress } from "../backend/ROW_IO"
+import { useModelStore } from "../stores/ROWstore"
+
+export { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction } from "./ROWserialize"
 
 export function shuffle(array, rnd) {
 	return coreShuffle(array, rnd)
@@ -29,9 +34,126 @@ export function deserializeGame(obj) {
 	return deserializeGameImpl(obj)
 }
 
-/** Serialized game plus the history log, for persistence. */
-export function savedPayload(game, rng, history) {
-	return { ...serializeGame(game, rng), history: history.slice() }
+/**
+ * Persisted model split into public and hidden parts:
+ * - `gameData`: gzip+base64 of
+ *   [version, public compact state, history, turn, null, display names].
+ *   Hidden arrays are null placeholders, so lengths/counts survive.
+ * - `hiddenData`: { common, playerName, player, opening?, players? }. The server
+ *   stores these opaquely; only the acting seat (or training/admin) sees them.
+ * `forGameOver` drops turn-only data (action stack, RNG state).
+ */
+export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = false, includeOpening = true, playerName = null, alsoPlayers = [], turn = true } = {}) {
+	const store = useModelStore()
+	const displayNames = Object.fromEntries(Object.entries(store.displayNames).filter(([name, value]) => name !== value))
+	const serialized = serializeGame(game, rng)
+	const actingPlayer = playerName ?? serialized.currentPlayer
+	const opening =
+		includeOpening && store.replayInitial
+			? store.setupSeed != null && store.setupPlayers
+				? compactSetupRecipe(store.replayInitial, store.setupSeed, store.setupPlayers)
+				: compactSerializedState(store.replayInitial)
+			: null
+	const payload = [rf.EXPORT_VERSION, compactSerializedState(serialized, { forGameOver, hidden: true }), store.history.slice(), store.turn, null, Object.keys(displayNames).length ? displayNames : null]
+	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
+	const hiddenData = {
+		common: compress(compactCommonHidden(serialized, { forGameOver })),
+		playerName: actingPlayer,
+		player: compress(
+			compactPlayerHidden(serialized, actingPlayer, {
+				turn: turn && !forGameOver,
+				hiddenHistory: store.hiddenHistory[actingPlayer],
+			}),
+		),
+	}
+	if (opening) hiddenData.opening = compress(opening)
+	if (allPlayers) {
+		hiddenData.players = Object.fromEntries(
+			serialized.players
+				.map((player) => [
+					player.name,
+					compactPlayerHidden(serialized, player.name, {
+						turn: turn && player.name === serialized.currentPlayer && !forGameOver,
+						hiddenHistory: store.hiddenHistory[player.name],
+					}),
+				])
+				.filter(([, blob]) => blob != null)
+				.map(([name, blob]) => [name, compress(blob)]),
+		)
+	} else if (alsoPlayers.length) {
+		const names = new Set([actingPlayer, ...alsoPlayers])
+		hiddenData.players = Object.fromEntries(
+			[...names]
+				.map((name) => [
+					name,
+					compactPlayerHidden(serialized, name, {
+						turn: turn && name === serialized.currentPlayer && !forGameOver,
+						hiddenHistory: store.hiddenHistory[name],
+					}),
+				])
+				.filter(([, blob]) => blob != null)
+				.map(([name, blob]) => [name, compress(blob)]),
+		)
+	}
+	return { gameData: compress(payload), hiddenData }
+}
+
+/** Read `exportROWmodel` output and merge the viewer's hidden payload. */
+export function importROWmodel(input, hiddenInput = null) {
+	if (!input || input.trim() === "" || input.trim() === "{}") return {}
+	let parsed
+	try {
+		parsed = decompress(input)
+	} catch {
+		return { corrupt: true }
+	}
+	if (!Array.isArray(parsed) || parsed[0] !== rf.EXPORT_VERSION) return { corrupt: true }
+	const state = expandGameState(parsed[rf.EXPORT_STATE])
+	let hidden = hiddenInput
+	if (typeof hidden === "string") {
+		try {
+			hidden = hidden.trim() ? JSON.parse(hidden) : null
+		} catch {
+			hidden = null
+		}
+	}
+	if (hidden && typeof hidden === "object") {
+		try {
+			if (hidden.common) applyCommonHidden(state, decompress(hidden.common))
+			if (hidden.playerName && hidden.player) applyPlayerHidden(state, hidden.playerName, decompress(hidden.player))
+			for (const [name, blob] of Object.entries(hidden.players ?? {})) {
+				if (blob) applyPlayerHidden(state, name, decompress(blob))
+			}
+		} catch {
+			/* malformed hidden payload: keep the public state */
+		}
+	}
+	const opening = hidden?.opening ? decompress(hidden.opening) : parsed[rf.EXPORT_OPENING]
+	const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+	const replayInitial = recipe ? expandSetupRecipe(opening, state) : opening ? expandGameState(opening) : null
+	const history = parsed[rf.EXPORT_HISTORY]
+	return {
+		...state,
+		history: Array.isArray(history) ? history : [],
+		turn: parsed[rf.EXPORT_TURN],
+		replayInitial,
+		setupSeed: recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null,
+		setupPlayers: recipe
+			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? [])
+				.map((index) => state.players?.[index])
+				.filter(Boolean)
+				.map((player) => ({ ...player }))
+			: null,
+		displayNames: parsed[rf.EXPORT_DISPLAY_NAMES] ?? undefined,
+	}
+}
+
+/** Encode an arbitrary snapshot as a copy-game payload (no setup seed). */
+export function exportROWmodelFromState(state, turn) {
+	const compact = compactSerializedState(state, { hidden: true })
+	const payload = [rf.EXPORT_VERSION, compact, [], turn, null, null]
+	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
+	return compress(payload)
 }
 
 export function booleanToInt(b) {

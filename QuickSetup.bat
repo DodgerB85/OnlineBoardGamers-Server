@@ -86,6 +86,12 @@ echo.
 :START_SETUP
 echo Setting up local development environment...
 
+REM The LBR rules engine is a git submodule; a fresh clone leaves it empty.
+if not exist "LBR\engine\lbr-web\Cargo.toml" (
+    echo Initialising the LBR engine submodule...
+    git submodule update --init --recursive
+)
+
 REM Create virtual environment if it doesn't exist
 if not exist ".venv_local" (
     echo Creating virtual environment...
@@ -131,19 +137,11 @@ if not errorlevel 1 (
     echo Existing .env is not the .env.docker template; leaving its database settings alone.
 )
 
-REM Install Vue dependencies for every game that has a vue<CODE> workspace.
-REM Derived from the folder name rather than globbed, so node_modules is never matched.
-echo Installing Vue dependencies...
-for /d %%g in (*) do (
-    set "VUE_DIR=%%g\vue%%~nxg"
-    if exist "!VUE_DIR!\package.json" (
-        echo Installing npm dependencies for !VUE_DIR!...
-        pushd "!VUE_DIR!"
-        call npm install
-        if errorlevel 1 echo Warning: npm install failed for !VUE_DIR!
-        popd
-    )
-)
+REM Install and build every Vue client. The *vuedist output is gitignored, so a
+REM fresh clone has no playable pages until this runs.
+echo Building Vue clients...
+node tools\build_vue.mjs
+if errorlevel 1 echo WARNING: a Vue client failed to build. Run: node tools\build_vue.mjs
 
 REM Run database migrations
 echo Running database migrations...
@@ -167,6 +165,15 @@ python manage.py loaddata initial_users.json
 REM Give the fixture users the admin password hash (in the database only)
 echo Updating initial users' passwords...
 python quick_setup_update_user_passwords.py
+
+REM LBR keeps its rules in a native Rust module; without it LBR is unplayable.
+where cargo >nul 2>nul
+if errorlevel 1 (
+    echo WARNING: Rust not found. LBR needs it: install from https://rustup.rs, then run LBR\Compile_Engine.cmd
+) else (
+    call "LBR\Compile_Engine.cmd"
+    if errorlevel 1 echo WARNING: the LBR engine build failed. Run LBR\Compile_Engine.cmd to see why.
+)
 
 echo.
 echo ==================================================

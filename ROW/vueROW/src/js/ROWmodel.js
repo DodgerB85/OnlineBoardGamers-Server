@@ -5,12 +5,15 @@
 import i18n from "../i18n"
 import { JavaRandom, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
-import { deserializeGame, serializeGame, savedPayload as makeSavedPayload } from "./ROWfuncs"
+import { compactAction, compactHistoryActionParams, deserializeGame, expandHistoryAction, exportROWmodel, importROWmodel, serializeGame } from "./ROWfuncs"
+import { applyPlayerHidden, expandGameState, expandSetupRecipe } from "./ROWserialize"
+import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
 import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { Status, COLOURS, SO_TRAINING_GAME, DEFAULT_ZOOM, Edition, Mode, BuildingsOption, PlayerOrderOption, Variant } from "./ROWreference"
+import * as rf from "./ROWreference"
 import { AI_NAME } from "./automa/index"
 import * as controller from "./ROWcontroller"
 
@@ -60,17 +63,60 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-export function recordHistory(type, player, params = [], action = null, extra = null) {
+/** Replay payload as compact action tuples, without repeating the action code. */
+export function actionHistoryParams(action, followups = []) {
+	const first = compactHistoryActionParams(action)
+	const params = first == null ? [] : [first]
+	if (followups.length) {
+		if (params.length === 0) params.push(null)
+		for (const followup of followups) params.push(compactAction(followup))
+	}
+	return params.length ? params : null
+}
+
+function seatNames() {
+	if (typeof window !== "undefined" && Array.isArray(window.initData?.playerNames) && window.initData.playerNames.length)
+		return window.initData.playerNames
+	return getGame().state.playerOrder
+}
+
+export function playerIndexByName(name) {
+	return seatNames().indexOf(name)
+}
+
+export function playerNameByIndex(index) {
+	return seatNames()[index] ?? null
+}
+
+/**
+ * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params].
+ * Oldest first. `eventCode` is `rf.HIST_*` or `rf.actionCode(ActionType)`;
+ * params[0] is the action's mask/value payload (or null when only follow-ups
+ * exist), and later entries are full compact follow-up actions.
+ */
+export function addHistory(event, playerIndex, timeOffset = 0, params = null, hidden = false) {
 	const store = useModelStore()
-	const entry = { type, player, time: Date.now() }
-	if (params.length) entry.params = params
-	// Structured action data lets the replay rebuild the game from the initial position.
+	const personal = usePersonalStore()
+	let time = Math.round(Date.now() / 1000 - personal.gameCreationTimestamp + timeOffset)
+	for (const entry of store.history) time -= entry[2]
+	time = Math.max(0, time)
+	const stored = params == null ? null : JSON.parse(JSON.stringify(params))
+	const index = store.history.length
+	store.history.push(hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored])
+	if (hidden && stored != null) {
+		const name = playerNameByIndex(playerIndex)
+		if (name) (store.hiddenHistory[name] ??= []).push([index, stored])
+	}
 	// shortcut: history is capped at 1000 entries, upgrade to a replay base snapshot if games grow longer.
-	if (action) entry.action = JSON.parse(JSON.stringify(action))
-	if (extra?.followups?.length) entry.followups = JSON.parse(JSON.stringify(extra.followups))
-	if (extra?.adminChanges?.length) entry.adminChanges = JSON.parse(JSON.stringify(extra.adminChanges))
-	store.history.unshift(entry)
-	if (store.history.length > 1000) store.history.length = 1000
+	if (store.history.length > rf.HISTORY_LIMIT) {
+		const dropped = store.history.shift()
+		store.history[0][2] += dropped[2]
+		for (const list of Object.values(store.hiddenHistory)) {
+			for (const entry of list) entry[0] -= 1
+			const remaining = list.filter(([entryIndex]) => entryIndex >= 0)
+			list.splice(0, list.length, ...remaining)
+		}
+	}
 }
 
 /** Restore the RNG seed captured in a serialized snapshot, if present. */
@@ -79,18 +125,72 @@ export function restoreRng(serialized) {
 	if (state && rng instanceof JavaRandom) rng.setState(state)
 }
 
-export function savedPayload() {
+/**
+ * Merge the server's final all-seat hidden payload into the live game. Used
+ * once the game has ended, before final scoring; the game is over, so revealing
+ * every seat is safe.
+ */
+export function applyFinalReveal(hiddenInput) {
 	const store = useModelStore()
-	const payload = { ...makeSavedPayload(getGame(), rng, store.history), turn: store.turn }
-	if (store.replayInitial) payload.replayInitial = store.replayInitial
-	if (Object.keys(store.displayNames).length) payload.displayNames = store.displayNames
-	return payload
+	let hidden = hiddenInput
+	if (typeof hidden === "string") {
+		try {
+			hidden = hidden.trim() ? JSON.parse(hidden) : null
+		} catch {
+			hidden = null
+		}
+	}
+	if (!hidden) return store.getGame()
+	const state = serializeGame(store.getGame(), rng)
+	const current = state.currentPlayer
+	try {
+		// The live state already has the acting player's current common decks and
+		// own hidden data (including the ending move); only fill the other seats.
+		for (const [name, blob] of Object.entries(hidden.players ?? {})) {
+			if (name !== current && blob) applyPlayerHidden(state, name, decompress(blob))
+		}
+	} catch (error) {
+		console.error("Could not apply final hidden state:", error)
+		return store.getGame()
+	}
+	if (hidden.opening) {
+		try {
+			const opening = decompress(hidden.opening)
+			const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+			store.replayInitial = recipe ? expandSetupRecipe(opening, state) : expandGameState(opening)
+			store.setupSeed = recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null
+			store.setupPlayers = recipe
+				? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => state.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
+				: null
+		} catch (error) {
+			console.error("Could not restore the replay opening:", error)
+		}
+	}
+	if (state.rngState && rng instanceof JavaRandom) rng.setState(state.rngState)
+	const hiddenHistory = state.hiddenHistory ?? {}
+	const revealed = deserializeGame(state)
+	store.setGame(revealed)
+	for (const [name, rows] of Object.entries(hiddenHistory)) store.hiddenHistory[name] = rows
+	store.touch()
+	return revealed
+}
+
+export function savedPayload(forGameOver = false, options = {}) {
+	return exportROWmodel(getGame(), rng, forGameOver, options)
 }
 
 /** Restore the replay starting position carried in a saved payload. */
 export function restoreReplayInitial(payload) {
-	if (!payload?.replayInitial) return
-	useModelStore().replayInitial = JSON.parse(JSON.stringify(payload.replayInitial))
+	const store = useModelStore()
+	if (!payload?.replayInitial) {
+		store.replayInitial = null
+		store.setupSeed = null
+		store.setupPlayers = null
+		return
+	}
+	store.replayInitial = JSON.parse(JSON.stringify(payload.replayInitial))
+	store.setupSeed = payload.setupSeed != null ? Number(payload.setupSeed) : null
+	store.setupPlayers = Array.isArray(payload.setupPlayers) ? payload.setupPlayers.map((player) => ({ ...player })) : null
 }
 
 /** Detach a serialized copy of the current (turn-start) position + RNG. */
@@ -161,25 +261,47 @@ export function alignToCurrentPlayers(order) {
 	return true
 }
 
-/** A rewind point saved before the opening can be history-only. Rebuild it from
- *  the opening snapshot so the client never tries to deserialize `{history}`. */
-export function withHistoryOnlyFallback(payload, replayInitial) {
-	if (!payload || typeof payload !== "object" || payload.v === 1) return payload
-	const keys = Object.keys(payload)
-	if (keys.some((key) => key !== "history" && key !== "displayNames")) return payload
-	if (!replayInitial || replayInitial.v !== 1) return payload
-	const opening = JSON.parse(JSON.stringify(replayInitial))
-	opening.history = payload.history
-	opening.displayNames = payload.displayNames
-	return opening
+/**
+ * Turn-start action stacks are generated by the player whose turn it is, not by
+ * the previous client: only that client has the seat's hidden hand. Regenerate
+ * one when the saved stack is empty.
+ */
+export function ensureTurnActions(game, hasTurnData = false) {
+	const g = game ?? useModelStore().game
+	if (!g || g.isEnded() || hasTurnData) return false
+	const stack = g.state.actionStack
+	if ((stack?.actions?.length ?? 0) > 0 || (stack?.immediateActions?.length ?? 0) > 0) return false
+	const personal = usePersonalStore()
+	const current = g.currentPlayer
+	const canDrive =
+		personal.trainingGame ||
+		(personal.pov >= 0 && (personal.name === current || current === AI_NAME || String(current).startsWith("RowAI")))
+	if (!canDrive) return false
+	g.beginTurn(false)
+	return true
 }
 
 /** Restore the history log carried inside a serialized payload, if present. */
 export function restoreHistoryFrom(payload) {
 	const store = useModelStore()
 	if (payload?.displayNames) store.displayNames = payload.displayNames
+	for (const key of Object.keys(store.hiddenHistory)) delete store.hiddenHistory[key]
+	if (payload?.hiddenHistory && typeof payload.hiddenHistory === "object") {
+		for (const [name, rows] of Object.entries(payload.hiddenHistory)) if (Array.isArray(rows)) store.hiddenHistory[name] = rows.map((row) => [Number(row[0]), row[1]])
+	}
 	if (!payload || !Array.isArray(payload.history)) return
 	store.history.splice(0, store.history.length, ...payload.history)
+}
+
+/** Put every hidden history row into the public log; only at game end. */
+export function mergeHiddenHistory() {
+	const store = useModelStore()
+	for (const entries of Object.values(store.hiddenHistory)) {
+		for (const [index, params] of entries) {
+			if (store.history[index]) store.history[index][3] = params
+		}
+	}
+	for (const key of Object.keys(store.hiddenHistory)) delete store.hiddenHistory[key]
 }
 
 export function initFromGameData(gameData, players, options) {
@@ -190,6 +312,7 @@ export function initFromGameData(gameData, players, options) {
 		store.setGame(deserializeGame(gameData))
 		restoreHistoryFrom(gameData)
 		restoreReplayInitial(gameData)
+		if (ensureTurnActions(store.game, !!gameData.turnDataLoaded)) store.touch()
 		if (Number.isFinite(Number(gameData.turn))) store.turn = Number(gameData.turn)
 		snapshotTurn()
 		return false
@@ -219,7 +342,7 @@ export function initGame() {
 	personal.name = String(initData.name ?? "")
 	personal.pov = Number(initData.pov ?? -99)
 	personal.latestUpdate = Number(initData.latestUpdate ?? 0)
-	personal.gameCreationTimestamp = Number(initData.gameCreationTimestamp ?? 0)
+	personal.gameCreationTimestamp = Number(initData.gameCreationTimestamp ?? 0) / 1000
 	personal.notes = String(initData.notes ?? "")
 	personal.finishedGame = Boolean(initData.finishedGame)
 	personal.secondsToNextKickout = Number(initData.secondsToNextKickout ?? 99999)
@@ -231,7 +354,10 @@ export function initGame() {
 	store.statsExcludeVotesData = initData.statsExcludeVotesData ?? {}
 	personal.votedToDelete = Boolean(store.deleteVotesData[personal.name])
 	personal.votedToExclude = Boolean(store.statsExcludeVotesData[personal.name])
-	personal.trainingGame = Array.isArray(initData.startingOptions) && initData.startingOptions.includes(SO_TRAINING_GAME)
+	personal.trainingGame =
+		Array.isArray(initData.startingOptions) &&
+		initData.startingOptions.includes(SO_TRAINING_GAME) &&
+		Number(initData.pov) >= 0
 	personal.transactionID = String(initData.transactionID ?? "")
 	personal.chatNotification = Boolean(initData.chatNotification)
 	personal.zoom = Number(initData.myZoomLevel ?? DEFAULT_ZOOM)
@@ -246,7 +372,7 @@ export function initGame() {
 		// The server (playerOrderSeed) already shuffled the seats and sent them in
 		// `playerNames`, so the engine must keep that order. Only bidding still
 		// reorders the seats in-game.
-		playerOrder: (initData.playerOrder ?? PlayerOrderOption.RANDOMIZED) === PlayerOrderOption.BIDDING ? PlayerOrderOption.BIDDING : "FIXED",
+		playerOrder: (initData.playerOrder ?? PlayerOrderOption.RANDOMIZED) === PlayerOrderOption.BIDDING ? PlayerOrderOption.BIDDING : rf.PLAYER_ORDER_FIXED,
 		variant: initData.variant ?? Variant.ORIGINAL,
 		railsToTheNorth: Boolean(initData.railsToTheNorth),
 		simmental: Boolean(initData.simmental),
@@ -258,18 +384,13 @@ export function initGame() {
 	const names = initData.playerNames ?? []
 	personal.automaGame = names.includes(AI_NAME)
 	const players = names.map((name, i) => ({ name, color: COLOURS[i % COLOURS.length], type: name === AI_NAME ? "COMPUTER" : "HUMAN" }))
+	store.setupPlayers = players.map((player) => ({ ...player }))
 
 	let gameData = initData.gameData
-	if (typeof gameData === "string") {
-		try {
-			gameData = JSON.parse(gameData)
-		} catch {
-			// A non-empty string that will not parse is corrupted save data.
-			gameData = gameData.trim() === "" || gameData.trim() === "{}" ? {} : { corrupt: true }
-		}
-	}
+	if (typeof gameData === "string") gameData = importROWmodel(gameData, initData.hiddenData)
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
+	store.setupSeed = Number(initData.gameID ?? Date.now())
 	const freshGame = initFromGameData(gameData, players, options)
 	if (freshGame && initData.displayNames && Object.keys(initData.displayNames).length) store.displayNames = initData.displayNames
 
@@ -279,14 +400,13 @@ export function initGame() {
 	alignToCurrentPlayers(serverCurrentPlayers)
 
 	const chat = initData.chatData
-	if (typeof chat === "string" && chat.length > 0) {
-		try {
-			// The server stores chat as gzip+base64, not plain base64 JSON.
-			const parsed = decompress(chat)
-			if (Array.isArray(parsed)) store.chatData.splice(0, store.chatData.length, ...parsed)
-		} catch {
-			/* ignore malformed chat */
-		}
+	try {
+		// The server stores chat as gzip+base64, not plain base64 JSON.
+		const parsed = typeof chat === "string" && chat.length > 0 ? decompress(chat) : []
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat(parsed))
+	} catch {
+		/* ignore malformed chat */
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat([]))
 	}
 
 	setupLiveUpdates()

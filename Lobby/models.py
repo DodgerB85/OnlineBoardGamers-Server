@@ -471,8 +471,8 @@ class Game(BaseGame):
     # FCM-specific fields
     FCMnotificationSuppression = models.CharField(max_length=30, blank=False, default="000000")
 
-    # KFW-specific fields
-    KFWserverData = models.TextField(blank=True, default=json.dumps([[40, 40, 40, 0], [16, 16, 16]]))
+    # Per-game hidden/server state (KFW bag contents, future games' hidden decks).
+    serverData = models.TextField(blank=True, default="")
 
     tournamentGame = models.BooleanField(blank=False, default=False)
     externalTournamentGame = models.BooleanField(blank=False, default=False)
@@ -543,6 +543,10 @@ class GamePlayer(models.Model):
     remainingTurnOrder = models.PositiveSmallIntegerField(null=True, blank=True, default=None)
 
     moveDataJSON = models.JSONField(default=list, null=True, blank=True)
+
+    # Per-seat hidden information. Opaque to the server: the game's client owns
+    # the format, and only this seat (or a training/admin viewer) receives it.
+    hiddenData = models.JSONField(default=None, null=True, blank=True)
 
     # Per-player votes: {topic: choice}. A kickout choice is
     # [target GamePlayer id, vote_time_ms]. Cleared when the game ends.

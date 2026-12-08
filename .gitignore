@@ -86,5 +86,12 @@ live.sql
 .codeiumignore
 /scratchpad/
 
-# LBR rules native module (run LBR/engine/lbr-rules/build_native.sh)
+# LBR rules native module (run LBR/engine/lbr-web/build_native.sh, or LBR/Compile_Engine.cmd on Windows)
 /LBR/lbr_rules.so
+/LBR/lbr_rules.pyd
+# Vue client builds are tracked again until PythonAnywhere is retired: PA serves
+# them from a git pull and has no Docker build step. The image still rebuilds
+# them from source. Re-add this rule after cutover:
+# /*/static/*/*vuedist/
+# Rust build output
+/PPF/engine/target/

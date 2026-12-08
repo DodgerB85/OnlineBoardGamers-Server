@@ -5,6 +5,7 @@ import * as model from "../js/ROWmodel"
 import * as rf from "../js/ROWreference"
 import * as view from "../js/ROWview"
 import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
+import { formatTimestamp, nextChatDelta, normalizeChat } from "../js/ROWchat"
 import CardView from "./CardView.vue"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -16,7 +17,7 @@ const store = useModelStore()
 const personal = usePersonalStore()
 
 const chatMessage = ref("")
-const chatList = ref(null)
+const chatPanel = ref(null)
 const chatErrorText = ref("")
 const bugReport = ref("")
 const sendingChat = ref(false)
@@ -88,13 +89,13 @@ async function sendChat() {
 	sendingChat.value = true
 	chatErrorText.value = ""
 	try {
-		const returned = await sendChatMessage(personal.gameID, [personal.name, Date.now(), chatMessage.value.trim()])
+		const returned = await sendChatMessage(personal.gameID, [personal.name, nextChatDelta(store.chatData), chatMessage.value.trim()])
 		const parsed = decompress(returned)
-		if (Array.isArray(parsed)) store.chatData.splice(0, store.chatData.length, ...parsed)
+		store.chatData.splice(0, store.chatData.length, ...normalizeChat(parsed))
 		chatMessage.value = ""
 		broadcastChatUpdate()
 		await nextTick()
-		if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
+		if (chatPanel.value) chatPanel.value.scrollTop = 0
 	} catch {
 		chatErrorText.value = t("error.sendingChat")
 	} finally {
@@ -193,22 +194,25 @@ async function castVoteFor(topic) {
 			</div>
 		</transition>
 		<transition name="fade">
-			<div v-if="store.viewSettings.showChat" class="panel chatPanel" role="region" :aria-label="t('panels.chatTitle')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
+			<div ref="chatPanel" v-if="store.viewSettings.showChat" class="panel chatPanel" role="region" :aria-label="t('panels.chatTitle')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
 				<div class="chatUser">{{ personal.name }}</div>
-				<h3>{{ t('panels.chatTitle') }}</h3>
-				<p v-if="chatErrorText" class="chatErrorText" role="alert">{{ chatErrorText }}</p>
-				<div ref="chatList" class="chatList">
+				<div class="chatBox">
+					<h2>{{ t('panels.chatTitle') }}</h2>
+					<p v-if="chatErrorText" class="chatErrorText" role="alert">{{ chatErrorText }}</p>
+					<div><textarea v-model="chatMessage" rows="6" maxlength="5000"></textarea></div>
+					<div>
+						<button class="actionsLineButton" :disabled="sendingChat || !chatMessage.trim()" @click="sendChat">{{ sendingChat ? t('actionArea.turnNudge.sending') : t('panels.send') }}</button>
+					</div>
+				</div>
+				<div class="chatList">
 					<div v-for="(m, i) in store.chatData" :key="i" class="chatentry">
 						<div class="header">
 							<span class="author" :style="playerStyle(m[0])">{{ m[0] }}</span>
 							<span v-if="playerByName(m[0])" class="chatMarker" :style="playerMarkerStyle(m[0])"></span>
+							<span class="date">{{ formatTimestamp(m[1]) }}</span>
 						</div>
 						<div class="messageBody">{{ m[2] }}</div>
 					</div>
-				</div>
-				<div>
-					<textarea v-model="chatMessage" rows="3" cols="60" maxlength="5000"></textarea>
-					<button class="actionsLineButton" :disabled="sendingChat || !chatMessage.trim()" @click="sendChat">{{ sendingChat ? t('actionArea.turnNudge.sending') : t('panels.send') }}</button>
 				</div>
 			</div>
 		</transition>
@@ -260,19 +264,26 @@ async function castVoteFor(topic) {
 .chatPanel {
 	position: fixed;
 	left: 2px;
-	top: 88px;
+	top: 60px;
 	z-index: 9999;
 	width: min(450px, calc(100vw - 4px));
-	max-height: calc(100vh - 96px);
+	max-height: calc(100vh - 60px);
 	overflow-y: auto;
 	box-sizing: border-box;
+	margin: 0;
+	background: #d4eafd;
+	font-family: Arial, sans-serif;
 }
+.chatBox { text-align: center; }
+.chatBox h2 { margin: 0 0 6px; font-size: 1.5em; }
+.chatBox textarea { width: 90%; box-sizing: border-box; }
 .chatUser { position: absolute; top: 2px; left: 5px; font-size: 13px; font-weight: bold; opacity: 0.75; }
 .chatErrorText { color: darkred; font-weight: bold; margin: 4px; }
-.chatList { max-height: 160px; overflow-y: auto; background: white; margin-bottom: 6px; }
-.chatentry { margin: 5px; border: #000 1px solid; text-align: left; padding: 5px; }
-.chatentry .header { margin-bottom: 4px; border-bottom: #000 1px solid; display: flex; align-items: center; }
+.chatList { margin: 6px 0; }
+.chatentry { margin: 5px; border: #000 1px solid; text-align: left; padding: 5px; background: #d4eafd; }
+.chatentry .header { margin-bottom: 7px; border-bottom: #000 1px solid; display: flex; align-items: center; }
 .chatentry .author { font-weight: bold; line-height: 1.2; }
+.chatentry .date { margin-left: auto; font-size: 0.7em; font-style: italic; }
 .chatentry .messageBody { overflow: auto; white-space: pre-wrap; }
 .chatMarker { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; border-radius: 50%; vertical-align: middle; margin-left: 4px; }
 .missing { color: #b00000; font-weight: bold; }

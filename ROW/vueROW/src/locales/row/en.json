@@ -7,6 +7,7 @@
       "bid": "Bid",
       "waiting": "Waiting for the other players to bid…"
     },
+    "welcomeChat": "Welcome to Ranchers of the Old West Online!\n\nIf you have any suggestions, questions or comments, then please do contact the webmaster at the email address in Contact (top right in the lobby). Thanks!",
     "buildingsDialog": "Available Buildings",
     "objectivesDialog": "Objectives and Tiles",
     "discardPileDialog": "Discard Pile",
@@ -632,7 +633,14 @@
       "drawsLeft": "{count} draw(s) left",
       "discardsNeeded": "Discard {count} card(s)",
       "drawDiscardSummary": "Remaining draws: {draws} · Discards required: {discards}",
-      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw."
+      "permanentDrawWarning": "Drawing from your deck is permanent — resetting the turn will not go back before the cards you draw.",
+      "cannotResign": "Cannot Resign: Game nearly over",
+      "pickTile": "Pick #{n} Tile",
+      "pickDeliveryCity": "Pick Delivery City",
+      "removePlayerDisc": "Remove Player Disc",
+      "pickStationMaster": "Pick a Station Master",
+      "removeStationDisc": "Remove a Station Disc",
+      "completeRequiredAction": "Complete the Required Action"
     },
     "permanentAction": {
       "title": "This action is permanent",
@@ -677,6 +685,8 @@
       "bgStatsQr": "QR code"
     },
     "history": {
+      "oldestFirst": "Oldest first",
+      "newestFirst": "Newest first",
       "empty": "No actions yet",
       "undo": "Undo",
       "endTurn": "End turn",
