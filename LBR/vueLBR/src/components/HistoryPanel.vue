@@ -155,11 +155,12 @@ onBeforeUnmount(() => {
 #history {
 	position: fixed;
 	left: 2px;
-	top: calc(var(--lbr-menu-height, 60px) + 2px);
+	top: var(--lbr-menu-height, 60px);
+	margin: 0;
 	width: 450px;
 	max-width: calc(100vw - 4px);
-	height: calc(100vh - var(--lbr-menu-height, 60px) - 8px);
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 4px);
+	height: calc(100vh - var(--lbr-menu-height, 60px));
+	max-height: calc(100vh - var(--lbr-menu-height, 60px));
 	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;

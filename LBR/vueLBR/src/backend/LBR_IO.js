@@ -214,13 +214,19 @@ export async function loadChat() {
 	store.chatNotification = false;
 }
 
+export function nextChatDelta(messages, now = Date.now()) {
+	let newest = messages[0]?.[1] ?? Number(usePersonalStore().gameCreationTimestamp);
+	if (newest > 1e12) newest /= 1000;
+	return Math.max(0, Math.round(now / 1000 - newest));
+}
+
 export async function sendChat(message) {
 	const store = useModelStore();
 	const personal = usePersonalStore();
 	const data = await postJson(`${API_BASE}sendChatMessage/`, {
 		action: "sendChatMessage",
 		gameID: store.gameID,
-		newEntry: [personal.name, Date.now(), message],
+		newEntry: [personal.name, nextChatDelta(store.chatMessages), message],
 	});
 	if (!data) return;
 	store.chatData = data.chatData || "";
@@ -386,14 +392,28 @@ export async function resign() {
 	if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
 }
 
+// Stored chat times are whole seconds since the previous (older) message, the
+// oldest relative to game creation. Older saves hold absolute s/ms; accept them.
+export function absoluteChatTimes(rows) {
+	const created = Number(usePersonalStore().gameCreationTimestamp) || 0;
+	let current = created > 1e12 ? created / 1000 : created;
+	const out = rows.filter(Array.isArray).map((row) => [row[0], Number(row[1]) || 0, row[2]]);
+	for (let i = out.length - 1; i >= 0; i--) {
+		const stamp = out[i][1];
+		current = stamp > 1e9 ? (stamp > 1e12 ? stamp / 1000 : stamp) : current + stamp;
+		out[i][1] = current;
+	}
+	return out;
+}
+
 export function decompressChat(base64) {
 	if (!base64) return [];
 	try {
 		const binary = atob(base64);
 		const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-		const text = ungzip(bytes, { to: "string" });
+		const text = new TextDecoder().decode(ungzip(bytes)); // pako 3 dropped { to: "string" }
 		const rows = JSON.parse(text);
-		return Array.isArray(rows) ? rows : [];
+		return Array.isArray(rows) ? absoluteChatTimes(rows) : [];
 	} catch (error) {
 		console.error("Could not decompress chat", error);
 		return [];

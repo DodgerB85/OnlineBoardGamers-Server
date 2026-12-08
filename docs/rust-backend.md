@@ -8,6 +8,26 @@ Use one Rust rules crate with a native Django binding and a WASM build. LBR is t
 - **Give the bot only what it needs.** Fetch the current bot's position on demand, scoped to the current version and an eligible browser. Give it public information plus its own hand. Keep that hand out of normal responses, the UI, and replay. A seat becoming a bot cannot expose its earlier human hands.
 - **Preserve the game lifecycle.** Test resignation and kickout with multiple humans remaining as well as the last-player finish. Verify native/WASM parity, stale and illegal actions, first-action swap and retry, rewind, and visibility on each response and copy path. Keep replay payloads small and measure peak CPU and database reads and writes before launch.
 
+## Deliberate differences from ADDING_A_NEW_GAME
+
+A Rust backend keeps the canonical position on the server and projects it per
+viewer, so these client-owned rules from
+[ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. LBR is the example:
+
+- **History rows** are keyed objects written by the engine and by
+  `append_history_event` in `LBR/views.py` (`{a, s, ts, turn, ...}`), not the
+  compact `[event, playerIndex, secondsSincePrevious, params]` rows. The client
+  and server share one field list; keep a test that loads a server-appended row.
+- **Hidden-state tiers** (`Game.serverData` / `GamePlayer.hiddenData`), the
+  final-reveal request and hidden-blob save permissions: the client never holds
+  or sends the hidden position, so there is nothing to split or permit.
+  Responses still need `Cache-Control: private, no-store` (`@never_cache`).
+- **Compact client export** (`rf.EXPORT_*`, setup recipe, gzip `gameData`): the
+  engine deals and stores the position; the client only receives projections.
+
+Everything else in that guide (page shell, chat, history panel, replay UI,
+Rocket Loader attributes) applies unchanged.
+
 ## Engine location, builds and releases
 
 Add each item only when the game needs it. An engine that nothing builds or
