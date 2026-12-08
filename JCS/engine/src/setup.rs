@@ -251,6 +251,8 @@ impl State {
             firm_ask: vec![],
             firm_yes: 0,
             merge_excess: None,
+            pending_take: vec![],
+            pending_defence: vec![],
             winner: None,
             retired_cost: vec![0; n],
             retired_count: vec![0; n],

@@ -567,3 +567,115 @@ fn chairman_election_shares_can_be_split_between_candidates() {
     s.do_chairman_support(Action::Seat(2));
     assert_eq!((s.ctx.i, s.ctx.amounts.clone()), (1, vec![1, 0, 1, 0]));
 }
+
+#[test]
+fn mercantile_connection_applies_to_a_firms_strategy_roll() {
+    // card: "force a President or firm to reroll any Trade roll with half as many dice"
+    let mut s = game();
+    let mut f = firm(vec![0], None);
+    f.london = 4;
+    f.ships = vec![0, 1];
+    f.strategy = Some(Strat {
+        zone: Some(0),
+        cash: 4,
+        revealed: false,
+    });
+    s.firms = vec![Some(f), None, None, None];
+    s.card_loc[data().card_ix("mercantile_connection")] = CardLoc::Hand(2);
+    assert!(s.firms_reveal(0));
+    let c = s.pending_roll.unwrap();
+    assert_eq!((c.firm, c.dice), (Some(0), 4));
+    assert_eq!(s.firms[0].as_ref().unwrap().london, 0);
+    // the roll that stands: 2 successes with 2 ships give initiative 0
+    s.firm_rolled(
+        0,
+        crate::flow::Roll {
+            kind: crate::flow::Chk::Success,
+            successes: 2,
+        },
+    );
+    let f = s.firms[0].as_ref().unwrap();
+    assert_eq!((f.has_traded, f.initiative), (true, Some(0)));
+}
+
+#[test]
+fn out_of_pieces_the_owner_picks_the_prize_box() {
+    // rulebook "Out of Family Pieces?": the piece comes from a prize; with two boxes the owner chooses
+    let mut s = game();
+    for p in s.prizes.iter_mut() {
+        p.clear();
+    }
+    s.prizes[1] = vec![0];
+    s.prizes[3] = vec![0];
+    s.prison.clear();
+    s.prison = vec![0; (FAMILY - s.pieces_out(0)) as usize];
+    assert_eq!(s.supply(0), 0);
+    let vp = s.players[0].vp;
+    assert!(s.take_piece(0));
+    s.advance();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(0),
+            kind: Kind::TakePiece
+        }
+    );
+    assert_eq!(
+        s.legal_actions(),
+        vec![Action::FromPrize(1), Action::FromPrize(3)]
+    );
+    let s = s.apply(0, &Action::FromPrize(3)).unwrap();
+    assert_eq!((s.prizes[1].len(), s.prizes[3].len()), (1, 0));
+    assert_eq!(s.players[0].vp, vp - 8);
+    // a single box stays automatic
+    let mut t = game();
+    for p in t.prizes.iter_mut() {
+        p.clear();
+    }
+    t.prizes[2] = vec![0];
+    t.prison.clear();
+    t.prison = vec![0; (FAMILY - t.pieces_out(0)) as usize];
+    assert_eq!(t.supply(0), 0);
+    assert!(t.take_piece(0) && t.pending_take.is_empty());
+}
+
+#[test]
+fn defence_may_be_met_by_an_ally_instead_of_units() {
+    // rulebook: allies' strength can defend; units or an ally (not split) cover an attack of strength 2
+    let mut s = game();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    let a = (0..7)
+        .find(|&i| s.ally_army(i) == 0 && data().allies[i].strength >= 2)
+        .unwrap();
+    s.ally_active[a] = 1;
+    s.armies[0].regiments = 1;
+    s.armies[0].exhausted_regiments = 0;
+    s.armies[0].officers = vec![(0, false)];
+    let atk = crate::events::Atk {
+        region: BOMBAY,
+        strength: 2,
+        attacker: None,
+        tower: None,
+    };
+    let lost = s.attack_company(atk, &mut [false; REGIONS]);
+    assert!(!lost);
+    // by default the units go first
+    assert_eq!(
+        (
+            s.armies[0].regiments,
+            s.armies[0].officers[0].1,
+            s.ally_active[a]
+        ),
+        (0, true, 1)
+    );
+    assert_eq!(
+        s.legal_defence_choice(),
+        vec![Action::Amount(0), Action::Amount(1)]
+    );
+    s.do_defence_choice(Action::Amount(1));
+    assert_eq!(
+        (s.armies[0].regiments, s.armies[0].exhausted_regiments),
+        (1, 0)
+    );
+    assert_eq!((s.armies[0].officers[0].1, s.ally_active[a]), (false, 2));
+}

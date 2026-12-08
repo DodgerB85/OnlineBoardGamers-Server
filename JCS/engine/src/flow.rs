@@ -90,14 +90,41 @@ impl State {
         if self.supply(s) > 0 {
             return true;
         }
-        for slot in 0..5 {
-            if let Some(pos) = self.prizes[slot].iter().position(|&x| x == s) {
-                self.prizes[slot].remove(pos);
-                self.players[s as usize].vp -= PRIZES[slot].3;
-                return true;
-            }
+        let Some(slot) = (0..5).find(|&k| self.prizes[k].contains(&s)) else {
+            return false;
+        };
+        let boxes = (0..5).filter(|&k| self.prizes[k].contains(&s)).count();
+        let pos = self.prizes[slot].iter().position(|&x| x == s).unwrap();
+        self.prizes[slot].remove(pos);
+        self.players[s as usize].vp -= PRIZES[slot].3;
+        // the cheapest box is taken at once; with a choice the owner may switch before play goes on
+        if boxes > 1 {
+            self.pending_take.push((s, slot as u8));
         }
-        false
+        true
+    }
+
+    pub(crate) fn legal_take_piece(&self) -> Vec<Action> {
+        let (s, low) = self.pending_take[0];
+        (0..5u8)
+            .filter(|&k| k == low || self.prizes[k as usize].contains(&s))
+            .map(Action::FromPrize)
+            .collect()
+    }
+
+    pub(crate) fn do_take_piece(&mut self, a: Action) {
+        let (s, low) = self.pending_take.remove(0);
+        let Action::FromPrize(k) = a else { return };
+        if k != low {
+            self.prizes[low as usize].push(s);
+            self.players[s as usize].vp += PRIZES[low as usize].3;
+            let pos = self.prizes[k as usize]
+                .iter()
+                .position(|&x| x == s)
+                .unwrap();
+            self.prizes[k as usize].remove(pos);
+            self.players[s as usize].vp -= PRIZES[k as usize].3;
+        }
     }
 
     pub(crate) fn can_take_piece(&self, s: u8) -> bool {
@@ -137,6 +164,11 @@ impl State {
                 Phase::FinalScoring => self.ph_final(),
                 Phase::Over => true,
             };
+            if !self.pending_take.is_empty() && self.ending.is_none() {
+                let s = self.pending_take[0].0;
+                self.decide(s, Kind::TakePiece);
+                return;
+            }
             // Standing on the leftmost space ends the game at once, even with a decision
             // pending (Events finishes first)
             if self.failed_pending

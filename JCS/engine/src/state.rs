@@ -173,6 +173,17 @@ pub struct Firm {
     pub has_traded: bool,
 }
 
+/// A successful defence whose exhausted pieces the Commander may re-choose.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DefenceUndo {
+    pub army: u8,
+    pub need: u32,
+    /// Before the defence: active regiments, active officer indexes, active allies.
+    pub regiments: u8,
+    pub officers: Vec<usize>,
+    pub allies: Vec<u8>,
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct PendingRoll {
     /// A Deploy check (else a President's Trade check) of this Presidency.
@@ -180,6 +191,9 @@ pub struct PendingRoll {
     pub pres: u8,
     pub dice: u32,
     pub roll: crate::flow::Roll,
+    /// A firm's strategy roll (by manager seat) instead of a President's Trade check.
+    #[serde(default)]
+    pub firm: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -384,6 +398,11 @@ pub struct State {
     /// A merged firm (by manager seat) that still has more than ten shares.
     #[serde(default)]
     pub merge_excess: Option<u8>,
+    /// Out-of-pieces takes waiting for the owner to pick the prize box: (seat, box taken from so far).
+    #[serde(default)]
+    pub pending_take: Vec<(u8, u8)>,
+    #[serde(default)]
+    pub pending_defence: Vec<DefenceUndo>,
     pub winner: Option<u8>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,

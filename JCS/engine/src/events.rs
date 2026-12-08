@@ -1,7 +1,7 @@
 //! Phase VII: Events in India. No decisions: every choice here is forced or
 //! has no effect on play (see README interpretations).
 
-use crate::action::Office;
+use crate::action::{Action, Kind, Office};
 use crate::blackmail::BmWindow;
 use crate::data::*;
 use crate::state::*;
@@ -28,14 +28,31 @@ impl State {
         if self.bm_gate(BmWindow::Envoy) {
             return true;
         }
-        let face = FACES[self.below(6)];
-        let zones: Vec<u8> = match face.0 {
-            -2 => vec![0, 1, 2],
-            -1 => vec![],
-            z => vec![z as u8],
-        };
-        self.storms(&zones);
-        for _ in 0..face.1 {
+        if !self.ctx.flag {
+            self.ctx.flag = true;
+            self.pending_defence.clear();
+            let face = FACES[self.below(6)];
+            let zones: Vec<u8> = match face.0 {
+                -2 => vec![0, 1, 2],
+                -1 => vec![],
+                z => vec![z as u8],
+            };
+            self.storms(&zones);
+            self.ctx.n = face.1;
+        }
+        loop {
+            let more = (self.ctx.i as u32) < self.ctx.n;
+            // the defence choice only matters while more events are to come
+            if let Some(d) = self.pending_defence.first().filter(|_| more) {
+                let seat = self.armies[d.army as usize].commander.unwrap_or(self.pm);
+                self.decide(seat, Kind::DefenceChoice);
+                return true;
+            }
+            self.pending_defence.clear();
+            if !more {
+                break;
+            }
+            self.ctx.i += 1;
             if self.tile_stack.is_empty() {
                 self.reshuffle_discards();
             }
@@ -549,6 +566,18 @@ impl State {
         let pi = p as usize;
         let mut need = atk.strength.max(0) as u32;
         let have = self.active_defence(p);
+        self.pending_defence.retain(|d| d.army != p);
+        let before = DefenceUndo {
+            army: p,
+            need,
+            regiments: self.armies[pi].regiments,
+            officers: (0..self.armies[pi].officers.len())
+                .filter(|&k| !self.armies[pi].officers[k].1)
+                .collect(),
+            allies: (0..7u8)
+                .filter(|&i| self.ally_army(i as usize) == p && self.ally_active[i as usize] == 1)
+                .collect(),
+        };
         let a = &mut self.armies[pi];
         let take = a.regiments.min(need.min(255) as u8);
         a.regiments -= take;
@@ -568,6 +597,9 @@ impl State {
             }
         }
         if have as i32 >= atk.strength {
+            if self.defence_masks(&before).len() > 1 {
+                self.pending_defence.push(before);
+            }
             self.regions[r as usize].unrest = 0;
             if let Some(c) = self.armies[pi].commander {
                 self.players[c as usize].trophies += 1;
@@ -576,6 +608,57 @@ impl State {
         }
         self.region_loss(atk, cas);
         true
+    }
+
+    /// Ally sets (bitmask over `allies`) that, with the active units, cover the need.
+    fn defence_masks(&self, d: &DefenceUndo) -> Vec<u32> {
+        let units = d.regiments as u32 + d.officers.len() as u32;
+        (0..1u32 << d.allies.len())
+            .filter(|m| {
+                let ally: u32 = (0..d.allies.len())
+                    .filter(|k| m >> k & 1 == 1)
+                    .map(|k| data().allies[d.allies[k] as usize].strength)
+                    .sum();
+                units + ally >= d.need
+            })
+            .collect()
+    }
+
+    pub(crate) fn legal_defence_choice(&self) -> Vec<Action> {
+        let d = &self.pending_defence[0];
+        self.defence_masks(d)
+            .into_iter()
+            .map(Action::Amount)
+            .collect()
+    }
+
+    pub(crate) fn do_defence_choice(&mut self, a: Action) {
+        let d = self.pending_defence.remove(0);
+        let Action::Amount(mask) = a else { return };
+        let ar = &mut self.armies[d.army as usize];
+        // undo the automatic choice, then exhaust the chosen allies and units for the rest
+        let taken = d.regiments - ar.regiments;
+        ar.regiments = d.regiments;
+        ar.exhausted_regiments -= taken;
+        for &k in &d.officers {
+            ar.officers[k].1 = false;
+        }
+        let mut need = d.need;
+        for (k, &i) in d.allies.iter().enumerate() {
+            self.ally_active[i as usize] = 1;
+            if mask >> k & 1 == 1 {
+                self.ally_active[i as usize] = 2;
+                need = need.saturating_sub(data().allies[i as usize].strength);
+            }
+        }
+        let ar = &mut self.armies[d.army as usize];
+        let regs = ar.regiments.min(need.min(255) as u8);
+        ar.regiments -= regs;
+        ar.exhausted_regiments += regs;
+        need -= regs as u32;
+        for &k in d.officers.iter().take(need as usize) {
+            ar.officers[k].1 = true;
+        }
     }
 
     fn active_defence(&self, p: u8) -> u32 {

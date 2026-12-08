@@ -22,7 +22,9 @@ impl State {
         loop {
             match self.ctx.j {
                 0 => {
-                    self.firms_reveal(p);
+                    if self.firms_reveal(p) {
+                        return false; // `ph_operation` runs the Connection window, then calls again
+                    }
                     let mut pos: Vec<u32> = vec![];
                     if self.president_seat(p).is_some() {
                         pos.push(TRADE);
@@ -376,6 +378,7 @@ impl State {
                 pres,
                 dice,
                 roll,
+                firm: None,
             });
         } else {
             self.resolve_check(deploy, pres, roll);
@@ -388,7 +391,10 @@ impl State {
             return true;
         }
         let c = self.pending_roll.take().unwrap();
-        self.resolve_check(c.deploy, c.pres, c.roll);
+        match c.firm {
+            Some(m) => self.firm_rolled(m, c.roll),
+            None => self.resolve_check(c.deploy, c.pres, c.roll),
+        }
         false
     }
 

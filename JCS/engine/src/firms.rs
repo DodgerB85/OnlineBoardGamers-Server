@@ -472,7 +472,8 @@ impl State {
     }
 
     /// Firms of this Presidency's zone reveal, pay and roll for initiative.
-    pub(crate) fn firms_reveal(&mut self, p: u8) {
+    /// Returns true while a Mercantile Connection window is pending (call again afterwards).
+    pub(crate) fn firms_reveal(&mut self, p: u8) -> bool {
         for m in 0..self.n() {
             let Some(f) = self.firms[m as usize].as_mut() else {
                 continue;
@@ -486,13 +487,31 @@ impl State {
             st.revealed = true;
             let cash = st.cash.min(f.london);
             f.london -= cash;
-            let ships = f.ships.len() as i32;
-            let r = self.roll_check(cash);
-            if r.successes > 0 {
-                let f = self.firms[m as usize].as_mut().unwrap();
-                f.has_traded = true;
-                f.initiative = Some(ships - r.successes as i32);
+            let roll = self.roll_check(cash);
+            if matches!(
+                self.card_loc[data().card_ix("mercantile_connection")],
+                CardLoc::Hand(_)
+            ) {
+                self.pending_roll = Some(PendingRoll {
+                    deploy: false,
+                    pres: p,
+                    dice: cash,
+                    roll,
+                    firm: Some(m),
+                });
+                return true;
             }
+            self.firm_rolled(m, roll);
+        }
+        false
+    }
+
+    /// A firm's strategy roll stands: any success lets it trade, initiative = ships - successes.
+    pub(crate) fn firm_rolled(&mut self, m: u8, r: crate::flow::Roll) {
+        let f = self.firms[m as usize].as_mut().unwrap();
+        if r.successes > 0 {
+            f.has_traded = true;
+            f.initiative = Some(f.ships.len() as i32 - r.successes as i32);
         }
     }
 

@@ -393,6 +393,10 @@ pub enum Kind {
     FirmEmergency,
     /// A firm facing dissolution may propose an emergency merger.
     FirmMerge,
+    /// Out of family pieces: which prize box gives the piece (FromPrize).
+    TakePiece,
+    /// Events: re-choose which allies a successful defence exhausted (Amount = bitmask).
+    DefenceChoice,
     FirmDividend,
     /// The manager chooses how much of the expenses come out of the London treasury.
     FirmPayFrom,

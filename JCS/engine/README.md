@@ -18,8 +18,8 @@ opposition, Deregulation vote), Upkeep, Final Scoring (power award, Court and wo
 final retirement or failure card, tie-breaks), binding transfers and blackmail windows.
 
 Not implemented (gaps):
-- Blackmail: the Mercantile Connection also applies only to a President's Trade check (not a firm's
-  strategy roll); the Diplomatic Connection to a Deploy check.
+- Blackmail: the Mercantile Connection applies to a President's Trade check and a firm's strategy roll;
+  the Diplomatic Connection to a Deploy check.
 - Promise cards: "consent to nepotism" (`HirePromise`), "take 2 pounds or less" (`CallPromise`, any
   time, any seat) and "vote with my enterprises" (against only, spent after the vote) are wired.
   "Take my London card" is asked of its holder at the guarantor's slot in the last London step
@@ -39,15 +39,17 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 ## Rule interpretations
 - Chairman setup card gives one Chairman slot piece (no extra court share); "2 Prize" is one piece on prize slot 2.
 - "Commander ... in X Presidency" on a setup card means a commander plus a writer there.
-- Out of family pieces: the engine auto-takes from the lowest-VP prize slot.
+- Out of family pieces: the piece comes from the lowest-VP prize box at once; if the owner has pieces in
+  several boxes they are asked (`TakePiece`) before play goes on, and the piece is moved from the box they pick.
 - Letters of Introduction is a flag on `Retire`; spouse discounts apply automatically once per season.
 - Military Oversight: appointing the Prime Minister's own officer needs every other officer owner's consent (no promise cards). Board of Control is offered after a Presidency for the President, its Governors and its Commander.
 - Local alliances: once per turn; every alliance returns to its Army box at Upkeep.
 - Sepoy Recruitment: regiments are free of expenses, and each unrest counts twice in attacks.
 - A repeat family action with nothing left to buy is skipped.
 - Events: the event location is the region on the back of the new top tile; if the stack is empty
-  the discards are reshuffled. Defence exhausts regiments, officers, then alliances automatically
-  (all refresh in Upkeep, so the choice has no effect). A region loss always closes the region's orders.
+  the discards are reshuffled. Defence exhausts regiments, officers, then alliances; when a different ally set would also cover
+  the attack and more events are still to come this phase, the Commander is asked (`DefenceChoice`, a bitmask of allies).
+  Units are interchangeable (strength 1) so only the ally choice is asked. A region loss always closes the region's orders.
   The flag of a new empire is any flag not in use (star marks are not in the data).
   A Foreign Invasion rolls its own storm die. In a fully-formed empire the Elephant goes on the
   capital's border for the march shape (circle when none), its tail across it, head at the capital.
