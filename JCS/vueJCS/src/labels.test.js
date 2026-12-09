@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeOption, historyLabel } from "./labels.js";
+import { decisionHint, describeOption, historyLabel, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -28,4 +28,24 @@ test("Yes, No and Amount depend on the decision kind", () => {
 
 test("history rows use the same wording", () => {
 	assert.equal(historyLabel({ kind: "tradeDeclare", choice: "no" }, who), "Skip trade");
+});
+
+test("amounts, firm actions and policies name what they do", () => {
+	const view = { ctx: { n: 3, list: ["a", "b"] }, decision: { seat: 0 }, ships: [{ fatigued: true }], dial: 13, vote: { law: 0 } };
+	assert.equal(describeOption({ amount: 3 }, who, "chairmanAllocate", view), "Allocate £3 to President of Bombay");
+	assert.equal(describeOption({ amount: 5 }, who, "tradeSpend", view), "Spend £5 on trade (3 dice)");
+	assert.equal(label("done", "firmsAct"), "Finish firm actions");
+	assert.match(describeOption({ dissolve: { manager: 0 } }, who, "firmsAct", view), /^Dissolve your firm/);
+	assert.match(describeOption({ buyback: { manager: 0, ship: 0 } }, who, "firmsAct", view), /£2 from its London/);
+	assert.equal(describeOption({ policy: 0 }, who, "pickPolicy", view), "Turn the dial clockwise to Bonus: Manufacturing");
+	assert.equal(policyName(2), "Tax: Social + window tax");
+});
+
+test("hints, duplicates and target names", () => {
+	assert.equal(decisionHint("shipping", { treasury: [0, 0, 7] }), "Treasury £7 · spend until £2 or less remains");
+	assert.equal(decisionHint("vote", {}), "");
+	assert.deepEqual(uniqueBy(["a", "b", "a"], (x) => x), ["a", "b"]);
+	assert.equal(targetName("Bengal", ["Bengal"]), "Bengal");
+	assert.equal(targetName("Bengal", ["Bengal army", "Bengal"]), "Bengal army, Bengal");
+	assert.equal(targetName("Bengal", ["Assign"]), "Bengal: Assign");
 });

@@ -4,11 +4,13 @@ import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
+import GameOverPanel from "./components/GameOverPanel.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import TransferPanel from "./components/TransferPanel.vue";
+import AmountPicker from "./components/AmountPicker.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
-import { decisionTitle, describeOption, historyLabel, optionTarget, readable, seatColours } from "./labels.js";
+import { decisionHint, decisionTitle, describeOption, historyLabel, optionTarget, policyName, readable, seatColours, uniqueBy } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import "./style.css";
@@ -70,14 +72,15 @@ const waiting = computed(() => !gameOver.value && (replay.value || (participant.
 const kind = computed(() => view.value?.decision.kind);
 const title = computed(() => decisionTitle(kind.value));
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
-const label = (option) => describeOption(option, playerName, kind.value);
+const label = (option) => describeOption(option, playerName, kind.value, view.value);
 // Options with a board/card target are clicked there; the rest stay buttons. A target with several options asks which.
 const targets = computed(() => {
 	const map = new Map();
 	if (!myTurn.value) return map;
 	for (const option of view.value.options) {
 		const key = optionTarget(option);
-		if (key) map.set(key, [...(map.get(key) ?? []), { option, label: label(option) }]);
+		const text = label(option);
+		if (key && !map.get(key)?.some((c) => c.label === text)) map.set(key, [...(map.get(key) ?? []), { option, label: text }]);
 	}
 	return map;
 });
@@ -97,12 +100,31 @@ const seatVote = (seat) => {
 	return against ? `${t("against")} ${against}` : (vote.value.for_votes ?? vote.value.forVotes)?.[seat] ? t("for") : "-";
 };
 const picked = ref(null);
-const buttons = computed(() => picked.value ? targets.value.get(picked.value)?.map(({ option }) => option) ?? []
-	: (view.value?.options ?? []).filter((option) => !optionTarget(option)));
+const isAmount = (option) => typeof option === "object" && "amount" in option;
+// Many legal amounts (more than 4) are one stepper instead of a button each.
+const amounts = computed(() => {
+	const list = (view.value?.options ?? []).filter(isAmount).map((option) => option.amount).sort((a, b) => a - b);
+	return list.length > 4 ? list : [];
+});
+// Trade Place, second step: when the choices differ only by whose writer, the owner's player board is the target.
+const ownerStep = computed(() => {
+	const choices = picked.value && targets.value.get(picked.value);
+	return choices?.length && choices.every(({ option }) => "place" in option) ? choices : null;
+});
+const shownTargets = computed(() => ownerStep.value
+	? new Map(ownerStep.value.filter(({ option }) => option.place.owner !== 255).map((choice) => ["seat:" + choice.option.place.owner, [choice]]))
+	: targets.value);
+const buttons = computed(() => {
+	const options = ownerStep.value ? ownerStep.value.filter(({ option }) => option.place.owner === 255).map(({ option }) => option)
+		: picked.value ? targets.value.get(picked.value)?.map(({ option }) => option) ?? []
+			: (view.value?.options ?? []).filter((option) => !optionTarget(option) && !(amounts.value.length && isAmount(option)));
+	return uniqueBy(options, label);
+});
+const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value));
 function pick(key) {
-	const choices = targets.value.get(key) ?? [];
+	const choices = shownTargets.value.get(key) ?? [];
 	if (choices.length === 1) choose(choices[0].option);
-	else picked.value = key;
+	else if (choices.length) picked.value = key;
 }
 watch(() => view.value?.options, () => { picked.value = null; });
 // Binding transfers: any seated player, at any time, also off turn.
@@ -487,13 +509,19 @@ onBeforeUnmount(() => {
 				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</span>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
 			</nav>			<template v-if="view">
+				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
-						<div :key="latestUpdate" class="choiceList">
-							<button v-for="(option, index) in buttons" :key="index" type="button" class="actionsLineButton"
-								:disabled="disabled" @click="choose(option)">{{ label(option) }}</button>
-							<button v-if="picked" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
+						<div class="decision">
+							<p v-if="hint" class="actionHint">{{ hint }}</p>
+							<div :key="latestUpdate" class="choiceList">
+								<AmountPicker v-if="amounts.length && !picked" :amounts="amounts" :disabled="disabled"
+									:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />
+								<button v-for="(option, index) in buttons" :key="index" type="button" class="actionsLineButton"
+									:disabled="disabled" @click="choose(option)">{{ label(option) }}</button>
+								<button v-if="picked" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
+							</div>
 						</div>
 					</template>
 					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
@@ -520,7 +548,7 @@ onBeforeUnmount(() => {
 						</button>
 						<div>
 							<strong>{{ vote.law == null ? t("Deregulation") : t("Law") + " " + (vote.law + 1) }}</strong>
-							<div v-if="vote.policy != null">{{ t("Policy") }} {{ vote.policy + 1 }}</div>
+							<div v-if="vote.policy != null">{{ t("Policy") }}: {{ policyName(vote.policy) }}</div>
 							<div>{{ t("Support") }}: {{ vote.support }}</div>
 							<div v-for="seat in seats" :key="seat"><span class="seatMarker" :style="{ background: seatColours[seat] }"></span>
 								{{ playerName(seat) }}: {{ seatVote(seat) }}</div>
@@ -532,8 +560,8 @@ onBeforeUnmount(() => {
 					</div>
 				</aside>
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
-					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="targets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" @pick="pick" />
+					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
 				</div>
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>

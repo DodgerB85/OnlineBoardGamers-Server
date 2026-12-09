@@ -413,6 +413,9 @@ pub struct State {
     #[serde(default)]
     pub defence_cursor: usize,
     pub winner: Option<u8>,
+    /// Final scoring itemised: (seat, kind, VP). "play" is the total before final scoring; retirement is the remainder.
+    #[serde(default)]
+    pub score_log: Vec<(u8, String, i32)>,
     pub retired_cost: Vec<u32>,
     pub retired_count: Vec<u8>,
     pub letters_active: Vec<bool>,

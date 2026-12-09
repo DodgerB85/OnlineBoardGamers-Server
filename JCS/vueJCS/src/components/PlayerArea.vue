@@ -5,7 +5,7 @@ import {
 	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, token, workshopCard,
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
-import { readable, seatColours } from "../labels.js";
+import { readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
@@ -19,7 +19,7 @@ const pick = (key) => emit("pick", key);
 const hit = (key, name) => ({
 	class: { legalTarget: legal(key) },
 	title: name,
-	"aria-label": legal(key) ? `${name}: ${props.targets.get(key).map(({ label }) => label).join(", ")}` : name,
+	"aria-label": legal(key) ? targetName(name, props.targets.get(key).map(({ label }) => label)) : name,
 	role: legal(key) ? "button" : null,
 	tabindex: legal(key) ? 0 : null,
 	onClick: legal(key) ? (e) => { e.stopPropagation(); pick(key); } : null,

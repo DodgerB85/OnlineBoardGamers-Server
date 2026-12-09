@@ -6,7 +6,7 @@ import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { officeName, seatColours } from "../labels.js";
+import { officeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -22,14 +22,13 @@ const emit = defineEmits(["pick"]);
 
 // Regions already toggled into the list the engine is building (Trade declare).
 const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
-const label = (key) => props.targets.get(key)?.map(({ label }) => label).join(", ");
 const isTarget = (key) => props.targets.has(key);
 const pick = (key) => isTarget(key) && emit("pick", key);
 const hit = (key, name) => ({
 	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key) },
 	role: isTarget(key) ? "button" : undefined,
 	tabindex: isTarget(key) ? 0 : undefined,
-	"aria-label": isTarget(key) ? `${name}: ${label(key)}` : undefined,
+	"aria-label": isTarget(key) ? targetName(name, props.targets.get(key).map((c) => c.label)) : undefined,
 	onClick: () => pick(key),
 	onKeydown: (e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); pick(key); } },
 });

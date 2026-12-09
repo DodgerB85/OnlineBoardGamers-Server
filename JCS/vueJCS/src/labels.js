@@ -48,9 +48,28 @@ const SHIPS = mini.filter((c) => c.kind === "shipyard").map((c) => c.name);
 const cards = (kinds) => bridge.filter((c) => kinds.includes(c.kind));
 const LONDON = cards(["blackmail", "spouse", "prestige"]).sort((a, b) => a.card_no - b.card_no).map((c) => c.name);
 const LAWS = cards(["law", "dilemma"]).map((c) => c.name);
+const LAW_ICONS = cards(["law", "dilemma"]).map((c) => c.policy_type);
 const TOKENS = ["Social", "Company Shares", "Shipping", "Manufacturing"];
 const PRIZES = [2, 4, 8, 14, 20];
 const PROMISES = ["consent for nepotism", "take my London card", "take £2 or less", "officeholder's bonus", "vote with my enterprises"];
+// The Prime Minister's policy dial, clockwise (engine data.rs DIAL): [consequence 0 tax / 1 bonus / 2 power, target token, window tax].
+const DIAL = [[0, 1, 0], [2, 2, 0], [0, 0, 1], [2, 1, 0], [1, 3, 0], [2, 2, 0], [2, 0, 0], [0, 2, 1], [1, 1, 0], [0, 3, 0], [1, 3, 0], [0, 0, 1], [0, 2, 0], [2, 3, 0]];
+const CONSEQUENCES = ["Tax", "Bonus", "Power"];
+export const policyName = (i) => {
+	const [consequence, token, window] = DIAL[i];
+	return f("%s: %s", t(CONSEQUENCES[consequence]), t(TOKENS[token])) + (window ? t(" + window tax") : "");
+};
+// The first dial space matching the law's icon, turning clockwise (dir 0) or counter-clockwise (dir 1), like the engine's pick_policies.
+function dialStop(dir, { dial, vote }) {
+	const icon = LAW_ICONS[vote?.law];
+	const matches = ([consequence, token]) => ({ tax: consequence === 0, bonus: consequence === 1, power: consequence === 2,
+		social: token === 0, company_shares: token === 1, shipping: token === 2, manufacturing: token === 3 })[icon];
+	for (let k = 1; k < DIAL.length; k++) {
+		const i = (dial + (dir ? DIAL.length - k : k)) % DIAL.length;
+		if (matches(DIAL[i])) return i;
+	}
+	return null;
+}
 const OFFICE_BY_NAME = { chairman: "Chairman", trade: "Director of Trade", shipping: "Manager of Shipping", military: "Military Affairs",
 	governorGeneral: "Governor General", china: "Superintendent of Trade in China" };
 
@@ -73,7 +92,7 @@ const YES_NO = {
 const PLAIN = { administer: "Administer", buildShip: "Build a ship", regiment: "Raise a regiment", dividend: "Pay a dividend", roll: "Roll the dice",
 	drawLaw: "Draw a law", takeDeckTop: "Take the top card of the deck", takeDebt: "Take one more Company debt step", payOne: "Pay one prize now" };
 
-const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing" };
+const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing", firmsAct: "Finish firm actions" };
 
 // A power-marker swap (edge) or an elephant spot (region * 10 + head region + 1, 0 = centre); both arrive as a bare Amount.
 // shortcut: edges 0..2 and elephant spots 0..2 collide, tell them apart by the card if that ever shows.
@@ -83,9 +102,9 @@ function blackmailTarget(n) {
 	return f("Swap %s and %s", TOKENS[a], TOKENS[b]);
 }
 const AMOUNT = {
-	chairmanAllocate: (n) => f("Allocate £%s", n),
+	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, officeName(view.ctx.n + 1)) : f("Allocate £%s", n),
 	chairmanDebt: (n) => (n ? f("Raise Company debt by %s", n) : t("No new debt")),
-	tradeSpend: (n) => f("Spend £%s on trade", n),
+	tradeSpend: (n, view) => view ? f("Spend £%s on trade (%s dice)", n, n - view.ctx.list.length) : f("Spend £%s on trade", n),
 	envoy: (n) => f("Spend £%s on the envoy", n),
 	governSpend: (n) => f("Spend £%s", n),
 	firmPayFrom: (n) => f("Pay £%s from the London treasury", n),
@@ -104,7 +123,7 @@ const ACTIONS = {
 	callPromise: (v, who) => f("Call in %s's promise (%s)", who(v.guarantor), PROMISES[v.kind]),
 	givePromise: (v, who) => f("Give %s a promise from %s (%s)", who(v.to), who(v.guarantor), PROMISES[v.kind]),
 	seat: (v, who) => who(v),
-	amount: (v, who, kind) => (AMOUNT[kind] ?? ((n) => f("Choose %s", n)))(v),
+	amount: (v, who, kind, view) => (AMOUNT[kind] ?? ((n) => f("Choose %s", n)))(v, view),
 	region: (v) => REGIONS[v],
 	order: (v) => f("Order %s", ORDERS[v]),
 	office: (v) => office(v),
@@ -113,7 +132,10 @@ const ACTIONS = {
 	law: (v) => LAWS[v],
 	select: (v, who, kind) => (kind === "fillOrder" ? seatOrCompany(who, v) : LAWS[v]),
 	card: (v) => f("Ship %s", SHIPS[v]),
-	policy: (v) => (v ? t("Turn the dial counter-clockwise") : t("Turn the dial clockwise")),
+	policy: (v, who, kind, view) => {
+		const stop = view?.vote ? dialStop(v, view) : null;
+		return f(v ? "Turn the dial counter-clockwise%s" : "Turn the dial clockwise%s", stop == null ? "" : t(" to ") + policyName(stop));
+	},
 	play: (v) => f("Play %s", LONDON[v]),
 	takeCard: (v) => f("Take %s", LONDON[v]),
 	discardCard: (v) => f("Discard %s", LONDON[v]),
@@ -134,24 +156,25 @@ const ACTIONS = {
 	declare: (v) => f("Declare %s", v),
 	exhaust: (v, who) => { const [k, i] = entry(v); return k === "ally" ? f("Exhaust ally %s", ALLIES[i]) : k === "officer" ? f("Exhaust %s's officer", who(i)) : t("Exhaust a regiment"); },
 	buyAlly: (v) => f("Buy ally %s", ALLIES[v]),
-	place: (v, who) => f("Place %s on %s", seatOrCompany(who, v.owner), ORDERS[v.order]),
+	place: (v, who) => (v.owner === 255 ? f("Fill %s with the Company's token", ORDERS[v.order]) : f("Fill %s with %s's writer", ORDERS[v.order], who(v.owner))),
 	tax: (v) => (v.to_company ? t("Tax: £2 to the Company") : t("Tax: £2 to your Presidency")),
 	cast: (v) => f("Vote %s%s", t(v.dir === "for" ? "for" : "against"), v.cash ? f(" with £%s", v.cash) : ""),
 	useVoter: (v) => f("Vote %s with %s", t(v[0] === "for" ? "for" : "against"), ent(v[1].ent)),
 	coalition: (v, who) => f("Back %s's votes against%s", who(v.to), v.cash ? f(" with £%s", v.cash) : ""),
 	return: (v) => { const [k, i] = entry(v); return f("Give up %s", k === "ent" ? ent(i) : k === "prize" ? f("the £%s prize", PRIZES[i]) : t(k === "share" ? "a Company share" : "the Chairman's share")); },
-	formFirm: (v) => f("Form a firm with %s", source(v.with)),
-	invest: (v, who) => f("Invest in %s's firm with %s", who(v.manager), source(v.with)),
-	firmShip: (v, who) => f("Put %s's ship in %s's firm", who(v.owner), who(v.manager)),
-	buyback: (v, who) => f("Buy back ship %s from %s's firm", SHIPS[v.ship], who(v.manager)),
-	takeover: (v, who) => f("Take over %s's firm", who(v.manager)),
-	merge: (v, who) => f("Merge with %s's firm", who(v.with)),
-	dissolve: (v, who) => f("Dissolve %s's firm", who(v.manager)),
+	formFirm: (v) => f("Start your own firm: %s (it begins with £5)", source(v.with)),
+	invest: (v, who, kind, view) => f("Invest in %s's firm: %s, adds £5 and a firm share%s", who(v.manager), source(v.with), v.manager === view?.decision.seat ? "" : t(" (needs their OK)")),
+	// shortcut: £3 ignores the Ship Subsidy law's £2, read the law flag if that matters
+	firmShip: (v, who) => f("Fit a ship from %s's shipyard for the firm, £3 from its London treasury%s", who(v.owner), v.owner === v.manager ? "" : t(" (needs their OK)")),
+	buyback: (v, who, kind, view) => f("Buy ship %s back from the Company for the firm, £%s from its London treasury", SHIPS[v.ship], view?.ships[v.ship].fatigued ? 2 : 3),
+	takeover: (v, who) => f("Hostile takeover of %s's firm (needs its shareholders' OK)", who(v.manager)),
+	merge: (v, who) => f("Merge your firm with %s's (every shareholder must agree)", who(v.with)),
+	dissolve: (v, who, kind, view) => f("Dissolve %s (all shareholders must agree)", v.manager === view?.decision.seat ? t("your firm") : f("%s's firm", who(v.manager))),
 	strategy: (v) => (v.zone == null ? t("Hobnob: stay home") : f("Sail the %s sea with £%s", ZONES[v.zone], v.cash)),
 	fill: (v) => f("Fill %s", ORDERS[v]),
 };
 
-const source = (s) => (s === "companyShare" ? t("a Company share") : t("a workshop"));
+const source = (s) => t(s === "companyShare" ? "give up a Company share" : "flip one of your workshops");
 function cand({ owner, from }, who) {
 	const [k, v] = entry(from), o = who(owner);
 	if (k === "office") return f("%s's %s", o, office(v));
@@ -183,7 +206,7 @@ function describeValue(key, value, playerName) {
 
 // The engine's actions are serde externally tagged: "done" or { giveCash: { from, to, amount } }.
 // kind is the decision being answered; Yes, No and Amount mean different things per kind.
-export function describeOption(option, playerName, kind) {
+export function describeOption(option, playerName, kind, view) {
 	if (typeof option === "string") {
 		if (option === "done") return t(DONE[kind] ?? "Done");
 		const [yes, no] = YES_NO[kind] ?? ["Yes", "No"];
@@ -191,7 +214,7 @@ export function describeOption(option, playerName, kind) {
 		return t(PLAIN[option] ?? readable(option));
 	}
 	const [[key, value]] = Object.entries(option);
-	return ACTIONS[key]?.(value, (seat) => playerName(seat) ?? f("Seat %s", seat + 1), kind) ?? `${t(readable(key))}: ${describeValue(key, value, playerName)}`;
+	return ACTIONS[key]?.(value, (seat) => playerName(seat) ?? f("Seat %s", seat + 1), kind, view) ?? `${t(readable(key))}: ${describeValue(key, value, playerName)}`;
 }
 
 // Engine Office (serde: "chairman" | {president: n} | {governor: n}) -> Office::ix.
@@ -265,3 +288,26 @@ export function historyLabel(row, playerName = (seat) => String(seat)) {
 const OFFICES = ["Chairman", "Director of Trade", "Manager of Shipping", "Military Affairs",
 	"President of Bombay", "President of Madras", "President of Bengal", "Governor-General", "Superintendent of Trade in China"];
 export const officeName = (index) => t(OFFICES[index] ?? "Governor") + (index >= OFFICES.length ? " " + (index - OFFICES.length + 1) : "");
+
+// One plain line about how the current decision ends or what it costs (rulebook rules the player must know), or "".
+export function decisionHint(kind, view) {
+	const hints = {
+		shipping: () => f("Treasury £%s · spend until £2 or less remains", view.treasury[2]),
+		chairmanAllocate: () => f("£%s left to allocate · the last office takes whatever remains", view.balance),
+		tradeDeclare: () => t("Click regions to add or remove them from your trade declaration, then Declare trade"),
+		tradeSpend: () => t("Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed)"),
+		militaryAssign: () => t("Assign each officer in training to an army"),
+		firmsAct: () => t("Take any firm actions you like, in any order, then finish"),
+		tradePlace: () => t("Click an order, then choose who fills it"),
+	};
+	return hints[kind]?.() ?? "";
+}
+
+// Keep the first of several options that read the same.
+export function uniqueBy(items, text) {
+	const seen = new Set();
+	return items.filter((item) => !seen.has(text(item)) && seen.add(text(item)));
+}
+
+// "Place: labels" for a hover/aria name, without repeating the place when the label already starts with it.
+export const targetName = (name, labels) => (labels.every((text) => text.startsWith(name)) ? labels : [`${name}: ${labels.join(", ")}`]).join(", ");

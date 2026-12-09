@@ -132,3 +132,19 @@ class JCSTurnTests(TestCase):
         )
         data = response.json()
         self.assertEqual(len(data["views"]), data["last"] + 1)
+
+
+class JCSFinalScoreTests(TestCase):
+    def test_finished_view_itemises_the_final_scoring(self):
+        import random
+
+        state = rules_engine.new_state(3, "1758")
+        while not (result := rules_engine.run(state, -1))["over"]:
+            seat = result["actor"]
+            options = rules_engine.run(state, seat)["view"]["options"]
+            state["log"].append([seat, random.choice(options)])
+        view = result["view"]
+        self.assertIn(view["ending"], ("failed", "survived"))
+        self.assertEqual(sorted(s for s, kind, _ in view["score_log"] if kind == "play"), [0, 1, 2])
+        self.assertTrue({kind for _, kind, _ in view["score_log"]} <= {
+            "play", "firms", "prison", "power", "shares", "workshops", "failure"})

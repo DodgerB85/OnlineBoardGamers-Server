@@ -256,6 +256,7 @@ impl State {
             defence_answers: vec![],
             defence_cursor: 0,
             winner: None,
+            score_log: vec![],
             retired_cost: vec![0; n],
             retired_count: vec![0; n],
             letters_active: vec![false; n],
