@@ -74,6 +74,7 @@ export default {
 		chatTitle: "发送消息",
 		send: "发送",
 		rewindIntro: "任何玩家都可以随时回退游戏。请保持礼貌。",
+		rewindCaution: "回退可能揭示隐藏信息。你可能在看过本不该看到的卡牌或板块后撤销行动。",
 	},
 	action: {
 		endTurn: "结束回合",

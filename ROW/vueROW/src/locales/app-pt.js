@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Enviar uma mensagem",
 		send: "Enviar",
 		rewindIntro: "Qualquer jogador pode retroceder a partida a qualquer momento. Sê cortês.",
+		rewindCaution: "Retroceder pode revelar informações ocultas. Podes desfazer jogadas depois de ver cartas ou peças que não devias ter visto.",
 	},
 	action: {
 		endTurn: "Terminar turno",

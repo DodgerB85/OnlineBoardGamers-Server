@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Invia un messaggio",
 		send: "Invia",
 		rewindIntro: "Qualsiasi giocatore può riavvolgere la partita in qualsiasi momento. Sii cortese.",
+		rewindCaution: "Riavvolgere può rivelare informazioni nascoste. Potresti annullare mosse dopo aver visto carte o tessere che non avresti dovuto vedere.",
 	},
 	action: {
 		endTurn: "Termina turno",

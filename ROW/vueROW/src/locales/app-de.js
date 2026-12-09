@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Nachricht senden",
 		send: "Senden",
 		rewindIntro: "Jeder Spieler kann das Spiel jederzeit zurückspulen. Bitte sei rücksichtsvoll.",
+		rewindCaution: "Zurückspulen kann verdeckte Informationen aufdecken. Du könntest Züge rückgängig machen, nachdem du Karten oder Plättchen gesehen hast, die du nicht hättest sehen dürfen.",
 	},
 	action: {
 		endTurn: "Zug beenden",

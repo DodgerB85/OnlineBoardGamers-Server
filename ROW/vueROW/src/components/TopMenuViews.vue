@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as model from "../js/ROWmodel"
+import * as controller from "../js/ROWcontroller"
 import * as rf from "../js/ROWreference"
 import * as view from "../js/ROWview"
 import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
@@ -23,7 +24,7 @@ const bugReport = ref("")
 const sendingChat = ref(false)
 const savingNotes = ref(false)
 const submittingBug = ref(false)
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showRewindPanel"]
 let previousFocus = null
 
 const openPanel = computed(() => PANEL_KEYS.find((key) => store.viewSettings[key]) ?? null)
@@ -38,6 +39,12 @@ function closePanels() {
 	nextTick(() => {
 		if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
 	})
+}
+
+function doRewind() {
+	store.viewSettings.showRewindPanel = false
+	store.gameMessages.rewindErrorText = ""
+	void controller.rewind()
 }
 
 function playerByName(name) {
@@ -254,6 +261,15 @@ async function castVoteFor(topic) {
 				</div>
 			</div>
 		</transition>
+		<transition name="slidePanel">
+			<div v-if="store.viewSettings.showRewindPanel" class="panel" role="region" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
+				<h3>{{ t('topMenu.rewind') }}</h3>
+				<p>{{ t('panels.rewindIntro') }}</p>
+				<p class="rewindCaution">{{ t('panels.rewindCaution') }}</p>
+				<button class="actionsLineButton" :disabled="store.viewSettings.performingRewind" @click="doRewind">{{ t('topMenu.rewind') }}</button>
+				<button class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">{{ t('panels.cancel') }}</button>
+			</div>
+		</transition>
 	</div>
 </template>
 
@@ -261,6 +277,7 @@ async function castVoteFor(topic) {
 .panel { background: lightblue; border: 2px solid black; margin: 6px; padding: 8px; text-align: center; }
 .panel:focus-visible { outline: 2px solid #177daf; outline-offset: -2px; }
 .panel .actionsLineButton { margin: 5px; }
+.rewindCaution { color: darkred; font-weight: bold; }
 .chatPanel {
 	position: fixed;
 	left: 2px;
