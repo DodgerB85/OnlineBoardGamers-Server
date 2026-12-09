@@ -85,6 +85,23 @@ the private deal, visibility by seat and AI hand delivery:
 applies the same position and actions through the native and Wasm bindings and
 compares the result.
 
+## PPF checks
+
+Build the native binding first: `PPF/engine/build_native.sh` (the dev and
+production images run it in a `ppf-engine` stage; Alpine needs
+`RUSTFLAGS=-C target-feature=-crt-static`). `cd PPF/engine && cargo test` covers
+the public API through setup and the optional-rule config. Run
+`npm --prefix PPF/vuePPF test` for the option-target and replay helpers.
+`manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
+batches, wrong-seat and stale rejection, spectator and per-seat projections, the
+departed-seat pass, hotseat previews, resign, kickout, rewind and replay.
+
+## JCS engine
+
+The JCS rules crate under `JCS/engine` is not wired into the site yet. Check it
+with `cd JCS/engine && cargo test`: rulebook worked examples, every scenario
+with 3-6 players, component limits, illegal-action immutability and determinism.
+
 ## URR frontend checks
 
 Run `node --test URR/vueURR/src/components/CurrencyText.test.js` for accessible SPL icons, keeping amounts with their units, and safe text rendering.
