@@ -81,10 +81,10 @@ export const OFFICES = [
 // label = printed letter W/S/E, storm = printed storm icon; area = rough rect of open sea [x, y, w, h];
 // ships = first ship slot (chosen), then step by dx per ship. Zone 3 has no printed spot (chosen, east sea).
 export const ZONES = [
-	{ id: "W", name: "West Indian", label: [2922, 1356], storm: [3030, 1289], area: [2800, 1180, 400, 760], ships: [2860, 1500], dx: 90 },
-	{ id: "S", name: "South Indian", label: [4030, 1540], storm: [4090, 1470], area: [3950, 1440, 600, 460], ships: [4000, 1680], dx: 90 },
-	{ id: "E", name: "East Indian", label: [4344, 1110], storm: [4400, 1050], area: [4200, 880, 360, 420], ships: [4300, 1230], dx: 90 },
-	{ id: "China", name: "Superintendent in China", label: null, storm: null, area: [4350, 1310, 210, 120], ships: [4380, 1370], dx: 90 },
+	{ id: "W", name: "West Indian", label: [2922, 1356], storm: [3030, 1289], poly: [[2780, 1200], [3200, 1200], [3200, 1960], [2780, 1960]], ships: [2860, 1500], dx: 105 },
+	{ id: "S", name: "South Indian", label: [4030, 1540], storm: [4090, 1470], poly: [[3900, 1330], [4040, 1180], [4500, 1600], [4520, 1900], [3860, 1900]], ships: [4000, 1700], dx: 105 },
+	{ id: "E", name: "East Indian", label: [4344, 1110], storm: [4400, 1050], poly: [[4040, 1000], [4520, 900], [4520, 1540], [4060, 1110]], ships: [4230, 1130], dx: 105 },
+	{ id: "China", name: "Superintendent in China", label: null, storm: null, poly: [[4190, 1320], [4520, 1320], [4520, 1450], [4190, 1450]], ships: [4240, 1385], dx: 105 },
 ];
 
 // Tracks. Every track is an array of [x, y] indexed by the engine value (clamp the value into the array first).

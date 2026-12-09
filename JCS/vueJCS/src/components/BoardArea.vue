@@ -124,10 +124,10 @@ const marks = computed(() => {
 	ZONES.forEach((z, zi) => {
 		const ships = [
 			...Array(v.company_ships[zi]).fill({ href: token("company-ship"), title: t("Company ship") }),
-			...Array(v.extra_ships[zi]).fill({ href: tokenBack("company-ship"), title: t("extra ship") }),
+			...Array(v.extra_ships[zi]).fill({ href: token("extra-ship"), title: t("extra ship") }),
 			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) }] : [])),
 		];
-		ships.forEach((s, k) => add(z.ships[0] + (k % 4) * z.dx, z.ships[1] + Math.floor(k / 4) * 70, 80, `${z.name} · ${s.title}`, s));
+		ships.forEach((s, k) => add(z.ships[0] + (k % 4) * z.dx, z.ships[1] + Math.floor(k / 4) * 105, 105, `${z.name} · ${s.title}`, s));
 	});
 
 	// Tracks.
@@ -157,7 +157,7 @@ const hits = computed(() => {
 	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
 	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: `${t("prize")} ${i + 1}`, rect: r }));
 	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
-	ZONES.forEach((z, i) => out.push({ key: `zone:${i}`, name: z.name, rect: z.area }));
+	ZONES.forEach((z, i) => out.push({ key: `zone:${i}`, name: z.name, poly: z.poly.map((p) => p.join(",")).join(" "), zone: true }));
 	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
 	OFFICES.forEach((o, i) => {
 		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
@@ -184,7 +184,7 @@ const hits = computed(() => {
 					</template>
 				</g>
 				<template v-for="h in hits" :key="h.id ?? h.key">
-					<polygon v-if="h.poly" :points="h.poly" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
+					<polygon v-if="h.poly" :points="h.poly" :class="{ zone: h.zone }" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
 					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
 				</template>
@@ -200,8 +200,10 @@ const hits = computed(() => {
 .num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
 .num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
 .hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
-.hit.legalTarget { fill: #ffe14a; fill-opacity: .35; stroke: #b88a00; stroke-width: 8; cursor: pointer; pointer-events: all; }
-.hit.selected { fill: #3fae5a; fill-opacity: .4; stroke: #14702c; stroke-width: 8; stroke-dasharray: 24 12; pointer-events: all; }
-.hit.legalTarget.selected { fill-opacity: .5; }
-.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .55; outline: none; }
+/* Highlight, don't cover: faint tint, soft rounded outline, glow. */
+.hit.legalTarget { fill: #ffe14a; fill-opacity: .14; stroke: #e0a800; stroke-width: 6; stroke-linejoin: round; cursor: pointer; pointer-events: all; filter: drop-shadow(0 0 10px #ffd34a); }
+.hit.zone.legalTarget { fill-opacity: .08; stroke-width: 7; stroke-dasharray: 28 16; stroke-linecap: round; }
+.hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
+.hit.legalTarget.selected { fill-opacity: .3; }
+.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .3; stroke: #fff2a8; filter: drop-shadow(0 0 18px #ffb000); outline: none; }
 </style>

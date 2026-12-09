@@ -5,6 +5,7 @@ import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
+import TransferPanel from "./components/TransferPanel.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
 import { decisionTitle, describeOption, historyLabel, optionTarget, readable, seatColours } from "./labels.js";
@@ -497,13 +498,7 @@ onBeforeUnmount(() => {
 							<button v-if="picked" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
 						</div>
 					</template>
-					<details v-if="transfers.length" class="transfers">
-						<summary>{{ t("Binding transfers") }}</summary>
-						<div class="choiceList">
-							<button v-for="(option, index) in transfers" :key="index" type="button" class="actionsLineButton"
-								:disabled="disabled" @click="choose(option, true)">{{ label(option) }}</button>
-						</div>
-					</details>
+					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
 				<div v-if="draft" class="gameUtilities">
 						<span role="status">{{ t("Unsaved choices") }} · {{ draft.actions.length }}</span>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("Save choices") }}</button>

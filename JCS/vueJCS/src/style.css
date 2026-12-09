@@ -22,10 +22,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .choiceList .actionsLineButton, .gameUtilities .actionsLineButton { margin: 0; }
 .actionArea h2 { display: inline; margin-right: 10px; }
 .actionArea .choiceList { flex: 1 1 auto; min-width: 0; display: inline-flex; max-height: 3.4rem; overflow: auto; padding: 3px; margin: -3px; }
-.actionArea { display: flex; flex-wrap: nowrap; min-height: 52px; overflow: hidden; align-items: center; gap: 4px 12px; }
+.actionArea { display: flex; flex-wrap: nowrap; min-height: 52px; align-items: center; gap: 4px 12px; }
 .gameUtilities { margin: 0; }
-/* 1440x900 target: map and market fill the first screen side by side. */
-.boardAndMarket { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 8px; }
+/* 1440x900 target: the map fills the first screen at full width; player boards sit in a row below it. */
+.boardAndMarket { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; }
 .supply { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
 .rupee { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.7em; height: 1.7em; padding: 0 3px; border-radius: 50%; border: 2px solid #4a4a4a; background: #fff; color: #222; font-weight: 700; font-size: 13px; line-height: 1; }
@@ -43,7 +43,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #footer .content { width: 95%; margin: auto; text-align: left; }
 #footer .cover { float: left; height: 100px; margin-right: 10px; }
 #footer a { color: #d4eafd; }
-@media (max-width: 880px) { .boardAndMarket { grid-template-columns: minmax(0, 1fr); } }
 
 #replayArea {
 	display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
