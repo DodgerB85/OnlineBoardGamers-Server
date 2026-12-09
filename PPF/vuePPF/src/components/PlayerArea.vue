@@ -94,7 +94,7 @@ function finishReason(reason) {
 			</div>
 			<div v-if="targets && seat === view.decision?.player && empires.some((e) => targets.has('empire:' + e))" class="courtStats">
 				<button v-for="e in empires.filter((e) => targets.has('empire:' + e))" :key="e" type="button" class="chip legal" :aria-label="targets.get('empire:' + e)[0].label" :title="targets.get('empire:' + e)[0].label" @click="$emit('pick', 'empire:' + e)">
-					<i class="badge" :style="{ background: empireColours[empires.indexOf(e)] }"></i>{{ empireName(e) }}
+					<i class="badge" :style="{ background: empireColours[empires.indexOf(e)] }"></i>{{ empireName(e) }}<template v-if="view.context?.seatNumbers?.[e]"> · {{ t("Turn order") }} {{ view.context.seatNumbers[e] }}</template>
 				</button>
 			</div>
 			<div v-if="view.players[seat].tableau.length" class="cardFan">

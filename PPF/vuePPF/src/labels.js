@@ -121,7 +121,10 @@ export function describeOption(option, view, playerName, cards) {
 			case "ability": return fill(t("{0} on {1}"), readable(value.ability), card(value.card));
 			case "card": return card(value);
 			case "loyalty":
-			case "empire": return empireName(value);
+			case "empire": {
+				const order = view.decision?.kind === "setupLoyalty" ? view.context?.seatNumbers?.[value] : null;
+				return order ? `${empireName(value)} · ${t("Turn order")} ${order}` : empireName(value);
+			}
 			case "location": return location(value);
 			case "connection": return connection(value);
 			case "player": return playerName(value);
