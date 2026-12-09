@@ -87,6 +87,9 @@ echo ROW server started.
 start "Vue LBR" /D "%OBG_HOME%\LBR\vueLBR" cmd /c "call npm run dev"
 echo LBR server started.
 
+start "Vue PPF" /D "%OBG_HOME%\PPF\vuePPF" cmd /c "call npm run dev"
+echo PPF server started.
+
 echo.
 echo ==================================================
 echo Batch script finished starting all processes.

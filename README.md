@@ -42,7 +42,7 @@ The quick routes use SQLite, so you don't need a MySQL server. The Docker route 
    If the repo is already cloned, run `git submodule update --init` once; LBR builds its Rust rules from `LBR/engine`.
 
 2. Run `QuickSetup.bat` from the repo root (double-click it, or run it in cmd/PowerShell). It creates `.venv_local`, installs the Python and npm dependencies for every game, writes `.env` from `.env.docker` (switched to SQLite), runs the migrations, creates the `admin` superuser, and loads the development users.
-3. Run `QuickRun.bat` from the repo root. It starts Django, the Django-Q worker, and all 14 game Vite servers in separate windows.
+3. Run `QuickRun.bat` from the repo root. It starts Django, the Django-Q worker, and all 15 game Vite servers in separate windows.
 4. Open http://127.0.0.1:8000/ and log in as `admin` / `password` (or `user1` / `password`).
 
 Python edits reload automatically; Vue edits hot-reload from `<GAME>/vue<GAME>/src`. If Windows Firewall prompts for the Vite processes, allow them on private networks. Re-run `QuickSetup.bat` after pulling changes that touch `requirements*.txt` or a `package.json`. If you already have a `.env`, it is left alone; copy any new keys across from `.env.docker`.
@@ -73,7 +73,7 @@ Useful commands (or use the TUI directly):
 
 ## Docker (development)
 
-This stack is for local development: it runs all 14 Vite servers with hot reload. For a server, use the [Docker production stack](#docker-production-stack).
+This stack is for local development: it runs all 15 Vite servers with hot reload. For a server, use the [Docker production stack](#docker-production-stack).
 
 1. Install Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux).
 2. Clone the repo and open a terminal in its root.
@@ -84,7 +84,7 @@ This stack is for local development: it runs all 14 Vite servers with hot reload
    docker compose up --build -d
    ```
 
-   The first build installs the Python dependencies and all 14 games' npm dependencies, so give it a few minutes.
+   The first build installs the Python dependencies and all 15 games' npm dependencies, so give it a few minutes.
 5. First run only, after the containers are up, run the DB setup inside the web container:
 
    ```bash
@@ -99,12 +99,12 @@ Everyday use:
 - `docker compose down` — stop it (the MySQL volume is kept)
 - `docker compose down -v` — stop it and delete the MySQL volume
 
-Everything runs in source-code mode: the game pages load their JS from the matching Vite container (ports 3000-3069), and `obs` serves Django on 8000. Vue edits hot-reload. After changing a game's `package.json` or `vite.config.js`, rebuild just that service, e.g. `docker compose up -d --build fcm`.
+Everything runs in source-code mode: the game pages load their JS from the matching Vite container (ports 3000-3072), and `obs` serves Django on 8000. Vue edits hot-reload. After changing a game's `package.json` or `vite.config.js`, rebuild just that service, e.g. `docker compose up -d --build fcm`.
 
 MySQL is published on 3307 if you want to connect a client.
 
 ## Tests
-Backend tests use Django's unittest runner: `python manage.py test tests.test_<name>`. The Vue clients for FCM, IND, ROW, KFW and RNB have frontend tests: run `npm test` in the game's `vue<GAME>` folder. See [docs/UNIT_TESTS.md](docs/UNIT_TESTS.md) for details.
+Backend tests use Django's unittest runner: `python manage.py test tests.test_<name>`. Several Vue clients have frontend tests: run `npm test` in the game's `vue<GAME>` folder. See [docs/UNIT_TESTS.md](docs/UNIT_TESTS.md) for the list and what each suite covers.
 
 ## Deployment
 Production runs a prebuilt Docker image built by CI on `main`; deploys are a manual operator step. The maintainer runbook is in `private/deployment/README.md` (gitignored). The compose stack below is an alternative self-hosted setup.

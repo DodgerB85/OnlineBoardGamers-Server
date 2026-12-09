@@ -87,7 +87,7 @@ Rust-backed games: follow `docs/rust-backend.md` "Engine location, builds and re
 
 The `<game>.bat` scripts hardcode the maintainer's
 Windows paths and don't run here.
-Backend tests: root `/tests/test_*.py`, plain `unittest`, `manage.py test tests.test_x`. No pytest, no per-app `tests.py`. Frontend tests: `npm test`, only FCM, IND, ROW, KFW, RNB. Vitest lives in `src/**/*.test.js`; RNB's `npm test` also runs its legacy `tests/*.test.js` Node suite.
+Backend tests: root `/tests/test_*.py`, plain `unittest`, `manage.py test tests.test_x`. No pytest, no per-app `tests.py`. Frontend tests: `npm test` in the game's `vue<GAME>` folder; `docs/UNIT_TESTS.md` lists the games that have them and what each covers. Some suites are Vitest in `src/**/*.test.js`, some use Node's test runner; RNB runs both.
 If you change behavior described in `/docs/`, update that doc.
 
 End each reply with one or two lines: what you skipped or did not check, and any risk the user must know.
