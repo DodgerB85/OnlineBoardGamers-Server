@@ -1,0 +1,2207 @@
+[
+ {
+  "id": "the_prime_ministers_ear",
+  "file": "fronts/p01-r1c1.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "The Prime Minister's Ear",
+  "text": "Play anytime on a turn before the Family phase to swap two adjacent power markers.",
+  "power": 2,
+  "card_no": 1,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "company_fraud",
+  "file": "fronts/p01-r1c2.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Company Fraud",
+  "text": "Play at the start of the Revenue phase. Roll one die for each of your officeholders. Lower the Company Balance equal to twice the highest roll (to a minimum of zero) and take that much from the bank.",
+  "power": null,
+  "card_no": 2,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "letters_of_introduction",
+  "file": "fronts/p01-r1c3.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Letters of Introduction",
+  "text": "Play when retiring one or more pieces (in London Season or Final Scoring). Act as if you also have retirement discounts equal to those on all other players' spouses.",
+  "power": 1,
+  "card_no": 3,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "scandal_on_leadenhall_street",
+  "file": "fronts/p01-r2c1.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Scandal on Leadenhall Street",
+  "text": "Play when taken from the display or anytime after the Revenue phase on a turn to force any office that is not President or Governor (or Governor General) to vacate their office without retirement.",
+  "power": 2,
+  "card_no": 4,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "scandal_in_india",
+  "file": "fronts/p01-r2c2.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Scandal in India",
+  "text": "Play when taken from the display or anytime after the Revenue phase on a turn to force a President or Governor (or Governor General) to vacate their office without retirement.",
+  "power": 2,
+  "card_no": 5,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "hiring_preference",
+  "file": "fronts/p01-r2c3.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Hiring Preference",
+  "text": "Play during hiring if you are a candidate. The hiring player must choose you. You may use this to ignore the Nepotism rule.",
+  "power": 1,
+  "card_no": 6,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "envoy_to_the_mughals",
+  "file": "fronts/p01-r3c1.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Envoy to the Mughals",
+  "text": "Play anytime on a turn before the Events in India phase. Move the Elephant to any legal position and then take £ equal to the highest open order in the region with the Elephant's tail.",
+  "power": null,
+  "card_no": 7,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "mercantile_connection",
+  "file": "fronts/p01-r3c2.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Mercantile Connection",
+  "text": "Play after a check to force a President or firm to reroll any Trade roll with half as many dice, rounding down. If reduced to zero dice, treat roll as failure.",
+  "power": 1,
+  "card_no": 8,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "diplomatic_connection",
+  "file": "fronts/p01-r3c3.webp",
+  "back": "backs/page-01.webp",
+  "kind": "blackmail",
+  "name": "Diplomatic Connection",
+  "text": "Play after a check to force a Commander to reroll any Deploy roll with half as many dice, rounding down. If reduced to zero dice, treat roll as failure.",
+  "power": 2,
+  "card_no": 9,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "man_on_the_inside",
+  "file": "fronts/p02-r1c1.webp",
+  "back": "backs/p02-r1c3.webp",
+  "kind": "blackmail",
+  "name": "Man on the Inside",
+  "text": "Play this card to cancel the effect of a blackmail card when played. The canceled card should be taken into your play area face up. You cannot play this card to cancel Letters of Introduction during Final Scoring.",
+  "power": 1,
+  "card_no": 10,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "mr_rochester",
+  "file": "fronts/p02-r1c2.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Mr. Rochester",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer enlist writers as your family action. Note: the extra writer from the Tenure Limits law is still permitted.",
+  "vp": 2,
+  "retirement_discount": 2,
+  "card_no": 11,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "esther_summerson",
+  "file": "fronts/p02-r1c3.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Esther Summerson",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer take or own blackmail cards. Any you currently have facedown must be traded or discarded. Faceup blackmail cards must be discarded.",
+  "vp": 2,
+  "retirement_discount": 1,
+  "card_no": 12,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "john_thorpe",
+  "file": "fronts/p02-r2c1.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "John Thorpe",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer purchase or own workshops. Any you currently have must be traded or discarded.",
+  "vp": 2,
+  "retirement_discount": 2,
+  "card_no": 13,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "violet_effingham",
+  "file": "fronts/p02-r2c2.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Violet Effingham",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer purchase or own shipyards. Any you currently have must be traded or discarded. (Fitted ships associated with discarded shipyards remain in play.)",
+  "vp": 3,
+  "retirement_discount": 1,
+  "card_no": 14,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "joseph_sedley",
+  "file": "fronts/p02-r2c3.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Joseph Sedley",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer seek or own Company shares. If you are Chairman, move your family member back into the Court as a share and vacate the office. Any shares you have must be traded or removed.",
+  "vp": 2,
+  "retirement_discount": 1,
+  "card_no": 15,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "becky_sharp",
+  "file": "fronts/p02-r3c1.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Becky Sharp",
+  "text": "SPOUSE. You cannot transfer this card. When taking prestige cards, you may take a card from the top of the deck instead as long as there is at least one card in the display.",
+  "vp": null,
+  "power": 2,
+  "retirement_discount": null,
+  "card_no": 16,
+  "note": "top-right icon is the power coin (like blackmail), not the VP diamond",
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "william_collins",
+  "file": "fronts/p02-r3c2.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "William Collins",
+  "text": "SPOUSE. You cannot transfer this card. You may no longer enlist officers as your family action. Note: the extra officer from the Army Spending law is still permitted.",
+  "vp": 2,
+  "retirement_discount": 1,
+  "card_no": 17,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "lady_glencora",
+  "file": "fronts/p02-r3c3.webp",
+  "back": "backs/p02-r1c1.webp",
+  "kind": "spouse",
+  "name": "Lady Glencora",
+  "text": "SPOUSE. You cannot transfer this card. Remove your opportunity marker from the game. It is never placed when you take an action. Note: you may still gain extra actions from laws and an extra writer when there are 4+ vacancies.",
+  "vp": 2,
+  "retirement_discount": 2,
+  "card_no": 18,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "lord_highgate",
+  "file": "fronts/p03-r1c1.webp",
+  "back": "backs/page-03.webp",
+  "kind": "spouse",
+  "name": "Lord Highgate",
+  "text": "SPOUSE. You cannot transfer this card. You may only retire to the 8 or 12 victory point prizes.",
+  "vp": 3,
+  "retirement_discount": 2,
+  "card_no": 19,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "lady_newcome",
+  "file": "fronts/p03-r1c2.webp",
+  "back": "backs/page-03.webp",
+  "kind": "spouse",
+  "name": "Lady Newcome",
+  "text": "SPOUSE. You cannot transfer this card. Act as if your enterprises no longer have vote icons. Remove your \"Vote with my Enterprises\" promise from the game, even if it is owned by another player. Any enterprises you transfer to another player cannot be used to vote with that turn.",
+  "vp": 3,
+  "retirement_discount": 2,
+  "card_no": 20,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "shipbuilders",
+  "file": "fronts/p03-r1c3.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Shipbuilders",
+  "text": "Whenever the Manager of Shipping buys an extra ship or Company ship, take £1 from the bank for each.",
+  "enterprise_type": "shipping",
+  "card_no": 21,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "tax_collectors",
+  "file": "fronts/p03-r2c1.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Tax Collectors",
+  "text": "With the Prime Minister's consent, you may treat the proposed policy as if it includes an additional window tax. This must be decided before voting begins.\nIf you win a vote as the Opposition Leader, you may add an additional window tax to the policy you decide.",
+  "enterprise_type": "manufacturing",
+  "card_no": 22,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "labour_newspaper",
+  "file": "fronts/p03-r2c2.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Labour Newspaper",
+  "text": "If voting on a manufacturing or shipping policy: [4 vote icons]",
+  "enterprise_type": "manufacturing",
+  "votes": 4,
+  "votes_when": "manufacturing or shipping policy (cog and anchor icons)",
+  "card_no": 23,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "foundry",
+  "file": "fronts/p03-r2c3.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Foundry",
+  "text": "Each time any player purchases a workshop or a regiment is added to an Army, you take £1 from the bank.",
+  "enterprise_type": "manufacturing",
+  "card_no": 24,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "stock_broker",
+  "file": "fronts/p03-r3c1.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Stock Broker",
+  "text": "When seeking shares, treat every space as if it costs £1. Other players may use this power with your permission.",
+  "enterprise_type": "social",
+  "card_no": 25,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "social_magazine",
+  "file": "fronts/p03-r3c2.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Social Magazine",
+  "text": "If voting on a Social or Company share policy: [4 vote icons]",
+  "enterprise_type": "social",
+  "votes": 4,
+  "votes_when": "Social or Company share policy (top hat and shares icons)",
+  "card_no": 26,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "scottish_castle",
+  "file": "fronts/p03-r3c3.webp",
+  "back": "backs/page-03.webp",
+  "kind": "prestige",
+  "name": "Scottish Castle",
+  "text": "(no text; power 3 coin and 2 window icons)",
+  "enterprise_type": "social",
+  "power": 3,
+  "windows": 2,
+  "card_no": 27,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "rotten_borough_1",
+  "file": "fronts/p04-r1c1.webp",
+  "back": "backs/p04-r1c1.webp",
+  "kind": "prestige",
+  "name": "Rotten Borough",
+  "text": "(no text; 3 vote icons)",
+  "enterprise_type": "social",
+  "votes": 3,
+  "card_no": 28,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "rotten_borough_2",
+  "file": "fronts/p04-r1c2.webp",
+  "back": "backs/p04-r1c1.webp",
+  "kind": "prestige",
+  "name": "Rotten Borough",
+  "text": "(no text; 3 vote icons)",
+  "enterprise_type": "social",
+  "votes": 3,
+  "card_no": 29,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "rotten_borough_3",
+  "file": "fronts/p04-r1c3.webp",
+  "back": "backs/p04-r1c1.webp",
+  "kind": "prestige",
+  "name": "Rotten Borough",
+  "text": "(no text; 3 vote icons)",
+  "enterprise_type": "social",
+  "votes": 3,
+  "card_no": 30,
+  "back_text": null,
+  "count_note": null,
+  "cost": null
+ },
+ {
+  "id": "calico_acts",
+  "file": "fronts/p04-r2c1.webp",
+  "back": "backs/p04-r2c3.webp",
+  "kind": "law",
+  "name": "Calico Acts",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s), you may buy a workshop.\nWhen passed, players gain £2 for each manufacturing enterprise they own.\nAt the start of the Revenue phase, lower the Company Balance by £1 for every £7. Skip this penalty after deregulation.",
+  "policy_type": "manufacturing",
+  "law_vote": 1,
+  "extra_action": "buy a workshop",
+  "card_no": 31,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "envoy_to_china",
+  "file": "fronts/p04-r2c2.webp",
+  "back": "backs/p04-r2c1.webp",
+  "kind": "law",
+  "name": "Envoy to China",
+  "text": "Law before Parliament. Trade in China is worth £5 per export icon.\nIf the office has not been created, create the Superintendent of Trade in China office.",
+  "policy_type": "shipping",
+  "law_vote": -3,
+  "card_no": 32,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "army_spending",
+  "file": "fronts/p04-r2c3.webp",
+  "back": "backs/p04-r2c1.webp",
+  "kind": "law",
+  "name": "Army Spending",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s), you may enlist an officer.\nPlace 2 regiments in each Army.",
+  "policy_type": "tax",
+  "law_vote": -4,
+  "extra_action": "enlist an officer",
+  "card_no": 33,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "board_of_control",
+  "file": "fronts/p04-r3c1.webp",
+  "back": "backs/p04-r2c3.webp",
+  "kind": "law",
+  "name": "Board of Control",
+  "text": "Law before Parliament. Once per turn, after any office except the Chairman has finished acting, the Prime Minister may remove its officeholder. The piece is returned to its supply and the office card is added to the Vacant Offices box.",
+  "policy_type": "power",
+  "law_vote": 0,
+  "card_no": 34,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "debt_restructure",
+  "file": "fronts/p04-r3c2.webp",
+  "back": "backs/p04-r2c1.webp",
+  "kind": "law",
+  "name": "Debt Restructure",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s), you may seek a share.\nLower the Company Debt marker to the leftmost space.",
+  "policy_type": "tax",
+  "law_vote": -3,
+  "extra_action": "seek a share",
+  "card_no": 35,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "inclosure_acts",
+  "file": "fronts/p04-r3c3.webp",
+  "back": "backs/p04-r2c1.webp",
+  "kind": "law",
+  "name": "Inclosure Acts",
+  "text": "Law before Parliament. Each family member on a prize now earns their family £1 during the Bonuses phase.",
+  "policy_type": "bonus",
+  "law_vote": -4,
+  "card_no": 36,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "tenure_limits",
+  "file": "fronts/p05-r1c1.webp",
+  "back": "backs/p05-r1c3.webp",
+  "kind": "law",
+  "name": "Tenure Limits",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s) other than enlist writer, you may gain a single writer.\nThe Chairman will always retire during the first step of the London Season.",
+  "policy_type": "power",
+  "law_vote": 0,
+  "extra_action": "gain a single writer (after any family action other than enlist writer)",
+  "card_no": 37,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "sepoy_recruitment",
+  "file": "fronts/p05-r1c2.webp",
+  "back": "backs/p05-r1c1.webp",
+  "kind": "law",
+  "name": "Sepoy Recruitment",
+  "text": "Law before Parliament. Regiments no longer add to Company expenses.\nIn attacks against the Company, each unrest is worth +1 strength.",
+  "policy_type": "bonus",
+  "law_vote": -3,
+  "card_no": 38,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "ship_subsidy",
+  "file": "fronts/p05-r1c3.webp",
+  "back": "backs/p05-r1c1.webp",
+  "kind": "law",
+  "name": "Ship Subsidy",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s), you may buy a shipyard.\nFitting player ships now costs £2 for the Manager of Shipping and for private firms.",
+  "policy_type": "tax",
+  "law_vote": -3,
+  "extra_action": "buy a shipyard",
+  "card_no": 39,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "trade_regulations",
+  "file": "fronts/p05-r2c1.webp",
+  "back": "backs/p05-r1c3.webp",
+  "kind": "law",
+  "name": "Trade Regulations",
+  "text": "Law before Parliament. Each President's bonus is added to the Company Balance.",
+  "policy_type": "shipping",
+  "law_vote": -1,
+  "card_no": 40,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "zamindar_taxes",
+  "file": "fronts/p05-r2c2.webp",
+  "back": "backs/p05-r1c1.webp",
+  "kind": "law",
+  "name": "Zamindar Taxes",
+  "text": "Law before Parliament. All Governors add one die to their dice pool. Failed Administer actions place 2 unrest instead of 1.\nIf the Governor General is in play, they earn an additional £3 as part of their bonus for a successful Govern action. Failed Govern actions place 2 unrest in each region instead of 1.",
+  "policy_type": "company_shares",
+  "law_vote": -2,
+  "card_no": 41,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "treasure_reform",
+  "file": "fronts/p05-r2c3.webp",
+  "back": "backs/p05-r1c1.webp",
+  "kind": "law",
+  "name": "Treasure Reform",
+  "text": "Law before Parliament. All loot is now added to the Company Balance.",
+  "policy_type": "company_shares",
+  "law_vote": -3,
+  "card_no": 42,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "governor_general",
+  "file": "fronts/p05-r3c1.webp",
+  "back": "backs/p05-r1c3.webp",
+  "kind": "law",
+  "name": "Governor General",
+  "text": "Law before Parliament. The Director of Trade becomes the Governor General. All Governors become pensioners. Return the Director of Trade and Governor cards to the box. Any Company ships on regions (those unfinished by Governors) are returned to the supply.",
+  "policy_type": "shipping",
+  "law_vote": 1,
+  "card_no": 43,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "industry_subsidy",
+  "file": "fronts/p05-r3c2.webp",
+  "back": "backs/p05-r1c3.webp",
+  "kind": "law",
+  "name": "Industry Subsidy",
+  "text": "Law before Parliament. If your opportunity token is not on the workshop space and you take the purchase workshop action, pay only £3 (not £5). Note: this does not apply to a workshop purchased with Calico Acts. Furthermore, a player (or the Crown) without an opportunity token will always benefit from this law.\nDiscard this law if deregulation occurs. Note: If deregulation has already occurred, this law may still be passed.",
+  "policy_type": "tax",
+  "law_vote": -3,
+  "card_no": 44,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "writer_privileges",
+  "file": "fronts/p05-r3c3.webp",
+  "back": "backs/p05-r1c1.webp",
+  "kind": "law",
+  "name": "Writer Privileges",
+  "text": "Law before Parliament. Players gain an additional £1 for each of their writers placed on an order in India. If the Writer Graft Reform law is in effect, discard it.\nIf voting on deregulation, add 5 to its initial support. Historical note: relaxed restrictions led to cheaper prices on Indian goods in Britain and popular support for broader deregulation.",
+  "policy_type": "manufacturing",
+  "law_vote": -3,
+  "card_no": 45,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "window_tax_repeal",
+  "file": "fronts/p06-r1c1.webp",
+  "back": "backs/p06-r1c3.webp",
+  "kind": "law",
+  "name": "Window Tax Repeal",
+  "text": "Law before Parliament. Extra Action: After taking any family action(s), you may buy a luxury.\nPlayers no longer pay window taxes. However, a player with the Tax Collector enterprise may still add a single window tax exempt from this law as per the rules on that card.",
+  "policy_type": "social",
+  "law_vote": -5,
+  "extra_action": "buy a luxury",
+  "card_no": 46,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "military_oversight",
+  "file": "fronts/p06-r1c2.webp",
+  "back": "backs/p06-r1c1.webp",
+  "kind": "law",
+  "name": "Military Oversight",
+  "text": "Law before Parliament. Immediately after Military Affairs acts, the Prime Minister may demote one Commander to an officer and then appoint a Commander from officers in that army following the rules for hiring and Nepotism.",
+  "policy_type": "company_shares",
+  "law_vote": 5,
+  "card_no": 47,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "writer_graft_reform",
+  "file": "fronts/p06-r1c3.webp",
+  "back": "backs/p06-r1c1.webp",
+  "kind": "law",
+  "name": "Writer Graft Reform",
+  "text": "Law before Parliament. Writer bonuses are paid to the Company Balance track instead. Note: writers still make money from the Windfall event.\nIf the Writer Privileges law is in effect, discard it.",
+  "policy_type": "power",
+  "law_vote": 0,
+  "card_no": 48,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "company_aids_government",
+  "file": "fronts/p06-r2c1.webp",
+  "back": "backs/p06-r1c3.webp",
+  "kind": "law",
+  "name": "Company Aids Government",
+  "text": "Law before Parliament. Advance the value of Company Shares if possible e.g. from +1/-1 VP to +2/-2 VP.\nEach Company Debt now costs £2 during Expenses.",
+  "policy_type": "power",
+  "law_vote": 1,
+  "card_no": 49,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "royal_protection",
+  "file": "fronts/p06-r2c2.webp",
+  "back": "backs/p06-r1c1.webp",
+  "kind": "law",
+  "name": "Royal Protection",
+  "text": "Law before Parliament. If the Company would take any emergency loans the Chairman may discard this card to avoid those loans and cancel any remaining expenses.\nNote: this means that Standing will not be reduced from emergency loans, but will still be reduced from the Company not meeting expectations.",
+  "policy_type": "social",
+  "law_vote": -3,
+  "card_no": 50,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "public_demands_impeachment",
+  "file": "fronts/p06-r2c3.webp",
+  "back": "backs/p06-r1c1.webp",
+  "kind": "dilemma",
+  "name": "Public Demands Impeachment!",
+  "text": "Dilemma before Parliament. First, the Prime Minister picks one officeholder.\nIf passed: Return officeholder to supply, and add office card to the Vacant Offices box.\nIf failed: Company Standing falls one space. This may cause Company failure.",
+  "policy_type": "power",
+  "law_vote": 1,
+  "card_no": 51,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "old_ideas_made_new",
+  "file": "fronts/p06-r3c1.webp",
+  "back": "backs/p06-r1c3.webp",
+  "kind": "dilemma",
+  "name": "Old Ideas Made New!",
+  "text": "Dilemma before Parliament. Immediately search the discard pile and select one law (you may select a dilemma). Note: cards drawn this turn are not yet in the discard pile. After resolving the vote, shuffle all discards, cards drawn this turn, and this law into the deck.\nIf there are no cards in the discard pile, ignore this card, shuffle it back into the deck, and draw a new law.",
+  "policy_type": null,
+  "law_vote": null,
+  "card_no": 52,
+  "note": "no policy banner or vote number printed",
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "relief_demanded_for_indian_famine",
+  "file": "fronts/p06-r3c2.webp",
+  "back": "backs/p06-r1c3.webp",
+  "kind": "dilemma",
+  "name": "Relief Demanded for Indian Famine!",
+  "text": "Dilemma before Parliament. If passed: Enact this policy consequence a second time.\nIf failed: The Turmoil event occurs in each home region. Add 1 unrest to every Company-controlled region.",
+  "policy_type": "tax",
+  "law_vote": 1,
+  "card_no": 53,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "masses_demand_franchise",
+  "file": "fronts/p06-r3c3.webp",
+  "back": "backs/p06-r1c1.webp",
+  "kind": "dilemma",
+  "name": "Masses Demand Franchise!",
+  "text": "Dilemma before Parliament. If passed: Rotten Boroughs are now only worth one vote each. Votes now cost £2 instead of £1.\nIf failed: Nothing happens.",
+  "policy_type": "social",
+  "law_vote": 1,
+  "card_no": 54,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "war_against_france",
+  "file": "fronts/p07-r1c1.webp",
+  "back": "backs/p07-r1c3.webp",
+  "kind": "dilemma",
+  "name": "War Against France!",
+  "text": "Dilemma before Parliament. If passed: The Prime Minister selects 3 non-extra ships and 3 officers/regiments. Return ships to shipyards or their supply. Officers/regiments are returned to their supplies.\nIf failed: Roll the storm die and resolve a Foreign Invasion event in the home region(s) associated with any sea zone shown (if none, no invasion occurs).",
+  "policy_type": "tax",
+  "law_vote": 1,
+  "card_no": 55,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "deregulation",
+  "file": "fronts/p07-r1c2.webp",
+  "back": "backs/p07-r1c2.webp",
+  "kind": "deregulation",
+  "name": "Deregulation",
+  "text": "Special Session of Parliament. At the start of a turn, the Prime Minister may call a session of Parliament to vote on this law if either Standing or Debt is on a lined space. If either piece is on a space with a star, the session must be called. In either case, no policy is proposed.\nThe initial support of the law depends on the status of Standing and Debt: [one lined circle (and one empty circle)] +2 / [two lined circles] +6.\nThe Company loses its trade monopoly. Players may now start a firm. Clear half (rounding down) of Company Debt and place the Standing marker on the \"S\" space on the track. Flip this card.\nIf this law fails, set it aside. The Prime Minister will remain in power and the value of Company shares is advanced.",
+  "initial_support": {
+   "one_lined_one_empty": 2,
+   "two_lined": 6
+  },
+  "card_no": 56,
+  "back_text": "DEREGULATION. The Deregulation rules are in effect. Debtor's Prison: -1 VP (black diamond -1).",
+  "back_name": "Debtor's Prison",
+  "back_vp": -1,
+  "count_note": null
+ },
+ {
+  "id": "chairman",
+  "file": "fronts/p07-r1c3.webp",
+  "back": "backs/p07-r1c1.webp",
+  "kind": "office",
+  "name": "Chairman",
+  "text": "May seek debt up to track max. Taking more than 3 requires the Court's approval.\n£5 per D (Debt).\nTHEN, allocate Company Balance.\nAdd one to this office's attrition roll. [Company shares icon]",
+  "card_no": 57,
+  "rank": 1,
+  "icon": "gavel",
+  "action_summary": {
+   "seek_debt": "up to track max; more than 3 needs Court approval",
+   "pay": "£5 per D",
+   "then": "allocate Company Balance"
+  },
+  "attrition_modifier": 1,
+  "box_icon": "company_shares",
+  "note": "no rank number printed on card; box is a shares icon",
+  "chosen_by": "Court of Directors.",
+  "candidates": "Consider pieces in the Court of Directors.",
+  "back_text": "1 CHAIRMAN. Chosen by: Court of Directors. Candidates: Consider pieces in the Court of Directors.",
+  "count_note": null
+ },
+ {
+  "id": "director_of_trade",
+  "file": "fronts/p07-r2c1.webp",
+  "back": "backs/p07-r2c3.webp",
+  "kind": "office",
+  "name": "Director of Trade",
+  "text": "May take Special Envoy actions:\nDice Pool: £1 per die. Success: Open one order in a region not controlled by the Company OR open trade with China.\nTHEN, may transfer two pieces: ship > / writer >.",
+  "card_no": 58,
+  "rank": 2,
+  "icon": "blowing cherub head",
+  "dice_pool": "£1 per die",
+  "action_summary": {
+   "special_envoy": "Success: open one order in a region not controlled by the Company or open trade with China",
+   "then_transfer": "two pieces (ship or writer)"
+  },
+  "chosen_by": "Chairman.",
+  "candidates": "Consider any office except Governors or the Chairman. If none, writers.",
+  "back_text": "2 DIRECTOR OF TRADE. Chosen by: Chairman. Candidates: Consider any office except Governors or the Chairman. If none, writers.",
+  "count_note": null
+ },
+ {
+  "id": "manager_of_shipping",
+  "file": "fronts/p07-r2c2.webp",
+  "back": "backs/p07-r2c2.webp",
+  "kind": "office",
+  "name": "Manager of Shipping",
+  "text": "Fit ships until your office has £2 or less remaining:\nBlack ship £2, blue ship £3, red ship £5 (Fit only if all player ships are fitted.)\nPlace fitted ships in any sea zone.",
+  "card_no": 59,
+  "rank": 3,
+  "icon": "ship",
+  "action_summary": {
+   "fit_ships": "until office has £2 or less remaining",
+   "costs": {
+    "black": 2,
+    "blue": 3,
+    "red": 5
+   },
+   "red_condition": "fit only if all player ships are fitted",
+   "place": "any sea zone"
+  },
+  "chosen_by": "Chairman.",
+  "candidates": "Consider writers.",
+  "back_text": "3 MANAGER OF SHIPPING. Chosen by: Chairman. Candidates: Consider writers.",
+  "count_note": null
+ },
+ {
+  "id": "military_affairs",
+  "file": "fronts/p07-r2c3.webp",
+  "back": "backs/p07-r2c1.webp",
+  "kind": "office",
+  "name": "Military Affairs",
+  "text": "May transfer two pieces: officer(pistol) > / regiment(drum) >.\nTHEN, assign Officers-in-Training: [pistol/barracks] > [3 cannons].\nLASTLY, appoint Commanders.",
+  "card_no": 60,
+  "rank": 4,
+  "icon": "cannon",
+  "action_summary": {
+   "transfer": "two pieces (officer or regiment)",
+   "then": "assign Officers-in-Training",
+   "lastly": "appoint Commanders"
+  },
+  "chosen_by": "Chairman.",
+  "candidates": "Consider Commanders. If none, consider officers. If none, consider officers-in-training.",
+  "back_text": "4 MILITARY AFFAIRS. Chosen by: Chairman. Candidates: Consider Commanders. If none, consider officers. If none, consider officers-in-training.",
+  "count_note": null
+ },
+ {
+  "id": "president_of_bombay",
+  "file": "fronts/p07-r3c1.webp",
+  "back": "backs/p07-r3c3.webp",
+  "kind": "office",
+  "name": "President of Bombay",
+  "text": "Decide the order of operations. May take Trade actions:\nDice Pool: £1 per die (one die for each £1), minus one die for each other region declared.\nSuccess: Fill orders and increase the Company Balance. You gain £1 per order. Players gain £1 for each writer [writer icon].\nAfter a success you may not Trade again this turn.",
+  "card_no": 61,
+  "rank": 5,
+  "icon": "crown + fish",
+  "region": "BOMBAY",
+  "action_summary": {
+   "decide": "order of operations",
+   "trade": "dice pool £1 per die, -1 die per other region declared; success fills orders, you gain £1 per order, players gain £1 per writer"
+  },
+  "chosen_by": "Director of Trade.",
+  "candidates": "Consider writers and Governors associated with this Presidency.",
+  "back_text": "5 PRESIDENT OF BOMBAY. Chosen by: Director of Trade. Candidates: Consider writers and Governors associated with this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "president_of_madras",
+  "file": "fronts/p07-r3c2.webp",
+  "back": "backs/p07-r3c2.webp",
+  "kind": "office",
+  "name": "President of Madras",
+  "text": "Decide the order of operations. May take Trade actions:\nDice Pool: £1 per die (one die for each £1), minus one die for each other region declared.\nSuccess: Fill orders and increase the Company Balance. You gain £1 per order. Players gain £1 for each writer [writer icon].\nAfter a success you may not Trade again this turn.",
+  "card_no": 62,
+  "rank": 6,
+  "icon": "crown + turtle",
+  "region": "MADRAS",
+  "action_summary": {
+   "decide": "order of operations",
+   "trade": "dice pool £1 per die, -1 die per other region declared; success fills orders, you gain £1 per order, players gain £1 per writer"
+  },
+  "chosen_by": "Director of Trade.",
+  "candidates": "Consider writers and Governors associated with this Presidency.",
+  "back_text": "6 PRESIDENT OF MADRAS. Chosen by: Director of Trade. Candidates: Consider writers and Governors associated with this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "president_of_bengal",
+  "file": "fronts/p07-r3c3.webp",
+  "back": "backs/p07-r3c1.webp",
+  "kind": "office",
+  "name": "President of Bengal",
+  "text": "Decide the order of operations. May take Trade actions:\nDice Pool: £1 per die (one die for each £1), minus one die for each other region declared.\nSuccess: Fill orders and increase the Company Balance. You gain £1 per order. Players gain £1 for each writer [writer icon].\nAfter a success you may not Trade again this turn.",
+  "card_no": 63,
+  "rank": 7,
+  "icon": "crown + tiger",
+  "region": "BENGAL",
+  "action_summary": {
+   "decide": "order of operations",
+   "trade": "dice pool £1 per die, -1 die per other region declared; success fills orders, you gain £1 per order, players gain £1 per writer"
+  },
+  "chosen_by": "Director of Trade.",
+  "candidates": "Consider writers and Governors associated with this Presidency.",
+  "back_text": "7 PRESIDENT OF BENGAL. Chosen by: Director of Trade. Candidates: Consider writers and Governors associated with this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_general_p08_r1c1",
+  "file": "fronts/p08-r1c1.webp",
+  "back": "backs/p08-r1c3.webp",
+  "kind": "office",
+  "name": "Governor General",
+  "text": "FIRST, increase the Company Balance by £3 for each Company-controlled region.\nTHEN, may take Govern actions.\nDice Pool: £1 per die. After a success you may not Govern again this turn. Always add an unrest [orange cube] in each EIC region for each 6 rolled.\nSuccess: You gain £1 per EIC region. Then, for each EIC region either: [£2 into Company Balance, unrest removed? icon: £2 coin with two down arrows + unrest cube] / regiment (drum) / ship (red triangle).\nFailure: [unrest cube] in each EIC region.",
+  "card_no": 64,
+  "rank": 2,
+  "icon": "blowing cherub head",
+  "dice_pool": "£1 per die",
+  "action_summary": {
+   "first": "increase Company Balance by £3 per Company-controlled region",
+   "then": "Govern actions",
+   "failure": "1 unrest in each EIC region",
+   "always": "add 1 unrest in each EIC region for each 6 rolled"
+  },
+  "note": "Govern success icon row only partly textual; transcribed from icons",
+  "chosen_by": "Chairman.",
+  "candidates": "Consider any office except the Chairman. If none, writers.",
+  "back_text": "2 GOVERNOR GENERAL. Chosen by: Chairman. Candidates: Consider any office except the Chairman. If none, writers.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_bombay",
+  "file": "fronts/p08-r1c3.webp",
+  "back": "backs/p08-r1c1.webp",
+  "kind": "office",
+  "name": "Governor of Bombay",
+  "text": "May take Administer actions:\nInitial Dice Pool: 3 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 66,
+  "rank": 9,
+  "icon": "fish (teal)",
+  "initial_dice_pool": 3,
+  "region": "BOMBAY",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "President of Bombay",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "9 GOVERNOR OF BOMBAY. Chosen by: President of Bombay Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_madras",
+  "file": "fronts/p08-r2c1.webp",
+  "back": "backs/p08-r2c3.webp",
+  "kind": "office",
+  "name": "Governor of Madras",
+  "text": "May take Administer actions:\nInitial Dice Pool: 4 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 67,
+  "rank": 10,
+  "icon": "turtle (yellow)",
+  "initial_dice_pool": 4,
+  "region": "MADRAS",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "President of Madras",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "10 GOVERNOR OF MADRAS. Chosen by: President of Madras Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_bengal",
+  "file": "fronts/p08-r2c2.webp",
+  "back": "backs/p08-r2c2.webp",
+  "kind": "office",
+  "name": "Governor of Bengal",
+  "text": "May take Administer actions:\nInitial Dice Pool: 4 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 68,
+  "rank": 11,
+  "icon": "tiger (orange)",
+  "initial_dice_pool": 4,
+  "region": "BENGAL",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "President of Bengal",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "11 GOVERNOR OF BENGAL. Chosen by: President of Bengal Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_punjab",
+  "file": "fronts/p08-r2c3.webp",
+  "back": "backs/p08-r2c1.webp",
+  "kind": "office",
+  "name": "Governor of Punjab",
+  "text": "May take Administer actions:\nInitial Dice Pool: 3 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 69,
+  "rank": 12,
+  "icon": "turbaned head (grey)",
+  "initial_dice_pool": 3,
+  "region": "PUNJAB",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "Its President",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "12 GOVERNOR OF PUNJAB. Chosen by: Its President Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_delhi",
+  "file": "fronts/p08-r3c1.webp",
+  "back": "backs/p08-r3c3.webp",
+  "kind": "office",
+  "name": "Governor of Delhi",
+  "text": "May take Administer actions:\nInitial Dice Pool: 4 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 70,
+  "rank": 13,
+  "icon": "shield and spears (grey)",
+  "initial_dice_pool": 4,
+  "region": "DELHI",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "Its President",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "13 GOVERNOR OF DELHI. Chosen by: Its President Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_maratha",
+  "file": "fronts/p08-r3c2.webp",
+  "back": "backs/p08-r3c2.webp",
+  "kind": "office",
+  "name": "Governor of Maratha",
+  "text": "May take Administer actions:\nInitial Dice Pool: 3 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 71,
+  "rank": 14,
+  "icon": "crossed sabres (yellow)",
+  "initial_dice_pool": 3,
+  "region": "MARATHA",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "Its President",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "14 GOVERNOR OF MARATHA. Chosen by: Its President Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_hyderabad",
+  "file": "fronts/p08-r3c3.webp",
+  "back": "backs/p08-r3c1.webp",
+  "kind": "office",
+  "name": "Governor of Hyderabad",
+  "text": "May take Administer actions:\nInitial Dice Pool: 3 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 72,
+  "rank": 15,
+  "icon": "hookah (green)",
+  "initial_dice_pool": 3,
+  "region": "HYDERABAD",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "Its President",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "15 GOVERNOR OF HYDERABAD. Chosen by: Its President Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "superintendent_of_trade_in_china",
+  "file": "fronts/p08-r1c2.webp",
+  "back": "backs/p08-r1c2.webp",
+  "kind": "office",
+  "name": "Superintendent of Trade in China",
+  "text": "May take one Trade in China action:\nDice Pool: one die per [ship icon].\nSuccess: Increase Company Balance by £4 per export icon in controlled regions. You gain £1 per export icon in controlled regions.",
+  "card_no": 65,
+  "rank": 8,
+  "icon": "tea chests",
+  "dice_pool": "ship icon (one die per ship)",
+  "action_summary": {
+   "trade_in_china": "success: Company Balance +£4 per export icon in controlled regions; you gain £1 per export icon in controlled regions"
+  },
+  "chosen_by": "Chairman.",
+  "candidates": "Consider writers.",
+  "back_text": "8 SUPERINTENDENT OF TRADE IN CHINA. Chosen by: Chairman. Candidates: Consider writers.",
+  "count_note": null
+ },
+ {
+  "id": "governor_of_mysore",
+  "file": "fronts/p09-r1c1.webp",
+  "back": "backs/p09-r1c3.webp",
+  "kind": "office",
+  "name": "Governor of Mysore",
+  "text": "May take Administer actions:\nInitial Dice Pool: 3 dice (lower after each check).\nSuccess: You gain £1 (or £2) and: [£2 coin, arrows down, or / regiment (drum) / ship (red triangle, arrows)] then [unrest cube] for each Tax after first.\nFailure: [1 unrest cube].",
+  "card_no": 73,
+  "rank": 16,
+  "icon": "double-headed eagle (cream)",
+  "initial_dice_pool": 3,
+  "region": "MYSORE",
+  "action_summary": {
+   "administer": "success: gain £1 (or £2) and either £2 to Company balance / regiment / ship; 1 unrest for each Tax after first; failure: 1 unrest"
+  },
+  "chosen_by": "Its President",
+  "candidates": "Consider writers and officers in this Presidency.",
+  "back_text": "16 GOVERNOR OF MYSORE. Chosen by: Its President Candidates: Consider writers and officers in this Presidency.",
+  "count_note": null
+ },
+ {
+  "id": "1710_early_company",
+  "file": "fronts/p09-r1c2.webp",
+  "back": "backs/p09-r1c2.webp",
+  "kind": "scenario",
+  "name": "1710 Early Company",
+  "text": "1710 EARLY COMPANY\nCompany Standing and Debt: Place the Standing marker on the space above £10 expectations. Place the Debt marker on the 0 space.\nCompany Treasuries: Place £3 in every Company treasury.\nPassed Laws: Place Royal Protection near the area of play.\nStarting Regiments: Place 1 regiment in the Army of Bombay, 1 in the Army of Madras, and 1 in the Army of Bengal.\nStarting Company Ships: None.",
+  "year": 1710,
+  "standing": "space above £10 expectations",
+  "debt": 0,
+  "treasury_each": 3,
+  "passed_laws": [
+   "Royal Protection"
+  ],
+  "regiments": {
+   "Bombay": 1,
+   "Madras": 1,
+   "Bengal": 1
+  },
+  "company_ships": "none",
+  "card_no": 74,
+  "card_color": "red",
+  "back_text": "Situation in India (1710): domes with tower levels, closed orders, elephant, flags as shown on the map.",
+  "setup_map": {
+   "domes": [
+    {
+     "region": "PUNJAB",
+     "tower_levels": 0,
+     "flag": "plain",
+     "xy": [
+      110,
+      150
+     ]
+    },
+    {
+     "region": "DELHI",
+     "tower_levels": 1,
+     "flag": "star",
+     "xy": [
+      445,
+      135
+     ]
+    },
+    {
+     "region": "MARATHA",
+     "tower_levels": 2,
+     "flag": "plain",
+     "xy": [
+      345,
+      230
+     ]
+    },
+    {
+     "region": "BENGAL",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      570,
+      230
+     ]
+    },
+    {
+     "region": "BOMBAY",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      195,
+      415
+     ]
+    },
+    {
+     "region": "HYDERABAD",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      295,
+      415
+     ]
+    },
+    {
+     "region": "MYSORE",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      225,
+      545
+     ]
+    },
+    {
+     "region": "MADRAS",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      360,
+      630
+     ]
+    }
+   ],
+   "elephant": {
+    "xy": [
+     320,
+     190
+    ],
+    "facing": "up (north)",
+    "note": "between Delhi and Maratha, below the Delhi 5-pound order"
+   },
+   "closed_orders_xy": [
+    [
+     185,
+     150
+    ],
+    [
+     275,
+     185
+    ],
+    [
+     405,
+     175
+    ],
+    [
+     245,
+     300
+    ],
+    [
+     320,
+     300
+    ],
+    [
+     375,
+     430
+    ],
+    [
+     358,
+     570
+    ]
+   ],
+   "governor_overlays": [],
+   "note": "region assignment inferred from pixel position on the printed map; closed-order regions not labelled"
+  },
+  "count_note": null
+ },
+ {
+  "id": "1758_company_under_siege",
+  "file": "fronts/p09-r1c3.webp",
+  "back": "backs/p09-r1c1.webp",
+  "kind": "scenario",
+  "name": "1758 Company Under Siege",
+  "text": "1758 COMPANY UNDER SIEGE\nCompany Standing and Debt: Place the Standing marker on the space above £12 expectations. Place the Debt marker on the 3 space.\nCompany Treasuries: Place £4 in every Company treasury.\nPassed Laws: Place Calico Acts near the area of play.\nStarting Regiments: Place 1 regiment in the Army of Bombay, 1 in the Army of Madras, and 1 in the Army of Bengal.\nStarting Company Ships: Place 1 Company Ship in East Indian.\nPlace the Bengal control token in the Bengal Presidency.",
+  "year": 1758,
+  "standing": "space above £12 expectations",
+  "debt": 3,
+  "treasury_each": 4,
+  "passed_laws": [
+   "Calico Acts"
+  ],
+  "regiments": {
+   "Bombay": 1,
+   "Madras": 1,
+   "Bengal": 1
+  },
+  "company_ships": "1 Company Ship in East Indian",
+  "control_tokens": [
+   "Bengal"
+  ],
+  "card_no": 75,
+  "card_color": "blue",
+  "back_text": "Situation in India (1758): domes with tower levels, closed orders, elephant, flags, Governor overlay as shown on the map.",
+  "setup_map": {
+   "domes": [
+    {
+     "region": "PUNJAB",
+     "tower_levels": 1,
+     "flag": "plain",
+     "xy": [
+      110,
+      150
+     ]
+    },
+    {
+     "region": "DELHI",
+     "tower_levels": 1,
+     "flag": "star",
+     "xy": [
+      430,
+      130
+     ]
+    },
+    {
+     "region": "MARATHA",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      345,
+      230
+     ]
+    },
+    {
+     "region": "BOMBAY",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      195,
+      415
+     ]
+    },
+    {
+     "region": "HYDERABAD",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      295,
+      415
+     ]
+    },
+    {
+     "region": "MYSORE",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      225,
+      545
+     ]
+    },
+    {
+     "region": "MADRAS",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      360,
+      630
+     ]
+    },
+    {
+     "region": "BENGAL",
+     "tower_levels": "UNREADABLE (hidden under Governor overlay)",
+     "flag": null,
+     "xy": [
+      585,
+      225
+     ]
+    }
+   ],
+   "elephant": {
+    "xy": [
+     475,
+     185
+    ],
+    "facing": "right (east, toward Bengal)",
+    "note": "on the Delhi/Maratha-Bengal border area"
+   },
+   "closed_orders_xy": [
+    [
+     185,
+     150
+    ],
+    [
+     275,
+     185
+    ],
+    [
+     405,
+     170
+    ],
+    [
+     370,
+     420
+    ],
+    [
+     295,
+     520
+    ],
+    [
+     400,
+     520
+    ],
+    [
+     360,
+     575
+    ]
+   ],
+   "governor_overlays": [
+    {
+     "region": "BENGAL",
+     "xy": [
+      585,
+      225
+     ]
+    }
+   ],
+   "note": "region assignment inferred from pixel position on the printed map"
+  },
+  "count_note": null
+ },
+ {
+  "id": "1813_post_monopoly",
+  "file": "fronts/p09-r2c1.webp",
+  "back": "backs/p09-r2c3.webp",
+  "kind": "scenario",
+  "name": "1813 Post Monopoly",
+  "text": "1813 POST MONOPOLY\nCompany Standing and Debt: Place the Standing marker on the space above £10 expectations. Place the Debt marker on the 0 space.\nCompany Treasuries: Place £3 in every Company treasury.\nPassed Laws: Place Military Oversight, Deregulation (Debtor's Prison side), and Calico Acts near the area of play. Return Governor General law to box and place its overlay over the Director of Trade.\nStarting Regiments: Place 2 regiments in each Army.\nStarting Company Ships: Place 1 Company Ship in each sea zone.\nCompany Shares: Place Company share victory point token (+2/-2 VP side) in the Court of Directors.\nPlace China office to right of board. Place the Bombay/Madras/Bengal control tokens in the matching Presidencies.",
+  "year": 1813,
+  "standing": "space above £10 expectations",
+  "debt": 0,
+  "treasury_each": 3,
+  "passed_laws": [
+   "Military Oversight",
+   "Deregulation (Debtor's Prison side)",
+   "Calico Acts"
+  ],
+  "regiments": {
+   "each_army": 2
+  },
+  "company_ships": "1 Company Ship in each sea zone",
+  "control_tokens": [
+   "Bombay",
+   "Madras",
+   "Bengal"
+  ],
+  "card_no": 76,
+  "card_color": "green",
+  "back_text": "Situation in India (1813): domes with tower levels, closed orders, elephant, control tokens as shown on the map.",
+  "setup_map": {
+   "domes": [
+    {
+     "region": "PUNJAB",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      100,
+      155
+     ]
+    },
+    {
+     "region": "DELHI",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      445,
+      135
+     ]
+    },
+    {
+     "region": "MARATHA",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      340,
+      225
+     ]
+    },
+    {
+     "region": "HYDERABAD",
+     "tower_levels": 1,
+     "flag": null,
+     "xy": [
+      295,
+      415
+     ]
+    },
+    {
+     "region": "MYSORE",
+     "tower_levels": 2,
+     "flag": null,
+     "xy": [
+      225,
+      545
+     ]
+    }
+   ],
+   "no_dome_regions_with_control_token": [
+    "BOMBAY",
+    "BENGAL",
+    "MADRAS"
+   ],
+   "control_tokens_xy": {
+    "BOMBAY": [
+     210,
+     410
+    ],
+    "BENGAL": [
+     595,
+     235
+    ],
+    "MADRAS": [
+     360,
+     620
+    ]
+   },
+   "elephant": {
+    "xy": [
+     295,
+     600
+    ],
+    "facing": "right (east)",
+    "note": "in the Mysore/Madras area"
+   },
+   "closed_orders_xy": [
+    [
+     175,
+     150
+    ],
+    [
+     275,
+     185
+    ],
+    [
+     395,
+     175
+    ],
+    [
+     515,
+     235
+    ],
+    [
+     610,
+     295
+    ],
+    [
+     310,
+     300
+    ],
+    [
+     360,
+     570
+    ]
+   ],
+   "governor_overlays": [],
+   "note": "region assignment inferred from pixel position on the printed map"
+  },
+  "count_note": null
+ },
+ {
+  "id": "court_of_directors_blameless",
+  "file": "fronts/p09-r2c2.webp",
+  "back": "backs/p09-r2c1.webp",
+  "kind": "failure",
+  "name": "Court of Directors Blameless!",
+  "text": "Treat the value of Company shares as if the Company had been successful.",
+  "card_no": 77,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "careless_shipbuilders_indicted",
+  "file": "fronts/p09-r2c3.webp",
+  "back": "backs/p09-r2c1.webp",
+  "kind": "failure",
+  "name": "Careless Shipbuilders Indicted!",
+  "text": "Lower each player's score by 1VP for each of their shipyards.",
+  "card_no": 78,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "industrys_greed_condemned",
+  "file": "fronts/p09-r3c1.webp",
+  "back": "backs/p09-r2c1.webp",
+  "kind": "failure",
+  "name": "Industry's Greed Condemned!",
+  "text": "Do not score workshops. If deregulated, do not score firm shares or pieces in Debtor's Prison.",
+  "card_no": 79,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "parliament_exposed",
+  "file": "fronts/p09-r3c2.webp",
+  "back": "backs/p09-r2c1.webp",
+  "kind": "failure",
+  "name": "Parliament Exposed!",
+  "text": "Lower each player's score by 1VP for each of their passed law tokens. Then, the Prime Minister lowers their score by 2VP.\n(Italic historical note about the cartoon depicting Prime Minister Disraeli as Abanazar and the racism permeating anti-imperialist positions.)",
+  "card_no": 80,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "military_rebuked",
+  "file": "fronts/p09-r3c3.webp",
+  "back": "backs/p09-r2c1.webp",
+  "kind": "failure",
+  "name": "Military Rebuked!",
+  "text": "Lower each player's score by half of the sum of their officers, Commanders, and trophies (rounding down).",
+  "card_no": 81,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "the_british_despots_of_india",
+  "file": "fronts/p10-r1c1.webp",
+  "back": "backs/p10-r1c3.webp",
+  "kind": "failure",
+  "name": "The British Despots of India!",
+  "text": "Lower each player's score by 2VP for each of their Governors or by 4VP for the Governor General. Anyone who had a Governor that was removed in Region Loss on the final turn should lower their score by 2VP for each.",
+  "card_no": 82,
+  "back_text": null,
+  "count_note": null
+ },
+ {
+  "id": "pocket_guide_to_india",
+  "file": "fronts/p10-r1c2.webp",
+  "back": "backs/p10-r1c2.webp",
+  "kind": "other",
+  "name": "Pocket Guide to India",
+  "text": "Pocket Guide to India (Events in India reference).\nPunjab (turban): Crisis -1 [circle], Turmoil, Leader +3 [circle]\nDelhi (shield and spears): Crisis +0 [triangle], Turmoil\nBengal (tiger): Crisis +1 [triangle], Leader +2 [triangle]\nBombay (fish): Crisis +1 [square], Turmoil, Leader +2 [square]\nMaratha (crossed sabres): Crisis +3 [circle], Turmoil, Foreign Invasion\nHyderabad (hookah): Windfall, Leader +4 [triangle]\nMysore (double-headed eagle): Crisis +2 [square], Peace [square]\nMadras (turtle): Windfall, Shuffle [circle], Peace [triangle]",
+  "subkind": "reference",
+  "rows": [
+   {
+    "region": "PUNJAB",
+    "events": [
+     "Crisis -1 circle",
+     "Turmoil",
+     "Leader +3 circle"
+    ]
+   },
+   {
+    "region": "DELHI",
+    "events": [
+     "Crisis +0 triangle",
+     "Turmoil"
+    ]
+   },
+   {
+    "region": "BENGAL",
+    "events": [
+     "Crisis +1 triangle",
+     "Leader +2 triangle"
+    ]
+   },
+   {
+    "region": "BOMBAY",
+    "events": [
+     "Crisis +1 square",
+     "Turmoil",
+     "Leader +2 square"
+    ]
+   },
+   {
+    "region": "MARATHA",
+    "events": [
+     "Crisis +3 circle",
+     "Turmoil",
+     "Foreign Invasion"
+    ]
+   },
+   {
+    "region": "HYDERABAD",
+    "events": [
+     "Windfall",
+     "Leader +4 triangle"
+    ]
+   },
+   {
+    "region": "MYSORE",
+    "events": [
+     "Crisis +2 square",
+     "Peace square"
+    ]
+   },
+   {
+    "region": "MADRAS",
+    "events": [
+     "Windfall",
+     "Shuffle circle",
+     "Peace triangle"
+    ]
+   }
+  ],
+  "back_text": "Steps of Region Loss. 1. Tarnish the Commander's Name. The Commander returns half (rounding up) of their trophies and is removed. 2. Officer Rout. Roll a die for every officer in the Army and remove it if the roll is a 6. 3. Governor Elimination. Remove the Governor and its office card. 4. Restore Local Authority. Remove any Company pieces in the region (including unrest). Place a dome back in the region with one tower level. Place the region's control token back in its region. Close every open order in the region. If all are already closed, resolve a Cascade. 5. Company Humiliation. Lower the Company's Standing by one to the left for each region lost this turn (including this region).",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_1",
+  "file": "fronts/p10-r1c3.webp",
+  "back": "backs/p10-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 1",
+  "text": "AI card 1. Shaded position in splay: left. Left column top to bottom: 1st (black arrow), hand (direction), 2nd (white arrow). Climate chart 'Company Expectations': £4 = peacock; £6 = lion; £8+ = bull. Region priority (left to right): MADRAS, MYSORE, BOMBAY, PUNJAB, DELHI, MARATHA, HYDERABAD, BENGAL.",
+  "subkind": "ai_card",
+  "ai_number": 1,
+  "shaded_splay_position": "left",
+  "left_column_top_to_bottom": [
+   "1st (black arrow)",
+   "hand (direction)",
+   "2nd (white arrow)"
+  ],
+  "climate_chart_title": "Company Expectations",
+  "climate_chart": [
+   {
+    "range": "£4",
+    "climate": "peacock"
+   },
+   {
+    "range": "£6",
+    "climate": "lion"
+   },
+   {
+    "range": "£8+",
+    "climate": "bull"
+   }
+  ],
+  "region_priority": [
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY",
+   "PUNJAB",
+   "DELHI",
+   "MARATHA",
+   "HYDERABAD",
+   "BENGAL"
+  ],
+  "pick_first_presidency": "Bombay",
+  "pick_second_presidency": "Bengal",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bombay",
+   "Madras",
+   "Bengal"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Bombay, Madras, Bengal; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_2",
+  "file": "fronts/p10-r2c1.webp",
+  "back": "backs/p10-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 2",
+  "text": "AI card 2. Shaded position in splay: middle. Left column top to bottom: 1st (black arrow), hand (direction), 2nd (white arrow). Climate chart 'Presidencies with Control of a Region': 0-1 = peacock; 2 = bear; 3 = bull. Region priority (left to right): MYSORE, BOMBAY, PUNJAB, BENGAL, DELHI, MARATHA, HYDERABAD, MADRAS.",
+  "subkind": "ai_card",
+  "ai_number": 2,
+  "shaded_splay_position": "middle",
+  "left_column_top_to_bottom": [
+   "1st (black arrow)",
+   "hand (direction)",
+   "2nd (white arrow)"
+  ],
+  "climate_chart_title": "Presidencies with Control of a Region",
+  "climate_chart": [
+   {
+    "range": "0-1",
+    "climate": "peacock"
+   },
+   {
+    "range": "2",
+    "climate": "bear"
+   },
+   {
+    "range": "3",
+    "climate": "bull"
+   }
+  ],
+  "region_priority": [
+   "MYSORE",
+   "BOMBAY",
+   "PUNJAB",
+   "BENGAL",
+   "DELHI",
+   "MARATHA",
+   "HYDERABAD",
+   "MADRAS"
+  ],
+  "pick_first_presidency": "Bombay",
+  "pick_second_presidency": "Madras",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bombay",
+   "Madras",
+   "Bengal"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Bombay, Madras, Bengal; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_3",
+  "file": "fronts/p10-r2c2.webp",
+  "back": "backs/p10-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 3",
+  "text": "AI card 3. Shaded position in splay: right. Left column top to bottom: 1st (black arrow), hand (direction), 2nd (white arrow). Climate chart 'Company Debt': 0 = stag; 1-4 = bull; 5+ = peacock. Region priority (left to right): BOMBAY, PUNJAB, DELHI, HYDERABAD, MARATHA, BENGAL, MADRAS, MYSORE.",
+  "subkind": "ai_card",
+  "ai_number": 3,
+  "shaded_splay_position": "right",
+  "left_column_top_to_bottom": [
+   "1st (black arrow)",
+   "hand (direction)",
+   "2nd (white arrow)"
+  ],
+  "climate_chart_title": "Company Debt",
+  "climate_chart": [
+   {
+    "range": "0",
+    "climate": "stag"
+   },
+   {
+    "range": "1-4",
+    "climate": "bull"
+   },
+   {
+    "range": "5+",
+    "climate": "peacock"
+   }
+  ],
+  "region_priority": [
+   "BOMBAY",
+   "PUNJAB",
+   "DELHI",
+   "HYDERABAD",
+   "MARATHA",
+   "BENGAL",
+   "MADRAS",
+   "MYSORE"
+  ],
+  "pick_first_presidency": "Bombay",
+  "pick_second_presidency": "Bengal",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bombay",
+   "Madras",
+   "Bengal"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Bombay, Madras, Bengal; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_4",
+  "file": "fronts/p10-r2c3.webp",
+  "back": "backs/p10-r2c1.webp",
+  "kind": "other",
+  "name": "AI card 4",
+  "text": "AI card 4. Shaded position in splay: left. Left column top to bottom: hand (direction), 2nd (white arrow), 1st (black arrow). Climate chart 'Company Expectations': £4 or £6 = bear; £8 = stag; £10+ = bull. Region priority (left to right): PUNJAB, MARATHA, DELHI, HYDERABAD, BENGAL, MADRAS, MYSORE, BOMBAY.",
+  "subkind": "ai_card",
+  "ai_number": 4,
+  "shaded_splay_position": "left",
+  "left_column_top_to_bottom": [
+   "hand (direction)",
+   "2nd (white arrow)",
+   "1st (black arrow)"
+  ],
+  "climate_chart_title": "Company Expectations",
+  "climate_chart": [
+   {
+    "range": "£4 or £6",
+    "climate": "bear"
+   },
+   {
+    "range": "£8",
+    "climate": "stag"
+   },
+   {
+    "range": "£10+",
+    "climate": "bull"
+   }
+  ],
+  "region_priority": [
+   "PUNJAB",
+   "MARATHA",
+   "DELHI",
+   "HYDERABAD",
+   "BENGAL",
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY"
+  ],
+  "pick_first_presidency": "Madras",
+  "pick_second_presidency": "Bengal",
+  "direction": "counterclockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bombay",
+   "Bengal",
+   "Madras"
+  ],
+  "back_arrow_between_1_2": "counterclockwise",
+  "back_arrow_between_2_3": "clockwise",
+  "back_text": "Presidency order top to bottom: Bombay, Bengal, Madras; arrow after first band: counterclockwise; arrow after second band: clockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_5",
+  "file": "fronts/p10-r3c1.webp",
+  "back": "backs/p10-r3c1.webp",
+  "kind": "other",
+  "name": "AI card 5",
+  "text": "AI card 5. Shaded position in splay: middle. Left column top to bottom: 2nd (white arrow), hand (direction), 1st (black arrow). Climate chart 'Seas with >=2 Ships': 0-1 = lion; 2 = stag; 3 = bull. Region priority (left to right): PUNJAB, HYDERABAD, MARATHA, BENGAL, MADRAS, MYSORE, BOMBAY, DELHI.",
+  "subkind": "ai_card",
+  "ai_number": 5,
+  "shaded_splay_position": "middle",
+  "left_column_top_to_bottom": [
+   "2nd (white arrow)",
+   "hand (direction)",
+   "1st (black arrow)"
+  ],
+  "climate_chart_title": "Seas with >=2 Ships",
+  "climate_chart": [
+   {
+    "range": "0-1",
+    "climate": "lion"
+   },
+   {
+    "range": "2",
+    "climate": "stag"
+   },
+   {
+    "range": "3",
+    "climate": "bull"
+   }
+  ],
+  "region_priority": [
+   "PUNJAB",
+   "HYDERABAD",
+   "MARATHA",
+   "BENGAL",
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY",
+   "DELHI"
+  ],
+  "pick_first_presidency": "Bengal",
+  "pick_second_presidency": "Madras",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Madras",
+   "Bengal",
+   "Bombay"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Madras, Bengal, Bombay; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_6",
+  "file": "fronts/p10-r3c2.webp",
+  "back": "backs/p10-r3c1.webp",
+  "kind": "other",
+  "name": "AI card 6",
+  "text": "AI card 6. Shaded position in splay: right. Left column top to bottom: 1st (black arrow), hand (direction), 2nd (white arrow). Climate chart 'Total Company Shares': 0-6 = bull; 0-6 (Deregulation) = peacock; 7-8 = bear; 9+ = lion. Region priority (left to right): HYDERABAD, DELHI, BENGAL, MADRAS, MYSORE, BOMBAY, MARATHA, PUNJAB.",
+  "subkind": "ai_card",
+  "ai_number": 6,
+  "shaded_splay_position": "right",
+  "left_column_top_to_bottom": [
+   "1st (black arrow)",
+   "hand (direction)",
+   "2nd (white arrow)"
+  ],
+  "climate_chart_title": "Total Company Shares",
+  "climate_chart": [
+   {
+    "range": "0-6",
+    "climate": "bull"
+   },
+   {
+    "range": "0-6 (Deregulation)",
+    "climate": "peacock"
+   },
+   {
+    "range": "7-8",
+    "climate": "bear"
+   },
+   {
+    "range": "9+",
+    "climate": "lion"
+   }
+  ],
+  "region_priority": [
+   "HYDERABAD",
+   "DELHI",
+   "BENGAL",
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY",
+   "MARATHA",
+   "PUNJAB"
+  ],
+  "pick_first_presidency": "Bengal",
+  "pick_second_presidency": "Bombay",
+  "direction": "counterclockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Madras",
+   "Bengal",
+   "Bombay"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Madras, Bengal, Bombay; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_7",
+  "file": "fronts/p10-r3c3.webp",
+  "back": "backs/p10-r3c1.webp",
+  "kind": "other",
+  "name": "AI card 7",
+  "text": "AI card 7. Shaded position in splay: left. Left column top to bottom: 2nd (white arrow), 1st (black arrow), hand (direction). Climate chart 'Crown Treasury': £0-7 = bear; £8-16 = peacock; £17+ = stag. Region priority (left to right): MARATHA, BENGAL, MADRAS, MYSORE, BOMBAY, DELHI, PUNJAB, HYDERABAD.",
+  "subkind": "ai_card",
+  "ai_number": 7,
+  "shaded_splay_position": "left",
+  "left_column_top_to_bottom": [
+   "2nd (white arrow)",
+   "1st (black arrow)",
+   "hand (direction)"
+  ],
+  "climate_chart_title": "Crown Treasury",
+  "climate_chart": [
+   {
+    "range": "£0-7",
+    "climate": "bear"
+   },
+   {
+    "range": "£8-16",
+    "climate": "peacock"
+   },
+   {
+    "range": "£17+",
+    "climate": "stag"
+   }
+  ],
+  "region_priority": [
+   "MARATHA",
+   "BENGAL",
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY",
+   "DELHI",
+   "PUNJAB",
+   "HYDERABAD"
+  ],
+  "pick_first_presidency": "Bengal",
+  "pick_second_presidency": "Madras",
+  "direction": "counterclockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Madras",
+   "Bengal",
+   "Bombay"
+  ],
+  "back_arrow_between_1_2": "clockwise",
+  "back_arrow_between_2_3": "counterclockwise",
+  "back_text": "Presidency order top to bottom: Madras, Bengal, Bombay; arrow after first band: clockwise; arrow after second band: counterclockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_8",
+  "file": "fronts/p11-r1c1.webp",
+  "back": "backs/p11-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 8",
+  "text": "AI card 8. Shaded position in splay: middle. Left column top to bottom: 2nd (white arrow), hand (direction), 1st (black arrow). Climate chart 'Presidencies with >=2 Crown Writers': 0 = peacock; 1-2 = stag; 3 = lion. Region priority (left to right): BENGAL, MADRAS, MYSORE, BOMBAY, HYDERABAD, PUNJAB, MARATHA, DELHI.",
+  "subkind": "ai_card",
+  "ai_number": 8,
+  "shaded_splay_position": "middle",
+  "left_column_top_to_bottom": [
+   "2nd (white arrow)",
+   "hand (direction)",
+   "1st (black arrow)"
+  ],
+  "climate_chart_title": "Presidencies with >=2 Crown Writers",
+  "climate_chart": [
+   {
+    "range": "0",
+    "climate": "peacock"
+   },
+   {
+    "range": "1-2",
+    "climate": "stag"
+   },
+   {
+    "range": "3",
+    "climate": "lion"
+   }
+  ],
+  "region_priority": [
+   "BENGAL",
+   "MADRAS",
+   "MYSORE",
+   "BOMBAY",
+   "HYDERABAD",
+   "PUNJAB",
+   "MARATHA",
+   "DELHI"
+  ],
+  "pick_first_presidency": "Madras",
+  "pick_second_presidency": "Bombay",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bengal",
+   "Bombay",
+   "Madras"
+  ],
+  "back_arrow_between_1_2": "counterclockwise",
+  "back_arrow_between_2_3": "clockwise",
+  "back_text": "Presidency order top to bottom: Bengal, Bombay, Madras; arrow after first band: counterclockwise; arrow after second band: clockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_9",
+  "file": "fronts/p11-r1c2.webp",
+  "back": "backs/p11-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 9",
+  "text": "AI card 9. Shaded position in splay: right. Left column top to bottom: 2nd (white arrow), hand (direction), 1st (black arrow). Climate chart 'Crown Commanders': 0 = lion; 1-2 = bear; 3 = peacock. Region priority (left to right): DELHI, BENGAL, BOMBAY, MADRAS, MYSORE, PUNJAB, HYDERABAD, MARATHA.",
+  "subkind": "ai_card",
+  "ai_number": 9,
+  "shaded_splay_position": "right",
+  "left_column_top_to_bottom": [
+   "2nd (white arrow)",
+   "hand (direction)",
+   "1st (black arrow)"
+  ],
+  "climate_chart_title": "Crown Commanders",
+  "climate_chart": [
+   {
+    "range": "0",
+    "climate": "lion"
+   },
+   {
+    "range": "1-2",
+    "climate": "bear"
+   },
+   {
+    "range": "3",
+    "climate": "peacock"
+   }
+  ],
+  "region_priority": [
+   "DELHI",
+   "BENGAL",
+   "BOMBAY",
+   "MADRAS",
+   "MYSORE",
+   "PUNJAB",
+   "HYDERABAD",
+   "MARATHA"
+  ],
+  "pick_first_presidency": "Madras",
+  "pick_second_presidency": "Bengal",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bengal",
+   "Bombay",
+   "Madras"
+  ],
+  "back_arrow_between_1_2": "counterclockwise",
+  "back_arrow_between_2_3": "clockwise",
+  "back_text": "Presidency order top to bottom: Bengal, Bombay, Madras; arrow after first band: counterclockwise; arrow after second band: clockwise.",
+  "count_note": null
+ },
+ {
+  "id": "ai_card_10",
+  "file": "fronts/p11-r1c3.webp",
+  "back": "backs/p11-r1c1.webp",
+  "kind": "other",
+  "name": "AI card 10",
+  "text": "AI card 10. Shaded position in splay: middle. Left column top to bottom: 2nd (white arrow), hand (direction), 1st (black arrow). Climate chart 'Fitted Ships': 0-5 = lion; 6-8 = stag; 9+ = bear. Region priority (left to right): HYDERABAD, BOMBAY, PUNJAB, MYSORE, MARATHA, DELHI, BENGAL, MADRAS.",
+  "subkind": "ai_card",
+  "ai_number": 10,
+  "shaded_splay_position": "middle",
+  "left_column_top_to_bottom": [
+   "2nd (white arrow)",
+   "hand (direction)",
+   "1st (black arrow)"
+  ],
+  "climate_chart_title": "Fitted Ships",
+  "climate_chart": [
+   {
+    "range": "0-5",
+    "climate": "lion"
+   },
+   {
+    "range": "6-8",
+    "climate": "stag"
+   },
+   {
+    "range": "9+",
+    "climate": "bear"
+   }
+  ],
+  "region_priority": [
+   "HYDERABAD",
+   "BOMBAY",
+   "PUNJAB",
+   "MYSORE",
+   "MARATHA",
+   "DELHI",
+   "BENGAL",
+   "MADRAS"
+  ],
+  "pick_first_presidency": "Madras",
+  "pick_second_presidency": "Bombay",
+  "direction": "clockwise",
+  "back_presidency_order_top_to_bottom": [
+   "Bengal",
+   "Bombay",
+   "Madras"
+  ],
+  "back_arrow_between_1_2": "counterclockwise",
+  "back_arrow_between_2_3": "clockwise",
+  "back_text": "Presidency order top to bottom: Bengal, Bombay, Madras; arrow after first band: counterclockwise; arrow after second band: clockwise.",
+  "count_note": null
+ },
+ {
+  "id": "commander_actions",
+  "file": "fronts/p11-r2c1.webp",
+  "back": "backs/p11-r2c3.webp",
+  "kind": "other",
+  "name": "Commander Actions",
+  "text": "Commander Actions\nFirst, may purchase local alliances with consent of your President (using their funds). Then you may take Deploy actions.\nChoose a legal target. Then, make a check. [die, officer (pistol), regiment (drum); die crossed out, unrest cube]\nNext, roll for each officer used and remove on a \"6.\"\nIf successful, divide loot (see back) and take trophies equal to target region's tower levels. Then remove any closed orders, clear unrest, and form governorship if applicable.\nIf a catastrophic failure, return half (rounding up) of your trophies and return the Commander to its supply.",
+  "subkind": "reference",
+  "back_text": "Dividing Loot. First, take cash from the bank equal to value on loot token + £4 for each tower level. Then, starting with the Commander and going clockwise players take: [pointing hand] £1 if they are Commander. [pointing hand] £1 for each officer used. After going around, pay £1 for each regiment and local alliance to bank. Then repeat if loot remains.\nEasy to Miss Rules. Minimum loot is equal to officers +1. Commanders gain a trophy when they successfully defend against Rebellion or Invasion. If the Commander is vacant during Events, Military Affairs acts instead but does not gain trophies.",
+  "count_note": null
+ }
+]

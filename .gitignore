@@ -93,5 +93,6 @@ live.sql
 /*/static/*/*vuedist/
 # Rust build output
 /PPF/engine/target/
+/JCS/engine/target/
 # PPF rules native module (run PPF/engine/build_native.sh)
 /PPF/ppf_engine.so

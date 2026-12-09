@@ -1,0 +1,80 @@
+# jcs-engine
+
+Rust rules engine for John Company, 2nd edition (3-6 players). Same shape as `PPF/engine`:
+`State::new(config)`, `legal_actions()`, `apply(seat, &action)` (returns a new state or an error,
+never mutates; only the deciding seat, or the `from` of a transfer, may act), `view(seat)` (hides the
+RNG seed, deck orders and facedown blackmail: others' hands show as `bm_counts`, a facedown display
+card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. The wasm API is
+stateless over views: `legalActions(viewJson)`, `legalTransfers(viewJson, seat)`; the server applies
+actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
+
+Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
+
+## Status
+
+All phases are implemented: setup, London Season, Family, Firms, Hiring, Company Operation,
+Bonuses, Revenue, Events in India, Parliament (laws, dilemmas, policy dial, voting,
+opposition, Deregulation vote), Upkeep, Final Scoring (power award, Court and workshops,
+final retirement or failure card, tie-breaks), binding transfers and blackmail windows.
+
+Cards and gaps:
+- Blackmail: the Mercantile Connection applies to a President's Trade check and a firm's strategy roll;
+  the Diplomatic Connection to a Deploy check.
+- Promise cards: "consent to nepotism" (`HirePromise`), "take 2 pounds or less" (`CallPromise`, any
+  time, any seat) and "vote with my enterprises" (against only, spent after the vote) are wired.
+  "Take my London card" is asked of its holder at the guarantor's slot in the last London step
+  (the holder's view shows the display blackmail faces); "vote with my enterprises" must be used
+  before any vote is cast; "take my officeholder's bonus" claims the cash the guarantor's office
+  just earned (President order bonus, Governor Administer, Governor General, China), never loot.
+  Coalition votes: against only, for a seat that has not voted for (it is then locked to against), and it must consent.
+- Emergency mergers: the partner's own expenses are paid first; shareholder consent uses the normal firm consent flow.
+- Prize-space policy targets (the dial has none in the data).
+- Attrition of the Chairman/Tenure Limits edge cases beyond the rule text, the Crown AI, solo
+  and 2-player modes, the draft variant (out of scope).
+
+Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
+Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
+blackmail, plus random playouts for all scenarios and 3-6 players that check component limits,
+illegal-action immutability and determinism. Clippy is clean; the wasm32 check passes.
+
+## Rule interpretations
+- Chairman setup card gives one Chairman slot piece (no extra court share); "2 Prize" is one piece on prize slot 2.
+- "Commander ... in X Presidency" on a setup card means a commander plus a writer there.
+- Out of family pieces: the piece comes from the lowest-VP prize box at once; if the owner has pieces in
+  several boxes they are asked (`TakePiece`) before play goes on, and the piece is moved from the box they pick.
+- Letters of Introduction is a flag on `Retire`; spouse discounts apply automatically once per season.
+- Upkeep: a player who cannot pay for every prize chooses which to pay or return (`UpkeepPay`).
+- Military Oversight: appointing the Prime Minister's own officer needs every other officer owner's consent (no promise cards). Board of Control is offered after a Presidency for the President, its Governors and its Commander.
+- Local alliances: once per turn; every alliance returns to its Army box at Upkeep.
+- Sepoy Recruitment: regiments are free of expenses, and each unrest counts twice in attacks (confirmed by owner).
+- A repeat family action with nothing left to buy is skipped.
+- Events: the event location is the region on the back of the new top tile; if the stack is empty
+  the discards are reshuffled. Before each attack on the Company in Events, the acting Commander (vacant: Military Affairs, then the
+  Chairman) is asked (`DefenceChoice`, a bitmask of allies) when more than one ally set would meet the
+  strength, and in which order to resolve the secondary rebellions of their Presidency. Units are
+  interchangeable (strength 1), so only allies are asked; an attack that cannot be met exhausts everything.
+  (The tile is replayed from a snapshot with the answers; outside Events, e.g. a War against France, it is automatic.)
+  A region loss always closes the region's orders.
+  The flag of a new empire is any flag not in use (star marks are not in the data).
+  A Foreign Invasion rolls its own storm die. In a fully-formed empire the Elephant goes on the
+  capital's border for the march shape (circle when none), its tail across it, head at the capital.
+- Policy: the dial stops at the first space strictly after the marker that shows the law's icon
+  as consequence or target. A failed law's new Prime Minister moves the policy one space either way.
+  An unpaid tax item is chosen by its owner (a share: a Court share or the Chairman slot).
+  The Opposition Leader marker stays until a law fails (a tie keeps the previous holder); Lady Newcome's
+  holder has no vote icons, and enterprises she transfers cannot vote that turn; a scandal taken from the
+  display may be played at once; Standing on the leftmost space ends the game even mid-decision.
+  Votes: passes at 0 or more; the Prime Minister may oppose only the Deregulation vote;
+  Rotten Boroughs are 1 vote and votes cost 2 after Masses Demand Franchise.
+  Old Ideas Made New puts discards, this turn's cards and itself back into the deck after the vote.
+- Final Scoring: workshops score 1 each only when the Company failed (invested ones never);
+  the failure card is drawn first so Industry's Greed can cancel firm scoring;
+  Debtor's Prison pieces are -1 VP each; a power tie for most gives the lower award to each tied player.
+- Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
+  dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
+  The manager chooses how much of the expenses come from the London treasury. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
+- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
+
+## Data TODOs
+- Elephant tail/head reading of the setup art.
+- Policy dial and northernmost-order ranks were read from images, not data files.
