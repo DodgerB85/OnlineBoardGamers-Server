@@ -16,10 +16,20 @@ FROM scratch AS lbr-assets
 COPY --from=lbr-engine /src/LBR/static/LBR/engine/ /LBR/static/LBR/engine/
 COPY --from=lbr-engine /src/LBR/static/LBR/ai/best.bin /src/LBR/static/LBR/ai/lbr_policy.mjs /src/LBR/static/LBR/ai/lbr_policy_bg.wasm /LBR/static/LBR/ai/
 
+# The PPF Django module, from PPF/engine with its pinned toolchain.
+FROM rust:1-alpine AS ppf-engine
+RUN apk add --no-cache musl-dev
+WORKDIR /src/PPF
+COPY PPF/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY PPF/engine engine
+# musl needs -crt-static to emit a cdylib.
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
 FROM python:3.13-alpine
 
 # Runtime libraries: MySQL client, timezone data, and curl for the host panel's HTTP healthcheck.
-# libgcc: the LBR rules module links libgcc_s.
+# libgcc: the LBR and PPF rules modules link libgcc_s.
 RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl libgcc
 
 # Build-only libraries for mysqlclient.
@@ -41,6 +51,7 @@ COPY --chown=obg:obg . /app/
 # The fresh builds replace the committed copies, which only the git-pull deploy uses.
 COPY --from=lbr-assets --chown=obg:obg /LBR/ /app/LBR/
 COPY --from=lbr-engine --chown=obg:obg /src/LBR/lbr_rules.so /app/LBR/lbr_rules.so
+COPY --from=ppf-engine --chown=obg:obg /src/PPF/ppf_engine.so /app/PPF/ppf_engine.so
 
 # Compile every Vue client from source; the *vuedist output is gitignored, so the
 # image is the only place it exists. Node is removed again below.

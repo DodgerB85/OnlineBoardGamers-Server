@@ -7,7 +7,7 @@ use crate::cards::{
 use crate::map::{CONNECTION_ENDS, CONNECTIONS, LOCATIONS, connections_at, other_end};
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 1;
+pub const RULES_VERSION: u32 = 2;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -238,6 +238,8 @@ pub struct State {
     place: [Place; CARD_COUNT as usize],
     pub spies: [Spies; CARD_COUNT as usize],
     pub loyalty: [Empire; PLAYERS_MAX],
+    /// Still holds the starting Loyalty card (discarded on a Loyalty Change, E4).
+    pub starting_loyalty: [bool; PLAYERS_MAX],
     loyalty_card: [u8; PLAYERS_MAX],
     seat_number: [u8; PLAYERS_MAX],
     setup_done: u8,
@@ -298,6 +300,7 @@ impl State {
             place: [Place::Deck; CARD_COUNT as usize],
             spies: [Spies::default(); CARD_COUNT as usize],
             loyalty: [Empire::Afghan; PLAYERS_MAX],
+            starting_loyalty: [false; PLAYERS_MAX],
             loyalty_card: [0; PLAYERS_MAX],
             seat_number: [0; PLAYERS_MAX],
             setup_done: 0,
@@ -630,7 +633,7 @@ impl State {
 
     pub fn influence(&self, player: u8, empire: Empire) -> u8 {
         let p = player as usize;
-        let mut total = u8::from(self.loyalty[p] == empire);
+        let mut total = u8::from(self.starting_loyalty[p] && self.loyalty[p] == empire);
         for &id in &self.prizes[p] {
             if card(id).prize == Some(empire) {
                 total += 1;
@@ -658,6 +661,22 @@ impl State {
             }
         }
         total
+    }
+
+    /// Glossary LOYALTY: with no Loyalty card, Patriot or Prize left, default to Afghan.
+    fn default_loyalty(&mut self) {
+        if self.setup_done < self.players {
+            return;
+        }
+        for p in 0..self.players {
+            let i = p as usize;
+            let holds_band = self.starting_loyalty[i]
+                || !self.prizes[i].is_empty()
+                || self.tableaus[i].iter().any(|&id| !is_topple(id) && card(id).patriot.is_some());
+            if !holds_band {
+                self.set_loyalty(p, Empire::Afghan);
+            }
+        }
     }
 
     fn update_favor(&mut self) {
@@ -1036,9 +1055,10 @@ impl State {
     }
 
     fn bonus_actions(&self) -> Vec<Action> {
+        let me = self.current_player();
         let mut out = Vec::new();
         for p in 0..self.players {
-            if self.rupees[p as usize] > 0 {
+            if p != me && self.rupees[p as usize] > 0 {
                 out.push(Action::Player(p));
             }
         }
@@ -1406,16 +1426,6 @@ impl State {
             .collect()
     }
 
-    fn campaign_card(&self) -> u8 {
-        match self.pending {
-            Pending::CampaignAttack { card, .. }
-            | Pending::CampaignMove { card, .. }
-            | Pending::CampaignCount { card, .. }
-            | Pending::Overthrow { card, .. } => card,
-            _ => 0,
-        }
-    }
-
     fn campaign_attack_actions(&self) -> Vec<Action> {
         let Pending::CampaignAttack {
             location,
@@ -1456,7 +1466,6 @@ impl State {
         }
         if self.favor[Empire::Russia as usize] == Some(p)
             && !self.campaign_boosted
-            && card(self.campaign_card()).rank < 3
             && self.rupees[p as usize] >= 1
         {
             out.push(Action::Yes);
@@ -1546,6 +1555,7 @@ impl State {
             DecisionKind::DiscountResponse => self.apply_discount_response(action),
         }
         if !self.over {
+            self.default_loyalty();
             self.update_favor();
             if !was_interrupt {
                 self.start_interrupt();
@@ -1563,6 +1573,7 @@ impl State {
         };
         let p = self.setup_done;
         self.loyalty[p as usize] = empire;
+        self.starting_loyalty[p as usize] = true;
         self.seat_number[p as usize] = self.loyalty_card_number(p);
         self.setup_done += 1;
         if self.setup_done == self.players {
@@ -1870,7 +1881,6 @@ impl State {
         }
         self.place[id as usize] = Place::Tableau(p);
         self.paid_actions += 1;
-        self.used_cards[id as usize] = true;
         self.events.push(format!("play {}", id));
         if c.is_patriot() {
             self.set_loyalty(p, c.patriot.unwrap());
@@ -2792,6 +2802,7 @@ impl State {
             return;
         }
         self.loyalty[p] = empire;
+        self.starting_loyalty[p] = false;
         let old_prizes = std::mem::take(&mut self.prizes[p]);
         for id in old_prizes {
             if card(id).prize == Some(empire) {
@@ -2959,7 +2970,7 @@ impl State {
             BandKind::Prize => SpyZone::Prize,
         };
         self.place_spy(p, dest, zone);
-        let left = steps.saturating_sub(1);
+        let left = steps;
         if left == 0 {
             self.pending = Pending::None;
             self.set_decision(p, DecisionKind::Turn);
@@ -3337,16 +3348,24 @@ impl State {
             return;
         };
         let p = self.current_player();
-        self.campaign_intel = self.player_has_spy_at(p, location);
-        if self.campaign_intel || self.spy_owners_at(location, p).is_empty() {
-            self.pending = Pending::CampaignMove {
-                card: self.campaign_acting,
-                location,
-            };
-            self.set_decision(p, DecisionKind::CampaignMove);
+        self.pending = Pending::CampaignMove {
+            card: self.campaign_acting,
+            location,
+        };
+        self.set_decision(p, DecisionKind::CampaignMove);
+    }
+
+    /// E12: after the move, the attack happens where the Armies now stand.
+    fn begin_campaign_attack(&mut self, location: u8, player: u8) {
+        self.campaign_intel = self.player_has_spy_at(player, location);
+        if self.campaign_intel
+            || self.defending_empires(location).is_empty()
+            || self.spy_owners_at(location, player).is_empty()
+        {
+            self.begin_defender_choice(self.campaign_acting, location, player);
         } else {
             self.pending = Pending::CampaignConsent { location };
-            self.set_decision(p, DecisionKind::CampaignConsent);
+            self.set_decision(player, DecisionKind::CampaignConsent);
         }
     }
 
@@ -3371,13 +3390,7 @@ impl State {
         };
         let p = self.current_player();
         match action {
-            Action::Done => {
-                self.pending = Pending::CampaignMove {
-                    card: self.campaign_acting,
-                    location,
-                };
-                self.set_decision(p, DecisionKind::CampaignMove);
-            }
+            Action::Done => self.begin_defender_choice(self.campaign_acting, location, p),
             Action::Player(owner) => {
                 self.campaign_consent_asked[owner as usize] = true;
                 self.pending = Pending::Consent { location, owner };
@@ -3396,11 +3409,7 @@ impl State {
             Action::Yes => {
                 self.campaign_intel = true;
                 self.events.push(format!("consent {} for intel", owner));
-                self.pending = Pending::CampaignMove {
-                    card: self.campaign_acting,
-                    location,
-                };
-                self.set_decision(p, DecisionKind::CampaignMove);
+                self.begin_defender_choice(self.campaign_acting, location, p);
             }
             Action::No => {
                 self.pending = Pending::CampaignConsent { location };
@@ -3411,11 +3420,7 @@ impl State {
                 if remaining {
                     self.set_decision(p, DecisionKind::CampaignConsent);
                 } else {
-                    self.pending = Pending::CampaignMove {
-                        card: self.campaign_acting,
-                        location,
-                    };
-                    self.set_decision(p, DecisionKind::CampaignMove);
+                    self.begin_defender_choice(self.campaign_acting, location, p);
                 }
             }
             _ => {}
@@ -3428,15 +3433,7 @@ impl State {
         };
         let p = self.current_player();
         match action {
-            Action::Done => {
-                self.pending = Pending::CampaignAttack {
-                    card: id,
-                    location,
-                    defender: Empire::Afghan,
-                    left: 0,
-                };
-                self.begin_defender_choice(id, location, p);
-            }
+            Action::Done => self.begin_campaign_attack(location, p),
             Action::Location(dest) => {
                 let e = self.loyalty[p as usize];
                 let conn = connections_at(location)
@@ -3465,7 +3462,7 @@ impl State {
 
     fn apply_campaign_count(&mut self, action: Action) {
         let Pending::CampaignCount {
-            card: id,
+            card: _,
             location,
             dest,
         } = self.pending
@@ -3480,13 +3477,7 @@ impl State {
         let n = n.min(self.armies[e as usize][location as usize]);
         self.armies[e as usize][location as usize] -= n;
         self.armies[e as usize][dest as usize] += n;
-        self.pending = Pending::CampaignAttack {
-            card: id,
-            location,
-            defender: Empire::Afghan,
-            left: 0,
-        };
-        self.begin_defender_choice(id, location, p);
+        self.begin_campaign_attack(dest, p);
     }
 
     fn begin_defender_choice(&mut self, id: u8, location: u8, player: u8) {
@@ -3555,7 +3546,7 @@ impl State {
                 else {
                     return;
                 };
-                if self.campaign_boosted || card(id).rank >= 3 || self.rupees[p as usize] < 1 {
+                if self.campaign_boosted || self.rupees[p as usize] < 1 {
                     return;
                 }
                 self.rupees[p as usize] -= 1;
@@ -3756,7 +3747,7 @@ impl State {
         self.armies = [[0; LOCATIONS]; 3];
         self.roads = [[0; CONNECTIONS]; 3];
         self.tribes = [[0; LOCATIONS]; PLAYERS_MAX];
-        self.gifts = [[false; 3]; PLAYERS_MAX];
+        // Gift cubes stay: the Honeymoon removes map units only.
         self.pending = Pending::Honeymoon {
             index: 0,
             card: None,
@@ -3948,8 +3939,11 @@ impl State {
                 } else {
                     json!(self.hands[p].len())
                 };
+                let loyalty_visible = self.setup_done == self.players
+                    || viewer.is_none()
+                    || (viewer == Some(p as u8) && p < self.setup_done as usize);
                 json!({
-                    "loyalty": crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize],
+                    "loyalty": loyalty_visible.then(|| crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize]),
                     "rupees": self.rupees[p],
                     "hand": hands,
                     "tableau": self.tableaus[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>(),
@@ -3961,7 +3955,7 @@ impl State {
                     "tableauSize": self.tableau_size(p as u8),
                     "handSize": self.hand_size(p as u8),
                     "influence": ([Empire::Britain, Empire::Russia, Empire::Afghan]
-                        .map(|e| self.influence(p as u8, e))),
+                        .map(|e| if loyalty_visible { self.influence(p as u8, e) } else { 0 })),
                 })
             })
             .collect();
@@ -4144,7 +4138,7 @@ impl State {
                 "location": location, "owner": owner,
             }),
             Pending::Offer { to, rupees, card } => json!({
-                "to": to, "rupees": rupees, "card": card,
+                "to": to, "rupees": rupees, "card": card, "offeredCard": card.map(card_value),
             }),
             Pending::PlayCost {
                 card: id,
@@ -4175,16 +4169,20 @@ impl State {
                     .unwrap_or((self.decision.player, 0));
                 json!({ "player": player, "remaining": remaining })
             }
-            DecisionKind::OfferResponse
+            DecisionKind::OfferRupees
+            | DecisionKind::OfferCard
+            | DecisionKind::OfferResponse
+            | DecisionKind::PlayPay
+            | DecisionKind::DiscountAmount
+            | DecisionKind::DiscountResponse
                 if viewer.is_some()
                     && viewer != Some(self.current_player())
-                    && viewer != Some(self.decision.player) =>
+                    && !(matches!(
+                        self.decision.kind,
+                        DecisionKind::OfferResponse | DecisionKind::DiscountResponse
+                    ) && viewer == Some(self.decision.player)) =>
             {
-                // Only the two parties see the offered hand card.
-                match self.pending {
-                    Pending::Offer { to, rupees, .. } => json!({ "to": to, "rupees": rupees }),
-                    _ => Value::Null,
-                }
+                Value::Null
             }
             _ => context,
         };
@@ -4228,7 +4226,7 @@ impl State {
             "locations": locations,
             "connections": connections,
             "spies": spies,
-            "favor": self.favor,
+            "favor": if self.setup_done == self.players { self.favor } else { [None; 3] },
             "decision": {
                 "player": self.decision.player,
                 "kind": serde_json::to_value(self.decision.kind).unwrap_or(Value::Null),
@@ -4401,7 +4399,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(state.tribes[p as usize][3], 3);
-        assert!(state.used_cards[id as usize]);
+        assert!(!state.used_cards[id as usize]);
         assert_eq!(state.paid_actions, 1);
         assert_eq!(state.decision.kind, DecisionKind::Turn);
     }
@@ -4561,6 +4559,33 @@ mod tests {
     }
 
     #[test]
+    fn travel_band_choice_costs_no_extra_move() {
+        let mut state = start(2, 37);
+        let p = state.current_player();
+        let q = 1 - p;
+        let travel = 7; // printed 8, George Hayward, rank 2 Travel
+        let target = 9; // printed 10, William Moorcroft, prize Russia
+        give_tableau(&mut state, p, travel);
+        give_tableau(&mut state, q, target);
+        state.spies[travel as usize].center[p as usize] = 1;
+        state
+            .apply(Action::Ability {
+                card: travel,
+                ability: Ability::Travel,
+            })
+            .unwrap();
+        state
+            .apply(Action::Spy {
+                card: travel,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
+        state.apply(Action::Step(1)).unwrap();
+        state.apply(Action::Band(BandKind::Prize)).unwrap();
+        assert_eq!(state.decision.kind, DecisionKind::TravelStep);
+    }
+
+    #[test]
     fn assassinate_can_take_the_card_as_a_prize() {
         let mut state = start(2, 41);
         let p = state.current_player();
@@ -4582,7 +4607,8 @@ mod tests {
         state.apply(Action::Yes).unwrap();
         assert!(state.prizes[p as usize].contains(&target));
         assert_eq!(state.loyalty[p as usize], Empire::Russia);
-        assert_eq!(state.influence(p, Empire::Russia), 2);
+        // The starting Loyalty card was discarded with the change (E4).
+        assert_eq!(state.influence(p, Empire::Russia), 1);
         assert!(!state.tableaus[q as usize].contains(&target));
     }
 
@@ -4879,8 +4905,10 @@ mod tests {
         give_tableau(&mut state, p, 44); // printed 45
         give_tableau(&mut state, q, 55); // printed 56
         give_supremacy(&mut state, p);
+        state.gifts[q as usize][0] = true;
         state.topples_left = 2;
         state.resolve_topple();
+        assert!(state.gifts[q as usize][0]); // Gift cubes survive the Honeymoon
         assert!(!state.over);
         assert_eq!(state.last_supremacy, Some(Empire::Britain));
         assert_eq!(state.decision.kind, DecisionKind::HoneymoonCard);
@@ -5121,6 +5149,13 @@ mod tests {
         assert!(!state.tableaus[p as usize].contains(&8));
         assert!(!state.prizes[p as usize].contains(&20));
         assert!(!state.gifts[p as usize][0]);
+        assert!(!state.starting_loyalty[p as usize]);
+        assert_eq!(state.influence(p, Empire::Britain), 1);
+        // Losing the last Patriot with no Loyalty card or Prize defaults to Afghan.
+        state.tableaus[p as usize].retain(|&id| id != 0);
+        state.place[0] = Place::Discard;
+        state.default_loyalty();
+        assert_eq!(state.loyalty[p as usize], Empire::Afghan);
     }
 
     #[test]
@@ -5135,6 +5170,7 @@ mod tests {
         give_tableau(&mut state, q, spy_card);
         state.spies[spy_card as usize].center[q as usize] = 1;
         state.armies[Empire::Britain as usize][5] = 1;
+        state.armies[Empire::Russia as usize][5] = 1;
         state
             .apply(Action::Ability {
                 card: acting,
@@ -5142,6 +5178,7 @@ mod tests {
             })
             .unwrap();
         state.apply(Action::Location(5)).unwrap();
+        state.apply(Action::Done).unwrap(); // no move: consent is asked where the attack happens
         assert_eq!(state.decision.kind, DecisionKind::CampaignConsent);
         assert_eq!(state.decision.player, p);
         assert!(state.legal_actions().contains(&Action::Player(q)));
@@ -5150,7 +5187,33 @@ mod tests {
         assert_eq!(state.decision.player, q);
         state.apply(Action::Yes).unwrap();
         assert!(state.campaign_intel);
-        assert_eq!(state.decision.kind, DecisionKind::CampaignMove);
+        assert_eq!(state.decision.kind, DecisionKind::CampaignDefender);
+    }
+
+    #[test]
+    fn campaign_attacks_at_the_destination_after_moving() {
+        let mut state = start(2, 169);
+        let p = state.current_player();
+        state.loyalty[p as usize] = Empire::Britain;
+        let acting = 23; // printed 24, rank 2 Campaign
+        give_tableau(&mut state, p, acting);
+        state.armies[Empire::Britain as usize][5] = 2;
+        state.roads[Empire::Britain as usize][6] = 1; // Kabul - Punjab
+        state.armies[Empire::Russia as usize][3] = 1;
+        state
+            .apply(Action::Ability {
+                card: acting,
+                ability: Ability::Campaign,
+            })
+            .unwrap();
+        state.apply(Action::Location(5)).unwrap();
+        state.apply(Action::Location(3)).unwrap();
+        state.apply(Action::Amount(2)).unwrap();
+        assert_eq!(state.decision.kind, DecisionKind::CampaignDefender);
+        state.apply(Action::Empire(Empire::Russia)).unwrap();
+        state.apply(Action::Attack(Target::Army)).unwrap();
+        assert_eq!(state.armies[Empire::Russia as usize][3], 0);
+        assert_eq!(state.armies[Empire::Britain as usize][3], 1);
     }
 
     #[test]
@@ -5165,6 +5228,7 @@ mod tests {
         give_tableau(&mut state, q, spy_card);
         state.spies[spy_card as usize].center[q as usize] = 1;
         state.armies[Empire::Britain as usize][5] = 1;
+        state.armies[Empire::Russia as usize][5] = 1;
         state
             .apply(Action::Ability {
                 card: acting,
@@ -5172,10 +5236,11 @@ mod tests {
             })
             .unwrap();
         state.apply(Action::Location(5)).unwrap();
+        state.apply(Action::Done).unwrap(); // no move: consent is asked where the attack happens
         state.apply(Action::Player(q)).unwrap();
         state.apply(Action::No).unwrap();
         assert!(!state.campaign_intel);
-        assert_eq!(state.decision.kind, DecisionKind::CampaignMove);
+        assert_eq!(state.decision.kind, DecisionKind::CampaignDefender);
     }
 
     #[test]
@@ -5247,9 +5312,13 @@ mod tests {
         assert_eq!(state.decision.kind, DecisionKind::OfferRupees);
         state.apply(Action::Amount(2)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::OfferCard);
+        assert!(state.view(Some(q))["context"].is_null());
         state.apply(Action::Card(id)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::OfferResponse);
         assert_eq!(state.decision.player, q);
+        assert_eq!(state.view(Some(p))["context"]["card"], id);
+        assert_eq!(state.view(Some(q))["context"]["card"], id);
+        assert!(state.view(Some(255))["context"].is_null());
         state.apply(Action::Yes).unwrap();
         assert_eq!(state.rupees[p as usize], 4);
         assert_eq!(state.rupees[q as usize], 6);

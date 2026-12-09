@@ -2,7 +2,7 @@
 
 Rust rules engine for **Pax Pamir, first edition (Sierra Madre Games, 2015)**.
 It follows `PPF/rulebook.md` and the printed `Pax_Pamir_Rules_5.1.2015.pdf`,
-using the card faces in `PPF/tempAssets` for the 93-card deck.
+using the card faces in `PPF/assets/cards/fronts` for the 93-card deck.
 
 The crate is plain Rust plus `serde`. A `wasm` feature adds a thin wasm-bindgen
 wrapper, the same split used by `bob-app/engine`.
@@ -15,6 +15,10 @@ cargo test
 cargo clippy --all-targets
 cargo check --features wasm --target wasm32-unknown-unknown
 ```
+
+Django loads the `python` feature as `PPF/ppf_engine.so`; build it with
+`sh build_native.sh`. `src/python.rs` replays a saved `{config, log}` and
+returns the viewer's projection.
 
 `rust-toolchain.toml` installs the wasm target. To build the browser package
 after installing wasm-pack:
@@ -82,8 +86,9 @@ printed card number, for card art).
 Arrays use the same order everywhere: players by seat index, empires
 `britain, russia, afghan`, locations `transcaspian, persia, herat, kabul,
 kandahar, punjab`. `options` are only filled for the seat that must choose;
-`view(None)` is the admin/replay view. A server that wants a pure spectator view
-should pass a seat number that does not exist, which hides all hands and options.
+Django always uses a concrete seat, including for administrative seat switching
+and replay. A seat number outside the game hides all hands and options. The
+engine's unscoped `view(None)` is for rules tooling only.
 
 Actions are serialized with `serde`. Examples:
 
@@ -115,9 +120,22 @@ Optional rules are off unless asked for:
 {"players":3,"seed":123,"nationBuilding":true,"weakStates":true,"badal":true}
 ```
 
-A future front end can treat options as opaque and send one back unchanged.
-Save games need the `Config` (`players`, `seed`, optional-rule flags) plus the ordered action list;
-`RULES_VERSION` is in `state.rs` and must be bumped when rules or setup change.
+The browser sends options unchanged in `actions`, together with the saved
+`latestUpdate`, `rulesVersion`, and an `actionID` it keeps across retries.
+`preview` validates the batch and projects the next decision for its acting
+seat. When the last choice draws a card, hands off to another seat, reveals
+setup loyalties, or ends the game, preview returns only `{"commitRequired": true}`.
+`move` persists the batch and returns the committed projection. Both operations
+reject any choice after a boundary, including in practice games.
+
+The private save contains the `Config` (`players`, `seed`, optional-rule flags)
+and an append-only timeline. The native engine derives each replay step from
+its decisions. Resignation and kickout are system events. Rewind events point
+to an earlier length of the active action log, preserving the original moves
+in replay. Earlier saves with a plain action log still load. The history index
+contains projected entries, and a replay link returns the board and history
+through that step. `RULES_VERSION` is in `state.rs` and must be bumped when
+rules or setup change.
 
 ## Card data
 
@@ -158,7 +176,7 @@ The mechanical parts of G1 are explicit decisions filled by the other player:
   accepts or declines. On acceptance the rupees and card move; a card needs
   hand room.
 - `campaignConsent` -> `consentResponse`: when a Campaign wants Intel, the
-  attacker can ask the owner of a matching spy. That owner accepts or declines
+  attacker can ask the owner of a spy at the attack location. That owner accepts or declines
   in `consentResponse`; only an accepted consent enables the Intel bypass.
   Asking a second owner after a refusal is allowed until the attacker gives up
   or one owner consents.
@@ -195,9 +213,17 @@ These are deliberate, and none changes the common case:
 - **Badal acquisition and spending are decisions.** A harmed player chooses
   whether to take a token (and from whom when the bank is empty), and each
   rank-based Special Action asks whether to spend tokens before it runs.
-- **Campaign attacks resolve around the location picked in step 1.** Moving
-  armies is a repositioning step; step 3 says "the Location", so the attack is
-  checked there and on its adjacent connections, not in the destination.
+- **Campaign attacks where the armies end up.** E12 runs move, then defender,
+  then attack, so the attack (and the Intel consent) is at the destination when
+  armies moved, otherwise at the location picked in step 1.
+- **A card may act on the turn it is played.** Playing it does not count as the
+  card's one action (E1).
+- **Bribing a foreign Patriot leaves the Loyalty change optional** ("may enact",
+  E7); a declined change keeps the Patriot, which counts for its own Empire.
+- **The starting Loyalty card is discarded on any Loyalty change** (E4), so its
+  +1 influence goes with it; a player left with no Loyalty card, Patriot or
+  Prize defaults to Afghan (glossary, LOYALTY).
+- **European Arms has no rank cap**: a rank-3 attack can be boosted to 4.
 - **Done is allowed at any time**, including before two actions. The rulebook
   says both "up to two" and "at least two"; passing an empty action is the
   practical reading.
@@ -211,9 +237,8 @@ These are deliberate, and none changes the common case:
 - **Leaving/kickout is server-side.** The engine has no `Leave` action; the
   server keeps sending legal passive choices for that seat (normally `Done` at
   `Turn`, and the passive option where `Done` is not legal).
-- **Setup Loyalty choices are applied in seat order.** Each player's options do
-  not depend on earlier choices, so a server can buffer updates until all
-  choices are in; the engine itself does not hide an earlier player's revealed
-  Loyalty from a later player's view.
+- **Setup Loyalty choices are applied in seat order.** Only the chooser can see
+  their own committed Loyalty until all choices are in. The projection also
+  hides influence and Favor that could reveal another seat's choice.
 - **No round counter or event animation data**; `events` is a short log for the
   UI and `turn` is the seat index in `turnOrder`.
