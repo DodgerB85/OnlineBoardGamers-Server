@@ -10,6 +10,7 @@ from Lobby.models import Game
 game = Game.objects.get(id=int(os.environ["GAME"]))
 state = rules_engine.load(game.gameData)
 until = os.environ.get("UNTIL", "")
+view = rules_engine.run(state, -1)["view"]
 for _ in range(int(os.environ.get("MOVES", "100"))):
     position = rules_engine.run(state, -2)
     if position["over"]:
