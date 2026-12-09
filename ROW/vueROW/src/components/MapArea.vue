@@ -349,7 +349,15 @@ function clickCity(idx, city) {
 	if (!game.value || !actable.value || !focusedLiveActions.value.includes(ActionType.DELIVER_TO_CITY)) return
 	const name = city ?? cityStrip(g().edition, g().isRailsToTheNorth())[idx]
 	const pd = g().possibleDeliveries().find((d) => d.city === name)
-	if (!pd) return
+	if (!pd) {
+		// A big town reached by a branchlet but short on breeding value: let the engine
+		// reject it with its translated reason instead of a dead crest.
+		if (branchletBigTowns.value.has(name)) {
+			const ps = g().currentPlayerState()
+			controller.perform({ type: ActionType.DELIVER_TO_CITY, city: name, certificates: ps.tempCertificates + ps.permanentCertificates() })
+		}
+		return
+	}
 	const atKc = g().atKansasCity()
 	// An extraordinary delivery has no income subphase, so no certificate choice applies.
 	const totals = atKc ? deliveryTotals(pd) : [0]
@@ -682,6 +690,22 @@ const deliverableCities = computed(() => {
 	} catch {
 		return new Set()
 	}
+})
+
+/**
+ * Big towns the player is connected to by a branchlet, even when the hand value is
+ * currently too low to deliver. They stay clickable so the engine reports why.
+ */
+const branchletBigTowns = computed(() => {
+	if (!game.value || !rttn.value || !actable.value || !g().atKansasCity()) return new Set()
+	if (!focusedLiveActions.value.includes(ActionType.DELIVER_TO_CITY)) return new Set()
+	const rt = g().getRailroadTrack()
+	const player = g().currentPlayer
+	return new Set(
+		Object.keys(RTTN_BIG_TOWNS).filter((city) =>
+			rt.hasBranchlet(RTTN_BIG_TOWNS[city], player) && (rt.isMultipleDeliveries(city) || !rt.hasMadeDelivery(player, city)),
+		),
+	)
 })
 
 /** Transport cost and net income for each city the player may deliver to right now. */
@@ -1061,8 +1085,9 @@ const hitTargets = computed(() => {
 		out.push({ key: "loc:" + l.name, type: "location", name: l.name, singleAux: singleAuxDestinations.value.has(l.name), tone: locationTone(l.name), x: l.rect.x, y: l.rect.y, w: l.rect.w, h: l.rect.h, rx: 2, transform: null })
 	}
 	for (const c of cityGroups.value) {
-		if (!deliverableCities.value.has(c.city)) continue
-		out.push({ key: "city:" + c.city, type: "city", idx: c.idx, city: c.city, x: c.pos.rect.x, y: c.pos.rect.y, w: 52, h: 50, rx: 2, transform: null })
+		const deliverable = deliverableCities.value.has(c.city)
+		if (!deliverable && !branchletBigTowns.value.has(c.city)) continue
+		out.push({ key: "city:" + c.city, type: "city", idx: c.idx, city: c.city, tone: deliverable ? null : "disabled", x: c.pos.rect.x, y: c.pos.rect.y, w: 52, h: 50, rx: 2, transform: null })
 	}
 	if (focusedLiveActions.value.includes(ActionType.TAKE_BONUS_STATION_MASTER)) {
 		const ny = cityGroups.value.find((c) => c.city === "NEW_YORK_CITY")
@@ -1576,6 +1601,8 @@ function leaveTarget(t) {
 	cursor: pointer;
 }
 .hit.far { stroke: #00cfe0; }
+.hit.disabled { stroke: orange; }
+.hit.disabled:hover { stroke: orange; }
 .hit.route { stroke: #90ee90; stroke-width: 7; }
 .hit:hover { stroke: #90ee90; stroke-width: 7; }
 .hit:focus-visible { stroke: #177daf; stroke-width: 7; }
