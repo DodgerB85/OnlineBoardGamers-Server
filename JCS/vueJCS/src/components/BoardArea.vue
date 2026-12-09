@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { boardURL } from "../art.js";
 import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
 import {
-	ARMIES, BALANCE, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
+	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
 import { officeName, seatColours } from "../labels.js";
@@ -47,6 +47,7 @@ const countSeats = (list) => [...list.reduce((m, s) => m.set(s, (m.get(s) ?? 0) 
 const vacantOffices = (v) => v.offices.flatMap((o, i) => (i < 9 && o.in_play && o.holder == null ? [i] : [])).map((i, k) => [i, k]);
 const slotOrigin = (k) => slot(VACANT_OFFICES, k, 120).map((c) => c - 60);
 
+const chinaOpen = computed(() => props.view.offices[8].in_play);
 const marks = computed(() => {
 	const v = props.view;
 	const out = [];
@@ -127,13 +128,14 @@ const marks = computed(() => {
 			...Array(v.extra_ships[zi]).fill({ href: token("extra-ship"), title: t("extra ship") }),
 			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) }] : [])),
 		];
-		ships.forEach((s, k) => add(z.ships[0] + (k % 4) * z.dx, z.ships[1] + Math.floor(k / 4) * 105, 105, `${z.name} · ${s.title}`, s));
+		if (zi === 3 && !chinaOpen.value) return;
+		ships.forEach((s, k) => add(z.ships[0] + (k % z.cols) * z.step, z.ships[1] + Math.floor(k / z.cols) * z.step, z.size, `${z.name} · ${s.title}`, s));
 	});
 
 	// Tracks.
 	v.players.forEach((p, seat) => {
 		const [x, y] = p.vp < 0 ? VP_NEGATIVE[clamp(-p.vp - 1, 0, 2)] : VP[clamp(p.vp, 0, 20)];
-		add(x + (seat - 2.5) * 14, y + (seat % 2 ? 14 : -14), 70, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, { href: vpMarker(seat) });
+		add(x + (seat - 2.5) * 12, y + (seat % 2 ? 12 : -12), 56, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, { href: vpMarker(seat) });
 	});
 	const pawnAt = (name, [x, y], title) => add(x, y, 70, title, { href: pawn(name) });
 	pawnAt("red", BALANCE[clamp(v.balance, 0, 40)], `${t("Balance")}: ${v.balance}`);
@@ -157,7 +159,7 @@ const hits = computed(() => {
 	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
 	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: `${t("prize")} ${i + 1}`, rect: r }));
 	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
-	ZONES.forEach((z, i) => out.push({ key: `zone:${i}`, name: z.name, poly: z.poly.map((p) => p.join(",")).join(" "), zone: true }));
+	ZONES.forEach((z, i) => (i < 3 || chinaOpen.value) && out.push({ key: `zone:${i}`, name: z.name, rect: z.rect, rx: 26, poly: z.poly?.map((p) => p.join(",")).join(" "), zone: true }));
 	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
 	OFFICES.forEach((o, i) => {
 		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
@@ -171,8 +173,12 @@ const hits = computed(() => {
 <template>
 	<section class="boardSection" :aria-label="t('Board')">
 		<div class="mapScroll">
-			<svg class="board" :viewBox="VIEWBOX" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+			<svg class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
 				<image :href="boardURL" width="4902" height="2481" />
+				<g v-if="chinaOpen" class="china">
+					<rect :x="CHINA_PANEL[0]" :y="CHINA_PANEL[1]" :width="CHINA_PANEL[2]" :height="CHINA_PANEL[3]" rx="26" />
+					<text :x="CHINA_PANEL[0] + CHINA_PANEL[2] / 2" :y="CHINA_PANEL[1] + 30">{{ t("China") }}</text>
+				</g>
 				<g v-for="(m, i) in marks" :key="i" :opacity="m.faded ? 0.5 : 1">
 					<title>{{ m.title }}</title>
 					<text v-if="m.text" :x="m.x" :y="m.y" class="num big">{{ m.text }}</text>
@@ -186,7 +192,7 @@ const hits = computed(() => {
 				<template v-for="h in hits" :key="h.id ?? h.key">
 					<polygon v-if="h.poly" :points="h.poly" :class="{ zone: h.zone }" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
-					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
+					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
 				</template>
 			</svg>
 		</div>
@@ -195,7 +201,11 @@ const hits = computed(() => {
 
 <style scoped>
 .mapScroll { overflow: auto; max-height: calc(100dvh - 150px); }
-.board { display: block; max-width: none; height: auto; }
+.board { display: block; max-width: none; height: auto; margin: 0 auto; }
+/* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
+.board.fit { max-height: inherit; }
+.china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
+.china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }
 .num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
 .num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }

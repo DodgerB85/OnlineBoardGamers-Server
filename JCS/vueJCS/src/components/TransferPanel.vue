@@ -31,13 +31,15 @@ const cashOption = computed(() => {
 	return template && Number.isInteger(n) && n >= 1 && n <= Math.max(...cashes.value) ? { giveCash: { ...parts(template)[1], amount: n } } : null;
 });
 
+// Mini cards (promises, enterprises) are landscape and wide; London cards are tall and narrower; a share is an icon.
 function art(option) {
 	const [key, v] = parts(option);
-	if (key === "giveBlackmail") return londonCard(v.card);
-	if (key === "giveShare") return shareIcon;
-	if (key === "givePromise" || key === "callPromise") return promiseCard(v.guarantor, v.kind);
+	if (key === "giveBlackmail") return { src: londonCard(v.card), size: "tall" };
+	if (key === "giveShare") return { src: shareIcon, size: "icon" };
+	if (key === "givePromise" || key === "callPromise") return { src: promiseCard(v.guarantor, v.kind), size: "wide" };
 	const [[kind, n]] = Object.entries(v.item);
-	return kind === "shipyard" ? shipyardCard(n) : kind === "workshop" ? workshopCard() : kind === "luxury" ? luxuryCard() : londonCard(n);
+	return kind === "shipyard" ? { src: shipyardCard(n), size: "wide" } : kind === "workshop" ? { src: workshopCard(), size: "wide" }
+		: kind === "luxury" ? { src: luxuryCard(), size: "wide" } : { src: londonCard(n), size: "tall" };
 }
 const cards = computed(() => mine.value.filter((o) => parts(o)[0] !== "giveCash"));
 function give(option) {
@@ -50,21 +52,24 @@ function give(option) {
 	<span class="transferPanel">
 		<button type="button" class="actionsLineButton" :aria-expanded="open" @click="open = !open">{{ t("Give…") }}</button>
 		<div v-if="open" class="transferPop" role="group" :aria-label="t('Binding transfers')" @keydown.esc="open = false">
-			<div class="transferRow">
-				<button v-for="seat in recipients" :key="seat" type="button" class="transferChip" :class="{ on: seat === to }"
-					:aria-pressed="seat === to" :style="{ background: seatColours[seat] }" @click="to = seat">{{ playerName(seat) }}</button>
+			<div class="transferTop">
+				<div class="transferRow">
+					<button v-for="seat in recipients" :key="seat" type="button" class="transferChip" :class="{ on: seat === to }"
+						:aria-pressed="seat === to" :style="{ background: seatColours[seat] }" @click="to = seat">{{ playerName(seat) }}</button>
+				</div>
+				<form v-if="cashes.length" class="transferRow" @submit.prevent="cashOption && give(cashOption)">
+					<label>£ <input v-model.number="amount" type="number" :min="1" :max="Math.max(...cashes)" step="1" :aria-label="t('Amount')" /></label>
+					<button type="submit" class="actionsLineButton" :disabled="disabled || !cashOption" :title="cashOption ? label(cashOption) : ''">{{ t("Give") }}</button>
+				</form>
 			</div>
-			<form v-if="cashes.length" class="transferRow" @submit.prevent="cashOption && give(cashOption)">
-				<label>£ <input v-model.number="amount" type="number" :min="1" :max="Math.max(...cashes)" step="1" :aria-label="t('Amount')" /></label>
-				<button type="submit" class="actionsLineButton" :disabled="disabled || !cashOption" :title="cashOption ? label(cashOption) : ''">{{ t("Give") }}</button>
-			</form>
-			<div v-if="cards.length" class="transferRow">
-				<button v-for="(option, index) in cards" :key="index" type="button" class="transferCard" :disabled="disabled"
-					:title="label(option)" :aria-label="label(option)" @click="give(option)"><img :src="art(option)" alt="" /></button>
-			</div>
-			<div v-if="calls.length" class="transferRow">
-				<button v-for="(option, index) in calls" :key="index" type="button" class="transferCard" :disabled="disabled"
-					:title="label(option)" :aria-label="label(option)" @click="give(option)"><img :src="art(option)" alt="" /></button>
+			<div class="transferScroll">
+				<div v-for="[heading, list] in [[t('Give'), cards], [t('Call in'), calls]]" :key="heading" v-show="list.length" class="transferGroup">
+					<h3>{{ heading }}</h3>
+					<div class="transferRow">
+						<button v-for="(option, index) in list" :key="index" type="button" class="transferCard" :class="art(option).size" :disabled="disabled"
+							:title="label(option)" :aria-label="label(option)" @click="give(option)"><img :src="art(option).src" alt="" /></button>
+					</div>
+				</div>
 			</div>
 		</div>
 	</span>
@@ -72,12 +77,22 @@ function give(option) {
 
 <style scoped>
 .transferPanel { position: relative; display: inline-block; }
-.transferPop { position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 20; min-width: 14rem; width: 34rem; max-width: 90vw; padding: .5rem; display: grid; gap: .5rem; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
-.transferRow { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
-.transferChip { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; color: #222; cursor: pointer; }
+.transferPop { position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 20; width: 38rem; max-width: calc(100vw - 16px); padding: 10px; display: grid; gap: 10px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
+.transferTop { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.transferRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.transferTop .transferRow:first-child { gap: 6px; }
+.transferTop form { flex-wrap: nowrap; }
+.transferPop .actionsLineButton { margin: 0; height: 32px; }
+.transferChip { height: 32px; padding: 0 12px; border: 2px solid transparent; border-radius: 999px; color: #222; font: inherit; cursor: pointer; }
 .transferChip.on { border-color: #222; font-weight: bold; }
-.transferCard { padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; }
+.transferPop label { display: flex; align-items: center; gap: 4px; font-weight: bold; }
+.transferPop input { width: 4.5rem; height: 32px; padding: 0 6px; font: inherit; border: 1px solid #888; border-radius: 4px; }
+.transferScroll { display: grid; gap: 10px; max-height: min(50dvh, 420px); overflow-y: auto; padding: 2px; }
+.transferGroup h3 { margin: 0 0 4px; font-size: 11px; font-weight: normal; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66; border-bottom: 1px solid #c5d4e0; }
+.transferCard { padding: 0; border: 1px solid #888; border-radius: 4px; background: none; cursor: pointer; line-height: 0; }
 .transferCard:hover:not(:disabled), .transferCard:focus-visible { outline: 2px solid #222; }
-.transferCard img { display: block; height: 4rem; min-width: 2rem; }
-.transferRow input { width: 4rem; }
+.transferCard img { width: 100%; height: auto; display: block; border-radius: 3px; }
+.transferCard.wide { width: 128px; }
+.transferCard.tall { width: 90px; }
+.transferCard.icon { width: 48px; padding: 6px; }
 </style>

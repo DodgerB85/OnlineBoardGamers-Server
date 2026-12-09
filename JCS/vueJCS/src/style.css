@@ -15,12 +15,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .tableArea { width: 100%; margin: 0 auto; padding: 4px 8px; display: grid; gap: 4px; }
 @media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
 @media (prefers-reduced-motion: reduce) { #wholeMiddleArea { transition: none; } }
-.tableArea h2 { font-size: 16px; margin: 0 0 4px; }
 .actionArea, .boardSection, .marketSection { padding: 3px 8px; border: 1px solid #abc2d2; background: #edf5fc; min-width: 0; }
 .decisionDetail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 14px; }
 .choiceList, .gameUtilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .choiceList .actionsLineButton, .gameUtilities .actionsLineButton { margin: 0; }
-.actionArea h2 { display: inline; margin-right: 10px; }
 .actionArea .choiceList { flex: 1 1 auto; min-width: 0; display: inline-flex; max-height: 3.4rem; overflow: auto; padding: 3px; margin: -3px; }
 .actionArea { display: flex; flex-wrap: nowrap; min-height: 52px; align-items: center; gap: 4px 12px; }
 .gameUtilities { margin: 0; }
@@ -52,9 +50,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
-.actionArea .gameUtilities, .actionArea .transfers { flex: none; }
-.actionArea h2 { white-space: nowrap; }
-.seatChip { flex: none; border: 1px solid #000; padding: 1px 6px; font-weight: bold; font-size: 14px; }
+.actionArea .gameUtilities, .actionArea .transferPanel { flex: none; }
+.actionArea .transferPanel { margin-left: auto; }
 .votePanel { position: fixed; left: 8px; bottom: 8px; z-index: 20; max-width: min(560px, calc(100vw - 16px)); padding: 6px 8px; background: #edf5fc; border: 2px solid #16649a; border-radius: 6px; box-shadow: 0 2px 8px #0006; font-size: 13px; }
 .voteInfo { display: flex; gap: 8px; align-items: flex-start; }
 .lawThumb, .lawCard { padding: 0; border: 0; background: none; }

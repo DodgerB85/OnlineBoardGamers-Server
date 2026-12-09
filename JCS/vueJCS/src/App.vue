@@ -490,8 +490,6 @@ onBeforeUnmount(() => {
 				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
-						<span v-if="actor != null" class="seatChip" :style="{ background: seatColours[actor] }">{{ playerName(actor) }}</span>
-					<h2>{{ title }}</h2>
 						<div :key="latestUpdate" class="choiceList">
 							<button v-for="(option, index) in buttons" :key="index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(option)">{{ label(option) }}</button>
@@ -535,7 +533,7 @@ onBeforeUnmount(() => {
 				</aside>
 				<div class="boardAndMarket">
 					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
-					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="targets" @pick="pick" />
+					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="targets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
 				</div>
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
