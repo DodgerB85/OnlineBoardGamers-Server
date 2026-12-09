@@ -405,7 +405,11 @@ function collectCerts() {
 	if (actable.value) performLive(liveCertGains.value)
 }
 function clickExchange() {
-	if (actable.value) performLive(liveExchange.value)
+	if (!actable.value) return
+	const action = liveExchange.value[0]
+	const use = (a) => controller.perform(a === ActionType.USE_EXCHANGE_TOKEN ? { type: a, upTo: true } : { type: a })
+	if (liveExchange.value.length === 1) use(action)
+	else if (liveExchange.value.length > 1) menu.value = liveExchange.value.map((a) => ({ label: view.humanizeAction(a), run: () => use(a) }))
 }
 function performDraw(action) {
 	controller.perform({ type: action, upTo: true })

@@ -14,7 +14,6 @@ import * as replay from "./js/ROWreplay"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
-import ResignPanel from "./components/ResignPanel.vue"
 import ActionArea from "./components/ActionArea.vue"
 import MapArea from "./components/MapArea.vue"
 import BiddingArea from "./components/BiddingArea.vue"
@@ -83,7 +82,6 @@ onUnmounted(() => {
 	<GameMessages />
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
-	<ResignPanel />
 
 	<div id="wholeMiddleArea" :class="waitingForTurn ? 'greyBackground' : 'normalBackground'">
 		<transition name="fadeMainArea">

@@ -424,7 +424,9 @@ function stationClickable(i) {
 	if (!station) return false
 	const canPay = ps.balance >= station.cost
 	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player)) return canPay
-	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && (i === 10 || i === 11)) return canPay
+	// Only the station town that just received the branchlet offers its upgrade. Keep it
+	// clickable even when unaffordable so the engine reports why instead of a dead spot.
+	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(ps.lastPlacedBranchlet) === i) return true
 	if (acts.includes(ActionType.DOWNGRADE_STATION) && station.upgradedBy.includes(player))
 		return ps.pendingStationUpgrade !== i
 	return acts.includes(ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE) && parseFloat(rt.currentSpace(player)) > parseFloat(station.space) && canPay
@@ -440,7 +442,7 @@ function clickStation(i) {
 	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player))
 		return controller.perform({ type: ActionType.UPGRADE_STATION })
 	// Rails to the North: the station town you just branched onto offers its own upgrade.
-	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && (i === 10 || i === 11))
+	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(g().currentPlayerState().lastPlacedBranchlet) === i)
 		return controller.perform({ type: ActionType.UPGRADE_STATION_TOWN })
 	if (acts.includes(ActionType.DOWNGRADE_STATION) && station.upgradedBy.includes(player))
 		return controller.perform({ type: ActionType.DOWNGRADE_STATION, station: i })

@@ -86,6 +86,17 @@ it("offers Resign in the action bar left of Undo", async () => {
 	expect(html).not.toContain("Cannot Resign")
 })
 
+it("shows the resign confirmation inline instead of in a modal", async () => {
+	const { store, render } = activeGame()
+	store.viewSettings.showResignConfirm = true
+	const html = await render()
+	expect(html).toContain("Resigning will unbalance the game for the remaining players")
+	expect(html).toContain("Carry on playing")
+	expect(html).toContain("Confirm Resignation")
+	expect(html).toContain("/static/ROW/images/resign.webp")
+	expect(html).not.toContain("Reset Whole Turn")
+})
+
 it("hides Resign in practice and automa games", async () => {
 	const practice = activeGame()
 	practice.personal.trainingGame = true

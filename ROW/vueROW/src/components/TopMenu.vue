@@ -52,7 +52,7 @@ function zoom(dir) {
 
 function openResults() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	store.viewSettings.showResignPanel = false
+	store.viewSettings.showResignConfirm = false
 	store.viewSettings.showEndedDialog = !store.viewSettings.showEndedDialog
 }
 

@@ -114,12 +114,21 @@ describe("draw up to then discard", () => {
 	it("uses the new flow from an exchange token", () => {
 		const game = Game.start(players(2), defaultOptions(Edition.SECOND, { buildings: "BEGINNER" }), new JavaRandom(25));
 		const player = game.currentPlayer;
-		const ps = game.currentPlayerState();
-		ps.exchangeTokens = 1;
-		game.perform(player, { type: ActionType.USE_EXCHANGE_TOKEN }, new JavaRandom(26));
-		expect(game.possibleActions().has(ActionType.DRAW_2_CARDS)).toBe(true);
-
-		game.perform(player, { type: ActionType.DRAW_2_CARDS, upTo: true }, new JavaRandom(27));
+		game.currentPlayerState().exchangeTokens = 1;
+		game.perform(player, { type: ActionType.USE_EXCHANGE_TOKEN, upTo: true }, new JavaRandom(26));
 		expect(game.getDrawDiscardState()).toEqual({ drawsLeft: 2, discardsNeeded: 0 });
+		expect(game.possibleActions().has(ActionType.DRAW_UP_TO_CARD)).toBe(true);
+
+		game.perform(player, { type: ActionType.DRAW_UP_TO_CARD }, new JavaRandom(27));
+		expect(game.getDrawDiscardState()).toEqual({ drawsLeft: 1, discardsNeeded: 1 });
+	});
+
+	it("keeps the fixed draw choice for exchange-token replay rows", () => {
+		const game = Game.start(players(2), defaultOptions(Edition.SECOND, { buildings: "BEGINNER" }), new JavaRandom(28));
+		const player = game.currentPlayer;
+		game.currentPlayerState().exchangeTokens = 1;
+		game.perform(player, { type: ActionType.USE_EXCHANGE_TOKEN }, new JavaRandom(29));
+		expect(game.possibleActions().has(ActionType.DRAW_CARD)).toBe(true);
+		expect(game.possibleActions().has(ActionType.DRAW_2_CARDS)).toBe(true);
 	});
 });
