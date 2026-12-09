@@ -2,7 +2,7 @@
 
 The 93 entries in `src/cards.rs` were compared card by card against:
 
-`PPF/tempAssets/Pax Pamir Print Files/Card Fronts (Color)/Pax_Pamir(3.26.15)Cardfront_ N.webp`
+`PPF/assets/cards/fronts/NNN.webp`
 
 where printed card `N` is internal id `N - 1`.
 

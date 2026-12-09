@@ -69,3 +69,7 @@ processes:
   lbr:
     command: "npm run dev"
     working_dir: "LBR/vueLBR"
+
+  ppf:
+    command: "npm run dev"
+    working_dir: "PPF/vuePPF"

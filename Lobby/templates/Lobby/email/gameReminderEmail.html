@@ -28,6 +28,8 @@
     {% url "DDL:showDDLgame" gameID as the_url %}
 {% elif game == "LBR" %}
     {% url "LBR:showLBRgame" gameID as the_url %}
+{% elif game == "PPF" %}
+    {% url "PPF:showPPFgame" gameID as the_url %}
 {% endif %}
 {% comment %}Translators: This is an email{% endcomment %}
 {% blocktranslate %}

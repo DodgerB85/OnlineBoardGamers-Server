@@ -1,0 +1,323 @@
+import json
+import time
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.urls import reverse
+
+from Lobby.models import Game, User
+from PPF import gameplay, rules_engine
+
+
+def base_post(**overrides):
+    data = {
+        "playerNumber": "2",
+        "gameName": "Test Game",
+        "gameDescription": "A test game",
+        "pace": "40",
+        "kickoutDuration": "100",
+    }
+    data.update(overrides)
+    return data
+
+
+class PPFTurnTests(TestCase):
+    def setUp(self):
+        for target in ("django_q.tasks.async_task", "django_q.tasks.schedule"):
+            patcher = patch(target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        self.creator = User.objects.create_user(username="creator", password="pw")
+        self.other = User.objects.create_user(username="other", password="pw")
+        User.objects.create_user(username="outsider", password="pw")
+
+        self.client.force_login(self.creator)
+        self.client.post(reverse("PPF:createPPFgame"), base_post(player2="other", badal="1"))
+        self.game = Game.objects.get(gameCode="PPF")
+        self.client.force_login(self.other)
+        self.client.post(
+            reverse("joinGame", kwargs={"gameType": "PPF"}),
+            json.dumps({"gameID": self.game.id, "source": "ajax", "action": ""}),
+            content_type="application/json",
+        )
+        self.game.refresh_from_db()
+        self.names = list(self.game.players.order_by("seat_order").values_list("player__username", flat=True))
+
+    def login_seat(self, seat):
+        self.client.force_login(User.objects.get(username=self.names[seat]))
+
+    def view(self):
+        self.game.refresh_from_db()
+        return rules_engine.run(rules_engine.load(self.game.gameData), -1)
+
+    def submit(self, actions, **overrides):
+        self.game.refresh_from_db()
+        data = {
+            "action": "move",
+            "gameID": self.game.id,
+            "latestUpdate": self.game.latestUpdate,
+            "rulesVersion": rules_engine.RULES_VERSION,
+            "actionID": f"test-{time.time_ns()}",
+            "actions": actions,
+        }
+        data.update(overrides)
+        return self.client.post(reverse("PPF:processPPFturn"), data, content_type="application/json")
+
+    def test_game_starts_with_a_private_server_deal(self):
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+        state = rules_engine.load(self.game.gameData)
+        self.assertEqual(state["config"]["players"], 2)
+        self.assertTrue(state["config"]["badal"])
+        self.login_seat(0)
+        page = self.client.get(reverse("PPF:showPPFgame", kwargs={"game_id": self.game.id}))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "seed")
+
+    def test_a_move_is_applied_and_hands_the_decision_over(self):
+        result = self.view()
+        actor = result["actor"]
+        self.login_seat(actor)
+        response = self.submit([result["passive"]])
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(len(rules_engine.load(self.game.gameData)["log"]), 1)
+        next_actor = self.view()["actor"]
+        self.assertTrue(self.game.players.get(seat_order=next_actor).is_current)
+        view = json.loads(response.json()["gameData"])
+        self.assertIn("options", view)
+
+    def test_wrong_seat_and_stale_moves_are_rejected_without_change(self):
+        result = self.view()
+        self.login_seat(1 - result["actor"])
+        self.assertEqual(self.submit([result["passive"]]).status_code, 400)
+        self.login_seat(result["actor"])
+        self.assertEqual(self.submit([result["passive"]], latestUpdate="1").json(), {"syncError": True})
+        self.assertEqual(rules_engine.load(self.game.gameData)["log"], [])
+
+    def test_spectator_sees_no_options(self):
+        self.client.force_login(User.objects.get(username="outsider"))
+        response = self.client.post(
+            reverse("PPF:PPFdata", kwargs={"dataType": 1}), {"gameID": self.game.id}, content_type="application/json"
+        )
+        view = json.loads(response.json()["gameData"])
+        self.assertEqual(view["options"], [])
+
+    def test_a_departed_seat_plays_passively_until_another_seat_decides(self):
+        departed = self.view()["actor"]
+        state, result = gameplay.play_departed(rules_engine.load(self.game.gameData), {departed})
+        self.assertNotEqual(result["actor"], departed)
+        self.assertTrue(all(seat == departed for seat, _ in state["log"]))
+
+
+    def data(self, kind=1, **overrides):
+        return self.client.post(
+            reverse("PPF:PPFdata", kwargs={"dataType": kind}),
+            {"gameID": self.game.id, **overrides},
+            content_type="application/json",
+        )
+
+    def replay(self, step, **query):
+        return self.client.get(
+            reverse("PPF:showPPFreplayStep", kwargs={"game_id": self.game.id, "replayStep": step}),
+            query,
+        )
+
+    def finish_setup(self):
+        for seat in range(2):
+            self.login_seat(seat)
+            self.assertEqual(self.submit([self.view()["passive"]]).status_code, 200)
+        actor = self.view()["actor"]
+        self.login_seat(actor)
+        return actor
+
+    def test_setup_loyalty_is_private_in_poll_show_history_and_replay(self):
+        initial_version = self.game.latestUpdate
+        self.login_seat(0)
+        choice = self.view()["passive"]
+        self.assertEqual(self.submit([choice]).status_code, 200)
+        self.assertEqual(json.loads(self.data().json()["gameData"])["players"][0]["loyalty"], choice["loyalty"])
+
+        for username in [self.names[1], "outsider"]:
+            self.client.force_login(User.objects.get(username=username))
+            for response in [
+                self.data(), self.data(3, latestUpdate=initial_version),
+                self.client.get(reverse("PPF:showPPFgame", args=[self.game.id])),
+                self.replay(1),
+            ]:
+                self.assertEqual(response.status_code, 200)
+                view = json.loads(response.json()["gameData"] if response.headers["Content-Type"] == "application/json"
+                                  else response.context["gameData"])
+                self.assertIsNone(view["players"][0]["loyalty"])
+                self.assertEqual(view["players"][0]["influence"], [0, 0, 0])
+                self.assertEqual(view["favor"], [None, None, None])
+            history = self.data(4).json()["history"]
+            self.assertIsNone(history[1]["choice"])
+        self.client.logout()
+        guest_poll = self.data(3, latestUpdate=initial_version).json()
+        self.assertNotIn("chatData", guest_poll)
+        self.assertIsNone(json.loads(guest_poll["gameData"])["players"][0]["loyalty"])
+        self.assertIsNone(json.loads(self.replay(1).context["gameData"])["players"][0]["loyalty"])
+        self.login_seat(1)
+        self.assertEqual(self.submit([self.view()["passive"]]).status_code, 200)
+        self.assertEqual(json.loads(self.replay(2).context["gameData"])["players"][0]["loyalty"], choice["loyalty"])
+        self.assertIsNone(json.loads(self.replay(1).context["gameData"])["players"][0]["loyalty"])
+
+    def test_preview_batches_one_hotseat_actor_and_does_not_save_or_reveal_a_draw(self):
+        self.game.startingOptions = json.dumps([102])
+        self.game.save(update_fields=["startingOptions"])
+        self.client.force_login(self.creator)
+        state = rules_engine.load(self.game.gameData)
+        first = self.view()["passive"]
+        second = rules_engine.run({**state, "log": [[0, first]]}, -1)["passive"]
+        self.assertEqual(self.submit([first], action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([first, second]).status_code, 400)
+        self.assertEqual(self.view()["view"]["decision"]["kind"], "setupLoyalty")
+        self.assertEqual(self.submit([first]).status_code, 200)
+        self.assertEqual(self.submit([second]).status_code, 200)
+
+        initial = self.view()
+        actor = initial["actor"]
+        state = rules_engine.load(self.game.gameData)
+        options = rules_engine.run(state, actor)["view"]["options"]
+        buy = next(action for action in options if isinstance(action, dict) and "purchase" in action
+                   and not initial["view"]["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        preview = self.submit([buy], action="preview").json()
+        self.assertEqual(len(json.loads(preview["gameData"])["players"][actor]["hand"]), 1)
+        self.assertEqual(self.game.gameData, Game.objects.get(pk=self.game.pk).gameData)
+        self.assertEqual(self.submit([buy, "done"], action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([buy, "done", "done"]).status_code, 400)
+        modified_buy = {"purchase": {**buy["purchase"], "extra": 1}}
+        self.assertEqual(self.submit([modified_buy], action="preview").status_code, 400)
+
+        self.game.refresh_from_db()
+        version = self.game.latestUpdate
+        response = self.submit([buy, "done"], actionID="same-move")
+        self.assertEqual(response.status_code, 200)
+        next_view = json.loads(response.json()["gameData"])
+        self.assertLess(next_view["deck"], initial["deck"])
+        self.assertEqual(self.submit([buy, "done"], actionID="same-move", latestUpdate=version).json(), response.json())
+        self.assertEqual(self.submit([buy], latestUpdate=version).json(), {"syncError": True})
+        self.assertEqual(len(self.data(4).json()["history"]), 5)
+
+    def test_private_offer_handoff_and_replay_are_viewer_scoped(self):
+        actor = self.finish_setup()
+        receiver = 1 - actor
+        self.game.refresh_from_db()
+        state = rules_engine.load(self.game.gameData)
+        view = rules_engine.run(state, actor)["view"]
+        buy = next(action for action in view["options"] if isinstance(action, dict) and "purchase" in action
+                   and not view["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        card = view["market"][buy["purchase"]["row"]][buy["purchase"]["col"]]["card"]["id"]
+        offer = [buy, {"offer": receiver}, {"amount": 0}, {"card": card}]
+        self.assertEqual(self.submit(offer, action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([*offer, "yes"]).status_code, 400)
+        self.assertEqual(self.submit(offer).status_code, 200)
+        for username, knows_offer in [(self.names[actor], True), (self.names[receiver], True), ("outsider", False)]:
+            self.client.force_login(User.objects.get(username=username))
+            for response in [self.data(3, latestUpdate="0"), self.replay(6)]:
+                view = json.loads(response.json()["gameData"] if response.headers["Content-Type"] == "application/json"
+                                  else response.context["gameData"])
+                self.assertEqual(view["context"]["card"] if view["context"] else None, card if knows_offer else None)
+                self.assertEqual(isinstance(view["players"][actor]["hand"], list), username == self.names[actor])
+                if knows_offer:
+                    self.assertEqual(view["context"]["offeredCard"]["id"], card)
+            self.assertIsNone(self.data(4).json()["history"][-1]["choice"])
+        self.assertEqual(self.replay(2).context["history"][-1]["step"], 2)
+
+    def test_seat_switching_requires_game_admin_on_every_response(self):
+        for username in [self.names[0], "outsider"]:
+            self.client.force_login(User.objects.get(username=username))
+            self.assertEqual(self.client.get(reverse("PPF:showPPFgame", args=[self.game.id]), {"seat": 1}).status_code, 403)
+            self.assertEqual(self.replay(0, seat=1).status_code, 403)
+            for endpoint in [1, 3, 4]:
+                self.assertEqual(self.data(endpoint, seat=1).status_code, 403)
+            self.assertEqual(self.submit([self.view()["passive"]], action="preview", seat=0).status_code, 403)
+
+        admin = User.objects.get(username="outsider")
+        admin.profile.is_game_admin = True
+        admin.profile.save(update_fields=["is_game_admin"])
+        self.client.force_login(admin)
+        for seat in range(2):
+            replay = json.loads(self.replay(0, seat=seat).context["gameData"])
+            live = json.loads(self.data(3, seat=seat).json()["gameData"])
+            for view in (replay, live):
+                self.assertIsInstance(view["players"][seat]["hand"], list)
+                self.assertIsInstance(view["players"][1 - seat]["hand"], int)
+        self.assertEqual(self.data(seat=2).status_code, 404)
+
+    def test_resignation_winner_round_trips(self):
+        actor = self.view()["actor"]
+        self.login_seat(actor)
+        response = self.submit([], action="resign")
+        self.assert_departure_winner(response, 1 - actor, "resign")
+        self.assertIsInstance(json.loads(self.replay(0).context["gameData"])["players"][actor]["hand"], list)
+        self.assertIsInstance(json.loads(self.replay(1).context["gameData"])["players"][actor]["hand"], int)
+        self.assertIsInstance(json.loads(self.data().json()["gameData"])["players"][actor]["hand"], int)
+
+    def test_kickout_winner_round_trips(self):
+        actor = self.view()["actor"]
+        self.login_seat(1 - actor)
+        with patch("Lobby.presenters.PPFpresenter.kickoutRequired", return_value=2):
+            response = self.submit([], action="kickout", kickedSeat=actor)
+        self.assert_departure_winner(response, 1 - actor, "kickout")
+
+    def assert_departure_winner(self, response, winner, reason):
+        self.assertEqual(response.status_code, 200)
+        show = self.client.get(reverse("PPF:showPPFgame", args=[self.game.id]))
+        replay = self.replay(1)
+        for encoded in [response.json()["gameData"], self.data(3, latestUpdate="0").json()["gameData"],
+                        show.context["gameData"], replay.context["gameData"]]:
+            view = json.loads(encoded)
+            self.assertTrue(view["over"])
+            self.assertEqual(view["winner"], winner)
+            self.assertEqual(view["endReason"], reason)
+            self.assertEqual(view["options"], [])
+        self.assertFalse(json.loads(self.replay(0).context["gameData"])["over"])
+
+    def test_rewind_replays_both_the_original_action_and_the_restoration(self):
+        actor = self.finish_setup()
+        initial = self.view()["view"]
+        current = rules_engine.run(rules_engine.load(self.game.gameData), actor)["view"]
+        buy = next(action for action in current["options"] if isinstance(action, dict) and "purchase" in action
+                   and not initial["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        self.assertEqual(self.submit([buy]).status_code, 200)
+        self.assertEqual(self.submit([], action="loadRewind").status_code, 200)
+        before = json.loads(self.replay(3).context["gameData"])
+        after = json.loads(self.replay(4).context["gameData"])
+        self.assertEqual(len(before["players"][actor]["hand"]), 1)
+        self.assertEqual(after["players"][actor]["hand"], [])
+        self.assertEqual(after["market"], initial["market"])
+        self.assertEqual(self.data(4).json()["history"][-1]["kind"], "rewind")
+        self.assertIn("errorMessage", self.submit([], action="loadRewind").json())
+
+    def test_existing_action_log_and_rewind_snapshot_can_be_replayed(self):
+        actor = self.finish_setup()
+        old_state = rules_engine.load(self.game.gameData)
+        legacy = {"config": old_state["config"], "log": old_state["log"]}
+        position = rules_engine.run(legacy, actor)["view"]
+        buy = next(action for action in position["options"] if isinstance(action, dict) and "purchase" in action
+                   and not position["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        self.game.rewindData = json.dumps([[json.dumps(legacy)]])
+        self.game.gameData = json.dumps({**legacy, "log": [*legacy["log"], [actor, buy]]})
+        self.game.save(update_fields=["rewindData", "gameData"])
+
+        self.assertEqual(len(json.loads(self.replay(3).context["gameData"])["players"][actor]["hand"]), 1)
+        self.assertEqual(self.submit([], action="loadRewind").status_code, 200)
+        self.assertEqual(json.loads(self.replay(4).context["gameData"])["players"][actor]["hand"], [])
+
+    def test_replay_last_position_matches_history_and_hides_the_other_hand(self):
+        actor = self.finish_setup()
+        other = 1 - actor
+        data = gameplay.replay_data(self.game, User.objects.get(username=self.names[actor]))
+        live = gameplay.history(self.game, User.objects.get(username=self.names[actor]))
+        self.assertEqual(data["views"][-1], live["view"])
+        self.assertEqual(data["rows"], live["rows"])
+        self.assertEqual(len(data["views"]), data["last"] + 1)
+        self.assertEqual(data["views"][2], gameplay.history(self.game, User.objects.get(username=self.names[actor]), None, 2)["view"])
+        for view in data["views"]:
+            self.assertFalse(isinstance(view["players"][other]["hand"], list))
+        response = self.client.post(
+            reverse("PPF:PPFreplayData"), json.dumps({"gameID": self.game.id}), content_type="application/json"
+        )
+        self.assertEqual(response.json()["last"], data["last"])

@@ -1,0 +1,126 @@
+# Which card back image belongs to which card number, after the duplicates
+# were removed. Original source: page N of the 120-page print PDF
+# "Card Backs (Grayscale)/Pax_Pamir(3.26.15)Cardback_ 1-120.pdf".
+# Card N's front is "Card Fronts (Color)/Pax_Pamir(3.26.15)Cardfront_ N.webp".
+# <card number>  <back image>
+
+  1  pax-pamir-logo
+  2  pax-pamir-logo
+  3  pax-pamir-logo
+  4  pax-pamir-logo
+  5  pax-pamir-logo
+  6  pax-pamir-logo
+  7  pax-pamir-logo
+  8  pax-pamir-logo
+  9  pax-pamir-logo
+ 10  pax-pamir-logo
+ 11  pax-pamir-logo
+ 12  pax-pamir-logo
+ 13  pax-pamir-logo
+ 14  pax-pamir-logo
+ 15  pax-pamir-logo
+ 16  pax-pamir-logo
+ 17  pax-pamir-logo
+ 18  pax-pamir-logo
+ 19  pax-pamir-logo
+ 20  pax-pamir-logo
+ 21  pax-pamir-logo
+ 22  pax-pamir-logo
+ 23  pax-pamir-logo
+ 24  pax-pamir-logo
+ 25  pax-pamir-logo
+ 26  pax-pamir-logo
+ 27  pax-pamir-logo
+ 28  pax-pamir-logo
+ 29  pax-pamir-logo
+ 30  pax-pamir-logo
+ 31  pax-pamir-logo
+ 32  pax-pamir-logo
+ 33  pax-pamir-logo
+ 34  pax-pamir-logo
+ 35  pax-pamir-logo
+ 36  pax-pamir-logo
+ 37  pax-pamir-logo
+ 38  pax-pamir-logo
+ 39  pax-pamir-logo
+ 40  pax-pamir-logo
+ 41  pax-pamir-logo
+ 42  pax-pamir-logo
+ 43  pax-pamir-logo
+ 44  pax-pamir-logo
+ 45  pax-pamir-logo
+ 46  pax-pamir-logo
+ 47  pax-pamir-logo
+ 48  pax-pamir-logo
+ 49  pax-pamir-logo
+ 50  pax-pamir-logo
+ 51  pax-pamir-logo
+ 52  pax-pamir-logo
+ 53  pax-pamir-logo
+ 54  pax-pamir-logo
+ 55  pax-pamir-logo
+ 56  pax-pamir-logo
+ 57  pax-pamir-logo
+ 58  pax-pamir-logo
+ 59  pax-pamir-logo
+ 60  pax-pamir-logo
+ 61  pax-pamir-logo
+ 62  pax-pamir-logo
+ 63  pax-pamir-logo
+ 64  pax-pamir-logo
+ 65  pax-pamir-logo
+ 66  pax-pamir-logo
+ 67  pax-pamir-logo
+ 68  pax-pamir-logo
+ 69  pax-pamir-logo
+ 70  pax-pamir-logo
+ 71  pax-pamir-logo
+ 72  pax-pamir-logo
+ 73  pax-pamir-logo
+ 74  pax-pamir-logo
+ 75  pax-pamir-logo
+ 76  pax-pamir-logo
+ 77  pax-pamir-logo
+ 78  pax-pamir-logo
+ 79  pax-pamir-logo
+ 80  pax-pamir-logo
+ 81  pax-pamir-logo
+ 82  pax-pamir-logo
+ 83  pax-pamir-logo
+ 84  pax-pamir-logo
+ 85  pax-pamir-logo
+ 86  pax-pamir-logo
+ 87  pax-pamir-logo
+ 88  pax-pamir-logo
+ 89  pax-pamir-logo
+ 90  pax-pamir-logo
+ 91  pax-pamir-logo
+ 92  pax-pamir-logo
+ 93  pax-pamir-logo
+ 94  units_and_modes
+ 95  units_and_modes
+ 96  units_and_modes
+ 97  units_and_modes
+ 98  units_and_modes
+ 99  pax-pamir-logo
+100  pax-pamir-logo
+101  pax-pamir-logo
+102  pax-pamir-logo
+103  war
+104  xenophobia
+105  uprising
+106  trade
+107  card_anatomy
+108  card_anatomy
+109  card_anatomy
+110  card_anatomy
+111  card_anatomy
+112  east_india_company
+113  russia
+114  punjab_history
+115  punjab_map
+116  kabul
+117  kandahar
+118  herat
+119  persia
+120  transcaopia

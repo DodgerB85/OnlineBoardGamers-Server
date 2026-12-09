@@ -150,6 +150,23 @@ services:
     ports:
       - "3069:3069"
 
+  ppf:
+    build:
+      context: ./PPF/vuePPF
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./PPF/vuePPF/src:/app/src
+      - ./PPF/static/PPF:/static/PPF
+      - ./PPF/assets:/assets:ro
+      - ./PPF/Pax_Pamir_Rules_5.1.2015.pdf:/Pax_Pamir_Rules_5.1.2015.pdf:ro
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3072:3072"
+
   ntr:
     build:
       context: ./NTR/vueNTR

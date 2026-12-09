@@ -1,5 +1,5 @@
 //! Printed data for the 93-card draw deck, transcribed from the card fronts in
-//! `PPF/tempAssets/Pax Pamir Print Files/Card Fronts (Color)`.
+//! `PPF/assets/cards/fronts`.
 //!
 //! First-edition cards carry no unique rules text: an ability is an icon slot.
 //! Slots are listed left to right exactly as printed.

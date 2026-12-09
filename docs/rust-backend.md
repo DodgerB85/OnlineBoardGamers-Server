@@ -25,13 +25,23 @@ viewer, so these client-owned rules from
 - **Compact client export** (`rf.EXPORT_*`, setup recipe, gzip `gameData`): the
   engine deals and stores the position; the client only receives projections.
 
+- **Replay data** (client rebuild from history, `RNBreplay.js`): the browser
+  has neither the engine nor the hidden state, so the engine rebuilds instead.
+  Expose an engine `replay(...)` that returns every position, projected for the
+  viewer, in one pass; serve it from one POST endpoint; the client keeps the
+  live game aside and steps through those positions locally, with no page load
+  per step. LBR is the reference: `LBR/gameplay.py::replay_data`,
+  `LBRreplayData` and `vueLBR/src/js/LBRreplay.js`.
+
 Everything else in that guide (page shell, chat, history panel, replay UI,
 Rocket Loader attributes) applies unchanged.
 
 ## Engine location, builds and releases
 
-Add each item only when the game needs it. An engine that nothing builds or
-serves yet (PPF today) needs none of this.
+Add each item only when the game needs it. PPF builds only the native module
+(`PPF/engine/build_native.sh`, a `ppf-engine` stage in `Dockerfile.prod`): its
+browser draws the server's per-seat view and sends back one of its `options`,
+so it ships no Wasm.
 
 **Where the engine lives.** Two layouts:
 

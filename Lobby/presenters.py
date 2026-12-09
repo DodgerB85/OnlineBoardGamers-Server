@@ -184,6 +184,7 @@ class GamePresenter:
             "DDL": "Ddl",
             "ROW": "Row",
             "LBR": "Lbr",
+            "PPF": "Ppf",
             "BOB": "Bob",
             "NTR": "Ntr",
         }
@@ -3839,6 +3840,109 @@ class LBRpresenter(GamePresenter):
                 "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
                 "LBR",
                 [row for row in convertedFinalPositions if row[0] not in ai_usernames],
+                _gameID,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            ),
+        )
+
+        finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]
+        for seatPos in _finalPositions:
+            username = seatNames[seatPos]
+            if username not in winner_usernames:
+                finalPositionRows.append([username, 0])
+
+        if self.gameObj.relatedMainTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMainTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+        if self.gameObj.relatedMiniTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMiniTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+
+
+class PPFpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+
+        game_players = list(self.gameObj.players.exclude(is_kicked=True))
+
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+
+        self.gameObj.save()
+
+        # The server owns the opening deal and the private deck order.
+        from PPF.gameplay import ensure_state
+
+        ensure_state(self.gameObj)
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winnerUsernames, _finalPositions, _gameID, winnerSeats=None):
+        from django_q.tasks import async_task
+
+        from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+
+        winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsernames)
+        self.markWinnerNames(winner_usernames)
+
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        seatNames = self.getAllPlayersOrderedySeatInArray(True)
+        convertedFinalPositions = []
+        for pos, seatPos in enumerate(_finalPositions):
+            username = seatNames[seatPos]
+            if not winner_usernames:
+                posText = "Draw"
+            elif username in winner_usernames:
+                posText = "Joint 1st - Congratulations!" if len(winner_usernames) > 1 else "1st - Congratulations!"
+            elif pos == 1:
+                posText = "2nd"
+            elif pos == 2:
+                posText = "3rd"
+            elif pos == 3:
+                posText = "4th"
+            elif pos == 4:
+                posText = "5th"
+            else:
+                posText = "Last"
+            convertedFinalPositions.append([username, posText, pos])
+
+        transaction.on_commit(
+            partial(
+                async_task,
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "PPF",
+                convertedFinalPositions,
                 _gameID,
                 self.gameObj.gamePace,
                 self.getGameName(),
