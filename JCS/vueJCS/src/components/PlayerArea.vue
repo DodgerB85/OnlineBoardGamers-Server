@@ -104,7 +104,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 </template>
 
 <style scoped>
-.playerSection { display: grid; gap: 6px; align-content: start; }
+.playerSection { display: grid; gap: 4px; align-content: start; max-height: calc(100dvh - 150px); overflow: auto; }
 .shared { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; padding: 4px; background: #e4eef8; border: 1px solid #9ab; }
 .deck { position: relative; width: 40px; }
 .deck img, .miniCard img { display: block; width: 100%; border-radius: 3px; }

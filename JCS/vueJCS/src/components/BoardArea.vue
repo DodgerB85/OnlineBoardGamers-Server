@@ -189,7 +189,7 @@ const hits = computed(() => {
 </template>
 
 <style scoped>
-.mapScroll { overflow: auto; max-height: calc(100dvh - 180px); }
+.mapScroll { overflow: auto; max-height: calc(100dvh - 150px); }
 .board { display: block; max-width: none; height: auto; }
 .cube { stroke: #fff; stroke-width: 4; }
 .num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
