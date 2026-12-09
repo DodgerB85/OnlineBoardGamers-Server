@@ -19,6 +19,35 @@
 .maxWidthContainerDiv {
 	width: 100%;
 }
+
+.help-toc {
+	margin: 0;
+	padding-left: 20px;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 4px 24px;
+	line-height: 1.6;
+}
+
+.help-figure {
+	margin: 0 0 16px;
+}
+
+.help-figure img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: #fff;
+}
+
+.help-figure figcaption {
+	margin-top: 6px;
+	font-size: 13px;
+	color: var(--color-muted);
+}
 /* unused? no template/JS reference found — verify before removing */
 .leftTextAlignDiv {
 	text-align: left;
