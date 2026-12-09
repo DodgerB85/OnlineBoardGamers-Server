@@ -14,9 +14,11 @@ const step = (by) => { index.value = Math.max(0, Math.min(props.amounts.length -
 
 <template>
 	<span class="amountPicker">
-		<button type="button" class="actionsLineButton" :disabled="disabled || index === 0" :aria-label="t('Less')" @click="step(-1)">−</button>
-		<input v-model.number="index" type="range" min="0" :max="amounts.length - 1" :aria-label="t('Amount')" />
-		<button type="button" class="actionsLineButton" :disabled="disabled || index === amounts.length - 1" :aria-label="t('More')" @click="step(1)">+</button>
+		<template v-if="amounts.length > 1">
+			<button type="button" class="actionsLineButton" :disabled="disabled || index === 0" :aria-label="t('Less')" @click="step(-1)">−</button>
+			<input v-model.number="index" type="range" min="0" :max="amounts.length - 1" :aria-label="t('Amount')" />
+			<button type="button" class="actionsLineButton" :disabled="disabled || index === amounts.length - 1" :aria-label="t('More')" @click="step(1)">+</button>
+		</template>
 		<button type="button" class="actionsLineButton amountConfirm" :disabled="disabled" @click="emit('choose', amounts[index])">{{ label(amounts[index]) }}</button>
 	</span>
 </template>

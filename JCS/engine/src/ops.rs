@@ -688,11 +688,19 @@ impl State {
         self.treasury[1] -= n;
         let mut min = 7;
         let mut sixes = 0;
+        let mut faces = vec![];
         for _ in 0..n {
             let d = self.die();
+            faces.push(d);
             min = min.min(d);
             sixes += (d == 6) as u32;
         }
+        let kind = match min {
+            1 | 2 => crate::flow::Chk::Success,
+            3 | 4 => crate::flow::Chk::Failure,
+            _ => crate::flow::Chk::Catastrophe,
+        };
+        self.log.push(serde_json::json!({"dice": faces, "result": kind}).to_string());
         for r in self.company_regions() {
             self.regions[r as usize].unrest += sixes as u8;
         }

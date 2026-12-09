@@ -35,7 +35,9 @@ const rows = computed(() => {
 	scored.forEach((r) => { r.place = r.seat === winner ? 1 : 1 + scored.filter((o) => o.total > r.total && o.seat !== winner).length + 1; });
 	return scored;
 });
-const reason = computed(() => (props.view.ending === "failed" ? t("The Company failed.") : t("The scenario ended with the Company intact.")));
+// Every failure is the Company Standing falling to 0 (events, a failed law, expectations missed); otherwise the scenario's last turn ended.
+const reason = computed(() => (props.view.ending === "failed" ? t("The game ended because the Company failed: its Standing fell to 0.")
+	: t("The game ended because the scenario's last turn (%s) finished with the Company intact.").replace("%s", props.view.last_turn ?? props.view.turn)));
 const jointWinners = computed(() => rows.value.filter((r) => r.total === rows.value[0].total).length > 1);
 const signed = (n) => (n > 0 ? "+" + n : String(n));
 </script>

@@ -101,16 +101,31 @@ fn seat_view(state: &State, seat: u8) -> Value {
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
     view["over"] = json!(state.is_over());
-    view["lastRolls"] = json!(rolls_since(state, state.log.len().saturating_sub(4)));
+    view["lastRolls"] = json!(rolls_since(state, state.log_mark.min(state.log.len())));
+    if state.decision.kind == crate::action::Kind::DeployExhaust {
+        // what the commander has exhausted against the region's strength: dice = force - strength
+        view["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
+    }
+    view["lastNotes"] = json!(notes_since(state, state.log_mark.min(state.log.len())));
     view["log"] = json!([]);
     view
 }
 
 /// The dice rolls recorded in the engine log from `from` on.
 fn rolls_since(state: &State, from: usize) -> Vec<Value> {
+    log_since(state, from, true)
+}
+
+/// The outcome notes (law passed or failed, loot) recorded from `from` on.
+fn notes_since(state: &State, from: usize) -> Vec<Value> {
+    log_since(state, from, false)
+}
+
+fn log_since(state: &State, from: usize, dice: bool) -> Vec<Value> {
     state.log[from..]
         .iter()
-        .filter_map(|line| serde_json::from_str(line).ok())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|line| line.get("dice").is_some() == dice)
         .collect()
 }
 
@@ -310,6 +325,10 @@ fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool
                 if !rolls.is_empty() {
                     row["rolls"] = json!(rolls);
                 }
+                let notes = notes_since(&state, logged);
+                if !notes.is_empty() {
+                    row["notes"] = json!(notes);
+                }
                 if let Some(note) = auto_note(&before, &state) {
                     row["auto"] = note;
                 }
@@ -464,5 +483,20 @@ mod tests {
         assert_eq!(roll[0]["dice"].as_array().unwrap().len(), 3);
         assert!(roll[0]["result"].is_string());
         assert!(rows.iter().any(|r| r.get("auto").is_some()));
+    }
+
+    #[test]
+    fn last_rolls_and_notes_are_only_the_latest_actions() {
+        let mut state = opening(CONFIG).unwrap();
+        state.roll_check(2);
+        state.note(json!({"note": "law", "law": 0, "passed": false}));
+        assert_eq!(rolls_since(&state, 0).len(), 1);
+        assert_eq!(notes_since(&state, 0).len(), 1);
+        let seat = state.decision.seat.unwrap();
+        let action = state.legal_actions()[0].clone();
+        apply(&mut state, seat, &action).unwrap();
+        let view = seat_view(&state, seat);
+        assert!(view["lastRolls"].as_array().unwrap().is_empty());
+        assert!(view["lastNotes"].as_array().unwrap().is_empty());
     }
 }

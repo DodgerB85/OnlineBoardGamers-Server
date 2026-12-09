@@ -261,6 +261,7 @@ impl State {
             retired_count: vec![0; n],
             letters_active: vec![false; n],
             log: vec![],
+            log_mark: 0,
             ctx: Ctx::default(),
             stack: vec![],
             vote: VoteS::default(),

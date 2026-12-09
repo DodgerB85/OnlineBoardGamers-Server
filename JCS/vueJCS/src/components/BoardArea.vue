@@ -197,6 +197,8 @@ const hits = computed(() => {
 	OFFICES.forEach((o, i) => {
 		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
 	});
+	// The Writers box beside each Presidency's coin stack.
+	[4, 5, 6].forEach((i) => out.push({ key: `writers:${i - 4}`, name: `${OFFICES[i].name.replace(/^President of /, "")} ${t("Writers box")}`, rect: [OFFICES[i].writers[0] - 40, 1990, 200, 190], rx: 20 }));
 	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
 	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
 	return out;

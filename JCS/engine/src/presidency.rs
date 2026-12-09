@@ -839,6 +839,7 @@ impl State {
                 0
             };
         loot = loot.max(survivors.len() as u32 + 1);
+        self.note(serde_json::json!({"note": "loot", "region": r, "amount": loot, "toBalance": self.law_on("treasure_reform")}));
         if self.law_on("treasure_reform") {
             self.balance += loot as i32;
         } else {

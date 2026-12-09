@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decisionHint, decisionTitle, describeOption, historyLabel, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { decisionHint, decisionTitle, describeOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -95,4 +95,36 @@ test("every engine decision Kind has a hint", () => {
 	const kinds = [...body.matchAll(/^\s*([A-Z]\w*)\s*,/gm)].map(([, name]) => name[0].toLowerCase() + name.slice(1));
 	assert.ok(kinds.length > 70);
 	for (const kind of kinds) assert.notEqual(decisionHint(kind, { treasury: [0, 0, 0], balance: 0 }, []), "Choose with the buttons.", kind);
+});
+
+test("hints name the real button labels", () => {
+	const who = (seat) => "P" + seat;
+	for (const kind of ["voteMore", "deregCall", "hireConsent", "coalitionConsent", "firmMerge", "chinaTrade", "royalProtection"]) {
+		const hint = decisionHint(kind, {}, [], who);
+		assert.ok(hint.includes(describeOption("yes", who, kind)) && hint.includes(describeOption("no", who, kind)), kind + ": " + hint);
+		assert.ok(!/\bYes\b|\bNo\b|\{/.test(hint), hint);
+	}
+	assert.match(decisionHint("envoy", { treasury: [0, 4, 0] }, [], who), /Spend nothing/);
+});
+
+test("the consent prompts say who asks, what and the price", () => {
+	const who = (seat) => "P" + seat;
+	const firm = { firm_prop: [{ merge: { with: 1 } }, 2], decision: { seat: 0 }, phase: "firms", ctx: {} };
+	assert.match(decisionTitle("firmConsent", firm, who), /P2 proposes: Merge their firm with P1/);
+	const ally = { phase: "operation", ctx: { i: 4, target: 1 }, armies: [{}, { commander: 3 }, {}], decision: { seat: 0 } };
+	assert.match(decisionTitle("allyApprove", ally, who), /Bombay: let P3 buy the ally Arcot for £4/);
+	assert.match(decisionHint("militaryAssign", { training: [1] }, [], who), /P1's new officer/);
+});
+
+test("the extra family action names the law and the action", () => {
+	const view = { passed: [Array.from({ length: 60 }, (_, i) => i).find((i) => lawName(i) === "Calico Acts")], decision: { seat: 0 } };
+	assert.match(decisionTitle("familyExtra", view), /Calico Acts: take an extra family action/);
+	assert.equal(describeOption("yes", String, "familyExtra", view), "Take it: buy a workshop for £5");
+});
+
+test("deploy: the Roll button and hint say how many dice and why Roll may be missing", () => {
+	const view = (force) => ({ deploy: { force, strength: 2 }, treasury: [0, 0, 0] });
+	assert.equal(describeOption("roll", String, "deployExhaust", view(5)), "Roll 3 dice");
+	assert.match(decisionHint("deployExhaust", view(5), []), /Roll throws 3 dice/);
+	assert.match(decisionHint("deployExhaust", view(2), []), /Roll appears once your force is higher/);
 });

@@ -61,6 +61,11 @@ impl State {
         Roll { kind, successes }
     }
 
+    /// A public outcome line (law passed or failed, loot taken...) for views and history.
+    pub(crate) fn note(&mut self, line: serde_json::Value) {
+        self.log.push(line.to_string());
+    }
+
     pub(crate) fn vacate(&mut self, o: Office) {
         let s = &mut self.offices[o.ix()];
         // the Chairman marker stays with the family that lost the office

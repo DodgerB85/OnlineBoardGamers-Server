@@ -420,6 +420,9 @@ pub struct State {
     pub retired_count: Vec<u8>,
     pub letters_active: Vec<bool>,
     pub log: Vec<String>,
+    /// Where the latest action's log lines start (its dice show in the view; older ones do not).
+    #[serde(default)]
+    pub log_mark: usize,
     pub ctx: Ctx,
     pub stack: Vec<(Phase, Ctx)>,
     pub vote: VoteS,

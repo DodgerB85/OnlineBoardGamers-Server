@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from "vue";
 import { token } from "../cardArt.js";
-import { policyName } from "../labels.js";
+import { policyName, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // The Prime Minister's policy dial (punchboard art, 14 spaces). Space 2 is printed at the top; the arm points at `position`.
@@ -30,7 +30,7 @@ const big = ref(false); // hover/focus shows a large copy, like the player-board
 				<image :href="token('dial-arm')" :x="C - 125" :y="C - 565" width="250" height="676" :transform="`rotate(${angle(position)} ${C} ${C})`" />
 				<path v-for="space in SPACES" :key="space" :d="wedge(space - 1)" class="stop" :class="{ legalTarget: legal(space - 1) }"
 					:role="legal(space - 1) ? 'button' : undefined" :tabindex="legal(space - 1) ? 0 : undefined"
-					:aria-label="legal(space - 1) ? targets.get('dial:' + (space - 1)).map((c) => c.label).join(', ') : undefined"
+					:aria-label="legal(space - 1) ? targetName(policyName(space - 1), targets.get('dial:' + (space - 1)).map((c) => c.label)) : policyName(space - 1)"
 					@click="pick(space - 1)" @keydown.enter.space.prevent="pick(space - 1)"><title>{{ policyName(space - 1) }}</title></path>
 			</svg>
 		</span>

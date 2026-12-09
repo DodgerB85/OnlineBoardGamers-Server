@@ -13,7 +13,8 @@ import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
-import { lawName, decisionHint, decisionTitle, describeOption, historyLabel, optionTarget, policyName, readable, seatColours, uniqueBy } from "./labels.js";
+import { lawName, decisionHint, decisionTitle, describeOption, historyLabel, noteText, optionTarget, policyName, readable, seatColours, targetName, uniqueBy } from "./labels.js";
+import StrategyControl from "./components/StrategyControl.vue";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import "./style.css";
@@ -73,8 +74,8 @@ const actor = computed(() => view.value?.decision.seat ?? null);
 const myTurn = computed(() => !gameOver.value && !replay.value && !!view.value?.options.length);
 const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value)));
 const kind = computed(() => view.value?.decision.kind);
-const title = computed(() => decisionTitle(kind.value, view.value));
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
+const title = computed(() => decisionTitle(kind.value, view.value, playerName));
 const label = (option) => describeOption(option, playerName, kind.value, view.value);
 // Options with a board/card target are clicked there; the rest stay buttons. A target with several options asks which.
 const targets = computed(() => {
@@ -104,6 +105,7 @@ const seatVote = (seat) => {
 };
 const picked = ref(null);
 const isVote = (option) => kind.value === "vote" && typeof option === "object" && ("cast" in option || "coalition" in option);
+const isStrategy = (option) => typeof option === "object" && "strategy" in option;
 const isAmount = (option) => typeof option === "object" && "amount" in option;
 // Many legal amounts (more than 4) are one stepper instead of a button each.
 const amounts = computed(() => {
@@ -128,14 +130,19 @@ const buttons = computed(() => {
 const strip = computed(() => {
 	const items = [], seen = new Set();
 	for (const option of buttons.value) {
-		const group = picked.value ? null : amounts.value.length && isAmount(option) ? "amount" : isVote(option) ? "vote" : null;
+		const group = picked.value ? null : amounts.value.length && isAmount(option) ? "amount" : isVote(option) ? "vote" : isStrategy(option) ? "strategy" : null;
 		if (!group) items.push({ option });
 		else if (!seen.has(group)) { seen.add(group); items.push({ group }); }
 	}
 	return items;
 });
 const voteOptions = computed(() => (view.value?.options ?? []).filter(isVote));
-const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()]));
+const strategyOptions = computed(() => (view.value?.options ?? []).filter(isStrategy));
+const zoneName = (zone) => label({ zone }).replace(/ sea$/, "");
+const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()], playerName));
+// Targets on the player boards sit below the map: the hint scrolls to them.
+const hintScrolls = computed(() => [...shownTargets.value.keys()].some((key) => /^(seat|ent|firm):/.test(key)));
+const scrollToTargets = () => document.querySelector(".playerSection .legalTarget")?.scrollIntoView({ behavior: "smooth", block: "center" });
 function pick(key) {
 	const choices = shownTargets.value.get(key) ?? [];
 	if (choices.length === 1) choose(choices[0].option);
@@ -524,18 +531,20 @@ onBeforeUnmount(() => {
 				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</span>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
 			</nav>			<template v-if="view">
-				<!-- only the newest check, and only while operating: older rolls live in History -->
-				<RollResult :rolls="view.phase === 'operation' ? view.lastRolls?.slice(-1) : []" />
+				<!-- what the latest action did (the engine marks it); older results live in History -->
+				<RollResult :rolls="replay ? [] : view.lastRolls" :notes="replay ? [] : view.lastNotes?.map(noteText)" />
 				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
 						<div class="decision">
-							<p v-if="hint" class="actionHint">{{ hint }}</p>
+							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>
+							<p v-else-if="hint" class="actionHint">{{ hint }}</p>
 							<div :key="latestUpdate" class="choiceList" :class="{ stripOnly: [...shownTargets.keys()].every((key) => /^(ent|seat):/.test(key)) }">
 								<template v-for="(item, index) in strip" :key="index">
 									<AmountPicker v-if="item.group === 'amount'" :amounts="amounts" :disabled="disabled"
 										:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />
+									<StrategyControl v-else-if="item.group === 'strategy'" :options="strategyOptions" :label="label" :zone-name="zoneName" :disabled="disabled" @choose="choose($event)" />
 									<VoteControl v-else-if="item.group === 'vote'" :options="voteOptions" :label="label" :disabled="disabled" @choose="choose($event)" />
 									<button v-else type="button" class="actionsLineButton" :disabled="disabled" @click="choose(item.option)">{{ label(item.option) }}</button>
 								</template>
@@ -571,10 +580,11 @@ onBeforeUnmount(() => {
 						<div v-for="seat in seats" :key="seat"><span class="seatMarker" :style="{ background: seatColours[seat] }"></span>
 							{{ playerName(seat) }}: {{ seatVote(seat) }}</div>
 					</div>
-					<Dial :position="view.dial" :targets="shownTargets" @pick="pick" />
+					<Dial :position="kind === 'newPm' && vote.policy != null ? vote.policy : view.dial" :targets="shownTargets" @pick="pick" />
 					<div v-if="drawn.length" class="drawnLaws">
 						<span v-for="law in drawn" :key="law" class="lawCard" @mouseenter="peek = lawCard(law)" @mouseleave="peek = null" @focusin="peek = lawCard(law)" @focusout="peek = null">
 							<button type="button" :disabled="disabled || !targets.has('law:' + law)" :class="{ legalTarget: targets.has('law:' + law) }"
+								:aria-label="targets.has('law:' + law) ? targetName(lawName(law), targets.get('law:' + law).map((c) => c.label)) : lawName(law)"
 								@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="lawName(law)" :title="lawName(law)" /></button>
 						</span>
 					</div>

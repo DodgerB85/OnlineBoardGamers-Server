@@ -17,7 +17,7 @@ const backing = computed(() => dir.value === "against" ? props.options.filter((o
 
 <template>
 	<span v-if="dirs.length" class="voteControl">
-		<span class="dirToggle" role="group" :aria-label="t('Vote')">
+		<span v-if="dirs.length > 1" class="dirToggle" role="group" :aria-label="t('Vote')">
 			<button v-for="d in dirs" :key="d" type="button" class="actionsLineButton" :class="{ on: d === dir }" :aria-pressed="d === dir"
 				:disabled="disabled" @click="dir = d">{{ d === "for" ? t("For") : t("Against") }}</button>
 		</span>
