@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Enviar un mensaje",
 		send: "Enviar",
 		rewindIntro: "Cualquier jugador puede rebobinar la partida en cualquier momento. Por favor, sé respetuoso.",
+		rewindCaution: "Rebobinar puede revelar información oculta. Es posible que deshagas movimientos después de ver cartas o losetas que no deberías haber visto.",
 	},
 	action: {
 		endTurn: "Terminar turno",

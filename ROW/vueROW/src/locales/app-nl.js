@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Bericht verzenden",
 		send: "Verzenden",
 		rewindIntro: "Elke speler kan het spel op elk moment terugspoelen. Wees hoffelijk.",
+		rewindCaution: "Terugspoelen kan verborgen informatie onthullen. Je kunt zetten ongedaan maken nadat je kaarten of tegels hebt gezien die je niet had mogen zien.",
 	},
 	action: {
 		endTurn: "Beurt beëindigen",

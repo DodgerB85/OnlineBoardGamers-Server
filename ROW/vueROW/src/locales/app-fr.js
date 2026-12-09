@@ -74,6 +74,7 @@ export default {
 		chatTitle: "Envoyer un message",
 		send: "Envoyer",
 		rewindIntro: "Chaque joueur peut rembobiner la partie à tout moment. Merci d'être courtois.",
+		rewindCaution: "Rembobiner peut révéler des informations cachées. Vous risquez d'annuler des coups après avoir vu des cartes ou des tuiles que vous n'auriez pas dû voir.",
 	},
 	action: {
 		endTurn: "Terminer le tour",

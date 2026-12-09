@@ -73,6 +73,7 @@ export default {
 		chatTitle: "Send a message",
 		send: "Send",
 		rewindIntro: "Any player can rewind the game at any time. Please be courteous.",
+		rewindCaution: "Rewinding can reveal hidden information. You may undo moves after seeing cards or tiles you should not have seen.",
 	},
 	action: {
 		endTurn: "End Turn",

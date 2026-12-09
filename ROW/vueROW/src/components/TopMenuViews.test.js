@@ -30,6 +30,20 @@ it("puts the chat composer first and dates every message", async () => {
 	expect(dates[1]).toBe(dates[0])
 })
 
+it("renders the rewind panel with the hidden-information warning", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "One"
+	store.viewSettings.showRewindPanel = true
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(TopMenuViews).use(pinia).use(i18n))
+
+	expect(html).toContain("Rewinding can reveal hidden information")
+	expect(html).toContain(">Rewind<")
+})
+
 it("renders the client-side welcome message", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)

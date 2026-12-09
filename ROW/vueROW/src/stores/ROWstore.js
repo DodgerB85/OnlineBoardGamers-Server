@@ -33,6 +33,7 @@ export const useModelStore = defineStore("store", () => {
 		showResignConfirm: false,
 		showEndedDialog: true,
 		showReplay: false,
+		showRewindPanel: false,
 		performingRewind: false,
 	})
 
