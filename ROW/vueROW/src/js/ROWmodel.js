@@ -410,7 +410,9 @@ export function initGame() {
 	}
 
 	setupLiveUpdates()
-	if (freshGame && personal.pov >= 0 && personal.gameID > 0) void controller.saveGameStart()
+	// Game admins can create a game without owning a seat; they still need to persist
+	// the opening (all starting hands) so the first players don't load empty hands.
+	if (freshGame && personal.gameID > 0 && (personal.pov >= 0 || personal.pov === -1)) void controller.saveGameStart()
 	else if (personal.pov !== -99) void controller.runAutomaIfNeeded()
 }
 

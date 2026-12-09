@@ -575,7 +575,8 @@ def _processROWturn(request):
         currentGame.gameData = append_row_history(public_data, rfROW.HIST_REWIND, actor, currentGame.created)
         if not legacy_rewind:
             currentGame.serverData = json.dumps(server_data, separators=(",", ":")) if server_data else ""
-            currentGame.players.update(hiddenData=None)
+            # A rewind snapshot can lack a seat's hidden blob (e.g. the opening save was
+            # skipped). Keep that seat's current blob instead of clearing their cards.
             for gp in currentGame.players.select_related("player").all():
                 if gp.player and gp.player.username in player_data:
                     gp.hiddenData = player_data[gp.player.username]

@@ -202,3 +202,21 @@ class ROWHiddenDataTests(TestCase):
         self.assertEqual(json.loads(self.game.serverData), {"common": "OLD", "opening": "OLDOPEN"})
         hidden = json.loads(response.json()["hiddenData"])
         self.assertEqual(hidden["players"], {"alice": "A1"})
+
+    def test_load_rewind_keeps_hidden_for_seats_missing_from_the_snapshot(self):
+        # Older snapshots can predate a seat's hidden blob; restoring one must not
+        # erase the hand that seat already has.
+        point = [row_payload(), {"common": "OLD"}, {"alice": "A1"}]
+        self.game.rewindData = json.dumps([point])
+        self.game.save(update_fields=["rewindData"])
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse("ROW:processROWturn"),
+            data=json.dumps({"action": "loadRewind", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.gp_alice.refresh_from_db()
+        self.gp_bob.refresh_from_db()
+        self.assertEqual(self.gp_alice.hiddenData, "A1")
+        self.assertEqual(self.gp_bob.hiddenData, "B")
