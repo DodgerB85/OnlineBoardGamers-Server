@@ -330,6 +330,8 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 .resignSlot { display: inline-flex; align-items: center; margin-right: 14px; }
 .resignBlocked { padding: 4px; color: darkred; font-size: 12px; font-weight: bold; }
 .resignImg { display: block; width: 100px; height: 100px; margin: 8px auto; }
+/* Confirmation text reads at button size, not as fine print. */
+.resignConfirm .label, .resignConfirm .note { font-size: 15px; }
 .mustActHint { display: inline-flex; align-items: center; padding: 4px 8px; color: #5a1a00; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }

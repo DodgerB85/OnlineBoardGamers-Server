@@ -114,6 +114,32 @@ it("lights only the station town just branched onto, even before paying", async 
 	expect(selectable).toEqual(["59"])
 })
 
+it("keeps a branchlet big-town crest clickable when the hand value is too low", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions("FIRST", { railsToTheNorth: true }),
+		new JavaRandom(0),
+	)
+	const player = game.currentPlayer
+	game.getRailroadTrack().branchlets.SFO = [player]
+	game.state.trail.movePlayer(player, "KANSAS_CITY")
+	game.currentPlayerState().hand = [{ type: "JERSEY", points: 0, value: 1 }]
+	game.state.actionStack = new ActionStack([PossibleAction.mandatory(ActionType.DELIVER_TO_CITY)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	// San Francisco's crest sits at x=163, y=-160 in board-group space; the branchlet
+	// makes it clickable so the engine can report the short hand value.
+	expect(html).toContain('class="hit disabled" x="163" y="-160" width="52" height="50"')
+})
+
 it.each([2, 3, 4])("keeps the remaining job market workers in their columns after hires (%i players)", async (count) => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
