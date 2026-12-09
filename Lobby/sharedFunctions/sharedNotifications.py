@@ -361,6 +361,26 @@ def getGameStrings(game):
             "MTinviteSubject": gettext("Pax Pamir - Mini Tournament Invitation Received"),
         }
 
+    elif game == "JCS":
+        return {
+            "boxName": gettext("John Company"),
+            "finishedSubject": gettext("Your John Company game has finished"),
+            "yourTurnSubject": gettext("It is your turn at John Company"),
+            "clickHereToPlayText": gettext("Click here to play John Company"),
+            "bugReportSubject": gettext("John Company Bug Report"),
+            "inviteSubject": gettext("John Company - Invitation Received"),
+            "tournamentGameStartSubject": gettext("John Company - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("John Company - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("John Company - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("John Company - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your John Company game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for John Company"),
+            "lessThan2hoursSubject": gettext("John Company - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("John Company - Turn Expired"),
+            "tournmentOpenSubject": gettext("John Company - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("John Company - Mini Tournament Invitation Received"),
+        }
+
     # Provide a default return
     return {
         "boxName": gettext("Game"),

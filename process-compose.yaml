@@ -73,3 +73,7 @@ processes:
   ppf:
     command: "npm run dev"
     working_dir: "PPF/vuePPF"
+
+  jcs:
+    command: "npm run dev"
+    working_dir: "JCS/vueJCS"

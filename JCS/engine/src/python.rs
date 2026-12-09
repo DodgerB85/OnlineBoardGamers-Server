@@ -1,0 +1,391 @@
+//! Native Python binding used by Django (same API as PPF's).
+//!
+//! A saved game is its `Config` plus an ordered log of `[seat, action]`
+//! entries. Every call replays the log from the config.
+// ponytail: full replay per request, cache a serialized State if late games get slow.
+
+use pyo3::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::action::Action;
+use crate::state::{Config, RULES_VERSION, State};
+
+/// Seat number that exists in no game: hides every hand and option.
+const SPECTATOR: u8 = 255;
+/// Practice games: the creator acts for whichever seat must act.
+const HOTSEAT: i32 = -2;
+
+#[pyfunction]
+fn rules_version() -> u32 {
+    RULES_VERSION
+}
+
+fn opening(config_json: &str) -> Result<State, Value> {
+    let config: Config =
+        serde_json::from_str(config_json).map_err(|e| json!({"error": format!("config: {e}")}))?;
+    State::new(config).map_err(|e| json!({"error": e.to_string()}))
+}
+
+fn apply(state: &mut State, seat: u8, action: &Action) -> Result<(), Value> {
+    *state = state
+        .apply(seat, action)
+        .map_err(|e| json!({"error": e.to_string()}))?;
+    Ok(())
+}
+
+/// The seat that takes `action`: transfers come from their giver, everything
+/// else from the deciding seat.
+fn giver(state: &State, action: &Action) -> Option<u8> {
+    match *action {
+        Action::GiveCash { from, .. }
+        | Action::GiveEnterprise { from, .. }
+        | Action::GiveBlackmail { from, .. }
+        | Action::GiveShare { from, .. }
+        | Action::GivePromise { from, .. } => Some(from),
+        _ => state.decision.seat,
+    }
+}
+
+/// Apply and say whether it revealed hidden information (a die, a shuffle or
+/// a draw) and whether the decision moved to another seat.
+fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, bool), Value> {
+    let before = (
+        state.rng,
+        state.london_deck.len(),
+        state.law_deck.len(),
+        state.tile_stack.len(),
+    );
+    apply(state, seat, action)?;
+    let after = (
+        state.rng,
+        state.london_deck.len(),
+        state.law_deck.len(),
+        state.tile_stack.len(),
+    );
+    Ok((before != after, state.decision.seat != Some(seat)))
+}
+
+fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Value> {
+    let log: Vec<(u8, Action)> =
+        serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
+    let mut state = opening(config_json)?;
+    let (mut last_reveal, mut last_handoff) = (0, 0);
+    for (index, (seat, action)) in log.iter().enumerate() {
+        let (revealed, handoff) = transition(&mut state, *seat, action)?;
+        if revealed {
+            last_reveal = index + 1;
+        }
+        if handoff {
+            last_handoff = index + 1;
+        }
+    }
+    Ok((state, last_reveal, last_handoff))
+}
+
+/// The choice a departed seat makes: Done, else No, else the first option.
+fn passive(state: &State) -> Option<Action> {
+    let legal = state.legal_actions();
+    [Action::Done, Action::No]
+        .into_iter()
+        .find(|a| legal.contains(a))
+        .or_else(|| legal.first().cloned())
+}
+
+/// The view for one seat, with its options: decision answers while it decides,
+/// and the binding transfers it may make at any time.
+fn seat_view(state: &State, seat: u8) -> Value {
+    let mut view = json!(state.view(Some(seat)));
+    let deciding = state.decision.seat == Some(seat);
+    let seated = usize::from(seat) < state.players.len() && !state.is_over();
+    view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
+    view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
+    view["over"] = json!(state.is_over());
+    view
+}
+
+fn position(state: &State, viewer: i32) -> Value {
+    let seat = u8::try_from(viewer).unwrap_or(SPECTATOR);
+    json!({
+        "view": seat_view(state, seat),
+        "actor": state.decision.seat,
+        "over": state.is_over(),
+        "winner": state.winner,
+        "passive": if state.is_over() { None } else { passive(state) },
+    })
+}
+
+/// Replay `log` and describe the result for `viewer` (negative = spectator).
+/// Returns `{view, actor, over, winner, passive, lastReveal, lastHandoff}` or `{error}`.
+#[pyfunction]
+fn run(config_json: &str, log_json: &str, viewer: i32) -> String {
+    let (state, last_reveal, last_handoff) = match replay(config_json, log_json) {
+        Ok(state) => state,
+        Err(error) => return error.to_string(),
+    };
+    let mut result = position(&state, viewer);
+    result["lastReveal"] = json!(last_reveal);
+    result["lastHandoff"] = json!(last_handoff);
+    result.to_string()
+}
+
+fn choice_batch(
+    config: &str,
+    log: &str,
+    actions: &str,
+    seat: i32,
+    preview: bool,
+) -> Result<Value, Value> {
+    let (mut state, _, _) = replay(config, log)?;
+    let submitted: Value =
+        serde_json::from_str(actions).map_err(|e| json!({"error": format!("actions: {e}")}))?;
+    let actions: Vec<Action> = serde_json::from_value(submitted.clone())
+        .map_err(|e| json!({"error": format!("actions: {e}")}))?;
+    if json!(actions) != submitted {
+        return Err(json!({"error": "invalidActionShape"}));
+    }
+
+    let mut entries = Vec::new();
+    let mut revealed = false;
+    let mut boundary = false;
+    let mut acting = None;
+    for action in actions {
+        if boundary {
+            return Err(json!({"error": "batchBoundary"}));
+        }
+        let actor = if seat == HOTSEAT {
+            giver(&state, &action).ok_or_else(|| json!({"error": "gameOver"}))?
+        } else {
+            u8::try_from(seat).map_err(|_| json!({"error": "notYourTurn"}))?
+        };
+        // One batch is one seat's run of choices.
+        if acting.is_some_and(|a| a != actor) {
+            return Err(json!({"error": "batchBoundary"}));
+        }
+        acting = Some(actor);
+        let (hidden_reveal, handoff) = transition(&mut state, actor, &action)?;
+        entries.push((actor, action));
+        revealed = hidden_reveal;
+        boundary = revealed || state.is_over() || handoff;
+    }
+    if preview && boundary {
+        return Ok(json!({"commitRequired": true}));
+    }
+    let mut result = position(&state, acting.map_or(-1, i32::from));
+    result["entries"] = json!(entries);
+    result["revealed"] = json!(revealed);
+    Ok(result)
+}
+
+#[pyfunction]
+fn batch(config: &str, log: &str, actions: &str, seat: i32, preview: bool) -> String {
+    choice_batch(config, log, actions, seat, preview)
+        .unwrap_or_else(|error| error)
+        .to_string()
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Decision(u8, Action, Option<u64>),
+    System {
+        kind: String,
+        seat: u8,
+        time: u64,
+        to: Option<usize>,
+        #[serde(default)]
+        finished: bool,
+        winner: Option<u8>,
+    },
+}
+
+fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Option<u64>) -> Value {
+    // Blackmail cards change hands facedown: only the two parties see which.
+    let private = matches!(action, Action::GiveBlackmail { from, to, .. } if viewer != *from && viewer != *to);
+    let choice = if private {
+        json!("giveBlackmail")
+    } else {
+        json!(action)
+    };
+    json!({"seat": seat, "time": time, "kind": state.decision.kind, "choice": choice})
+}
+
+fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>) -> Value {
+    let seat = if viewer == HOTSEAT {
+        state.decision.seat.unwrap_or(SPECTATOR)
+    } else {
+        u8::try_from(viewer).unwrap_or(SPECTATOR)
+    };
+    let mut view = seat_view(state, seat);
+    view["options"] = json!([]);
+    view["transfers"] = json!([]);
+    if let Some((winner, reason)) = finish {
+        view["over"] = json!(true);
+        view["winner"] = json!(winner);
+        view["endReason"] = json!(reason);
+    }
+    view
+}
+
+// `all` also returns the view after every prefix (index = step) in "views".
+fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool) -> Result<Value, Value> {
+    let initial = opening(config)?;
+    let mut state = initial.clone();
+    let mut log: Vec<(u8, Action)> = Vec::new();
+    let mut rows = vec![json!({"kind": "start", "step": 0})];
+    let mut departed = Vec::new();
+    let mut finish = None;
+    let mut viewer = viewer;
+    let mut views = Vec::new();
+    if all {
+        views.push(step_view(&state, viewer, &finish));
+    }
+    for (index, entry) in entries.iter().enumerate() {
+        let step = index + 1;
+        let mut row = match entry {
+            Entry::Decision(seat, action, time) => {
+                let pov = if viewer == HOTSEAT {
+                    *seat
+                } else {
+                    u8::try_from(viewer).unwrap_or(SPECTATOR)
+                };
+                let mut row = decision_row(&state, *seat, action, pov, *time);
+                apply(&mut state, *seat, action)?;
+                log.push((*seat, action.clone()));
+                if state.is_over() {
+                    row["winner"] = json!(state.winner);
+                    row["finished"] = json!(true);
+                }
+                row
+            }
+            Entry::System {
+                kind,
+                seat,
+                time,
+                to,
+                finished,
+                winner,
+            } => {
+                if let Some(length) = to {
+                    log.truncate(*length);
+                    state = initial.clone();
+                    for (seat, action) in &log {
+                        apply(&mut state, *seat, action)?;
+                    }
+                } else {
+                    departed.push(*seat);
+                    if !admin && i32::from(*seat) == viewer {
+                        viewer = -1;
+                    }
+                }
+                if *finished {
+                    finish = Some((*winner, kind));
+                }
+                json!({"kind": kind, "seat": seat, "time": time, "finished": finished, "winner": winner})
+            }
+        };
+        row["step"] = json!(step);
+        rows.push(row);
+        if all {
+            views.push(step_view(&state, viewer, &finish));
+        }
+    }
+    let view = step_view(&state, viewer, &finish);
+    Ok(json!({"rows": rows, "view": view, "views": views, "departed": departed}))
+}
+
+#[pyfunction]
+fn history(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
+    let result = serde_json::from_str::<Vec<Entry>>(entries)
+        .map_err(|e| json!({"error": format!("history: {e}")}))
+        .and_then(|entries| timeline(config, &entries, viewer, admin, false));
+    result.unwrap_or_else(|error| error).to_string()
+}
+
+#[pyfunction]
+#[pyo3(name = "replay")]
+fn replay_all(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
+    let result = serde_json::from_str::<Vec<Entry>>(entries)
+        .map_err(|e| json!({"error": format!("replay: {e}")}))
+        .and_then(|entries| timeline(config, &entries, viewer, admin, true));
+    result.unwrap_or_else(|error| error).to_string()
+}
+
+#[pymodule]
+fn jcs_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(rules_version, module)?)?;
+    module.add_function(wrap_pyfunction!(run, module)?)?;
+    module.add_function(wrap_pyfunction!(batch, module)?)?;
+    module.add_function(wrap_pyfunction!(history, module)?)?;
+    module.add_function(wrap_pyfunction!(replay_all, module)?)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CONFIG: &str = r#"{"players":3,"scenario":"1710","seed":7}"#;
+
+    fn play(state: &mut State, steps: usize) -> Vec<Value> {
+        let mut entries = Vec::new();
+        for _ in 0..steps {
+            let Some(action) = passive(state) else { break };
+            let seat = state.decision.seat.unwrap();
+            apply(state, seat, &action).unwrap();
+            entries.push(json!([seat, action, 1]));
+        }
+        entries
+    }
+
+    #[test]
+    fn batches_stop_at_a_handoff_and_hotseat_acts_for_the_decider() {
+        let state = opening(CONFIG).unwrap();
+        let seat = state.decision.seat.unwrap();
+        let first = passive(&state).unwrap();
+        let one = choice_batch(CONFIG, "[]", &json!([first]).to_string(), HOTSEAT, false).unwrap();
+        assert_eq!(one["entries"][0][0], seat);
+        if one["actor"] != json!(seat) {
+            let mut next = state.apply(seat, &first).unwrap();
+            let second = passive(&next).unwrap();
+            assert_eq!(
+                choice_batch(CONFIG, "[]", &json!([first, second]).to_string(), HOTSEAT, false),
+                Err(json!({"error": "batchBoundary"}))
+            );
+            next = next.apply(next.decision.seat.unwrap(), &second).unwrap();
+            assert!(next.decision.seat.is_some() || next.is_over());
+        }
+        let other = (seat + 1) % 3;
+        assert!(choice_batch(CONFIG, "[]", &json!([first]).to_string(), i32::from(other), false).is_err());
+    }
+
+    #[test]
+    fn views_hide_the_seed_and_other_seats_have_no_options() {
+        let state = opening(CONFIG).unwrap();
+        let seat = state.decision.seat.unwrap();
+        let mine = position(&state, i32::from(seat));
+        assert!(!mine["view"]["options"].as_array().unwrap().is_empty());
+        assert_eq!(mine["view"]["config"]["seed"], 0);
+        let other = position(&state, i32::from((seat + 1) % 3));
+        assert!(other["view"]["options"].as_array().unwrap().is_empty());
+        assert!(position(&state, -1)["view"]["transfers"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn replay_positions_equal_history_of_every_prefix() {
+        let mut state = opening(CONFIG).unwrap();
+        let mut entries = play(&mut state, 60);
+        entries.push(json!({"kind": "resign", "seat": 1, "time": 2}));
+        for (viewer, admin) in [(0, false), (1, false), (-1, false), (HOTSEAT, false), (1, true)] {
+            let all = serde_json::from_value::<Vec<Entry>>(json!(entries)).unwrap();
+            let full = timeline(CONFIG, &all, viewer, admin, true).unwrap();
+            let views = full["views"].as_array().unwrap();
+            assert_eq!(views.len(), entries.len() + 1);
+            for k in [0, entries.len() / 2, entries.len()] {
+                let prefix = serde_json::from_value::<Vec<Entry>>(json!(entries[..k])).unwrap();
+                let one = timeline(CONFIG, &prefix, viewer, admin, false).unwrap();
+                assert_eq!(views[k], one["view"], "viewer {viewer} step {k}");
+            }
+        }
+    }
+}
