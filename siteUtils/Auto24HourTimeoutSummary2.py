@@ -14,7 +14,7 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
 # Configure Django settings based on environment
-# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
