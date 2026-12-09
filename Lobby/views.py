@@ -880,7 +880,7 @@ def handler500(request, exception=None, *_, **_k):
     try:
         mail_admins(subject, message, fail_silently=False)
     except Exception as email_error:
-        # Log to PythonAnywhere error log if the SMTP server itself failed
+        # Log to the server error log if the SMTP server itself failed
         print(f"CRITICAL: mail_admins failed to send: {str(email_error)}")
 
     # 3. GUARANTEED DISCORD ATTEMPT (Isolated from Email)
