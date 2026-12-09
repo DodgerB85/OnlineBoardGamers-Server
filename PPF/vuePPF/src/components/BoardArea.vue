@@ -49,7 +49,7 @@ const copies = (mark) => Array.from({ length: mark.count > 4 ? 1 : mark.count })
 				</image>
 				<path v-for="(empire, i) in wheelOrder" :key="empire" :d="sector(wheel.start[i])" v-bind="hit(`empire:${empire}`, empireNames()[empires.indexOf(empire)])"
 					@click="pick(`empire:${empire}`)" @keydown.enter.prevent="pick(`empire:${empire}`)" @keydown.space.prevent="pick(`empire:${empire}`)">
-					<title>{{ empireNames()[empires.indexOf(empire)] }}</title>
+					<title>{{ label(`empire:${empire}`) || empireNames()[empires.indexOf(empire)] }}</title>
 				</path>
 				<g v-for="road in view.connections" :key="road.id" :transform="`translate(${roads[road.id][0]} ${roads[road.id][1]})`">
 					<ellipse rx="40" ry="17" :transform="`rotate(${roads[road.id][2]})`" v-bind="hit(`connection:${road.id}`, `${view.locations[road.a].name} – ${view.locations[road.b].name}`)"

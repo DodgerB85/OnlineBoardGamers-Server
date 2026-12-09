@@ -28,7 +28,12 @@ function cancelFocus() {
 	store.focusedBuildingAction = null
 }
 function openResign() {
-	store.viewSettings.showResignPanel = true
+	store.viewSettings.showResignConfirm = true
+}
+async function confirmResign() {
+	store.gameMessages.errorText = ""
+	await controller.resignGame()
+	if (!store.gameMessages.errorText) store.viewSettings.showResignConfirm = false
 }
 const canResign = computed(() => {
 	store.version
@@ -224,6 +229,16 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		<div v-if="!controller.canAct()" class="group">
 			<div class="label">{{ store.saving ? t('app.saving') : automaThinking ? t('row.status.garthThinking') : t('app.waitingForOthers') }}</div>
 		</div>
+		<div v-else-if="store.viewSettings.showResignConfirm" class="group resignConfirm">
+			<div class="label">{{ t('topMenu.resign') }}</div>
+			<div class="note">{{ t('app.confirmResign') }}</div>
+			<div class="note">{{ t('app.resignUnbalance') }}</div>
+			<div class="note">{{ t('app.resignCarryOn') }}</div>
+			<div class="note">{{ t('app.resignStillCompete') }}</div>
+			<img class="resignImg" :src="view.getImage('resign')" alt="" />
+			<button class="actionsLineButton" @click="store.viewSettings.showResignConfirm = false">{{ t('app.carryOnPlaying') }}</button>
+			<button class="actionsLineButton" @click="confirmResign">{{ t('app.confirmResignation') }}</button>
+		</div>
 		<template v-else>
 		<template v-if="!isBidding">
 		<div v-if="canMove" class="group">
@@ -314,6 +329,9 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 .group .actionsLineButton { margin: 4px; }
 .resignSlot { display: inline-flex; align-items: center; margin-right: 14px; }
 .resignBlocked { padding: 4px; color: darkred; font-size: 12px; font-weight: bold; }
+.resignImg { display: block; width: 100px; height: 100px; margin: 8px auto; }
+/* Confirmation text reads at button size, not as fine print. */
+.resignConfirm .label, .resignConfirm .note { font-size: 15px; }
 .mustActHint { display: inline-flex; align-items: center; padding: 4px 8px; color: #5a1a00; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }

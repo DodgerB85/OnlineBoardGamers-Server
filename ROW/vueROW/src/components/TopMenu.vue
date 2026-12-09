@@ -15,7 +15,7 @@ const store = useModelStore()
 const personal = usePersonalStore()
 const seatNames = window.initData?.playerNames ?? []
 
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showHistory"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showHistory", "showRewindPanel"]
 
 function togglePanel(name) {
 	const open = !store.viewSettings[name]
@@ -35,8 +35,16 @@ function toggleReplay() {
 
 function loadRewind() {
 	if (store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind) return
-	store.gameMessages.rewindErrorText = ""
-	void controller.rewind()
+	// Practice and automa games are single-user: rewind immediately.
+	if (personal.trainingGame || personal.automaGame) {
+		for (const key of PANEL_KEYS) store.viewSettings[key] = false
+		store.gameMessages.rewindErrorText = ""
+		void controller.rewind()
+		return
+	}
+	const open = !store.viewSettings.showRewindPanel
+	for (const key of PANEL_KEYS) store.viewSettings[key] = false
+	store.viewSettings.showRewindPanel = open
 }
 
 function fitMap() {
@@ -52,7 +60,7 @@ function zoom(dir) {
 
 function openResults() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	store.viewSettings.showResignPanel = false
+	store.viewSettings.showResignConfirm = false
 	store.viewSettings.showEndedDialog = !store.viewSettings.showEndedDialog
 }
 
@@ -166,7 +174,7 @@ const kickoutText = computed(() => {
 
 			<div class="menuDivider"></div>
 
-			<button v-if="personal.pov >= 0 && !store.game?.isEnded()" type="button" class="topMenuItem" :disabled="store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind" :title="t('topMenu.rewind')" @click="loadRewind">
+			<button v-if="personal.pov >= 0 && !store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showRewindPanel }]" :aria-expanded="store.viewSettings.showRewindPanel" :disabled="store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind" :title="t('topMenu.rewind')" @click="loadRewind">
 				<img :src="view.getImage('icon-rewind')" alt="" />
 				<span>{{ t('topMenu.rewind') }}</span>
 			</button>

@@ -428,7 +428,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 	const alsoPlayers = personal.automaGame && g.state.playerStates?.[AI_NAME]?.automaState ? [AI_NAME] : []
 	try {
 		const saved = model.savedPayload(ended, {
-			allPlayers: gameStart || personal.trainingGame,
+			allPlayers: gameStart || personal.trainingGame || personal.pov === -1,
 			playerName: actorName,
 			alsoPlayers,
 			turn: (midTurn || gameStart) && !ended,
@@ -482,7 +482,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 export async function saveGameStart() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (personal.gameID < 0 || personal.pov < 0) return
+	if (personal.gameID < 0 || (personal.pov < 0 && personal.pov !== -1)) return
 	store.saving = true
 	let ok = false
 	try {

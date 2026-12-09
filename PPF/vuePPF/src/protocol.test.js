@@ -26,6 +26,13 @@ test("market and nested spy options identify the corresponding card even for ID 
 	assert.equal(optionCard("done", view), undefined);
 });
 
+test("a starting loyalty choice names its printed turn order number", () => {
+	const view = { decision: { kind: "setupLoyalty" }, context: { seatNumbers: { britain: 3, afghan: 6 } } };
+	assert.equal(describeOption({ loyalty: "britain" }, view, null, new Map()), "Britain · Turn order 3");
+	assert.equal(describeOption({ loyalty: "afghan" }, view, null, new Map()), "Afghan · Turn order 6");
+	assert.equal(describeOption({ loyalty: "britain" }, { ...view, decision: { kind: "turn" } }, null, new Map()), "Britain");
+});
+
 test("chat reads newest-first deltas and legacy absolute timestamps", () => {
 	const created = 1_796_000_000;
 	const rows = [["user2", 3, "new"], ["user1", 1_796_000_002_000, "legacy"], ["user1", 1, "old"]];

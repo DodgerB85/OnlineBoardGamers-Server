@@ -273,6 +273,30 @@ function hiddenCards(cards) {
 function hiddenValues(values) {
     return (values ?? []).map(() => null);
 }
+function hasHiddenPlaceholder(values) {
+    return (values ?? []).some((value) => value == null);
+}
+/** True when the common hidden payload is present, not just public null placeholders. */
+export function commonHiddenLoaded(state) {
+    return (
+        !hasHiddenPlaceholder((state.kcSupply?.piles ?? []).flat()) &&
+        !hasHiddenPlaceholder(state.cattleMarket?.drawStack) &&
+        !hasHiddenPlaceholder(state.objectiveCards?.drawStack) &&
+        !hasHiddenPlaceholder(state.startingObjectiveCards)
+    );
+}
+/** True when this seat's hidden cards/automa deck are present, not public placeholders. */
+export function playerHiddenLoaded(state, playerName) {
+    const ps = state.playerStates?.[playerName];
+    if (!ps) return false;
+    const computer = state.players?.find((player) => player.name === playerName)?.type === "COMPUTER";
+    return (
+        !hasHiddenPlaceholder(ps.drawStack) &&
+        !hasHiddenPlaceholder(ps.hand) &&
+        !hasHiddenPlaceholder(ps.discardPile) &&
+        (!computer || !!ps.automaState)
+    );
+}
 function expandCards(cards) {
     return (cards ?? []).map(expandCard);
 }
@@ -291,6 +315,7 @@ function expandHazard(hazard) {
 }
 
 function compactTile(tile) {
+    if (!tile) return null;
     if (tile.teepee) return [rf.TILE_TEEPEE, indexAt(rf.TEEPEE_VALUES, tile.teepee)];
     if (tile.hazard) {
         return [

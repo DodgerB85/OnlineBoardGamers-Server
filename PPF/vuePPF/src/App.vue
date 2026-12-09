@@ -88,7 +88,7 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : labelledOptions.value.filter(({ target }) => !target));
+const buttonOptions = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : labelledOptions.value.filter(({ target }) => !target || kind.value === "setupLoyalty"));
 const pickKey = ref(null);
 function pick(key) {
 	const entries = targets.value.get(key) ?? [];
@@ -522,8 +522,8 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
 					<MarketArea :view="view" :targets="targets" @inspect="inspect" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
 				<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" @inspect="inspect" @pick="pick" />
 			</template>
