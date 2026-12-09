@@ -26,6 +26,8 @@ let liveHeld = null;
 const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
 const draft = ref(null);
+// The draft ends the turn (hands on or ends the game, nothing hidden shown): wait for End turn.
+const endTurnReady = ref(false);
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
@@ -186,6 +188,7 @@ watch(draft, (value) => window[value ? "addEventListener" : "removeEventListener
 
 function discardDraft() {
 	draft.value = null;
+	endTurnReady.value = false;
 	view.value = committedView.value;
 }
 
@@ -347,10 +350,21 @@ function commitDraft(payload = draft.value) {
 	submitTurn(payload);
 }
 
-async function choose(option, transfer = false) {
-	if (disabled.value || !(myTurn.value || transfer)) return;
+function choose(option, transfer = false) {
+	if (disabled.value || endTurnReady.value || !(myTurn.value || transfer)) return;
 	const actionID = draft.value?.actionID ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	const actions = [...(draft.value?.actions ?? []), option];
+	previewActions([...(draft.value?.actions ?? []), option], actionID);
+}
+
+// Undo one choice: preview the turn without it (none left = the saved position).
+function undo() {
+	if (disabled.value || !draft.value) return;
+	const actions = draft.value.actions.slice(0, -1);
+	if (actions.length) previewActions(actions, draft.value.actionID);
+	else discardDraft();
+}
+
+async function previewActions(actions, actionID) {
 	const payload = makeMove(init.gameID, latestUpdate.value, rulesVersion.value, actions, actionID);
 	busy.value = true;
 	gameRevision += 1;
@@ -368,6 +382,7 @@ async function choose(option, transfer = false) {
 			commitRequired = data.commitRequired || actions.length === 64;
 			if (!commitRequired) {
 				draft.value = payload;
+				endTurnReady.value = !!data.endTurn;
 				view.value = JSON.parse(data.gameData);
 			}
 		}
@@ -505,8 +520,8 @@ onBeforeUnmount(() => {
 		:seconds="participant && !practice && !replay ? seconds : -1" :chat-notification="chatNotification" :zoom="zoom"
 		@panel="togglePanel" @zoom="setZoom" />
 	<GameStatusBanner :labels="statusLabels" :phase="view && !gameOver ? readable(view.phase) : ''"
-		:action="title" :is-my-turn="myTurn && !practice" :is-game-over="gameOver" :is-replay="replay"
-		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
+		:action="endTurnReady ? t('End your turn') : title" :is-my-turn="(myTurn || endTurnReady) && !practice" :is-game-over="gameOver" :is-replay="replay"
+		:player="endTurnReady || actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep"
@@ -534,7 +549,7 @@ onBeforeUnmount(() => {
 				<!-- what the latest action did (the engine marks it); older results live in History -->
 				<RollResult :rolls="replay ? [] : view.lastRolls" :notes="replay ? [] : view.lastNotes?.map(noteText)" />
 				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
-				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
+				<section v-if="draft || myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
 						<div class="decision">
@@ -553,10 +568,11 @@ onBeforeUnmount(() => {
 						</div>
 					</template>
 					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
-				<div v-if="draft" class="gameUtilities">
-						<span role="status">{{ t("Unsaved choices") }} · {{ draft.actions.length }}</span>
-						<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("Save choices") }}</button>
-						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Discard choices") }}</button>
+				<div v-if="draft" class="gameUtilities turnControls">
+						<span v-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>
+						<button type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
+						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>
+						<button v-if="endTurnReady" type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("End turn") }}</button>
 					</div>
 					<div class="gameUtilities" v-if="participant && !practice && !replay && !draft && !gameOver">
 						<button v-if="myTurn && !confirmation" type="button" class="actionsLineButton" :disabled="disabled" @click="confirm('resign')">{{ t("Resign") }}</button>

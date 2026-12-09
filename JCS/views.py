@@ -255,9 +255,10 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     try:
         batch = rules_engine.batch(state, actions, seat, preview)
         if preview:
-            if batch.get("commitRequired"):
+            if batch.get("commitRequired") and not batch.get("endTurn"):
                 return JsonResponse({"commitRequired": True})
-            return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":"))})
+            # endTurn: the turn passes on (or the game ends) with nothing hidden revealed; the player confirms it.
+            return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":")), "endTurn": bool(batch.get("endTurn"))})
 
         log = [*state["log"], *batch["entries"]]
         departed = gameplay.departed_seats(currentGame)
@@ -268,12 +269,9 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("That move is not legal."), "reload": True}, status=400)
 
-    # Rewinding hotseat across a handoff would expose both seats' hands.
-    revealed = (
-        batch["revealed"]
-        or len(new_state["log"]) != len(log)
-        or (gameplay.is_training(currentGame) and batch["actor"] != batch["entries"][0][0])
-    )
+    # A reveal (dice, draws, bot moves) ends rewinding in a real game. A practice game has one
+    # human who sees every seat anyway, so they may rewind past anything.
+    revealed = not gameplay.is_training(currentGame) and (batch["revealed"] or len(new_state["log"]) != len(log))
     new_state["receipt"] = receipt
     return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed)
 

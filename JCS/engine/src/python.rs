@@ -237,10 +237,16 @@ fn choice_batch(
         revealed = hidden_reveal;
         boundary = revealed || state.is_over() || handoff;
     }
-    if preview && boundary {
+    // A reveal (dice, draws) must be saved before anyone sees it. A plain handoff or the game end
+    // shows nothing hidden, so the preview returns its view and the player confirms with End turn.
+    if preview && revealed {
         return Ok(json!({"commitRequired": true}));
     }
     let mut result = position(&state, acting.map_or(-1, i32::from));
+    if preview && boundary {
+        result["commitRequired"] = json!(true);
+        result["endTurn"] = json!(true);
+    }
     result["entries"] = json!(entries);
     result["revealed"] = json!(revealed);
     Ok(result)
@@ -438,6 +444,35 @@ mod tests {
         }
         let other = (seat + 1) % 3;
         assert!(choice_batch(CONFIG, "[]", &json!([first]).to_string(), i32::from(other), false).is_err());
+    }
+
+    #[test]
+    fn preview_waits_for_end_turn_at_a_handoff_but_not_at_a_reveal() {
+        let mut state = opening(CONFIG).unwrap();
+        let mut log: Vec<Value> = vec![];
+        let (mut saw_handoff, mut saw_reveal) = (false, false);
+        for _ in 0..400 {
+            if state.is_over() || (saw_handoff && saw_reveal) {
+                break;
+            }
+            let seat = state.decision.seat.unwrap();
+            let action = passive(&state).unwrap();
+            let mut probe = state.clone();
+            let (revealed, handoff) = transition(&mut probe, seat, &action).unwrap();
+            let logged = json!(log).to_string();
+            let preview = choice_batch(CONFIG, &logged, &json!([action]).to_string(), i32::from(seat), true).unwrap();
+            if revealed {
+                saw_reveal = true;
+                assert_eq!(preview, json!({"commitRequired": true}));
+            } else if handoff {
+                saw_handoff = true;
+                assert_eq!(preview["endTurn"], true);
+                assert!(preview["view"].is_object());
+            }
+            log.push(json!([seat, action]));
+            state = probe;
+        }
+        assert!(saw_handoff && saw_reveal);
     }
 
     #[test]

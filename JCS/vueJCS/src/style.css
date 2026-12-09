@@ -57,6 +57,7 @@ button.actionHint { border: 0; background: none; font-family: inherit; text-alig
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
 .actionArea .gameUtilities, .actionArea .transferPanel { flex: none; }
+.actionArea .turnControls { flex: 1 1 auto; justify-content: center; }
 .actionArea .transferPanel { margin-left: auto; }
 /* In flow above the board (never over it); the strip above it grows when the choices wrap. */
 .votePanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 4px 8px; background: #edf5fc; border: 1px solid #abc2d2; font-size: 13px; }

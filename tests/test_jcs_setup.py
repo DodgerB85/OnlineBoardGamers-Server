@@ -89,6 +89,19 @@ class JCSTurnTests(TestCase):
         self.assertTrue(self.game.players.get(seat_order=actor).is_current)
         self.assertIn("options", json.loads(response.json()["gameData"]))
 
+    def test_preview_at_a_handoff_shows_the_view_and_waits_for_end_turn(self):
+        for _ in range(60):
+            result = self.view()
+            self.login_seat(result["actor"])
+            saved = len(self.log())
+            preview = self.submit([result["passive"]], action="preview").json()
+            if preview.get("endTurn"):
+                self.assertIn("options", json.loads(preview["gameData"]))
+                self.assertEqual(len(self.log()), saved)  # a preview saves nothing
+                return
+            self.assertEqual(self.submit([result["passive"]]).status_code, 200)
+        self.fail("no handoff in 60 moves")
+
     def test_wrong_seat_and_stale_moves_are_rejected_without_change(self):
         result = self.view()
         self.login_seat((result["actor"] + 1) % 3)
