@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import { coverURL } from "./art.js";
-import { decisionTitle, describeOption, historyLabel, readable, seatColours } from "./labels.js";
+import { decisionTitle, describeOption, historyLabel, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import "./style.css";
@@ -69,6 +69,25 @@ const kind = computed(() => view.value?.decision.kind);
 const title = computed(() => decisionTitle(kind.value));
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
 const label = (option) => describeOption(option, playerName);
+// Options with a board/card target are clicked there; the rest stay buttons. A target with several options asks which.
+const targets = computed(() => {
+	const map = new Map();
+	if (!myTurn.value) return map;
+	for (const option of view.value.options) {
+		const key = optionTarget(option);
+		if (key) map.set(key, [...(map.get(key) ?? []), { option, label: label(option) }]);
+	}
+	return map;
+});
+const picked = ref(null);
+const buttons = computed(() => picked.value ? targets.value.get(picked.value)?.map(({ option }) => option) ?? []
+	: (view.value?.options ?? []).filter((option) => !optionTarget(option)));
+function pick(key) {
+	const choices = targets.value.get(key) ?? [];
+	if (choices.length === 1) choose(choices[0].option);
+	else picked.value = key;
+}
+watch(() => view.value?.options, () => { picked.value = null; });
 // Binding transfers: any seated player, at any time, also off turn.
 const transfers = computed(() => (replay.value || gameOver.value ? [] : view.value?.transfers ?? []));
 const seats = computed(() => view.value ? view.value.players.map((_, seat) => seat) : []);
@@ -451,10 +470,10 @@ onBeforeUnmount(() => {
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
 						<h2>{{ title }}</h2>
-						<!-- ponytail: one button per engine option until the board is clickable, then map options to targets like PPF's optionTarget -->
 						<div :key="latestUpdate" class="choiceList">
-							<button v-for="(option, index) in view.options" :key="index" type="button" class="actionsLineButton"
+							<button v-for="(option, index) in buttons" :key="index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(option)">{{ label(option) }}</button>
+							<button v-if="picked" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
 						</div>
 					</template>
 					<details v-if="transfers.length" class="transfers">
@@ -481,8 +500,8 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" />
-					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
+					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="targets" @pick="pick" />
 				</div>
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>

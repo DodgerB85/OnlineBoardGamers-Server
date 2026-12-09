@@ -99,9 +99,11 @@ Colours are purple, blue, pink, gray, yellow, green, sampled from the Wood Manif
 swatches. Family pieces are baked: background oval (20 x 23.4 mm ratio) in the light
 colour, portrait line art in the dark colour.
 
-Not extracted, because a colour is enough: firm cubes (the 6 light player colours),
-uprising cubes (Pantone 471C), Crown promise cubes (200C), the regular red dice, the
-clear glass beads and the dial rivet.
+Not extracted, because a colour is enough: firm cubes (2 per family in the player colours: one marks Value,
+one the total dividends, rulebook p.2 and p.37), the 30 orange cubes that mark unrest on regions and fatigue on
+office cards (rulebook p.2 drawing, sampled #b2511d), Crown promise cubes (red), the regular red dice, the
+clear glass beads and the dial rivet. Negative VP is not a token: the board prints black -1/-2/-3 spaces at the
+top left of the VP track and the family VP marker sits on them.
 
 STL renders: orthographic, 25 degrees up, transparent background, toon shading with
 a black Freestyle outline to match the rulebook drawings (orange tower/dome, gray
@@ -118,3 +120,46 @@ socket on port 9876.
 
 `JCS/rulebook.md` is the marker conversion of `John Company Rules.pdf`, run
 with the local Ollama model described in `../../marker/example.txt`.
+
+## Frontend use
+
+`JCS/vueJCS/src/cardArt.js` maps engine ids to these files (one `import.meta.glob`, lookups by engine index).
+Every mapping was checked by eye against the card text and `JCS/engine/data`. Ids are engine indices unless noted.
+
+- `londonCard(0..29)` blackmail, spouses, prestige; `lawCard(0..24)` laws then dilemmas; `deregulationCard()`;
+  `failureCard(0..5)`; `officeCard(Office::ix, 0..16)`; `scenarioCard("1710"|"1758"|"1813"|"long1710")`.
+- Mini cards: `shipyardCard(0..21)`, `luxuryCard()`, `workshopCard()` (all copies are one design), `setupCard(0..53)`,
+  `promiseCard(seat, kind 0..4)`, `firmCard(seat, zone|null)` (zone 0 West, 1 South, 2 East, null Hobnob), `firmBack(seat)`.
+- `back(deck)`: `blackmail`, `london` (spouses/prestige), `law` (laws and dilemmas), `failure`, `workshop` (invested side),
+  `1710`/`1758`/`1813` (setup cards).
+- `tileFront(0..19)` is the region picture (what the draw stack shows); `tileBack(0..19)` is the event side.
+- `token(name)` shows one face and `tokenBack(name)` the other. Names: `coin1/2/5/10` (value face first),
+  `power-social|shares|shipping|manufacturing`, `ship-0..21` (back = fatigued; `upsideDown` lists the ones printed
+  rotated), `company-ship`/`extra-ship` (one two-sided token), `ally-0..6`, `regiment`, `trophy`/`passed-law`,
+  `order-filled`/`order-closed`, `loot-0..7` and `governor-0..7` (region index; the governor overlay doubles as the
+  Presidency control token), `governor-general`, `china-superintendent`, `dial`, `dial-arm`, `chairman`,
+  `opposition-leader`, `share-vp`.
+- Pieces: `familyPiece(seat, 0..17)`, `vpMarker(seat)`, `pawn(red|black|silver)`, `stormDie("4"|"2e"|"1"|"3s"|"2w")`,
+  `flag(id 0..2, capital)`, `elephant()`, `dome()`, `towerLevel()`. Seat colour comes from `seatColourNames` in `art.js`.
+- `reference("pocketGuide"|"commanderActions")`.
+
+Verified: shipyard index = mini-card letter order (A..Z minus M, P, V, X), and `ship-N` tokens carry the same
+names (Atlas, Britannia, ... Zenobia); the families are Hastings blue, Paxton gray, Walsh green, Benyon pink,
+Sykes purple, Larkins yellow (promise/firm card names and colours).
+Arbitrary by design: flag ids 0, 1, 2 are three interchangeable empire identities (the rulebook does not name flag
+colours, setup cards print flags grey); gold, silver, bronze is only our pick. The seat order in `seatColourNames`
+is our choice, the engine has no colours.
+
+### Unused
+
+- [ ] AI cards 1-10 (`cards/bridge/fronts/p10-r1c3` to `p11-r1c3`): the Crown AI deck is not modelled by the engine. Deliberate omission.
+- [ ] Office card backs (`cards/bridge/backs/p07-*`, `p08-*`, `p09-r1c1`): hiring pools are shown by the hiring UI, not the printed back. Missing UI only if players want the printed text.
+- [ ] Promise card backs (30 files, "Timing and Clarifications"): the rules text is shown by the UI. Deliberate omission.
+- [ ] Shipyard, luxury and the other mini backs that are copies of fronts or scenario colours: not facedown cards in the game.
+- [ ] Family boards (`punchboard/fronts/p01-13`, `p02-13`, `p03-13`, `p04-13`, `p05-18`, `p06-18`): the firm charter is drawn by the Vue firm panel. Deliberate omission.
+- [ ] The Crown reference card (`punchboard/fronts/p07-30`): Crown rules are not modelled (the Crown is the 2-player and solo AI). Deliberate omission.
+- [ ] Red dividers (6, `p06-22/23/26`, `p08-02/03`): the engine has no divider state. Deliberate omission.
+- [ ] Duplicate token copies (extra coins, Filled orders, trophies, regiments, Company/Extra ships, 1-copy variants of each luxury/workshop): same art as the file used, only the paper texture differs.
+- [ ] `board/divided/*`, `aids/*`, `handbook/*`, `icons/*`: not card or token art; `art.js` uses the board and player aid cover only.
+- [ ] No art exists for: orange cubes (unrest on regions, office fatigue; draw #b2511d), firm value and dividend cubes (the family's two firm cubes, player colour), Crown promise cubes (red). The negative VP spaces are printed on the board. The client draws these itself.
+- [ ] Presidency control tokens: no separate art found; `governor-<region>` overlays are reused (unconfirmed). Resolved: the office cards (Governor of Delhi = spears and shield, grey; Governor of Maratha = crossed sabres, orange) and the board region colours (Delhi grey, Maratha orange) say Delhi owns the spears token (£8) and Maratha the sabres token (£3). `engine/data/board.json` has them the other way round (Delhi £3 sabres, Maratha £8 spears); that data needs the same swap.

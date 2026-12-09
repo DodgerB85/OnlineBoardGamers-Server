@@ -1,20 +1,200 @@
 <script setup>
+import { computed } from "vue";
 import { boardURL } from "../art.js";
+import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
+import {
+	ARMIES, BALANCE, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
+	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
+} from "../boardGeometry.js";
+import { seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
-// ponytail: board art only; pieces, orders and regions go on it in one SVG viewBox (URR/PPF MapArea) next.
-defineProps({ view: Object, zoom: Number });
+// No printed art for these: small squares. Change the colours here.
+const UNREST_COLOUR = "#b2511d"; // rulebook p.2 orange cube
+const FATIGUE_COLOUR = "#b2511d";
+const FIRM_ORDER_COLOUR = "#6a5acd";
+const ALLY_ARMY = [1, 1, 2, 2, 2, 0, 0]; // data.rs local_alliances: army index (Bombay 0, Madras 1, Bengal 2) per ally
+const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
+const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
+
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, targets: { type: Map, default: () => new Map() } });
+const emit = defineEmits(["pick"]);
+
+const label = (key) => props.targets.get(key)?.map(({ label }) => label).join(", ");
+const isTarget = (key) => props.targets.has(key);
+const pick = (key) => isTarget(key) && emit("pick", key);
+const hit = (key, name) => ({
+	class: { hit: true, legalTarget: isTarget(key) },
+	role: isTarget(key) ? "button" : undefined,
+	tabindex: isTarget(key) ? 0 : undefined,
+	"aria-label": isTarget(key) ? `${name}: ${label(key)}` : undefined,
+	onClick: () => pick(key),
+	onKeydown: (e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); pick(key); } },
+});
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// i-th slot of a rect, laid out in rows of `step` pixels.
+const slot = ([x, y, w], i, step) => {
+	const cols = Math.max(1, Math.floor(w / step));
+	return [x + step / 2 + (i % cols) * step, y + step / 2 + Math.floor(i / cols) * step];
+};
+// seats listed with repeats -> [[seat, count]]
+const countSeats = (list) => [...list.reduce((m, s) => m.set(s, (m.get(s) ?? 0) + 1), new Map())];
+
+// Vacant offices with a printed card (not Governors): [office index, slot].
+const vacantOffices = (v) => v.offices.flatMap((o, i) => (i < 9 && o.in_play && o.holder == null ? [i] : [])).map((i, k) => [i, k]);
+const slotOrigin = (k) => slot(VACANT_OFFICES, k, 120).map((c) => c - 60);
+
+const marks = computed(() => {
+	const v = props.view;
+	const out = [];
+	const add = (x, y, s, title, m) => out.push({ x, y, s, title, ...m });
+	const family = (seat, x, y, s, title, count) => add(x, y, s, `${props.playerName(seat)} · ${title}`, { href: familyPiece(seat, 0), count });
+	const square = (x, y, s, fill, title, count) => add(x, y, s, title, { fill, count });
+	const stackIn = (rect, list, step, title) => countSeats(list).forEach(([seat, n], i) => family(seat, ...slot(rect, i, step), step - 10, title, n));
+
+	// Offices: holder's piece on the seat, fatigue cubes beside it, treasury as a number.
+	v.offices.forEach((o, i) => {
+		const g = OFFICES[i];
+		if (o.holder != null) family(o.holder, g.seat[0], g.seat[1], 90, g.name);
+		if (o.fatigue) square(g.seat[0] + 70, g.seat[1], 36, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
+		if (g.treasury && v.treasury[i]) add(g.treasury[0], g.treasury[1], 0, `${g.name} · ${t("treasury")}: ${v.treasury[i]}`, { text: `£${v.treasury[i]}` });
+	});
+	vacantOffices(v).forEach(([i, k]) => {
+		add(...slot(VACANT_OFFICES, k, 120), 110, `${OFFICES[i].name} · ${t("vacant")}`, { href: officeCard(i) });
+	});
+	stackIn(COURT, v.court, 100, t("Court of Directors"));
+	stackIn(PENSIONERS, v.pensioners, 100, t("pensioner"));
+	v.prizes.forEach((seats, i) => stackIn(PRIZES[i], seats, 100, t("prize")));
+	v.exchange.forEach((seat, i) => seat != null && family(seat, ...EXCHANGE[i], 70, t("Exchange")));
+	v.writers.forEach((seats, p) => seats.forEach((seat, k) => family(seat, OFFICES[4 + p].writers[0] + k * 50, OFFICES[4 + p].writers[1] - 45, 46, t("writer"))));
+
+	// Orders.
+	v.orders.forEach((o, i) => {
+		const [x, y] = ORDERS[i].at;
+		if (o.closed) add(x, y, 110, `${ORDERS[i].id} · ${t("closed")}`, { href: token("order-closed") });
+		else if (o.filled === 1) add(x, y, 110, `${ORDERS[i].id} · ${t("filled by the Company")}`, { href: token("order-filled") });
+		else if (o.filled === 2) square(x, y, 60, FIRM_ORDER_COLOUR, `${ORDERS[i].id} · ${t("filled by a firm")}`);
+		if (o.writer) family(o.writer[0], x - 45, y + 55, 55, `${ORDERS[i].id} · ${t("writer")}`);
+	});
+
+	// Regions.
+	v.regions.forEach((r, i) => {
+		const g = REGIONS[i];
+		const [tx, ty] = g.tower;
+		for (let k = 0; k < r.tower; k++) add(tx, ty - k * 28, 90, `${g.name} · ${t("tower")}: ${r.tower}`, { href: towerLevel() });
+		if (r.dome) add(tx, ty - r.tower * 28 - 15, 90, `${g.name} · ${t("dome")}`, { href: dome() });
+		if (r.flag != null) add(tx, ty - r.tower * 28 - 70, 80, `${g.name} · ${t("flag")}`, { href: flag(r.flag, v.cap[r.flag] === i) });
+		if (r.unrest) square(g.unrest[0], g.unrest[1], 44, UNREST_COLOUR, `${g.name} · ${t("unrest")}: ${r.unrest}`, r.unrest);
+		if (r.loot_up) add(g.heart[0], g.heart[1], 100, `${g.name} · ${t("loot")}`, { href: token(`loot-${i}`) });
+		if (r.ctrl != null) add(g.heart[0], g.heart[1] + 95, 80, `${g.name} · ${t("Company control")}`, { href: token(`governor-${PRES_REGION[r.ctrl]}`) });
+		if (r.ship) add(g.heart[0] + 100, g.heart[1], 80, `${g.name} · ${t("ship")}`, { href: token("company-ship") });
+	});
+	const { head, tail } = v.elephant;
+	const [ex, ey] = REGIONS[head ?? tail].centre;
+	add(ex, ey, 170, `${t("Elephant")}: ${REGIONS[tail].name} → ${head == null ? t("looming Rebellion") : REGIONS[head].name}`, { href: elephant() });
+
+	// Armies.
+	ARMIES.forEach((g, a) => {
+		const army = v.armies[a];
+		const rows = { active: [], exhausted: [] };
+		if (army.commander != null) rows.active.push({ seat: army.commander, title: t("commander") });
+		army.officers.forEach(([seat, spent]) => rows[spent ? "exhausted" : "active"].push({ seat, title: t("officer") }));
+		const regs = (n, row) => n && rows[row].push({ href: token("regiment"), count: n, title: t("regiments") });
+		regs(army.regiments, "active");
+		regs(army.exhausted_regiments, "exhausted");
+		for (const row of ["active", "exhausted"]) {
+			rows[row].forEach((p, i) => {
+				const [x, y] = slot(g[row], i, 80);
+				if (p.seat != null) family(p.seat, x, y, 70, `${g.name} · ${p.title}`);
+				else add(x, y, 70, `${g.name} · ${p.title}: ${p.count}`, p);
+			});
+		}
+		let waiting = 0;
+		v.ally_active.forEach((state, i) => {
+			if (ALLY_ARMY[i] !== a) return;
+			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`) });
+			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2 });
+		});
+	});
+
+	// Ships at sea: Company, extra, then shipyard ships.
+	ZONES.forEach((z, zi) => {
+		const ships = [
+			...Array(v.company_ships[zi]).fill({ href: token("company-ship"), title: t("Company ship") }),
+			...Array(v.extra_ships[zi]).fill({ href: tokenBack("company-ship"), title: t("extra ship") }),
+			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) }] : [])),
+		];
+		ships.forEach((s, k) => add(z.ships[0] + (k % 4) * z.dx, z.ships[1] + Math.floor(k / 4) * 70, 80, `${z.name} · ${s.title}`, s));
+	});
+
+	// Tracks.
+	v.players.forEach((p, seat) => {
+		const [x, y] = p.vp < 0 ? VP_NEGATIVE[clamp(-p.vp - 1, 0, 2)] : VP[clamp(p.vp, 0, 20)];
+		add(x + (seat - 2.5) * 14, y + (seat % 2 ? 14 : -14), 70, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, { href: vpMarker(seat) });
+	});
+	const pawnAt = (name, [x, y], title) => add(x, y, 70, title, { href: pawn(name) });
+	pawnAt("red", BALANCE[clamp(v.balance, 0, 40)], `${t("Balance")}: ${v.balance}`);
+	pawnAt("red", STANDING[clamp(v.standing, 0, 7)], t("Standing"));
+	pawnAt("red", DEBT[clamp(v.debt, 0, 8)], `${t("Debt")}: ${v.debt}`);
+	pawnAt("black", TURN[clamp(v.turn - 1, 0, 7)], `${t("Turn")}: ${v.turn}`);
+	pawnAt("black", VOTE[10 - clamp(v.vote.support, -10, 10)], `${t("Vote support")}: ${v.vote.support}`);
+	if (RIBBON[PHASE_RIBBON[v.phase]]) pawnAt("silver", RIBBON[PHASE_RIBBON[v.phase]], `${t("Phase")}: ${v.phase}`);
+	v.power_pos.forEach((pos, i) => add(POWER[pos][0] + (i - 1.5) * 14, POWER[pos][1] + (i - 1.5) * 14, 80, t("Power"), { href: token(POWER_TOKENS[i]) }));
+
+	// London display.
+	v.display.forEach((id, i) => id < 30 && add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440, t("London card"), { href: londonCard(id), card: true }));
+	return out;
+});
+
+const hits = computed(() => {
+	const v = props.view;
+	const out = [];
+	REGIONS.forEach((g, i) => out.push({ key: `region:${i}`, name: g.name, poly: g.poly.map((p) => p.join(",")).join(" ") }));
+	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, ...o.r] }));
+	ZONES.forEach((z, i) => out.push({ key: `zone:${i}`, name: z.name, rect: z.area }));
+	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
+	OFFICES.forEach((o, i) => {
+		out.push({ key: `office:${i}`, name: o.name, rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
+	});
+	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: OFFICES[i].name, rect: [...slotOrigin(k), 120, 120] }));
+	v.display.forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
+	return out;
+});
 </script>
 
 <template>
 	<section class="boardSection" :aria-label="t('Board')">
 		<div class="mapScroll">
-			<img :src="boardURL" :alt="t('John Company board')" :style="{ width: zoom + '%' }" class="boardImage" />
+			<svg class="board" :viewBox="VIEWBOX" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+				<image :href="boardURL" width="4902" height="2481" />
+				<g v-for="(m, i) in marks" :key="i" :opacity="m.faded ? 0.5 : 1">
+					<title>{{ m.title }}</title>
+					<text v-if="m.text" :x="m.x" :y="m.y" class="num big">{{ m.text }}</text>
+					<template v-else>
+						<image v-if="m.href" :href="m.href" :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" preserveAspectRatio="xMidYMid meet"
+							:transform="m.rot ? `rotate(180 ${m.x} ${m.y})` : undefined" />
+						<rect v-else :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" :fill="m.fill" class="cube" />
+						<text v-if="m.count > 1" :x="m.x + m.s / 2" :y="m.y + m.s / 2" class="num">×{{ m.count }}</text>
+					</template>
+				</g>
+				<template v-for="h in hits" :key="h.id ?? h.key">
+					<polygon v-if="h.poly" :points="h.poly" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
+					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
+					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
+				</template>
+			</svg>
 		</div>
 	</section>
 </template>
 
 <style scoped>
 .mapScroll { overflow: auto; max-height: calc(100dvh - 180px); }
-.boardImage { display: block; max-width: none; }
+.board { display: block; max-width: none; height: auto; }
+.cube { stroke: #fff; stroke-width: 4; }
+.num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
+.num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
+.hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
+.hit.legalTarget { fill: #ffe14a; fill-opacity: .35; stroke: #b88a00; stroke-width: 8; cursor: pointer; pointer-events: all; }
+.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .55; outline: none; }
 </style>

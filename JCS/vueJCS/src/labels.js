@@ -31,6 +31,28 @@ export function describeOption(option, playerName) {
 	return `${t(readable(key))}: ${describeValue(key, value, playerName)}`;
 }
 
+// Engine Office (serde: "chairman" | {president: n} | {governor: n}) -> Office::ix.
+export function officeIndex(office) {
+	if (typeof office === "string") return { chairman: 0, trade: 1, shipping: 2, military: 3, governorGeneral: 7, china: 8 }[office];
+	if ("president" in office) return 4 + office.president;
+	return 9 + office.governor;
+}
+
+// The board/card element a player clicks for an option, or null for a plain button.
+// Keys: region:i, order:i, zone:i, army:i, office:i, london:i (London card id), law:i, seat:i.
+export function optionTarget(option) {
+	if (typeof option !== "object") return null;
+	const [[kind, value]] = Object.entries(option);
+	if (["region", "order", "zone", "army"].includes(kind)) return `${kind}:${value}`;
+	if (kind === "office") return `office:${officeIndex(value)}`;
+	if (kind === "place") return `order:${value.order}`;
+	if (kind === "play") return `london:${value}`;
+	if (kind === "select" || kind === "law") return `law:${value}`;
+	if (kind === "seat") return `seat:${value}`;
+	if (kind === "assign") return `army:${value.army}`;
+	return null;
+}
+
 export function historyLabel(row, playerName = (seat) => String(seat)) {
 	if (row.kind === "start") return t("Game started");
 	if (row.kind === "rewind") return t("Rewound the game");
