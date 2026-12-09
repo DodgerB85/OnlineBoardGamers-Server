@@ -132,6 +132,8 @@ class JCSTurnTests(TestCase):
         )
         data = response.json()
         self.assertEqual(len(data["views"]), data["last"] + 1)
+        self.assertEqual(data["views"][0]["lastRolls"], [])
+        self.assertEqual(data["views"][0]["log"], [])
 
 
 class JCSFinalScoreTests(TestCase):

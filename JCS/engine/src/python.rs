@@ -101,7 +101,61 @@ fn seat_view(state: &State, seat: u8) -> Value {
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
     view["over"] = json!(state.is_over());
+    view["lastRolls"] = json!(rolls_since(state, state.log.len().saturating_sub(4)));
+    view["log"] = json!([]);
     view
+}
+
+/// The dice rolls recorded in the engine log from `from` on.
+fn rolls_since(state: &State, from: usize) -> Vec<Value> {
+    state.log[from..]
+        .iter()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
+}
+
+/// Automatic steps (attrition, bonuses, revenue, events, upkeep) have no
+/// decision of their own: summarise what changed when an action ran through them.
+fn auto_note(before: &State, after: &State) -> Option<Value> {
+    use crate::state::Phase::*;
+    let order = [LondonAttrition, Bonuses, Revenue, Events, Upkeep];
+    let phases: Vec<_> = order
+        .iter()
+        .filter(|p| {
+            let (a, b) = (before.phase as usize, after.phase as usize);
+            let k = **p as usize;
+            if before.turn != after.turn || before.turns_played != after.turns_played {
+                k > a || k < b
+            } else {
+                a < k && k < b
+            }
+        })
+        .collect();
+    if phases.is_empty() {
+        return None;
+    }
+    let delta = |f: &dyn Fn(&crate::state::Player) -> i64| -> Vec<i64> {
+        before.players.iter().zip(&after.players).map(|(x, y)| f(y) - f(x)).collect()
+    };
+    let lost: Vec<usize> = crate::action::Office::all()
+        .filter(|o| before.holder(*o).is_some() && before.holder(*o) != after.holder(*o))
+        .map(|o| o.ix())
+        .collect();
+    let tiles: Vec<u8> = after.tile_discard.iter().skip(before.tile_discard.len()).copied().collect();
+    let events: Vec<&str> = tiles
+        .iter()
+        .map(|t| crate::data::data().tiles[usize::from(*t)].event.as_str())
+        .collect();
+    Some(json!({
+        "phases": phases,
+        "cash": delta(&|p| i64::from(p.cash)),
+        "vp": delta(&|p| i64::from(p.vp)),
+        "balance": after.balance - before.balance,
+        "standing": i32::from(after.standing) - i32::from(before.standing),
+        "vacated": lost,
+        "events": events,
+        "newTurn": after.turn != before.turn,
+    }))
 }
 
 fn position(state: &State, viewer: i32) -> Value {
@@ -250,7 +304,15 @@ fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool
                     u8::try_from(viewer).unwrap_or(SPECTATOR)
                 };
                 let mut row = decision_row(&state, *seat, action, pov, *time);
+                let (before, logged) = (state.clone(), state.log.len());
                 apply(&mut state, *seat, action)?;
+                let rolls = rolls_since(&state, logged);
+                if !rolls.is_empty() {
+                    row["rolls"] = json!(rolls);
+                }
+                if let Some(note) = auto_note(&before, &state) {
+                    row["auto"] = note;
+                }
                 log.push((*seat, action.clone()));
                 if state.is_over() {
                     row["winner"] = json!(state.winner);
@@ -387,5 +449,20 @@ mod tests {
                 assert_eq!(views[k], one["view"], "viewer {viewer} step {k}");
             }
         }
+    }
+
+    #[test]
+    fn history_rows_carry_dice_and_automatic_phase_notes() {
+        let mut state = opening(CONFIG).unwrap();
+        let entries = play(&mut state, 400);
+        let all = serde_json::from_value::<Vec<Entry>>(json!(entries)).unwrap();
+        let rows = timeline(CONFIG, &all, -1, false, false).unwrap()["rows"].clone();
+        let rows = rows.as_array().unwrap();
+        let mut dice = opening(CONFIG).unwrap();
+        dice.roll_check(3);
+        let roll = rolls_since(&dice, 0);
+        assert_eq!(roll[0]["dice"].as_array().unwrap().len(), 3);
+        assert!(roll[0]["result"].is_string());
+        assert!(rows.iter().any(|r| r.get("auto").is_some()));
     }
 }

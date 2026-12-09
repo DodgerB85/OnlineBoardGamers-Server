@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import { historyLabel, seatColours } from "../labels.js";
+import { autoText, historyLabel, rollText, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
 const props = defineProps({
@@ -19,15 +19,6 @@ const saving = ref(false);
 const newestFirst = ref(true);
 const orderedEvents = computed(() => newestFirst.value ? [...props.events].reverse() : props.events);
 const dateFormat = new Intl.DateTimeFormat(props.locale || "en", { dateStyle: "short", timeStyle: "short" });
-
-function historyDetail(row) {
-	if (row.card) return row.card;
-	if (row.choice === "yes") return t("Yes");
-	if (row.choice === "no") return t("No");
-	if (row.choice?.player != null) return props.playerNames[row.choice.player];
-	if (row.choice?.amount != null) return String(row.choice.amount);
-	return "";
-}
 
 watch(() => props.panel, (panel) => {
 	status.value = "";
@@ -94,9 +85,9 @@ async function submit(kind, value) {
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
 					<a href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
-					<div v-if="historyDetail(event)">{{ historyDetail(event) }}</div>
+					<div v-for="(roll, i) in event.rolls" :key="'r' + i">{{ rollText(roll) }}</div>
+					<div v-if="event.auto">{{ autoText(event.auto, (seat) => playerNames[seat]) }}</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
-					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
 				</li>
 			</ol>
 		</section>

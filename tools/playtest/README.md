@@ -13,7 +13,11 @@ No dependencies beyond Node 22 and `google-chrome`.
 
        USERS=user1,user2,user3 .venv/bin/python manage.py shell < tools/playtest/sessions.py
 
-3. Drive the page. Each call opens a fresh tab as that user, waits, runs the JS, takes a screenshot, and prints console errors:
+3. Advance a game with random legal moves when you need a later phase or game over (JCS example):
+
+       GAME=<id> MOVES=150 UNTIL=over .venv/bin/python manage.py shell < tools/playtest/advance_jcs_game.py
+
+4. Drive the page. Each call opens a fresh tab as that user, waits, runs the JS, takes a screenshot, and prints console errors:
 
        node tools/playtest/cdp.mjs 9301 <sessionid> http://localhost:8000/JCS/<id>/show/ --wait 7000 \
          --js "document.querySelector('.choiceList button').click(); return document.title" --after 3000 --shot /tmp/shot.png

@@ -8,6 +8,7 @@ import GameOverPanel from "./components/GameOverPanel.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import TransferPanel from "./components/TransferPanel.vue";
 import AmountPicker from "./components/AmountPicker.vue";
+import RollResult from "./components/RollResult.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
 import { decisionHint, decisionTitle, describeOption, historyLabel, optionTarget, policyName, readable, seatColours, uniqueBy } from "./labels.js";
@@ -509,6 +510,7 @@ onBeforeUnmount(() => {
 				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</span>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
 			</nav>			<template v-if="view">
+				<RollResult :rolls="view.lastRolls" />
 				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">

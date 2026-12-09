@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decisionHint, describeOption, historyLabel, policyName, targetName, uniqueBy } from "./labels.js";
+import { decisionHint, describeOption, historyLabel, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -48,4 +48,10 @@ test("hints, duplicates and target names", () => {
 	assert.equal(targetName("Bengal", ["Bengal"]), "Bengal");
 	assert.equal(targetName("Bengal", ["Bengal army", "Bengal"]), "Bengal army, Bengal");
 	assert.equal(targetName("Bengal", ["Assign"]), "Bengal: Assign");
+});
+
+test("dice results and automatic phases read as plain lines", () => {
+	assert.equal(rollText({ dice: [5, 3, 2], result: "success" }), "rolled 5, 3, 2: success");
+	const auto = { phases: ["revenue", "events"], events: [], vacated: [], balance: 4, standing: 0, cash: [2, 0, -1], vp: [0, 0, 0] };
+	assert.equal(autoText(auto, who), "Revenue, Events · Balance +4 · Cash: Ann +2, Cy -1");
 });

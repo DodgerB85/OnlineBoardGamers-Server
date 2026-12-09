@@ -104,7 +104,7 @@ function blackmailTarget(n) {
 const AMOUNT = {
 	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, officeName(view.ctx.n + 1)) : f("Allocate £%s", n),
 	chairmanDebt: (n) => (n ? f("Raise Company debt by %s", n) : t("No new debt")),
-	tradeSpend: (n, view) => view ? f("Spend £%s on trade (%s dice)", n, n - view.ctx.list.length) : f("Spend £%s on trade", n),
+	tradeSpend: (n, view) => view ? f("Spend £%s on trade (%s)", n, n - view.ctx.list.length === 1 ? t("1 die") : f("%s dice", n - view.ctx.list.length)) : f("Spend £%s on trade", n),
 	envoy: (n) => f("Spend £%s on the envoy", n),
 	governSpend: (n) => f("Spend £%s", n),
 	firmPayFrom: (n) => f("Pay £%s from the London treasury", n),
@@ -311,3 +311,22 @@ export function uniqueBy(items, text) {
 
 // "Place: labels" for a hover/aria name, without repeating the place when the label already starts with it.
 export const targetName = (name, labels) => (labels.every((text) => text.startsWith(name)) ? labels : [`${name}: ${labels.join(", ")}`]).join(", ");
+
+// "rolled 5, 3, 2: success" for one recorded check (a 1 or 2 on any die succeeds; the lowest die decides).
+const RESULTS = { success: "success", failure: "failure", catastrophe: "catastrophe" };
+export const rollText = (roll) => `${t("rolled")} ${roll.dice.length ? roll.dice.join(", ") : t("no dice")}: ${t(RESULTS[roll.result.toLowerCase()] ?? roll.result)}`;
+
+const AUTO_PHASES = { londonAttrition: "Attrition", bonuses: "Bonuses", revenue: "Revenue", events: "Events", upkeep: "Upkeep" };
+// What the automatic phases did between two decisions, from the history row's `auto`.
+export function autoText(auto, playerName = (seat) => String(seat)) {
+	const signed = (n) => (n > 0 ? "+" : "") + n;
+	const parts = [auto.phases.map((p) => t(AUTO_PHASES[p] ?? p)).join(", ")];
+	auto.events?.length && parts.push(f("Event: %s", auto.events.map(readable).join(", ")));
+	auto.vacated?.length && parts.push(f("Left office: %s", auto.vacated.map(officeName).join(", ")));
+	auto.balance && parts.push(f("Balance %s", signed(auto.balance)));
+	auto.standing && parts.push(f("Standing %s", signed(auto.standing)));
+	const per = (key, unit) => auto[key].map((n, seat) => n && `${playerName(seat)} ${signed(n)}${unit}`).filter(Boolean).join(", ");
+	per("cash", "") && parts.push(f("Cash: %s", per("cash", "")));
+	per("vp", " VP") && parts.push(f("VP: %s", per("vp", " VP")));
+	return parts.join(" · ");
+}
