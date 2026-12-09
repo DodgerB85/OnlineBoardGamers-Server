@@ -73,7 +73,7 @@ Never cut:
 - existing weak passwords are not force-reset; the policy applies on the next change/reset;
 - QuickSetup and docker-compose defaults are development-only, never production;
 - game rules are client-side by design (see the "dumb server" rule above); the server enforces persistence, permission, mutex, stale-write and payload checks.
-Production HTTPS uses Cloudflare only: Full (Strict) + Always Use HTTPS, PythonAnywhere Force HTTPS off, and Django `SECURE_SSL_REDIRECT` off on PythonAnywhere + Cloudflare. Do not add a second redirect layer.
+Production HTTPS uses Cloudflare only: Full (Strict) + Always Use HTTPS. The origin terminates TLS in its reverse proxy and forwards `X-Forwarded-Proto: https`; Django keeps `SECURE_SSL_REDIRECT` on behind that trusted proxy. Do not add a second public redirect layer.
 
 ## Build and test traps
 Prefer WebP for new raster assets: lossy `quality=85` is ~25–35% smaller than JPEG and every browser we target reads it. Keep JPEG only for `GAME_BOX_IMAGES` in `Lobby/views.py` (it feeds `og:image`/`twitter:image` on join links, where some social crawlers still fail on WebP). Many games build asset paths as `name + ".jpg"`, so a new WebP asset needs its builder changed in the same commit. Leave `NTR/static/NTR/images/map.jpg` byte-identical: `NTR/tools/detect_printed_marks.py` derives `NTRprinted.json` from it and even a high-quality re-encode loses printed marks (175 → 164 at q85).

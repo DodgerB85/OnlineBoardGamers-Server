@@ -17,7 +17,7 @@ from decouple import config
 DEBUG = config("DEBUG", default=False, cast=bool)
 
 
-# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
