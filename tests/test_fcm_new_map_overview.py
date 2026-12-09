@@ -3,7 +3,10 @@ from pathlib import Path
 import hashlib
 import unittest
 
-from PIL import Image, ImageChops
+try:
+    from PIL import Image, ImageChops
+except ImportError:  # Pillow only comes with the optional rulebook tooling
+    Image = ImageChops = None
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "FCM/static/FCM/images"
@@ -16,12 +19,14 @@ class NewMapHelpOverviewTests(unittest.TestCase):
         text = (ROOT / "FCM/templates/FCM/fanExpansionsHelp.html").read_text(encoding="utf-8")
         self.assertIn("{% static 'FCM/images/new_map_tiles_overview.jpg' %}", text)
 
+    @unittest.skipUnless(Image, "Pillow is not installed")
     def test_overview_is_an_opaque_jpeg_of_all_fifteen_tiles(self):
         with Image.open(OVERVIEW) as image:
             self.assertEqual(image.format, "JPEG")
             self.assertEqual(image.mode, "RGB")  # no alpha: the collage is opaque
             self.assertEqual(image.size, (1248, 752))
 
+    @unittest.skipUnless(Image, "Pillow is not installed")
     def test_generator_is_reproducible_without_changing_source_assets(self):
         import importlib.util
         import tempfile

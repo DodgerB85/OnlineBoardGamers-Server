@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -6,6 +7,14 @@ from django.urls import reverse
 from Lobby.models import User
 
 
+@patch.dict(
+    os.environ,
+    {
+        "DISCORD_CLIENT_ID": "client-id",
+        "DISCORD_CLIENT_SECRET": "client-secret",
+        "DISCORD_BOT_TOKEN": "bot-token",
+    },
+)
 class DiscordLoginTests(TestCase):
     def setUp(self):
         self.callback_url = reverse("discord_callback")
