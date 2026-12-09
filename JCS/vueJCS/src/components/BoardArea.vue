@@ -122,10 +122,12 @@ const marks = computed(() => {
 	const { head, tail } = v.elephant;
 	// Invasion: on the border, between the two regions. Rebellion: in the region, beside its tower stack.
 	const [tx, ty] = REGIONS[tail].centre;
-	const [ex, ey] = head != null && head !== tail
-		? [(tx + REGIONS[head].centre[0]) / 2, (ty + REGIONS[head].centre[1]) / 2]
-		: [tx + (tx > REGIONS[tail].tower[0] ? 150 : -150), ty];
-	add(ex, ey, 170, `${t("Elephant")}: ${REGIONS[tail].name} → ${head == null ? t("looming Rebellion") : REGIONS[head].name}`, { href: elephant() });
+	const invading = head != null && head !== tail;
+	const [hx, hy] = invading ? REGIONS[head].centre : [tx, ty];
+	const [ex, ey] = invading ? [(tx + hx) / 2, (ty + hy) / 2] : [tx + (tx > REGIONS[tail].tower[0] ? 150 : -150), ty];
+	// Face the invaded region (screen y grows downwards); a looming rebellion faces west.
+	const heading = invading ? (Math.round(Math.atan2(ty - hy, hx - tx) / (Math.PI / 4)) + 8) % 8 : 4;
+	add(ex, ey, 170, `${t("Elephant")}: ${REGIONS[tail].name} → ${head == null ? t("looming Rebellion") : REGIONS[head].name}`, { href: elephant(heading) });
 
 	// Armies.
 	ARMIES.forEach((g, a) => {

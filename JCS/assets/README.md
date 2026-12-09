@@ -87,7 +87,7 @@ strokes), with the cut shape as transparency, at 300 dpi. Made by `JCS/tools/pun
 
 ```
 pieces/
-  elephant.webp, dome.webp, tower-level.webp   Blender renders of the STLs
+  elephant-0..7.webp, dome.webp, tower-level.webp   Blender renders of the STLs
   family/<colour>-01..18.webp                  6 colours x 18 portraits (Wood Manifest p1)
   vp/<colour>.webp                             +20 VP markers (p2)
   pawns/red|black|silver.webp                  (p3)
@@ -109,7 +109,8 @@ STL renders: orthographic, 25 degrees up, transparent background, toon shading w
 a black Freestyle outline to match the rulebook drawings (orange tower/dome, gray
 elephant). One version each: towers and domes are region pieces, not player pieces;
 empires are told apart by the flag colour. Tower level and dome use the same camera
-angle so they stack. The elephant faces left.
+angle so they stack. The elephant comes in 8 headings (0 = east, then every 45 degrees
+anticlockwise), rendered by `JCS/tools/render_elephant.py`.
 Each STL is a single piece; the number in its file name is how many come in the box.
 
 Scripts are in `JCS/tools/`: `wood_family_pieces.py`, `crop_blobs.py` (page crops at
@@ -140,7 +141,7 @@ Every mapping was checked by eye against the card text and `JCS/engine/data`. Id
   Presidency control token), `governor-general`, `china-superintendent`, `dial`, `dial-arm`, `chairman`,
   `opposition-leader`, `share-vp`.
 - Pieces: `familyPiece(seat, 0..17)`, `vpMarker(seat)`, `pawn(red|black|silver)`, `stormDie("4"|"2e"|"1"|"3s"|"2w")`,
-  `flag(id 0..2, capital)`, `elephant()`, `dome()`, `towerLevel()`. Seat colour comes from `seatColourNames` in `art.js`.
+  `flag(id 0..2, capital)`, `elephant(heading 0..7)`, `dome()`, `towerLevel()`. Seat colour comes from `seatColourNames` in `art.js`.
 - `reference("pocketGuide"|"commanderActions")`.
 
 Verified: shipyard index = mini-card letter order (A..Z minus M, P, V, X), and `ship-N` tokens carry the same

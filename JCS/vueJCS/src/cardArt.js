@@ -102,6 +102,7 @@ export const pawn = (name) => u(`pieces/pawns/${name}`); // red: Standing/Balanc
 export const stormDie = (face) => u(`pieces/storm-die/${face}`); // "4" | "2e" | "1" | "3s" | "2w"
 // Flag ids are interchangeable empire identities; gold/silver/bronze is our own pick.
 export const flag = (id, capital) => u(`pieces/flags/${["gold", "silver", "bronze"][id]}-${capital ? "large" : "small"}`);
-export const elephant = () => u("pieces/elephant");
+// heading 0..7: facing 0, 45, ... 315 degrees, 0 = east, anticlockwise (JCS/tools/render_elephant.py).
+export const elephant = (heading) => u(`pieces/elephant-${heading}`);
 export const dome = () => u("pieces/dome");
 export const towerLevel = () => u("pieces/tower-level");
