@@ -442,15 +442,17 @@ impl State {
         self.order[self.turn as usize]
     }
 
-    pub fn loyalty_card_number(&self, player: u8) -> u8 {
-        let (top, _, _, _) = LOYALTY_CARDS[self.loyalty_card[player as usize] as usize];
-        if self.loyalty[player as usize]
-            == LOYALTY_CARDS[self.loyalty_card[player as usize] as usize].1
-        {
+    fn loyalty_choice_number(&self, player: u8, empire: Empire) -> u8 {
+        let (top, first, bottom, _) = LOYALTY_CARDS[self.loyalty_card[player as usize] as usize];
+        if empire == first {
             top
         } else {
-            LOYALTY_CARDS[self.loyalty_card[player as usize] as usize].2
+            bottom
         }
+    }
+
+    pub fn loyalty_card_number(&self, player: u8) -> u8 {
+        self.loyalty_choice_number(player, self.loyalty[player as usize])
     }
 
     pub fn hand_size(&self, player: u8) -> usize {
@@ -4159,6 +4161,18 @@ impl State {
             }),
         };
         let context = match self.decision.kind {
+            DecisionKind::SetupLoyalty => {
+                if viewer.is_some() && viewer != Some(self.decision.player) {
+                    Value::Null
+                } else {
+                    let p = self.decision.player;
+                    let (a, b) = self.loyalty_options(p);
+                    json!({ "seatNumbers": {
+                        crate::cards::EMPIRE_NAMES[a as usize]: self.loyalty_choice_number(p, a),
+                        crate::cards::EMPIRE_NAMES[b as usize]: self.loyalty_choice_number(p, b),
+                    }})
+                }
+            }
             DecisionKind::BadalTake => json!({ "bank": self.badal_bank }),
             DecisionKind::BadalSource => json!({ "victim": self.badal_give }),
             DecisionKind::LeveragedChoice => {
@@ -4352,6 +4366,31 @@ mod tests {
         assert_eq!(state.decision.kind, DecisionKind::Turn);
         assert_eq!(state.current_player(), state.turn_order()[0]);
         assert!(state.hands.iter().all(Vec::is_empty));
+    }
+
+    #[test]
+    fn setup_shows_each_loyalty_orientations_seating_number_to_the_chooser() {
+        let state = State::new(Config {
+            players: 3,
+            seed: 5,
+            ..Config::default()
+        })
+        .unwrap();
+        let chooser = state.decision.player;
+        let other = (chooser + 1) % state.players;
+        let numbers = state.view(Some(chooser))["context"]["seatNumbers"].clone();
+        assert!(state.view(Some(other))["context"].is_null());
+        for action in state.legal_actions() {
+            let Action::Loyalty(empire) = action else {
+                unreachable!()
+            };
+            let mut next = state.clone();
+            next.apply(action).unwrap();
+            let shown = numbers[crate::cards::EMPIRE_NAMES[empire as usize]]
+                .as_u64()
+                .unwrap() as u8;
+            assert_eq!(next.seat_number[chooser as usize], shown);
+        }
     }
 
     #[test]

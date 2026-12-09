@@ -239,7 +239,9 @@ These are deliberate, and none changes the common case:
   server keeps sending legal passive choices for that seat (normally `Done` at
   `Turn`, and the passive option where `Done` is not legal).
 - **Setup Loyalty choices are applied in seat order.** Only the chooser can see
-  their own committed Loyalty until all choices are in. The projection also
+  their own committed Loyalty until all choices are in. The chooser's projection
+  also exposes `context.seatNumbers` (empire -> the card's printed seating order
+  number) so the screen can show which orientation starts earlier. The projection
   hides influence and Favor that could reveal another seat's choice.
 - **No round counter or event animation data**; `events` is a short log for the
   UI and `turn` is the seat index in `turnOrder`.
