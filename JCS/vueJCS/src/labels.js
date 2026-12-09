@@ -50,6 +50,7 @@ export function optionTarget(option) {
 	if (kind === "select" || kind === "law") return `law:${value}`;
 	if (kind === "seat") return `seat:${value}`;
 	if (kind === "assign") return `army:${value.army}`;
+	if (kind === "writer") return `office:${4 + value.presidency}`; // the presidency box holds its writers
 	return null;
 }
 
