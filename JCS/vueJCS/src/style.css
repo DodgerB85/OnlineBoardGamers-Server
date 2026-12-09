@@ -24,7 +24,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .amountPicker { display: inline-flex; align-items: center; gap: 6px; }
 .amountPicker .actionsLineButton { margin: 0; }
 .amountPicker input { width: 140px; }
-.actionArea .choiceList { flex: 1 1 auto; min-width: 0; display: inline-flex; max-height: 3.4rem; overflow: auto; padding: 3px; margin: -3px; }
+.actionArea .choiceList { flex: 1 1 auto; min-width: 0; display: flex; }
 .actionArea { display: flex; flex-wrap: nowrap; min-height: 52px; align-items: center; gap: 4px 12px; }
 .gameUtilities { margin: 0; }
 /* 1440x900 target: the map fills the first screen at full width; player boards sit in a row below it. */
@@ -57,11 +57,17 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
 .actionArea .gameUtilities, .actionArea .transferPanel { flex: none; }
 .actionArea .transferPanel { margin-left: auto; }
-.votePanel { position: fixed; left: 8px; bottom: 8px; z-index: 20; max-width: min(560px, calc(100vw - 16px)); padding: 6px 8px; background: #edf5fc; border: 2px solid #16649a; border-radius: 6px; box-shadow: 0 2px 8px #0006; font-size: 13px; }
-.voteInfo { display: flex; gap: 8px; align-items: flex-start; }
+/* In flow above the board (never over it); the strip above it grows when the choices wrap. */
+.votePanel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 8px; background: #edf5fc; border: 1px solid #abc2d2; font-size: 13px; }
+.voteInfo { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; max-width: 340px; }
 .lawThumb, .lawCard { padding: 0; border: 0; background: none; }
-.lawThumb img { height: 110px; display: block; cursor: zoom-in; }
-.lawThumb img.big { height: min(70dvh, 520px); cursor: zoom-out; }
-.drawnLaws { display: flex; gap: 6px; margin-top: 6px; }
-.lawCard img { height: 150px; display: block; border: 2px solid green; border-radius: 6px; transition: transform .15s; transform-origin: bottom left; }
+.lawThumb img { height: 96px; display: block; cursor: zoom-in; }
+.bigLaw { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #0008; cursor: zoom-out; }
+.bigLaw img { max-height: 90dvh; max-width: 90vw; }
+.drawnLaws { display: flex; gap: 6px; }
+.lawCard img { height: 130px; display: block; border: 2px solid green; border-radius: 6px; transition: transform .15s; transform-origin: top left; }
+.voteControl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dirToggle { display: inline-flex; gap: 0; }
+.dirToggle .actionsLineButton { margin: 0; border-radius: 0; }
+.dirToggle .actionsLineButton.on { background: green; color: #fff; }
 .lawCard:hover:not(:disabled) img, .lawCard:focus-visible img { transform: scale(2); position: relative; z-index: 2; }

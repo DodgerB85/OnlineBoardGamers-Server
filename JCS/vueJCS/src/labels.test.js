@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decisionHint, describeOption, historyLabel, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { decisionHint, decisionTitle, describeOption, historyLabel, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -12,7 +12,7 @@ test("options read as plain English with real names", () => {
 	assert.equal(label({ act: "trade" }), "Operate Trade");
 	assert.equal(label({ act: { governor: 2 } }), "Operate as Governor of Bengal");
 	assert.equal(label({ tax: { to_company: true } }), "Tax: £2 to the Company");
-	assert.equal(label({ cast: { dir: "for", cash: 1 } }), "Vote for with £1");
+	assert.equal(label({ cast: { dir: "for", cash: 1 } }), "Cast £1 for the law");
 	assert.equal(label({ law: 0 }), "Calico Acts");
 	assert.equal(label({ buyAlly: 6 }), "Buy ally Sikhs");
 	assert.equal(label({ giveEnterprise: { from: 0, to: 1, item: { shipyard: 0 } } }), "Give Shipyard Atlas to Bob");
@@ -54,4 +54,34 @@ test("dice results and automatic phases read as plain lines", () => {
 	assert.equal(rollText({ dice: [5, 3, 2], result: "success" }), "rolled 5, 3, 2: success");
 	const auto = { phases: ["revenue", "events"], events: [], vacated: [], balance: 4, standing: 0, cash: [2, 0, -1], vp: [0, 0, 0] };
 	assert.equal(autoText(auto, who), "Revenue, Events · Balance +4 · Cash: Ann +2, Cy -1");
+});
+
+test("decisions name the office, army or presidency they are for", () => {
+	const hiring = { ctx: { office: "china", i: 0 }, phase: "hiring" };
+	assert.equal(decisionTitle("hire", hiring), "Hire the Superintendent of Trade in China");
+	assert.equal(describeOption({ hire: { from: { owner: 1, from: { office: { president: 0 } } } } }, who, "hire", hiring),
+		"Hire Bob's President of Bombay as Superintendent of Trade in China");
+	const deploy = { phase: "operation", ctx: { i: 5, office: null } };
+	assert.equal(decisionTitle("deployTarget", deploy), "Commander of the Madras Army: choose a region to deploy into");
+	assert.equal(decisionTitle("presOrder", deploy), "Madras Presidency: choose what to do");
+	assert.equal(decisionTitle("deployTarget", { phase: "operation", ctx: { i: 1 } }), "Deploy to a region");
+	assert.equal(decisionTitle("presOrder"), "Presidency: choose what to do");
+});
+
+test("envoy, votes, ship fitting and defence read from the position", () => {
+	assert.equal(label({ amount: 3 }, "envoy"), "Spend £3 on the envoy (3 dice)");
+	assert.equal(label({ cast: { dir: "against", cash: 2 } }), "Cast £2 against the law");
+	const franchise = { passed: [23], vote: { law: 23 } }; // Masses Demand Franchise: votes cost £2
+	assert.equal(describeOption({ cast: { dir: "for", cash: 3 } }, who, "vote", franchise), "Cast 3 votes (£6) for the law");
+	assert.equal(describeOption({ cast: { dir: "for", cash: 1 } }, who, "vote", { passed: [], vote: { law: null } }), "Cast £1 for Deregulation");
+	const fit = { firmShip: { owner: 0, manager: 0 } };
+	assert.match(describeOption(fit, who, "firmsAct", { passed: [] }), /£3 from its London/);
+	assert.match(describeOption(fit, who, "firmsAct", { passed: [8] }), /£2 from its London/);
+	assert.equal(label("yes", "royalProtection"), "Discard the law: no loans, expenses cancelled");
+	assert.equal(label({ seat: 1 }, "chairmanSupport"), "Support Bob for Chairman");
+	const armies = [{ commander: 2 }, { commander: null }, { commander: null }];
+	const defence = { defence_ask: { seat: 2, order: false }, ally_active: [0, 0, 0, 0, 0, 1, 1], armies, decision: { seat: 2 } };
+	assert.equal(describeOption({ amount: 2 }, who, "defenceChoice", defence), "Exhaust ally Sikhs");
+	assert.equal(describeOption({ amount: 0 }, who, "defenceChoice", defence), "Exhaust no ally");
+	assert.equal(describeOption({ amount: 3 }, who, "defenceChoice", { ...defence, defence_ask: { seat: 2, order: true } }), "Defend Bombay first");
 });

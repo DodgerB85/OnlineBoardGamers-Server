@@ -21,9 +21,15 @@ test("options map to the board or card element the player clicks", () => {
 		[{ move: { piece: "regiment", from: 0, to: 1 } }, "army:1"],
 		[{ exhaust: { officer: 2 } }, "seat:2"],
 		[{ exhaust: "regiment" }, null],
+		[{ shareSlot: 3 }, "exchange:3"],
 		[{ merge: { with: 3 } }, "firm:3"],
 		[{ takeover: { manager: 1 } }, "firm:1"],
 		[{ place: { owner: 1, order: 7 } }, "order:7"],
 	];
+	const dial = { dial: 13, vote: { law: 0 } }; // Calico Acts: clockwise from space 13 stops on Bonus: Manufacturing
+	assert.equal(optionTarget({ policy: 0 }, dial), "dial:4");
+	assert.equal(optionTarget({ policy: 0 }), null);
+	assert.equal(optionTarget({ amount: 2 }, { defence_ask: { order: true } }), "region:2");
+	assert.equal(optionTarget({ exhaust: "regiment" }, { phase: "operation", ctx: { i: 5 } }), "army:1");
 	for (const [option, key] of cases) assert.equal(optionTarget(option), key, JSON.stringify(option));
 });

@@ -4,9 +4,11 @@ import { t } from "../protocol.js";
 
 // A stepper + slider over the legal amounts (sorted, maybe with gaps); the button says what confirming does.
 const props = defineProps({ amounts: Array, label: Function, disabled: Boolean });
-const emit = defineEmits(["choose"]);
+const emit = defineEmits(["choose", "select"]);
 const index = ref(0);
-watch(() => props.amounts, () => { index.value = 0; });
+// Reset only when the legal amounts really change: polling rebuilds the array every few seconds.
+watch(() => props.amounts.join(), () => { index.value = 0; });
+watch([index, () => props.amounts.join()], () => emit("select", props.amounts[index.value]), { immediate: true });
 const step = (by) => { index.value = Math.max(0, Math.min(props.amounts.length - 1, index.value + by)); };
 </script>
 

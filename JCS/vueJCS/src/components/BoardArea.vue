@@ -6,14 +6,13 @@ import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { officeName, seatColours, targetName } from "../labels.js";
+import { ALLY_ARMY, officeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
 const UNREST_COLOUR = "#b2511d"; // rulebook p.2 orange cube
 const FATIGUE_COLOUR = "#b2511d";
 const FIRM_ORDER_COLOUR = "#6a5acd";
-const ALLY_ARMY = [1, 1, 2, 2, 2, 0, 0]; // data.rs local_alliances: army index (Bombay 0, Madras 1, Bengal 2) per ally
 const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
 const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
 
@@ -146,7 +145,7 @@ const marks = computed(() => {
 	v.power_pos.forEach((pos, i) => add(POWER[pos][0] + (i - 1.5) * 14, POWER[pos][1] + (i - 1.5) * 14, 80, t("Power"), { href: token(POWER_TOKENS[i]) }));
 
 	// London display.
-	v.display.forEach((id, i) => id < 30 && add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440, t("London card"), { href: londonCard(id), card: true }));
+	(v.display ?? []).forEach((id, i) => id < 30 && add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440, t("London card"), { href: londonCard(id), card: true }));
 	return out;
 });
 
@@ -156,6 +155,7 @@ const hits = computed(() => {
 	REGIONS.forEach((g, i) => out.push({ key: `region:${i}`, name: g.name, poly: g.poly.map((p) => p.join(",")).join(" ") }));
 	// ~40px on screen at the default zoom: the printed oval is smaller than a fingertip.
 	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
+	EXCHANGE.forEach(([x, y], i) => out.push({ key: `exchange:${i}`, name: t("Stock Exchange"), ellipse: [x, y, 72, 66] }));
 	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: `${t("prize")} ${i + 1}`, rect: r }));
 	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
 	ZONES.forEach((z, i) => (i < 3 || chinaOpen.value) && out.push({ key: `zone:${i}`, name: z.name, rect: z.rect, rx: 26, poly: z.poly?.map((p) => p.join(",")).join(" "), zone: true }));
@@ -164,7 +164,7 @@ const hits = computed(() => {
 		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
 	});
 	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
-	v.display.forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
+	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
 	return out;
 });
 </script>
