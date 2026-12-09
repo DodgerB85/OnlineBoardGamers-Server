@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chipsFor, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -28,7 +28,7 @@ test("Yes, No and Amount depend on the decision kind", () => {
 });
 
 test("history rows use the same wording", () => {
-	assert.equal(historyLabel({ kind: "tradeDeclare", choice: "no" }, who), "Skip trade");
+	assert.equal(historyLabel({ kind: "tradeDeclare", choice: "no", seat: 1 }, who), "Bob skipped trade");
 });
 
 test("amounts, firm actions and policies name what they do", () => {
@@ -55,7 +55,7 @@ test("hints, duplicates and target names", () => {
 
 test("dice results and automatic phases read as plain lines", () => {
 	assert.equal(rollText({ dice: [5, 3, 2], result: "success", what: "trade" }), "Trade: success (a 1 or 2 succeeds)");
-	assert.equal(rollText({ dice: [5, 3, 2], result: "success", what: "deploy" }, true), "Deploy: rolled 5, 3, 2 — success (a 1 or 2 succeeds)");
+	assert.equal(rollText({ dice: [5, 3, 2], result: "success", what: "deploy" }, true), "War (Deploy): rolled 5, 3, 2 — success (a 1 or 2 succeeds)");
 	const auto = { phases: ["revenue", "events"], events: [], vacated: [], balance: 4, standing: 0, cash: [2, 0, -1], vp: [0, 0, 0] };
 	assert.equal(autoText(auto, who), "Revenue, Events · Balance +4 · Cash: Ann +2, Cy -1");
 });
@@ -157,4 +157,65 @@ test("war and Board of Control options say what is lost or dismissed", () => {
 	assert.equal(describeOption({ appoint: { army: 1, seat: 2 } }, who, "militaryAppoint"), "Appoint Cy to the Madras army");
 	assert.equal(describeOption({ army: 1 }, who, "warOfficers"), "Lose a regiment from the Madras army");
 	assert.equal(describeOption({ office: { president: 0 } }, who, "boardOfControl"), "Dismiss the President of Bombay");
+});
+
+test("hire rows name the office being filled and the consent who asks for what", () => {
+	const before = { ctx: { office: { president: 2 } } };
+	const hire = { owner: 0, from: { office: { governor: 2 } } };
+	assert.equal(historyLabel({ kind: "hire", seat: 1, choice: { hire: { from: hire } }, before }, who), "Bob promoted Ann's Governor of Bengal to President of Bengal");
+	assert.equal(historyLabel({ kind: "hire", seat: 0, choice: { hire: { from: { owner: 2, from: { officer: 2 } } } }, before: { ctx: { office: { governor: 2 } } } }, who), "Ann hired Cy's officer in the Bengal army as Governor of Bengal");
+	const consent = { ctx: { office: { governor: 2 }, cand: { owner: 1, from: { writer: 0 } }, list: [0] }, decision: { seat: 0 } };
+	assert.equal(decisionTitle("hireConsent", consent, who), "Bob wants to hire their writer in Bombay as Governor of Bengal");
+	assert.equal(historyLabel({ kind: "hireConsent", seat: 0, choice: "yes", before: consent }, who), "Ann agreed to Bob hiring their writer in Bombay as Governor of Bengal");
+});
+
+test("connection and war rolls are named by what they reroll or are", () => {
+	const trade = { dice: [4], result: "Failure", what: "trade" }, again = { dice: [1], result: "Success", what: "connection" };
+	assert.match(rollText(again, false, trade), /^Mercantile Connection \(reroll\): /);
+	assert.match(rollText(again, false, { what: "deploy" }), /^Diplomatic Connection \(reroll\): /);
+	assert.match(rollText(again, true, null, 7), /^Mercantile Connection/);
+});
+
+test("hints explain what each choice does instead of repeating the button", () => {
+	const who = (seat) => "P" + seat;
+	const view = { decision: { seat: 0 }, pm: 1, ctx: { list: [1] }, bm_attempt: [7, 2, 0], card_loc: [], firms: [{ london: 3, india: 2 }] };
+	for (const kind of ["blackmailCancel", "bonusPromise", "hirePromise", "londonPromise", "taxCollectors", "taxCollectorsConsent", "chinaTrade", "firmPayFrom", "retire", "hireConsent", "deregCall", "voteMore"]) {
+		const hint = decisionHint(kind, view, [], who);
+		assert.ok(!/\b(Cancel it|Let it stand|Use the promise|Ask the guarantor|Take the card|Decline|Play Tax Collectors|Do not play it|Trade in China|Skip China|Claim the bonus) (cancels|lets|spends|asks|takes|leaves|plays|keeps|trades|skips|claims)/.test(hint), hint);
+	}
+	assert.match(decisionHint("blackmailCancel", view, [], who), /P2 is playing Mercantile Connection/);
+	assert.match(decisionHint("firmPayFrom", view, [], who), /London £3, India £2/);
+});
+
+test("trade declaration explains why Declare trade is missing and Skip stays out once regions are chosen", () => {
+	const base = { phase: "operation", ctx: { i: 6, list: [3] }, treasury: [0, 0, 0, 0, 0, 0, 1], decision: { seat: 0 } };
+	assert.match(decisionHint("tradeDeclare", { ...base, options: ["no"] }, [], who), /cannot cover 1 declared region/);
+	assert.match(decisionHint("tradeDeclare", { ...base, options: ["no", "yes"] }, [], who), /Then click Declare trade to spend on dice/);
+});
+
+test("hire hint names the office, prizes and share spaces are named by what they are, and upkeep is a choice at the prize", () => {
+	assert.equal(decisionHint("hire", { ctx: { office: { governor: 2 } } }, [], who), "Click a highlighted office, army or Writers box: the piece there becomes the Governor of Bengal.");
+	assert.equal(exchangeName(1), "Stock Exchange £3 space");
+	assert.equal(prizeName(2), "£8 prize box");
+	const view = { decision: { kind: "upkeepPay", seat: 0 } };
+	assert.equal(optionTarget({ select: 2 }, view), "prize:2");
+	assert.equal(describeOption({ select: 2 }, who, "upkeepPay"), "Pay £2 upkeep on the £8 prize");
+	assert.deepEqual(chipsFor([{ select: 1 }, { return: { prize: 1 } }], who, "upkeepPay", view).map((c) => c.text), ["Pay £1 upkeep", "Give up the piece (−2 VP)"]);
+});
+
+test("presidency, administer and firm options are clicked on the board", () => {
+	const op = { phase: "operation", ctx: { i: 6 }, decision: { kind: "presOrder", seat: 0 } };
+	assert.equal(optionTarget({ act: "trade" }, op), "office:6");
+	assert.equal(optionTarget({ act: { governor: 2 } }, op), "office:6");
+	const admin = { decision: { kind: "administerChoose", seat: 0 }, ctx: { target: 7 }, regions: Array.from({ length: 8 }, () => ({ ctrl: 2 })) };
+	assert.equal(optionTarget("administer", { ...admin, decision: { kind: "administer" } }), "region:7");
+	assert.equal(optionTarget("buildShip", admin), "region:7");
+	assert.equal(optionTarget("regiment", admin), "army:2");
+	assert.equal(optionTarget({ tax: { to_company: true } }, admin), "office:6");
+	assert.equal(optionTarget({ formFirm: { with: "workshop" } }, { decision: { kind: "firmsAct", seat: 3 } }), "seat:3");
+});
+
+test("shipping chips show the price", () => {
+	const view = { passed: [] };
+	assert.deepEqual(chipsFor([{ leaseShip: 0 }, { fitShip: { owner: 1, zone: 0 } }, { buyCompanyShip: 0 }], who, "shipping", view).map((c) => c.text), ["Lease · £2", "Fit out Bob's ship · £3", "Buy a Company ship · £5"]);
 });

@@ -1,3 +1,5 @@
+// Each history row with the position its choice was made in (step k is chosen in views[k - 1]), so labels can name the office, card or hirer.
+
 // A loaded replay: one projected view per step, stepped locally. `live` is
 // whatever the caller held aside and wants back from stop().
 export function createReplay(data, live, step = data.views.length - 1) {

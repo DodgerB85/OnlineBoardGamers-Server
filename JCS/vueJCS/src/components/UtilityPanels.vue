@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { autoText, historyLabel, noteText, rollText, seatColours } from "../labels.js";
+import Dice from "./Dice.vue";
 import { t } from "../protocol.js";
 
 const props = defineProps({
@@ -86,11 +87,12 @@ async function submit(kind, value) {
 				<li v-for="event in orderedEvents" :key="event.step" class="log"
 					:class="{ system: event.kind === 'start' || event.finished }">
 					<div class="entryHeading">
-						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat] }">{{ playerNames[event.seat] }}</span>
+						<span v-if="event.seat != null" class="seatDot" :style="{ background: seatColours[event.seat] }"></span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
-					<div v-for="(roll, i) in event.rolls" :key="'r' + i">{{ rollText(roll, true) }}</div>
+					<a v-if="replayStep != null" href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
+					<span v-else>{{ historyLabel(event, (seat) => playerNames[seat]) }}</span>
+					<div v-for="(roll, i) in event.rolls" :key="'r' + i" class="rollRow"><Dice :dice="roll.dice" /> {{ rollText(roll, false, event.rolls[i - 1], event.choice?.play) }}</div>
 					<div v-for="(note, i) in event.notes" :key="'n' + i">{{ noteText(note) }}</div>
 					<div v-if="event.auto">{{ autoText(event.auto, (seat) => playerNames[seat]) }}</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
@@ -162,8 +164,11 @@ time { font-size: 12px; font-style: italic; }
 .messageBody { white-space: pre-wrap; }
 ol { padding: 0; margin: 0; list-style: none; }
 .log time { margin-left: auto; }
+.seatDot { width: 12px; height: 12px; border: 1px solid #fff; border-radius: 50%; }
+.rollRow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.stepLink { color: inherit; text-decoration: none; }
+.stepLink:hover { text-decoration: underline dotted; }
 .log a[aria-current] { font-weight: bold; }
-.system a { color: #d4eafd; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoice { margin: 8px 12px; }
 .panel-enter-active, .panel-leave-active { transition: opacity .2s; }

@@ -282,7 +282,14 @@ fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Opti
     } else {
         json!(action)
     };
-    json!({"seat": seat, "time": time, "kind": state.decision.kind, "choice": choice})
+    // The bits of the position, as this viewer saw it when choosing, that history labels read
+    // (office being filled, dial and law, dice): a few fields instead of the whole replay.
+    let mut seen = json!(state.view(Some(viewer)));
+    let mut before = json!({"ctx": seen["ctx"].take(), "dial": seen["dial"].take(), "vote": seen["vote"].take(), "decision": seen["decision"].take()});
+    if state.decision.kind == crate::action::Kind::DeployExhaust {
+        before["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
+    }
+    json!({"seat": seat, "time": time, "kind": state.decision.kind, "choice": choice, "before": before})
 }
 
 fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>) -> Value {

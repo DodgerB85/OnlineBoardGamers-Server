@@ -14,9 +14,9 @@ test("the move payload contains the engine's exact action and the retry ID", () 
 });
 
 test("history rows: system events, hidden blackmail and engine actions", () => {
-	assert.equal(historyLabel({ kind: "resign", seat: 1 }), "Resigned");
-	assert.equal(historyLabel({ kind: "vote", choice: "giveBlackmail" }), "Gave a blackmail card");
-	assert.equal(historyLabel({ kind: "hire", choice: null }), "Hire an officeholder");
+	assert.equal(historyLabel({ kind: "resign", seat: 1 }), "1 resigned");
+	assert.equal(historyLabel({ kind: "vote", choice: "giveBlackmail" }), "gave a blackmail card");
+	assert.equal(historyLabel({ kind: "hire", choice: null, seat: 0 }, () => "Ann"), "Ann Hire an officeholder");
 });
 
 test("chat reads newest-first deltas", () => {

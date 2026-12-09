@@ -144,8 +144,10 @@ const buttons = computed(() => {
 	const options = ownerStep.value ? ownerStep.value.filter(({ option }) => option.place.owner === 255).map(({ option }) => option)
 		: picked.value ? []
 			: (view.value?.options ?? []).filter((option) => !optionTarget(option, view.value));
-	return uniqueBy(options, label);
+	// Trade declaration: once regions are chosen, only Declare trade ends it (click a green region to drop it).
+	return uniqueBy(kind.value === "tradeDeclare" && view.value.ctx.list.length ? options.filter((option) => option !== "no") : options, label);
 });
+const latest = computed(() => (replay.value || !view.value ? {} : { rolls: view.value.lastRolls, notes: view.value.lastNotes?.map(noteText) }));
 const short = (option) => shortOption(option, playerName, kind.value, view.value);
 // The strip in engine order; the amount picker and the vote control each stand in, at the first of their options, for the many they replace.
 const strip = computed(() => {
@@ -191,7 +193,7 @@ async function loadHistory() {
 	historyError.value = "";
 	const version = latestUpdate.value;
 	try {
-		const data = await post("history");
+		const data = await post("history"); // each row carries the bits of its position (before) that its label needs
 		check(data);
 		if (version === latestUpdate.value) history.value = data.history;
 	} catch (failure) {
@@ -372,6 +374,7 @@ function commitDraft(payload = draft.value) {
 
 function choose(option, transfer = false) {
 	if (disabled.value || endTurnReady.value || !(myTurn.value || transfer)) return;
+	picked.value = null; // the chooser bubble closes with the choice
 	const actionID = draft.value?.actionID ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 	previewActions([...(draft.value?.actions ?? []), option], actionID);
 }
@@ -565,11 +568,11 @@ onBeforeUnmount(() => {
 				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</span>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
 			</nav>			<template v-if="view">
-				<!-- what the latest action did (the engine marks it); older results live in History -->
-				<RollResult :rolls="replay ? [] : view.lastRolls" :notes="replay ? [] : view.lastNotes?.map(noteText)" />
-				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
-				<section v-if="draft || myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
+								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
+				<section v-if="draft || myTurn || canKick || transfers.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
+					<!-- what the latest action did (the engine marks it); older results live in History -->
+					<RollResult :rolls="latest.rolls" :notes="latest.notes" />
 					<template v-if="myTurn && !endTurnReady">
 						<div class="decision">
 							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>

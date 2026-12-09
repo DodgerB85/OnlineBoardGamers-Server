@@ -47,7 +47,7 @@ const big = ref(false); // hover/focus shows a large copy, like the player-board
 <style scoped>
 .dialBlock { display: flex; align-items: center; gap: 10px; }
 .dialWrap { display: block; }
-.dial.small { height: 150px; width: 150px; flex: none; } /* the wedges are clickable here; hover shows the big copy */
+.dial.small { height: 96px; width: 96px; flex: none; } /* the wedges are clickable here; hover shows the big copy */
 .dial.peek { position: fixed; right: 12px; top: 80px; z-index: 30; width: min(60dvh, 480px); height: min(60dvh, 480px); background: #edf5fc; border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 .dial.peek .stop { pointer-events: none; }
 .dialText { display: grid; gap: 4px; justify-items: start; max-width: 230px; text-align: left; }

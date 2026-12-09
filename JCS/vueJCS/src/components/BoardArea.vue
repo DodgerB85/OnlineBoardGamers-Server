@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AmountPicker from "./AmountPicker.vue";
 import { boardURL } from "../art.js";
 import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
@@ -7,7 +7,7 @@ import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { ALLY_ARMY, amountOffice, officeName, seatColours, targetName } from "../labels.js";
+import { ALLY_ARMY, amountOffice, exchangeName, officeName, prizeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -83,6 +83,11 @@ const spendKey = computed(() => keysWith("spend:")[0]);
 const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
 const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
 const section = ref(null), svg = ref(null), pop = ref(null);
+// Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
+let sizeWatch;
+const fitBoard = () => { const top = section.value.getBoundingClientRect().top + window.scrollY; section.value.style.setProperty("--board-max", Math.max(320, window.innerHeight - top - 8) + "px"); };
+onMounted(() => { fitBoard(); sizeWatch = new ResizeObserver(fitBoard); sizeWatch.observe(document.body); window.addEventListener("resize", fitBoard); });
+onBeforeUnmount(() => { sizeWatch?.disconnect(); window.removeEventListener("resize", fitBoard); });
 watch(spendKey, () => { pop.value = null; });
 watch(() => debtSteps.value.join(), () => { debtHover.value = null; });
 function openSpend() {
@@ -214,14 +219,19 @@ const marks = computed(() => {
 	return out;
 });
 
+// The name of each lit sea area, drawn in it, so the three areas read apart.
+const zoneLabels = computed(() => hits.value.filter((h) => h.zone && isTarget(h.key)).map((h) => {
+	const z = ZONES[Number(h.key.slice(5))];
+	return { key: h.key, text: h.name, at: z.label ?? [CHINA_PANEL[0] + CHINA_PANEL[2] / 2, CHINA_PANEL[1] + 100] };
+}));
 const hits = computed(() => {
 	const v = props.view;
 	const out = [];
 	REGIONS.forEach((g, i) => out.push({ key: `region:${i}`, name: g.name, poly: g.poly.map((p) => p.join(",")).join(" ") }));
 	// ~40px on screen at the default zoom: the printed oval is smaller than a fingertip.
 	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
-	EXCHANGE.forEach(([x, y], i) => out.push({ key: `exchange:${i}`, name: t("Stock Exchange"), ellipse: [x, y, 72, 66] }));
-	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: `${t("prize")} ${i + 1}`, rect: r }));
+	EXCHANGE.forEach(([x, y], i) => out.push({ key: `exchange:${i}`, name: exchangeName(i), ellipse: [x, y, 72, 66] }));
+	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: prizeName(i), rect: r }));
 	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
 	ZONES.forEach((z, i) => (i < 3 || chinaOpen.value) && out.push({ key: `zone:${i}`, name: z.name, rect: z.rect, rx: 26, poly: z.poly?.map((p) => p.join(",")).join(" "), zone: true }));
 	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
@@ -270,11 +280,12 @@ const hits = computed(() => {
 					</template>
 				</g>
 				<template v-for="h in hits" :key="h.id ?? h.key">
-					<polygon v-if="h.poly" :points="h.poly" :class="{ zone: h.zone }" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
+					<polygon v-if="h.poly" :points="h.poly" :class="h.zone ? ['zone', 'zone' + h.key.slice(5)] : []" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
 					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)" :class="{ peekable: h.peek }"
 						@mouseenter="peek = h.peek ?? null" @mouseleave="peek = null" @focusin="peek = h.peek ?? null" @focusout="peek = null"><title>{{ h.name }}</title></rect>
 				</template>
+				<text v-for="z in zoneLabels" :key="'zl' + z.key" :x="z.at[0]" :y="z.at[1]" class="zoneLabel">{{ z.text }}</text>
 				<rect v-if="fundBox" class="fundBox" :x="fundBox[0]" :y="fundBox[1]" :width="fundBox[2]" :height="fundBox[3]" rx="20" />
 				<circle v-for="k in debtHover" :key="'trail' + k" class="debtTrail" :cx="debtAt(k)[0]" :cy="debtAt(k)[1]" r="50" />
 				<circle v-for="n in debtSteps" :key="'debthit' + n" :cx="debtAt(n)[0]" :cy="debtAt(n)[1]" r="52" class="debtStep" v-bind="hit('debt:' + n, t('Company Debt'))"
@@ -299,13 +310,13 @@ const hits = computed(() => {
 
 <style scoped>
 .boardSection { position: relative; }
-.mapScroll { overflow: auto; max-height: calc(100dvh - 150px); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
+.mapScroll { overflow: auto; max-height: var(--board-max, calc(100dvh - 150px)); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
 .board { overflow: visible; }
 .mapScroll.zoomed { cursor: grab; }
 .mapScroll.panning { cursor: grabbing; user-select: none; }
 .board { display: block; max-width: none; height: auto; margin: 0 auto; }
 /* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
-.board.fit { max-height: calc(100dvh - 180px); } /* scroll box height minus its 30px top padding */
+.board.fit { max-height: calc(var(--board-max, calc(100dvh - 150px)) - 30px); } /* scroll box height minus its 30px top padding */
 .china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
 .china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }
@@ -316,7 +327,10 @@ const hits = computed(() => {
 .peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 /* Highlight, don't cover: faint tint, soft rounded outline, glow. */
 .hit.legalTarget { fill: #ffe14a; fill-opacity: .14; stroke: #e0a800; stroke-width: 6; stroke-linejoin: round; cursor: pointer; pointer-events: all; filter: drop-shadow(0 0 10px #ffd34a); }
-.hit.zone.legalTarget { fill-opacity: .08; stroke-width: 7; stroke-dasharray: 28 16; stroke-linecap: round; }
+/* Each sea area is its own tinted shape: solid outline, no dashes, so the areas read apart from each other and from the land. */
+.hit.zone.legalTarget { fill-opacity: .22; stroke-width: 8; }
+.hit.zone0.legalTarget { fill: #3a9bff; stroke: #1b6cc4; } .hit.zone1.legalTarget { fill: #37c28a; stroke: #14805a; } .hit.zone2.legalTarget { fill: #c77dff; stroke: #8a3fc4; }
+.zoneLabel { fill: #14355a; font: bold 56px Arial, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
 .hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
 .hit.legalTarget.selected { fill-opacity: .3; }
 .fundBox { fill: #ffe14a; fill-opacity: .12; stroke: #e0a800; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: none; }
