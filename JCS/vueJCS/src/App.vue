@@ -29,6 +29,8 @@ const committedView = ref(view.value);
 const draft = ref(null);
 // The draft ends the turn (hands on or ends the game, nothing hidden shown): wait for End turn.
 const endTurnReady = ref(false);
+// The last choice rolls dice or draws: the server cannot preview it, so it waits for End turn unseen.
+const revealPending = ref(false);
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
@@ -206,6 +208,7 @@ watch(draft, (value) => window[value ? "addEventListener" : "removeEventListener
 function discardDraft() {
 	draft.value = null;
 	endTurnReady.value = false;
+	revealPending.value = false;
 	view.value = committedView.value;
 }
 
@@ -386,7 +389,6 @@ async function previewActions(actions, actionID) {
 	busy.value = true;
 	gameRevision += 1;
 	error.value = "";
-	let commitRequired = false;
 	try {
 		const data = await post("turn", { ...payload, action: "preview" });
 		if (data.reload) reloadRequired.value = true;
@@ -396,19 +398,17 @@ async function previewActions(actions, actionID) {
 			error.value = t("The position changed. Loading the latest position.");
 		} else {
 			check(data);
-			commitRequired = data.commitRequired || actions.length === 64;
-			if (!commitRequired) {
-				draft.value = payload;
-				endTurnReady.value = !!data.endTurn;
-				view.value = JSON.parse(data.gameData);
-			}
+			// Never end the turn here: a reveal (or the batch cap) waits for End turn like a handoff.
+			draft.value = payload;
+			revealPending.value = !!data.commitRequired || actions.length === 64;
+			endTurnReady.value = revealPending.value || !!data.endTurn;
+			if (!revealPending.value) view.value = JSON.parse(data.gameData);
 		}
 	} catch (failure) {
 		error.value = failure.message;
 	} finally {
 		busy.value = false;
 	}
-	if (commitRequired) commitDraft(payload);
 	if (refreshNeeded.value) poll();
 }
 
@@ -570,7 +570,7 @@ onBeforeUnmount(() => {
 				<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="draft || myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
-					<template v-if="myTurn">
+					<template v-if="myTurn && !endTurnReady">
 						<div class="decision">
 							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>
 							<p v-else-if="hint" class="actionHint">{{ hint }}</p>
@@ -588,7 +588,8 @@ onBeforeUnmount(() => {
 					</template>
 					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
 				<div v-if="draft" class="gameUtilities turnControls">
-						<span v-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>
+						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
+						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>
 						<button v-if="endTurnReady" type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("End turn") }}</button>
