@@ -29,7 +29,7 @@ class EngineError(Exception):
 
 def _extension():
     if _native is None:
-        raise EngineError("The PPF rules extension is not built. Run PPF/engine/build_native.sh.")
+        raise EngineError("The PPF rules extension is not built. Run PPF/engine/build_native.sh, or PPF/Compile_Engine.cmd on Windows.")
     return _native
 
 

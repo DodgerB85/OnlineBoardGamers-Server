@@ -87,9 +87,10 @@ compares the result.
 
 ## PPF checks
 
-Build the native binding first: `PPF/engine/build_native.sh` (the dev and
-production images run it in a `ppf-engine` stage; Alpine needs
-`RUSTFLAGS=-C target-feature=-crt-static`). `cd PPF/engine && cargo test` covers
+Build the native binding first: `PPF/engine/build_native.sh`, or
+`PPF/Compile_Engine.cmd` on Windows (it writes `PPF/ppf_engine.pyd`). The dev
+and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
+`RUSTFLAGS=-C target-feature=-crt-static`. `cd PPF/engine && cargo test` covers
 the public API through setup and the optional-rule config. Run
 `npm --prefix PPF/vuePPF test` for the option-target and replay helpers.
 `manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
