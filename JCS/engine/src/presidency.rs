@@ -43,6 +43,17 @@ impl State {
                     self.ctx.j = 1;
                 }
                 1 => {
+                    // No Dead Actions: drop positions that could do nothing right now
+                    let live: Vec<u32> = (self.ctx.pos.iter().copied())
+                        .filter(|&x| match x {
+                            TRADE => self.trade_feasible(p),
+                            COMMANDER => {
+                                self.legal_ally_buy().len() > 1 || self.legal_deploy_target().len() > 1
+                            }
+                            _ => true,
+                        })
+                        .collect();
+                    self.ctx.pos = live;
                     if self.ctx.pos.is_empty() {
                         self.ctx.j = 60;
                         continue;
@@ -990,5 +1001,49 @@ impl State {
             _ => {}
         }
         self.ctx.j = 30;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn madras_turn() -> State {
+        let mut s = State::new(Config { players: 4, scenario: Scenario::S1710, seed: 3 }).unwrap();
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+        }
+        s.ctx = Ctx::default();
+        s.ctx.i = 5; // Madras
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s
+    }
+
+    #[test]
+    fn deploy_targets_are_home_assoc_and_their_neighbours() {
+        // Deploy step 1: never another President's home; Madras borders only Hyderabad and Mysore
+        let s = madras_turn();
+        let t: Vec<Action> = s.legal_deploy_target();
+        for a in t {
+            if let Action::Region(r) = a {
+                assert!([MADRAS, HYDERABAD, MYSORE].contains(&r), "region {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn dead_trade_and_commander_are_not_offered() {
+        // No Dead Actions: a £0 treasury and no dice leave nothing to choose
+        let mut s = madras_turn();
+        s.treasury[Office::President(1).ix()] = 0;
+        s.armies[1].commander = Some(1);
+        s.armies[1].officers.clear();
+        s.armies[1].regiments = 0;
+        s.ctx.pos = vec![TRADE, COMMANDER];
+        s.ctx.j = 1;
+        s.op_presidency(1);
+        assert_ne!(s.decision.kind, Kind::PresOrder);
+        assert_ne!(s.decision.kind, Kind::TradeDeclare);
+        assert_ne!(s.decision.kind, Kind::DeployTarget);
     }
 }
