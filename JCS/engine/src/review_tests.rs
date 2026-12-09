@@ -1,0 +1,750 @@
+//! Regression tests for rules fixed after review; expected values come from the rulebook.
+
+use crate::action::*;
+use crate::data::*;
+use crate::scoring::firm_vp_halves;
+use crate::state::*;
+
+fn game() -> State {
+    let mut s = State::new(Config {
+        players: 4,
+        scenario: Scenario::S1710,
+        seed: 3,
+    })
+    .unwrap();
+    for r in s.regions.iter_mut() {
+        r.flag = None;
+        r.ctrl = None;
+        r.unrest = 0;
+        r.tower = 0;
+    }
+    s.cap = [None; 3];
+    s
+}
+
+fn firm(shares: Vec<u8>, initiative: Option<i32>) -> Firm {
+    Firm {
+        shares,
+        value: 5,
+        london: 0,
+        india: 0,
+        ships: vec![],
+        dividend: None,
+        strategy: None,
+        initiative,
+        has_traded: false,
+    }
+}
+
+#[test]
+fn value_track_vp_per_share() {
+    // Rules p.42: -1, 0, 1/2, 1/2, 1, 1, 1, 1 1/2, 1 1/2, 2 under spaces 1..10 (in halves here)
+    let printed = [-2, 0, 1, 1, 2, 2, 2, 3, 3, 4];
+    for v in 1..=10u8 {
+        assert_eq!(firm_vp_halves(v), printed[v as usize - 1]);
+    }
+}
+
+#[test]
+fn elephant_follows_the_printed_border_marks() {
+    // Rules p.30-32 example: Mysore circle -> Bombay, triangle -> Hyderabad, square -> Madras
+    for (shape, head) in [(0, BOMBAY), (1, HYDERABAD), (2, MADRAS)] {
+        let mut s = game();
+        s.march(Some(MYSORE), Some(shape));
+        assert_eq!(s.elephant.head, Some(head));
+    }
+    // a neighbour already dominated by the acting region is skipped, going clockwise:
+    // Mysore's clockwise order is Bombay, Hyderabad, Madras
+    let mut s = game();
+    s.regions[MYSORE as usize].flag = Some(0);
+    s.cap[0] = Some(MYSORE);
+    s.regions[BOMBAY as usize].flag = Some(0);
+    s.march(Some(MYSORE), Some(0));
+    assert_eq!(s.elephant.head, Some(HYDERABAD));
+}
+
+#[test]
+fn fully_formed_empire_points_a_neighbour_at_the_capital() {
+    // PDF p.30: all Mysore's neighbours dominated: Elephant on the circle border (Bombay),
+    // pointing at the capital, so the next Crisis is Bombay's rebellion against Mysore.
+    let mut s = game();
+    s.cap[0] = Some(MYSORE);
+    for r in [MYSORE, BOMBAY, HYDERABAD, MADRAS] {
+        s.regions[r as usize].flag = Some(0);
+    }
+    s.march(Some(MYSORE), Some(0));
+    assert_eq!((s.elephant.tail, s.elephant.head), (BOMBAY, Some(MYSORE)));
+}
+
+#[test]
+fn foreign_invasion_uses_the_circle() {
+    // PDF p.33: "perform an Elephant's March using the circle for the shape"
+    let t = data()
+        .tiles
+        .iter()
+        .find(|t| t.event == "foreign_invasion")
+        .unwrap();
+    assert_eq!(t.shape.as_deref(), Some("circle"));
+}
+
+#[test]
+fn setup_prize_is_named_by_its_vp() {
+    // 1813 card "2 Prize": the prize box printed with 2 VP (the £4 box, slot 1)
+    let mut seen = false;
+    for seed in 0..60 {
+        let s = State::new(Config {
+            players: 4,
+            scenario: Scenario::S1813,
+            seed,
+        })
+        .unwrap();
+        assert!(s.prizes[0].is_empty());
+        seen |= !s.prizes[1].is_empty();
+    }
+    assert!(seen);
+}
+
+#[test]
+fn deploy_loss_check_runs_after_a_failed_attempt() {
+    // Rulebook Deploy step 3: roll a die per exhausted officer, a 6 returns it (every attempt)
+    let mut s = game();
+    s.armies[0].commander = Some(0);
+    s.armies[0].officers = vec![(1, true); 60];
+    s.ctx.amounts = vec![1; 60];
+    s.ctx.target = BOMBAY;
+    s.ctx.cur = 0;
+    s.deploy_roll(0); // no dice: a catastrophe, not a success
+    assert!(s.armies[0].officers.len() < 60);
+    assert_eq!(s.armies[0].officers.len(), s.ctx.survivors.len());
+}
+
+#[test]
+fn second_use_with_an_empty_supply_neither_panics_nor_pays() {
+    let mut s = game();
+    s.players[0].cash = 10;
+    s.lux_owner = [Some(1); LUXURIES];
+    s.ws_owner = [Some(1); WORKSHOPS];
+    s.sy_owner = [Some(1); SHIPYARDS];
+    for act in [FamAct::Luxury, FamAct::Workshop, FamAct::Shipyard] {
+        s.fam_use(0, act, false);
+    }
+    assert_eq!(s.players[0].cash, 10);
+}
+
+#[test]
+fn industry_subsidy_uses_the_marker_before_placement() {
+    // Law text: £3 if your token is not on the workshop space; not for Calico Acts
+    let mut s = game();
+    s.ws_owner = [None; WORKSHOPS];
+    s.passed.push(data().law_ix("industry_subsidy") as u8);
+    assert_eq!(s.workshop_cost(false, false), 3);
+    assert_eq!(s.workshop_cost(false, true), 5);
+    assert_eq!(s.workshop_cost(true, false), 5);
+    // the marker already moved to the workshop space; n == 1 means it was elsewhere before
+    s.players[0].cash = 10;
+    s.ctx.n = 1;
+    s.fam_use(0, FamAct::Workshop, false);
+    assert_eq!(s.players[0].cash, 7);
+}
+
+#[test]
+fn ships_can_go_to_china_only_when_its_office_is_in_play() {
+    let mut s = game();
+    s.treasury[Office::Shipping.ix()] = 2;
+    s.extra_ships[0] = 1;
+    s.offices[Office::China.ix()].in_play = false;
+    let to_china = |s: &State| {
+        s.legal_envoy_moves()
+            .iter()
+            .any(|a| matches!(a, Action::Move { to: 3, .. }))
+    };
+    assert!(!to_china(&s));
+    assert!(!s.legal_shipping().contains(&Action::LeaseShip(3)));
+    s.offices[Office::China.ix()].in_play = true;
+    assert!(to_china(&s));
+    assert!(s.legal_shipping().contains(&Action::LeaseShip(3)));
+}
+
+#[test]
+fn takeover_needs_a_majority_of_shares_not_everyone() {
+    // Rulebook Hostile Takeovers: consent of players holding a majority of the shares
+    let mut s = game();
+    s.firms = vec![None; 4];
+    s.firms[1] = Some(firm(vec![1, 2, 2, 0, 0], None));
+    let take = Action::Takeover { manager: 1 };
+    s.firm_prop = Some((take.clone(), 0));
+    s.firm_ask = vec![1, 2];
+    s.firm_yes = 0;
+    s.do_firm_consent(Action::No); // the manager refuses, the proposal lives on
+    assert!(s.firm_prop.is_some());
+    s.do_firm_consent(Action::Yes); // 2 shares + the proposer's 2 of 5
+    assert!(s.consents_enough(&take, 0));
+    // 1 + the proposer's 1 of 5 is not a majority
+    s.firms[1] = Some(firm(vec![1, 1, 2, 3, 0], None));
+    s.firm_prop = Some((take.clone(), 0));
+    s.firm_ask = vec![1, 2];
+    s.firm_yes = 0;
+    s.do_firm_consent(Action::No);
+    s.do_firm_consent(Action::Yes);
+    assert!(!s.consents_enough(&take, 0));
+}
+
+#[test]
+fn shuffle_with_an_empty_stack_marches_last() {
+    // Rulebook Shuffle: "In the rare instance the draw stack is empty, perform the March last"
+    let mut s = game();
+    s.tile_stack.clear();
+    s.tile_discard = vec![0, 1, 2];
+    let t = data()
+        .tiles
+        .iter()
+        .position(|t| t.event == "shuffle")
+        .unwrap();
+    s.event_tile(t as u8);
+    let top = *s.tile_stack.last().unwrap();
+    assert_eq!(s.elephant.tail, data().tile_region[top as usize]);
+}
+
+#[test]
+fn firm_ties_break_by_windows_then_clockwise_from_the_pm() {
+    let mut s = game();
+    s.pm = 0;
+    s.lux_owner = [None; LUXURIES];
+    s.firms = vec![None; 4];
+    s.firms[1] = Some(firm(vec![1], Some(0)));
+    s.firms[2] = Some(firm(vec![2], Some(0)));
+    s.lux_owner[0] = Some(2); // a luxury is one window
+    s.ctx = Ctx::default();
+    s.firm_revenue_wait();
+    assert_eq!(&s.ctx.list[..2], &[2, 1]);
+}
+
+#[test]
+fn order_filling_ties_are_decided_by_the_operating_president() {
+    let mut s = game();
+    s.offices[Office::President(0).ix()].holder = Some(2);
+    s.traded[0] = true;
+    assert_eq!(s.tie_decider(0), 2);
+    // vacant or did not trade: the Chairman marker decides
+    s.traded[0] = false;
+    assert_eq!(s.tie_decider(0), s.chair_seat());
+    s.ctx.queue = vec![(1, 0xFFFF), (1, 3), (2, 1)];
+    assert_eq!(
+        s.legal_fill_order(),
+        vec![Action::Select(255), Action::Select(3)]
+    );
+}
+
+#[test]
+fn violet_effingham_keeps_ships_fitted_on_firms() {
+    // Rules: "any fitted ships connected to returned shipyards will still remain in play"
+    let mut s = game();
+    s.card_loc[data().card_ix("violet_effingham")] = CardLoc::Hand(0);
+    s.sy_owner = [None; SHIPYARDS];
+    s.sy_owner[0] = Some(0);
+    s.ships[0].loc = ShipLoc::Firm(0);
+    let mut f = firm(vec![0], None);
+    f.ships = vec![0];
+    s.firms = vec![None; 4];
+    s.firms[0] = Some(f);
+    s.comply(0);
+    assert_eq!(s.sy_owner[0], None);
+    assert_eq!(s.ships[0].loc, ShipLoc::Firm(0));
+    assert!(s.firms[0].as_ref().unwrap().ships.contains(&0));
+}
+
+#[test]
+fn shipyard_bonus_counts_a_ship_fitted_on_a_firm() {
+    // "Shipyards provide a £1 bonus each turn if their ship has been fitted"
+    let mut s = game();
+    s.sy_owner = [None; SHIPYARDS];
+    s.ws_owner = [None; WORKSHOPS];
+    s.ships[0].loc = ShipLoc::Firm(1);
+    s.sy_owner[0] = Some(2);
+    s.passed.clear();
+    let cash = s.players[2].cash;
+    s.ph_bonuses();
+    assert_eq!(s.players[2].cash, cash + 1);
+}
+
+#[test]
+fn nepotism_promise_is_a_consumable_choice_of_the_holder() {
+    let mut s = game();
+    s.training = vec![0];
+    s.ctx.office = Some(Office::Trade);
+    s.ctx.cand = Some(Cand {
+        owner: 0,
+        from: CandFrom::Training,
+    });
+    s.ctx.list = vec![1];
+    s.promises[1][0] = 0; // seat 0 holds seat 1's "My consent for nepotism"
+    assert_eq!(s.promise_offered(), Some(0));
+    s.do_hire_promise(Action::No); // declining asks the guarantor instead
+    assert_eq!(s.promise_offered(), None);
+    s.ctx.flag = false;
+    s.do_hire_promise(Action::Yes);
+    assert_eq!(s.promises[1][0], 1, "the promise is spent");
+    assert_eq!(s.holder(Office::Trade), Some(0));
+}
+
+#[test]
+fn failure_ends_the_game_at_once() {
+    let mut s = game();
+    s.phase = Phase::Bonuses;
+    s.ctx = Ctx::default();
+    s.failed_pending = true;
+    s.advance();
+    assert_eq!(s.ending, Some(Ending::Failed));
+}
+
+#[test]
+fn failure_ends_the_game_even_with_a_decision_pending() {
+    // rulebook "Revenue"/"Parliament": Standing on the leftmost space goes to Final Scoring immediately
+    let mut s = game();
+    s.phase = Phase::Vote;
+    s.ctx = Ctx::default();
+    s.ctx.j = 10; // the new Prime Minister's policy move is pending
+    s.failed_pending = true;
+    s.advance();
+    assert_eq!(s.ending, Some(Ending::Failed));
+}
+
+#[test]
+fn losing_the_chairmanship_leaves_the_marker() {
+    let mut s = game();
+    let h = s.chairman().unwrap();
+    s.vacate(Office::Chairman);
+    assert_eq!(s.chair_seat(), h);
+}
+
+// ---- Elephant rulings (RulesPal FAQ summarising BGG, designer rulings; https://rulespal.com/john-company/faq)
+
+#[test]
+fn dominated_region_rebels_instead_of_invading() {
+    let mut s = game();
+    s.regions[MARATHA as usize].flag = Some(0);
+    s.regions[MARATHA as usize].tower = 3;
+    s.cap[0] = Some(MARATHA);
+    s.regions[BOMBAY as usize].flag = Some(0);
+    s.regions[BOMBAY as usize].tower = 1;
+    s.elephant = Elephant {
+        tail: BOMBAY,
+        head: Some(HYDERABAD),
+    };
+    s.crisis(3, None, &mut [false; REGIONS]); // 1 + 3 > 3: the rebellion succeeds
+    assert_eq!(s.regions[BOMBAY as usize].flag, None);
+    assert_eq!(s.regions[HYDERABAD as usize].flag, None);
+}
+
+#[test]
+fn conquest_recentres_an_elephant_in_or_behind_the_region_only() {
+    let conquer = |tail, head| {
+        let mut s = game();
+        s.regions[MYSORE as usize].tower = 1;
+        s.regions[MYSORE as usize].dome = true;
+        s.elephant = Elephant { tail, head };
+        s.deploy_success(0, MYSORE, 0);
+        s.elephant
+    };
+    // tail in the region: Elephant moves to its centre
+    assert_eq!(conquer(MYSORE, Some(MADRAS)).head, None);
+    // merely facing it: stays
+    let e = conquer(MADRAS, Some(MYSORE));
+    assert_eq!((e.tail, e.head), (MADRAS, Some(MYSORE)));
+}
+
+#[test]
+fn board_of_control_reaches_governors_and_commanders() {
+    // law text: after any office except the Chairman has acted, the PM may remove its officeholder
+    let mut s = game();
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.offices[Office::Governor(BOMBAY).ix()].holder = Some(1);
+    s.armies[0].commander = Some(2);
+    s.ctx.office = Some(Office::President(0));
+    let t = s.boc_targets(Office::President(0));
+    assert!(t.contains(&Action::Office(Office::Governor(BOMBAY))));
+    assert!(t.contains(&Action::Army(0)));
+    assert!(
+        !s.boc_targets(Office::Chairman)
+            .contains(&Action::Office(Office::Chairman))
+    );
+    s.do_board_of_control(Action::Army(0));
+    assert_eq!(s.armies[0].commander, None);
+    assert!(s.boc_used);
+}
+
+#[test]
+fn oversight_appointing_your_own_officer_needs_consent() {
+    // law text: "following the rules for hiring and Nepotism"
+    for consent in [true, false] {
+        let mut s = game();
+        s.pm = 0;
+        s.armies[0].commander = None;
+        s.armies[0].officers = vec![(0, false), (1, false)];
+        s.phase = Phase::Operation;
+        s.bm_seen.push(Phase::Operation);
+        s.ctx = Ctx::default();
+        s.ctx.i = 3;
+        s.ctx.j = 92;
+        s.ctx.k = 1;
+        s.ctx.target = 0;
+        s.ctx.office = Some(Office::Military);
+        s.decide(0, Kind::OversightAppoint);
+        let s = s.apply(0, &Action::Seat(0)).unwrap();
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(1),
+                kind: Kind::OversightConsent
+            }
+        );
+        let s = s
+            .apply(1, if consent { &Action::Yes } else { &Action::No })
+            .unwrap();
+        if consent {
+            assert_eq!(s.armies[0].commander, Some(0));
+        } else {
+            assert_eq!(s.decision.kind, Kind::OversightAppoint);
+            assert!(!s.legal_actions().contains(&Action::Seat(0)));
+        }
+    }
+}
+
+#[test]
+fn officeholders_bonus_promise_takes_the_bonus_after_the_office_acts() {
+    // card: "Use during the Company phase after an office has acted"; a removed Governor leaves no bonus
+    for removed in [false, true] {
+        let mut s = game();
+        let g = Office::Governor(0);
+        s.regions[0].ctrl = Some(0);
+        s.offices[g.ix()].holder = if removed { None } else { Some(1) };
+        s.bonus_log = vec![(g.ix() as u8, 1, 2)];
+        s.promises[1][3] = 2;
+        s.players[1].cash = 5;
+        s.players[2].cash = 0;
+        s.phase = Phase::Operation;
+        s.bm_seen.push(Phase::Operation);
+        s.ctx = Ctx::default();
+        s.ctx.i = 4;
+        s.ctx.j = 90;
+        s.ctx.office = Some(Office::President(0));
+        s.advance();
+        if removed {
+            assert_ne!(s.decision.kind, Kind::BonusPromise);
+            continue;
+        }
+        assert_eq!(
+            s.decision,
+            Decision {
+                seat: Some(2),
+                kind: Kind::BonusPromise
+            }
+        );
+        let s = s.apply(2, &Action::Yes).unwrap();
+        assert_eq!((s.players[1].cash, s.players[2].cash), (3, 2));
+        assert_eq!(s.promises[1][3], 1);
+    }
+}
+
+#[test]
+fn london_promise_lets_the_holder_pick_in_the_guarantors_slot() {
+    // card: "Take my card from the London Season Display"
+    let mut s = game();
+    let c = 22u8; // a prestige card
+    s.card_loc[c as usize] = CardLoc::Display;
+    s.display = vec![c];
+    s.promises[0][1] = 2;
+    s.phase = Phase::Prestige;
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![0];
+    s.advance();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(2),
+            kind: Kind::LondonPromise
+        }
+    );
+    let s = s.apply(2, &Action::Yes).unwrap();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(2),
+            kind: Kind::Prestige
+        }
+    );
+    assert_eq!(s.promises[0][1], 0, "the promise is spent");
+    let s = s.apply(2, &Action::TakeCard(c)).unwrap();
+    assert_eq!(s.card_loc[c as usize], CardLoc::Hand(2));
+}
+
+#[test]
+fn governor_generals_tax_puts_unrest_in_a_different_region_each_time() {
+    // rulebook "Governor General's Tax": a different region for each choice in a turn
+    let mut s = game();
+    s.regions[0].ctrl = Some(0);
+    s.regions[1].ctrl = Some(1);
+    s.ctx = Ctx::default();
+    s.ctx.j = 2;
+    let bal = s.balance;
+    s.do_govern_choose(Action::Tax { to_company: true });
+    assert_eq!(s.ctx.j, 3, "two regions: the Governor General chooses");
+    assert_eq!(
+        s.legal_govern_region(),
+        vec![Action::Region(0), Action::Region(1)]
+    );
+    s.do_govern_region(Action::Region(1));
+    assert_eq!((s.regions[1].unrest, s.regions[0].unrest), (1, 0));
+    s.do_govern_choose(Action::Tax { to_company: true });
+    assert_eq!(
+        (s.ctx.j, s.regions[0].unrest),
+        (2, 1),
+        "one region left: automatic"
+    );
+    assert_eq!(s.balance, bal + 4);
+}
+
+#[test]
+fn chairman_may_take_debt_between_allocations() {
+    // rulebook Chairman: "increase Debt as they allocate"; the first three steps need no consent
+    let mut s = game();
+    s.debt = 0;
+    s.balance = 2;
+    s.ctx = Ctx::default();
+    s.ctx.j = 2;
+    for _ in 0..3 {
+        assert!(s.legal_allocate().contains(&Action::TakeDebt));
+        s.do_allocate(Action::TakeDebt);
+    }
+    assert_eq!((s.debt, s.balance, s.ctx.j), (3, 17, 2));
+    // the fourth goes to a consent poll and then back to allocating
+    s.do_allocate(Action::TakeDebt);
+    assert_eq!(s.ctx.j, 1);
+    assert!(s.ctx.flag2);
+}
+
+#[test]
+fn a_failed_trade_may_be_retried_after_the_other_positions() {
+    let mut s = game();
+    s.ctx = Ctx::default();
+    s.ctx.pos = vec![1001]; // the Commander still has to act
+    s.resolve_check(
+        false,
+        0,
+        crate::flow::Roll {
+            kind: crate::flow::Chk::Failure,
+            successes: 0,
+        },
+    );
+    assert_eq!(s.ctx.pos, vec![1001, 1000]);
+    assert_eq!(s.ctx.j, 1);
+}
+
+#[test]
+fn special_envoy_can_continue_after_china_is_created() {
+    // rulebook: "The Special Envoy action can be taken multiple times"
+    let mut s = game();
+    s.ctx = Ctx::default();
+    s.offices[Office::China.ix()].in_play = true;
+    s.hire_now(Office::China, 0);
+    let j = s.stack.last().map_or(s.ctx.j, |c| c.1.j);
+    assert_eq!(
+        j, 0,
+        "back to the Envoy stage, not straight to the transfers"
+    );
+}
+
+#[test]
+fn chairman_election_shares_can_be_split_between_candidates() {
+    let mut s = game();
+    s.court = vec![1, 1, 2];
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![1];
+    s.ctx.amounts = vec![0; 4];
+    s.decide(1, Kind::ChairmanSupport);
+    s.do_chairman_support(Action::Seat(0));
+    assert_eq!(s.ctx.i, 0, "one share still to place");
+    s.do_chairman_support(Action::Seat(2));
+    assert_eq!((s.ctx.i, s.ctx.amounts.clone()), (1, vec![1, 0, 1, 0]));
+}
+
+#[test]
+fn mercantile_connection_applies_to_a_firms_strategy_roll() {
+    // card: "force a President or firm to reroll any Trade roll with half as many dice"
+    let mut s = game();
+    let mut f = firm(vec![0], None);
+    f.london = 4;
+    f.ships = vec![0, 1];
+    f.strategy = Some(Strat {
+        zone: Some(0),
+        cash: 4,
+        revealed: false,
+    });
+    s.firms = vec![Some(f), None, None, None];
+    s.card_loc[data().card_ix("mercantile_connection")] = CardLoc::Hand(2);
+    assert!(s.firms_reveal(0));
+    let c = s.pending_roll.unwrap();
+    assert_eq!((c.firm, c.dice), (Some(0), 4));
+    assert_eq!(s.firms[0].as_ref().unwrap().london, 0);
+    // the roll that stands: 2 successes with 2 ships give initiative 0
+    s.firm_rolled(
+        0,
+        crate::flow::Roll {
+            kind: crate::flow::Chk::Success,
+            successes: 2,
+        },
+    );
+    let f = s.firms[0].as_ref().unwrap();
+    assert_eq!((f.has_traded, f.initiative), (true, Some(0)));
+}
+
+#[test]
+fn out_of_pieces_the_owner_picks_the_prize_box() {
+    // rulebook "Out of Family Pieces?": the piece comes from a prize; with two boxes the owner chooses
+    let mut s = game();
+    for p in s.prizes.iter_mut() {
+        p.clear();
+    }
+    s.prizes[1] = vec![0];
+    s.prizes[3] = vec![0];
+    s.prison.clear();
+    s.prison = vec![0; (FAMILY - s.pieces_out(0)) as usize];
+    assert_eq!(s.supply(0), 0);
+    let vp = s.players[0].vp;
+    assert!(s.take_piece(0));
+    s.advance();
+    assert_eq!(
+        s.decision,
+        Decision {
+            seat: Some(0),
+            kind: Kind::TakePiece
+        }
+    );
+    assert_eq!(
+        s.legal_actions(),
+        vec![Action::FromPrize(1), Action::FromPrize(3)]
+    );
+    let s = s.apply(0, &Action::FromPrize(3)).unwrap();
+    assert_eq!((s.prizes[1].len(), s.prizes[3].len()), (1, 0));
+    assert_eq!(s.players[0].vp, vp - 8);
+    // a single box stays automatic
+    let mut t = game();
+    for p in t.prizes.iter_mut() {
+        p.clear();
+    }
+    t.prizes[2] = vec![0];
+    t.prison.clear();
+    t.prison = vec![0; (FAMILY - t.pieces_out(0)) as usize];
+    assert_eq!(t.supply(0), 0);
+    assert!(t.take_piece(0) && t.pending_take.is_empty());
+}
+
+#[test]
+fn the_commander_picks_the_allies_before_the_defence() {
+    // rulebook "Mounting Defense": the Commander exhausts pieces equal to the strength
+    let mut s = game();
+    s.phase = Phase::Events;
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    let a = (0..7)
+        .find(|&i| s.ally_army(i) == 0 && data().allies[i].strength >= 2)
+        .unwrap();
+    s.ally_active[a] = 1;
+    s.armies[0].regiments = 1;
+    s.armies[0].exhausted_regiments = 0;
+    s.armies[0].officers = vec![(0, false)];
+    s.armies[0].commander = Some(3);
+    let atk = crate::events::Atk {
+        region: BOMBAY,
+        strength: 2,
+        attacker: None,
+        tower: None,
+    };
+    // the units alone or the ally alone: the Commander is asked, nothing is exhausted yet
+    let backup = s.clone();
+    s.attack_company(atk, &mut [false; REGIONS]);
+    let q = s.defence_ask.clone().unwrap();
+    assert_eq!((q.seat, q.order, q.options.clone()), (3, false, vec![0, 1]));
+    // replay from the snapshot with the answer "the ally"
+    let mut s = backup;
+    s.defence_answers = vec![1];
+    let lost = s.attack_company(atk, &mut [false; REGIONS]);
+    assert!(!lost && s.defence_ask.is_none());
+    assert_eq!(
+        (
+            s.armies[0].regiments,
+            s.armies[0].officers[0].1,
+            s.ally_active[a]
+        ),
+        (1, false, 2)
+    );
+    // and "no ally": both units
+    let mut s = game();
+    s.phase = Phase::Events;
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.ally_active[a] = 1;
+    s.armies[0].regiments = 1;
+    s.armies[0].officers = vec![(0, false)];
+    s.defence_answers = vec![0];
+    s.attack_company(atk, &mut [false; REGIONS]);
+    assert_eq!(
+        (
+            s.armies[0].regiments,
+            s.armies[0].officers[0].1,
+            s.ally_active[a]
+        ),
+        (0, true, 1)
+    );
+}
+
+#[test]
+fn a_vacant_commander_is_replaced_by_military_affairs_then_the_chairman() {
+    let mut s = game();
+    s.armies[0].commander = None;
+    s.offices[Office::Military.ix()].holder = Some(2);
+    assert_eq!(s.acting_commander(0), 2);
+    s.offices[Office::Military.ix()].holder = None;
+    s.offices[Office::Chairman.ix()].holder = Some(1);
+    assert_eq!(s.acting_commander(0), 1);
+}
+
+#[test]
+fn a_commander_orders_the_secondary_rebellions_of_the_presidency() {
+    // rulebook "Order of Resolution": each Commander resolves attacks in any order
+    let mut s = game();
+    s.phase = Phase::Events;
+    s.armies[0].commander = Some(1);
+    for r in [BOMBAY, MARATHA, HYDERABAD] {
+        s.regions[r as usize].ctrl = Some(0);
+    }
+    s.regions[MARATHA as usize].unrest = 1;
+    s.regions[HYDERABAD as usize].unrest = 1;
+    let atk = crate::events::Atk {
+        region: BOMBAY,
+        strength: 0,
+        attacker: None,
+        tower: None,
+    };
+    s.attack_company(atk, &mut [false; REGIONS]);
+    let q = s.defence_ask.clone().unwrap();
+    assert_eq!((q.seat, q.order), (1, true));
+    assert_eq!(q.options, vec![MARATHA as u32, HYDERABAD as u32]);
+}
+
+#[test]
+fn the_london_promise_holder_may_peek_at_the_display() {
+    // back text: "You may peek at blackmails in the display"
+    let mut s = game();
+    let c = 3u8; // a blackmail card
+    s.card_loc[c as usize] = CardLoc::Display;
+    s.display = vec![c];
+    s.promises[0][1] = 2;
+    s.phase = Phase::Prestige;
+    s.ctx = Ctx::default();
+    s.ctx.list = vec![0];
+    s.advance();
+    assert_eq!(s.decision.kind, Kind::LondonPromise);
+    assert_eq!(s.view(Some(2)).display, vec![c]);
+    assert_ne!(s.view(Some(1)).display, vec![c]);
+    let s = s.apply(2, &Action::Yes).unwrap();
+    assert_eq!(s.view(Some(2)).display, vec![c]);
+}

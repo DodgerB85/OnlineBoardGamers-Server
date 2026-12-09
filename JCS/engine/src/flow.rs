@@ -1,0 +1,979 @@
+//! Turn skeleton, the London Season, Family and Hiring phases, and shared helpers.
+
+use crate::action::*;
+use crate::blackmail::BmWindow;
+use crate::data::*;
+use crate::state::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Chk {
+    Success,
+    Failure,
+    Catastrophe,
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Roll {
+    pub kind: Chk,
+    pub successes: u32,
+}
+
+impl State {
+    // ------------------------------------------------------------ helpers
+
+    pub(crate) fn gain(&mut self, s: u8, n: u32) {
+        self.players[s as usize].cash += n;
+    }
+
+    /// An officeholder's bonus: cash that a "take my officeholder's bonus" promise can claim.
+    pub(crate) fn bonus(&mut self, o: Office, s: u8, n: u32) {
+        self.gain(s, n);
+        self.bonus_log.push((o.ix() as u8, s, n));
+    }
+
+    pub(crate) fn pay(&mut self, s: u8, n: u32) -> bool {
+        let p = &mut self.players[s as usize];
+        if p.cash < n {
+            return false;
+        }
+        p.cash -= n;
+        true
+    }
+
+    /// Success check (rulebook "Success Checks"): lowest die decides.
+    pub(crate) fn roll_check(&mut self, dice: u32) -> Roll {
+        let mut min = 7;
+        let mut successes = 0;
+        for _ in 0..dice {
+            let d = self.die();
+            min = min.min(d);
+            successes += (d <= 2) as u32;
+        }
+        let kind = match min {
+            1 | 2 => Chk::Success,
+            3 | 4 => Chk::Failure,
+            _ => Chk::Catastrophe,
+        };
+        Roll { kind, successes }
+    }
+
+    pub(crate) fn vacate(&mut self, o: Office) {
+        let s = &mut self.offices[o.ix()];
+        // the Chairman marker stays with the family that lost the office
+        if o == Office::Chairman && s.holder.is_some() {
+            self.chair_marker_seat = s.holder;
+        }
+        let s = &mut self.offices[o.ix()];
+        s.holder = None;
+        s.fatigue = 0;
+    }
+
+    /// Retire the officeholder to the Pensioners box.
+    pub(crate) fn retire_office(&mut self, o: Office) {
+        if let Some(h) = self.holder(o) {
+            self.pensioners.push(h);
+            self.vacate(o);
+        }
+    }
+
+    pub(crate) fn set_standing(&mut self, delta: i32) {
+        let v = (self.standing as i32 + delta).clamp(0, 7);
+        self.standing = v as u8;
+        if v == 0 {
+            self.failed_pending = true;
+        }
+    }
+
+    /// Take a family piece from the supply, or from the cheapest prize (rulebook "Out of Family Pieces?").
+    // The rules let the player choose the prize; the engine takes the lowest-value one.
+    pub(crate) fn take_piece(&mut self, s: u8) -> bool {
+        if self.supply(s) > 0 {
+            return true;
+        }
+        let Some(slot) = (0..5).find(|&k| self.prizes[k].contains(&s)) else {
+            return false;
+        };
+        let boxes = (0..5).filter(|&k| self.prizes[k].contains(&s)).count();
+        let pos = self.prizes[slot].iter().position(|&x| x == s).unwrap();
+        self.prizes[slot].remove(pos);
+        self.players[s as usize].vp -= PRIZES[slot].3;
+        // the cheapest box is taken at once; with a choice the owner may switch before play goes on
+        if boxes > 1 {
+            self.pending_take.push((s, slot as u8));
+        }
+        true
+    }
+
+    pub(crate) fn legal_take_piece(&self) -> Vec<Action> {
+        let (s, low) = self.pending_take[0];
+        (0..5u8)
+            .filter(|&k| k == low || self.prizes[k as usize].contains(&s))
+            .map(Action::FromPrize)
+            .collect()
+    }
+
+    pub(crate) fn do_take_piece(&mut self, a: Action) {
+        let (s, low) = self.pending_take.remove(0);
+        let Action::FromPrize(k) = a else { return };
+        if k != low {
+            self.prizes[low as usize].push(s);
+            self.players[s as usize].vp += PRIZES[low as usize].3;
+            let pos = self.prizes[k as usize]
+                .iter()
+                .position(|&x| x == s)
+                .unwrap();
+            self.prizes[k as usize].remove(pos);
+            self.players[s as usize].vp -= PRIZES[k as usize].3;
+        }
+    }
+
+    pub(crate) fn can_take_piece(&self, s: u8) -> bool {
+        self.supply(s) > 0 || self.prizes.iter().any(|p| p.contains(&s))
+    }
+
+    pub(crate) fn trophies_lose_half(&mut self, s: u8) {
+        let t = self.players[s as usize].trophies;
+        self.players[s as usize].trophies = t - t.div_ceil(2);
+    }
+
+    // ------------------------------------------------------------ dispatch
+
+    /// Run automatic steps until a decision is needed or the game is over.
+    pub(crate) fn advance(&mut self) {
+        let mut guard = 0;
+        loop {
+            guard += 1;
+            assert!(guard < 100_000, "engine loop at {:?}", self.phase);
+            let waiting = match self.phase {
+                Phase::TurnStart => self.ph_turn_start(),
+                Phase::Vote => self.ph_vote(),
+                Phase::LondonAttrition => self.ph_attrition(),
+                Phase::Retire => self.ph_retire(),
+                Phase::Prestige => self.ph_prestige(),
+                Phase::Family => self.ph_family(),
+                Phase::NewShares => self.ph_new_shares(),
+                Phase::Firms => self.ph_firms(),
+                Phase::FirmStrategy => self.ph_firm_strategy(),
+                Phase::Hiring => self.ph_hiring(),
+                Phase::Operation => self.ph_operation(),
+                Phase::Bonuses => self.ph_bonuses(),
+                Phase::Revenue => self.ph_revenue(),
+                Phase::Events => self.ph_events(),
+                Phase::Parliament => self.ph_parliament(),
+                Phase::Upkeep => self.ph_upkeep(),
+                Phase::FinalScoring => self.ph_final(),
+                Phase::Over => true,
+            };
+            if !self.pending_take.is_empty() && self.ending.is_none() {
+                let s = self.pending_take[0].0;
+                self.decide(s, Kind::TakePiece);
+                return;
+            }
+            // Standing on the leftmost space ends the game at once, even with a decision
+            // pending (Events finishes first)
+            if self.failed_pending
+                && self.ending.is_none()
+                && !matches!(
+                    self.phase,
+                    Phase::Events | Phase::FinalScoring | Phase::Over
+                )
+            {
+                self.stack.clear();
+                self.end_game(true);
+                continue;
+            }
+            if waiting {
+                return;
+            }
+        }
+    }
+
+    pub(crate) fn go(&mut self, p: Phase) -> bool {
+        self.phase = p;
+        self.ctx = Ctx::default();
+        false
+    }
+
+    /// Start a sub-phase and come back to the current one when it pops.
+    pub(crate) fn push(&mut self, p: Phase) {
+        let saved = (self.phase, std::mem::take(&mut self.ctx));
+        self.stack.push(saved);
+        self.phase = p;
+    }
+
+    pub(crate) fn pop(&mut self) -> bool {
+        let (p, c) = self.stack.pop().expect("phase stack");
+        self.phase = p;
+        self.ctx = c;
+        false
+    }
+
+    pub(crate) fn begin_turn(&mut self) {
+        self.traded = [false; 3];
+        self.governed = false;
+        self.regions_lost = 0;
+        self.loans_this_turn = 0;
+        self.boc_used = false;
+        self.vote_locked.clear();
+        self.lost_governors.clear();
+        self.bm_family_done = false;
+        self.bm_seen.clear();
+        self.bonus_log.clear();
+        for s in self.immature.iter_mut() {
+            *s = 0;
+        }
+        self.phase = Phase::TurnStart;
+        self.ctx = Ctx::default();
+        self.advance();
+    }
+
+    /// Game end: record the outcome and score. `failed` means the Company failed.
+    pub(crate) fn end_game(&mut self, failed: bool) {
+        self.ending = Some(if failed {
+            Ending::Failed
+        } else {
+            Ending::Survived
+        });
+        self.go(Phase::FinalScoring);
+    }
+
+    // ------------------------------------------------------------ turn start
+
+    fn ph_turn_start(&mut self) -> bool {
+        if self.bm_gate(BmWindow::BeforeFamily) {
+            return true;
+        }
+        let sc = self.config.scenario;
+        let can = matches!(sc, Scenario::S1758 | Scenario::Long1710)
+            && !self.deregulated
+            && self.weak_company();
+        if can && self.ctx.i == 0 {
+            let forced = STANDING_STAR[self.standing as usize] || DEBT_STAR[self.debt as usize];
+            if forced {
+                self.ctx.i = 1;
+                self.start_dereg_vote();
+                return false;
+            }
+            self.decide(self.pm, Kind::DeregCall);
+            return true;
+        }
+        self.go(Phase::LondonAttrition)
+    }
+
+    // ------------------------------------------------------------ London: attrition
+
+    fn ph_attrition(&mut self) -> bool {
+        if self.turns_played == 0 {
+            return self.go(Phase::Family);
+        }
+        self.roll_attrition();
+        self.go(Phase::Retire);
+        self.ctx.flag2 = false;
+        self.prepare_retirements();
+        false
+    }
+
+    /// Every officeholder rolls for attrition (rulebook "Attrition").
+    pub(crate) fn roll_attrition(&mut self) {
+        let tenure = self.law_on("tenure_limits");
+        for o in Office::all() {
+            let Some(_h) = self.holder(o) else { continue };
+            if o == Office::Chairman && tenure {
+                self.retire_office(o);
+                continue;
+            }
+            let r =
+                self.die() + self.offices[o.ix()].fatigue as u32 + (o == Office::Chairman) as u32;
+            match r {
+                0..=2 => {}
+                3 | 4 => self.offices[o.ix()].fatigue += 1,
+                _ => self.retire_office(o),
+            }
+        }
+    }
+
+    pub(crate) fn prepare_retirements(&mut self) {
+        for s in 0..self.players.len() {
+            self.discount_left[s] = self.spouse_discount(s as u8);
+            self.special_used[s] = false;
+            self.retired_cost[s] = 0;
+            self.retired_count[s] = 0;
+            self.letters_active[s] = false;
+        }
+    }
+
+    // ------------------------------------------------------------ London: retirements
+
+    pub(crate) fn dividend_cap(&self, s: u8) -> Option<u32> {
+        self.firms
+            .iter()
+            .flatten()
+            .filter(|f| f.shares.contains(&s))
+            .filter_map(|f| f.dividend)
+            .filter(|&d| d > 0)
+            .max()
+    }
+
+    pub(crate) fn legal_retire(&self) -> Vec<Action> {
+        let seat = self.decision.seat.unwrap();
+        let mut v = vec![Action::Done];
+        let d = &self.discount_left[seat as usize];
+        let letters_possible = !self.letters_active[seat as usize]
+            && self.card_in_hand(seat, "letters_of_introduction");
+        let others: u32 = (0..self.n())
+            .filter(|&o| o != seat)
+            .map(|o| self.spouse_discount(o))
+            .sum();
+        let highgate = self.card_in_hand(seat, "lord_highgate");
+        let cap = self.dividend_cap(seat);
+        let mut sources = vec![];
+        if self.pensioners.contains(&seat) && !self.final_special_only {
+            sources.push(RetireFrom::Pensioner);
+        }
+        // A firm special retirement is also allowed in Final Scoring.
+        if !self.special_used[seat as usize] && cap.is_some() && self.can_take_piece(seat) {
+            sources.push(RetireFrom::Firm);
+        }
+        for from in sources {
+            for (slot, &(cost, _, _, vp)) in PRIZES.iter().enumerate() {
+                if highgate && vp < 8 {
+                    continue;
+                }
+                for letters in [false, true] {
+                    if letters && !letters_possible {
+                        continue;
+                    }
+                    let pool = *d + if letters { others } else { 0 };
+                    let eff = cost.saturating_sub(pool);
+                    if eff > self.players[seat as usize].cash {
+                        continue;
+                    }
+                    if from == RetireFrom::Firm && eff > cap.unwrap_or(0) {
+                        continue;
+                    }
+                    // Playing Letters of Introduction only matters if it lowers the cost.
+                    if letters && cost.saturating_sub(*d) == eff {
+                        continue;
+                    }
+                    v.push(Action::Retire {
+                        prize: slot as u8,
+                        from,
+                        letters,
+                    });
+                }
+            }
+        }
+        v
+    }
+
+    pub(crate) fn do_retire(&mut self, a: Action) {
+        let seat = self.decision.seat.unwrap();
+        match a {
+            Action::Done => self.ctx.i += 1,
+            Action::Retire {
+                prize,
+                from,
+                letters,
+            } => {
+                let s = seat as usize;
+                if letters {
+                    let others: u32 = (0..self.n())
+                        .filter(|&o| o != seat)
+                        .map(|o| self.spouse_discount(o))
+                        .sum();
+                    self.discount_left[s] += others;
+                    self.letters_active[s] = true;
+                    let c = data().card_ix("letters_of_introduction");
+                    self.card_loc[c] = CardLoc::Played(seat);
+                }
+                let (cost, _, _, vp) = PRIZES[prize as usize];
+                let used = self.discount_left[s].min(cost);
+                self.discount_left[s] -= used;
+                let eff = cost - used;
+                self.players[s].cash -= eff;
+                self.retired_cost[s] += eff;
+                self.retired_count[s] += 1;
+                match from {
+                    RetireFrom::Pensioner => {
+                        let pos = self.pensioners.iter().position(|&x| x == seat).unwrap();
+                        self.pensioners.remove(pos);
+                    }
+                    RetireFrom::Firm => {
+                        self.special_used[s] = true;
+                        self.take_piece(seat);
+                    }
+                }
+                self.prizes[prize as usize].push(seat);
+                self.players[s].vp += vp;
+            }
+            _ => {}
+        }
+    }
+
+    fn ph_retire(&mut self) -> bool {
+        if self.bm_gate(BmWindow::BeforeFamily) {
+            return true;
+        }
+        let order = self.clockwise(self.chair_seat());
+        while self.ctx.i < order.len() {
+            let seat = order[self.ctx.i];
+            self.decision.seat = Some(seat);
+            self.decision.kind = Kind::Retire;
+            if self.legal_retire().len() > 1 {
+                return true;
+            }
+            self.ctx.i += 1;
+        }
+        if self.ctx.flag2 {
+            return self.final_retire_done();
+        }
+        // Prestige order: most cash spent, then most windows, then Prime Minister order.
+        let pm_order = self.clockwise(self.pm);
+        let mut who: Vec<u8> = pm_order
+            .iter()
+            .copied()
+            .filter(|&s| self.retired_count[s as usize] > 0)
+            .collect();
+        who.sort_by_key(|&s| {
+            (
+                std::cmp::Reverse(self.retired_cost[s as usize]),
+                std::cmp::Reverse(self.windows_of(s)),
+            )
+        });
+        let who: Vec<u32> = who.into_iter().map(|s| s as u32).collect();
+        self.go(Phase::Prestige);
+        self.ctx.list = who;
+        false
+    }
+
+    // ------------------------------------------------------------ London: prestige
+
+    fn ph_prestige(&mut self) -> bool {
+        if self.ctx.k > 0 {
+            if self.bm_window(BmWindow::Display) {
+                return true;
+            }
+            self.ctx.k = 0;
+        }
+        if self.ctx.flag {
+            let seat = self.ctx.seat;
+            self.decide(seat, Kind::Compliance);
+            return true;
+        }
+        if self.ctx.i < self.ctx.list.len() && !self.display.is_empty() {
+            let guarantor = self.ctx.list[self.ctx.i] as u8;
+            let holder = self.promises[guarantor as usize][1];
+            if holder != guarantor && !self.ctx.flag2 && self.ctx.n == 0 {
+                self.ctx.flag2 = true;
+                self.decide(holder, Kind::LondonPromise);
+                return true;
+            }
+            let seat = if self.ctx.n > 0 {
+                self.ctx.n as u8 - 1
+            } else {
+                guarantor
+            };
+            self.decide(seat, Kind::Prestige);
+            return true;
+        }
+        for c in std::mem::take(&mut self.display) {
+            self.card_loc[c as usize] = CardLoc::Discard;
+        }
+        self.refill_display();
+        self.pensioners.clear();
+        self.go(Phase::Family)
+    }
+
+    pub(crate) fn can_hold_card(&self, seat: u8, c: u8) -> bool {
+        // blackmail (or an opaque facedown card in a view) needs a spouse that allows it
+        (10..OPAQUE).contains(&c) || !self.card_in_hand(seat, "esther_summerson")
+    }
+
+    pub(crate) fn legal_prestige(&self) -> Vec<Action> {
+        let seat = self.decision.seat.unwrap();
+        let mut v = vec![];
+        for &c in &self.display {
+            if self.can_hold_card(seat, c) {
+                v.push(Action::TakeCard(c));
+            }
+            v.push(Action::DiscardCard(c));
+        }
+        if self.card_in_hand(seat, "becky_sharp") && !self.london_deck.is_empty() {
+            v.push(Action::TakeDeckTop);
+        }
+        v
+    }
+
+    pub(crate) fn give_london_card(&mut self, seat: u8, c: u8) {
+        self.card_loc[c as usize] = CardLoc::Hand(seat);
+        let card = &data().london[c as usize];
+        if card.kind == "spouse" {
+            self.players[seat as usize].vp += card.vp.unwrap_or(0);
+            if card.id == "lady_glencora" {
+                self.players[seat as usize].no_marker = true;
+                self.players[seat as usize].marker = None;
+            }
+        }
+        if self.violates(seat) {
+            self.ctx.flag = true;
+            self.ctx.seat = seat;
+        }
+    }
+
+    /// Does the player hold anything a spouse forbids?
+    pub(crate) fn violates(&self, s: u8) -> bool {
+        (self.card_in_hand(s, "esther_summerson")
+            && (0..10).any(
+                |c| matches!(self.card_loc[c], CardLoc::Hand(x) | CardLoc::Played(x) if x == s),
+            ))
+            || (self.card_in_hand(s, "john_thorpe") && self.ws_owner.contains(&Some(s)))
+            || (self.card_in_hand(s, "violet_effingham") && self.sy_owner.contains(&Some(s)))
+            || (self.card_in_hand(s, "joseph_sedley") && self.shares_of(s) > 0)
+    }
+
+    /// Enforce spouse restrictions after the owner has had the chance to trade.
+    pub(crate) fn comply(&mut self, s: u8) {
+        if self.card_in_hand(s, "esther_summerson") {
+            for c in 0..10 {
+                if matches!(self.card_loc[c], CardLoc::Hand(x) | CardLoc::Played(x) if x == s) {
+                    self.card_loc[c] = CardLoc::Discard;
+                }
+            }
+        }
+        if self.card_in_hand(s, "john_thorpe") {
+            for i in 0..WORKSHOPS {
+                if self.ws_owner[i] == Some(s) {
+                    self.ws_owner[i] = None;
+                    self.ws_invested[i] = false;
+                }
+            }
+        }
+        if self.card_in_hand(s, "violet_effingham") {
+            for i in 0..SHIPYARDS {
+                if self.sy_owner[i] == Some(s) {
+                    // a ship fitted on a firm stays in play
+                    self.sy_owner[i] = None;
+                }
+            }
+        }
+        if self.card_in_hand(s, "joseph_sedley") {
+            if self.chairman() == Some(s) {
+                self.vacate(Office::Chairman);
+            }
+            self.court.retain(|&x| x != s);
+        }
+    }
+
+    /// "Take my card from the London Season Display": the holder picks in the guarantor's slot.
+    pub(crate) fn do_london_promise(&mut self, a: Action) {
+        if a == Action::Yes {
+            let guarantor = self.ctx.list[self.ctx.i] as usize;
+            self.ctx.n = self.promises[guarantor][1] as u32 + 1;
+            self.promises[guarantor][1] = guarantor as u8;
+        }
+    }
+
+    pub(crate) fn do_prestige(&mut self, a: Action) {
+        let seat = self.decision.seat.unwrap();
+        match a {
+            Action::TakeCard(c) => {
+                self.display.retain(|&x| x != c);
+                self.give_london_card(seat, c);
+                if data().london[c as usize].id.starts_with("scandal_") {
+                    self.ctx.k = c as u32 + 1;
+                }
+            }
+            Action::DiscardCard(c) => {
+                self.display.retain(|&x| x != c);
+                self.card_loc[c as usize] = CardLoc::Discard;
+            }
+            Action::TakeDeckTop => {
+                if let Some(c) = self.london_deck.pop() {
+                    self.give_london_card(seat, c);
+                }
+            }
+            _ => {}
+        }
+        self.ctx.i += 1;
+        self.ctx.n = 0;
+        self.ctx.flag2 = false;
+    }
+
+    // ------------------------------------------------------------ Family
+
+    pub(crate) fn family_order(&self) -> Vec<u8> {
+        self.clockwise(self.chair_seat())
+    }
+
+    pub(crate) fn fam_act_ok(&self, seat: u8, act: FamAct, extra: bool) -> bool {
+        let cash = self.players[seat as usize].cash;
+        match act {
+            FamAct::Writer => {
+                (extra || !self.card_in_hand(seat, "mr_rochester")) && self.can_take_piece(seat)
+            }
+            FamAct::Officer => {
+                (extra || !self.card_in_hand(seat, "william_collins")) && self.can_take_piece(seat)
+            }
+            FamAct::Luxury => cash >= 4 && self.lux_owner.contains(&None),
+            FamAct::Shipyard => {
+                cash >= 2
+                    && !self.card_in_hand(seat, "violet_effingham")
+                    && (0..SHIPYARDS)
+                        .any(|i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
+            }
+            FamAct::Workshop => {
+                cash >= self.workshop_cost(
+                    extra,
+                    self.players[seat as usize].marker == Some(FamAct::Workshop),
+                ) && !self.card_in_hand(seat, "john_thorpe")
+                    && self.ws_owner.contains(&None)
+            }
+            FamAct::Share => {
+                !self.card_in_hand(seat, "joseph_sedley")
+                    && self.can_take_piece(seat)
+                    && (0..5)
+                        .any(|i| self.exchange[i].is_none() && self.share_price(seat, i) <= cash)
+            }
+        }
+    }
+
+    pub(crate) fn share_price(&self, seat: u8, slot: usize) -> u32 {
+        if self.card_in_hand(seat, "stock_broker") {
+            1
+        } else {
+            EXCHANGE[slot]
+        }
+    }
+
+    /// Industry Subsidy: £3 unless the opportunity marker was already on the workshop
+    /// space before this action (a player without a marker always benefits). Not for the
+    /// Calico Acts extra action.
+    pub(crate) fn workshop_cost(&self, extra: bool, marker_on_space: bool) -> u32 {
+        if self.law_on("industry_subsidy") && !extra && !marker_on_space {
+            3
+        } else {
+            5
+        }
+    }
+
+    pub(crate) fn legal_family_pick(&self) -> Vec<Action> {
+        let seat = self.decision.seat.unwrap();
+        let acts = [
+            FamAct::Writer,
+            FamAct::Officer,
+            FamAct::Luxury,
+            FamAct::Shipyard,
+            FamAct::Workshop,
+            FamAct::Share,
+        ];
+        let mut v: Vec<Action> = acts
+            .iter()
+            .filter(|&&a| self.fam_act_ok(seat, a, false))
+            .map(|&a| Action::Family(a))
+            .collect();
+        if v.is_empty() {
+            v.push(Action::Done);
+        }
+        v
+    }
+
+    /// Writer box choices.
+    pub(crate) fn legal_family_buy(&self) -> Vec<Action> {
+        let seat = self.decision.seat.unwrap();
+        if !self.can_take_piece(seat) {
+            return vec![];
+        }
+        match self.ctx.a {
+            Some(Action::Family(FamAct::Share)) => (0..5)
+                .filter(|&i| {
+                    self.exchange[i].is_none()
+                        && self.share_price(seat, i) <= self.players[seat as usize].cash
+                })
+                .map(|i| Action::ShareSlot(i as u8))
+                .collect(),
+            _ => (0..3).map(|p| Action::Writer { presidency: p }).collect(),
+        }
+    }
+
+    fn vacant_offices(&self) -> usize {
+        Office::all()
+            .filter(|&o| self.in_play(o) && self.holder(o).is_none())
+            .count()
+    }
+
+    /// Perform one use of a family action. Returns true if it needs a sub-decision.
+    pub(crate) fn fam_use(&mut self, seat: u8, act: FamAct, extra: bool) -> bool {
+        match act {
+            FamAct::Writer | FamAct::Share => {
+                self.ctx.a = Some(Action::Family(act));
+                self.ctx.seat = seat;
+                self.decide(seat, Kind::FamilyBuy);
+                // a repeat use may have nothing left to buy
+                !self.legal_family_buy().is_empty()
+            }
+            FamAct::Officer => {
+                if self.take_piece(seat) {
+                    self.training.push(seat);
+                }
+                false
+            }
+            FamAct::Luxury => {
+                // a repeat use may find the supply empty: check before paying
+                if let Some(i) = self.lux_owner.iter().position(|o| o.is_none()) {
+                    if self.pay(seat, 4) {
+                        self.lux_owner[i] = Some(seat);
+                        self.players[seat as usize].vp += 2;
+                    }
+                }
+                false
+            }
+            FamAct::Shipyard => {
+                if let Some(i) = (0..SHIPYARDS)
+                    .find(|&i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
+                {
+                    if self.pay(seat, 2) {
+                        self.sy_owner[i] = Some(seat);
+                    }
+                }
+                false
+            }
+            FamAct::Workshop => {
+                // the marker already moved: a second use (n == 2) means it was on the space
+                let cost = self.workshop_cost(extra, self.ctx.n == 2);
+                if let Some(i) = self.ws_owner.iter().position(|o| o.is_none()) {
+                    if self.pay(seat, cost) {
+                        self.ws_owner[i] = Some(seat);
+                        self.foundry_bonus();
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    /// Foundry: £1 each time any player purchases a workshop or a regiment is added to an Army.
+    pub(crate) fn foundry_bonus(&mut self) {
+        let c = data().card_ix("foundry");
+        if let CardLoc::Hand(o) = self.card_loc[c] {
+            self.gain(o, 1);
+        }
+    }
+
+    pub(crate) fn do_family_pick(&mut self, a: Action) {
+        let seat = self.decision.seat.unwrap();
+        match a {
+            Action::Family(act) => {
+                let p = &mut self.players[seat as usize];
+                let twice = p.marker == Some(act);
+                if !p.no_marker {
+                    p.marker = Some(act);
+                }
+                self.ctx.n = if twice { 2 } else { 1 };
+                self.ctx.k = 0;
+                self.ctx.flag2 = act == FamAct::Writer && self.vacant_offices() >= 4;
+                self.ctx.office = None;
+                self.ctx.cards = vec![match act {
+                    FamAct::Writer => 0,
+                    FamAct::Officer => 1,
+                    FamAct::Luxury => 2,
+                    FamAct::Shipyard => 3,
+                    FamAct::Workshop => 4,
+                    FamAct::Share => 5,
+                }];
+                self.ctx.j = 1; // stage: 1 main uses, 2 extra writer, 3 extra action
+            }
+            _ => {
+                self.ctx.i += 1;
+                self.ctx.j = 0;
+            }
+        }
+    }
+
+    fn cur_fam_act(&self) -> FamAct {
+        [
+            FamAct::Writer,
+            FamAct::Officer,
+            FamAct::Luxury,
+            FamAct::Shipyard,
+            FamAct::Workshop,
+            FamAct::Share,
+        ][self.ctx.cards[0] as usize]
+    }
+
+    pub(crate) fn do_family_buy(&mut self, a: Action) {
+        let seat = self.decision.seat.unwrap();
+        match a {
+            Action::Writer { presidency } => {
+                if self.take_piece(seat) {
+                    self.writers[presidency as usize].push(seat);
+                }
+            }
+            Action::ShareSlot(i) => {
+                let price = self.share_price(seat, i as usize);
+                if self.pay(seat, price) && self.take_piece(seat) {
+                    self.exchange[i as usize] = Some(seat);
+                }
+            }
+            _ => {}
+        }
+        // The use is done; the family stage machine decides what comes next.
+        self.ctx.a = None;
+    }
+
+    pub(crate) fn legal_family_extra(&self) -> Vec<Action> {
+        vec![Action::Yes, Action::No]
+    }
+
+    pub(crate) fn do_family_extra(&mut self, a: Action) {
+        let seat = self.decision.seat.unwrap();
+        if a == Action::Yes {
+            let act = self.can_act_extra().unwrap();
+            self.ctx.cards = vec![match act {
+                FamAct::Writer => 0,
+                FamAct::Officer => 1,
+                FamAct::Luxury => 2,
+                FamAct::Shipyard => 3,
+                FamAct::Workshop => 4,
+                FamAct::Share => 5,
+            }];
+            self.ctx.flag = true; // running the extra action
+            self.ctx.n = 1;
+            self.ctx.k = 0;
+            self.ctx.j = 4;
+            let _ = seat;
+        } else {
+            self.ctx.i += 1;
+            self.ctx.j = 0;
+            self.ctx.flag = false;
+        }
+    }
+
+    fn ph_family(&mut self) -> bool {
+        if !self.bm_family_done {
+            if self.bm_window(BmWindow::BeforeFamily) {
+                return true;
+            }
+            self.bm_family_done = true;
+        }
+        let order = self.family_order();
+        loop {
+            if self.ctx.i >= order.len() {
+                return self.go(Phase::NewShares);
+            }
+            let seat = order[self.ctx.i];
+            match self.ctx.j {
+                0 => {
+                    if self.can_take_none(seat) {
+                        self.players[seat as usize].marker = None;
+                        self.ctx.i += 1;
+                        continue;
+                    }
+                    self.ctx.flag = false;
+                    self.decide(seat, Kind::FamilyPick);
+                    return true;
+                }
+                // main action uses, then the optional extra writer
+                1 => {
+                    if self.ctx.k < self.ctx.n {
+                        self.ctx.k += 1;
+                        let act = self.cur_fam_act();
+                        if self.fam_use(seat, act, false) {
+                            return true;
+                        }
+                        continue;
+                    }
+                    if self.ctx.flag2 && self.can_take_piece(seat) {
+                        self.ctx.flag2 = false;
+                        self.ctx.a = Some(Action::Family(FamAct::Writer));
+                        self.decide(seat, Kind::FamilyBuy);
+                        return true;
+                    }
+                    self.ctx.j = 3;
+                    continue;
+                }
+                // optional extra action from the latest extra-action law
+                3 => {
+                    if let Some(act) = self.can_act_extra() {
+                        // Tenure Limits: not after enlisting a writer.
+                        let tenure_blocked =
+                            act == FamAct::Writer && self.cur_fam_act_opt() == Some(FamAct::Writer);
+                        if !tenure_blocked && self.fam_act_ok(seat, act, true) {
+                            self.decide(seat, Kind::FamilyExtra);
+                            return true;
+                        }
+                    }
+                    self.ctx.i += 1;
+                    self.ctx.j = 0;
+                    self.ctx.flag = false;
+                    continue;
+                }
+                // running the extra action
+                _ => {
+                    if self.ctx.k < self.ctx.n {
+                        self.ctx.k += 1;
+                        let act = self.cur_fam_act();
+                        if self.fam_use(seat, act, true) {
+                            return true;
+                        }
+                        continue;
+                    }
+                    self.ctx.i += 1;
+                    self.ctx.j = 0;
+                    self.ctx.flag = false;
+                    continue;
+                }
+            }
+        }
+    }
+
+    fn cur_fam_act_opt(&self) -> Option<FamAct> {
+        (!self.ctx.cards.is_empty()).then(|| self.cur_fam_act())
+    }
+
+    /// "No Action": a player who cannot take any family action just clears the marker.
+    fn can_take_none(&self, seat: u8) -> bool {
+        self.legal_family_pick_for(seat).first() == Some(&Action::Done)
+    }
+
+    fn legal_family_pick_for(&self, seat: u8) -> Vec<Action> {
+        let acts = [
+            FamAct::Writer,
+            FamAct::Officer,
+            FamAct::Luxury,
+            FamAct::Shipyard,
+            FamAct::Workshop,
+            FamAct::Share,
+        ];
+        let v: Vec<Action> = acts
+            .iter()
+            .filter(|&&a| self.fam_act_ok(seat, a, false))
+            .map(|&a| Action::Family(a))
+            .collect();
+        if v.is_empty() { vec![Action::Done] } else { v }
+    }
+
+    fn ph_new_shares(&mut self) -> bool {
+        while self.debt > 0 {
+            let Some(i) = (0..5).rev().find(|&i| self.exchange[i].is_some()) else {
+                break;
+            };
+            let s = self.exchange[i].take().unwrap();
+            self.court.push(s);
+            self.immature[s as usize] += 1;
+            self.debt -= 1;
+        }
+        // Slide the remaining pieces rightward, keeping their order.
+        let mut left: Vec<u8> = self.exchange.iter().flatten().copied().collect();
+        self.exchange = [None; 5];
+        let mut slot = 4i32;
+        while let Some(p) = left.pop() {
+            self.exchange[slot as usize] = Some(p);
+            slot -= 1;
+        }
+        if self.deregulated {
+            self.go(Phase::Firms)
+        } else {
+            self.go(Phase::Hiring)
+        }
+    }
+}
