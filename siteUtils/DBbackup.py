@@ -76,7 +76,7 @@ def dump_database(path):
         "--skip-comments",
         "--default-character-set=utf8mb4",
     ]
-    # The app image ships a MariaDB client; PythonAnywhere uses the MySQL client.
+    # The app image ships a MariaDB client; older hosts may use the MySQL client.
     version = subprocess.run(
         [dump_command, "--version"], capture_output=True, text=True, check=True
     ).stdout

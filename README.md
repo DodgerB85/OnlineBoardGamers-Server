@@ -107,7 +107,7 @@ MySQL is published on 3307 if you want to connect a client.
 Backend tests use Django's unittest runner: `python manage.py test tests.test_<name>`. The Vue clients for FCM, IND, ROW, KFW and RNB have frontend tests: run `npm test` in the game's `vue<GAME>` folder. See [docs/UNIT_TESTS.md](docs/UNIT_TESTS.md) for details.
 
 ## Deployment
-Production currently runs on PythonAnywhere; deployments there are done manually with a batch script (git pull / collectstatic / etc).
+Production runs a prebuilt Docker image built by CI on `main`; deploys are a manual operator step. The maintainer runbook is in `private/deployment/README.md` (gitignored). The compose stack below is an alternative self-hosted setup.
 
 ### Docker production stack
 
@@ -131,13 +131,11 @@ Updates are `git pull` followed by `docker compose -f docker-compose.prod.yml up
 The deploy image builds every Vue client from source (`node tools/build_vue.mjs --ci`). The `*vuedist` bundles are gitignored build output; never commit them. Locally run `node tools/build_vue.mjs` after changing Vue source.
 
 ## Production
-PA runs the Django server; there's a qcluster for async tasks (not currently used due technical limitations on PA that I'm in the process of working around), and the scripts in ./siteUtils generally run once a day to perform upkeep / notification emails.
-
-Production is PythonAnywhere behind Cloudflare. Security, secrets, HTTPS and accepted risks are documented in [docs/SECURITY.md](docs/SECURITY.md). The critical deployment points:
+Production is the prebuilt image behind Cloudflare. `qcluster` runs as a second process, and the `siteUtils/` scripts run once a day for upkeep and notification emails. Security, secrets, HTTPS and accepted risks are documented in [docs/SECURITY.md](docs/SECURITY.md). The critical points:
 
 - Cloudflare SSL/TLS mode is **Full (Strict)**, with **Always Use HTTPS** on.
-- PythonAnywhere uses a Cloudflare Origin Certificate and has **Force HTTPS off**.
-- Django must **not** enforce `SECURE_SSL_REDIRECT` on PythonAnywhere + Cloudflare; Cloudflare is the single redirect layer. See the doc before deploying the current setting.
+- The origin terminates TLS in its reverse proxy and forwards `X-Forwarded-Proto: https`; keep `SECURE_PROXY_SSL_HEADER` set and do not use Cloudflare's *Flexible* mode.
+- `SECURE_SSL_REDIRECT` is on in production because the origin proxy is trusted; do not add a second public redirect layer.
 - Health checks and uptime monitors must use `https://`, not `http://`.
 - The live `.env` needs `DEBUG=False`, `LOCAL_USER=False`, a long random `SECRET_KEY_PRODUCTION`, and (recommended) a registered `TELEGRAM_WEBHOOK_SECRET`.
 

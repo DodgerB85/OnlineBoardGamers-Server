@@ -50,12 +50,11 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
     CSRF_COOKIE_SECURE = True
-    # Keep the PythonAnywhere origin in the default until the move is complete.
     CSRF_TRUSTED_ORIGINS = [
         origin.strip()
         for origin in config(
             "CSRF_TRUSTED_ORIGINS",
-            default="https://www.onlineboardgamers.com,https://onlineboardgamers.com,https://webapp-1380192.pythonanywhere.com",
+            default="https://www.onlineboardgamers.com,https://onlineboardgamers.com",
         ).split(",")
         if origin.strip()
     ]
@@ -75,12 +74,12 @@ LOGIN_URL = "myLogin"
 if LOCAL_USER and DEBUG:
     ALLOWED_HOSTS = ["localhost", "192.168.1.2", "127.0.0.1", "obs"]
 else:
-    # PythonAnywhere values are the defaults; a VPS stack sets these in .env.
+    # Host-specific values come from .env in production.
     ALLOWED_HOSTS = [
         host.strip()
         for host in config(
             "ALLOWED_HOSTS",
-            default="www.onlineboardgamers.com,onlineboardgamers.com,webapp-1380192.pythonanywhere.com",
+            default="www.onlineboardgamers.com,onlineboardgamers.com",
         ).split(",")
         if host.strip()
     ]
