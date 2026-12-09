@@ -1,7 +1,8 @@
 //! The six-location map and its eight connections.
 //!
-//! Read from the mounted board: Transcaspian-Persia-Herat-Kabul-Kandahar-Punjab
-//! with Khyber (Kabul-Punjab), Bolan (Kandahar-Punjab) and Herat's two roads.
+//! Checked against the mounted board scan: Transcaspian links Persia, Herat and
+//! Kabul; Persia-Herat; Herat links Kabul and Kandahar; Punjab links Kabul
+//! (Khyber) and Kandahar (Bolan). Kabul and Kandahar are not linked.
 
 pub const LOCATIONS: usize = 6;
 pub const CONNECTIONS: usize = 8;

@@ -26,6 +26,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "OnlineBoardGamers.settings")
 
 BACKUP_DIR_NAME = config("G_DRIVE_BACKUP_DIR", default="~/mysql_backups")
 DAYS_TO_KEEP_BACKUP = config("G_DRIVE_BACKUP_DAYS", default=1, cast=int)
+DRIVE_RETENTION_DAYS = config("G_DRIVE_BACKUP_RETENTION_DAYS", default=10, cast=int)
 FILE_PREFIX = "my_db_backup_"
 FILE_SUFFIX_DATE_FORMAT = "%Y%m%d%H%M%S"
 GOOGLE_DRIVE_FOLDER_ID = config("G_DRIVE_FOLDER_ID", default="")
@@ -76,7 +77,7 @@ def dump_database(path):
         "--skip-comments",
         "--default-character-set=utf8mb4",
     ]
-    # The app image ships a MariaDB client; PythonAnywhere uses the MySQL client.
+    # The app image ships a MariaDB client; older hosts may use the MySQL client.
     version = subprocess.run(
         [dump_command, "--version"], capture_output=True, text=True, check=True
     ).stdout
@@ -98,7 +99,7 @@ def dump_database(path):
     strip_mariadb_sandbox_header(path)
 
 
-def upload_to_drive(path, credentials):
+def get_access_token(credentials):
     token_response = requests.post(
         "https://oauth2.googleapis.com/token",
         data={
@@ -110,7 +111,12 @@ def upload_to_drive(path, credentials):
         timeout=30,
     )
     token_response.raise_for_status()
-    access_token = token_response.json()["access_token"]
+    return token_response.json()["access_token"]
+
+
+def upload_to_drive(path, credentials, access_token=None):
+    if access_token is None:
+        access_token = get_access_token(credentials)
 
     metadata = {"name": path.name, "parents": [GOOGLE_DRIVE_FOLDER_ID]}
     with open(path, "rb") as backup_file:
@@ -136,6 +142,71 @@ def upload_to_drive(path, credentials):
     return upload_response.json()
 
 
+def delete_old_drive_backups(credentials, access_token=None):
+    if DRIVE_RETENTION_DAYS <= 0:
+        return
+
+    if access_token is None:
+        access_token = get_access_token(credentials)
+
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
+        days=DRIVE_RETENTION_DAYS
+    )
+    headers = {"Authorization": f"Bearer {access_token}"}
+    page_token = None
+    deleted = 0
+
+    while True:
+        params = {
+            "q": f"'{GOOGLE_DRIVE_FOLDER_ID}' in parents and trashed = false",
+            "fields": "nextPageToken, files(id, name, createdTime)",
+            "pageSize": 1000,
+            "supportsAllDrives": "true",
+            "includeItemsFromAllDrives": "true",
+        }
+        if page_token:
+            params["pageToken"] = page_token
+
+        response = requests.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers=headers,
+            params=params,
+            timeout=30,
+        )
+        response.raise_for_status()
+        payload = response.json()
+
+        for drive_file in payload.get("files", []):
+            name = drive_file.get("name", "")
+            created_raw = drive_file.get("createdTime", "")
+            if not name.startswith(FILE_PREFIX) or not created_raw:
+                continue
+            created = datetime.datetime.fromisoformat(created_raw.replace("Z", "+00:00"))
+            if created >= cutoff:
+                continue
+
+            delete_response = requests.delete(
+                f"https://www.googleapis.com/drive/v3/files/{drive_file['id']}",
+                headers=headers,
+                params={"supportsAllDrives": "true"},
+                timeout=30,
+            )
+            if delete_response.status_code == 404:
+                continue
+            delete_response.raise_for_status()
+            print(f"Deleted old Drive backup: {name}")
+            deleted += 1
+
+        page_token = payload.get("nextPageToken")
+        if not page_token:
+            break
+
+    print(
+        f"Drive cleanup: deleted {deleted} backup(s) older than "
+        f"{DRIVE_RETENTION_DAYS} days"
+    )
+
+
 def prune_local_backups(backup_dir):
     cutoff = datetime.datetime.now() - datetime.timedelta(days=DAYS_TO_KEEP_BACKUP)
     for backup_file in Path(backup_dir).glob(f"{FILE_PREFIX}*.sql"):
@@ -155,12 +226,17 @@ def main():
     timestamp = datetime.datetime.now().strftime(FILE_SUFFIX_DATE_FORMAT)
     backup_filename = backup_dir / f"{FILE_PREFIX}{timestamp}.sql"
 
+    credentials = load_credentials()
+    access_token = get_access_token(credentials)
+
     dump_database(backup_filename)
     print(f"Created backup: {backup_filename}")
 
-    uploaded = upload_to_drive(backup_filename, load_credentials())
+    uploaded = upload_to_drive(backup_filename, credentials, access_token=access_token)
     link = uploaded.get("webViewLink", uploaded.get("id", ""))
     print(f"Uploaded to Google Drive: {link}")
+
+    delete_old_drive_backups(credentials, access_token=access_token)
 
     prune_local_backups(backup_dir)
 

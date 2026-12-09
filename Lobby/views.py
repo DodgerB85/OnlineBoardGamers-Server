@@ -430,6 +430,7 @@ GAME_NAMES_MODELS = {
     "URR": "URR",
     "DDL": "DDL",
     "LBR": "LBR",
+    "PPF": "PPF",
     "NTR": "NTR",
 }
 
@@ -879,7 +880,7 @@ def handler500(request, exception=None, *_, **_k):
     try:
         mail_admins(subject, message, fail_silently=False)
     except Exception as email_error:
-        # Log to PythonAnywhere error log if the SMTP server itself failed
+        # Log to the server error log if the SMTP server itself failed
         print(f"CRITICAL: mail_admins failed to send: {str(email_error)}")
 
     # 3. GUARANTEED DISCORD ATTEMPT (Isolated from Email)
@@ -2631,6 +2632,44 @@ def createLBRpage(request, gameID=0):
                 "playerNumber": currentGame.maxPlayers,
                 "playerNames": playerNames,
                 "aiSeats": aiSeats,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+
+    return HttpResponse(status=204)
+
+
+@login_required
+def createPPFpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "PPF", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createPPF.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="PPF")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        playerNames = [gp.player.username for gp in opponents]
+
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createPPF.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
                 "kickoutDuration": currentGame.kickoutDuration,
                 "startingOptions": loadedStartingOptions,
                 "experienced": experienced,

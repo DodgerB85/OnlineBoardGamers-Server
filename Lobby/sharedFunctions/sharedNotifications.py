@@ -6,6 +6,10 @@ import random
 # from django.core.mail import get_connection, EmailMessage
 import smtplib
 import time
+try:
+    import fcntl
+except ImportError:  # Windows development
+    fcntl = None
 import urllib.parse
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -335,6 +339,26 @@ def getGameStrings(game):
             "turnExpiredSubject": gettext("Land Between Rivers - Turn Expired"),
             "tournmentOpenSubject": gettext("Land Between Rivers - Tournament Open for Signup"),
             "MTinviteSubject": gettext("Land Between Rivers - Mini Tournament Invitation Received"),
+        }
+
+    elif game == "PPF":
+        return {
+            "boxName": gettext("Pax Pamir"),
+            "finishedSubject": gettext("Your Pax Pamir game has finished"),
+            "yourTurnSubject": gettext("It is your turn at Pax Pamir"),
+            "clickHereToPlayText": gettext("Click here to play Pax Pamir"),
+            "bugReportSubject": gettext("Pax Pamir Bug Report"),
+            "inviteSubject": gettext("Pax Pamir - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Pax Pamir - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Pax Pamir - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Pax Pamir - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Pax Pamir - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Pax Pamir game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Pax Pamir"),
+            "lessThan2hoursSubject": gettext("Pax Pamir - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Pax Pamir - Turn Expired"),
+            "tournmentOpenSubject": gettext("Pax Pamir - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Pax Pamir - Mini Tournament Invitation Received"),
         }
 
     # Provide a default return
@@ -1759,13 +1783,20 @@ def SN_sendEmail(emailTypeFlag, subject, message, toEmail):
             # Use absolute path to ensure file is found regardless of working directory
             counter_file_path = os.path.join(os.path.dirname(__file__), "emailCounter.txt")
             with open(counter_file_path, "r+") as file:
-                counter = int(file.read())
+                # qcluster runs several workers; serialize the read/write so one
+                # worker cannot read the file while another is truncating it.
+                if fcntl is not None:
+                    fcntl.flock(file.fileno(), fcntl.LOCK_EX)
+                raw = file.read().strip()
+                counter = int(raw) if raw else 0
                 counter += 1
                 if counter > 1600:
                     counter = 0
                 file.seek(0)  # Move the file cursor to the beginning
                 file.write(str(counter))
                 file.truncate()  # Truncate any extra characters in the file
+                if fcntl is not None:
+                    fcntl.flock(file.fileno(), fcntl.LOCK_UN)
         except Exception as e:
             print("SN_sendEmail counter Exception: " + str(e))
             counter = random.randint(0, 1600)

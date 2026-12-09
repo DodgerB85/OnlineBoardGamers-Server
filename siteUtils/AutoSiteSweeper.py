@@ -21,7 +21,7 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
 # Configure Django settings based on environment
-# Repo root (siteUtils/..); works on PythonAnywhere and in Docker's /app.
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
@@ -55,7 +55,7 @@ from Lobby.models import (
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 from user_visit.models import UserVisit
 
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "DDL", "ROW", "NTR", "LBR"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "DDL", "ROW", "NTR", "LBR", "PPF"]
 
 start_calc_time = time.perf_counter()
 deleted_games = 0  # Unused; consider removing unless used elsewhere

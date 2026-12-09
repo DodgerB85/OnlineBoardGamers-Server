@@ -1,0 +1,407 @@
+//! Native Python binding used by Django.
+//!
+//! A saved game is its `Config` plus an ordered log of `[seat, action]`
+//! entries. Every call replays the log from the config.
+// ponytail: full replay per request, cache a serialized State if late games get slow.
+
+use pyo3::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::action::{Action, DecisionKind};
+use crate::cards::{card, is_topple};
+use crate::state::{Config, RULES_VERSION, State};
+
+/// Seat number that exists in no game: hides every hand and option.
+const SPECTATOR: u8 = 255;
+
+#[pyfunction]
+fn rules_version() -> u32 {
+    RULES_VERSION
+}
+
+fn opening(config_json: &str) -> Result<State, Value> {
+    let config: Config =
+        serde_json::from_str(config_json).map_err(|e| json!({"error": format!("config: {e}")}))?;
+    config
+        .validate()
+        .map_err(|e| json!({"error": e.to_string()}))?;
+    State::new(config).map_err(|e| json!({"error": e.to_string()}))
+}
+
+fn apply(state: &mut State, seat: u8, action: Action) -> Result<(), Value> {
+    if seat != state.decision.player {
+        return Err(json!({"error": "notYourTurn"}));
+    }
+    state
+        .apply(action)
+        .map_err(|e| json!({"error": e.to_string()}))
+}
+
+fn transition(state: &mut State, seat: u8, action: Action) -> Result<(bool, bool), Value> {
+    let deck = state.deck.len();
+    let kind = state.decision.kind;
+    apply(state, seat, action)?;
+    let next = state.decision;
+    let handoff = next.player != seat;
+    let revealed = state.deck.len() != deck
+        || (kind == DecisionKind::SetupLoyalty && next.kind != kind)
+        || (handoff
+            && matches!(
+                next.kind,
+                DecisionKind::OfferResponse | DecisionKind::DiscountResponse
+            ));
+    Ok((revealed, handoff))
+}
+
+fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Value> {
+    let log: Vec<(u8, Action)> =
+        serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
+    let mut state = opening(config_json)?;
+    let (mut last_reveal, mut last_handoff) = (0, 0);
+    for (index, (seat, action)) in log.into_iter().enumerate() {
+        let (revealed, handoff) = transition(&mut state, seat, action)?;
+        if revealed {
+            last_reveal = index + 1;
+        }
+        if handoff {
+            last_handoff = index + 1;
+        }
+    }
+    Ok((state, last_reveal, last_handoff))
+}
+
+/// The choice a departed seat makes: Done, else No, else the first option.
+fn passive(state: &State) -> Option<Action> {
+    let legal = state.legal_actions();
+    [Action::Done, Action::No]
+        .into_iter()
+        .find(|a| legal.contains(a))
+        .or_else(|| legal.first().copied())
+}
+
+/// Replay `log` and describe the result for `viewer` (negative = spectator).
+/// Returns `{view, actor, over, winner, deck, passive}` or `{error, at?}`.
+#[pyfunction]
+fn run(config_json: &str, log_json: &str, viewer: i32) -> String {
+    let (state, last_reveal, last_handoff) = match replay(config_json, log_json) {
+        Ok(state) => state,
+        Err(error) => return error.to_string(),
+    };
+    let mut result = position(&state, viewer);
+    result["lastReveal"] = json!(last_reveal);
+    result["lastHandoff"] = json!(last_handoff);
+    result.to_string()
+}
+
+fn position(state: &State, viewer: i32) -> Value {
+    let seat = u8::try_from(viewer).unwrap_or(SPECTATOR);
+    json!({
+        "view": state.view(Some(seat)),
+        "actor": state.decision.player,
+        "over": state.over,
+        "winner": state.winner,
+        "deck": state.deck.len(),
+        "passive": if state.over { None } else { passive(state) },
+    })
+}
+
+fn choice_batch(
+    config: &str,
+    log: &str,
+    actions: &str,
+    seat: i32,
+    preview: bool,
+) -> Result<Value, Value> {
+    let (mut state, _, _) = replay(config, log)?;
+    let submitted: Value =
+        serde_json::from_str(actions).map_err(|e| json!({"error": format!("actions: {e}")}))?;
+    let actions: Vec<Action> = serde_json::from_value(submitted.clone())
+        .map_err(|e| json!({"error": format!("actions: {e}")}))?;
+    if json!(actions) != submitted {
+        return Err(json!({"error": "invalidActionShape"}));
+    }
+    let actor = state.decision.player;
+    if seat != -2 && seat != i32::from(actor) {
+        return Err(json!({"error": "notYourTurn"}));
+    }
+
+    let mut entries = Vec::new();
+    let mut revealed = false;
+    let mut boundary = false;
+    for action in actions {
+        if boundary {
+            return Err(json!({"error": "batchBoundary"}));
+        }
+        let (hidden_reveal, handoff) = transition(&mut state, actor, action)?;
+        entries.push((actor, action));
+        revealed = hidden_reveal;
+        boundary = revealed || state.over || handoff;
+    }
+    if preview && boundary {
+        return Ok(json!({"commitRequired": true}));
+    }
+    let mut result = position(&state, i32::from(actor));
+    result["entries"] = json!(entries);
+    result["revealed"] = json!(revealed);
+    Ok(result)
+}
+
+#[pyfunction]
+fn batch(config: &str, log: &str, actions: &str, seat: i32, preview: bool) -> String {
+    choice_batch(config, log, actions, seat, preview)
+        .unwrap_or_else(|error| error)
+        .to_string()
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Decision(u8, Action, Option<u64>),
+    System {
+        kind: String,
+        seat: u8,
+        time: u64,
+        to: Option<usize>,
+        #[serde(default)]
+        finished: bool,
+        winner: Option<u8>,
+    },
+}
+
+fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) -> Value {
+    use DecisionKind::*;
+    let kind = state.decision.kind;
+    let actor = state.decision.player;
+    // Private choices never appear in the history index. The position at each
+    // step exposes the proposal only to the parties allowed to see it then.
+    let choice = match (kind, action) {
+        (
+            SetupLoyalty | OfferRupees | OfferCard | OfferResponse | PlayPay | DiscountAmount
+            | DiscountResponse,
+            _,
+        )
+        | (_, Action::Offer(_)) => Value::Null,
+        (_, Action::Play { .. } | Action::Discard { .. }) if viewer != actor => {
+            json!(if matches!(action, Action::Play { .. }) {
+                "play"
+            } else {
+                "discard"
+            })
+        }
+        _ => json!(action),
+    };
+    let card_id = match action {
+        Action::Purchase { row, col } | Action::Market { row, col } => state
+            .market
+            .get(row as usize)
+            .and_then(|row| row.get(col as usize))
+            .copied()
+            .flatten(),
+        Action::Play { card, .. } | Action::Discard { card } if viewer == actor => Some(card),
+        Action::Ability { card, .. } | Action::Card(card) if !choice.is_null() => Some(card),
+        _ => None,
+    };
+    json!({
+        "seat": actor, "time": time, "kind": kind, "choice": choice,
+        "card": card_id.map(|id| if is_topple(id) { "Topple" } else { card(id).name }),
+    })
+}
+
+fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>) -> Value {
+    let seat = if viewer == -2 {
+        state.decision.player
+    } else {
+        u8::try_from(viewer).unwrap_or(SPECTATOR)
+    };
+    let mut view = state.view(Some(seat));
+    view["options"] = json!([]);
+    if let Some((winner, reason)) = finish {
+        view["over"] = json!(true);
+        view["winner"] = json!(winner);
+        view["endReason"] = json!(reason);
+    }
+    view
+}
+
+// `all` also returns the view after every prefix (index = step) in "views".
+fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool) -> Result<Value, Value> {
+    let initial = opening(config)?;
+    let mut state = initial.clone();
+    let mut log = Vec::new();
+    let mut rows = vec![json!({"kind": "start", "step": 0})];
+    let mut departed = Vec::new();
+    let mut finish = None;
+    let mut viewer = viewer;
+    let mut views = Vec::new();
+    if all {
+        views.push(step_view(&state, viewer, &finish));
+    }
+    for (index, entry) in entries.iter().enumerate() {
+        let step = index + 1;
+        let mut row = match entry {
+            Entry::Decision(seat, action, time) => {
+                let pov = if viewer == -2 {
+                    *seat
+                } else {
+                    u8::try_from(viewer).unwrap_or(SPECTATOR)
+                };
+                let mut row = decision_row(&state, *action, pov, *time);
+                apply(&mut state, *seat, *action)?;
+                row["events"] = json!(state.events);
+                if let Some(id) = state
+                    .events
+                    .iter()
+                    .find_map(|event| event.strip_prefix("play ")?.parse::<u8>().ok())
+                {
+                    row["card"] = json!(card(id).name);
+                }
+                log.push((*seat, *action));
+                if state.over {
+                    row["winner"] = json!(state.winner);
+                    row["finished"] = json!(true);
+                }
+                row
+            }
+            Entry::System {
+                kind,
+                seat,
+                time,
+                to,
+                finished,
+                winner,
+            } => {
+                if let Some(length) = to {
+                    log.truncate(*length);
+                    state = initial.clone();
+                    for &(seat, action) in &log {
+                        apply(&mut state, seat, action)?;
+                    }
+                } else {
+                    departed.push(*seat);
+                    if !admin && i32::from(*seat) == viewer {
+                        viewer = -1;
+                    }
+                }
+                if *finished {
+                    finish = Some((*winner, kind));
+                }
+                json!({"kind": kind, "seat": seat, "time": time, "finished": finished, "winner": winner})
+            }
+        };
+        row["step"] = json!(step);
+        rows.push(row);
+        if all {
+            views.push(step_view(&state, viewer, &finish));
+        }
+    }
+    let view = step_view(&state, viewer, &finish);
+    Ok(json!({"rows": rows, "view": view, "views": views, "departed": departed}))
+}
+
+#[pyfunction]
+fn history(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
+    let result = serde_json::from_str::<Vec<Entry>>(entries)
+        .map_err(|e| json!({"error": format!("history: {e}")}))
+        .and_then(|entries| timeline(config, &entries, viewer, admin, false));
+    result.unwrap_or_else(|error| error).to_string()
+}
+
+#[pyfunction]
+#[pyo3(name = "replay")]
+fn replay_all(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
+    let result = serde_json::from_str::<Vec<Entry>>(entries)
+        .map_err(|e| json!({"error": format!("replay: {e}")}))
+        .and_then(|entries| timeline(config, &entries, viewer, admin, true));
+    result.unwrap_or_else(|error| error).to_string()
+}
+
+#[pymodule]
+fn ppf_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(rules_version, module)?)?;
+    module.add_function(wrap_pyfunction!(run, module)?)?;
+    module.add_function(wrap_pyfunction!(batch, module)?)?;
+    module.add_function(wrap_pyfunction!(history, module)?)?;
+    module.add_function(wrap_pyfunction!(replay_all, module)?)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_is_opaque_at_a_handoff_and_batches_cannot_cross_it() {
+        let config = r#"{"players":2,"seed":123}"#;
+        let mut state = opening(config).unwrap();
+        let first = passive(&state).unwrap();
+        apply(&mut state, 0, first).unwrap();
+        let second = passive(&state).unwrap();
+        assert_eq!(
+            choice_batch(config, "[]", &json!([first]).to_string(), -2, true),
+            Ok(json!({"commitRequired": true}))
+        );
+        assert_eq!(
+            choice_batch(config, "[]", &json!([first, second]).to_string(), -2, false),
+            Err(json!({"error": "batchBoundary"}))
+        );
+
+        apply(&mut state, 1, second).unwrap();
+        let log = json!([(0, first), (1, second)]).to_string();
+        let chosen = state
+            .legal_actions()
+            .into_iter()
+            .find(|a| {
+                matches!(a, Action::Purchase { row, col }
+                if !is_topple(state.market[*row as usize][*col as usize].unwrap()))
+            })
+            .unwrap();
+        let deck = state.deck.len();
+        let preview = choice_batch(config, &log, &json!([chosen]).to_string(), -2, true).unwrap();
+        assert_eq!(preview["deck"], deck);
+        assert_eq!(
+            choice_batch(
+                config,
+                &log,
+                &json!([chosen, Action::Done]).to_string(),
+                -2,
+                true
+            ),
+            Ok(json!({"commitRequired": true}))
+        );
+        let commit = choice_batch(
+            config,
+            &log,
+            &json!([chosen, Action::Done]).to_string(),
+            -2,
+            false,
+        )
+        .unwrap();
+        assert!(commit["deck"].as_u64().unwrap() < deck as u64);
+    }
+
+    #[test]
+    fn replay_positions_equal_history_of_every_prefix() {
+        let config = r#"{"players":3,"seed":7}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries = Vec::new();
+        for _ in 0..60 {
+            let Some(action) = passive(&state) else { break };
+            let seat = state.decision.player;
+            apply(&mut state, seat, action).unwrap();
+            entries.push(json!([seat, action, 1]));
+        }
+        entries.push(json!({"kind": "resign", "seat": 1, "time": 2}));
+        for (viewer, admin) in [(0, false), (1, false), (-1, false), (-2, false), (1, true)] {
+            let all = serde_json::from_value::<Vec<Entry>>(json!(entries)).unwrap();
+            let full = timeline(config, &all, viewer, admin, true).unwrap();
+            let views = full["views"].as_array().unwrap();
+            assert_eq!(views.len(), entries.len() + 1);
+            for k in 0..=entries.len() {
+                let prefix = serde_json::from_value::<Vec<Entry>>(json!(entries[..k])).unwrap();
+                let one = timeline(config, &prefix, viewer, admin, false).unwrap();
+                assert_eq!(views[k], one["view"], "viewer {viewer} step {k}");
+            }
+        }
+    }
+}
