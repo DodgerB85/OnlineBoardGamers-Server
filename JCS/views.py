@@ -255,10 +255,10 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     try:
         batch = rules_engine.batch(state, actions, seat, preview)
         if preview:
-            if batch.get("commitRequired") and not batch.get("endTurn"):
+            if batch.get("commitRequired") and not batch.get("handoff"):
                 return JsonResponse({"commitRequired": True})
-            # endTurn: the turn passes on (or the game ends) with nothing hidden revealed; the player confirms it.
-            return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":")), "endTurn": bool(batch.get("endTurn"))})
+            # handoff: the batch passes the decision on (or ends the game) and reveals nothing hidden.
+            return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":")), "handoff": bool(batch.get("handoff"))})
 
         log = [*state["log"], *batch["entries"]]
         departed = gameplay.departed_seats(currentGame)

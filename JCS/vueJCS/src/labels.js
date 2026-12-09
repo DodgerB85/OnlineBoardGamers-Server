@@ -601,7 +601,7 @@ export const targetName = (name, labels) => (labels.every((text) => text.startsW
 
 const RESULTS = { success: "success", failure: "failure", catastrophe: "catastrophe" };
 // What each dice check is for (engine flow.rs roll_check tags).
-const ROLL_FOR = { trade: "Trade", deploy: "Deploy", administer: "Governor's administration", envoy: "Special Envoy", china: "China trade", firmTrade: "Firm trade", connection: "Connection" };
+const ROLL_FOR = { governorGeneral: "Governor General", trade: "Trade", deploy: "Deploy", administer: "Governor's administration", envoy: "Special Envoy", china: "China trade", firmTrade: "Firm trade", connection: "Connection" };
 const RESULT_NOTE = { success: "a 1 or 2 succeeds", failure: "lowest die 3 or 4", catastrophe: "lowest die 5 or 6" };
 // withDice: spell the faces out where no dice are drawn (history).
 export function rollText(roll, withDice = false) {

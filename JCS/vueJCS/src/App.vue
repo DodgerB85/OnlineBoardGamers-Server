@@ -401,7 +401,7 @@ async function previewActions(actions, actionID) {
 			// Never end the turn here: a reveal (or the batch cap) waits for End turn like a handoff.
 			draft.value = payload;
 			revealPending.value = !!data.commitRequired || actions.length === 64;
-			endTurnReady.value = revealPending.value || !!data.endTurn;
+			endTurnReady.value = revealPending.value || !!data.handoff;
 			if (!revealPending.value) view.value = JSON.parse(data.gameData);
 		}
 	} catch (failure) {

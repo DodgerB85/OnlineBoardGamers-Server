@@ -238,14 +238,14 @@ fn choice_batch(
         boundary = revealed || state.is_over() || handoff;
     }
     // A reveal (dice, draws) must be saved before anyone sees it. A plain handoff or the game end
-    // shows nothing hidden, so the preview returns its view and the player confirms with End turn.
+    // shows nothing hidden, so its preview may return the view.
     if preview && revealed {
         return Ok(json!({"commitRequired": true}));
     }
     let mut result = position(&state, acting.map_or(-1, i32::from));
     if preview && boundary {
         result["commitRequired"] = json!(true);
-        result["endTurn"] = json!(true);
+        result["handoff"] = json!(true);
     }
     result["entries"] = json!(entries);
     result["revealed"] = json!(revealed);
@@ -447,7 +447,7 @@ mod tests {
     }
 
     #[test]
-    fn preview_waits_for_end_turn_at_a_handoff_but_not_at_a_reveal() {
+    fn preview_shows_the_view_at_a_handoff_but_not_at_a_reveal() {
         let mut state = opening(CONFIG).unwrap();
         let mut log: Vec<Value> = vec![];
         let (mut saw_handoff, mut saw_reveal) = (false, false);
@@ -466,7 +466,7 @@ mod tests {
                 assert_eq!(preview, json!({"commitRequired": true}));
             } else if handoff {
                 saw_handoff = true;
-                assert_eq!(preview["endTurn"], true);
+                assert_eq!(preview["handoff"], true);
                 assert!(preview["view"].is_object());
             }
             log.push(json!([seat, action]));

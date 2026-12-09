@@ -700,7 +700,8 @@ impl State {
             3 | 4 => crate::flow::Chk::Failure,
             _ => crate::flow::Chk::Catastrophe,
         };
-        self.log.push(serde_json::json!({"dice": faces, "result": kind}).to_string());
+        // Not roll_check: this check also counts sixes (unrest).
+        self.log.push(serde_json::json!({"dice": faces, "result": kind, "what": "governorGeneral"}).to_string());
         for r in self.company_regions() {
             self.regions[r as usize].unrest += sixes as u8;
         }

@@ -95,7 +95,7 @@ class JCSTurnTests(TestCase):
             self.login_seat(result["actor"])
             saved = len(self.log())
             preview = self.submit([result["passive"]], action="preview").json()
-            if preview.get("endTurn"):
+            if preview.get("handoff"):
                 self.assertIn("options", json.loads(preview["gameData"]))
                 self.assertEqual(len(self.log()), saved)  # a preview saves nothing
                 return
