@@ -31,22 +31,20 @@ model files from `LBR/static/LBR/ai/`. The rules engine is served from
 collection when deploying. `LBR_AI_SIMS` (default `2000`) and `LBR_AI_ALPHA`
 (default `0.7`) configure the browser policy.
 
-The weights are the donor's `runs/<map>/best.bin` files trained by the per-map
-pipeline in `LBR/engine` at commit `cf81336`. They use the donor's 243-input
-feature format. The game and models are first-party. The engine and its
-`minimax-local` crate are MIT-licensed (`LBR/engine/LICENSE`).
+The default net, `best.bin`, is the engine's `runs/best.bin` at the pinned
+submodule tag (the 5-factor policy with the `score` term). The three per-map
+nets are the donor's `runs/<map>/best.bin` files trained at engine commit
+`cf81336`, in the older 4-factor format, which the current policy still loads.
+The game and models are first-party. The engine and its `minimax-local` crate
+are MIT-licensed (`LBR/engine/LICENSE`).
 
 ## Rebuilding the policy
 
-Run this from `LBR/engine`, using the engine source that includes the `wasm`
-feature and `src/lbr_wasm.rs`.
-
-```sh
-RUSTFLAGS="-C target-feature=+simd128" wasm-pack build \
-  --target web --out-dir /tmp/lbr-policy-wasm --release --no-opt --features wasm
-cp /tmp/lbr-policy-wasm/tne.js <OBG>/LBR/static/LBR/ai/lbr_policy.mjs
-cp /tmp/lbr-policy-wasm/tne_bg.wasm <OBG>/LBR/static/LBR/ai/lbr_policy_bg.wasm
-```
+Never copy engine builds by hand. After moving the `LBR/engine` submodule, run
+`tools/build_lbr_engine.sh`: it builds the rules Wasm, the policy Wasm and the
+default net in Docker with the engine's pinned toolchain and writes them here.
+Commit the result; the `LBR engine` CI workflow fails while the committed copies
+differ from a fresh build. The production image always uses fresh builds.
 
 Open an LBR game with AI seats to verify worker loading and turn handoff.
 Run `node LBR/ai/smoke.mjs` to exercise the shipped policy on the supported

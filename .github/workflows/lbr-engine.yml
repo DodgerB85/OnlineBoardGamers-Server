@@ -1,0 +1,52 @@
+name: LBR engine
+
+# The committed LBR browser assets must be exactly what the pinned engine builds,
+# and the browser rules tests must pass against them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "LBR/**"
+      - "Dockerfile.prod"
+      - "tools/build_lbr_engine.sh"
+      - ".github/workflows/lbr-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the engine assets
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          target: lbr-assets
+          outputs: type=local,dest=.
+          cache-from: type=gha,scope=lbr-engine
+          cache-to: type=gha,mode=max,scope=lbr-engine
+
+      - name: Committed assets match the build
+        run: |
+          if ! git diff --exit-code --stat -- LBR/static/LBR/engine LBR/static/LBR/ai; then
+            echo "::error::LBR assets are stale. Run tools/build_lbr_engine.sh and commit the result."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Browser rules tests
+        working-directory: LBR/vueLBR
+        run: npm ci --no-audit --no-fund && node --test

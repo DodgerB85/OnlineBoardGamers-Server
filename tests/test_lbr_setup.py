@@ -178,6 +178,15 @@ class LBRCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "initData.gameData")
         self.assertContains(response, "LBR/engine/lbr_rules.mjs")
+        # Per-viewer projections (own hand) must never be cached.
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("no-store", response["Cache-Control"])
+        response = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 1}),
+            json.dumps({"gameID": game.id}),
+            content_type="application/json",
+        )
+        self.assertIn("no-store", response["Cache-Control"])
 
 
 class LBRTrainingMoveTests(TestCase):

@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -13,16 +14,21 @@ const text = ref("");
 const sending = ref(false);
 const chatErrorText = ref("");
 
+const { t } = useI18n();
+// The welcome message is local, never stored, and always the oldest entry.
+const messages = computed(() => [...store.chatMessages, ["WelcomeBot", Number(personal.gameCreationTimestamp), t("panel.welcomeChat")]]);
+
 const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
 
 onMounted(() => {
 	IO.loadChat().catch(() => {});
 });
 
-function time(ts) {
-	if (!ts) return "";
-	const date = new Date(ts);
-	return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+function time(seconds) {
+	if (!seconds) return "";
+	const date = new Date(seconds > 1e12 ? seconds : seconds * 1000);
+	const pad = (n) => String(n).padStart(2, "0");
+	return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function playerSeat(name) {
@@ -64,7 +70,7 @@ async function send() {
 			<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? "Sending…" : "Send" }}</button></div>
 		</div>
 		<div id="messageList">
-			<div class="chatentry" v-for="(message, index) in store.chatMessages" :key="index">
+			<div class="chatentry" v-for="(message, index) in messages" :key="index">
 				<div class="header">
 					<span class="author" :style="playerStyle(message[0])">{{ message[0] }}</span>
 					<span v-if="playerSeat(message[0]) >= 0" class="chatMarker" :style="dynastyStyle(playerSeat(message[0]), 20)" :title="model.seatName(playerSeat(message[0]))"></span>
@@ -72,7 +78,6 @@ async function send() {
 				</div>
 				<div class="messageBody">{{ message[2] }}</div>
 			</div>
-			<p v-if="!store.chatMessages.length" class="empty">{{ $t("panel.noMessages") }}</p>
 		</div>
 	</div>
 </template>
@@ -81,10 +86,11 @@ async function send() {
 #wholeChat {
 	position: fixed;
 	left: 2px;
-	top: calc(var(--lbr-menu-height, 60px) + 2px);
+	top: var(--lbr-menu-height, 60px);
+	margin: 0;
 	width: 450px;
 	max-width: calc(100vw - 4px);
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 4px);
+	max-height: calc(100vh - var(--lbr-menu-height, 60px));
 	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
@@ -112,7 +118,6 @@ async function send() {
 .chatentry .author { font-weight: bold; line-height: 1.2; }
 .chatentry .header .date { font-size: 0.7em; font-style: italic; float: none; margin-left: auto; }
 .chatentry .messageBody { overflow: auto; white-space: pre-wrap; }
-.empty { font-size: 14px; opacity: 0.8; }
 .errorText {
 	width: 100%;
 	font-weight: bolder;
