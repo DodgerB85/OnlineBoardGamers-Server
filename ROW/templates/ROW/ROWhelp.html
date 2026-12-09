@@ -10,115 +10,501 @@
   {% translate "Ranchers of the Old West Help" %}
 {% endblock page_title %}
 {% block content %}
-  <div class="card section">
+  <div class="card section" id="overview">
     <h2>{% translate "Overview" %}</h2>
     <div class="help-qa">
       <p>
-        {% blocktranslate %}Ranchers of the Old West is an online board game hosted by Online Board Gamers. Each player is a
-        cattleman driving a herd north to Kansas City while building up their deck, hiring workers, laying track
-        and placing buildings. When Kansas City is reached the herd is sold and the player rides back to the start
-        to do it again. The player with the most victory points when the game ends wins.{% endblocktranslate %}
+        {% blocktranslate trimmed %}
+          Ranchers of the Old West is a deck-building and route-building game for 2 to 4 players. You are a
+          cattleman driving a herd from your ranch to Kansas City. Along the trail you hire workers, buy better
+          cattle, place buildings and improve your outfit. In Kansas City you sell the herd, deliver it to a city,
+          then ride back to the start and do it all again.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Each trip is a balance: stopping early gives you useful actions, while reaching Kansas City with a valuable
+          herd pays for the next trip. The game ends when the job market fills up, and the player with the most
+          victory points wins.
+        {% endblocktranslate %}
       </p>
     </div>
   </div>
 
-  <div class="card section">
-    <h2>{% translate "A turn in three phases" %}</h2>
+  <div class="card section" id="contents">
+    <h2>{% translate "Contents" %}</h2>
+    <ul class="help-toc">
+      <li><a class="linkOther" href="#board">{% translate "The board" %}</a></li>
+      <li><a class="linkOther" href="#player-board">{% translate "Your player board" %}</a></li>
+      <li><a class="linkOther" href="#turn">{% translate "A turn in three steps" %}</a></li>
+      <li><a class="linkOther" href="#stop">{% translate "What can I do where I stop?" %}</a></li>
+      <li><a class="linkOther" href="#actions">{% translate "Actions in detail" %}</a></li>
+      <li><a class="linkOther" href="#markets">{% translate "Cattle and objectives" %}</a></li>
+      <li><a class="linkOther" href="#kansas-city">{% translate "Kansas City" %}</a></li>
+      <li><a class="linkOther" href="#scoring">{% translate "End of the game and scoring" %}</a></li>
+      <li><a class="linkOther" href="#online">{% translate "Playing online" %}</a></li>
+      <li><a class="linkOther" href="#options">{% translate "Game options" %}</a></li>
+    </ul>
+  </div>
+
+  <div class="card section" id="board">
+    <h2>{% translate "The board" %}</h2>
+    <div class="help-qa">
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_board.webp' %}"
+             alt="{% translate 'The Ranchers of the Old West board with the trail, job market, railroad track and Kansas City' %}"
+             width="780"
+             height="790">
+        <figcaption>{% translate "The trail is in the centre. The job market and railroad track are on the left, and Kansas City is at the top left." %}</figcaption>
+      </figure>
+      <p>
+        {% blocktranslate trimmed %}
+          Your cattleman follows the dashed trail from the start at the bottom right to Kansas City at the top left.
+          The spaces along the trail are where you can stop. They hold neutral buildings (A to G), private buildings
+          placed by the players, hazards and teepees.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Three areas matter off the trail: the job market on the left where you hire workers, the railroad track
+          where your engine travels, and the cattle market below the board where you buy cattle. Objective cards are
+          displayed next to the cattle market.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The foresight spaces near Kansas City hold the tiles that arriving players will pick from. Tiles are
+          replaced after the turn in which they were taken.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="player-board">
+    <h2>{% translate "Your player board" %}</h2>
+    <div class="help-qa">
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_player_board.webp' %}"
+             alt="{% translate 'A player board showing the cattle cards in hand, the cowboy, craftsman and engineer rows, auxiliary actions and the certificate track' %}"
+             width="740"
+             height="655">
+        <figcaption>{% translate "Your cattle cards are above the board. The three rows hold your cowboys, craftsmen and engineers." %}</figcaption>
+      </figure>
+      <p>
+        {% blocktranslate trimmed %}
+          <b>Cowboys</b> pay for cattle, <b>craftsmen</b> place buildings and <b>engineers</b> move your engine.
+          Each new worker fills the next space in its row. Some spaces show a bonus, such as a free hazard removal or
+          a cheaper hire, and that bonus triggers as soon as the space is filled.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The discs on your board cover upgrades and auxiliary actions. Removing a disc unlocks whatever is printed
+          underneath it. Most discs are removed when you deliver to a city; the extra-card disc is bought for five
+          dollars.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The line above the board shows your current totals: dollars, hand value, certificates and engine position.
+          Your hand limit starts at four and can be raised by removing the matching disc. Your step limit starts at
+          three (four in a four-player game) and can also be raised.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="turn">
+    <h2>{% translate "A turn in three steps" %}</h2>
     <div class="help-qa">
       <p>
+        <b>{% translate "1. Move." %}</b>
         {% blocktranslate trimmed %}
-          <b>1. Move.</b> Move your cattleman 1 or more steps forward along the trail. You cannot move backwards.
-          Spaces with no tile are not counted as steps. If you move onto or over a location showing a hand icon you
-          pay a fee (green/black hands differ by player count); fees on hazards and teepees go to the bank, fees on
-          an opponent's building go to that player.
+          Click a highlighted trail space and move your cattleman forward. You must move at least one step and can
+          never move backwards. Empty trail spaces do not count as steps.
         {% endblocktranslate %}
       </p>
       <p>
         {% blocktranslate trimmed %}
-          <b>2. Take an action.</b> Depending on where you stopped you may use the local action printed on the tile,
-          or take a single unlocked auxiliary action from your player board, or (if you stopped on an opponent's
-          building, a hazard or a teepee) only an auxiliary action. Actions separated by a divider can each be used
-          once; a split action means you choose one side.
+          Every space you enter or pass with a hand icon charges a fee. Fees on an opponent's building go to that
+          player; all other fees go to the bank. Your own buildings and neutral buildings are free. If you cannot pay
+          the full amount, you pay what you have and never go below zero.
+        {% endblocktranslate %}
+      </p>
+      <table class="help-exp-table">
+        <thead>
+          <tr>
+            <th>{% translate "Hand icon" %}</th>
+            <th>{% translate "2 players" %}</th>
+            <th>{% translate "3 players" %}</th>
+            <th>{% translate "4 players" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{% translate "Green hand" %}</td>
+            <td>$2</td>
+            <td>$2</td>
+            <td>$1</td>
+          </tr>
+          <tr>
+            <td>{% translate "Black hand" %}</td>
+            <td>$2</td>
+            <td>$1</td>
+            <td>$2</td>
+          </tr>
+          <tr>
+            <td>{% translate "Green and black hands" %}</td>
+            <td>$4</td>
+            <td>$3</td>
+            <td>$3</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <b>{% translate "2. Take an action." %}</b>
+        {% blocktranslate trimmed %}
+          Depending on where you stopped, use the action printed on the tile or take an auxiliary action from your
+          player board. You can only take one action, except when an action explicitly gives you a double auxiliary
+          action.
         {% endblocktranslate %}
       </p>
       <p>
+        <b>{% translate "3. Draw up." %}</b>
         {% blocktranslate trimmed %}
-          <b>3. Draw up.</b> Draw cards until your hand matches your hand limit. Do not reshuffle the discard pile
-          until you actually need to draw and the draw stack is empty.
+          Draw cards until your hand matches your hand limit. When the draw pile runs out, shuffle the discard pile
+          to make a new draw pile. Do not reshuffle early: only do it when you actually need to draw and the draw
+          pile is empty.
         {% endblocktranslate %}
       </p>
     </div>
   </div>
 
-  <div class="card section">
+  <div class="card section" id="stop">
+    <h2>{% translate "What can I do where I stop?" %}</h2>
+    <div class="help-qa">
+      <ul>
+        <li>
+          <b>{% translate "Neutral building or your own building:" %}</b>
+          {% translate "use the action printed on the tile, or take a single auxiliary action from your player board." %}
+        </li>
+        <li>
+          <b>{% translate "Opponent's building, hazard or teepee:" %}</b>
+          {% translate "you may only take a single auxiliary action. You still pay the fee." %}
+        </li>
+        <li>
+          <b>{% translate "Plain trail space:" %}</b>
+          {% translate "you may take a single auxiliary action." %}
+        </li>
+        <li>
+          <b>{% translate "Kansas City:" %}</b>
+          {% translate "resolve the Kansas City sequence described below. It replaces your normal action." %}
+        </li>
+      </ul>
+      <p>
+        {% blocktranslate trimmed %}
+          A building tile may show two actions separated by a divider. Each of those actions can be used once. If an
+          action is split into two choices, you choose one of them.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="actions">
+    <h2>{% translate "Actions in detail" %}</h2>
+    <div class="help-qa">
+      <p>
+        <b>{% translate "Hire a worker." %}</b>
+        {% blocktranslate trimmed %}
+          The job market token marks the row currently being filled. You may hire only from the completed rows above
+          the token. Pay the cost shown beside the worker, then place it in its row on your player board.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Buy cattle." %}</b>
+        {% blocktranslate trimmed %}
+          Choose one cattle card or a pair of cards with the same breeding value. The price is paid in dollars and
+          cowboys. Cowboy costs come back at the end of your turn. Bought cards go to your discard pile, so they
+          reach your hand only after the draw pile is reshuffled.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Place or upgrade a building." %}</b>
+        {% blocktranslate trimmed %}
+          Choose an empty building space on the trail, then choose one of your private buildings. You need at least
+          as many craftsmen as the tile shows, and you pay two dollars for each craftsman required. You may replace
+          one of your own buildings with a higher building that needs more craftsmen and pay only the difference.
+          Your building charges a fee to other players who pass it.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Move your engine and upgrade stations." %}</b>
+        {% blocktranslate trimmed %}
+          Move your engine forward along the railroad track, up to as many spaces as you have engineers. If you stop
+          on a station you may upgrade it: pay the cost and place a disc from your player board on the station. If a
+          station master tile is available, you may give up one of your workers to appoint it. Upgraded stations
+          score points at the end.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Objective cards." %}</b>
+        {% blocktranslate trimmed %}
+          Taking an objective card is an action. Playing one from your hand is free and may be done at any time
+          during your turn. A completed objective scores its points; a played objective that is not completed costs
+          its penalty. Played objectives are visible to everyone, so the table can see what you are working towards.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Hazards and tribes." %}</b>
+        {% blocktranslate trimmed %}
+          Some buildings let you remove a hazard for two, five or seven dollars, or trade with a tribe. Removing a
+          hazard keeps the tile for its end-game points. Trading with a tribe takes the teepee, gives its reward, and
+          adds it to your collection.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Auxiliary actions." %}</b>
+        {% blocktranslate trimmed %}
+          The icons on the left of your player board are auxiliary actions. A single auxiliary action uses the basic
+          version of one unlocked icon. A double auxiliary action uses the improved version instead, such as gaining
+          two dollars rather than one, or drawing two cards and discarding two. Each auxiliary action can be used once
+          per turn.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Free actions." %}</b>
+        {% blocktranslate trimmed %}
+          Playing an objective card and using an exchange token do not use up your action. Exchange tokens are part
+          of the second edition and Rails to the North.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="markets">
+    <h2>{% translate "Cattle and objectives" %}</h2>
+    <div class="help-qa">
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_markets.webp' %}"
+             alt="{% translate 'The cattle market cards and objective card display below the board' %}"
+             width="780"
+             height="280">
+        <figcaption>{% translate "The cattle market is the row of cattle cards. Objective cards are displayed below it." %}</figcaption>
+      </figure>
+      <p>
+        {% blocktranslate trimmed %}
+          Every cattle card has a breeding value and a victory-point value. For selling in Kansas City, only the
+          highest breeding value of each cattle type in your hand counts, no matter how many cards of that type you
+          hold. At the end of the game, every cattle card in your draw pile, hand and discard pile scores its printed
+          points.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          A pair of cattle cards must have the same breeding value. Using more cowboys usually makes a purchase
+          cheaper. You can buy several times if you still have dollars and cowboys left.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Objective cards show a task, a reward in points and a penalty. The task is checked when the game ends:
+          completed objectives score, and played objectives that are not completed lose their penalty. Objective
+          cards still in your draw pile, hand or discard pile can also score if their task is met.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="kansas-city">
     <h2>{% translate "Kansas City" %}</h2>
     <div class="help-qa">
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_kc.webp' %}"
+             alt="{% translate 'Kansas City with the three foresight columns and the start of the city strip' %}"
+             width="800"
+             height="550">
+        <figcaption>{% translate "Kansas City, the three foresight columns and the start of the city strip." %}</figcaption>
+      </figure>
       <p>
         {% blocktranslate trimmed %}
-          Stopping at Kansas City resolves five steps in order: choose the tiles in foresight spots 1, 2 and 3;
-          then sell your herd (add up the breeding value of each different cattle type in hand, plus any certificates
-          you choose to spend) and copy your hand to your discard pile; then deliver to a city whose value your herd
-          covers. Removing a disc unlocks the upgrade printed on your player board. The engine then travels back to
-          the start.
+          Arriving in Kansas City is mandatory and follows a fixed order. Work through the steps the game shows you:
+        {% endblocktranslate %}
+      </p>
+      <ol>
+        <li>
+          <b>{% translate "Foresight." %}</b>
+          {% translate "Take one face-up tile from each of the three foresight columns, starting with column 1. Worker tiles go to the job market; hazards and teepees go to the trail. Adding a worker can also refill the cattle market." %}
+        </li>
+        <li>
+          <b>{% translate "Sell the herd." %}</b>
+          {% translate "Add the highest breeding value of each cattle type in your hand, plus any certificates you choose to spend. Gain that many dollars." %}
+        </li>
+        <li>
+          <b>{% translate "Discard the herd." %}</b>
+          {% translate "Your hand goes to the discard pile. With the second edition, any Simmental cattle are upgraded first." %}
+        </li>
+        <li>
+          <b>{% translate "Deliver." %}</b>
+          {% translate "Choose a city whose value your breeding value covers. Pay the transport cost shown, place a disc on the city, and take any immediate reward. The Kansas City crest itself pays six dollars in the first edition and four in the second." %}
+        </li>
+        <li>
+          <b>{% translate "Unlock an upgrade." %}</b>
+          {% translate "Remove a disc matching the city's colours from your player board. The printed upgrade underneath becomes available. If no matching disc is available, you must take a disc back from one of your upgraded stations instead." %}
+        </li>
+        <li>
+          <b>{% translate "Ride back." %}</b>
+          {% translate "Your cattleman returns to the start. Finish your turn by drawing up to your hand limit." %}
+        </li>
+      </ol>
+      <p>
+        {% blocktranslate trimmed %}
+          Certificates raise the amount of money your herd earns and can let you reach a more valuable city.
+          Permanent certificates always count; you choose how many temporary certificates to add. The game shows the
+          total and lets you pick how many certificates to use.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Deliveries score points at the end of the game. Some pairs of cities score a bonus, and the final city on
+          the railroad can be delivered to more than once. The Kansas City crest is easy money but is worth negative
+          points, so use it deliberately rather than every trip.
         {% endblocktranslate %}
       </p>
     </div>
   </div>
 
-  <div class="card section">
-    <h2>{% translate "Common actions" %}</h2>
-    <div class="help-qa">
-      <ul>
-        <li>{% translate "Hire a worker from the job market (the whole row under the job market token is locked)." %}</li>
-        <li>{% translate "Buy cattle from the cattle market, single or pair, using cowboys for better cards." %}</li>
-        <li>{% translate "Place or upgrade a private building; the craftsmen in your row must cover the cost." %}</li>
-        <li>{% translate "Move your engine forward (up to the number of engineers you have) and upgrade a station you stop on." %}</li>
-        <li>{% translate "Trade with the tribes and remove hazards." %}</li>
-        <li>{% translate "Take objective cards and play them for their bonus; completed objectives score points, incomplete ones cost points." %}</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="card section">
-    <h2>{% translate "Using the online board" %}</h2>
-    <div class="help-qa">
-      <ul>
-        <li>{% translate "Click a highlighted trail spot to move your cattleman. Cyan spots are more than one step away." %}</li>
-        <li>{% translate "When several actions are possible the buttons appear in the action bar under the board. Pick one, then click the card, board space or track space it needs." %}</li>
-        <li>{% translate "Hover a building or heartland tile on the board to see its actions." %}</li>
-        <li>{% translate "Use Undo to step back one action, or Reset Whole Turn to go back to the start of your turn." %}</li>
-        <li>{% translate "The History button lists recent actions, Chat talks to the table, Notes are private to you, and the magnifier buttons zoom the board." %}</li>
-        <li>{% translate "The Info button lists every player's committed objective cards (including the starting objective) and their available building tiles." %}</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="card section">
-    <h2>{% translate "Scoring at the end" %}</h2>
+  <div class="card section" id="scoring">
+    <h2>{% translate "End of the game and scoring" %}</h2>
     <div class="help-qa">
       <p>
         {% blocktranslate trimmed %}
-          Final points come from cash ($1 per $5), cattle cards, objective cards, station masters, workers in the
-          last two slots of each row, hazards, buildings on the board, cities you delivered to, upgraded stations,
-          the job-market token and any extra-step bonus. Ties are shared.
+          The game ends when the job market is full, which happens when a foresight worker tile is added to the last
+          row. The player who added that tile takes the job market token and finishes their turn. Every other player
+          then gets one final turn. The token is worth two victory points.
+        {% endblocktranslate %}
+      </p>
+      <ul>
+        <li>{% translate "Dollars: one point for every five dollars." %}</li>
+        <li>{% translate "Cattle cards: the printed points on every cattle card in your draw pile, hand and discard pile." %}</li>
+        <li>{% translate "Objective cards: points for completed objectives, minus the penalty for played objectives that are not completed." %}</li>
+        <li>{% translate "Station masters: the scoring task on each appointed tile." %}</li>
+        <li>{% translate "Workers: the point values of the last filled spaces in each worker row." %}</li>
+        <li>{% translate "Hazards: the printed points on every hazard tile you removed." %}</li>
+        <li>{% translate "Extra step bonus: three points if you unlocked it." %}</li>
+        <li>{% translate "Job market token: two points." %}</li>
+        <li>{% translate "Buildings: the printed points on each of your buildings still on the trail." %}</li>
+        <li>{% translate "Cities: your deliveries, including pair bonuses, the final city and any negative points for Kansas City." %}</li>
+        <li>{% translate "Stations: the printed points on each station you upgraded." %}</li>
+        <li>{% translate "Turn order bid: subtract the victory points you bid." %}</li>
+      </ul>
+      <p>
+        {% blocktranslate trimmed %}
+          The player with the most points wins. Ties are shared.
         {% endblocktranslate %}
       </p>
     </div>
   </div>
 
-  <div class="card section">
+  <div class="card section" id="online">
+    <h2>{% translate "Playing online" %}</h2>
+    <div class="help-qa">
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_menu.webp' %}"
+             alt="{% translate 'The top menu with Home, Chat, Bug, Next, Rules, Notes, Info, History, Vote and Rewind' %}"
+             width="760"
+             height="60">
+        <figcaption>{% translate "The top menu." %}</figcaption>
+      </figure>
+      <figure class="help-figure">
+        <img src="{% static 'ROW/images/help/row_help_actionbar.webp' %}"
+             alt="{% translate 'The turn banner and the action bar with the move hint, Resign, Undo and Reset Whole Turn' %}"
+             width="950"
+             height="92">
+        <figcaption>{% translate "The turn banner and the action bar. The bar always tells you what the game expects next." %}</figcaption>
+      </figure>
+      <ul>
+        <li>
+          {% blocktranslate trimmed %}
+            Click a highlighted trail spot to move. Yellow is the next step; cyan spots are further away. The bar
+            shows how many steps you have left.
+          {% endblocktranslate %}
+        </li>
+        <li>
+          {% blocktranslate trimmed %}
+            When an action needs a card, a worker or a building space, the action bar asks for it. Click the
+            highlighted item on the board or on your player board.
+          {% endblocktranslate %}
+        </li>
+        <li>{% translate "Hover a building or trail tile to see the actions it offers." %}</li>
+        <li>
+          {% blocktranslate trimmed %}
+            Undo takes back the last action. Reset Whole Turn goes back to the start of your turn. Some actions are
+            permanent because they reveal hidden information, such as drawing from your draw pile; the game warns
+            you before that point and you cannot undo past it.
+          {% endblocktranslate %}
+        </li>
+        <li>{% translate "History lists every action. Rewind moves the live game back to an earlier point; any player can rewind, so please use it courteously. Once the game has ended, Replay steps through the positions without changing anything." %}</li>
+        <li>{% translate "Resign is available in the action bar on your turn. It is blocked when the game is nearly over." %}</li>
+        <li>{% translate "Info lists every player's played objective cards and available buildings. Notes are private to you. Chat talks to the whole table, and Bug reports a problem to the site." %}</li>
+        <li>{% translate "The Map button fits the board to the window. The plus and minus buttons zoom, and the arrow button shows the trail direction." %}</li>
+        <li>{% translate "Votes let the table kick out a missing player or delete an abandoned game." %}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card section" id="options">
     <h2>{% translate "Game options" %}</h2>
     <div class="help-qa">
       <ul>
-        <li>{% translate "Edition: first edition or second edition (different buildings, cities and objectives)." %}</li>
-        <li>{% translate "Rails to the North: enables the northern map, branchlets, towns and bonus station masters." %}</li>
-        <li>{% translate "Simmental (second edition): adds the Simmental cattle to the market." %}</li>
-        <li>{% translate "Station master promos, building 11 and building 13: optional promo tiles." %}</li>
-        <li>{% translate "Buildings: beginner (all A sides) or randomized." %}</li>
-        <li>{% translate "Player order: randomized, or resolved by an auction before the first turn." %}</li>
-        <li>{% translate "Variant: original, or balanced (smaller cattle market and Kansas City supply)." %} {% translate "Original follows the printed rules and uses the full cattle deck and Kansas City supply at any player count. Balanced is an unofficial fan variant that removes some cattle cards and tiles for 2-3 players to approximate 4-player ratios." %}</li>
-        <li>{% translate "Play against the Garth automa by ticking the computer player and choosing a difficulty." %}</li>
+        <li>
+          <b>{% translate "Edition:" %}</b>
+          {% translate "First edition, first edition with Rails to the North, or second edition. The editions use different buildings, cities and objectives." %}
+        </li>
+        <li>
+          <b>{% translate "Rails to the North:" %}</b>
+          {% translate "Adds the northern map, branchlets on towns, medium town tiles and a bonus station master. Deliveries can reach New York City." %}
+        </li>
+        <li>
+          <b>{% translate "Simmental (second edition):" %}</b>
+          {% translate "Adds Simmental cattle to the market. They can be upgraded in Kansas City instead of being discarded." %}
+        </li>
+        <li>
+          <b>{% translate "Station master promos:" %}</b>
+          {% translate "Optional promo station master tiles." %}
+        </li>
+        <li>
+          <b>{% translate "Building 11 and building 13:" %}</b>
+          {% translate "Optional promo buildings for the first edition." %}
+        </li>
+        <li>
+          <b>{% translate "Buildings:" %}</b>
+          {% translate "Beginner uses only the A sides. Randomised mixes the A and B sides." %}
+        </li>
+        <li>
+          <b>{% translate "Player order:" %}</b>
+          {% translate "Randomised, or resolved by an auction before the first turn. A bid costs its value in victory points at the end." %}
+        </li>
+        <li>
+          <b>{% translate "Variant:" %}</b>
+          {% translate "Original uses the printed cattle deck and Kansas City supply at any player count. Balanced is an unofficial fan variant that trims those supplies for two and three players to approximate four-player ratios." %}
+        </li>
+        <li>
+          <b>{% translate "Computer player:" %}</b>
+          {% translate "Tick the computer player to play against the Garth automa and choose a difficulty." %}
+        </li>
       </ul>
     </div>
+  </div>
+
+  <div class="card section" id="help">
+    <h2>{% translate "Further Help" %}</h2>
+    <p>
+      <b>{% translate "For any questions / comments / suggestions, please contact" %}</b>
+      <img id="contactEmailImg"
+           src="{% static 'Lobby/email.png' %}"
+           alt="{% translate 'Email Address' %}"
+           width="400"
+           height="30" />
+    </p>
   </div>
 {% endblock content %}
