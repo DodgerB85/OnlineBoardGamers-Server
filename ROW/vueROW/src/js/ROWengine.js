@@ -2061,6 +2061,9 @@ export class Game {
                 return { immediate: [], actions: [], canUndo: true };
             case ActionType.USE_EXCHANGE_TOKEN:
                 ps.payExchangeTokens(1);
+                // Up-to flow for live play; the fixed 1/2 choice stays for old replay logs.
+                if (action.upTo)
+                    return drawUpToImmediate(ps, 2);
                 return { immediate: [PossibleAction.optional(PossibleAction.choiceActions([ActionType.DRAW_CARD, ActionType.DRAW_2_CARDS]))], actions: [], canUndo: true };
             case ActionType.GAIN_12_DOLLARS:
                 ps.gainDollars(12);
