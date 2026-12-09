@@ -67,6 +67,22 @@ describe("compact export", () => {
 		expect(restored.cattleMarket.drawStack.length).toBe(game.state.cattleMarket.drawStack.length)
 	})
 
+	it("does not save hidden nulls over a payload the viewer was not given", () => {
+		const { game, rng } = richGame()
+		const exported = exportROWmodel(game, rng)
+		// A viewer without common/seat hidden data only sees the public placeholders.
+		const publicOnly = importROWmodel(exported.gameData, null)
+		const publicGame = deserializeGame(publicOnly)
+		useModelStore().game = publicGame
+		const saved = exportROWmodel(publicGame, rng)
+		expect(saved.hiddenData.common).toBeNull()
+		expect(saved.hiddenData.player).toBeNull()
+		const own = importROWmodel(exported.gameData, exported.hiddenData)
+		const savedAgain = exportROWmodel(deserializeGame(own), rng)
+		expect(typeof savedAgain.hiddenData.common).toBe("string")
+		expect(typeof savedAgain.hiddenData.player).toBe("string")
+	})
+
 	it("carries hidden history in the actor's hidden payload", () => {
 		const { game, rng } = richGame()
 		const store = useModelStore()

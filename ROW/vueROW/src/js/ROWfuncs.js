@@ -3,7 +3,7 @@
  * Mirrors the role of FCMfuncs / RNBfuncs.
  */
 import { shuffle as coreShuffle } from "./ROWcore"
-import { applyCommonHidden, applyPlayerHidden, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { applyCommonHidden, applyPlayerHidden, commonHiddenLoaded, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, playerHiddenLoaded, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
 import * as rf from "./ROWreference"
 import { compress, decompress } from "../backend/ROW_IO"
 import { useModelStore } from "../stores/ROWstore"
@@ -57,14 +57,18 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 	const payload = [rf.EXPORT_VERSION, compactSerializedState(serialized, { forGameOver, hidden: true }), store.history.slice(), store.turn, null, Object.keys(displayNames).length ? displayNames : null]
 	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
 	const hiddenData = {
-		common: compress(compactCommonHidden(serialized, { forGameOver })),
+		// A viewer without the hidden payload sees public null placeholders. Omit those
+		// blobs instead of overwriting the server's real hidden state with nulls.
+		common: commonHiddenLoaded(serialized) ? compress(compactCommonHidden(serialized, { forGameOver })) : null,
 		playerName: actingPlayer,
-		player: compress(
-			compactPlayerHidden(serialized, actingPlayer, {
-				turn: turn && !forGameOver,
-				hiddenHistory: store.hiddenHistory[actingPlayer],
-			}),
-		),
+		player: playerHiddenLoaded(serialized, actingPlayer)
+			? compress(
+					compactPlayerHidden(serialized, actingPlayer, {
+						turn: turn && !forGameOver,
+						hiddenHistory: store.hiddenHistory[actingPlayer],
+					}),
+				)
+			: null,
 	}
 	if (opening) hiddenData.opening = compress(opening)
 	if (allPlayers) {
@@ -72,10 +76,12 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 			serialized.players
 				.map((player) => [
 					player.name,
-					compactPlayerHidden(serialized, player.name, {
-						turn: turn && player.name === serialized.currentPlayer && !forGameOver,
-						hiddenHistory: store.hiddenHistory[player.name],
-					}),
+					playerHiddenLoaded(serialized, player.name)
+						? compactPlayerHidden(serialized, player.name, {
+								turn: turn && player.name === serialized.currentPlayer && !forGameOver,
+								hiddenHistory: store.hiddenHistory[player.name],
+							})
+						: null,
 				])
 				.filter(([, blob]) => blob != null)
 				.map(([name, blob]) => [name, compress(blob)]),
@@ -86,10 +92,12 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 			[...names]
 				.map((name) => [
 					name,
-					compactPlayerHidden(serialized, name, {
-						turn: turn && name === serialized.currentPlayer && !forGameOver,
-						hiddenHistory: store.hiddenHistory[name],
-					}),
+					playerHiddenLoaded(serialized, name)
+						? compactPlayerHidden(serialized, name, {
+								turn: turn && name === serialized.currentPlayer && !forGameOver,
+								hiddenHistory: store.hiddenHistory[name],
+							})
+						: null,
 				])
 				.filter(([, blob]) => blob != null)
 				.map(([name, blob]) => [name, compress(blob)]),
