@@ -77,7 +77,10 @@ so it ships no Wasm.
 
 **Engine CI.** If `.cargo/config.toml` sets `target-cpu=native`, override it in
 CI (`RUSTFLAGS=-C target-cpu=generic`). Cached proc-macros built for one
-runner's CPU crash rustc on another.
+runner's CPU crash rustc on another. Each `<game>-engine.yml` also triggers on
+`Dockerfile.prod`, because a change to that engine's build stage must still
+compile; `tools/changed_engine_stage.sh` skips the job when the pull request only
+touched another engine's stage.
 
 **After any engine change** run the engine, adapter, server and browser tests.
 Browser tests that hand-build a position can break on a legitimate rules change.
