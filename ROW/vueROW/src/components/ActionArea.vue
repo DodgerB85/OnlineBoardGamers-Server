@@ -218,6 +218,7 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 </script>
 
 <template>
+TEST MESSAGE. WILL BE REMOVED NEXT UPDATE! <br/>
 	<EndedDialog />
 	<PermanentActionDialog />
 	<div v-if="!store.game?.isEnded()" id="actionBar">
