@@ -1,0 +1,39 @@
+name: PPF engine
+
+# Compile the pinned Rust engine and run its tests on pull requests.
+# PR checks only: the main image build compiles the engine already, so running
+# this on main would compile PPF a second time.
+on:
+  pull_request:
+    paths:
+      - "PPF/engine/**"
+      - "Dockerfile.prod"
+      - ".github/workflows/ppf-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the engine
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          target: ppf-engine
+          load: true
+          tags: obg-ppf-engine:ci
+          cache-from: type=gha,scope=ppf-engine
+          cache-to: type=gha,mode=max,scope=ppf-engine
+
+      - name: Engine tests
+        run: docker run --rm -w /src/PPF/engine obg-ppf-engine:ci cargo test --release --locked

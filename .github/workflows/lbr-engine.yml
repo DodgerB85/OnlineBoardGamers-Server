@@ -2,9 +2,9 @@ name: LBR engine
 
 # The committed LBR browser assets must be exactly what the pinned engine builds,
 # and the browser rules tests must pass against them.
+# PR checks only: the main image build compiles the engine already, so running
+# this on main would compile LBR a second time.
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
       - "LBR/**"
