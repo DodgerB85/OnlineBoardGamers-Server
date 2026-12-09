@@ -22,5 +22,6 @@ No dependencies beyond Node 22 and `google-chrome`.
        node tools/playtest/cdp.mjs 9301 <sessionid> http://localhost:8000/JCS/<id>/show/ --wait 7000 \
          --js "document.querySelector('.choiceList button').click(); return document.title" --after 3000 --shot /tmp/shot.png
 
+   `--mobile 1` emulates a 390x844 phone that honours the page's viewport tag (games use a fixed-width canvas, so it should look like desktop scaled down).
    Give each parallel agent its own Chrome port. SVG targets have no `.click()`; use
    `el.dispatchEvent(new MouseEvent('click', {bubbles: true}))`. Never start a second Vite or Django server.

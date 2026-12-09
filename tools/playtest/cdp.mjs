@@ -1,5 +1,5 @@
 // Headless Chrome driver for local browser playtests (docs/ADDING_A_NEW_GAME.md "Verify visual consistency").
-// node tools/playtest/cdp.mjs <chromePort> <sessionid> <url> [--js "async body, use return"] [--after ms] [--shot out.png] [--full 1] [--wait ms] [--w 1440 --h 900]
+// node tools/playtest/cdp.mjs <chromePort> <sessionid> <url> [--js "async body, use return"] [--after ms] [--shot out.png] [--full 1] [--wait ms] [--w 1440 --h 900] [--mobile 1]
 // Starts one headless Chrome per <chromePort> on first use and leaves it running. Prints the --js result and console errors.
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 const [port, session, url, ...rest] = process.argv.slice(2);
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) opt[rest[i].slice(2)] = rest[i + 1];
-const W = +(opt.w ?? 1440), H = +(opt.h ?? 900), wait = +(opt.wait ?? 2500);
+const mobile = opt.mobile === "1"; // a 390x844 phone that honours <meta name="viewport">
+const W = +(opt.w ?? (mobile ? 390 : 1440)), H = +(opt.h ?? (mobile ? 844 : 900)), wait = +(opt.wait ?? 2500);
 const base = `http://127.0.0.1:${port}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +38,7 @@ const send = (method, params = {}) => new Promise((r) => { const n = ++id; pendi
 await send("Runtime.enable");
 await send("Network.enable");
 await send("Network.setCookie", { name: "sessionid", value: session, domain: "localhost", path: "/" });
-await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mobile ? 3 : 1, mobile });
 await send("Page.enable");
 await send("Page.navigate", { url });
 await sleep(wait);
