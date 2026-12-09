@@ -8,12 +8,13 @@ import GameOverPanel from "./components/GameOverPanel.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import TransferPanel from "./components/TransferPanel.vue";
 import AmountPicker from "./components/AmountPicker.vue";
+import Chooser from "./components/Chooser.vue";
 import Dial from "./components/Dial.vue";
 import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
-import { lawName, decisionHint, decisionTitle, describeOption, historyLabel, noteText, optionTarget, policyName, readable, seatColours, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, lawName, decisionHint, decisionTitle, describeOption, historyLabel, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
@@ -106,6 +107,14 @@ const seatVote = (seat) => {
 	return against ? `${t("against")} ${against}` : (vote.value.for_votes ?? vote.value.forVotes)?.[seat] ? t("for") : "-";
 };
 const picked = ref(null);
+const pickedAt = ref(null);
+// Where the last click or Enter landed: a chooser opens there.
+let lastAt = null;
+const markAt = (event) => {
+	if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+	const rect = event.target.getBoundingClientRect?.();
+	lastAt = event.detail && event.clientX ? { x: event.clientX, y: event.clientY } : rect && { x: rect.left + rect.width / 2, y: rect.top };
+};
 const isVote = (option) => kind.value === "vote" && typeof option === "object" && ("cast" in option || "coalition" in option);
 const isStrategy = (option) => typeof option === "object" && "strategy" in option;
 const isAmount = (option) => typeof option === "object" && "amount" in option;
@@ -122,12 +131,20 @@ const ownerStep = computed(() => {
 const shownTargets = computed(() => ownerStep.value
 	? new Map(ownerStep.value.filter(({ option }) => option.place.owner !== 255).map((choice) => ["seat:" + choice.option.place.owner, [choice]]))
 	: targets.value);
+// The follow-ups of a clicked target, as chips in a bubble at the click (the Trade Place owner step uses the player boards instead).
+const chooser = computed(() => {
+	const choices = picked.value && !ownerStep.value && pickedAt.value && targets.value.get(picked.value);
+	if (!choices) return null;
+	const options = choices.map(({ option }) => option);
+	return { chips: chipsFor(options, playerName, kind.value, view.value), question: pickQuestion(options, playerName, kind.value, view.value) ?? title.value };
+});
 const buttons = computed(() => {
 	const options = ownerStep.value ? ownerStep.value.filter(({ option }) => option.place.owner === 255).map(({ option }) => option)
-		: picked.value ? targets.value.get(picked.value)?.map(({ option }) => option) ?? []
+		: picked.value ? []
 			: (view.value?.options ?? []).filter((option) => !optionTarget(option, view.value));
 	return uniqueBy(options, label);
 });
+const short = (option) => shortOption(option, playerName, kind.value, view.value);
 // The strip in engine order; the amount picker and the vote control each stand in, at the first of their options, for the many they replace.
 const strip = computed(() => {
 	const items = [], seen = new Set();
@@ -141,16 +158,16 @@ const strip = computed(() => {
 const voteOptions = computed(() => (view.value?.options ?? []).filter(isVote));
 const strategyOptions = computed(() => (view.value?.options ?? []).filter(isStrategy));
 const zoneName = (zone) => label({ zone }).replace(/ sea$/, "");
-const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()], playerName));
+const hint = computed(() => !myTurn.value ? "" : chooser.value ? chooser.value.question : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()], playerName));
 // Targets on the player boards sit below the map: the hint scrolls to them.
 const hintScrolls = computed(() => [...shownTargets.value.keys()].some((key) => /^(seat|ent|firm):/.test(key)));
 const scrollToTargets = () => document.querySelector(".playerSection .legalTarget")?.scrollIntoView({ behavior: "smooth", block: "center" });
 function pick(key) {
 	const choices = shownTargets.value.get(key) ?? [];
 	if (choices.length === 1) choose(choices[0].option);
-	else if (choices.length) picked.value = key;
+	else if (choices.length) { picked.value = key; pickedAt.value = lastAt ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 }; }
 }
-watch(() => view.value?.options, () => { picked.value = null; });
+watch(() => JSON.stringify(view.value?.options), () => { picked.value = null; }); // polling swaps in an equal position: keep the bubble
 // Binding transfers: any seated player, at any time, also off turn.
 const transfers = computed(() => (replay.value || gameOver.value ? [] : view.value?.transfers ?? []));
 const seats = computed(() => view.value ? view.value.players.map((_, seat) => seat) : []);
@@ -502,6 +519,7 @@ onMounted(() => {
 	}, 1000);
 	}
 	window.addEventListener("keydown", replayKey);
+	for (const type of ["click", "keydown"]) document.addEventListener(type, markAt, true);
 });
 onBeforeUnmount(() => {
 	menuObserver?.disconnect();
@@ -509,6 +527,7 @@ onBeforeUnmount(() => {
 	clearInterval(clockTimer);
 	clearTimeout(zoomTimer);
 	window.removeEventListener("keydown", replayKey);
+	for (const type of ["click", "keydown"]) document.removeEventListener(type, markAt, true);
 });
 </script>
 
@@ -560,10 +579,10 @@ onBeforeUnmount(() => {
 									<AmountPicker v-if="item.group === 'amount'" :amounts="amounts" :disabled="disabled"
 										:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />
 									<StrategyControl v-else-if="item.group === 'strategy'" :options="strategyOptions" :label="label" :zone-name="zoneName" :disabled="disabled" @choose="choose($event)" />
-									<VoteControl v-else-if="item.group === 'vote'" :options="voteOptions" :label="label" :disabled="disabled" @choose="choose($event)" />
-									<button v-else type="button" class="actionsLineButton" :disabled="disabled" @click="choose(item.option)">{{ label(item.option) }}</button>
+									<VoteControl v-else-if="item.group === 'vote'" :options="voteOptions" :label="label" :short="short" :disabled="disabled" @choose="choose($event)" />
+									<button v-else type="button" class="actionsLineButton" :disabled="disabled" :title="label(item.option)" :aria-label="label(item.option)" @click="choose(item.option)">{{ short(item.option).text }}</button>
 								</template>
-								<button v-if="picked" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
+								<button v-if="picked && ownerStep" type="button" class="actionsLineButton" @click="picked = null">{{ t("Cancel") }}</button>
 							</div>
 						</div>
 					</template>
@@ -584,6 +603,7 @@ onBeforeUnmount(() => {
 						</template>
 					</div>
 				</section>
+				<Chooser v-if="chooser" :chips="chooser.chips" :question="chooser.question" :at="pickedAt" :disabled="disabled" @choose="choose($event)" @close="picked = null" />
 				<aside v-if="vote" class="votePanel" :aria-label="t('Parliament')">
 					<span v-if="votedLaw" class="lawThumb" tabindex="0" :aria-label="vote.law == null ? t('Deregulation') : lawName(vote.law)"
 						@mouseenter="peek = votedLaw" @mouseleave="peek = null" @focusin="peek = votedLaw" @focusout="peek = null">

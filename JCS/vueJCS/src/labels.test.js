@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decisionHint, decisionTitle, describeOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -43,7 +43,7 @@ test("amounts, firm actions and policies name what they do", () => {
 });
 
 test("hints, duplicates and target names", () => {
-	assert.equal(decisionHint("shipping", { treasury: [0, 0, 7] }), "Treasury £7 · spend until £2 or less remains");
+	assert.equal(decisionHint("shipping", { treasury: [0, 0, 7] }), "Click a highlighted sea zone to fit, lease or buy a ship there · treasury £7, spend until £2 or less remains");
 	assert.match(decisionHint("vote", {}), /^Spend cash to vote For or Against/);
 	assert.match(decisionHint("chairmanPick", {}, ["seat:1"]), /player boards below/);
 	assert.match(decisionHint("unknownKind", {}, ["region:1"]), /highlighted place on the map/);
@@ -102,7 +102,7 @@ test("hints name the real button labels", () => {
 	const who = (seat) => "P" + seat;
 	for (const kind of ["voteMore", "deregCall", "hireConsent", "coalitionConsent", "firmMerge", "chinaTrade", "royalProtection"]) {
 		const hint = decisionHint(kind, {}, [], who);
-		assert.ok(hint.includes(describeOption("yes", who, kind)) && hint.includes(describeOption("no", who, kind)), kind + ": " + hint);
+		assert.ok(hint.includes(shortOption("yes", who, kind).text) && hint.includes(shortOption("no", who, kind).text), kind + ": " + hint);
 		assert.ok(!/\bYes\b|\bNo\b|\{/.test(hint), hint);
 	}
 	assert.match(decisionHint("envoy", { treasury: [0, 4, 0] }, [], who), /Spend nothing/);
@@ -128,4 +128,33 @@ test("deploy: the Roll button and hint say how many dice and why Roll may be mis
 	assert.equal(describeOption("roll", String, "deployExhaust", view(5)), "Roll 3 dice");
 	assert.match(decisionHint("deployExhaust", view(5), []), /Roll throws 3 dice/);
 	assert.match(decisionHint("deployExhaust", view(2), []), /Roll appears once your force is higher/);
+});
+
+test("a clicked target with several follow-ups asks once and offers short chips", () => {
+	const hire = (owner) => ({ hire: { from: { owner, from: { writer: 0 } } } });
+	const view = { ctx: { office: "china" }, decision: { seat: 0 } };
+	const options = [hire(1), hire(2)];
+	assert.equal(pickQuestion(options, who, "hire", view), "Hire whose writer as Superintendent of Trade in China?");
+	const chips = chipsFor(options, who, "hire", view);
+	assert.deepEqual(chips.map(({ seat, text }) => [seat, text]), [[1, "Bob"], [2, "Cy"]]);
+	assert.equal(chips[0].label, "Hire Bob's writer in Bombay as Superintendent of Trade in China");
+	const moves = [{ move: { piece: { writer: 1 }, from: 2, to: 1 } }, { move: { piece: "regiment", from: 0, to: 1 } }];
+	assert.deepEqual(chipsFor(moves, who, "militaryMove", {}).map((c) => c.text), ["Bob's writer from Bengal", "Regiment from Bombay"]);
+	assert.equal(pickQuestion(moves, who, "militaryMove", {}), "Move what to Madras?");
+	assert.deepEqual(chipsFor([{ takeCard: 25 }, { discardCard: 25 }], who, "prestige", {}).map((c) => c.text), ["Take", "Discard"]);
+});
+
+test("strip buttons that stay show only the part that differs", () => {
+	assert.equal(shortOption({ act: { governor: 2 } }, who, "presOrder", {}).text, "Governor of Bengal");
+	assert.equal(shortOption({ amount: 6 }, who, "powerSwap", {}).text, "Company Shares ↔ Shipping");
+	assert.equal(shortOption({ formFirm: { with: "workshop" } }, who, "firmsAct", {}).text, "Start a firm: flip a workshop");
+	assert.equal(shortOption("yes", who, "royalProtection", {}).text, "Discard the law");
+	assert.equal(shortOption({ place: { owner: 255, order: 3 } }, who, "tradePlace", {}).text, "The Company's token");
+});
+
+test("war and Board of Control options say what is lost or dismissed", () => {
+	assert.equal(describeOption({ appoint: { army: 1, seat: 2 } }, who, "warOfficers"), "Lose Cy's officer from the Madras army");
+	assert.equal(describeOption({ appoint: { army: 1, seat: 2 } }, who, "militaryAppoint"), "Appoint Cy to the Madras army");
+	assert.equal(describeOption({ army: 1 }, who, "warOfficers"), "Lose a regiment from the Madras army");
+	assert.equal(describeOption({ office: { president: 0 } }, who, "boardOfControl"), "Dismiss the President of Bombay");
 });

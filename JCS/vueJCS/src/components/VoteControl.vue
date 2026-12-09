@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import AmountPicker from "./AmountPicker.vue";
+import { seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
 // Parliament vote: For/Against toggle, one amount picker, one confirm; coalition offers for the chosen amount follow as buttons.
-const props = defineProps({ options: Array, label: Function, disabled: Boolean });
+const props = defineProps({ options: Array, label: Function, short: Function, disabled: Boolean });
 const emit = defineEmits(["choose"]);
 const casts = computed(() => props.options.filter((o) => "cast" in o).map((o) => o.cast));
 const dirs = computed(() => ["for", "against"].filter((d) => casts.value.some((c) => c.dir === d)));
@@ -23,6 +24,7 @@ const backing = computed(() => dir.value === "against" ? props.options.filter((o
 		</span>
 		<AmountPicker :amounts="cashes" :disabled="disabled" :label="(n) => label({ cast: { dir, cash: n } })"
 			@select="cash = $event" @choose="emit('choose', { cast: { dir, cash: $event } })" />
-		<button v-for="(option, i) in backing" :key="i" type="button" class="actionsLineButton" :disabled="disabled" @click="emit('choose', option)">{{ label(option) }}</button>
+		<button v-for="(option, i) in backing" :key="i" type="button" class="actionsLineButton" :disabled="disabled" :title="label(option)" :aria-label="label(option)" @click="emit('choose', option)">
+			<span class="seatMarker" :style="{ background: seatColours[option.coalition.to] }"></span> {{ short(option).text }}</button>
 	</span>
 </template>

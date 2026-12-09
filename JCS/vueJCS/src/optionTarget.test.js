@@ -42,5 +42,10 @@ test("options map to the board or card element the player clicks", () => {
 	assert.equal(optionTarget({ amount: 3 }, at("tradeSpend", amounts(9))), "spend:1");
 	assert.equal(optionTarget({ amount: 3 }, at("governSpend", amounts(9))), "spend:7");
 	assert.equal(optionTarget({ amount: 3 }, at("firmDividend", amounts(4))), null);
+	assert.equal(optionTarget({ select: 2 }, at("fillOrder")), "seat:2"); // a player's board, not a law
+	assert.equal(optionTarget({ select: 255 }, at("fillOrder")), null); // the Company: a button
+	assert.equal(optionTarget({ select: 2 }, at("oldIdeas")), "law:2");
+	assert.equal(optionTarget({ amount: 31 }, at("blackmailWindow")), "region:3"); // elephant spot: the region, then which way
+	assert.equal(optionTarget({ amount: 2 }, at("blackmailWindow")), null); // power swap: no place on the board
 	for (const [option, key] of cases) assert.equal(optionTarget(option), key, JSON.stringify(option));
 });
