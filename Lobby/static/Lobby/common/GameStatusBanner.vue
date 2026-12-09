@@ -19,7 +19,7 @@ defineProps({
 		<span class="statusMeta">
 			<span v-if="labels.turn">{{ labels.turn }}</span>
 			<!-- The game-over state already shows the game-over label once. -->
-			<span v-if="phase && !isGameOver" class="statusPhase"><template v-if="labels.turn"> · </template>{{ phase }}</span>
+			<span v-if="phase && !isGameOver" class="statusPhase"><template v-if="labels.turn"> · </template><slot name="phase">{{ phase }}</slot></span>
 		</span>
 		<span class="statusState">
 			<template v-if="isReplay">{{ labels.replay }}</template>

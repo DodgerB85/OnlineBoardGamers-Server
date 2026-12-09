@@ -1,6 +1,12 @@
+FROM rust:1-alpine AS ppf-engine
+RUN apk add --no-cache musl-dev
+WORKDIR /src/PPF
+COPY PPF/engine engine
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
 FROM python:3.13-alpine
 
-RUN apk add --no-cache mariadb-connector-c-dev
+RUN apk add --no-cache mariadb-connector-c-dev libgcc
 RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
 # node runs LBRrules.js headlessly for AI seats (see LBR/ai/README.md)
 RUN apk add --no-cache nodejs
@@ -8,6 +14,8 @@ RUN apk add --no-cache nodejs
 RUN apk add --no-cache mysql-client 
 
 # Set environment variables
+COPY --from=ppf-engine /src/PPF/ppf_engine.so /opt/ppf/ppf_engine.so
+ENV PYTHONPATH=/opt/ppf
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 

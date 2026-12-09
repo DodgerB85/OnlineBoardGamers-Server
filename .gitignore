@@ -45,7 +45,6 @@ Lobby/sharedFunctions/emailCounter.txt
 /FCM/static/FCM/JS/
 
 # Exclude any folder found anywhere in subdirectories
-vuePPF/
 staticfiles/
 
 # Handle stats carefully and specifically
@@ -94,3 +93,5 @@ live.sql
 /*/static/*/*vuedist/
 # Rust build output
 /PPF/engine/target/
+# PPF rules native module (run PPF/engine/build_native.sh)
+/PPF/ppf_engine.so
