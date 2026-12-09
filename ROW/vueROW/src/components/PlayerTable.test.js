@@ -25,6 +25,19 @@ it("counts the buildings in a player's own supply on their board", async () => {
 	expect(html).not.toContain('class="tray"')
 })
 
+it("shows card backs for a hand that arrived as public placeholders", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().name = "One"
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions("SECOND"), new JavaRandom(0))
+	game.playerState("One").hand = [null, null, null]
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(PlayerTable, { playerName: "One" }).use(pinia).use(i18n))
+	expect((html.match(/class="handCard back"/g) ?? []).length).toBe(3)
+})
+
 it("shows the Rails to the North extension and its branchlet auxiliary action", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)

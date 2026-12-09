@@ -21,6 +21,7 @@ const props = defineProps({
 
 const img = computed(() => {
 	const card = props.card
+	if (!card) return ""
 	if (isCattleCard(card)) {
 		if (card.type === "SIMMENTAL") return `/static/ROW/images/row2/cards/simmental${card.value}.jpg`
 		return `/static/ROW/images/row/cards/${card.type.toLowerCase()}.jpg`
@@ -30,7 +31,7 @@ const img = computed(() => {
 	return `/static/ROW/images/row/cards/${id.toLowerCase()}.jpg`
 })
 
-const points = computed(() => (isCattleCard(props.card) ? props.card.points : 0))
+const points = computed(() => (props.card && isCattleCard(props.card) ? props.card.points : 0))
 
 // ---- hover zoom ----
 const { zoom: zoomed, enterZoom, leaveZoom, pinZoom, closeZoom } = useZoomPreview()
@@ -39,16 +40,16 @@ const { zoom: zoomed, enterZoom, leaveZoom, pinZoom, closeZoom } = useZoomPrevie
 watch(() => props.card, closeZoom)
 // The prop gates both previews: a card with an action on tap keeps its tap.
 function hoverZoom(event) {
-	if (props.zoom) enterZoom(event)
+	if (props.zoom && props.card) enterZoom(event)
 }
 function tapZoom(event) {
-	if (props.zoom && props.pin) pinZoom(event)
+	if (props.zoom && props.card && props.pin) pinZoom(event)
 }
 </script>
 
 <template>
-	<div class="gwtCard" :class="{ small }" :title="isCattleCard(card) ? `${card.type} v${card.value}` : card.id" @mouseenter="hoverZoom" @mouseleave="leaveZoom" @pointerup="tapZoom">
-		<img :src="img" alt="" draggable="false" />
+	<div class="gwtCard" :class="{ small }" :title="card ? (isCattleCard(card) ? `${card.type} v${card.value}` : card.id) : ''" @mouseenter="hoverZoom" @mouseleave="leaveZoom" @pointerup="tapZoom">
+		<img v-if="img" :src="img" alt="" draggable="false" />
 		<span v-if="points && points > 0" class="cardPoints">{{ points }}</span>
 		<slot />
 		<ZoomOverlay :zoom="zoomed" :img="img" @close="closeZoom">

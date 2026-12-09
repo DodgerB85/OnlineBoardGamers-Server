@@ -332,8 +332,8 @@ function displayOrder(a, b) {
 const viewedCards = computed(() => {
 	const p = ps.value
 	if (!p || readonly.value) return []
-	if (showStack.value === "draw") return [...p.drawStack].sort(displayOrder)
-	if (showStack.value === "discard") return [...p.discardPile]
+	if (showStack.value === "draw") return [...p.drawStack].filter(Boolean).sort(displayOrder)
+	if (showStack.value === "discard") return [...p.discardPile].filter(Boolean)
 	return []
 })
 function toggleStack(which) {
@@ -517,22 +517,24 @@ function selectCard(card) {
 		<div class="hand">
 			<span v-if="drawDiscard" class="handHint">{{ t('row.actionArea.drawDiscardSummary', { draws: drawsLeft, discards: discardsNeeded }) }}</span>
 			<template v-if="!readonly">
-				<CardView
-					v-for="(card, i) in hand"
-					:key="i"
-					class="handCard"
-					:zoom="!canSelectCard(card) || isObjectiveCard(card)"
-					:pin="!canSelectCard(card)"
-					:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
-					:card="card"
-					:tabindex="canSelectCard(card) ? 0 : undefined"
-					role="button"
-					@mouseenter="hoveredCard = i"
-					@mouseleave="hoveredCard = null"
-					@click="selectCard(card)"
-					@keydown.enter.prevent="selectCard(card)"
-					@keydown.space.prevent="selectCard(card)"
-				/>
+				<template v-for="(card, i) in hand" :key="i">
+					<div v-if="!card" class="handCard back"><img :src="view.cardBackGreyImage()" alt="" draggable="false" /></div>
+					<CardView
+						v-else
+						class="handCard"
+						:zoom="!canSelectCard(card) || isObjectiveCard(card)"
+						:pin="!canSelectCard(card)"
+						:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
+						:card="card"
+						:tabindex="canSelectCard(card) ? 0 : undefined"
+						role="button"
+						@mouseenter="hoveredCard = i"
+						@mouseleave="hoveredCard = null"
+						@click="selectCard(card)"
+						@keydown.enter.prevent="selectCard(card)"
+						@keydown.space.prevent="selectCard(card)"
+					/>
+				</template>
 			</template>
 			<template v-else>
 				<div v-for="i in hand.length" :key="i" class="handCard back">
