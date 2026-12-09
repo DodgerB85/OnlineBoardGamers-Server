@@ -1,45 +1,55 @@
-"""ROW rewind points are the positions before each save, plus the opening save."""
+"""ROW rewind points store the position before each save, including hidden state."""
 import json
-from types import SimpleNamespace
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 
+from Lobby.models import Game, GamePlayer, User
 from ROW.views import doSaveRewind
 
 
-class RowRewindTests(SimpleTestCase):
-    def test_first_save_uses_the_opening_position_from_the_payload(self):
-        opening = {"v": 1, "trail": {"playerLocations": {}}, "turn": 1}
-        game = SimpleNamespace(rewindData="", rewindTempData="")
-        doSaveRewind(game, {"gameData": json.dumps({"v": 1, "replayInitial": opening})}, "")
-        stored = json.loads(game.rewindData)
-        self.assertEqual(len(stored), 1)
-        self.assertEqual(json.loads(stored[0]), opening)
+class RowRewindTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", "alice@example.com", "pw")
+        self.game = Game.objects.create(
+            gameCode="ROW",
+            creator=self.user,
+            host=self.user,
+            gameStatus="ACTIVE",
+            gameData="PUBLIC1",
+            serverData=json.dumps({"common": "COMMON1", "opening": "OPEN1"}),
+            startingOptions="[]",
+        )
+        GamePlayer.objects.create(game=self.game, player=self.user, seat_order=0, hiddenData="HIDDEN1")
 
-    def test_first_save_without_an_opening_stores_nothing(self):
-        game = SimpleNamespace(rewindData="", rewindTempData="")
-        doSaveRewind(game, {"gameData": json.dumps({"v": 1})}, "")
-        self.assertEqual(json.loads(game.rewindData), [])
+    def test_first_save_stores_the_current_position_and_hidden_snapshot(self):
+        doSaveRewind(self.game, {}, "", {"server": {}, "players": {}})
+        self.assertEqual(
+            json.loads(self.game.rewindData),
+            [["PUBLIC1", {"common": "COMMON1", "opening": "OPEN1"}, {"alice": "HIDDEN1"}]],
+        )
 
-    def test_later_saves_store_the_previous_position(self):
-        game = SimpleNamespace(rewindData=json.dumps(['{"old":1}']), rewindTempData="")
-        doSaveRewind(game, {"gameData": '{"new":2}'}, '{"previous":1}')
-        self.assertEqual(json.loads(game.rewindData), ['{"old":1}', '{"previous":1}'])
+    def test_later_saves_store_the_previous_position_and_hidden_snapshot(self):
+        self.game.rewindData = json.dumps([["OLD", {}, {}]])
+        previous_hidden = {"server": {"common": "COMMON0"}, "players": {"alice": "HIDDEN0"}}
+        doSaveRewind(self.game, {}, "PREVIOUS", previous_hidden)
+        self.assertEqual(
+            json.loads(self.game.rewindData),
+            [["OLD", {}, {}], ["PREVIOUS", {"common": "COMMON0"}, {"alice": "HIDDEN0"}]],
+        )
 
     def test_previous_position_is_not_duplicated(self):
-        game = SimpleNamespace(rewindData=json.dumps(['{"previous":1}']), rewindTempData="")
-        doSaveRewind(game, {"gameData": '{"new":2}'}, '{"previous":1}')
-        self.assertEqual(json.loads(game.rewindData), ['{"previous":1}'])
+        point = ["PREVIOUS", {"common": "COMMON0"}, {"alice": "HIDDEN0"}]
+        self.game.rewindData = json.dumps([point])
+        doSaveRewind(self.game, {}, "PREVIOUS", {"server": {"common": "COMMON0"}, "players": {"alice": "HIDDEN0"}})
+        self.assertEqual(json.loads(self.game.rewindData), [point])
 
-    def test_opening_position_is_not_duplicated(self):
-        opening = {"v": 1}
-        payload = {"gameData": json.dumps({"replayInitial": opening})}
-        game = SimpleNamespace(rewindData="", rewindTempData="")
-        doSaveRewind(game, payload, "")
-        doSaveRewind(game, payload, "")
-        self.assertEqual(len(json.loads(game.rewindData)), 1)
+    def test_first_position_is_not_duplicated(self):
+        doSaveRewind(self.game, {}, "", {"server": {}, "players": {}})
+        doSaveRewind(self.game, {}, "", {"server": {}, "players": {}})
+        self.assertEqual(len(json.loads(self.game.rewindData)), 1)
 
     def test_rewind_retains_twenty_latest_positions(self):
-        game = SimpleNamespace(rewindData=json.dumps([str(index) for index in range(22)]), rewindTempData="")
-        doSaveRewind(game, {"gameData": "{}"}, "22")
-        self.assertEqual(json.loads(game.rewindData), [str(index) for index in range(3, 23)])
+        points = [[str(index), {}, {}] for index in range(22)]
+        self.game.rewindData = json.dumps(points)
+        doSaveRewind(self.game, {}, "22", {"server": {}, "players": {}})
+        self.assertEqual(json.loads(self.game.rewindData), points[3:] + [["22", {}, {}]])

@@ -223,7 +223,7 @@ class Tournament(models.Model):
         related_name="tournament_creator_relName",
     )
 
-    startingOptions = models.CharField(max_length=255, blank=True, default="")
+    startingOptions = models.CharField(max_length=1024, blank=True, default="")
     startingMap = models.TextField(blank=True, default="")
     startingPlayers = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
@@ -395,10 +395,10 @@ class BaseGame(models.Model):
     # Change to JSON field?
     startingMap = models.TextField(blank=True, default="")
 
-    # 255 leaves room for random-module exclusions (up to 25 extra codes).
+    # 1024 leaves room for all 27 random-module include/exclude codes plus the other options.
     # IN ANY CASE THIS SHOULD BE REMODELED INTO A JSONFIELD AS IT SHOULD ONLY CONTAIN A JSON DUMPED
     # ARRAY OF INTS / SUBARRS. (Except legacy FCM games perhaps).
-    startingOptions = models.CharField(max_length=255, blank=True)
+    startingOptions = models.CharField(max_length=1024, blank=True)
 
     class Meta:
         abstract = True
