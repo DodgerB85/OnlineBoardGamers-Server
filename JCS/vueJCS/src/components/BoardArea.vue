@@ -19,6 +19,34 @@ const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-m
 const props = defineProps({ view: Object, zoom: Number, playerName: Function, targets: { type: Map, default: () => new Map() } });
 const emit = defineEmits(["pick"]);
 
+// Drag the zoomed-in map with the mouse (touch already scrolls natively). A drag of more than a few pixels
+// swallows the click that ends it, so panning never picks a target.
+let drag = null;
+function panStart(event) {
+	if (event.pointerType !== "mouse" || event.button !== 0) return;
+	const box = event.currentTarget;
+	drag = { box, x: event.clientX, y: event.clientY, left: box.scrollLeft, top: box.scrollTop, moved: false };
+}
+function panMove(event) {
+	if (!drag) return;
+	const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+	if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+	drag.moved = true;
+	drag.box.classList.add("panning");
+	drag.box.scrollLeft = drag.left - dx;
+	drag.box.scrollTop = drag.top - dy;
+}
+function panEnd() {
+	if (!drag) return;
+	drag.box.classList.remove("panning");
+	if (drag.moved) {
+		const swallow = (e) => e.stopPropagation();
+		window.addEventListener("click", swallow, { capture: true, once: true });
+		setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+	}
+	drag = null;
+}
+
 // Regions already toggled into the list the engine is building (Trade declare).
 const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
 const isTarget = (key) => props.targets.has(key);
@@ -171,14 +199,27 @@ const hits = computed(() => {
 
 <template>
 	<section class="boardSection" :aria-label="t('Board')">
-		<div class="mapScroll">
+		<div class="mapScroll" :class="{ zoomed: zoom > 100 }" @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointerleave="panEnd">
 			<svg class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+				<defs>
+					<!-- Thin dark rim (dilated alpha) plus a soft drop shadow, so small pieces stand out from the board art. -->
+					<filter id="pieceEdge" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+						<feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="rim" />
+						<feFlood flood-color="#1b1b1b" result="ink" />
+						<feComposite in="ink" in2="rim" operator="in" result="edge" />
+						<feGaussianBlur in="rim" stdDeviation="4" result="soft" />
+						<feOffset in="soft" dx="3" dy="5" result="shadow" />
+						<feFlood flood-color="#000" flood-opacity=".45" />
+						<feComposite in2="shadow" operator="in" result="shade" />
+						<feMerge><feMergeNode in="shade" /><feMergeNode in="edge" /><feMergeNode in="SourceGraphic" /></feMerge>
+					</filter>
+				</defs>
 				<image :href="boardURL" width="4902" height="2481" />
 				<g v-if="chinaOpen" class="china">
 					<rect :x="CHINA_PANEL[0]" :y="CHINA_PANEL[1]" :width="CHINA_PANEL[2]" :height="CHINA_PANEL[3]" rx="26" />
 					<text :x="CHINA_PANEL[0] + CHINA_PANEL[2] / 2" :y="CHINA_PANEL[1] + 30">{{ t("China") }}</text>
 				</g>
-				<g v-for="(m, i) in marks" :key="i" :opacity="m.faded ? 0.5 : 1">
+				<g v-for="(m, i) in marks" :key="i" :opacity="m.faded ? 0.5 : 1" :filter="m.text || m.card ? undefined : 'url(#pieceEdge)'">
 					<title>{{ m.title }}</title>
 					<text v-if="m.text" :x="m.x" :y="m.y" class="num big">{{ m.text }}</text>
 					<template v-else>
@@ -199,10 +240,13 @@ const hits = computed(() => {
 </template>
 
 <style scoped>
-.mapScroll { overflow: auto; max-height: calc(100dvh - 150px); }
+.mapScroll { overflow: auto; max-height: calc(100dvh - 150px); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
+.board { overflow: visible; }
+.mapScroll.zoomed { cursor: grab; }
+.mapScroll.panning { cursor: grabbing; user-select: none; }
 .board { display: block; max-width: none; height: auto; margin: 0 auto; }
 /* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
-.board.fit { max-height: inherit; }
+.board.fit { max-height: calc(100dvh - 180px); } /* scroll box height minus its 30px top padding */
 .china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
 .china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }

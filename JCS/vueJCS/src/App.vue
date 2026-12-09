@@ -97,7 +97,7 @@ const drawn = computed(() => {
 	const mine = [...targets.value.keys()].filter((key) => key.startsWith("law:")).map((key) => Number(key.slice(4)));
 	return mine.length ? mine : vote.value?.drawn ?? [];
 });
-const bigCard = ref(false);
+const peek = ref(null); // law art shown large on hover/focus, like the player-board card magnifier
 const seatVote = (seat) => {
 	const against = vote.value.against?.[seat] ?? 0;
 	return against ? `${t("against")} ${against}` : (vote.value.for_votes ?? vote.value.forVotes)?.[seat] ? t("for") : "-";
@@ -135,7 +135,7 @@ const strip = computed(() => {
 	return items;
 });
 const voteOptions = computed(() => (view.value?.options ?? []).filter(isVote));
-const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value));
+const hint = computed(() => !myTurn.value ? "" : ownerStep.value ? t("Click the player whose writer fills this order") : decisionHint(kind.value, view.value, [...shownTargets.value.keys()]));
 function pick(key) {
 	const choices = shownTargets.value.get(key) ?? [];
 	if (choices.length === 1) choose(choices[0].option);
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
 					<template v-if="myTurn">
 						<div class="decision">
 							<p v-if="hint" class="actionHint">{{ hint }}</p>
-							<div :key="latestUpdate" class="choiceList">
+							<div :key="latestUpdate" class="choiceList" :class="{ stripOnly: [...shownTargets.keys()].every((key) => /^(ent|seat):/.test(key)) }">
 								<template v-for="(item, index) in strip" :key="index">
 									<AmountPicker v-if="item.group === 'amount'" :amounts="amounts" :disabled="disabled"
 										:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />
@@ -557,13 +557,13 @@ onBeforeUnmount(() => {
 							<button type="button" class="actionsLineButton" :disabled="disabled" @click="performConfirmed">{{ t("Confirm") }}</button>
 							<button type="button" class="actionsLineButton" @click="confirmation = ''">{{ t("Cancel") }}</button>
 						</template>
-						<button type="button" class="actionsLineButton" :aria-expanded="panel === 'votes'" @click="togglePanel('votes')">{{ t("Votes") }}</button>
 					</div>
 				</section>
 				<aside v-if="vote" class="votePanel" :aria-label="t('Parliament')">
-					<button v-if="votedLaw" type="button" class="lawThumb" :aria-label="t('Enlarge the law')" @click="bigCard = true">
+					<span v-if="votedLaw" class="lawThumb" tabindex="0" :aria-label="vote.law == null ? t('Deregulation') : lawName(vote.law)"
+						@mouseenter="peek = votedLaw" @mouseleave="peek = null" @focusin="peek = votedLaw" @focusout="peek = null">
 						<img :src="votedLaw" alt="" />
-					</button>
+					</span>
 					<div class="voteInfo">
 						<strong>{{ vote.law == null ? t("Deregulation") : lawName(vote.law) }}</strong>
 						<div v-if="vote.policy != null">{{ t("Policy") }}: {{ policyName(vote.policy) }}</div>
@@ -573,11 +573,13 @@ onBeforeUnmount(() => {
 					</div>
 					<Dial :position="view.dial" :targets="shownTargets" @pick="pick" />
 					<div v-if="drawn.length" class="drawnLaws">
-						<button v-for="law in drawn" :key="law" type="button" class="lawCard" :disabled="disabled || !targets.has('law:' + law)"
-							@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="lawName(law)" :title="lawName(law)" /></button>
+						<span v-for="law in drawn" :key="law" class="lawCard" @mouseenter="peek = lawCard(law)" @mouseleave="peek = null" @focusin="peek = lawCard(law)" @focusout="peek = null">
+							<button type="button" :disabled="disabled || !targets.has('law:' + law)" :class="{ legalTarget: targets.has('law:' + law) }"
+								@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="lawName(law)" :title="lawName(law)" /></button>
+						</span>
 					</div>
 				</aside>
-				<div v-if="bigCard && votedLaw" class="bigLaw" role="dialog" :aria-label="t('Law')" @click="bigCard = false"><img :src="votedLaw" alt="" /></div>
+				<img v-if="peek" class="peek" :src="peek" alt="" />
 				<div class="boardAndMarket">
 					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" @pick="pick" />
 					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />

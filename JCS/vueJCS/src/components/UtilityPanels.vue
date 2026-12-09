@@ -26,6 +26,11 @@ watch(() => props.panel, (panel) => {
 	if (panel === "notes") notesDraft.value = props.notes;
 });
 
+const voteTopics = computed(() => [
+	{ topic: "stats_exclude_votes", intro: t("If all players agree, this game can be excluded from the stats (won't count towards wins/losses)"), button: t("Vote to Exclude Game from Stats") },
+	{ topic: "delete_game_votes", intro: t("If all players agree, this game will be deleted"), button: t("Vote to Delete Game") },
+]);
+
 async function submit(kind, value) {
 	saving.value = true;
 	status.value = "";
@@ -118,24 +123,22 @@ async function submit(kind, value) {
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
 		</section>
 
-		<section v-else-if="panel === 'rewind' || panel === 'votes'" class="utility centred" :aria-label="t('Game options')">
+		<section v-else-if="panel === 'rewind'" class="utility centred" :aria-label="t('Game options')">
 			<div class="utilityHeading">
-				<h2>{{ panel === "rewind" ? t("Rewind") : t("Votes") }}</h2>
+				<h2>{{ t("Rewind") }}</h2>
 				<button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
 			</div>
-			<template v-if="panel === 'rewind'">
-				<p v-if="turnError" class="errorText" role="alert">{{ turnError }}</p>
-				<p>{{ t("Restore the previous position when a rewind point is available.") }}</p>
-				<button type="button" class="actionsLineButton" :disabled="busy" @click="rewind">{{ t("Rewind") }}</button>
-			</template>
-			<div v-if="!practice" class="voteChoices">
-				<div v-for="(label, topic) in { delete_game_votes: t('Delete game'), stats_exclude_votes: t('Exclude game from statistics') }" :key="topic">
-					<p>{{ label }} · {{ Object.values(votes[topic]).filter(Boolean).length }} / {{ Object.keys(votes[topic]).length }}</p>
-					<button type="button" class="actionsLineButton" :disabled="saving || busy" @click="submit('vote', topic)">
-						{{ votes[topic][name] ? t("Withdraw vote") : t("Cast vote") }}
-					</button>
+			<p v-if="turnError" class="errorText" role="alert">{{ turnError }}</p>
+			<p>{{ t("Restore the previous position when a rewind point is available.") }}</p>
+			<button type="button" class="actionsLineButton" :disabled="busy" @click="rewind">{{ t("Rewind") }}</button>
+			<template v-if="!practice">
+				<hr />
+				<div v-for="v in voteTopics" :key="v.topic" class="voteChoice">
+					{{ v.intro }}<br />
+					{{ t("Votes") }}: {{ Object.values(votes[v.topic]).filter(Boolean).length }} - {{ t("Players") }}: {{ Object.keys(votes[v.topic]).filter((p) => votes[v.topic][p]).join(", ") }}<br />
+					<button v-if="!votes[v.topic][name]" type="button" class="actionsLineButton" :disabled="saving || busy" @click="submit('vote', v.topic)">{{ v.button }}</button>
 				</div>
-			</div>
+			</template>
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
 		</section>
 	</Transition>
@@ -161,8 +164,7 @@ ol { padding: 0; margin: 0; list-style: none; }
 .log a[aria-current] { font-weight: bold; }
 .system a { color: #d4eafd; }
 .system { background: #303030; color: white; font-weight: bold; }
-.voteChoices { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
-.voteChoices p { margin-bottom: 0; }
+.voteChoice { margin: 8px 12px; }
 .panel-enter-active, .panel-leave-active { transition: opacity .2s; }
 .panel-enter-from, .panel-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .panel-enter-active, .panel-leave-active { transition: none; } }

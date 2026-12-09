@@ -354,19 +354,100 @@ const OFFICES = ["Chairman", "Director of Trade", "Manager of Shipping", "Milita
 	"President of Bombay", "President of Madras", "President of Bengal", "Governor-General", "Superintendent of Trade in China"];
 export const officeName = (index) => t(OFFICES[index] ?? "Governor") + (index >= OFFICES.length ? " " + (index - OFFICES.length + 1) : "");
 
-// One plain line about how the current decision ends or what it costs (rulebook rules the player must know), or "".
-export function decisionHint(kind, view) {
+// One plain instruction per decision kind: what to do and where (rulebook wording). Kinds not listed fall back to placeHint.
+const HINTS = {
+	deregCall: "Yes calls a special session to vote on Deregulation; No skips it and the turn goes on.",
+	vote: "Spend cash to vote For or Against the law shown in the Parliament row (£1 = 1 vote), or click Done to stop voting. Enterprise cards on your player board below can vote too.",
+	voteMore: "Yes keeps voting on this law; No ends the voting and the law is counted.",
+	coalitionConsent: "Yes lets a Prime Minister's coalition cast votes using your support; No refuses.",
+	chooseLaw: "Click one of the highlighted laws in the Parliament row to put it to the vote, or draw a new one with the button.",
+	oldIdeas: "Click one of the highlighted discarded laws in the Parliament row to bring it back.",
+	impeach: "Click the highlighted office to impeach its holder.",
+	pickPolicy: "Click one of the two lit spaces on the dial, or one of the policy buttons beside it, to turn the arm there.",
+	powerSwap: "Choose which two power markers swap places, using the buttons.",
+	taxCollectors: "Yes plays the Tax Collectors card; No keeps it.",
+	taxCollectorsConsent: "Yes lets the Tax Collectors card be played; No refuses.",
+	newPm: "Click a highlighted player board to make that player the Prime Minister, or pick a policy on the dial.",
+	taxPay: "Click a highlighted prize box on the board to return the piece there and pay the tax.",
+	warShips: "Click a highlighted sea zone to lose a ship there, or choose with the buttons.",
+	warOfficers: "Choose which officers are lost to the war, using the buttons.",
+	retire: "Click a highlighted prize box on the board to retire a family member there, or use the buttons.",
+	prestige: "Click a highlighted London card to buy it, or use the buttons to skip.",
+	compliance: "Click a highlighted card or office to comply with the law, or use the buttons.",
+	londonPromise: "Yes takes the London card in the guarantor's place; No leaves it to them.",
+	familyPick: "Pick this turn's family action with the buttons.",
+	familyBuy: "Click a highlighted place on the map or on your player board to put the new piece there.",
+	familyExtra: "Yes takes an extra family action; No ends your family phase.",
+	firmsAct: "Take any firm actions you like, in any order, using the buttons or highlighted firms, then finish.",
+	firmConsent: "Yes agrees to the firm deal; No refuses it.",
+	firmStrategy: "Set the firm's strategy using the buttons.",
+	firmFill: "Click a highlighted order on the map to fill it for your firm, or use the buttons.",
+	fillOrder: "Choose which player fills orders next, using the buttons.",
+	firmEmergency: "Choose how the firm answers the emergency, using the buttons.",
+	firmMerge: "Yes proposes an emergency merger to save the firm; No lets it be dissolved.",
+	takePiece: "Click a highlighted prize box on the board to take the family piece from it.",
+	defenceChoice: "Choose which allies a successful defence exhausts, using the buttons.",
+	firmDividend: "Choose the firm's dividend, using the buttons.",
+	firmPayFrom: "Choose how much of the expenses come out of the London treasury, using the buttons.",
+	mergeDrop: "Choose whose share leaves the firm after the merger, using the buttons.",
+	hire: "Click the highlighted office, army or piece to hire it, or use the buttons.",
+	hireConsent: "Yes agrees to this hire; No refuses it.",
+	hirePromise: "Yes spends a promise instead of asking the guarantor; No asks the guarantor.",
+	hirePreference: "Click a highlighted piece to play Hiring Preference and force that hire, or click Done to pass.",
+	chairmanSupport: "Click a highlighted player board to ask that player to support you as Chairman, or use the buttons.",
+	chairmanPick: "Click a highlighted player board to pick that player.",
+	chairmanDebt: "Choose how much Company debt to raise, using the amount buttons.",
+	debtConsent: "Yes agrees to more Company debt; No refuses.",
+	chairmanAllocate: "Choose how much cash goes to this office, using the amount buttons.",
+	envoy: "Choose how many envoys to send, or click Done.",
+	envoyChoose: "Click a highlighted order or the China office to send the envoy there.",
+	envoyMove: "Click a highlighted office or army on the board to move the envoy's piece there, or click Done.",
+	shipping: "Click a highlighted sea zone to fit, lease or buy a ship there, or use the buttons.",
+	militaryMove: "Click a highlighted army or office on the board to move a piece there, or click Done.",
+	militaryAssign: "Click a highlighted army on the board to assign the officer to it.",
+	militaryAppoint: "Click a highlighted army on the board to appoint its commander.",
+	presOrder: "Choose what the Presidency does this operation, using the buttons.",
+	tradeDeclare: "Click regions on the map to add or remove them from your trade declaration, then click Declare trade.",
+	tradeSpend: "Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed). Choose an amount.",
+	tradePlace: "Click a highlighted order on the map, then choose who fills it.",
+	allyApprove: "Yes approves the purchase of the ally; No refuses.",
+	allyBuy: "Click a highlighted ally on the map to buy it, or click Done.",
+	deployTarget: "Click a highlighted region on the map to deploy there, or click Done.",
+	deployExhaust: "Click a highlighted officer or ally to exhaust it, then click Roll, or click Done.",
+	administer: "Choose an administer action with the buttons, or click Done.",
+	administerChoose: "Choose what to do with the administer action, using the buttons or highlighted places.",
+	governSpend: "Choose how much to spend, using the amount buttons, or click Done.",
+	governChoose: "Click a highlighted office, army or sea zone on the board, or use the buttons.",
+	governRegion: "Click a highlighted region on the map.",
+	chinaTrade: "Yes trades in China; No skips it.",
+	boardOfControl: "Choose with the buttons what the Board of Control does.",
+	militaryOversight: "Click a highlighted army on the board to oversee it, or click Done.",
+	oversightAppoint: "Click a highlighted player board to appoint that player.",
+	bonusPromise: "Yes claims the officeholder's bonus with your promise; No leaves it.",
+	oversightConsent: "Yes agrees to the appointment; No refuses.",
+	royalProtection: "Yes discards Royal Protection to avoid the loans; No takes the loans.",
+	dividends: "Choose to pay a dividend or click Done.",
+	upkeepPay: "Click a highlighted prize box on the board to return a piece and pay the upkeep.",
+	blackmailWindow: "Click a highlighted card or office to play a blackmail card, or click Done to pass.",
+	blackmailCancel: "Yes cancels the blackmail; No lets it stand.",
+	over: "The game is over.",
+};
+const BOARD_KEYS = ["region", "order", "zone", "army", "prize", "exchange", "ally", "firm"], BELOW_KEYS = ["seat", "ent", "london", "office"];
+// Fallback for a kind without a hint: say where the choices are (board, cards below, dial) from the clickable target keys.
+function placeHint(keys) {
+	const kinds = new Set(keys.map((key) => key.split(":")[0]));
+	const where = [kinds.has("dial") && t("a highlighted space on the dial"), BOARD_KEYS.some((k) => kinds.has(k)) && t("a highlighted place on the map"),
+		BELOW_KEYS.some((k) => kinds.has(k)) && t("a highlighted card on the player boards below"), kinds.has("law") && t("a highlighted law in the Parliament row")].filter(Boolean);
+	return where.length ? f("Click %s, or use the buttons.", where.join(` ${t("or")} `)) : t("Choose with the buttons.");
+}
+// `keys`: the clickable target keys now, to say when the choices are below the fold on the player boards.
+export function decisionHint(kind, view, keys = []) {
 	const hints = {
 		shipping: () => f("Treasury £%s · spend until £2 or less remains", view.treasury[2]),
 		chairmanAllocate: () => f("£%s left to allocate · the last office takes whatever remains", view.balance),
-		tradeDeclare: () => t("Click regions to add or remove them from your trade declaration, then Declare trade"),
-		tradeSpend: () => t("Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed)"),
-		militaryAssign: () => t("Assign each officer in training to an army"),
-		firmsAct: () => t("Take any firm actions you like, in any order, then finish"),
-		tradePlace: () => t("Click an order, then choose who fills it"),
-		pickPolicy: () => t("Click one of the two lit spaces on the dial to turn the arm there"),
 	};
-	return hints[kind]?.() ?? "";
+	const text = hints[kind]?.() ?? (HINTS[kind] ? t(HINTS[kind]) : placeHint(keys));
+	return keys.some((key) => ["seat", "ent"].includes(key.split(":")[0])) && !/player boards? below/.test(text) ? text + " " + t("(The highlighted cards are on the player boards below.)") : text;
 }
 
 // Keep the first of several options that read the same.

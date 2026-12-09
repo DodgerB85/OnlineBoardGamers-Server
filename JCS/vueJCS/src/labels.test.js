@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { decisionHint, decisionTitle, describeOption, historyLabel, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
@@ -43,7 +44,9 @@ test("amounts, firm actions and policies name what they do", () => {
 
 test("hints, duplicates and target names", () => {
 	assert.equal(decisionHint("shipping", { treasury: [0, 0, 7] }), "Treasury £7 · spend until £2 or less remains");
-	assert.equal(decisionHint("vote", {}), "");
+	assert.match(decisionHint("vote", {}), /^Spend cash to vote For or Against/);
+	assert.match(decisionHint("chairmanPick", {}, ["seat:1"]), /player boards below/);
+	assert.match(decisionHint("unknownKind", {}, ["region:1"]), /highlighted place on the map/);
 	assert.deepEqual(uniqueBy(["a", "b", "a"], (x) => x), ["a", "b"]);
 	assert.equal(targetName("Bengal", ["Bengal"]), "Bengal");
 	assert.equal(targetName("Bengal", ["Bengal army", "Bengal"]), "Bengal army, Bengal");
@@ -84,4 +87,12 @@ test("envoy, votes, ship fitting and defence read from the position", () => {
 	assert.equal(describeOption({ amount: 2 }, who, "defenceChoice", defence), "Exhaust ally Sikhs");
 	assert.equal(describeOption({ amount: 0 }, who, "defenceChoice", defence), "Exhaust no ally");
 	assert.equal(describeOption({ amount: 3 }, who, "defenceChoice", { ...defence, defence_ask: { seat: 2, order: true } }), "Defend Bombay first");
+});
+
+test("every engine decision Kind has a hint", () => {
+	const source = readFileSync(new URL("../../engine/src/action.rs", import.meta.url), "utf8");
+	const body = source.match(/pub enum Kind \{([^}]*)\}/)[1].replace(/\/\/.*$/gm, "");
+	const kinds = [...body.matchAll(/^\s*([A-Z]\w*)\s*,/gm)].map(([, name]) => name[0].toLowerCase() + name.slice(1));
+	assert.ok(kinds.length > 70);
+	for (const kind of kinds) assert.notEqual(decisionHint(kind, { treasury: [0, 0, 0], balance: 0 }, []), "Choose with the buttons.", kind);
 });

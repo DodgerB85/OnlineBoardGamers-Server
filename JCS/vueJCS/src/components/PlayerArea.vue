@@ -145,7 +145,7 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .tag.acting { background: #16649a; color: #fff; }
 .tag.win { background: #145826; color: #fff; }
 .stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
-.stat { display: inline-flex; gap: 3px; align-items: center; font-weight: bold; cursor: help; }
+.stat { display: inline-flex; gap: 3px; align-items: center; font-weight: bold; }
 .stat img { width: 18px; height: 18px; object-fit: contain; }
 .stat.marker { font-weight: normal; padding: 0 6px; border: 1px solid #9ab; border-radius: 9px; font-size: 12px; background: #fff8; }
 .group h3, .shared h3 { margin: 6px 0 3px; display: flex; justify-content: space-between; font-size: 11px; font-weight: normal; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66; border-bottom: 1px solid #c5d4e0; }

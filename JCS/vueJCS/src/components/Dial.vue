@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from "vue";
 import { token } from "../cardArt.js";
 import { policyName } from "../labels.js";
 import { t } from "../protocol.js";
@@ -16,23 +17,43 @@ const wedge = (space) => {
 };
 const legal = (space) => props.targets.has("dial:" + space);
 const pick = (space) => legal(space) && emit("pick", "dial:" + space);
-const choosing = () => [...props.targets.keys()].some((key) => key.startsWith("dial:"));
+const stops = () => [...props.targets.keys()].filter((key) => key.startsWith("dial:")).map((key) => Number(key.slice(5)));
+const choosing = () => stops().length > 0;
+const big = ref(false); // hover/focus shows a large copy, like the player-board card magnifier
 </script>
 
 <template>
-	<svg class="dial" :class="{ choosing: choosing() }" viewBox="0 0 1490 1490" role="group" :aria-label="t('Prime Minister dial')">
-		<image :href="token('dial')" width="1490" height="1490" />
-		<image :href="token('dial-arm')" :x="C - 125" :y="C - 565" width="250" height="676" :transform="`rotate(${angle(position)} ${C} ${C})`" />
-		<path v-for="space in SPACES" :key="space" :d="wedge(space - 1)" class="stop" :class="{ legalTarget: legal(space - 1) }"
-			:role="legal(space - 1) ? 'button' : undefined" :tabindex="legal(space - 1) ? 0 : undefined"
-			:aria-label="legal(space - 1) ? targets.get('dial:' + (space - 1)).map((c) => c.label).join(', ') : undefined"
-			@click="pick(space - 1)" @keydown.enter.space.prevent="pick(space - 1)"><title>{{ policyName(space - 1) }}</title></path>
-	</svg>
+	<div class="dialBlock">
+		<span class="dialWrap" @mouseenter="big = true" @mouseleave="big = false" @focusin="big = true" @focusout="big = false">
+			<svg v-for="size in (big ? ['small', 'peek'] : ['small'])" :key="size" class="dial" :class="[size, { choosing: choosing() }]" viewBox="0 0 1490 1490" role="group" :aria-label="t('Prime Minister dial')">
+				<image :href="token('dial')" width="1490" height="1490" />
+				<image :href="token('dial-arm')" :x="C - 125" :y="C - 565" width="250" height="676" :transform="`rotate(${angle(position)} ${C} ${C})`" />
+				<path v-for="space in SPACES" :key="space" :d="wedge(space - 1)" class="stop" :class="{ legalTarget: legal(space - 1) }"
+					:role="legal(space - 1) ? 'button' : undefined" :tabindex="legal(space - 1) ? 0 : undefined"
+					:aria-label="legal(space - 1) ? targets.get('dial:' + (space - 1)).map((c) => c.label).join(', ') : undefined"
+					@click="pick(space - 1)" @keydown.enter.space.prevent="pick(space - 1)"><title>{{ policyName(space - 1) }}</title></path>
+			</svg>
+		</span>
+		<div class="dialText">
+			<div><span class="dialLabel">{{ t("Dial now") }}</span> <strong>{{ policyName(position) }}</strong></div>
+			<template v-if="choosing()">
+				<span class="dialLabel">{{ t("Turn the arm to") }}</span>
+				<button v-for="stop in stops()" :key="stop" type="button" class="actionsLineButton legalTarget" @click="pick(stop)">{{ policyName(stop) }}</button>
+			</template>
+		</div>
+	</div>
 </template>
 
 <style scoped>
-.dial { height: 104px; width: 104px; flex: none; }
-.dial.choosing { height: 180px; width: 180px; } /* big enough to hit one of 14 wedges */
+.dialBlock { display: flex; align-items: center; gap: 10px; }
+.dialWrap { display: block; }
+.dial.small { height: 150px; width: 150px; flex: none; } /* the wedges are clickable here; hover shows the big copy */
+.dial.peek { position: fixed; right: 12px; top: 80px; z-index: 30; width: min(60dvh, 480px); height: min(60dvh, 480px); background: #edf5fc; border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+.dial.peek .stop { pointer-events: none; }
+.dialText { display: grid; gap: 4px; justify-items: start; max-width: 230px; text-align: left; }
+.dialLabel { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66; }
+.dialText .actionsLineButton { margin: 0; }
+.dialText .legalTarget { cursor: pointer; outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; }
 .stop { fill: #fff; fill-opacity: 0; pointer-events: none; }
 .stop.legalTarget { fill: #ffe14a; fill-opacity: .3; stroke: #e0a800; stroke-width: 22; stroke-linejoin: round; cursor: pointer; pointer-events: all; filter: drop-shadow(0 0 30px #ffd34a); }
 .stop.legalTarget:hover, .stop.legalTarget:focus { fill-opacity: .55; stroke: #fff2a8; outline: none; }
