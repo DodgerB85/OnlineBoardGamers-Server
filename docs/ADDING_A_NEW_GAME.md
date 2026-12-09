@@ -127,6 +127,18 @@ Use URR/WEB below for the header shell and button styles.
 
 #### Interaction: click the game, not buttons
 
+The page speaks the table's language, not the engine's. Mapping engine options to buttons one by one gives a UI that works and that every playtest then picks apart: sentence-long buttons, choices far from the click, places named but not lit, results without causes, and pieces that look bolted on. Design each decision kind from the table first, then check it against this list:
+
+1. Ask once, choose short. The instruction asks the question ("Hire whose writer as Superintendent of Trade in China?"). Each choice shows only what differs: a player chip (seat colour and name), an amount chip, a space. A button that repeats the whole question ("Hire SHADOW's writer in Madras as …") is a bug.
+2. Choose where you clicked. Follow-ups to a click (whose piece, how much, which ability) open as a chip bubble or a small popover at that spot, never in the action strip.
+3. Light what you name. Every place an instruction mentions is highlighted on the board. If nothing glows, the instruction is wrong or the target is missing.
+4. Say what happened and why. Every result names its cause and outcome ("Special Envoy: success (a 1 or 2 succeeds)") and uses the page's visual style (drawn dice, not a text line in a corner).
+5. Draw it like the board. New elements (chips, dice, bubbles, popovers) share the pieces' border, shadow and type. Anything that looks pasted on gets redone.
+6. Keep the site's turn controls: Undo, Reset turn and an explicit End turn, as in FCM.
+7. The action strip holds only the instruction and the buttons that have no object (Done, Skip, Undo, Reset turn, End turn).
+
+Before handing over, screenshot every decision kind as the deciding player and check each against this list. Do not rely on the owner's playtest to find these one by one.
+
 Players make a move by clicking what they would touch at the table: a region, road or square on the map, a card in the market, hand or tableau, a piece, a player's board. A generic list of labelled buttons ("Buy X", "Place road on A – B", "Tax Alice") is not an acceptable UI, even if it covers every engine option.
 
 - Click targets: the map is one SVG `viewBox` with a transparent hit shape per target. Legal targets get a highlight class, a pointer cursor, `role="button"`, `tabindex` and Enter/Space handlers. Non-targets are not clickable. Examples: URR `MapArea.vue` (`areaHit` polygons with mode classes `actionSite`, `reachable`, `removalTarget`), RNB `MapArea.vue` (`.highlightPath`), WEB `MapArea.vue` (`selectableSquare` over `store.context.indexesToHighlight`), FCM `MapHighlight.vue` (`.higlightSquareToClick`, spelling as in the code).
