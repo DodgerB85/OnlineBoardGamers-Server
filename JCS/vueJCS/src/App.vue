@@ -580,7 +580,7 @@ onBeforeUnmount(() => {
 						<div v-for="seat in seats" :key="seat"><span class="seatMarker" :style="{ background: seatColours[seat] }"></span>
 							{{ playerName(seat) }}: {{ seatVote(seat) }}</div>
 					</div>
-					<Dial :position="kind === 'newPm' && vote.policy != null ? vote.policy : view.dial" :targets="shownTargets" @pick="pick" />
+					<Dial :position="kind === 'newPm' && vote.policy != null ? vote.policy : view.dial" :targets="shownTargets" :disabled="disabled" @pick="pick" @choose="choose($event)" />
 					<div v-if="drawn.length" class="drawnLaws">
 						<span v-for="law in drawn" :key="law" class="lawCard" @mouseenter="peek = lawCard(law)" @mouseleave="peek = null" @focusin="peek = lawCard(law)" @focusout="peek = null">
 							<button type="button" :disabled="disabled || !targets.has('law:' + law)" :class="{ legalTarget: targets.has('law:' + law) }"
@@ -591,7 +591,7 @@ onBeforeUnmount(() => {
 				</aside>
 				<img v-if="peek" class="peek" :src="peek" alt="" />
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" :disabled="disabled" @pick="pick" @choose="choose($event)" />
 					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
 				</div>
 			</template>

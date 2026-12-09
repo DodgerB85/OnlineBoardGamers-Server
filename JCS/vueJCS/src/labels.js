@@ -316,9 +316,10 @@ export function officeIndex(office) {
 }
 
 // The board/card element a player clicks for an option, or null for a plain button.
-// Keys: writers:p (a Presidency's Writers box), region:i, order:i, zone:i, army:i, office:i, london:i (London card id), law:i, seat:i, exchange:i (Stock Exchange space), dial:i (dial space).
+// Keys: debt:n (n steps on the Company Debt track), chip:n (amount chip beside an office box), spend:office (spend popover on the box), writers:p (a Presidency's Writers box), region:i, order:i, zone:i, army:i, office:i, london:i (London card id), law:i, seat:i, exchange:i (Stock Exchange space), dial:i (dial space).
 // The view is only needed where the target depends on the position (dial stop, the operating army).
 export function optionTarget(option, view) {
+	if (option === "takeDebt") return "debt:1"; // one more step on the Company Debt track
 	if (typeof option !== "object") return null;
 	const [[kind, value]] = Object.entries(option);
 	if (["region", "order", "zone", "army"].includes(kind)) return `${kind}:${value}`;
@@ -339,6 +340,7 @@ export function optionTarget(option, view) {
 	if (kind === "useVoter") return entKey(value[1].ent);
 	if (kind === "return") return value.ent ? entKey(value.ent) : value.prize != null ? `prize:${value.prize}` : null;
 	if (kind === "amount" && view?.defence_ask?.order) return `region:${value}`; // defence order: the region to defend first
+	if (kind === "amount") return amountTarget(value, view);
 	if (kind === "shareSlot") return `exchange:${value}`;
 	if (kind === "policy") return view?.vote ? dialKey(value, view) : null;
 	if (kind === "exhaust") return value.officer != null ? `seat:${value.officer}` : value.ally != null ? `ally:${value.ally}` : value === "regiment" && operating(view) ? `army:${PRESIDENCIES.indexOf(operating(view))}` : null;
@@ -347,6 +349,21 @@ export function optionTarget(option, view) {
 	if (["invest", "firmShip", "buyback", "takeover", "dissolve"].includes(kind)) return `firm:${value.manager}`;
 	if (kind === "merge") return `firm:${value.with}`;
 	return null;
+}
+
+// Amounts with a place on the board: Debt track spaces (value = steps), chips beside an office box (up to 6 amounts) or one spend popover on the box.
+// The others (firm dividend, London treasury share, defence allies, blackmail targets) have no anchor and stay in the strip.
+const SPEND_OFFICE = { envoy: 1, tradeSpend: 1, governSpend: 7 };
+export const CHIP_MAX = 6;
+export function amountOffice(view) {
+	const kind = view?.decision?.kind;
+	return kind === "chairmanAllocate" ? view.ctx.n + 1 : SPEND_OFFICE[kind];
+}
+function amountTarget(n, view) {
+	if (view?.decision?.kind === "chairmanDebt") return `debt:${n}`; // 0 = stay: the pawn's own space
+	const office = amountOffice(view);
+	if (office == null) return null;
+	return view.options.filter((o) => typeof o === "object" && "amount" in o).length > CHIP_MAX ? `spend:${office}` : `chip:${n}`;
 }
 
 const dialKey = (dir, view) => { const stop = dialStop(dir, view); return stop == null ? null : `dial:${stop}`; };
@@ -428,10 +445,8 @@ const HINTS = {
 	hirePreference: "Click a highlighted piece to play Hiring Preference and force that hire, or click {D} to pass.",
 	chairmanSupport: "Click a highlighted player board to ask that player to support you as Chairman, or use the buttons.",
 	chairmanPick: "Click a highlighted player board to pick that player.",
-	chairmanDebt: "Choose how much Company debt to raise, using the amount buttons.",
+	chairmanDebt: "Click a highlighted space on the Company Debt track (left of the map, under Company Standing) to raise it that many steps, each adding £5 to the balance, or click the pawn's own space for no new debt.",
 	debtConsent: "Click {Y} to take on more Company debt, or {N} to refuse.",
-	chairmanAllocate: "Choose how much cash goes to this office, using the amount buttons.",
-	envoy: "Choose how many envoys to send, or click {D}.",
 	envoyChoose: "Click a highlighted order or the China office to send the envoy there.",
 	envoyMove: "Click a highlighted office or army on the board to move the envoy's piece there, or click {D}.",
 	shipping: "Click a highlighted sea zone to fit, lease or buy a ship there, or use the buttons.",
@@ -440,7 +455,6 @@ const HINTS = {
 	militaryAppoint: "Click a highlighted army on the board to appoint its commander.",
 	presOrder: "Choose what the Presidency does this operation, using the buttons.",
 	tradeDeclare: "Click regions on the map to add or remove them from your trade declaration, then click Declare trade.",
-	tradeSpend: "Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed). Choose an amount.",
 	tradePlace: "Click a highlighted order on the map, then choose who fills it.",
 	allyApprove: "Yes approves the purchase of the ally; No refuses.",
 	allyBuy: "Click a highlighted ally on the map to buy it, or click {D}.",
@@ -448,7 +462,6 @@ const HINTS = {
 	deployExhaust: "Click a highlighted officer or ally to exhaust it, then click Roll, or click {D}.",
 	administer: "Choose an administer action with the buttons, or click {D}.",
 	administerChoose: "Choose what to do with the administer action, using the buttons or highlighted places.",
-	governSpend: "Choose how much to spend, using the amount buttons, or click {D}.",
 	governChoose: "Click a highlighted office, army or sea zone on the board, or use the buttons.",
 	governRegion: "Click a highlighted region on the map.",
 	chinaTrade: "{Y} trades in China this operation; {N} skips it.",
@@ -472,16 +485,20 @@ function placeHint(keys) {
 		BELOW_KEYS.some((k) => kinds.has(k)) && t("a highlighted card on the player boards below"), kinds.has("law") && t("a highlighted law in the Parliament row")].filter(Boolean);
 	return where.length ? f("Click %s, or use the buttons.", where.join(` ${t("or")} `)) : t("Choose with the buttons.");
 }
+const spendHow = (keys) => keys.some((key) => key.startsWith("spend:")) ? t("Click the highlighted office box on the board, then choose how much to spend")
+	: keys.some((key) => key.startsWith("chip:")) ? t("Click a chip beside the office box on the board to spend that much") : t("There is no cash to spend");
 // `keys`: the clickable target keys now, to say when the choices are below the fold on the player boards.
 export function decisionHint(kind, view, keys = [], who = String) {
 	const extra = extraAction(view), asked = consent(view, who), ally = kind === "allyApprove" && allyAsk(view, who);
 	const hints = {
 		shipping: () => f("Treasury £%s · spend until £2 or less remains", view.treasury[2]),
-		chairmanAllocate: () => f("£%s left to allocate · the last office takes whatever remains", view.balance),
+		chairmanAllocate: () => f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName((view.ctx?.n ?? 0) + 1)),
 		familyExtra: () => extra && f("Granted by %s (only the latest such law counts); it does not move your opportunity marker. Choose {Y}, or {N} to end your family phase.", extra.law),
 		firmConsent: () => asked && t("This deal needs your consent. {Y} lets it go ahead; {N} blocks it."),
 		allyApprove: () => ally && f("The £%s would come from your Presidency's treasury. {Y} lets them buy it; {N} refuses.", ally.cost),
-		envoy: () => f("Trade treasury £%s · each £1 spent rolls a die (a 1 or 2 succeeds). Choose an amount, or {D}.", view.treasury[1]),
+		envoy: () => f("Trade treasury £%s · each £1 spent rolls a die (a 1 or 2 succeeds). %s, or click {D}.", view.treasury[1], spendHow(keys)),
+		tradeSpend: () => f("Each declared region costs £1; every £ beyond that rolls a die (1s and 2s succeed). %s.", spendHow(keys)),
+		governSpend: () => f("%s, or click {D}.", spendHow(keys)),
 		deployExhaust: () => view.deploy && (view.deploy.force > view.deploy.strength
 			? f("Your exhausted force is %s against the region's strength %s: Roll throws %s. Exhaust more units to add dice, or click {D}.", view.deploy.force, view.deploy.strength, dice(view.deploy.force - view.deploy.strength))
 			: f("Your exhausted force is %s; the region's strength is %s. Roll appears once your force is higher: click a highlighted officer, regiment or ally to exhaust it, or click {D}.", view.deploy.force, view.deploy.strength)),
@@ -503,9 +520,18 @@ export function uniqueBy(items, text) {
 // "Place: labels" for a hover/aria name, without repeating the place when the label already starts with it.
 export const targetName = (name, labels) => (labels.every((text) => text.startsWith(name)) ? labels : [`${name}: ${labels.join(", ")}`]).join(", ");
 
-// "rolled 5, 3, 2: success" for one recorded check (a 1 or 2 on any die succeeds; the lowest die decides).
 const RESULTS = { success: "success", failure: "failure", catastrophe: "catastrophe" };
-export const rollText = (roll) => `${t("rolled")} ${roll.dice.length ? roll.dice.join(", ") : t("no dice")}: ${t(RESULTS[roll.result.toLowerCase()] ?? roll.result)}`;
+// What each dice check is for (engine flow.rs roll_check tags).
+const ROLL_FOR = { trade: "Trade", deploy: "Deploy", administer: "Governor's administration", envoy: "Special Envoy", china: "China trade", firmTrade: "Firm trade", connection: "Connection" };
+const RESULT_NOTE = { success: "a 1 or 2 succeeds", failure: "lowest die 3 or 4", catastrophe: "lowest die 5 or 6" };
+// withDice: spell the faces out where no dice are drawn (history).
+export function rollText(roll, withDice = false) {
+	const result = roll.result.toLowerCase();
+	const head = ROLL_FOR[roll.what] ? t(ROLL_FOR[roll.what]) + ": " : "";
+	if (!roll.dice.length) return head + t("no dice to roll") + " — " + t(RESULTS[result] ?? result);
+	const faces = withDice ? `${t("rolled")} ${roll.dice.join(", ")} — ` : "";
+	return `${head}${faces}${t(RESULTS[result] ?? result)} (${t(RESULT_NOTE[result] ?? "")})`;
+}
 
 // An outcome the engine recorded with an action (law vote result, loot taken).
 export function noteText(note) {

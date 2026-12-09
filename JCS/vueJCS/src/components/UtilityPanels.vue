@@ -90,7 +90,7 @@ async function submit(kind, value) {
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
 					<a href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
-					<div v-for="(roll, i) in event.rolls" :key="'r' + i">{{ rollText(roll) }}</div>
+					<div v-for="(roll, i) in event.rolls" :key="'r' + i">{{ rollText(roll, true) }}</div>
 					<div v-for="(note, i) in event.notes" :key="'n' + i">{{ noteText(note) }}</div>
 					<div v-if="event.auto">{{ autoText(event.auto, (seat) => playerNames[seat]) }}</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>

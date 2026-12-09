@@ -486,7 +486,7 @@ impl State {
         match a {
             Action::Amount(n) => {
                 self.treasury[1] -= n;
-                let r = self.roll_check(n);
+                let r = self.roll_check(n, "envoy");
                 match r.kind {
                     crate::flow::Chk::Success => self.ctx.j = 1,
                     crate::flow::Chk::Failure => {}
@@ -1082,7 +1082,7 @@ impl State {
         if a == Action::Yes {
             let h = self.holder(Office::China).unwrap();
             let dice = self.ships_in_zone(CHINA);
-            let r = self.roll_check(dice);
+            let r = self.roll_check(dice, "china");
             let per = if self.law_on("envoy_to_china") { 5 } else { 4 };
             let e = self.exports();
             match r.kind {

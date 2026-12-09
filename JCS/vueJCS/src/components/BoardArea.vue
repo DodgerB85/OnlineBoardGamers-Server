@@ -1,12 +1,13 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import AmountPicker from "./AmountPicker.vue";
 import { boardURL } from "../art.js";
 import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
 import {
 	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { ALLY_ARMY, officeName, seatColours, targetName } from "../labels.js";
+import { ALLY_ARMY, amountOffice, officeName, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -16,8 +17,8 @@ const FIRM_ORDER_COLOUR = "#6a5acd";
 const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
 const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
 
-const props = defineProps({ view: Object, zoom: Number, playerName: Function, targets: { type: Map, default: () => new Map() } });
-const emit = defineEmits(["pick"]);
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() } });
+const emit = defineEmits(["pick", "choose"]);
 
 // Drag the zoomed-in map with the mouse (touch already scrolls natively). A drag of more than a few pixels
 // swallows the click that ends it, so panning never picks a target.
@@ -50,7 +51,7 @@ function panEnd() {
 // Regions already toggled into the list the engine is building (Trade declare).
 const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
 const isTarget = (key) => props.targets.has(key);
-const pick = (key) => isTarget(key) && emit("pick", key);
+const pick = (key) => isTarget(key) && (key.startsWith("spend:") ? openSpend() : emit("pick", key));
 const hit = (key, name) => ({
 	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key) },
 	role: isTarget(key) ? "button" : undefined,
@@ -61,6 +62,35 @@ const hit = (key, name) => ({
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// Amount choices on the board. Chips: a fan above the office box being funded. Debt: the next spaces of the Company Debt track.
+// Spend: a popover with the amount stepper, opened by clicking the highlighted office box (too many amounts for chips).
+const keysWith = (prefix) => [...props.targets.keys()].filter((key) => key.startsWith(prefix));
+const CHIP_STEP = 112;
+const chips = computed(() => {
+	const keys = keysWith("chip:"), office = amountOffice(props.view);
+	if (!keys.length || office == null) return [];
+	const [bx, by, bw] = OFFICES[office].box, mid = (keys.length - 1) / 2;
+	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)[0].label, x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
+});
+const fundBox = computed(() => (chips.value.length ? OFFICES[amountOffice(props.view)].box : null));
+const debtSteps = computed(() => keysWith("debt:").map((key) => Number(key.slice(5))));
+const debtAt = (n) => DEBT[clamp(props.view.debt + n, 0, DEBT.length - 1)];
+const debtHover = ref(null); // steps being hovered (0 = no new debt)
+const debtText = (n) => n === 0 ? t("No new debt") : `${n} ${t(n === 1 ? "step" : "steps")} · +£${5 * n}`; // each step adds £5 to the balance
+const spendKey = computed(() => keysWith("spend:")[0]);
+const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
+const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
+const section = ref(null), svg = ref(null), pop = ref(null);
+watch(spendKey, () => { pop.value = null; });
+watch(() => debtSteps.value.join(), () => { debtHover.value = null; });
+function openSpend() {
+	const [x, y, w] = OFFICES[Number(spendKey.value.slice(6))].box;
+	const p = svg.value.createSVGPoint();
+	[p.x, p.y] = [x + w / 2, y];
+	const at = p.matrixTransform(svg.value.getScreenCTM()), box = section.value.getBoundingClientRect();
+	pop.value = { left: at.x - box.left + "px", top: at.y - box.top + "px" };
+}
 // i-th slot of a rect, laid out in rows of `step` pixels.
 const slot = ([x, y, w], i, step) => {
 	const cols = Math.max(1, Math.floor(w / step));
@@ -199,6 +229,7 @@ const hits = computed(() => {
 	});
 	// The Writers box beside each Presidency's coin stack.
 	[4, 5, 6].forEach((i) => out.push({ key: `writers:${i - 4}`, name: `${OFFICES[i].name.replace(/^President of /, "")} ${t("Writers box")}`, rect: [OFFICES[i].writers[0] - 40, 1990, 200, 190], rx: 20 }));
+	keysWith("spend:").forEach((key) => out.push({ key, name: officeName(Number(key.slice(6))), rect: OFFICES[Number(key.slice(6))].box, rx: 20 }));
 	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
 	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
 	return out;
@@ -206,9 +237,9 @@ const hits = computed(() => {
 </script>
 
 <template>
-	<section class="boardSection" :aria-label="t('Board')">
+	<section ref="section" class="boardSection" :aria-label="t('Board')">
 		<div class="mapScroll" :class="{ zoomed: zoom > 100 }" @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointerleave="panEnd">
-			<svg class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+			<svg ref="svg" class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
 				<defs>
 					<!-- Thin dark rim (dilated alpha) plus a soft drop shadow, so small pieces stand out from the board art. -->
 					<filter id="pieceEdge" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
@@ -242,12 +273,29 @@ const hits = computed(() => {
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
 					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
 				</template>
+				<rect v-if="fundBox" class="fundBox" :x="fundBox[0]" :y="fundBox[1]" :width="fundBox[2]" :height="fundBox[3]" rx="20" />
+				<circle v-for="k in debtHover" :key="'trail' + k" class="debtTrail" :cx="debtAt(k)[0]" :cy="debtAt(k)[1]" r="50" />
+				<circle v-for="n in debtSteps" :key="'debthit' + n" :cx="debtAt(n)[0]" :cy="debtAt(n)[1]" r="52" class="debtStep" v-bind="hit('debt:' + n, t('Company Debt'))"
+					@mouseenter="debtHover = n" @mouseleave="debtHover = null" @focus="debtHover = n" @blur="debtHover = null"><title>{{ debtText(n) }}</title></circle>
+				<g v-if="debtHover != null" class="bubble" :transform="`translate(${debtAt(debtHover)[0]} ${debtAt(debtHover)[1] - 100})`">
+					<rect x="-170" y="-34" width="340" height="68" rx="34" /><text y="2">{{ debtText(debtHover) }}</text>
+				</g>
+				<g v-for="c in chips" :key="c.key" class="chip" role="button" tabindex="0" :aria-label="c.label" @click="pick(c.key)"
+					@keydown.enter.prevent="pick(c.key)" @keydown.space.prevent="pick(c.key)">
+					<title>{{ c.label }}</title>
+					<circle :cx="c.x" :cy="c.y" r="52" /><text :x="c.x" :y="c.y">£{{ c.n }}</text>
+				</g>
 			</svg>
+		</div>
+		<div v-if="pop" class="spendPop" role="group" :style="pop" :aria-label="t('Amount')" @keydown.esc="pop = null">
+			<AmountPicker :amounts="spendAmounts" :label="(n) => spendChoice(n).label" :disabled="disabled" @choose="pop = null; emit('choose', spendChoice($event).option)" />
+			<button type="button" class="actionsLineButton" @click="pop = null">{{ t("Cancel") }}</button>
 		</div>
 	</section>
 </template>
 
 <style scoped>
+.boardSection { position: relative; }
 .mapScroll { overflow: auto; max-height: calc(100dvh - 150px); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
 .board { overflow: visible; }
 .mapScroll.zoomed { cursor: grab; }
@@ -266,5 +314,18 @@ const hits = computed(() => {
 .hit.zone.legalTarget { fill-opacity: .08; stroke-width: 7; stroke-dasharray: 28 16; stroke-linecap: round; }
 .hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
 .hit.legalTarget.selected { fill-opacity: .3; }
+.fundBox { fill: #ffe14a; fill-opacity: .12; stroke: #e0a800; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: none; }
+.chip { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .1s; }
+.chip circle { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
+.chip text { fill: #222; font: bold 48px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.chip:hover, .chip:focus { transform: scale(1.2); }
+.chip:hover circle, .chip:focus circle { fill: #fff2a8; stroke: #b07800; stroke-width: 8; }
+.hit.debtStep { fill-opacity: .5; stroke-width: 9; stroke: #d98c00; animation: debtPulse 1.2s ease-in-out infinite; }
+@keyframes debtPulse { 50% { fill-opacity: .8; filter: drop-shadow(0 0 22px #ff9d00); } }
+.debtTrail { fill: #ffe14a; fill-opacity: .55; stroke: #b07800; stroke-width: 5; pointer-events: none; }
+.bubble { pointer-events: none; }
+.bubble rect { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
+.bubble text { fill: #222; font: bold 40px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.spendPop { position: absolute; z-index: 20; transform: translate(-50%, calc(-100% - 14px)); display: flex; gap: 8px; align-items: center; padding: 10px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
 .hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .3; stroke: #fff2a8; filter: drop-shadow(0 0 18px #ffb000); outline: none; }
 </style>

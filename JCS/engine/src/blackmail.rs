@@ -271,7 +271,7 @@ impl State {
                         successes: 0,
                     }
                 } else {
-                    self.roll_check(dice)
+                    self.roll_check(dice, "connection")
                 };
                 self.pending_roll = Some(PendingRoll { dice, roll, ..c });
                 self.bm_cursor = 0;

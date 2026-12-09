@@ -372,7 +372,7 @@ impl State {
         let ix = Office::President(p).ix();
         self.treasury[ix] -= n;
         let dice = n - self.ctx.list.len() as u32;
-        let roll = self.roll_check(dice);
+        let roll = self.roll_check(dice, "trade");
         self.checked(false, p, dice, roll);
     }
 
@@ -785,7 +785,7 @@ impl State {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
         self.ctx.cur = 0;
-        let roll = self.roll_check(dice);
+        let roll = self.roll_check(dice, "deploy");
         self.checked(true, p, dice, roll);
     }
 
@@ -933,7 +933,7 @@ impl State {
             return;
         }
         let g = self.holder(Office::Governor(r)).unwrap();
-        let roll = self.roll_check(self.ctx.pool);
+        let roll = self.roll_check(self.ctx.pool, "administer");
         let fail_unrest = if self.law_on("zamindar_taxes") { 2 } else { 1 };
         self.ctx.pool -= 1;
         match roll.kind {

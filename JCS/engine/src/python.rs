@@ -478,7 +478,7 @@ mod tests {
         let rows = timeline(CONFIG, &all, -1, false, false).unwrap()["rows"].clone();
         let rows = rows.as_array().unwrap();
         let mut dice = opening(CONFIG).unwrap();
-        dice.roll_check(3);
+        dice.roll_check(3, "test");
         let roll = rolls_since(&dice, 0);
         assert_eq!(roll[0]["dice"].as_array().unwrap().len(), 3);
         assert!(roll[0]["result"].is_string());
@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn last_rolls_and_notes_are_only_the_latest_actions() {
         let mut state = opening(CONFIG).unwrap();
-        state.roll_check(2);
+        state.roll_check(2, "test");
         state.note(json!({"note": "law", "law": 0, "passed": false}));
         assert_eq!(rolls_since(&state, 0).len(), 1);
         assert_eq!(notes_since(&state, 0).len(), 1);

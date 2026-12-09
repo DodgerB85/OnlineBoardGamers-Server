@@ -41,7 +41,7 @@ impl State {
     }
 
     /// Success check (rulebook "Success Checks"): lowest die decides.
-    pub(crate) fn roll_check(&mut self, dice: u32) -> Roll {
+    pub(crate) fn roll_check(&mut self, dice: u32, what: &str) -> Roll {
         let mut min = 7;
         let mut successes = 0;
         let mut faces = vec![];
@@ -57,7 +57,7 @@ impl State {
             _ => Chk::Catastrophe,
         };
         // dice are public: python.rs shows them in views and history
-        self.log.push(serde_json::json!({"dice": faces, "result": kind}).to_string());
+        self.log.push(serde_json::json!({"dice": faces, "result": kind, "what": what}).to_string());
         Roll { kind, successes }
     }
 

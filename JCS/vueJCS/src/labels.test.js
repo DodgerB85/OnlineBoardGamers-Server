@@ -54,7 +54,8 @@ test("hints, duplicates and target names", () => {
 });
 
 test("dice results and automatic phases read as plain lines", () => {
-	assert.equal(rollText({ dice: [5, 3, 2], result: "success" }), "rolled 5, 3, 2: success");
+	assert.equal(rollText({ dice: [5, 3, 2], result: "success", what: "trade" }), "Trade: success (a 1 or 2 succeeds)");
+	assert.equal(rollText({ dice: [5, 3, 2], result: "success", what: "deploy" }, true), "Deploy: rolled 5, 3, 2 — success (a 1 or 2 succeeds)");
 	const auto = { phases: ["revenue", "events"], events: [], vacated: [], balance: 4, standing: 0, cash: [2, 0, -1], vp: [0, 0, 0] };
 	assert.equal(autoText(auto, who), "Revenue, Events · Balance +4 · Cash: Ann +2, Cy -1");
 });

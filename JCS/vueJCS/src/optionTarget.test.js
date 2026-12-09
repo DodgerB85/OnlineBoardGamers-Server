@@ -31,5 +31,16 @@ test("options map to the board or card element the player clicks", () => {
 	assert.equal(optionTarget({ policy: 0 }), null);
 	assert.equal(optionTarget({ amount: 2 }, { defence_ask: { order: true } }), "region:2");
 	assert.equal(optionTarget({ exhaust: "regiment" }, { phase: "operation", ctx: { i: 5 } }), "army:1");
+	const at = (kind, extra = {}) => ({ decision: { kind }, ...extra });
+	const amounts = (n) => ({ options: Array.from({ length: n }, (_, i) => ({ amount: i })) });
+	assert.equal(optionTarget("takeDebt"), "debt:1");
+	assert.equal(optionTarget({ amount: 2 }, at("chairmanDebt")), "debt:2");
+	assert.equal(optionTarget({ amount: 0 }, at("chairmanDebt")), "debt:0");
+	assert.equal(optionTarget({ amount: 3 }, at("chairmanAllocate", { ctx: { n: 2 }, ...amounts(6) })), "chip:3");
+	assert.equal(optionTarget({ amount: 3 }, at("envoy", amounts(4))), "chip:3");
+	assert.equal(optionTarget({ amount: 3 }, at("envoy", amounts(9))), "spend:1");
+	assert.equal(optionTarget({ amount: 3 }, at("tradeSpend", amounts(9))), "spend:1");
+	assert.equal(optionTarget({ amount: 3 }, at("governSpend", amounts(9))), "spend:7");
+	assert.equal(optionTarget({ amount: 3 }, at("firmDividend", amounts(4))), null);
 	for (const [option, key] of cases) assert.equal(optionTarget(option), key, JSON.stringify(option));
 });
