@@ -120,7 +120,11 @@ const marks = computed(() => {
 		if (r.ship) add(g.heart[0] + 100, g.heart[1], 80, `${g.name} · ${t("ship")}`, { href: token("company-ship") });
 	});
 	const { head, tail } = v.elephant;
-	const [ex, ey] = REGIONS[head ?? tail].centre;
+	// Invasion: on the border, between the two regions. Rebellion: in the region, beside its tower stack.
+	const [tx, ty] = REGIONS[tail].centre;
+	const [ex, ey] = head != null && head !== tail
+		? [(tx + REGIONS[head].centre[0]) / 2, (ty + REGIONS[head].centre[1]) / 2]
+		: [tx + (tx > REGIONS[tail].tower[0] ? 150 : -150), ty];
 	add(ex, ey, 170, `${t("Elephant")}: ${REGIONS[tail].name} → ${head == null ? t("looming Rebellion") : REGIONS[head].name}`, { href: elephant() });
 
 	// Armies.
