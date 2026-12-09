@@ -87,7 +87,7 @@ strokes), with the cut shape as transparency, at 300 dpi. Made by `JCS/tools/pun
 
 ```
 pieces/
-  elephant-0..7.webp, dome.webp, tower-level.webp   Blender renders of the STLs
+  elephant-0..7.webp, dome.webp, tower-level.webp   Blender renders of the piece STLs
   family/<colour>-01..18.webp                  6 colours x 18 portraits (Wood Manifest p1)
   vp/<colour>.webp                             +20 VP markers (p2)
   pawns/red|black|silver.webp                  (p3)
@@ -110,12 +110,7 @@ a black Freestyle outline to match the rulebook drawings (orange tower/dome, gra
 elephant). One version each: towers and domes are region pieces, not player pieces;
 empires are told apart by the flag colour. Tower level and dome use the same camera
 angle so they stack. The elephant comes in 8 headings (0 = east, then every 45 degrees
-anticlockwise), rendered by `JCS/tools/render_elephant.py`.
-Each STL is a single piece; the number in its file name is how many come in the box.
-
-Scripts are in `JCS/tools/`: `wood_family_pieces.py`, `crop_blobs.py` (page crops at
-600 dpi), and `blender_render_stl.py` sent with `blender_send.py` to the blender-mcp
-socket on port 9876.
+anticlockwise). The STLs and the one-off extraction/render scripts are not kept in the repo.
 
 ## Rulebook
 
