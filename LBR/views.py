@@ -10,6 +10,7 @@ from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.translation import gettext
+from django.views.decorators.cache import never_cache
 
 from LBR import gameplay, rules_engine
 from LBR.LBRconstants import PHASE_GAME_OVER, PHASE_TURN
@@ -48,6 +49,7 @@ def createLBRgame(request):
     return create_lbr_game(request)
 
 
+@never_cache  # responses carry the viewer's private hand
 def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     result = build_show_game_data(
         request,
@@ -162,6 +164,7 @@ def browser_ai_data(request, game):
     }
 
 
+@never_cache
 def processLBRturn(request):
     return process_game_with_mutex(request, _processLBRturn, mutex_prefix="processTurn_")
 
@@ -736,6 +739,7 @@ def loadRewind(request, currentGame, jsonData, presenter):
     )
 
 
+@never_cache
 def LBRdata(request, dataType=1):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Not authenticated"}, status=401)
@@ -816,6 +820,7 @@ def LBRdata(request, dataType=1):
     return HttpResponse(status=204)
 
 
+@never_cache
 def LBRreplayData(request):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)

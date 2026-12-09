@@ -43,7 +43,7 @@ export default {
 		chat: "Chat",
 		notes: "Private notes",
 		notesHint: "Only you can see these notes. They are saved with the game.",
-		noMessages: "No messages yet.",
+		welcomeChat: "Welcome to Land Between Rivers Online!\n\nIf you have any suggestions, questions or comments, then please do contact the webmaster at the email address in Contact (top right in the lobby). Thanks!",
 		noActions: "No actions yet.",
 		bugTitle: "Report a bug",
 		bugIntro: "Describe what went wrong. The current position is sent with your report.",

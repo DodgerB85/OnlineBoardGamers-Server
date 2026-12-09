@@ -1,7 +1,26 @@
+# Build every LBR engine output (Django module, browser rules Wasm, AI policy
+# Wasm + default net) from the engine submodule with its pinned toolchain.
+FROM rust:1-alpine AS lbr-engine
+RUN apk add --no-cache musl-dev && cargo install wasm-pack --version 0.15.1 --locked
+WORKDIR /src/LBR
+COPY LBR/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY LBR/engine engine
+# musl needs -crt-static to emit a cdylib.
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/lbr-web/build_native.sh && \
+    sh engine/lbr-web/build_wasm.sh
+
+# The committed browser assets, laid out as in the repo. tools/build_lbr_engine.sh
+# exports this stage to refresh them; CI checks they match.
+FROM scratch AS lbr-assets
+COPY --from=lbr-engine /src/LBR/static/LBR/engine/ /LBR/static/LBR/engine/
+COPY --from=lbr-engine /src/LBR/static/LBR/ai/best.bin /src/LBR/static/LBR/ai/lbr_policy.mjs /src/LBR/static/LBR/ai/lbr_policy_bg.wasm /LBR/static/LBR/ai/
+
 FROM python:3.13-alpine
 
 # Runtime libraries: MySQL client, timezone data, and curl for the host panel's HTTP healthcheck.
-RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl
+# libgcc: the LBR rules module links libgcc_s.
+RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl libgcc
 
 # Build-only libraries for mysqlclient.
 RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
@@ -19,15 +38,9 @@ RUN pip install --no-cache-dir -r requirements.txt \
 RUN adduser -D -u 1000 obg
 COPY --chown=obg:obg . /app/
 
-# Compile the native LBR rules binding from the LBR engine submodule. The
-# browser uses the committed Wasm build in LBR/static/LBR/engine, so only the
-# Django module is built here.
-RUN apk add --no-cache --virtual rust-deps rust cargo gcc musl-dev && \
-    cd /app/LBR/engine/lbr-web && \
-    RUSTFLAGS="-C target-cpu=generic" CARGO_HOME=/tmp/cargo CARGO_TARGET_DIR=/tmp/lbr-target cargo build --release --features python && \
-    cp /tmp/lbr-target/release/liblbr_rules.so /app/LBR/lbr_rules.so && \
-    rm -rf /tmp/lbr-target /tmp/cargo && \
-    apk del rust-deps
+# The fresh builds replace the committed copies, which only the git-pull deploy uses.
+COPY --from=lbr-assets --chown=obg:obg /LBR/ /app/LBR/
+COPY --from=lbr-engine --chown=obg:obg /src/LBR/lbr_rules.so /app/LBR/lbr_rules.so
 
 # Compile every Vue client from source; the *vuedist output is gitignored, so the
 # image is the only place it exists. Node is removed again below.
