@@ -26,4 +26,4 @@ No dependencies beyond Node 22 and `google-chrome`.
    Give each parallel agent its own Chrome port. SVG targets have no `.click()`; use
    `el.dispatchEvent(new MouseEvent('click', {bubbles: true}))`. Never start a second Vite or Django server.
 
-Cutting a game back to reach a decision destroys its later moves: save the game data first. Send any script for an external tool (such as a Blender socket add-on) from a fresh file in one chained command, so a failed write never sends a stale script, and never reset the host application's settings from a script.
+Cutting a game back to reach a decision destroys its later moves: save the game data first.
