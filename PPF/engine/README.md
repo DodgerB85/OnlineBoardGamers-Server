@@ -17,7 +17,8 @@ cargo check --features wasm --target wasm32-unknown-unknown
 ```
 
 Django loads the `python` feature as `PPF/ppf_engine.so`; build it with
-`sh build_native.sh`. `src/python.rs` replays a saved `{config, log}` and
+`sh build_native.sh`, or run `PPF/Compile_Engine.cmd` on Windows (it writes
+`PPF/ppf_engine.pyd`). `src/python.rs` replays a saved `{config, log}` and
 returns the viewer's projection.
 
 `rust-toolchain.toml` installs the wasm target. To build the browser package
