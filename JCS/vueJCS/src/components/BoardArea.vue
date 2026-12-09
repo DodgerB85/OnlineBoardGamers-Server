@@ -19,6 +19,7 @@ const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-m
 
 const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() } });
 const emit = defineEmits(["pick", "choose"]);
+const peek = ref(null); // a London card on the board shown large on hover/focus, like the player-board cards
 
 // Drag the zoomed-in map with the mouse (touch already scrolls natively). A drag of more than a few pixels
 // swallows the click that ends it, so panning never picks a target.
@@ -231,7 +232,7 @@ const hits = computed(() => {
 	[4, 5, 6].forEach((i) => out.push({ key: `writers:${i - 4}`, name: `${OFFICES[i].name.replace(/^President of /, "")} ${t("Writers box")}`, rect: [OFFICES[i].writers[0] - 40, 1990, 200, 190], rx: 20 }));
 	keysWith("spend:").forEach((key) => out.push({ key, name: officeName(Number(key.slice(6))), rect: OFFICES[Number(key.slice(6))].box, rx: 20 }));
 	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
-	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
+	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i], peek: londonCard(id) }));
 	return out;
 });
 </script>
@@ -271,7 +272,8 @@ const hits = computed(() => {
 				<template v-for="h in hits" :key="h.id ?? h.key">
 					<polygon v-if="h.poly" :points="h.poly" :class="{ zone: h.zone }" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
 					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
-					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></rect>
+					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)" :class="{ peekable: h.peek }"
+						@mouseenter="peek = h.peek ?? null" @mouseleave="peek = null" @focusin="peek = h.peek ?? null" @focusout="peek = null"><title>{{ h.name }}</title></rect>
 				</template>
 				<rect v-if="fundBox" class="fundBox" :x="fundBox[0]" :y="fundBox[1]" :width="fundBox[2]" :height="fundBox[3]" rx="20" />
 				<circle v-for="k in debtHover" :key="'trail' + k" class="debtTrail" :cx="debtAt(k)[0]" :cy="debtAt(k)[1]" r="50" />
@@ -291,6 +293,7 @@ const hits = computed(() => {
 			<AmountPicker :amounts="spendAmounts" :label="(n) => spendChoice(n).label" :disabled="disabled" @choose="pop = null; emit('choose', spendChoice($event).option)" />
 			<button type="button" class="actionsLineButton" @click="pop = null">{{ t("Cancel") }}</button>
 		</div>
+		<img v-if="peek" class="peek" :src="peek" alt="" />
 	</section>
 </template>
 
@@ -309,6 +312,8 @@ const hits = computed(() => {
 .num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
 .num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
 .hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
+.hit.peekable { pointer-events: all; }
+.peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 /* Highlight, don't cover: faint tint, soft rounded outline, glow. */
 .hit.legalTarget { fill: #ffe14a; fill-opacity: .14; stroke: #e0a800; stroke-width: 6; stroke-linejoin: round; cursor: pointer; pointer-events: all; filter: drop-shadow(0 0 10px #ffd34a); }
 .hit.zone.legalTarget { fill-opacity: .08; stroke-width: 7; stroke-dasharray: 28 16; stroke-linecap: round; }
