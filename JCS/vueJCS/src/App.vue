@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
 						<div class="decision">
 							<button v-if="hint && hintScrolls" type="button" class="actionHint scrolls" :title="t('Show the highlighted cards')" @click="scrollToTargets">{{ hint }} ↓</button>
 							<p v-else-if="hint" class="actionHint">{{ hint }}</p>
-							<div :key="latestUpdate" class="choiceList" :class="{ stripOnly: [...shownTargets.keys()].every((key) => /^(ent|seat):/.test(key)) }">
+							<div :key="latestUpdate" class="choiceList">
 								<template v-for="(item, index) in strip" :key="index">
 									<AmountPicker v-if="item.group === 'amount'" :amounts="amounts" :disabled="disabled"
 										:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />

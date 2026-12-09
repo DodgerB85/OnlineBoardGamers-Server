@@ -22,8 +22,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .decision { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; justify-items: center; text-align: center; }
 .actionHint { margin: 0; font-size: 14px; font-weight: bold; color: #26353f; }
 button.actionHint { border: 0; background: none; font-family: inherit; text-align: center; text-decoration: underline dotted; padding: 0; }
-/* No target on the board or the player boards: the strip is where to act, so it gets the legalTarget look. */
-.choiceList.stripOnly .actionsLineButton, .choiceList.stripOnly .amountPicker input { outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; }
 .amountPicker { display: inline-flex; align-items: center; gap: 6px; }
 .amountPicker .actionsLineButton { margin: 0; }
 .amountPicker input { width: 140px; }
