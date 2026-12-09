@@ -6,6 +6,7 @@ import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
 import { coverURL } from "./art.js";
+import { deregulationCard, lawCard } from "./cardArt.js";
 import { decisionTitle, describeOption, historyLabel, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
@@ -68,7 +69,7 @@ const waiting = computed(() => !gameOver.value && (replay.value || (participant.
 const kind = computed(() => view.value?.decision.kind);
 const title = computed(() => decisionTitle(kind.value));
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
-const label = (option) => describeOption(option, playerName);
+const label = (option) => describeOption(option, playerName, kind.value);
 // Options with a board/card target are clicked there; the rest stay buttons. A target with several options asks which.
 const targets = computed(() => {
 	const map = new Map();
@@ -79,6 +80,21 @@ const targets = computed(() => {
 	}
 	return map;
 });
+// Parliament: a compact panel over the board for the vote decisions (fixed, so the board never shifts).
+const VOTE_KINDS = ["vote", "voteMore", "chooseLaw", "pickPolicy", "coalitionConsent", "newPm", "oldIdeas"];
+const vote = computed(() => (VOTE_KINDS.includes(kind.value) && !gameOver.value ? view.value?.vote : null));
+const votedLaw = computed(() => vote.value && (vote.value.law == null ? deregulationCard() : lawCard(vote.value.law)));
+// Laws to pick: the clickable options (Choose a law / old ideas), or the drawn laws when it is not my turn.
+const drawn = computed(() => {
+	if (kind.value !== "chooseLaw" && kind.value !== "oldIdeas") return [];
+	const mine = [...targets.value.keys()].filter((key) => key.startsWith("law:")).map((key) => Number(key.slice(4)));
+	return mine.length ? mine : vote.value?.drawn ?? [];
+});
+const bigCard = ref(false);
+const seatVote = (seat) => {
+	const against = vote.value.against?.[seat] ?? 0;
+	return against ? `${t("against")} ${against}` : (vote.value.for_votes ?? vote.value.forVotes)?.[seat] ? t("for") : "-";
+};
 const picked = ref(null);
 const buttons = computed(() => picked.value ? targets.value.get(picked.value)?.map(({ option }) => option) ?? []
 	: (view.value?.options ?? []).filter((option) => !optionTarget(option)));
@@ -118,6 +134,10 @@ async function loadHistory() {
 		if (version === latestUpdate.value) historyLoading.value = false;
 	}
 }
+
+// An unsaved draft is lost on reload; ask the browser to warn.
+const warnUnload = (event) => event.preventDefault();
+watch(draft, (value) => window[value ? "addEventListener" : "removeEventListener"]("beforeunload", warnUnload));
 
 function discardDraft() {
 	draft.value = null;
@@ -440,7 +460,7 @@ onBeforeUnmount(() => {
 		:seconds="participant && !practice && !replay ? seconds : -1" :chat-notification="chatNotification" :zoom="zoom"
 		@panel="togglePanel" @zoom="setZoom" />
 	<GameStatusBanner :labels="statusLabels" :phase="view && !gameOver ? readable(view.phase) : ''"
-		:action="title" :is-my-turn="myTurn" :is-game-over="gameOver" :is-replay="replay"
+		:action="title" :is-my-turn="myTurn && !practice" :is-game-over="gameOver" :is-replay="replay"
 		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
@@ -469,7 +489,8 @@ onBeforeUnmount(() => {
 				<section v-if="myTurn || canKick || transfers.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn">
-						<h2>{{ title }}</h2>
+						<span v-if="actor != null" class="seatChip" :style="{ background: seatColours[actor] }">{{ playerName(actor) }}</span>
+					<h2>{{ title }}</h2>
 						<div :key="latestUpdate" class="choiceList">
 							<button v-for="(option, index) in buttons" :key="index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(option)">{{ label(option) }}</button>
@@ -499,6 +520,24 @@ onBeforeUnmount(() => {
 						<button type="button" class="actionsLineButton" :aria-expanded="panel === 'votes'" @click="togglePanel('votes')">{{ t("Votes") }}</button>
 					</div>
 				</section>
+				<aside v-if="vote" class="votePanel" :aria-label="t('Parliament')">
+					<div class="voteInfo">
+						<button v-if="votedLaw" type="button" class="lawThumb" :aria-label="t('Enlarge the law')" @click="bigCard = !bigCard">
+							<img :src="votedLaw" alt="" :class="{ big: bigCard }" />
+						</button>
+						<div>
+							<strong>{{ vote.law == null ? t("Deregulation") : t("Law") + " " + (vote.law + 1) }}</strong>
+							<div v-if="vote.policy != null">{{ t("Policy") }} {{ vote.policy + 1 }}</div>
+							<div>{{ t("Support") }}: {{ vote.support }}</div>
+							<div v-for="seat in seats" :key="seat"><span class="seatMarker" :style="{ background: seatColours[seat] }"></span>
+								{{ playerName(seat) }}: {{ seatVote(seat) }}</div>
+						</div>
+					</div>
+					<div v-if="drawn.length" class="drawnLaws">
+						<button v-for="law in drawn" :key="law" type="button" class="lawCard" :disabled="disabled || !targets.has('law:' + law)"
+							@click="pick('law:' + law)"><img :src="lawCard(law)" :alt="t('Law') + ' ' + (law + 1)" /></button>
+					</div>
+				</aside>
 				<div class="boardAndMarket">
 					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
 					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="targets" @pick="pick" />

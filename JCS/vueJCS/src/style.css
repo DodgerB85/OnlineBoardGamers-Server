@@ -21,8 +21,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .choiceList, .gameUtilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .choiceList .actionsLineButton, .gameUtilities .actionsLineButton { margin: 0; }
 .actionArea h2 { display: inline; margin-right: 10px; }
-.actionArea .choiceList { display: inline-flex; max-height: 3.4rem; overflow: auto; padding: 3px; margin: -3px; }
-.actionArea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.actionArea .choiceList { flex: 1 1 auto; min-width: 0; display: inline-flex; max-height: 3.4rem; overflow: auto; padding: 3px; margin: -3px; }
+.actionArea { display: flex; flex-wrap: nowrap; min-height: 52px; overflow: hidden; align-items: center; gap: 4px 12px; }
 .gameUtilities { margin: 0; }
 /* 1440x900 target: map and market fill the first screen side by side. */
 .boardAndMarket { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 8px; }
@@ -53,3 +53,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
+.actionArea .gameUtilities, .actionArea .transfers { flex: none; }
+.actionArea h2 { white-space: nowrap; }
+.seatChip { flex: none; border: 1px solid #000; padding: 1px 6px; font-weight: bold; font-size: 14px; }
+.votePanel { position: fixed; left: 8px; bottom: 8px; z-index: 20; max-width: min(560px, calc(100vw - 16px)); padding: 6px 8px; background: #edf5fc; border: 2px solid #16649a; border-radius: 6px; box-shadow: 0 2px 8px #0006; font-size: 13px; }
+.voteInfo { display: flex; gap: 8px; align-items: flex-start; }
+.lawThumb, .lawCard { padding: 0; border: 0; background: none; }
+.lawThumb img { height: 110px; display: block; cursor: zoom-in; }
+.lawThumb img.big { height: min(70dvh, 520px); cursor: zoom-out; }
+.drawnLaws { display: flex; gap: 6px; margin-top: 6px; }
+.lawCard img { height: 150px; display: block; border: 2px solid green; border-radius: 6px; transition: transform .15s; transform-origin: bottom left; }
+.lawCard:hover:not(:disabled) img, .lawCard:focus-visible img { transform: scale(2); position: relative; z-index: 2; }

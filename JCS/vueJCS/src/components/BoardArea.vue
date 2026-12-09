@@ -6,7 +6,7 @@ import {
 	ARMIES, BALANCE, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
 	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
 } from "../boardGeometry.js";
-import { seatColours } from "../labels.js";
+import { officeName, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
 // No printed art for these: small squares. Change the colours here.
@@ -20,11 +20,13 @@ const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-m
 const props = defineProps({ view: Object, zoom: Number, playerName: Function, targets: { type: Map, default: () => new Map() } });
 const emit = defineEmits(["pick"]);
 
+// Regions already toggled into the list the engine is building (Trade declare).
+const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
 const label = (key) => props.targets.get(key)?.map(({ label }) => label).join(", ");
 const isTarget = (key) => props.targets.has(key);
 const pick = (key) => isTarget(key) && emit("pick", key);
 const hit = (key, name) => ({
-	class: { hit: true, legalTarget: isTarget(key) },
+	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key) },
 	role: isTarget(key) ? "button" : undefined,
 	tabindex: isTarget(key) ? 0 : undefined,
 	"aria-label": isTarget(key) ? `${name}: ${label(key)}` : undefined,
@@ -113,8 +115,8 @@ const marks = computed(() => {
 		let waiting = 0;
 		v.ally_active.forEach((state, i) => {
 			if (ALLY_ARMY[i] !== a) return;
-			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`) });
-			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2 });
+			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), key: `ally:${i}` });
+			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2, key: `ally:${i}` });
 		});
 	});
 
@@ -151,13 +153,16 @@ const hits = computed(() => {
 	const v = props.view;
 	const out = [];
 	REGIONS.forEach((g, i) => out.push({ key: `region:${i}`, name: g.name, poly: g.poly.map((p) => p.join(",")).join(" ") }));
-	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, ...o.r] }));
+	// ~40px on screen at the default zoom: the printed oval is smaller than a fingertip.
+	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
+	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: `${t("prize")} ${i + 1}`, rect: r }));
+	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
 	ZONES.forEach((z, i) => out.push({ key: `zone:${i}`, name: z.name, rect: z.area }));
 	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
 	OFFICES.forEach((o, i) => {
-		out.push({ key: `office:${i}`, name: o.name, rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
+		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
 	});
-	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: OFFICES[i].name, rect: [...slotOrigin(k), 120, 120] }));
+	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
 	v.display.forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i] }));
 	return out;
 });
@@ -196,5 +201,7 @@ const hits = computed(() => {
 .num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
 .hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
 .hit.legalTarget { fill: #ffe14a; fill-opacity: .35; stroke: #b88a00; stroke-width: 8; cursor: pointer; pointer-events: all; }
+.hit.selected { fill: #3fae5a; fill-opacity: .4; stroke: #14702c; stroke-width: 8; stroke-dasharray: 24 12; pointer-events: all; }
+.hit.legalTarget.selected { fill-opacity: .5; }
 .hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .55; outline: none; }
 </style>

@@ -4,7 +4,8 @@ import { familyPiece } from "../cardArt.js";
 import {
 	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, token, workshopCard,
 } from "../cardArt.js";
-import { officeName, readable, seatColours } from "../labels.js";
+import { OFFICES } from "../boardGeometry.js";
+import { readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
@@ -14,8 +15,11 @@ const emit = defineEmits(["pick"]);
 
 const legal = (key) => props.targets?.has(key);
 const pick = (key) => emit("pick", key);
-const hit = (key) => ({
+// Same aria-label as the board's hit shape for this key: "<name>: <options>".
+const hit = (key, name) => ({
 	class: { legalTarget: legal(key) },
+	title: name,
+	"aria-label": legal(key) ? `${name}: ${props.targets.get(key).map(({ label }) => label).join(", ")}` : name,
 	role: legal(key) ? "button" : null,
 	tabindex: legal(key) ? 0 : null,
 	onClick: legal(key) ? (e) => { e.stopPropagation(); pick(key); } : null,
@@ -54,12 +58,11 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 			<div v-for="d in decks" :key="d.name" class="deck" :title="`${d.name}: ${d.n}`" :aria-label="`${d.name}: ${d.n}`">
 				<img :src="d.art" alt="" /><b>{{ d.n }}</b>
 			</div>
-			<div v-for="c in voteCards" :key="c.id" class="miniCard" v-bind="hit(`law:${c.id}`)" :title="cardName(t('Law'), c.id)" :aria-label="cardName(t('Law'), c.id)">
+			<div v-for="c in voteCards" :key="c.id" class="miniCard" v-bind="hit(`law:${c.id}`, cardName(t('Law'), c.id))">
 				<img :src="c.art" alt="" />
 			</div>
 		</div>
-		<article v-for="(player, seat) in view.players" :key="seat" class="playerCard" v-bind="hit(`seat:${seat}`)"
-			:aria-label="legal(`seat:${seat}`) ? playerName(seat) : null"
+		<article v-for="(player, seat) in view.players" :key="seat" class="playerCard" v-bind="hit(`seat:${seat}`, playerName(seat))"
 			:class="{ current: view.decision.seat === seat && !finished, gone: missing.includes(playerName(seat)) }"
 			:style="{ '--seat': seatColours[seat] }">
 			<header>
@@ -73,11 +76,10 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				<b v-if="view.winner === seat" class="win">{{ t("Winner") }}</b>
 			</header>
 			<div class="cards">
-				<div v-for="ix in heldOffices(seat)" :key="`o${ix}`" class="miniCard" v-bind="hit(`office:${ix}`)" :title="officeName(ix)" :aria-label="officeName(ix)">
+				<div v-for="ix in heldOffices(seat)" :key="`o${ix}`" class="miniCard" v-bind="hit(`office:${ix}`, OFFICES[ix].name)">
 					<img :src="officeCard(ix)" alt="" />
 				</div>
-				<div v-for="c in london(seat)" :key="`l${c.id}`" class="miniCard" :class="{ played: c.played }" v-bind="hit(`london:${c.id}`)"
-					:title="cardName(t('London card'), c.id)" :aria-label="cardName(t('London card'), c.id)">
+				<div v-for="c in london(seat)" :key="`l${c.id}`" class="miniCard" :class="{ played: c.played }" v-bind="hit(`london:${c.id}`, cardName(t('London card'), c.id))">
 					<img :src="londonCard(c.id)" alt="" />
 				</div>
 				<div v-for="n in hiddenBlackmail(seat)" :key="`b${n}`" class="miniCard" :title="t('Blackmail')" :aria-label="t('Blackmail')">
@@ -86,16 +88,16 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				<div v-for="p in promisesHeld(seat)" :key="`p${p.owner}-${p.kind}`" class="miniCard" :title="`${t('Promise')} ${playerName(p.owner)}`" :aria-label="`${t('Promise')} ${playerName(p.owner)}`">
 					<img :src="promiseCard(p.owner, p.kind)" alt="" />
 				</div>
-				<div v-for="i in owned(view.sy_owner, seat)" :key="`s${i}`" class="miniCard" :title="`${t('Shipyard')} ${i + 1}`" :aria-label="`${t('Shipyard')} ${i + 1}`">
+				<div v-for="i in owned(view.sy_owner, seat)" :key="`s${i}`" class="miniCard" v-bind="hit(`ent:shipyard:${i}`, `${t('Shipyard')} ${i + 1}`)">
 					<img :src="shipyardCard(i)" alt="" />
 				</div>
-				<div v-for="i in owned(view.ws_owner, seat)" :key="`w${i}`" class="miniCard" :title="t('Workshop')" :aria-label="t('Workshop')">
+				<div v-for="i in owned(view.ws_owner, seat)" :key="`w${i}`" class="miniCard" v-bind="hit(`ent:workshop:${i}`, `${t('Workshop')} ${i + 1}`)">
 					<img :src="workshopCard()" alt="" />
 				</div>
-				<div v-for="i in owned(view.lux_owner, seat)" :key="`x${i}`" class="miniCard" :title="t('Luxury')" :aria-label="t('Luxury')">
+				<div v-for="i in owned(view.lux_owner, seat)" :key="`x${i}`" class="miniCard" v-bind="hit(`ent:luxury:${i}`, `${t('Luxury')} ${i + 1}`)">
 					<img :src="luxuryCard()" alt="" />
 				</div>
-				<div v-if="view.firms[seat]" class="miniCard" :title="t('Firm')" :aria-label="t('Firm')">
+				<div v-if="view.firms[seat]" class="miniCard" v-bind="hit(`firm:${seat}`, t('Firm'))">
 					<img :src="firmCard(seat, view.firms[seat].strategy?.zone)" alt="" /><b class="badge">{{ view.firms[seat].value }}</b>
 				</div>
 			</div>

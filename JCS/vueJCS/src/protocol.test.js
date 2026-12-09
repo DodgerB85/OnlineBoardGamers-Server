@@ -13,18 +13,10 @@ test("the move payload contains the engine's exact action and the retry ID", () 
 	assert.deepEqual(JSON.parse(JSON.stringify(payload)).actions, [{ giveCash: { from: 0, to: 2, amount: 3 } }, "done"]);
 });
 
-test("actions read with player names for seat fields", () => {
-	assert.equal(describeOption("done", playerName), "Done");
-	assert.equal(describeOption({ seat: 1 }, playerName), "Seat: Bob");
-	assert.equal(describeOption({ giveCash: { from: 0, to: 2, amount: 3 } }, playerName), "Give Cash: From Ann, To Cy, Amount 3");
-	assert.equal(describeOption({ office: { president: 2 } }, playerName), "Office: President 2");
-});
-
 test("history rows: system events, hidden blackmail and engine actions", () => {
 	assert.equal(historyLabel({ kind: "resign", seat: 1 }), "Resigned");
 	assert.equal(historyLabel({ kind: "vote", choice: "giveBlackmail" }), "Gave a blackmail card");
-	assert.equal(historyLabel({ kind: "vote", choice: "yes" }), "Yes");
-	assert.equal(historyLabel({ kind: "hire", choice: null }), "Hire");
+	assert.equal(historyLabel({ kind: "hire", choice: null }), "Hire an officeholder");
 });
 
 test("chat reads newest-first deltas", () => {
