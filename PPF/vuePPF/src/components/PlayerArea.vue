@@ -1,47 +1,22 @@
 <script setup>
 import GameCard from "./GameCard.vue";
-import { backURL, favorCards, icons } from "../art.js";
+import { backURL, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
+import { regionalLeader } from "../regionalLeader.js";
 
-defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map, targets: Map });
-defineEmits(["inspect", "pick"]);
+defineProps({ view: Object, playerName: Function, missing: Array, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
+defineEmits(["peek", "pick", "slot"]);
 
-function finishReason(reason) {
-	return ({
-		finalTopple: t("Final Topple"),
-		supremacy: t("Supremacy"),
-		resign: t("Resignation"),
-		kickout: t("Kickout"),
-	})[reason];
-}
+// Favor cards, in empire order: printed name and effect.
+const favors = [
+	[t("Imperial Investment"), t("Gain one rupee whenever a card with the Leveraged Impact icon is discarded.")],
+	[t("European Arms"), t("You may discard one rupee to boost the rank of your attack by one, once per Campaign action.")],
+	[t("The Support of the People"), t("Pay only one rupee for the rightmost market card of either row to move armies without roads during a Campaign action.")],
+];
 </script>
 
 <template>
-	<section v-if="finished" class="result" aria-labelledby="resultsTitle">
-		<h2 id="resultsTitle">{{ t("Game overview") }}</h2>
-		<p v-if="view.winner != null"><strong>{{ t("Winner") }} · {{ playerName(view.winner) }}</strong>
-			<span v-if="view.winningEmpire"> · {{ empireName(view.winningEmpire) }}</span>
-			<span v-if="view.endReason"> · {{ finishReason(view.endReason) }}</span>
-		</p>
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">{{ t("Player") }}</th><th scope="col">{{ t("Loyalty") }}</th>
-					<th v-for="name in empireNames()" :key="name" scope="col">{{ name }} {{ t("influence") }}</th>
-					<th scope="col">{{ t("Rupees") }}</th><th scope="col">{{ t("Military stars") }}</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr v-for="(player, seat) in view.players" :key="seat" :class="{ winner: view.winner === seat }">
-					<th scope="row">{{ playerName(seat) }} <small v-if="missing.includes(playerName(seat))">({{ t("Left") }})</small></th>
-					<td>{{ empireName(player.loyalty) }}</td>
-					<td v-for="(influence, i) in player.influence" :key="i">{{ influence }}</td>
-					<td>{{ player.rupees }}</td><td>{{ player.militaryStars }}</td>
-				</tr>
-			</tbody>
-		</table>
-	</section>
 	<section class="courts" :aria-label="t('Player courts')">
 		<article v-for="seat in view.turnOrder" :key="seat" class="court" :style="{ '--seat': seatColours[seat] }">
 			<h2 :class="{ legal: targets?.has('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
@@ -87,9 +62,14 @@ function finishReason(reason) {
 					</span>
 				</template>
 			</div>
+			<div v-if="view.locations.some((location) => regionalLeader(location, view.players) === seat)" class="courtStats">
+				<template v-for="location in view.locations" :key="location.id">
+					<span v-if="regionalLeader(location, view.players) === seat" class="ruled" :title="t('Most local units') + ' · ' + location.name">{{ location.name }}</span>
+				</template>
+			</div>
 			<div v-if="view.favor.some((holder) => holder === seat)" class="courtStats">
 				<template v-for="(name, i) in empireNames()" :key="name">
-					<img v-if="view.favor[i] === seat" :src="favorCards[i]" class="favorCard" :alt="t('Favor') + ' · ' + name" :title="t('Favor') + ' · ' + name" />
+					<span v-if="view.favor[i] === seat" class="favor" :style="{ background: empireColours[i] }" :title="t('Favor') + ' · ' + name + ': ' + favors[i][1]">{{ favors[i][0] }}</span>
 				</template>
 			</div>
 			<div v-if="targets && seat === view.decision?.player && empires.some((e) => targets.has('empire:' + e))" class="courtStats">
@@ -97,15 +77,17 @@ function finishReason(reason) {
 					<i class="badge" :style="{ background: empireColours[empires.indexOf(e)] }"></i>{{ empireName(e) }}<template v-if="view.context?.seatNumbers?.[e]"> · {{ t("Turn order") }} {{ view.context.seatNumbers[e] }}</template>
 				</button>
 			</div>
-			<div v-if="view.players[seat].tableau.length" class="cardFan">
+			<div v-if="view.players[seat].tableau.length || (seat === view.decision?.player && (slots.left || slots.right))" class="cardFan">
+				<div v-if="slots['left'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.left.label" :title="slots.left.label" @click="$emit('slot', slots.left.option)"></button></div>
 				<div v-for="card in view.players[seat].tableau" :key="card.id">
-					<GameCard :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+					<GameCard :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 				</div>
+				<div v-if="slots['right'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.right.label" :title="slots.right.label" @click="$emit('slot', slots.right.option)"></button></div>
 			</div>
 			<h3>{{ t("Hand") }} · {{ view.players[seat].hand.length ?? view.players[seat].hand }} / {{ view.players[seat].handSize }}</h3>
 			<div v-if="Array.isArray(view.players[seat].hand)" class="cardFan">
 				<div v-for="card in view.players[seat].hand" :key="card.id">
-					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 				</div>
 			</div>
 			<div v-else-if="view.players[seat].hand" class="hiddenHand">
@@ -115,7 +97,7 @@ function finishReason(reason) {
 				<h3>{{ t("Loyalty prizes") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].prizes" :key="card.id">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -129,11 +111,14 @@ function finishReason(reason) {
 .courtStats { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; margin-bottom: 5px; font-size: 13px; }
 .cardFan { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .cardFan > div { width: 120px; }
+.slot { display: block; width: 100%; aspect-ratio: 5 / 7; background: #fff6c2; border: 0; padding: 0; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
+.chip .rupee { font-size: 17px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
 .ico { width: 20px; height: 20px; object-fit: contain; }
-.favorCard { width: 44px; border-radius: 3px; box-shadow: 0 1px 2px #0006; }
+.ruled { padding: 2px 10px; box-shadow: 0 1px 3px #0006; border-radius: 999px; background: #fffdf5; font: 600 14px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; }
+.favor { padding: 3px 12px; border-radius: 999px; color: #fff; font: 600 15px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; letter-spacing: .03em; box-shadow: 0 1px 2px #0006; }
 .ico.faction { width: auto; height: 24px; border-radius: 2px; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
@@ -141,8 +126,4 @@ button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cu
 .court h2.legal { background: #fff6c2; }
 .hiddenHand img { width: 29px; margin-right: 4px; border-radius: 2px; }
 .court h3 { margin: 8px 0 4px; font-size: 14px; }
-.result { background: lightgoldenrodyellow; padding: 10px 12px; overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; text-align: left; }
-th, td { padding: 5px 8px; border-bottom: 1px solid #b2a877; }
-.winner { background: lightgreen; }
 </style>

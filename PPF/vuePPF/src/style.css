@@ -33,12 +33,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .emptySlot { display: grid; place-items: center; aspect-ratio: .7; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
 .errorText, .notice { margin: 0; padding: 6px 10px; background: lightgoldenrodyellow; text-align: center; }
 .errorText { color: darkred; font-weight: bold; }
-.cardInspector { width: min(680px, calc(100vw - 24px)); background: #d4eafd; padding: 12px; }
-.cardInspector[open] { display: grid; grid-template-columns: minmax(100px, 250px) 1fr; gap: 10px; }
-.cardInspector form { grid-column: 1 / -1; text-align: right; }
-.cardInspector form button { margin: 0; }
-.cardInspector img { max-width: 100%; max-height: 65dvh; object-fit: contain; }
-.cardInspector::backdrop { background: #1118; }
+.cardPeek { position: fixed; top: max(80px, var(--menu-height, 60px)); right: 12px; z-index: 30; width: min(42dvh, 336px, 70vw); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+.cardPeek .spy svg { width: 44px; height: 44px; }
+.cardPeek .onCard { font-size: 44px; }
+.cardPeek .spy + .spy { margin-right: -20px; }
 #footer { background: #333; color: #eee; margin: 0; min-height: 125px; padding: 10px; position: relative; }
 #footer .content { width: 95%; margin: auto; text-align: left; }
 #footer .cover { float: left; height: 100px; margin-right: 10px; }
@@ -53,3 +51,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
+.pickChoices { position: fixed; z-index: 40; transform: translate(-50%, calc(-100% - 8px)); display: flex; flex-wrap: wrap; justify-content: center; max-width: 380px; padding: 6px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
+.pickChoices .actionsLineButton { margin: 3px; }
+.pickHint { width: 100%; text-align: center; font-weight: bold; margin: 2px 0; }

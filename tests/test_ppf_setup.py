@@ -74,6 +74,19 @@ class PPFTurnTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, "seed")
 
+    def test_map_and_unit_preferences_are_validated_and_loaded_for_the_viewer(self):
+        game_url = reverse("PPF:showPPFgame", kwargs={"game_id": self.game.id})
+        self.client.force_login(self.creator)
+        self.assertContains(self.client.get(reverse("profilePPF")), 'name="ppfUnitArt"')
+        self.assertEqual(self.client.post(reverse("profilePPF"), {"ppfMapLayout": 1, "ppfUnitArt": 2}).status_code, 302)
+        self.assertEqual(self.client.get(game_url).context["preferredPPFoptions"], [1, 2])
+
+        self.client.post(reverse("profilePPF"), {"ppfMapLayout": 7, "ppfUnitArt": 0})
+        self.assertEqual(self.client.get(game_url).context["preferredPPFoptions"], [1, 2])
+
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(game_url).context["preferredPPFoptions"], [0, 0])
+
     def test_a_move_is_applied_and_hands_the_decision_over(self):
         result = self.view()
         actor = result["actor"]

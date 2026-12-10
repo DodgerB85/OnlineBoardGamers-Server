@@ -77,6 +77,10 @@ printed card number, for card art).
   seats), tableau, prizes, gifts, cube count, stars, shelter, limits, influence.
 - `market`: two rows of card/rupees/blocked or `null`.
 - `locations`, `connections`, `spies`, `favor`.
+- `toppleOutcomes`: for each regime, what a topple would do now: `{empire,
+  player}` (`player` null on an influence tie), `{empire, honeymoon}` under
+  Nation Building, `{tieBreak}` when no topples are left, or `null` (play goes
+  on). `null` as a whole until setup ends.
 - `flags`, `badal`, `badalBank`, `badalTakenThisTurn`, `lastSupremacy` for the
   optional rules.
 - `decision`: `{player, kind}`, `context`: the half-finished move (card,

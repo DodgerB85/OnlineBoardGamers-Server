@@ -35,6 +35,7 @@ urlpatterns = [
     path("profile/", views.profile, name="profile"),
     path("profileAQY/", views.profileAQY, name="profileAQY"),
     path("profileIND/", views.profileIND, name="profileIND"),
+    path("profilePPF/", views.profilePPF, name="profilePPF"),
     path("profileROW/", views.profileROW, name="profileROW"),
     path("profileRNB/", views.profileRNB, name="profileRNB"),
     path("register/", registerView.as_view(), name="register"),

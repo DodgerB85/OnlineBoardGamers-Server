@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
-import { describeOption, optionCard, optionTarget } from "./labels.js";
+import { describeOption, optionCard, optionTarget, travelDestinations } from "./labels.js";
 
 test("the move payload contains the engine's exact option and the supplied retry ID", () => {
 	const option = Object.freeze({ recycle: Object.freeze({ spy: Object.freeze({ card: 0, zone: "patriot" }) }) });
@@ -56,4 +56,16 @@ test("options map to the board, card or player they are clicked on", () => {
 	assert.equal(optionTarget({ offer: 2 }, view), "player:2");
 	assert.equal(optionTarget({ amount: 3 }, view), null);
 	assert.equal(optionTarget("done", view), null);
+});
+
+test("a travelling spy reaches every card within its moves on the wrapping track", () => {
+	const view = {
+		turnOrder: [1, 0],
+		players: [{ tableau: [{ id: 7 }, { id: 9, topple: true }] }, { tableau: [{ id: 3 }, { id: 5 }] }],
+		context: { card: 3, steps: 2 },
+	};
+	assert.deepEqual(travelDestinations(view), [
+		{ card: 7, dir: -1, k: 1 }, { card: 5, dir: -1, k: 2 },
+		{ card: 5, dir: 1, k: 1 }, { card: 7, dir: 1, k: 2 },
+	]);
 });

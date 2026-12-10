@@ -101,6 +101,8 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
         returnData.update(result["auth_data"])
         if result["is_involved"]:
             returnData.update(result["involved_data"])
+    profile = result["user_profile"]
+    returnData["preferredPPFoptions"] = json.loads((profile and profile.preferredPPFoptions) or "[0,0]")
     returnData["pov"] = pov_for_user(currentGame, request.user)
     if spoilerFree:
         player_names = json.loads(returnData["allPlayerListBySeat"])

@@ -2,46 +2,43 @@
 import { cardArt } from "../art.js";
 import { readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
+import UnitMark from "./UnitMark.vue";
 
-const props = defineProps({ card: Object, spies: Object, playerName: Function, legal: Boolean });
-const emit = defineEmits(["inspect", "pick"]);
-const label = `${props.card.name} (#${props.card.number})`;
-const click = () => emit(props.legal ? "pick" : "inspect", props.card);
+defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
+const emit = defineEmits(["peek", "pick"]);
 </script>
 
 <template>
-	<div class="cardWrap">
-		<button type="button" class="gameCard" :class="{ legal }" :title="card.name" @click="click"
-			:aria-label="`${legal ? '' : t('Inspect') + ' '}${label}`">
+	<div class="cardWrap" @mouseenter="emit('peek', card)" @mouseleave="emit('peek', null)">
+		<button type="button" class="gameCard" :class="{ legal }" @click="legal && emit('pick', card)"
+			@focus="emit('peek', card)" @blur="emit('peek', null)"
+			:aria-label="`${card.name} (#${card.number})`">
 			<img :src="cardArt(card)" alt="" loading="lazy" decoding="async" />
 		</button>
-		<button v-if="legal" type="button" class="inspectBtn" :aria-label="`${t('Inspect')} ${label}`" :title="t('Inspect')" @click="$emit('inspect', card)">
-			<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 10l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
-		</button>
 		<div v-if="spies" class="spies">
-			<template v-for="zone in ['center', 'patriot', 'prize']" :key="zone">
-				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" :class="zone"
+			<div v-for="zone in ['patriot', 'center', 'prize']" :key="zone" class="spyZone">
+				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" @click="legal && emit('pick', card)"
 					:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
-					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l7 3.5v8L10 18l-7-4.5v-8z" :fill="seatColours[seat]" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" /><path d="M3 5.5L10 9l7-3.5M10 9v9" fill="none" stroke="#fff" stroke-width="1.2" /></svg>
-					<b v-if="count > 1">{{ count }}</b>
+					<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
 				</span>
-			</template>
+			</div>
 		</div>
+		<span v-if="rupees" class="rupee onCard" :title="t('Rupees on card')">{{ rupees }}</span>
 		<slot />
 	</div>
 </template>
 
 <style scoped>
 .cardWrap { position: relative; width: 100%; }
-.gameCard { display: block; width: 100%; padding: 0; overflow: hidden; background: #f7f0dd; border: 1px solid #74644e; border-radius: 5px; cursor: zoom-in; }
+.gameCard { display: block; width: 100%; padding: 0; overflow: hidden; background: #f7f0dd; border: 1px solid #74644e; border-radius: 5px; cursor: default; }
 .gameCard:hover { border-color: #145826; }
 .gameCard.legal { cursor: pointer; border-color: #f2c200; box-shadow: 0 0 0 2px #f2c200, 0 0 8px 2px #f2c200; }
 .gameCard img { width: 100%; aspect-ratio: 0.7; object-fit: cover; display: block; }
-.inspectBtn { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 2px; border-radius: 50%; border: 1px solid #fff; background: #252219cc; color: #fff; cursor: zoom-in; }
-.inspectBtn svg { display: block; width: 100%; height: 100%; }
-.spies { position: absolute; inset: 0; pointer-events: none; }
-.spy { position: absolute; bottom: 4px; width: 22%; min-width: 16px; max-width: 26px; pointer-events: auto; }
-.spy.center { left: 40%; } .spy.patriot { left: 4%; } .spy.prize { right: 4%; }
-.spy svg { display: block; width: 100%; filter: drop-shadow(0 0 1px #000); }
-.spy b { position: absolute; inset: 40% 0 0; text-align: center; color: #fff; font-size: 11px; line-height: 1; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.spies { position: absolute; inset: auto 3px 3px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; pointer-events: none; }
+.spyZone { display: flex; flex-direction: row-reverse; } /* the left spy sits on top, so every count badge (top right) shows */
+.spy { pointer-events: auto; }
+.legal ~ .spies .spy { cursor: pointer; } /* a spy click is a click on its card */
+.spy + .spy { margin-right: -12px; }
+.onCard { position: absolute; right: 3px; bottom: 3px; font-size: 22px; }
+.spy svg { display: block; width: 28px; height: 28px; filter: drop-shadow(0 0 1px #000); }
 </style>

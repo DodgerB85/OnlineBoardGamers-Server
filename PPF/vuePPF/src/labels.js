@@ -4,7 +4,7 @@ export const empires = ["britain", "russia", "afghan"];
 export const empireNames = () => [t("Britain"), t("Russia"), t("Afghan")];
 export const empireName = (empire) => empireNames()[empires.indexOf(empire)] ?? t("Undecided");
 export const empireColours = ["#c62f2c", "#1b6ea8", "#1f7f45"]; // printed faction colours: Britain red, Russia blue, Afghan green
-export const seatColours = ["#693e7b", "#9a5917", "#256e79", "#8d3759", "#53586d"];
+export const seatColours = ["#f4f1ea", "#262626", "#e07b1a", "#f2c626", "#7b3f9e"]; // rulebook player cubes: white, black, orange, yellow, purple
 
 export function readable(word) {
 	const text = String(word ?? "").replace(/([a-z])([A-Z])/g, "$1 $2");
@@ -86,6 +86,7 @@ export function optionTarget(option, view) {
 	if (kind === "location") return `location:${value}`;
 	if (kind === "connection") return `connection:${value}`;
 	if (kind === "player" || kind === "offer") return `player:${value}`;
+
 	if (kind === "loyalty" || kind === "empire") return `empire:${value}`;
 	if (kind === "gift" || kind === "slot") return `gift:${value}`;
 	if (kind === "attack") return value === "army" ? "attack:army" : "tribe" in value ? `attack:tribe:${value.tribe}` : `connection:${value.road}`;
@@ -97,7 +98,21 @@ export function optionTarget(option, view) {
 	return null;
 }
 
-export function describeOption(option, view, playerName, cards) {
+// onCard: the label sits by the clicked card, so it leaves out the card name.
+// Cards the travelling spy can reach with its remaining moves: {card, dir, k} for k single steps in dir.
+// The spy track runs through every court in turn order and wraps, like the engine's track_cards.
+export function travelDestinations(view) {
+	const track = view.turnOrder.flatMap((seat) => view.players[seat].tableau.filter((c) => !c.topple).map((c) => c.id));
+	const at = track.indexOf(view.context?.card);
+	if (at < 0 || track.length < 2) return [];
+	const out = [];
+	for (const dir of [-1, 1]) {
+		for (let k = 1; k <= view.context.steps; k++) out.push({ card: track[(((at + dir * k) % track.length) + track.length) % track.length], dir, k });
+	}
+	return out;
+}
+
+export function describeOption(option, view, playerName, cards, onCard = false) {
 	const card = (id) => cards.get(id)?.name ?? `#${id + 1}`;
 	const location = (id) => view.locations[id]?.name ?? `#${id + 1}`;
 	const connection = (id) => {
@@ -109,16 +124,16 @@ export function describeOption(option, view, playerName, cards) {
 		switch (kind) {
 			case "purchase": {
 				const slot = view.market[value.row][value.col];
-				return fill(t("Buy {0} ({1} ₹)"), slot.card.name, slot.cost);
+				return onCard ? fill(t("Buy ({0} ₹)"), slot.cost) : fill(t("Buy {0} ({1} ₹)"), slot.card.name, slot.cost);
 			}
 			case "market": {
 				const slot = view.market[value.row][value.col];
-				return fill(t("Take from {0} ({1} ₹)"), slot.card.name, slot.rupees);
+				return onCard ? fill(t("Take ({0} ₹)"), slot.rupees) : fill(t("Take from {0} ({1} ₹)"), slot.card.name, slot.rupees);
 			}
 			case "play":
 				return value.side === "left" ? fill(t("Play {0} on the left"), card(value.card)) : fill(t("Play {0} on the right"), card(value.card));
-			case "discard": return fill(t("Discard {0}"), card(value.card));
-			case "ability": return fill(t("{0} on {1}"), readable(value.ability), card(value.card));
+			case "discard": return onCard ? t("Discard") : fill(t("Discard {0}"), card(value.card));
+			case "ability": return onCard ? readable(value.ability) : fill(t("{0} on {1}"), readable(value.ability), card(value.card));
 			case "card": return card(value);
 			case "loyalty":
 			case "empire": {
@@ -132,7 +147,7 @@ export function describeOption(option, view, playerName, cards) {
 			case "amount": return String(value);
 			case "slot":
 			case "gift": return fill(t("Gift ({0} ₹)"), view.giftCosts[value]);
-			case "spy": return fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
+			case "spy": return onCard ? fill(t("Spy ({0})"), readable(value.zone)) : fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
 			case "removeSpy": return fill(t("{0}’s spy ({1})"), playerName(value.player), readable(value.zone));
 			case "step": return value < 0 ? t("Move left") : t("Move right");
 			case "attack": {
@@ -152,6 +167,7 @@ export function describeOption(option, view, playerName, cards) {
 	};
 	if (typeof option === "string") {
 		if (option === "done") return view.decision.kind === "turn" ? t("End turn") : t("Done");
+		if (option === "no" && view.decision.kind === "offerCard") return t("No card");
 		return option === "yes" ? t("Yes") : option === "no" ? t("No") : readable(option);
 	}
 	const [[kind, value]] = Object.entries(option);

@@ -1,0 +1,38 @@
+{% extends "Lobby/layout.html" %}
+{% load static i18n %}
+{% block head %}
+    <link href="{% static 'Lobby/CSS/profile.css' %}" rel="stylesheet">
+{% endblock head %}
+{% block body %}
+    <div class="page page-profile">
+        {% include 'Lobby/messages.html' %}
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Pax Pamir Preferences" %}</h1>
+            <a class="button button-ghost" href="{% url 'profile' %}">&#8592; {% translate "Profile" %}</a>
+        </div>
+        <p style="margin-bottom:16px;">{% translate "Note: These settings are cosmetic and do not affect gameplay. Refresh any open games for these settings to take effect." %}</p>
+        <div class="card">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-row">
+                    <label class="form-label">{% translate "Map layout" %}</label>
+                    <div class="field">
+                        <label><input type="radio" name="ppfMapLayout" value="0" {% if mapLayout == 0 %}checked{% endif %} /> {% translate "Map board" %}</label>
+                        <label><input type="radio" name="ppfMapLayout" value="1" {% if mapLayout == 1 %}checked{% endif %} /> {% translate "Original map cards" %}</label>
+                    </div>
+                </div>
+                <div class="form-row" style="border-bottom:none;">
+                    <label class="form-label">{% translate "Unit icons" %}</label>
+                    <div class="field">
+                        <label><input type="radio" name="ppfUnitArt" value="0" {% if unitArt == 0 %}checked{% endif %} /> {% translate "Illustrated icons" %}</label>
+                        <label><input type="radio" name="ppfUnitArt" value="1" {% if unitArt == 1 %}checked{% endif %} /> {% translate "Printed card icons" %}</label>
+                        <label><input type="radio" name="ppfUnitArt" value="2" {% if unitArt == 2 %}checked{% endif %} /> {% translate "Wooden pieces" %}</label>
+                    </div>
+                </div>
+                <div style="margin-top:16px;">
+                    <button type="submit" class="button button-primary">{% translate "Update Pax Pamir Preferences" %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock body %}
