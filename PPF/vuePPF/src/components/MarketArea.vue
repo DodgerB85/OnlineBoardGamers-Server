@@ -4,15 +4,14 @@ import { backURL, icons } from "../art.js";
 import { empireColours, empireName, empires, readable } from "../labels.js";
 import { t } from "../protocol.js";
 
-const props = defineProps({ view: Object, targets: Map, playerName: Function });
+defineProps({ view: Object, targets: Map });
 
 // What a topple would do now under each regime; the engine's toppleOutcomes mirrors its own topple.
 const modes = ["military", "intelligence", "political", "economic"];
 function outcome(o) {
 	if (!o) return t("No winner");
-	if ("tieBreak" in o) return t("Game ends") + " · " + (o.tieBreak == null ? t("Tie") : props.playerName(o.tieBreak));
-	if (o.honeymoon) return t("Honeymoon");
-	return o.player == null ? t("Tied influence") : props.playerName(o.player);
+	if ("tieBreak" in o) return t("Game ends");
+	return o.honeymoon ? t("Honeymoon") : "";
 }
 defineEmits(["peek", "pick"]);
 </script>
@@ -37,7 +36,7 @@ defineEmits(["peek", "pick"]);
 				<img :src="icons['suit-' + mode]" alt="" />
 				<span class="mode">{{ readable(mode) }}</span>
 				<b v-if="view.toppleOutcomes[mode]?.empire" :style="{ color: empireColours[empires.indexOf(view.toppleOutcomes[mode].empire)] }">{{ empireName(view.toppleOutcomes[mode].empire) }}</b>
-				<span class="who">{{ outcome(view.toppleOutcomes[mode]) }}</span>
+				<span v-if="outcome(view.toppleOutcomes[mode])" class="who">{{ outcome(view.toppleOutcomes[mode]) }}</span>
 			</div>
 		</section>
 		<div class="marketGrid">

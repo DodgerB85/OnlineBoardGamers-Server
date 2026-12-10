@@ -559,7 +559,7 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<MarketArea :view="view" :targets="targets" :player-name="playerName" @peek="peek = $event" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" @peek="peek = $event" @pick="pick" />
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
 				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
