@@ -3,7 +3,7 @@ certifi==2026.11.20
 charset-normalizer==3.5.3
 config==0.5.1
 # Django 6.x requires MySQL 8.4; older MySQL 8.0 servers need an upgrade
-Django==6.0.10
+Django==6.1.4
 django-user-visit==2.3
 gunicorn==27.0.1
 whitenoise==6.12.0
