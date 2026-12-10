@@ -124,6 +124,9 @@ impl State {
             match self.ctx.j {
                 // the failure card is drawn first so "Industry's Greed" can cancel firm scoring
                 0 => {
+                    for s in 0..self.players.len() {
+                        self.score_log.push((s as u8, "play".into(), self.players[s].vp));
+                    }
                     if self.failed() && self.failure_card.is_none() {
                         self.failure_card = Some(self.below(data().failures.len()) as u8);
                     }
@@ -184,6 +187,14 @@ impl State {
         self.pop()
     }
 
+    /// Final scoring adds VP through here so the game-over panel can itemise each total.
+    fn award(&mut self, s: usize, key: &str, vp: i32) {
+        if vp != 0 {
+            self.players[s].vp += vp;
+            self.score_log.push((s as u8, key.into(), vp));
+        }
+    }
+
     fn score_firms(&mut self) {
         let mut halves = vec![0i32; self.players.len()];
         for f in self.firms.iter().flatten() {
@@ -192,11 +203,11 @@ impl State {
             }
         }
         for (s, h) in halves.into_iter().enumerate() {
-            self.players[s].vp += h.div_euclid(2);
+            self.award(s, "firms", h.div_euclid(2));
         }
         for k in 0..self.prison.len() {
             let s = self.prison[k] as usize;
-            self.players[s].vp -= 1;
+            self.award(s, "prison", -1);
         }
     }
 
@@ -227,16 +238,16 @@ impl State {
         let leaders: Vec<usize> = (0..pw.len()).filter(|&i| pw[i] == top).collect();
         if leaders.len() > 1 {
             for i in leaders {
-                self.players[i].vp += second;
+                self.award(i, "power", second);
             }
             return;
         }
-        self.players[leaders[0]].vp += first;
+        self.award(leaders[0], "power", first);
         let next = pw.iter().copied().filter(|&p| p < top).max();
         if let Some(n) = next {
             let runners: Vec<usize> = (0..pw.len()).filter(|&i| pw[i] == n).collect();
             if runners.len() == 1 {
-                self.players[runners[0]].vp += second;
+                self.award(runners[0], "power", second);
             }
         }
     }
@@ -246,13 +257,13 @@ impl State {
         let sign = if self.failed() && !blameless { -1 } else { 1 };
         for s in 0..self.n() {
             let sh = self.shares_of(s) as i32;
-            self.players[s as usize].vp += sign * sh * self.share_vp;
+            self.award(s as usize, "shares", sign * sh * self.share_vp);
         }
         // Workshops score 1 each when the Company failed (invested ones do not).
         if self.failed() && self.failure_id() != Some("industrys_greed_condemned") {
             for i in 0..WORKSHOPS {
                 if let (Some(o), false) = (self.ws_owner[i], self.ws_invested[i]) {
-                    self.players[o as usize].vp += 1;
+                    self.award(o as usize, "workshops", 1);
                 }
             }
         }
@@ -264,15 +275,15 @@ impl State {
             Some("careless_shipbuilders_indicted") => {
                 for i in 0..SHIPYARDS {
                     if let Some(o) = self.sy_owner[i] {
-                        self.players[o as usize].vp -= 1;
+                        self.award(o as usize, "failure", -1);
                     }
                 }
             }
             Some("parliament_exposed") => {
                 for s in 0..n {
-                    self.players[s as usize].vp -= self.players[s as usize].laws as i32;
+                    self.award(s as usize, "failure", -(self.players[s as usize].laws as i32));
                 }
-                self.players[self.pm as usize].vp -= 2;
+                self.award(self.pm as usize, "failure", -2);
             }
             Some("military_rebuked") => {
                 for s in 0..n {
@@ -281,21 +292,21 @@ impl State {
                         c += a.officers.iter().filter(|o| o.0 == s).count() as u32;
                         c += (a.commander == Some(s)) as u32;
                     }
-                    self.players[s as usize].vp -= (c / 2) as i32;
+                    self.award(s as usize, "failure", -((c / 2) as i32));
                 }
             }
             Some("the_british_despots_of_india") => {
                 for r in 0..REGIONS as u8 {
                     if let Some(h) = self.holder(Office::Governor(r)) {
-                        self.players[h as usize].vp -= 2;
+                        self.award(h as usize, "failure", -2);
                     }
                 }
                 if let Some(h) = self.holder(Office::GovernorGeneral) {
-                    self.players[h as usize].vp -= 4;
+                    self.award(h as usize, "failure", -4);
                 }
                 for k in 0..self.lost_governors.len() {
                     let s = self.lost_governors[k] as usize;
-                    self.players[s].vp -= 2;
+                    self.award(s, "failure", -2);
                 }
             }
             _ => {}

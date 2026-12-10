@@ -97,11 +97,17 @@ the public API through setup and the optional-rule config. Run
 batches, wrong-seat and stale rejection, spectator and per-seat projections, the
 departed-seat pass, hotseat previews, resign, kickout, rewind and replay.
 
-## JCS engine
+## JCS checks
 
-The JCS rules crate under `JCS/engine` is not wired into the site yet. Check it
-with `cd JCS/engine && cargo test`: rulebook worked examples, every scenario
-with 3-6 players, component limits, illegal-action immutability and determinism.
+Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
+which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
+covers rulebook worked examples, every scenario with 3-6 players, component
+limits, illegal-action immutability, determinism, and the Django binding
+(batch boundaries, hotseat, projections, replay of every prefix).
+`npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
+links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
+scenario, engine-applied moves, off-turn binding transfers, wrong-seat and stale
+rejection, spectator projections, the departed-seat pass and replay.
 
 ## URR frontend checks
 

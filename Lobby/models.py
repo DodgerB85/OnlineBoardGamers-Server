@@ -34,6 +34,7 @@ from .presenters import (
     KFWpresenter,
     LBRpresenter,
     PPFpresenter,
+    JCSpresenter,
     NTRpresenter,
     RNBpresenter,
     ROWpresenter,
@@ -497,6 +498,7 @@ class Game(BaseGame):
         "KFW": KFWpresenter,
         "LBR": LBRpresenter,
         "PPF": PPFpresenter,
+        "JCS": JCSpresenter,
         "NTR": NTRpresenter,
     }
 

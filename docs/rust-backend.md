@@ -3,9 +3,12 @@
 Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first example. See its [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
 
 - **Commit choices.** Accept a batch of actions with a position version, rules version, and retry ID. Resolve the acting seat from the saved game. Apply the batch under the game mutex, save the resulting state in one transaction, and notify after saving.
-- **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw.
+- **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw. The engine knows nothing of Undo or End turn: those live in the client, which keeps the player's choices and submits them as one batch on End turn. The engine only applies a batch and reports a boundary (handoff, reveal, game end); a preview past a handoff may return its view, a preview past a reveal must not. Practice games (one human, every seat visible) may rewind past reveals.
 - **Project every response.** Derive a view for the authenticated viewer. Keep human hands private through reload, replay, and after the game ends. A practice copy must preserve the source game's visibility. LBR allows copying an active practice game owned by the requester. Use per-seat storage such as `GamePlayer.moveDataJSON` where appropriate. LBR stores the canonical position together on the server.
 - **Give the bot only what it needs.** Fetch the current bot's position on demand, scoped to the current version and an eligible browser. Give it public information plus its own hand. Keep that hand out of normal responses, the UI, and replay. A seat becoming a bot cannot expose its earlier human hands.
+- **Keep option order deterministic.** Legal options must come out in a fixed order: no `HashMap`/`HashSet` iteration in move generation. The client relies on order for stable buttons, and replay relies on it to reproduce games.
+- **Expose randomness and automatic steps in the view.** Record each check (dice, target, outcome) where the binding can return it. Give each history row the rolls it caused and a summary of any automatic phases it ran through (changes in money, score and tracks, events drawn, offices vacated). Diff the state before and after when the engine keeps no log. Mark where the latest action's log starts, so the view can return only that action's rolls and notes. Tag each roll with what it was for. History rows carry the few fields of the position before them that their labels need (decision context, dial, vote), so the history panel never loads the full replay.
+- **Rules fixes break saved games.** Replaying an old log under changed rules can fail mid-game ("not your decision"). Before launch, throwaway test games can be deleted. After launch, store the rules version in each game, and on a mismatch show a clear message (or replay under the old rules) instead of a server error.
 - **Preserve the game lifecycle.** Test resignation and kickout with multiple humans remaining as well as the last-player finish. Verify native/WASM parity, stale and illegal actions, first-action swap and retry, rewind, and visibility on each response and copy path. Keep replay payloads small and measure peak CPU and database reads and writes before launch.
 
 ## Deliberate differences from ADDING_A_NEW_GAME
@@ -74,7 +77,10 @@ so it ships no Wasm.
 
 **Engine CI.** If `.cargo/config.toml` sets `target-cpu=native`, override it in
 CI (`RUSTFLAGS=-C target-cpu=generic`). Cached proc-macros built for one
-runner's CPU crash rustc on another.
+runner's CPU crash rustc on another. Each `<game>-engine.yml` also triggers on
+`Dockerfile.prod`, because a change to that engine's build stage must still
+compile; `tools/changed_engine_stage.sh` skips the job when the pull request only
+touched another engine's stage.
 
 **After any engine change** run the engine, adapter, server and browser tests.
 Browser tests that hand-build a position can break on a legitimate rules change.

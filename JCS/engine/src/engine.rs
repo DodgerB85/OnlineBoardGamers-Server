@@ -133,6 +133,7 @@ impl State {
         if !self.legal_actions().contains(&a) {
             return Err(Illegal("illegal action"));
         }
+        s.log_mark = s.log.len();
         s.step(a);
         s.advance();
         Ok(s)

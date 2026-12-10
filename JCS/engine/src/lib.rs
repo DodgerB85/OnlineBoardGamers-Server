@@ -10,6 +10,8 @@ mod hiring;
 mod ops;
 mod parliament;
 mod presidency;
+#[cfg(feature = "python")]
+mod python;
 mod revenue;
 #[cfg(test)]
 mod review_tests;

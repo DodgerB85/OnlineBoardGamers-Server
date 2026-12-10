@@ -486,7 +486,7 @@ impl State {
         match a {
             Action::Amount(n) => {
                 self.treasury[1] -= n;
-                let r = self.roll_check(n);
+                let r = self.roll_check(n, "envoy");
                 match r.kind {
                     crate::flow::Chk::Success => self.ctx.j = 1,
                     crate::flow::Chk::Failure => {}
@@ -688,11 +688,20 @@ impl State {
         self.treasury[1] -= n;
         let mut min = 7;
         let mut sixes = 0;
+        let mut faces = vec![];
         for _ in 0..n {
             let d = self.die();
+            faces.push(d);
             min = min.min(d);
             sixes += (d == 6) as u32;
         }
+        let kind = match min {
+            1 | 2 => crate::flow::Chk::Success,
+            3 | 4 => crate::flow::Chk::Failure,
+            _ => crate::flow::Chk::Catastrophe,
+        };
+        // Not roll_check: this check also counts sixes (unrest).
+        self.log.push(serde_json::json!({"dice": faces, "result": kind, "what": "governorGeneral"}).to_string());
         for r in self.company_regions() {
             self.regions[r as usize].unrest += sixes as u8;
         }
@@ -1074,7 +1083,7 @@ impl State {
         if a == Action::Yes {
             let h = self.holder(Office::China).unwrap();
             let dice = self.ships_in_zone(CHINA);
-            let r = self.roll_check(dice);
+            let r = self.roll_check(dice, "china");
             let per = if self.law_on("envoy_to_china") { 5 } else { 4 };
             let e = self.exports();
             match r.kind {

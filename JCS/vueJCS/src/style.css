@@ -1,0 +1,84 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; color: #242424; background: #d4eafd; }
+#app { min-height: 100dvh; display: flex; flex-direction: column; }
+button, summary { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 3px solid #16649a; outline-offset: 2px; }
+.seatMarker { display: inline-block; vertical-align: middle; width: 12px; height: 12px; border: 1px solid #fff; border-radius: 50%; }
+.actionsLineButton {
+	margin: 10px; width: fit-content; border: 2px solid green; border-radius: 5px;
+	font-weight: bolder; font-family: inherit; padding: 5px; background: #eee; color: #171717;
+}
+.actionsLineButton:hover:not(:disabled) { background: lightgray; }
+.actionsLineButton:active:not(:disabled) { background: darkgray; }
+#wholeMiddleArea { background: #d4eafd; transition: background-color 1s, padding-left .2s; }
+#wholeMiddleArea.waiting { background: #ccc; }
+.tableArea { width: 100%; margin: 0 auto; padding: 4px 8px; display: grid; gap: 4px; }
+@media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
+@media (prefers-reduced-motion: reduce) { #wholeMiddleArea { transition: none; } }
+.actionArea, .boardSection, .marketSection { padding: 3px 8px; border: 1px solid #abc2d2; background: #edf5fc; min-width: 0; }
+.decisionDetail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 14px; }
+.choiceList, .gameUtilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choiceList .actionsLineButton, .gameUtilities .actionsLineButton { margin: 0; }
+/* The decision's parts join the strip's flex row: the hint takes a full row, every button sits on one centred row below. */
+.actionArea .decision { display: contents; }
+.actionArea .actionHint { flex: 1 1 100%; margin: 0; order: 0; }
+.actionArea .choiceList { flex: none; order: 2; }
+.decision { flex: 1 1 100%; min-width: 0; display: grid; gap: 2px; justify-items: center; text-align: center; }
+.actionHint { margin: 0; font-size: 14px; font-weight: bold; color: #26353f; }
+button.actionHint { border: 0; background: none; font-family: inherit; text-align: center; text-decoration: underline dotted; padding: 0; }
+.amountPicker { display: inline-flex; align-items: center; gap: 6px; }
+.amountPicker .actionsLineButton { margin: 0; }
+.amountPicker input { width: 140px; }
+.actionArea .choiceList { display: flex; justify-content: center; }
+/* Everything centred: the decision on its own row, then turn controls, Give… and Resign together, so buttons never jump sides. */
+.actionArea { display: flex; flex-wrap: wrap; justify-content: center; min-height: 52px; align-items: center; gap: 4px 12px; }
+.gameUtilities { margin: 0; }
+/* 1440x900 target: the map fills the first screen at full width; player boards sit in a row below it. */
+.boardAndMarket { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; }
+.supply { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 13px; }
+.marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
+.rupee { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.7em; height: 1.7em; padding: 0 3px; border-radius: 50%; border: 2px solid #4a4a4a; background: #fff; color: #222; font-weight: 700; font-size: 13px; line-height: 1; }
+.marketSlot { min-width: 0; }
+.emptySlot { display: grid; place-items: center; aspect-ratio: .7; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
+.errorText, .notice { margin: 0; padding: 6px 10px; background: lightgoldenrodyellow; text-align: center; }
+.errorText { color: darkred; font-weight: bold; }
+.cardInspector { width: min(680px, calc(100vw - 24px)); background: #d4eafd; padding: 12px; }
+.cardInspector[open] { display: grid; grid-template-columns: minmax(100px, 250px) 1fr; gap: 10px; }
+.cardInspector form { grid-column: 1 / -1; text-align: right; }
+.cardInspector form button { margin: 0; }
+.cardInspector img { max-width: 100%; max-height: 65dvh; object-fit: contain; }
+.cardInspector::backdrop { background: #1118; }
+#footer { background: #333; color: #eee; margin: 0; min-height: 125px; flex: 1 0 auto; /* the footer takes the room a tall viewport leaves, so there is no empty strip below the page */ padding: 10px; position: relative; }
+#footer .content { width: 95%; margin: auto; text-align: left; }
+#footer .cover { float: left; height: 100px; margin-right: 10px; }
+#footer a { color: #d4eafd; }
+
+#replayArea {
+	display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+	background: #d4eafd; border: 1px solid black; padding: 8px;
+}
+#replayArea input { width: min(300px, 30vw); }
+#replayArea .actionsLineButton { margin: 0; text-decoration: none; }
+.abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
+.phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
+.actionArea .gameUtilities, .actionArea .transferPanel { flex: none; order: 3; }
+/* Give… and Resign are secondary: a divider after the decision buttons, and smaller, so they never sit next to Agree/Refuse. */
+.actionArea .transferPanel, .actionArea .gameUtilities:not(.turnControls) { font-size: 13px; }
+.actionArea:has(.choiceList button) .transferPanel, .actionArea:has(.choiceList button) .gameUtilities:not(.turnControls) { margin-left: 28px; padding-left: 16px; border-left: 2px solid #abc2d2; }
+.actionArea:has(.choiceList button) .transferPanel + .gameUtilities { margin-left: 0; padding-left: 0; border-left: 0; }
+.actionArea .gameUtilities.turnControls { order: 2; }
+/* In flow above the board (never over it); the strip above it grows when the choices wrap. */
+.votePanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; padding: 2px 8px; background: #edf5fc; border: 1px solid #abc2d2; font-size: 13px; }
+.voteInfo { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; max-width: 340px; text-align: left; }
+.lawThumb, .lawCard, .lawCard button { padding: 0; border: 0; background: none; }
+.lawThumb { display: block; }
+.lawThumb img { height: 90px; display: block; }
+.peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+.drawnLaws { display: flex; gap: 6px; }
+.lawCard img { height: 90px; display: block; border: 2px solid green; border-radius: 6px; }
+.lawCard button.legalTarget { outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; cursor: pointer; border-radius: 6px; }
+.voteControl { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.dirToggle { display: inline-flex; gap: 0; }
+.dirToggle .actionsLineButton { margin: 0; border-radius: 0; }
+.dirToggle .actionsLineButton.on { background: green; color: #fff; }

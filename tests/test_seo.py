@@ -54,7 +54,7 @@ class SeoTests(TestCase):
         self.assertNotIn("X-Robots-Tag", self.client.get("/donate/"))
 
     def test_game_root_pages_are_noindex(self):
-        for code in ("FCM", "HLC", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "BUS", "RNB", "LBR", "NTR", "URR", "DDL", "ROW", "PPF"):
+        for code in ("FCM", "HLC", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "BUS", "RNB", "LBR", "NTR", "URR", "DDL", "ROW", "PPF", "JCS"):
             with self.subTest(code=code):
                 response = self.client.get(f"/{code}/")
                 self.assertEqual(response.status_code, HTTPStatus.OK)

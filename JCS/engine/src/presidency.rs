@@ -43,6 +43,17 @@ impl State {
                     self.ctx.j = 1;
                 }
                 1 => {
+                    // No Dead Actions: drop positions that could do nothing right now
+                    let live: Vec<u32> = (self.ctx.pos.iter().copied())
+                        .filter(|&x| match x {
+                            TRADE => self.trade_feasible(p),
+                            COMMANDER => {
+                                self.legal_ally_buy().len() > 1 || self.legal_deploy_target().len() > 1
+                            }
+                            _ => true,
+                        })
+                        .collect();
+                    self.ctx.pos = live;
                     if self.ctx.pos.is_empty() {
                         self.ctx.j = 60;
                         continue;
@@ -361,7 +372,7 @@ impl State {
         let ix = Office::President(p).ix();
         self.treasury[ix] -= n;
         let dice = n - self.ctx.list.len() as u32;
-        let roll = self.roll_check(dice);
+        let roll = self.roll_check(dice, "trade");
         self.checked(false, p, dice, roll);
     }
 
@@ -774,7 +785,7 @@ impl State {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
         self.ctx.cur = 0;
-        let roll = self.roll_check(dice);
+        let roll = self.roll_check(dice, "deploy");
         self.checked(true, p, dice, roll);
     }
 
@@ -828,6 +839,7 @@ impl State {
                 0
             };
         loot = loot.max(survivors.len() as u32 + 1);
+        self.note(serde_json::json!({"note": "loot", "region": r, "amount": loot, "toBalance": self.law_on("treasure_reform")}));
         if self.law_on("treasure_reform") {
             self.balance += loot as i32;
         } else {
@@ -921,7 +933,7 @@ impl State {
             return;
         }
         let g = self.holder(Office::Governor(r)).unwrap();
-        let roll = self.roll_check(self.ctx.pool);
+        let roll = self.roll_check(self.ctx.pool, "administer");
         let fail_unrest = if self.law_on("zamindar_taxes") { 2 } else { 1 };
         self.ctx.pool -= 1;
         match roll.kind {
@@ -990,5 +1002,49 @@ impl State {
             _ => {}
         }
         self.ctx.j = 30;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn madras_turn() -> State {
+        let mut s = State::new(Config { players: 4, scenario: Scenario::S1710, seed: 3 }).unwrap();
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+        }
+        s.ctx = Ctx::default();
+        s.ctx.i = 5; // Madras
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s
+    }
+
+    #[test]
+    fn deploy_targets_are_home_assoc_and_their_neighbours() {
+        // Deploy step 1: never another President's home; Madras borders only Hyderabad and Mysore
+        let s = madras_turn();
+        let t: Vec<Action> = s.legal_deploy_target();
+        for a in t {
+            if let Action::Region(r) = a {
+                assert!([MADRAS, HYDERABAD, MYSORE].contains(&r), "region {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn dead_trade_and_commander_are_not_offered() {
+        // No Dead Actions: a £0 treasury and no dice leave nothing to choose
+        let mut s = madras_turn();
+        s.treasury[Office::President(1).ix()] = 0;
+        s.armies[1].commander = Some(1);
+        s.armies[1].officers.clear();
+        s.armies[1].regiments = 0;
+        s.ctx.pos = vec![TRADE, COMMANDER];
+        s.ctx.j = 1;
+        s.op_presidency(1);
+        assert_ne!(s.decision.kind, Kind::PresOrder);
+        assert_ne!(s.decision.kind, Kind::TradeDeclare);
+        assert_ne!(s.decision.kind, Kind::DeployTarget);
     }
 }
