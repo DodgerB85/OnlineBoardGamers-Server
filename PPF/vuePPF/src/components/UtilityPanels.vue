@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { historyLabel, seatColours } from "../labels.js";
+import { readableTextColour } from "@common/statusBannerLabels.js";
 import { t } from "../protocol.js";
 
 const props = defineProps({
@@ -68,7 +69,7 @@ async function submit(kind, value) {
 			<div id="messageList">
 				<div class="chatentry" v-for="([author, time, text], i) in messages" :key="i">
 					<div class="entryHeading">
-						<span class="author" :style="{ '--player': seatColours[playerNames.indexOf(author)] }">{{ author }}</span>
+						<span class="author" :style="{ '--player': seatColours[playerNames.indexOf(author)], color: readableTextColour(seatColours[playerNames.indexOf(author)]) }">{{ author }}</span>
 						<time>{{ dateFormat.format(time * 1000) }}</time>
 					</div>
 					<div class="messageBody">{{ text }}</div>
@@ -90,7 +91,7 @@ async function submit(kind, value) {
 				<li v-for="event in orderedEvents" :key="event.step" class="log"
 					:class="{ system: event.kind === 'start' || event.finished }">
 					<div class="entryHeading">
-						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat] }">{{ playerNames[event.seat] }}</span>
+						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat], color: readableTextColour(seatColours[event.seat]) }">{{ playerNames[event.seat] }}</span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
 					<a href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event) }}</a>

@@ -5,7 +5,7 @@ import { empireName } from "../labels.js";
 import { t } from "../protocol.js";
 
 defineProps({ view: Object, targets: Map });
-defineEmits(["inspect", "pick"]);
+defineEmits(["peek", "pick"]);
 </script>
 
 <template>
@@ -25,7 +25,7 @@ defineEmits(["inspect", "pick"]);
 			<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
 					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)"
-						@inspect="$emit('inspect', $event)" @pick="$emit('pick', 'card:' + $event.id)">
+						@peek="$emit('peek', $event)" @pick="$emit('pick', 'card:' + $event.id)">
 						<span v-if="slot.rupees" class="rupee onCard" :title="t('Rupees on card')">{{ slot.rupees }}</span>
 						<span v-if="slot.blocked" class="blocked" :title="t('Blocked')"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#b3261e" stroke="#fff" stroke-width="1.5" /><path d="M3.8 12.2l8.4-8.4" stroke="#fff" stroke-width="2" /></svg></span>
 					</GameCard>

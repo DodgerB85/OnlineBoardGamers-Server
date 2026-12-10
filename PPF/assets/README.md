@@ -37,11 +37,14 @@ Cut from the board legend (`action-*`), card fronts (`suit-*`, `star-*`, `factio
 
 | File | Used in |
 |---|---|
-| suit-{military,intelligence,political,economic} | PlayerArea stat chips: military stars, hand size (intelligence), tableau size (political), tax shelter (economic) |
+| suit-{military,intelligence,political,economic} | PlayerArea stat chips and the printed card icons for armies, spies, tribes and roads |
 | star-{military,intelligence,political,economic} | exported by `art.js`, not placed yet |
 | faction-{britain,russia,afghan} | PlayerArea loyalty and favor chips |
 | action-{travel,counter-espionage,assassinate,bribe,campaign,commerce,gifts,tax} | card ability choices (App.vue) |
-| piece-{army,tribe,road,spy} | exported by `art.js`; board pieces keep their coloured SVG shapes |
+| piece-{army,tribe,road,spy} | rulebook piece drawings; the illustrated set uses the spy cube |
+| unit-{cannon,cube,stone-path} | supplied silhouettes used by the PPF unit marker set |
+
+Pax Pamir Preferences sets the unit art and the map layout. The card layout uses the six location backs listed in `cards/backs/pairing.txt`, with the same region and connection targets as the full board.
 
 No printed art exists for the rupee (physical white discs, drawn in CSS as `.rupee`), the Badal
 token, Topple or dominance check.

@@ -2330,6 +2330,26 @@ def profileROW(request):
 
 
 @login_required
+def profilePPF(request):
+    profile = request.user.profile
+    if request.method == "POST":
+        try:
+            mapLayout = int(request.POST.get("ppfMapLayout", 0))
+            unitArt = int(request.POST.get("ppfUnitArt", 0))
+        except (TypeError, ValueError):
+            mapLayout = unitArt = -1
+        if mapLayout not in (0, 1) or unitArt not in (0, 1, 2):
+            messages.error(request, gettext("Invalid preference."))
+            return redirect("profilePPF")
+        profile.preferredPPFoptions = json.dumps([mapLayout, unitArt], separators=(",", ":"))
+        profile.save(update_fields=["preferredPPFoptions"])
+        messages.success(request, gettext("Your Pax Pamir preferences have been updated"))
+        return redirect("profilePPF")
+    mapLayout, unitArt = json.loads(profile.preferredPPFoptions or "[0,0]")
+    return render(request, "Lobby/profilePPF.html", {"mapLayout": mapLayout, "unitArt": unitArt})
+
+
+@login_required
 def profileRNB(request):
     if request.method == "POST":
         profile = Profile.objects.get(user=request.user)

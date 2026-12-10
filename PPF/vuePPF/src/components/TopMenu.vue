@@ -69,6 +69,7 @@ const timer = computed(() => {
 				<span v-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
 			</div>
 			<div id="zoomDiv">
+				<a v-if="init.name" :href="init.urls.preferences" target="_blank" rel="noopener">{{ t("Preferences") }}</a>
 				<select v-if="init.canSwitchSeats" :value="init.selectedSeat ?? ''" :aria-label="t('View as seat')"
 					:disabled="busy" @change="emit('seat', $event)">
 					<option value="">{{ t("Own view") }}</option>
@@ -106,6 +107,7 @@ const timer = computed(() => {
 #loggedInDiv, #zoomDiv { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
 .viewerName { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 #zoomDiv { margin-top: 3px; }
+#zoomDiv a { color: white; }
 #zoomDiv button { min-width: 27px; min-height: 25px; padding: 0 5px; font: inherit; }
 #WSstatus { border: 2px solid white; border-radius: 100%; width: 15px; height: 15px; background: #f90; }
 #WSstatus.online { background: green; }

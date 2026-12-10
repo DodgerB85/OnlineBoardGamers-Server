@@ -4,8 +4,8 @@ import { backURL, favorCards, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
-defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map, targets: Map });
-defineEmits(["inspect", "pick"]);
+defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
+defineEmits(["peek", "pick", "slot"]);
 
 function finishReason(reason) {
 	return ({
@@ -97,15 +97,17 @@ function finishReason(reason) {
 					<i class="badge" :style="{ background: empireColours[empires.indexOf(e)] }"></i>{{ empireName(e) }}<template v-if="view.context?.seatNumbers?.[e]"> · {{ t("Turn order") }} {{ view.context.seatNumbers[e] }}</template>
 				</button>
 			</div>
-			<div v-if="view.players[seat].tableau.length" class="cardFan">
+			<div v-if="view.players[seat].tableau.length || (seat === view.decision?.player && (slots.left || slots.right))" class="cardFan">
+				<div v-if="slots['left'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.left.label" :title="slots.left.label" @click="$emit('slot', slots.left.option)"></button></div>
 				<div v-for="card in view.players[seat].tableau" :key="card.id">
-					<GameCard :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+					<GameCard :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 				</div>
+				<div v-if="slots['right'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.right.label" :title="slots.right.label" @click="$emit('slot', slots.right.option)"></button></div>
 			</div>
 			<h3>{{ t("Hand") }} · {{ view.players[seat].hand.length ?? view.players[seat].hand }} / {{ view.players[seat].handSize }}</h3>
 			<div v-if="Array.isArray(view.players[seat].hand)" class="cardFan">
 				<div v-for="card in view.players[seat].hand" :key="card.id">
-					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 				</div>
 			</div>
 			<div v-else-if="view.players[seat].hand" class="hiddenHand">
@@ -115,7 +117,7 @@ function finishReason(reason) {
 				<h3>{{ t("Loyalty prizes") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].prizes" :key="card.id">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @inspect="$emit('inspect', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -129,6 +131,7 @@ function finishReason(reason) {
 .courtStats { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; margin-bottom: 5px; font-size: 13px; }
 .cardFan { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .cardFan > div { width: 120px; }
+.slot { display: block; width: 100%; aspect-ratio: 5 / 7; background: #fff6c2; border: 0; padding: 0; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }

@@ -1,25 +1,30 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import GameCard from "./components/GameCard.vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import MarketArea from "./components/MarketArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
-import { backURL, cardArt, icons } from "./art.js";
-import { cardIndex, decisionTitle, describeOption, empireName, optionCard, optionTarget, readable, seatColours } from "./labels.js";
+import { backURL, icons } from "./art.js";
+import { cardIndex, decisionTitle, describeOption, empireName, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import { historyLabel } from "./labels.js";
 import "./style.css";
 
 const init = window.initData;
+const [mapLayout, unitArtChoice] = init.preferredPPFoptions || [0, 0];
+const cardMap = mapLayout === 1;
+const unitArt = ["icons", "cards", "physical"][unitArtChoice] ?? "icons";
 const replay = ref(Boolean(init.spoilerFree));
 const replayState = ref(null);
 let liveHeld = null;
 const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
 const draft = ref(null);
+const pendingChoiceLabel = ref("");
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
@@ -48,8 +53,8 @@ const reloadRequired = ref(false);
 const refreshNeeded = ref(false);
 const message = ref("");
 const error = ref("");
-const selectedCard = ref(null);
-const inspector = ref(null);
+const peek = ref(null);
+const choices = ref(null);
 const confirmation = ref("");
 const confirmedVersion = ref(null);
 const confirmedActor = ref(null);
@@ -75,10 +80,9 @@ const cards = computed(() => view.value ? cardIndex(view.value) : new Map());
 const spies = computed(() => new Map(view.value?.spies.map((entry) => [entry.card, entry])));
 const offeredCard = computed(() => kind.value === "offerResponse" ? view.value.context?.offeredCard : null);
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
-const labelledOptions = computed(() => myTurn.value ? view.value.options.map((option, index) => ({
+const labelledOptions = computed(() => myTurn.value && !pendingChoiceLabel.value ? view.value.options.map((option, index) => ({
 	option,
 	index,
-	card: optionCard(option, view.value),
 	target: optionTarget(option, view.value),
 	label: describeOption(option, view.value, playerName, cards.value),
 })) : []);
@@ -88,17 +92,29 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : labelledOptions.value.filter(({ target }) => !target || kind.value === "setupLoyalty"));
+const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ target }) => !target || kind.value === "setupLoyalty"));
 const pickKey = ref(null);
-function pick(key) {
+const pickAt = ref({ x: 0, y: 0 });
+// The follow-up choices float by the clicked card, so the page never jumps up to the action strip.
+const pickAll = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
+// A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
+const pickSlots = computed(() => Object.fromEntries(pickAll.value.filter(({ option }) => option.play).map((entry) => [entry.option.play.side, entry])));
+const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play));
+const pickStyle = computed(() => ({ left: Math.max(190, Math.min(window.innerWidth - 190, pickAt.value.x)) + "px", top: pickAt.value.y + "px" }));
+async function pick(key) {
+	if (disabled.value) return;
+	const rect = document.activeElement?.getBoundingClientRect(); // the clicked card or button holds focus
 	const entries = targets.value.get(key) ?? [];
 	pickKey.value = null;
 	if (entries.length === 1) return choose(entries[0].option);
-	if (key.startsWith("card:")) return inspect(cards.value.get(entries[0].card));
-	if (entries.length) pickKey.value = key;
+	if (entries.length) {
+		pickAt.value = rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
+		pickKey.value = key;
+		await nextTick();
+		choices.value?.querySelector("button")?.focus({ preventScroll: true });
+	}
 }
 const abilityIcon = (option) => option?.ability && icons["action-" + option.ability.ability.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())];
-const cardOptions = computed(() => labelledOptions.value.filter(({ card }) => card === selectedCard.value?.id));
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
 	!draft.value && !myTurn.value && kickoutRequired.value === 2 && actor.value !== init.pov);
@@ -129,8 +145,10 @@ async function loadHistory() {
 
 function discardDraft() {
 	draft.value = null;
+	pendingChoiceLabel.value = "";
 	view.value = committedView.value;
-	inspector.value?.close();
+	pickKey.value = null;
+	peek.value = null;
 }
 
 async function startReplay(step, fromPage = false) {
@@ -291,17 +309,28 @@ function commitDraft(payload = draft.value) {
 	submitTurn(payload);
 }
 
-async function choose(option) {
-	if (disabled.value || !myTurn.value) return;
-	inspector.value?.close();
+function choose(option) {
+	if (disabled.value || !myTurn.value || pendingChoiceLabel.value) return;
 	pickKey.value = null;
+	peek.value = null;
 	const actionID = draft.value?.actionID ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	const actions = [...(draft.value?.actions ?? []), option];
+	previewActions([...(draft.value?.actions ?? []), option], actionID, option === "done" && kind.value === "turn");
+}
+
+function undo() {
+	if (disabled.value || !draft.value) return;
+	pickKey.value = null;
+	const actions = draft.value.actions.slice(0, -1);
+	if (actions.length) previewActions(actions, draft.value.actionID);
+	else discardDraft();
+}
+
+async function previewActions(actions, actionID, endingTurn = false) {
 	const payload = makeMove(init.gameID, latestUpdate.value, rulesVersion.value, actions, actionID);
 	busy.value = true;
 	gameRevision += 1;
 	error.value = "";
-	let commitRequired = false;
+	let shouldCommit = false;
 	try {
 		const data = await post("turn", { ...payload, action: "preview" });
 		if (data.reload) reloadRequired.value = true;
@@ -311,18 +340,18 @@ async function choose(option) {
 			error.value = t("The position changed. Loading the latest position.");
 		} else {
 			check(data);
-			commitRequired = data.commitRequired || actions.length === 64;
-			if (!commitRequired) {
-				draft.value = payload;
-				view.value = JSON.parse(data.gameData);
-			}
+			const mustConfirm = !!data.commitRequired || actions.length === 64;
+			pendingChoiceLabel.value = mustConfirm ? describeOption(actions.at(-1), view.value, playerName, cards.value) : "";
+			draft.value = payload;
+			if (!data.commitRequired) view.value = JSON.parse(data.gameData);
+			shouldCommit = mustConfirm && endingTurn;
 		}
 	} catch (failure) {
 		error.value = failure.message;
 	} finally {
 		busy.value = false;
 	}
-	if (commitRequired) commitDraft(payload);
+	if (shouldCommit) commitDraft(payload);
 	if (refreshNeeded.value) poll();
 }
 
@@ -410,11 +439,6 @@ function setZoom(value, fit) {
 	}, 400);
 }
 
-function inspect(card) {
-	selectedCard.value = card;
-	inspector.value.showModal();
-}
-
 function reloadGame() {
 	window.location.reload();
 }
@@ -488,7 +512,8 @@ onBeforeUnmount(() => {
 					<template v-if="myTurn || (replay && offeredCard)">
 						<h2>{{ title }}</h2>
 						<div v-if="view.context" class="decisionDetail">
-							<button v-if="offeredCard" type="button" class="actionsLineButton" @click="inspect(offeredCard)">{{ offeredCard.name }}</button>
+							<button v-if="offeredCard" type="button" class="actionsLineButton"
+								@mouseenter="peek = offeredCard" @mouseleave="peek = null" @focus="peek = offeredCard" @blur="peek = null">{{ offeredCard.name }}</button>
 							<span v-else-if="view.context.card != null">
 								{{ cards.get(view.context.card)?.name ?? '#' + (view.context.card + 1) }}
 							</span>
@@ -498,17 +523,19 @@ onBeforeUnmount(() => {
 							<span v-if="kind === 'playPay'">{{ t("Owed") }} · {{ view.context.owed.map((amount, seat) => amount ? playerName(seat) + ' ' + amount + ' ₹' : '').filter(Boolean).join(' / ') }}</span>
 							<span v-if="view.context.defender">{{ empireName(view.context.defender) }}</span>
 						</div>
-						<div v-if="myTurn" :key="latestUpdate" class="choiceList">
+						<div v-if="myTurn && !pendingChoiceLabel" :key="latestUpdate" class="choiceList">
 							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}</span>
 							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
-							<button v-if="pickKey" type="button" class="actionsLineButton" @click="pickKey = null">{{ t("Cancel") }}</button>
 						</div>
 					</template>
 					<div v-if="draft" class="gameUtilities">
-						<span role="status">{{ t("Unsaved choices") }} · {{ draft.actions.length }}</span>
-						<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("Save choices") }}</button>
-						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Discard choices") }}</button>
+						<template v-if="pendingChoiceLabel">
+							<span role="status">{{ pendingChoiceLabel }}</span>
+							<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("Confirm choice") }}</button>
+						</template>
+						<button type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
+						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>
 					</div>
 					<div class="gameUtilities" v-if="participant && !practice && !replay && !draft && !gameOver">
 						<button v-if="myTurn && !confirmation" type="button" class="actionsLineButton" :disabled="disabled" @click="confirm('resign')">{{ t("Resign") }}</button>
@@ -522,32 +549,21 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<MarketArea :view="view" :targets="targets" @inspect="inspect" @pick="pick" />
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="targets" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" @peek="peek = $event" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
-				<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" @inspect="inspect" @pick="pick" />
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>
+		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="pickKey = null">
+			<span v-if="pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>
+			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.option.discard ? t("Discard") : entry.label }}</button>
+			<button type="button" class="actionsLineButton" @click="pickKey = null">{{ t("Cancel") }}</button>
+		</div>
 	</main>
 
-	<dialog ref="inspector" class="cardInspector" :aria-label="selectedCard?.name">
-		<form method="dialog"><button class="actionsLineButton" autofocus>{{ t("Close") }}</button></form>
-		<template v-if="selectedCard">
-			<img :src="cardArt(selectedCard)" :alt="selectedCard.name" />
-			<div>
-				<h2>{{ selectedCard.name }}</h2>
-				<p v-if="selectedCard.location != null">{{ view.locations[selectedCard.location].name }} · {{ readable(selectedCard.mode) }} · {{ t("Rank") }} {{ selectedCard.rank }}</p>
-				<p v-if="selectedCard.slots?.length">{{ selectedCard.slots.map(readable).join(' · ') }}</p>
-				<p v-if="selectedCard.patriot">{{ t("Patriot") }} · {{ empireName(selectedCard.patriot) }}</p>
-				<p v-if="selectedCard.prize">{{ t("Loyalty prize") }} · {{ empireName(selectedCard.prize) }}</p>
-				<div v-if="cardOptions.length" class="choiceList">
-					<button v-for="entry in cardOptions" :key="entry.index" type="button" class="actionsLineButton"
-						:disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
-				</div>
-			</div>
-		</template>
-	</dialog>
+	<div v-if="peek" class="cardPeek"><GameCard :card="peek" :spies="spies.get(peek.id)" :player-name="playerName" :unit-art="unitArt" /></div>
 
 	<footer id="footer">
 		<div class="content">
