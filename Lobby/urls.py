@@ -121,6 +121,8 @@ urlpatterns = [
     path("createLBRpage/<int:gameID>/", views.createLBRpage, name="createLBRpage"),
     path("createPPFpage/", views.createPPFpage, name="createPPFpage"),
     path("createPPFpage/<int:gameID>/", views.createPPFpage, name="createPPFpage"),
+    path("createJCSpage/", views.createJCSpage, name="createJCSpage"),
+    path("createJCSpage/<int:gameID>/", views.createJCSpage, name="createJCSpage"),
     path("createNTRpage/", views.createNTRpage, name="createNTRpage"),
     path("createNTRpage/<int:gameID>/", views.createNTRpage, name="createNTRpage"),
     path(

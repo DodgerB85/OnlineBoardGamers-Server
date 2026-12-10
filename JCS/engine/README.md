@@ -8,6 +8,10 @@ card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. T
 stateless over views: `legalActions(viewJson)`, `legalTransfers(viewJson, seat)`; the server applies
 actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
 
+Django uses the `python` feature (`build_native.sh` → `JCS/jcs_engine.so`; `src/python.rs`), the same
+`run`/`batch`/`history`/`replay` API as PPF: a saved game is its config plus a `[seat, action]` log.
+A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
+
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
 
 ## Status

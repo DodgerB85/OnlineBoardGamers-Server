@@ -390,6 +390,15 @@ class PPFgame(Game):
         verbose_name_plural = "PPF_Games"
 
 
+# JCS
+class JCSgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "JCS"
+        verbose_name = "JCS_Game"
+        verbose_name_plural = "JCS_Games"
+
+
 # LBR
 class LBRgame(Game):
     class Meta(Game.Meta):

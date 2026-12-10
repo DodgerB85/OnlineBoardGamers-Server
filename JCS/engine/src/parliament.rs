@@ -548,6 +548,7 @@ impl State {
         let pass = self.vote.support >= 0;
         let Some(l) = self.vote.law else {
             // Deregulation: no policy, and a failure leaves the Prime Minister in power
+            self.note(serde_json::json!({"note": "deregulation", "passed": pass}));
             if pass {
                 self.deregulate();
             } else if self.share_vp < 3 {
@@ -557,6 +558,7 @@ impl State {
             return;
         };
         let id = data().laws[l as usize].id.as_str();
+        self.note(serde_json::json!({"note": "law", "law": l, "passed": pass}));
         self.ctx.n = 0;
         self.ctx.k = 0;
         self.ctx.flag2 = false;

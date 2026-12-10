@@ -29,6 +29,8 @@
         {% url "LBR:showLBRgame" gameID as the_url %}
     {% elif game == "PPF" %}
         {% url "PPF:showPPFgame" gameID as the_url %}
+    {% elif game == "JCS" %}
+        {% url "JCS:showJCSgame" gameID as the_url %}
     {% endif %}
     {% url 'discordInviteLink' as discord_url %}
     {% comment %}Translators: This is an email{% endcomment %}

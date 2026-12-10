@@ -1,0 +1,165 @@
+import json
+import time
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.urls import reverse
+
+from JCS import gameplay, rules_engine
+from Lobby.models import Game, User
+
+
+class JCSTurnTests(TestCase):
+    def setUp(self):
+        for target in ("django_q.tasks.async_task", "django_q.tasks.schedule"):
+            patcher = patch(target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        self.creator = User.objects.create_user(username="creator", password="pw")
+        for name in ("other", "third", "outsider"):
+            User.objects.create_user(username=name, password="pw")
+
+        self.client.force_login(self.creator)
+        self.client.post(
+            reverse("JCS:createJCSgame"),
+            {
+                "playerNumber": "3",
+                "gameName": "Test Game",
+                "gameDescription": "",
+                "pace": "40",
+                "kickoutDuration": "100",
+                "scenario": "1758",
+                "player2": "other",
+                "player3": "third",
+            },
+        )
+        self.game = Game.objects.get(gameCode="JCS")
+        for name in ("other", "third"):
+            self.client.force_login(User.objects.get(username=name))
+            self.client.post(
+                reverse("joinGame", kwargs={"gameType": "JCS"}),
+                json.dumps({"gameID": self.game.id, "source": "ajax", "action": ""}),
+                content_type="application/json",
+            )
+        self.game.refresh_from_db()
+        self.names = list(self.game.players.order_by("seat_order").values_list("player__username", flat=True))
+
+    def login_seat(self, seat):
+        self.client.force_login(User.objects.get(username=self.names[seat]))
+
+    def view(self):
+        self.game.refresh_from_db()
+        return rules_engine.run(rules_engine.load(self.game.gameData), -1)
+
+    def log(self):
+        self.game.refresh_from_db()
+        return rules_engine.load(self.game.gameData)["log"]
+
+    def submit(self, actions, **overrides):
+        self.game.refresh_from_db()
+        data = {
+            "action": "move",
+            "gameID": self.game.id,
+            "latestUpdate": self.game.latestUpdate,
+            "rulesVersion": rules_engine.RULES_VERSION,
+            "actionID": f"test-{time.time_ns()}",
+            "actions": actions,
+        }
+        data.update(overrides)
+        return self.client.post(reverse("JCS:processJCSturn"), data, content_type="application/json")
+
+    def test_game_starts_with_a_private_server_deal_of_the_chosen_scenario(self):
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+        state = rules_engine.load(self.game.gameData)
+        self.assertEqual(state["config"]["players"], 3)
+        self.assertEqual(state["config"]["scenario"], "1758")
+        self.login_seat(0)
+        page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, str(state["config"]["seed"]))
+
+    def test_a_move_is_applied_and_the_current_player_follows_the_engine(self):
+        result = self.view()
+        self.login_seat(result["actor"])
+        response = self.submit([result["passive"]])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(self.log()), 1)
+        actor = self.view()["actor"]
+        self.assertTrue(self.game.players.get(seat_order=actor).is_current)
+        self.assertIn("options", json.loads(response.json()["gameData"]))
+
+    def test_preview_at_a_handoff_shows_the_view_and_waits_for_end_turn(self):
+        for _ in range(60):
+            result = self.view()
+            self.login_seat(result["actor"])
+            saved = len(self.log())
+            preview = self.submit([result["passive"]], action="preview").json()
+            if preview.get("handoff"):
+                self.assertIn("options", json.loads(preview["gameData"]))
+                self.assertEqual(len(self.log()), saved)  # a preview saves nothing
+                return
+            self.assertEqual(self.submit([result["passive"]]).status_code, 200)
+        self.fail("no handoff in 60 moves")
+
+    def test_wrong_seat_and_stale_moves_are_rejected_without_change(self):
+        result = self.view()
+        self.login_seat((result["actor"] + 1) % 3)
+        self.assertEqual(self.submit([result["passive"]]).status_code, 400)
+        self.login_seat(result["actor"])
+        self.assertEqual(self.submit([result["passive"]], latestUpdate="1").json(), {"syncError": True})
+        self.assertEqual(self.log(), [])
+
+    def test_a_seat_off_turn_may_make_a_binding_transfer(self):
+        giver = (self.view()["actor"] + 1) % 3
+        receiver = (giver + 1) % 3
+        self.login_seat(giver)
+        response = self.submit([{"giveCash": {"from": giver, "to": receiver, "amount": 1}}])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.log()[0][0], giver)
+        # nobody else may give away the giver's money
+        self.login_seat(receiver)
+        self.assertEqual(self.submit([{"giveCash": {"from": giver, "to": receiver, "amount": 1}}]).status_code, 400)
+
+    def test_spectator_sees_no_options_or_transfers(self):
+        self.client.force_login(User.objects.get(username="outsider"))
+        response = self.client.post(
+            reverse("JCS:JCSdata", kwargs={"dataType": 1}), {"gameID": self.game.id}, content_type="application/json"
+        )
+        view = json.loads(response.json()["gameData"])
+        self.assertEqual((view["options"], view["transfers"]), ([], []))
+        self.assertEqual(view["config"]["seed"], 0)
+
+    def test_a_departed_seat_plays_passively_until_another_seat_decides(self):
+        departed = self.view()["actor"]
+        state, result = gameplay.play_departed(rules_engine.load(self.game.gameData), {departed})
+        self.assertNotEqual(result["actor"], departed)
+        self.assertTrue(all(seat == departed for seat, _ in state["log"]))
+
+    def test_replay_returns_one_view_per_step(self):
+        result = self.view()
+        self.login_seat(result["actor"])
+        self.submit([result["passive"]])
+        response = self.client.post(
+            reverse("JCS:JCSreplayData"), {"gameID": self.game.id}, content_type="application/json"
+        )
+        data = response.json()
+        self.assertEqual(len(data["views"]), data["last"] + 1)
+        self.assertEqual(data["views"][0]["lastRolls"], [])
+        self.assertEqual(data["views"][0]["log"], [])
+
+
+class JCSFinalScoreTests(TestCase):
+    def test_finished_view_itemises_the_final_scoring(self):
+        import random
+
+        state = rules_engine.new_state(3, "1758")
+        while not (result := rules_engine.run(state, -1))["over"]:
+            seat = result["actor"]
+            options = rules_engine.run(state, seat)["view"]["options"]
+            state["log"].append([seat, random.choice(options)])
+        view = result["view"]
+        self.assertIn(view["ending"], ("failed", "survived"))
+        self.assertEqual(sorted(s for s, kind, _ in view["score_log"] if kind == "play"), [0, 1, 2])
+        self.assertTrue({kind for _, kind, _ in view["score_log"]} <= {
+            "play", "firms", "prison", "power", "shares", "workshops", "failure"})

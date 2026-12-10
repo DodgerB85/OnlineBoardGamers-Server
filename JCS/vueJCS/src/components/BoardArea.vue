@@ -1,0 +1,350 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import AmountPicker from "./AmountPicker.vue";
+import { boardURL } from "../art.js";
+import { dome, elephant, familyPiece, flag, londonCard, officeCard, pawn, token, tokenBack, towerLevel, upsideDown, vpMarker } from "../cardArt.js";
+import {
+	ARMIES, BALANCE, CHINA_PANEL, DEBT, DISPLAY_SLOTS, COURT, EXCHANGE, OFFICES, ORDERS, PENSIONERS, PHASE_RIBBON, POWER, PRIZES, REGIONS, RIBBON, STANDING,
+	TURN, VACANT_OFFICES, VIEWBOX, VOTE, VP, VP_NEGATIVE, ZONES,
+} from "../boardGeometry.js";
+import { ALLY_ARMY, amountOffice, exchangeName, officeName, prizeName, seatColours, targetName } from "../labels.js";
+import { t } from "../protocol.js";
+
+// No printed art for these: small squares. Change the colours here.
+const UNREST_COLOUR = "#b2511d"; // rulebook p.2 orange cube
+const FATIGUE_COLOUR = "#b2511d";
+const FIRM_ORDER_COLOUR = "#6a5acd";
+const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
+const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
+
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() } });
+const emit = defineEmits(["pick", "choose"]);
+const peek = ref(null); // a London card on the board shown large on hover/focus, like the player-board cards
+
+// Drag the zoomed-in map with the mouse (touch already scrolls natively). A drag of more than a few pixels
+// swallows the click that ends it, so panning never picks a target.
+let drag = null;
+function panStart(event) {
+	if (event.pointerType !== "mouse" || event.button !== 0) return;
+	const box = event.currentTarget;
+	drag = { box, x: event.clientX, y: event.clientY, left: box.scrollLeft, top: box.scrollTop, moved: false };
+}
+function panMove(event) {
+	if (!drag) return;
+	const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+	if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+	drag.moved = true;
+	drag.box.classList.add("panning");
+	drag.box.scrollLeft = drag.left - dx;
+	drag.box.scrollTop = drag.top - dy;
+}
+function panEnd() {
+	if (!drag) return;
+	drag.box.classList.remove("panning");
+	if (drag.moved) {
+		const swallow = (e) => e.stopPropagation();
+		window.addEventListener("click", swallow, { capture: true, once: true });
+		setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+	}
+	drag = null;
+}
+
+// Regions already toggled into the list the engine is building (Trade declare).
+const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
+const isTarget = (key) => props.targets.has(key);
+const pick = (key) => isTarget(key) && (key.startsWith("spend:") ? openSpend() : emit("pick", key));
+const hit = (key, name) => ({
+	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key) },
+	role: isTarget(key) ? "button" : undefined,
+	tabindex: isTarget(key) ? 0 : undefined,
+	"aria-label": isTarget(key) ? targetName(name, props.targets.get(key).map((c) => c.label)) : undefined,
+	onClick: () => pick(key),
+	onKeydown: (e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); pick(key); } },
+});
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// Amount choices on the board. Chips: a fan above the office box being funded. Debt: the next spaces of the Company Debt track.
+// Spend: a popover with the amount stepper, opened by clicking the highlighted office box (too many amounts for chips).
+const keysWith = (prefix) => [...props.targets.keys()].filter((key) => key.startsWith(prefix));
+const CHIP_STEP = 112;
+const chips = computed(() => {
+	const keys = keysWith("chip:"), office = amountOffice(props.view);
+	if (!keys.length || office == null) return [];
+	const [bx, by, bw] = OFFICES[office].box, mid = (keys.length - 1) / 2;
+	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)[0].label, x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
+});
+const fundBox = computed(() => (chips.value.length ? OFFICES[amountOffice(props.view)].box : null));
+const debtSteps = computed(() => keysWith("debt:").map((key) => Number(key.slice(5))));
+const debtAt = (n) => DEBT[clamp(props.view.debt + n, 0, DEBT.length - 1)];
+const debtHover = ref(null); // steps being hovered (0 = no new debt)
+const debtText = (n) => n === 0 ? t("No new debt") : `${n} ${t(n === 1 ? "step" : "steps")} · +£${5 * n}`; // each step adds £5 to the balance
+const spendKey = computed(() => keysWith("spend:")[0]);
+const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
+const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
+const section = ref(null), svg = ref(null), pop = ref(null);
+// Whatever stacks above the board (strip, roll result, Parliament) shrinks it, so the whole board always fits the window.
+let sizeWatch;
+const fitBoard = () => { const top = section.value.getBoundingClientRect().top + window.scrollY; section.value.style.setProperty("--board-max", Math.max(320, window.innerHeight - top - 8) + "px"); };
+onMounted(() => { fitBoard(); sizeWatch = new ResizeObserver(fitBoard); sizeWatch.observe(document.body); window.addEventListener("resize", fitBoard); });
+onBeforeUnmount(() => { sizeWatch?.disconnect(); window.removeEventListener("resize", fitBoard); });
+watch(spendKey, () => { pop.value = null; });
+watch(() => debtSteps.value.join(), () => { debtHover.value = null; });
+function openSpend() {
+	const [x, y, w] = OFFICES[Number(spendKey.value.slice(6))].box;
+	const p = svg.value.createSVGPoint();
+	[p.x, p.y] = [x + w / 2, y];
+	const at = p.matrixTransform(svg.value.getScreenCTM()), box = section.value.getBoundingClientRect();
+	pop.value = { left: at.x - box.left + "px", top: at.y - box.top + "px" };
+}
+// i-th slot of a rect, laid out in rows of `step` pixels.
+const slot = ([x, y, w], i, step) => {
+	const cols = Math.max(1, Math.floor(w / step));
+	return [x + step / 2 + (i % cols) * step, y + step / 2 + Math.floor(i / cols) * step];
+};
+// seats listed with repeats -> [[seat, count]]
+const countSeats = (list) => [...list.reduce((m, s) => m.set(s, (m.get(s) ?? 0) + 1), new Map())];
+
+// Vacant offices with a printed card (not Governors): [office index, slot].
+const vacantOffices = (v) => v.offices.flatMap((o, i) => (i < 9 && o.in_play && o.holder == null ? [i] : [])).map((i, k) => [i, k]);
+const slotOrigin = (k) => slot(VACANT_OFFICES, k, 120).map((c) => c - 60);
+
+const chinaOpen = computed(() => props.view.offices[8].in_play);
+const marks = computed(() => {
+	const v = props.view;
+	const out = [];
+	const add = (x, y, s, title, m) => out.push({ x, y, s, title, ...m });
+	const family = (seat, x, y, s, title, count) => add(x, y, s, `${props.playerName(seat)} · ${title}`, { href: familyPiece(seat, 0), count });
+	const square = (x, y, s, fill, title, count) => add(x, y, s, title, { fill, count });
+	const stackIn = (rect, list, step, title) => countSeats(list).forEach(([seat, n], i) => family(seat, ...slot(rect, i, step), step - 10, title, n));
+
+	// Offices: holder's piece on the seat, fatigue cubes beside it, treasury as a number.
+	v.offices.forEach((o, i) => {
+		const g = OFFICES[i];
+		if (o.holder != null) family(o.holder, g.seat[0], g.seat[1], 90, g.name);
+		if (o.fatigue) square(g.seat[0] + 70, g.seat[1], 36, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
+		if (g.treasury && v.treasury[i]) add(g.treasury[0], g.treasury[1], 0, `${g.name} · ${t("treasury")}: ${v.treasury[i]}`, { text: `£${v.treasury[i]}` });
+	});
+	vacantOffices(v).forEach(([i, k]) => {
+		add(...slot(VACANT_OFFICES, k, 120), 110, `${OFFICES[i].name} · ${t("vacant")}`, { href: officeCard(i) });
+	});
+	stackIn(COURT, v.court, 100, t("Court of Directors"));
+	stackIn(PENSIONERS, v.pensioners, 100, t("pensioner"));
+	v.prizes.forEach((seats, i) => stackIn(PRIZES[i], seats, 100, t("prize")));
+	v.exchange.forEach((seat, i) => seat != null && family(seat, ...EXCHANGE[i], 70, t("Exchange")));
+	v.writers.forEach((seats, p) => seats.forEach((seat, k) => family(seat, OFFICES[4 + p].writers[0] + k * 50, OFFICES[4 + p].writers[1] - 45, 46, t("writer"))));
+
+	// Orders.
+	v.orders.forEach((o, i) => {
+		const [x, y] = ORDERS[i].at;
+		if (o.closed) add(x, y, 110, `${ORDERS[i].id} · ${t("closed")}`, { href: token("order-closed") });
+		else if (o.filled === 1) add(x, y, 110, `${ORDERS[i].id} · ${t("filled by the Company")}`, { href: token("order-filled") });
+		else if (o.filled === 2) square(x, y, 60, FIRM_ORDER_COLOUR, `${ORDERS[i].id} · ${t("filled by a firm")}`);
+		if (o.writer) family(o.writer[0], x - 45, y + 55, 55, `${ORDERS[i].id} · ${t("writer")}`);
+	});
+
+	// Regions.
+	v.regions.forEach((r, i) => {
+		const g = REGIONS[i];
+		const [tx, ty] = g.tower;
+		for (let k = 0; k < r.tower; k++) add(tx, ty - k * 28, 90, `${g.name} · ${t("tower")}: ${r.tower}`, { href: towerLevel() });
+		if (r.dome) add(tx, ty - r.tower * 28 - 15, 90, `${g.name} · ${t("dome")}`, { href: dome() });
+		if (r.flag != null) add(tx, ty - r.tower * 28 - 70, 80, `${g.name} · ${t("flag")}`, { href: flag(r.flag, v.cap[r.flag] === i) });
+		if (r.unrest) square(g.unrest[0], g.unrest[1], 44, UNREST_COLOUR, `${g.name} · ${t("unrest")}: ${r.unrest}`, r.unrest);
+		if (r.loot_up) add(g.heart[0], g.heart[1], 100, `${g.name} · ${t("loot")}`, { href: token(`loot-${i}`) });
+		if (r.ctrl != null) add(g.heart[0], g.heart[1] + 95, 80, `${g.name} · ${t("Company control")}`, { href: token(`governor-${PRES_REGION[r.ctrl]}`) });
+		if (r.ship) add(g.heart[0] + 100, g.heart[1], 80, `${g.name} · ${t("ship")}`, { href: token("company-ship") });
+	});
+	const { head, tail } = v.elephant;
+	// Invasion: on the border, between the two regions. Rebellion: in the region, beside its tower stack.
+	const [tx, ty] = REGIONS[tail].centre;
+	const invading = head != null && head !== tail;
+	const [hx, hy] = invading ? REGIONS[head].centre : [tx, ty];
+	const [ex, ey] = invading ? [(tx + hx) / 2, (ty + hy) / 2] : [tx + (tx > REGIONS[tail].tower[0] ? 150 : -150), ty];
+	// Face the invaded region (screen y grows downwards); a looming rebellion faces west.
+	const heading = invading ? (Math.round(Math.atan2(ty - hy, hx - tx) / (Math.PI / 4)) + 8) % 8 : 4;
+	add(ex, ey, 170, `${t("Elephant")}: ${REGIONS[tail].name} → ${head == null ? t("looming Rebellion") : REGIONS[head].name}`, { href: elephant(heading) });
+
+	// Armies.
+	ARMIES.forEach((g, a) => {
+		const army = v.armies[a];
+		const rows = { active: [], exhausted: [] };
+		if (army.commander != null) rows.active.push({ seat: army.commander, title: t("commander") });
+		army.officers.forEach(([seat, spent]) => rows[spent ? "exhausted" : "active"].push({ seat, title: t("officer") }));
+		const regs = (n, row) => n && rows[row].push({ href: token("regiment"), count: n, title: t("regiments") });
+		regs(army.regiments, "active");
+		regs(army.exhausted_regiments, "exhausted");
+		for (const row of ["active", "exhausted"]) {
+			rows[row].forEach((p, i) => {
+				const [x, y] = slot(g[row], i, 80);
+				if (p.seat != null) family(p.seat, x, y, 70, `${g.name} · ${p.title}`);
+				else add(x, y, 70, `${g.name} · ${p.title}: ${p.count}`, p);
+			});
+		}
+		let waiting = 0;
+		v.ally_active.forEach((state, i) => {
+			if (ALLY_ARMY[i] !== a) return;
+			if (state === 0) add(g.allyBox[0] - 50 * waiting++, g.allyBox[1], 80, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), key: `ally:${i}` });
+			else add(...slot(g[state === 1 ? "active" : "exhausted"], rows[state === 1 ? "active" : "exhausted"].length + i % 3, 80), 70, `${g.name} · ${t("ally")}`, { href: token(`ally-${i}`), faded: state === 2, key: `ally:${i}` });
+		});
+	});
+
+	// Ships at sea: Company, extra, then shipyard ships.
+	ZONES.forEach((z, zi) => {
+		const ships = [
+			...Array(v.company_ships[zi]).fill({ href: token("company-ship"), title: t("Company ship") }),
+			...Array(v.extra_ships[zi]).fill({ href: token("extra-ship"), title: t("extra ship") }),
+			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) }] : [])),
+		];
+		if (zi === 3 && !chinaOpen.value) return;
+		ships.forEach((s, k) => add(z.ships[0] + (k % z.cols) * z.step, z.ships[1] + Math.floor(k / z.cols) * z.step, z.size, `${z.name} · ${s.title}`, s));
+	});
+
+	// Tracks.
+	v.players.forEach((p, seat) => {
+		const [x, y] = p.vp < 0 ? VP_NEGATIVE[clamp(-p.vp - 1, 0, 2)] : VP[clamp(p.vp, 0, 20)];
+		add(x + (seat - 2.5) * 12, y + (seat % 2 ? 12 : -12), 56, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, { href: vpMarker(seat) });
+	});
+	const pawnAt = (name, [x, y], title) => add(x, y, 70, title, { href: pawn(name) });
+	pawnAt("red", BALANCE[clamp(v.balance, 0, 40)], `${t("Balance")}: ${v.balance}`);
+	pawnAt("red", STANDING[clamp(v.standing, 0, 7)], t("Standing"));
+	pawnAt("red", DEBT[clamp(v.debt, 0, 8)], `${t("Debt")}: ${v.debt}`);
+	pawnAt("black", TURN[clamp(v.turn - 1, 0, 7)], `${t("Turn")}: ${v.turn}`);
+	pawnAt("black", VOTE[10 - clamp(v.vote.support, -10, 10)], `${t("Vote support")}: ${v.vote.support}`);
+	if (RIBBON[PHASE_RIBBON[v.phase]]) pawnAt("silver", RIBBON[PHASE_RIBBON[v.phase]], `${t("Phase")}: ${v.phase}`);
+	v.power_pos.forEach((pos, i) => add(POWER[pos][0] + (i - 1.5) * 14, POWER[pos][1] + (i - 1.5) * 14, 80, t("Power"), { href: token(POWER_TOKENS[i]) }));
+
+	// London display.
+	(v.display ?? []).forEach((id, i) => id < 30 && add(DISPLAY_SLOTS[i][0] + 220, DISPLAY_SLOTS[i][1] + 250, 440, t("London card"), { href: londonCard(id), card: true }));
+	return out;
+});
+
+// The name of each lit sea area, drawn in it, so the three areas read apart.
+const zoneLabels = computed(() => hits.value.filter((h) => h.zone && isTarget(h.key)).map((h) => {
+	const z = ZONES[Number(h.key.slice(5))];
+	return { key: h.key, text: h.name, at: z.label ?? [CHINA_PANEL[0] + CHINA_PANEL[2] / 2, CHINA_PANEL[1] + 100] };
+}));
+const hits = computed(() => {
+	const v = props.view;
+	const out = [];
+	REGIONS.forEach((g, i) => out.push({ key: `region:${i}`, name: g.name, poly: g.poly.map((p) => p.join(",")).join(" ") }));
+	// ~40px on screen at the default zoom: the printed oval is smaller than a fingertip.
+	ORDERS.forEach((o, i) => out.push({ key: `order:${i}`, name: o.id, ellipse: [...o.at, 100, 100] }));
+	EXCHANGE.forEach(([x, y], i) => out.push({ key: `exchange:${i}`, name: exchangeName(i), ellipse: [x, y, 72, 66] }));
+	PRIZES.forEach((r, i) => out.push({ key: `prize:${i}`, name: prizeName(i), rect: r }));
+	marks.value.filter((m) => m.key).forEach((m, i) => out.push({ key: m.key, id: `m${i}`, name: m.title, rect: [m.x - 80, m.y - 80, 160, 160] }));
+	ZONES.forEach((z, i) => (i < 3 || chinaOpen.value) && out.push({ key: `zone:${i}`, name: z.name, rect: z.rect, rx: 26, poly: z.poly?.map((p) => p.join(",")).join(" "), zone: true }));
+	ARMIES.forEach((a, i) => out.push({ key: `army:${i}`, name: a.name, rect: a.box }));
+	OFFICES.forEach((o, i) => {
+		out.push({ key: `office:${i}`, name: officeName(i), rect: o.box ?? [o.seat[0] - 60, o.seat[1] - 60, 120, 120] });
+	});
+	// The Writers box beside each Presidency's coin stack.
+	[4, 5, 6].forEach((i) => out.push({ key: `writers:${i - 4}`, name: `${OFFICES[i].name.replace(/^President of /, "")} ${t("Writers box")}`, rect: [OFFICES[i].writers[0] - 40, 1990, 200, 190], rx: 20 }));
+	keysWith("spend:").forEach((key) => out.push({ key, name: officeName(Number(key.slice(6))), rect: OFFICES[Number(key.slice(6))].box, rx: 20 }));
+	vacantOffices(v).forEach(([i, k]) => out.push({ key: `office:${i}`, id: `vacant${i}`, name: officeName(i), rect: [...slotOrigin(k), 120, 120] }));
+	(v.display ?? []).forEach((id, i) => id < 30 && out.push({ key: `london:${id}`, name: t("London card"), rect: DISPLAY_SLOTS[i], peek: londonCard(id) }));
+	return out;
+});
+</script>
+
+<template>
+	<section ref="section" class="boardSection" :aria-label="t('Board')">
+		<div class="mapScroll" :class="{ zoomed: zoom > 100 }" @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointerleave="panEnd">
+			<svg ref="svg" class="board" :viewBox="VIEWBOX" :class="{ fit: zoom <= 100 }" :style="{ width: zoom + '%' }" role="img" :aria-label="t('John Company board')">
+				<defs>
+					<!-- Thin dark rim (dilated alpha) plus a soft drop shadow, so small pieces stand out from the board art. -->
+					<filter id="pieceEdge" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+						<feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="rim" />
+						<feFlood flood-color="#1b1b1b" result="ink" />
+						<feComposite in="ink" in2="rim" operator="in" result="edge" />
+						<feGaussianBlur in="rim" stdDeviation="4" result="soft" />
+						<feOffset in="soft" dx="3" dy="5" result="shadow" />
+						<feFlood flood-color="#000" flood-opacity=".45" />
+						<feComposite in2="shadow" operator="in" result="shade" />
+						<feMerge><feMergeNode in="shade" /><feMergeNode in="edge" /><feMergeNode in="SourceGraphic" /></feMerge>
+					</filter>
+				</defs>
+				<image :href="boardURL" width="4902" height="2481" />
+				<g v-if="chinaOpen" class="china">
+					<rect :x="CHINA_PANEL[0]" :y="CHINA_PANEL[1]" :width="CHINA_PANEL[2]" :height="CHINA_PANEL[3]" rx="26" />
+					<text :x="CHINA_PANEL[0] + CHINA_PANEL[2] / 2" :y="CHINA_PANEL[1] + 30">{{ t("China") }}</text>
+				</g>
+				<g v-for="(m, i) in marks" :key="i" :opacity="m.faded ? 0.5 : 1" :filter="m.text || m.card ? undefined : 'url(#pieceEdge)'">
+					<title>{{ m.title }}</title>
+					<text v-if="m.text" :x="m.x" :y="m.y" class="num big">{{ m.text }}</text>
+					<template v-else>
+						<image v-if="m.href" :href="m.href" :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" preserveAspectRatio="xMidYMid meet"
+							:transform="m.rot ? `rotate(180 ${m.x} ${m.y})` : undefined" />
+						<rect v-else :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" :fill="m.fill" class="cube" />
+						<text v-if="m.count > 1" :x="m.x + m.s / 2" :y="m.y + m.s / 2" class="num">×{{ m.count }}</text>
+					</template>
+				</g>
+				<template v-for="h in hits" :key="h.id ?? h.key">
+					<polygon v-if="h.poly" :points="h.poly" :class="h.zone ? ['zone', 'zone' + h.key.slice(5)] : []" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></polygon>
+					<ellipse v-else-if="h.ellipse" :cx="h.ellipse[0]" :cy="h.ellipse[1]" :rx="h.ellipse[2]" :ry="h.ellipse[3]" v-bind="hit(h.key, h.name)"><title>{{ h.name }}</title></ellipse>
+					<rect v-else :x="h.rect[0]" :y="h.rect[1]" :width="h.rect[2]" :height="h.rect[3]" :rx="h.rx" v-bind="hit(h.key, h.name)" :class="{ peekable: h.peek }"
+						@mouseenter="peek = h.peek ?? null" @mouseleave="peek = null" @focusin="peek = h.peek ?? null" @focusout="peek = null"><title>{{ h.name }}</title></rect>
+				</template>
+				<text v-for="z in zoneLabels" :key="'zl' + z.key" :x="z.at[0]" :y="z.at[1]" class="zoneLabel">{{ z.text }}</text>
+				<rect v-if="fundBox" class="fundBox" :x="fundBox[0]" :y="fundBox[1]" :width="fundBox[2]" :height="fundBox[3]" rx="20" />
+				<circle v-for="k in debtHover" :key="'trail' + k" class="debtTrail" :cx="debtAt(k)[0]" :cy="debtAt(k)[1]" r="50" />
+				<circle v-for="n in debtSteps" :key="'debthit' + n" :cx="debtAt(n)[0]" :cy="debtAt(n)[1]" r="52" class="debtStep" v-bind="hit('debt:' + n, t('Company Debt'))"
+					@mouseenter="debtHover = n" @mouseleave="debtHover = null" @focus="debtHover = n" @blur="debtHover = null"><title>{{ debtText(n) }}</title></circle>
+				<g v-if="debtHover != null" class="bubble" :transform="`translate(${debtAt(debtHover)[0]} ${debtAt(debtHover)[1] - 100})`">
+					<rect x="-170" y="-34" width="340" height="68" rx="34" /><text y="2">{{ debtText(debtHover) }}</text>
+				</g>
+				<g v-for="c in chips" :key="c.key" class="chip" role="button" tabindex="0" :aria-label="c.label" @click="pick(c.key)"
+					@keydown.enter.prevent="pick(c.key)" @keydown.space.prevent="pick(c.key)">
+					<title>{{ c.label }}</title>
+					<circle :cx="c.x" :cy="c.y" r="52" /><text :x="c.x" :y="c.y">£{{ c.n }}</text>
+				</g>
+			</svg>
+		</div>
+		<div v-if="pop" class="spendPop" role="group" :style="pop" :aria-label="t('Amount')" @keydown.esc="pop = null">
+			<AmountPicker :amounts="spendAmounts" :label="(n) => spendChoice(n).label" :disabled="disabled" @choose="pop = null; emit('choose', spendChoice($event).option)" />
+			<button type="button" class="actionsLineButton" @click="pop = null">{{ t("Cancel") }}</button>
+		</div>
+		<img v-if="peek" class="peek" :src="peek" alt="" />
+	</section>
+</template>
+
+<style scoped>
+.boardSection { position: relative; }
+.mapScroll { overflow: auto; max-height: var(--board-max, calc(100dvh - 150px)); padding-top: 30px; } /* room for buildings and flags drawn past the top edge */
+.board { overflow: visible; }
+.mapScroll.zoomed { cursor: grab; }
+.mapScroll.panning { cursor: grabbing; user-select: none; }
+.board { display: block; max-width: none; height: auto; margin: 0 auto; }
+/* Fit: width 100% but never taller than the scroll box, so the whole board shows (letterboxed, centred); zoomed in, it scrolls. */
+.board.fit { max-height: calc(var(--board-max, calc(100dvh - 150px)) - 30px); } /* scroll box height minus its 30px top padding */
+.china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
+.china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
+.cube { stroke: #fff; stroke-width: 4; }
+.num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
+.num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
+.hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
+.hit.peekable { pointer-events: all; }
+.peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
+/* Highlight, don't cover: faint tint, soft rounded outline, glow. */
+.hit.legalTarget { fill: #ffe14a; fill-opacity: .14; stroke: #e0a800; stroke-width: 6; stroke-linejoin: round; cursor: pointer; pointer-events: all; filter: drop-shadow(0 0 10px #ffd34a); }
+/* Each sea area is its own tinted shape: solid outline, no dashes, so the areas read apart from each other and from the land. */
+.hit.zone.legalTarget { fill-opacity: .22; stroke-width: 8; }
+.hit.zone0.legalTarget { fill: #3a9bff; stroke: #1b6cc4; } .hit.zone1.legalTarget { fill: #37c28a; stroke: #14805a; } .hit.zone2.legalTarget { fill: #c77dff; stroke: #8a3fc4; }
+.zoneLabel { fill: #14355a; font: bold 56px Arial, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
+.hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
+.hit.legalTarget.selected { fill-opacity: .3; }
+.fundBox { fill: #ffe14a; fill-opacity: .12; stroke: #e0a800; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: none; }
+.chip { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .1s; }
+.chip circle { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
+.chip text { fill: #222; font: bold 48px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.chip:hover, .chip:focus { transform: scale(1.2); }
+.chip:hover circle, .chip:focus circle { fill: #fff2a8; stroke: #b07800; stroke-width: 8; }
+.hit.debtStep { fill-opacity: .5; stroke-width: 9; stroke: #d98c00; animation: debtPulse 1.2s ease-in-out infinite; }
+@keyframes debtPulse { 50% { fill-opacity: .8; filter: drop-shadow(0 0 22px #ff9d00); } }
+.debtTrail { fill: #ffe14a; fill-opacity: .55; stroke: #b07800; stroke-width: 5; pointer-events: none; }
+.bubble { pointer-events: none; }
+.bubble rect { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }
+.bubble text { fill: #222; font: bold 40px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.spendPop { position: absolute; z-index: 20; transform: translate(-50%, calc(-100% - 14px)); display: flex; gap: 8px; align-items: center; padding: 10px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }
+.hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .3; stroke: #fff2a8; filter: drop-shadow(0 0 18px #ffb000); outline: none; }
+</style>

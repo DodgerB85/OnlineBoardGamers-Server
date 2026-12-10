@@ -4,6 +4,12 @@ WORKDIR /src/PPF
 COPY PPF/engine engine
 RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
+FROM rust:1-alpine AS jcs-engine
+RUN apk add --no-cache musl-dev
+WORKDIR /src/JCS
+COPY JCS/engine engine
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
 FROM python:3.13-alpine
 
 RUN apk add --no-cache mariadb-connector-c-dev libgcc
@@ -15,7 +21,8 @@ RUN apk add --no-cache mysql-client
 
 # Set environment variables
 COPY --from=ppf-engine /src/PPF/ppf_engine.so /opt/ppf/ppf_engine.so
-ENV PYTHONPATH=/opt/ppf
+COPY --from=jcs-engine /src/JCS/jcs_engine.so /opt/jcs/jcs_engine.so
+ENV PYTHONPATH=/opt/ppf:/opt/jcs
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 

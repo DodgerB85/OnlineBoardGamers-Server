@@ -431,6 +431,7 @@ GAME_NAMES_MODELS = {
     "DDL": "DDL",
     "LBR": "LBR",
     "PPF": "PPF",
+    "JCS": "JCS",
     "NTR": "NTR",
 }
 
@@ -2663,6 +2664,44 @@ def createPPFpage(request, gameID=0):
         return render(
             request,
             "Lobby/createPPF.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+
+    return HttpResponse(status=204)
+
+
+@login_required
+def createJCSpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "JCS", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createJCS.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="JCS")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        playerNames = [gp.player.username for gp in opponents]
+
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createJCS.html",
             {
                 "fillData": True,
                 "gameName": currentGame.presenter().getGameName(),

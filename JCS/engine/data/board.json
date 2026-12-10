@@ -13,7 +13,7 @@
        {"id": "DEL-A", "value": 5, "badge": 2, "home_port": false, "position": "north-west", "connections": ["PUN-1", "DEL-B"]},
        {"id": "DEL-B", "value": 3, "badge": 1, "home_port": false, "position": "centre", "connections": ["DEL-A", "BOM-A", "DEL-C"]},
        {"id": "DEL-C", "value": 5, "badge": 2, "home_port": false, "position": "east", "connections": ["DEL-B", "MAR-A"]}],
-     "exports": 1, "loot_token": {"value": 3, "icon": "crossed sabres", "file": "fronts/p05-23.webp"}},
+     "exports": 1, "loot_token": {"value": 8, "icon": "crossed spears and shield", "file": "fronts/p02-20.webp"}},
     {"name": "Bengal", "presidency": "Bengal", "adjacent": ["Delhi", "Maratha"], "sea_zones_touching": ["E"],
      "orders": [
        {"id": "BEN-A", "value": 5, "badge": 2, "home_port": false, "connections": ["MAR-A", "BEN-B", "MAR-C"]},
@@ -30,7 +30,7 @@
        {"id": "MAR-A", "value": 4, "badge": 2, "home_port": false, "position": "north", "connections": ["DEL-C", "BEN-A"]},
        {"id": "MAR-B", "value": 3, "badge": 1, "home_port": false, "position": "west", "connections": ["BOM-B", "MAR-C"]},
        {"id": "MAR-C", "value": 2, "badge": 1, "home_port": false, "position": "south-east", "connections": ["MAR-B", "BEN-A", "HYD-1"]}],
-     "exports": 0, "loot_token": {"value": 8, "icon": "crossed spears and shield", "file": "fronts/p02-20.webp"}},
+     "exports": 0, "loot_token": {"value": 3, "icon": "crossed sabres", "file": "fronts/p05-23.webp"}},
     {"name": "Hyderabad", "presidency": null, "adjacent": ["Maratha", "Bombay", "Mysore", "Madras"], "sea_zones_touching": "UNREADABLE",
      "orders": [{"id": "HYD-1", "value": 7, "badge": 3, "home_port": false, "connections": ["MAR-C", "MYS-B", "MAD-H"]}],
      "exports": 1, "loot_token": {"value": 7, "icon": "hookah", "file": "fronts/p05-26.webp"}},

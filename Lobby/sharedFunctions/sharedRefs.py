@@ -14,6 +14,7 @@ import DDL.DDLconstants as rfDDL
 import FCM.FCMconstants as rfFCM
 import LBR.LBRconstants as rfLBR
 import PPF.PPFconstants as rfPPF
+import JCS.JCSconstants as rfJCS
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
@@ -51,6 +52,7 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("NTR", gettext_lazy("Napoleon's Triumph")),
     ("LBR", gettext_lazy("Land Between Rivers")),
     ("PPF", gettext_lazy("Pax Pamir")),
+    ("JCS", gettext_lazy("John Company")),
 ]
 
 SR_WEBHOOK_CHOICES = {
@@ -608,6 +610,8 @@ def SR_currentTurnString(gameCode, turn, phase):
 
     elif gameCode == "PPF":
         return gettext("Game End") if phase == rfPPF.PHASE_GAME_OVER else gettext("Playing")
+    elif gameCode == "JCS":
+        return gettext("Game End") if phase == rfJCS.PHASE_GAME_OVER else gettext("Playing")
 
 
 def SR_timeControlString(kickoutDuration):

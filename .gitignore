@@ -97,3 +97,6 @@ live.sql
 # PPF rules native module (run PPF/engine/build_native.sh)
 /PPF/ppf_engine.so
 /PPF/ppf_engine.pyd
+# JCS rules native module (run JCS/engine/build_native.sh)
+/JCS/jcs_engine.so
+/JCS/jcs_engine.pyd

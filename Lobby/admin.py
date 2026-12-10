@@ -32,6 +32,7 @@ from .modelProxies import (
     KFWMiniTournament,
     LBRgame,
     PPFgame,
+    JCSgame,
     NoCurrentPlayerGame,
     NTRgame,
     NTRMiniTournament,
@@ -639,6 +640,15 @@ class PPFgameAdmin(GameAdmin):
 
     class Meta:
         app_label = "PPF"
+
+
+@admin.register(JCSgame)
+class JCSgameAdmin(GameAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="JCS")
+
+    class Meta:
+        app_label = "JCS"
 
 
 @admin.register(NTRgame)

@@ -167,6 +167,23 @@ services:
     ports:
       - "3072:3072"
 
+  jcs:
+    build:
+      context: ./JCS/vueJCS
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./JCS/vueJCS/src:/app/src
+      - ./JCS/static/JCS:/static/JCS
+      - ./JCS/assets:/assets:ro
+      - "./JCS/John Company Rules.pdf:/John Company Rules.pdf:ro"
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3073:3073"
+
   ntr:
     build:
       context: ./NTR/vueNTR

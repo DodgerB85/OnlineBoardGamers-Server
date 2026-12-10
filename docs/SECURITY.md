@@ -11,9 +11,9 @@ accepted. It is not a claim that every game is cheat-proof.
 - The server owns persistence, identity, permissions, turn coordination,
   kickouts, notifications and the page shell.
 - Game rules, move generation, legality and replay are client-side by design
-  (see `AGENTS.md`) for every game except LBR and PPF. The server enforces who
+  (see `AGENTS.md`) for every game except LBR, PPF and JCS. The server enforces who
   may write, stale-version checks and payload limits; it does not try to prove
-  that every move follows the rules. LBR and PPF are the exceptions: their Rust
+  that every move follows the rules. LBR, PPF and JCS are the exceptions: their Rust
   engines validate every submitted action batch server-side and return a
   per-viewer projection of the private position. ROW stores its hidden data in
   `Game.serverData` / `GamePlayer.hiddenData` and projects it per viewer; a
@@ -201,7 +201,7 @@ These are owner decisions, not bugs. Do not change them without asking.
 | Existing short or weak passwords are not forcibly reset. | Avoid disrupting existing accounts. | New passwords must meet the current policy; users are upgraded when they next change or reset. |
 | `TELEGRAM_WEBHOOK_SECRET` may be empty. | The secret is optional for deployments that have not registered one. | The path is unguessable and the check is recommended. If the variable is set, the header check is enforced. |
 | Quick setup creates `admin` / `password`, development users, SQLite and local servers. | It is a local onboarding path, not production. | Never expose it publicly; production must use the live `.env` with `DEBUG=False` and `LOCAL_USER=False`. |
-| Game rules and move legality are client-side. | The project is deliberately a "dumb server"; moving rules server-side is a separate project. | Server keeps identity, permission, mutex, stale-write and payload checks. Do not treat client state as trusted for authorisation. LBR and PPF are the exceptions: their Rust engines validate each action batch and project hidden information by seat; LBR's also owns the deal and draws. |
+| Game rules and move legality are client-side. | The project is deliberately a "dumb server"; moving rules server-side is a separate project. | Server keeps identity, permission, mutex, stale-write and payload checks. Do not treat client state as trusted for authorisation. LBR, PPF and JCS are the exceptions: their Rust engines validate each action batch and project hidden information by seat; LBR's also owns the deal and draws. |
 
 Webhook URLs are credentials. Admin messages and logs from the main
 Discord/Slack/Telegram send paths now contain the webhook type and username
