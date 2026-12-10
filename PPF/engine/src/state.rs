@@ -764,6 +764,24 @@ impl State {
         None
     }
 
+    /// What a topple under `mode` would do now, mirroring `resolve_topple` without changing state.
+    fn topple_outcome(&self, mode: Mode) -> serde_json::Value {
+        use serde_json::{Value, json};
+        let name = |e: Empire| crate::cards::EMPIRE_NAMES[e as usize];
+        match self.supremacy(mode) {
+            Some(e)
+                if self.nation_building
+                    && self.topples_left > 0
+                    && self.last_supremacy != Some(e) =>
+            {
+                json!({ "empire": name(e), "honeymoon": true })
+            }
+            Some(e) => json!({ "empire": name(e), "player": self.influence_winner(e) }),
+            None if self.topples_left == 0 => json!({ "tieBreak": self.tie_winner() }),
+            None => Value::Null,
+        }
+    }
+
     fn influence_winner(&self, empire: Empire) -> Option<u8> {
         let key = |p: u8| {
             (
@@ -4241,6 +4259,17 @@ impl State {
             "connections": connections,
             "spies": spies,
             "favor": if self.setup_done == self.players { self.favor } else { [None; 3] },
+            // Hidden with influence until setup ends: the winners would reveal loyalty choices.
+            "toppleOutcomes": if self.setup_done == self.players {
+                json!({
+                    "military": self.topple_outcome(Mode::Military),
+                    "intelligence": self.topple_outcome(Mode::Intelligence),
+                    "political": self.topple_outcome(Mode::Political),
+                    "economic": self.topple_outcome(Mode::Economic),
+                })
+            } else {
+                Value::Null
+            },
             "decision": {
                 "player": self.decision.player,
                 "kind": serde_json::to_value(self.decision.kind).unwrap_or(Value::Null),
@@ -4297,6 +4326,7 @@ fn slot_name(slot: Slot) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn start(players: u8, seed: u64) -> State {
         start_flags(players, seed, false, false, false)
@@ -4547,6 +4577,12 @@ mod tests {
         state.loyalty[0] = Empire::Britain;
         state.spies[0].patriot[0] = 1;
         state.topples_left = 1;
+        state.setup_done = state.players;
+        let outcomes = state.view(None)["toppleOutcomes"].clone();
+        assert_eq!(
+            outcomes["military"],
+            json!({ "empire": "britain", "player": 0 })
+        );
         state.resolve_topple();
         assert!(state.over);
         assert_eq!(state.end_reason, Some(EndReason::Supremacy));

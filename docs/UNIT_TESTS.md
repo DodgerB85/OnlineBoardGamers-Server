@@ -92,10 +92,10 @@ Build the native binding first: `PPF/engine/build_native.sh`, or
 and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
 `RUSTFLAGS=-C target-feature=-crt-static`. `cd PPF/engine && cargo test` covers
 the public API through setup and the optional-rule config. Run
-`npm --prefix PPF/vuePPF test` for the option-target and replay helpers.
+`npm --prefix PPF/vuePPF test` for the option-target, regional lead and replay helpers.
 `manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
 batches, wrong-seat and stale rejection, spectator and per-seat projections, the
-departed-seat pass, hotseat previews, resign, kickout, rewind and replay.
+departed-seat pass, hotseat previews, resign, kickout, rewind, replay and display preferences.
 
 ## JCS checks
 

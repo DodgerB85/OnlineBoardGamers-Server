@@ -444,6 +444,9 @@
                 {% if "IND" not in hidden_game_codes %}
                 <a class="button button-ghost" href="{% url 'profileIND' %}">{% translate "Indonesia Preferences" %} &rarr;</a>
                 {% endif %}
+                {% if "PPF" not in hidden_game_codes %}
+                <a class="button button-ghost" href="{% url 'profilePPF' %}">{% translate "Pax Pamir Preferences" %} &rarr;</a>
+                {% endif %}
                 {% if "ROW" not in hidden_game_codes %}
                 <a class="button button-ghost" href="{% url 'profileROW' %}">{% translate "Ranchers of the Old West Preferences" %} &rarr;</a>
                 {% endif %}

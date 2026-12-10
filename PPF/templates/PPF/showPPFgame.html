@@ -80,6 +80,7 @@
     chatSend: "{% url 'PPF:sendChatMessage' %}",
     notes: "{% url 'PPF:saveNotesPPF' %}",
     zoom: "{% url 'PPF:saveZoomPPF' %}",
+    preferences: "{% url 'profilePPF' %}",
     vote: "{% url 'PPF:castVotePPF' %}",
     bug: "{% url 'PPF:bugEntry' %}",
   };
@@ -90,6 +91,7 @@
   initData.latestUpdate = {{ positionVersion|script_json }};
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
+  initData.preferredPPFoptions = {{ preferredPPFoptions|script_json }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
   initData.startingOptions = {{ startingOptions|script_json }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};

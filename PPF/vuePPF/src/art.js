@@ -20,8 +20,6 @@ const cardURLs = new Map(Object.entries(frontURLs).map(([path, url]) => [
 const iconURLs = import.meta.glob("../../assets/icons/*.webp", { eager: true, import: "default", query: "?url" });
 export const icons = Object.fromEntries(Object.entries(iconURLs).map(([path, url]) => [path.match(/([^/]+)\.webp$/)[1], url]));
 
-// Favor cards 112-114, in empire order (Britain, Russia, Afghan).
-export const favorCards = Object.values(import.meta.glob("../../assets/cards/fronts/11[2-4].webp", { eager: true, import: "default", query: "?url" }));
 
 // Regime cards 103-106: military, intelligence, political, economic.
 const regimeURLs = Object.values(import.meta.glob("../../assets/cards/fronts/10[3-6].webp", { eager: true, import: "default", query: "?url" }));

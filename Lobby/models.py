@@ -126,6 +126,7 @@ class Profile(models.Model):
 
     preferredAQYoptions = models.CharField(max_length=30, blank=True)
     preferredINDoptions = models.CharField(max_length=30, blank=True)
+    preferredPPFoptions = models.CharField(max_length=30, blank=True)
     preferredKFWoptions = models.CharField(max_length=30, blank=True)
     preferredWEBoptions = models.CharField(max_length=30, blank=True)
     preferredROWoptions = models.CharField(max_length=30, blank=True)
