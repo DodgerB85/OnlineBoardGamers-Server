@@ -78,6 +78,7 @@ const kind = computed(() => view.value?.decision.kind);
 const title = computed(() => decisionTitle(kind.value));
 const cards = computed(() => view.value ? cardIndex(view.value) : new Map());
 const spies = computed(() => new Map(view.value?.spies.map((entry) => [entry.card, entry])));
+const rupees = computed(() => new Map(view.value?.market.flat().filter(Boolean).map((slot) => [slot.card.id, slot.rupees])));
 const offeredCard = computed(() => kind.value === "offerResponse" ? view.value.context?.offeredCard : null);
 const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
 const labelledOptions = computed(() => myTurn.value && !pendingChoiceLabel.value ? view.value.options.map((option, index) => ({
@@ -563,7 +564,7 @@ onBeforeUnmount(() => {
 		</div>
 	</main>
 
-	<div v-if="peek" class="cardPeek"><GameCard :card="peek" :spies="spies.get(peek.id)" :player-name="playerName" :unit-art="unitArt" /></div>
+	<div v-if="peek" class="cardPeek"><GameCard :card="peek" :spies="spies.get(peek.id)" :rupees="rupees.get(peek.id)" :player-name="playerName" :unit-art="unitArt" /></div>
 
 	<footer id="footer">
 		<div class="content">

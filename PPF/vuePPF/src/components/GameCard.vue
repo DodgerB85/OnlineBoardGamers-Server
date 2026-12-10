@@ -4,7 +4,7 @@ import { readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 import UnitMark from "./UnitMark.vue";
 
-defineProps({ card: Object, spies: Object, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
+defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
 const emit = defineEmits(["peek", "pick"]);
 </script>
 
@@ -23,6 +23,7 @@ const emit = defineEmits(["peek", "pick"]);
 				</span>
 			</div>
 		</div>
+		<span v-if="rupees" class="rupee onCard" :title="t('Rupees on card')">{{ rupees }}</span>
 		<slot />
 	</div>
 </template>
@@ -37,5 +38,6 @@ const emit = defineEmits(["peek", "pick"]);
 .spyZone { display: flex; }
 .spy { pointer-events: auto; }
 .spy + .spy { margin-left: -9px; }
+.onCard { position: absolute; right: 3px; bottom: 3px; font-size: 22px; }
 .spy svg { display: block; width: 20px; height: 20px; filter: drop-shadow(0 0 1px #000); }
 </style>
