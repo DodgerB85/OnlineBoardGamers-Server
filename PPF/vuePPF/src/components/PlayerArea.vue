@@ -5,17 +5,9 @@ import { empireColours, empireName, empireNames, empires, seatColours } from "..
 import { t } from "../protocol.js";
 import { regionalLeader } from "../regionalLeader.js";
 
-defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
+defineProps({ view: Object, playerName: Function, missing: Array, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
 defineEmits(["peek", "pick", "slot"]);
 
-function finishReason(reason) {
-	return ({
-		finalTopple: t("Final Topple"),
-		supremacy: t("Supremacy"),
-		resign: t("Resignation"),
-		kickout: t("Kickout"),
-	})[reason];
-}
 // Favor cards, in empire order: printed name and effect.
 const favors = [
 	[t("Imperial Investment"), t("Gain one rupee whenever a card with the Leveraged Impact icon is discarded.")],
@@ -25,30 +17,6 @@ const favors = [
 </script>
 
 <template>
-	<section v-if="finished" class="result" aria-labelledby="resultsTitle">
-		<h2 id="resultsTitle">{{ t("Game overview") }}</h2>
-		<p v-if="view.winner != null"><strong>{{ t("Winner") }} · {{ playerName(view.winner) }}</strong>
-			<span v-if="view.winningEmpire"> · {{ empireName(view.winningEmpire) }}</span>
-			<span v-if="view.endReason"> · {{ finishReason(view.endReason) }}</span>
-		</p>
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">{{ t("Player") }}</th><th scope="col">{{ t("Loyalty") }}</th>
-					<th v-for="name in empireNames()" :key="name" scope="col">{{ name }} {{ t("influence") }}</th>
-					<th scope="col">{{ t("Rupees") }}</th><th scope="col">{{ t("Military stars") }}</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr v-for="(player, seat) in view.players" :key="seat" :class="{ winner: view.winner === seat }">
-					<th scope="row">{{ playerName(seat) }} <small v-if="missing.includes(playerName(seat))">({{ t("Left") }})</small></th>
-					<td>{{ empireName(player.loyalty) }}</td>
-					<td v-for="(influence, i) in player.influence" :key="i">{{ influence }}</td>
-					<td>{{ player.rupees }}</td><td>{{ player.militaryStars }}</td>
-				</tr>
-			</tbody>
-		</table>
-	</section>
 	<section class="courts" :aria-label="t('Player courts')">
 		<article v-for="seat in view.turnOrder" :key="seat" class="court" :style="{ '--seat': seatColours[seat] }">
 			<h2 :class="{ legal: targets?.has('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
@@ -158,8 +126,4 @@ button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cu
 .court h2.legal { background: #fff6c2; }
 .hiddenHand img { width: 29px; margin-right: 4px; border-radius: 2px; }
 .court h3 { margin: 8px 0 4px; font-size: 14px; }
-.result { background: lightgoldenrodyellow; padding: 10px 12px; overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; text-align: left; }
-th, td { padding: 5px 8px; border-bottom: 1px solid #b2a877; }
-.winner { background: lightgreen; }
 </style>

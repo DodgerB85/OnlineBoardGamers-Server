@@ -86,6 +86,7 @@ export function optionTarget(option, view) {
 	if (kind === "location") return `location:${value}`;
 	if (kind === "connection") return `connection:${value}`;
 	if (kind === "player" || kind === "offer") return `player:${value}`;
+
 	if (kind === "loyalty" || kind === "empire") return `empire:${value}`;
 	if (kind === "gift" || kind === "slot") return `gift:${value}`;
 	if (kind === "attack") return value === "army" ? "attack:army" : "tribe" in value ? `attack:tribe:${value.tribe}` : `connection:${value.road}`;
@@ -98,6 +99,19 @@ export function optionTarget(option, view) {
 }
 
 // onCard: the label sits by the clicked card, so it leaves out the card name.
+// Cards the travelling spy can reach with its remaining moves: {card, dir, k} for k single steps in dir.
+// The spy track runs through every court in turn order and wraps, like the engine's track_cards.
+export function travelDestinations(view) {
+	const track = view.turnOrder.flatMap((seat) => view.players[seat].tableau.filter((c) => !c.topple).map((c) => c.id));
+	const at = track.indexOf(view.context?.card);
+	if (at < 0 || track.length < 2) return [];
+	const out = [];
+	for (const dir of [-1, 1]) {
+		for (let k = 1; k <= view.context.steps; k++) out.push({ card: track[(((at + dir * k) % track.length) + track.length) % track.length], dir, k });
+	}
+	return out;
+}
+
 export function describeOption(option, view, playerName, cards, onCard = false) {
 	const card = (id) => cards.get(id)?.name ?? `#${id + 1}`;
 	const location = (id) => view.locations[id]?.name ?? `#${id + 1}`;

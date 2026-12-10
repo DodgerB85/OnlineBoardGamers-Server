@@ -17,7 +17,7 @@ const emit = defineEmits(["peek", "pick"]);
 		</button>
 		<div v-if="spies" class="spies">
 			<div v-for="zone in ['patriot', 'center', 'prize']" :key="zone" class="spyZone">
-				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy"
+				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" @click="legal && emit('pick', card)"
 					:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
 					<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
 				</span>
@@ -35,9 +35,10 @@ const emit = defineEmits(["peek", "pick"]);
 .gameCard.legal { cursor: pointer; border-color: #f2c200; box-shadow: 0 0 0 2px #f2c200, 0 0 8px 2px #f2c200; }
 .gameCard img { width: 100%; aspect-ratio: 0.7; object-fit: cover; display: block; }
 .spies { position: absolute; inset: auto 3px 3px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; pointer-events: none; }
-.spyZone { display: flex; }
+.spyZone { display: flex; flex-direction: row-reverse; } /* the left spy sits on top, so every count badge (top right) shows */
 .spy { pointer-events: auto; }
-.spy + .spy { margin-left: -9px; }
+.legal ~ .spies .spy { cursor: pointer; } /* a spy click is a click on its card */
+.spy + .spy { margin-right: -12px; }
 .onCard { position: absolute; right: 3px; bottom: 3px; font-size: 22px; }
-.spy svg { display: block; width: 20px; height: 20px; filter: drop-shadow(0 0 1px #000); }
+.spy svg { display: block; width: 28px; height: 28px; filter: drop-shadow(0 0 1px #000); }
 </style>
