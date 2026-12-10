@@ -97,7 +97,8 @@ export function optionTarget(option, view) {
 	return null;
 }
 
-export function describeOption(option, view, playerName, cards) {
+// onCard: the label sits by the clicked card, so it leaves out the card name.
+export function describeOption(option, view, playerName, cards, onCard = false) {
 	const card = (id) => cards.get(id)?.name ?? `#${id + 1}`;
 	const location = (id) => view.locations[id]?.name ?? `#${id + 1}`;
 	const connection = (id) => {
@@ -109,16 +110,16 @@ export function describeOption(option, view, playerName, cards) {
 		switch (kind) {
 			case "purchase": {
 				const slot = view.market[value.row][value.col];
-				return fill(t("Buy {0} ({1} ₹)"), slot.card.name, slot.cost);
+				return onCard ? fill(t("Buy ({0} ₹)"), slot.cost) : fill(t("Buy {0} ({1} ₹)"), slot.card.name, slot.cost);
 			}
 			case "market": {
 				const slot = view.market[value.row][value.col];
-				return fill(t("Take from {0} ({1} ₹)"), slot.card.name, slot.rupees);
+				return onCard ? fill(t("Take ({0} ₹)"), slot.rupees) : fill(t("Take from {0} ({1} ₹)"), slot.card.name, slot.rupees);
 			}
 			case "play":
 				return value.side === "left" ? fill(t("Play {0} on the left"), card(value.card)) : fill(t("Play {0} on the right"), card(value.card));
-			case "discard": return fill(t("Discard {0}"), card(value.card));
-			case "ability": return fill(t("{0} on {1}"), readable(value.ability), card(value.card));
+			case "discard": return onCard ? t("Discard") : fill(t("Discard {0}"), card(value.card));
+			case "ability": return onCard ? readable(value.ability) : fill(t("{0} on {1}"), readable(value.ability), card(value.card));
 			case "card": return card(value);
 			case "loyalty":
 			case "empire": {
@@ -132,7 +133,7 @@ export function describeOption(option, view, playerName, cards) {
 			case "amount": return String(value);
 			case "slot":
 			case "gift": return fill(t("Gift ({0} ₹)"), view.giftCosts[value]);
-			case "spy": return fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
+			case "spy": return onCard ? fill(t("Spy ({0})"), readable(value.zone)) : fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
 			case "removeSpy": return fill(t("{0}’s spy ({1})"), playerName(value.player), readable(value.zone));
 			case "step": return value < 0 ? t("Move left") : t("Move right");
 			case "attack": {
@@ -152,6 +153,7 @@ export function describeOption(option, view, playerName, cards) {
 	};
 	if (typeof option === "string") {
 		if (option === "done") return view.decision.kind === "turn" ? t("End turn") : t("Done");
+		if (option === "no" && view.decision.kind === "offerCard") return t("No card");
 		return option === "yes" ? t("Yes") : option === "no" ? t("No") : readable(option);
 	}
 	const [[kind, value]] = Object.entries(option);

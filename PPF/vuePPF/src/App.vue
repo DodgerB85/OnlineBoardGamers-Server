@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import GameCard from "./components/GameCard.vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
@@ -85,7 +85,7 @@ const labelledOptions = computed(() => myTurn.value && !pendingChoiceLabel.value
 	option,
 	index,
 	target: optionTarget(option, view.value),
-	label: describeOption(option, view.value, playerName, cards.value),
+	label: describeOption(option, view.value, playerName, cards.value, true),
 })) : []);
 // Options grouped by the thing clicked for them; whatever has no target stays a button.
 const targets = computed(() => {
@@ -97,7 +97,8 @@ const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.
 const pickKey = ref(null);
 const pickAt = ref({ x: 0, y: 0 });
 // The follow-up choices float by the clicked card, so the page never jumps up to the action strip.
-const pickAll = computed(() => pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
+const pickAll = computed(() => pickKey.value === "amounts" ? labelledOptions.value.filter(({ target }) => !target)
+	: pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
 // A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
 const pickSlots = computed(() => Object.fromEntries(pickAll.value.filter(({ option }) => option.play).map((entry) => [entry.option.play.side, entry])));
 const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play));
@@ -107,14 +108,22 @@ async function pick(key) {
 	const rect = document.activeElement?.getBoundingClientRect(); // the clicked card or button holds focus
 	const entries = targets.value.get(key) ?? [];
 	pickKey.value = null;
+	pickAt.value = rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
 	if (entries.length === 1) return choose(entries[0].option);
-	if (entries.length) {
-		pickAt.value = rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
-		pickKey.value = key;
-		await nextTick();
-		choices.value?.querySelector("button")?.focus({ preventScroll: true });
-	}
+	if (entries.length) openPick(key);
 }
+async function openPick(key) {
+	pickKey.value = key;
+	await nextTick();
+	choices.value?.querySelector("button")?.focus({ preventScroll: true });
+}
+// Cancelling the offer amounts takes back the offer itself.
+function cancelPick() {
+	if (pickKey.value === "amounts") undo();
+	else pickKey.value = null;
+}
+// The rupee amounts for an offer float by the player just clicked.
+watch(() => myTurn.value && kind.value, (now) => { if (now === "offerRupees") openPick("amounts"); });
 const abilityIcon = (option) => option?.ability && icons["action-" + option.ability.ability.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())];
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
@@ -550,17 +559,17 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 				<div class="boardAndMarket">
-					<MarketArea :view="view" :targets="targets" @peek="peek = $event" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" :player-name="playerName" @peek="peek = $event" @pick="pick" />
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
 				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :missing="missing" :finished="gameOver" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>
-		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="pickKey = null">
+		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="cancelPick">
 			<span v-if="pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>
-			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.option.discard ? t("Discard") : entry.label }}</button>
-			<button type="button" class="actionsLineButton" @click="pickKey = null">{{ t("Cancel") }}</button>
+			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
+			<button type="button" class="actionsLineButton" @click="cancelPick">{{ t("Cancel") }}</button>
 		</div>
 	</main>
 

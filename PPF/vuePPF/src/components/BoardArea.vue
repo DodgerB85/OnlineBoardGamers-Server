@@ -18,7 +18,7 @@ const emit = defineEmits(["pick"]);
 // Region circle centres on the supplied 2:1 board, in its artwork coordinates (circles are about 48 across the ring).
 const regions = [[425.5, 123], [307.5, 361.5], [543.5, 362], [657.5, 124.5], [776.5, 361.5], [902, 124]];
 // Road capsule centre and angle in degrees.
-const roads = [[319, 224, -52], [492, 237, 55], [542, 120, 0], [412, 357, 0], [633, 258, -69], [668, 364, 0], [781, 120, 0], [873, 246, -65]];
+const roads = [[319, 224, -52], [492, 237, 55], [542, 118, 0], [423, 356, 10], [633, 258, -69], [660, 359, -10], [781, 120, 0], [873, 246, -65]];
 const wheel = { x: 110.5, y: 102.5, r: 90, inner: 18, edges: [-90, 22.5, 157.5, 270] };
 const wheelOrder = ["britain", "afghan", "russia"];
 const cardRegions = [[425, 125], [330, 365], [560, 365], [655, 125], [790, 365], [885, 125]];
@@ -37,6 +37,8 @@ function roadPosition(road) {
 	return [(ax + bx) / 2, (ay + by) / 2, Math.atan2(by - ay, bx - ax) * 180 / Math.PI];
 }
 const roadMarks = (road) => pieces(road.roads, empireColours, empireNames(), t("roads"));
+// Step between parallel roads, in piece sizes: each art's drawn thickness plus a small gap.
+const roadGap = { icons: 0.45, physical: 0.75, cards: 0.85 };
 const roadSize = (road) => [30, 30, 26, 22][roadMarks(road).length];
 const displayedRoads = computed(() => props.view.connections.map((road) => [road, ...roadPosition(road)]));
 
@@ -130,8 +132,8 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 					</ellipse>
 					<g class="pieces">
 						<template v-for="(mark, row) in roadMarks(road)" :key="mark.title">
-							<!-- stack along the road so several empires stay inside the capsule -->
-							<g :transform="`translate(${(row - (roadMarks(road).length - 1) / 2) * roadSize(road) * 0.85} 0)`">
+							<!-- several empires' roads lie side by side across the route, like parallel tracks -->
+							<g :transform="`translate(0 ${(row - (roadMarks(road).length - 1) / 2) * roadSize(road) * roadGap[unitArt]})`">
 								<title>{{ view.locations[road.a].name }} – {{ view.locations[road.b].name }} · {{ mark.title }}</title>
 								<g :transform="`rotate(${-angle})`">
 									<UnitMark type="road" :colour="mark.colour" :unit-art="unitArt" :count="mark.count" :size="roadSize(road)" :rotation="angle" :x="-roadSize(road) / 2" :y="-roadSize(road) / 2" />

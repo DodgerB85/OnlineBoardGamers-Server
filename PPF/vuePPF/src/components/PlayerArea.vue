@@ -1,8 +1,9 @@
 <script setup>
 import GameCard from "./GameCard.vue";
-import { backURL, favorCards, icons } from "../art.js";
+import { backURL, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
+import { regionalLeader } from "../regionalLeader.js";
 
 defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
 defineEmits(["peek", "pick", "slot"]);
@@ -15,6 +16,12 @@ function finishReason(reason) {
 		kickout: t("Kickout"),
 	})[reason];
 }
+// Favor cards, in empire order: printed name and effect.
+const favors = [
+	[t("Imperial Investment"), t("Gain one rupee whenever a card with the Leveraged Impact icon is discarded.")],
+	[t("European Arms"), t("You may discard one rupee to boost the rank of your attack by one, once per Campaign action.")],
+	[t("The Support of the People"), t("Pay only one rupee for the rightmost market card of either row to move armies without roads during a Campaign action.")],
+];
 </script>
 
 <template>
@@ -87,9 +94,14 @@ function finishReason(reason) {
 					</span>
 				</template>
 			</div>
+			<div v-if="view.locations.some((location) => regionalLeader(location, view.players) === seat)" class="courtStats">
+				<template v-for="location in view.locations" :key="location.id">
+					<span v-if="regionalLeader(location, view.players) === seat" class="ruled" :title="t('Most local units') + ' · ' + location.name">{{ location.name }}</span>
+				</template>
+			</div>
 			<div v-if="view.favor.some((holder) => holder === seat)" class="courtStats">
 				<template v-for="(name, i) in empireNames()" :key="name">
-					<img v-if="view.favor[i] === seat" :src="favorCards[i]" class="favorCard" :alt="t('Favor') + ' · ' + name" :title="t('Favor') + ' · ' + name" />
+					<span v-if="view.favor[i] === seat" class="favor" :style="{ background: empireColours[i] }" :title="t('Favor') + ' · ' + name + ': ' + favors[i][1]">{{ favors[i][0] }}</span>
 				</template>
 			</div>
 			<div v-if="targets && seat === view.decision?.player && empires.some((e) => targets.has('empire:' + e))" class="courtStats">
@@ -134,9 +146,11 @@ function finishReason(reason) {
 .slot { display: block; width: 100%; aspect-ratio: 5 / 7; background: #fff6c2; border: 0; padding: 0; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
+.chip .rupee { font-size: 17px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
 .ico { width: 20px; height: 20px; object-fit: contain; }
-.favorCard { width: 44px; border-radius: 3px; box-shadow: 0 1px 2px #0006; }
+.ruled { padding: 2px 10px; box-shadow: 0 1px 3px #0006; border-radius: 999px; background: #fffdf5; font: 600 14px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; }
+.favor { padding: 3px 12px; border-radius: 999px; color: #fff; font: 600 15px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; letter-spacing: .03em; box-shadow: 0 1px 2px #0006; }
 .ico.faction { width: auto; height: 24px; border-radius: 2px; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
