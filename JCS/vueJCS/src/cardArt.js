@@ -1,5 +1,6 @@
 // Art for every card, law, tile and token the engine can show. Ids are engine indices (see JCS/engine/src and
 // JCS/engine/data). Each mapping was checked by eye against the card text; see JCS/assets/README.md "Frontend use".
+import board from "../../engine/data/board.json" with { type: "json" };
 import { seatColourNames } from "./art.js";
 
 const urls = import.meta.glob(
@@ -42,6 +43,9 @@ export const workshopCard = () => mini("p03-r2c3"); // all 20 workshops are the 
 export const setupCard = (i) => mini(SETUP[i]);
 export const promiseCard = (seat, kind) => mini(PROMISES[colour(seat)][kind]);
 export const firmCard = (seat, zone) => mini(FIRMS[colour(seat)][zone == null ? 0 : zone + 1]);
+// Family boards: the back is the firm charter. Hastings blue, Benyon pink, Paxton gray, Larkins yellow, Walsh green, Sykes purple.
+const CHARTERS = { blue: "p01-13", pink: "p02-13", gray: "p03-13", yellow: "p04-13", green: "p05-18", purple: "p06-18" };
+export const firmCharter = (seat) => u(`punchboard/backs/${CHARTERS[colour(seat)]}`);
 export const firmBack = (seat) => u(`cards/minieuro/backs/${FIRM_BACKS[colour(seat)]}`);
 const REFERENCE = { pocketGuide: "p10-r1c2", commanderActions: "p11-r2c1" };
 export const reference = (name) => bridge(REFERENCE[name]);
@@ -65,6 +69,9 @@ const TILE_FRONTS = ["p01-r1c1", "p01-r1c2", "p01-r2c1", "p01-r2c2", "p01-r3c1",
 const TILE_BACKS = ["p01-r1c2", "p01-r1c1", "p01-r2c2", "p01-r2c1", "p01-r3c2", "p01-r3c1", "p02-r1c2", "p02-r1c1", "p02-r2c2", "p02-r2c1", "p02-r3c2", "p02-r3c1", "p03-r1c2", "p03-r1c1", "p03-r2c2", "p03-r2c1", "p03-r3c2", "p03-r3c1", "p04-r1c2", "p04-r1c1"];
 export const tileFront = (id) => u(`tiles/ganjifa/fronts/${TILE_FRONTS[id]}`);
 export const tileBack = (id) => u(`tiles/ganjifa/backs/${TILE_BACKS[id]}`);
+// The draw stack's top tile, known only by its region (view.tileTop): same-region tiles share the region side.
+const TILE_REGIONS = board.event_tiles.tiles.map((tile) => board.regions.findIndex((r) => r.name === tile.region));
+export const regionTile = (region) => tileFront(TILE_REGIONS.indexOf(region));
 
 // Punchboard tokens: token(name) is the face to show, tokenBack(name) the other side. Region ids are region indices (0 Punjab .. 7 Madras).
 const pair = (n) => [u(`punchboard/fronts/${n}`), u(`punchboard/backs/${n}`)];
@@ -95,7 +102,7 @@ export const tokenBack = (name) => TOKENS[name]?.[1];
 // Ship tokens printed upside down on the sheet: rotate 180 degrees.
 export const upsideDown = new Set([1, 3, 5, 7, 9, 11, 13, 15, 17, 20].map((i) => `ship-${i}`));
 
-// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour), negative VP (printed on the board). Family portrait n is 0..17; the VP marker is the +20 side.
+// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour, FirmCharter.vue and the Balance track), negative VP (printed on the board). Family portrait n is 0..17; the VP marker is the +20 side.
 export const familyPiece = (seat, n) => u(`pieces/family/${colour(seat)}-${String(n + 1).padStart(2, "0")}`);
 export const vpMarker = (seat) => u(`pieces/vp/${colour(seat)}`);
 export const pawn = (name) => u(`pieces/pawns/${name}`); // red: Standing/Balance/Debt, black: turn and votes, silver: phase

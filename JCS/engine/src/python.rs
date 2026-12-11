@@ -102,6 +102,8 @@ fn seat_view(state: &State, seat: u8) -> Value {
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
     view["over"] = json!(state.is_over());
     view["lastRolls"] = json!(rolls_since(state, state.log_mark.min(state.log.len())));
+    // the top tile's region side is public (it picks where events happen); its event side and the order stay hidden
+    view["tileTop"] = json!(state.tile_stack.last().map(|&t| crate::data::data().tile_region[t as usize]));
     if state.decision.kind == crate::action::Kind::DeployExhaust {
         // what the commander has exhausted against the region's strength: dice = force - strength
         view["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
@@ -525,6 +527,25 @@ mod tests {
         assert_eq!(roll[0]["dice"].as_array().unwrap().len(), 3);
         assert!(roll[0]["result"].is_string());
         assert!(rows.iter().any(|r| r.get("auto").is_some()));
+    }
+
+    #[test]
+    fn storm_die_roll_is_a_public_note() {
+        let mut state = opening(CONFIG).unwrap();
+        let regions = state.storm_regions();
+        let note = &notes_since(&state, 0)[0];
+        assert_eq!(note["note"], "storm");
+        assert!(["1", "2e", "2w", "3s", "4"].contains(&note["face"].as_str().unwrap()));
+        assert_eq!(regions.is_none(), note["zone"] == -1);
+    }
+
+    #[test]
+    fn views_show_only_the_top_tiles_region() {
+        let state = opening(CONFIG).unwrap();
+        let view = seat_view(&state, 0);
+        let top = *state.tile_stack.last().unwrap();
+        assert_eq!(view["tileTop"], crate::data::data().tile_region[top as usize]);
+        assert!(view["tile_stack"].as_array().unwrap().iter().all(|t| t == 255));
     }
 
     #[test]

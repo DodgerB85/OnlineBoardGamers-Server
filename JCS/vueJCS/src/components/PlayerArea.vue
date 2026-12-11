@@ -2,9 +2,10 @@
 import { computed, ref } from "vue";
 import { familyPiece } from "../cardArt.js";
 import {
-	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, token, workshopCard,
+	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
+import FirmCharter from "./FirmCharter.vue";
 import { readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
@@ -39,10 +40,18 @@ const london = (seat) => props.view.card_loc.map((loc, id) => {
 const hiddenBlackmail = (seat) => Math.max(0, (props.view.bm_counts[seat] ?? 0)
 	- london(seat).filter((c) => c.id < 10 && !c.played).length);
 const promisesHeld = (seat) => props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat ? { owner, kind } : null))).filter(Boolean);
-const decks = computed(() => [
-	{ name: t("London deck"), art: back("london"), n: props.view.london_deck.length },
-	{ name: t("Law deck"), art: back("law"), n: props.view.law_deck.length },
-]);
+const decks = computed(() => {
+	const v = props.view;
+	return [
+		{ name: t("London deck"), art: back("london"), n: v.london_deck.length },
+		{ name: t("Law deck"), art: back("law"), n: v.law_deck.length },
+		v.law_discard.length && { name: t("Law discard"), art: lawCard(v.law_discard.at(-1)), n: v.law_discard.length },
+		// event tiles: the stack shows its top tile's region side (view.tileTop), the discard its event side
+		v.tile_stack.length && { name: t("Event tiles"), art: regionTile(v.tileTop), n: v.tile_stack.length },
+		v.tile_discard.length && { name: t("Event discard"), art: tileBack(v.tile_discard.at(-1)), n: v.tile_discard.length },
+		v.deregulated && { name: t("Deregulated"), art: deregulationCard() },
+	].filter(Boolean);
+});
 const voteCards = computed(() => {
 	const v = props.view.vote;
 	const cards = (v.drawn ?? []).map((id) => ({ id, art: lawCard(id) }));
@@ -50,17 +59,25 @@ const voteCards = computed(() => {
 	return cards;
 });
 const peek = ref(null);
+const bigCharter = ref(null); // seat whose firm charter is shown large, like the card inspector
 const stats = (seat) => {
 	const p = props.view.players[seat];
 	const shares = count(props.view.court, seat);
+	const imm = props.view.immature[seat] ?? 0;
 	return [
 		{ key: "cash", name: t("Cash"), icon: token("coin1"), n: p.cash },
 		{ key: "vp", name: t("VP"), icon: vpIcon, n: p.vp },
-		shares && { key: "shares", name: t("Company shares"), icon: shareIcon, n: shares },
+		shares && { key: "shares", name: imm ? t("Company shares (new ones cannot be invested this turn)") : t("Company shares"), icon: shareIcon, n: imm ? `${shares} (${imm} ${t("new")})` : shares },
 		p.laws && { key: "laws", name: t("Laws passed"), icon: token("passed-law"), n: p.laws },
 		p.trophies && { key: "trophies", name: t("Trophies"), icon: token("trophy"), n: p.trophies },
 	].filter(Boolean);
 };
+// Markers held in this player's area (rulebook p.3): the Prime Minister dial, the Chairman and Opposition Leader markers.
+const titles = (seat) => [
+	props.view.pm === seat && { key: "pm", name: t("Prime Minister"), icon: token("dial") },
+	props.view.chair_marker_seat === seat && { key: "chair", name: t("Chairman marker"), icon: token("chairman") },
+	props.view.opp_leader === seat && { key: "opp", name: t("Opposition Leader"), icon: token("opposition-leader") },
+].filter(Boolean);
 const labelled = (name) => ({ title: name, "aria-label": name });
 const groups = (seat) => {
 	const f = props.view.firms[seat];
@@ -76,7 +93,7 @@ const groups = (seat) => {
 			...owned(props.view.ws_owner, seat).map((i) => ({ key: `w${i}`, target: `ent:workshop:${i}`, name: `${t("Workshop")} ${i + 1}`, art: workshopCard() })),
 			...owned(props.view.lux_owner, seat).map((i) => ({ key: `x${i}`, target: `ent:luxury:${i}`, name: `${t("Luxury")} ${i + 1}`, art: luxuryCard() })),
 		]],
-		[t("Firm"), f ? [{ key: "f", target: `firm:${seat}`, name: t("Firm"), art: firmCard(seat, f.strategy?.zone), badge: f.value }] : []],
+		[t("Firm"), f ? [{ key: "f", target: `firm:${seat}`, name: t("Firm"), art: firmCard(seat, f.strategy?.zone) }] : []],
 	].filter(([, cards]) => cards.length).map(([name, cards]) => ({ name, cards, fan: name === t("Promises") }));
 };
 const cardName = (kind, id) => `${kind} ${id + 1}`;
@@ -87,8 +104,8 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 		<div class="shared">
 			<h3>{{ t("Supply") }}</h3>
 			<div class="supplyCards">
-				<div v-for="d in decks" :key="d.name" class="deck" :title="`${d.name}: ${d.n}`" :aria-label="`${d.name}: ${d.n}`" role="img">
-					<img :src="d.art" alt="" /><b>{{ d.n }}</b>
+				<div v-for="d in decks" :key="d.name" class="deck" :title="d.n != null ? `${d.name}: ${d.n}` : d.name" :aria-label="d.n != null ? `${d.name}: ${d.n}` : d.name" role="img" @mouseenter="peek = d" @mouseleave="peek = null">
+					<img :src="d.art" alt="" /><b v-if="d.n != null">{{ d.n }}</b>
 				</div>
 				<div v-for="c in voteCards" :key="c.id" class="deck" v-bind="hit(`law:${c.id}`, cardName(t('Law'), c.id))">
 					<img :src="c.art" alt="" />
@@ -108,11 +125,15 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				</div>
 				<div class="stats">
 					<span v-for="s in stats(seat)" :key="s.key" class="stat" role="img" :title="s.name" :aria-label="`${s.name}: ${s.n}`"><img :src="s.icon" alt="" />{{ s.n }}</span>
+					<span v-for="m in titles(seat)" :key="m.key" class="stat title" :title="m.name"><img :src="m.icon" alt="" />{{ m.name }}</span>
 					<span v-if="player.marker" class="stat marker" :title="`${t('Family action')}: ${readable(player.marker)}`">{{ readable(player.marker) }}</span>
 				</div>
 			</header>
 			<div v-for="g in groups(seat)" :key="g.name" class="group">
 				<h3>{{ g.name }}<span>{{ g.cards.length }}</span></h3>
+				<div v-if="g.name === t('Firm')" tabindex="0" @mouseenter="bigCharter = seat" @mouseleave="bigCharter = null" @focusin="bigCharter = seat" @focusout="bigCharter = null">
+					<FirmCharter :firm="view.firms[seat]" :seat="seat" :marker="player.marker" :player-name="playerName" />
+				</div>
 				<div class="cards" :class="{ fan: g.fan }">
 					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="c.attrs ?? hit(c.target, c.name)"
 						:tabindex="g.fan ? 0 : undefined" @mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
@@ -122,6 +143,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 			</div>
 		</article>
 		<img v-if="peek" class="peek" :src="peek.art" alt="" />
+		<FirmCharter v-if="bigCharter != null && view.firms[bigCharter]" class="peekCharter" :firm="view.firms[bigCharter]" :seat="bigCharter" :marker="view.players[bigCharter].marker" :player-name="playerName" />
 	</section>
 </template>
 
@@ -147,6 +169,8 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
 .stat { display: inline-flex; gap: 3px; align-items: center; font-weight: bold; }
 .stat img { width: 18px; height: 18px; object-fit: contain; }
+.stat.title { font-size: 12px; font-weight: normal; padding: 0 6px 0 2px; border: 1px solid #9ab; border-radius: 9px; background: #fff8; }
+.stat.title img { width: auto; height: 18px; }
 .stat.marker { font-weight: normal; padding: 0 6px; border: 1px solid #9ab; border-radius: 9px; font-size: 12px; background: #fff8; }
 .group h3, .shared h3 { margin: 6px 0 3px; display: flex; justify-content: space-between; font-size: 11px; font-weight: normal; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66; border-bottom: 1px solid #c5d4e0; }
 .shared h3 { margin-top: 2px; }
@@ -162,5 +186,6 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .legalTarget { cursor: pointer; outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; }
 .playerCard.legalTarget { outline-offset: 1px; }
 /* Inspector never takes pointer events, so choosing a legal card still works. */
+.peekCharter { position: fixed; right: 12px; top: 80px; z-index: 30; width: min(70vw, 960px) !important; background: #fff; border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 .peek { position: fixed; right: 12px; top: 80px; z-index: 30; height: min(60dvh, 480px); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
 </style>

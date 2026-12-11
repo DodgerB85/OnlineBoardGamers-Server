@@ -127,9 +127,9 @@ export const PRIZES = [[70, 494, 500, 332], [70, 860, 500, 334], [70, 1220, 500,
 export const LONDON_DISPLAY = [797, 700, 1400, 562];
 export const DISPLAY_SLOTS = [0, 1, 2].map((i) => [817 + i * 467, 740, 440, 500]);
 // state.court (Court of Directors pieces), state.pensioners, vacant offices (offices[i].holder == null, in_play).
-export const COURT = [800, 1690, 497, 190];
+export const COURT = [800, 1735, 497, 190]; // members below the "Court of Directors" title
 export const PENSIONERS = [1367, 1328, 246, 567];
-export const VACANT_OFFICES = [1620, 1328, 573, 567];
+export const VACANT_OFFICES = [1630, 1390, 553, 500]; // card area below the "Vacant Offices" title
 
 // state.armies[0..2] (Bombay, Madras, Bengal = data.rs PRES_NAMES) boxes; the band splits active (above) and exhausted (below).
 // state.ally_active[0..6] = Nizam, Arcot, Jagat Seths, Awadh, Orissa, Rajput Prince, Sikhs (board.json local_alliances);
