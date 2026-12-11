@@ -7,6 +7,7 @@
 import { computed, watch } from "vue"
 import { isCattleCard } from "../js/ROWcore"
 import { useZoomPreview } from "../js/ROWzoom"
+import { cardImage } from "../js/ROWview"
 import ZoomOverlay from "./ZoomOverlay.vue"
 
 const props = defineProps({
@@ -19,17 +20,7 @@ const props = defineProps({
 	pin: { type: Boolean, default: true },
 })
 
-const img = computed(() => {
-	const card = props.card
-	if (!card) return ""
-	if (isCattleCard(card)) {
-		if (card.type === "SIMMENTAL") return `/static/ROW/images/row2/cards/simmental${card.value}.jpg`
-		return `/static/ROW/images/row/cards/${card.type.toLowerCase()}.jpg`
-	}
-	const id = card.id
-	if (id.startsWith("GAIN2_")) return `/static/ROW/images/row/cards/2_${id.slice(6).toLowerCase()}.jpg`
-	return `/static/ROW/images/row/cards/${id.toLowerCase()}.jpg`
-})
+const img = computed(() => cardImage(props.card))
 
 const points = computed(() => (props.card && isCattleCard(props.card) ? props.card.points : 0))
 

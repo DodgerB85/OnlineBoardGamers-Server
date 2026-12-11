@@ -63,9 +63,9 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-/** Replay payload as compact action tuples, without repeating the action code. */
-export function actionHistoryParams(action, followups = []) {
-	const first = compactHistoryActionParams(action)
+/** Replay payload as compact action tuples, without repeating the action code. `from` is recorded for trail moves so the history can show the departure. */
+export function actionHistoryParams(action, followups = [], from = null) {
+	const first = compactHistoryActionParams(from ? { ...action, from } : action)
 	const params = first == null ? [] : [first]
 	if (followups.length) {
 		if (params.length === 0) params.push(null)

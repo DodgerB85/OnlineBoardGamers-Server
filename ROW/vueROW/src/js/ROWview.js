@@ -11,7 +11,7 @@ import { ActionType, Status } from "./ROWcore"
 import { ADMIN_FIELDS } from "./ROWadmin"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { BOT_NAME, COLOURS } from "./ROWreference"
+import { BOT_NAME, COLOURS, CATTLE_CARD_VALUE } from "./ROWreference"
 
 export function displayName(name) {
 	if (useModelStore().missingPlayers.includes(name)) return BOT_NAME
@@ -53,6 +53,13 @@ export function getImage(image) {
 	if (image === "icon-building") return asset("images/row/icons/building.jpg")
 	if (image === "icon-objectives") return asset("images/row/icons/objectives.jpg")
 	if (image === "icon-auxiliary") return asset("images/row/icons/auxiliary.png")
+	if (image === "icon-dollar") return asset("images/row/icons/dollar.jpg")
+	if (image === "icon-certificate") return asset("images/row/icons/certificate.jpg")
+	if (image === "icon-vp") return asset("images/row/icons/vp.jpg")
+	if (image === "icon-danger") return asset("images/row/icons/danger.jpg")
+	if (image === "icon-check") return asset("images/row/icons/check.jpg")
+	if (image === "icon-exchange") return asset("images/row/icons/exchange_token.jpg")
+	if (image === "icon-locomotive") return asset("images/row/icons/locomotive.svg")
 	if (image === "resign") return asset("images/resign.webp")
 	return ""
 }
@@ -76,6 +83,20 @@ export function cardBackImage() {
 
 export function cardBackGreyImage() {
 	return asset("images/row/cards/back_grey.jpg")
+}
+
+/** Card artwork for a cattle or objective card (accepts an objective id string). */
+export function cardImage(card) {
+	if (!card) return ""
+	const type = typeof card === "string" ? null : card.type
+	if (type && CATTLE_CARD_VALUE[type] !== undefined) {
+		if (type === "SIMMENTAL") return `/static/ROW/images/row2/cards/simmental${card.value ?? CATTLE_CARD_VALUE[type]}.jpg`
+		return asset(`images/row/cards/${type.toLowerCase()}.jpg`)
+	}
+	const id = typeof card === "string" ? card : card.id
+	if (!id) return ""
+	if (id.startsWith("GAIN2_")) return asset(`images/row/cards/2_${id.slice(6).toLowerCase()}.jpg`)
+	return asset(`images/row/cards/${id.toLowerCase()}.jpg`)
 }
 
 export function workerImage(worker) {
@@ -148,6 +169,241 @@ export function humanizeAction(a) {
 		.replace(/_/g, " ")
 		.toLowerCase()
 		.replace(/^\w/, (c) => c.toUpperCase())
+}
+
+/** Readable label for a trail/city/town key: "KANSAS_CITY" -> "Kansas City". */
+export function locationLabel(name) {
+	if (!name) return ""
+	return String(name)
+		.split("_")
+		.map((word) =>
+			word
+				.split("-")
+				.map((part) => (part ? part[0].toUpperCase() + part.slice(1).toLowerCase() : part))
+				.join("-"),
+		)
+		.join(" ")
+}
+
+const historyImage = (name, cls = "historyImg") => {
+	const img = getImage(name)
+	return img ? { img, cls } : null
+}
+const historyText = (text, cls = "historyText") => (text == null ? null : { text: String(text), cls })
+const historyArrow = (arrow = "→") => historyText(arrow, "historyArrow")
+const historyLoc = (name) => (name ? historyText(locationLabel(name), "historyLoc") : null)
+const historyCount = (value) => historyText(value ?? 0, "historyCount")
+const historyCard = (card) => {
+	const img = cardImage(card)
+	return img ? { img, cls: "historyCardImg" } : null
+}
+const historyWorker = (worker) => (worker ? { img: workerImage(worker), cls: "historyWorkerImg" } : null)
+const historyMoney = (amount) => [historyImage("icon-dollar"), historyCount(amount)]
+const historyCertificate = (amount) => (amount > 0 ? [historyImage("icon-certificate"), historyCount(amount)] : [])
+
+/** Tokens parsed from the action name for the "discard X to gain Y" family. */
+function rewardTokens(type) {
+	const tokens = []
+	const dollars = type.match(/(\d+)_DOLLARS?(?:_|$)/)
+	const certificates = type.match(/(\d+)_CERTIFICATES?(?:_|$)/)
+	if (dollars) tokens.push(...historyMoney(dollars[1]))
+	if (certificates) tokens.push(...historyCertificate(certificates[1]))
+	if (type.includes("OBJECTIVE_CARD")) tokens.push(historyImage("icon-objectives"))
+	if (type.includes("MOVE_ENGINE")) tokens.push(historyImage("icon-locomotive"))
+	if (type.includes("AUXILIARY_ACTION")) tokens.push(historyImage("icon-auxiliary"))
+	return tokens.filter(Boolean)
+}
+
+/** Small picture tokens describing one history action, so the panel shows icons instead of prose. */
+export function historyActionTokens(action, colour = "red") {
+	const type = action?.type
+	if (!type) return []
+	const tokens = []
+	const push = (...items) => items.filter(Boolean).forEach((item) => tokens.push(item))
+	const done = () => tokens
+	const edition = useModelStore().game?.edition ?? "FIRST"
+
+	if (action.steps?.length) {
+		const path = [action.from, ...action.steps].filter(Boolean)
+		path.forEach((name, index) => {
+			if (index) push(historyArrow())
+			push(historyLoc(name))
+		})
+		return done()
+	}
+
+	if (type === ActionType.PLACE_BID) {
+		push(historyImage("icon-vp"), historyCount(action.points))
+		return done()
+	}
+	if (type === ActionType.BUY_CATTLE) {
+		for (const card of action.cattleCards ?? []) push(historyCard(card))
+		push(...historyMoney(action.dollars ?? 0))
+		push(historyWorker("COWBOY"), historyCount(action.cowboys ?? 0))
+		return done()
+	}
+	if (type === ActionType.DELIVER_TO_CITY) {
+		push(historyImage("icon-locomotive"), historyArrow(), historyLoc(action.city))
+		push(...historyCertificate(action.certificates ?? 0))
+		return done()
+	}
+	if (type === ActionType.EXTRAORDINARY_DELIVERY) {
+		push(historyImage("icon-locomotive"), historyArrow(), historyText(action.to, "historyCount"))
+		return done()
+	}
+	if (type === ActionType.DISCARD_CARD || type === ActionType.REMOVE_CARD) {
+		push(action.card ? historyCard(action.card) : { img: cardBackImage(), cls: "historyCardImg" })
+		push(historyText("✕", "historyCross"))
+		return done()
+	}
+	if (type === ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES) {
+		push(action.objectiveCard ? historyCard(action.objectiveCard) : historyImage("icon-objectives"), historyArrow(), ...historyCertificate(2))
+		return done()
+	}
+	if (type === ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET) {
+		push(historyCard({ type: action.cattleType }), historyArrow(), historyText("●", "historyBranchlet"))
+		return done()
+	}
+	const cattleDiscard = type.startsWith("DISCARD_1_") || type.startsWith("DISCARD_PAIR") || type.startsWith("DISCARD_CATTLE")
+	if (cattleDiscard) {
+		const cattleType = action.cattleType ?? ["JERSEY", "GUERNSEY", "BLACK_ANGUS", "DUTCH_BELT", "HOLSTEIN"].find((name) => type.includes(`_${name}`))
+		for (let i = 0; i < (type.startsWith("DISCARD_PAIR") ? 2 : 1); i++) push(historyCard({ type: cattleType }))
+		push(historyArrow())
+		push(...(type === ActionType.DISCARD_1_GUERNSEY ? historyMoney(2) : rewardTokens(type)))
+		return done()
+	}
+	if (type === ActionType.UPGRADE_SIMMENTAL) {
+		push(historyCard(action.card?.type === "SIMMENTAL" ? action.card : { type: "SIMMENTAL" }), historyText("↑", "historyArrow"))
+		return done()
+	}
+	if (type === ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD) {
+		push(historyCard(action.card))
+		return done()
+	}
+	if (type === ActionType.TAKE_OBJECTIVE_CARD || type === ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND) {
+		push(action.objectiveCard ? historyCard(action.objectiveCard) : historyImage("icon-objectives"))
+		return done()
+	}
+	if (type === ActionType.PLAY_OBJECTIVE_CARD) {
+		push(action.objectiveCard ? historyCard(action.objectiveCard) : historyImage("icon-objectives"), historyImage("icon-check"))
+		return done()
+	}
+	if (type === ActionType.PLACE_BUILDING || type === ActionType.PLACE_CHEAP_BUILDING || type === ActionType.PLACE_BUILDING_FOR_FREE) {
+		push(action.building ? { img: buildingImage(edition, action.building, colour), cls: "historyTileImg" } : null, historyLoc(action.location))
+		return done()
+	}
+	if ([ActionType.REMOVE_HAZARD, ActionType.REMOVE_HAZARD_FOR_2_DOLLARS, ActionType.REMOVE_HAZARD_FOR_5_DOLLARS, ActionType.REMOVE_HAZARD_FOR_FREE].includes(type)) {
+		const cost = type === ActionType.REMOVE_HAZARD_FOR_2_DOLLARS ? 2 : type === ActionType.REMOVE_HAZARD_FOR_5_DOLLARS ? 5 : 0
+		push(historyImage("icon-danger"), historyLoc(action.location))
+		if (cost) push(...historyMoney(cost))
+		return done()
+	}
+	if (type === ActionType.TRADE_WITH_TRIBES) {
+		push({ img: teepeeImage("BLUE"), cls: "historyWorkerImg" }, historyLoc(action.location))
+		return done()
+	}
+	if (type === ActionType.USE_ADJACENT_BUILDING) {
+		push(historyImage("icon-building"), historyLoc(action.location))
+		return done()
+	}
+	if (type.startsWith("MOVE_ENGINE") || type.startsWith("PAY_1_DOLLAR") || type.startsWith("PAY_2_DOLLARS")) {
+		push(historyImage("icon-locomotive"), historyArrow(type.includes("BACKWARDS") ? "←" : "→"), historyText(action.to, "historyCount"))
+		push(...rewardTokens(type))
+		return done()
+	}
+	if ([ActionType.UPGRADE_STATION, ActionType.DOWNGRADE_STATION, ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE, ActionType.UPGRADE_STATION_TOWN].includes(type)) {
+		const station = useModelStore().state?.railroadTrack?.stations?.[action.station]
+		push(historyImage("icon-locomotive"), historyArrow(type === ActionType.DOWNGRADE_STATION ? "↓" : "↑"))
+		if (station?.space) push(historyText(station.space, "historyCount"))
+		return done()
+	}
+	if (type === ActionType.APPOINT_STATION_MASTER) {
+		push(historyWorker(action.worker), historyImage("icon-check"))
+		return done()
+	}
+	if (type === ActionType.TAKE_BONUS_STATION_MASTER) {
+		const img = stationMasterImage(action.stationMaster)
+		push(img ? { img, cls: "historyTileImg" } : historyImage("icon-vp"))
+		return done()
+	}
+	if (type.startsWith("CHOOSE_FORESIGHT")) {
+		push(historyImage("icon-auxiliary"), historyCount((action.choice ?? 0) + 1))
+		return done()
+	}
+	if (type === ActionType.UNLOCK_WHITE || type === ActionType.UNLOCK_BLACK_OR_WHITE) {
+		push(historyImage("icon-auxiliary"), historyText("↑", "historyArrow"))
+		return done()
+	}
+	if (type === ActionType.SINGLE_AUXILIARY_ACTION || type === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION) {
+		push(historyImage("icon-auxiliary"), historyCount(type === ActionType.SINGLE_AUXILIARY_ACTION ? 1 : 2))
+		return done()
+	}
+	if (type === ActionType.PLACE_BRANCHLET) {
+		push(historyText("●", "historyBranchlet"), historyLoc(action.town))
+		return done()
+	}
+	if ([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2, ActionType.HIRE_WORKER_MINUS_1, ActionType.HIRE_WORKER_MINUS_2].includes(type)) {
+		const modifier = type === ActionType.HIRE_WORKER_PLUS_2 ? 2 : type === ActionType.HIRE_WORKER_MINUS_1 ? -1 : type === ActionType.HIRE_WORKER_MINUS_2 ? -2 : 0
+		push(historyWorker(action.worker))
+		if (modifier) push(historyImage("icon-dollar"), historyCount(modifier > 0 ? `+${modifier}` : modifier))
+		return done()
+	}
+	if (type === ActionType.GAIN_1_DOLLAR_PER_ENGINEER) {
+		push(historyWorker("ENGINEER"), historyArrow(), ...historyMoney(1))
+		return done()
+	}
+	if (type === ActionType.GAIN_1_DOLLAR_PER_CRAFTSMAN) {
+		push(historyWorker("CRAFTSMAN"), historyArrow(), ...historyMoney(1))
+		return done()
+	}
+	if (type === ActionType.GAIN_2_DOLLARS_PER_BUILDING_IN_WOODS) {
+		push(historyImage("icon-building"), historyArrow(), ...historyMoney(2))
+		return done()
+	}
+	if (type === ActionType.GAIN_2_DOLLARS_PER_STATION) {
+		push(historyImage("icon-locomotive"), historyArrow(), ...historyMoney(2))
+		return done()
+	}
+	if (type === ActionType.GAIN_2_CERTIFICATES_AND_2_DOLLARS_PER_TEEPEE_PAIR) {
+		push({ img: teepeeImage("GREEN"), cls: "historyWorkerImg" }, historyArrow(), ...historyCertificate(2), ...historyMoney(2))
+		return done()
+	}
+	if (type === ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL) {
+		push(...historyCertificate(1), ...historyMoney(1))
+		return done()
+	}
+	if (type === ActionType.GAIN_1_CERTIFICATE_PER_BELL) {
+		push(...historyCertificate(1))
+		return done()
+	}
+	if (type === ActionType.MAX_CERTIFICATES) {
+		push(historyImage("icon-certificate"), historyArrow("↑"))
+		return done()
+	}
+	if (type === ActionType.GAIN_EXCHANGE_TOKEN) {
+		push(historyImage("icon-exchange"), historyCount(1))
+		return done()
+	}
+	if (type === ActionType.USE_EXCHANGE_TOKEN) {
+		push(historyImage("icon-exchange"), historyArrow(), { img: cardBackImage(), cls: "historyCardImg" })
+		return done()
+	}
+	if (type.startsWith("DRAW_")) {
+		const count = type.match(/DRAW_(\d+)_CARDS?/)
+		if (type === ActionType.DRAW_UP_TO_COWBOYS) {
+			push(historyWorker("COWBOY"), historyArrow(), { img: cardBackImage(), cls: "historyCardImg" })
+		} else {
+			push({ img: cardBackImage(), cls: "historyCardImg" })
+			if (type === ActionType.DRAW_2_CATTLE_CARDS) push(historyCount(2))
+			else if (count) push(historyCount(count[1]))
+		}
+		return done()
+	}
+	if (type.startsWith("GAIN_")) {
+		push(...rewardTokens(type))
+		return done()
+	}
+	return rewardTokens(type)
 }
 
 /** Describe one admin edit's field changes for the history panel. */

@@ -572,6 +572,7 @@ function compactActionParam(key, value) {
     switch (key) {
         case "steps":
         case "location":
+        case "from":
             return Array.isArray(value) ? valuesAt(rf.TRAIL_LOCATION_VALUES, value) : indexAt(rf.TRAIL_LOCATION_VALUES, value);
         case "city":
             return indexAt(rf.CITY_VALUES, value);
@@ -601,6 +602,7 @@ function expandActionParam(key, value) {
     switch (key) {
         case "steps":
         case "location":
+        case "from":
             return Array.isArray(value) ? (value ?? []).map((location) => valueAt(rf.TRAIL_LOCATION_VALUES, location)) : valueAt(rf.TRAIL_LOCATION_VALUES, value);
         case "city":
             return valueAt(rf.CITY_VALUES, value);
