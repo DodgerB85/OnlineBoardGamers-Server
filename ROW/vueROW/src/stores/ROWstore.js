@@ -29,7 +29,6 @@ export const useModelStore = defineStore("store", () => {
 		showBug: false,
 		showHistory: false,
 		showInfo: false,
-		showVotes: false,
 		showResignConfirm: false,
 		showEndedDialog: true,
 		showReplay: false,
