@@ -223,9 +223,10 @@
       <p>
         <b>{% translate "Buy cattle." %}</b>
         {% blocktranslate trimmed %}
-          Choose one cattle card or a pair of cards with the same breeding value. The price is paid in dollars and
-          cowboys. Cowboy costs come back at the end of your turn. Bought cards go to your discard pile, so they
-          reach your hand only after the draw pile is reshuffled.
+          Depending on how many cowboys you have and which cattle are available, choose one cattle card or a pair of
+          cards with the same breeding value. You pay dollars, and spending more cowboys reduces the dollar price.
+          Cowboys come back at the end of your turn, and you can buy again while you still have dollars and cowboys.
+          Bought cards go to your discard pile, so they reach your hand only after the draw pile is reshuffled.
         {% endblocktranslate %}
       </p>
       <p>
@@ -234,7 +235,7 @@
           Choose an empty building space on the trail, then choose one of your private buildings. You need at least
           as many craftsmen as the tile shows, and you pay two dollars for each craftsman required. You may replace
           one of your own buildings with a higher building that needs more craftsmen and pay only the difference.
-          Your building charges a fee to other players who pass it.
+          If your building tile shows a hand icon, it charges that fee to other players who pass it.
         {% endblocktranslate %}
       </p>
       <p>
@@ -242,16 +243,23 @@
         {% blocktranslate trimmed %}
           Move your engine forward along the railroad track, up to as many spaces as you have engineers. If you stop
           on a station you may upgrade it: pay the cost and place a disc from your player board on the station. If a
-          station master tile is available, you may give up one of your workers to appoint it. Upgraded stations
-          score points at the end.
+          station master tile is available, you may give up one of your workers to appoint it. Station master tiles
+          give an immediate or lasting benefit, or another way to score points at the end.
+          Upgraded stations score points, and the further your engine has moved along the track, the lower the
+          transport cost when you deliver.
         {% endblocktranslate %}
       </p>
       <p>
         <b>{% translate "Objective cards." %}</b>
         {% blocktranslate trimmed %}
-          Taking an objective card is an action. Playing one from your hand is free and may be done at any time
-          during your turn. A completed objective scores its points; a played objective that is not completed costs
-          its penalty. Played objectives are visible to everyone, so the table can see what you are working towards.
+          Taking an objective card is an action. The card normally goes to your discard pile, so it can be drawn into
+          your hand after a reshuffle. Each player starts with a random Starter Objective card, which has only a task
+          and a reward. More objective cards are gained during the game from buildings, deliveries and other actions.
+          Other objective cards also show an instant bonus you receive when you play the card, plus the task, reward
+          and penalty used at the end of the game. Playing one from your hand is free, may be done at any time during
+          your turn, and gives the instant bonus in the upper-left corner. A completed objective scores its points; a
+          played objective that is not completed costs its penalty. Played objectives are visible to everyone, so the
+          table can see what you are working towards.
         {% endblocktranslate %}
       </p>
       <p>
@@ -259,23 +267,24 @@
         {% blocktranslate trimmed %}
           Some buildings let you remove a hazard for two, five or seven dollars, or trade with a tribe. Removing a
           hazard keeps the tile for its end-game points. Trading with a tribe takes the teepee, gives its reward, and
-          adds it to your collection.
+          adds it to your collection. Hazard tiles always score their victory points, even if no objective asks for
+          them. Teepees count towards objective tasks that require them.
         {% endblocktranslate %}
       </p>
       <p>
         <b>{% translate "Auxiliary actions." %}</b>
         {% blocktranslate trimmed %}
-          The icons on the left of your player board are auxiliary actions. A single auxiliary action uses the basic
-          version of one unlocked icon. A double auxiliary action uses the improved version instead, such as gaining
-          two dollars rather than one, or drawing two cards and discarding two. Each auxiliary action can be used once
-          per turn.
+          The icons on the left of your player board are auxiliary actions. You choose only one type of auxiliary
+          action. Whether you use its basic (single) or improved (double) version depends on the action and on how far
+          you have developed that row, for example gaining two dollars instead of one, or drawing two cards and
+          discarding two. Only one auxiliary action can be resolved in step 2 of your turn.
         {% endblocktranslate %}
       </p>
       <p>
         <b>{% translate "Free actions." %}</b>
         {% blocktranslate trimmed %}
           Playing an objective card and using an exchange token do not use up your action. Exchange tokens are part
-          of the second edition and Rails to the North.
+          of the second edition base game and the Rails to the North expansion.
         {% endblocktranslate %}
       </p>
     </div>
@@ -293,23 +302,18 @@
       </figure>
       <p>
         {% blocktranslate trimmed %}
-          Every cattle card has a breeding value and a victory-point value. For selling in Kansas City, only the
-          highest breeding value of each cattle type in your hand counts, no matter how many cards of that type you
-          hold. At the end of the game, every cattle card in your draw pile, hand and discard pile scores its printed
-          points.
+          Every cattle card has a breeding value, shown in all four corners, and a victory-point value, shown as a
+          number on a shield. For selling in Kansas City, only the highest breeding value of each cattle type in your
+          hand counts, no matter how many cards of that type you hold. At the end of the game, every cattle card in
+          your draw pile, hand and discard pile scores its printed points.
         {% endblocktranslate %}
       </p>
       <p>
         {% blocktranslate trimmed %}
-          A pair of cattle cards must have the same breeding value. Using more cowboys usually makes a purchase
-          cheaper. You can buy several times if you still have dollars and cowboys left.
-        {% endblocktranslate %}
-      </p>
-      <p>
-        {% blocktranslate trimmed %}
-          Objective cards show a task, a reward in points and a penalty. The task is checked when the game ends:
-          completed objectives score, and played objectives that are not completed lose their penalty. Objective
-          cards still in your draw pile, hand or discard pile can also score if their task is met.
+          Objective cards show an instant bonus, a task, a reward in points and a penalty; Starter objectives only
+          have a task and a reward. The task is checked when the game ends: completed objectives score, and played
+          objectives that are not completed lose their penalty. Objective cards still in your draw pile, hand or
+          discard pile can also score if their task is met.
         {% endblocktranslate %}
       </p>
     </div>
@@ -327,17 +331,18 @@
       </figure>
       <p>
         {% blocktranslate trimmed %}
-          Arriving in Kansas City is mandatory and follows a fixed order. Work through the steps the game shows you:
+          Every player eventually reaches Kansas City. Arrival triggers a mandatory set of actions in a fixed order.
+          Work through the steps the game shows you:
         {% endblocktranslate %}
       </p>
       <ol>
         <li>
           <b>{% translate "Foresight." %}</b>
-          {% translate "Take one face-up tile from each of the three foresight columns, starting with column 1. Worker tiles go to the job market; hazards and teepees go to the trail. Adding a worker can also refill the cattle market." %}
+          {% translate "Take one face-up tile from each of the three foresight columns, starting with column 1. Worker tiles go to the job market. Hazards and teepees go to an empty matching space on the trail; otherwise they are discarded. Adding a worker can also refill the cattle market." %}
         </li>
         <li>
           <b>{% translate "Sell the herd." %}</b>
-          {% translate "Add the highest breeding value of each cattle type in your hand, plus any certificates you choose to spend. Gain that many dollars." %}
+          {% translate "Add the highest breeding value of each cattle type in your hand, plus any certificates you choose to spend. This total is your herd breeding value for this delivery. Gain that many dollars." %}
         </li>
         <li>
           <b>{% translate "Discard the herd." %}</b>
@@ -345,7 +350,7 @@
         </li>
         <li>
           <b>{% translate "Deliver." %}</b>
-          {% translate "Choose a city whose value your breeding value covers. Pay the transport cost shown, place a disc on the city, and take any immediate reward. The Kansas City crest itself pays six dollars in the first edition and four in the second." %}
+          {% translate "Choose a city whose printed value is equal to or lower than your herd breeding value. Pay the transport cost shown, place a disc on the city, and take any immediate reward. The Kansas City crest itself pays six dollars in the first edition and four in the second." %}
         </li>
         <li>
           <b>{% translate "Unlock an upgrade." %}</b>
@@ -365,9 +370,10 @@
       </p>
       <p>
         {% blocktranslate trimmed %}
-          Deliveries score points at the end of the game. Some pairs of cities score a bonus, and the final city on
-          the railroad can be delivered to more than once. The Kansas City crest is easy money but is worth negative
-          points, so use it deliberately rather than every trip.
+          Deliveries score points at the end of the game. In general, each city can be delivered to only once. Some
+          pairs of cities score a bonus, and both Kansas City and the final city on the railroad can be delivered to
+          more than once. The Kansas City crest is easy money but is worth negative points, so use it deliberately
+          rather than every trip.
         {% endblocktranslate %}
       </p>
     </div>
@@ -386,11 +392,11 @@
       <ul>
         <li>{% translate "Dollars: one point for every five dollars." %}</li>
         <li>{% translate "Cattle cards: the printed points on every cattle card in your draw pile, hand and discard pile." %}</li>
-        <li>{% translate "Objective cards: points for completed objectives, minus the penalty for played objectives that are not completed." %}</li>
+        <li>{% translate "Objective cards: points for completed objectives, including completed cards still in your draw pile, hand or discard pile. Played objectives that are not completed lose their penalty." %}</li>
         <li>{% translate "Station masters: the scoring task on each appointed tile." %}</li>
-        <li>{% translate "Workers: the point values of the last filled spaces in each worker row." %}</li>
-        <li>{% translate "Hazards: the printed points on every hazard tile you removed." %}</li>
-        <li>{% translate "Extra step bonus: three points if you unlocked it." %}</li>
+        <li>{% translate "Workers: the point values of the last filled spaces in each worker row on your player board." %}</li>
+        <li>{% translate "Hazards: the printed points on every hazard tile you removed, whether or not an objective asks for them." %}</li>
+        <li>{% translate "Extra step bonus: three points if you unlocked it on your player board." %}</li>
         <li>{% translate "Job market token: two points." %}</li>
         <li>{% translate "Buildings: the printed points on each of your buildings still on the trail." %}</li>
         <li>{% translate "Cities: your deliveries, including pair bonuses, the final city and any negative points for Kansas City." %}</li>
