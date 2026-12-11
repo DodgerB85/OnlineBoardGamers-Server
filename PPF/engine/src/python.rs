@@ -75,13 +75,18 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
 /// Seeded from the game's progress, so a replay of the same log picks the same option.
 fn passive(state: &State) -> Option<Action> {
     let legal = state.legal_actions();
-    if let Some(pass) = [Action::Done, Action::No].into_iter().find(|a| legal.contains(a)) {
+    if let Some(pass) = [Action::Done, Action::No]
+        .into_iter()
+        .find(|a| legal.contains(a))
+    {
         return Some(pass);
     }
     let mut x = (state.events.len() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9); // splitmix64 finalizer
     x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    legal.get(((x ^ (x >> 31)) % legal.len().max(1) as u64) as usize).copied()
+    legal
+        .get(((x ^ (x >> 31)) % legal.len().max(1) as u64) as usize)
+        .copied()
 }
 
 /// Replay `log` and describe the result for `viewer` (negative = spectator).
@@ -371,7 +376,10 @@ mod tests {
             let seat = state.decision.player;
             apply(&mut state, seat, action).unwrap();
         }
-        assert!(picks.len() > 1, "fallback must not always take the first option");
+        assert!(
+            picks.len() > 1,
+            "fallback must not always take the first option"
+        );
     }
 
     #[test]
