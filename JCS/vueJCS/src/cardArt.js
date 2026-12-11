@@ -1,5 +1,6 @@
 // Art for every card, law, tile and token the engine can show. Ids are engine indices (see JCS/engine/src and
 // JCS/engine/data). Each mapping was checked by eye against the card text; see JCS/assets/README.md "Frontend use".
+import board from "../../engine/data/board.json" with { type: "json" };
 import { seatColourNames } from "./art.js";
 
 const urls = import.meta.glob(
@@ -68,6 +69,9 @@ const TILE_FRONTS = ["p01-r1c1", "p01-r1c2", "p01-r2c1", "p01-r2c2", "p01-r3c1",
 const TILE_BACKS = ["p01-r1c2", "p01-r1c1", "p01-r2c2", "p01-r2c1", "p01-r3c2", "p01-r3c1", "p02-r1c2", "p02-r1c1", "p02-r2c2", "p02-r2c1", "p02-r3c2", "p02-r3c1", "p03-r1c2", "p03-r1c1", "p03-r2c2", "p03-r2c1", "p03-r3c2", "p03-r3c1", "p04-r1c2", "p04-r1c1"];
 export const tileFront = (id) => u(`tiles/ganjifa/fronts/${TILE_FRONTS[id]}`);
 export const tileBack = (id) => u(`tiles/ganjifa/backs/${TILE_BACKS[id]}`);
+// The draw stack's top tile, known only by its region (view.tileTop): same-region tiles share the region side.
+const TILE_REGIONS = board.event_tiles.tiles.map((tile) => board.regions.findIndex((r) => r.name === tile.region));
+export const regionTile = (region) => tileFront(TILE_REGIONS.indexOf(region));
 
 // Punchboard tokens: token(name) is the face to show, tokenBack(name) the other side. Region ids are region indices (0 Punjab .. 7 Madras).
 const pair = (n) => [u(`punchboard/fronts/${n}`), u(`punchboard/backs/${n}`)];

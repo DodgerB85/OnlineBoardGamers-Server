@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -220,4 +220,10 @@ test("presidency, administer and firm options are clicked on the board", () => {
 test("shipping chips show the price", () => {
 	const view = { passed: [] };
 	assert.deepEqual(chipsFor([{ leaseShip: 0 }, { fitShip: { owner: 1, zone: 0 } }, { buyCompanyShip: 0 }], who, "shipping", view).map((c) => c.text), ["Lease · £2", "Fit out Bob's ship · £3", "Buy a Company ship · £5"]);
+});
+
+test("storm die notes say where the storm hit and, in Events, how many tiles are drawn", () => {
+	assert.equal(noteText({ note: "storm", face: "1", zone: -2, events: 1 }), "Storm die: storms in every sea; 1 event tile(s) drawn");
+	assert.equal(noteText({ note: "storm", face: "4", zone: -1, events: 4 }), "Storm die: no storm; 4 event tile(s) drawn");
+	assert.match(noteText({ note: "storm", face: "2w", zone: 0 }), /^Storm die: storm in the .+ sea$/);
 });

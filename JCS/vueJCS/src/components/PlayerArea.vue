@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { familyPiece } from "../cardArt.js";
 import {
-	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, token, workshopCard,
+	back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
@@ -40,10 +40,18 @@ const london = (seat) => props.view.card_loc.map((loc, id) => {
 const hiddenBlackmail = (seat) => Math.max(0, (props.view.bm_counts[seat] ?? 0)
 	- london(seat).filter((c) => c.id < 10 && !c.played).length);
 const promisesHeld = (seat) => props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat ? { owner, kind } : null))).filter(Boolean);
-const decks = computed(() => [
-	{ name: t("London deck"), art: back("london"), n: props.view.london_deck.length },
-	{ name: t("Law deck"), art: back("law"), n: props.view.law_deck.length },
-]);
+const decks = computed(() => {
+	const v = props.view;
+	return [
+		{ name: t("London deck"), art: back("london"), n: v.london_deck.length },
+		{ name: t("Law deck"), art: back("law"), n: v.law_deck.length },
+		v.law_discard.length && { name: t("Law discard"), art: lawCard(v.law_discard.at(-1)), n: v.law_discard.length },
+		// event tiles: the stack shows its top tile's region side (view.tileTop), the discard its event side
+		v.tile_stack.length && { name: t("Event tiles"), art: regionTile(v.tileTop), n: v.tile_stack.length },
+		v.tile_discard.length && { name: t("Event discard"), art: tileBack(v.tile_discard.at(-1)), n: v.tile_discard.length },
+		v.deregulated && { name: t("Deregulated"), art: deregulationCard() },
+	].filter(Boolean);
+});
 const voteCards = computed(() => {
 	const v = props.view.vote;
 	const cards = (v.drawn ?? []).map((id) => ({ id, art: lawCard(id) }));
@@ -55,10 +63,11 @@ const bigCharter = ref(null); // seat whose firm charter is shown large, like th
 const stats = (seat) => {
 	const p = props.view.players[seat];
 	const shares = count(props.view.court, seat);
+	const imm = props.view.immature[seat] ?? 0;
 	return [
 		{ key: "cash", name: t("Cash"), icon: token("coin1"), n: p.cash },
 		{ key: "vp", name: t("VP"), icon: vpIcon, n: p.vp },
-		shares && { key: "shares", name: t("Company shares"), icon: shareIcon, n: shares },
+		shares && { key: "shares", name: imm ? t("Company shares (new ones cannot be invested this turn)") : t("Company shares"), icon: shareIcon, n: imm ? `${shares} (${imm} ${t("new")})` : shares },
 		p.laws && { key: "laws", name: t("Laws passed"), icon: token("passed-law"), n: p.laws },
 		p.trophies && { key: "trophies", name: t("Trophies"), icon: token("trophy"), n: p.trophies },
 	].filter(Boolean);
@@ -95,8 +104,8 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 		<div class="shared">
 			<h3>{{ t("Supply") }}</h3>
 			<div class="supplyCards">
-				<div v-for="d in decks" :key="d.name" class="deck" :title="`${d.name}: ${d.n}`" :aria-label="`${d.name}: ${d.n}`" role="img">
-					<img :src="d.art" alt="" /><b>{{ d.n }}</b>
+				<div v-for="d in decks" :key="d.name" class="deck" :title="d.n != null ? `${d.name}: ${d.n}` : d.name" :aria-label="d.n != null ? `${d.name}: ${d.n}` : d.name" role="img" @mouseenter="peek = d" @mouseleave="peek = null">
+					<img :src="d.art" alt="" /><b v-if="d.n != null">{{ d.n }}</b>
 				</div>
 				<div v-for="c in voteCards" :key="c.id" class="deck" v-bind="hit(`law:${c.id}`, cardName(t('Law'), c.id))">
 					<img :src="c.art" alt="" />

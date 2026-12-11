@@ -698,6 +698,10 @@ export function rollText(roll, withDice = false, prev = null, card = null) {
 export function noteText(note) {
 	if (note.note === "law") return f(note.passed ? "Law passed: %s" : "Law failed: %s (discarded)", LAWS[note.law]);
 	if (note.note === "deregulation") return t(note.passed ? "Deregulation passed" : "Deregulation failed");
+	if (note.note === "storm") {
+		const where = note.zone === -2 ? t("storms in every sea") : note.zone === -1 ? t("no storm") : f("storm in the %s sea", ZONES[note.zone]);
+		return note.events != null ? f("Storm die: %s; %s event tile(s) drawn", where, note.events) : f("Storm die: %s", where);
+	}
 	if (note.note === "loot") return f(note.toBalance ? "Loot from %s: £%s, added to the Company balance" : "Loot from %s: £%s, shared out", REGIONS[note.region], note.amount);
 	return "";
 }
