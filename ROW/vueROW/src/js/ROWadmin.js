@@ -3,25 +3,11 @@
  * replayed from history, so an edit survives a rebuild from the opening position.
  * Every field stores an absolute target value: replay never recomputes a delta.
  */
-import { UNLOCKABLE_INFO, Unlockable, Worker } from "./ROWcore"
+import { UNLOCKABLE_INFO, Unlockable, Worker, unlockableLabel } from "./ROWcore"
 import { CERTIFICATE_STEPS } from "./ROWengine"
 
 const MAX_WORKERS = 6
 const MAX_BRANCHLETS = 15
-
-const DISC_LABELS = {
-	[Unlockable.CERT_LIMIT_4]: "Certificate limit 4",
-	[Unlockable.CERT_LIMIT_6]: "Certificate limit 6",
-	[Unlockable.EXTRA_STEP_DOLLARS]: "Step limit +1 ($3 space)",
-	[Unlockable.EXTRA_STEP_POINTS]: "Step limit +1 (3 VP space)",
-	[Unlockable.EXTRA_CARD]: "Hand limit +1 ($5 space)",
-	[Unlockable.AUX_GAIN_DOLLAR]: "Auxiliary: gain $1",
-	[Unlockable.AUX_DRAW_CARD_TO_DISCARD_CARD]: "Auxiliary: draw/discard",
-	[Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_GAIN_CERT]: "Auxiliary: engine back + certificate",
-	[Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]: "Auxiliary: pay + engine forward",
-	[Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: "Auxiliary: engine back + remove card",
-	[Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: "Auxiliary: discard cattle + branchlet",
-}
 
 function clamp(value, min, max) {
 	return Math.min(max, Math.max(min, Math.trunc(value)))
@@ -60,7 +46,7 @@ export const DISC_FIELDS = Object.values(Unlockable).map((u) => {
 		count,
 		hidden: true,
 		labelKey: "row.debug.disc",
-		label: DISC_LABELS[u] ?? u,
+		label: unlockableLabel(u),
 		get: (ps) => ps.unlocked[u] ?? 0,
 		normalize: (ps, value) => clamp(value, 0, count),
 		set: (ps, value) => {

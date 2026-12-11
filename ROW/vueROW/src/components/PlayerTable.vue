@@ -1,5 +1,5 @@
 <script setup>
-import { isObjectiveCard } from "../js/ROWcore"
+import { isObjectiveCard, unlockableLabel } from "../js/ROWcore"
 import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
 /**
  * Player table, ported from the boardgamefiesta GWT player-board.component
@@ -614,12 +614,12 @@ function selectCard(card) {
 				r="25"
 				:tabindex="discUnlockAction(d) ? 0 : undefined"
 				role="button"
-				:aria-label="d.u"
+				:aria-label="unlockableLabel(d.u, d.nth)"
 				@click="unlock(d)"
 				@keydown.enter.prevent="unlock(d)"
 				@keydown.space.prevent="unlock(d)"
 			>
-				<title>{{ d.u }}</title>
+				<title>{{ unlockableLabel(d.u, d.nth) }}</title>
 			</circle>
 
 			<!-- cowboys remaining, when a cowboy-spending action is active -->
@@ -678,12 +678,12 @@ function selectCard(card) {
 				r="44"
 				:tabindex="discUnlockAction(RTTN_DISC) ? 0 : undefined"
 				role="button"
-				:aria-label="RTTN_DISC.u"
+				:aria-label="unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth)"
 				@click="unlock(RTTN_DISC)"
 				@keydown.enter.prevent="unlock(RTTN_DISC)"
 				@keydown.space.prevent="unlock(RTTN_DISC)"
 			>
-				<title>{{ RTTN_DISC.u }}</title>
+				<title>{{ unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth) }}</title>
 			</circle>
 		</svg>
 		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">

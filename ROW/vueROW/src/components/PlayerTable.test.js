@@ -23,6 +23,11 @@ it("counts the buildings in a player's own supply on their board", async () => {
 	const house = html.match(/class="objectiveStack houseStack"[^>]*aria-label="Available Buildings: (\d+)"/)
 	expect(house?.[1]).toBe(String(supply.length))
 	expect(html).not.toContain('class="tray"')
+	// Unlock disc tooltips are readable English, not the raw enum names.
+	expect(html).toContain("Auxiliary: gain $2 instead")
+	expect(html).toContain("Auxiliary: pay $1, move engine forward 1")
+	expect(html).toContain("Auxiliary: draw up to 2 cards, then discard the same number")
+	expect(html).not.toMatch(/<title>AUX_/)
 })
 
 it("shows card backs for a hand that arrived as public placeholders", async () => {

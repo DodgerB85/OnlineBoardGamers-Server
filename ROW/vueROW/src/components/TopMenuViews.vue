@@ -24,15 +24,16 @@ const bugReport = ref("")
 const sendingChat = ref(false)
 const savingNotes = ref(false)
 const submittingBug = ref(false)
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showRewindPanel"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showRewindPanel"]
 let previousFocus = null
 
 const openPanel = computed(() => PANEL_KEYS.find((key) => store.viewSettings[key]) ?? null)
 watch(openPanel, (name) => {
 	if (!name) return
 	previousFocus = document.activeElement
-	nextTick(() => document.querySelector("#panels .panel")?.focus({ preventScroll: true }))
+	nextTick(() => document.querySelector("#panels .panel, #panels #rewindPanel")?.focus({ preventScroll: true }))
 })
+const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && !store.game?.isEnded())
 
 function closePanels() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
@@ -246,28 +247,28 @@ async function castVoteFor(topic) {
 				<div v-if="store.missingPlayers.length" class="missing">{{ t('app.missing', { players: store.missingPlayers.join(", ") }) }}</div>
 			</div>
 		</transition>
-		<transition name="slidePanel">
-			<div v-if="store.viewSettings.showVotes && personal.pov >= 0 && !personal.trainingGame" class="panel" role="region" :aria-label="t('app.votes')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
-				<h3>{{ t('app.votes') }}</h3>
-				<div class="voteBlock">
-					<div>{{ t('votesPanel.deleteExplain') }}</div>
-					<div class="voteSummary">{{ voteSummary(store.deleteVotesData) }}</div>
-					<button v-if="!personal.votedToDelete" class="actionsLineButton" @click="castVoteFor(rf.DELETE_VOTE_TOPIC)">{{ t('votesPanel.deleteButton') }}</button>
+		<transition name="fade">
+			<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel" role="dialog" aria-modal="true" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
+				<p>{{ t('panels.rewindIntro') }}</p>
+				<p class="rewindCaution">{{ t('panels.rewindCaution') }}</p>
+				<div class="rewindActions">
+					<button type="button" class="rewindButton" :disabled="store.viewSettings.performingRewind" @click="doRewind">
+						<img :src="view.getImage('icon-rewind')" alt="" />
+						<span>{{ t('topMenu.rewind') }}</span>
+					</button>
+					<button type="button" class="rewindButton cancel" @click="store.viewSettings.showRewindPanel = false">{{ t('panels.cancel') }}</button>
 				</div>
-				<div class="voteBlock">
+				<hr />
+				<div v-if="canVote" class="rewindVote">
 					<div>{{ t('votesPanel.excludeExplain') }}</div>
 					<div class="voteSummary">{{ voteSummary(store.statsExcludeVotesData) }}</div>
 					<button v-if="!personal.votedToExclude" class="actionsLineButton" @click="castVoteFor(rf.STATS_EXCLUDE_VOTE_TOPIC)">{{ t('votesPanel.excludeButton') }}</button>
 				</div>
-			</div>
-		</transition>
-		<transition name="slidePanel">
-			<div v-if="store.viewSettings.showRewindPanel" class="panel" role="region" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
-				<h3>{{ t('topMenu.rewind') }}</h3>
-				<p>{{ t('panels.rewindIntro') }}</p>
-				<p class="rewindCaution">{{ t('panels.rewindCaution') }}</p>
-				<button class="actionsLineButton" :disabled="store.viewSettings.performingRewind" @click="doRewind">{{ t('topMenu.rewind') }}</button>
-				<button class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">{{ t('panels.cancel') }}</button>
+				<div v-if="canVote" class="rewindVote">
+					<div>{{ t('votesPanel.deleteExplain') }}</div>
+					<div class="voteSummary">{{ voteSummary(store.deleteVotesData) }}</div>
+					<button v-if="!personal.votedToDelete" class="actionsLineButton" @click="castVoteFor(rf.DELETE_VOTE_TOPIC)">{{ t('votesPanel.deleteButton') }}</button>
+				</div>
 			</div>
 		</transition>
 	</div>
@@ -277,7 +278,42 @@ async function castVoteFor(topic) {
 .panel { background: lightblue; border: 2px solid black; margin: 6px; padding: 8px; text-align: center; }
 .panel:focus-visible { outline: 2px solid #177daf; outline-offset: -2px; }
 .panel .actionsLineButton { margin: 5px; }
-.rewindCaution { color: darkred; font-weight: bold; }
+#rewindPanel {
+	position: absolute;
+	top: 60px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(480px, calc(100vw - 20px));
+	box-sizing: border-box;
+	background-color: black;
+	border: 1px solid white;
+	padding: 12px;
+	font-size: 15px;
+	z-index: 10000;
+	color: white;
+	text-align: left;
+}
+#rewindPanel p { margin: 4px 0; }
+#rewindPanel hr { border: 0; border-top: 1px solid #888; margin: 10px 0; }
+.rewindCaution { color: #ffcc00; font-weight: bold; }
+.rewindActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rewindButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	background: #222;
+	color: white;
+	border: 1px solid #aaa;
+	border-radius: 5px;
+	font: inherit;
+	cursor: pointer;
+}
+.rewindButton:hover { border-color: #90ee90; color: #90ee90; }
+.rewindButton:disabled { opacity: 0.5; cursor: default; }
+.rewindButton img { width: 24px; height: 24px; }
+.rewindVote { margin-top: 10px; }
+.rewindVote .actionsLineButton { margin: 4px 0 0; }
 .chatPanel {
 	position: fixed;
 	left: 2px;

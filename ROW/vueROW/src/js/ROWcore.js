@@ -135,6 +135,31 @@ export const UNLOCKABLE_INFO = {
     [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: { count: 2, discColor: DiscColor.WHITE, cost: 0 },
     [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: { count: 2, discColor: DiscColor.WHITE, cost: 2 },
 };
+/** Brief English tooltip for each unlock disc. */
+export const UNLOCKABLE_LABELS = {
+    [Unlockable.CERT_LIMIT_4]: "Certificate limit +1 (to 4)",
+    [Unlockable.CERT_LIMIT_6]: "Certificate limit +1 (to 6)",
+    [Unlockable.EXTRA_STEP_DOLLARS]: "Step limit +1 ($3 space)",
+    [Unlockable.EXTRA_STEP_POINTS]: "Step limit +1 (3 VP space)",
+    [Unlockable.EXTRA_CARD]: "Hand limit +1 ($5 space)",
+    [Unlockable.AUX_GAIN_DOLLAR]: "Auxiliary: gain $1",
+    [Unlockable.AUX_DRAW_CARD_TO_DISCARD_CARD]: "Auxiliary: draw 1 card, then discard 1",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_GAIN_CERT]: "Auxiliary: pay $1, move engine back 1, gain 1 certificate",
+    [Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]: "Auxiliary: pay $1, move engine forward 1",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: "Auxiliary: move engine back 1, remove 1 card",
+    [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: "Auxiliary: discard a 2-value cattle card to place a branchlet",
+};
+const UNLOCKABLE_UPGRADE_LABELS = {
+    [Unlockable.AUX_GAIN_DOLLAR]: "Auxiliary: gain $2 instead",
+    [Unlockable.AUX_DRAW_CARD_TO_DISCARD_CARD]: "Auxiliary: draw up to 2 cards, then discard the same number",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_GAIN_CERT]: "Auxiliary: pay $2, move engine back 2, gain 2 certificates",
+    [Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]: "Auxiliary: pay $2, move engine forward 2",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: "Auxiliary: move engine back 2, remove 2 cards",
+    [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: "Auxiliary: discard up to 2 cattle cards to place up to 2 branchlets",
+};
+export function unlockableLabel(unlockable, level = 1) {
+    return (level > 1 && UNLOCKABLE_UPGRADE_LABELS[unlockable]) || UNLOCKABLE_LABELS[unlockable] || unlockable;
+}
 export var ScoreCategory;
 (function (ScoreCategory) {
     ScoreCategory["DOLLARS"] = "DOLLARS";

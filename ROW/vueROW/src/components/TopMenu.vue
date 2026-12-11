@@ -15,7 +15,7 @@ const store = useModelStore()
 const personal = usePersonalStore()
 const seatNames = window.initData?.playerNames ?? []
 
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showHistory", "showRewindPanel"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showHistory", "showRewindPanel"]
 
 function togglePanel(name) {
 	const open = !store.viewSettings[name]
@@ -155,11 +155,6 @@ const kickoutText = computed(() => {
 			<button type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showHistory }]" :aria-expanded="store.viewSettings.showHistory" @click="togglePanel('showHistory')">
 				<img :src="view.getImage('icon-scroll')" alt="" />
 				<span>{{ t('topMenu.history') }}</span>
-			</button>
-
-			<button v-if="personal.pov >= 0 && !personal.trainingGame && !store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showVotes }]" :aria-expanded="store.viewSettings.showVotes" @click="togglePanel('showVotes')">
-				<img :src="view.getImage('icon-info')" alt="" />
-				<span>{{ t('app.vote') }}</span>
 			</button>
 
 			<button v-if="store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showEndedDialog }]" :aria-expanded="store.viewSettings.showEndedDialog" @click="openResults">
