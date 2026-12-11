@@ -32,9 +32,7 @@ Cards and gaps:
   just earned (President order bonus, Governor Administer, Governor General, China), never loot.
   Coalition votes: against only, for a seat that has not voted for (it is then locked to against), and it must consent.
 - Emergency mergers: the partner's own expenses are paid first; shareholder consent uses the normal firm consent flow.
-- Prize-space policy targets (the dial has none in the data).
-- Attrition of the Chairman/Tenure Limits edge cases beyond the rule text, the Crown AI, solo
-  and 2-player modes, the draft variant (out of scope).
+- The Crown AI, solo and 2-player modes, the draft variant (out of scope).
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -42,6 +40,11 @@ blackmail, plus random playouts for all scenarios and 3-6 players that check com
 illegal-action immutability and determinism. Clippy is clean; the wasm32 check passes.
 
 ## Rule interpretations
+- Empty Court: the "former Chairman" who must fill the Chairman slot is the Chairman marker holder, or the
+  Prime Minister if no one has held it yet (the rules do not cover this case).
+- Prize-space policy targets: none. A Power consequence moves a Power marker and prizes have none, so every
+  dial space targets an enterprise type or Company shares; Window Tax is the only prize policy.
+- Tenure Limits: the Chairman retires with no die roll at the start of the London Season and at Final Retirement.
 - Chairman setup card gives one Chairman slot piece (no extra court share); "2 Prize" is one piece on prize slot 2.
 - "Commander ... in X Presidency" on a setup card means a commander plus a writer there.
 - Out of family pieces: the piece comes from the lowest-VP prize box at once; if the owner has pieces in
