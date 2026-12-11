@@ -1128,6 +1128,28 @@ def SR_getKFWstartingOptionsHTML(startingOptionsArr):
     return startingOptionsHTML
 
 
+def SR_getPPFstartingOptionsHTML(startingOptionsArr):
+    names = {
+        "nationBuilding": gettext("Nation Building"),
+        "badal": gettext("Badal"),
+        "wazirs": gettext("Wazirs only"),
+        "khyberKnives": gettext("Khyber Knives"),
+    }
+    badges = [
+        "<span class='startingOption startingOptionText' title='"
+        + escape(names[rule]) + "'>" + escape(names[rule]) + "</span>"
+        for rule in rfPPF.canonical_optional_rules(startingOptionsArr)
+    ]
+    for option, name, icon in [
+        (rf.SO_LEARNING_GAME, gettext("Learning Game"), "so_learningGame.svg"),
+        (rf.SO_EXPERIENCED_GAME, gettext("Experienced Game"), "so_experiencedGame.svg"),
+    ]:
+        if option in startingOptionsArr:
+            badges.append("<img class='startingOption' src='/static/Lobby/images/startingOptions/"
+                          + icon + "' title='" + escape(name) + "'>")
+    return "".join(badges)
+
+
 def SR_getLBRstartingOptionsHTML(startingOptionsArr):
     if not startingOptionsArr:
         return ""

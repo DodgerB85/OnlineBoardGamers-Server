@@ -91,11 +91,14 @@ Build the native binding first: `PPF/engine/build_native.sh`, or
 `PPF/Compile_Engine.cmd` on Windows (it writes `PPF/ppf_engine.pyd`). The dev
 and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
 `RUSTFLAGS=-C target-feature=-crt-static`. `cd PPF/engine && cargo test` covers
-the public API through setup and the optional-rule config. Run
-`npm --prefix PPF/vuePPF test` for the option-target, regional lead and replay helpers.
+the public API through setup, living-rules actions, expansion decisions, revised Nation Building and deterministic expanded 2–5 player playthroughs with supply/privacy invariants. Run
+`npm --prefix PPF/vuePPF test` for option targets, defending-army highlights,
+context and placement labels, regional lead, replay helpers and utility-panel focus behavior.
 `manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
 batches, wrong-seat and stale rejection, spectator and per-seat projections, the
 departed-seat pass, hotseat previews, resign, kickout, rewind, replay and display preferences.
+It also replays a legal Confidence Failure fixture through an off-turn private discard, opaque preview, blocked batch crossing, reload and replay projections.
+`manage.py test tests.test_ppf_options` covers canonical Khyber Knives/Nation Building/Wazirs options, crafted creation, rematch restoration, option labels and tied VP results.
 
 ## JCS checks
 

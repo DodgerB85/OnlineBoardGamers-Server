@@ -22,14 +22,14 @@ expansion/khyber-knives/
 | 1-93 | draw deck (engine id + 1) | yes |
 | 94-98 | starting Loyalty cards | no (the view never sends them) |
 | 99-102 | Topple cards (engine id + 6) | yes |
-| 103-106 | Regime cards | no (regime is shown as text) |
+| 103-106 | Regime cards | yes (regime indicator) |
 | 107-111 | player aid cards | no |
 | 112-114 | Favor cards (British, Russian, Afghan) | no |
 | 115-120 | region history cards | no |
 
 `cards/backs/pax-pamir-logo.webp` is the deck back and market pile image. The other backs
 (anatomy, trade, war, ...) are printed for 94-120 only and are unused.
-Khyber Knives art is unused: the engine has no expansion cards yet (only the Badal option).
+Khyber Knives fronts use a separate art namespace selected by `expansionAsset` (1–60); printed numbers overlap the base set and must not select artwork directly. Assets 1–54 are expansion draw fronts and 55–60 are Wazirs. Full expansion and Wazirs-only games use these existing fronts. No new raster art is needed. The fronts are cropped to the card edge (the source scans had a ~55px white margin): draw cards and Wazirs alike to 493x739 (Wazir art starts 6px lower).
 
 ## Icons
 

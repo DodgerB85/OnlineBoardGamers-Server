@@ -36,7 +36,7 @@ def create_ppf_game(request):
         return HttpResponseRedirect(reverse("createPPFpage"))
 
     created_time = SR_getTimeNow()
-    starting_options = [rule for rule in rfPPF.OPTIONAL_RULES if rule in request.POST]
+    starting_options = rfPPF.canonical_optional_rules(request.POST)
     game_status = "AVAILABLE"
     stats_exclude = False
     shadow_name_notes = ""

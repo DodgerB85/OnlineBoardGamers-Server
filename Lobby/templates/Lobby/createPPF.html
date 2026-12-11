@@ -82,12 +82,16 @@
                     </div>
                     <div class="check-list">
                         <label class="check-label">
-                            <input type="checkbox" class="myCheckbox" id="nationBuilding" name="nationBuilding" value="1">
-                            <div>{% translate "Nation Building" %}</div>
+                            <input type="checkbox" class="myCheckbox" id="nationBuilding" name="nationBuilding" value="1" onchange="validateOptions(this.id)">
+                            <div>{% translate "Nation Building" %}<div class="form-help">{% translate "Score cumulative victory points. Favor cards are removed." %}</div></div>
                         </label>
                         <label class="check-label">
-                            <input type="checkbox" class="myCheckbox" id="weakStates" name="weakStates" value="1">
-                            <div>{% translate "Weak States" %}</div>
+                            <input type="checkbox" class="myCheckbox" id="wazirs" name="wazirs" value="1" onchange="validateOptions(this.id)">
+                            <div>{% translate "Wazirs only" %}<div class="form-help">{% translate "Add the six regional Wazirs to the base game." %}</div></div>
+                        </label>
+                        <label class="check-label">
+                            <input type="checkbox" class="myCheckbox" id="khyberKnives" name="khyberKnives" value="1" onchange="validateOptions(this.id)">
+                            <div>{% translate "Khyber Knives" %}<div class="form-help">{% translate "The full expansion includes Wazirs, Headlines and Capabilities. Requires Nation Building." %}</div></div>
                         </label>
                         <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="badal" name="badal" value="1">
@@ -148,7 +152,7 @@
     setupData.kickoutDuration = "{{ kickoutDuration }}";
     setupData.playerNumber = {{ playerNumber }};
     setupData.playerNames = {{ playerNames |script_json }};
-    setupData.startingOptions = {{ startingOptions }};
+    setupData.startingOptions = {{ startingOptions|script_json }};
     initGameCreation(true, setupData);
     {% else %}
     initGameCreation(false);

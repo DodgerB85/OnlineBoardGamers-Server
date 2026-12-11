@@ -10,4 +10,13 @@ MAX_PLAYERS = 5
 
 # Optional rules the create page can switch on. Each rides in startingOptions
 # and maps to the engine Config flag of the same name.
-OPTIONAL_RULES = ["nationBuilding", "weakStates", "badal"]
+OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives"]
+
+
+def canonical_optional_rules(options):
+    """The complete expansion includes Wazirs and requires Nation Building."""
+    rules = set(rule for rule in OPTIONAL_RULES if rule in options)
+    if "khyberKnives" in rules:
+        rules.add("nationBuilding")
+        rules.discard("wazirs")
+    return [rule for rule in OPTIONAL_RULES if rule in rules]

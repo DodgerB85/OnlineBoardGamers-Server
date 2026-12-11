@@ -7,9 +7,11 @@ import UtilityPanels from "./components/UtilityPanels.vue";
 import BoardArea from "./components/BoardArea.vue";
 import MarketArea from "./components/MarketArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
+import ExpansionArea from "./components/ExpansionArea.vue";
+import BattleGroupChoice from "./components/BattleGroupChoice.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
 import { backURL, icons } from "./art.js";
-import { cardIndex, decisionTitle, describeOption, empireName, optionTarget, readable, seatColours, travelDestinations } from "./labels.js";
+import { cardIndex, contextCard, decisionTitle, describeOption, empireName, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import { historyLabel } from "./labels.js";
@@ -76,33 +78,23 @@ const actor = computed(() => view.value?.decision.player);
 const myTurn = computed(() => !gameOver.value && !replay.value && !!view.value?.options.length);
 const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value)));
 const kind = computed(() => view.value?.decision.kind);
-const title = computed(() => decisionTitle(kind.value));
+const title = computed(() => decisionTitle(kind.value, view.value?.context));
 const cards = computed(() => view.value ? cardIndex(view.value) : new Map());
+const detailCard = computed(() => view.value ? contextCard(view.value) : null);
 const spies = computed(() => new Map(view.value?.spies.map((entry) => [entry.card, entry])));
 const rupees = computed(() => new Map(view.value?.market.flat().filter(Boolean).map((slot) => [slot.card.id, slot.rupees])));
-const offeredCard = computed(() => kind.value === "offerResponse" ? view.value.context?.offeredCard : null);
-const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
+const offeredCard = computed(() => kind.value === "handSaleResponse" ? view.value.context?.offeredCard : null);
+const BOT_NAME = "PaxBot"; // a resigned or kicked seat plays on under this name; history keeps the real one
+const realName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
+const playerName = (seat) => missing.value.includes(realName(seat)) ? BOT_NAME : realName(seat);
 const labelledOptions = computed(() => {
 	if (!myTurn.value || pendingChoiceLabel.value) return [];
-	const all = view.value.options.map((option, index) => ({
+	return view.value.options.map((option, index) => ({
 		option,
 		index,
 		target: optionTarget(option, view.value),
 		label: describeOption(option, view.value, playerName, cards.value, true),
 	}));
-	if (kind.value !== "travelStep") return all;
-	// Spy travel: pick a spy, then a destination; travelTo sends the single steps.
-	if (!draft.value?.actions.at(-1)?.spy) return all.filter(({ option }) => !option.step);
-	return [
-		...all.filter(({ option }) => !option.step && !option.spy),
-		...travelDestinations(view.value).map((travel) => ({
-			option: { step: travel.dir },
-			travel,
-			index: `travel${travel.dir}:${travel.k}`,
-			target: `card:${travel.card}`,
-			label: (travel.dir < 0 ? t("Move left") : t("Move right")) + " · " + travel.k,
-		})),
-	];
 });
 // Options grouped by the thing clicked for them; whatever has no target stays a button.
 const targets = computed(() => {
@@ -110,55 +102,86 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ target }) => !target || kind.value === "setupLoyalty"));
+const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ target }) => (!target || kind.value === "setupLoyalty")));
 const pickKey = ref(null);
+// "Light what you name": say so when every highlighted target is below the visible page
+const targetsBelow = ref(false);
+function checkFold() {
+	const tops = [...document.querySelectorAll(".legal, .legalTarget")].map((el) => el.getBoundingClientRect().top);
+	targetsBelow.value = tops.length > 0 && tops.every((top) => top >= window.innerHeight);
+}
+watch(targets, () => nextTick(checkFold));
+const foldObserver = new ResizeObserver(checkFold); // images loading push targets down
+onMounted(() => {
+	window.addEventListener("scroll", checkFold, { passive: true });
+	foldObserver.observe(document.body);
+});
+onBeforeUnmount(() => {
+	window.removeEventListener("scroll", checkFold);
+	foldObserver.disconnect();
+});
 const pickAt = ref({ x: 0, y: 0 });
+let pickAnchor = null;
 // The follow-up choices float by the clicked card, so the page never jumps up to the action strip.
 const pickAll = computed(() => pickKey.value === "amounts" ? labelledOptions.value.filter(({ target }) => !target)
 	: pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
 // A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
 const pickSlots = computed(() => Object.fromEntries(pickAll.value.filter(({ option }) => option.play).map((entry) => [entry.option.play.side, entry])));
-const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play));
+const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play && !option.battleGroup));
 const pickStyle = computed(() => ({ left: Math.max(190, Math.min(window.innerWidth - 190, pickAt.value.x)) + "px", top: pickAt.value.y + "px" }));
+const anchorAt = (rect) => rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
 async function pick(key) {
 	if (disabled.value) return;
-	const rect = document.activeElement?.getBoundingClientRect(); // the clicked card or button holds focus
+	pickAnchor = document.activeElement;
+	const rect = pickAnchor?.getBoundingClientRect(); // the clicked card or button holds focus
 	const entries = targets.value.get(key) ?? [];
 	pickKey.value = null;
-	pickAt.value = rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
-	if (entries.length === 1) return act(entries[0]);
+	pickAt.value = anchorAt(rect);
+	// a lone yes/no/done means nothing by itself, so name it in a bauble before committing
+	if (entries.length === 1 && typeof entries[0].option !== "string") return act(entries[0]);
 	if (entries.length) openPick(key);
 }
 async function openPick(key) {
 	pickKey.value = key;
 	await nextTick();
+	pickAt.value.y = Math.max(pickAt.value.y, (choices.value?.offsetHeight ?? 0) + 16);
 	choices.value?.querySelector("button")?.focus({ preventScroll: true });
 }
-// Cancelling the offer amounts takes back the offer itself.
+// Cancelling a price draft restores the seller's preceding choice.
 function cancelPick() {
 	if (pickKey.value === "amounts") undo();
-	else pickKey.value = null;
+	else {
+		pickKey.value = null;
+		pickAnchor?.focus({ preventScroll: true });
+	}
 }
-// A spy destination k cards away is k single steps; a band picked on the way is left at once, so the first one does.
-const travelPlan = ref(null);
 function act(entry) {
-	if (entry.travel) travelPlan.value = { dir: entry.travel.dir, left: entry.travel.k - 1 };
 	choose(entry.option);
 }
-// The rupee amounts for an offer float by the player just clicked.
-watch(() => myTurn.value && kind.value, (now) => { if (now === "offerRupees") openPick("amounts"); });
-const abilityIcon = (option) => option?.ability && icons["action-" + option.ability.ability.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())];
-const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
-watch([disabled, view], () => {
-	const plan = travelPlan.value;
-	if (!plan || disabled.value) return;
-	if (plan.left === 0 || !myTurn.value || error.value) travelPlan.value = null;
-	else if (kind.value === "travelBand") choose(view.value.options[0]);
-	else if (kind.value === "travelStep") {
-		plan.left -= 1;
-		choose({ step: plan.dir });
-	} else travelPlan.value = null;
+const battleGroupPick = computed(() => pickAll.value.some(({ option }) => option.battleGroup));
+// A battle group is chosen at the campaign location, so its popover opens there on its own.
+// battle groups are named by context.kind; the decision kind is the generic expansion step
+watch(() => myTurn.value && [kind.value, view.value?.context?.kind].join(), async (now) => {
+	if (!now) return;
+	const [decisionKind, contextKind] = now.split(",");
+	if (decisionKind === "handSalePrice") openPick("amounts");
+	if (contextKind !== "battleGroup" && contextKind !== "joinGroup") return;
+	const key = `location:${view.value.context.location}`;
+	await nextTick();
+	pickAt.value = anchorAt(document.querySelector(`[data-target="${key}"]`)?.getBoundingClientRect());
+	openPick(key);
 });
+const wazirIcons = { 55: "action-campaign", 56: "suit-economic", 57: "suit-military", 58: "action-travel", 59: "suit-political", 60: "suit-intelligence" };
+// Icons that lead an option's label: the ability, the wazir's mode, the piece, the empire it belongs to.
+function optionIcons(option) {
+	const placement = option === "yes" && view.value.context?.kind === "placement";
+	const { ability, wazir, placeUnit, removeUnit } = placement ? { placeUnit: view.value.context.source } : option ?? {};
+	if (ability) return [icons["action-" + ability.ability.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())]];
+	if (wazir) return wazir.action === 0 ? [] : [icons[wazirIcons[cards.value.get(wazir.card)?.expansionAsset]]];
+	const [[piece, unit]] = Object.entries(placeUnit ?? removeUnit ?? { none: null });
+	return [icons["piece-" + piece], icons["faction-" + unit?.empire]].filter(Boolean);
+}
+const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
 	!draft.value && !myTurn.value && kickoutRequired.value === 2 && actor.value !== init.pov);
 const kickoutLabel = computed(() => init.kickoutVoteThreshold > 1 ? t("Vote to kick out") : t("Kick out"));
@@ -191,7 +214,6 @@ function discardDraft() {
 	pendingChoiceLabel.value = "";
 	view.value = committedView.value;
 	pickKey.value = null;
-	travelPlan.value = null;
 	peek.value = null;
 }
 
@@ -319,16 +341,18 @@ async function submitTurn(payload) {
 	let refresh = false;
 	try {
 		const data = await post("turn", payload);
-		pendingMove.value = null;
-		discardDraft();
 		connection.value = "online";
 		if (data.reload) reloadRequired.value = true;
 		if (data.syncError) {
+			pendingMove.value = null;
+			discardDraft();
 			error.value = t("The position changed. Loading the latest position.");
 			refreshNeeded.value = true;
 			refresh = true;
 		} else {
 			check(data);
+			pendingMove.value = null;
+			discardDraft();
 			if (data.voteCast) {
 				message.value = t("Kickout vote recorded. Waiting for the other players.");
 			} else {
@@ -364,7 +388,6 @@ function choose(option) {
 function undo() {
 	if (disabled.value || !draft.value) return;
 	pickKey.value = null;
-	travelPlan.value = null;
 	const actions = draft.value.actions.slice(0, -1);
 	if (actions.length) previewActions(actions, draft.value.actionID);
 	else discardDraft();
@@ -559,19 +582,25 @@ onBeforeUnmount(() => {
 						<div v-if="view.context" class="decisionDetail">
 							<button v-if="offeredCard" type="button" class="actionsLineButton"
 								@mouseenter="peek = offeredCard" @mouseleave="peek = null" @focus="peek = offeredCard" @blur="peek = null">{{ offeredCard.name }}</button>
-							<span v-else-if="view.context.card != null">
-								{{ cards.get(view.context.card)?.name ?? '#' + (view.context.card + 1) }}
+							<div v-else-if="kind === 'expansionPurchase' && cards.get(detailCard)" class="purchasedCard">
+								<GameCard :card="cards.get(detailCard)" :legal="targets.has('card:' + detailCard)" @peek="peek = $event" @pick="pick('card:' + $event.id)" />
+							</div>
+							<span v-else-if="detailCard != null">
+								{{ cards.get(detailCard)?.name ?? '#' + (detailCard + 1) }}
 							</span>
 							<span v-if="view.context.location != null">{{ view.locations[view.context.location]?.name }}</span>
-							<span v-if="kind === 'offerResponse'">{{ playerName(view.currentPlayer) }} · {{ view.context.rupees ?? 0 }} ₹</span>
+							<span v-if="view.context.remaining != null">{{ t("Remaining") }} · {{ view.context.remaining }}</span>
+							<span v-if="view.context.steps != null">{{ t("Travel remaining") }} · {{ view.context.steps }}</span>
+							<span v-if="view.context.rank != null">{{ t("Effective rank") }} · {{ view.context.rank }}</span>
+							<span v-if="kind === 'handSaleResponse'">{{ playerName(view.currentPlayer) }} · {{ view.context.price ?? 0 }} ₹</span>
 							<span v-if="kind === 'discountResponse'">{{ playerName(view.currentPlayer) }} · {{ view.context.offered }} ₹</span>
 							<span v-if="kind === 'playPay'">{{ t("Owed") }} · {{ view.context.owed.map((amount, seat) => amount ? playerName(seat) + ' ' + amount + ' ₹' : '').filter(Boolean).join(' / ') }}</span>
 							<span v-if="view.context.defender">{{ empireName(view.context.defender) }}</span>
 						</div>
 						<div v-if="myTurn && !pendingChoiceLabel" :key="latestUpdate" class="choiceList">
-							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}</span>
+							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}{{ targetsBelow ? " " + t("Scroll down: the highlighted targets are below.") : "" }}</span>
 							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
-								:disabled="disabled" @click="choose(entry.option)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
+								:disabled="disabled" @click="choose(entry.option)"><img v-for="src in optionIcons(entry.option)" :key="src" :src="src" alt="" class="abilityIcon" />{{ entry.label }}</button>
 						</div>
 					</template>
 					<div v-if="draft" class="gameUtilities">
@@ -593,18 +622,20 @@ onBeforeUnmount(() => {
 						<button type="button" class="actionsLineButton" :aria-expanded="panel === 'votes'" @click="togglePanel('votes')">{{ t("Votes") }}</button>
 					</div>
 				</section>
-				<GameOverPanel v-if="gameOver" :view="view" :player-name="playerName" :missing="missing" :game-id="init.gameID" />
+				<GameOverPanel v-if="gameOver" :view="view" :player-name="realName" :missing="missing" :game-id="init.gameID" />
 				<div class="boardAndMarket">
-					<MarketArea :view="view" :targets="targets" @peek="peek = $event" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" :player-name="playerName" @peek="peek = $event" @pick="pick" />
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
-				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :missing="missing" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
+				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" @peek="peek = $event" @pick="pick" />
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>
 		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="cancelPick">
-			<span v-if="pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>
-			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="act(entry)"><img v-if="abilityIcon(entry.option)" :src="abilityIcon(entry.option)" alt="" class="abilityIcon" />{{ entry.label }}</button>
+			<BattleGroupChoice v-if="battleGroupPick" :key="pickKey" :entries="pickAll" :disabled="disabled" @choose="choose" />
+			<span v-if="!battleGroupPick && pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>
+			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="act(entry)"><img v-for="src in optionIcons(entry.option)" :key="src" :src="src" alt="" class="abilityIcon" />{{ entry.label }}</button>
 			<button type="button" class="actionsLineButton" @click="cancelPick">{{ t("Cancel") }}</button>
 		</div>
 	</main>

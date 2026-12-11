@@ -6,8 +6,7 @@ import { t } from "../protocol.js";
 const props = defineProps({ view: Object, playerName: Function, missing: Array, gameId: [Number, String] });
 
 const reasons = { finalTopple: t("Final Topple"), supremacy: t("Supremacy"), resign: t("Resignation"), kickout: t("Kickout") };
-// Winner first, then the rest in seat order.
-const seats = () => props.view.players.map((_, seat) => seat).sort((a, b) => (b === props.view.winner) - (a === props.view.winner));
+const standings = () => props.view.standings;
 </script>
 
 <template>
@@ -21,21 +20,25 @@ const seats = () => props.view.players.map((_, seat) => seat).sort((a, b) => (b 
 				</span>
 				<span v-if="view.endReason" class="reason">{{ reasons[view.endReason] }}</span>
 			</p>
+			<p v-else class="headline">{{ t("Draw") }}<span v-if="view.endReason" class="reason">{{ reasons[view.endReason] }}</span></p>
 			<a class="actionsLineButton rematch" :href="'/createPPFpage/' + gameId + '/'">{{ t("Offer a rematch") }}</a>
 		</header>
+		<p v-if="view.flags.nationBuilding">{{ t("Ranked by victory points, then military stars, then rupees.") }}</p>
 		<div class="standings">
-			<article v-for="seat in seats()" :key="seat" class="standing" :class="{ winner: view.winner === seat }" :style="{ borderTopColor: seatColours[seat] }">
+			<article v-for="standing in standings()" :key="standing.seat" class="standing" :class="{ winner: view.winner === standing.seat }" :style="{ borderTopColor: seatColours[standing.seat] }">
 				<h3>
-					<span v-if="view.winner === seat" class="crown" aria-hidden="true">♛</span>{{ playerName(seat) }}
-					<small v-if="missing.includes(playerName(seat))">({{ t("Left") }})</small>
+					<span v-if="view.winner === standing.seat" class="crown" aria-hidden="true">♛</span>{{ standing.place }}. {{ playerName(standing.seat) }}
+					<small v-if="standing.left || missing.includes(playerName(standing.seat))">({{ t("Left") }})</small>
 				</h3>
-				<p class="loyalty"><img :src="icons['faction-' + view.players[seat].loyalty]" alt="" />{{ empireName(view.players[seat].loyalty) }}</p>
+				<p class="loyalty"><img :src="icons['faction-' + view.players[standing.seat].loyalty]" alt="" />{{ empireName(view.players[standing.seat].loyalty) }}</p>
 				<ul>
+					<li v-if="view.flags.nationBuilding">{{ t("Victory points") }} · {{ standing.points }}</li>
 					<li v-for="(name, i) in empireNames()" :key="name" :title="name + ' ' + t('influence')">
-						<i :style="{ background: empireColours[i] }"></i>{{ view.players[seat].influence[i] }}
+						<i :style="{ background: empireColours[i] }"></i>{{ view.players[standing.seat].influence[i] }}
 					</li>
-					<li :title="t('Rupees')"><span class="rupee">{{ view.players[seat].rupees }}</span></li>
-					<li :title="t('Military stars')"><span class="star" aria-hidden="true">★</span>{{ view.players[seat].militaryStars }}</li>
+					<li :title="t('Rupees')"><span class="rupee">{{ standing.rupees }}</span></li>
+					<li :title="t('Military stars')"><img :src="icons['star-military']" alt="" class="suit" />{{ standing.military }}</li>
+					<li :title="t('Tax shelter')"><img :src="icons['suit-economic']" alt="" class="suit" />{{ view.players[standing.seat].taxShelter }}</li>
 				</ul>
 			</article>
 		</div>
@@ -61,5 +64,5 @@ h3 { margin: 0; font-size: 17px; }
 ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font: 600 15px Arial, sans-serif; }
 li { display: inline-flex; align-items: center; gap: 4px; }
 li i { width: 11px; height: 15px; border-radius: 2px; box-shadow: 0 0 0 1px #0005; }
-.star { color: #c08a00; font-size: 17px; }
+.suit { width: 20px; height: 20px; }
 </style>

@@ -31,7 +31,7 @@ def ensure_state(game):
         return rules_engine.load(game.gameData)
 
     options = starting_options(game)
-    state = rules_engine.new_state(game.maxPlayers, [rule for rule in rfPPF.OPTIONAL_RULES if rule in options])
+    state = rules_engine.new_state(game.maxPlayers, rfPPF.canonical_optional_rules(options))
     game.gameData = json.dumps(state, separators=(",", ":"))
     game.turn = 1
     game.phase = rfPPF.PHASE_TURN
@@ -41,6 +41,34 @@ def ensure_state(game):
 
 def departed_seats(game):
     return {gp.seat_order for gp in game.players.all() if gp.is_missing or gp.is_kicked}
+
+
+def final_standings(standings, present_seats):
+    """Departed seats cannot place; retain the engine's ordering and ties."""
+    present = [row for row in standings if row["seat"] in present_seats]
+    rows = []
+    previous_place = None
+    place = 0
+    for index, row in enumerate(present):
+        if row["place"] != previous_place:
+            place = index + 1
+        previous_place = row["place"]
+        rows.append({**row, "place": place, "left": False})
+    rows.extend({**row, "place": len(present) + 1, "left": True}
+                for row in standings if row["seat"] not in present_seats)
+    return rows
+
+
+def standings_winner(standings):
+    leaders = [row["seat"] for row in standings if row["place"] == 1 and not row["left"]]
+    return leaders[0] if len(leaders) == 1 else None
+
+
+def finish_view(view, departed):
+    if view["over"] and "standings" in view:
+        present = {row["seat"] for row in view["standings"]} - set(departed)
+        view["standings"] = final_standings(view["standings"], present)
+        view["winner"] = standings_winner(view["standings"])
 
 
 def play_departed(state, departed):
@@ -71,6 +99,7 @@ def projection(game, seat):
             entries = rules_engine.timeline(state)
             if entries and isinstance(entries[-1], dict):
                 view["endReason"] = entries[-1]["kind"]
+        finish_view(view, departed_seats(game))
     except rules_engine.EngineError:
         logger.exception("PPF projection failed for game %s", game.id)
         return ""
@@ -99,6 +128,10 @@ def finish_position(game, result):
         result["view"].update(
             over=True, winner=game.players.filter(winner=True).values_list("seat_order", flat=True).first()
         )
+    finish_view(result["view"], result["departed"])
+    for row in result["rows"]:
+        if row.get("finished"):
+            row["winner"] = result["view"]["winner"]
     result["rows"][0]["time"] = int(game.created) // 1000
 
 
@@ -123,5 +156,10 @@ def replay_data(game, user, selected_seat=None):
     seat = viewer_seat(game, user, selected_seat, entries)
     result = rules_engine.replay(state, entries, seat, selected_seat is not None)
     finish_position(game, result)
+    departed = set()
+    for entry, view in zip(entries, result["views"][1:]):
+        if isinstance(entry, dict) and entry["kind"] in ("resign", "kickout"):
+            departed.add(entry["seat"])
+        finish_view(view, departed)
     result["views"][-1] = result["view"]
     return {"rows": result["rows"], "views": result["views"], "departed": result["departed"], "last": len(entries)}

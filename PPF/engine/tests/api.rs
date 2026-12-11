@@ -34,10 +34,12 @@ fn public_api_plays_through_setup() {
 #[test]
 fn optional_rule_config_is_camel_case() {
     let config: Config = serde_json::from_str(
-        r#"{"players":3,"seed":7,"nationBuilding":true,"weakStates":true,"badal":true}"#,
+        r#"{"players":3,"seed":7,"nationBuilding":true,"khyberKnives":true,"wazirs":true,"badal":true}"#,
     )
     .unwrap();
-    assert!(config.nation_building && config.weak_states && config.badal);
+    assert!(config.nation_building && config.khyber_knives && config.wazirs && config.badal);
     let state = State::new(config).unwrap();
-    assert!(state.nation_building && state.weak_states && state.badal_enabled);
+    assert!(
+        state.nation_building && state.khyber_knives && state.wazirs_enabled && state.badal_enabled
+    );
 }
