@@ -122,12 +122,14 @@ const marks = computed(() => {
 	v.offices.forEach((o, i) => {
 		const g = OFFICES[i];
 		if (o.holder != null) family(o.holder, g.seat[0], g.seat[1], 90, g.name);
-		if (o.fatigue) square(g.seat[0] + 70, g.seat[1], 36, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
+		if (o.fatigue) square(g.seat[0] + 76, g.seat[1], 48, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
 		if (g.treasury && v.treasury[i]) add(g.treasury[0], g.treasury[1], 0, `${g.name} · ${t("treasury")}: ${v.treasury[i]}`, { text: `£${v.treasury[i]}` });
 	});
 	vacantOffices(v).forEach(([i, k]) => {
 		add(...slot(VACANT_OFFICES, k, 120), 110, `${OFFICES[i].name} · ${t("vacant")}`, { href: officeCard(i) });
 	});
+	// Company share VP token in the Court, in its empty lower corner: the printed -1/1 is under the members. Art is portrait and its two sides are printed in opposite directions: turn each so -N sits left. Front 2/-2, back 3/-3.
+	if (v.share_vp > 1) add(1220, 2080, 150, `${t("Company share value")}: ±${v.share_vp} ${t("VP")}`, { href: v.share_vp === 3 ? tokenBack("share-vp") : token("share-vp"), rot: v.share_vp === 3 ? 90 : -90 });
 	stackIn(COURT, v.court, 100, t("Court of Directors"));
 	stackIn(PENSIONERS, v.pensioners, 100, t("pensioner"));
 	v.prizes.forEach((seats, i) => stackIn(PRIZES[i], seats, 100, t("prize")));
@@ -150,7 +152,7 @@ const marks = computed(() => {
 		for (let k = 0; k < r.tower; k++) add(tx, ty - k * 28, 90, `${g.name} · ${t("tower")}: ${r.tower}`, { href: towerLevel() });
 		if (r.dome) add(tx, ty - r.tower * 28 - 15, 90, `${g.name} · ${t("dome")}`, { href: dome() });
 		if (r.flag != null) add(tx, ty - r.tower * 28 - 70, 80, `${g.name} · ${t("flag")}`, { href: flag(r.flag, v.cap[r.flag] === i) });
-		if (r.unrest) square(g.unrest[0], g.unrest[1], 44, UNREST_COLOUR, `${g.name} · ${t("unrest")}: ${r.unrest}`, r.unrest);
+		if (r.unrest) square(g.unrest[0], g.unrest[1], 56, UNREST_COLOUR, `${g.name} · ${t("unrest")}: ${r.unrest}`, r.unrest);
 		if (r.loot_up) add(g.heart[0], g.heart[1], 100, `${g.name} · ${t("loot")}`, { href: token(`loot-${i}`) });
 		if (r.ctrl != null) add(g.heart[0], g.heart[1] + 95, 80, `${g.name} · ${t("Company control")}`, { href: token(`governor-${PRES_REGION[r.ctrl]}`) });
 		if (r.ship) add(g.heart[0] + 100, g.heart[1], 80, `${g.name} · ${t("ship")}`, { href: token("company-ship") });
@@ -194,7 +196,7 @@ const marks = computed(() => {
 		const ships = [
 			...Array(v.company_ships[zi]).fill({ href: token("company-ship"), title: t("Company ship") }),
 			...Array(v.extra_ships[zi]).fill({ href: token("extra-ship"), title: t("extra ship") }),
-			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) }] : [])),
+			...v.ships.flatMap((s, i) => (s.loc.zone === zi ? [{ href: (s.fatigued ? tokenBack : token)(`ship-${i}`), title: t("ship"), rot: upsideDown.has(`ship-${i}`) ? 180 : 0 }] : [])),
 		];
 		if (zi === 3 && !chinaOpen.value) return;
 		ships.forEach((s, k) => add(z.ships[0] + (k % z.cols) * z.step, z.ships[1] + Math.floor(k / z.cols) * z.step, z.size, `${z.name} · ${s.title}`, s));
@@ -207,6 +209,12 @@ const marks = computed(() => {
 	});
 	const pawnAt = (name, [x, y], title) => add(x, y, 70, title, { href: pawn(name) });
 	pawnAt("red", BALANCE[clamp(v.balance, 0, 40)], `${t("Balance")}: ${v.balance}`);
+	// Each firm's dividend cube (on the lower part of the space, spread per seat, drawn over the balance pawn's base) records its total dividends on the Balance track (rulebook p.43).
+	v.firms.forEach((f, seat) => {
+		if (f?.dividend == null) return;
+		const [x, y] = BALANCE[clamp(f.dividend, 0, 40)];
+		add(x + (seat - 2.5) * 12, y + 24, 30, `${props.playerName(seat)} · ${t("Firm dividends")}: £${f.dividend}`, { fill: seatColours[seat] });
+	});
 	pawnAt("red", STANDING[clamp(v.standing, 0, 7)], t("Standing"));
 	pawnAt("red", DEBT[clamp(v.debt, 0, 8)], `${t("Debt")}: ${v.debt}`);
 	pawnAt("black", TURN[clamp(v.turn - 1, 0, 7)], `${t("Turn")}: ${v.turn}`);
@@ -274,7 +282,7 @@ const hits = computed(() => {
 					<text v-if="m.text" :x="m.x" :y="m.y" class="num big">{{ m.text }}</text>
 					<template v-else>
 						<image v-if="m.href" :href="m.href" :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" preserveAspectRatio="xMidYMid meet"
-							:transform="m.rot ? `rotate(180 ${m.x} ${m.y})` : undefined" />
+							:transform="m.rot ? `rotate(${m.rot} ${m.x} ${m.y})` : undefined" />
 						<rect v-else :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" :fill="m.fill" class="cube" />
 						<text v-if="m.count > 1" :x="m.x + m.s / 2" :y="m.y + m.s / 2" class="num">×{{ m.count }}</text>
 					</template>

@@ -65,6 +65,8 @@ test("decisions name the office, army or presidency they are for", () => {
 	assert.equal(decisionTitle("hire", hiring), "Hire the Superintendent of Trade in China");
 	assert.equal(describeOption({ hire: { from: { owner: 1, from: { office: { president: 0 } } } } }, who, "hire", hiring),
 		"Hire Bob's President of Bombay as Superintendent of Trade in China");
+	assert.match(decisionHint("hire", hiring), /Chosen by: Chairman · Candidates: Consider writers\.$/);
+	assert.match(decisionHint("hire", { ctx: { office: { governor: 1 } } }), /Chosen by: Its President · Candidates: Consider writers and officers in this Presidency\.$/);
 	const deploy = { phase: "operation", ctx: { i: 5, office: null } };
 	assert.equal(decisionTitle("deployTarget", deploy), "Commander of the Madras Army: choose a region to deploy into");
 	assert.equal(decisionTitle("presOrder", deploy), "Madras Presidency: choose what to do");
@@ -194,7 +196,7 @@ test("trade declaration explains why Declare trade is missing and Skip stays out
 });
 
 test("hire hint names the office, prizes and share spaces are named by what they are, and upkeep is a choice at the prize", () => {
-	assert.equal(decisionHint("hire", { ctx: { office: { governor: 2 } } }, [], who), "Click a highlighted office, army or Writers box: the piece there becomes the Governor of Bengal.");
+	assert.equal(decisionHint("hire", { ctx: { office: { governor: 2 } } }, [], who), "Click a highlighted office, army or Writers box: the piece there becomes the Governor of Bengal. Chosen by: President of Bengal · Candidates: Consider writers and officers in this Presidency.");
 	assert.equal(exchangeName(1), "Stock Exchange £3 space");
 	assert.equal(prizeName(2), "£8 prize box");
 	const view = { decision: { kind: "upkeepPay", seat: 0 } };

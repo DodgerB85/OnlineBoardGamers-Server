@@ -42,6 +42,9 @@ export const workshopCard = () => mini("p03-r2c3"); // all 20 workshops are the 
 export const setupCard = (i) => mini(SETUP[i]);
 export const promiseCard = (seat, kind) => mini(PROMISES[colour(seat)][kind]);
 export const firmCard = (seat, zone) => mini(FIRMS[colour(seat)][zone == null ? 0 : zone + 1]);
+// Family boards: the back is the firm charter. Hastings blue, Benyon pink, Paxton gray, Larkins yellow, Walsh green, Sykes purple.
+const CHARTERS = { blue: "p01-13", pink: "p02-13", gray: "p03-13", yellow: "p04-13", green: "p05-18", purple: "p06-18" };
+export const firmCharter = (seat) => u(`punchboard/backs/${CHARTERS[colour(seat)]}`);
 export const firmBack = (seat) => u(`cards/minieuro/backs/${FIRM_BACKS[colour(seat)]}`);
 const REFERENCE = { pocketGuide: "p10-r1c2", commanderActions: "p11-r2c1" };
 export const reference = (name) => bridge(REFERENCE[name]);
@@ -95,7 +98,7 @@ export const tokenBack = (name) => TOKENS[name]?.[1];
 // Ship tokens printed upside down on the sheet: rotate 180 degrees.
 export const upsideDown = new Set([1, 3, 5, 7, 9, 11, 13, 15, 17, 20].map((i) => `ship-${i}`));
 
-// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour), negative VP (printed on the board). Family portrait n is 0..17; the VP marker is the +20 side.
+// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour, FirmCharter.vue and the Balance track), negative VP (printed on the board). Family portrait n is 0..17; the VP marker is the +20 side.
 export const familyPiece = (seat, n) => u(`pieces/family/${colour(seat)}-${String(n + 1).padStart(2, "0")}`);
 export const vpMarker = (seat) => u(`pieces/vp/${colour(seat)}`);
 export const pawn = (name) => u(`pieces/pawns/${name}`); // red: Standing/Balance/Debt, black: turn and votes, silver: phase

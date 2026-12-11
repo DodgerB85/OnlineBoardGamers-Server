@@ -85,6 +85,9 @@ const OFFICE_BY_NAME = { chairman: "Chairman", trade: "Director of Trade", shipp
 // "%s" slots are filled in order, so translators get whole sentences.
 const f = (message, ...values) => { let i = 0; return t(message).replace(/%s/g, () => values[i++]); };
 const entry = (x) => (typeof x === "string" ? [x] : Object.entries(x)[0]);
+// The office card's printed back (Chosen by / Candidates), matched by its English name.
+const officeBack = (o) => { const name = typeof o === "string" ? OFFICE_BY_NAME[o] : "president" in o ? `President of ${PRESIDENCIES[o.president]}` : `Governor of ${REGIONS[o.governor]}`;
+	return cards(["office"]).find((c) => c.name === name); };
 const office = (o) => (typeof o === "string" ? t(OFFICE_BY_NAME[o]) : "president" in o ? f("President of %s", PRESIDENCIES[o.president]) : f("Governor of %s", REGIONS[o.governor]));
 const ent = (e) => { const [k, i] = entry(e); return k === "shipyard" ? f("Shipyard %s", SHIPS[i]) : k === "prestige" ? LONDON[i] : t(readable(k)); };
 
@@ -634,7 +637,8 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		taxCollectorsConsent: () => f("%s wants a window tax added to this policy: every player pays £1 per window icon on their prizes and enterprises, or loses the piece. {Y}: the policy taxes windows too. {N}: the policy stays as printed.", holderOf(view, "tax_collectors") == null ? t("The Tax Collectors holder") : who(holderOf(view, "tax_collectors"))),
 		hireConsent: () => nep && t("Nepotism: hiring their own family member needs every other candidate's agreement. {Y}: the hire stands. {N}: it is blocked, so they hire someone else."),
 		hirePromise: () => nep && f("Hiring your own %s as %s needs %s's consent. You hold their \"consent for nepotism\" promise: {Y}: the promise is spent and no one is asked. {N}: the guarantor is asked instead (you keep the promise).", nep.piece, nep.as, who(view.ctx?.list?.[0])),
-		hire: () => view.ctx?.office != null && f("Click a highlighted office, army or Writers box: the piece there becomes the %s.", office(view.ctx.office)),
+		hire: () => { const o = view.ctx?.office, back = o != null && officeBack(o);
+			return o != null && f("Click a highlighted office, army or Writers box: the piece there becomes the %s.", office(o)) + (back ? " " + f("Chosen by: %s · Candidates: %s", t(back.chosen_by.replace(/\.$/, "")), t(back.candidates)) : ""); },
 		chinaTrade: () => { if (!view.ships) return null;
 			const ships = (view.company_ships[3] ?? 0) + (view.extra_ships[3] ?? 0) + view.ships.filter((s) => s.loc.zone === 3).length;
 			return f("Roll %s (one per ship in China, a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £4 per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.", dice(ships)); },
