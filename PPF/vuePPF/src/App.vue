@@ -11,7 +11,7 @@ import ExpansionArea from "./components/ExpansionArea.vue";
 import BattleGroupChoice from "./components/BattleGroupChoice.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
 import { backURL, icons } from "./art.js";
-import { cardIndex, contextCard, decisionTitle, describeOption, empireName, optionTarget, readable, seatColours } from "./labels.js";
+import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, empireName, empires, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import { historyLabel } from "./labels.js";
@@ -168,9 +168,11 @@ watch(() => myTurn.value && [kind.value, view.value?.context?.kind].join(), asyn
 	if (contextKind !== "battleGroup" && contextKind !== "joinGroup") return;
 	const key = `location:${view.value.context.location}`;
 	await nextTick();
-	pickAt.value = anchorAt(document.querySelector(`[data-target="${key}"]`)?.getBoundingClientRect());
+	const anchor = document.querySelector(`[data-target="${key}"]`);
+	anchor?.scrollIntoView({ block: "center" }); // the popover is fixed, so bring its location on screen first
+	pickAt.value = anchorAt(anchor?.getBoundingClientRect());
 	openPick(key);
-});
+}, { immediate: true }); // also for a decision already pending at page load
 const wazirIcons = { 55: "action-campaign", 56: "suit-economic", 57: "suit-military", 58: "action-travel", 59: "suit-political", 60: "suit-intelligence" };
 // Icons that lead an option's label: the ability, the wazir's mode, the piece, the empire it belongs to.
 function optionIcons(option) {
@@ -633,7 +635,8 @@ onBeforeUnmount(() => {
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>
 		<div v-if="pickAll.length" ref="choices" class="pickChoices" role="group" :style="pickStyle" :aria-label="t('Choose an action')" @keydown.esc.stop="cancelPick">
-			<BattleGroupChoice v-if="battleGroupPick" :key="pickKey" :entries="pickAll" :disabled="disabled" @choose="choose" />
+			<BattleGroupChoice v-if="battleGroupPick" :key="pickKey" :entries="pickAll" :disabled="disabled" :unit-art="unitArt"
+				:army-colour="empireColours[empires.indexOf(view.players[view.decision.player].loyalty)]" :tribe-colour="seatColours[view.decision.player]" @choose="choose" />
 			<span v-if="!battleGroupPick && pickEntries.length < pickAll.length" class="pickHint">{{ t("Select a location") }}</span>
 			<button v-for="entry in pickEntries" :key="entry.index" type="button" class="actionsLineButton" :disabled="disabled" @click="act(entry)"><img v-for="src in optionIcons(entry.option)" :key="src" :src="src" alt="" class="abilityIcon" />{{ entry.label }}</button>
 			<button type="button" class="actionsLineButton" @click="cancelPick">{{ t("Cancel") }}</button>
