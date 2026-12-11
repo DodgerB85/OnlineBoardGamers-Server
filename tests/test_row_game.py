@@ -273,14 +273,18 @@ class ROWGameFlowTests(TestCase):
         self.assertContains(response, 'initData.gameData = "')
         self.assertNotContains(response, "initData.gameData = JSON.parse")
 
-    def test_mid_turn_save_persists_without_handing_over_or_adding_rewind(self):
+    def test_mid_turn_save_persists_without_handing_over_and_adds_a_rewind_point(self):
         game = self._create_training_game()
         # Make the acting user the current seat so the normal save path would
         # record availability and accept the payload's handover array.
         game.players.update(is_current=False)
         game.players.filter(player=self.creator).update(is_current=True)
+        # The turn-start state is what the mid-turn save must leave behind.
+        old_game_data = row_payload(["TURN_START"])
+        game.gameData = old_game_data
+        game.rewindData = ""
+        game.save(update_fields=["gameData", "rewindData"])
         old_latest = game.latestUpdate
-        old_rewind = game.rewindData
         profile = self.creator.profile
         before_move = list(profile.availabilityMoveCounts)
         before_turn = list(profile.availabilityTurnCounts)
@@ -295,7 +299,7 @@ class ROWGameFlowTests(TestCase):
             "status": "ACTIVE",
             "allIsCurrentPlayers": ["SHADOW"],
             "allRemainingPlayersInTurnOrder": ["SHADOW", "creator"],
-            "saveRewind": False,
+            "saveRewind": True,
             "midTurnSave": True,
         }
         response = self._post_turn(payload)
@@ -306,7 +310,8 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(decode_row_game(game.gameData)[1], ["MID_TURN"])
         self.assertNotEqual(game.latestUpdate, old_latest)
-        self.assertEqual(game.rewindData, old_rewind)
+        rewind = json.loads(game.rewindData)
+        self.assertEqual(rewind[-1][0], old_game_data)
         self.assertTrue(game.players.get(player=self.creator).is_current)
         self.assertFalse(game.players.get(player__username="SHADOW").is_current)
 
@@ -330,6 +335,28 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertFalse(game.players.get(player=self.creator).is_current)
         self.assertTrue(game.players.get(player__username="SHADOW").is_current)
+
+    def test_rewind_history_names_the_player_who_had_the_hidden_information(self):
+        game = self._create_training_game()
+        shadow_seat = game.players.get(player__username="SHADOW").seat_order
+        # The current seat before the rewind is the player who may have seen
+        # hidden information, even when another participant clicks Rewind.
+        state = [
+            0,
+            [],
+            rfROW.STATUS_VALUES.index("STARTED"),
+            [["SHADOW", 0, 0], ["creator", 1, 0]],
+            [0, 1],
+            0,
+        ]
+        game.gameData = row_payload(state=state)
+        game.rewindData = json.dumps([[row_payload(["OLDER"]), {}, {}]])
+        game.save(update_fields=["gameData", "rewindData"])
+        response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 200, response.content)
+        restored = decode_row_game(response.json()["gameData"])
+        [entry] = restored[rfROW.EXPORT_HISTORY]
+        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, shadow_seat])
 
     def test_game_start_save_is_the_first_rewind_point(self):
         game = self._create_training_game()

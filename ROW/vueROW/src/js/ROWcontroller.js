@@ -443,7 +443,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			status: ended ? "FINISHED" : "ACTIVE",
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
-			saveRewind: !midTurn,
+			saveRewind: true,
 			midTurnSave: midTurn,
 			gameStart,
 			actor: store.history.at(-1)?.[0] === rf.HIST_END_TURN ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
