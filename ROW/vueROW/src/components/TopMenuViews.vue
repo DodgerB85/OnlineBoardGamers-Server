@@ -249,24 +249,22 @@ async function castVoteFor(topic) {
 		</transition>
 		<transition name="fade">
 			<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel" role="dialog" aria-modal="true" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
-				<p>{{ t('panels.rewindIntro') }}</p>
-				<p class="rewindCaution">{{ t('panels.rewindCaution') }}</p>
-				<div class="rewindActions">
-					<button type="button" class="rewindButton" :disabled="store.viewSettings.performingRewind" @click="doRewind">
-						<img :src="view.getImage('icon-rewind')" alt="" />
-						<span>{{ t('topMenu.rewind') }}</span>
-					</button>
-					<button type="button" class="rewindButton cancel" @click="store.viewSettings.showRewindPanel = false">{{ t('panels.cancel') }}</button>
-				</div>
+				{{ t('panels.rewindIntro') }}<br />
+				<span class="rewindCautionSpan">{{ t('panels.rewindCaution') }}</span><br />
+				<br />
+				<span class="topMenuItem" @click="doRewind">
+					<img :src="view.getImage('icon-rewind')" alt="" />
+					<span>{{ t('topMenu.rewind') }}</span>
+				</span>
 				<hr />
-				<div v-if="canVote" class="rewindVote">
-					<div>{{ t('votesPanel.excludeExplain') }}</div>
-					<div class="voteSummary">{{ voteSummary(store.statsExcludeVotesData) }}</div>
+				<div v-if="canVote">
+					{{ t('votesPanel.excludeExplain') }}<br />
+					{{ voteSummary(store.statsExcludeVotesData) }}<br />
 					<button v-if="!personal.votedToExclude" class="actionsLineButton" @click="castVoteFor(rf.STATS_EXCLUDE_VOTE_TOPIC)">{{ t('votesPanel.excludeButton') }}</button>
 				</div>
-				<div v-if="canVote" class="rewindVote">
-					<div>{{ t('votesPanel.deleteExplain') }}</div>
-					<div class="voteSummary">{{ voteSummary(store.deleteVotesData) }}</div>
+				<div v-if="canVote">
+					{{ t('votesPanel.deleteExplain') }}<br />
+					{{ voteSummary(store.deleteVotesData) }}<br />
 					<button v-if="!personal.votedToDelete" class="actionsLineButton" @click="castVoteFor(rf.DELETE_VOTE_TOPIC)">{{ t('votesPanel.deleteButton') }}</button>
 				</div>
 			</div>
@@ -280,40 +278,32 @@ async function castVoteFor(topic) {
 .panel .actionsLineButton { margin: 5px; }
 #rewindPanel {
 	position: absolute;
-	top: 60px;
-	left: 50%;
-	transform: translateX(-50%);
-	width: min(480px, calc(100vw - 20px));
-	box-sizing: border-box;
 	background-color: black;
 	border: 1px solid white;
-	padding: 12px;
-	font-size: 15px;
+	padding: 5px;
+	width: 400px;
+	top: 60px;
+	left: 440px;
+	font-size: 18px;
 	z-index: 10000;
 	color: white;
-	text-align: left;
 }
-#rewindPanel p { margin: 4px 0; }
-#rewindPanel hr { border: 0; border-top: 1px solid #888; margin: 10px 0; }
-.rewindCaution { color: #ffcc00; font-weight: bold; }
-.rewindActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.rewindButton {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 6px 10px;
-	background: #222;
-	color: white;
-	border: 1px solid #aaa;
+#rewindPanel hr { border: 0; border-top: 1px solid #888; margin: 8px 0; }
+.rewindCautionSpan { background-color: lightgoldenrodyellow; color: darkred; }
+#rewindPanel .topMenuItem {
+	display: inline-block;
+	width: 62px;
+	height: 55px;
+	border: #eee;
 	border-radius: 5px;
-	font: inherit;
+	margin-left: 0;
 	cursor: pointer;
+	text-align: center;
 }
-.rewindButton:hover { border-color: #90ee90; color: #90ee90; }
-.rewindButton:disabled { opacity: 0.5; cursor: default; }
-.rewindButton img { width: 24px; height: 24px; }
-.rewindVote { margin-top: 10px; }
-.rewindVote .actionsLineButton { margin: 4px 0 0; }
+#rewindPanel .topMenuItem:hover { color: lightblue; }
+#rewindPanel .topMenuItem:hover img { filter: brightness(0) saturate(100%) invert(100%) sepia(17%) saturate(6440%) hue-rotate(174deg) brightness(98%) contrast(102%); }
+#rewindPanel .topMenuItem img { width: 38px; height: 38px; }
+#rewindPanel .topMenuItem span { display: block; font-size: 14px; font-weight: bold; }
 .chatPanel {
 	position: fixed;
 	left: 2px;
