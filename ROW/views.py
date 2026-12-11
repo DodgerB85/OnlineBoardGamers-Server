@@ -567,8 +567,19 @@ def _processROWturn(request):
             player_data = loadData[2] if len(loadData) > 2 and isinstance(loadData[2], dict) else {}
             legacy_rewind = False
 
+        # Name the player whose turn was active before the rewind: that is the
+        # seat that may have seen hidden information (the card draw). Fall back
+        # to the requester only when the stored state has no current seat.
         actor = -1
-        if not is_game_admin(request.user):
+        current_name = _row_current_name(currentGame.gameData)
+        current_gp = (
+            currentGame.players.select_related("player").filter(player__username=current_name).first()
+            if current_name
+            else None
+        )
+        if current_gp and current_gp.seat_order is not None:
+            actor = current_gp.seat_order
+        elif not is_game_admin(request.user):
             actor_gp = currentGame.players.filter(player=request.user).first()
             if actor_gp and actor_gp.seat_order is not None:
                 actor = actor_gp.seat_order
@@ -715,7 +726,9 @@ def performSaveROWGame(request, currentGame, jsonData):
         # payload plus hidden state lets the first end-turn save dedupe it.
         currentGame.rewindData = json.dumps([[currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)]])
         currentGame.rewindTempData = ""
-    elif not mid_turn_save and jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
+    elif jsonData.get("saveRewind", True) and jsonData.get("status") != "FINISHED":
+        # Mid-turn hidden-information saves are checkpoints too: the point being
+        # left is the turn start or the previous draw, so a rewind returns there.
         doSaveRewind(currentGame, jsonData, previous_game_data, previous_hidden)
 
     if not mid_turn_save:

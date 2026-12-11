@@ -67,7 +67,7 @@ describe("hidden-information checkpoints", () => {
 		expect(saveGame).toHaveBeenCalledTimes(1)
 		const payload = vi.mocked(saveGame).mock.calls[0][0]
 		expect(payload.midTurnSave).toBe(true)
-		expect(payload.saveRewind).toBe(false)
+		expect(payload.saveRewind).toBe(true)
 		expect(store.undoSnapshot).toBe(null)
 		expect(store.wholeTurnResetData).not.toBe(null)
 		expect(store.wholeTurnResetData.cattleMarket.drawStack).toHaveLength(before - 2)
