@@ -345,6 +345,7 @@ export const ACTION_PARAM_KEYS = [
 	"town",
 	"stationMaster",
 	"upTo",
+	"from",
 ]
 export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 

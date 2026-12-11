@@ -10,7 +10,7 @@ import * as rf from "../js/ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 
-it("shows boxed history rows with player, time, action and details", async () => {
+it("shows visual history rows with player, time, action and symbols", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
 	const store = useModelStore()
@@ -21,7 +21,8 @@ it("shows boxed history rows with player, time, action and details", async () =>
 	store.setGame(game)
 	store.viewSettings.showHistory = true
 	store.history.splice(0, store.history.length,
-		[rf.actionCode(ActionType.MOVE), 1, 0, [compactHistoryActionParams({ type: ActionType.MOVE, steps: ["E", "F"] })]],
+		[rf.actionCode(ActionType.MOVE), 1, 0, [compactHistoryActionParams({ type: ActionType.MOVE, steps: ["F"], from: "E" })]],
+		[rf.actionCode(ActionType.GAIN_2_DOLLARS), 0, 5],
 		[rf.HIST_END_TURN, 0, 10],
 	)
 	i18n.global.locale.value = "en"
@@ -30,7 +31,15 @@ it("shows boxed history rows with player, time, action and details", async () =>
 	expect(html).toContain("Oldest first")
 	expect(html).toContain("End turn")
 	expect(html).toContain("Move your cattleman")
-	expect(html).toContain("steps")
+	expect(html).toContain("historyTurn")
+	// Movement shows the departure and arrival, not the raw parameter list.
+	expect(html).toContain("historyLoc")
+	expect(html).toContain(">E<")
+	expect(html).toContain(">F<")
+	expect(html).toContain("→")
+	// Money is an icon plus a small count.
+	expect(html).toContain("/static/ROW/images/row/icons/dollar.jpg")
+	expect(html).not.toContain("steps")
 	expect(html).toMatch(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)
 	// Newest first by default.
 	expect(html.indexOf("End turn")).toBeLessThan(html.indexOf("Move your cattleman"))

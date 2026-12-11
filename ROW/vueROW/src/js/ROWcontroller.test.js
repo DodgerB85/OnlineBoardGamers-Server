@@ -120,4 +120,14 @@ describe("hidden-information checkpoints", () => {
 		expect(saveGame).not.toHaveBeenCalled()
 		expect(store.history.at(-1).slice(0, 2)).toEqual([rf.actionCode(ActionType.GAIN_1_DOLLAR), 0])
 	})
+
+	it("records the departure location of a trail move", () => {
+		game.getTrail().movePlayer(game.currentPlayer, "E")
+		const move = game.possibleMoves(game.currentPlayer)[0]
+		arm(ActionType.MOVE)
+		expect(controller.submit({ type: ActionType.MOVE, steps: move.steps })).toBe(true)
+		const [mask, , from] = store.history.at(-1)[3][0]
+		expect(mask & rf.ACTION_PARAM_BIT.from).toBeTruthy()
+		expect(from).toBe(rf.TRAIL_LOCATION_VALUES.indexOf("E"))
+	})
 })

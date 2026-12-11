@@ -72,6 +72,7 @@ export function submit(action) {
 		return false
 	}
 	const before = captureUndo()
+	const from = action.steps?.length ? g.getTrail().currentLocation(g.currentPlayer) : null
 	// The delivery exchange-token bonus is mandatory and has no downside, so collect
 	// it without making the player click the token counter. Keep it in the same
 	// history entry as the action that triggered it, so one undo undoes both.
@@ -95,7 +96,7 @@ export function submit(action) {
 		rf.actionCode(action.type),
 		model.playerIndexByName(g.currentPlayer),
 		0,
-		model.actionHistoryParams(action, followups),
+		model.actionHistoryParams(action, followups, from),
 		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
 	)
 	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")

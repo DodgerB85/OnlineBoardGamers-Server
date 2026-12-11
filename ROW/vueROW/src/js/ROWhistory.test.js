@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
 import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
-import { compactAction } from "./ROWfuncs"
+import { historyActionTokens, locationLabel } from "./ROWview"
+import { compactAction, expandHistoryAction } from "./ROWfuncs"
 import { ActionType } from "./ROWcore"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
@@ -72,4 +73,23 @@ it("maps compact player indexes both ways", () => {
 	setup()
 	expect(playerIndexByName("Two")).toBe(1)
 	expect(playerNameByIndex(1)).toBe("Two")
+})
+
+it("records the movement origin so history can show from -> to", () => {
+	setup()
+	const payload = actionHistoryParams({ type: ActionType.MOVE, steps: ["B"] }, [], "START")
+	const [mask, ...values] = payload[0]
+	expect(mask).toBe(rf.ACTION_PARAM_BIT.steps | rf.ACTION_PARAM_BIT.from)
+	expect(values).toEqual([[rf.TRAIL_LOCATION_VALUES.indexOf("B")], rf.TRAIL_LOCATION_VALUES.indexOf("START")])
+	expect(expandHistoryAction(rf.actionCode(ActionType.MOVE), payload[0])).toEqual({ type: ActionType.MOVE, steps: ["B"], from: "START" })
+})
+
+it("turns history actions into picture tokens", () => {
+	setup()
+	expect(locationLabel("KANSAS_CITY")).toBe("Kansas City")
+	expect(historyActionTokens({ type: ActionType.MOVE, steps: ["F"], from: "E" }).map((token) => token.text ?? token.img)).toEqual(["E", "→", "F"])
+	expect(historyActionTokens({ type: ActionType.GAIN_2_DOLLARS }).map((token) => token.img ?? token.text)).toEqual(["/static/ROW/images/row/icons/dollar.jpg", "2"])
+	const buy = historyActionTokens({ type: ActionType.BUY_CATTLE, cattleCards: [{ type: "JERSEY", value: 1, points: 0 }], cowboys: 1, dollars: 3 })
+	expect(buy.some((token) => token.img === "/static/ROW/images/row/cards/jersey.jpg")).toBe(true)
+	for (const type of Object.values(ActionType)) expect(Array.isArray(historyActionTokens({ type }))).toBe(true)
 })
