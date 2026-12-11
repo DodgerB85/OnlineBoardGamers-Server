@@ -2649,6 +2649,20 @@ export function executePickupTransporter(transporterID) {
 	context.createUndoPoint()
 }
 
+// Planes & Aeroports: land the plane where it is. Landing ends its movement, so a
+// takeoff followed by an immediate land can never be turned into a taxi move.
+function landPlane(transporterObj) {
+	const store = useModelStore()
+	transporterObj.remainingMoves = 0
+	store.context.planeInFlight = false
+	store.context.selectedPlaneMode = rf.MOVE_TAXI
+	context.resetContextAndHighlights()
+	store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
+	store.context.selectedTransporterIDforTM = transporterObj.id
+	highlight.updateAllHighlightsForTransporterMode()
+	context.createUndoPoint()
+}
+
 export function clickedTransporter(transporterID) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
@@ -2715,25 +2729,19 @@ export function clickedTransporter(transporterID) {
 		highlight.updateAllHighlightsForTransporterMode()
 		return
 	}
+	let transporterObj = model.getTransporterByID(transporterID)
+	if (loc.isAnyHexLocation(transporterObj.location)) store.mapData.zoomData.hexID = transporterObj.location[1]
+
+	// Planes & Aeroports: clicking the plane in flight lands it where it is
+	if (transporterObj.type === rf.PLANE && store.context.planeInFlight) {
+		landPlane(transporterObj)
+		return
+	}
+
 	// Firstly, if the current transporter is NOT highlighted,
 	// ASSUME you want to select it for TM. So reset store.context.selectedTransporterIDforTM to -1
 	if (!store.context.transporterIDsToHighlight.includes(transporterID)) {
 		store.context.selectedTransporterIDforTM = -1
-	}
-	let transporterObj = model.getTransporterByID(transporterID)
-	if (loc.isAnyHexLocation(transporterObj.location)) store.mapData.zoomData.hexID = transporterObj.location[1]
-
-	// Planes & Aeroports: if a plane in flight is clicked, show the Land bubble
-	if (transporterObj.type === rf.PLANE && store.context.planeInFlight && store.context.selectedTransporterIDforTM === transporterID) {
-		// Highlight carried goods so they can be airdropped, then click Land to finish.
-		// The plane must stay in flight while dropping; it may not load anything anymore.
-		context.resetContextAndHighlights()
-		store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
-		store.context.selectedTransporterIDforTM = transporterID
-		store.context.planeInFlight = true
-		store.context.selectedPlaneMode = rf.MOVE_FLY
-		highlight.highlightEligibleItemsForTransporterDrop(transporterID)
-		return
 	}
 
 	// If there is no transporter selected, select a transport

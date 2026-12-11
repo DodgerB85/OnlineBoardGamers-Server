@@ -190,6 +190,8 @@ export default {
 		resign: "Retirarse",
 		movementSelect: "Movimiento: selecciona un transportador",
 		moveOrPickup: "Mover o recoger/dejar/transportar mercancías",
+		planeSelectToLand: "Selecciona el avión para aterrizar",
+		planeDropGoodAnywhere: "Selecciona una mercancía en el avión para soltarla en cualquier lugar",
 		useTrain: "Usar Tren",
 		cancelTrain: "Cancelar Tren",
 		trainSelectFare: "Elige una mercancía para pagar el tren.",

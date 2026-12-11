@@ -817,11 +817,11 @@ export function moveTransporterTo(entry, transporterID, event = null) {
 		context.resetContextAndHighlights()
 		// Now highlight the new items for move/pickup/drop
 		store.context.selectedTransporterIDforTM = transporterID
-		// A plane stays in the air after its fly move until the player clicks Land,
-		// so it can still airdrop its remaining goods.
+		// Clicking a destination both moves and lands the plane: it must not stay in
+		// the air afterwards waiting for a second click.
 		if (isFly) {
-			store.context.planeInFlight = true
-			store.context.selectedPlaneMode = rf.MOVE_FLY
+			store.context.planeInFlight = false
+			store.context.selectedPlaneMode = rf.MOVE_TAXI
 		}
 		store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
 		highlight.updateAllHighlightsForTransporterMode()

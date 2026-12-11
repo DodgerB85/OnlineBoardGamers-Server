@@ -304,6 +304,38 @@ test("a plane in flight may airdrop goods onto any land tile but never onto the 
 	assert.equal(store.context.planeInFlight, true, "the plane stays in flight for further drops")
 })
 
+test("clicking the plane in flight lands it where it is", { skip }, () => {
+	const { store } = setupMap([[0, [0, 0, 0], rf.PASTURE_1]])
+	const plane = addPlane(0, 0)
+	plane.remainingMoves = 98 // already took off
+	store.context.planeInFlight = true
+	store.context.selectedTransporterIDforTM = 0
+	store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
+
+	map.clickedTransporter(0)
+	assert.equal(store.context.planeInFlight, false, "clicking the plane lands it")
+	assert.equal(plane.remainingMoves, 0, "landing ends its movement")
+})
+
+test("a fly move moves and lands the plane in one go", { skip }, () => {
+	const { store } = setupMap([
+		[0, [0, 0, 0], rf.PASTURE_1],
+		[1, [0, 1, -1], rf.PASTURE_1],
+	])
+	const plane = addPlane(0, 0)
+	model.addResourceToGame_core(rf.RES_BOARDS, [rf.LOCATION_TRANSPORTER, 0], 9)
+	store.context.selectedTransporterIDforTM = 0
+	store.context.selectedPlaneMode = rf.MOVE_FLY
+	store.context.planeInFlight = true
+	highlight.highlightEligibleHexAreasForTransporterMove(0)
+	const destination = store.context.pathfinding.locations.find((l) => l[1] === 1)
+	assert.ok(destination, "the next land tile is reachable")
+	loc.moveTransporterTo(destination, 0)
+	assert.equal(plane.location[1], 1, "the plane flew to the chosen tile")
+	assert.equal(store.context.planeInFlight, false, "the plane lands on arrival, cargo or not")
+	assert.equal(plane.remainingMoves, 0, "a fly move uses the plane's move")
+})
+
 test("a taxiing plane follows roads and cannot cross unpaved land", { skip }, () => {
 	const { store } = setupMap([
 		[0, [0, 0, 0], rf.PASTURE_1],

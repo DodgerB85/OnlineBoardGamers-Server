@@ -360,7 +360,6 @@ export function getImage(image) {
 	// Planes & Aeroports: plane mode bubble images (use plane transporter as placeholder)
 	else if (image === "plane_taxi") return new URL(`../../../static/RNB/images/transporters/transport_plane_black.png`, import.meta.url).href
 	else if (image === "plane_takeoff") return new URL(`../../../static/RNB/images/transporters/transport_plane_blue.png`, import.meta.url).href
-	else if (image === "plane_land") return new URL(`../../../static/RNB/images/transporters/transport_plane_green.png`, import.meta.url).href
 	// Art & The Atelier: exhibition caravan
 	else if (image === "transporter_" + rf.EXHIBITION_TRANSPORTER + "_" + rf.BLACK) return new URL(`../../../static/RNB/images/transporters/transport_caravan_black.png`, import.meta.url).href
 	else if (image === "transporter_" + rf.EXHIBITION_TRANSPORTER + "_" + rf.BLUE) return new URL(`../../../static/RNB/images/transporters/transport_caravan_blue.png`, import.meta.url).href
