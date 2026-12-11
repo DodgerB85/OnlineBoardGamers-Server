@@ -779,9 +779,9 @@ function localSelectEWKWENSUcows(val) {
 			height: store.mapTiles.length === 8 ? (store.refSize * 480) / 240 + 'px' : (store.refSize * 720) / 240 + 'px',
 		}">
 		<template v-for="(tileData, index) in map.getMapDisplayArray()" :key="index">
+			<!-- Rotate the image, not the positioned tile: Firefox Android misplaces transformed wrappers. -->
 			<div
 				class="mapTile"
-				:class="'r' + String(tileData[1])"
 				:style="{
 					width: store.refSize + 'px',
 					height: store.refSize + 'px',
@@ -789,7 +789,7 @@ function localSelectEWKWENSUcows(val) {
 					left: getTilePos(index)[1] + 'px',
 					//'border': 1 + store.refSize * 0 / 400 + 'px solid black'
 				}">
-				<img class="mapTileImg" :src="view.getImage('map' + String(tileData[0]))" alt="Map Tile" />
+				<img class="mapTileImg" :class="'r' + String(tileData[1])" :src="view.getMapImage(tileData[0])" alt="Map Tile" />
 			</div>
 		</template>
 
