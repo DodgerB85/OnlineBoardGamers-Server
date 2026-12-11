@@ -1,6 +1,6 @@
 # Adding a game with a Rust backend
 
-Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first example. See its [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
+Use one Rust rules crate with a native Django binding and a WASM build. LBR is the first example; PPF and JCS follow it. See LBR's [Django binding](../LBR/rules_engine.py), [turn views](../LBR/views.py), and [browser rules](../LBR/vueLBR/src/js/LBRrules.js). Django owns identity, authorization, saves, and notifications. Keep move highlighting, previews, and casual AI search in the browser.
 
 - **Commit choices.** Accept a batch of actions with a position version, rules version, and retry ID. Resolve the acting seat from the saved game. Apply the batch under the game mutex, save the resulting state in one transaction, and notify after saving.
 - **Commit before showing a draw.** The server owns the seed and draws. Keep the seed, bag composition, and draw log private. End a batch on a draw or a handoff, enforce that boundary on the server, and reject rewind across a hidden reveal. Retries must preserve a committed draw. The engine knows nothing of Undo or End turn: those live in the client, which keeps the player's choices and submits them as one batch on End turn. The engine only applies a batch and reports a boundary (handoff, reveal, game end); a preview past a handoff may return its view, a preview past a reveal must not. Practice games (one human, every seat visible) may rewind past reveals.
@@ -39,16 +39,18 @@ viewer, so these client-owned rules from
 Everything else in that guide (page shell, chat, history panel, replay UI,
 Rocket Loader attributes) applies unchanged.
 
+Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) saves a game's `gameData` as a fixture and loads it as a new game, and PPF's `find_decision` example finds positions with a given pending decision.
+
 ## Engine location, builds and releases
 
-Add each item only when the game needs it. PPF builds only the native module
-(`PPF/engine/build_native.sh`, a `ppf-engine` stage in `Dockerfile.prod`): its
+Add each item only when the game needs it. PPF and JCS build only the native module
+(`<GAME>/engine/build_native.sh`, a `ppf-engine` / `jcs-engine` stage in `Dockerfile.prod`): their
 browser draws the server's per-seat view and sends back one of its `options`,
-so it ships no Wasm.
+so they ship no Wasm.
 
 **Where the engine lives.** Two layouts:
 
-- **In this repo** (`<GAME>/engine`, like PPF). The default. The engine changes
+- **In this repo** (`<GAME>/engine`, like PPF and JCS). The default. The engine changes
   in the same PR as the game. No tags, no submodule bump.
 - **Separate repo as a submodule** (LBR, because the engine has its own
   training runs, nets and CI). Pin the submodule to a release tag, never a

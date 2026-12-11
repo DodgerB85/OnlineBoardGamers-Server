@@ -26,4 +26,16 @@ No dependencies beyond Node 22 and `google-chrome`.
    Give each parallel agent its own Chrome port. SVG targets have no `.click()`; use
    `el.dispatchEvent(new MouseEvent('click', {bubbles: true}))`. Never start a second Vite or Django server.
 
+5. Fabricate or reuse a position in a Rust-backend game (LBR, PPF, JCS), whose whole position is in `Game.gameData`.
+   Save a game to JSON, or load a fixture as a new game seated by user1..userN (prints `GAME {...}` like step 1):
+
+       MODE=save GAME=<id> OUT=/tmp/pos.json .venv/bin/python manage.py shell < tools/playtest/rust_game_fixture.py
+       MODE=load FILE=/tmp/pos.json .venv/bin/python manage.py shell < tools/playtest/rust_game_fixture.py
+
+   To find a PPF position with a pending decision (matches `decision.kind` or `context.kind`), play seeded random games:
+
+       cd PPF/engine && cargo run --release --example find_decision -- battleGroup 2 nationBuilding,khyberKnives 2000 5000 3 > /tmp/pos.json
+
+   Arguments: target, players, rule flags, max seeds, max steps, minimum option count. Use `>|` if your shell has `noclobber`.
+
 Cutting a game back to reach a decision destroys its later moves: save the game data first.
