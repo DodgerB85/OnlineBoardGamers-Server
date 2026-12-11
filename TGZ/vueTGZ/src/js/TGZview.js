@@ -58,6 +58,13 @@ export function phaseStr() {
 	return phaseStr
 }
 
+// Tie map art to the built bundle, so a deploy cannot keep serving stale tile images.
+const ASSET_VERSION = new URL(import.meta.url).pathname.split("/").pop()
+
+export function getMapImage(tile) {
+	return getImage("map" + String(tile)) + "?v=" + ASSET_VERSION
+}
+
 export function getImage(image) {
 	if (image === "cows13" || image === "cows14") image = "cows1_b"
 	if (image === "cows11" || image === "cows12" || image === "cows14XXX" || image === "cows10") image = "cows1_w"

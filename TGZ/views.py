@@ -13,6 +13,7 @@ from django.urls import reverse
 # from django.contrib.sites.shortcuts import get_current_site
 # from django.template.loader import render_to_string
 from django.utils.translation import gettext  # , get_language
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from Lobby.gameViewHelpers import (
@@ -84,6 +85,7 @@ def createTGZgame(request):
     return create_tgz_game(request)
 
 
+@never_cache
 def showTGZgame(request, game_id, spoilerFree=False, replayStep=1):
     result = build_show_game_data(
         request,
