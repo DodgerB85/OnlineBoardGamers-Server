@@ -87,7 +87,12 @@ it("records the movement origin so history can show from -> to", () => {
 it("turns history actions into picture tokens", () => {
 	setup()
 	expect(locationLabel("KANSAS_CITY")).toBe("Kansas City")
-	expect(historyActionTokens({ type: ActionType.MOVE, steps: ["F"], from: "E" }).map((token) => token.text ?? token.img)).toEqual(["E", "→", "F"])
+	expect(historyActionTokens({ type: ActionType.MOVE, steps: ["F"], from: "E" }).map((token) => token.img ?? token.text ?? (token.disc ? "disc" : ""))).toEqual([
+		"/static/ROW/images/row/e.jpg",
+		"disc",
+		"→",
+		"/static/ROW/images/row/f.jpg",
+	])
 	expect(historyActionTokens({ type: ActionType.GAIN_2_DOLLARS }).map((token) => token.img ?? token.text)).toEqual(["/static/ROW/images/row/icons/dollar.jpg", "2"])
 	const buy = historyActionTokens({ type: ActionType.BUY_CATTLE, cattleCards: [{ type: "JERSEY", value: 1, points: 0 }], cowboys: 1, dollars: 3 })
 	expect(buy.some((token) => token.img === "/static/ROW/images/row/cards/jersey.jpg")).toBe(true)
