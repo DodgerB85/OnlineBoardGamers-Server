@@ -190,6 +190,8 @@ export default {
 		resign: "Resign",
 		movementSelect: "Movement: Select a transporter",
 		moveOrPickup: "Move or pickup/drop/ferry goods",
+		planeSelectToLand: "Select the plane to land",
+		planeDropGoodAnywhere: "Select a good on the plane to drop it anywhere",
 		useTrain: "Use Train",
 		cancelTrain: "Cancel Train",
 		trainSelectFare: "Choose one good to pay for the train.",

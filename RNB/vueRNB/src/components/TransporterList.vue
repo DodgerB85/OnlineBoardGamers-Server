@@ -15,6 +15,7 @@ const personal = usePersonalStore()
 
 import { computed, ref } from "vue"
 import HistoryEntry from "./History/HistoryEntry.vue"
+import MiniHex from "./Utils/MiniHex.vue"
 
 // This component renders in movement phases only (v-if below): the reset matching assumes movement
 // action shapes, where historyEntry[1] is always the acting transporter. See context.stackEntriesForTransporter.
@@ -74,10 +75,9 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 		</div>
 		<table>
 			<tr v-for="t in transporters" :key="t.id" :class="{ selectedRow: store.context.selectedTransporterIDforTM === t.id }" @click="selectTransporter(t)">
-				<td><img class="transImg" :src="transImage(t)" /></td>
 				<td>
-					{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}
-					<button v-if="loc.isAnyHexLocation(t.location) && train.canTransporterUseTrain(t.id)" type="button" class="actionsLineButton" @click.stop="startTrain(t)">{{ $t("action.useTrain") }}</button>
+					<MiniHex v-if="loc.isAnyHexLocation(t.location)" :hexID="t.location[1]" :scale-factor="0.48" class="transMiniHex" />
+					<img class="transImg transImgBesideHex" :src="transImage(t)" />
 				</td>
 				<td>
 					<template v-if="carrier(t)">{{ $t("action.carriedBy") }} <img class="transImg" :src="transImage(carrier(t))" /></template>
@@ -85,6 +85,10 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 				<td>
 					<img v-for="res in cargo(t)" :key="res.id" class="resImg" :src="view.getImage(`res_${res.type}`)" />
 					<img v-for="c in model.transportersOnTransporter(t.id)" :key="'t' + c.id" class="resImg" :src="transImage(c)" />
+				</td>
+				<td>
+					{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}
+					<button v-if="loc.isAnyHexLocation(t.location) && train.canTransporterUseTrain(t.id)" type="button" class="actionsLineButton" @click.stop="startTrain(t)">{{ $t("action.useTrain") }}</button>
 				</td>
 				<td>
 					<button v-if="context.stackEntriesForTransporter(t).length > 0" class="actionsLineButton" @click.stop="resetTransporter(t)">{{ $t("action.resetTransporter") }}</button>
@@ -123,8 +127,16 @@ tr {
 .transImg {
 	height: 24px;
 }
+.transMiniHex {
+	vertical-align: middle;
+	margin-right: 2px;
+}
+.transImgBesideHex {
+	vertical-align: middle;
+}
 .resImg {
 	height: 18px;
+	margin-right: 2px;
 }
 .trainFares {
 	display: flex;

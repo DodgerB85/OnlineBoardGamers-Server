@@ -190,6 +190,8 @@ export default {
 		resign: "退出",
 		movementSelect: "移动：选择一个运输工具",
 		moveOrPickup: "移动或拾取/放下/渡运货物",
+		planeSelectToLand: "选择飞机以降落",
+		planeDropGoodAnywhere: "选择飞机上的货物以将其投放到任意位置",
 		useTrain: "使用火车",
 		cancelTrain: "取消火车",
 		trainSelectFare: "选择一个货物支付火车费用。",
