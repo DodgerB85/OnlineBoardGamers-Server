@@ -191,7 +191,36 @@ const historyImage = (name, cls = "historyImg") => {
 }
 const historyText = (text, cls = "historyText") => (text == null ? null : { text: String(text), cls })
 const historyArrow = (arrow = "→") => historyText(arrow, "historyArrow")
-const historyLoc = (name) => (name ? historyText(locationLabel(name), "historyLoc") : null)
+const historyDisc = (colour) => ({ disc: true, colour })
+
+/** Artwork for a trail spot: building tile, hazard, teepee or neutral building. */
+// shortcut: reads the current trail tile, so later building/hazard changes alter old rows; snapshot the art in history if exact replay visuals matter.
+function trailLocationImage(name) {
+	const state = useModelStore().state
+	const edition = useModelStore().game?.edition ?? "FIRST"
+	const loc = state?.trail?.locations?.get?.(name)
+	if (loc?.building?.name) {
+		if (loc.building.player) {
+			const owner = (state?.players ?? []).find((player) => player.name === loc.building.player)
+			return buildingImage(edition, loc.building.name, owner ? displayColour(owner) : "red")
+		}
+		return editionImage("FIRST", `${loc.building.name.toLowerCase()}.jpg`)
+	}
+	if (loc?.hazard) return hazardImage(loc.hazard.type, loc.hazard.hand)
+	if (loc?.teepee) return teepeeImage(loc.teepee)
+	const label = String(name ?? "")
+	if (/^[A-G]$/.test(label)) return editionImage("FIRST", `${label.toLowerCase()}.jpg`)
+	const hazard = label.match(/^(FLOOD|DROUGHT|ROCKFALL)-\d+$/)
+	if (hazard) return hazardImage(hazard[1], "GREEN")
+	if (/^TEEPEE--?\d+$/.test(label)) return teepeeImage("BLUE")
+	return ""
+}
+
+const historyLoc = (name) => {
+	if (!name) return null
+	const img = trailLocationImage(name)
+	return img ? { img, cls: "historyLocationImg" } : historyText(locationLabel(name), "historyLoc")
+}
 const historyCount = (value) => historyText(value ?? 0, "historyCount")
 const historyCard = (card) => {
 	const img = cardImage(card)
@@ -224,11 +253,8 @@ export function historyActionTokens(action, colour = "red") {
 	const edition = useModelStore().game?.edition ?? "FIRST"
 
 	if (action.steps?.length) {
-		const path = [action.from, ...action.steps].filter(Boolean)
-		path.forEach((name, index) => {
-			if (index) push(historyArrow())
-			push(historyLoc(name))
-		})
+		const to = action.steps[action.steps.length - 1]
+		push(action.from && historyLoc(action.from), historyDisc(colour), historyArrow(), historyLoc(to))
 		return done()
 	}
 
@@ -289,21 +315,27 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.PLACE_BUILDING || type === ActionType.PLACE_CHEAP_BUILDING || type === ActionType.PLACE_BUILDING_FOR_FREE) {
-		push(action.building ? { img: buildingImage(edition, action.building, colour), cls: "historyTileImg" } : null, historyLoc(action.location))
+		const site = historyLoc(action.location)
+		if (site?.img) {
+			push(site)
+		} else {
+			if (action.building) push({ img: buildingImage(edition, action.building, colour), cls: "historyTileImg" })
+			push(site)
+		}
 		return done()
 	}
 	if ([ActionType.REMOVE_HAZARD, ActionType.REMOVE_HAZARD_FOR_2_DOLLARS, ActionType.REMOVE_HAZARD_FOR_5_DOLLARS, ActionType.REMOVE_HAZARD_FOR_FREE].includes(type)) {
 		const cost = type === ActionType.REMOVE_HAZARD_FOR_2_DOLLARS ? 2 : type === ActionType.REMOVE_HAZARD_FOR_5_DOLLARS ? 5 : 0
-		push(historyImage("icon-danger"), historyLoc(action.location))
+		push(historyLoc(action.location) ?? historyImage("icon-danger"))
 		if (cost) push(...historyMoney(cost))
 		return done()
 	}
 	if (type === ActionType.TRADE_WITH_TRIBES) {
-		push({ img: teepeeImage("BLUE"), cls: "historyWorkerImg" }, historyLoc(action.location))
+		push(historyLoc(action.location) ?? { img: teepeeImage("BLUE"), cls: "historyWorkerImg" })
 		return done()
 	}
 	if (type === ActionType.USE_ADJACENT_BUILDING) {
-		push(historyImage("icon-building"), historyLoc(action.location))
+		push(historyLoc(action.location) ?? historyImage("icon-building"))
 		return done()
 	}
 	if (type.startsWith("MOVE_ENGINE") || type.startsWith("PAY_1_DOLLAR") || type.startsWith("PAY_2_DOLLARS")) {

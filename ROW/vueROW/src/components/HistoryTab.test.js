@@ -32,10 +32,13 @@ it("shows visual history rows with player, time, action and symbols", async () =
 	expect(html).toContain("End turn")
 	expect(html).toContain("Move your cattleman")
 	expect(html).toContain("historyTurn")
-	// Movement shows the departure and arrival, not the raw parameter list.
-	expect(html).toContain("historyLoc")
-	expect(html).toContain(">E<")
-	expect(html).toContain(">F<")
+	// Movement shows the departure building, the player's disc, an arrow and the destination.
+	const fromBuilding = game.getTrail().getLocation("E").building.name.toLowerCase()
+	const toBuilding = game.getTrail().getLocation("F").building.name.toLowerCase()
+	expect(html).toContain(`/static/ROW/images/row/${fromBuilding}.jpg`)
+	expect(html).toContain(`/static/ROW/images/row/${toBuilding}.jpg`)
+	expect(html.match(/historyLocationImg/g)).toHaveLength(2)
+	expect(html).toContain("historyDisc")
 	expect(html).toContain("→")
 	// Money is an icon plus a small count.
 	expect(html).toContain("/static/ROW/images/row/icons/dollar.jpg")
