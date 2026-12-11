@@ -82,6 +82,8 @@ watch(
 	() => store.context.planeInFlight,
 	() => {
 		if (props.transporterObjProp.type !== rf.PLANE) return
+		// A move animation ends in flight mode; finishAnimation settles the landing.
+		if (isAnimating.value) return
 		transitionDuration.value = "700ms"
 		updateToFinalPosition("planeInFlight watch")
 	}
@@ -132,10 +134,12 @@ function animateTransporter() {
 	}
 
 	function finishAnimation() {
-		updateToFinalPosition("finish anim function")
-		setTimeout(() => {
-			isAnimating.value = false
-		}, 100) // Small buffer to ensure final sync
+		// Turn the transition back on before the final position is applied, so a plane
+		// that landed during the move glides from its in-flight spot onto the tile
+		// instead of snapping there in the same frame.
+		isAnimating.value = false
+		transitionDuration.value = "700ms"
+		requestAnimationFrame(() => updateToFinalPosition("finish anim function"))
 	}
 
 	requestAnimationFrame(step)
