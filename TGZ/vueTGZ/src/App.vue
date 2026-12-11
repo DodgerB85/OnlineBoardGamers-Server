@@ -485,9 +485,7 @@ function getSplitUIleftMinWidth() {
 </template>
 
 <style>
-/* cache-bust 2026-12-10: a stripped comment would not change the hash */
 body {
-	--tgz-cache-bust: 2;
 	margin: 0px !important;
 	/*background-color: #d4eafd;*/
 	/*background-color: {bodyBackgroundColor};*/
