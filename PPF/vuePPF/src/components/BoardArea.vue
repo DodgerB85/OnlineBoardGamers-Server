@@ -1,10 +1,11 @@
 <script setup>
 import { computed } from "vue";
-import { boardURL, regimeCard } from "../art.js";
+import { boardURL, icons, regimeCard } from "../art.js";
 import UnitMark from "./UnitMark.vue";
 import { empireColours, empireNames, empires, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 import { regionalLeader } from "../regionalLeader.js";
+import { armyAttackKey } from "../boardTargets.js";
 import transcaopia from "../../../assets/cards/backs/transcaopia.webp?url";
 import persia from "../../../assets/cards/backs/persia.webp?url";
 import herat from "../../../assets/cards/backs/herat.webp?url";
@@ -82,18 +83,20 @@ const hit = (key, name) => ({
 	role: isTarget(key) ? "button" : undefined,
 	tabindex: isTarget(key) ? 0 : undefined,
 	"aria-label": isTarget(key) ? `${name}: ${label(key)}` : undefined,
+	"data-target": key,
 });
 
 function pieces(counts, colours, names, noun, key) {
 	return counts.flatMap((count, i) => count ? [{ count, colour: colours[i], key: key?.(i), title: `${names[i]} · ${noun}: ${count}` }] : []);
 }
+const supplyText = (name, i) => `${name} · ${t("cylinders in supply")}: ${props.view.cylindersLeft[i]}` +
+	(props.view.flags.khyberKnives ? ` · ${t("Available force")} ${props.view.forcePools[i]} / ${props.view.forceLimits[i]}` : "");
 const seatNames = () => props.view.players.map((_, i) => props.playerName(i));
 const tribeKey = (location, seat) => location.id === props.view.context?.location ? `attack:tribe:${seat}` : null;
-const armyKey = (location) => location.id === props.view.context?.location ? "attack:army" : null;
 
 const displayedRegions = computed(() => props.view.locations.map((location) => {
 	const tribes = pieces(location.tribes, seatColours, seatNames(), t("tribes"), (seat) => tribeKey(location, seat));
-	const armies = pieces(location.armies, empireColours, empireNames(), t("armies"), () => armyKey(location));
+	const armies = pieces(location.armies, empireColours, empireNames(), t("armies"), (empire) => armyAttackKey(location.id, empires[empire], props.view.context));
 	return {
 		location,
 		leader: regionalLeader(location, props.view.players),
@@ -165,11 +168,12 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 			</svg>
 		</div>
 		<div class="cylinderSupply" role="list" :aria-label="t('cylinders in supply')">
-			<span v-for="(name, i) in empireNames()" :key="name" role="listitem" :title="`${name} · ${t('cylinders in supply')}: ${view.cylindersLeft[i]}`">
+			<span v-for="(name, i) in empireNames()" :key="name" role="listitem" :title="supplyText(name, i)" :aria-label="supplyText(name, i)">
+				<img :src="icons['faction-' + empires[i]]" alt="" class="faction" />
 				<svg width="14" height="20" viewBox="-7 -10 14 20" aria-hidden="true">
 					<path d="M-5 -6 V6 A5 2.5 0 0 0 5 6 V-6 Z" :fill="empireColours[i]" /><ellipse cy="-6" rx="5" ry="2.5" :fill="empireColours[i]" class="top" />
 				</svg>
-				{{ name }} {{ view.cylindersLeft[i] }}
+				{{ view.cylindersLeft[i] }}<template v-if="view.flags.khyberKnives"> · <img :src="icons['piece-army']" alt="" class="army" />{{ view.forcePools[i] }} / {{ view.forceLimits[i] }}</template>
 			</span>
 		</div>
 	</section>
@@ -193,5 +197,6 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 .pieceGroup:focus { outline: none; }
 .cylinderSupply { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .cylinderSupply span { display: inline-flex; align-items: center; gap: 4px; }
+.cylinderSupply .faction, .cylinderSupply .army { width: 20px; height: 20px; }
 .cylinderSupply .top { fill-opacity: .6; }
 </style>

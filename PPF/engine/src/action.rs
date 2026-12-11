@@ -66,12 +66,42 @@ pub enum RecycleSource {
     Road(u8),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MapUnit {
+    Tribe { player: u8, location: u8 },
+    Army { empire: Empire, location: u8 },
+    Road { empire: Empire, connection: u8 },
+}
+
 /// Every accepted action. Most variants are answers to the current
 /// `DecisionKind`; a few (`Purchase`, `Play`, `Discard`, `Ability`, `Done`)
 /// belong to the turn menu.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
+    BattleGroup {
+        armies: u8,
+        tribes: u8,
+    },
+    Capture {
+        player: u8,
+        card: u8,
+        zone: SpyZone,
+    },
+    Activate(u8),
+    Capability(u8),
+    Augment(u8),
+    Wazir {
+        card: u8,
+        action: u8,
+    },
+    PlaceUnit(RecycleSource),
+    RemoveUnit(MapUnit),
+    Release {
+        owner: u8,
+        card: u8,
+    },
     /// Setup: choose one of the two empires on the dealt Loyalty card.
     Loyalty(Empire),
     Purchase {
@@ -118,9 +148,8 @@ pub enum Action {
     /// Travel one card: -1 or 1 along the tableau track.
     Step(i8),
     Recycle(RecycleSource),
-    /// Proposal from the current player to another seat: give rupees and/or a
-    /// hand card, subject to the recipient's yes/no.
-    Offer(u8),
+    /// Request to purchase a hand card from the specified seller.
+    PurchasePlayer(u8),
     Yes,
     No,
     Done,
@@ -129,13 +158,21 @@ pub enum Action {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DecisionKind {
+    Headline,
+    ExpansionPurchase,
+    AugmentTarget,
+    CapabilityAction,
+    WazirHost,
+    Consolidate,
+    Reaction,
+    EventChoice,
     SetupLoyalty,
     Turn,
     PlayRoads,
     BonusRupee,
     CleanupDiscard,
     PurgeCard,
-    PurgeDisposition,
+    CullDiscard,
     TravelStart,
     TravelStep,
     TravelBand,
@@ -143,12 +180,13 @@ pub enum DecisionKind {
     CounterSpy,
     BribeTarget,
     BribeSide,
-    BribeLoyalty,
     AssassinTarget,
     AssassinSpy,
     TakePrize,
     CommerceTake,
     GiftSlot,
+    GiftAmount,
+    PaymentRow,
     TaxTake,
     TaxAmount,
     CampaignLocation,
@@ -163,12 +201,11 @@ pub enum DecisionKind {
     LeveragedChoice,
     Recycle,
     HoneymoonCard,
-    HoneymoonDisposition,
     CampaignConsent,
     ConsentResponse,
-    OfferRupees,
-    OfferCard,
-    OfferResponse,
+    HandSalePrice,
+    HandSaleCard,
+    HandSaleResponse,
     PlayPay,
     DiscountAmount,
     DiscountResponse,
@@ -221,7 +258,7 @@ mod tests {
                 r#"{"attack":{"tribe":2}}"#,
             ),
             (Action::Attack(Target::Army), r#"{"attack":"army"}"#),
-            (Action::Offer(1), r#"{"offer":1}"#),
+            (Action::PurchasePlayer(1), r#"{"purchasePlayer":1}"#),
             (
                 Action::Recycle(RecycleSource::Tribe(0)),
                 r#"{"recycle":{"tribe":0}}"#,

@@ -1,16 +1,19 @@
 <script setup>
 import GameCard from "./GameCard.vue";
 import { backURL, icons } from "../art.js";
-import { empireColours, empireName, empires, readable } from "../labels.js";
+import { empireColours, empireName, empires, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
-defineProps({ view: Object, targets: Map });
+const props = defineProps({ view: Object, targets: Map, playerName: Function });
 
 // What a topple would do now under each regime; the engine's toppleOutcomes mirrors its own topple.
 const modes = ["military", "intelligence", "political", "economic"];
 function outcome(o) {
 	if (!o) return t("No winner");
-	if ("tieBreak" in o) return t("Game ends");
+	if (o.ends || "tieBreak" in o || ("player" in o && !o.gains)) {
+		const winner = "tieBreak" in o ? o.tieBreak : o.player;
+		return winner == null ? t("Draw") : `${props.playerName(winner)} · ${t("wins")}`;
+	}
 	return o.honeymoon ? t("Honeymoon") : "";
 }
 defineEmits(["peek", "pick"]);
@@ -37,8 +40,18 @@ defineEmits(["peek", "pick"]);
 				<span class="mode">{{ readable(mode) }}</span>
 				<b v-if="view.toppleOutcomes[mode]?.empire" :style="{ color: empireColours[empires.indexOf(view.toppleOutcomes[mode].empire)] }">{{ empireName(view.toppleOutcomes[mode].empire) }}</b>
 				<span v-if="outcome(view.toppleOutcomes[mode])" class="who">{{ outcome(view.toppleOutcomes[mode]) }}</span>
+				<span v-if="view.toppleOutcomes[mode]?.gains" class="gains">{{ t("VP gained") }} · {{ view.toppleOutcomes[mode].gains.map((gain, seat) => playerName(seat) + ' +' + gain).join(' / ') }}</span>
 			</div>
 		</section>
+		<details v-if="view.scoreHistory?.length" class="scoreHistory">
+			<summary>{{ t("Victory point awards") }}</summary>
+			<div v-for="(award, index) in view.scoreHistory" :key="index">
+				<img :src="icons['faction-' + award.empire]" :alt="empireName(award.empire)" :title="empireName(award.empire)" class="ico" />
+				<span v-for="(gain, seat) in award.gains" :key="seat" class="award" role="img" :title="playerName(seat)" :aria-label="playerName(seat) + ' +' + gain + ' (' + award.vp[seat] + ')'">
+					<span class="seatMarker" :style="{ backgroundColor: seatColours[seat] }" aria-hidden="true"></span> +{{ gain }} ({{ award.vp[seat] }})
+				</span>
+			</div>
+		</details>
 		<div class="marketGrid">
 			<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
@@ -57,7 +70,7 @@ defineEmits(["peek", "pick"]);
 .pile, .supply > span { display: inline-flex; align-items: center; gap: 4px; }
 .stack { display: inline-block; width: 18px; box-shadow: 2px 2px 0 #74644e, 4px 4px 0 #74644e; border-radius: 2px; margin-right: 4px; }
 .stack.dim { opacity: .6; }
-.stack img { width: 100%; aspect-ratio: .7; object-fit: cover; display: block; }
+.stack img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
 .ico { width: 14px; height: 14px; }
 /* One tile per regime; the left edge takes the dominant empire's colour, the current regime is lifted. */
 .outcomes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; font: 14px/1.25 Georgia, "Times New Roman", serif; }
@@ -66,8 +79,13 @@ defineEmits(["peek", "pick"]);
 .outcome img { grid-row: span 3; width: 26px; height: 26px; }
 .outcome .mode { font-variant: small-caps; font-weight: 600; }
 .outcome .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outcome .gains { grid-column: 1 / -1; margin-top: 3px; font-size: 11px; }
 .outcome.current { opacity: 1; background: #fffdf5; box-shadow: 0 1px 4px #0005; }
 @media (max-width: 600px) { .outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .blocked { position: absolute; inset: 0; display: grid; place-items: center; background: #0007; border-radius: 5px; pointer-events: none; }
 .blocked svg { width: 40%; }
+.scoreHistory { margin-bottom: 8px; font-size: 13px; }
+.scoreHistory summary { cursor: pointer; }
+.scoreHistory div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 3px 0; }
+.scoreHistory .ico { width: 20px; height: 20px; }
 </style>

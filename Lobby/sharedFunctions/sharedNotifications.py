@@ -504,6 +504,10 @@ def SN_localizedPositionText(posText):
         return gettext("Joint") + " " + gettext("2nd")
     if posText == "Last":
         return gettext("Last place")
+    if posText == "Left":
+        return gettext("Left")
+    if posText in ("Joint 2nd", "Joint 3rd", "Joint 4th", "Joint 5th"):
+        return gettext("Joint") + " " + gettext(posText.split(" ", 1)[1])
     if posText in ("2nd", "3rd", "4th", "5th", "6th", "Draw", "Out to sea", "Trapped in a dot matrix", "Lost in Antiquity", "Lost in Antiquity (POS ERROR)"):
         return gettext(posText)
     return posText

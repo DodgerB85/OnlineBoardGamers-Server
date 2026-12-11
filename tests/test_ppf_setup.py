@@ -1,5 +1,6 @@
 import json
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -213,30 +214,82 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.submit([buy], latestUpdate=version).json(), {"syncError": True})
         self.assertEqual(len(self.data(4).json()["history"]), 5)
 
-    def test_private_offer_handoff_and_replay_are_viewer_scoped(self):
-        actor = self.finish_setup()
-        receiver = 1 - actor
+    def test_private_hand_sale_handoff_and_replay_are_viewer_scoped(self):
+        seller = self.finish_setup()
+        buyer = 1 - seller
         self.game.refresh_from_db()
         state = rules_engine.load(self.game.gameData)
-        view = rules_engine.run(state, actor)["view"]
+        view = rules_engine.run(state, seller)["view"]
         buy = next(action for action in view["options"] if isinstance(action, dict) and "purchase" in action
                    and not view["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
         card = view["market"][buy["purchase"]["row"]][buy["purchase"]["col"]]["card"]["id"]
-        offer = [buy, {"offer": receiver}, {"amount": 0}, {"card": card}]
-        self.assertEqual(self.submit(offer, action="preview").json(), {"commitRequired": True})
-        self.assertEqual(self.submit([*offer, "yes"]).status_code, 400)
-        self.assertEqual(self.submit(offer).status_code, 200)
-        for username, knows_offer in [(self.names[actor], True), (self.names[receiver], True), ("outsider", False)]:
+        self.assertEqual(self.submit([buy, "done"]).status_code, 200)
+        self.login_seat(buyer)
+        self.assertEqual(self.submit([{"purchasePlayer": seller}], action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([{"purchasePlayer": seller}, {"card": card}]).status_code, 400)
+        self.assertEqual(self.submit([{"purchasePlayer": seller}]).status_code, 200)
+        self.login_seat(seller)
+        self.assertEqual(self.submit([{"card": card}]).status_code, 200)
+        self.login_seat(buyer)
+        self.assertIsNone(json.loads(self.data().json()["gameData"])["context"])
+        self.assertIsNone(json.loads(self.replay(6).context["gameData"])["context"])
+        self.assertEqual(self.submit([{"amount": 0}]).status_code, 400)
+        self.login_seat(seller)
+        price = [{"amount": 0}]
+        self.assertEqual(self.submit(price, action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit(price).status_code, 200)
+        for username, knows_offer in [(self.names[seller], True), (self.names[buyer], True), ("outsider", False)]:
             self.client.force_login(User.objects.get(username=username))
-            for response in [self.data(3, latestUpdate="0"), self.replay(6)]:
+            for response in [self.data(3, latestUpdate="0"), self.replay(7)]:
                 view = json.loads(response.json()["gameData"] if response.headers["Content-Type"] == "application/json"
                                   else response.context["gameData"])
                 self.assertEqual(view["context"]["card"] if view["context"] else None, card if knows_offer else None)
-                self.assertEqual(isinstance(view["players"][actor]["hand"], list), username == self.names[actor])
+                self.assertEqual(isinstance(view["players"][seller]["hand"], list), username == self.names[seller])
                 if knows_offer:
                     self.assertEqual(view["context"]["offeredCard"]["id"], card)
             self.assertIsNone(self.data(4).json()["history"][-1]["choice"])
+            self.assertIsNone(self.data(4).json()["history"][-1]["card"])
         self.assertEqual(self.replay(2).context["history"][-1]["step"], 2)
+        self.login_seat(buyer)
+        self.assertEqual(self.submit(["yes"]).status_code, 200)
+        view = rules_engine.run(rules_engine.load(Game.objects.get(pk=self.game.pk).gameData), buyer)["view"]
+        self.assertEqual(view["players"][buyer]["hand"][0]["id"], card)
+        self.assertEqual(view["players"][seller]["hand"], 0)
+
+    def test_confidence_failure_hands_off_private_discard_and_resumes_buyer(self):
+        # A legal expansion timeline: seat 1 holds two cards; seat 0 can buy
+        # Confidence Failure, which makes the other seat discard exactly one.
+        state = json.loads((Path(__file__).parent / "fixtures" / "ppf_confidence_failure.json").read_text())
+        self.game.gameData = rules_engine.dump(state)
+        self.game.startingOptions = json.dumps(["nationBuilding", "badal", "khyberKnives"])
+        self.game.save(update_fields=["gameData", "startingOptions"])
+        self.login_seat(0)
+        event = [{"purchase": {"row": 0, "col": 2}}, "yes"]
+        self.assertEqual(self.submit(event, action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([*event, {"discard": {"card": 66}}]).status_code, 400)
+        response = self.submit(event)
+        self.assertEqual(response.status_code, 200)
+        view = json.loads(response.json()["gameData"])
+        self.assertEqual(view["decision"], {"kind": "eventChoice", "player": 1})
+        self.assertEqual(view["options"], [])
+        self.assertEqual(view["players"][1]["hand"], 2)
+        self.game.refresh_from_db()
+        self.assertTrue(self.game.players.get(seat_order=1).is_current)
+
+        self.login_seat(1)
+        reloaded = self.client.get(reverse("PPF:showPPFgame", args=[self.game.id]))
+        private = json.loads(reloaded.context["gameData"])
+        self.assertEqual(len(private["players"][1]["hand"]), 2)
+        self.assertEqual(len(private["options"]), 2)
+        self.assertEqual(self.submit([{"discard": {"card": 66}}]).status_code, 200)
+        self.assertEqual(self.view()["view"]["decision"], {"kind": "turn", "player": 0})
+        self.login_seat(0)
+        history = self.data(4).json()["history"]
+        self.assertEqual(history[-1]["choice"], "discard")
+        self.assertIsNone(history[-1]["card"])
+        replay = json.loads(self.replay(len(state["log"]) + 2).context["gameData"])
+        self.assertEqual(replay["players"][1]["hand"], 2)
+        self.assertEqual(replay["options"], [])
 
     def test_seat_switching_requires_game_admin_on_every_response(self):
         for username in [self.names[0], "outsider"]:

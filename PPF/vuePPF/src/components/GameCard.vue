@@ -1,18 +1,24 @@
 <script setup>
+import { computed } from "vue";
 import { cardArt } from "../art.js";
 import { readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 import UnitMark from "./UnitMark.vue";
 
-defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
+const props = defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
 const emit = defineEmits(["peek", "pick"]);
+const label = computed(() => [
+	props.card.number == null ? props.card.name : `${props.card.name} (#${props.card.number})`,
+	props.card.effectiveRank && props.card.effectiveRank !== props.card.rank ? `${t("Effective rank")} · ${props.card.effectiveRank}` : "",
+	props.card.kind === "capability" && props.card.active != null ? (props.card.active ? t("Active") : t("Inactive")) : "",
+].filter(Boolean).join(", "));
 </script>
 
 <template>
 	<div class="cardWrap" @mouseenter="emit('peek', card)" @mouseleave="emit('peek', null)">
 		<button type="button" class="gameCard" :class="{ legal }" @click="legal && emit('pick', card)"
 			@focus="emit('peek', card)" @blur="emit('peek', null)"
-			:aria-label="`${card.name} (#${card.number})`">
+			:aria-label="label" :title="label">
 			<img :src="cardArt(card)" alt="" loading="lazy" decoding="async" />
 		</button>
 		<div v-if="spies" class="spies">
@@ -33,7 +39,7 @@ const emit = defineEmits(["peek", "pick"]);
 .gameCard { display: block; width: 100%; padding: 0; overflow: hidden; background: #f7f0dd; border: 1px solid #74644e; border-radius: 5px; cursor: default; }
 .gameCard:hover { border-color: #145826; }
 .gameCard.legal { cursor: pointer; border-color: #f2c200; box-shadow: 0 0 0 2px #f2c200, 0 0 8px 2px #f2c200; }
-.gameCard img { width: 100%; aspect-ratio: 0.7; object-fit: cover; display: block; }
+.gameCard img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
 .spies { position: absolute; inset: auto 3px 3px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; pointer-events: none; }
 .spyZone { display: flex; flex-direction: row-reverse; } /* the left spy sits on top, so every count badge (top right) shows */
 .spy { pointer-events: auto; }

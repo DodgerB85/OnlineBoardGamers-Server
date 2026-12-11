@@ -94,6 +94,7 @@
   initData.preferredPPFoptions = {{ preferredPPFoptions|script_json }};
   initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
   initData.startingOptions = {{ startingOptions|script_json }};
+  initData.startingOptionsHTML = "{{ startingOptionsHTML|escapejs }}";
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.missingPlayers = {{ missingPlayers|script_json }};
   initData.currentPlayers = {{ currentPlayers |script_json }};

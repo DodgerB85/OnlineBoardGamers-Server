@@ -11,6 +11,8 @@ for the native engine, and the deck seed never leaves the server.
 import json
 import secrets
 
+from PPF.PPFconstants import canonical_optional_rules
+
 try:
     from . import ppf_engine as _native
 except ImportError:
@@ -74,7 +76,7 @@ def decode_result(response):
 
 def new_state(num_seats, optional_rules=()):
     config = {"players": int(num_seats), "seed": secrets.randbits(63)}
-    config.update({rule: True for rule in optional_rules})
+    config.update({rule: True for rule in canonical_optional_rules(optional_rules)})
     state = {"config": config, "log": []}
     run(state, -1)  # validates the config
     return state

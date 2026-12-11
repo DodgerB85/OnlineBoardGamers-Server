@@ -23,6 +23,7 @@ RESERVED_USERNAMES = {
     "LBRAI3",
     "LBRAI4",
     "NtrBot",
+    "PaxBot",
     "RnbBot",
     "RowAI",
     "RowBot",

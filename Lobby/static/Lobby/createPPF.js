@@ -1,6 +1,18 @@
 // PPF create page. Shared plumbing lives in createGamePage.js.
 
-const PPF_OPTIONAL_RULES = ["nationBuilding", "weakStates", "badal"]
+const PPF_OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives"]
+
+function updatePPFExpansions() {
+	const hasKhyberKnives = document.getElementById("khyberKnives").checked
+	const nationBuilding = document.getElementById("nationBuilding")
+	const wazirs = document.getElementById("wazirs")
+	if (hasKhyberKnives) {
+		nationBuilding.checked = true
+		wazirs.checked = false
+	}
+	nationBuilding.disabled = hasKhyberKnives
+	wazirs.disabled = hasKhyberKnives
+}
 
 function initGameCreation(fillData, setupData = {}) {
 	if (global.experienced) document.getElementById("experiencedGame").disabled = false
@@ -33,6 +45,7 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		for (const rule of PPF_OPTIONAL_RULES) document.getElementById(rule).checked = startingOptions.includes(rule)
 	}
+	updatePPFExpansions()
 }
 
 function validateOptions(change) {
@@ -44,6 +57,8 @@ function validateOptions(change) {
 		}
 	} else if (GAME_TYPE_OPTIONS.indexOf(change) !== -1) {
 		validateGameType(change)
+	} else if (PPF_OPTIONAL_RULES.includes(change)) {
+		updatePPFExpansions()
 	}
 }
 

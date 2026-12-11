@@ -43,6 +43,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getKFWstartingOptionsHTML,
     SR_getLBRstartingOptionsHTML,
     SR_getNTRstartingOptionsHTML,
+    SR_getPPFstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
     SR_getROWstartingOptionsHTML,
@@ -284,6 +285,8 @@ def SF_serializeGame(game, user, player_context):
         startingOptionsHTML = SR_getLBRstartingOptionsHTML(startingOptionsArr)
     if game_code == "NTR":
         startingOptionsHTML = SR_getNTRstartingOptionsHTML(startingOptionsArr)
+    if game_code == "PPF":
+        startingOptionsHTML = SR_getPPFstartingOptionsHTML(startingOptionsArr)
 
 
 

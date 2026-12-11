@@ -2,12 +2,16 @@ use crate::action::{
     Ability, Action, BandKind, Decision, DecisionKind, RecycleSource, Side, SpyZone, Target,
 };
 use crate::cards::{
-    CARD_COUNT, Empire, GAME_CARDS, Mode, Slot, TOPPLE_CARDS, card, is_topple, slot_mode,
+    CARD_COUNT, EXPANSION_FIRST, Empire, GAME_CARDS, Mode, Slot, TOPPLE_CARDS, WAZIR_FIRST, card,
+    expansion_asset, expansion_id, is_capability, is_headline, is_regular, is_topple, slot_mode,
 };
 use crate::map::{CONNECTION_ENDS, CONNECTIONS, LOCATIONS, connections_at, other_end};
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 2;
+mod expansion;
+use expansion::Expansion;
+
+pub const RULES_VERSION: u32 = 3;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -27,7 +31,9 @@ pub struct Config {
     #[serde(default)]
     pub nation_building: bool,
     #[serde(default)]
-    pub weak_states: bool,
+    pub khyber_knives: bool,
+    #[serde(default)]
+    pub wazirs: bool,
     #[serde(default)]
     pub badal: bool,
 }
@@ -38,7 +44,8 @@ impl Default for Config {
             players: 2,
             seed: 1,
             nation_building: false,
-            weak_states: false,
+            khyber_knives: false,
+            wazirs: false,
             badal: false,
         }
     }
@@ -202,10 +209,18 @@ enum Pending {
         location: u8,
         owner: u8,
     },
-    Offer {
-        to: u8,
-        rupees: u8,
+    HandSale {
+        seller: u8,
+        price: u8,
         card: Option<u8>,
+    },
+    Gift {
+        rank: u8,
+        recipient: Option<u8>,
+    },
+    CullDiscard {
+        index: u8,
+        honeymoon: bool,
     },
     PlayCost {
         card: u8,
@@ -259,13 +274,18 @@ pub struct State {
     campaign_acting: u8,
     pub topples_left: u8,
     pub nation_building: bool,
-    pub weak_states: bool,
+    pub khyber_knives: bool,
+    pub wazirs_enabled: bool,
+    pub vp: [u16; PLAYERS_MAX],
+    expansion: Expansion,
     pub badal_enabled: bool,
     pub badal: [u8; PLAYERS_MAX],
     pub badal_bank: u8,
     badal_taken_this_turn: [bool; PLAYERS_MAX],
     badal_queue: Vec<u8>,
     leveraged_queue: Vec<(u8, u8)>,
+    leveraged_favor_queue: u8,
+    payment_queue: Vec<(u8, u8)>,
     interrupt_resume: Option<(Decision, Pending)>,
     badal_give: Option<u8>,
     pub last_supremacy: Option<Empire>,
@@ -319,14 +339,19 @@ impl State {
             campaign_boosted: false,
             campaign_acting: 0,
             topples_left: TOPPLE_CARDS,
-            nation_building: config.nation_building,
-            weak_states: config.weak_states,
+            nation_building: config.nation_building || config.khyber_knives,
+            khyber_knives: config.khyber_knives,
+            wazirs_enabled: config.wazirs || config.khyber_knives,
+            vp: [0; PLAYERS_MAX],
+            expansion: Expansion::new(config.khyber_knives),
             badal_enabled: config.badal,
             badal: [0; PLAYERS_MAX],
             badal_bank: if config.badal { 10 } else { 0 },
             badal_taken_this_turn: [false; PLAYERS_MAX],
             badal_queue: Vec::new(),
             leveraged_queue: Vec::new(),
+            leveraged_favor_queue: 0,
+            payment_queue: Vec::new(),
             interrupt_resume: None,
             badal_give: None,
             last_supremacy: None,
@@ -380,9 +405,15 @@ impl State {
     }
 
     fn build_deck(&mut self) {
-        let mut ids: Vec<u8> = (0..GAME_CARDS).collect();
+        let mut ids: Vec<u8> = (0..GAME_CARDS)
+            .chain(if self.khyber_knives {
+                EXPANSION_FIRST..WAZIR_FIRST
+            } else {
+                EXPANSION_FIRST..EXPANSION_FIRST
+            })
+            .collect();
         self.shuffle(&mut ids);
-        let used = 40 + 8 * self.players as usize;
+        let used = (if self.khyber_knives { 50 } else { 40 }) + 8 * self.players as usize;
         ids.truncate(used);
         for id in &ids {
             self.place[*id as usize] = Place::Deck;
@@ -444,11 +475,7 @@ impl State {
 
     fn loyalty_choice_number(&self, player: u8, empire: Empire) -> u8 {
         let (top, first, bottom, _) = LOYALTY_CARDS[self.loyalty_card[player as usize] as usize];
-        if empire == first {
-            top
-        } else {
-            bottom
-        }
+        if empire == first { top } else { bottom }
     }
 
     pub fn loyalty_card_number(&self, player: u8) -> u8 {
@@ -459,25 +486,33 @@ impl State {
         let ranks: u8 = self.tableaus[player as usize]
             .iter()
             .filter(|&&id| card(id).mode == Mode::Intelligence)
-            .map(|&id| card(id).rank)
+            .map(|&id| self.effective_rank(id))
             .sum();
-        1 + ranks as usize
+        if self.has_capability(player, 47) {
+            usize::MAX
+        } else {
+            1 + ranks as usize
+        }
     }
 
     pub fn tableau_size(&self, player: u8) -> usize {
         let ranks: u8 = self.tableaus[player as usize]
             .iter()
             .filter(|&&id| card(id).mode == Mode::Political)
-            .map(|&id| card(id).rank)
+            .map(|&id| self.effective_rank(id))
             .sum();
-        3 + ranks as usize
+        if self.has_capability(player, 54) {
+            usize::MAX
+        } else {
+            3 + ranks as usize
+        }
     }
 
     fn mode_stars(&self, player: u8, mode: Mode) -> u8 {
         self.tableaus[player as usize]
             .iter()
             .filter(|&&id| card(id).mode == mode)
-            .map(|&id| card(id).rank)
+            .map(|&id| self.effective_rank(id))
             .sum()
     }
 
@@ -496,7 +531,13 @@ impl State {
         let spies: u8 = (0..CARD_COUNT as usize)
             .map(|c| self.spies[c].count_of(player))
             .sum();
-        tribes + gifts + spies
+        let prisoners: u8 = self
+            .expansion
+            .prisoners
+            .iter()
+            .map(|captor| captor[p])
+            .sum();
+        tribes + gifts + spies + prisoners
     }
 
     pub fn cylinders_used(&self, empire: Empire) -> u8 {
@@ -617,20 +658,50 @@ impl State {
             return false;
         }
         self.rupees[player as usize] -= amount;
-        let mut paid = 0;
+        let mut left = amount;
         for col in (0..6).rev() {
-            for row in 0..2 {
-                if paid == amount {
+            let rows: Vec<usize> = (0..2)
+                .filter(|&row| self.market[row][col].is_some())
+                .collect();
+            if left == 1 && rows.len() == 2 {
+                self.payment_queue.push((player, col as u8));
+                break;
+            }
+            for row in rows {
+                if left == 0 {
                     break;
                 }
-                if let Some(id) = self.market[row][col] {
-                    self.market_rupees[row][col] = self.market_rupees[row][col].saturating_add(1);
-                    self.blocked[id as usize] = true;
-                    paid += 1;
-                }
+                let id = self.market[row][col].unwrap();
+                self.market_rupees[row][col] += 1;
+                self.blocked[id as usize] = true;
+                left -= 1;
+            }
+            if left == 0 {
+                break;
             }
         }
-        paid == amount
+        true
+    }
+
+    fn payment_row_actions(&self) -> Vec<Action> {
+        let Some(&(_, col)) = self.payment_queue.first() else {
+            return Vec::new();
+        };
+        (0..2)
+            .filter(|&row| self.market[row as usize][col as usize].is_some())
+            .map(|row| Action::Market { row, col })
+            .collect()
+    }
+
+    fn apply_payment_row(&mut self, action: Action) {
+        let Action::Market { row, col } = action else {
+            return;
+        };
+        let id = self.market[row as usize][col as usize].unwrap();
+        self.market_rupees[row as usize][col as usize] += 1;
+        self.blocked[id as usize] = true;
+        self.payment_queue.remove(0);
+        self.prompt_interrupt();
     }
 
     pub fn influence(&self, player: u8, empire: Empire) -> u8 {
@@ -642,16 +713,25 @@ impl State {
             }
         }
         if self.loyalty[p] == empire {
-            total += self.gifts[p].iter().filter(|&&g| g).count() as u8;
+            total += self.gifts[p].iter().filter(|&&g| g).count() as u8
+                * if self.has_capability(player, 35) {
+                    2
+                } else {
+                    1
+                };
         }
         for &id in &self.tableaus[p] {
-            if !is_topple(id) && card(id).patriot == Some(empire) {
-                total += 1;
+            if is_regular(id) && card(id).patriot == Some(empire) {
+                total += if self.has_capability(player, 36) {
+                    2
+                } else {
+                    1
+                };
             }
         }
         for id in 0..CARD_COUNT as usize {
             let c = match id {
-                id if (id as u8) < GAME_CARDS => card(id as u8),
+                id if is_regular(id as u8) => card(id as u8),
                 _ => continue,
             };
             let s = &self.spies[id];
@@ -674,7 +754,9 @@ impl State {
             let i = p as usize;
             let holds_band = self.starting_loyalty[i]
                 || !self.prizes[i].is_empty()
-                || self.tableaus[i].iter().any(|&id| !is_topple(id) && card(id).patriot.is_some());
+                || self.tableaus[i]
+                    .iter()
+                    .any(|&id| !is_topple(id) && card(id).patriot.is_some());
             if !holds_band {
                 self.set_loyalty(p, Empire::Afghan);
             }
@@ -682,6 +764,10 @@ impl State {
     }
 
     fn update_favor(&mut self) {
+        if self.nation_building {
+            self.favor = [None; 3];
+            return;
+        }
         for e in [Empire::Britain, Empire::Russia, Empire::Afghan] {
             let key = |p: u8| {
                 (
@@ -709,21 +795,29 @@ impl State {
 
     fn empire_units(&self, empire: Empire, mode: Mode) -> u8 {
         match mode {
-            Mode::Military => self.armies[empire as usize].iter().sum(),
+            Mode::Military => {
+                let n: u8 = self.armies[empire as usize].iter().sum();
+                n * if (0..self.players)
+                    .any(|p| self.loyalty[p as usize] == empire && self.has_capability(p, 32))
+                {
+                    2
+                } else {
+                    1
+                }
+            }
             Mode::Economic => self.roads[empire as usize].iter().sum(),
-            Mode::Political => self
-                .tribes
-                .iter()
-                .enumerate()
-                .filter(|(p, _)| self.loyalty[*p] == empire)
-                .map(|(_, t)| t.iter().sum::<u8>())
+            Mode::Political => (0..self.players)
+                .filter(|&p| self.loyalty[p as usize] == empire)
+                .map(|p| {
+                    self.tribes[p as usize].iter().sum::<u8>()
+                        * if self.has_capability(p, 33) { 2 } else { 1 }
+                })
                 .sum(),
-            Mode::Intelligence => (0..CARD_COUNT as usize)
-                .flat_map(|id| {
-                    let s = self.spies[id];
-                    (0..self.players as usize)
-                        .filter(|&p| self.loyalty[p] == empire)
-                        .map(move |p| s.count_of(p as u8))
+            Mode::Intelligence => (0..self.players)
+                .filter(|&p| self.loyalty[p as usize] == empire)
+                .map(|p| {
+                    self.spies.iter().map(|s| s.count_of(p)).sum::<u8>()
+                        * if self.has_capability(p, 31) { 2 } else { 1 }
                 })
                 .sum(),
         }
@@ -743,7 +837,7 @@ impl State {
     fn supremacy(&self, mode: Mode) -> Option<Empire> {
         for e in [Empire::Britain, Empire::Russia, Empire::Afghan] {
             let n = match mode {
-                Mode::Military => self.armies[e as usize].iter().sum::<u8>(),
+                Mode::Military => self.empire_units(e, mode),
                 Mode::Economic => self.roads[e as usize].iter().sum::<u8>(),
                 Mode::Political => self.empire_units(e, mode),
                 Mode::Intelligence => self.empire_units(e, mode),
@@ -752,12 +846,12 @@ impl State {
                 .into_iter()
                 .filter(|&x| x != e)
                 .map(|x| match mode {
-                    Mode::Military => self.armies[x as usize].iter().sum::<u8>(),
+                    Mode::Military => self.empire_units(x, mode),
                     Mode::Economic => self.roads[x as usize].iter().sum::<u8>(),
                     Mode::Political | Mode::Intelligence => self.empire_units(x, mode),
                 })
                 .sum();
-            if n > others && (self.weak_states || self.has_mode_presence(e)) {
+            if n > others && self.has_mode_presence(e) {
                 return Some(e);
             }
         }
@@ -767,17 +861,26 @@ impl State {
     /// What a topple under `mode` would do now, mirroring `resolve_topple` without changing state.
     fn topple_outcome(&self, mode: Mode) -> serde_json::Value {
         use serde_json::{Value, json};
-        let name = |e: Empire| crate::cards::EMPIRE_NAMES[e as usize];
-        match self.supremacy(mode) {
-            Some(e)
-                if self.nation_building
-                    && self.topples_left > 0
-                    && self.last_supremacy != Some(e) =>
-            {
-                json!({ "empire": name(e), "honeymoon": true })
+        let mut next = self.clone();
+        next.regime = mode;
+        next.topples_left = next.topples_left.saturating_sub(1);
+        let empire = next.supremacy(mode);
+        if next.nation_building {
+            let gains = empire
+                .map(|e| next.score_gains(e))
+                .unwrap_or([0; PLAYERS_MAX]);
+            for (p, gain) in gains.iter().enumerate().take(next.players as usize) {
+                next.vp[p] += gain;
             }
-            Some(e) => json!({ "empire": name(e), "player": self.influence_winner(e) }),
-            None if self.topples_left == 0 => json!({ "tieBreak": self.tie_winner() }),
+            let ends =
+                next.topples_left == 0 || empire.is_some_and(|e| next.last_supremacy == Some(e));
+            return json!({"empire":empire.map(|e|crate::cards::EMPIRE_NAMES[e as usize]),"honeymoon":empire.is_some()&&!ends,"gains":gains[..next.players as usize],"vp":next.vp[..next.players as usize],"player":if ends{next.vp_winner()}else{None},"ends":ends});
+        }
+        match empire {
+            Some(e) => {
+                json!({"empire":crate::cards::EMPIRE_NAMES[e as usize],"player":next.influence_winner(e)})
+            }
+            None if next.topples_left == 0 => json!({"tieBreak":next.tie_winner()}),
             None => Value::Null,
         }
     }
@@ -833,13 +936,21 @@ impl State {
             return Vec::new();
         }
         match self.decision.kind {
+            DecisionKind::Headline
+            | DecisionKind::ExpansionPurchase
+            | DecisionKind::AugmentTarget
+            | DecisionKind::CapabilityAction
+            | DecisionKind::WazirHost
+            | DecisionKind::Consolidate
+            | DecisionKind::Reaction
+            | DecisionKind::EventChoice => self.expansion_actions(),
             DecisionKind::SetupLoyalty => self.setup_actions(),
             DecisionKind::Turn => self.turn_actions(),
             DecisionKind::PlayRoads => self.road_actions(),
             DecisionKind::BonusRupee => self.bonus_actions(),
             DecisionKind::CleanupDiscard => self.cleanup_actions(),
             DecisionKind::PurgeCard => self.purge_card_actions(),
-            DecisionKind::PurgeDisposition => vec![Action::Yes, Action::No],
+            DecisionKind::CullDiscard => self.cull_discard_actions(),
             DecisionKind::TravelStart => self.travel_start_actions(),
             DecisionKind::TravelStep => self.travel_step_actions(),
             DecisionKind::TravelBand => self.travel_band_actions(),
@@ -847,12 +958,13 @@ impl State {
             DecisionKind::CounterSpy => self.counter_spy_actions(),
             DecisionKind::BribeTarget => self.bribe_target_actions(),
             DecisionKind::BribeSide => vec![Action::Side(Side::Left), Action::Side(Side::Right)],
-            DecisionKind::BribeLoyalty => vec![Action::Yes, Action::No],
             DecisionKind::AssassinTarget => self.assassin_target_actions(),
             DecisionKind::AssassinSpy => self.assassin_spy_actions(),
             DecisionKind::TakePrize => vec![Action::Yes, Action::No],
             DecisionKind::CommerceTake => self.commerce_actions(),
             DecisionKind::GiftSlot => self.gift_actions(),
+            DecisionKind::GiftAmount => self.gift_amount_actions(),
+            DecisionKind::PaymentRow => self.payment_row_actions(),
             DecisionKind::TaxTake => self.tax_take_actions(),
             DecisionKind::TaxAmount => self.tax_amount_actions(),
             DecisionKind::CampaignLocation => self.campaign_location_actions(),
@@ -867,12 +979,11 @@ impl State {
             DecisionKind::LeveragedChoice => self.leveraged_choice_actions(),
             DecisionKind::Recycle => self.recycle_actions(),
             DecisionKind::HoneymoonCard => self.honeymoon_card_actions(),
-            DecisionKind::HoneymoonDisposition => vec![Action::Yes, Action::No],
             DecisionKind::CampaignConsent => self.campaign_consent_actions(),
             DecisionKind::ConsentResponse => vec![Action::Yes, Action::No],
-            DecisionKind::OfferRupees => self.offer_rupees_actions(),
-            DecisionKind::OfferCard => self.offer_card_actions(),
-            DecisionKind::OfferResponse => vec![Action::Yes, Action::No],
+            DecisionKind::HandSalePrice => self.hand_sale_price_actions(),
+            DecisionKind::HandSaleCard => self.hand_sale_card_actions(),
+            DecisionKind::HandSaleResponse => vec![Action::Yes, Action::No],
             DecisionKind::PlayPay => self.play_pay_actions(),
             DecisionKind::DiscountAmount => self.discount_amount_actions(),
             DecisionKind::DiscountResponse => vec![Action::Yes, Action::No],
@@ -891,7 +1002,7 @@ impl State {
         if can_take_paid {
             for (row, col, id) in self.market_cards() {
                 if self.blocked[id as usize]
-                    || (!is_topple(id) && self.hands[p as usize].len() >= self.hand_size(p))
+                    || (is_regular(id) && self.hands[p as usize].len() >= self.hand_size(p))
                 {
                     continue;
                 }
@@ -902,7 +1013,10 @@ impl State {
                 }
             }
             for &id in &self.hands[p as usize] {
-                if self.used_cards[id as usize] {
+                if self.used_cards[id as usize]
+                    || self.expansion.isolated[card(id).location as usize]
+                    || !self.can_play_units(p, id)
+                {
                     continue;
                 }
                 out.push(Action::Play {
@@ -945,16 +1059,14 @@ impl State {
                 }
             }
         }
-        for q in 0..self.players {
-            if q == p {
-                continue;
-            }
-            let can_receive_card = !self.hands[p as usize].is_empty()
-                && self.hands[q as usize].len() < self.hand_size(q);
-            if self.rupees[p as usize] > 0 || can_receive_card {
-                out.push(Action::Offer(q));
+        if can_take_paid && self.hands[p as usize].len() < self.hand_size(p) {
+            for seller in 0..self.players {
+                if seller != p && !self.hands[seller as usize].is_empty() {
+                    out.push(Action::PurchasePlayer(seller));
+                }
             }
         }
+        out.extend(self.expansion_turn_actions());
         out.push(Action::Done);
         out
     }
@@ -970,14 +1082,14 @@ impl State {
             Ability::Bribe => {
                 let mut any = false;
                 for q in 0..self.players {
-                    if q == p {
+                    if q == p || self.has_capability(q, 24) {
                         continue;
                     }
                     for &target in &self.tableaus[q as usize] {
                         if is_topple(target) || self.spies[target as usize].count_of(p) == 0 {
                             continue;
                         }
-                        let cost = 2 * card(target).rank;
+                        let cost = 2 * self.effective_rank(target);
                         if self.can_pay_rightmost(p, cost) {
                             any = true;
                         }
@@ -993,24 +1105,39 @@ impl State {
                         .any(|&target| self.spies[target as usize].count_of(p) > 0)
             }
             Ability::Commerce => self.market_rupees.iter().flatten().any(|&r| r > 0),
-            Ability::Gifts => (0..3).any(|g| {
-                !self.gifts[p as usize][g]
-                    && self.rupees[p as usize] >= GIFTS[g]
-                    && self.can_pay_rightmost(p, GIFTS[g])
-            }),
+            Ability::Gifts => {
+                (self.players > 1 && self.rupees[p as usize] > 0)
+                    || (self.cube_capacity(p) > 0
+                        && (0..3).any(|g| {
+                            !self.gifts[p as usize][g] && self.can_pay_rightmost(p, GIFTS[g])
+                        }))
+            }
             Ability::Tax => {
-                if !self.most_units(p, c.location) {
+                if !self.most_units(p, c.location) || (self.expansion.famine && c.location == 5) {
                     return false;
                 }
                 (0..self.players).any(|q| q != p && self.taxable(q, c.location) > 0)
+                    || self.market_cards().iter().any(|&(r, col, id)| {
+                        is_regular(id)
+                            && card(id).location == c.location
+                            && self.market_rupees[r as usize][col as usize] > 0
+                    })
             }
-            Ability::Campaign => self.armies[self.loyalty[p as usize] as usize]
-                .iter()
-                .any(|&n| n > 0),
+            Ability::Campaign => {
+                self.expansion.weather == 0
+                    && (self.armies[self.loyalty[p as usize] as usize]
+                        .iter()
+                        .any(|&n| n > 0)
+                        || (self.has_capability(p, 51)
+                            && self.tribes[p as usize].iter().any(|&n| n > 0)))
+            }
         }
     }
 
     fn most_units(&self, player: u8, location: u8) -> bool {
+        if self.tribes[player as usize][location as usize] == 0 {
+            return false;
+        }
         let key = |p: u8| {
             (
                 self.tribes[p as usize][location as usize]
@@ -1024,10 +1151,10 @@ impl State {
     }
 
     fn taxable(&self, player: u8, location: u8) -> u8 {
-        let has_tribe = self.tribes[player as usize][location as usize] > 0;
-        let has_road = connections_at(location)
-            .any(|conn| self.roads[self.loyalty[player as usize] as usize][conn as usize] > 0);
-        if !has_tribe && !has_road {
+        if !self.tableaus[player as usize]
+            .iter()
+            .any(|&id| card(id).location == location)
+        {
             return 0;
         }
         self.rupees[player as usize].saturating_sub(self.tax_shelter(player))
@@ -1043,35 +1170,25 @@ impl State {
         }
     }
 
-    fn offer_rupees_actions(&self) -> Vec<Action> {
-        let Pending::Offer { .. } = self.pending else {
+    fn hand_sale_price_actions(&self) -> Vec<Action> {
+        let Pending::HandSale { .. } = self.pending else {
             return Vec::new();
         };
-        let p = self.current_player();
-        (0..=self.rupees[p as usize]).map(Action::Amount).collect()
+        (0..=self.rupees[self.current_player() as usize])
+            .map(Action::Amount)
+            .collect()
     }
 
-    fn offer_card_actions(&self) -> Vec<Action> {
-        let Pending::Offer { to, rupees, .. } = self.pending else {
+    fn hand_sale_card_actions(&self) -> Vec<Action> {
+        let Pending::HandSale { seller, .. } = self.pending else {
             return Vec::new();
         };
-        let p = self.current_player();
-        let room = self.hands[to as usize].len() < self.hand_size(to);
-        let cards: Vec<Action> = if room {
-            self.hands[p as usize]
-                .iter()
-                .copied()
-                .map(Action::Card)
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let mut out = Vec::new();
-        if rupees > 0 || cards.is_empty() {
-            out.push(Action::No);
-        }
-        out.extend(cards);
-        out
+        self.hands[seller as usize]
+            .iter()
+            .copied()
+            .map(Action::Card)
+            .chain(std::iter::once(Action::No))
+            .collect()
     }
 
     fn bonus_actions(&self) -> Vec<Action> {
@@ -1116,7 +1233,8 @@ impl State {
         let Pending::Purge { index, .. } = self.pending else {
             return Vec::new();
         };
-        let player = self.order[((self.turn as usize) + index as usize) % self.players as usize];
+        let player =
+            self.order[((self.turn as usize) + 1 + index as usize) % self.players as usize];
         self.excess_cards(player)
             .into_iter()
             .map(Action::Card)
@@ -1164,6 +1282,7 @@ impl State {
             out.push(Action::Step(-1));
             out.push(Action::Step(1));
         }
+        out.extend(self.travel_destinations(id).into_iter().map(Action::Card));
         // Remaining moves may be given to another spy.
         let p = self.current_player();
         for id in 0..CARD_COUNT as usize {
@@ -1191,7 +1310,10 @@ impl State {
         };
         let p = self.current_player();
         let c = card(dest);
-        let mut out = Vec::new();
+        let mut out = vec![Action::Done];
+        if self.place[dest as usize] == Place::Tableau(p) {
+            return out;
+        }
         if c.patriot.is_some() && self.spies[dest as usize].patriot[p as usize] == 0 {
             out.push(Action::Band(BandKind::Patriot));
         }
@@ -1246,14 +1368,14 @@ impl State {
         let p = self.current_player();
         let mut out = Vec::new();
         for q in 0..self.players {
-            if q == p {
+            if q == p || self.has_capability(q, 24) {
                 continue;
             }
             for &id in &self.tableaus[q as usize] {
                 if is_topple(id) || self.spies[id as usize].count_of(p) == 0 {
                     continue;
                 }
-                if self.can_pay_rightmost(p, 2 * card(id).rank) {
+                if self.can_pay_rightmost(p, 2 * self.effective_rank(id)) {
                     out.push(Action::Card(id));
                 }
             }
@@ -1316,14 +1438,49 @@ impl State {
 
     fn gift_actions(&self) -> Vec<Action> {
         let p = self.current_player();
-        (0..3)
+        let mut out: Vec<Action> = (0..3)
             .filter(|&g| {
-                !self.gifts[p as usize][g]
-                    && self.rupees[p as usize] >= GIFTS[g]
+                self.cube_capacity(p) > 0
+                    && !self.gifts[p as usize][g]
                     && self.can_pay_rightmost(p, GIFTS[g])
             })
             .map(|g| Action::Slot(g as u8))
+            .collect();
+        if self.rupees[p as usize] > 0 {
+            out.extend((0..self.players).filter(|&q| q != p).map(Action::Player));
+        }
+        out
+    }
+
+    fn gift_amount_actions(&self) -> Vec<Action> {
+        let Pending::Gift {
+            rank,
+            recipient: Some(_),
+        } = self.pending
+        else {
+            return Vec::new();
+        };
+        (1..=rank.min(self.rupees[self.current_player() as usize]))
+            .map(Action::Amount)
             .collect()
+    }
+
+    fn apply_gift_amount(&mut self, action: Action) {
+        let Pending::Gift {
+            recipient: Some(recipient),
+            ..
+        } = self.pending
+        else {
+            return;
+        };
+        let Action::Amount(amount) = action else {
+            return;
+        };
+        let p = self.current_player();
+        self.rupees[p as usize] -= amount;
+        self.gain(recipient, amount);
+        self.pending = Pending::None;
+        self.set_decision(p, DecisionKind::Turn);
     }
 
     fn tax_take_actions(&self) -> Vec<Action> {
@@ -1339,6 +1496,16 @@ impl State {
             .filter(|&q| q != p && self.taxable(q, location) > 0)
             .map(Action::Player)
             .collect();
+        out.extend(
+            self.market_cards()
+                .into_iter()
+                .filter(|&(r, c, id)| {
+                    is_regular(id)
+                        && card(id).location == location
+                        && self.market_rupees[r as usize][c as usize] > 0
+                })
+                .map(|(row, col, _)| Action::Market { row, col }),
+        );
         out.push(Action::Done);
         out
     }
@@ -1352,16 +1519,19 @@ impl State {
         else {
             return Vec::new();
         };
-        let location = card(id).location;
-        let max = left.min(self.taxable(target, location));
-        (1..=max).map(Action::Amount).collect()
+        let available = if target < self.players {
+            self.taxable(target, card(id).location)
+        } else {
+            let slot = target - PLAYERS_MAX as u8;
+            self.market_rupees[(slot / 6) as usize][(slot % 6) as usize]
+        };
+        (1..=left.min(available)).map(Action::Amount).collect()
     }
 
     fn campaign_location_actions(&self) -> Vec<Action> {
         let p = self.current_player();
-        let e = self.loyalty[p as usize];
         (0..LOCATIONS as u8)
-            .filter(|&loc| self.armies[e as usize][loc as usize] > 0)
+            .filter(|&loc| self.campaign_armies(p, loc) > 0)
             .map(Action::Location)
             .collect()
     }
@@ -1395,6 +1565,9 @@ impl State {
         };
         let p = self.current_player();
         let e = self.loyalty[p as usize];
+        if self.has_capability(p, 51) {
+            return self.battle_groups(location, true);
+        }
         let n = self.armies[e as usize][location as usize];
         (1..=n).map(Action::Amount).collect()
     }
@@ -1434,7 +1607,7 @@ impl State {
 
     fn player_has_spy_at(&self, player: u8, location: u8) -> bool {
         (0..CARD_COUNT as usize).any(|id| {
-            id < GAME_CARDS as usize
+            is_regular(id as u8)
                 && card(id as u8).location == location
                 && self.spies[id].count_of(player) > 0
         })
@@ -1456,28 +1629,33 @@ impl State {
         else {
             return Vec::new();
         };
-        if left == 0 {
-            return vec![Action::Done];
-        }
         let p = self.current_player();
-        let e = self.loyalty[p as usize];
-        if self.armies[e as usize][location as usize] == 0 {
+        let force = if self.has_capability(p, 51) {
+            self.expansion.campaign_group.iter().sum::<u8>()
+        } else {
+            self.armies[self.loyalty[p as usize] as usize][location as usize]
+        };
+        if left == 0 || force == 0 {
             return vec![Action::Done];
         }
-        let intel = self.campaign_intel;
-        let armies = self.armies[defender as usize][location as usize];
+        let army_count = self.armies[defender as usize][location as usize]
+            + (0..self.players)
+                .filter(|&q| self.loyalty[q as usize] == defender && self.has_capability(q, 51))
+                .map(|q| self.tribes[q as usize][location as usize])
+                .sum::<u8>();
         let mut out = Vec::new();
-        if armies > 0 {
+        if self.armies[defender as usize][location as usize] > 0 {
             out.push(Action::Attack(Target::Army));
         }
-        if intel || armies == 0 {
-            for q in 0..self.players {
-                if self.loyalty[q as usize] == defender
-                    && self.tribes[q as usize][location as usize] > 0
-                {
-                    out.push(Action::Attack(Target::Tribe(q)));
-                }
+        for q in 0..self.players {
+            if self.loyalty[q as usize] == defender
+                && self.tribes[q as usize][location as usize] > 0
+                && (self.campaign_intel || army_count == 0 || self.has_capability(q, 51))
+            {
+                out.push(Action::Attack(Target::Tribe(q)));
             }
+        }
+        if self.campaign_intel || army_count == 0 {
             for conn in connections_at(location) {
                 if self.roads[defender as usize][conn as usize] > 0 {
                     out.push(Action::Attack(Target::Road(conn)));
@@ -1486,6 +1664,7 @@ impl State {
         }
         if self.favor[Empire::Russia as usize] == Some(p)
             && !self.campaign_boosted
+            && self.campaign_rank < 3
             && self.rupees[p as usize] >= 1
         {
             out.push(Action::Yes);
@@ -1523,20 +1702,42 @@ impl State {
             return Err(Illegal("illegal action"));
         }
         self.events.clear();
-        self.apply_unchecked(action);
+        if !self.apply_optional_expansion(action) {
+            self.apply_unchecked(action);
+        }
         Ok(())
     }
 
     fn apply_unchecked(&mut self, action: Action) {
         let was_interrupt = is_interrupt_kind(self.decision.kind);
+        if !was_interrupt
+            && !matches!(
+                self.expansion.pending,
+                expansion::ExpansionPending::Activation(_)
+                    | expansion::ExpansionPending::Release { .. }
+                    | expansion::ExpansionPending::Reaction { .. }
+            )
+        {
+            self.expansion.release_offered = [false; PLAYERS_MAX];
+            self.reset_activation_windows();
+        }
+
         match self.decision.kind {
+            DecisionKind::Headline
+            | DecisionKind::ExpansionPurchase
+            | DecisionKind::AugmentTarget
+            | DecisionKind::CapabilityAction
+            | DecisionKind::WazirHost
+            | DecisionKind::Consolidate
+            | DecisionKind::Reaction
+            | DecisionKind::EventChoice => self.apply_expansion(action),
             DecisionKind::SetupLoyalty => self.apply_setup(action),
             DecisionKind::Turn => self.apply_turn(action),
             DecisionKind::PlayRoads => self.apply_roads(action),
             DecisionKind::BonusRupee => self.apply_bonus(action),
             DecisionKind::CleanupDiscard => self.apply_cleanup(action),
             DecisionKind::PurgeCard => self.apply_purge_card(action),
-            DecisionKind::PurgeDisposition => self.apply_purge_disposition(action),
+            DecisionKind::CullDiscard => self.apply_cull_discard(action),
             DecisionKind::TravelStart => self.apply_travel_start(action),
             DecisionKind::TravelStep => self.apply_travel_step(action),
             DecisionKind::TravelBand => self.apply_travel_band(action),
@@ -1544,12 +1745,13 @@ impl State {
             DecisionKind::CounterSpy => self.apply_counter_spy(action),
             DecisionKind::BribeTarget => self.apply_bribe_target(action),
             DecisionKind::BribeSide => self.apply_bribe_side(action),
-            DecisionKind::BribeLoyalty => self.apply_bribe_loyalty(action),
             DecisionKind::AssassinTarget => self.apply_assassin_target(action),
             DecisionKind::AssassinSpy => self.apply_assassin_spy(action),
             DecisionKind::TakePrize => self.apply_take_prize(action),
             DecisionKind::CommerceTake => self.apply_commerce(action),
             DecisionKind::GiftSlot => self.apply_gift(action),
+            DecisionKind::GiftAmount => self.apply_gift_amount(action),
+            DecisionKind::PaymentRow => self.apply_payment_row(action),
             DecisionKind::TaxTake => self.apply_tax_take(action),
             DecisionKind::TaxAmount => self.apply_tax_amount(action),
             DecisionKind::CampaignLocation => self.apply_campaign_location(action),
@@ -1564,12 +1766,11 @@ impl State {
             DecisionKind::LeveragedChoice => self.apply_leveraged_choice(action),
             DecisionKind::Recycle => self.apply_recycle(action),
             DecisionKind::HoneymoonCard => self.apply_honeymoon_card(action),
-            DecisionKind::HoneymoonDisposition => self.apply_honeymoon_disposition(action),
             DecisionKind::CampaignConsent => self.apply_campaign_consent(action),
             DecisionKind::ConsentResponse => self.apply_consent_response(action),
-            DecisionKind::OfferRupees => self.apply_offer_rupees(action),
-            DecisionKind::OfferCard => self.apply_offer_card(action),
-            DecisionKind::OfferResponse => self.apply_offer_response(action),
+            DecisionKind::HandSalePrice => self.apply_hand_sale_price(action),
+            DecisionKind::HandSaleCard => self.apply_hand_sale_card(action),
+            DecisionKind::HandSaleResponse => self.apply_hand_sale_response(action),
             DecisionKind::PlayPay => self.apply_play_pay(action),
             DecisionKind::DiscountAmount => self.apply_discount_amount(action),
             DecisionKind::DiscountResponse => self.apply_discount_response(action),
@@ -1580,6 +1781,8 @@ impl State {
             if !was_interrupt {
                 self.start_interrupt();
             }
+            self.check_capability_activation();
+            self.check_prisoner_release();
         }
     }
 
@@ -1609,18 +1812,21 @@ impl State {
     }
 
     fn apply_turn(&mut self, action: Action) {
+        if self.apply_expansion_turn(action) {
+            return;
+        }
         match action {
             Action::Purchase { row, col } => self.purchase(row, col),
             Action::Play { card: id, side } => self.play_card(id, side),
             Action::Discard { card: id } => self.discard_action(id),
             Action::Ability { card: id, ability } => self.start_ability(id, ability),
-            Action::Offer(to) => {
-                self.pending = Pending::Offer {
-                    to,
-                    rupees: 0,
+            Action::PurchasePlayer(seller) => {
+                self.pending = Pending::HandSale {
+                    seller,
+                    price: 0,
                     card: None,
                 };
-                self.set_decision(self.current_player(), DecisionKind::OfferRupees);
+                self.set_decision(seller, DecisionKind::HandSaleCard);
             }
             Action::Done => self.end_turn(),
             _ => {}
@@ -1643,6 +1849,9 @@ impl State {
         self.place[id as usize] = Place::Discard;
         self.paid_actions += 1;
         self.events.push(format!("purchase {}", id));
+        if self.purchase_expansion(id) {
+            return;
+        }
         if is_topple(id) {
             self.discard.push(id);
             self.topples_left -= 1;
@@ -1656,6 +1865,10 @@ impl State {
 
     fn play_card(&mut self, id: u8, side: Side) {
         let p = self.current_player();
+        if self.has_capability(p, 45) {
+            self.execute_play(id, side, &[0; PLAYERS_MAX]);
+            return;
+        }
         let location = card(id).location as usize;
         let mut owed = [0u8; PLAYERS_MAX];
         for q in 0..self.players {
@@ -1923,6 +2136,7 @@ impl State {
     fn advance_play(&mut self, id: u8, mut stage: u8) {
         let p = self.current_player();
         let c = card(id);
+        let rank = self.effective_rank(id);
         loop {
             if stage >= 3 {
                 self.pending = Pending::None;
@@ -1933,16 +2147,19 @@ impl State {
                 0 => (RecycleKind::Cylinder, 1, c.slots.contains(&Slot::Garrison)),
                 1 => (RecycleKind::Cube, 1, c.slots.contains(&Slot::Informants)),
                 2 => match c.mode {
-                    Mode::Military => (RecycleKind::Cylinder, c.rank, true),
-                    Mode::Intelligence => (RecycleKind::Cube, c.rank, true),
-                    Mode::Political => (RecycleKind::Cube, c.rank, true),
-                    Mode::Economic => (RecycleKind::Cylinder, c.rank, true),
+                    Mode::Military => (RecycleKind::Cylinder, rank, true),
+                    Mode::Intelligence => (RecycleKind::Cube, rank, true),
+                    Mode::Political => (RecycleKind::Cube, rank, true),
+                    Mode::Economic => (RecycleKind::Cylinder, rank, true),
                 },
                 _ => {
                     stage = 3;
                     continue;
                 }
             };
+            if applies && self.start_scarce_play(id, stage, count) {
+                return;
+            }
             if !applies || count == 0 {
                 stage += 1;
                 continue;
@@ -2118,7 +2335,8 @@ impl State {
     }
 
     fn free_cylinders(&self, player: u8) -> u8 {
-        10u8.saturating_sub(self.cylinders_used(self.loyalty[player as usize]))
+        self.expansion.force_pools[self.loyalty[player as usize] as usize]
+            .saturating_sub(self.cylinders_used(self.loyalty[player as usize]))
     }
 
     fn apply_recycle(&mut self, action: Action) {
@@ -2229,73 +2447,94 @@ impl State {
 
     fn discard_action(&mut self, id: u8) {
         let p = self.current_player();
-        if let Some(pos) = self.hands[p as usize].iter().position(|&x| x == id) {
-            self.hands[p as usize].remove(pos);
-        }
+        self.hands[p as usize].retain(|&c| c != id);
         self.place[id as usize] = Place::Discard;
         self.discard.push(id);
-        self.paid_actions += 1;
-        self.standard_discards += 1;
-        if self.standard_discards == 2 && !self.bonus_actions().is_empty() {
-            self.pending = Pending::Cleanup;
-            self.set_decision(p, DecisionKind::BonusRupee);
+        if self.has_capability(p, 48) {
+            self.expansion.cruelty_discards += 1;
+            if self.expansion.cruelty_discards.is_multiple_of(2) {
+                self.expansion.pending = expansion::ExpansionPending::Collect {
+                    left: 1,
+                    destroy: false,
+                };
+                self.set_decision(p, DecisionKind::CapabilityAction);
+                return;
+            }
         } else {
-            self.set_decision(p, DecisionKind::Turn);
+            self.paid_actions += 1;
+            self.standard_discards += 1;
+            if self.standard_discards == 2 && !self.bonus_actions().is_empty() {
+                self.pending = Pending::Cleanup;
+                self.set_decision(p, DecisionKind::BonusRupee);
+                return;
+            }
+        }
+        self.set_decision(p, DecisionKind::Turn);
+    }
+
+    fn apply_hand_sale_price(&mut self, action: Action) {
+        let Pending::HandSale { seller, card, .. } = self.pending else {
+            return;
+        };
+        let Action::Amount(price) = action else {
+            return;
+        };
+        self.pending = Pending::HandSale {
+            seller,
+            card,
+            price,
+        };
+        self.set_decision(self.current_player(), DecisionKind::HandSaleResponse);
+    }
+
+    fn apply_hand_sale_card(&mut self, action: Action) {
+        let Pending::HandSale { seller, .. } = self.pending else {
+            return;
+        };
+        match action {
+            Action::Card(id) => {
+                self.pending = Pending::HandSale {
+                    seller,
+                    price: 0,
+                    card: Some(id),
+                };
+                self.set_decision(seller, DecisionKind::HandSalePrice);
+            }
+            Action::No => {
+                self.pending = Pending::None;
+                self.set_decision(self.current_player(), DecisionKind::Turn);
+            }
+            _ => {}
         }
     }
 
-    fn apply_offer_rupees(&mut self, action: Action) {
-        let Pending::Offer { to, .. } = self.pending else {
+    fn apply_hand_sale_response(&mut self, action: Action) {
+        let Pending::HandSale {
+            seller,
+            price,
+            card: Some(id),
+        } = self.pending
+        else {
             return;
         };
-        let Action::Amount(rupees) = action else {
-            return;
-        };
-        let p = self.current_player();
-        let rupees = rupees.min(self.rupees[p as usize]);
-        self.pending = Pending::Offer {
-            to,
-            rupees,
-            card: None,
-        };
-        self.set_decision(p, DecisionKind::OfferCard);
-    }
-
-    fn apply_offer_card(&mut self, action: Action) {
-        let Pending::Offer { to, rupees, .. } = self.pending else {
-            return;
-        };
-        let p = self.current_player();
-        let card = match action {
-            Action::No => None,
-            Action::Card(id) if self.hands[p as usize].contains(&id) => Some(id),
-            _ => return,
-        };
-        self.pending = Pending::Offer { to, rupees, card };
-        self.set_decision(to, DecisionKind::OfferResponse);
-    }
-
-    fn apply_offer_response(&mut self, action: Action) {
-        let Pending::Offer { to, rupees, card } = self.pending else {
-            return;
-        };
-        let p = self.current_player();
+        let buyer = self.current_player();
         if action == Action::Yes {
-            let paid = rupees.min(self.rupees[p as usize]);
-            self.rupees[p as usize] -= paid;
-            self.gain(to, paid);
-            if let Some(id) = card
-                && self.hands[to as usize].len() < self.hand_size(to)
-                && let Some(pos) = self.hands[p as usize].iter().position(|&x| x == id)
-            {
-                self.hands[p as usize].remove(pos);
-                self.hands[to as usize].push(id);
-                self.place[id as usize] = Place::Hand(to);
-            }
-            self.events.push(format!("offer accepted by {}", to));
+            assert!(self.rupees[buyer as usize] >= price);
+            assert!(self.hands[buyer as usize].len() < self.hand_size(buyer));
+            let pos = self.hands[seller as usize]
+                .iter()
+                .position(|&x| x == id)
+                .unwrap();
+            self.hands[seller as usize].remove(pos);
+            self.hands[buyer as usize].push(id);
+            self.place[id as usize] = Place::Hand(buyer);
+            self.rupees[buyer as usize] -= price;
+            self.gain(seller, price);
+            self.paid_actions += 1;
+            self.events.push(format!("hand purchase from {}", seller));
         }
         self.pending = Pending::None;
-        self.set_decision(p, DecisionKind::Turn);
+        self.set_decision(buyer, DecisionKind::Turn);
     }
 
     fn apply_bonus(&mut self, action: Action) {
@@ -2323,6 +2562,8 @@ impl State {
         let p = self.current_player();
         let c = card(id);
         self.used_cards[id as usize] = true;
+        self.expansion.reaction_checked = false;
+        self.expansion.commerce_earned = false;
         let free = c.slots.iter().any(|&slot| {
             slot_mode(slot) == Some(self.regime)
                 && match slot {
@@ -2342,17 +2583,17 @@ impl State {
         }
         if self.badal_enabled
             && ability_uses_rank(ability)
-            && c.rank < 3
+            && self.effective_rank(id) < 3
             && self.badal[p as usize] > 0
         {
             self.pending = Pending::Ability {
                 card: id,
                 ability,
-                rank: c.rank,
+                rank: self.effective_rank(id),
             };
             self.set_decision(p, DecisionKind::BadalSpend);
         } else {
-            self.dispatch_ability(id, ability, c.rank);
+            self.dispatch_ability(id, ability, self.effective_rank(id));
         }
     }
 
@@ -2384,7 +2625,13 @@ impl State {
                 };
                 self.set_decision(p, DecisionKind::CommerceTake);
             }
-            Ability::Gifts => self.set_decision(p, DecisionKind::GiftSlot),
+            Ability::Gifts => {
+                self.pending = Pending::Gift {
+                    rank,
+                    recipient: None,
+                };
+                self.set_decision(p, DecisionKind::GiftSlot);
+            }
             Ability::Tax => {
                 self.pending = Pending::Tax {
                     card: id,
@@ -2437,8 +2684,13 @@ impl State {
     // ------------------------------------------------------------------
 
     fn end_turn(&mut self) {
+        self.expansion.cleanup_row = Some(0);
+        self.continue_end_turn();
+    }
+
+    fn continue_end_turn(&mut self) {
         self.auto_discard_market();
-        if self.over {
+        if self.over || self.expansion.cleanup_row.is_some() {
             return;
         }
         let p = self.current_player();
@@ -2451,12 +2703,13 @@ impl State {
     }
 
     fn auto_discard_market(&mut self) {
-        for row in 0..2 {
+        let start = self.expansion.cleanup_row.unwrap_or(0);
+        for row in start..2 {
+            self.expansion.cleanup_row = Some(row + 1);
             let Some(id) = self.market[row][0] else {
                 continue;
             };
-            let discard = is_topple(id) || (id < GAME_CARDS && card(id).is_patriot());
-            if !discard {
+            if !is_topple(id) && !is_headline(id) && !(is_regular(id) && card(id).is_patriot()) {
                 continue;
             }
             let rupees = self.market_rupees[row][0];
@@ -2467,24 +2720,32 @@ impl State {
                     self.market_rupees[row][next].saturating_add(rupees);
             }
             self.place[id as usize] = Place::Discard;
+            self.discard.push(id);
             if is_topple(id) {
-                self.discard.push(id);
                 self.topples_left -= 1;
-                self.events.push("topple discarded".into());
                 if self.topples_left == 0 {
                     self.over = true;
-                    self.winner = self.tie_winner();
-                    self.end_reason = Some(EndReason::FinalTopple);
-                    self.decision = Decision {
-                        player: self.current_player(),
-                        kind: DecisionKind::Turn,
+                    self.winner = if self.nation_building {
+                        self.vp_winner()
+                    } else {
+                        self.tie_winner()
                     };
+                    self.end_reason = Some(EndReason::FinalTopple);
                     return;
                 }
-            } else {
-                self.discard.push(id);
+            } else if is_headline(id) {
+                self.headline_removed();
+                self.expansion.cleanup_resolving = true;
+                self.resolve_headline(id);
+                self.expansion.cleanup_resolving = false;
+                if !matches!(self.expansion.pending, expansion::ExpansionPending::None)
+                    || !self.payment_queue.is_empty()
+                {
+                    return;
+                }
             }
         }
+        self.expansion.cleanup_row = None;
     }
 
     fn apply_cleanup(&mut self, action: Action) {
@@ -2504,7 +2765,13 @@ impl State {
     }
 
     fn finish_cleanup(&mut self) {
+        self.expansion.cleanup_row = None;
         self.refresh_market();
+        self.expansion.wazir_hosts = [None; 6];
+        self.expansion.wazir_used = [false; 6];
+        self.expansion.cruelty_discards = 0;
+        self.expansion.campaign_removals = [0; PLAYERS_MAX];
+        self.expansion.loyalty_changed = [false; PLAYERS_MAX];
         self.paid_actions = 0;
         self.standard_discards = 0;
         self.used_cards = [false; CARD_COUNT as usize];
@@ -2513,6 +2780,7 @@ impl State {
         self.badal_taken_this_turn = [false; PLAYERS_MAX];
         self.pending = Pending::None;
         self.set_decision(self.current_player(), DecisionKind::Turn);
+        self.opening_claim();
     }
 
     fn refresh_market(&mut self) {
@@ -2545,29 +2813,40 @@ impl State {
     }
 
     fn discard_tableau_card(&mut self, player: u8, id: u8) {
-        let p = player as usize;
-        if let Some(pos) = self.tableaus[p].iter().position(|&x| x == id) {
-            self.tableaus[p].remove(pos);
+        if let Some(pos) = self.tableaus[player as usize].iter().position(|&x| x == id) {
+            self.tableaus[player as usize].remove(pos);
         }
         self.clear_spies(id);
         self.place[id as usize] = Place::Discard;
         self.discard.push(id);
         self.leveraged_discard(player, id);
+        self.discard_augments(id);
+    }
+
+    fn return_tableau_to_hand(&mut self, player: u8, id: u8) {
+        let pos = self.tableaus[player as usize]
+            .iter()
+            .position(|&x| x == id)
+            .unwrap();
+        self.tableaus[player as usize].remove(pos);
+        self.clear_spies(id);
+        self.place[id as usize] = Place::Hand(player);
+        self.hands[player as usize].push(id);
+        self.leveraged_discard(player, id);
+        self.discard_augments(id);
     }
 
     fn leveraged_discard(&mut self, player: u8, id: u8) {
         if !card(id).slots.contains(&Slot::Leveraged) {
             return;
         }
-        if let Some(holder) = self.favor[Empire::Britain as usize] {
-            self.gain(holder, 1);
-        }
-        let rank = card(id).rank;
+        let rank = self.effective_rank(id);
         let paid = self.rupees[player as usize].min(rank);
         self.rupees[player as usize] -= paid;
         if rank > paid {
             self.leveraged_queue.push((player, rank - paid));
         }
+        self.leveraged_favor_queue += 1;
     }
 
     fn note_badal(&mut self, victim: u8) {
@@ -2594,7 +2873,11 @@ impl State {
         if self.interrupt_resume.is_some() {
             return;
         }
-        if self.badal_queue.is_empty() && self.leveraged_queue.is_empty() {
+        if self.badal_queue.is_empty()
+            && self.leveraged_queue.is_empty()
+            && self.payment_queue.is_empty()
+            && self.leveraged_favor_queue == 0
+        {
             return;
         }
         self.interrupt_resume = Some((self.decision, self.pending));
@@ -2603,6 +2886,14 @@ impl State {
 
     fn prompt_interrupt(&mut self) {
         loop {
+            if let Some(&(player, _)) = self.payment_queue.first() {
+                self.decision = Decision {
+                    player,
+                    kind: DecisionKind::PaymentRow,
+                };
+                self.pending = Pending::None;
+                return;
+            }
             while let Some(victim) = self.badal_queue.first().copied() {
                 self.badal_queue.remove(0);
                 if self.badal_available(victim) {
@@ -2626,6 +2917,13 @@ impl State {
                 self.leveraged_queue.remove(0);
                 continue;
             }
+            while self.leveraged_favor_queue > 0 {
+                self.leveraged_favor_queue -= 1;
+                self.update_favor();
+                if let Some(holder) = self.favor[Empire::Britain as usize] {
+                    self.gain(holder, 1);
+                }
+            }
             if let Some((decision, pending)) = self.interrupt_resume.take() {
                 self.decision = decision;
                 self.pending = pending;
@@ -2636,6 +2934,12 @@ impl State {
     }
 
     fn normalize_after_interrupt(&mut self) {
+        if self.expansion.cleanup_row.is_some()
+            && matches!(self.expansion.pending, expansion::ExpansionPending::None)
+        {
+            self.continue_end_turn();
+            return;
+        }
         match self.decision.kind {
             DecisionKind::CleanupDiscard => {
                 let p = self.current_player();
@@ -2645,8 +2949,8 @@ impl State {
             }
             DecisionKind::PurgeCard => {
                 if let Pending::Purge { index, .. } = self.pending {
-                    let player =
-                        self.order[((self.turn as usize) + index as usize) % self.players as usize];
+                    let player = self.order
+                        [((self.turn as usize) + 1 + index as usize) % self.players as usize];
                     if self.excess_cards(player).is_empty() {
                         self.advance_purge();
                     }
@@ -2654,8 +2958,8 @@ impl State {
             }
             DecisionKind::HoneymoonCard => {
                 if let Pending::Honeymoon { index, .. } = self.pending {
-                    let player =
-                        self.order[((self.turn as usize) + index as usize) % self.players as usize];
+                    let player = self.order
+                        [((self.turn as usize) + 1 + index as usize) % self.players as usize];
                     if self.tableaus[player as usize].is_empty() {
                         self.advance_honeymoon(index);
                     }
@@ -2817,6 +3121,7 @@ impl State {
     }
 
     fn set_loyalty(&mut self, player: u8, empire: Empire) {
+        self.note_loyalty_change(player);
         let p = player as usize;
         if self.loyalty[p] == empire {
             return;
@@ -2837,10 +3142,7 @@ impl State {
             if card(id).patriot.is_none() || card(id).patriot == Some(empire) {
                 self.tableaus[p].push(id);
             } else {
-                self.clear_spies(id);
-                self.place[id as usize] = Place::Discard;
-                self.discard.push(id);
-                self.leveraged_discard(player, id);
+                self.discard_tableau_card(player, id);
             }
         }
         self.gifts[p] = [false; 3];
@@ -2897,6 +3199,19 @@ impl State {
             return;
         };
         let p = self.current_player();
+        let action = if let Action::Step(dir) = action {
+            let track = self.track_cards();
+            let pos = track.iter().position(|&x| x == id).unwrap();
+            Action::Card(
+                track[if dir < 0 {
+                    (pos + track.len() - 1) % track.len()
+                } else {
+                    (pos + 1) % track.len()
+                }],
+            )
+        } else {
+            action
+        };
         match action {
             Action::Done => {
                 self.pending = Pending::None;
@@ -2914,20 +3229,7 @@ impl State {
                 };
                 self.set_decision(p, DecisionKind::TravelStep);
             }
-            Action::Step(dir) => {
-                let track = self.track_cards();
-                let Some(pos) = track.iter().position(|&c| c == id) else {
-                    return;
-                };
-                if track.len() < 2 || steps == 0 {
-                    return;
-                }
-                let next = if dir < 0 {
-                    (pos + track.len() - 1) % track.len()
-                } else {
-                    (pos + 1) % track.len()
-                };
-                let dest = track[next];
+            Action::Card(dest) => {
                 self.remove_spy(p, id, zone);
                 let own = self.place[dest as usize] == Place::Tableau(p);
                 let c = card(dest);
@@ -2981,13 +3283,12 @@ impl State {
         let Pending::Travel { steps, dest, .. } = self.pending else {
             return;
         };
-        let Action::Band(kind) = action else {
-            return;
-        };
         let p = self.current_player();
-        let zone = match kind {
-            BandKind::Patriot => SpyZone::Patriot,
-            BandKind::Prize => SpyZone::Prize,
+        let zone = match action {
+            Action::Done => SpyZone::Center,
+            Action::Band(BandKind::Patriot) => SpyZone::Patriot,
+            Action::Band(BandKind::Prize) => SpyZone::Prize,
+            _ => return,
         };
         self.place_spy(p, dest, zone);
         let left = steps;
@@ -3042,12 +3343,12 @@ impl State {
                 }
                 self.note_badal(player);
                 let left = left - 1;
-                if left == 0 || self.counter_spy_actions().len() <= 1 {
+                self.pending = Pending::Counter { card: id, left };
+                if left == 0 || self.counter_target_actions().len() <= 1 {
                     self.pending = Pending::None;
                     self.set_decision(p, DecisionKind::Turn);
                 } else {
-                    self.pending = Pending::Counter { card: id, left };
-                    self.set_decision(p, DecisionKind::CounterSpy);
+                    self.set_decision(p, DecisionKind::CounterTarget);
                 }
             }
             _ => {}
@@ -3063,7 +3364,7 @@ impl State {
             Place::Tableau(q) => q,
             _ => return,
         };
-        let cost = 2 * card(id).rank;
+        let cost = 2 * self.effective_rank(id);
         if !self.pay_rightmost(p, cost) {
             return;
         }
@@ -3096,13 +3397,14 @@ impl State {
             self.spies[id as usize].center[p as usize] += 1;
         }
         let coup = card(id).mode == Mode::Political
-            && card(id).rank
+            && self.effective_rank(id)
                 >= self.tableaus[owner as usize]
                     .iter()
                     .filter(|&&c| !is_topple(c) && card(c).mode == Mode::Political)
-                    .map(|&c| card(c).rank)
+                    .map(|&c| self.effective_rank(c))
                     .max()
                     .unwrap_or(0);
+        self.discard_augments(id);
         if coup {
             self.begin_coup(id, owner);
         } else {
@@ -3150,21 +3452,10 @@ impl State {
 
     fn after_coup(&mut self, id: u8) {
         let p = self.current_player();
-        if card(id).is_patriot() && self.loyalty[p as usize] != card(id).patriot.unwrap() {
-            self.set_decision(p, DecisionKind::BribeLoyalty);
-        } else {
-            self.pending = Pending::None;
-            self.set_decision(p, DecisionKind::Turn);
-        }
-    }
-
-    fn apply_bribe_loyalty(&mut self, action: Action) {
-        let Pending::Bribe { card: id, .. } = self.pending else {
-            return;
-        };
-        let p = self.current_player();
-        if matches!(action, Action::Yes) {
-            self.set_loyalty(p, card(id).patriot.unwrap());
+        if let Some(empire) = card(id).patriot
+            && self.loyalty[p as usize] != empire
+        {
+            self.set_loyalty(p, empire);
         }
         self.pending = Pending::None;
         self.set_decision(p, DecisionKind::Turn);
@@ -3179,19 +3470,7 @@ impl State {
             return;
         }
         self.pending = Pending::Assassinate { card: id };
-        if self.spies[id as usize].count_of(p) > 1 {
-            self.set_decision(p, DecisionKind::AssassinSpy);
-        } else {
-            let zone = if self.spies[id as usize].center[p as usize] > 0 {
-                SpyZone::Center
-            } else if self.spies[id as usize].patriot[p as usize] > 0 {
-                SpyZone::Patriot
-            } else {
-                SpyZone::Prize
-            };
-            self.remove_spy(p, id, zone);
-            self.finish_assassination(id);
-        }
+        self.set_decision(p, DecisionKind::AssassinSpy);
     }
 
     fn apply_assassin_spy(&mut self, action: Action) {
@@ -3200,8 +3479,17 @@ impl State {
         };
         let p = self.current_player();
         if let Action::Spy { zone, .. } = action {
-            self.remove_spy(p, id, zone);
-            self.finish_assassination(id);
+            if self.has_capability(p, 42) && !self.tableaus[p as usize].is_empty() {
+                self.expansion.pending = expansion::ExpansionPending::SafeHouse {
+                    victim: id,
+                    spy_card: id,
+                    zone,
+                };
+                self.set_decision(p, DecisionKind::CapabilityAction);
+            } else {
+                self.remove_spy(p, id, zone);
+                self.finish_assassination(id);
+            }
         }
     }
 
@@ -3217,6 +3505,8 @@ impl State {
         self.clear_spies(id);
         self.note_badal(owner);
         self.leveraged_discard(owner, id);
+        self.discard_augments(id);
+        self.place[id as usize] = Place::Discard;
         self.pending = Pending::Assassinate { card: id };
         if card(id).prize.is_some() {
             self.set_decision(p, DecisionKind::TakePrize);
@@ -3256,7 +3546,7 @@ impl State {
     // ------------------------------------------------------------------
 
     fn apply_commerce(&mut self, action: Action) {
-        let Pending::Commerce { card: _, left } = self.pending else {
+        let Pending::Commerce { card: acting, left } = self.pending else {
             return;
         };
         let p = self.current_player();
@@ -3264,6 +3554,7 @@ impl State {
             Action::Done => {
                 self.pending = Pending::None;
                 self.set_decision(p, DecisionKind::Turn);
+                self.finish_commerce_reaction(card(acting).location);
             }
             Action::Market { row, col } => {
                 if self.market_rupees[row as usize][col as usize] == 0 {
@@ -3271,12 +3562,14 @@ impl State {
                 }
                 self.market_rupees[row as usize][col as usize] -= 1;
                 self.gain(p, 1);
+                self.expansion.commerce_earned = true;
                 let left = left - 1;
                 if left == 0 {
                     self.pending = Pending::None;
                     self.set_decision(p, DecisionKind::Turn);
+                    self.finish_commerce_reaction(card(acting).location);
                 } else {
-                    self.pending = Pending::Commerce { card: 0, left };
+                    self.pending = Pending::Commerce { card: acting, left };
                     self.set_decision(p, DecisionKind::CommerceTake);
                 }
             }
@@ -3285,23 +3578,31 @@ impl State {
     }
 
     fn apply_gift(&mut self, action: Action) {
+        let p = self.current_player();
+        if let Action::Player(recipient) = action {
+            let Pending::Gift { rank, .. } = self.pending else {
+                return;
+            };
+            self.pending = Pending::Gift {
+                rank,
+                recipient: Some(recipient),
+            };
+            self.set_decision(p, DecisionKind::GiftAmount);
+            return;
+        }
         let Action::Slot(slot) = action else {
             return;
         };
-        let p = self.current_player();
-        let slot = slot as usize;
-        let cost = GIFTS[slot];
+        let cost = GIFTS[slot as usize];
         if !self.pay_rightmost(p, cost) {
             return;
         }
         if self.cubes_used(p) < 10 {
-            self.gifts[p as usize][slot] = true;
+            self.gifts[p as usize][slot as usize] = true;
+            self.pending = Pending::None;
             self.set_decision(p, DecisionKind::Turn);
         } else {
-            self.pending = Pending::GiftRecycle {
-                slot: slot as u8,
-                needed: 1,
-            };
+            self.pending = Pending::GiftRecycle { slot, needed: 1 };
             self.set_decision(p, DecisionKind::Recycle);
         }
     }
@@ -3311,21 +3612,22 @@ impl State {
             return;
         };
         let p = self.current_player();
-        match action {
+        let target = match action {
             Action::Done => {
                 self.pending = Pending::None;
                 self.set_decision(p, DecisionKind::Turn);
+                return;
             }
-            Action::Player(q) => {
-                self.pending = Pending::Tax {
-                    card: id,
-                    left,
-                    target: q,
-                };
-                self.set_decision(p, DecisionKind::TaxAmount);
-            }
-            _ => {}
-        }
+            Action::Player(q) => q,
+            Action::Market { row, col } => PLAYERS_MAX as u8 + row * 6 + col,
+            _ => return,
+        };
+        self.pending = Pending::Tax {
+            card: id,
+            left,
+            target,
+        };
+        self.set_decision(p, DecisionKind::TaxAmount);
     }
 
     fn apply_tax_amount(&mut self, action: Action) {
@@ -3337,24 +3639,26 @@ impl State {
         else {
             return;
         };
-        let Action::Amount(n) = action else {
+        let Action::Amount(take) = action else {
             return;
         };
         let p = self.current_player();
-        let location = card(id).location;
-        let take = n.min(left).min(self.taxable(target, location));
-        self.rupees[target as usize] -= take;
+        if target < self.players {
+            self.rupees[target as usize] -= take;
+        } else {
+            let slot = target - PLAYERS_MAX as u8;
+            self.market_rupees[(slot / 6) as usize][(slot % 6) as usize] -= take;
+        }
         self.gain(p, take);
-        let left = left - take;
-        if left == 0 || !(0..self.players).any(|q| q != p && self.taxable(q, location) > 0) {
+        self.pending = Pending::Tax {
+            card: id,
+            left: left - take,
+            target: 0,
+        };
+        if left == take || self.tax_take_actions().len() == 1 {
             self.pending = Pending::None;
             self.set_decision(p, DecisionKind::Turn);
         } else {
-            self.pending = Pending::Tax {
-                card: id,
-                left,
-                target: 0,
-            };
             self.set_decision(p, DecisionKind::TaxTake);
         }
     }
@@ -3368,14 +3672,22 @@ impl State {
             return;
         };
         let p = self.current_player();
-        self.pending = Pending::CampaignMove {
-            card: self.campaign_acting,
-            location,
-        };
-        self.set_decision(p, DecisionKind::CampaignMove);
+        if self.has_capability(p, 51) {
+            self.expansion.pending = expansion::ExpansionPending::BattleGroup { location };
+            self.set_decision(p, DecisionKind::CapabilityAction);
+        } else {
+            self.expansion.campaign_group = [
+                self.armies[self.loyalty[p as usize] as usize][location as usize],
+                0,
+            ];
+            self.pending = Pending::CampaignMove {
+                card: self.campaign_acting,
+                location,
+            };
+            self.set_decision(p, DecisionKind::CampaignMove);
+        }
     }
 
-    /// E12: after the move, the attack happens where the Armies now stand.
     fn begin_campaign_attack(&mut self, location: u8, player: u8) {
         self.campaign_intel = self.player_has_spy_at(player, location);
         if self.campaign_intel
@@ -3481,23 +3793,27 @@ impl State {
     }
 
     fn apply_campaign_count(&mut self, action: Action) {
-        let Pending::CampaignCount {
-            card: _,
-            location,
-            dest,
-        } = self.pending
-        else {
-            return;
-        };
-        let Action::Amount(n) = action else {
+        let Pending::CampaignCount { location, dest, .. } = self.pending else {
             return;
         };
         let p = self.current_player();
         let e = self.loyalty[p as usize];
-        let n = n.min(self.armies[e as usize][location as usize]);
-        self.armies[e as usize][location as usize] -= n;
-        self.armies[e as usize][dest as usize] += n;
-        self.begin_campaign_attack(dest, p);
+        let (armies, tribes) = match action {
+            Action::Amount(n) => (n, 0),
+            Action::BattleGroup { armies, tribes } => (armies, tribes),
+            _ => return,
+        };
+        self.armies[e as usize][location as usize] -= armies;
+        self.armies[e as usize][dest as usize] += armies;
+        self.tribes[p as usize][location as usize] -= tribes;
+        self.tribes[p as usize][dest as usize] += tribes;
+        self.expansion.campaign_group = [armies, tribes];
+        if self.has_capability(p, 51) {
+            self.expansion.pending = expansion::ExpansionPending::JoinGroup { location: dest };
+            self.set_decision(p, DecisionKind::CapabilityAction);
+        } else {
+            self.begin_campaign_attack(dest, p);
+        }
     }
 
     fn begin_defender_choice(&mut self, id: u8, location: u8, player: u8) {
@@ -3581,30 +3897,40 @@ impl State {
             }
             Action::Attack(target) => {
                 let e = self.loyalty[p as usize];
-                if self.armies[e as usize][location as usize] == 0 {
+                if (if self.has_capability(p, 51) {
+                    self.expansion.campaign_group.iter().sum::<u8>()
+                } else {
+                    self.armies[e as usize][location as usize]
+                }) == 0
+                {
                     self.pending = Pending::None;
                     self.set_decision(p, DecisionKind::Turn);
                     return;
                 }
                 let mut left = left;
                 let mut overflow: Option<u8> = None;
+                let mut casualty = false;
                 match target {
                     Target::Army => {
                         if self.armies[defender as usize][location as usize] == 0 || left == 0 {
                             return;
                         }
                         self.armies[defender as usize][location as usize] -= 1;
-                        self.armies[e as usize][location as usize] -= 1;
+                        casualty = !(self.has_capability(p, 52) && self.campaign_rank == 1);
                     }
                     Target::Tribe(q) => {
                         let intel = self.campaign_intel;
-                        if (!intel && self.armies[defender as usize][location as usize] > 0)
+                        if (!intel
+                            && !self.has_capability(q, 51)
+                            && self.armies[defender as usize][location as usize] > 0)
                             || self.loyalty[q as usize] != defender
                             || self.tribes[q as usize][location as usize] == 0
                             || left == 0
                         {
                             return;
                         }
+                        casualty = self.has_capability(q, 51)
+                            && !(self.has_capability(p, 52) && self.campaign_rank == 1);
                         self.tribes[q as usize][location as usize] -= 1;
                         self.note_badal(q);
                         if self.tribes[q as usize][location as usize] == 0 {
@@ -3622,6 +3948,7 @@ impl State {
                         self.roads[defender as usize][conn as usize] -= 1;
                     }
                 }
+                self.expansion.campaign_removals[p as usize] += 1;
                 left -= 1;
                 if let Some(victim) = overflow {
                     self.pending = Pending::Overthrow {
@@ -3633,6 +3960,9 @@ impl State {
                     };
                     if !self.overthrow_actions().is_empty() {
                         self.set_decision(victim, DecisionKind::Overthrow);
+                        if casualty {
+                            self.spend_campaign_casualty(location);
+                        }
                         return;
                     }
                     // No political card of the right location: nothing to discard.
@@ -3648,6 +3978,9 @@ impl State {
                         left,
                     };
                     self.set_decision(p, DecisionKind::CampaignAttack);
+                }
+                if casualty {
+                    self.spend_campaign_casualty(location);
                 }
             }
             _ => {}
@@ -3693,7 +4026,8 @@ impl State {
         let Pending::Honeymoon { index, .. } = self.pending else {
             return Vec::new();
         };
-        let player = self.order[((self.turn as usize) + index as usize) % self.players as usize];
+        let player =
+            self.order[((self.turn as usize) + 1 + index as usize) % self.players as usize];
         self.tableaus[player as usize]
             .iter()
             .copied()
@@ -3708,58 +4042,37 @@ impl State {
         let Pending::Honeymoon { index, .. } = self.pending else {
             return;
         };
-        self.pending = Pending::Honeymoon {
-            index,
-            card: Some(id),
-        };
-        self.set_decision(self.decision.player, DecisionKind::HoneymoonDisposition);
-    }
-
-    fn apply_honeymoon_disposition(&mut self, action: Action) {
-        let Pending::Honeymoon {
-            index,
-            card: Some(id),
-        } = self.pending
-        else {
-            return;
-        };
         let player = self.decision.player;
-        match action {
-            Action::Yes => {
-                if let Some(pos) = self.tableaus[player as usize].iter().position(|&x| x == id) {
-                    self.tableaus[player as usize].remove(pos);
-                }
-                self.clear_spies(id);
-                self.place[id as usize] = Place::Hand(player);
-                self.hands[player as usize].push(id);
-                if card(id).slots.contains(&Slot::Leveraged)
-                    && let Some(holder) = self.favor[Empire::Britain as usize]
-                {
-                    self.gain(holder, 1);
-                }
-            }
-            Action::No => self.discard_tableau_card(player, id),
-            _ => return,
+        self.return_tableau_to_hand(player, id);
+        if self.tableaus[player as usize].is_empty() {
+            self.pending = Pending::CullDiscard {
+                index,
+                honeymoon: true,
+            };
+            self.set_decision(player, DecisionKind::CullDiscard);
+        } else {
+            self.pending = Pending::Honeymoon { index, card: None };
+            self.set_decision(player, DecisionKind::HoneymoonCard);
         }
-        self.advance_honeymoon(index);
     }
 
-    fn advance_honeymoon(&mut self, mut index: u8) {
-        loop {
-            if index >= self.players {
-                self.pending = Pending::None;
-                let player = self.current_player();
-                self.set_decision(player, DecisionKind::Turn);
-                return;
-            }
-            let player =
-                self.order[((self.turn as usize) + index as usize) % self.players as usize];
-            if !self.tableaus[player as usize].is_empty() {
-                self.pending = Pending::Honeymoon { index, card: None };
-                self.set_decision(player, DecisionKind::HoneymoonCard);
-                return;
-            }
-            index += 1;
+    fn advance_honeymoon(&mut self, index: u8) {
+        if index >= self.players {
+            self.pending = Pending::None;
+            self.set_decision(self.current_player(), DecisionKind::Turn);
+            self.finish_topple_effects();
+            return;
+        }
+        let player = self.order[(self.turn as usize + 1 + index as usize) % self.players as usize];
+        if self.tableaus[player as usize].is_empty() {
+            self.pending = Pending::CullDiscard {
+                index,
+                honeymoon: true,
+            };
+            self.set_decision(player, DecisionKind::CullDiscard);
+        } else {
+            self.pending = Pending::Honeymoon { index, card: None };
+            self.set_decision(player, DecisionKind::HoneymoonCard);
         }
     }
 
@@ -3767,66 +4080,78 @@ impl State {
         self.armies = [[0; LOCATIONS]; 3];
         self.roads = [[0; CONNECTIONS]; 3];
         self.tribes = [[0; LOCATIONS]; PLAYERS_MAX];
-        // Gift cubes stay: the Honeymoon removes map units only.
-        self.pending = Pending::Honeymoon {
-            index: 0,
-            card: None,
-        };
+        self.spies = [Spies::default(); CARD_COUNT as usize];
+        self.discard_inactive_capabilities();
         self.advance_honeymoon(0);
     }
 
     fn resolve_topple(&mut self) {
-        if let Some(empire) = self.supremacy(self.regime) {
-            if self.nation_building && self.topples_left > 0 && self.last_supremacy != Some(empire)
-            {
-                self.last_supremacy = Some(empire);
+        let supreme = self.supremacy(self.regime);
+        if let Some(empire) = supreme {
+            if self.nation_building {
+                let gains = self.score_gains(empire);
+                for (p, gain) in gains.iter().enumerate().take(self.players as usize) {
+                    self.vp[p] += gain;
+                }
+                self.expansion.scores.push(serde_json::json!({"empire":empire,"gains":gains[..self.players as usize],"vp":self.vp[..self.players as usize]}));
                 self.events.push(format!(
-                    "supremacy {} honeymoon",
-                    crate::cards::EMPIRE_NAMES[empire as usize]
+                    "score {} {:?}",
+                    crate::cards::EMPIRE_NAMES[empire as usize],
+                    &gains[..self.players as usize]
                 ));
-                self.start_honeymoon();
-                return;
+                if self.topples_left > 0 && self.last_supremacy != Some(empire) {
+                    self.last_supremacy = Some(empire);
+                    self.start_honeymoon();
+                    return;
+                }
             }
             self.over = true;
-            self.winner = self.influence_winner(empire);
+            self.winner = if self.nation_building {
+                self.vp_winner()
+            } else {
+                self.influence_winner(empire)
+            };
             self.winning_empire = Some(empire);
             self.end_reason = Some(EndReason::Supremacy);
-            self.events.push(format!(
-                "supremacy {}",
-                crate::cards::EMPIRE_NAMES[empire as usize]
-            ));
+            self.finish_topple_effects();
             return;
         }
         self.last_supremacy = None;
         if self.topples_left == 0 {
             self.over = true;
-            self.winner = self.tie_winner();
+            self.winner = if self.nation_building {
+                self.vp_winner()
+            } else {
+                self.tie_winner()
+            };
             self.end_reason = Some(EndReason::FinalTopple);
-            self.events.push("final topple".into());
+            self.finish_topple_effects();
             return;
         }
         self.events.push("purge".into());
         self.purge_map();
+        self.discard_inactive_capabilities();
         self.pending = Pending::Purge {
             index: 0,
             card: None,
         };
-        let player = self.current_player();
-        if self.excess_cards(player).is_empty() {
-            self.advance_purge();
-        } else {
-            self.set_decision(player, DecisionKind::PurgeCard);
-        }
+        self.advance_purge();
     }
 
     fn purge_map(&mut self) {
         for loc in 0..LOCATIONS {
             for p in 0..self.players as usize {
-                let n = self.tribes[p][loc];
-                self.tribes[p][loc] = n.min(1);
+                if !self.has_capability(p as u8, 37) {
+                    let n = self.tribes[p][loc];
+                    self.tribes[p][loc] = n.min(1);
+                }
             }
             for e in 0..3 {
-                if e == Empire::Afghan as usize {
+                if e == Empire::Afghan as usize
+                    || (0..self.players).any(|p| {
+                        self.loyalty[p as usize] as usize == e && self.has_capability(p, 37)
+                    })
+                {
                     continue;
                 }
                 let n = self.armies[e][loc];
@@ -3835,7 +4160,11 @@ impl State {
         }
         for conn in 0..CONNECTIONS {
             for e in 0..3 {
-                if e == Empire::Afghan as usize {
+                if e == Empire::Afghan as usize
+                    || (0..self.players).any(|p| {
+                        self.loyalty[p as usize] as usize == e && self.has_capability(p, 37)
+                    })
+                {
                     continue;
                 }
                 let n = self.roads[e][conn];
@@ -3848,23 +4177,22 @@ impl State {
         let Pending::Purge { index, .. } = self.pending else {
             return;
         };
-        let mut next = index;
-        loop {
-            if next >= self.players {
-                self.pending = Pending::None;
-                self.set_decision(self.current_player(), DecisionKind::Turn);
-                return;
-            }
-            let player = self.order[((self.turn as usize) + next as usize) % self.players as usize];
-            if !self.excess_cards(player).is_empty() {
-                self.pending = Pending::Purge {
-                    index: next,
-                    card: None,
-                };
-                self.set_decision(player, DecisionKind::PurgeCard);
-                return;
-            }
-            next += 1;
+        if index >= self.players {
+            self.pending = Pending::None;
+            self.set_decision(self.current_player(), DecisionKind::Turn);
+            self.finish_topple_effects();
+            return;
+        }
+        let player = self.order[(self.turn as usize + 1 + index as usize) % self.players as usize];
+        if self.excess_cards(player).is_empty() {
+            self.pending = Pending::CullDiscard {
+                index,
+                honeymoon: false,
+            };
+            self.set_decision(player, DecisionKind::CullDiscard);
+        } else {
+            self.pending = Pending::Purge { index, card: None };
+            self.set_decision(player, DecisionKind::PurgeCard);
         }
     }
 
@@ -3875,45 +4203,45 @@ impl State {
         let Pending::Purge { index, .. } = self.pending else {
             return;
         };
-        self.pending = Pending::Purge {
-            index,
-            card: Some(id),
-        };
-        self.set_decision(self.decision.player, DecisionKind::PurgeDisposition);
+        let player = self.decision.player;
+        self.return_tableau_to_hand(player, id);
+        self.pending = Pending::Purge { index, card: None };
+        self.advance_purge();
     }
 
-    fn apply_purge_disposition(&mut self, action: Action) {
-        let Pending::Purge {
-            index,
-            card: Some(id),
-        } = self.pending
-        else {
+    fn cull_discard_actions(&self) -> Vec<Action> {
+        self.hands[self.decision.player as usize]
+            .iter()
+            .copied()
+            .map(|card| Action::Discard { card })
+            .chain(std::iter::once(Action::Done))
+            .collect()
+    }
+
+    fn apply_cull_discard(&mut self, action: Action) {
+        let Pending::CullDiscard { index, honeymoon } = self.pending else {
             return;
         };
         let player = self.decision.player;
         match action {
-            Action::Yes => {
-                if let Some(pos) = self.tableaus[player as usize].iter().position(|&x| x == id) {
-                    self.tableaus[player as usize].remove(pos);
-                }
-                self.clear_spies(id);
-                self.place[id as usize] = Place::Hand(player);
-                self.hands[player as usize].push(id);
-                if card(id).slots.contains(&Slot::Leveraged)
-                    && let Some(holder) = self.favor[Empire::Britain as usize]
-                {
-                    self.gain(holder, 1);
-                }
+            Action::Discard { card: id } => {
+                let pos = self.hands[player as usize]
+                    .iter()
+                    .position(|&x| x == id)
+                    .unwrap();
+                self.hands[player as usize].remove(pos);
+                self.place[id as usize] = Place::Discard;
+                self.discard.push(id);
             }
-            Action::No => self.discard_tableau_card(player, id),
-            _ => return,
-        }
-        if !self.excess_cards(player).is_empty() {
-            self.pending = Pending::Purge { index, card: None };
-            self.set_decision(player, DecisionKind::PurgeCard);
-        } else {
-            self.pending = Pending::Purge { index, card: None };
-            self.advance_purge();
+            Action::Done if honeymoon => self.advance_honeymoon(index + 1),
+            Action::Done => {
+                self.pending = Pending::Purge {
+                    index: index + 1,
+                    card: None,
+                };
+                self.advance_purge();
+            }
+            _ => {}
         }
     }
 }
@@ -3932,6 +4260,7 @@ impl State {
                 return json!({
                     "id": id,
                     "number": id + 6,
+                    "kind": "topple",
                     "topple": true,
                     "name": "Topple",
                 });
@@ -3939,7 +4268,12 @@ impl State {
             let c = card(id);
             json!({
                 "id": id,
-                "number": id + 1,
+                "number": expansion_asset(id).map(|a| a+93).unwrap_or(id+1),
+                "kind": if is_regular(id) {"regular"} else if is_headline(id) {"headline"} else if is_capability(id) {"capability"} else {"wazir"},
+                "expansionAsset": expansion_asset(id),
+                "active": self.expansion.active[id as usize],
+                "effectiveRank": self.effective_rank(id),
+                "attachments": self.expansion.augments[id as usize].iter().map(|&id|serde_json::json!({"id":id,"expansionAsset":expansion_asset(id),"name":card(id).name,"kind":"capability"})).collect::<Vec<_>>(),
                 "topple": false,
                 "name": c.name,
                 "location": c.location,
@@ -3965,6 +4299,9 @@ impl State {
                 json!({
                     "loyalty": loyalty_visible.then(|| crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize]),
                     "rupees": self.rupees[p],
+                    "vp": self.vp[p],
+                    "capabilities": self.expansion.capabilities[p].iter().map(|&id|card_value(id)).collect::<Vec<_>>(),
+                    "prisoners": self.expansion.prisoners[p][..self.players as usize],
                     "hand": hands,
                     "tableau": self.tableaus[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>(),
                     "prizes": self.prizes[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>(),
@@ -3972,8 +4309,8 @@ impl State {
                     "cubesLeft": 10u8.saturating_sub(self.cubes_used(p as u8)),
                     "militaryStars": self.military_stars(p as u8),
                     "taxShelter": self.tax_shelter(p as u8),
-                    "tableauSize": self.tableau_size(p as u8),
-                    "handSize": self.hand_size(p as u8),
+                    "tableauSize": if self.has_capability(p as u8,54){None}else{Some(self.tableau_size(p as u8))},
+                    "handSize": if self.has_capability(p as u8,47){None}else{Some(self.hand_size(p as u8))},
                     "influence": ([Empire::Britain, Empire::Russia, Empire::Afghan]
                         .map(|e| if loyalty_visible { self.influence(p as u8, e) } else { 0 })),
                 })
@@ -4007,6 +4344,7 @@ impl State {
                     "tribes": (0..self.players).map(|p| self.tribes[p as usize][loc]).collect::<Vec<_>>(),
                     "armies": ([Empire::Britain, Empire::Russia, Empire::Afghan]
                         .map(|e| self.armies[e as usize][loc])),
+                    "ruler": self.ruler(loc as u8),
                 })
             })
             .collect();
@@ -4157,9 +4495,17 @@ impl State {
             Pending::Consent { location, owner } => json!({
                 "location": location, "owner": owner,
             }),
-            Pending::Offer { to, rupees, card } => json!({
-                "to": to, "rupees": rupees, "card": card, "offeredCard": card.map(card_value),
+            Pending::HandSale {
+                seller,
+                price,
+                card,
+            } => json!({
+                "seller": seller, "price": price, "card": card, "offeredCard": card.map(card_value),
             }),
+            Pending::Gift { rank, recipient } => json!({ "rank": rank, "recipient": recipient }),
+            Pending::CullDiscard { index, honeymoon } => {
+                json!({ "index": index, "honeymoon": honeymoon })
+            }
             Pending::PlayCost {
                 card: id,
                 side,
@@ -4191,6 +4537,11 @@ impl State {
                     }})
                 }
             }
+            DecisionKind::PaymentRow => self
+                .payment_queue
+                .first()
+                .map(|&(player, col)| json!({"player":player,"col":col}))
+                .unwrap_or(Value::Null),
             DecisionKind::BadalTake => json!({ "bank": self.badal_bank }),
             DecisionKind::BadalSource => json!({ "victim": self.badal_give }),
             DecisionKind::LeveragedChoice => {
@@ -4201,23 +4552,49 @@ impl State {
                     .unwrap_or((self.decision.player, 0));
                 json!({ "player": player, "remaining": remaining })
             }
-            DecisionKind::OfferRupees
-            | DecisionKind::OfferCard
-            | DecisionKind::OfferResponse
-            | DecisionKind::PlayPay
+            DecisionKind::HandSalePrice | DecisionKind::HandSaleCard
+                if viewer.is_some() && viewer != Some(self.decision.player) =>
+            {
+                Value::Null
+            }
+            DecisionKind::HandSaleResponse
+                if viewer.is_some()
+                    && viewer != Some(self.current_player())
+                    && !matches!(self.pending, Pending::HandSale { seller, .. } if viewer == Some(seller)) =>
+            {
+                Value::Null
+            }
+            DecisionKind::PlayPay
             | DecisionKind::DiscountAmount
             | DecisionKind::DiscountResponse
                 if viewer.is_some()
                     && viewer != Some(self.current_player())
-                    && !(matches!(
-                        self.decision.kind,
-                        DecisionKind::OfferResponse | DecisionKind::DiscountResponse
-                    ) && viewer == Some(self.decision.player)) =>
+                    && !(matches!(self.decision.kind, DecisionKind::DiscountResponse)
+                        && viewer == Some(self.decision.player)) =>
             {
                 Value::Null
             }
             _ => context,
         };
+        let mut context = if matches!(
+            self.decision.kind,
+            DecisionKind::Headline
+                | DecisionKind::ExpansionPurchase
+                | DecisionKind::AugmentTarget
+                | DecisionKind::CapabilityAction
+                | DecisionKind::WazirHost
+                | DecisionKind::Consolidate
+                | DecisionKind::Reaction
+                | DecisionKind::EventChoice
+        ) {
+            self.expansion_context()
+        } else {
+            context
+        };
+        // any context card may be off the table (augment, headline), so send its face
+        if let Some(id) = context["card"].as_u64() {
+            context["purchasedCard"] = card_value(id as u8);
+        }
 
         json!({
             "v": 1,
@@ -4234,15 +4611,22 @@ impl State {
             "giftCosts": GIFTS,
             "flags": {
                 "nationBuilding": self.nation_building,
-                "weakStates": self.weak_states,
+                "khyberKnives": self.khyber_knives,
+                "wazirs": self.wazirs_enabled,
                 "badal": self.badal_enabled,
             },
             "badal": self.badal[..self.players as usize],
             "badalBank": self.badal_bank,
             "badalTakenThisTurn": self.badal_taken_this_turn[..self.players as usize],
+            "standings": self.standings(),
+            "forcePools": self.expansion.force_pools,
+            "forceLimits": self.expansion.force_limits,
+            "wazirs": if self.wazirs_enabled { (WAZIR_FIRST..CARD_COUNT).map(|id| { let mut value=card_value(id); value["owner"]=json!(self.ruler(card(id).location)); value["host"]=json!(self.expansion.wazir_hosts[(id-WAZIR_FIRST) as usize]); value }).collect::<Vec<_>>() } else {Vec::new()},
+            "eventEffects": {"famine":self.expansion.famine,"isolated":self.expansion.isolated,"weather":self.expansion.weather,"pots":self.expansion.pots.iter().map(|&(card,amount)|json!({"card":card,"amount":amount})).collect::<Vec<_>>()},
+            "scoreHistory": self.expansion.scores,
             "lastSupremacy": self.last_supremacy.map(|e| crate::cards::EMPIRE_NAMES[e as usize]),
             "cylindersLeft": ([Empire::Britain, Empire::Russia, Empire::Afghan]
-                .map(|e| 10u8.saturating_sub(self.cylinders_used(e)))),
+                .map(|e| self.expansion.force_pools[e as usize].saturating_sub(self.cylinders_used(e)))),
             "turn": self.turn,
             "turnOrder": self.turn_order(),
             "currentPlayer": if self.decision.kind == DecisionKind::SetupLoyalty {
@@ -4288,7 +4672,10 @@ impl State {
 fn is_interrupt_kind(kind: DecisionKind) -> bool {
     matches!(
         kind,
-        DecisionKind::BadalTake | DecisionKind::BadalSource | DecisionKind::LeveragedChoice
+        DecisionKind::PaymentRow
+            | DecisionKind::BadalTake
+            | DecisionKind::BadalSource
+            | DecisionKind::LeveragedChoice
     )
 }
 
@@ -4298,6 +4685,7 @@ fn ability_uses_rank(ability: Ability) -> bool {
         Ability::Travel
             | Ability::CounterEspionage
             | Ability::Commerce
+            | Ability::Gifts
             | Ability::Tax
             | Ability::Campaign
     )
@@ -4328,22 +4716,17 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn start(players: u8, seed: u64) -> State {
-        start_flags(players, seed, false, false, false)
+    pub(super) fn start(players: u8, seed: u64) -> State {
+        start_flags(players, seed, false, false)
     }
 
-    fn start_flags(
-        players: u8,
-        seed: u64,
-        nation_building: bool,
-        weak_states: bool,
-        badal: bool,
-    ) -> State {
+    fn start_flags(players: u8, seed: u64, nation_building: bool, badal: bool) -> State {
         let mut state = State::new(Config {
             players,
             seed,
             nation_building,
-            weak_states,
+            khyber_knives: false,
+            wazirs: false,
             badal,
         })
         .unwrap();
@@ -4354,7 +4737,7 @@ mod tests {
         state
     }
 
-    fn extract(state: &mut State, id: u8) {
+    pub(super) fn extract(state: &mut State, id: u8) {
         for row in 0..2 {
             for col in 0..6 {
                 if state.market[row][col] == Some(id) {
@@ -4375,13 +4758,13 @@ mod tests {
         state.clear_spies(id);
     }
 
-    fn give_hand(state: &mut State, p: u8, id: u8) {
+    pub(super) fn give_hand(state: &mut State, p: u8, id: u8) {
         extract(state, id);
         state.hands[p as usize].push(id);
         state.place[id as usize] = Place::Hand(p);
     }
 
-    fn give_tableau(state: &mut State, p: u8, id: u8) {
+    pub(super) fn give_tableau(state: &mut State, p: u8, id: u8) {
         extract(state, id);
         state.tableaus[p as usize].push(id);
         state.place[id as usize] = Place::Tableau(p);
@@ -4501,7 +4884,7 @@ mod tests {
         let id = 25; // printed 26, Bala Hissar, military rank 1, Kabul, has Tax
         give_tableau(&mut state, p, id);
         state.tribes[p as usize][3] = 2;
-        state.tribes[q as usize][3] = 1;
+        give_tableau(&mut state, q, 56); // local tableau qualifies even with no tribes or roads
         state.rupees[q as usize] = 9;
         // Tax shelter: q has no economic cards, so all 9 are vulnerable.
         let ability = Action::Ability {
@@ -4524,7 +4907,7 @@ mod tests {
         let q = 1 - p;
         let id = 25; // printed 26, Bala Hissar, Tax
         give_tableau(&mut state, p, id);
-        give_tableau(&mut state, q, 80); // printed 81, economic rank 2
+        give_tableau(&mut state, q, 65); // local Kabul economic rank 2
         state.tribes[p as usize][3] = 2;
         state.tribes[q as usize][3] = 1;
         state.rupees[q as usize] = 2;
@@ -4626,7 +5009,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TravelStep);
-        state.apply(Action::Step(1)).unwrap();
+        state.apply(Action::Card(target)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TravelBand);
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert_eq!(state.spies[target as usize].prize[p as usize], 1);
@@ -4655,7 +5038,7 @@ mod tests {
                 zone: SpyZone::Center,
             })
             .unwrap();
-        state.apply(Action::Step(1)).unwrap();
+        state.apply(Action::Card(target)).unwrap();
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TravelStep);
     }
@@ -4678,6 +5061,12 @@ mod tests {
             })
             .unwrap();
         state.apply(Action::Card(target)).unwrap();
+        state
+            .apply(Action::Spy {
+                card: target,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TakePrize);
         state.apply(Action::Yes).unwrap();
         assert!(state.prizes[p as usize].contains(&target));
@@ -4726,6 +5115,8 @@ mod tests {
         state.topples_left = 2;
         state.regime = Mode::Economic;
         state.resolve_topple();
+        assert_eq!(state.decision.kind, DecisionKind::CullDiscard);
+        state.apply(Action::Done).unwrap(); // player to triggerer's left goes first
         assert_eq!(state.decision.kind, DecisionKind::PurgeCard);
         assert_eq!(state.tribes[p as usize][5], 1);
         assert_eq!(state.roads[Empire::Russia as usize][0], 1);
@@ -4733,7 +5124,6 @@ mod tests {
         let options = state.legal_actions();
         assert!(options.contains(&Action::Card(a)) && options.contains(&Action::Card(b)));
         state.apply(Action::Card(a)).unwrap();
-        state.apply(Action::No).unwrap();
         assert!(!state.tableaus[p as usize].contains(&a));
     }
 
@@ -4763,18 +5153,6 @@ mod tests {
         let victim = state.legal_actions()[0];
         state.apply(victim).unwrap();
         assert_eq!(state.tableaus[p as usize].len(), 3);
-    }
-
-    #[test]
-    fn weak_states_skips_the_every_mode_requirement() {
-        let mut state = start(2, 131);
-        state.regime = Mode::Military;
-        state.armies[Empire::Britain as usize][0] = 3;
-        state.armies[Empire::Russia as usize][0] = 1;
-        state.roads[Empire::Britain as usize][0] = 1;
-        assert_eq!(state.supremacy(Mode::Military), None);
-        state.weak_states = true;
-        assert_eq!(state.supremacy(Mode::Military), Some(Empire::Britain));
     }
 
     #[test]
@@ -4878,7 +5256,7 @@ mod tests {
 
     #[test]
     fn badal_acquisition_offers_the_victim_a_token() {
-        let mut state = start_flags(2, 149, false, false, true);
+        let mut state = start_flags(2, 149, false, true);
         let p = state.current_player();
         let q = 1 - p;
         let acting = 0; // printed 1, Assassinate
@@ -4894,6 +5272,12 @@ mod tests {
             })
             .unwrap();
         state.apply(Action::Card(target)).unwrap();
+        state
+            .apply(Action::Spy {
+                card: target,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
         assert_eq!(state.decision.kind, DecisionKind::BadalTake);
         assert_eq!(state.decision.player, q);
         state.apply(Action::Yes).unwrap();
@@ -4906,7 +5290,7 @@ mod tests {
 
     #[test]
     fn empty_badal_bank_takes_a_token_from_another_player() {
-        let mut state = start_flags(3, 150, false, false, true);
+        let mut state = start_flags(3, 150, false, true);
         let p = state.current_player();
         let q = (p + 1) % 3;
         let r = (p + 2) % 3;
@@ -4926,6 +5310,12 @@ mod tests {
             })
             .unwrap();
         state.apply(Action::Card(target)).unwrap();
+        state
+            .apply(Action::Spy {
+                card: target,
+                zone: SpyZone::Center,
+            })
+            .unwrap();
         assert_eq!(state.decision.kind, DecisionKind::BadalTake);
         state.apply(Action::Yes).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::BadalSource);
@@ -4937,7 +5327,7 @@ mod tests {
 
     #[test]
     fn badal_tokens_raise_the_effective_rank() {
-        let mut state = start_flags(2, 151, false, false, true);
+        let mut state = start_flags(2, 151, false, true);
         let p = state.current_player();
         state.badal[p as usize] = 2;
         state.badal_bank = 8;
@@ -4974,7 +5364,7 @@ mod tests {
 
     #[test]
     fn nation_building_honeymoons_the_first_supremacy_and_ends_on_the_second() {
-        let mut state = start_flags(2, 157, true, false, false);
+        let mut state = start_flags(2, 157, true, false);
         let p = state.current_player();
         let q = 1 - p;
         give_tableau(&mut state, p, 44); // printed 45
@@ -4990,11 +5380,11 @@ mod tests {
         assert_eq!(state.armies, [[0; LOCATIONS]; 3]);
         assert_eq!(state.roads, [[0; CONNECTIONS]; 3]);
         assert_eq!(state.tribes, [[0; LOCATIONS]; PLAYERS_MAX]);
-        state.apply(Action::Card(44)).unwrap();
-        state.apply(Action::No).unwrap();
-        assert_eq!(state.decision.kind, DecisionKind::HoneymoonCard);
         state.apply(Action::Card(55)).unwrap();
-        state.apply(Action::No).unwrap();
+        state.apply(Action::Done).unwrap();
+        assert_eq!(state.decision.kind, DecisionKind::HoneymoonCard);
+        state.apply(Action::Card(44)).unwrap();
+        state.apply(Action::Done).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::Turn);
         assert!(state.tableaus[p as usize].is_empty());
         assert!(state.tableaus[q as usize].is_empty());
@@ -5013,12 +5403,13 @@ mod tests {
             for seed in 0..20 {
                 let mut state = start(players, seed + players as u64 * 100);
                 let mut step = 0;
+                let mut choice_seed = seed + 1;
                 while !state.over {
                     let all = state.legal_actions();
                     let actions: Vec<Action> = all
                         .iter()
                         .copied()
-                        .filter(|a| !matches!(a, Action::Offer(_)))
+                        .filter(|a| !matches!(a, Action::PurchasePlayer(_)))
                         .collect();
                     assert!(
                         !actions.is_empty(),
@@ -5026,7 +5417,10 @@ mod tests {
                         state.decision.kind,
                         state.pending
                     );
-                    let pick = (seed as usize * 97 + step * 31) % actions.len();
+                    choice_seed = choice_seed
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1);
+                    let pick = (choice_seed >> 32) as usize % actions.len();
                     state.apply(actions[pick]).unwrap();
                     step += 1;
                     assert!(step < 50_000, "{players}p game {seed} did not finish");
@@ -5038,14 +5432,15 @@ mod tests {
     #[test]
     fn random_games_with_optional_rules_do_not_deadlock() {
         for seed in 0..10 {
-            let mut state = start_flags(3, seed + 900, true, true, true);
+            let mut state = start_flags(3, seed + 900, true, true);
             let mut step = 0;
+            let mut choice_seed = seed + 1;
             while !state.over {
                 let all = state.legal_actions();
                 let actions: Vec<Action> = all
                     .iter()
                     .copied()
-                    .filter(|a| !matches!(a, Action::Offer(_)))
+                    .filter(|a| !matches!(a, Action::PurchasePlayer(_)))
                     .collect();
                 assert!(
                     !actions.is_empty(),
@@ -5053,7 +5448,10 @@ mod tests {
                     state.decision.kind,
                     state.pending
                 );
-                let pick = (seed as usize * 97 + step * 31) % actions.len();
+                choice_seed = choice_seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1);
+                let pick = (choice_seed >> 32) as usize % actions.len();
                 state.apply(actions[pick]).unwrap();
                 step += 1;
                 assert!(step < 50_000, "optional game {seed} did not finish");
@@ -5155,9 +5553,10 @@ mod tests {
         state.topples_left = 2;
         state.regime = Mode::Economic;
         state.resolve_topple();
+        assert_eq!(state.decision.kind, DecisionKind::CullDiscard);
+        state.apply(Action::Done).unwrap(); // player to triggerer's left goes first
         assert_eq!(state.decision.kind, DecisionKind::PurgeCard);
         state.apply(Action::Card(a)).unwrap();
-        state.apply(Action::Yes).unwrap();
         assert!(state.hands[p as usize].contains(&a));
         assert!(!state.tableaus[p as usize].contains(&a));
     }
@@ -5376,48 +5775,70 @@ mod tests {
     }
 
     #[test]
-    fn offer_transfers_rupees_and_a_hand_card_on_yes() {
+    fn hand_sale_pays_seller_and_uses_a_purchase_action() {
         let mut state = start(2, 173);
-        let p = state.current_player();
-        let q = 1 - p;
+        let buyer = state.current_player();
+        let seller = 1 - buyer;
         let id = 44;
-        give_hand(&mut state, p, id);
-        state.rupees[p as usize] = 6;
-        state.apply(Action::Offer(q)).unwrap();
-        assert_eq!(state.decision.kind, DecisionKind::OfferRupees);
-        state.apply(Action::Amount(2)).unwrap();
-        assert_eq!(state.decision.kind, DecisionKind::OfferCard);
-        assert!(state.view(Some(q))["context"].is_null());
+        give_hand(&mut state, seller, id);
+        state.rupees[buyer as usize] = 6;
+        state.apply(Action::PurchasePlayer(seller)).unwrap();
+        assert_eq!(
+            state.decision,
+            Decision {
+                player: seller,
+                kind: DecisionKind::HandSaleCard
+            }
+        );
         state.apply(Action::Card(id)).unwrap();
-        assert_eq!(state.decision.kind, DecisionKind::OfferResponse);
-        assert_eq!(state.decision.player, q);
-        assert_eq!(state.view(Some(p))["context"]["card"], id);
-        assert_eq!(state.view(Some(q))["context"]["card"], id);
+        state.apply(Action::Amount(2)).unwrap();
+        assert_eq!(
+            state.decision,
+            Decision {
+                player: buyer,
+                kind: DecisionKind::HandSaleResponse
+            }
+        );
+        assert_eq!(state.view(Some(buyer))["context"]["card"], id);
+        assert_eq!(state.view(Some(seller))["context"]["card"], id);
         assert!(state.view(Some(255))["context"].is_null());
         state.apply(Action::Yes).unwrap();
-        assert_eq!(state.rupees[p as usize], 4);
-        assert_eq!(state.rupees[q as usize], 6);
-        assert!(state.hands[q as usize].contains(&id));
-        assert!(!state.hands[p as usize].contains(&id));
+        assert_eq!(state.rupees[buyer as usize], 4);
+        assert_eq!(state.rupees[seller as usize], 6);
+        assert!(state.hands[buyer as usize].contains(&id));
+        assert!(!state.hands[seller as usize].contains(&id));
+        assert_eq!(state.paid_actions, 1);
     }
 
     #[test]
-    fn offer_requires_hand_room_for_a_card() {
+    fn hand_sale_requires_buyer_hand_room_and_an_action() {
         let mut state = start(2, 179);
-        let p = state.current_player();
-        let q = 1 - p;
-        let id = 44;
-        give_hand(&mut state, p, id);
-        state.rupees[p as usize] = 0;
-        while state.hands[q as usize].len() < state.hand_size(q) {
+        let buyer = state.current_player();
+        let seller = 1 - buyer;
+        give_hand(&mut state, seller, 44);
+        while state.hands[buyer as usize].len() < state.hand_size(buyer) {
             let fill = (0..GAME_CARDS)
-                .find(|&c| {
-                    !state.hands[p as usize].contains(&c) && !state.hands[q as usize].contains(&c)
-                })
+                .find(|&c| !state.hands[buyer as usize].contains(&c) && c != 44)
                 .unwrap();
-            give_hand(&mut state, q, fill);
+            give_hand(&mut state, buyer, fill);
         }
-        assert!(!state.legal_actions().contains(&Action::Offer(q)));
+        assert!(
+            !state
+                .legal_actions()
+                .contains(&Action::PurchasePlayer(seller))
+        );
+        state.hands[buyer as usize].clear();
+        assert!(
+            state
+                .legal_actions()
+                .contains(&Action::PurchasePlayer(seller))
+        );
+        state.paid_actions = 2;
+        assert!(
+            !state
+                .legal_actions()
+                .contains(&Action::PurchasePlayer(seller))
+        );
     }
 
     #[test]
@@ -5549,3 +5970,7 @@ mod tests {
         assert_ne!(state.market[0][0], Some(patriot));
     }
 }
+
+#[cfg(test)]
+#[path = "living_rules_tests.rs"]
+mod living_rules_tests;

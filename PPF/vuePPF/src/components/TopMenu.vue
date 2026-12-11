@@ -52,6 +52,7 @@ const timer = computed(() => {
 
 		<div id="topInfos">
 			<div class="gameInfoSpan" :title="init.gameName">{{ init.gameName }} · {{ phase }}</div>
+			<div v-if="init.startingOptionsHTML" class="optionBadges" v-html="init.startingOptionsHTML"></div>
 			<div class="playerLineDiv">
 				<span v-for="seat in order" :key="seat" class="turnOrderSpan"
 					:class="{ currentSeat: seat === actor && !finished }" :title="playerName(seat)">
@@ -100,6 +101,8 @@ const timer = computed(() => {
 .menuDivider { flex: 0 0 5px; height: 50px; background: darkgray; margin: 0 10px; }
 #topInfos { display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .gameInfoSpan, .playerLineDiv { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.optionBadges { max-width: 100%; overflow: hidden; font-size: 11px; }
+.optionBadges :deep(.startingOptionText + .startingOptionText) { margin-left: 6px; }
 .playerLineDiv { display: flex; }
 .turnOrderSpan { padding: 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .currentSeat { background: #555; }
