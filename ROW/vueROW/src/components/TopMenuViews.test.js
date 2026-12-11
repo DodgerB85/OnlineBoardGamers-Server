@@ -43,6 +43,8 @@ it("renders the rewind panel with the hidden-information warning and votes", asy
 
 	expect(html).toContain("Rewinding can reveal hidden information")
 	expect(html).toContain(">Rewind<")
+	expect(html).toContain('id="rewindPanel"')
+	expect(html).not.toContain(">Cancel<")
 	expect(html).toContain("Vote to delete game")
 	expect(html).toContain("Vote to exclude from stats")
 })
