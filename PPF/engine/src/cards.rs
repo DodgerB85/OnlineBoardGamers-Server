@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 
 pub const GAME_CARDS: u8 = 93;
 pub const TOPPLE_CARDS: u8 = 4;
-pub const CARD_COUNT: u8 = GAME_CARDS + TOPPLE_CARDS;
+pub const EXPANSION_FIRST: u8 = GAME_CARDS + TOPPLE_CARDS;
+pub const WAZIR_FIRST: u8 = EXPANSION_FIRST + 54;
+pub const CARD_COUNT: u8 = WAZIR_FIRST + 6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,12 +63,16 @@ impl Card {
 }
 
 pub fn is_topple(id: u8) -> bool {
-    id >= GAME_CARDS
+    (GAME_CARDS..EXPANSION_FIRST).contains(&id)
 }
 
 pub fn card(id: u8) -> &'static Card {
     assert!(!is_topple(id), "topple cards have no printed card data");
-    &CARDS[id as usize]
+    if id < GAME_CARDS {
+        &CARDS[id as usize]
+    } else {
+        &EXPANSION_CARDS[(id - EXPANSION_FIRST) as usize]
+    }
 }
 
 /// Mode of a special action. Standard actions have no mode.
@@ -949,6 +955,569 @@ pub static CARDS: [Card; GAME_CARDS as usize] = [
 
 pub static MODE_NAMES: [&str; 4] = ["military", "intelligence", "political", "economic"];
 pub static EMPIRE_NAMES: [&str; 3] = ["britain", "russia", "afghan"];
+
+/// Expansion fronts retain their own artwork and printed-number namespace.
+pub fn expansion_asset(id: u8) -> Option<u8> {
+    ((EXPANSION_FIRST..CARD_COUNT).contains(&id)).then(|| id - EXPANSION_FIRST + 1)
+}
+pub fn is_regular(id: u8) -> bool {
+    id < GAME_CARDS || matches!(expansion_asset(id), Some(16 | 19 | 34 | 43 | 49 | 50 | 53))
+}
+pub fn is_headline(id: u8) -> bool {
+    matches!(expansion_asset(id), Some(1..=15 | 17 | 18 | 20..=22))
+}
+pub fn is_capability(id: u8) -> bool {
+    (EXPANSION_FIRST..WAZIR_FIRST).contains(&id) && !is_regular(id) && !is_headline(id)
+}
+pub fn is_wazir(id: u8) -> bool {
+    (WAZIR_FIRST..CARD_COUNT).contains(&id)
+}
+pub fn expansion_id(asset: u8) -> u8 {
+    EXPANSION_FIRST + asset - 1
+}
+
+pub static EXPANSION_CARDS: [Card; 60] = [
+    Card {
+        name: "Splendid Isolation",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Russo-Turkish War",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Lady Sale Captured",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Women of Kabul",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Pashtunwali Resurgent",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Chishti Order Resurgent",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Naqshbandi Resurgent",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Outrage in Kabul",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Slavery Abolition Act of 1833",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Confidence Failure",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Persian Imperialism",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Famine in India",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Benign Neglect",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Transcaspian Isolationism",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Persian Isolationism",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Zorawar Singh Kahluria",
+        location: 5,
+        mode: Mode::Military,
+        rank: 2,
+        patriot: None,
+        prize: None,
+        slots: &[Slot::Campaign, Slot::Travel],
+    },
+    Card {
+        name: "Riots in Kabul",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Bad Weather",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Joseph Wolff",
+        location: 1,
+        mode: Mode::Intelligence,
+        rank: 2,
+        patriot: Some(Empire::Britain),
+        prize: Some(Empire::Afghan),
+        slots: &[Slot::Travel, Slot::Gifts],
+    },
+    Card {
+        name: "Europe Frustrated",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Increasing Overhead",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Britain Recoils",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Sistani Pirates",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Propaganda",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Conscription",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Ghilzai Outreach",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Hiding",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Spy Recruiter",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Dungeon",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Terror Tactics",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Critical Intelligence",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Legendary Victory",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Dynasty Building",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Hazara Chiefs",
+        location: 2,
+        mode: Mode::Political,
+        rank: 2,
+        patriot: None,
+        prize: None,
+        slots: &[Slot::Tax, Slot::Garrison],
+    },
+    Card {
+        name: "Koh-i-Noor",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Trustworthy",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Logistical Innovations",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Supply Raid",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Man on the Inside",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Khyber Pirates",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Intelligence Infrastructure",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Safe House",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Andar Chiefs",
+        location: 4,
+        mode: Mode::Political,
+        rank: 2,
+        patriot: None,
+        prize: None,
+        slots: &[Slot::Campaign, Slot::Garrison],
+    },
+    Card {
+        name: "Strange Bedfellows",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Charismatic Courtiers",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Claim of Ancient Lineage",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Harem",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Reputation for Cruelty",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Sir John Keane",
+        location: 4,
+        mode: Mode::Military,
+        rank: 1,
+        patriot: Some(Empire::Britain),
+        prize: Some(Empire::Russia),
+        slots: &[Slot::Campaign],
+    },
+    Card {
+        name: "Harry Flashman",
+        location: 5,
+        mode: Mode::Intelligence,
+        rank: 2,
+        patriot: None,
+        prize: None,
+        slots: &[Slot::Travel, Slot::CounterEspionage],
+    },
+    Card {
+        name: "Jihad",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Guerrilla Warfare",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Maqpon Dynasty",
+        location: 5,
+        mode: Mode::Political,
+        rank: 2,
+        patriot: None,
+        prize: None,
+        slots: &[Slot::Leveraged],
+    },
+    Card {
+        name: "Political Machine",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Transcaspian Wazir",
+        location: 0,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Punjab Wazir",
+        location: 5,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Kabul Wazir",
+        location: 3,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Kandahar Wazir",
+        location: 4,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Herat Wazir",
+        location: 2,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+    Card {
+        name: "Persian Wazir",
+        location: 1,
+        mode: Mode::Political,
+        rank: 0,
+        patriot: None,
+        prize: None,
+        slots: &[],
+    },
+];
 
 #[cfg(test)]
 mod tests {

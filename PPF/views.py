@@ -24,6 +24,7 @@ from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
+from Lobby.sharedFunctions.sharedRefs import SR_getPPFstartingOptionsHTML
 from PPF import gameplay, rules_engine
 from PPF.PPFconstants import PHASE_GAME_OVER, PHASE_TURN
 
@@ -95,6 +96,7 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "canSwitchSeats": is_game_admin(request.user),
             "selectedSeat": selected_seat,
             "replayLast": len(rules_engine.timeline(state)),
+            "startingOptionsHTML": SR_getPPFstartingOptionsHTML(gameplay.starting_options(currentGame)),
         }
     )
     if result["is_authenticated"]:
@@ -280,10 +282,18 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed)
 
 
-def finish_order(winner, present_seats):
-    """Winner first, then the other present seats in seat order."""
-    others = [seat for seat in sorted(present_seats) if seat != winner]
-    return ([winner] if winner in present_seats else []) + others
+def finish_order(result, present_seats):
+    """Keep the engine's scores and tied placings when completing a game."""
+    standings = result.get("view", {}).get("standings")
+    if standings is not None:
+        return gameplay.final_standings(standings, present_seats)
+    # A departure can end the game before a rules-based scoring check.
+    winner = result["winner"]
+    seats = ([winner] if winner in present_seats else []) + [
+        seat for seat in sorted(present_seats) if seat != winner
+    ]
+    return [{"seat": seat, "place": index + 1 if winner is not None else 1, "points": 0, "left": False}
+            for index, seat in enumerate(seats)]
 
 
 @transaction.atomic
@@ -299,6 +309,8 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
     present = [gp.seat_order for gp in currentGame.players.all() if not (gp.is_missing or gp.is_kicked)]
+    standings = finish_order(result, present) if finished else []
+    winner = gameplay.standings_winner(standings) if finished else None
     acting_username = request.user.username
     if selected_seat is not None and not event and not gameplay.is_training(currentGame):
         acting_username = presenter.getSeatNameMap().get(selected_seat, acting_username)
@@ -310,8 +322,8 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
         next_seats=[] if finished else [result["actor"]],
         acting_username=acting_username,
         finished=finished,
-        winner_seats=[result["winner"]] if finished and result["winner"] is not None else [],
-        final_positions=finish_order(result["winner"], present) if finished else [],
+        winner_seats=[winner] if winner is not None else [],
+        final_positions=standings,
         rewind_point=None if finished or revealed else json.dumps({"to": len(old_state["log"])}),
         request=request,
     )
@@ -336,7 +348,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, selected
     new_state.pop("receipt", None)
     if len(remaining) <= 1:
         winner = remaining[0] if remaining else None
-        result = {"over": True, "winner": winner}
+        result = {**rules_engine.run(new_state, -1), "over": True, "winner": winner}
         event.update(finished=True, winner=winner)
     else:
         try:

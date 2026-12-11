@@ -30,7 +30,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .marketGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 5px; }
 .rupee { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.7em; height: 1.7em; padding: 0 3px; border-radius: 50%; border: 2px solid #4a4a4a; background: #fff; color: #222; font-weight: 700; font-size: 13px; line-height: 1; }
 .marketSlot { min-width: 0; }
-.emptySlot { display: grid; place-items: center; aspect-ratio: .7; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
+.emptySlot { display: grid; place-items: center; aspect-ratio: 2 / 3; border: 1px dashed #8293a1; border-radius: 5px; color: #56636c; }
 .errorText, .notice { margin: 0; padding: 6px 10px; background: lightgoldenrodyellow; text-align: center; }
 .errorText { color: darkred; font-weight: bold; }
 .cardPeek { position: fixed; top: max(80px, var(--menu-height, 60px)); right: 12px; z-index: 30; width: min(42dvh, 336px, 70vw); border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }
@@ -49,6 +49,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 }
 #replayArea input { width: min(300px, 30vw); }
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
+.purchasedCard { width: 110px; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }
 .pickChoices { position: fixed; z-index: 40; transform: translate(-50%, calc(-100% - 8px)); display: flex; flex-wrap: wrap; justify-content: center; max-width: 380px; padding: 6px; background: #fff; color: #222; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px #0005; }

@@ -1,251 +1,131 @@
 # ppf-engine
 
-Rust rules engine for **Pax Pamir, first edition (Sierra Madre Games, 2015)**.
-It follows `PPF/rulebook.md` and the printed `Pax_Pamir_Rules_5.1.2015.pdf`,
-using the card faces in `PPF/assets/cards/fronts` for the 93-card deck.
+Native Rust rules engine for **Pax Pamir, first edition**, following the
+[Living Rules v1.2, May 1, 2016](../Pax_Pamir_Living_Rules_%281.2%29.pdf),
+[rulebook transcription](../rulebook.md), expansion card faces and
+[owner-approved clarifications](../RULES_CLARIFICATIONS.md).
 
-The crate is plain Rust plus `serde`. A `wasm` feature adds a thin wasm-bindgen
-wrapper, the same split used by `bob-app/engine`.
+Django stores the private configuration and action timeline; Rust owns legality,
+resolution, previews and per-viewer projection. Vue renders the native options.
+PPF ships no browser Wasm. See [the Rust integration guide](../../docs/rust-backend.md).
 
-## Build and test
-
-```sh
-cd PPF/engine
-cargo test
-cargo clippy --all-targets
-cargo check --features wasm --target wasm32-unknown-unknown
-```
-
-Django loads the `python` feature as `PPF/ppf_engine.so`; build it with
-`sh build_native.sh`, or run `PPF/Compile_Engine.cmd` on Windows (it writes
-`PPF/ppf_engine.pyd`). `src/python.rs` replays a saved `{config, log}` and
-returns the viewer's projection.
-
-`rust-toolchain.toml` installs the wasm target. To build the browser package
-after installing wasm-pack:
+## Build and verification
 
 ```sh
-wasm-pack build --target web --release --no-pack --out-dir <front-end>/src/engine -- --features wasm
+cargo test --manifest-path PPF/engine/Cargo.toml
+cargo test --manifest-path PPF/engine/Cargo.toml --features python
+PPF/engine/build_native.sh
+.venv/bin/python manage.py test tests.test_ppf_setup tests.test_ppf_options --noinput
+npm --prefix PPF/vuePPF test
 ```
 
-## What is implemented
+The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
+alternative). Restart an existing Django process after rebuilding the binding.
+Production builds the binding from source. Do not commit generated binaries.
 
-- Setup: 2-5 players, 40 + 8 per player cards, four topples, six-stack deck
-  build, 12-card market, four rupees, five two-sided Loyalty cards with seating
-  numbers, starting Favor cards.
-- Turn: two paid actions, unlimited free actions of the current Regime, one
-  action per card per turn, Done, cleanup, turn order, and explicit
-  money/hand-card offers.
-- Standard actions: Discard, Purchase, Play, including column costs, doubled
-  purchase costs in Military Struggle, vacant-spot payments, rupees on cards,
-  the "two discards for a rupee" bonus, hand and tableau limits.
-- Play: left/right placement, negotiated tribe payments, Patriots and Loyalty Change,
-  Garrison / Informants / Leveraged / Regime Change impacts, all four modes of
-  unit placement, road-connection choice, component limits.
-- Special actions: Travel, Counter-Espionage, Bribe (including coup), Assassinate
-  (including Strawman and Loyalty Prizes), Commerce, Gifts, Tax, Campaign
-  (move, roads or baggage train, Intel, army losses, Overthrow).
-- Influence, Favor holder and all three Favor bonuses, Supremacy, Topple
-  resolution, final-Topple tiebreak, failed-Topple purge, cleanup.
-- Optional rules behind config flags: Nation Building (Honeymoon and two
-  consecutive supremacies), Weak States and Badal tokens.
-- Hidden hands in per-seat views; deterministic seed replay; JSON actions.
+## Rules and modules
 
-## State and decisions
+Base games support 2–5 players. Setup selects 40 + 8 cards per player from the
+93-card pool and adds four Topples using the six-stack recipe. Standard actions
+are Discard, Purchase (market or a negotiated hand-card sale) and Play.
+Special actions belong to their printed regimes and use a tableau card once per
+turn. Matching-regime actions are free; other actions use the turn's two actions.
+Passing with fewer than two actions is permitted.
 
-The engine is a state machine. A compound move is a chain of small decisions
-(`TravelStep`, `CampaignAttack`, `TaxAmount`, ...). `legal_actions()` returns the
-complete list for the current decision; `apply()` only accepts one of those.
-This keeps the server and a future front end from re-implementing legality.
-Rulebook choices are decisions too: `recycle` (which cube/cylinder to give up),
-`leveragedChoice` (cube or tableau card), `badalSpend`, `badalTake`,
-`badalSource`, `honeymoonCard`/`honeymoonDisposition`,
-`playPay`/`discountAmount`/`discountResponse`,
-`campaignConsent`/`consentResponse`, and `offer`/`offerResponse`.
+There are no action-free card/money offers. Gifts can instead transfer up to the
+acting rank in rupees to another player. Tax requires a local-tribe ruler and
+collects from local tableau owners or local market cards, retaining shelter and
+a shared rank budget. Travel can end in the center; Counter-Espionage can split
+its rank across eligible cards. Bribing a foreign Patriot changes loyalty.
 
-Card ids are 0-based (`0..92` are the printed cards 1..93, `93..96` are the
-four topples). Views expose both `id` (use this in actions) and `number` (the
-printed card number, for card art).
+Failed-Topple culls begin left of the triggerer. Cards return to hand, even above
+its limit; optional free hand discards follow. Returning a Leveraged card incurs
+debt at its pre-departure effective rank. Those free discards earn no E2 bonus.
+European Arms cannot raise an effective rank above three.
 
-## Protocol
-
-`State::view(Some(seat))` returns one JSON object. It contains:
-
-- `over`, `winner`, `endReason`, `regime`, `turn`, `turnOrder`,
-  `currentPlayer`, `topplesLeft`, `deck`, `discard`.
-- `players`: loyalty, rupees, hand (objects for the viewer, a count for other
-  seats), tableau, prizes, gifts, cube count, stars, shelter, limits, influence.
-- `market`: two rows of card/rupees/blocked or `null`.
-- `locations`, `connections`, `spies`, `favor`.
-- `toppleOutcomes`: for each regime, what a topple would do now: `{empire,
-  player}` (`player` null on an influence tie), `{empire, honeymoon}` under
-  Nation Building, `{tieBreak}` when no topples are left, or `null` (play goes
-  on). `null` as a whole until setup ends.
-- `flags`, `badal`, `badalBank`, `badalTakenThisTurn`, `lastSupremacy` for the
-  optional rules.
-- `decision`: `{player, kind}`, `context`: the half-finished move (card,
-  location, steps, target, `null`), and `options`: the legal actions for that
-  seat.
-- `events`: short strings from the last applied action.
-
-Arrays use the same order everywhere: players by seat index, empires
-`britain, russia, afghan`, locations `transcaspian, persia, herat, kabul,
-kandahar, punjab`. `options` are only filled for the seat that must choose;
-Django always uses a concrete seat, including for administrative seat switching
-and replay. A seat number outside the game hides all hands and options. The
-engine's unscoped `view(None)` is for rules tooling only.
-
-Actions are serialized with `serde`. Examples:
+Optional configuration flags use camel case:
 
 ```json
-"done"
-{"purchase":{"row":0,"col":0}}
-{"play":{"card":12,"side":"left"}}
-{"ability":{"card":4,"ability":"travel"}}
-{"card":7}
-{"spy":{"card":7,"zone":"center"}}
-{"step":1}
-{"attack":"army"}
-{"loyalty":"russia"}
-{"amount":1}
-{"recycle":{"tribe":0}}
-{"recycle":{"army":0}}
-{"offer":1}
+{"players":3,"seed":123,"nationBuilding":true,"badal":true,"wazirs":true,"khyberKnives":false}
 ```
 
-A new game starts from a tiny config:
+- `nationBuilding`: removes all Favors. Successful Topples award each player
+  influence in the supreme empire as VP, plus two to its sole loyal player.
+  Totals persist. The fourth Topple or consecutive supremacies by the same
+  empire end the game; compare VP, military stars, then rupees. Otherwise a
+  Honeymoon clears map units and all spies, retains gifts, and returns whole
+  tableaus to hand with debt and optional free discards.
+- `badal`: ten revenge tokens; acquisition, taking from another seat and spending
+  for an action's effective rank (maximum three) are explicit decisions.
+- `wazirs`: the six regional Wazirs with the base draw pool and supplies. Rulers
+  require a tribe. Wazir actions use an unused tableau host and its effective
+  rank. Each Wazir acts once per turn and uncouples at cleanup.
+- `khyberKnives`: full expansion, requiring Nation Building and including Wazirs.
+  Adds 20 Headlines, 27 Capabilities and seven regular cards. Selects 50 + 8 cards
+  per player from the combined 147-card pool. Physical cylinder limits are
+  14/12/12 and initial force pools are 10/8/6 (Britain/Russia/Afghan).
 
-```json
-{"players":3,"seed":123}
-```
+Badal is independent. The obsolete Weak States rule has been removed. The full
+expansion is selected as a whole; Wazirs alone are the separately permitted mode.
 
-Optional rules are off unless asked for:
+Capabilities are bought directly as inactive capabilities or as rank augments.
+Augments cap rank at three and disappear when their host leaves that owner's
+court. Activation is optional when qualified, including off-turn opportunities;
+activated powers survive lost qualifications unless their text says otherwise.
+Inactive capabilities are lost on Purge/Honeymoon. Capability Standard Actions
+can be repeated; they do not consume a tableau card's Special Action.
 
-```json
-{"players":3,"seed":123,"nationBuilding":true,"weakStates":true,"badal":true}
-```
+Headlines resolve on purchase unless sabotaged, and automatically in zero-cost
+slots during cleanup (top row first). Event decisions can hand control to other
+seats and then resume cleanup. Persistent pots, isolation, famine, weather,
+force pools, prisoners, activation and turn achievements reconstruct from the log.
+Reputation for Cruelty counts E2 hand Discard actions only, awarding a rupee for
+each pair **within one turn**, with no unmatched carryover.
 
-The browser sends options unchanged in `actions`, together with the saved
-`latestUpdate`, `rulesVersion`, and an `actionID` it keeps across retries.
-`preview` validates the batch and projects the next decision for its acting
-seat. When the last choice draws a card, hands off to another seat, reveals
-setup loyalties, or ends the game, preview returns only `{"commitRequired": true}`.
-`move` persists the batch and returns the committed projection. Both operations
-reject any choice after a boundary, including in practice games.
+## State, actions and projection
 
-The private save contains the `Config` (`players`, `seed`, optional-rule flags)
-and an append-only timeline. The native engine derives each replay step from
-its decisions. Resignation and kickout are system events. Rewind events point
-to an earlier length of the active action log, preserving the original moves
-in replay. Earlier saves with a plain action log still load. The history index
-contains projected entries, and a replay link returns the board and history
-through that step. `RULES_VERSION` is in `state.rs` and must be bumped when
-rules or setup change.
+`legal_actions()` enumerates the current decision's exact legal actions;
+`apply()` rejects any other action. Compound actions pause at explicit choices
+for payments, private sales, consent, recycling, debt, culls, events, hosts,
+activation, reactions, prisoners and unit placement. No strategic choice is
+selected automatically for a present player. Departed-seat (resigned or kicked) choices follow the
+server's passive policy: pass (Done, else No) when allowed, otherwise a legal option picked
+by a hash of the game's progress, so replays repeat it.
 
-## Card data
+Card IDs are distinct from printed numbers and art:
 
-`src/cards.rs` is generated from the 93 card-front scans and has been audited
-card by card against all 93 images (see [CARD_AUDIT.md](CARD_AUDIT.md)). First-edition cards have icon abilities and
-no per-card rule prose, so the data is the printed attributes only: name,
-location, mode, rank, Patriot band, Loyalty Prize band and the ordered
-middle-row slots (actions and impacts).
+| Engine identity | Cards | Artwork |
+| --- | --- | --- |
+| 0–92 | Base regular cards | Printed 1–93 |
+| 93–96 | Topples | Base fronts 99–102 |
+| 97–150 | Expansion draw cards | `expansionAsset` 1–54 |
+| 151–156 | Wazirs (not shuffled) | `expansionAsset` 55–60 |
 
-The map in `src/map.rs` is read from the mounted board: eight connections
-between the six locations, including Khyber and Bolan.
+Card views include `id`, `number`, `kind`, `expansionAsset`, effective rank,
+attachments or active state as appropriate. All actions use engine IDs.
+See [CARD_AUDIT.md](CARD_AUDIT.md) and [the implementation inventory](../LIVING_RULES_AUDIT.md)
+for face-by-face source mapping.
 
-## Optional rules
+`State::view(Some(seat))` exposes public map/market/courts and only that seat's
+hand and current options. Other hands are counts, even at game end. A seat
+outside the game is a spectator. `view(None)` is unrestricted rules tooling,
+never a normal response. Empire arrays use Britain/Russia/Afghan; players use
+stable seat IDs; locations use Transcaspian/Persia/Herat/Kabul/Kandahar/Punjab.
 
-All three base optional rules are behind `Config` flags and default to off.
+The view includes configuration flags, real available supplies, Wazirs,
+capabilities, prisoners, VP, event effects, scoring previews under all four
+regimes, last supremacy, termination reason and standings. Standings carry
+`seat`, shared `place`, `points`, `military` and `rupees`; complete ties do not
+invent a winner from seating order. Decision context describes the unfinished
+action; private hand-sale details are restricted to its parties.
 
-- `nationBuilding`: a Supremacy before the 4th Topple does not end the game the
-  first time. It triggers the Honeymoon: all map/connection units are removed,
-  all Gift cubes are returned, and every player culls their entire Tableau
-  (discard or take into hand, as in a purge). The same Empire must then achieve
-  Supremacy a second consecutive time before the 4th Topple; the 4th Topple
-  still ends the game normally. `lastSupremacy` and the Honeymoon decisions are
-  visible in the view.
-- `weakStates`: an Empire no longer needs at least one unit of every Mode.
-- `badal`: the ten red discs are Badal tokens. The bank starts with 10. A player
-  whose personal cubes or Tableau cards are eliminated by another player may
-  take one token, at most once per opponent turn; if the bank is empty they
-  choose a player to take it from. Spending a token raises the effective rank
-  of a rank-based Special Action by one, to a maximum of 3, and returns the
-  token to the bank. Acquisition and spending are explicit decisions.
+The browser sends options unchanged with `latestUpdate`, `rulesVersion` and a
+retry-stable `actionID`. Preview is opaque when a batch reveals information,
+hands off to another actor, or finishes the game. Commit saves before notifying.
+A batch cannot cross those boundaries, including during practice play. The
+private timeline records choices once; history and replay are derived and
+projected for their viewer. Rewind restores the complete pending decision.
 
-## Negotiations and Consent
-
-The mechanical parts of G1 are explicit decisions filled by the other player:
-
-- `offer` -> `offerRupees` -> `offerCard` -> `offerResponse`: the current player
-  proposes giving rupees and/or one hand card to another seat. The recipient
-  accepts or declines. On acceptance the rupees and card move; a card needs
-  hand room.
-- `campaignConsent` -> `consentResponse`: when a Campaign wants Intel, the
-  attacker can ask the owner of a spy at the attack location. That owner accepts or declines
-  in `consentResponse`; only an accepted consent enables the Intel bypass.
-  Asking a second owner after a refusal is allowed until the attacker gives up
-  or one owner consents.
-- `playPay` -> `discountAmount` -> `discountResponse`: when playing a card with
-  tribes in its location, the current player may propose a lower payment to
-  each tribe owner. That owner accepts or declines; a decline means the full
-  printed payment for that owner. The play happens only when the agreed total
-  is affordable; otherwise it is cancelled with no payment and no action spent.
-
-Offers are made from the Turn menu and do not consume one of the two actions.
-They are available whenever the current player has something to give and a
-recipient can take it. The play-cost negotiation is part of the Play action.
-The engine does not allow an offer during another player's decision, and a
-recipient can decline but not counter-offer in the same prompt; they can make
-their own offer on their turn. Conditional bundles that mix a transfer, a
-discount and a consent are separate proposals, so only the executed transfers
-and consents are binding.
-
-What remains table talk is promises and any part of a deal that is not a
-payment to a tribe owner, money transfer, hand-card transfer or Intel Consent.
-
-## Interpretations and known gaps
-
-These are deliberate, and none changes the common case:
-
-- **Component recycling is a decision.** When a placement needs a unit and the
-  supply is full, the engine pauses with `recycle` and lists every legal own
-  cube or cylinder source (tribe, spy, gift, army, road). The player picks one;
-  the placement continues. Gift placement and a Bribe coup use the same choice.
-- **A Leveraged shortfall is a decision.** The owner pays what they can in
-  rupees, then `leveragedChoice` asks them, once per unpaid rupee, to remove a
-  personal cube (tribe, spy or gift) or discard a tableau card. Nothing is
-  picked automatically.
-- **Badal acquisition and spending are decisions.** A harmed player chooses
-  whether to take a token (and from whom when the bank is empty), and each
-  rank-based Special Action asks whether to spend tokens before it runs.
-- **Campaign attacks where the armies end up.** E12 runs move, then defender,
-  then attack, so the attack (and the Intel consent) is at the destination when
-  armies moved, otherwise at the location picked in step 1.
-- **A card may act on the turn it is played.** Playing it does not count as the
-  card's one action (E1).
-- **Bribing a foreign Patriot leaves the Loyalty change optional** ("may enact",
-  E7); a declined change keeps the Patriot, which counts for its own Empire.
-- **The starting Loyalty card is discarded on any Loyalty change** (E4), so its
-  +1 influence goes with it; a player left with no Loyalty card, Patriot or
-  Prize defaults to Afghan (glossary, LOYALTY).
-- **European Arms has no rank cap**: a rank-3 attack can be boosted to 4.
-- **Done is allowed at any time**, including before two actions. The rulebook
-  says both "up to two" and "at least two"; passing an empty action is the
-  practical reading.
-- **Travel onto a banded card** forces a band when one is free. If both bands
-  already hold the mover's spy, the spy stays in the centre (the rules do not
-  cover that state).
-- **Own-tableau band spies never arise**: Travel only places a band spy on a
-  card not on your tableau, and Bribe moves your band spy to the card centre.
-- **Khyber Knives** is not implemented. The three base optional rules are
-  behind the config flags above.
-- **Leaving/kickout is server-side.** The engine has no `Leave` action; the
-  server keeps sending legal passive choices for that seat (normally `Done` at
-  `Turn`, and the passive option where `Done` is not legal).
-- **Setup Loyalty choices are applied in seat order.** Only the chooser can see
-  their own committed Loyalty until all choices are in. The chooser's projection
-  also exposes `context.seatNumbers` (empire -> the card's printed seating order
-  number) so the screen can show which orientation starts earlier. The projection
-  hides influence and Favor that could reveal another seat's choice.
-- **No round counter or event animation data**; `events` is a short log for the
-  UI and `turn` is the seat index in `turnOrder`.
+`RULES_VERSION` changes with setup/rules. The owner waived old-rule compatibility;
+there is no old-rules engine or automatic migration/deletion of existing games.
+Existing old timelines may cease to replay under these rules.

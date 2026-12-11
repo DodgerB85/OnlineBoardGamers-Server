@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
-import { describeOption, optionCard, optionTarget, travelDestinations } from "./labels.js";
+import { contextCard, describeOption, historyLabel, optionCard, optionTarget } from "./labels.js";
+
+test("Travel context shows the selected spy's source or destination after one is chosen", () => {
+	const context = { card: 5, dest: 18 };
+	assert.equal(contextCard({ decision: { kind: "travelStart" }, context: { card: 0, dest: 0 } }), null);
+	assert.equal(contextCard({ decision: { kind: "travelStep" }, context }), 5);
+	assert.equal(contextCard({ decision: { kind: "travelBand" }, context }), 18);
+	assert.equal(contextCard({ decision: { kind: "travelBand" }, context: { card: 5, dest: 0 } }), 0);
+	assert.equal(contextCard({ decision: { kind: "travelStep" }, context: { card: 0 } }), 0);
+	assert.equal(contextCard({ decision: { kind: "playRoads" }, context: { card: 0 } }), 0);
+	assert.equal(contextCard({ decision: { kind: "counterTarget" }, context: { card: 0 } }), null);
+	assert.equal(contextCard({ decision: { kind: "counterTarget" }, context: { card: 84 } }), null);
+	assert.equal(contextCard({ decision: { kind: "counterSpy" }, context: { card: 0 } }), 0);
+});
 
 test("the move payload contains the engine's exact option and the supplied retry ID", () => {
 	const option = Object.freeze({ recycle: Object.freeze({ spy: Object.freeze({ card: 0, zone: "patriot" }) }) });
@@ -53,19 +66,51 @@ test("options map to the board, card or player they are clicked on", () => {
 	assert.equal(optionTarget({ recycle: { army: 2 } }, view), "location:2");
 	assert.equal(optionTarget({ attack: { road: 4 } }, view), "connection:4");
 	assert.equal(optionTarget({ attack: { tribe: 1 } }, view), "attack:tribe:1");
-	assert.equal(optionTarget({ offer: 2 }, view), "player:2");
+	assert.equal(optionTarget({ purchasePlayer: 2 }, view), "player:2");
 	assert.equal(optionTarget({ amount: 3 }, view), null);
 	assert.equal(optionTarget("done", view), null);
 });
 
-test("a travelling spy reaches every card within its moves on the wrapping track", () => {
-	const view = {
-		turnOrder: [1, 0],
-		players: [{ tableau: [{ id: 7 }, { id: 9, topple: true }] }, { tableau: [{ id: 3 }, { id: 5 }] }],
-		context: { card: 3, steps: 2 },
-	};
-	assert.deepEqual(travelDestinations(view), [
-		{ card: 7, dir: -1, k: 1 }, { card: 5, dir: -1, k: 2 },
-		{ card: 5, dir: 1, k: 1 }, { card: 7, dir: 1, k: 2 },
-	]);
+test("amounts, placement and expansion choices map to what is on screen", () => {
+	const market = [[], [null, null, { card: { id: 9 } }]];
+	const at = (kind, context) => ({ market, context, decision: { kind } });
+	assert.equal(optionTarget({ amount: 1 }, at("campaignCount", { dest: 3 })), "location:3");
+	// the engine names this step on context.kind; its decision kind is the generic "consolidate"
+	assert.equal(optionTarget({ amount: 1 }, at("consolidate", { kind: "consolidateCount", location: 2 })), "location:2");
+	assert.equal(optionTarget({ amount: 1 }, at("giftAmount", { recipient: 4 })), "player:4");
+	assert.equal(optionTarget({ amount: 1 }, at("taxAmount", { target: 2 })), "player:2");
+	assert.equal(optionTarget({ amount: 1 }, at("taxAmount", { target: 5 + 6 + 2 })), "card:9");
+	assert.equal(optionTarget({ amount: 1 }, at("handSalePrice", {})), null);
+	assert.equal(optionTarget({ battleGroup: { armies: 1, tribes: 0 } }, at("battleGroup", { location: 1 })), "location:1");
+	assert.equal(optionTarget("yes", at("placement", { kind: "placement", source: { army: 4 } })), "location:4");
+	assert.equal(optionTarget("no", at("expansionPurchase", { card: 130 })), "card:130");
+	assert.equal(optionTarget("done", at("travelBand", { dest: 12 })), "card:12");
+});
+
+test("expansion actions target their native cards and map pieces", () => {
+	const view = { market: [], locations: [{ name: "Kabul" }], connections: [] };
+	assert.equal(optionTarget({ activate: 122 }, view), "card:122");
+	assert.equal(optionTarget({ wazir: { card: 151, action: 0 } }, view), "card:151");
+	assert.equal(optionTarget({ release: { owner: 1, card: 0 } }, view), "card:0");
+	assert.equal(optionTarget({ placeUnit: { spy: { card: 0, zone: "center" } } }, view), "card:0");
+	assert.equal(optionTarget({ removeUnit: { army: { empire: "britain", location: 0 } } }, view), "location:0");
+	assert.equal(optionTarget({ removeUnit: { road: { empire: "russia", connection: 2 } } }, view), "connection:2");
+	assert.equal(describeOption({ removeUnit: { army: { empire: "britain", location: 0 } } }, view, null, new Map()), "Remove a Britain army from Kabul");
+});
+
+test("native travel destinations and optional center remain explicit choices", () => {
+	const view = { market: [], decision: { kind: "travelBand" }, context: { dest: 12 } };
+	assert.equal(optionTarget({ card: 12 }, view), "card:12");
+	assert.equal(optionTarget("done", view), "card:12");
+	assert.equal(describeOption("done", view, null, new Map()), "Stay in the center");
+});
+
+test("shared event decisions keep their specific prompt in history", () => {
+	assert.equal(historyLabel({ kind: "eventChoice", contextKind: "confidenceFailure" }), "Discard half your hand");
+	assert.equal(historyLabel({ kind: "eventChoice", contextKind: "joinGroup" }), "Choose the full battle group, including units joining here");
+});
+
+test("placement confirmation names the piece and its destination", () => {
+	const view = { decision: { kind: "consolidate" }, context: { kind: "placement", source: { tribe: 4 } }, locations: [{}, {}, {}, {}, { name: "Kandahar" }] };
+	assert.equal(describeOption("yes", view, null, new Map()), "Place a tribe in Kandahar");
 });

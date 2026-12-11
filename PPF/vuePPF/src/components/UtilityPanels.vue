@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { historyLabel, seatColours } from "../labels.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
 import { t } from "../protocol.js";
@@ -17,12 +17,15 @@ const bugDraft = ref("");
 const status = ref("");
 const error = ref("");
 const saving = ref(false);
+const utility = ref(null);
+let opener = null;
 const newestFirst = ref(true);
 const orderedEvents = computed(() => newestFirst.value ? [...props.events].reverse() : props.events);
 const dateFormat = new Intl.DateTimeFormat(props.locale || "en", { dateStyle: "short", timeStyle: "short" });
 
 function historyDetail(row) {
 	if (row.card) return row.card;
+	if (row.kind === "expansionPurchase") return row.choice === "yes" ? t("Play as a Capability") : t("Use as an augment");
 	if (row.choice === "yes") return t("Yes");
 	if (row.choice === "no") return t("No");
 	if (row.choice?.player != null) return props.playerNames[row.choice.player];
@@ -30,10 +33,18 @@ function historyDetail(row) {
 	return "";
 }
 
-watch(() => props.panel, (panel) => {
+watch(() => props.panel, async (panel, previousPanel) => {
 	status.value = "";
 	error.value = "";
 	if (panel === "notes") notesDraft.value = props.notes;
+	if (!panel) {
+		opener?.focus();
+		opener = null;
+		return;
+	}
+	if (!previousPanel || !utility.value?.contains(document.activeElement)) opener = document.activeElement;
+	await nextTick();
+	if (props.panel === panel) utility.value?.querySelector("button, textarea, a[href]")?.focus();
 });
 
 async function submit(kind, value) {
@@ -56,7 +67,7 @@ async function submit(kind, value) {
 
 <template>
 	<Transition name="panel">
-		<section v-if="panel === 'chat'" id="wholeChat" class="utility side" :aria-label="t('Game chat')">
+		<section v-if="panel === 'chat'" ref="utility" id="wholeChat" class="utility side" :aria-label="t('Game chat')" @keydown.esc.stop="emit('close')">
 			<div class="utilityHeading">
 				<span>{{ name }}</span><h2>{{ t("Chat") }}</h2>
 				<button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
@@ -77,7 +88,7 @@ async function submit(kind, value) {
 			</div>
 		</section>
 
-		<section v-else-if="panel === 'history'" id="history" class="utility side" :aria-label="t('History')">
+		<section v-else-if="panel === 'history'" ref="utility" id="history" class="utility side" :aria-label="t('History')" @keydown.esc.stop="emit('close')">
 			<div class="utilityHeading">
 				<h2>{{ t("History") }}</h2>
 				<button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
@@ -102,7 +113,7 @@ async function submit(kind, value) {
 			</ol>
 		</section>
 
-		<section v-else-if="panel === 'notes'" id="notesBox" class="utility centred" :aria-label="t('Notes')">
+		<section v-else-if="panel === 'notes'" ref="utility" id="notesBox" class="utility centred" :aria-label="t('Notes')" @keydown.esc.stop="emit('close')">
 			<div class="utilityHeading">
 				<h2>{{ t("Notes") }}</h2><button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
 			</div>
@@ -117,7 +128,7 @@ async function submit(kind, value) {
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
 		</section>
 
-		<section v-else-if="panel === 'bug'" id="bugReport" class="utility centred" :aria-label="t('Bug report')">
+		<section v-else-if="panel === 'bug'" ref="utility" id="bugReport" class="utility centred" :aria-label="t('Bug report')" @keydown.esc.stop="emit('close')">
 			<div class="utilityHeading">
 				<h2>{{ t("Bug report") }}</h2><button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
 			</div>
@@ -128,7 +139,7 @@ async function submit(kind, value) {
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
 		</section>
 
-		<section v-else-if="panel === 'rewind' || panel === 'votes'" class="utility centred" :aria-label="t('Game options')">
+		<section v-else-if="panel === 'rewind' || panel === 'votes'" ref="utility" class="utility centred" :aria-label="t('Game options')" @keydown.esc.stop="emit('close')">
 			<div class="utilityHeading">
 				<h2>{{ panel === "rewind" ? t("Rewind") : t("Votes") }}</h2>
 				<button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>

@@ -49,7 +49,7 @@ fn transition(state: &mut State, seat: u8, action: Action) -> Result<(bool, bool
         || (handoff
             && matches!(
                 next.kind,
-                DecisionKind::OfferResponse | DecisionKind::DiscountResponse
+                DecisionKind::HandSaleResponse | DecisionKind::DiscountResponse
             ));
     Ok((revealed, handoff))
 }
@@ -71,13 +71,17 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
     Ok((state, last_reveal, last_handoff))
 }
 
-/// The choice a departed seat makes: Done, else No, else the first option.
+/// The choice a departed seat makes: pass (Done, else No), else a random legal option.
+/// Seeded from the game's progress, so a replay of the same log picks the same option.
 fn passive(state: &State) -> Option<Action> {
     let legal = state.legal_actions();
-    [Action::Done, Action::No]
-        .into_iter()
-        .find(|a| legal.contains(a))
-        .or_else(|| legal.first().copied())
+    if let Some(pass) = [Action::Done, Action::No].into_iter().find(|a| legal.contains(a)) {
+        return Some(pass);
+    }
+    let mut x = (state.events.len() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9); // splitmix64 finalizer
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    legal.get(((x ^ (x >> 31)) % legal.len().max(1) as u64) as usize).copied()
 }
 
 /// Replay `log` and describe the result for `viewer` (negative = spectator).
@@ -177,11 +181,11 @@ fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) ->
     // step exposes the proposal only to the parties allowed to see it then.
     let choice = match (kind, action) {
         (
-            SetupLoyalty | OfferRupees | OfferCard | OfferResponse | PlayPay | DiscountAmount
-            | DiscountResponse,
+            SetupLoyalty | HandSalePrice | HandSaleCard | HandSaleResponse | PlayPay
+            | DiscountAmount | DiscountResponse,
             _,
         )
-        | (_, Action::Offer(_)) => Value::Null,
+        | (_, Action::PurchasePlayer(_)) => Value::Null,
         (_, Action::Play { .. } | Action::Discard { .. }) if viewer != actor => {
             json!(if matches!(action, Action::Play { .. }) {
                 "play"
@@ -199,11 +203,23 @@ fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) ->
             .copied()
             .flatten(),
         Action::Play { card, .. } | Action::Discard { card } if viewer == actor => Some(card),
-        Action::Ability { card, .. } | Action::Card(card) if !choice.is_null() => Some(card),
+        Action::Ability { card, .. }
+        | Action::Card(card)
+        | Action::Activate(card)
+        | Action::Capability(card)
+        | Action::Augment(card)
+        | Action::Wazir { card, .. }
+        | Action::Release { card, .. }
+        | Action::Capture { card, .. }
+            if !choice.is_null() =>
+        {
+            Some(card)
+        }
         _ => None,
     };
     json!({
         "seat": actor, "time": time, "kind": kind, "choice": choice,
+        "contextKind": state.decision_context_kind(),
         "card": card_id.map(|id| if is_topple(id) { "Topple" } else { card(id).name }),
     })
 }
@@ -225,7 +241,13 @@ fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>)
 }
 
 // `all` also returns the view after every prefix (index = step) in "views".
-fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool) -> Result<Value, Value> {
+fn timeline(
+    config: &str,
+    entries: &[Entry],
+    viewer: i32,
+    admin: bool,
+    all: bool,
+) -> Result<Value, Value> {
     let initial = opening(config)?;
     let mut state = initial.clone();
     let mut log = Vec::new();
@@ -329,6 +351,28 @@ fn ppf_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn departed_seats_pass_when_they_can_else_pick_a_legal_option() {
+        let mut state = opening(r#"{"players":3,"seed":9}"#).unwrap();
+        let mut picks = std::collections::BTreeSet::new();
+        for _ in 0..300 {
+            let Some(action) = passive(&state) else { break };
+            let legal = state.legal_actions();
+            assert!(legal.contains(&action));
+            if legal.contains(&Action::Done) {
+                assert_eq!(action, Action::Done);
+            } else if legal.contains(&Action::No) {
+                assert_eq!(action, Action::No);
+            } else if legal.len() > 1 {
+                picks.insert(legal.iter().position(|a| *a == action).unwrap());
+            }
+            assert_eq!(passive(&state), Some(action)); // same state, same pick
+            let seat = state.decision.player;
+            apply(&mut state, seat, action).unwrap();
+        }
+        assert!(picks.len() > 1, "fallback must not always take the first option");
+    }
 
     #[test]
     fn preview_is_opaque_at_a_handoff_and_batches_cannot_cross_it() {

@@ -11,8 +11,9 @@ test("the halo follows local units and uses the game's military and rupee tie-br
 	const twoRussianArmies = { ...empty, armies: [0, 2, 0] };
 
 	assert.equal(regionalLeader(empty, players), null);
-	assert.equal(regionalLeader(twoRussianArmies, players), 0);
+	assert.equal(regionalLeader(twoRussianArmies, players), null);
 	assert.equal(regionalLeader({ ...twoRussianArmies, tribes: [0, 1] }, players), 1);
-	assert.equal(regionalLeader(twoRussianArmies, [players[0], { ...players[1], militaryStars: 2 }]), 1);
-	assert.equal(regionalLeader(twoRussianArmies, [players[0], { ...players[0] }]), null);
+	const twoTribes = { ...twoRussianArmies, tribes: [1, 1] };
+	assert.equal(regionalLeader(twoTribes, [players[0], { ...players[1], militaryStars: 2 }]), 1);
+	assert.equal(regionalLeader(twoTribes, [players[0], { ...players[0] }]), null);
 });

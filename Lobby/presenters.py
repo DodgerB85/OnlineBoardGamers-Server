@@ -3918,25 +3918,22 @@ class PPFpresenter(GamePresenter):
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
-        seatNames = self.getAllPlayersOrderedySeatInArray(True)
+        names_by_seat = self.getSeatNameMap()
+        ordinals = ["1st", "2nd", "3rd", "4th", "5th"]
         convertedFinalPositions = []
-        for pos, seatPos in enumerate(_finalPositions):
-            username = seatNames[seatPos]
-            if not winner_usernames:
+        for row in _finalPositions:
+            username = names_by_seat[row["seat"]]
+            place = row["place"]
+            tied = sum(other["place"] == place for other in _finalPositions) > 1
+            if row["left"]:
+                posText = "Left"
+            elif place == 1 and not winner_usernames:
                 posText = "Draw"
             elif username in winner_usernames:
-                posText = "Joint 1st - Congratulations!" if len(winner_usernames) > 1 else "1st - Congratulations!"
-            elif pos == 1:
-                posText = "2nd"
-            elif pos == 2:
-                posText = "3rd"
-            elif pos == 3:
-                posText = "4th"
-            elif pos == 4:
-                posText = "5th"
+                posText = "Joint 1st - Congratulations!" if tied else "1st - Congratulations!"
             else:
-                posText = "Last"
-            convertedFinalPositions.append([username, posText, pos])
+                posText = ("Joint " if tied else "") + ordinals[place - 1]
+            convertedFinalPositions.append([username, posText, place - 1])
 
         transaction.on_commit(
             partial(
@@ -3951,11 +3948,13 @@ class PPFpresenter(GamePresenter):
             ),
         )
 
-        finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]
-        for seatPos in _finalPositions:
-            username = seatNames[seatPos]
+        finalPositionRows = [list(winner_usernames)] if winner_usernames else [
+            [names_by_seat[row["seat"]] for row in _finalPositions if row["place"] == 1]
+        ]
+        for row in _finalPositions:
+            username = names_by_seat[row["seat"]]
             if username not in winner_usernames:
-                finalPositionRows.append([username, 0])
+                finalPositionRows.append([username, row["points"]])
 
         if self.gameObj.relatedMainTournament:
             SF_M_ProcessAnyTournamentEndGame(

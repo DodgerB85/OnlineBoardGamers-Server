@@ -10,5 +10,5 @@ export function regionalLeader(location, players) {
 		rupees: player.rupees,
 	})).sort(compare);
 	const [first, second] = ranked;
-	return first?.units > 0 && (!second || compare(first, second) < 0) ? first.seat : null;
+	return first?.units > 0 && location.tribes[first.seat] > 0 && (!second || compare(first, second) < 0) ? first.seat : null;
 }
