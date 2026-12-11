@@ -8,6 +8,8 @@ use crate::state::*;
 
 /// Storm die faces: (zone 0 W / 1 S / 2 E, -1 none, -2 all three; events).
 const FACES: [(i8, u32); 6] = [(-2, 1), (2, 2), (0, 2), (1, 3), (-1, 4), (-1, 4)];
+/// Art file of each face in assets/pieces/storm-die (events + storm zone letter).
+const FACE_ART: [&str; 6] = ["1", "2e", "2w", "3s", "4", "4"];
 const TOWER_SUPPLY: u32 = 20;
 
 type Cas = [bool; REGIONS];
@@ -31,7 +33,7 @@ impl State {
         if !self.ctx.flag {
             self.ctx.flag = true;
             self.defence_answers.clear();
-            let face = FACES[self.below(6)];
+            let face = self.storm_die(true);
             let zones: Vec<u8> = match face.0 {
                 -2 => vec![0, 1, 2],
                 -1 => vec![],
@@ -76,6 +78,18 @@ impl State {
     }
 
     // ------------------------------------------------------------ storms
+
+    /// Roll the storm die and record its face as a public note (views and history show it).
+    /// `events`: the Events phase roll, whose face also sets how many tiles are drawn.
+    fn storm_die(&mut self, events: bool) -> (i8, u32) {
+        let i = self.below(6);
+        let mut note = serde_json::json!({"note": "storm", "face": FACE_ART[i], "zone": FACES[i].0});
+        if events {
+            note["events"] = FACES[i].1.into();
+        }
+        self.note(note);
+        FACES[i]
+    }
 
     fn storms(&mut self, zones: &[u8]) {
         for &z in zones {
@@ -490,7 +504,7 @@ impl State {
 
     /// Home regions of the zones a fresh storm die roll shows (None: no storm face).
     pub(crate) fn storm_regions(&mut self) -> Option<Vec<u8>> {
-        match FACES[self.below(6)].0 {
+        match self.storm_die(false).0 {
             -1 => None,
             -2 => Some(vec![BOMBAY, MADRAS, BENGAL]),
             z => Some(vec![[BOMBAY, MADRAS, BENGAL][z as usize]]),

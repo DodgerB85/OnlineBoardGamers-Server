@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, exchangeName, prizeName, optionTarget, decisionHint, decisionTitle, describeOption, pickQuestion, shortOption, historyLabel, lawName, noteText, rollText, autoText, policyName, targetName, uniqueBy } from "./labels.js";
 
 const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
@@ -65,6 +65,8 @@ test("decisions name the office, army or presidency they are for", () => {
 	assert.equal(decisionTitle("hire", hiring), "Hire the Superintendent of Trade in China");
 	assert.equal(describeOption({ hire: { from: { owner: 1, from: { office: { president: 0 } } } } }, who, "hire", hiring),
 		"Hire Bob's President of Bombay as Superintendent of Trade in China");
+	assert.match(decisionHint("hire", hiring), /Chosen by: Chairman · Candidates: Consider writers\.$/);
+	assert.match(decisionHint("hire", { ctx: { office: { governor: 1 } } }), /Chosen by: Its President · Candidates: Consider writers and officers in this Presidency\.$/);
 	const deploy = { phase: "operation", ctx: { i: 5, office: null } };
 	assert.equal(decisionTitle("deployTarget", deploy), "Commander of the Madras Army: choose a region to deploy into");
 	assert.equal(decisionTitle("presOrder", deploy), "Madras Presidency: choose what to do");
@@ -194,7 +196,7 @@ test("trade declaration explains why Declare trade is missing and Skip stays out
 });
 
 test("hire hint names the office, prizes and share spaces are named by what they are, and upkeep is a choice at the prize", () => {
-	assert.equal(decisionHint("hire", { ctx: { office: { governor: 2 } } }, [], who), "Click a highlighted office, army or Writers box: the piece there becomes the Governor of Bengal.");
+	assert.equal(decisionHint("hire", { ctx: { office: { governor: 2 } } }, [], who), "Click a highlighted office, army or Writers box: the piece there becomes the Governor of Bengal. Chosen by: President of Bengal · Candidates: Consider writers and officers in this Presidency.");
 	assert.equal(exchangeName(1), "Stock Exchange £3 space");
 	assert.equal(prizeName(2), "£8 prize box");
 	const view = { decision: { kind: "upkeepPay", seat: 0 } };
@@ -218,4 +220,10 @@ test("presidency, administer and firm options are clicked on the board", () => {
 test("shipping chips show the price", () => {
 	const view = { passed: [] };
 	assert.deepEqual(chipsFor([{ leaseShip: 0 }, { fitShip: { owner: 1, zone: 0 } }, { buyCompanyShip: 0 }], who, "shipping", view).map((c) => c.text), ["Lease · £2", "Fit out Bob's ship · £3", "Buy a Company ship · £5"]);
+});
+
+test("storm die notes say where the storm hit and, in Events, how many tiles are drawn", () => {
+	assert.equal(noteText({ note: "storm", face: "1", zone: -2, events: 1 }), "Storm die: storms in every sea; 1 event tile(s) drawn");
+	assert.equal(noteText({ note: "storm", face: "4", zone: -1, events: 4 }), "Storm die: no storm; 4 event tile(s) drawn");
+	assert.match(noteText({ note: "storm", face: "2w", zone: 0 }), /^Storm die: storm in the .+ sea$/);
 });

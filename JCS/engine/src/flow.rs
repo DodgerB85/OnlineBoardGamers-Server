@@ -94,7 +94,7 @@ impl State {
     }
 
     /// Take a family piece from the supply, or from the cheapest prize (rulebook "Out of Family Pieces?").
-    // The rules let the player choose the prize; the engine takes the lowest-value one.
+    // The lowest-value prize goes at once; if the player has pieces in other prize boxes they may switch (pending_take).
     pub(crate) fn take_piece(&mut self, s: u8) -> bool {
         if self.supply(s) > 0 {
             return true;
