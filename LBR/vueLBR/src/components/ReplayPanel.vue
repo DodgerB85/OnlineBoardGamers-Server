@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -11,6 +12,7 @@ import HistoryLine from "./HistoryLine.vue";
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 const copied = ref(false);
 const practiceLink = ref("");
 const practiceError = ref("");
@@ -74,15 +76,15 @@ async function copyPractice() {
 	try {
 		const result = await IO.copyToPractice();
 		if (result?.newID) practiceLink.value = `${window.location.origin}/LBR/${result.newID}/show/`;
-		else practiceError.value = "Could not create the practice game.";
+		else practiceError.value = t("replay.practiceFailed");
 	} catch {
-		practiceError.value = "Could not create the practice game.";
+		practiceError.value = t("replay.practiceFailed");
 	}
 }
 </script>
 
 <template>
-	<div id="replayPanel" v-if="store.viewSettings.showReplayPanel" role="region" aria-label="Replay">
+	<div id="replayPanel" v-if="store.viewSettings.showReplayPanel" role="region" :aria-label="$t('replay.title')">
 		<div class="replayHeading">
 			<b>{{ $t("panel.replayTitle") }}</b>
 			<button type="button" class="utilityClose" @click="close" :aria-label="$t('common.close')">×</button>

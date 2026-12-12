@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -14,6 +15,7 @@ const props = defineProps({
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 
 const allSeats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (_, i) => i));
 const shownSeats = computed(() => props.seats ?? allSeats.value);
@@ -74,13 +76,11 @@ function isPicked(colour, i) {
 }
 
 function leaderTitle(colour) {
-	return `${colourName(colour)} leader off the board`;
+	return t("player.leaderOffBoard", { colour: colourName(colour) });
 }
 
 function handTitle(colour) {
-	return mode.value === "swap"
-		? `Pick ${colourName(colour).toLowerCase()} tiles to exchange`
-		: `Place a ${colourName(colour).toLowerCase()} tile`;
+	return t(mode.value === "swap" ? "player.pickTiles" : "player.placeTile", { colour: colourName(colour).toLowerCase() });
 }
 
 function clickTile(colour, index) {
@@ -107,21 +107,21 @@ function chooseLeader(colour) {
 				<div class="identity">
 					<div class="name">
 						{{ model.seatName(seat) }}
-						<span v-if="seat === personal.pov && !model.isAiSeat(seat)" class="you">(you)</span>
+						<span v-if="seat === personal.pov && !model.isAiSeat(seat)" class="you">{{ $t("player.you") }}</span>
 					</div>
 					<div class="tags">
-						<span v-if="current(seat)" class="current">● playing</span>
+						<span v-if="current(seat)" class="current">● {{ $t("player.playing") }}</span>
 						<span v-if="current(seat) && !store.game.pending && !store.game.gameOver" class="actions-left">
-							{{ 2 - store.game.actionsUsed }} action(s) left
+							{{ $t("player.actionsLeft", { count: 2 - store.game.actionsUsed }) }}
 						</span>
-						<span v-if="model.isAiSeat(seat)" class="missing">AI</span>
-						<span v-if="model.isMissing(seat)" class="missing">missing</span>
+						<span v-if="model.isAiSeat(seat)" class="missing">{{ $t("player.ai") }}</span>
+						<span v-if="model.isMissing(seat)" class="missing">{{ $t("player.missing") }}</span>
 						<span class="mark">{{ model.markForSeat(seat) }}</span>
 					</div>
 				</div>
 			</div>
 
-			<div v-if="offBoardLeaders(seat).length" class="leader-row" aria-label="Leaders off the board">
+			<div v-if="offBoardLeaders(seat).length" class="leader-row" :aria-label="$t('player.leadersOffBoard')">
 				<button
 					v-for="colour in offBoardLeaders(seat)"
 					:key="colour"
@@ -148,7 +148,7 @@ function chooseLeader(colour) {
 					class="stat catastrophe-button pieceButton"
 					:aria-pressed="mode === 'catastrophe'"
 					:disabled="!canPick(seat) || seatPlayer(seat).catastrophes <= 0"
-					aria-label="Place a catastrophe"
+					:aria-label="$t('player.placeCatastrophe')"
 					@click="controller.selectCatastrophe"
 				>
 					<span class="catastrophe" :style="catastropheStyle(48)" aria-hidden="true"></span>
@@ -160,13 +160,13 @@ function chooseLeader(colour) {
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="score-row" aria-label="Victory points">
+			<div v-if="visible(seat)" class="score-row" :aria-label="$t('player.victoryPoints')">
 				<span v-for="row in scoreRows(seatPlayer(seat).score)" :key="row.colour" class="score-cube" :class="`c-${row.colour}`">
 					{{ row.value }}
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="need-row" aria-label="Needed colours">
+			<div v-if="visible(seat)" class="need-row" :aria-label="$t('player.neededColours')">
 				<span class="need-label">Need:</span>
 				<span v-if="need(seat).length === 4" class="need-any">any</span>
 				<template v-else>
@@ -179,7 +179,7 @@ function chooseLeader(colour) {
 				</template>
 			</div>
 
-			<div v-if="ownsHand(seat)" class="hand" :class="{ swapping: mode === 'swap' }" aria-label="Hand">
+			<div v-if="ownsHand(seat)" class="hand" :class="{ swapping: mode === 'swap' }" :aria-label="$t('player.hand')">
 				<template v-for="colour in COLOURS" :key="colour">
 					<button
 						v-for="i in seatPlayer(seat).hand[colour]"

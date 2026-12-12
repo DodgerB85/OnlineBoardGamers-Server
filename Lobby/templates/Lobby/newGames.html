@@ -32,8 +32,7 @@
         {% include "Lobby/create_tile.html" with url="createCNSpage" game_code="CNS" title=_("Cannes") img="CNS/images/CNSbox.jpg" %}
         {% include "Lobby/create_tile.html" with url="createWEBpage" game_code="WEB" title=_("Web") img="WEB/images/WEBbox.jpg" %}
         {% include "Lobby/create_tile.html" with url="createKFWpage" game_code="KFW" title=_("Keyflower") img="KFW/images/KFWbox.jpg" %}
-        {% comment %}Hidden until testing is done; reach it at /createLBRpage/.{% endcomment %}
-        {% comment %}{% include "Lobby/create_tile.html" with url="createLBRpage" title=_("Land Between Rivers") img="LBR/images/map.jpg" %}{% endcomment %}
+        {% include "Lobby/create_tile.html" with url="createLBRpage" game_code="LBR" title=_("Land Between Rivers") img="LBR/images/map.jpg" %}
         {% comment %}PPF is hidden until it has a front end; reach it at /createPPFpage/.{% endcomment %}
         {% comment %}JCS is hidden until its front end is playable; reach it at /createJCSpage/.{% endcomment %}
       </div>

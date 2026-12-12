@@ -4,6 +4,7 @@ import { ungzip } from "pako";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { RULES_VERSION, currentActor } from "../js/LBRrules.js";
+import i18n from "../i18n.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
 const API_BASE = "/LBR/";
@@ -53,6 +54,13 @@ function postJson(url, body, options) {
 	return sendJson(url, "POST", body, options);
 }
 
+// A game admin can ask the server to project another seat. Everyone else's
+// seat is the one the server already assigned them.
+function seatBody() {
+	const personal = usePersonalStore();
+	return personal.pov >= 0 ? { seat: personal.pov } : {};
+}
+
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 
@@ -88,10 +96,11 @@ async function doSubmitActions(actions) {
 			rulesVersion: RULES_VERSION,
 			actionID: newActionId(),
 			actions,
+			...seatBody(),
 		});
 		if (!data) return;
 		if (data.syncError) {
-			store.gameMessages.errorText = "Another player moved first - loading the latest position.";
+			store.gameMessages.errorText = i18n.global.t("error.syncMoved");
 			store.viewSettings.mode = "idle";
 			store.viewSettings.selectedColour = null;
 			await loadGame();
@@ -102,7 +111,7 @@ async function doSubmitActions(actions) {
 		broadcastGameUpdate(data.latestUpdate);
 	} catch (error) {
 		console.error("Error saving LBR move", error);
-		store.gameMessages.errorText = error.message || "Could not save the move. Reloading the last saved position.";
+		store.gameMessages.errorText = error.message || i18n.global.t("error.saveMoveFailed");
 		if (error.reload) {
 			window.location.reload();
 			return;
@@ -159,6 +168,7 @@ export async function submitAiMove(move, latestUpdate) {
 		rulesVersion: RULES_VERSION,
 		actionID: newActionId(),
 		move,
+		...seatBody(),
 	}, { redirectOnForbidden: false });
 	if (data.syncError) {
 		await checkForLatestData(true);
@@ -177,6 +187,7 @@ export async function loadGame() {
 		const data = await postJson(`${API_BASE}data/1/`, {
 			gameID: store.gameID,
 			latestUpdate,
+			...seatBody(),
 		});
 		if (data && latestUpdate === store.latestUpdate) importPosition(store, data);
 	} catch (error) {
@@ -196,6 +207,7 @@ export async function checkForLatestData(force = false) {
 		const data = await postJson(`${API_BASE}data/3/`, {
 			gameID: store.gameID,
 			latestUpdate,
+			...seatBody(),
 		});
 		store.connection = "online";
 		if (data && latestUpdate === store.latestUpdate && !store.viewSettings.saving) importPosition(store, data);
@@ -255,7 +267,7 @@ export async function castVote(topic) {
 	const personal = usePersonalStore();
 	const data = await postJson(`${API_BASE}castVote/`, { action: "castVote", topic, gameID: store.gameID });
 	if (!data?.voteChanged) return false;
-	store.gameMessages.successText = "Vote saved.";
+	store.gameMessages.successText = i18n.global.t("error.voteSaved");
 	if (topic === "delete_game_votes") {
 		personal.votedToDelete = true;
 		store.deleteVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
@@ -292,17 +304,17 @@ export async function submitBug(description) {
 		gameData: JSON.stringify(store.game || {}),
 	});
 	if (data?.bugEntrySuccess) {
-		store.gameMessages.successText = "Bug report sent.";
+		store.gameMessages.successText = i18n.global.t("error.bugSent");
 		store.viewSettings.showBug = false;
 		return true;
 	}
-	store.gameMessages.errorText = "Could not send the bug report.";
+	store.gameMessages.errorText = i18n.global.t("error.bugFailed");
 	return false;
 }
 
 export async function loadReplay() {
 	const store = useModelStore();
-	const data = await postJson(`${API_BASE}replay/`, { gameID: store.gameID });
+	const data = await postJson(`${API_BASE}replay/`, { gameID: store.gameID, ...seatBody() });
 	return data && Array.isArray(data.positions) ? data : null;
 }
 
@@ -331,6 +343,7 @@ export async function loadRewind() {
 		action: "loadRewind",
 		gameID: store.gameID,
 		latestUpdate,
+		...seatBody(),
 	});
 	if (!data) return;
 	if (data.errorMessage) {
@@ -353,12 +366,12 @@ export async function kickout(target, targetSeat) {
 	});
 	if (!data) return null;
 	if (data.syncError) {
-		store.gameMessages.errorText = "Another player moved first - loading the latest position.";
+		store.gameMessages.errorText = i18n.global.t("error.syncMoved");
 		await checkForLatestData(true);
 		return null;
 	}
 	if (data.voteCast) {
-		store.gameMessages.successText = "Kickout vote recorded. Waiting for the other players.";
+		store.gameMessages.successText = i18n.global.t("error.kickoutVoteSaved");
 		return data;
 	}
 	if (latestUpdate === store.latestUpdate) {
@@ -376,11 +389,12 @@ export async function resign() {
 		action: "resign",
 		gameID: store.gameID,
 		latestUpdate,
+		...seatBody(),
 	});
 	if (!data) return;
 	if (data.syncError) {
 		await checkForLatestData(true);
-		store.gameMessages.errorText = "Another player moved first - loading the latest position.";
+		store.gameMessages.errorText = i18n.global.t("error.syncMoved");
 		return;
 	}
 	if (latestUpdate === store.latestUpdate) {

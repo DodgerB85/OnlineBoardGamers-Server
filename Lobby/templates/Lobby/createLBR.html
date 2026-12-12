@@ -10,8 +10,12 @@
 
     <div class="page">
         <div class="page-header">
-            <h1 class="page-title">{% translate "Land Between Rivers" %}</h1>
-            <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
+            <h1 class="page-title">{% translate "Land Between Rivers" %}{% if MT_Creation %} — {% translate "Mini Tournament" %}{% endif %}</h1>
+            {% if MT_Creation %}
+                <a class="button button-ghost button-sm" href="{% url 'newMiniTournaments' %}">&#8592; {% translate "Mini Tournaments" %}</a>
+            {% else %}
+                <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
+            {% endif %}
         </div>
 
         {% include "Lobby/messages.html" %}
@@ -20,10 +24,39 @@
             <span style="font-size:14px">{% translate "New to Land Between Rivers? For Rules, How to Play, and Game Guide, please see " %}<a href="{% url 'LBR:LBRhelp' %}" target="_blank" rel="noopener">{% translate "Help" %}</a>.</span>
         </div>
 
+        {% if MT_Creation %}
+        <form id="gameCreationForm" autocomplete="off" action="{% url 'createLBRminiTournament' %}" method="post">
+        {% else %}
         <form id="gameCreationForm" autocomplete="off" action="{% url 'LBR:createLBRgame' %}" method="post">
+        {% endif %}
             {% csrf_token %}
 
-            <div class="setup-cards-grid setup-cards-grid-two">
+            <div class="setup-cards-grid{% if not MT_Creation %} setup-cards-grid-two{% endif %}">
+                {% if MT_Creation %}
+                {% include "Lobby/createMiniTournamentCards.html" with allowTwoPlayers=True %}
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title">{% translate "Setup Options" %}</h2></div>
+                    <div class="form-row">
+                        <label class="form-label" for="mapName">{% translate "Board" %}</label>
+                        <select name="mapName" id="mapName">
+                            <option value="default" selected="selected">{% translate "Rulebook board" %}</option>
+                            <option value="twin-bends">{% translate "Twin Bends" %}</option>
+                            <option value="long-bend">{% translate "Long Bend" %}</option>
+                            <option value="the-fork">{% translate "The Fork" %}</option>
+                        </select>
+                        <div class="form-help">{% translate "All boards use the same rules. The generated ones passed the balance tests." %}</div>
+                    </div>
+                    <div class="check-list">
+                        <label class="check-label">
+                            <input type="checkbox" class="myCheckbox" id="finishRound" name="finishRound" value="1">
+                            <div>
+                                <div>{% translate "Finish the round when the bag runs out" %}</div>
+                                <div class="opt-help">{% translate "Every seat gets the same number of turns. Encouraged on Twin Bends and Long Bend." %}</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                {% else %}
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Setup Options" %}</h2></div>
                     <div class="form-row">
@@ -112,14 +145,17 @@
                         </label>
                     </div>
                 </div>
+                {% endif %}
 
+                {% if not MT_Creation %}
                 {% url "lobbyHelp" as the_url %}
                 {% blocktranslate trimmed asvar practiceHelp %}Play all seats on the same device. See <a href="{{ the_url }}#navGameType" target="_blank">Help</a>{% endblocktranslate %}
                 {% include "Lobby/createCommonOptions.html" with practiceHelp=practiceHelp %}
+                {% endif %}
             </div>
 
             <div style="text-align:center;margin-top:8px">
-                <input type="submit" class="button button-primary createNewGameButton" value="{% translate "Create Land Between Rivers Game" %}">
+                <input type="submit" class="button button-primary createNewGameButton" value="{% if MT_Creation %}{% translate "Create Land Between Rivers Mini Tournament" %}{% else %}{% translate "Create Land Between Rivers Game" %}{% endif %}">
             </div>
         </form>
     </div>
@@ -129,6 +165,7 @@
             <script src="{% static 'Lobby/createGamePage.js' %}"></script>
             <script src="{% static 'Lobby/createLBR.js' %}"></script>
         {% endcompress %}
+        {% if MT_Creation %}<script src="{% static 'Lobby/miniTournament.js' %}"></script>{% endif %}
         <script>
     var global = {};
     {% include "Lobby/kickoutOptions.html" %}
@@ -139,22 +176,33 @@
     {% else %}
     global.experienced = false;
     {% endif %}
+    {% if MT_Creation %}
+    global.MT_Creation = true;
+    {% else %}
+    global.MT_Creation = false;
+    {% endif %}
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('gameCreationForm');
         if (form) {
             form.addEventListener('submit', function(event) {
                 const btn = event.submitter || this.querySelector('.createNewGameButton');
                 if (btn) {
+                    {% if MT_Creation %}
+                    btn.value = "{% translate 'Creating Mini Tournament...' %}";
+                    {% else %}
                     btn.value = "{% translate 'Creating Land Between Rivers Game...' %}";
+                    {% endif %}
                     btn.disabled = true;
                     btn.style.backgroundColor = "#cccccc";
                     btn.style.cursor = "not-allowed";
                 }
             });
         }
+        {% if not MT_Creation %}
         autocomplete(document.getElementById("player2"));
         autocomplete(document.getElementById("player3"));
         autocomplete(document.getElementById("player4"));
+        {% endif %}
 
     {% if fillData %}
     var setupData = {};

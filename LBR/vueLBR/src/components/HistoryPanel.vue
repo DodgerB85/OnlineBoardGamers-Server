@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { SEAT_COLOURS } from "../js/LBRreference.js";
 import { dynastyStyle, historyParts } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
@@ -11,6 +11,7 @@ import HistoryLine from "./HistoryLine.vue";
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 const newestFirst = ref(true);
 const visibleCount = ref(60);
 const panel = ref(null);
@@ -46,7 +47,7 @@ const orderedRows = computed(() => {
 	const ordered = newestFirst.value ? [...rows.value].reverse() : rows.value;
 	let previousTurn = null;
 	return ordered.map((row) => {
-		const heading = row.turn !== previousTurn ? `Turn ${row.turn}` : "";
+		const heading = row.turn !== previousTurn ? t("history.turnHeading", { turn: row.turn }) : "";
 		previousTurn = row.turn;
 		return { ...row, heading, current: store.replayIndex === row.index };
 	});
@@ -73,11 +74,13 @@ function seek(row) {
 
 function timeLabel(t) {
 	const base = Number(personal.gameCreationTimestamp) || Date.now();
-	return new Date(base + Number(t) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	const date = new Date(base + Number(t) * 1000);
+	const pad = (value) => String(value).padStart(2, "0");
+	return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function playerColor(seat) {
-	return SEAT_COLOURS[seat] || "#555555";
+	return model.seatColour(seat);
 }
 
 // Fill the viewport down to the footer, like FCM's history tab, instead of

@@ -13,7 +13,7 @@
   "operatingSystem": "All",
   "browserRequirements": "Requires JavaScript",
   "inLanguage": ["en", "zh-Hans"],
-  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, and Roads & Boats.",
+  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}.",
   "featureList": [
     "Asynchronous turn-based play",
     "Automated rules enforcement",
@@ -100,7 +100,13 @@
       "name": "Roads & Boats",
       "url": "https://www.onlineboardgamers.com/RNB/help/",
       "description": "Roads & Boats — a logistics and transportation strategy game by Splotter Spellen."
-    }
+    }{% if "LBR" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "Land Between Rivers",
+      "url": "https://www.onlineboardgamers.com/LBR/help/",
+      "description": "Land Between Rivers — a tile-laying game of kingdoms, temples and treasures."
+    }{% endif %}
   ]
 }
   </script>
@@ -115,6 +121,7 @@
           <p class="hero-sub">{% translate "Turn-based, rules-enforced, live updates. With friends or solo." %}</p>
           <p class="hero-games">
             {% translate "Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Antiquity, UR: 1830 BC, Indonesia, Bus, Cannes, Web, Roads & Boats and Keyflower." %}
+            {% if "LBR" not in hidden_game_codes %}{% translate "Also Land Between Rivers." %}{% endif %}
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="{% url 'google_login' %}">
@@ -177,6 +184,12 @@
             <img src="{% static 'Lobby/images/boards/KFW.jpg' %}" alt="{% translate "Keyflower board" %}" loading="lazy">
             <figcaption>{% translate "Keyflower" %}</figcaption>
           </figure>
+          {% if "LBR" not in hidden_game_codes %}
+          <figure class="board-slide">
+            <img src="{% static 'Lobby/images/boards/LBR.webp' %}" alt="{% translate "Land Between Rivers board" %}" loading="lazy">
+            <figcaption>{% translate "Land Between Rivers" %}</figcaption>
+          </figure>
+          {% endif %}
         </div>
       </section>
       <section class="how-strip" aria-label="{% translate "How it works" %}">
@@ -241,6 +254,7 @@
           {% include "Lobby/game_card.html" with game_code="ROW" title=_("Ranchers of the Old West") img="ROW/images/row/box.jpg" players="2–4" tagline=_("Build your herd and drive cattle to Kansas City.") full_id="game-row" %}
           {% include "Lobby/game_card.html" with game_code="RNB" title=_("Roads & Boats") img="RNB/images/RNBbox.jpg" players="2–6" tagline=_("Build a civilisation by logistics and transport — there is no territory.") full_id="game-rnb" %}
           {% include "Lobby/game_card.html" with game_code="KFW" title=_("Keyflower") img="KFW/images/KFWbox.jpg" players="2–6" tagline=_("Bid for village tiles and use workers across four seasons.") full_id="game-kfw" %}
+          {% include "Lobby/game_card.html" with game_code="LBR" title=_("Land Between Rivers") img="LBR/images/map.jpg" players="2–4" tagline=_("Lay tiles and build kingdoms along the rivers of ancient Mesopotamia.") full_id="game-lbr" %}
         </div>
         <p class="section-hint">
           {% translate "Every game supports a solo practice mode where you control all seats on one device." %}
@@ -474,6 +488,15 @@
                 <i>{% translate "In spring, summer and autumn, more workers will arrive on board the Keyflower and her sister boats, with some of these workers possessing skills in the working of the key resources of iron, stone and wood. In each of these seasons, village tiles are set out at random for auction. In the winter no new workers arrive and the players select the village tiles for auction from those they received at the beginning of the game. Each winter village tile offers VPs for certain combinations of resources, skills and workers. The player whose village and workers generate the most VPs wins the game.<br /><br />Keyflower presents players with many different challenges and each game will be different due to the mix of village tiles that appear in that particular game. Throughout the game, players will need to be alert to the opportunities to best utilize their various resources, transport and upgrade capability, skills and workers." %}</i>
               </p>
               <p>{% translate "Play with 2-6 players." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "LBR" not in hidden_game_codes %}
+          <details id="game-lbr">
+            <summary>{% translate "Land Between Rivers" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createLBRpage" help_url="LBR:LBRhelp" %}
+              <p>{% translate "A tile-laying game of kingdoms, temples and treasures. Play with 2-4 players or against the LBR AI." %}</p>
             </div>
           </details>
           {% endif %}

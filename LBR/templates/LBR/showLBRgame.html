@@ -112,6 +112,8 @@
   initData.gameName = "{{ gameName|escapejs }}";
   initData.gameData = '{{ gameData|escapejs }}';
   initData.rulesVersion = {{ rulesVersion|script_json }};
+  initData.isAdmin = {{ isAdmin|yesno:"true,false" }};
+  initData.preferredLBRoptions = {{ preferredLBRoptions|default:"[-1]"|safe }};
   initData.engine = {
     glue: "{% static 'LBR/engine/lbr_rules.mjs' %}",
     wasm: "{% static 'LBR/engine/lbr_rules_bg.wasm' %}"

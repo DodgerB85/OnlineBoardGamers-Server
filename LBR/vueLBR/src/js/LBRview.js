@@ -1,6 +1,7 @@
 // Display helpers shared by the LBR components.
-import { COLOUR_CODE, COLS, COLOUR_NAMES, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
+import { COLOUR_CODE, COLS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
 import { scoresAfterTreasures } from "./LBRrules.js";
+import i18n from "../i18n.js";
 
 export function getImage(image) {
 	if (image === "icon-house") return new URL(`../../../static/LBR/images/icon-house.svg`, import.meta.url).href;
@@ -23,13 +24,13 @@ export function cellName(pos) {
 }
 
 export function colourName(colour) {
-	return COLOUR_NAMES[colour] || colour;
+	return ["R", "B", "G", "K"].includes(colour) ? i18n.global.t(`colour.${colour}`) : colour;
 }
 
 export function monumentName(type) {
 	return type
 		.split("")
-		.map((c) => COLOUR_NAMES[c] || c)
+		.map((c) => colourName(c))
 		.join("/");
 }
 
@@ -138,6 +139,7 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 // History lines are split into text and sprite parts so the panel can draw
 // tile, leader and monument icons inline instead of naming colours.
 export function historyParts(entry, seatNames, includeName = true) {
+	const t = i18n.global.t;
 	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
 	const who = includeName && name ? `${name} ` : "";
 	const loser = entry.l >= 0 ? seatNames[entry.l] || `Seat ${entry.l + 1}` : "";
@@ -147,17 +149,23 @@ export function historyParts(entry, seatNames, includeName = true) {
 	const treasure = () => ({ treasure: true });
 	switch (entry.a) {
 		case "start":
-			return [{ text: `Game started with ${entry.n} players.` }];
-		case "tile":
-			return [{ text: `${who}placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
-		case "leader":
-			return [{ text: `${who}moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
+			return [{ text: t("history.start", { count: entry.n }) }];
+		case "tile": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.placedPrefix", { who }) }, tile(entry.c), { text: t("history.placedSuffix", { cell }) }];
+		}
+		case "leader": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.movedPrefix", { who }) }, leader(entry.s, entry.c), { text: t("history.movedSuffix", { cell }) }];
+		}
 		case "withdraw":
-			return [{ text: `${who}withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
-		case "cat":
-			return [{ text: `${who}played a catastrophe ` }, catastrophe(), { text: ` at ${cellName(entry.p)}.` }];
+			return [{ text: t("history.withdrewPrefix", { who }) }, leader(entry.s, entry.c), { text: t("history.withdrewSuffix") }];
+		case "cat": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.catastrophePrefix", { who }) }, catastrophe(), { text: t("history.catastropheSuffix", { cell }) }];
+		}
 		case "swap": {
-			const parts = [{ text: `${who}swapped ${entry.n} tiles: ` }];
+			const parts = [{ text: t("history.swapPrefix", { who, count: entry.n }) }];
 			for (const colour of ["R", "B", "G", "K"]) {
 				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push(tile(colour));
 			}
@@ -165,52 +173,54 @@ export function historyParts(entry, seatNames, includeName = true) {
 			return parts;
 		}
 		case "pass":
-			return [{ text: `${who}passed an action.` }];
+			return [{ text: t("history.passed", { who }) }];
 		case "endTurn":
-			return [{ text: `${who}ended their turn.` }];
+			return [{ text: t("history.endedTurn", { who }) }];
 		case "support":
-			return [{ text: `${who}sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
+			return [{ text: t("history.supportPrefix", { who, count: entry.n }) }, tile(entry.c), { text: t("history.supportSuffix") }];
 		case "war":
 			return [
-				{ text: `${who}won the ` },
+				{ text: t("history.wonThe", { who }) },
 				tile(entry.c),
-				{ text: `${loser ? ` war against ${loser}` : " war"} and destroyed ${entry.n} tile(s).` },
+				{ text: t(loser ? "history.warSuffixAgainst" : "history.warSuffix", { loser, count: entry.n }) },
 			];
 		case "revolt":
 			return [
-				{ text: `${who}won the ` },
+				{ text: t("history.wonThe", { who }) },
 				tile(entry.c || "R"),
-				{ text: `${loser ? ` revolt against ${loser}` : " revolt"}.` },
+				{ text: t(loser ? "history.revoltSuffixAgainst" : "history.revoltSuffix", { loser }) },
 			];
-		case "treasure":
-			return [{ text: `${who}took ${entry.n} ` }, treasure(), { text: `, keeping the one at ${cellName(entry.keep)}.` }];
+		case "treasure": {
+			const cell = cellName(entry.keep);
+			return [{ text: t("history.treasurePrefix", { who, count: entry.n }) }, treasure(), { text: t("history.treasureSuffix", { cell }) }];
+		}
 		case "monument":
-			return [{ text: `${who}built the ` }, { monument: entry.t }, { text: ` monument.` }];
+			return [{ text: t("history.builtMonumentPrefix", { who }) }, { monument: entry.t }, { text: t("history.monumentSuffix") }];
 		case "declineMonument":
-			return [{ text: `${who}declined a monument.` }];
+			return [{ text: t("history.declinedMonument", { who }) }];
 		case "warOrder":
-			return [{ text: `${who}chose the order of the conflicts.` }];
+			return [{ text: t("history.warOrder", { who }) }];
 		case "refresh":
-			return [{ text: "Tiles were refreshed from the bag." }];
+			return [{ text: t("history.refresh") }];
 		case "kick":
-			return [{ text: `${who}was removed from the game.` }];
+			return [{ text: t("history.kicked", { who }) }];
 		case "leave":
-			return [{ text: `${who}resigned; the AI took the seat.` }];
+			return [{ text: t("history.resigned", { who }) }];
 		case "rewind":
-			return [{ text: entry.b >= 0 ? `${seatNames[entry.b] || "A player"} rewound the game to here.` : "Game rewound to here by admin." }];
+			return [{ text: entry.s >= 0 ? t("history.rewound", { name: seatNames[entry.s] || `Seat ${entry.s + 1}` }) : t("history.rewoundAdmin") }];
 		case "evict": {
 			// Older saves did not record whose leader was evicted.
-			if (entry.c == null || entry.o == null) return [{ text: "A leader left the board (no adjacent temple)." }];
-			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : "An unknown player";
-			return [{ text: `${owner}'s ` }, leader(entry.o, entry.c), { text: ` leader left the board (no adjacent temple).` }];
+			if (entry.c == null || entry.o == null) return [{ text: t("history.evictedUnknown") }];
+			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : t("history.unknownPlayer");
+			return [{ text: t("history.evictedPrefix", { name: owner }) }, leader(entry.o, entry.c), { text: t("history.evictedLeaderLeft") }];
 		}
 		case "over": {
 			const reasons = {
-				bag: "the bag is empty",
-				treasures: "only two treasures remain",
-				lastPlayer: "only one player is left",
+				bag: t("history.overBag"),
+				treasures: t("history.overTreasures"),
+				lastPlayer: t("history.overLastPlayer"),
 			};
-			return [{ text: `Game over (${reasons[entry.r] || entry.r}).` }];
+			return [{ text: t("history.over", { reason: reasons[entry.r] || entry.r }) }];
 		}
 		default:
 			return [{ text: entry.a }];

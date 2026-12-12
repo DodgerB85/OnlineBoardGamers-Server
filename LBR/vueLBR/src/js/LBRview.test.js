@@ -38,6 +38,12 @@ test("history uses tile icons and names the evicted leader's owner", () => {
 	assert.deepEqual(historyParts({ s: 1, a: "evict", p: 5 }, names), [{ text: "A leader left the board (no adjacent temple)." }]);
 });
 
+test("rewind history names the player who rewound, or admin", () => {
+	const names = ["Ann", "Bob"];
+	assert.deepEqual(historyParts({ s: 0, a: "rewind" }, names), [{ text: "Ann rewound the game to here." }]);
+	assert.deepEqual(historyParts({ s: -1, a: "rewind" }, names), [{ text: "Game rewound to here by admin." }]);
+});
+
 test("history names the loser in a war and draws swapped tiles", () => {
 	const names = ["Ann", "Bob"];
 	const war = historyParts({ s: 0, a: "war", c: "R", n: 2, l: 1 }, names);

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -8,6 +9,7 @@ import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 const confirming = ref(false);
 const submitting = ref(false);
 const dismissed = ref(false);
@@ -25,7 +27,9 @@ const visible = computed(
 		!model.isMyTurn(),
 );
 
-const voteText = computed(() => (store.kickoutVoteThreshold > 1 ? `Vote to kick out ${model.actorName()}` : `Kick out ${model.actorName()}`));
+const voteText = computed(() =>
+	store.kickoutVoteThreshold > 1 ? t("kickout.vote", { name: model.actorName() }) : t("kickout.kick", { name: model.actorName() }),
+);
 
 async function confirmKickout() {
 	submitting.value = true;
@@ -34,7 +38,7 @@ async function confirmKickout() {
 		const seat = model.actorSeat();
 		await IO.kickout(model.actorUsername(), seat);
 	} catch (error) {
-		store.gameMessages.errorText = error.message || "Could not start the kickout.";
+		store.gameMessages.errorText = error.message || t("kickout.couldNotStart");
 	} finally {
 		submitting.value = false;
 	}
@@ -42,14 +46,14 @@ async function confirmKickout() {
 </script>
 
 <template>
-	<div v-if="visible" class="kickoutDialog" role="region" aria-label="Kickout">
-		<p><b>{{ model.actorName() }}</b> has used their flexi-time and can be removed from the game.</p>
+	<div v-if="visible" class="kickoutDialog" role="region" :aria-label="$t('kickout.title')">
+		<p>{{ $t("kickout.intro", { name: model.actorName() }) }}</p>
 		<button v-if="!confirming" type="button" class="actionsLineButton" :disabled="submitting" @click="confirming = true">{{ voteText }}</button>
 		<template v-else>
-			<p><b>This cannot be undone.</b></p>
-			<button type="button" class="actionsLineButton" :disabled="submitting" @click="confirmKickout">{{ submitting ? "Removing..." : `Confirm ${voteText}` }}</button>
+			<p><b>{{ $t("kickout.irreversible") }}</b></p>
+			<button type="button" class="actionsLineButton" :disabled="submitting" @click="confirmKickout">{{ submitting ? $t("kickout.removing") : $t("kickout.confirm", { action: voteText }) }}</button>
 		</template>
-		<button type="button" class="actionsLineButton" @click="dismissed = true">Not now</button>
+		<button type="button" class="actionsLineButton" @click="dismissed = true">{{ $t("kickout.notNow") }}</button>
 	</div>
 </template>
 

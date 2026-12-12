@@ -156,7 +156,7 @@ for gameCode in GAME_CODES:
 
 # 3. Check FINISHED games for proper winner marking
 SINGLE_WINNER_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "IND"]
-AT_LEAST_ONE_WINNER_GAMES = ["AQY", "KFW", "RNB", "WEB", "URR", "DDL", "ROW"]
+AT_LEAST_ONE_WINNER_GAMES = ["AQY", "KFW", "RNB", "WEB", "URR", "DDL", "ROW", "LBR"]
 
 finished_games = Game.objects.filter(gameStatus="FINISHED").prefetch_related("players")
 winner_check_issues = 0

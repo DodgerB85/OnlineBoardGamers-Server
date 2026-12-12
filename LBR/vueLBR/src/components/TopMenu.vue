@@ -3,11 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
+import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
 import * as view from "../js/LBRview.js";
 import * as replay from "../js/LBRreplay.js";
 import * as IO from "../backend/LBR_IO.js";
-import { SEAT_COLOURS } from "../js/LBRreference.js";
 import { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js";
 
 const store = useModelStore();
@@ -36,6 +36,12 @@ const replaying = computed(() => store.replayIndex >= 0);
 
 const canRewind = computed(() => isInvolved.value && store.game && !finished.value && !replaying.value);
 const canReplay = computed(() => !!store.game && replay.isReplayable(store.game));
+// Practice and automa games have nobody to consult before a rewind.
+const soloLike = computed(() => {
+	if (personal.trainingGame) return true;
+	const seats = store.game?.numSeats || 0;
+	return seats > 0 && store.aiSeats.length + store.missingPlayers.length >= seats - 1;
+});
 
 function closePanels() {
 	store.viewSettings.showHistory = false;
@@ -87,14 +93,25 @@ function nextGame() {
 	if (window.initData?.nextURL) window.location.href = window.initData.nextURL;
 }
 
+async function toggleRewind() {
+	if (soloLike.value) {
+		await controller.doRewind();
+		return;
+	}
+	const open = store.viewSettings.showRewindPanel;
+	closePanels();
+	store.viewSettings.showRewindPanel = !open;
+}
+
 // SUPER_USERS may view any seat; clicking the name cycles it. Everyone else
 // keeps the seat the server gave them.
-function clickedLoggedIn() {
-	if (!SUPER_USERS.includes(personal.name)) return;
+async function clickedLoggedIn() {
+	if (!personal.isAdmin && !SUPER_USERS.includes(personal.name)) return;
 	const seatCount = store.playerNames.length;
 	if (!seatCount) return;
 	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % seatCount;
 	store.gameName = `${personal.pov}  :  ${model.seatName(personal.pov)}`;
+	await IO.loadGame();
 }
 
 const currentZoom = computed(() => store.viewSettings.boardZoom);
@@ -133,7 +150,7 @@ const showKickoutTimer = computed(
 
 			<button type="button" v-if="isLoggedIn" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showChat }]" :aria-expanded="store.viewSettings.showChat" @click="toggleChat">
 				<img :src="view.getImage('icon-chat')" alt="" />
-				<span>{{ $t("topMenu.chat") }}<span v-if="store.chatNotification" class="chatNotification" aria-label="New messages">●</span></span>
+				<span>{{ $t("topMenu.chat") }}<span v-if="store.chatNotification" class="chatNotification" :aria-label="$t('topMenu.newMessages')">●</span></span>
 			</button>
 
 			<button type="button" v-if="isInvolved && !replaying" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showBug }]" :aria-expanded="store.viewSettings.showBug" @click="toggleBug">
@@ -174,7 +191,7 @@ const showKickoutTimer = computed(
 
 			<div class="menuDivider"></div>
 
-			<button type="button" v-if="canRewind" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showRewindPanel }]" :aria-expanded="store.viewSettings.showRewindPanel" @click="store.viewSettings.showRewindPanel = !store.viewSettings.showRewindPanel">
+			<button type="button" v-if="canRewind" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showRewindPanel }]" :aria-expanded="!soloLike && store.viewSettings.showRewindPanel" @click="toggleRewind">
 				<img :src="view.getImage('icon-rewind')" alt="" />
 				<span>{{ $t("topMenu.rewind") }}</span>
 			</button>
@@ -185,7 +202,7 @@ const showKickoutTimer = computed(
 			<span class="gameInfoSpan">{{ store.gameName }} <template v-if="store.gameID">#{{ store.gameID }}</template> | {{ model.turnText() }}</span>
 			<div class="playerLineDiv" v-if="seats.length">
 				<span v-for="seat in seats" :key="seat" class="turnOrderSpan" :class="{ currentPlayer: seat === actorSeat }">
-					<span class="seatMarker" :style="{ backgroundColor: SEAT_COLOURS[seat] || '#555555' }" aria-hidden="true"></span>{{ model.seatName(seat) }}
+					<span class="seatMarker" :style="{ backgroundColor: model.seatColour(seat) }" aria-hidden="true"></span>{{ model.seatName(seat) }}
 				</span>
 			</div>
 		</div>

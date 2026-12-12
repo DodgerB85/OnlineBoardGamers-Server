@@ -203,4 +203,5 @@ def create_lbr_game(
         return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
 
     messages.success(request, SF_getGameCreationJsonReturn("LBR", new_game.id))
-    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+    list_type = "current" if new_game.gameStatus == "ACTIVE" else "waiting"
+    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": list_type}))

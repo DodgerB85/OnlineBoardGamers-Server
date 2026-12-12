@@ -1,0 +1,64 @@
+{% extends "Lobby/layout.html" %}
+{% load static i18n %}
+{% block head %}
+    <link href="{% static 'Lobby/CSS/profile.css' %}?v=20261212" rel="stylesheet">
+    <style>
+        .lbrColourSwatch {
+            display: block;
+            width: 100px;
+            height: 100px;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            box-shadow: 2px 2px 4px #0005;
+        }
+    </style>
+{% endblock head %}
+{% block body %}
+    <script src="{% url 'javascript-catalog' %}"></script>
+    <div class="page page-profile">
+        {% include 'Lobby/messages.html' %}
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Land Between Rivers Preferences" %}</h1>
+            <a class="button button-ghost" href="{% url 'profile' %}">&#8592; {% translate "Profile" %}</a>
+        </div>
+        <p style="margin-bottom:16px;">{% translate "Note: These settings are cosmetic and do not affect gameplay. Refresh any open games for these settings to take effect." %}</p>
+        <div class="card">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" id="action" name="action" value="updateProfileFavourites">
+                <div class="form-row" style="border-bottom:none;">
+                    <label class="form-label">{% translate "Favourite Colour" %}</label>
+                    <div class="field row-flex" style="flex-wrap:wrap; gap:12px; align-items:flex-start;">
+                        <div class="favRestChoice">
+                            <label for="lbrRadM1"><b>{% translate "None" %}</b></label>
+                            <input type="radio" id="lbrRadM1" name="lbrColour" value="-1" {% if colour == -1 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="lbrRad0"><span class="lbrColourSwatch" style="background:#8a5a2b;"></span></label>
+                            <b>{% translate "Brown" %}</b>
+                            <input type="radio" id="lbrRad0" name="lbrColour" value="0" {% if colour == 0 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="lbrRad1"><span class="lbrColourSwatch" style="background:#4a6fa5;"></span></label>
+                            <b>{% translate "Blue" %}</b>
+                            <input type="radio" id="lbrRad1" name="lbrColour" value="1" {% if colour == 1 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="lbrRad2"><span class="lbrColourSwatch" style="background:#b08a2e;"></span></label>
+                            <b>{% translate "Gold" %}</b>
+                            <input type="radio" id="lbrRad2" name="lbrColour" value="2" {% if colour == 2 %}checked{% endif %} />
+                        </div>
+                        <div class="favRestChoice">
+                            <label for="lbrRad3"><span class="lbrColourSwatch" style="background:#3f7d4f;"></span></label>
+                            <b>{% translate "Green" %}</b>
+                            <input type="radio" id="lbrRad3" name="lbrColour" value="3" {% if colour == 3 %}checked{% endif %} />
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:16px;">
+                    <button type="submit" class="button button-primary">{% translate "Update Land Between Rivers Preferences" %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock body %}

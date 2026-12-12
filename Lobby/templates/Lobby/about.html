@@ -46,6 +46,9 @@
         {% if "ROW" not in hidden_game_codes %}
         <li><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a></li>
         {% endif %}
+        {% if "LBR" not in hidden_game_codes %}
+        <li><a href="{% url 'LBR:LBRhelp' %}">{% translate "Land Between Rivers" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">

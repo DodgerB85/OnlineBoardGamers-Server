@@ -7,5 +7,9 @@ def hidden_game_codes(user):
     return settings.GAMES_IN_DEV
 
 
+def game_is_hidden(user, game_code):
+    return game_code in hidden_game_codes(user)
+
+
 def game_visibility_context(request):
     return {"hidden_game_codes": hidden_game_codes(request.user)}
