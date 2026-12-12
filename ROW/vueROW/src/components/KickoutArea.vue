@@ -22,7 +22,8 @@ const now = ref(Date.now())
 let timer
 
 const target = computed(() => store.game?.currentPlayer ?? "")
-const myVote = computed(() => (personal.pov >= 0 ? store.kickoutVotesData?.[personal.name] : null))
+const voterName = computed(() => window.initData?.playerNames?.[personal.pov] ?? personal.name)
+const myVote = computed(() => (personal.pov >= 0 ? store.kickoutVotesData?.[voterName.value] : null))
 const voters = computed(() =>
 	Object.entries(store.kickoutVotesData ?? {})
 		.filter(([voter, vote]) => voter !== target.value && vote?.[0] === target.value)
@@ -42,7 +43,7 @@ const visible = computed(
 		!personal.trainingGame &&
 		!!store.game &&
 		!store.game.isEnded() &&
-		!controller.canAct() &&
+		(!controller.canAct() || (rf.SUPER_USERS.includes(personal.name) && target.value !== voterName.value)) &&
 		target.value !== "" &&
 		!store.missingPlayers.includes(personal.name) &&
 		!store.missingPlayers.includes(target.value)

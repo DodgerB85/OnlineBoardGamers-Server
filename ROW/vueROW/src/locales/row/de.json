@@ -693,6 +693,7 @@
       "rewind": "Spiel bis hierhin zurückgesetzt",
       "admin": "Admin",
       "empty": "Noch keine Aktionen",
+      "unknownPlayer": "Unbekannter Spieler",
       "undo": "Rückgängig",
       "endTurn": "Zug beenden",
       "skip": "Überspringen",

@@ -28,7 +28,7 @@ const rows = computed(() => {
 		const params = hidden ? hidden[1] : publicParams
 		const player = (store.state?.players ?? []).find((p) => p.name === playerName)
 		const colour = player ? view.displayColour(player) : "red"
-		const playerLabel = playerIndex === -1 ? t("row.history.admin") : view.historyName(playerName) || "?"
+		const playerLabel = playerIndex === -1 ? t("row.history.admin") : view.historyName(playerName) || t("row.history.unknownPlayer")
 		const eventName = rf.historyEventName(event)
 		const actionType = rf.actionTypeByCode(event)
 		const action = actionType ? expandHistoryAction(event, params?.[0]) : null

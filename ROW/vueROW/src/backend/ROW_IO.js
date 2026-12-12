@@ -159,11 +159,13 @@ export async function castVote(gameID, topic, choice = true) {
 }
 
 /** Vote to kick out (or actually kick out) the timed-out player. */
-export async function kickout(gameID, kickedName, latestUpdate, kickedSeat) {
-	const response = await post("/ROW/processROWturn/", { action: "kickout", gameID, kickedName, kickedSeat, latestUpdate })
+export async function kickout(gameID, kickedName, latestUpdate, kickedSeat, voterSeat = null) {
+	const body = { action: "kickout", gameID, kickedName, kickedSeat, latestUpdate }
+	if (Number.isInteger(voterSeat) && voterSeat >= 0) body.seat = voterSeat
+	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) {
-		const body = await response.json().catch(() => ({}))
-		throw new Error(body.error || "Network response was not ok")
+		const errorBody = await response.json().catch(() => ({}))
+		throw new Error(errorBody.error || "Network response was not ok")
 	}
 	return response.json()
 }

@@ -43,9 +43,29 @@ function closePanels() {
 }
 
 function doRewind() {
-	store.viewSettings.showRewindPanel = false
+	closePanels()
 	store.gameMessages.rewindErrorText = ""
 	void controller.rewind()
+}
+
+function trapFocus(event) {
+	if (event.key !== "Tab" || !event.currentTarget) return
+	const nodes = [...event.currentTarget.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+	if (!nodes.length) return
+	const first = nodes[0]
+	const last = nodes[nodes.length - 1]
+	if (!nodes.includes(document.activeElement)) {
+		event.preventDefault()
+		first.focus()
+		return
+	}
+	if (event.shiftKey && document.activeElement === first) {
+		event.preventDefault()
+		last.focus()
+	} else if (!event.shiftKey && document.activeElement === last) {
+		event.preventDefault()
+		first.focus()
+	}
 }
 
 function playerByName(name) {
@@ -248,7 +268,7 @@ async function castVoteFor(topic) {
 			</div>
 		</transition>
 		<transition name="fade">
-			<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel" role="dialog" aria-modal="true" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
+			<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel" role="dialog" aria-modal="true" :aria-label="t('topMenu.rewind')" tabindex="-1" @keydown="trapFocus" @keydown.esc.stop.prevent="closePanels">
 				{{ t('panels.rewindIntro') }}<br />
 				<span class="rewindCautionSpan">{{ t('panels.rewindCaution') }}</span><br />
 				<br />

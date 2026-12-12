@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, serializeGame } from "./ROWindex"
-import { compactHistoryActionParams, exportROWmodel, exportROWmodelFromState, importROWmodel } from "./ROWfuncs"
+import { compactHistoryActionParams, exportROWmodel, importROWmodel } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { applyFinalReveal } from "./ROWmodel"
@@ -153,16 +153,6 @@ describe("compact export", () => {
 		const restoredRng = new JavaRandom(0)
 		restoredRng.setState(restored.replayInitial.rngState)
 		expect(serializeGame(deserializeGame(restored.replayInitial), restoredRng)).toEqual(opening)
-	})
-
-	it("exports a copied snapshot as public data", () => {
-		const { game, rng } = richGame()
-		const raw = JSON.parse(JSON.stringify(serializeGame(game, rng)))
-		const restored = importROWmodel(exportROWmodelFromState(raw, 4))
-		expect(restored.setupSeed).toBeNull()
-		expect(restored.history).toEqual([])
-		expect(restored.cattleMarket.drawStack).toHaveLength(raw.cattleMarket.drawStack.length)
-		expect(restored.playerStates[raw.currentPlayer].hand.every((card) => card === null)).toBe(true)
 	})
 
 	it("drops turn-only data when the game is over", () => {

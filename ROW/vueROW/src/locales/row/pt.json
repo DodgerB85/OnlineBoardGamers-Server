@@ -693,6 +693,7 @@
       "rewind": "Recuou o jogo até este ponto",
       "admin": "Administrador",
       "empty": "Ainda sem ações",
+      "unknownPlayer": "Jogador desconhecido",
       "undo": "Desfazer",
       "endTurn": "Encerrar turno",
       "skip": "Pular",

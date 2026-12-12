@@ -693,6 +693,7 @@
       "rewind": "Retrocedió la partida hasta este punto",
       "admin": "Administrador",
       "empty": "Aún no hay acciones",
+      "unknownPlayer": "Jugador desconocido",
       "undo": "Deshacer",
       "endTurn": "Terminar turno",
       "skip": "Saltar",

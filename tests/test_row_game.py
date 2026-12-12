@@ -604,6 +604,35 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(entry[:2], [rfROW.HIST_KICKOUT, 1])
 
     @patch("django_q.tasks.async_task")
+    def test_super_user_kickout_votes_as_the_selected_seat(self, async_task):
+        game, other = self._active_two_player_game(kickout_duration=1)
+        third = User.objects.create_user(username="row-third", password="pw")
+        game.maxPlayers = 3
+        game.zoomLevels = "[16,16,16]"
+        game.serverCurrentPlayerNamesInTurnOrder = ["row-other", "creator", "row-third"]
+        game.latestUpdate = str(int(time.time() * 1000) - 120_000)
+        game.save(update_fields=["maxPlayers", "zoomLevels", "serverCurrentPlayerNamesInTurnOrder", "latestUpdate"])
+        GamePlayer.objects.create(game=game, player=third, seat_order=2, is_current=False)
+        GamePlayer.objects.filter(game=game, player=self.creator).update(is_current=False)
+        GamePlayer.objects.filter(game=game, player=other).update(is_current=True)
+        User.objects.create_user(username="BotKickStarter", password="pw")
+        self.client.force_login(User.objects.get(username="BotKickStarter"))
+
+        response = self._post_turn(
+            {
+                "action": "kickout",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "kickedName": "row-other",
+                "kickedSeat": GamePlayer.objects.get(game=game, player=other).seat_order,
+                "seat": GamePlayer.objects.get(game=game, player=self.creator).seat_order,
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("creator", json.loads(response.json()["votesData"]))
+
+    @patch("django_q.tasks.async_task")
     def test_end_game_maps_seat_positions_and_puts_missing_players_last(self, async_task):
         game, other = self._active_two_player_game()
         GamePlayer.objects.filter(game=game, player=self.creator).update(is_missing=True)

@@ -1196,13 +1196,13 @@ function leaveTarget(t) {
 					<path v-for="(arrow, i) in arrows" :key="i" d="M -7 -7 L 4 0 L -7 7 L -4 0 Z" :transform="`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`" />
 				</g>
 				<!-- foresights -->
-				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight previewSource" @mouseenter="inspectArtwork('foresight', f)" @mouseleave="leavePreview" @click="inspectArtwork('foresight', f, true)">
+				<g v-for="f in foresightTiles" :key="'fs' + f.slot.col + '-' + f.slot.row" class="foresight previewSource" role="button" tabindex="0" :aria-label="`${f.slot.col + 1}-${f.slot.row + 1}`" @mouseenter="inspectArtwork('foresight', f)" @mouseleave="leavePreview" @click="inspectArtwork('foresight', f, true)" @keydown.enter.prevent="inspectArtwork('foresight', f, true)" @keydown.space.prevent="inspectArtwork('foresight', f, true)">
 					<image :href="f.img" :x="f.slot.x" :y="f.slot.y" width="33" height="39" />
 					<text v-if="f.points" :x="f.slot.x + 21" :y="f.slot.y + 33" class="points">{{ f.points }}</text>
 				</g>
 
 				<!-- delivery cities -->
-				<g v-for="c in cityGroups" :key="'city' + c.city" class="cityGroup previewSource" @mouseenter="inspectArtwork('city', c)" @mouseleave="leavePreview" @click="inspectArtwork('city', c, true)">
+				<g v-for="c in cityGroups" :key="'city' + c.city" class="cityGroup previewSource" role="button" tabindex="0" :aria-label="c.city" @mouseenter="inspectArtwork('city', c)" @mouseleave="leavePreview" @click="inspectArtwork('city', c, true)" @keydown.enter.prevent="inspectArtwork('city', c, true)" @keydown.space.prevent="inspectArtwork('city', c, true)">
 					<circle v-for="(d, i) in c.discs" :key="i" :class="'disc ' + d.color" :cx="d.cx" :cy="d.cy" r="11" />
 					<rect class="city" :x="c.pos.rect.x" :y="c.pos.rect.y" width="52" height="50" rx="2" ry="2" />
 					<g v-if="cityDelivery(c.city)" class="cityDelivery">
@@ -1291,9 +1291,14 @@ function leaveTarget(t) {
 					:height="l.rect.h"
 					rx="2"
 					ry="2"
+					:role="l.inspectable ? 'button' : undefined"
+					:tabindex="l.inspectable ? 0 : undefined"
+					:aria-label="l.name"
 					@mouseenter="enterLocation(l.name)"
 					@mouseleave="leaveBuilding(); leavePreview()"
 					@click="enterLocation(l.name, true)"
+					@keydown.enter.prevent="enterLocation(l.name, true)"
+					@keydown.space.prevent="enterLocation(l.name, true)"
 				>
 					<title>{{ l.name }}</title>
 				</rect>
@@ -1428,9 +1433,14 @@ function leaveTarget(t) {
 						v-if="hoveredBuilding"
 						:key="hoveredBuilding.name"
 						class="buildingOverlay"
+						role="button"
+						tabindex="0"
+						:aria-label="hoveredBuilding.name"
 						@mouseenter="hoverLocation(hoveredBuilding?.name)"
 						@mouseleave="unhoverLocation(hoveredBuilding?.name)"
 						@click="clickLocation(hoveredBuilding?.name)"
+						@keydown.enter.prevent="clickLocation(hoveredBuilding?.name)"
+						@keydown.space.prevent="clickLocation(hoveredBuilding?.name)"
 					>
 						<g :transform="hoveredBuilding.transform">
 							<image :href="hoveredBuilding.img" :x="hoveredBuilding.rect.x" :y="hoveredBuilding.rect.y" :width="hoveredBuilding.rect.w" :height="hoveredBuilding.rect.h" />
@@ -1513,7 +1523,7 @@ function leaveTarget(t) {
 			:style="{ left: (chooser.x / 800) * 100 + '%', top: ((chooser.y + shift) / (rttn ? 1035 : 840)) * 100 + '%' }"
 		>
 			<template v-for="(c, i) in chooser.cands" :key="i">
-				<img v-if="c.img" class="cand" :class="c.enabled === false ? 'disabled' : 'enabled'" :src="c.img" :title="c.label" :alt="c.label" draggable="false" @click="choose(c)" />
+				<img v-if="c.img" class="cand" :class="c.enabled === false ? 'disabled' : 'enabled'" :src="c.img" :title="c.label" :alt="c.label" draggable="false" :role="c.enabled === false ? undefined : 'button'" :tabindex="c.enabled === false ? undefined : 0" :aria-disabled="c.enabled === false ? 'true' : undefined" @click="choose(c)" @keydown.enter.prevent="choose(c)" @keydown.space.prevent="choose(c)" />
 				<button v-else class="actionsLineButton" :disabled="c.enabled === false" @click="choose(c)">{{ c.label }}</button>
 			</template>
 			<button class="actionsLineButton cancel" @click="chooser = null">{{ t('panels.cancel') }}</button>
@@ -1523,8 +1533,13 @@ function leaveTarget(t) {
 		<div
 			v-if="stayHereAt"
 			class="stayHere"
+			role="button"
+			tabindex="0"
+			:aria-label="t('row.map.stayHere')"
 			:style="{ left: (stayHereAt.cx / 800) * 100 + '%', top: ((stayHereAt.cy + shift + 20) / (rttn ? 1015 : 820)) * 100 + '%' }"
 			@click="controller.commitMove(store.plannedSteps)"
+			@keydown.enter.prevent="controller.commitMove(store.plannedSteps)"
+			@keydown.space.prevent="controller.commitMove(store.plannedSteps)"
 		>
 			{{ t('row.map.stayHere') }}<span class="arrow">▼</span>
 		</div>
@@ -1537,6 +1552,7 @@ function leaveTarget(t) {
 
 <style scoped>
 .location.building, .location.previewSource, .priceTrack { cursor: zoom-in; }
+.foresight:focus-visible, .cityGroup:focus-visible, .location:focus-visible, .buildingOverlay:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .priceTrack { fill: transparent; }
 
 .buildingId.feeValue { font-size: 24px; }
@@ -1739,6 +1755,7 @@ function leaveTarget(t) {
 	white-space: nowrap;
 }
 .stayHere:hover { background: #b7e0b7; }
+.stayHere:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .stayHere .arrow { display: block; text-align: center; font-size: 11px; line-height: 10px; }
 /* Building picker: tile images in a wrapped grid instead of a text list. */
 .chooser.tiled { flex-direction: row; flex-wrap: wrap; width: 284px; }
@@ -1746,5 +1763,6 @@ function leaveTarget(t) {
 .chooser .cand.enabled { border-color: #ffd400; }
 .chooser .cand.enabled:hover { border-color: #90ee90; }
 .chooser .cand.disabled { opacity: 0.55; cursor: default; }
+.chooser .cand:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .chooser.tiled .cancel { width: 100%; text-align: center; }
 </style>
