@@ -1,7 +1,7 @@
 {% extends "Lobby/layout.html" %}
 {% load static i18n compress %}
 {% block head %}
-    <link href="{% static 'RNB/highScore.css' %}" rel="stylesheet">
+    <link href="{% static 'RNB/highScore.css' %}?v=20261212" rel="stylesheet">
     <style>
         .panelHeader {
             font-size: 18px;
@@ -54,10 +54,10 @@
         <script type="module" src="http://localhost:3042/static/@vite/client"></script>
         <script type="module" src="http://localhost:3042/static/main.js"></script>
     {% else %}
-        <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
+        <link href="{% static 'RNB/RNBvuedist/main.css' %}?v=20261212" rel="stylesheet" />
         <script type="module"
                 crossorigin=""
-                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}?v=20261212"></script>
     {% endif %}
     <script data-cfasync="false" src="{% static 'RNB/userHighscores.js' %}"></script>
 {% endblock head %}

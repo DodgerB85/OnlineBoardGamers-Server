@@ -1,6 +1,6 @@
 {% load static i18n %}
 {% if request.user.is_authenticated %}
-<link href="{% static 'Lobby/CSS/gameMomentum.css' %}" rel="stylesheet">
+<link href="{% static 'Lobby/CSS/gameMomentum.css' %}?v=20261212" rel="stylesheet">
 <dialog id="gameMomentumDialog" data-game-id="{{ gameID }}" aria-labelledby="gameMomentumHeading">
   <h2 id="gameMomentumHeading">{% translate "Game momentum" %}</h2>
   <p id="gameMomentumStreak"></p>

@@ -5,6 +5,8 @@ import i18n from "./i18n";
 import { initEngine } from "./js/LBRrules.js";
 import "./style.css";
 
+document.documentElement.dataset.obgBuild = "2026-12-12"; // cache-bust after server move
+
 initEngine(window.initData?.engine)
 	.then(() => {
 		const app = createApp(App);

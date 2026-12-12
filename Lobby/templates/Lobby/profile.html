@@ -3,9 +3,9 @@
 {% load static i18n compress %}
 {% block head %}
     
-    <link href="{% static 'Lobby/CSS/profile.css' %}" rel="stylesheet">
+    <link href="{% static 'Lobby/CSS/profile.css' %}?v=20261212" rel="stylesheet">
     {% if not request.user.profile.darkMode %}
-        <link id="darkModeStyles" href="{% static 'Lobby/CSS/dark.css' %}" rel="stylesheet" disabled>
+        <link id="darkModeStyles" href="{% static 'Lobby/CSS/dark.css' %}?v=20261212" rel="stylesheet" disabled>
     {% endif %}
 {% endblock head %}
 {% block body %}

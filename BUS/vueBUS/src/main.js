@@ -3,6 +3,8 @@ import { createPinia } from "pinia"
 import App from "./App.vue"
 import i18n from "./i18n"
 
+document.documentElement.dataset.obgBuild = "2026-12-12" // cache-bust after server move
+
 var app = createApp(App)
 
 app.use(i18n)

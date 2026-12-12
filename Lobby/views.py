@@ -803,6 +803,11 @@ def feedback(request):
 
 
 def handler404(request, exception):
+    # A static miss is not a page: redirecting it to "<url>/" makes browsers
+    # cache a 301 to a path that can never exist.
+    if request.path.startswith(("/static/", "/media/", "/.well-known/", "/favicon.ico")):
+        return HttpResponse(status=404)
+
     path = "/" + request.path.lstrip("/")
     if not path.endswith("/") and not path.startswith("/nextGame"):
         print("Adding trailing slash to 404 URL: " + path)
