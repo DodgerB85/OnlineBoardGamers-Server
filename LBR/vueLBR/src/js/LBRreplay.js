@@ -3,34 +3,11 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import * as IO from "../backend/LBR_IO.js";
 
-// Only these entries are decisions; war/revolt/evict/over are re-derived by the
-// rules engine, and refresh carries the draws for the action before it.
-const INPUT_ACTIONS = new Set([
-	"tile",
-	"leader",
-	"withdraw",
-	"cat",
-	"swap",
-	"treasure",
-	"declineMonument",
-	"monument",
-	"warOrder",
-	"support",
-	"pass",
-	"endTurn",
-]);
-
-export function isDecisionEntry(entry) {
-	return !!entry && INPUT_ACTIONS.has(entry.a);
-}
-
-// Replay jumps need the previous decision made by this player, skipping
-// automatic and administrative rows.
-export function previousOwnStep(game, seat, beforeStep) {
-	if (!game) return null;
-	for (let index = beforeStep - 1; index > 0; index--) {
-		const entry = game.history[index];
-		if (entry?.s === seat && isDecisionEntry(entry)) return index;
+// Replay jumps land on the first position of the viewer's previous turn.
+export function previousOwnTurnStep(points, seat, beforeStep) {
+	if (!Array.isArray(points) || seat < 0) return null;
+	for (let step = Math.min(beforeStep, points.length) - 1; step > 0; step--) {
+		if (points[step]?.activeSeat === seat && points[step - 1]?.activeSeat !== seat) return step;
 	}
 	return null;
 }

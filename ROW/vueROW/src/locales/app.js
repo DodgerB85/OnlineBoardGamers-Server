@@ -20,6 +20,7 @@ export default {
 		exitReplay: "Exit Replay",
 		forward: "Forward",
 		frame: "Frame {current} / {total}",
+		backToMyLastTurn: "Back to my last turn",
 		replayStep: "Replay step",
 		copyUrl: "Copy URL to this move to clipboard",
 		copiedToClipboard: "{url} Copied to Clipboard",

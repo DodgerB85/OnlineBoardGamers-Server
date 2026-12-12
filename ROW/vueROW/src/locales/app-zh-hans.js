@@ -21,6 +21,7 @@ export default {
 		exitReplay: "退出回放",
 		forward: "前进",
 		frame: "帧 {current} / {total}",
+		backToMyLastTurn: "回到我的上一个回合",
 		replayStep: "回放步骤",
 		copyUrl: "复制此步骤的链接到剪贴板",
 		copiedToClipboard: "{url} 已复制到剪贴板",

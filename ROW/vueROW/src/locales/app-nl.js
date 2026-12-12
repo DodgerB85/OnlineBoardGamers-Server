@@ -21,6 +21,7 @@ export default {
 		exitReplay: "Herhaling verlaten",
 		forward: "Vooruit",
 		frame: "Beeld {current} / {total}",
+		backToMyLastTurn: "Terug naar mijn laatste beurt",
 		replayStep: "Replaystap",
 		copyUrl: "URL van deze zet naar klembord kopiëren",
 		copiedToClipboard: "{url} naar klembord gekopieerd",

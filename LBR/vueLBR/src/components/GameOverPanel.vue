@@ -30,6 +30,7 @@ const standingsRows = computed(() => {
 	return [...live, ...departed];
 });
 const winnerNames = computed(() => standings.value.winners.map((seat) => model.historyName(seat)).join(", "));
+const iWon = computed(() => standings.value.winners.includes(personal.pov));
 
 const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
 const bgStatsUrl = computed(() =>
@@ -47,6 +48,10 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 		<h2>{{ $t("gameOver.title") }}</h2>
 		<p v-if="reason">{{ $t(reason) }}</p>
 		<p class="scoreNote">{{ $t("gameOver.scoreNote") }}</p>
+		<h1 v-if="iWon" class="congratulations">{{ $t("gameOver.congratulations") }}</h1>
+		<p v-if="winnerNames" class="winnerLine">
+			{{ $t(standings.winners.length > 1 ? "gameOver.jointWinner" : "gameOver.winner", { names: winnerNames }) }}
+		</p>
 		<table>
 			<thead>
 				<tr>
@@ -72,10 +77,6 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 				</tr>
 			</tbody>
 		</table>
-		<p v-if="winnerNames" class="note">
-			{{ $t(standings.winners.length > 1 ? "gameOver.jointWinner" : "gameOver.winner", { names: winnerNames }) }}
-			{{ $t("gameOver.tieNote") }}
-		</p>
 		<p v-if="rematchLink" class="rematch">
 			<a :href="rematchLink" class="actionsLineButton">{{ $t("gameOver.rematch") }}</a>
 		</p>
@@ -100,6 +101,7 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 	width: 100%;
 	border-collapse: collapse;
 	font-size: 13px;
+	text-align: left;
 }
 
 th,
@@ -145,9 +147,23 @@ tr.winner {
 	background: #242327;
 }
 
-.note {
-	font-size: 12px;
-	opacity: 0.8;
+.game-over {
+	text-align: center;
+}
+
+.winnerLine {
+	font-size: 22px;
+	font-weight: bold;
+	margin: 10px 0;
+}
+
+.congratulations {
+	font-size: 30px;
+	margin: 10px 0;
+}
+
+.bgStats {
+	text-align: center;
 }
 
 .rematch a {

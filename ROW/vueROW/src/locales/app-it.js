@@ -21,6 +21,7 @@ export default {
 		exitReplay: "Esci dalla replica",
 		forward: "Avanti",
 		frame: "Fotogramma {current} / {total}",
+		backToMyLastTurn: "Torna al mio ultimo turno",
 		replayStep: "Passo replay",
 		copyUrl: "Copia l'URL di questa mossa negli appunti",
 		copiedToClipboard: "{url} copiato negli appunti",

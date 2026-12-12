@@ -43,9 +43,10 @@ function jump(amount) {
 	go(index.value + amount);
 }
 
-function myLastMove() {
-	const step = replay.previousOwnStep(store.game, personal.pov, index.value);
-	if (step !== null) go(step);
+const myLastTurn = computed(() => replay.previousOwnTurnStep(store.replayPoints, personal.pov, index.value));
+
+function goToMyLastTurn() {
+	if (myLastTurn.value !== null) go(myLastTurn.value);
 }
 
 function close() {
@@ -90,8 +91,8 @@ async function copyPractice() {
 			<button type="button" class="utilityClose" @click="close" :aria-label="$t('common.close')">×</button>
 		</div>
 		<div class="replayControls">
-			<button v-if="personal.pov >= 0" type="button" class="actionsLineButton" :disabled="index <= 0" @click="myLastMove">
-				{{ $t("panel.replayMyLast") }}
+			<button v-if="personal.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastTurn === null" @click="goToMyLastTurn">
+				{{ $t("panel.backToMyLastTurn") }}
 			</button>
 			<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="go(0)" :aria-label="$t('panel.replayFirst')">|&lt;</button>
 			<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="jump(-5)" aria-label="-5">&lt;&lt;</button>

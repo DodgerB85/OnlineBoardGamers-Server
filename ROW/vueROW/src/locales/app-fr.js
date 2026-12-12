@@ -21,6 +21,7 @@ export default {
 		exitReplay: "Quitter la rediffusion",
 		forward: "Avancer",
 		frame: "Image {current} / {total}",
+		backToMyLastTurn: "Revenir à mon dernier tour",
 		replayStep: "Étape de relecture",
 		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
