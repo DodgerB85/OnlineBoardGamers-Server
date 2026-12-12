@@ -20,7 +20,16 @@ const reason = computed(() => {
 	return "gameOver.reasonTreasures";
 });
 
-const winnerNames = computed(() => standings.value.winners.map((seat) => model.seatName(seat)).join(", "));
+const departedSeats = computed(
+	() => new Set(store.missingPlayers.map((name) => store.playerNames.indexOf(name)).filter((seat) => seat >= 0)),
+);
+const standingsRows = computed(() => {
+	const live = [];
+	const departed = [];
+	for (const row of standings.value.rows) (departedSeats.value.has(row.seat) ? departed : live).push(row);
+	return [...live, ...departed];
+});
+const winnerNames = computed(() => standings.value.winners.map((seat) => model.historyName(seat)).join(", "));
 
 const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
 const bgStatsUrl = computed(() =>
@@ -49,10 +58,10 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="(row, index) in standings.rows" :key="row.seat" :class="{ winner: standings.winners.includes(row.seat) }">
+				<tr v-for="(row, index) in standingsRows" :key="row.seat" :class="{ winner: standings.winners.includes(row.seat) }">
 					<td>{{ index + 1 }}</td>
 					<td>
-						{{ model.seatName(row.seat) }}
+						{{ model.historyName(row.seat) }}
 						<span v-if="standings.winners.includes(row.seat)" class="crown">★</span>
 					</td>
 					<td>{{ row.score }}</td>

@@ -44,9 +44,11 @@ test("live updates fetch newer versions, correct older ones and settle on equal 
 		return { ok: true, json: async () => ({ latest: true }) };
 	});
 
+	assert.equal(store.connection, "offline", "the dot is red until the socket opens");
 	startWebSocket();
 	assert.equal(socket.url, "wss://wss.s3.sitereview.io/ws/HomeLBRchannel42/");
 	socket.onopen();
+	assert.equal(store.connection, "online");
 	const notification = `NEWDATATS42${store.latestUpdate}`;
 	broadcastGameUpdate(store.latestUpdate);
 	assert.deepEqual(sent, [notification]);
@@ -67,4 +69,7 @@ test("live updates fetch newer versions, correct older ones and settle on equal 
 	const beforeChat = fetches;
 	await socket.onmessage({ data: "NEWCHATTS42" });
 	assert.equal(fetches, beforeChat + 1, "a chat notice reloads the chat");
+
+	socket.onerror();
+	assert.equal(store.connection, "offline", "an error turns the dot red");
 });

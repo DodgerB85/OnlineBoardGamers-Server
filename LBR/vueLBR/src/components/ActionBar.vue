@@ -40,15 +40,8 @@ const supportMax = computed(() => {
 	return game.value.players[pending.value.seat].hand[colour] || 0;
 });
 const supportChoices = computed(() => Array.from({ length: supportMax.value + 1 }, (_, i) => i));
-const conflicts = computed(() => game.value?.war?.conflicts || []);
-
-function keepTreasure(pos) {
-	controller.keepTreasure(pos);
-}
-
-function order(colour) {
-	controller.orderConflict(colour);
-}
+const monumentAt = computed(() => store.viewSettings.pendingMonumentAt);
+const monumentOffer = computed(() => (pending.value?.offers || []).find((offer) => offer.at === monumentAt.value) || null);
 
 function sendSupport(count) {
 	controller.sendSupport(count);
@@ -99,9 +92,6 @@ function cancelResign() {
 			<template v-if="pending && pending.kind === 'treasure'">
 				<span class="decision-text">{{ $t("action.keepTreasureInstruction") }}</span>
 				<template v-if="myTurn">
-					<button v-for="pos in pending.keepOptions" :key="pos" type="button" class="actionsLineButton" :disabled="saving" @click="keepTreasure(pos)">
-						{{ $t("action.keepAt", { cell: cellName(pos) }) }}
-					</button>
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
 				<span v-else class="decision-title">{{ $t("action.waitingTreasure", { name: model.seatName(pending.seat) }) }}</span>
@@ -111,23 +101,6 @@ function cancelResign() {
 			<template v-else-if="pending && pending.kind === 'warOrder'">
 				<div class="decision-row">
 					<span class="decision-title">{{ myTurn ? $t("action.chooseFirstConflict") : $t("action.waitingFirstConflict", { name: model.seatName(pending.seat) }) }}</span>
-					<button
-						v-for="c in conflicts"
-						v-show="myTurn"
-						:key="c.colour"
-						type="button"
-						class="conflict-button"
-						:disabled="saving"
-						@click="order(c.colour)"
-					>
-						<span class="leader-badge" :style="leaderStyle(c.attacker, c.colour, 32)" aria-hidden="true"></span>
-						<span class="conflict-names">
-							<b>{{ model.seatName(c.attacker) }}</b>
-							{{ $t("action.attacks") }}
-							<b>{{ model.seatName(c.defender) }}</b>
-						</span>
-						<span class="leader-badge" :style="leaderStyle(c.defender, c.colour, 32)" aria-hidden="true"></span>
-					</button>
 					<button v-if="myTurn && canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</div>
 			</template>
@@ -149,7 +122,7 @@ function cancelResign() {
 					<span class="tie-note">{{ $t("action.tieDefender") }}</span>
 					<div v-if="myTurn" class="send-group">
 						<span class="decision-title">{{ $t("action.sendHowMany") }}</span>
-						<button v-for="count in supportChoices" :key="count" type="button" class="support-button" :disabled="saving" @click="sendSupport(count)">
+						<button v-for="count in supportChoices" :key="count" type="button" class="support-button actionsLineButton" :disabled="saving" @click="sendSupport(count)">
 							<span class="mini-tile" :style="tileStyle(support.colour, 22)"></span>
 							{{ count }}
 						</button>
@@ -161,14 +134,19 @@ function cancelResign() {
 
 			<!-- Monument decision -->
 			<template v-else-if="pending && pending.kind === 'monument'">
-				<span class="decision-text">{{ $t("action.monumentInstruction", { colour: colourName(pending.colour) }) }}</span>
+				<span class="decision-text">{{ monumentOffer ? $t("action.monumentTypeInstruction", { colour: colourName(pending.colour) }) : $t("action.monumentInstruction", { colour: colourName(pending.colour) }) }}</span>
 				<template v-if="myTurn">
-					<template v-for="offer in pending.offers" :key="offer.at">
-						<button v-for="type in offer.types" :key="type" type="button" class="actionsLineButton monument-button" :disabled="saving" @click="build(offer.at, type)">
-							<span class="mini-monument" :style="monumentStyle(type, 24)"></span>
-							{{ monumentName(type) }} at {{ cellName(offer.at) }}
-						</button>
-					</template>
+					<button
+						v-for="type in monumentOffer?.types || []"
+						:key="type"
+						type="button"
+						class="actionsLineButton monument-button"
+						:disabled="saving"
+						@click="build(monumentOffer.at, type)"
+					>
+						<span class="mini-monument" :style="monumentStyle(type, 24)"></span>
+						{{ monumentName(type) }} at {{ cellName(monumentOffer.at) }}
+					</button>
 					<button type="button" class="actionsLineButton" :disabled="saving" @click="decline">{{ $t("action.decline") }}</button>
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
@@ -338,47 +316,20 @@ function cancelResign() {
 	flex-wrap: wrap;
 }
 
-.support-button,
-.conflict-button {
+.support-button {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	border: 1px solid #998a67;
-	border-radius: 5px;
-	background: #fffdf4;
-	color: #302f27;
-	font-family: Arial, sans-serif;
-	cursor: pointer;
-}
-
-.support-button {
 	justify-content: center;
+	gap: 8px;
 	min-width: 64px;
 	min-height: 46px;
 	padding: 6px 12px;
 	font-size: 20px;
 }
 
-.conflict-button {
-	min-height: 48px;
-	padding: 8px 14px;
-	font-size: 18px;
-}
-
-.support-button:hover:enabled,
-.conflict-button:hover:enabled {
-	background: #f1e9d7;
-	border-color: #756440;
-}
-
-.support-button:disabled,
-.conflict-button:disabled {
+.support-button:disabled {
 	opacity: 0.45;
 	cursor: default;
-}
-
-.conflict-names {
-	white-space: nowrap;
 }
 
 .mini-tile,

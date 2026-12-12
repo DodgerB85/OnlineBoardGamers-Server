@@ -5,13 +5,8 @@ export const useModelStore = defineStore("model", () => {
 	const game = ref(null);
 	const gameID = ref(0);
 	const gameName = ref("");
-	// Chosen on the create page and carried in startingOptions; the first client
-	// deals the opening position on this board.
-	const mapName = ref("default");
-	const finishRound = ref(false);
 	const playerNames = ref([]);
 	const displayNames = ref({});
-	const currentPlayers = ref([]);
 	const missingPlayers = ref([]);
 	const aiSeats = ref([]);
 	const canPlayAi = ref(false);
@@ -22,10 +17,9 @@ export const useModelStore = defineStore("model", () => {
 	const notes = ref("");
 	const secondsToNextKickout = ref(0);
 	const kickoutRequired = ref(0);
-	const kickoutVotesData = ref({});
 	const kickoutVoteThreshold = ref(0);
 	const chatNotification = ref(false);
-	const connection = ref("online");
+	const connection = ref("offline");
 	// Replay holds the live position aside and shows rebuilt positions in game.
 	const replayIndex = ref(-1);
 	const replayPoints = ref([]);
@@ -49,7 +43,7 @@ export const useModelStore = defineStore("model", () => {
 		showReplayPanel: false,
 		mode: "idle",
 		selectedColour: null,
-		showGameOver: true,
+		pendingMonumentAt: null,
 		saving: false,
 		boardZoom: 1,
 		historyHover: null,
@@ -60,11 +54,8 @@ export const useModelStore = defineStore("model", () => {
 		game,
 		gameID,
 		gameName,
-		mapName,
-		finishRound,
 		playerNames,
 		displayNames,
-		currentPlayers,
 		missingPlayers,
 		aiSeats,
 		canPlayAi,
@@ -75,7 +66,6 @@ export const useModelStore = defineStore("model", () => {
 		notes,
 		secondsToNextKickout,
 		kickoutRequired,
-		kickoutVotesData,
 		kickoutVoteThreshold,
 		chatNotification,
 		connection,

@@ -120,7 +120,6 @@
   };
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
-  initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
   initData.startingOptions = {{ startingOptions|safe }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.aiSeats = {{ aiSeats |script_json }};
@@ -142,10 +141,7 @@
   {% translate "The browser could not play the AI move. Reload the page to try again." as ai_error %}
   initData.aiError = "{{ ai_error|escapejs }}";
   {% endif %}
-  initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.pov = {{ pov }};
-  initData.turn = {{ turn }};
-  initData.phase = {{ phase }};
   initData.deleteVotesData = {{ deleteVotesData |script_json }};
   initData.statsExcludeVotesData = {{ statsExcludeVotesData |script_json }};
   initData.finishedGame = {{ finishedGame|yesno:"true,false" }};
@@ -166,7 +162,6 @@
   {% endif %}
   {% endif %}
 
-  initData.kickoutVotesData = {{ kickoutVotesData | default:'{}' | script_json }};
   initData.kickoutVoteThreshold = {{ kickoutVoteThreshold | default:'0' }};
 
   {% if involvedPlayer %}

@@ -26,7 +26,7 @@ from Lobby.gameViewHelpers import (
 )
 from Lobby.models import Game
 from Lobby.sharedFunctions.gameVisibility import game_is_hidden
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
@@ -83,10 +83,9 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "spoilerFree": spoilerFree,
             "replayStep": replayStep,
             "pov": -99,
-            "isAdmin": is_game_admin(request.user),
+            "isAdmin": is_game_admin(request.user) or is_super_user(request.user),
             "preferredLBRoptions": [-1],
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True, False)),
-            "currentPlayers": json.dumps(presenter.getArrayOfIsCurrentPlayers()),
             **browser_ai_data(request, currentGame),
             "aiSims": settings.LBR_AI_SIMS,
             "aiAlpha": settings.LBR_AI_ALPHA,
@@ -167,6 +166,7 @@ def can_play_ai(user, game, seats):
     return (
         any(seat.player_id == user.id for seat in human_seats)
         or is_game_admin(user)
+        or is_super_user(user)
         or (not human_seats and user.id == game.creator_id)
     )
 
@@ -210,7 +210,7 @@ def _processLBRturn(request):
     if action == "aiMove":
         return perform_ai_move(request, currentGame, jsonData, presenter)
 
-    if not can_act_in_game(request.user, currentGame):
+    if not (can_act_in_game(request.user, currentGame) or is_super_user(request.user)):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     if currentGame.players.filter(player=request.user, is_ai=True).exists():
@@ -221,7 +221,7 @@ def _processLBRturn(request):
     if action == "finish":
         return perform_last_player_finish(request, currentGame, jsonData, presenter)
     if action == "resign":
-        if selected_seat is not None and is_game_admin(request.user):
+        if selected_seat is not None and (is_game_admin(request.user) or is_super_user(request.user)):
             target_gp = currentGame.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
         else:
             target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
@@ -317,7 +317,7 @@ def requested_seat(request, game, value):
     """A game admin may ask the server to project another seat."""
     if value is None or value == "":
         return None, None
-    if not is_game_admin(request.user):
+    if not (is_game_admin(request.user) or is_super_user(request.user)):
         return None, None
     try:
         seat = int(value)
@@ -331,11 +331,11 @@ def requested_seat(request, game, value):
 def pov_for_user(game, user, selected_seat=None):
     if not user.is_authenticated:
         return -99
-    if selected_seat is not None and is_game_admin(user):
+    if selected_seat is not None and (is_game_admin(user) or is_super_user(user)):
         return selected_seat
     gp = game.players.filter(player=user).first()
     if gp is None or gp.is_ai or gp.is_missing or gp.is_kicked:
-        return -1 if is_game_admin(user) else -9
+        return -1 if is_game_admin(user) or is_super_user(user) else -9
     return gp.seat_order
 
 
@@ -366,11 +366,11 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat=None):
 
     state = gameplay.ensure_state(currentGame)
     if gameplay.is_training(currentGame) and (
-        request.user.id == currentGame.creator_id or is_game_admin(request.user)
+        request.user.id == currentGame.creator_id or is_game_admin(request.user) or is_super_user(request.user)
     ):
         # Practice games are hotseat: the creator acts for the current seat.
         seat = state_actor(state)
-    elif selected_seat is not None and is_game_admin(request.user):
+    elif selected_seat is not None and (is_game_admin(request.user) or is_super_user(request.user)):
         seat = selected_seat
     else:
         seat = currentGame.players.filter(
@@ -508,6 +508,18 @@ def commit_state(
     new_state["lastActionID"] = action_id
     finished = bool(new_state.get("gameOver"))
     standings = new_state.get("standings") or {"rows": [], "winners": []}
+    if finished and standings.get("rows"):
+        departed = set(currentGame.players.filter(is_missing=True).values_list("seat_order", flat=True))
+        departed |= set(currentGame.players.filter(is_kicked=True).values_list("seat_order", flat=True))
+        live_rows = [row for row in standings["rows"] if row.get("seat") not in departed]
+        departed_rows = [row for row in standings["rows"] if row.get("seat") in departed]
+        top = max((row.get("score") for row in live_rows), default=None)
+        standings = {
+            **standings,
+            "rows": live_rows + departed_rows,
+            "winners": [row["seat"] for row in live_rows if row.get("score") == top] if live_rows else [],
+        }
+        new_state["standings"] = standings
     next_seats = [] if finished else [state_actor(new_state)]
     next_players = presenter.namesForSeats(next_seats)
     winner_seats = standings.get("winners", []) if finished else []
@@ -622,11 +634,13 @@ def prepare_departure_finish(game, departing_player):
     state = gameplay.ensure_state(game)
     finished = rules_engine.finish(state, "lastPlayer")
     rows = {row["seat"]: row for row in finished["standings"]["rows"]}
-    final_rows = [rows[seat] for seat in remaining if seat in rows]
-    top = max((row["score"] for row in final_rows), default=None)
+    live_rows = [rows[seat] for seat in remaining if seat in rows]
+    # Departed seats stay in the final table, below every live player.
+    departed_rows = [row for seat, row in rows.items() if seat not in remaining]
+    top = max((row["score"] for row in live_rows), default=None)
     finished["standings"] = {
-        "rows": final_rows,
-        "winners": [row["seat"] for row in final_rows if row["score"] == top] if final_rows else [],
+        "rows": live_rows + departed_rows,
+        "winners": [row["seat"] for row in live_rows if row["score"] == top] if live_rows else [],
     }
     return finished
 
@@ -789,9 +803,6 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
 
 @never_cache
 def LBRdata(request, dataType=1):
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "Not authenticated"}, status=401)
-
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
@@ -807,6 +818,8 @@ def LBRdata(request, dataType=1):
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         raise Http404(gettext("Game does not exist"))
     presenter = cast("LBRpresenter", currentGame.presenter())
+    if dataType == 2 and not request.user.is_authenticated:
+        return JsonResponse({"error": "Not authenticated"}, status=401)
     if dataType == 4:
         seats = list(currentGame.players.all())
         if not can_play_ai(request.user, currentGame, seats):
@@ -852,7 +865,7 @@ def LBRdata(request, dataType=1):
         kickout_data = {
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             "kickoutRequired": presenter.kickoutRequired(),
-            "chatData": currentGame.chatData,
+            "chatData": currentGame.chatData if request.user.is_authenticated else "",
             "rulesVersion": rules_engine.RULES_VERSION,
             **browser_ai_data(request, currentGame),
         }

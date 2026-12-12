@@ -1,5 +1,5 @@
-// Live updates from the shared socket service, one channel per game. Polling in
-// LBR_IO stays as the fallback, so a dropped socket only costs latency.
+// Live updates from the shared socket service, one channel per game. A dropped
+// socket is retried; the client only refetches when the socket reconnects.
 import { useModelStore } from "../stores/LBRstore.js";
 import { checkForLatestData, loadChat } from "./LBR_IO.js";
 
@@ -18,9 +18,16 @@ export function startWebSocket() {
 	socket = new WebSocket(`${WS_URL}${store.gameID}/`);
 	socket.onopen = () => {
 		retryCount = 0;
+		store.connection = "online";
 		checkForLatestData();
 	};
-	socket.onclose = retry;
+	socket.onclose = () => {
+		store.connection = "offline";
+		retry();
+	};
+	socket.onerror = () => {
+		store.connection = "offline";
+	};
 	socket.onmessage = receive;
 }
 

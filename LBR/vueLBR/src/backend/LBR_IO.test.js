@@ -5,16 +5,8 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { gzipSync } from "node:zlib";
 
-import { AI_POLL_INTERVAL_MS, POLL_INTERVAL_MS, absoluteChatTimes, decompressChat, nextChatDelta, pollIntervalMs } from "./LBR_IO.js";
+import { absoluteChatTimes, decompressChat, nextChatDelta } from "./LBR_IO.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-
-test("polling is faster only while an AI seat is to act", () => {
-	assert.equal(pollIntervalMs({ activeSeat: 1, pending: null }, [1]), AI_POLL_INTERVAL_MS);
-	assert.equal(pollIntervalMs({ activeSeat: 0, pending: null }, [1]), POLL_INTERVAL_MS, "a human seat keeps the slow poll");
-	assert.equal(pollIntervalMs({ activeSeat: 1, pending: { seat: 0 } }, [1]), POLL_INTERVAL_MS, "the pending decision wins");
-	assert.equal(pollIntervalMs({ activeSeat: 1, gameOver: true }, [1]), POLL_INTERVAL_MS, "a finished game never speeds up");
-	assert.equal(pollIntervalMs(null, [1]), POLL_INTERVAL_MS, "no position yet");
-});
 
 test("chat stores seconds since the previous message and loads absolute times", () => {
 	setActivePinia(createPinia());
