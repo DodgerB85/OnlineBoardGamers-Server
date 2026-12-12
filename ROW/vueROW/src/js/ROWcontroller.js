@@ -625,7 +625,8 @@ export async function kickoutPlayer(kickedName) {
 	if (personal.gameID < 0 || !kickedName) return
 	try {
 		const seatNames = Array.isArray(window.initData?.playerNames) ? window.initData.playerNames : []
-		const result = await kickout(personal.gameID, kickedName, personal.latestUpdate, seatNames.indexOf(kickedName))
+		const voterSeat = personal.pov >= 0 ? personal.pov : null
+		const result = await kickout(personal.gameID, kickedName, personal.latestUpdate, seatNames.indexOf(kickedName), voterSeat)
 		if (result.syncError) {
 			store.gameMessages.errorText = i18n.global.t("error.olderVersion")
 			await reloadFromServer()

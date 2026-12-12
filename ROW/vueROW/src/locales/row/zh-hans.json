@@ -693,6 +693,7 @@
       "rewind": "将游戏回退至此",
       "admin": "管理员",
       "empty": "还没有行动",
+      "unknownPlayer": "未知玩家",
       "undo": "撤销",
       "endTurn": "结束回合",
       "skip": "跳过",

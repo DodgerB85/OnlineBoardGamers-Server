@@ -695,6 +695,7 @@
       "rewind": "Ha riportato la partita a questo punto",
       "admin": "Amministratore",
       "empty": "Ancora nessuna azione",
+      "unknownPlayer": "Giocatore sconosciuto",
       "undo": "Annulla",
       "endTurn": "Termina turno",
       "skip": "Salta",

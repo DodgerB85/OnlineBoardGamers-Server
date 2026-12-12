@@ -492,7 +492,17 @@ def _processROWturn(request):
 
         # Seat index is the stable identity; the name is a stale-tab fallback.
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
-        if target_gp is None or target_gp.player is None or target_gp.player == request.user or target_gp.is_missing or target_gp.is_kicked:
+        if target_gp is None or target_gp.player is None or target_gp.is_missing or target_gp.is_kicked:
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter = request.user
+        voter_gp = None
+        if is_super_user(request.user) and isinstance(jsonData.get("seat"), int):
+            voter_gp = currentGame.players.filter(
+                seat_order=jsonData["seat"], is_missing=False, is_kicked=False
+            ).select_related("player").first()
+            if voter_gp:
+                voter = voter_gp
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Mirror URR/BUS: only the player actually on turn can be kicked, and
@@ -505,7 +515,7 @@ def _processROWturn(request):
         if not target_on_turn or presenter.kickoutRequired() != 2:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
 
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

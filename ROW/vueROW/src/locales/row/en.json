@@ -689,6 +689,7 @@
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "empty": "No actions yet",
+      "unknownPlayer": "Unknown player",
       "undo": "Undo",
       "endTurn": "End turn",
       "skip": "Skip",

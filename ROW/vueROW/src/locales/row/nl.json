@@ -693,6 +693,7 @@
       "rewind": "Heeft het spel tot hier teruggezet",
       "admin": "Beheerder",
       "empty": "Nog geen acties",
+      "unknownPlayer": "Onbekende speler",
       "undo": "Ongedaan maken",
       "endTurn": "Beurt beëindigen",
       "skip": "Overslaan",

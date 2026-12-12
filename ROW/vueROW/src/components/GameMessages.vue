@@ -45,11 +45,11 @@ onUnmounted(() => {
 	<div class="gameMessageArea" :style="{ top }" aria-live="polite">
 		<div v-if="store.gameMessages.errorText" class="gameMessage error" role="alert">
 			<span class="gameMessageText" v-html="store.gameMessages.errorText"></span>
-			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearError">×</button>
+			<button type="button" class="gameMessageClose" :aria-label="$t('panels.close')" @click="clearError">×</button>
 		</div>
 		<div v-if="store.gameMessages.successText && !store.gameMessages.successPos" class="gameMessage success" role="status">
 			<span class="gameMessageText" v-html="store.gameMessages.successText"></span>
-			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearSuccess">×</button>
+			<button type="button" class="gameMessageClose" :aria-label="$t('panels.close')" @click="clearSuccess">×</button>
 		</div>
 	</div>
 	<!-- A message tied to a click sits just above the spot that was clicked. -->
@@ -60,7 +60,7 @@ onUnmounted(() => {
 		:style="{ left: store.gameMessages.successPos.x + 'px', top: store.gameMessages.successPos.y + 'px' }"
 	>
 		<span class="gameMessageText" v-html="store.gameMessages.successText"></span>
-		<button type="button" class="gameMessageClose" aria-label="Close" @click="clearSuccess">×</button>
+		<button type="button" class="gameMessageClose" :aria-label="$t('panels.close')" @click="clearSuccess">×</button>
 	</div>
 </template>
 

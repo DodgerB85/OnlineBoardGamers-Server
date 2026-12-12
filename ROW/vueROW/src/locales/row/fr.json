@@ -693,6 +693,7 @@
       "rewind": "A ramené la partie à ce point",
       "admin": "Admin",
       "empty": "Aucune action pour l'instant",
+      "unknownPlayer": "Joueur inconnu",
       "undo": "Annuler",
       "endTurn": "Terminer le tour",
       "skip": "Passer",

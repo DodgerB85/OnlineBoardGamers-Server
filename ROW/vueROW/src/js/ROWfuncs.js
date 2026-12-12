@@ -175,13 +175,6 @@ export function importROWmodel(input, hiddenInput = null, { finished = false } =
 	}
 }
 
-/** Encode an arbitrary snapshot as a copy-game payload (no setup seed). */
-export function exportROWmodelFromState(state, turn) {
-	const compact = compactSerializedState(state, { hidden: true })
-	const payload = [rf.EXPORT_VERSION, compact, [], turn, null, null]
-	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
-	return compress(payload)
-}
 
 export function booleanToInt(b) {
 	return b ? 1 : 0
