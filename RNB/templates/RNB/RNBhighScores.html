@@ -2,7 +2,7 @@
 {% load static i18n compress %}
 {% block head %}
     {% get_current_language as LANGUAGE_CODE %}
-    <link href="{% static 'RNB/highScore.css' %}" rel="stylesheet">
+    <link href="{% static 'RNB/highScore.css' %}?v=20261212" rel="stylesheet">
     <style>
         /* Ensure topBar stays on top of map */
         .topBar {
@@ -58,10 +58,10 @@
         <script type="module" src="http://localhost:3042/static/@vite/client"></script>
         <script type="module" src="http://localhost:3042/static/main.js"></script>
     {% else %}
-        <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
+        <link href="{% static 'RNB/RNBvuedist/main.css' %}?v=20261212" rel="stylesheet" />
         <script type="module"
                 crossorigin=""
-                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}?v=20261212"></script>
     {% endif %}
     <script data-cfasync="false" src="{% static 'RNB/soloHighscores.js' %}"></script>
     <script data-cfasync="false">

@@ -115,15 +115,15 @@ export function getImage(image) {
 	else if (image === "res" + String(rf.WATER_TILE)) return new URL(`../../../static/TGZ/images/res_water.jpg`, import.meta.url).href
 	/**Craftsman TILES */ else if (image === "res" + String(rf.WATER_TILE) + "_v") return new URL(`../../../static/TGZ/images/res_water_V.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.WOOD_CARVER_TILE)) return new URL(`../../../static/TGZ/images/c_woodCarver.jpg`, import.meta.url).href
-	else if (image === "craftsman" + String(rf.WOOD_CARVER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_woodCarver_v.jpg`, import.meta.url).href
+	else if (image === "craftsman" + String(rf.WOOD_CARVER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_woodCarver_v.jpg?v=20261212`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.POTTER_TILE)) return new URL(`../../../static/TGZ/images/c_potter.jpg`, import.meta.url).href
-	else if (image === "craftsman" + String(rf.POTTER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_potter_v.jpg`, import.meta.url).href
+	else if (image === "craftsman" + String(rf.POTTER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_potter_v.jpg?v=20261212`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.IVORY_CARVER_TILE)) return new URL(`../../../static/TGZ/images/c_ivoryCarver.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.DIAMOND_CUTTER_TILE)) return new URL(`../../../static/TGZ/images/c_diamondCutter.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.SCULPTOR_TILE)) return new URL(`../../../static/TGZ/images/c_sculptor.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.VESSEL_MAKER_TILE)) return new URL(`../../../static/TGZ/images/c_vesselMaker.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.THRONE_MAKER_TILE)) return new URL(`../../../static/TGZ/images/c_throneMaker.jpg`, import.meta.url).href
-	else if (image === "craftsman" + String(rf.THRONE_MAKER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_throneMaker_v.jpg`, import.meta.url).href
+	else if (image === "craftsman" + String(rf.THRONE_MAKER_TILE) + "_v") return new URL(`../../../static/TGZ/images/c_throneMaker_v.jpg?v=20261212`, import.meta.url).href
 	else if (image === "craftsman" + String(rf.BLACKSMITH_TILE)) return new URL(`../../../static/TGZ/images/expansion/c_blacksmith.jpg`, import.meta.url).href
 	else if (image === "craftsman" + String(7)) return new URL(`../../../static/TGZ/images/expansion/c_blacksmith.jpg`, import.meta.url).href
 	/**Cows */ else if (image === "cows1") return new URL(`../../../static/TGZ/images/cows1.jpg`, import.meta.url).href

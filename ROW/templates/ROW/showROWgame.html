@@ -59,8 +59,8 @@
     {% else %}
       {# Manifest-hashed URLs: a changed bundle gets a new URL instead of a stale cached main.js. #}
       {# Keep Cloudflare Rocket Loader off the module script: it preloads it as a classic script. #}
-      <link href="{% static 'ROW/ROWvuedist/main.css' %}" rel="stylesheet" />
-      <script type="module" crossorigin="" data-cfasync="false" src="{% static 'ROW/ROWvuedist/main.js' %}"></script>
+      <link href="{% static 'ROW/ROWvuedist/main.css' %}?v=20261212" rel="stylesheet" />
+      <script type="module" crossorigin="" data-cfasync="false" src="{% static 'ROW/ROWvuedist/main.js' %}?v=20261212"></script>
     {% endif %}
   </head>
   <body>
