@@ -22,6 +22,21 @@ function richGame(seed = 11) {
 beforeEach(() => setActivePinia(createPinia()))
 
 describe("compact export", () => {
+	it("keeps a finished game's opening compact until replay opens", () => {
+		const { game, rng } = richGame()
+		const store = useModelStore()
+		store.game = game
+		store.turn = 4
+		store.history = [[rf.HIST_END_TURN, 0, 3]]
+		store.replayInitial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const exported = exportROWmodel(game, rng, true, { allPlayers: true })
+		const restored = importROWmodel(exported.gameData, exported.hiddenData, { finished: true })
+		expect(restored.finished).toBe(true)
+		expect(restored.replayInitial).toBeNull()
+		expect(Array.isArray(restored.replayOpening)).toBe(true)
+		expect(restored.history).toEqual(store.history)
+	})
+
 	it("round-trips a full in-progress model through gzip+base64", () => {
 		const { game, rng } = richGame()
 		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))

@@ -676,6 +676,7 @@
     },
     "ended": {
       "jobMarketClosed": "Il mercato del lavoro è chiuso e tutti i turni finali sono terminati.",
+      "lastPlayerStanding": "Tutti gli altri giocatori hanno lasciato la partita; vince l'ultimo giocatore rimasto.",
       "finalStandings": "Classifica finale",
       "rematch": "Rivincita",
       "title": "Partita finita",

@@ -37,6 +37,7 @@ const winners = computed(() => {
 	const top = game.value.getScore(r[0])
 	return new Set(r.filter((n) => !store.missingPlayers.includes(n) && game.value.getScore(n) === top))
 })
+const lastPlayerStanding = computed(() => ended.value && (ranking.value.filter((name) => !store.missingPlayers.includes(name)).length <= 1))
 
 function score(name) {
 	return game.value?.getScore(name) ?? 0
@@ -66,7 +67,7 @@ const SCORE_ICONS = {
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && ended.value ? buildBgStatsUrl() : undefined
+	window.initData.bgStatsEnabled === 1 && ended.value && (window.initData?.playerNames ?? []).includes(personal.name) ? buildBgStatsUrl() : undefined
 )
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
@@ -144,13 +145,14 @@ const STAT_ROWS = [
 			<a v-if="personal.pov >= 0" class="actionsLineButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
 		</header>
 		<div class="resultsBody" tabindex="0" :aria-label="t('row.ended.finalStandings')">
-			<p v-if="game.state.jobMarket.isClosed()">{{ t('row.ended.jobMarketClosed') }}</p>
+			<p v-if="lastPlayerStanding">{{ t('row.ended.lastPlayerStanding') }}</p>
+			<p v-else-if="game.state.jobMarket.isClosed()">{{ t('row.ended.jobMarketClosed') }}</p>
 			<p v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].map(view.displayName).join(', ') }) }}</p>
 			<table class="scoreTable">
 				<thead><tr>
 					<th scope="col"><img class="totalIcon" :src="'/static/ROW/images/row/icons/vp.jpg'" :alt="t('row.ended.total')" :title="t('row.ended.total')" /></th>
 					<th v-for="p in ranking" :key="p" scope="col" :class="{ winner: winners.has(p) }">
-						<div class="playerName"><span class="playerDot" :style="{ background: view.displayColour(game.state.players.find(player => player.name === p)) }"></span>{{ store.missingPlayers.includes(p) ? p : view.displayName(p) }}</div>
+						<div class="playerName"><span class="playerDot" :style="{ background: view.displayColour(game.state.players.find(player => player.name === p)) }"></span>{{ view.historyName(p) }}</div>
 						<div class="playerTotal"><span class="place">#{{ places[p] }}</span><strong>{{ score(p) }}</strong></div>
 					</th>
 				</tr></thead>
@@ -173,7 +175,7 @@ const STAT_ROWS = [
 				<summary>{{ t('row.statsHeader') }}</summary>
 				<div class="statsGrid">
 					<section v-for="s in stats" :key="s.name" class="playerStats">
-						<h3>{{ store.missingPlayers.includes(s.name) ? s.name : view.displayName(s.name) }}</h3>
+						<h3>{{ view.historyName(s.name) }}</h3>
 						<dl><div v-for="[label, key] in STAT_ROWS" :key="key"><dt>{{ t(label) }}</dt><dd>{{ s[key] }}</dd></div></dl>
 						<h4>{{ t('row.stats.deliveries') }}</h4>
 						<dl><div v-for="(count, city) in s.deliveries" :key="city" :class="{ muted: !count }"><dt>{{ city.replaceAll('_', ' ') }}</dt><dd>{{ count }}</dd></div></dl>

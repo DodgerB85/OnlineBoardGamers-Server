@@ -477,18 +477,18 @@ function selectCard(card) {
 <template>
 	<div v-if="ps" id="playerBoard" :style="{ borderColor: color }">
 		<div class="header">
-			<strong>{{ view.displayName(ps.player) }}</strong>
-			<span class="balance" :class="{ selectable: canCollectDollars }" @click="collectDollars">${{ ps.balance }}</span>
+			<strong :style="{ color }">{{ view.displayName(ps.player) }}</strong>
+			<span class="balance" :class="{ selectable: canCollectDollars }" :role="canCollectDollars ? 'button' : undefined" :tabindex="canCollectDollars ? 0 : undefined" @click="collectDollars" @keydown.enter.prevent="collectDollars" @keydown.space.prevent="collectDollars">${{ ps.balance }}</span>
 			<span v-if="!readonly && ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
-			<span :class="{ selectable: canCollectCerts }" @click="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
+			<span :class="{ selectable: canCollectCerts }" :role="canCollectCerts ? 'button' : undefined" :tabindex="canCollectCerts ? 0 : undefined" @click="collectCerts" @keydown.enter.prevent="collectCerts" @keydown.space.prevent="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
 			<span>{{ t('row.playerTable.engine', { space: store.game?.getRailroadTrack().currentSpace(ps.player) }) }}</span>
 		</div>
 		<div class="collections">
-			<span class="stack" :class="{ drawable: canDraw }" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile">
+			<span class="stack" :class="{ drawable: canDraw }" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile" @keydown.enter.prevent="clickDrawPile" @keydown.space.prevent="clickDrawPile">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
 				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
-			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')">
+			<span class="stack discard" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')" @keydown.enter.prevent="!readonly && toggleStack('discard')" @keydown.space.prevent="!readonly && toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
 			</span>
 			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">
@@ -498,7 +498,7 @@ function selectCard(card) {
 				<img :src="view.getImage('icon-house')" alt="" /><b>{{ buildings.length }}</b>
 			</button>
 			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect zoomable" :src="m.img" :title="view.humanizeAction(m.name)" alt="" @mouseenter="enterZoom($event, m)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, m)" />
-			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :title="t('row.popover.exchangeTokens')" @click="clickExchange">
+			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :role="canUseExchange ? 'button' : undefined" :tabindex="canUseExchange ? 0 : undefined" :title="t('row.popover.exchangeTokens')" @click="clickExchange" @keydown.enter.prevent="clickExchange" @keydown.space.prevent="clickExchange">
 				<img :src="view.exchangeTokenImage()" alt="" /><b>{{ collections.exchangeTokens }}</b>
 			</span>
 			<img v-for="(h, i) in collections.hazards" :key="'hz' + i" class="collect" :src="h.img" :title="h.label" alt="" />
@@ -527,7 +527,8 @@ function selectCard(card) {
 						:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
 						:card="card"
 						:tabindex="canSelectCard(card) ? 0 : undefined"
-						role="button"
+						:role="canSelectCard(card) ? 'button' : undefined"
+						:aria-label="card.id || card.type"
 						@mouseenter="hoveredCard = i"
 						@mouseleave="hoveredCard = null"
 						@click="selectCard(card)"
@@ -709,6 +710,8 @@ function selectCard(card) {
 .header .balance { font-weight: bold; color: #0a6c0a; }
 .header .selectable { cursor: pointer; outline: 2px solid #ffd400; border-radius: 3px; }
 .header .selectable:hover { outline-color: #90ee90; }
+.header [role="button"]:focus-visible,
+.collections [role="button"]:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; border-radius: 3px; }
 .collections { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; min-height: 64px; }
 .collections .collect { width: 26px; height: 30px; border: 1px solid #fff; border-radius: 4px; background: #fff; }
 .collections .collect.zoomable { cursor: zoom-in; }

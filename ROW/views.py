@@ -20,7 +20,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, GamePlayer
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -46,6 +46,7 @@ def ROWhelp(request):
     return render(request, "ROW/ROWhelp.html")
 
 
+@login_required()
 def createROWgame(request):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
@@ -113,7 +114,7 @@ def showROWgame(request, game_id=1, spoilerFree=False, replayStep=1):
         return _render_row_game(request, returnData)
 
     returnData.update(result["auth_data"])
-    returnData["pov"] = -1 if is_game_admin(request.user) else -9
+    returnData["pov"] = -1 if (is_game_admin(request.user) or is_super_user(request.user)) else -9
     returnData["preferredROWoptions"] = json.loads(getattr(result["user_profile"], "preferredROWoptions", "") or "[-1]")
 
     if not result["is_involved"]:
@@ -187,7 +188,7 @@ def _row_hidden_for_viewer(request, game, *, reveal_all=False, current_name=None
             user_gp = None
     training = _row_is_training(game)
     training_viewer = training and request.user.is_authenticated and game.creator_id == request.user.id
-    admin = request.user.is_authenticated and is_game_admin(request.user)
+    admin = request.user.is_authenticated and (is_game_admin(request.user) or is_super_user(request.user))
     finished = game.gameStatus == "FINISHED"
     server_data = _row_server_data(game)
     current_gp = game.players.select_related("player").filter(is_current=True).first()
@@ -225,7 +226,7 @@ def _row_apply_saved_hidden(request, game, hidden, *, game_start=False, allow_al
     target_gp = game.players.select_related("player").filter(player__username=hidden_name).first() if hidden_name else None
     training = _row_is_training(game)
     training_owner = training and game.creator_id == request.user.id
-    admin = is_game_admin(request.user)
+    admin = is_game_admin(request.user) or is_super_user(request.user)
     all_allowed = training_owner or admin or allow_all or (game_start and game.creator_id == request.user.id)
     seat_allowed = bool(
         target_gp
@@ -405,7 +406,7 @@ def _processROWturn(request):
 
     presenter = cast("ROWpresenter", currentGame.presenter())
 
-    if not can_act_in_game(request.user, currentGame):
+    if not (can_act_in_game(request.user, currentGame) or is_super_user(request.user)):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     # A finished game is final: ignore late saves, votes and resignations from
@@ -434,7 +435,13 @@ def _processROWturn(request):
         if str(latest_update) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True}, safe=False)
 
-        player = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
+        player = None
+        if is_super_user(request.user) and isinstance(jsonData.get("seat"), int):
+            player = currentGame.players.filter(
+                seat_order=jsonData["seat"], is_missing=False, is_kicked=False
+            ).select_related("player").first()
+        else:
+            player = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
         if player is None:
             return JsonResponse({"error": gettext("Only an active player can resign.")}, status=403)
         if currentGame.players.filter(is_missing=False, is_kicked=False).count() <= 1:
@@ -444,8 +451,8 @@ def _processROWturn(request):
         was_current = player.is_current
         player.hiddenData = None
         player.save(update_fields=["hiddenData"])
-        presenter.addMissingPlayer(request.user)
-        presenter.checkForHostChange(request.user)
+        presenter.addMissingPlayer(player.player)
+        presenter.checkForHostChange(player.player)
         currentGame.gameData = history_data
         if _finishIfOnePlayerLeft(request, currentGame, presenter):
             return JsonResponse(
@@ -480,7 +487,7 @@ def _processROWturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
-        if not participant and not is_game_admin(request.user):
+        if not participant and not (is_game_admin(request.user) or is_super_user(request.user)):
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
 
         # Seat index is the stable identity; the name is a stale-tab fallback.
@@ -853,7 +860,6 @@ def saveZoomROW(request):
     return shared_save_zoom(request, "ROW")
 
 
-@login_required()
 def ROWdata(request, dataType=1):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
@@ -867,26 +873,31 @@ def ROWdata(request, dataType=1):
             return JsonResponse({"gameDoesNotExist": True})
         raise Http404(gettext("Game does not exist")) from None
 
+    if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
+        raise Http404(gettext("Game does not exist"))
     presenter = cast("ROWpresenter", currentGame.presenter())
+    if dataType in (2, 4) and not request.user.is_authenticated:
+        return JsonResponse({"error": "Not authenticated"}, status=401)
+    viewer_username = request.user.username if request.user.is_authenticated else ""
 
     if dataType == 4:
         user_gp = currentGame.players.select_related("player").filter(player=request.user).first()
         current_gp = currentGame.players.select_related("player").filter(is_current=True).first()
         ai_turn = bool(current_gp and current_gp.player and current_gp.player.username.startswith("RowAI"))
         training_owner = _row_is_training(currentGame) and currentGame.creator_id == request.user.id
-        if not is_game_admin(request.user) and not training_owner and not (user_gp and (user_gp.is_current or ai_turn)):
+        if not (is_game_admin(request.user) or is_super_user(request.user)) and not training_owner and not (user_gp and (user_gp.is_current or ai_turn)):
             return JsonResponse({"error": gettext("Only the current player can reveal hidden data.")}, status=403)
         response = JsonResponse({"hiddenData": json.dumps(_row_hidden_for_viewer(request, currentGame, reveal_all=True))})
         response["Cache-Control"] = "private, no-store"
         return response
 
     if dataType == 1:
-        if currentGame.gameStatus == "FINISHED":
+        if currentGame.gameStatus == "FINISHED" and request.user.is_authenticated:
             user_gp = currentGame.players.filter(player=request.user).first()
             if user_gp and user_gp.is_pending_finish:
                 user_gp.is_pending_finish = False
                 user_gp.save()
-        return JsonResponse(
+        response = JsonResponse(
             {
                 "gameData": currentGame.gameData if currentGame.gameData else "{}",
                 "hiddenData": json.dumps(_row_hidden_for_viewer(request, currentGame)),
@@ -899,11 +910,13 @@ def ROWdata(request, dataType=1):
                 "kickoutVotesData": presenter.getKickoutVotesData(),
                 "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                 "kickoutRequired": presenter.kickoutRequired(),
-                "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),
-                "allMyMoveData": presenter.getAllMyMoveDataForPlayer(request.user.username),
+                "currentMoveData": presenter.getCurrentMoveDataForPlayer(viewer_username),
+                "allMyMoveData": presenter.getAllMyMoveDataForPlayer(viewer_username),
                 "transactionID": currentGame.transactionID,
             }
         )
+        response["Cache-Control"] = "private, no-store"
+        return response
     elif dataType == 2:
         presenter.removeChatNotification(request.user)
         currentGame.save()
@@ -924,7 +937,7 @@ def ROWdata(request, dataType=1):
                 },
                 safe=False,
             )
-        return JsonResponse(
+        response = JsonResponse(
             {
                 "latest": False,
                 "gameData": currentGame.gameData if currentGame.gameData else "{}",
@@ -938,11 +951,13 @@ def ROWdata(request, dataType=1):
                 "kickoutVotesData": presenter.getKickoutVotesData(),
                 "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                 "kickoutRequired": presenter.kickoutRequired(),
-                "currentMoveData": presenter.getCurrentMoveDataForPlayer(request.user.username),
-                "allMyMoveData": presenter.getAllMyMoveDataForPlayer(request.user.username),
+                "currentMoveData": presenter.getCurrentMoveDataForPlayer(viewer_username),
+                "allMyMoveData": presenter.getAllMyMoveDataForPlayer(viewer_username),
                 "transactionID": currentGame.transactionID,
             }
         )
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     return HttpResponse(status=204)  # No Content
 

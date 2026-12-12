@@ -18,6 +18,10 @@ const props = defineProps({
 	zoom: { type: Boolean, default: false },
 	/** A clickable card still needs its click, so it can opt out of the pin-on-tap. */
 	pin: { type: Boolean, default: true },
+	/** Expose the card as a keyboard button; the parent's click handler does the action. */
+	clickable: { type: Boolean, default: false },
+	/** Accessible name for a clickable card. */
+	label: { type: String, default: "" },
 })
 
 const img = computed(() => cardImage(props.card))
@@ -36,10 +40,15 @@ function hoverZoom(event) {
 function tapZoom(event) {
 	if (props.zoom && props.card && props.pin) pinZoom(event)
 }
+function activate(event) {
+	if (!props.clickable) return
+	event.currentTarget.click()
+}
+const accessibleLabel = computed(() => (props.clickable ? props.label || props.card?.id || props.card?.type || "" : undefined))
 </script>
 
 <template>
-	<div class="gwtCard" :class="{ small }" :title="card ? (isCattleCard(card) ? `${card.type} v${card.value}` : card.id) : ''" @mouseenter="hoverZoom" @mouseleave="leaveZoom" @pointerup="tapZoom">
+	<div class="gwtCard" :class="{ small }" :role="clickable ? 'button' : undefined" :tabindex="clickable ? 0 : undefined" :aria-label="accessibleLabel" :title="card ? (isCattleCard(card) ? `${card.type} v${card.value}` : card.id) : ''" @mouseenter="hoverZoom" @mouseleave="leaveZoom" @pointerup="tapZoom" @keydown.enter.prevent="activate" @keydown.space.prevent="activate">
 		<img v-if="img" :src="img" alt="" draggable="false" />
 		<span v-if="points && points > 0" class="cardPoints">{{ points }}</span>
 		<slot />
@@ -62,6 +71,8 @@ function tapZoom(event) {
 	flex: none;
 }
 .gwtCard.small { width: 40px; height: 58px; border-width: 1px; }
+.gwtCard[role="button"] { cursor: pointer; }
+.gwtCard:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .gwtCard img {
 	width: 100%;
 	height: 100%;

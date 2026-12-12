@@ -4,6 +4,7 @@
  */
 import * as model from "./ROWmodel"
 import { deserializeGame, expandAction, expandHistoryAction, exportROWmodelFromState, serializeGame } from "./ROWfuncs"
+import { expandGameState, expandSetupRecipe } from "./ROWserialize"
 import { JavaRandom, HIDDEN_INFO_ACTIONS, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
 import * as rf from "./ROWreference"
 import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
@@ -238,6 +239,15 @@ export function enterReplay() {
 	if (!g || !g.isEnded()) return
 	store.liveBeforeReplay = g ? clone(serializeGame(g, model.getRng())) : null
 
+	if (!store.replayInitial && store.replayOpening) {
+		const opening = store.replayOpening
+		const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+		store.replayInitial = recipe ? expandSetupRecipe(opening, store.state) : expandGameState(opening)
+		store.setupSeed = recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null
+		store.setupPlayers = recipe
+			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => store.state?.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
+			: null
+	}
 	if (store.replayInitial && !personal.automaGame) {
 		const rebuilt = buildReplayFrames(store.replayInitial, store.history)
 		if (rebuilt.length > 1) store.replayFrames = rebuilt

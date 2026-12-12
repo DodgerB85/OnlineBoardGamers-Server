@@ -106,8 +106,13 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 	return { gameData: compress(payload), hiddenData }
 }
 
-/** Read `exportROWmodel` output and merge the viewer's hidden payload. */
-export function importROWmodel(input, hiddenInput = null) {
+/** Read `exportROWmodel` output and merge the viewer's hidden payload.
+ *
+ * A finished game only needs its final scoring/visual state and history on
+ * load. Keep the compact opening untouched and expand it lazily if the viewer
+ * opens replay, instead of rebuilding the full replay state on every page load.
+ */
+export function importROWmodel(input, hiddenInput = null, { finished = false } = {}) {
 	if (!input || input.trim() === "" || input.trim() === "{}") return {}
 	let parsed
 	try {
@@ -137,14 +142,28 @@ export function importROWmodel(input, hiddenInput = null) {
 		}
 	}
 	const opening = hidden?.opening ? decompress(hidden.opening) : parsed[rf.EXPORT_OPENING]
+	const history = parsed[rf.EXPORT_HISTORY]
+	if (finished) {
+		return {
+			...state,
+			history: Array.isArray(history) ? history : [],
+			turn: parsed[rf.EXPORT_TURN],
+			replayInitial: null,
+			replayOpening: opening ?? null,
+			setupSeed: null,
+			setupPlayers: null,
+			displayNames: parsed[rf.EXPORT_DISPLAY_NAMES] ?? undefined,
+			finished: true,
+		}
+	}
 	const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
 	const replayInitial = recipe ? expandSetupRecipe(opening, state) : opening ? expandGameState(opening) : null
-	const history = parsed[rf.EXPORT_HISTORY]
 	return {
 		...state,
 		history: Array.isArray(history) ? history : [],
 		turn: parsed[rf.EXPORT_TURN],
 		replayInitial,
+		replayOpening: null,
 		setupSeed: recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null,
 		setupPlayers: recipe
 			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? [])

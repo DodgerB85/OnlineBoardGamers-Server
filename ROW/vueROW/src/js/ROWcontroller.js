@@ -412,6 +412,10 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 				.map((group) => group.filter((name) => !store.missingPlayers.includes(name)))
 				.filter((group) => group.length > 0)
 		: []
+	const departedGroups = ended
+		? g.state.players.map((player) => player.name).filter((name) => store.missingPlayers.includes(name)).map((name) => [name])
+		: []
+	const finalPositionGroups = [...finalGroups, ...departedGroups]
 	// Tournament scoring wants grouped names; later rows carry a tie-break value.
 	// ROW has no separate tie-break, so use the group's score.
 	const tournamentData = ended
@@ -426,6 +430,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 		lastEntry && (lastEntry[0] === rf.HIST_END_TURN || lastEntry[0] === rf.HIST_SKIP)
 			? model.playerNameByIndex(lastEntry[1])
 			: current
+	const actingName = rf.SUPER_USERS.includes(personal.name) ? current : actorName
 	const alsoPlayers = personal.automaGame && g.state.playerStates?.[AI_NAME]?.automaState ? [AI_NAME] : []
 	try {
 		const saved = model.savedPayload(ended, {
@@ -447,9 +452,9 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			saveRewind: true,
 			midTurnSave: midTurn,
 			gameStart,
-			actor: store.history.at(-1)?.[0] === rf.HIST_END_TURN ? model.playerNameByIndex(store.history.at(-1)[1]) : undefined,
+			actor: actingName,
 			winner: ended ? finalGroups[0] : undefined,
-			finalPositions: ended ? finalPositionsFor(finalGroups, seatNames) : undefined,
+			finalPositions: ended ? finalPositionsFor(finalPositionGroups, seatNames) : undefined,
 			tournamentData,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
 			allRemainingPlayerSeats: rotated.map((name) => seatNames.indexOf(name)).filter((index) => index >= 0),
@@ -513,7 +518,8 @@ export async function reloadFromServer() {
 		if (data.latest) return
 		if (String(data.latestUpdate) === String(personal.latestUpdate)) return
 		let gd = data.gameData
-		if (typeof gd === "string") gd = importROWmodel(gd, data.hiddenData)
+		if (typeof gd === "string") gd = importROWmodel(gd, data.hiddenData, { finished: Boolean(data.finishedGame || personal.finishedGame) })
+		if (data.finishedGame) personal.finishedGame = true
 		if (gd && typeof gd === "object" && gd.v === 1) {
 			store.clearAction()
 			store.undoSnapshot = null
@@ -521,12 +527,12 @@ export async function reloadFromServer() {
 			store.setGame(deserializeGame(gd))
 			model.restoreHistoryFrom(gd)
 			model.restoreReplayInitial(gd)
-			if (model.ensureTurnActions(store.getGame(), !!gd.turnDataLoaded)) store.touch()
+			if (!gd.finished && model.ensureTurnActions(store.getGame(), !!gd.turnDataLoaded)) store.touch()
 			if (Number.isFinite(Number(data.turn))) store.turn = Number(data.turn)
 			else if (Number.isFinite(Number(gd.turn))) store.turn = Number(gd.turn)
 			// ROW keeps missing seats in the engine while the server queues live players.
 			const serverOrder = (Array.isArray(data.currentPlayerNames) ? data.currentPlayerNames : []).filter((n) => !store.missingPlayers.includes(n))
-			if (!model.alignToCurrentPlayers(serverOrder)) model.snapshotTurn()
+			if (!gd.finished && !model.alignToCurrentPlayers(serverOrder)) model.snapshotTurn()
 		}
 		personal.latestUpdate = Number(data.latestUpdate)
 		personal.secondsToNextKickout = data.secondsToNextKickout
@@ -592,7 +598,8 @@ export async function resignGame() {
 	const personal = usePersonalStore()
 	if (personal.gameID < 0) return
 	try {
-		const result = await resign(personal.gameID, personal.latestUpdate)
+		const seat = rf.SUPER_USERS.includes(personal.name) && personal.pov >= 0 ? personal.pov : null
+		const result = await resign(personal.gameID, personal.latestUpdate, seat)
 		if (result.syncError) {
 			store.gameMessages.errorText = i18n.global.t("error.olderVersion")
 			await reloadFromServer()

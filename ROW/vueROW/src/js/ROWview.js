@@ -18,6 +18,14 @@ export function displayName(name) {
 	return useModelStore().displayNames[name] || name
 }
 
+/** History and final results keep a departed human's own name, marked as the loser. */
+export function historyName(name) {
+	if (!name) return ""
+	const store = useModelStore()
+	if (!store.missingPlayers.includes(name)) return displayName(name)
+	return `${store.displayNames[name] || name} (L)`
+}
+
 export function displayColour(player) {
 	const colour = player?.color
 	if (!colour) return "red"

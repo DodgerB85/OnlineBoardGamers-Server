@@ -83,7 +83,7 @@ onUnmounted(() => {
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
 
-	<div id="wholeMiddleArea" :class="waitingForTurn ? 'greyBackground' : 'normalBackground'">
+	<div id="wholeMiddleArea" :class="[waitingForTurn ? 'greyBackground' : 'normalBackground', { historyOpen: store.viewSettings.showHistory }]">
 		<transition name="fadeMainArea">
 			<div id="boardContainer" v-if="!store.viewSettings.performingRewind">
 				<div id="middle">
@@ -170,6 +170,8 @@ body {
 	min-width: 1050px;
 	min-height: 500px;
 	text-align: center;
+	box-sizing: border-box;
+	transition: background-color 1s ease-in-out, padding-left 0.2s ease-in-out;
 }
 
 #boardContainer {
@@ -209,17 +211,27 @@ body {
 
 .greyBackground {
 	background-color: lightgray;
-	transition: background-color 1s ease-in-out;
 }
 
 .normalBackground {
 	background-color: #d4eafd;
-	transition: background-color 1s ease-in-out;
 }
 
 .fadeMainArea-enter-active,
 .fadeMainArea-leave-active {
 	transition: opacity 0.5s ease-in-out;
+}
+
+@media (min-width: 1560px) {
+	#wholeMiddleArea.historyOpen {
+		padding-left: 505px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wholeMiddleArea {
+		transition: background-color 1s;
+	}
 }
 
 .fadeMainArea-enter-from,

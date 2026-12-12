@@ -674,6 +674,7 @@
     },
     "ended": {
       "jobMarketClosed": "劳工市场已关闭，所有最后回合均已完成。",
+      "lastPlayerStanding": "其他玩家均已离开；最后留下的玩家获胜。",
       "finalStandings": "最终排名",
       "rematch": "重赛",
       "title": "游戏结束",

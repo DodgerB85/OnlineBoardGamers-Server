@@ -11,7 +11,6 @@ export const usePersonalStore = defineStore("personal", () => {
 	const gameCreationTimestamp = ref(0)
 	const finishedGame = ref(false)
 	const trainingGame = ref(false)
-	const liveWS = ref(true)
 	const name = ref("")
 	const latestUpdate = ref(0)
 	const pov = ref(-99) // -99 not logged in, -9 not involved, -1 admin, 0+ seat
@@ -44,7 +43,6 @@ export const usePersonalStore = defineStore("personal", () => {
 		gameCreationTimestamp,
 		finishedGame,
 		trainingGame,
-		liveWS,
 		name,
 		latestUpdate,
 		pov,
