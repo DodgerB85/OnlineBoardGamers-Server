@@ -29,6 +29,10 @@
           <form method="post" class="register-form">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ next }}" />
+            {# Honeypot: bots fill this, people never see it. #}
+            <div style="display:none" aria-hidden="true">
+              <input type="text" name="obg_extra" tabindex="-1" autocomplete="off">
+            </div>
             <p id="usernameEmailWarning"
                style="display:none;color:var(--color-danger);font-size:13px;margin:4px 0 0;">
               {% translate "Usernames are visible to other players. Are you sure you want to use an email as a username?" %}

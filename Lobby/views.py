@@ -3292,6 +3292,14 @@ class registerView(View):
             messages.error(request, gettext("Too many sign-up attempts. Please try again later."))
             return render(request, self.template_name, {"form": self.form_class(), "next": next_url})
 
+        # Honeypot: bots fill the hidden field, people never see it.
+        if (request.POST.get("obg_extra") or "").strip():
+            logger.info("Registration honeypot tripped from %s", client_ip(request))
+            request.session["activation_email"] = (request.POST.get("email") or "")[:200]
+            request.session["activation_next"] = next_url
+            request.session["activation_send_failed"] = False
+            return redirect("check_email")
+
         form = self.form_class(request.POST)
         if form.is_valid():
             # Limit intial signups

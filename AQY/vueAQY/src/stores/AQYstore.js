@@ -411,6 +411,9 @@ export const useModelStore = defineStore("store", () => {
 		const result = []
 		let oldPhaseNumber = -1
 		let currentFamineLevel = 0 // Local tracker for this calculation
+		// Players who already took their famine turn this turn. Pollution can only turn
+		// into graves after that, so it tells a pollution GRAVE_GAME_OVER from a famine one.
+		const famineTurnTaken = new Set()
 
 		// 1. Start with the New Game entry if needed
 		if (history.length === 0 || history[0][0] !== rf.HIST_NEW_GAME) {
@@ -423,6 +426,7 @@ export const useModelStore = defineStore("store", () => {
 			const entry = JSON.parse(JSON.stringify(rawEntry))
 			const histAction = entry[0]
 			const entry3 = entry[3]
+			const famineElimination = histAction === rf.HIST_GRAVE_GAME_OVER && !famineTurnTaken.has(entry[1])
 
 			// Logic: Insert NEW_PHASE before FIRST_CITY
 			if (oldPhaseNumber === -1 && histAction === rf.HIST_FIRST_CITY) {
@@ -453,11 +457,11 @@ export const useModelStore = defineStore("store", () => {
 				oldPhaseNumber = rf.HIST_PHASE_EXPLORE
 				result.push([rf.HIST_NEW_PHASE, -1, 0, [rf.HIST_PHASE_EXPLORE]])
 			}
-			else if (oldPhaseNumber !== rf.HIST_PHASE_FAMINE && rf.HIST_FAMINE_ACTIONS.includes(histAction)) {
+			else if (oldPhaseNumber !== rf.HIST_PHASE_FAMINE && (rf.HIST_FAMINE_ACTIONS.includes(histAction) || famineElimination)) {
 				oldPhaseNumber = rf.HIST_PHASE_FAMINE
 				result.push([rf.HIST_NEW_PHASE, -1, 0, [rf.HIST_PHASE_FAMINE, currentFamineLevel]])
 			}
-			else if (oldPhaseNumber !== rf.HIST_PHASE_POLLUTION && rf.HIST_POLLUTION_ACTIONS.includes(histAction)) {
+			else if (oldPhaseNumber !== rf.HIST_PHASE_POLLUTION && !famineElimination && rf.HIST_POLLUTION_ACTIONS.includes(histAction)) {
 				currentFamineLevel++
 				result.push([rf.HIST_FAMINE_INCREASE, -1, 0, [currentFamineLevel]])
 				oldPhaseNumber = rf.HIST_PHASE_POLLUTION
@@ -468,6 +472,7 @@ export const useModelStore = defineStore("store", () => {
 			// Logic: Famine Level tracking
 			if (histAction === rf.HIST_NEW_TURN) {
 				//currentFamineLevel++
+				famineTurnTaken.clear()
 				entry3.push(currentFamineLevel)
 			} else if (histAction === rf.HIST_EXPLORE) {
 				if (rf.RES_FOODS.includes(entry3[1])) {
@@ -478,6 +483,9 @@ export const useModelStore = defineStore("store", () => {
 			else if (histAction === rf.HIST_CITY_FOUNTAINS) {
 				currentFamineLevel -= entry3[0] // Reduce one level PER fountain
 				entry3.push(currentFamineLevel)
+			}
+			else if (rf.HIST_FAMINE_ACTIONS.includes(histAction)) {
+				famineTurnTaken.add(entry[1])
 			}
 
 			result.push(entry)

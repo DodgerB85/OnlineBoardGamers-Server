@@ -12,3 +12,4 @@ class RegistrationPageTests(TestCase):
         self.assertContains(response, 'for="id_password2"')
         self.assertContains(response, 'id="usernameEmailWarning"')
         self.assertContains(response, "Usernames are visible to other players")
+        self.assertContains(response, 'name="obg_extra"')
