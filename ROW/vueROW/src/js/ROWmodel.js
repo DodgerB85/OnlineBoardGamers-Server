@@ -9,7 +9,7 @@ import { compactAction, compactHistoryActionParams, deserializeGame, expandHisto
 import { applyPlayerHidden, expandGameState, expandSetupRecipe } from "./ROWserialize"
 import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
-import { startWebSocket, setOnMessage } from "../backend/ROWwebsocket"
+import { startWebSocket, setOnMessage, setOnOpen } from "../backend/ROWwebsocket"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { Status, COLOURS, SO_TRAINING_GAME, DEFAULT_ZOOM, Edition, Mode, BuildingsOption, PlayerOrderOption, Variant } from "./ROWreference"
@@ -182,6 +182,16 @@ export function savedPayload(forGameOver = false, options = {}) {
 /** Restore the replay starting position carried in a saved payload. */
 export function restoreReplayInitial(payload) {
 	const store = useModelStore()
+	if (payload?.finished) {
+		store.replayInitial = null
+		store.replayOpening = payload.replayOpening ?? null
+		store.setupSeed = null
+		store.setupPlayers = null
+		store.replayFrames = []
+		store.replayIndex = -1
+		return
+	}
+	store.replayOpening = null
 	if (!payload?.replayInitial) {
 		store.replayInitial = null
 		store.setupSeed = null
@@ -312,9 +322,13 @@ export function initFromGameData(gameData, players, options) {
 		store.setGame(deserializeGame(gameData))
 		restoreHistoryFrom(gameData)
 		restoreReplayInitial(gameData)
-		if (ensureTurnActions(store.game, !!gameData.turnDataLoaded)) store.touch()
-		if (Number.isFinite(Number(gameData.turn))) store.turn = Number(gameData.turn)
-		snapshotTurn()
+		if (!gameData.finished) {
+			if (ensureTurnActions(store.game, !!gameData.turnDataLoaded)) store.touch()
+			if (Number.isFinite(Number(gameData.turn))) store.turn = Number(gameData.turn)
+			snapshotTurn()
+		} else if (Number.isFinite(Number(gameData.turn))) {
+			store.turn = Number(gameData.turn)
+		}
 		return false
 	}
 	// An empty payload ({}) means a brand-new game; anything else is a
@@ -328,6 +342,7 @@ export function initFromGameData(gameData, players, options) {
 	store.setGame(game)
 	restoreHistoryFrom(gameData)
 	store.replayInitial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+	store.replayOpening = null
 	snapshotTurn()
 	return true
 }
@@ -387,7 +402,7 @@ export function initGame() {
 	store.setupPlayers = players.map((player) => ({ ...player }))
 
 	let gameData = initData.gameData
-	if (typeof gameData === "string") gameData = importROWmodel(gameData, initData.hiddenData)
+	if (typeof gameData === "string") gameData = importROWmodel(gameData, initData.hiddenData, { finished: Boolean(initData.finishedGame) })
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
 	store.setupSeed = Number(initData.gameID ?? Date.now())
@@ -417,24 +432,23 @@ export function initGame() {
 }
 
 /**
- * Live updates: start the websocket and, as a fallback, poll for newer data.
- * Both paths funnel into controller.reloadFromServer(), which no-ops when the
- * server version matches the local one.
+ * Live updates: one socket, one catch-up fetch on open/reconnect. There is no
+ * periodic HTTP poll; saves broadcast their version through the socket.
  */
 function setupLiveUpdates() {
 	const personal = usePersonalStore()
-	// Anonymous viewers get the rendered position but cannot call the login-only
-	// data endpoint, so do not start the websocket/poll loop for them.
-	if (personal.gameID < 0 || personal.pov === -99) return
-	// Register the handler once; ROWwebsocket re-attaches it to every new socket,
-	// so live push survives reconnects.
+	if (personal.gameID < 0 || personal.trainingGame || window.initData?.spoilerFree) {
+		personal.WSstatus = "WSdisconnected"
+		return
+	}
+	// Register once; ROWwebsocket re-attaches both callbacks to every new socket.
+	setOnOpen(() => {
+		void controller.reloadFromServer()
+		if (personal.name) void controller.reloadChat()
+	})
 	setOnMessage(() => {
 		void controller.reloadFromServer()
-		void controller.reloadChat()
+		if (personal.name) void controller.reloadChat()
 	})
 	void startWebSocket()
-	setInterval(() => {
-		void controller.reloadFromServer()
-		void controller.reloadChat()
-	}, 20000)
 }

@@ -5,7 +5,7 @@ import { alignToCurrentPlayers, turnQueue } from "./ROWmodel"
 import { Game, JavaRandom, defaultOptions } from "./ROWindex"
 
 vi.mock("./ROWcontroller", () => ({}))
-vi.mock("../backend/ROWwebsocket", () => ({ startWebSocket: vi.fn(), setOnMessage: vi.fn() }))
+vi.mock("../backend/ROWwebsocket", () => ({ startWebSocket: vi.fn(), setOnMessage: vi.fn(), setOnOpen: vi.fn() }))
 
 beforeEach(() => setActivePinia(createPinia()))
 

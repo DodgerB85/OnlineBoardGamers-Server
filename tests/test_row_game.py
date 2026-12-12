@@ -59,6 +59,11 @@ class ROWGameFlowTests(TestCase):
         self.assertContains(response, 'value="FIRST_RTTN"')
         self.assertNotContains(response, 'id="railsToTheNorth"')
 
+    def test_show_page_uses_the_fixed_width_viewport(self):
+        game = self._create_training_game()
+        response = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertContains(response, 'name="viewport" content="width=1050, interactive-widget=resizes-content"')
+
     def _create_training_game(self):
         response = self.client.post(
             reverse("ROW:createROWgame"),
@@ -660,3 +665,56 @@ class ROWGameFlowTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameData, '{"final":true}')
         self.assertEqual(game.turn, 1)
+
+    def test_create_requires_login(self):
+        self.client.logout()
+        response = self.client.post(reverse("ROW:createROWgame"), {"playerNumber": "2"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        self.assertFalse(Game.objects.filter(gameCode="ROW").exists())
+
+    def test_anonymous_can_load_public_data(self):
+        game, _other = self._active_two_player_game()
+        self.client.logout()
+
+        response = self.client.post(
+            reverse("ROW:ROWdata", kwargs={"dataType": 3}),
+            data=json.dumps({"gameID": game.id, "latestUpdate": 0}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertFalse(body["latest"])
+        self.assertIn("gameData", body)
+        hidden = json.loads(body["hiddenData"])
+        self.assertEqual(hidden["players"], {})
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("no-store", response["Cache-Control"])
+
+        chat = self.client.post(
+            reverse("ROW:ROWdata", kwargs={"dataType": 2}),
+            data=json.dumps({"gameID": game.id}),
+            content_type="application/json",
+        )
+        self.assertEqual(chat.status_code, 401)
+        reveal = self.client.post(
+            reverse("ROW:ROWdata", kwargs={"dataType": 4}),
+            data=json.dumps({"gameID": game.id}),
+            content_type="application/json",
+        )
+        self.assertEqual(reveal.status_code, 401)
+
+    def test_super_user_can_show_and_act_for_a_seat(self):
+        game, other = self._active_two_player_game()
+        User.objects.create_user(username="BotKickStarter", password="pw")
+        self.client.force_login(User.objects.get(username="BotKickStarter"))
+
+        show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertEqual(show.status_code, 200)
+        self.assertEqual(show.context["pov"], -1)
+
+        response = self._post_turn(
+            {"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate, "seat": 1}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(GamePlayer.objects.get(game=game, player=other).is_missing)

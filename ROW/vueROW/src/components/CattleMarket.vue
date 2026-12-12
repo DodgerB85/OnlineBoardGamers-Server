@@ -161,6 +161,8 @@ function selectCard(card) {
 				zoom
 				:class="{ selectable: canSelectCard(card), disabled: !canSelectCard(card), selected: isSelected(card) }"
 				:card="card"
+				:clickable="canSelectCard(card)"
+				:label="`${card.type} ${card.value}`"
 				@click="selectCard(card)"
 			>
 				<em v-if="buying && priceInfo(card)" class="price" :class="{ cant: !priceInfo(card).affordable, affordable: priceInfo(card).affordable }">{{ priceInfo(card).text }}</em>
@@ -168,8 +170,12 @@ function selectCard(card) {
 			<div
 				class="drawStack"
 				:class="{ empty: drawStackSize === 0, selectable: drawingTwo }"
+				:role="drawingTwo ? 'button' : undefined"
+				:tabindex="drawingTwo ? 0 : undefined"
 				:title="drawingTwo ? t('row.cattleMarket.drawTwoTitle') : t('row.cattleMarket.drawPileTitle', { count: drawStackSize })"
 				@click="drawTwo"
+				@keydown.enter.prevent="drawTwo"
+				@keydown.space.prevent="drawTwo"
 			>
 				<img :src="view.cardBackImage()" alt="" draggable="false" />
 				<em class="stackLabel">{{ drawingTwo ? t('row.cattleMarket.drawTwo') : t('app.draw') }}</em>
@@ -203,6 +209,7 @@ function selectCard(card) {
 }
 .drawStack.empty { border: none; }
 .drawStack.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
+.drawStack:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .drawStack.selectable:hover { border-color: #90ee90; }
 .drawStack img { width: 100%; height: 100%; display: block; }
 .drawStack .stackLabel {

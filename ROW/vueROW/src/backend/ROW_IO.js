@@ -143,8 +143,10 @@ export async function updateDataFromLoadRewind(payload) {
 	return response.json()
 }
 
-export async function resign(gameID, latestUpdate) {
-	const response = await post("/ROW/processROWturn/", { action: "resign", gameID, latestUpdate })
+export async function resign(gameID, latestUpdate, seat = null) {
+	const body = { action: "resign", gameID, latestUpdate }
+	if (Number.isInteger(seat) && seat >= 0) body.seat = seat
+	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) throw new Error("Network response was not ok")
 	return response.json()
 }

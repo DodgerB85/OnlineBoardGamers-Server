@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
 import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
-import { historyActionTokens, locationLabel } from "./ROWview"
+import { historyActionTokens, locationLabel, historyName } from "./ROWview"
 import { compactAction, expandHistoryAction } from "./ROWfuncs"
 import { ActionType } from "./ROWcore"
 import * as rf from "./ROWreference"
@@ -97,4 +97,12 @@ it("turns history actions into picture tokens", () => {
 	const buy = historyActionTokens({ type: ActionType.BUY_CATTLE, cattleCards: [{ type: "JERSEY", value: 1, points: 0 }], cowboys: 1, dollars: 3 })
 	expect(buy.some((token) => token.img === "/static/ROW/images/row/cards/jersey.jpg")).toBe(true)
 	for (const type of Object.values(ActionType)) expect(Array.isArray(historyActionTokens({ type }))).toBe(true)
+})
+
+it("names a departed human with their own name and the loser mark", () => {
+	const store = setup()
+	store.missingPlayers = ["Two"]
+	store.displayNames = { Two: "Deux" }
+	expect(historyName("One")).toBe("One")
+	expect(historyName("Two")).toBe("Deux (L)")
 })

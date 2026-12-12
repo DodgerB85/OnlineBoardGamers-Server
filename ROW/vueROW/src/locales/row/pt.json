@@ -674,6 +674,7 @@
     },
     "ended": {
       "jobMarketClosed": "O mercado de trabalho fechou e todos os turnos finais foram concluídos.",
+      "lastPlayerStanding": "Todos os outros jogadores saíram da partida; o último jogador restante vence.",
       "finalStandings": "Classificação final",
       "rematch": "Revanche",
       "title": "Fim de jogo",

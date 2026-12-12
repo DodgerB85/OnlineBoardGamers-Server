@@ -29,13 +29,13 @@ def can_act_in_game(user, game):
 
 
 def validated_actor_name(request, submitted_name=None, game=None):
-    """A player may only charge their own flexi-time; game admins may act for a seat.
+    """A player may only charge their own flexi-time; admins and super users may act for a seat.
 
     Missing and kicked seats are also allowed: any player may finish their
     turns after a kickout, and bot play continues in those seats.
     """
     submitted_name = (submitted_name or "").strip()
-    if submitted_name and is_game_admin(request.user):
+    if submitted_name and (is_game_admin(request.user) or is_super_user(request.user)):
         return submitted_name
     if submitted_name and game is not None and submitted_name != request.user.username:
         target_gp = game.players.filter(player__username=submitted_name).first()

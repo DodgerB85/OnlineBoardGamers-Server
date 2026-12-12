@@ -252,10 +252,10 @@ async function castVoteFor(topic) {
 				{{ t('panels.rewindIntro') }}<br />
 				<span class="rewindCautionSpan">{{ t('panels.rewindCaution') }}</span><br />
 				<br />
-				<span class="topMenuItem" @click="doRewind">
+				<button type="button" class="topMenuItem" @click="doRewind">
 					<img :src="view.getImage('icon-rewind')" alt="" />
 					<span>{{ t('topMenu.rewind') }}</span>
-				</span>
+				</button>
 				<hr />
 				<div v-if="canVote">
 					{{ t('votesPanel.excludeExplain') }}<br />
@@ -277,11 +277,13 @@ async function castVoteFor(topic) {
 .panel:focus-visible { outline: 2px solid #177daf; outline-offset: -2px; }
 .panel .actionsLineButton { margin: 5px; }
 #rewindPanel {
-	position: absolute;
+	position: fixed;
 	background-color: black;
 	border: 1px solid white;
 	padding: 5px;
 	width: 400px;
+	max-height: calc(100vh - 80px);
+	overflow-y: auto;
 	top: 60px;
 	left: 440px;
 	font-size: 18px;
@@ -294,8 +296,12 @@ async function castVoteFor(topic) {
 	display: inline-block;
 	width: 62px;
 	height: 55px;
-	border: #eee;
+	border: 0;
 	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	padding: 0;
 	margin-left: 0;
 	cursor: pointer;
 	text-align: center;

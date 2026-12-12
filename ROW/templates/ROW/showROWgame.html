@@ -7,7 +7,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=1050, interactive-widget=resizes-content" />
     <link rel="icon" type="image/svg+xml" href="{% static 'ROW/images/row_icon.svg' %}" />
     <meta name="title" content="Online Board Gamers - Ranchers of the Old West">
     <meta name="description" content="Play Ranchers of the Old West online for free with others.">
@@ -82,7 +82,6 @@
     initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
     initData.myZoomLevel = {{ myZoomLevel }};
     initData.startingOptions = {{ startingOptions|safe }};
-    initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
     initData.displayNames = {{ displayNames|script_json }};
     initData.playerNames = {{ allPlayerListBySeat|script_json }};
     initData.currentPlayers = {{ currentPlayers|script_json }};
@@ -91,7 +90,6 @@
     initData.deleteVotesData = {{ deleteVotesData|script_json }};
     initData.pov = {{ pov }};
     initData.turn = {{ turn }};
-    initData.phase = {{ phase }};
     initData.finishedGame = {{ finishedGame|lower }};
     initData.transactionID = "{{ transactionID }}";
     initData.edition = "{{ edition }}";
@@ -124,7 +122,6 @@
     initData.kickoutVotesData = {{ kickoutVotesData|default:'{}'|script_json }};
     initData.kickoutVoteThreshold = {{ kickoutVoteThreshold|default:'0' }};
     {% if involvedPlayer %}
-    initData.statsExcludedGame = {{ statsExcludedGame|lower }};
     initData.secondsToNextKickout = {{ secondsToNextKickout }};
     {% if kickoutRequired > 0 and not myMove %}
     initData.kickoutRequired = {{ kickoutRequired }};

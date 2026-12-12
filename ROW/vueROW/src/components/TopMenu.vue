@@ -69,7 +69,11 @@ function nextGame() {
 }
 
 const nextURL = computed(() => String(window.initData?.nextURL ?? ""))
-const gameName = computed(() => String(window.initData?.gameName ?? ""))
+const gameName = computed(() => {
+	const base = String(window.initData?.gameName ?? "")
+	if (!rf.SUPER_USERS.includes(personal.name) || personal.pov < 0) return base
+	return `${personal.pov}  :  ${view.displayName(seatNames[personal.pov])}`
+})
 const players = computed(() => {
 	store.version
 	const state = store.state
@@ -92,8 +96,9 @@ const canReplay = computed(
 		store.viewSettings.showReplay ||
 		(!!store.game?.isEnded() &&
 			(store.replayFrames.length > 1 ||
-				(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)))),
+				(!!(store.replayInitial || store.replayOpening) && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)))),
 )
+const showConnection = computed(() => !personal.trainingGame && !window.initData?.spoilerFree)
 const kickoutText = computed(() => {
 	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""
 	const s = Math.max(0, personal.secondsToNextKickout)
@@ -195,7 +200,7 @@ const kickoutText = computed(() => {
 			<div id="loggedInDiv" v-if="personal.name">
 				<button v-if="rf.SUPER_USERS.includes(personal.name)" type="button" class="viewerName" @click="cyclePov">{{ personal.name }}<template v-if="personal.pov >= 0"> ({{ view.displayName(seatNames[personal.pov]) }})</template></button>
 				<span v-else class="viewerName">{{ personal.name }}</span>
-				<div id="WSstatus" :class="personal.WSstatus"></div>
+				<div v-if="showConnection" id="WSstatus" :class="personal.WSstatus"></div>
 				<div v-if="kickoutText" id="kickoutTimerSpan">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
 			</div>
 			<div id="zoomDiv">

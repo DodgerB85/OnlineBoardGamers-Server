@@ -673,6 +673,7 @@
     },
     "ended": {
       "jobMarketClosed": "The job market closed and all final turns are complete.",
+      "lastPlayerStanding": "All other players left the game; the last remaining player wins.",
       "finalStandings": "Final standings",
       "rematch": "Rematch",
       "title": "Game over",

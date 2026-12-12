@@ -80,6 +80,8 @@ export const useModelStore = defineStore("store", () => {
 
 	/** Starting position + RNG for rebuilding the replay from the recorded actions. */
 	const replayInitial = ref(null)
+	/** Compact opening kept unexpanded for a finished game until replay is opened. */
+	const replayOpening = ref(null)
 	/** Original input player order for replayInitial; null for copied/custom openings. */
 	const setupPlayers = ref(null)
 	/** Seed + options that generated replayInitial; null for copied/custom openings. */
@@ -192,6 +194,7 @@ export const useModelStore = defineStore("store", () => {
 		undoSnapshot,
 		liveBeforeReplay,
 		replayInitial,
+		replayOpening,
 		setupPlayers,
 		setupSeed,
 		replayFrames,

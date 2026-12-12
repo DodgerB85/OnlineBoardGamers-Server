@@ -674,6 +674,7 @@
     },
     "ended": {
       "jobMarketClosed": "De arbeidsmarkt is gesloten en alle laatste beurten zijn voltooid.",
+      "lastPlayerStanding": "Alle andere spelers hebben het spel verlaten; de laatste overgebleven speler wint.",
       "finalStandings": "Eindstand",
       "rematch": "Revanche",
       "title": "Spel voorbij",
