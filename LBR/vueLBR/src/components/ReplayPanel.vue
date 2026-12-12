@@ -22,7 +22,7 @@ const index = computed(() => Math.max(0, store.replayIndex));
 
 const stepParts = computed(() => {
 	const entry = store.game?.history?.[index.value];
-	const names = store.playerNames.map((_, seat) => model.playerName(seat));
+	const names = store.playerNames.map((_, seat) => model.historyName(seat));
 	return entry ? historyParts(entry, names) : [];
 });
 

@@ -105,7 +105,7 @@ function chooseLeader(colour) {
 			<div class="seat-head">
 				<span class="avatar" :style="dynastyStyle(seat, 72)" aria-hidden="true"></span>
 				<div class="identity">
-					<div class="name">
+					<div class="name" :style="{ color: model.seatColour(seat) }">
 						{{ model.seatName(seat) }}
 						<span v-if="seat === personal.pov && !model.isAiSeat(seat)" class="you">{{ $t("player.you") }}</span>
 					</div>
@@ -122,19 +122,22 @@ function chooseLeader(colour) {
 			</div>
 
 			<div v-if="offBoardLeaders(seat).length" class="leader-row" :aria-label="$t('player.leadersOffBoard')">
-				<button
-					v-for="colour in offBoardLeaders(seat)"
-					:key="colour"
-					type="button"
-					class="leader-slot pieceButton"
-					:class="{ selected: leaderSelected(colour) }"
-					:disabled="!canPick(seat)"
-					:aria-pressed="leaderSelected(colour)"
-					:aria-label="leaderTitle(colour)"
-					@click="chooseLeader(colour)"
-				>
-					<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
-				</button>
+				<template v-for="colour in offBoardLeaders(seat)" :key="colour">
+					<button
+						v-if="canPick(seat)"
+						type="button"
+						class="leader-slot pieceButton"
+						:class="{ selected: leaderSelected(colour) }"
+						:aria-pressed="leaderSelected(colour)"
+						:aria-label="leaderTitle(colour)"
+						@click="chooseLeader(colour)"
+					>
+						<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
+					</button>
+					<span v-else class="leader-slot pieceInfo" :title="leaderTitle(colour)">
+						<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
+					</span>
+				</template>
 			</div>
 
 			<div class="stats">
@@ -143,11 +146,10 @@ function chooseLeader(colour) {
 					{{ seatPlayer(seat).treasures }}
 				</span>
 				<button
-					v-if="isMine(seat)"
+					v-if="isMine(seat) && canPick(seat) && seatPlayer(seat).catastrophes > 0"
 					type="button"
 					class="stat catastrophe-button pieceButton"
 					:aria-pressed="mode === 'catastrophe'"
-					:disabled="!canPick(seat) || seatPlayer(seat).catastrophes <= 0"
 					:aria-label="$t('player.placeCatastrophe')"
 					@click="controller.selectCatastrophe"
 				>
@@ -167,8 +169,8 @@ function chooseLeader(colour) {
 			</div>
 
 			<div v-if="visible(seat)" class="need-row" :aria-label="$t('player.neededColours')">
-				<span class="need-label">Need:</span>
-				<span v-if="need(seat).length === 4" class="need-any">any</span>
+				<span class="need-label">{{ $t("player.needLabel") }}</span>
+				<span v-if="need(seat).length === 4" class="need-any">{{ $t("player.any") }}</span>
 				<template v-else>
 					<span
 						v-for="colour in need(seat)"
@@ -181,18 +183,19 @@ function chooseLeader(colour) {
 
 			<div v-if="ownsHand(seat)" class="hand" :class="{ swapping: mode === 'swap' }" :aria-label="$t('player.hand')">
 				<template v-for="colour in COLOURS" :key="colour">
-					<button
-						v-for="i in seatPlayer(seat).hand[colour]"
-						:key="`${colour}${i}`"
-						type="button"
-						class="hand-tile pieceButton"
-						:class="{ selected: tileSelected(colour), picked: isPicked(colour, i) }"
-						:style="tileStyle(colour, 44)"
-						:disabled="!canPick(seat)"
-						:aria-pressed="tileSelected(colour) || isPicked(colour, i)"
-						:aria-label="handTitle(colour)"
-						@click="clickTile(colour, i)"
-					></button>
+					<template v-for="i in seatPlayer(seat).hand[colour]" :key="`${colour}${i}`">
+						<button
+							v-if="canPick(seat)"
+							type="button"
+							class="hand-tile pieceButton"
+							:class="{ selected: tileSelected(colour), picked: isPicked(colour, i) }"
+							:style="tileStyle(colour, 44)"
+							:aria-pressed="tileSelected(colour) || isPicked(colour, i)"
+							:aria-label="handTitle(colour)"
+							@click="clickTile(colour, i)"
+						></button>
+						<span v-else class="hand-tile tileInfo" :style="tileStyle(colour, 44)" :title="handTitle(colour)"></span>
+					</template>
 				</template>
 			</div>
 		</div>
@@ -290,6 +293,10 @@ function chooseLeader(colour) {
 	background: transparent;
 	font: inherit;
 	cursor: pointer;
+}
+
+.pieceInfo {
+	cursor: default;
 }
 
 .leader-slot:hover:enabled {
@@ -428,12 +435,17 @@ function chooseLeader(colour) {
 }
 
 .hand-tile {
+	display: inline-block;
 	border: 0;
 	padding: 0;
 	background-color: transparent;
 	background-repeat: no-repeat;
 	border-radius: 3px;
 	cursor: pointer;
+}
+
+.tileInfo {
+	cursor: default;
 }
 
 .hand-tile:disabled {

@@ -6,11 +6,7 @@
 
 let engine = null;
 
-export const VERSION = 3;
 export let RULES_VERSION = 3;
-
-export const PHASE_TURN = 0;
-export const PHASE_GAME_OVER = 1;
 
 function nodeAsset(...parts) {
 	return new URL(parts.join("/"), import.meta.url).href;
@@ -55,14 +51,6 @@ export function cloneState(state) {
 	return JSON.parse(JSON.stringify(state));
 }
 
-export function emptyHand() {
-	return { R: 0, B: 0, G: 0, K: 0 };
-}
-
-export function handTotal(hand) {
-	return hand.R + hand.B + hand.G + hand.K;
-}
-
 export function createInitialState(numSeats, rng = Math.random, options = {}) {
 	const seed = typeof rng === "function" ? Number(options.seed) || 1 : Number(rng) || 1;
 	const hands = options.hands ? JSON.stringify(options.hands) : "";
@@ -79,14 +67,6 @@ export function createInitialState(numSeats, rng = Math.random, options = {}) {
 
 export function currentActor(state) {
 	return state.pending ? state.pending.seat : state.activeSeat;
-}
-
-export function isMyAction(state, seat) {
-	return currentActor(state) === seat;
-}
-
-export function phaseOf(state) {
-	return state.gameOver ? PHASE_GAME_OVER : PHASE_TURN;
 }
 
 export function applyAction(state, seat, action) {
@@ -110,21 +90,6 @@ export function canPlaceLeader(state, seat, colour, pos) {
 
 export function canPlaceCatastrophe(state, seat, pos) {
 	return check(state, seat, "catastrophe", "", pos);
-}
-
-export function canSwap(state, seat, tiles) {
-	if (!isMyAction(state, seat)) return "notYourTurn";
-	const hand = state.players[seat].hand;
-	let count = 0;
-	for (const colour of ["R", "B", "G", "K"]) {
-		if (!Number.isInteger(tiles[colour]) || tiles[colour] < 0 || tiles[colour] > hand[colour]) {
-			return "notEnoughTiles";
-		}
-		count += tiles[colour];
-	}
-	if (count === 0) return "noTiles";
-	if ((state.bagCount ?? handTotal(state.bag)) === 0) return "bagEmpty";
-	return null;
 }
 
 export function legalCells(state, seat, mode, colour) {

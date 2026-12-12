@@ -16,7 +16,7 @@ const newestFirst = ref(true);
 const visibleCount = ref(60);
 const panel = ref(null);
 
-const labels = computed(() => store.playerNames.map((_, seat) => model.playerName(seat)));
+const labels = computed(() => store.playerNames.map((_, seat) => model.historyName(seat)));
 
 const HIDDEN_ROWS = new Set(["refresh"]);
 
@@ -26,10 +26,12 @@ const rows = computed(() => {
 	const out = [];
 	for (let index = 0; index < store.game.history.length; index++) {
 		const entry = store.game.history[index];
+		const parts = historyParts(entry, labels.value, false);
 		out.push({
 			index,
 			seat: entry.s,
-			parts: historyParts(entry, labels.value, false),
+			parts,
+			title: parts.map((part) => part.text || "").join(" ").trim(),
 			pos: entry.p ?? entry.keep ?? null,
 			// Older rows of this build used `t`, which collides with swap/monument
 			// payloads; keep only a numeric legacy value.
@@ -132,19 +134,22 @@ onBeforeUnmount(() => {
 					:role="replaying ? 'button' : null"
 					:tabindex="replaying ? 0 : null"
 					:aria-current="row.current ? 'step' : null"
+					:title="row.title"
 					@mouseenter="mark(row.pos)"
 					@mouseleave="mark(null)"
 					@click="seek(row)"
 					@keydown.enter.prevent="seek(row)"
 					@keydown.space.prevent="seek(row)"
 				>
-					<div v-if="row.time != null" class="historyTime">{{ timeLabel(row.time) }}</div>
-					<div v-if="row.seat >= 0" class="historyPlayer">
-						<span class="historySeat" :style="dynastyStyle(row.seat, 22)" aria-hidden="true"></span>
-						<span class="historyPlayerName" :style="{ backgroundColor: playerColor(row.seat) }">{{ model.playerName(row.seat) }}</span>
-					</div>
-					<div class="line">
-						<HistoryLine :parts="row.parts" />
+					<div class="historyRow">
+						<span v-if="row.seat >= 0" class="historyPlayer">
+							<span class="historySeat" :style="dynastyStyle(row.seat, 22)" aria-hidden="true"></span>
+							<span class="historyPlayerName" :style="{ backgroundColor: playerColor(row.seat) }">{{ model.historyName(row.seat) }}</span>
+						</span>
+						<span class="line">
+							<HistoryLine :parts="row.parts" />
+						</span>
+						<span v-if="row.time != null" class="historyTime">{{ timeLabel(row.time) }}</span>
 					</div>
 				</li>
 			</template>
@@ -210,31 +215,48 @@ ol {
 	list-style: none;
 	padding: 0;
 	margin: 0;
-	font-size: 17px;
+	font-size: 16px;
 }
 li.log {
-	margin: 5px;
-	padding: 4px;
+	margin: 4px 0;
+	padding: 4px 6px;
 	border: 1px solid #000;
 	background-color: #d4eafd;
-	line-height: 1.5;
+	line-height: 1.35;
+	min-height: 40px;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+}
+.historyRow {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	width: 100%;
 }
 .line {
-	display: flex;
-	align-items: flex-start;
-	gap: 5px;
-	padding: 1px 2px;
+	display: block;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 .historyTime {
-	font-size: 0.8em;
+	margin-left: auto;
+	font-size: 12px;
 	font-style: italic;
 	opacity: 0.75;
+	white-space: nowrap;
+	flex: 0 0 auto;
 }
 .historyPlayer {
 	display: flex;
 	align-items: center;
-	gap: 5px;
-	margin: 2px 0;
+	gap: 4px;
+	margin: 0;
+	flex: 0 0 auto;
 }
 .historySeat {
 	flex: 0 0 auto;
@@ -242,12 +264,17 @@ li.log {
 	border-radius: 50%;
 }
 .historyPlayerName {
-	padding: 1px 6px;
+	display: inline-block;
+	max-width: 120px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	padding: 0 4px;
 	border: 1px solid black;
 	color: #fff;
-	font-size: 0.9em;
+	font-size: 13px;
 	font-weight: bold;
-	line-height: 1.4;
+	line-height: 1.3;
 }
 li.linked.selectable:hover,
 li.selectable:hover {

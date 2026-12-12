@@ -59,14 +59,6 @@ export function leaderSpriteIndex(seat, colour) {
 	return row * 4 + col;
 }
 
-export function handTiles(hand) {
-	const out = [];
-	for (const colour of ["R", "B", "G", "K"]) {
-		for (let i = 0; i < hand[colour]; i++) out.push(colour);
-	}
-	return out;
-}
-
 // A hand tile drawn at any width, keeping the 12:13 sprite proportions.
 function sheetStyle(index, width) {
 	const scale = width / 12;
@@ -140,9 +132,9 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 // tile, leader and monument icons inline instead of naming colours.
 export function historyParts(entry, seatNames, includeName = true) {
 	const t = i18n.global.t;
-	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
+	const name = entry.s >= 0 ? seatNames[entry.s] || i18n.global.t("common.seat", { seat: entry.s + 1 }) : "";
 	const who = includeName && name ? `${name} ` : "";
-	const loser = entry.l >= 0 ? seatNames[entry.l] || `Seat ${entry.l + 1}` : "";
+	const loser = entry.l >= 0 ? seatNames[entry.l] || i18n.global.t("common.seat", { seat: entry.l + 1 }) : "";
 	const tile = (colour) => ({ tile: colour });
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
 	const catastrophe = () => ({ catastrophe: true });
@@ -207,11 +199,11 @@ export function historyParts(entry, seatNames, includeName = true) {
 		case "leave":
 			return [{ text: t("history.resigned", { who }) }];
 		case "rewind":
-			return [{ text: entry.s >= 0 ? t("history.rewound", { name: seatNames[entry.s] || `Seat ${entry.s + 1}` }) : t("history.rewoundAdmin") }];
+			return [{ text: entry.s >= 0 ? t("history.rewound", { name: seatNames[entry.s] || t("common.seat", { seat: entry.s + 1 }) }) : t("history.rewoundAdmin") }];
 		case "evict": {
 			// Older saves did not record whose leader was evicted.
 			if (entry.c == null || entry.o == null) return [{ text: t("history.evictedUnknown") }];
-			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : t("history.unknownPlayer");
+			const owner = entry.o >= 0 ? seatNames[entry.o] || t("common.seat", { seat: entry.o + 1 }) : t("history.unknownPlayer");
 			return [{ text: t("history.evictedPrefix", { name: owner }) }, leader(entry.o, entry.c), { text: t("history.evictedLeaderLeft") }];
 		}
 		case "over": {

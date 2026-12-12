@@ -100,7 +100,7 @@ function isKeep(pos) {
 }
 
 function isTarget(pos) {
-	if (legal.value.has(pos) || isKeep(pos)) return true;
+	if (legal.value.has(pos)) return model.isMyTurn();
 	const leader = store.game.leaders[pos];
 	return !!leader && leader.s === model.mySeat() && model.isMyTurn() && !store.game.pending;
 }
@@ -208,9 +208,9 @@ function isOwnLeader(pos) {
 					:role="isTarget(pos) ? 'button' : undefined"
 					:tabindex="isTarget(pos) ? 0 : undefined"
 					:aria-label="label(pos)"
-					@click="controller.clickCell(pos)"
-					@keydown.enter.prevent="controller.clickCell(pos)"
-					@keydown.space.prevent="controller.clickCell(pos)"
+					@click="isTarget(pos) && controller.clickCell(pos)"
+					@keydown.enter.prevent="isTarget(pos) && controller.clickCell(pos)"
+					@keydown.space.prevent="isTarget(pos) && controller.clickCell(pos)"
 				>
 				</rect>
 			</svg>
@@ -243,10 +243,11 @@ function isOwnLeader(pos) {
 
 .cell {
 	fill: transparent;
-	pointer-events: all;
+	pointer-events: none;
 }
 
 .cell.target {
+	pointer-events: all;
 	cursor: pointer;
 }
 

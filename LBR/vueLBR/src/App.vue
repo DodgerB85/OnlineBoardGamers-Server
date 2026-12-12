@@ -32,7 +32,7 @@ const personal = usePersonalStore();
 model.initGame();
 store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
-// A copied replay link opens straight into replay and does not poll live data.
+// A copied replay link opens straight into replay and does not start the live socket.
 if (window.initData.spoilerFree && store.game) {
 	replay.startReplay(window.initData.replayStep || 0).then((started) => {
 		if (started) store.viewSettings.showReplayPanel = true;
@@ -71,9 +71,10 @@ const leftSeats = computed(() => seats.value.filter((seat) => seat !== mySeat.va
 // Grey while a seated player waits for someone else, and while replaying; blue
 // on your own turn, for spectators, for practice games and at game over.
 const waitingBackground = computed(() => {
-	if (!store.game || store.game.gameOver || store.finishedGame) return false;
-	if (personal.trainingGame) return false;
+	if (!store.game) return false;
 	if (store.replayIndex >= 0) return true;
+	if (store.game.gameOver || store.finishedGame) return false;
+	if (personal.trainingGame) return false;
 	if (personal.pov < 0) return false;
 	return !model.isMyTurn();
 });
@@ -142,15 +143,7 @@ watch(() => store.replayIndex, (index) => {
 	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
 });
 
-let pollTimer = null;
 let kickoutTimer = null;
-
-function schedulePoll() {
-	pollTimer = setTimeout(async () => {
-		if (!document.hidden && store.replayIndex < 0) await IO.checkForLatestData();
-		schedulePoll();
-	}, IO.pollIntervalMs(store.game, store.aiSeats));
-}
 
 function onKeydown(event) {
 	if (event.key !== "Escape") return;
@@ -162,7 +155,6 @@ function onKeydown(event) {
 onMounted(async () => {
 	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
-	schedulePoll();
 	if (!window.initData.spoilerFree && !personal.trainingGame) WS.startWebSocket();
 	kickoutTimer = setInterval(() => {
 		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
@@ -176,7 +168,6 @@ onUnmounted(() => {
 	aiClosed = true;
 	aiPolicy?.close();
 	document.removeEventListener("visibilitychange", continueLiveGame);
-	if (pollTimer) clearTimeout(pollTimer);
 	if (kickoutTimer) clearInterval(kickoutTimer);
 	document.removeEventListener("keydown", onKeydown);
 });
@@ -232,9 +223,6 @@ onUnmounted(() => {
 }
 
 @media (width > 1300px) {
-	#wholeMiddleArea {
-		min-width: 1050px;
-	}
 	#wholeMiddleArea.history-open {
 		margin-left: 460px;
 	}

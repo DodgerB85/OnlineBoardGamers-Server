@@ -125,18 +125,22 @@ async function castVote(topic) {
 #bugReport textarea { max-width: 90%; box-sizing: border-box; }
 #rewindPanel {
 	position: fixed;
-	background-color: #d4eafd;
-	border: 2px solid black;
-	padding: 5px 10px 10px;
+	background-color: black;
+	border: 1px solid white;
+	padding: 5px;
 	width: 400px;
 	max-width: calc(100vw - 4px);
 	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
 	overflow-y: auto;
 	top: calc(var(--lbr-menu-height, 60px) + 4px);
-	left: max(2px, min(440px, calc(100vw - 404px)));
+	left: 10px;
 	font-size: 16px;
 	z-index: 10000;
-	color: #302f27;
+	color: white;
+}
+#rewindPanel hr {
+	border: 0;
+	border-top: 1px solid white;
 }
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }

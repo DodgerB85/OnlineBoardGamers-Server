@@ -22,7 +22,21 @@ export function resetSelection() {
 	const store = useModelStore();
 	store.viewSettings.mode = "idle";
 	store.viewSettings.selectedColour = null;
+	store.viewSettings.pendingMonumentAt = null;
 	for (const colour of COLOURS) store.selectedSwap[colour] = {};
+}
+
+function conflictColourAt(game, pos) {
+	for (const conflict of game.war?.conflicts || []) {
+		const attacker = game.players[conflict.attacker]?.leaders[conflict.colour];
+		const defender = game.players[conflict.defender]?.leaders[conflict.colour];
+		if (pos === attacker || pos === defender) return conflict.colour;
+	}
+	return null;
+}
+
+function monumentOfferAt(game, pos) {
+	return (game.pending?.offers || []).find((offer) => offer.at === pos) || null;
 }
 
 // New history rows get an elapsed-seconds stamp at the moment they are saved,
@@ -128,6 +142,17 @@ export function legalCells() {
 	if (game.pending) {
 		if (game.pending.kind === "treasure") {
 			for (const pos of game.pending.keepOptions) set.add(pos);
+		} else if (game.pending.kind === "warOrder") {
+			for (const conflict of game.war?.conflicts || []) {
+				const attacker = game.players[conflict.attacker]?.leaders[conflict.colour];
+				const defender = game.players[conflict.defender]?.leaders[conflict.colour];
+				if (Number.isInteger(attacker)) set.add(attacker);
+				if (Number.isInteger(defender)) set.add(defender);
+			}
+		} else if (game.pending.kind === "monument") {
+			for (const offer of game.pending.offers || []) {
+				if (Number.isInteger(offer.at)) set.add(offer.at);
+			}
 		}
 		return set;
 	}
@@ -145,10 +170,17 @@ export function clickCell(pos) {
 	const game = store.game;
 	if (!game) return;
 	if (game.pending) {
-		if (game.pending.kind === "treasure" && game.pending.keepOptions.includes(pos)) {
-			commit({ type: "treasure", keep: pos });
-		} else {
-			store.gameMessages.errorText = i18n.global.t("error.chooseTreasure");
+		if (game.pending.kind === "treasure") {
+			if (game.pending.keepOptions.includes(pos)) commit({ type: "treasure", keep: pos });
+			else store.gameMessages.errorText = i18n.global.t("error.chooseTreasure");
+		} else if (game.pending.kind === "warOrder") {
+			const colour = conflictColourAt(game, pos);
+			if (colour) commit({ type: "warOrder", colour });
+		} else if (game.pending.kind === "monument") {
+			const offer = monumentOfferAt(game, pos);
+			if (!offer) return;
+			if (offer.types.length === 1) commit({ type: "monument", build: { at: pos, type: offer.types[0] } });
+			else store.viewSettings.pendingMonumentAt = pos;
 		}
 		return;
 	}

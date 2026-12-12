@@ -19,23 +19,14 @@ export function initGame() {
 
 	personal.name = data.name || "";
 	personal.pov = typeof data.pov === "number" ? data.pov : -99;
-	personal.gameID = data.gameID || 0;
 	personal.gameCreationTimestamp = data.gameCreationTimestamp || 0;
-	personal.chatNotification = !!data.chatNotification;
 	personal.isAdmin = !!data.isAdmin || personal.pov === -1;
 	personal.preferredColour = Number((data.preferredLBRoptions || [-1])[0]);
 	personal.yourTurnAudioType = Number(data.yourTurnAudioType) || 0;
-	personal.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
-	store.viewSettings.boardZoom = personal.boardZoom;
+	store.viewSettings.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
 
 	const options = data.startingOptions || [];
 	personal.trainingGame = options.includes(102);
-	personal.learningGame = options.includes(110);
-	personal.experiencedGame = options.includes(120);
-	const mapOption = options.find((option) => typeof option === "string" && option.startsWith("map:"));
-	store.mapName = mapOption ? mapOption.slice(4) : "default";
-	store.finishRound = options.includes("finishRound");
-
 	store.gameID = data.gameID || 0;
 	store.gameName = data.gameName || "";
 	store.playerNames = data.playerNames || [];
@@ -45,7 +36,6 @@ export function initGame() {
 	for (let i = 0; i < labels.length && i < shadowNames.length; i++) {
 		store.displayNames[shadowNames[i]] = labels[i];
 	}
-	store.currentPlayers = Array.isArray(data.currentPlayers) ? data.currentPlayers : [];
 	store.missingPlayers = data.missingPlayers || [];
 	store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : [];
 	store.latestUpdate = data.latestUpdate || 0;
@@ -54,7 +44,6 @@ export function initGame() {
 	store.chatData = data.chatData || "";
 	store.secondsToNextKickout = data.secondsToNextKickout || 0;
 	store.kickoutRequired = data.kickoutRequired || 0;
-	store.kickoutVotesData = data.kickoutVotesData || {};
 	store.kickoutVoteThreshold = data.kickoutVoteThreshold || 0;
 	store.chatNotification = !!data.chatNotification;
 	const readVotes = (value) => (typeof value === "string" ? JSON.parse(value || "{}") : value || {});
@@ -72,7 +61,6 @@ export function initGame() {
 			store.game = null;
 		}
 	}
-	personal.selectedSeat = personal.pov >= 0 ? personal.pov : 0;
 }
 
 export function seatUsername(seat) {
@@ -80,8 +68,6 @@ export function seatUsername(seat) {
 	return store.playerNames[seat] || "";
 }
 
-// The player's own name, even after the AI has taken the seat over. History
-// rows use this so a kicked or resigned seat still reads as its owner.
 // Viewer-only colour swap: the seat colour is cosmetic and never saved.
 export function seatColour(seat) {
 	const personal = usePersonalStore();
@@ -97,15 +83,24 @@ export function seatColour(seat) {
 export function playerName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
-	if (!username) return `Seat ${seat + 1}`;
+	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
 	return store.displayNames[username] || username;
 }
 
 export function seatName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
-	if (!username) return `Seat ${seat + 1}`;
+	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
 	if (isAiSeat(seat)) return AI_LABELS[username] || BOT_NAME;
+	return store.displayNames[username] || username;
+}
+
+// History keeps a departed human's real name but shows a real AI seat as the bot.
+export function historyName(seat) {
+	const store = useModelStore();
+	const username = store.playerNames[seat];
+	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
+	if (AI_LABELS[username]) return AI_LABELS[username];
 	return store.displayNames[username] || username;
 }
 
@@ -173,10 +168,6 @@ export function visibleScore(seat) {
 
 export function markForSeat(seat) {
 	return SEAT_MARKS[seat] || "Eye of Horus";
-}
-
-export function seatColourClass(seat) {
-	return ["mark-bull", "mark-urn", "mark-lion", "mark-bow"][seat] || "mark-bull";
 }
 
 export function turnText() {

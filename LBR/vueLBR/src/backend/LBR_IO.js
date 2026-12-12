@@ -3,20 +3,11 @@ import { ungzip } from "pako";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { RULES_VERSION, currentActor } from "../js/LBRrules.js";
+import { RULES_VERSION } from "../js/LBRrules.js";
 import i18n from "../i18n.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
 const API_BASE = "/LBR/";
-export const POLL_INTERVAL_MS = 5000;
-export const AI_POLL_INTERVAL_MS = 1000;
-
-// Watching an AI seat play is the one case worth polling faster: the AI releases
-// one decision every few hundred ms and would otherwise arrive as one jump.
-export function pollIntervalMs(game, aiSeats) {
-	if (!game || game.gameOver) return POLL_INTERVAL_MS;
-	return aiSeats.includes(currentActor(game)) ? AI_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
-}
 
 function getCsrfToken() {
 	const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
@@ -128,6 +119,7 @@ function importPosition(store, data) {
 		else store.game = position;
 		store.viewSettings.mode = "idle";
 		store.viewSettings.selectedColour = null;
+		store.viewSettings.pendingMonumentAt = null;
 		store.undoStack = [];
 		store.pendingActions = [];
 		store.turnStart = position ? JSON.parse(JSON.stringify(position)) : null;
@@ -198,7 +190,7 @@ export async function loadGame() {
 export async function checkForLatestData(force = false) {
 	const store = useModelStore();
 	const personal = usePersonalStore();
-	if (!store.gameID || !personal.name) return;
+	if (!store.gameID) return;
 	if (!force && store.viewSettings.saving) return;
 	if (!force && store.replayIndex >= 0) return;
 
@@ -209,11 +201,9 @@ export async function checkForLatestData(force = false) {
 			latestUpdate,
 			...seatBody(),
 		});
-		store.connection = "online";
 		if (data && latestUpdate === store.latestUpdate && !store.viewSettings.saving) importPosition(store, data);
 	} catch (error) {
-		store.connection = "offline";
-		console.error("Error polling LBR game", error);
+		console.error("Error loading LBR game", error);
 	}
 }
 

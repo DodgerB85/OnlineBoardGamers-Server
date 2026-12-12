@@ -279,9 +279,9 @@ const showKickoutTimer = computed(
 .topMenuItem span { font-size: 16px; font-weight: bold; display: block; }
 .chatNotification { color: #d9534f; font-size: 12px; margin-left: 2px; }
 
-#topRight { flex-shrink: 0; height: 100%; font-size: 16px; font-weight: 400; text-align: center; margin-right: 5px; }
-#loggedInDiv { height: 40px; overflow: hidden; cursor: default; }
-.viewerName { font-weight: bold; }
+#topRight { flex-shrink: 0; max-width: 220px; height: 100%; font-size: 16px; font-weight: 400; text-align: center; margin-right: 5px; }
+#loggedInDiv { height: 40px; max-width: 220px; overflow: hidden; cursor: default; }
+.viewerName { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: bold; }
 #WSstatus {
 	display: inline-block;
 	width: 9px;

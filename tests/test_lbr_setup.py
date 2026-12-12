@@ -313,6 +313,42 @@ class LBRTurnTests(TestCase):
         self.assertGreater(sum(projected["players"][1]["hand"].values()), 0)
         self.assertEqual(sum(projected["players"][0]["hand"].values()), 0)
 
+    def test_anonymous_spectator_can_load_public_data(self):
+        self.client.logout()
+
+        response = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 3}),
+            {"gameID": self.game.id, "latestUpdate": 0},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["latest"], False)
+        self.assertEqual(body["chatData"], "")
+        projected = json.loads(body["gameData"])
+        self.assertEqual(sum(projected["players"][0]["hand"].values()), 0)
+        self.assertEqual(sum(projected["players"][1]["hand"].values()), 0)
+
+    def test_super_user_can_view_another_seat(self):
+        User.objects.create_user(username="BotKickStarter", password="pw")
+        self.client.force_login(User.objects.get(username="BotKickStarter"))
+
+        response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]), {"seat": "1"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pov"], 1)
+
+    def test_super_user_can_move_for_the_active_seat(self):
+        User.objects.create_user(username="mihai_dev", password="pw")
+        self.client.force_login(User.objects.get(username="mihai_dev"))
+
+        response = self.submit([{"type": "pass"}], seat=0)
+
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(json.loads(self.game.gameData)["actionsUsed"], 1)
+
     def test_a_move_applies_a_batch_and_hands_the_turn_over(self):
         self.act_as(self.seat)
         response = self.submit([{"type": "pass"}, {"type": "pass"}])
@@ -504,7 +540,10 @@ class LBRTurnTests(TestCase):
         self.assertTrue(state["gameOver"])
         self.assertEqual(
             [row["seat"] for row in state["standings"]["rows"]],
-            [self.game.players.get(player=self.other).seat_order],
+            [
+                self.game.players.get(player=self.other).seat_order,
+                self.game.players.get(player=self.creator).seat_order,
+            ],
         )
         self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
 
@@ -523,7 +562,8 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.gameStatus, "FINISHED")
         self.assertFalse(self.game.players.filter(winner=True).exists())
         state = json.loads(self.game.gameData)
-        self.assertEqual(state["standings"], {"rows": [], "winners": []})
+        self.assertEqual(len(state["standings"]["rows"]), 2)
+        self.assertEqual(state["standings"]["winners"], [])
 
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
@@ -623,6 +663,11 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
+        self.game.refresh_from_db()
+        finished = json.loads(self.game.gameData)
+        departed_seat = self.game.players.get(player=self.creator).seat_order
+        self.assertEqual(finished["standings"]["rows"][-1]["seat"], departed_seat)
+        self.assertNotIn(departed_seat, finished["standings"]["winners"])
 
     def test_a_rules_finish_saves_standings_and_marks_winners(self):
         self.act_as(self.seat)

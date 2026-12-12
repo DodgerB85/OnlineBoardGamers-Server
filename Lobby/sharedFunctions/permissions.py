@@ -1,4 +1,5 @@
 from Lobby.models import Profile
+from Lobby.sharedFunctions.constants import SUPER_USERNAMES
 
 
 def _profile_flag(user, field):
@@ -16,6 +17,10 @@ def is_site_admin(user):
 
 def is_game_admin(user):
     return _profile_flag(user, "is_game_admin")
+
+
+def is_super_user(user):
+    return bool(getattr(user, "is_authenticated", False) and user.get_username() in SUPER_USERNAMES)
 
 
 def can_act_in_game(user, game):
