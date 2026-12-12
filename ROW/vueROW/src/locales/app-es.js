@@ -21,6 +21,7 @@ export default {
 		exitReplay: "Salir de la repetición",
 		forward: "Avanzar",
 		frame: "Fotograma {current} / {total}",
+		backToMyLastTurn: "Volver a mi última jugada",
 		replayStep: "Paso de repetición",
 		copyUrl: "Copiar la URL de este movimiento al portapapeles",
 		copiedToClipboard: "{url} copiado al portapapeles",

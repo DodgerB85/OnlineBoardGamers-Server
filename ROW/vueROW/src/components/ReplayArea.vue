@@ -1,6 +1,6 @@
 <script setup>
 /** Client-side replay bar: step through recorded frames, copy a point, then exit. */
-import { nextTick, ref } from "vue"
+import { computed, nextTick, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import * as replay from "../js/ROWreplay"
 import { useModelStore } from "../stores/ROWstore.js"
@@ -11,6 +11,8 @@ const store = useModelStore()
 const personal = usePersonalStore()
 
 const copyMessage = ref("")
+const myPlayerName = computed(() => globalThis.window?.initData?.playerNames?.[personal.pov] || personal.name)
+const myLastFrame = computed(() => replay.previousOwnTurnIndex(store.replayFrames, myPlayerName.value, store.replayIndex))
 
 function copyToClipboard() {
 	const textToCopy = `${window.location.origin}/ROW/${personal.gameID}/replay/${store.replayIndex + 1}`
@@ -51,6 +53,7 @@ function copyToClipboard() {
 
 <template>
 	<div v-if="store.viewSettings.showReplay" id="replayArea">
+		<button v-if="personal.pov >= 0" class="actionsLineButton" :disabled="myLastFrame === null" @click="replay.goToReplayStep(myLastFrame)">{{ t("app.backToMyLastTurn") }}</button>
 		<button class="actionsLineButton" :disabled="store.replayIndex <= 0" @click="replay.performStep(-1)">&lt; {{ t("app.back") }}</button>
 		<input type="range" min="0" :max="Math.max(0, store.replayFrames.length - 1)" :value="store.replayIndex"
 			:aria-label="t('app.replayStep')" @input="replay.goToReplayStep($event.target.value)" />

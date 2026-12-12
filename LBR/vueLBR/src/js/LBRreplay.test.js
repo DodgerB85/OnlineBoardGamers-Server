@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPinia, setActivePinia } from "pinia";
 
 import { createInitialState, initEngine } from "./LBRrules.js";
-import { isReplayable, previousOwnStep, startReplay, stopReplay } from "./LBRreplay.js";
+import { isReplayable, previousOwnTurnStep, startReplay, stopReplay } from "./LBRreplay.js";
 import { kickout } from "../backend/LBR_IO.js";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -18,11 +18,17 @@ function rng(seed) {
 	};
 }
 
-test("replay finds the viewer's previous decision and skips automatic rows", () => {
-	const game = { history: [{ s: -1, a: "start" }, { s: 0, a: "tile" }, { s: -1, a: "refresh" }, { s: 1, a: "pass" }, { s: 0, a: "endTurn" }] };
-	assert.equal(previousOwnStep(game, 0, 5), 4);
-	assert.equal(previousOwnStep(game, 1, 5), 3);
-	assert.equal(previousOwnStep(game, 2, 5), null);
+test("replay finds the first step of the viewer's previous turn", () => {
+	const points = [
+		{ activeSeat: 1 },
+		{ activeSeat: 0 },
+		{ activeSeat: 0 },
+		{ activeSeat: 1 },
+		{ activeSeat: 0 },
+	];
+	assert.equal(previousOwnTurnStep(points, 0, 4), 1);
+	assert.equal(previousOwnTurnStep(points, 1, 4), 3);
+	assert.equal(previousOwnTurnStep(points, 2, 4), null);
 });
 
 test("saves with only the opening deal are not replayable", () => {

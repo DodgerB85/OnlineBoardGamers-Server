@@ -121,9 +121,12 @@ onBeforeUnmount(() => {
 			<button type="button" class="utilityClose" @click="close" :aria-label="$t('common.close')">×</button>
 		</div>
 		<div class="historyControls">
-			<button type="button" class="actionsLineButton" :aria-pressed="!newestFirst" @click="newestFirst = !newestFirst">
-				{{ newestFirst ? $t("panel.oldestFirst") : $t("panel.newestFirst") }}
-			</button>
+			<label class="textLabel">{{ $t("panel.oldestFirst") }}</label>
+			<label class="switch">
+				<input type="checkbox" :checked="newestFirst" :aria-label="$t('panel.newestFirst')" @change="newestFirst = $event.target.checked" />
+				<span class="slider round"></span>
+			</label>
+			<label class="textLabel">{{ $t("panel.newestFirst") }}</label>
 		</div>
 		<ol>
 			<template v-for="row in visibleRows" :key="row.index">
@@ -203,13 +206,52 @@ onBeforeUnmount(() => {
 }
 .historyControls {
 	display: flex;
+	align-items: center;
 	justify-content: center;
-	padding: 4px 0;
-}
-.historyControls .actionsLineButton {
-	margin: 2px;
-	padding: 4px 8px;
+	gap: 8px;
+	padding: 6px 0;
 	font-size: 14px;
+}
+.historyControls .switch {
+	position: relative;
+	display: inline-block;
+	width: 60px;
+	height: 34px;
+}
+.historyControls .switch input {
+	opacity: 0;
+	width: 0;
+	height: 0;
+}
+.historyControls .slider {
+	position: absolute;
+	inset: 0;
+	cursor: pointer;
+	background: #2196f3;
+	transition: 0.4s;
+}
+.historyControls .slider:before {
+	position: absolute;
+	content: "";
+	height: 26px;
+	width: 26px;
+	left: 4px;
+	bottom: 4px;
+	background: white;
+	transition: 0.4s;
+}
+.historyControls input:checked + .slider:before {
+	transform: translateX(26px);
+}
+.historyControls input:focus-visible + .slider {
+	outline: 2px solid #177daf;
+	outline-offset: 2px;
+}
+.historyControls .slider.round {
+	border-radius: 34px;
+}
+.historyControls .slider.round:before {
+	border-radius: 50%;
 }
 ol {
 	list-style: none;

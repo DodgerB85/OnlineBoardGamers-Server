@@ -107,9 +107,14 @@ onBeforeUnmount(() => {
 		>
 			<div class="historyHeader">
 				<h3>{{ t("topMenu.history") }}</h3>
-				<button type="button" class="actionsLineButton" @click="oldestFirst = !oldestFirst">
-					{{ oldestFirst ? t("row.history.newestFirst") : t("row.history.oldestFirst") }}
-				</button>
+				<div class="historyOrder">
+					<label class="textLabel">{{ t("row.history.oldestFirst") }}</label>
+					<label class="switch">
+						<input type="checkbox" :checked="!oldestFirst" :aria-label="t('row.history.newestFirst')" @change="oldestFirst = !$event.target.checked" />
+						<span class="slider round"></span>
+					</label>
+					<label class="textLabel">{{ t("row.history.newestFirst") }}</label>
+				</div>
 				<button type="button" class="actionsLineButton" @click="close">{{ t("panels.close") }}</button>
 			</div>
 			<div class="historyList" role="list">
@@ -159,6 +164,15 @@ onBeforeUnmount(() => {
 .historyHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .historyHeader h3 { margin: 0 auto 0 0; font-size: 18px; }
 .historyHeader .actionsLineButton { min-height: 30px; padding: 3px 8px; font-size: 13px; margin: 0; }
+.historyOrder { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.historyOrder .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+.historyOrder .switch input { opacity: 0; width: 0; height: 0; }
+.historyOrder .slider { position: absolute; inset: 0; cursor: pointer; background: #2196f3; transition: 0.4s; }
+.historyOrder .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background: white; transition: 0.4s; }
+.historyOrder input:checked + .slider:before { transform: translateX(26px); }
+.historyOrder input:focus-visible + .slider { outline: 2px solid #177daf; outline-offset: 2px; }
+.historyOrder .slider.round { border-radius: 34px; }
+.historyOrder .slider.round:before { border-radius: 50%; }
 .historyList { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; text-align: left; }
 .historyEntry {
 	display: flex;

@@ -4,7 +4,7 @@ import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Status, defa
 import { compactAction, compactHistoryActionParams, finalPositionsFor } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { skipMissingTurns } from "./ROWmodel"
-import { buildReplayFrames, enterReplay } from "./ROWreplay"
+import { buildReplayFrames, enterReplay, previousOwnTurnIndex } from "./ROWreplay"
 import { useModelStore } from "../stores/ROWstore"
 import { adminChangesFor, applyAdminChanges } from "./ROWadmin"
 
@@ -151,6 +151,19 @@ describe("ROW replay rebuilding", () => {
 			[rf.HIST_KICKOUT, initial.playerOrder.indexOf(missing), 0],
 		])
 		expect(frames.at(-1)).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
+	})
+
+	it("finds the start of my previous turn in the replay frames", () => {
+		const frames = [
+			{ currentPlayer: "Two" },
+			{ currentPlayer: "One" },
+			{ currentPlayer: "One" },
+			{ currentPlayer: "Two" },
+			{ currentPlayer: "One" },
+		]
+		expect(previousOwnTurnIndex(frames, "One", 4)).toBe(1)
+		expect(previousOwnTurnIndex(frames, "Two", 4)).toBe(3)
+		expect(previousOwnTurnIndex(frames, "Nobody", 4)).toBeNull()
 	})
 
 	it("maps ranking names to server seat indexes, not the live rotation", () => {

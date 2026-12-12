@@ -21,6 +21,7 @@ export default {
 		exitReplay: "Wiederholung beenden",
 		forward: "Vor",
 		frame: "Bild {current} / {total}",
+		backToMyLastTurn: "Zurück zu meinem letzten Zug",
 		replayStep: "Wiedergabeschritt",
 		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",

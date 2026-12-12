@@ -38,6 +38,8 @@ const winners = computed(() => {
 	return new Set(r.filter((n) => !store.missingPlayers.includes(n) && game.value.getScore(n) === top))
 })
 const lastPlayerStanding = computed(() => ended.value && (ranking.value.filter((name) => !store.missingPlayers.includes(name)).length <= 1))
+const viewerSeatName = computed(() => globalThis.window?.initData?.playerNames?.[personal.pov] || personal.name)
+const iWon = computed(() => winners.value.has(viewerSeatName.value))
 
 function score(name) {
 	return game.value?.getScore(name) ?? 0
@@ -142,12 +144,21 @@ const STAT_ROWS = [
 	<section v-if="ended && store.viewSettings.showEndedDialog" id="endedDialog" :aria-label="t('row.ended.title')">
 		<header class="resultsHeader">
 			<h2>{{ t('row.ended.title') }}</h2>
-			<a v-if="personal.pov >= 0" class="actionsLineButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
 		</header>
 		<div class="resultsBody" tabindex="0" :aria-label="t('row.ended.finalStandings')">
-			<p v-if="lastPlayerStanding">{{ t('row.ended.lastPlayerStanding') }}</p>
-			<p v-else-if="game.state.jobMarket.isClosed()">{{ t('row.ended.jobMarketClosed') }}</p>
-			<p v-if="winners.size > 1" class="tie">{{ t('row.ended.tie', { players: [...winners].map(view.displayName).join(', ') }) }}</p>
+			<div class="gameOverSummary">
+				<p v-if="lastPlayerStanding">{{ t('row.ended.lastPlayerStanding') }}</p>
+				<p v-else-if="game.state.jobMarket.isClosed()">{{ t('row.ended.jobMarketClosed') }}</p>
+				<h1 v-if="iWon" class="congratulations">{{ t('row.ended.congratulations') }}</h1>
+				<p v-if="winners.size" class="winnerLine">{{ t(winners.size > 1 ? 'row.ended.jointWinner' : 'row.ended.winner', { names: [...winners].map(view.historyName).join(', ') }) }}</p>
+				<a v-if="personal.pov >= 0" class="actionsLineButton" :href="'/createROWpage/' + personal.gameID + '/'">{{ t('row.ended.rematch') }}</a>
+				<div v-if="bgStatsUrl" class="exportActions">
+					<a class="actionsLineButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
+					<button class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
+					<button class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
+					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
+				</div>
+			</div>
 			<table class="scoreTable">
 				<thead><tr>
 					<th scope="col"><img class="totalIcon" :src="'/static/ROW/images/row/icons/vp.jpg'" :alt="t('row.ended.total')" :title="t('row.ended.total')" /></th>
@@ -182,24 +193,19 @@ const STAT_ROWS = [
 					</section>
 				</div>
 			</details>
-			<details v-if="bgStatsUrl" class="statistics">
-				<summary>{{ t('row.ended.bgStats') }}</summary>
-				<div class="exportActions">
-					<a class="actionsLineButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
-					<button class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
-					<button class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
-					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
-				</div>
-			</details>
 		</div>
 	</section>
 </template>
 
 <style scoped>
-#endedDialog { box-sizing: border-box; width: calc(100% - 16px); max-width: min(700px, calc(100vw - 32px)); background: #f5f1e7; color: #302b23; border: 1px solid #c7bcaa; border-radius: 10px; margin: 8px auto; overflow: hidden; box-shadow: 0 3px 12px #302b2314; text-align: left; }
-.resultsHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-bottom: 1px solid #d9d0c0; background: #eee7d9; }
+#endedDialog { box-sizing: border-box; width: calc(100% - 16px); max-width: min(700px, calc(100vw - 32px)); background: #f5f1e7; color: #302b23; border: 1px solid #c7bcaa; border-radius: 10px; margin: 8px auto; overflow: hidden; box-shadow: 0 3px 12px #302b2314; text-align: center; }
+.resultsHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; padding: 18px 24px; border-bottom: 1px solid #d9d0c0; background: #eee7d9; }
 
-h2 { margin: 4px 0 0; font-size: 20px; }
+h2 { margin: 4px 0 0; font-size: 28px; }
+.gameOverSummary { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 18px; }
+.gameOverSummary p { margin: 0; }
+.winnerLine { font-size: 24px; font-weight: bold; }
+.congratulations { margin: 0; font-size: 30px; }
 .exportActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #98732d; outline-offset: 3px; }
 .resultsBody { max-height: 55vh; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; }
@@ -226,13 +232,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .objectiveCards { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
 summary { cursor: pointer; font-weight: bold; font-size: 13px; padding: 14px 18px; }
 h3 { margin: 0; font-size: 16px; }
-.statistics { margin-top: 16px; border: 1px solid #d8d0c2; border-radius: 6px; background: #fffdf7; }
+.statistics { margin-top: 16px; border: 1px solid #d8d0c2; border-radius: 6px; background: #fffdf7; text-align: left; }
 .statsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px; padding: 4px 18px 18px; }
 .playerStats h3 { margin: 8px 0 16px; }
 h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 22px 0 10px; }
 dl { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #eee9df; } dd { margin: 0; font-weight: bold; } .muted { color: #8a8172; }
-.tie { margin-top: 0; }
-.exportActions { padding: 0 18px 18px; }
-.bgStatsQr { flex-basis: 100%; } :deep(.bgStatsQr svg) { width: 220px; max-width: 100%; height: auto; }
-@media (max-width: 600px) { .resultsHeader, .resultsBody { padding: 14px; } h2 { font-size: 22px; } .resultButton { padding: 8px 10px; } }
+.exportActions { justify-content: center; padding: 4px 0 0; }
+.bgStatsQr { flex-basis: 100%; } :deep(.bgStatsQr svg) { display: block; width: 220px; max-width: 100%; height: auto; margin: 0 auto; }
+@media (max-width: 600px) { .resultsHeader, .resultsBody { padding: 14px; } h2 { font-size: 26px; } .resultButton { padding: 8px 10px; } }
 </style>

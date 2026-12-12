@@ -80,6 +80,15 @@ export function buildReplayFrames(initial, history) {
 	return frames
 }
 
+/** First frame of the viewer's previous turn before `currentFrame`. */
+export function previousOwnTurnIndex(frames, playerName, currentFrame) {
+	if (!Array.isArray(frames) || !playerName) return null
+	for (let frame = Math.min(currentFrame, frames.length) - 1; frame > 0; frame--) {
+		if (frames[frame]?.currentPlayer === playerName && frames[frame - 1]?.currentPlayer !== playerName) return frame
+	}
+	return null
+}
+
 /** Enter read-only replay: view the most recent recorded position. */
 export function enterReplay() {
 	const store = useModelStore()
