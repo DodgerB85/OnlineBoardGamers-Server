@@ -14,7 +14,7 @@ class StaticSitemap(Sitemap):
         return "www.onlineboardgamers.com"
 
     def items(self):
-        return [
+        items = [
             "index",
             "lobbyHelp",
             "helpTournaments",
@@ -34,6 +34,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp",
             "RNB:RNBmapHelp",
             "URR:URRhelp",
+            "LBR:LBRhelp",
             "about",
             "contact",
             "donate",
@@ -41,6 +42,9 @@ class StaticSitemap(Sitemap):
             "terms",
             "changelog",
         ]
+        if "LBR" in settings.GAMES_IN_DEV:
+            items.remove("LBR:LBRhelp")
+        return items
 
     def location(self, obj):
         url = reverse(obj)
@@ -70,6 +74,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp": 0.8,
             "RNB:RNBmapHelp": 0.6,
             "URR:URRhelp": 0.8,
+            "LBR:LBRhelp": 0.8,
             "about": 0.7,
             "contact": 0.3,
             "donate": 0.2,

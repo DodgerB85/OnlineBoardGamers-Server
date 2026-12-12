@@ -18,8 +18,6 @@ const { t } = useI18n();
 // The welcome message is local, never stored, and always the oldest entry.
 const messages = computed(() => [...store.chatMessages, ["WelcomeBot", Number(personal.gameCreationTimestamp), t("panel.welcomeChat")]]);
 
-const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
-
 onMounted(() => {
 	IO.loadChat().catch(() => {});
 });
@@ -38,7 +36,7 @@ function playerSeat(name) {
 function playerStyle(name) {
 	const seat = playerSeat(name);
 	if (seat < 0) return {};
-	return { backgroundColor: SEAT_COLOURS[seat] || "#555555", color: "white", padding: "0 4px", border: "1px solid black" };
+	return { backgroundColor: model.seatColour(seat), color: "white", padding: "0 4px", border: "1px solid black" };
 }
 
 async function send() {
@@ -50,7 +48,7 @@ async function send() {
 		await IO.sendChat(message);
 		text.value = "";
 	} catch {
-		chatErrorText.value = "Could not send the message.";
+		chatErrorText.value = t("chat.failed");
 	} finally {
 		sending.value = false;
 	}
@@ -58,7 +56,7 @@ async function send() {
 </script>
 
 <template>
-	<div id="wholeChat" role="region" aria-label="Game chat">
+	<div id="wholeChat" role="region" :aria-label="$t('chat.title')">
 		<div class="chatHeading">
 			<span class="chatUser">{{ personal.name }}</span>
 			<h2>{{ $t("panel.chat") }}</h2>
@@ -66,8 +64,8 @@ async function send() {
 		</div>
 		<div id="chatBox">
 			<p v-if="chatErrorText" class="errorText" role="alert">{{ chatErrorText }}</p>
-			<div><textarea rows="6" v-model="text" aria-label="Chat message"></textarea></div>
-			<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? "Sending…" : "Send" }}</button></div>
+			<div><textarea rows="6" v-model="text" :aria-label="$t('chat.textarea')"></textarea></div>
+			<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? $t("chat.sending") : $t("chat.send") }}</button></div>
 		</div>
 		<div id="messageList">
 			<div class="chatentry" v-for="(message, index) in messages" :key="index">

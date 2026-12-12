@@ -1116,8 +1116,10 @@ button {
 .game-card-img.game-bus { background-image: url("../../BUS/images/bus-box.jpg"); }
 .game-card-img.game-cns { background-image: url("../../CNS/images/CNSbox.jpg"); }
 .game-card-img.game-web { background-image: url("../../WEB/images/WEBbox.jpg"); }
+.game-card-img.game-row { background-image: url("../../ROW/images/row/box.jpg"); }
 .game-card-img.game-rnb { background-image: url("../../RNB/images/RNBbox.jpg"); }
 .game-card-img.game-kfw { background-image: url("../../KFW/images/KFWbox.jpg"); }
+.game-card-img.game-lbr { background-image: url("../../LBR/images/map.jpg"); }
 
 .game-card-img img {
     /* Hide the visual image — background-image above paints it. Kept in the

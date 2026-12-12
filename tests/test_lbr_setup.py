@@ -33,6 +33,7 @@ def base_post(**overrides):
     return data
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRCreationTests(TestCase):
     def setUp(self):
         self.creator = User.objects.create_user(username="creator", password="pw")
@@ -189,6 +190,7 @@ class LBRCreationTests(TestCase):
         self.assertIn("no-store", response["Cache-Control"])
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRTrainingMoveTests(TestCase):
     def setUp(self):
         self.creator = User.objects.create_user(username="creator", password="pw")
@@ -231,6 +233,7 @@ class LBRTrainingMoveTests(TestCase):
         self.assertEqual(saved["activeSeat"], current)
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRTurnTests(TestCase):
     def setUp(self):
         self.patcher = patch("django_q.tasks.async_task")
@@ -285,6 +288,30 @@ class LBRTurnTests(TestCase):
             self.payload(actions, **overrides),
             content_type="application/json",
         )
+
+    def test_game_admin_can_view_another_seat(self):
+        admin = User.objects.create_user(username="seat-admin", password="pw")
+        admin.profile.is_game_admin = True
+        admin.profile.save(update_fields=["is_game_admin"])
+        admin.profile.refresh_from_db()
+        from Lobby.sharedFunctions.permissions import is_game_admin
+
+        self.assertTrue(is_game_admin(admin))
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]), {"seat": "1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pov"], 1)
+
+        response = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 1}),
+            {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "seat": 1},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        projected = json.loads(response.json()["gameData"])
+        self.assertGreater(sum(projected["players"][1]["hand"].values()), 0)
+        self.assertEqual(sum(projected["players"][0]["hand"].values()), 0)
 
     def test_a_move_applies_a_batch_and_hands_the_turn_over(self):
         self.act_as(self.seat)
@@ -645,6 +672,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(rewound["actionsUsed"], 0)
         self.assertEqual(self.game.turn, 1)
         self.assertEqual(rewound["history"][-1]["a"], "rewind")
+        self.assertEqual(rewound["history"][-1]["s"], self.seat)
         self.assertTrue(self.game.players.get(player__username=self.seat_names[self.seat]).is_current)
 
     def test_data_returns_only_the_viewers_hand(self):
@@ -690,6 +718,7 @@ class LBRTurnTests(TestCase):
         self.assertNotIn("h", data["history"][0])
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRSiteWiringTests(TestCase):
     def test_game_strings_use_the_game_name(self):
         from Lobby.sharedFunctions.sharedNotifications import getGameStrings
@@ -716,6 +745,22 @@ class LBRSiteWiringTests(TestCase):
         )
         self.assertIn("/LBR/123/show/", html)
 
+    def test_practice_rematch_restores_the_display_names(self):
+        User.objects.create_user(username="practice-rematch", password="pw")
+        User.objects.create_user(username="SHADOW", password="pw")
+        User.objects.create_user(username="SHADOW_2", password="pw")
+        self.client.force_login(User.objects.get(username="practice-rematch"))
+        self.client.post(
+            reverse("LBR:createLBRgame"),
+            base_post(playerNumber="3", trainingGame="1", player2="Alice", player3="Bob"),
+        )
+        game = Game.objects.get(gameCode="LBR")
+
+        response = self.client.get(reverse("createLBRpage", args=[game.id]))
+
+        self.assertContains(response, "Alice")
+        self.assertContains(response, "Bob")
+
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
 
@@ -726,3 +771,35 @@ class LBRSiteWiringTests(TestCase):
         saved = json.loads(game.gameData)
         self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "ts": 0, "turn": 3})
         self.assertEqual(saved["v"], 1)
+
+    @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})
+    def test_help_and_creation_are_hidden_until_the_game_is_released(self):
+        self.assertEqual(self.client.get(reverse("LBR:LBRhelp")).status_code, 404)
+
+        User.objects.create_user(username="SHADOW", password="pw")
+        User.objects.create_user(username="outsider", password="pw")
+        User.objects.create_user(username="dev", password="pw")
+        self.client.force_login(User.objects.get(username="outsider"))
+        self.assertEqual(self.client.get(reverse("createLBRpage")).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("newGamesPage")), reverse("createLBRpage"))
+        self.assertNotContains(self.client.get(reverse("lobbyHelp")), "/LBR/help/")
+        self.assertNotContains(self.client.get(reverse("about")), "Land Between Rivers")
+        self.assertNotContains(self.client.get(reverse("playerInfo", args=["outsider"])), 'id="LBR"')
+
+        self.client.force_login(User.objects.get(username="dev"))
+        self.assertEqual(self.client.get(reverse("LBR:LBRhelp")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("createLBRpage")).status_code, 200)
+        self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createLBRpage"))
+        self.assertContains(self.client.get(reverse("lobbyHelp")), "/LBR/help/")
+        self.assertContains(self.client.get(reverse("about")), "Land Between Rivers")
+        self.assertContains(self.client.get(reverse("playerInfo", args=["outsider"])), 'id="LBR"')
+
+    def test_profile_colour_preference_saves(self):
+        User.objects.create_user(username="colour-player", password="pw")
+        self.client.force_login(User.objects.get(username="colour-player"))
+
+        response = self.client.post(reverse("profileLBR"), {"lbrColour": "2"})
+
+        self.assertRedirects(response, reverse("profileLBR"))
+        profile = User.objects.get(username="colour-player").profile
+        self.assertEqual(json.loads(profile.preferredLBRoptions), [2])

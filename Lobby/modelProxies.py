@@ -236,6 +236,17 @@ class ROWMiniTournament(Tournament):
         return super().get_queryset(request).filter(gameCode="ROW", tournamentCategory="Mini")
 
 
+class LBRMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "LBR"
+        verbose_name = "LBR Mini Tournament"
+        verbose_name_plural = "LBR Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="LBR", tournamentCategory="Mini")
+
+
 ################### Register Tournament objects when MINI to specific app
 
 

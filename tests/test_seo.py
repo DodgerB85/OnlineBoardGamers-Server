@@ -2,7 +2,7 @@
 
 from http import HTTPStatus
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 
 class SeoTests(TestCase):
@@ -14,6 +14,18 @@ class SeoTests(TestCase):
         self.assertIn("<loc>https://www.onlineboardgamers.com/help/</loc>", body)
         for path in ("/FCM/help/", "/HLC/help/", "/RNB/help/", "/URR/help/"):
             self.assertIn(path, body)
+
+    @override_settings(GAMES_IN_DEV=set())
+    def test_sitemap_lists_lbr_help_when_not_in_dev(self):
+        response = self.client.get("/sitemap.xml")
+
+        self.assertIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
+
+    @override_settings(GAMES_IN_DEV={"LBR"})
+    def test_sitemap_omits_a_development_game(self):
+        response = self.client.get("/sitemap.xml")
+
+        self.assertNotIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
 
     def test_llms_txt_is_served(self):
         response = self.client.get("/llms.txt")
@@ -60,6 +72,7 @@ class SeoTests(TestCase):
                 self.assertEqual(response.status_code, HTTPStatus.OK)
                 self.assertEqual(response["X-Robots-Tag"], "noindex")
 
+    @override_settings(GAMES_IN_DEV=set())
     def test_public_pages_render_with_own_canonical(self):
         pages = [
             "/",
@@ -81,6 +94,7 @@ class SeoTests(TestCase):
             "/RNB/help/",
             "/RNB/RNBmapHelp/",
             "/URR/help/",
+            "/LBR/help/",
             "/about/",
             "/contact/",
             "/privacy/",

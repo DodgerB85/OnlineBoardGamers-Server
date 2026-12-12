@@ -1,5 +1,5 @@
 from django.contrib.messages import get_messages
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 import Lobby.sharedFunctions.constants as rf
@@ -64,6 +64,7 @@ CREATE_PAGE_FIELDS = {
 }
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class AllGamesCreationTests(TestCase):
     """Cross-game smoke tests for the games on the create-new-game page.
 

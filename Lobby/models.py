@@ -130,6 +130,7 @@ class Profile(models.Model):
     preferredKFWoptions = models.CharField(max_length=30, blank=True)
     preferredWEBoptions = models.CharField(max_length=30, blank=True)
     preferredROWoptions = models.CharField(max_length=30, blank=True)
+    preferredLBRoptions = models.CharField(max_length=30, blank=True)
     preferredRNBoptions = models.CharField(max_length=30, blank=True)
     preferredURRoptions = models.CharField(max_length=30, blank=True)
 

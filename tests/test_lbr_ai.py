@@ -2,7 +2,7 @@ import json
 import time
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from LBR import rules_engine
@@ -21,6 +21,7 @@ def base_post(**overrides):
     return data
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRAISeatCreationTests(TestCase):
     def setUp(self):
         self.async_task = patch("django_q.tasks.async_task").start()
@@ -70,6 +71,7 @@ class LBRAISeatCreationTests(TestCase):
         self.assertContains(response, "setupData.aiSeats = [2];")
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRAITakeoverTests(TestCase):
     def setUp(self):
         patch("django_q.tasks.async_task").start()
@@ -190,6 +192,7 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRBrowserAITests(TestCase):
     def setUp(self):
         self.async_task = patch("django_q.tasks.async_task").start()

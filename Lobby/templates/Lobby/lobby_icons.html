@@ -44,6 +44,9 @@
     {% if "URR" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %}<span class="icon-cell-label">{% translate "UR: 1830 BC" %}</span></div>
     {% endif %}
+    {% if "LBR" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %}<span class="icon-cell-label">{% translate "Land Between Rivers" %}</span></div>
+    {% endif %}
   </div>
 
   <h4 class="icon-legend-subtitle">{% translate "All Games" %}</h4>
@@ -151,4 +154,15 @@
     {% include "Lobby/icon_cell.html" with img="Lobby/images/startingOptions/RNB_bombs.svg" title=_("Bombs") label=_("Bombs module") %}
     {% include "Lobby/icon_cell.html" with img="Lobby/images/startingOptions/RNB_jumpStart.svg" title=_("Jump Start") label=_("Jump Start module") %}
   </div>
+
+  {% if "LBR" not in hidden_game_codes %}
+  <h4 class="icon-legend-subtitle">{% translate "Land Between Rivers" %}</h4>
+  <div class="icon-grid">
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Board" %}">{% translate "Rulebook board" %}</span><span class="icon-cell-label">{% translate "Rulebook board" %}</span></div>
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Board" %}">{% translate "Twin Bends" %}</span><span class="icon-cell-label">{% translate "Twin Bends board" %}</span></div>
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Board" %}">{% translate "Long Bend" %}</span><span class="icon-cell-label">{% translate "Long Bend board" %}</span></div>
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Board" %}">{% translate "The Fork" %}</span><span class="icon-cell-label">{% translate "The Fork board" %}</span></div>
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Play out the final round" %}">{% translate "Full round" %}</span><span class="icon-cell-label">{% translate "Finish the round when the bag runs out" %}</span></div>
+  </div>
+  {% endif %}
 </div>

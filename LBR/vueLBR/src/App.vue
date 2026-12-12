@@ -68,7 +68,6 @@ const mySeat = computed(() => personal.pov);
 const rightSeats = computed(() => (seats.value.includes(mySeat.value) ? [mySeat.value] : []));
 const leftSeats = computed(() => seats.value.filter((seat) => seat !== mySeat.value));
 
-const LBR_SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
 // Grey while a seated player waits for someone else, and while replaying; blue
 // on your own turn, for spectators, for practice games and at game over.
 const waitingBackground = computed(() => {
@@ -90,7 +89,7 @@ const statusBanner = computed(() => {
 		isMyTurn: isMyTurn && !isReplay,
 		isReplay,
 		isGameOver: isGameOver && !isReplay,
-		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 ? { name: model.seatName(actor), background: LBR_SEAT_COLOURS[actor] || "#555555" } : null,
+		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 ? { name: model.seatName(actor), background: model.seatColour(actor) } : null,
 	};
 });
 
@@ -164,7 +163,7 @@ onMounted(async () => {
 	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
 	schedulePoll();
-	if (!window.initData.spoilerFree) WS.startWebSocket();
+	if (!window.initData.spoilerFree && !personal.trainingGame) WS.startWebSocket();
 	kickoutTimer = setInterval(() => {
 		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
 	}, 1000);
@@ -190,8 +189,8 @@ onUnmounted(() => {
 	<TopMenuViews />
 	<KickoutDialog />
 	<ReplayPanel />
-	<div v-if="isSpectator" class="observer-note">You are watching this game. The board is read-only.</div>
-	<div v-if="store.finishedGame && store.game && !store.game.gameOver" class="observer-note">This game is marked finished on the server.</div>
+	<div v-if="isSpectator" class="observer-note">{{ $t("app.spectatorNote") }}</div>
+	<div v-if="store.finishedGame && store.game && !store.game.gameOver" class="observer-note">{{ $t("app.finishedNote") }}</div>
 	<Transition name="fade-history">
 		<HistoryPanel v-if="store.viewSettings.showHistory" />
 	</Transition>

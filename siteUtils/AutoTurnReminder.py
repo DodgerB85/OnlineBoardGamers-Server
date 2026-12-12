@@ -53,7 +53,7 @@ from Lobby.sharedFunctions.sharedNotifications import (
 )
 
 # sys.exit()
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR"]
 
 # reminder_start_time = int((datetime.now() - timedelta(minutes=118)).timestamp() * 1000)
 # reminder_finish_time = int((datetime.now() - timedelta(minutes=182)).timestamp() * 1000)
@@ -77,7 +77,13 @@ for gameCode in GAME_CODES:
 
     # Query the game_in_use_model to get the players who will timeout within the specified time range
     # players = game_in_use_model.objects.filter(timeout__gt=timeout_threshold_start, timeout__lt=timeout_threshold_end)
-    query = Q(gameCode=gameCode) & Q(gameStatus="ACTIVE") & ~Q(players__player__username="SHADOW") & ~Q(players__player__username="FcmAI")
+    query = (
+        Q(gameCode=gameCode)
+        & Q(gameStatus="ACTIVE")
+        & ~Q(players__player__username="SHADOW")
+        & ~Q(players__player__username="FcmAI")
+        & ~Q(players__player__username__startswith="LBRAI")
+    )
 
     allGames = Game.objects.filter(query).all()
     for singleGame in allGames:

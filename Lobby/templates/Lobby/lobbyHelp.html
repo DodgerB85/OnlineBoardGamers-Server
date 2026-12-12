@@ -85,6 +85,12 @@
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %}
       {% translate "Ranchers of the Old West" %}</a>
     {% endif %}
+    {% if "LBR" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'LBR:LBRhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %}
+      {% translate "Land Between Rivers" %}</a>
+    {% endif %}
     </div>
   </div>
   <div class="card section">
@@ -302,6 +308,12 @@
             <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %} {% translate "UR: 1830 BC" %}</td>
             <td>2</td>
           </tr>
+          {% if "LBR" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %} {% translate "Land Between Rivers" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
         </tbody>
       </table>
       <p>
@@ -511,6 +523,11 @@
       <p>
         <b>UR: 1830 BC:</b> {% translate "You can resign during your own settlement turn." %}
       </p>
+      {% if "LBR" not in hidden_game_codes %}
+      <p>
+        <b>Land Between Rivers:</b> {% translate "You can resign during your own turn." %}
+      </p>
+      {% endif %}
       <b><u>{% translate "What is the penalty for Resigning?" %}</u></b>
       <p>
         {% blocktranslate trimmed %}

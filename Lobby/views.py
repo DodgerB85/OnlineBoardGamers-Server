@@ -66,13 +66,14 @@ from django.views.generic import View
 from django.views.i18n import set_language as django_set_language
 from user_visit.models import UserVisit
 
+import LBR.LBRconstants as rfLBR
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import ROW.ROWconstants as rfROW
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
-from Lobby.sharedFunctions.gameVisibility import hidden_game_codes
+from Lobby.sharedFunctions.gameVisibility import game_is_hidden, hidden_game_codes
 from Lobby.sharedFunctions.loginThrottle import (
     LOGIN_ACCOUNT_FAILURE_KEY,
     LOGIN_FAILURE_KEY,
@@ -114,6 +115,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getHLCstartingOptionsHTML,
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
+    SR_getLBRstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
@@ -1196,7 +1198,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR"]
 
     hidden_codes = hidden_game_codes(request.user)
     visible_codes = [code for code in game_codes if code not in hidden_codes]
@@ -1246,6 +1248,7 @@ def stats(request):
         "RNB": {"name": "Roads & Boats", "gameCode": "RNB"},
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
         "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
+        "LBR": {"name": "Land Between Rivers", "gameCode": "LBR"},
     }
 
     game_stats = []
@@ -2335,6 +2338,34 @@ def profileROW(request):
 
 
 @login_required
+def profileLBR(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
+    profile = request.user.profile
+    colours = {-1: gettext("None"), 0: gettext("Brown"), 1: gettext("Blue"), 2: gettext("Gold"), 3: gettext("Green")}
+    if request.method == "POST":
+        try:
+            colour = int(request.POST.get("lbrColour", -1))
+        except (TypeError, ValueError):
+            colour = -1
+        if colour not in colours:
+            messages.error(request, gettext("Invalid colour."))
+            return redirect("profileLBR")
+        profile.preferredLBRoptions = json.dumps([colour])
+        profile.save(update_fields=["preferredLBRoptions"])
+        messages.success(request, gettext("Your Land Between Rivers preferences have been updated"))
+        return redirect("profileLBR")
+
+    try:
+        colour = int(json.loads(profile.preferredLBRoptions or "[-1]")[0])
+    except (IndexError, TypeError, ValueError):
+        colour = -1
+    if colour not in colours:
+        colour = -1
+    return render(request, "Lobby/profileLBR.html", {"colours": colours, "colour": colour})
+
+
+@login_required
 def profilePPF(request):
     profile = request.user.profile
     if request.method == "POST":
@@ -2629,6 +2660,8 @@ def createKFWpage(request, gameID=0):
 
 @login_required
 def createLBRpage(request, gameID=0):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
     experienced = SF_hasRequiredExperience(request, "LBR", Game)
     if request.method != "POST" and gameID == 0:
         return render(request, "Lobby/createLBR.html", {"experienced": experienced})
@@ -2645,6 +2678,13 @@ def createLBRpage(request, gameID=0):
         aiSeats = [seat for seat, gp in enumerate(opponents, start=2) if gp.is_ai]
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        if rf.SO_TRAINING_GAME in loadedStartingOptions and currentGame.gameData:
+            try:
+                displayNames = json.loads(currentGame.gameData).get("displayNames") or []
+            except (TypeError, ValueError):
+                displayNames = []
+            if isinstance(displayNames, dict) and displayNames:
+                playerNames = [str(displayNames.get(gp.player.username, gp.player.username)) for gp in opponents]
 
         messages.success(request, (gettext("Game creation for rematch")))
         return render(
@@ -2665,6 +2705,80 @@ def createLBRpage(request, gameID=0):
         )
 
     return HttpResponse(status=204)
+
+
+@login_required
+@rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
+def createLBRminiTournament(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
+    if request.method != "POST":
+        return render(
+            request,
+            "Lobby/createLBR.html",
+            {
+                "experienced": False,
+                "MT_Creation": True,
+            },
+        )
+
+    try:
+        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+    except ValueError:
+        players_per_game = 0
+    if players_per_game not in range(2, 5):
+        messages.error(request, gettext("Land Between Rivers games need 2 to 4 players"))
+        return HttpResponseRedirect(reverse("createLBRminiTournament"))
+
+    startingOptions = []
+    map_name = request.POST.get("mapName", "default")
+    if map_name not in rfLBR.MAP_NAMES:
+        map_name = "default"
+    startingOptions.append(f"map:{map_name}")
+    if "finishRound" in request.POST:
+        startingOptions.append("finishRound")
+
+    invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
+
+    with transaction.atomic():
+        newTournament = Tournament.objects.create(
+            tournamentCategory="Mini",
+            gameCode="LBR",
+            tournamentName=request.POST["tournamentName"],
+            tournamentDescription=request.POST["tournamentDescription"],
+            tournamentStatus="OP",
+            tournamentType=request.POST["tournamentFormat"],
+            startingOptions=json.dumps(startingOptions),
+            maxTournamentPlayers=request.POST["totalPlayersMT"],
+            maxGamePlayers=players_per_game,
+            roundsBeforeKnockout=4,
+            creator=request.user,
+        )
+        newTournament.startingPlayers.add(request.user)
+        if "privateTournament" in request.POST:
+            newTournament.tournamentStatus = "PR"
+
+        for username in invitedPlayers:
+            newTournament.invitedPlayers.add(User.objects.get(username=username))
+
+        newTournament.save()
+
+    from django_q.tasks import async_task
+
+    async_task(
+        "Lobby.sharedFunctions.sharedNotifications.SN_sendMiniTournamentInvite",
+        invitedPlayers,
+        newTournament.gameCode,
+        newTournament.tournamentName,
+        newTournament.tournamentDescription,
+        newTournament.maxTournamentPlayers,
+        newTournament.maxGamePlayers,
+        SR_getTournamentTypeDisplay(newTournament.tournamentType),
+        newTournament.id,
+    )
+
+    messages.success(request, SF_getMiniTournamentCreationJsonReturn(newTournament.id))
+    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "waiting"}))
 
 
 @login_required
@@ -3647,6 +3761,7 @@ GAME_BOX_IMAGES = {
     "WEB": "WEB/images/WEBbox.jpg",
     "RNB": "RNB/images/RNBbox.jpg",
     "URR": "URR/images/ur-box.jpg",
+    "LBR": "LBR/images/map.jpg",
 }
 
 
@@ -5512,6 +5627,8 @@ def MiniTournament(request, Mini_Tournament_id):
         startingOptionsHTML = SR_getKFWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
     elif Mini_Tournament.gameCode == "TGZ":
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "LBR":
+        startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
 
     pointsValues = {}
     if Mini_Tournament.tournamentType == "PT":

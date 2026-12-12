@@ -17,5 +17,5 @@ initEngine(window.initData?.engine)
 	.catch((error) => {
 		console.error("Could not start the LBR rules engine", error);
 		const loading = document.getElementById("loadingText");
-		if (loading) loading.textContent = "The game could not be loaded. Reload the page.";
+		if (loading) loading.textContent = i18n.global.t("app.loadError");
 	});

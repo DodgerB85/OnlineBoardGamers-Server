@@ -2,7 +2,8 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor } from "./LBRrules.js";
-import { BOT_NAME, SEAT_MARKS } from "./LBRreference.js";
+import { BOT_NAME, SEAT_COLOURS, SEAT_MARKS } from "./LBRreference.js";
+import i18n from "../i18n.js";
 
 const AI_LABELS = {
 	LBRAI: BOT_NAME,
@@ -21,7 +22,8 @@ export function initGame() {
 	personal.gameID = data.gameID || 0;
 	personal.gameCreationTimestamp = data.gameCreationTimestamp || 0;
 	personal.chatNotification = !!data.chatNotification;
-	personal.isAdmin = personal.pov === -1;
+	personal.isAdmin = !!data.isAdmin || personal.pov === -1;
+	personal.preferredColour = Number((data.preferredLBRoptions || [-1])[0]);
 	personal.yourTurnAudioType = Number(data.yourTurnAudioType) || 0;
 	personal.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
 	store.viewSettings.boardZoom = personal.boardZoom;
@@ -80,6 +82,18 @@ export function seatUsername(seat) {
 
 // The player's own name, even after the AI has taken the seat over. History
 // rows use this so a kicked or resigned seat still reads as its owner.
+// Viewer-only colour swap: the seat colour is cosmetic and never saved.
+export function seatColour(seat) {
+	const personal = usePersonalStore();
+	const own = personal.pov;
+	const preferred = personal.preferredColour;
+	if (!personal.trainingGame && preferred >= 0 && preferred < SEAT_COLOURS.length && own >= 0) {
+		if (seat === own) return SEAT_COLOURS[preferred];
+		if (seat === preferred) return SEAT_COLOURS[own];
+	}
+	return SEAT_COLOURS[seat] || "#555555";
+}
+
 export function playerName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
@@ -169,14 +183,14 @@ export function turnText() {
 	const store = useModelStore();
 	if (!store.game) return "";
 	const game = store.game;
-	if (game.gameOver) return "Game over";
+	const t = i18n.global.t;
+	if (game.gameOver) return t("status.gameOver");
+	const values = { turn: game.turnNumber, name: seatName(game.pending?.seat ?? game.activeSeat) };
 	if (game.pending) {
-		if (game.pending.kind === "treasure") return `Turn ${game.turnNumber}: ${seatName(game.pending.seat)} takes treasures`;
-		if (game.pending.kind === "warOrder") return `Turn ${game.turnNumber}: ${seatName(game.pending.seat)} chooses a conflict`;
-		if (game.pending.kind === "warSupport" || game.pending.kind === "revoltSupport") {
-			return `Turn ${game.turnNumber}: ${seatName(game.pending.seat)} sends support`;
-		}
-		if (game.pending.kind === "monument") return `Turn ${game.turnNumber}: ${seatName(game.pending.seat)} may build a monument`;
+		if (game.pending.kind === "treasure") return t("status.treasures", values);
+		if (game.pending.kind === "warOrder") return t("status.conflict", values);
+		if (game.pending.kind === "warSupport" || game.pending.kind === "revoltSupport") return t("status.support", values);
+		if (game.pending.kind === "monument") return t("status.monument", values);
 	}
-	return `Turn ${game.turnNumber}: ${seatName(game.activeSeat)} (${2 - game.actionsUsed} actions)`;
+	return t("status.turn", { ...values, actions: 2 - game.actionsUsed });
 }

@@ -48,7 +48,7 @@ from Lobby.sharedFunctions.sharedNotifications import (
     SN_send24HourTimedOutReminderEmail,
 )  # noqa: E402
 
-GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
+GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR"]
 
 start_calc_time = time.perf_counter()
 email_counter = 0
@@ -115,7 +115,7 @@ for game in allActiveGames:
         current_game_usernames = [
             name
             for name in game.presenter().getArrayOfIsCurrentPlayers()
-            if name not in ["SHADOW", "FcmAI"]
+            if name not in ["SHADOW", "FcmAI"] and not name.startswith("LBRAI")
         ]
 
         for username in current_game_usernames:

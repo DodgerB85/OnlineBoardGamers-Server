@@ -1,11 +1,10 @@
 <script setup>
-import { computed } from "vue";
-
+import { computed, watch } from "vue";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, colourName, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { cellName, colourName, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
 
@@ -28,6 +27,11 @@ const selectedLeaderOnBoard = computed(() => {
 const canUndo = computed(() => myTurn.value && !saving.value && store.undoStack.length > 0);
 const canReset = computed(() => myTurn.value && !saving.value && !!store.turnStart);
 const canResign = computed(() => myTurn.value && !personal.trainingGame && !store.finishedGame);
+const resignOpen = computed(() => store.viewSettings.showResignPanel && canResign.value && !pending.value);
+
+watch(canResign, (value) => {
+	if (!value) store.viewSettings.showResignPanel = false;
+});
 
 const support = computed(() => conflictStanding(game.value, pending.value));
 const supportMax = computed(() => {
@@ -57,12 +61,20 @@ function build(at, type) {
 function decline() {
 	controller.declineMonument();
 }
+
+async function confirmResign() {
+	if (await controller.doResign()) store.viewSettings.showResignPanel = false;
+}
+
+function cancelResign() {
+	store.viewSettings.showResignPanel = false;
+}
 </script>
 
 <template>
 	<div v-if="!game" class="action-bar waiting-bar">
-		<b>Waiting</b>
-		<span>The opening position is being created.</span>
+		<b>{{ $t("board.creating") }}</b>
+		<span>{{ $t("board.creatingHint") }}</span>
 	</div>
 
 	<GameOverPanel v-else-if="game.gameOver" />
@@ -72,24 +84,33 @@ function decline() {
 	</div>
 
 	<div v-else class="action-bar" :class="{ idle: !pending && !myTurn }">
+		<div v-if="resignOpen" class="resign-confirm">
+			<p>{{ $t("action.resignConfirm") }}</p>
+			<p>{{ $t("action.resignUnbalance") }}</p>
+			<p>{{ $t("action.resignCarryOn") }}</p>
+			<p>{{ $t("action.resignStillCompete") }}</p>
+			<img class="resignImg" :src="getImage('resign')" alt="" />
+			<button type="button" class="actionsLineButton" :disabled="saving" @click="cancelResign">{{ $t("action.carryOnPlaying") }}</button>
+			<button type="button" class="actionsLineButton" :disabled="saving" @click="confirmResign">{{ $t("action.confirmResignation") }}</button>
+		</div>
 
-		<div class="action-controls">
+		<div v-else class="action-controls">
 			<!-- Treasure decision -->
 			<template v-if="pending && pending.kind === 'treasure'">
-				<span class="decision-text">Keep one treasure from the highlighted group.</span>
+				<span class="decision-text">{{ $t("action.keepTreasureInstruction") }}</span>
 				<template v-if="myTurn">
 					<button v-for="pos in pending.keepOptions" :key="pos" type="button" class="actionsLineButton" :disabled="saving" @click="keepTreasure(pos)">
-						Keep at {{ cellName(pos) }}
+						{{ $t("action.keepAt", { cell: cellName(pos) }) }}
 					</button>
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
-				<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to keep a treasure.</span>
+				<span v-else class="decision-title">{{ $t("action.waitingTreasure", { name: model.seatName(pending.seat) }) }}</span>
 			</template>
 
 			<!-- Choose which conflict to resolve first -->
 			<template v-else-if="pending && pending.kind === 'warOrder'">
 				<div class="decision-row">
-					<span class="decision-title">{{ myTurn ? "Choose the first conflict." : `Waiting for ${model.seatName(pending.seat)} to choose the first conflict.` }}</span>
+					<span class="decision-title">{{ myTurn ? $t("action.chooseFirstConflict") : $t("action.waitingFirstConflict", { name: model.seatName(pending.seat) }) }}</span>
 					<button
 						v-for="c in conflicts"
 						v-show="myTurn"
@@ -102,7 +123,7 @@ function decline() {
 						<span class="leader-badge" :style="leaderStyle(c.attacker, c.colour, 32)" aria-hidden="true"></span>
 						<span class="conflict-names">
 							<b>{{ model.seatName(c.attacker) }}</b>
-							attacks
+							{{ $t("action.attacks") }}
 							<b>{{ model.seatName(c.defender) }}</b>
 						</span>
 						<span class="leader-badge" :style="leaderStyle(c.defender, c.colour, 32)" aria-hidden="true"></span>
@@ -125,22 +146,22 @@ function decline() {
 						<span class="contender-name">{{ model.seatName(support.defender) }}</span>
 						<span class="computation">{{ support.defenderBase }} + {{ support.defenderSupport }} = <b>{{ support.defenderTotal }}</b></span>
 					</div>
-					<span class="tie-note">A tie goes to the defender.</span>
+					<span class="tie-note">{{ $t("action.tieDefender") }}</span>
 					<div v-if="myTurn" class="send-group">
-						<span class="decision-title">Send how many?</span>
+						<span class="decision-title">{{ $t("action.sendHowMany") }}</span>
 						<button v-for="count in supportChoices" :key="count" type="button" class="support-button" :disabled="saving" @click="sendSupport(count)">
 							<span class="mini-tile" :style="tileStyle(support.colour, 22)"></span>
 							{{ count }}
 						</button>
 					</div>
-					<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to send support.</span>
+					<span v-else class="decision-title">{{ $t("action.waitingSupport", { name: model.seatName(pending.seat) }) }}</span>
 					<button v-if="myTurn && canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</div>
 			</template>
 
 			<!-- Monument decision -->
 			<template v-else-if="pending && pending.kind === 'monument'">
-				<span class="decision-text">{{ colourName(pending.colour) }} square completed. Build a monument?</span>
+				<span class="decision-text">{{ $t("action.monumentInstruction", { colour: colourName(pending.colour) }) }}</span>
 				<template v-if="myTurn">
 					<template v-for="offer in pending.offers" :key="offer.at">
 						<button v-for="type in offer.types" :key="type" type="button" class="actionsLineButton monument-button" :disabled="saving" @click="build(offer.at, type)">
@@ -148,10 +169,10 @@ function decline() {
 							{{ monumentName(type) }} at {{ cellName(offer.at) }}
 						</button>
 					</template>
-					<button type="button" class="actionsLineButton" :disabled="saving" @click="decline">Decline</button>
+					<button type="button" class="actionsLineButton" :disabled="saving" @click="decline">{{ $t("action.decline") }}</button>
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
-				<span v-else class="decision-title">Waiting for {{ model.seatName(pending.seat) }} to decide on a monument.</span>
+				<span v-else class="decision-title">{{ $t("action.waitingMonument", { name: model.seatName(pending.seat) }) }}</span>
 			</template>
 
 			<!-- Normal turn controls -->
@@ -224,6 +245,21 @@ function decline() {
 
 .message.ok {
 	color: #275d02;
+}
+
+.resign-confirm {
+	text-align: center;
+	max-width: 760px;
+	font-size: 15px;
+}
+.resign-confirm p {
+	margin: 4px 0;
+}
+.resignImg {
+	width: 256px;
+	height: 256px;
+	margin: 10px;
+	border: 2px solid black;
 }
 
 .action-controls {

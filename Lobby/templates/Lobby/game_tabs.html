@@ -59,3 +59,8 @@
   <img src="{% static 'ROW/images/row_icon.svg' %}" alt="{% translate 'Ranchers of the Old West' %}" title="{% translate 'Ranchers of the Old West' %}" class="statsIMG" width="36" height="36">
 </button>
 {% endif %}
+{% if "LBR" not in hidden_game_codes %}
+<button class="tab tablinks" id="LBR">
+  <img src="{% static 'LBR/images/lbr_icon.png' %}" alt="{% translate 'Land Between Rivers' %}" title="{% translate 'Land Between Rivers' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}

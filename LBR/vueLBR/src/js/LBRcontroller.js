@@ -5,6 +5,7 @@ import * as IO from "../backend/LBR_IO.js";
 import * as model from "./LBRmodel.js";
 import { COLOURS, CODE_COLOUR } from "./LBRreference.js";
 import { cellName, colourName, toggleSwapPick } from "./LBRview.js";
+import i18n from "../i18n.js";
 import {
 	applyAction,
 	cloneState,
@@ -12,38 +13,9 @@ import {
 	legalCells as engineLegalCells,
 } from "./LBRrules.js";
 
-const ERROR_TEXT = {
-	notYourTurn: "It is not your decision.",
-	gameOver: "The game is over.",
-	badColour: "Choose a colour.",
-	badCell: "That space is not on the board.",
-	noTile: "You have no tile of that colour.",
-	occupied: "That space is not empty.",
-	blueOnLand: "Farms (blue) can only be placed on river spaces.",
-	landOnRiver: "Only farms (blue) can be placed on river spaces.",
-	threeKingdoms: "A tile may not join three kingdoms.",
-	noCatastrophes: "You have no catastrophes left.",
-	catastrophe: "That space is permanently ruined.",
-	treasure: "You cannot place a catastrophe on a treasure.",
-	leader: "You cannot place a catastrophe on a leader.",
-	monument: "You cannot place there: monument.",
-	river: "Leaders cannot stand on a river.",
-	notAdjacentTemple: "A leader must be placed next to a red temple.",
-	joinTwoKingdoms: "A leader may not join two kingdoms.",
-	splitRejoin: "A leader may not split its kingdom and rejoin it in one move.",
-	noLeader: "That leader is not on the board.",
-	notEnoughTiles: "You do not have that many tiles.",
-	badTreasure: "Keep one of the highlighted treasures.",
-	noTrader: "That kingdom has no green trader.",
-	badMonument: "That monument cannot be built there.",
-	badSupport: "That support choice is not legal.",
-	badAction: "Unknown action.",
-	noTiles: "Choose at least one tile to swap.",
-	bagEmpty: "The bag is empty.",
-};
-
 export function errorText(error) {
-	return ERROR_TEXT[error] || error;
+	const key = `error.${error}`;
+	return i18n.global.te(key) ? i18n.global.t(key) : error;
 }
 
 export function resetSelection() {
@@ -89,12 +61,12 @@ function commit(action) {
 	if (store.replayIndex >= 0) return false;
 	if (store.viewSettings.saving) return false;
 	if (!store.game || store.game.gameOver) {
-		store.gameMessages.errorText = ERROR_TEXT.gameOver;
+		store.gameMessages.errorText = errorText("gameOver");
 		return false;
 	}
 	const seat = currentActor(store.game);
 	if (!model.isMyAction(seat)) {
-		store.gameMessages.errorText = ERROR_TEXT.notYourTurn;
+		store.gameMessages.errorText = errorText("notYourTurn");
 		return false;
 	}
 	const before = cloneState(store.game);
@@ -176,7 +148,7 @@ export function clickCell(pos) {
 		if (game.pending.kind === "treasure" && game.pending.keepOptions.includes(pos)) {
 			commit({ type: "treasure", keep: pos });
 		} else {
-			store.gameMessages.errorText = "Choose one of the highlighted treasures.";
+			store.gameMessages.errorText = i18n.global.t("error.chooseTreasure");
 		}
 		return;
 	}
@@ -198,12 +170,12 @@ export function clickCell(pos) {
 
 function describeCell(game, pos) {
 	const leader = game.leaders[pos];
-	if (leader) return `${cellName(pos)}: ${colourName(leader.c).toLowerCase()} leader of ${model.seatName(leader.s)}.`;
-	if (game.catastrophes[pos]) return `${cellName(pos)}: ruined by a catastrophe.`;
-	if (game.tiles[pos] === 5) return `${cellName(pos)}: monument.`;
-	if (game.tiles[pos]) return `${cellName(pos)}: ${colourName(CODE_COLOUR[game.tiles[pos]]).toLowerCase()} tile.`;
-	if (game.treasures[pos]) return `${cellName(pos)}: treasure.`;
-	return `${cellName(pos)}: empty space.`;
+	if (leader) return i18n.global.t("board.leaderOf", { cell: cellName(pos), colour: colourName(leader.c), name: model.seatName(leader.s) });
+	if (game.catastrophes[pos]) return i18n.global.t("board.catastrophe", { cell: cellName(pos) });
+	if (game.tiles[pos] === 5) return i18n.global.t("board.monument", { cell: cellName(pos) });
+	if (game.tiles[pos]) return i18n.global.t("board.tile", { cell: cellName(pos), colour: colourName(CODE_COLOUR[game.tiles[pos]]) });
+	if (game.treasures[pos]) return i18n.global.t("board.treasure", { cell: cellName(pos) });
+	return i18n.global.t("board.empty", { cell: cellName(pos) });
 }
 
 export function clickHandTile(colour, index) {
@@ -218,7 +190,7 @@ export function selectTile(colour) {
 	if (!game || game.pending || !model.isMyTurn()) return;
 	const seat = model.mySeat();
 	if (game.players[seat].hand[colour] <= 0) {
-		store.gameMessages.errorText = "You have no tile of that colour.";
+		store.gameMessages.errorText = i18n.global.t("error.noTileOfColour");
 		return;
 	}
 	resetSelection();
@@ -314,9 +286,12 @@ export function declineMonument() {
 export async function doResign() {
 	const store = useModelStore();
 	try {
+		store.gameMessages.errorText = "";
 		await IO.resign();
+		return !store.gameMessages.errorText;
 	} catch {
-		store.gameMessages.errorText = "Could not resign.";
+		store.gameMessages.errorText = i18n.global.t("error.couldNotResign");
+		return false;
 	}
 }
 
@@ -346,6 +321,6 @@ export async function doRewind() {
 		await IO.loadRewind();
 		resetSelection();
 	} catch {
-		store.gameMessages.errorText = "Could not rewind.";
+		store.gameMessages.errorText = i18n.global.t("error.couldNotRewind");
 	}
 }

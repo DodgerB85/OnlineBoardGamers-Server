@@ -1,28 +1,23 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
-import * as model from "../js/LBRmodel.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
-const canResign = computed(
-	() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0 && model.isMyTurn(),
-);
+const { t } = useI18n();
 const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0);
 
-watch(canResign, (value) => {
-	if (!value) store.viewSettings.showResignPanel = false;
-});
 const bugReportText = ref("");
 const submittingBug = ref(false);
 
 async function submitBug() {
 	if (!bugReportText.value.trim()) {
-		store.gameMessages.errorText = "Please describe the bug.";
+		store.gameMessages.errorText = t("error.bugEmpty");
 		return;
 	}
 	submittingBug.value = true;
@@ -32,7 +27,7 @@ async function submitBug() {
 		await IO.submitBug(bugReportText.value);
 		bugReportText.value = "";
 	} catch {
-		store.gameMessages.errorText = "Could not send the bug report.";
+		store.gameMessages.errorText = t("error.bugFailed");
 	} finally {
 		submittingBug.value = false;
 	}
@@ -41,11 +36,6 @@ async function submitBug() {
 async function confirmRewind() {
 	await controller.doRewind();
 	if (!store.gameMessages.errorText) store.viewSettings.showRewindPanel = false;
-}
-
-async function confirmResign() {
-	await controller.doResign();
-	store.viewSettings.showResignPanel = false;
 }
 
 function voteCount(data) {
@@ -63,7 +53,7 @@ async function castVote(topic) {
 	try {
 		await IO.castVote(topic);
 	} catch {
-		store.gameMessages.errorText = "Could not save the vote.";
+		store.gameMessages.errorText = t("error.voteFailed");
 	}
 }
 </script>
@@ -93,8 +83,10 @@ async function castVote(topic) {
 			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" :aria-label="$t('common.close')">×</button>
 		</div>
 		<p>{{ $t("panel.rewindIntro") }}</p>
+		<p>{{ $t("panel.rewindCaution") }}</p>
+		<p>{{ $t("panel.rewindHidden") }}</p>
+		<p>{{ $t("panel.rewindUndo") }}</p>
 		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">{{ $t("panel.rewindTitle") }}</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">{{ $t("common.cancel") }}</button>
 		<template v-if="canVote">
 			<hr />
 			<p>{{ $t("panel.statsExcludeIntro") }}</p>
@@ -106,17 +98,6 @@ async function castVote(topic) {
 		</template>
 	</div>
 
-	<!-- RESIGN -->
-	<div id="resignPanel" v-if="store.viewSettings.showResignPanel && canResign">
-		<div class="utilityHeading">
-			<b>{{ $t("panel.resignTitle") }}</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showResignPanel = false" :aria-label="$t('common.close')">×</button>
-		</div>
-		<p>{{ $t("panel.resignIntro") }}</p>
-		<p><b>{{ $t("panel.resignWarning") }}</b></p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmResign">{{ $t("panel.resignTitle") }}</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showResignPanel = false">{{ $t("common.cancel") }}</button>
-	</div>
 </template>
 
 <style scoped>
@@ -142,7 +123,7 @@ async function castVote(topic) {
 	background-color: lightblue;
 }
 #bugReport textarea { max-width: 90%; box-sizing: border-box; }
-#rewindPanel, #resignPanel {
+#rewindPanel {
 	position: fixed;
 	background-color: #d4eafd;
 	border: 2px solid black;

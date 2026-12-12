@@ -25,6 +25,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game
+from Lobby.sharedFunctions.gameVisibility import game_is_hidden
 from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
@@ -39,11 +40,16 @@ def index(request):
 
 
 def LBRhelp(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
     return render(request, "LBR/LBRhelp.html")
 
 
 @login_required
 def createLBRgame(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
+
     from LBR.common import create_lbr_game
 
     return create_lbr_game(request)
@@ -64,6 +70,9 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     currentGame = result["game"]
     presenter = cast("LBRpresenter", currentGame.presenter())
     user_gp = result["user_gp"]
+    selected_seat, seat_error = requested_seat(request, currentGame, request.GET.get("seat"))
+    if seat_error is not None:
+        return seat_error
 
     gameplay.ensure_state(currentGame)
 
@@ -74,6 +83,8 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "spoilerFree": spoilerFree,
             "replayStep": replayStep,
             "pov": -99,
+            "isAdmin": is_game_admin(request.user),
+            "preferredLBRoptions": [-1],
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True, False)),
             "currentPlayers": json.dumps(presenter.getArrayOfIsCurrentPlayers()),
             **browser_ai_data(request, currentGame),
@@ -88,15 +99,20 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
         return render(request, "LBR/showLBRgame.html", returnData)
 
     returnData.update(result["auth_data"])
-    returnData["pov"] = -9
+    profile = result["user_profile"]
+    try:
+        preferred = json.loads(profile.preferredLBRoptions or "[-1]")
+    except (TypeError, ValueError):
+        preferred = [-1]
+    returnData["preferredLBRoptions"] = preferred if isinstance(preferred, list) else [-1]
+    returnData["pov"] = pov_for_user(currentGame, request.user, selected_seat)
 
     if not result["is_involved"]:
-        returnData["gameData"] = gameplay.projection(currentGame, -9, request.user)
+        returnData["gameData"] = gameplay.projection(currentGame, returnData["pov"], request.user)
         return render(request, "LBR/showLBRgame.html", returnData)
 
     returnData.update(result["involved_data"])
-    if user_gp and (user_gp.is_ai or user_gp.is_missing or user_gp.is_kicked):
-        returnData["pov"] = -9
+    returnData["pov"] = pov_for_user(currentGame, request.user, selected_seat)
     returnData["gameData"] = gameplay.projection(currentGame, returnData["pov"], request.user)
     if user_gp is not None and user_gp.player_id == currentGame.creator_id:
         user_gp.refresh_from_db()
@@ -186,6 +202,10 @@ def _processLBRturn(request):
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         return JsonResponse({"error": gettext("The game is not active.")}, status=403)
 
+    selected_seat, seat_error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if seat_error is not None:
+        return seat_error
+
     action = jsonData.get("action")
     if action == "aiMove":
         return perform_ai_move(request, currentGame, jsonData, presenter)
@@ -197,12 +217,15 @@ def _processLBRturn(request):
         return JsonResponse({"error": gettext("This seat is played by the AI")}, status=403)
 
     if action == "move":
-        return perform_move(request, currentGame, jsonData, presenter)
+        return perform_move(request, currentGame, jsonData, presenter, selected_seat)
     if action == "finish":
         return perform_last_player_finish(request, currentGame, jsonData, presenter)
     if action == "resign":
-        target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
-        if target_gp is None or currentGame.gameStatus != "ACTIVE" or not presenter.isMyMove(request.user.username):
+        if selected_seat is not None and is_game_admin(request.user):
+            target_gp = currentGame.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
+        else:
+            target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
+        if target_gp is None or currentGame.gameStatus != "ACTIVE" or not presenter.isMyMove(target_gp.player.username):
             return JsonResponse({"error": gettext("You can only resign on your turn.")}, status=403)
         if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True})
@@ -229,7 +252,7 @@ def _processLBRturn(request):
             )
             return JsonResponse({"syncError": True}, safe=False)
     elif action == "loadRewind":
-        return loadRewind(request, currentGame, jsonData, presenter)
+        return loadRewind(request, currentGame, jsonData, presenter, selected_seat)
     else:
         return HttpResponse(status=204)
 
@@ -290,17 +313,34 @@ def move_error_text(code):
     return gettext(MOVE_ERROR_TEXT.get(code, "That move is not legal."))
 
 
-def pov_for_user(game, user):
+def requested_seat(request, game, value):
+    """A game admin may ask the server to project another seat."""
+    if value is None or value == "":
+        return None, None
+    if not is_game_admin(request.user):
+        return None, None
+    try:
+        seat = int(value)
+    except (TypeError, ValueError):
+        return None, JsonResponse({"error": gettext("Invalid seat")}, status=400)
+    if seat < 0 or seat >= game.maxPlayers:
+        return None, JsonResponse({"error": gettext("Invalid seat")}, status=400)
+    return seat, None
+
+
+def pov_for_user(game, user, selected_seat=None):
     if not user.is_authenticated:
         return -99
+    if selected_seat is not None and is_game_admin(user):
+        return selected_seat
     gp = game.players.filter(player=user).first()
     if gp is None or gp.is_ai or gp.is_missing or gp.is_kicked:
-        return -9
+        return -1 if is_game_admin(user) else -9
     return gp.seat_order
 
 
-def move_response(request, game, presenter):
-    pov = pov_for_user(game, request.user)
+def move_response(request, game, presenter, selected_seat=None):
+    pov = pov_for_user(game, request.user, selected_seat)
     return JsonResponse({
         "latestUpdate": game.latestUpdate,
         "gameData": gameplay.projection(game, pov, request.user),
@@ -312,7 +352,7 @@ def move_response(request, game, presenter):
     })
 
 
-def perform_move(request, currentGame, jsonData, presenter):
+def perform_move(request, currentGame, jsonData, presenter, selected_seat=None):
     actions = jsonData.get("actions")
     action_id = jsonData.get("actionID")
     if (
@@ -330,6 +370,8 @@ def perform_move(request, currentGame, jsonData, presenter):
     ):
         # Practice games are hotseat: the creator acts for the current seat.
         seat = state_actor(state)
+    elif selected_seat is not None and is_game_admin(request.user):
+        seat = selected_seat
     else:
         seat = currentGame.players.filter(
             player=request.user, is_missing=False, is_kicked=False,
@@ -339,7 +381,7 @@ def perform_move(request, currentGame, jsonData, presenter):
 
     # A retry of a committed batch returns the committed position.
     if state.get("lastActionID") == action_id:
-        return move_response(request, currentGame, presenter)
+        return move_response(request, currentGame, presenter, selected_seat)
 
     db_latest_update = currentGame.latestUpdate
     latest_update = jsonData.get("latestUpdate", 0)
@@ -363,7 +405,7 @@ def perform_move(request, currentGame, jsonData, presenter):
     except rules_engine.EngineError as error:
         return JsonResponse({"error": move_error_text(str(error)), "reload": True}, status=400)
 
-    return commit_state(request, currentGame, presenter, state, new_state, action_id, request.user.username)
+    return commit_state(request, currentGame, presenter, state, new_state, action_id, request.user.username, selected_seat=selected_seat)
 
 
 def perform_ai_move(request, currentGame, jsonData, presenter):
@@ -371,10 +413,14 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
     if not can_play_ai(request.user, currentGame, seats):
         return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
 
+    selected_seat, seat_error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if seat_error is not None:
+        return seat_error
+
     state = gameplay.ensure_state(currentGame)
     action_id = jsonData.get("actionID")
     if isinstance(action_id, str) and state.get("lastActionID") == action_id:
-        return move_response(request, currentGame, presenter)
+        return move_response(request, currentGame, presenter, selected_seat)
 
     if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
         return JsonResponse({"syncError": True})
@@ -410,6 +456,7 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
         action_id,
         actor.player.username,
         track_availability=False,
+        selected_seat=selected_seat,
     )
 
 
@@ -455,6 +502,7 @@ def commit_state(
     action_id,
     acting_username,
     track_availability=True,
+    selected_seat=None,
 ):
     new_state = dict(new_state)
     new_state["lastActionID"] = action_id
@@ -502,7 +550,7 @@ def commit_state(
         request=request,
         track_availability=track_availability,
     )
-    return move_response(request, currentGame, presenter)
+    return move_response(request, currentGame, presenter, selected_seat)
 
 
 @transaction.atomic
@@ -674,7 +722,7 @@ def save_lbr_state(
     current_game.save()
 
 @transaction.atomic
-def loadRewind(request, currentGame, jsonData, presenter):
+def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
     if currentGame.gameStatus != "ACTIVE":
         return JsonResponse({"errorMessage": gettext("This game is over.")}, safe=False)
     if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
@@ -717,7 +765,7 @@ def loadRewind(request, currentGame, jsonData, presenter):
     )
     append_history_event(
         currentGame,
-        {"s": -1, "a": "rewind", "b": presenter.seatPosition(request.user.username)},
+        {"s": presenter.seatPosition(request.user.username), "a": "rewind"},
     )
 
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
@@ -728,7 +776,7 @@ def loadRewind(request, currentGame, jsonData, presenter):
         {
             "gameData": gameplay.projection(
                 currentGame,
-                pov_for_user(currentGame, request.user),
+                pov_for_user(currentGame, request.user, selected_seat),
                 request.user,
             ),
             "latestUpdate": currentGame.latestUpdate,
@@ -772,7 +820,10 @@ def LBRdata(request, dataType=1):
         return JsonResponse({"position": rules_engine.project(state, actor.seat_order)}, headers={"Cache-Control": "no-store"})
 
     gameplay.ensure_state(currentGame)
-    pov = pov_for_user(currentGame, request.user)
+    selected_seat, seat_error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if seat_error is not None:
+        return seat_error
+    pov = pov_for_user(currentGame, request.user, selected_seat)
 
     if dataType == 1:
         if currentGame.gameStatus == "FINISHED":
@@ -831,10 +882,13 @@ def LBRreplayData(request):
         raise Http404(gettext("Game does not exist")) from None
     if currentGame.gameStatus not in ["ACTIVE", "FINISHED"]:
         raise Http404(gettext("Game does not exist"))
+    selected_seat, seat_error = requested_seat(request, currentGame, jsonData.get("seat"))
+    if seat_error is not None:
+        return seat_error
     try:
         data = gameplay.replay_data(
             currentGame,
-            pov_for_user(currentGame, request.user),
+            pov_for_user(currentGame, request.user, selected_seat),
             request.user,
         )
     except rules_engine.EngineError:

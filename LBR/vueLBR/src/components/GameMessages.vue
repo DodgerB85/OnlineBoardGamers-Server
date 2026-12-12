@@ -44,11 +44,11 @@ onUnmounted(() => {
 	<div class="gameMessageArea" :style="{ top }" aria-live="polite">
 		<div v-if="store.gameMessages.errorText" class="gameMessage error" role="alert">
 			<span class="gameMessageText" v-html="store.gameMessages.errorText"></span>
-			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearError">×</button>
+			<button type="button" class="gameMessageClose" :aria-label="$t('messages.close')" @click="clearError">×</button>
 		</div>
 		<div v-if="store.gameMessages.successText" class="gameMessage success" role="status">
 			<span class="gameMessageText" v-html="store.gameMessages.successText"></span>
-			<button type="button" class="gameMessageClose" aria-label="Close" @click="clearSuccess">×</button>
+			<button type="button" class="gameMessageClose" :aria-label="$t('messages.close')" @click="clearSuccess">×</button>
 		</div>
 	</div>
 </template>

@@ -10,6 +10,7 @@ export const usePersonalStore = defineStore("personal", () => {
 	const experiencedGame = ref(false);
 	const chatNotification = ref(false);
 	const isAdmin = ref(false);
+	const preferredColour = ref(-1);
 	const gameCreationTimestamp = ref(0);
 	const selectedSeat = ref(0);
 	const yourTurnAudioType = ref(0);
@@ -26,6 +27,7 @@ export const usePersonalStore = defineStore("personal", () => {
 		experiencedGame,
 		chatNotification,
 		isAdmin,
+		preferredColour,
 		gameCreationTimestamp,
 		selectedSeat,
 		yourTurnAudioType,

@@ -31,6 +31,7 @@ from .modelProxies import (
     KFWMainTournament,
     KFWMiniTournament,
     LBRgame,
+    LBRMiniTournament,
     PPFgame,
     JCSgame,
     NoCurrentPlayerGame,
@@ -871,6 +872,15 @@ class ROWMiniTournamentAdmin(TournamentAdmin):
 
     class Meta:
         app_label = "ROW"
+
+
+@admin.register(LBRMiniTournament)
+class LBRMiniTournamentAdmin(TournamentAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="LBR", tournamentCategory="Mini")
+
+    class Meta:
+        app_label = "LBR"
 
 
 ################### END Register Tournament objects to specific app
