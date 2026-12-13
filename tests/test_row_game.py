@@ -657,6 +657,7 @@ class ROWGameFlowTests(TestCase):
         unchanged_body = unchanged.json()
         self.assertTrue(unchanged_body["latest"])
         self.assertIn("kickoutVotesData", unchanged_body)
+        self.assertIn("secondsToNextKickout", unchanged_body)
         self.assertNotIn("gameData", unchanged_body)
 
         changed = self.client.post(

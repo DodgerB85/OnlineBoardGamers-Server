@@ -515,6 +515,7 @@ export async function reloadFromServer() {
 		if (data.kickoutVotesData) store.kickoutVotesData = data.kickoutVotesData
 		if (data.kickoutVoteThreshold != null) store.kickoutVoteThreshold = Number(data.kickoutVoteThreshold)
 		if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+		if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
 		if (data.latest) return
 		if (String(data.latestUpdate) === String(personal.latestUpdate)) return
 		let gd = data.gameData
@@ -535,7 +536,6 @@ export async function reloadFromServer() {
 			if (!gd.finished && !model.alignToCurrentPlayers(serverOrder)) model.snapshotTurn()
 		}
 		personal.latestUpdate = Number(data.latestUpdate)
-		personal.secondsToNextKickout = data.secondsToNextKickout
 		store.touch()
 		void runAutomaIfNeeded()
 	} catch (error) {

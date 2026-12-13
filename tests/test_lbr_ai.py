@@ -27,48 +27,41 @@ class LBRAISeatCreationTests(TestCase):
         self.async_task = patch("django_q.tasks.async_task").start()
         self.addCleanup(patch.stopall)
         self.creator = User.objects.create_user(username="creator", password="pw")
-        self.invited = User.objects.create_user(username="invited", password="pw")
+        for name in ["SHADOW", "SHADOW_2"]:
+            User.objects.create_user(username=name, password="pw")
         self.client.force_login(self.creator)
 
-    def test_mixed_game_keeps_human_invites_and_marks_ai_seats(self):
+    def test_ai_game_fills_every_other_seat_and_starts(self):
         self.client.post(
             reverse("LBR:createLBRgame"),
-            base_post(playerNumber="3", ai2="1", player3="invited"),
+            base_post(playerNumber="3", aiGame="1", player3="invited"),
         )
         game = Game.objects.get(gameCode="LBR")
 
-        seats = {gp.player.username: gp for gp in game.players.select_related("player")}
-        self.assertIn("creator", seats)
-        ai_gp = next(gp for gp in seats.values() if gp.is_ai)
-        self.assertEqual(ai_gp.seat_order, 1)
-        self.assertFalse(seats["creator"].is_ai)
-        self.assertEqual(list(game.invitedPlayers.values_list("username", flat=True)), ["invited"])
-        self.assertEqual(game.gameStatus, "WAITING")
-        self.assertEqual(game.maxPlayers, 3)
-        self.assertEqual(game.gameData, "")
-
-    def test_seat_one_stays_the_creator_when_ai1_is_posted(self):
-        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="2", ai1="1", ai2="1"))
-        game = Game.objects.get(gameCode="LBR")
-
-        self.assertFalse(game.players.get(player=self.creator).is_ai)
-        self.assertEqual(game.players.filter(is_ai=True).count(), 1)
         self.assertEqual(game.gameStatus, "ACTIVE")
         self.assertTrue(game.gameData)
+        self.assertEqual(game.maxPlayers, 3)
+        self.assertEqual(game.invitedPlayers.count(), 0)
+        self.assertEqual(
+            set(game.players.values_list("player__username", "is_ai")),
+            {("creator", False), ("LBRAI2", True), ("LBRAI3", True)},
+        )
 
-    def test_ai_seat_is_never_invited(self):
-        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="4", ai2="1", player3="invited"))
+    def test_practice_wins_when_ai_game_is_posted_too(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(trainingGame="1", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
-        self.assertFalse(game.invitedPlayers.filter(username__startswith="LBRAI").exists())
-        self.assertEqual(game.invitedPlayers.count(), 1)
 
-    def test_rematch_prefills_ai_seats_as_toggles(self):
-        User.objects.create_user(username="SHADOW")
-        self.client.post(reverse("LBR:createLBRgame"), base_post(ai2="1"))
+        self.assertFalse(game.players.filter(is_ai=True).exists())
+        self.assertEqual(
+            set(game.players.values_list("player__username", flat=True)),
+            {"creator", "SHADOW"},
+        )
+
+    def test_rematch_prefills_the_ai_game_option(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         response = self.client.get(reverse("createLBRpage", args=[game.id]))
-        self.assertContains(response, 'setupData.playerNames = [""];')
-        self.assertContains(response, "setupData.aiSeats = [2];")
+        self.assertContains(response, "setupData.aiGame = true;")
 
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
@@ -201,7 +194,7 @@ class LBRBrowserAITests(TestCase):
 
         self.creator = User.objects.create_user(username="creator", password="pw")
         self.client.force_login(self.creator)
-        self.client.post(reverse("LBR:createLBRgame"), base_post(ai2="1"))
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1"))
         self.game = Game.objects.get(gameCode="LBR")
         self.ai = self.game.players.get(is_ai=True)
         self.human = self.game.players.get(player=self.creator)

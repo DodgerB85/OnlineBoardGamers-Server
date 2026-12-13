@@ -1,6 +1,7 @@
 // LBR (Land Between Rivers) create page. Shared plumbing lives in createGamePage.js.
 
 function initGameCreation(fillData, setupData = {}) {
+	showBoardPreview()
 	if (global.MT_Creation) {
 		global.invitedPlayersArr = []
 		autocomplete(document.getElementById("playerToInviteMT"))
@@ -31,15 +32,16 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		if (startingOptions.includes(110)) document.getElementById("learningGame").checked = true
 		if (startingOptions.includes(120)) document.getElementById("experiencedGame").checked = true
-		const aiSeats = setupData.aiSeats || []
+		if (!startingOptions.includes(102)) document.getElementById("aiGame").checked = setupData.aiGame
 		for (var i = 0; i < setupData.playerNames.length; i++) {
-			const seat = i + 2
-			document.getElementById("player" + seat).value = setupData.playerNames[i]
-			if (!startingOptions.includes(102)) document.getElementById("ai" + seat).checked = aiSeats.includes(seat)
+			document.getElementById("player" + (i + 2)).value = setupData.playerNames[i]
 		}
-		if (!startingOptions.includes(102)) syncAiSeats()
+		syncAiSeats()
 		const mapOption = startingOptions.find((option) => typeof option === "string" && option.startsWith("map:"))
-		if (mapOption) document.getElementById("mapName").value = mapOption.slice(4)
+		if (mapOption) {
+			document.getElementById("mapName").value = mapOption.slice(4)
+			showBoardPreview()
+		}
 		document.getElementById("finishRound").checked = startingOptions.includes("finishRound")
 	}
 }
@@ -52,7 +54,7 @@ function validateOptions(change) {
 			selectPlayers()
 		}
 	} else if (GAME_TYPE_OPTIONS.indexOf(change) !== -1) {
-		validateGameType(change)
+		validateGameType(change, ["aiGame"])
 	}
 }
 
@@ -61,23 +63,37 @@ function selectPlayers() {
 	syncAiSeats()
 }
 
-// Per-seat AI toggles: one is shown per seat in use, and a username field is
-// disabled (ignored by the server) when its seat is AI. Practice games are
-// hotseat shadows, so the toggles are switched off there.
+// An AI game covers every seat below the creator's, so one switch replaces the
+// old per-seat toggles. It shows the AI account in each seat box and stays off
+// while another game type is checked.
+function toggleLBRai() {
+	var checked = document.getElementById("aiGame").checked
+	;["trainingGame", "privateGame", "learningGame", "experiencedGame"].forEach(function (option) {
+		if (checked) removeOption(option)
+		else addOption(option)
+	})
+	selectPlayers()
+}
+
+// Board thumbnail under the board picker; the game page builds the same paths.
+function showBoardPreview() {
+	document.getElementById("boardPreview").src = global.boardImages[document.getElementById("mapName").value]
+}
+
 function syncAiSeats() {
 	var maxPlayers = parseInt(document.getElementById("playerNumber").value)
-	var practice = document.getElementById("trainingGame").checked
-	for (var seat = 1; seat <= 4; seat++) {
-		var box = document.getElementById("ai" + seat)
-		var row = document.getElementById("aiSeat" + seat + "Row")
-		if (!box || !row) continue
-		row.style.display = seat <= maxPlayers ? "flex" : "none"
-		box.disabled = practice
-		if (practice) box.checked = false
+	var aiGame = document.getElementById("aiGame").checked
+	var aiNames = global.aiNames || []
+	document.getElementById("aiGame").disabled = ["trainingGame", "learningGame", "experiencedGame"].some(function (id) {
+		return document.getElementById(id).checked
+	})
+	if (aiGame) document.getElementById("player2help").innerHTML = global.player2aiText
+	for (var seat = 2; seat <= 4; seat++) {
 		var input = document.getElementById("player" + seat)
-		if (input) {
-			input.disabled = box.checked
-			input.style.opacity = box.checked ? 0.5 : 1
-		}
+		if (!input) continue
+		if (aiGame && seat <= maxPlayers) input.value = aiNames[seat - 2]
+		else if (aiNames.indexOf(input.value) !== -1) input.value = ""
+		input.disabled = aiGame
+		input.style.opacity = aiGame ? 0.5 : 1
 	}
 }

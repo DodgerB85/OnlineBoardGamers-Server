@@ -25,6 +25,7 @@ class LBRMiniTournamentCreationTests(TestCase):
         self.assertContains(response, 'id="totalPlayersMT"')
         self.assertContains(response, 'id="invtedPlayersListMT"')
         self.assertContains(response, 'id="mapName"')
+        self.assertContains(response, 'id="boardPreview"')
         self.assertContains(response, 'id="finishRound"')
         self.assertNotContains(response, 'id="playerNumber"')
 

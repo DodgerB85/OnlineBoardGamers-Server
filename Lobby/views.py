@@ -2664,7 +2664,7 @@ def createLBRpage(request, gameID=0):
         raise Http404(gettext("Game does not exist"))
     experienced = SF_hasRequiredExperience(request, "LBR", Game)
     if request.method != "POST" and gameID == 0:
-        return render(request, "Lobby/createLBR.html", {"experienced": experienced})
+        return render(request, "Lobby/createLBR.html", {"experienced": experienced, "aiNames": rfLBR.AI_USERNAMES[1:]})
     elif request.method != "POST" and gameID != 0:
         try:
             currentGame = Game.objects.get(id=gameID, gameCode="LBR")
@@ -2675,7 +2675,7 @@ def createLBRpage(request, gameID=0):
             .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
         )
         playerNames = ["" if gp.is_ai else gp.player.username for gp in opponents]
-        aiSeats = [seat for seat, gp in enumerate(opponents, start=2) if gp.is_ai]
+        aiGame = bool(opponents) and all(gp.is_ai for gp in opponents)
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
         if rf.SO_TRAINING_GAME in loadedStartingOptions and currentGame.gameData:
@@ -2697,7 +2697,8 @@ def createLBRpage(request, gameID=0):
                 "gamePace": currentGame.gamePace,
                 "playerNumber": currentGame.maxPlayers,
                 "playerNames": playerNames,
-                "aiSeats": aiSeats,
+                "aiGame": aiGame,
+                "aiNames": rfLBR.AI_USERNAMES[1:],
                 "kickoutDuration": currentGame.kickoutDuration,
                 "startingOptions": loadedStartingOptions,
                 "experienced": experienced,
