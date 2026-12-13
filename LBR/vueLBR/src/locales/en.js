@@ -19,6 +19,8 @@ export default {
 		waitingTreasure: "Waiting for {name} to keep a treasure.",
 		chooseFirstConflict: "Choose the first conflict.",
 		waitingFirstConflict: "Waiting for {name} to choose the first conflict.",
+		revolt: "Revolt",
+		war: "War",
 		tieDefender: "A tie goes to the defender.",
 		sendHowMany: "Send how many?",
 		waitingSupport: "Waiting for {name} to send support.",

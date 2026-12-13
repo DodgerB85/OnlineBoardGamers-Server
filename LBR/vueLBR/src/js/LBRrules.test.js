@@ -9,6 +9,7 @@ import {
 	canPlaceLeader,
 	canPlaceTile,
 	computeStandings,
+	conflictStanding,
 	currentActor,
 	initEngine,
 	legalCells,
@@ -149,6 +150,21 @@ test("a revolt tie goes to the defender", () => {
 	assert.equal(s.leaders[idx(2, 9)], null);
 });
 
+test("a revolt shows the leader colour that rose, not the temple support colour", () => {
+	let s = blank();
+	put(s, 2, 7, 1);
+	put(s, 3, 7, 3);
+	put(s, 3, 8, 3);
+	put(s, 3, 9, 3);
+	leader(s, 1, "G", 2, 9);
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(2, 8) });
+	assert.equal(s.pending.kind, "revoltSupport");
+	assert.equal(s.pending.colour, "R");
+	const standing = conflictStanding(s, s.pending);
+	assert.equal(standing.colour, "R"); // red temples are sent
+	assert.equal(standing.leaderColour, "G"); // green leaders are fighting
+});
+
 test("a war winner scores the colour and destroys the loser's tiles", () => {
 	let s = blank();
 	// Left kingdom: seat 0 red leader next to its temple.
@@ -168,6 +184,25 @@ test("a war winner scores the colour and destroys the loser's tiles", () => {
 	assert.equal(s.leaders[idx(0, 9)], null);
 	assert.equal(s.tiles[idx(0, 10)], 0); // attacker's supporting temple destroyed
 	assert.equal(s.tiles[idx(1, 9)], 1); // the joining tile remains
+});
+
+test("war support strength counts the colour tiles in each kingdom", () => {
+	let s = blank();
+	// Left kingdom: one temple. Right kingdom: two temples, plus a temple in
+	// a separate kingdom that must not be counted.
+	put(s, 0, 10, 1);
+	leader(s, 0, "R", 0, 9);
+	put(s, 1, 8, 1);
+	put(s, 1, 7, 1);
+	leader(s, 1, "R", 1, 6);
+	put(s, 2, 5, 1);
+	s = act(s, 0, { type: "placeTile", colour: "R", pos: idx(1, 9) });
+	assert.equal(s.pending.kind, "warSupport");
+	const standing = conflictStanding(s, s.pending);
+	assert.equal(standing.attackerBase, 1);
+	assert.equal(standing.defenderBase, 2);
+	assert.equal(standing.attackerTotal, 1);
+	assert.equal(standing.defenderTotal, 2);
 });
 
 test("treasures are taken by the trader, keeping one farthest from the edge", () => {
