@@ -108,14 +108,15 @@ function cancelResign() {
 			<!-- Support decision -->
 			<template v-else-if="pending && (pending.kind === 'warSupport' || pending.kind === 'revoltSupport')">
 				<div class="decision-row support-row">
+					<span class="decision-title">{{ $t(pending.kind === "revoltSupport" ? "action.revolt" : "action.war") }}</span>
 					<div class="contender">
-						<span class="leader-badge" :style="leaderStyle(support.attacker, support.colour, 36)" aria-hidden="true"></span>
+						<span class="leader-badge" :style="leaderStyle(support.attacker, support.leaderColour, 36)" aria-hidden="true"></span>
 						<span class="contender-name">{{ model.seatName(support.attacker) }}</span>
 						<span class="computation">{{ support.attackerBase }} + {{ support.attackerSupport }} = <b>{{ support.attackerTotal }}</b></span>
 					</div>
 					<span class="versus">vs</span>
 					<div class="contender">
-						<span class="leader-badge" :style="leaderStyle(support.defender, support.colour, 36)" aria-hidden="true"></span>
+						<span class="leader-badge" :style="leaderStyle(support.defender, support.leaderColour, 36)" aria-hidden="true"></span>
 						<span class="contender-name">{{ model.seatName(support.defender) }}</span>
 						<span class="computation">{{ support.defenderBase }} + {{ support.defenderSupport }} = <b>{{ support.defenderTotal }}</b></span>
 					</div>
