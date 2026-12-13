@@ -127,7 +127,7 @@ export default {
 	footer: {
 		alt: "Land Between Rivers",
 		implementation: "Online Board Gamers implementation by Mihai & DodgerB. Board and piece artwork by Mihai.",
-		menuIcons: "Menu icons from {link}",
+		menuIcons: "Menu icons and tile symbols from {link}",
 	},
 	app: {
 		loadError: "The game could not be loaded. Reload the page.",
