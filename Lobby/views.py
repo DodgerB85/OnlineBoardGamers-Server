@@ -2660,8 +2660,6 @@ def createKFWpage(request, gameID=0):
 
 @login_required
 def createLBRpage(request, gameID=0):
-    if game_is_hidden(request.user, "LBR"):
-        raise Http404(gettext("Game does not exist"))
     experienced = SF_hasRequiredExperience(request, "LBR", Game)
     if request.method != "POST" and gameID == 0:
         return render(request, "Lobby/createLBR.html", {"experienced": experienced, "aiNames": rfLBR.AI_USERNAMES[1:]})

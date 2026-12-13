@@ -818,14 +818,19 @@ class LBRSiteWiringTests(TestCase):
         self.assertEqual(saved["v"], 1)
 
     @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})
-    def test_help_and_creation_are_hidden_until_the_game_is_released(self):
-        self.assertEqual(self.client.get(reverse("LBR:LBRhelp")).status_code, 404)
-
+    def test_help_and_creation_work_by_link_while_the_game_is_unreleased(self):
         User.objects.create_user(username="SHADOW", password="pw")
         User.objects.create_user(username="outsider", password="pw")
         User.objects.create_user(username="dev", password="pw")
         self.client.force_login(User.objects.get(username="outsider"))
-        self.assertEqual(self.client.get(reverse("createLBRpage")).status_code, 404)
+
+        self.assertEqual(self.client.get(reverse("LBR:LBRhelp")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("createLBRpage")).status_code, 200)
+        response = self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("indexListType", kwargs={"listType": "current"}))
+
+        # The link works, but the game stays unlisted until release.
         self.assertNotContains(self.client.get(reverse("newGamesPage")), reverse("createLBRpage"))
         self.assertNotContains(self.client.get(reverse("lobbyHelp")), "/LBR/help/")
         self.assertNotContains(self.client.get(reverse("about")), "Land Between Rivers")

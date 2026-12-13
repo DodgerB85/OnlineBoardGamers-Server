@@ -25,7 +25,6 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game
-from Lobby.sharedFunctions.gameVisibility import game_is_hidden
 from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
@@ -40,16 +39,11 @@ def index(request):
 
 
 def LBRhelp(request):
-    if game_is_hidden(request.user, "LBR"):
-        raise Http404(gettext("Game does not exist"))
     return render(request, "LBR/LBRhelp.html")
 
 
 @login_required
 def createLBRgame(request):
-    if game_is_hidden(request.user, "LBR"):
-        raise Http404(gettext("Game does not exist"))
-
     from LBR.common import create_lbr_game
 
     return create_lbr_game(request)
