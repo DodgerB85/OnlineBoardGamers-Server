@@ -824,7 +824,10 @@ def LBRdata(request, dataType=1):
         actor = bot_actor(state, seats)
         if actor is None:
             return JsonResponse({"syncError": True})
-        return JsonResponse({"position": rules_engine.project(state, actor.seat_order)}, headers={"Cache-Control": "no-store"})
+        # shortcut: the AI browser sees every hand and the bag for now; the
+        # policy's search and net need them. Upgrade to an AI-specific
+        # public-information projection when that lands.
+        return JsonResponse({"position": state}, headers={"Cache-Control": "no-store"})
 
     gameplay.ensure_state(currentGame)
     selected_seat, seat_error = requested_seat(request, currentGame, jsonData.get("seat"))
