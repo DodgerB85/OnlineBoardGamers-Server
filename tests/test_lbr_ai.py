@@ -326,7 +326,7 @@ class LBRBrowserAITests(TestCase):
             for call in self.schedule.call_args_list
         ))
 
-    def test_only_the_ai_search_gets_the_current_bot_hand(self):
+    def test_only_the_ai_search_gets_the_private_position(self):
         search_url = reverse("LBR:LBRdata", kwargs={"dataType": 4})
         payload = {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate}
         self.set_actor(self.human.seat_order)
@@ -345,9 +345,13 @@ class LBRBrowserAITests(TestCase):
         search = self.client.post(search_url, payload, content_type="application/json")
         self.assertEqual(search.status_code, 200)
         self.assertIn("no-store", search["Cache-Control"])
-        players = search.json()["position"]["players"]
+        position = search.json()["position"]
+        players = position["players"]
+        # shortcut: the policy needs the real hands and bag until the
+        # public-information AI projection lands.
         self.assertEqual(sum(players[self.ai.seat_order]["hand"].values()), 6)
-        self.assertEqual(sum(players[self.human.seat_order]["hand"].values()), 0)
+        self.assertEqual(sum(players[self.human.seat_order]["hand"].values()), 6)
+        self.assertGreater(sum(position["bag"].values()), 0)
 
         replay = self.client.post(reverse("LBR:LBRreplayData"), payload, content_type="application/json")
         self.assertEqual(sum(replay.json()["positions"][0]["players"][self.ai.seat_order]["hand"].values()), 0)

@@ -13,8 +13,10 @@ the site's current headers.
 The browser submits a proposed AI action and the position's `latestUpdate`.
 Django checks the logged-in user, version and seat under the game mutex, then
 applies the action to the saved position with the Rust rules engine
-(`LBR/engine/lbr-web`). An eligible browser fetches only the current bot's hand
-when it starts a search. Live table responses and replays omit bot hands.
+(`LBR/engine/lbr-web`). An eligible browser fetches the private position when
+it starts a search, because the policy's search and network need the real hands
+and bag; this is a temporary exposure until an AI-specific public-information
+projection lands. Live table responses and replays still omit bot hands.
 A stale submission reloads the position. A rejected
 action cannot change it.
 
