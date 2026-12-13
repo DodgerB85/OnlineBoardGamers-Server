@@ -2,6 +2,8 @@ from django.conf import settings
 
 
 def hidden_game_codes(user):
+    if settings.DEBUG:
+        return frozenset()
     if user.is_authenticated and user.get_username() in settings.SHOW_IN_DEV_GAME_TO:
         return frozenset()
     return settings.GAMES_IN_DEV

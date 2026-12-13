@@ -839,6 +839,14 @@ class LBRSiteWiringTests(TestCase):
         self.assertContains(self.client.get(reverse("about")), "Land Between Rivers")
         self.assertContains(self.client.get(reverse("playerInfo", args=["outsider"])), 'id="LBR"')
 
+    @override_settings(DEBUG=True, GAMES_IN_DEV={"LBR"}, STORAGES=TEST_STORAGES)
+    def test_landing_carousel_shows_a_development_game_when_debug_is_on(self):
+        self.assertContains(self.client.get(reverse("index")), "carousel_LBR.webp")
+
+    @override_settings(DEBUG=False, GAMES_IN_DEV={"LBR"}, STORAGES=TEST_STORAGES)
+    def test_landing_carousel_hides_a_development_game_when_debug_is_off(self):
+        self.assertNotContains(self.client.get(reverse("index")), "carousel_LBR.webp")
+
     def test_profile_colour_preference_saves(self):
         User.objects.create_user(username="colour-player", password="pw")
         self.client.force_login(User.objects.get(username="colour-player"))

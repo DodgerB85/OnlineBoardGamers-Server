@@ -201,7 +201,7 @@ const kickoutText = computed(() => {
 				<button v-if="rf.SUPER_USERS.includes(personal.name)" type="button" class="viewerName" @click="cyclePov">{{ personal.name }}<template v-if="personal.pov >= 0"> ({{ view.displayName(seatNames[personal.pov]) }})</template></button>
 				<span v-else class="viewerName">{{ personal.name }}</span>
 				<div v-if="showConnection" id="WSstatus" :class="personal.WSstatus"></div>
-				<div v-if="kickoutText" id="kickoutTimerSpan">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
+				<div v-if="kickoutText" id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
 			</div>
 			<div id="zoomDiv">
 				<button @click="fitMap" :title="t('topMenu.fitMapTitle')">{{ t('topMenu.fitMap') }}</button>
@@ -334,6 +334,11 @@ button.viewerName { background: none; border: 0; color: inherit; font: inherit; 
 .WSconnected { background-color: green; }
 .WSdisconnected { background-color: darkred; }
 #kickoutTimerSpan { font-size: 12px; }
+.kickoutTimerBlink { animation: kickoutTimerBlink 1s step-end infinite; }
+@keyframes kickoutTimerBlink {
+	0%, 100% { color: red; }
+	50% { color: inherit; }
+}
 #zoomDiv { display: flex; justify-content: flex-end; gap: 4px; margin-top: 3px; }
 #zoomDiv button {
 	min-height: 25px;

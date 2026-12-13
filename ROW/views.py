@@ -944,6 +944,7 @@ def ROWdata(request, dataType=1):
                     "kickoutVotesData": presenter.getKickoutVotesData(),
                     "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                     "kickoutRequired": presenter.kickoutRequired(),
+                    "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 },
                 safe=False,
             )

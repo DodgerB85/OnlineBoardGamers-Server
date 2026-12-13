@@ -1154,7 +1154,7 @@ def SR_getLBRstartingOptionsHTML(startingOptionsArr):
     if not startingOptionsArr:
         return ""
     mapNames = {
-        "map:default": gettext("Rulebook board"),
+        "map:default": gettext("Standard board"),
         "map:twin-bends": gettext("Twin Bends"),
         "map:long-bend": gettext("Long Bend"),
         "map:the-fork": gettext("The Fork"),

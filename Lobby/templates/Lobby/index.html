@@ -141,24 +141,28 @@
       <section class="board-loop" aria-label="{% translate "Games in play" %}">
         <div class="board-loop-track" id="boardLoopTrack">
           <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_FCM.webp' %}" alt="{% translate "Food Chain Magnate board" %}" loading="lazy">
-            <figcaption>{% translate "Food Chain Magnate" %}</figcaption>
+            <img src="{% static 'Lobby/images/carousel/carousel_WEB.webp' %}" alt="{% translate "Web board" %}" loading="lazy">
+            <figcaption>{% translate "Web" %}</figcaption>
           </figure>
           <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_HLC.webp' %}" alt="{% translate "Horseless Carriage board" %}" loading="lazy">
-            <figcaption>{% translate "Horseless Carriage" %}</figcaption>
-          </figure>
-          <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_TGZ.webp' %}" alt="{% translate "The Great Zimbabwe board" %}" loading="lazy">
-            <figcaption>{% translate "The Great Zimbabwe" %}</figcaption>
+            <img src="{% static 'Lobby/images/carousel/carousel_CNS.webp' %}" alt="{% translate "Cannes board" %}" loading="lazy">
+            <figcaption>{% translate "Cannes" %}</figcaption>
           </figure>
           <figure class="board-slide">
             <img src="{% static 'Lobby/images/carousel/carousel_AQY.webp' %}" alt="{% translate "Antiquity board" %}" loading="lazy">
             <figcaption>{% translate "Antiquity" %}</figcaption>
           </figure>
           <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_URR.webp' %}" alt="{% translate "UR: 1830 BC board" %}" loading="lazy">
-            <figcaption>{% translate "UR: 1830 BC" %}</figcaption>
+            <img src="{% static 'Lobby/images/carousel/carousel_TGZ.webp' %}" alt="{% translate "The Great Zimbabwe board" %}" loading="lazy">
+            <figcaption>{% translate "The Great Zimbabwe" %}</figcaption>
+          </figure>
+          <figure class="board-slide">
+            <img src="{% static 'Lobby/images/carousel/carousel_FCM.webp' %}" alt="{% translate "Food Chain Magnate board" %}" loading="lazy">
+            <figcaption>{% translate "Food Chain Magnate" %}</figcaption>
+          </figure>
+          <figure class="board-slide">
+            <img src="{% static 'Lobby/images/carousel/carousel_RNB.webp' %}" alt="{% translate "Roads & Boats board" %}" loading="lazy">
+            <figcaption>{% translate "Roads &amp; Boats" %}</figcaption>
           </figure>
           <figure class="board-slide">
             <img src="{% static 'Lobby/images/carousel/carousel_IND.webp' %}" alt="{% translate "Indonesia board" %}" loading="lazy">
@@ -169,21 +173,23 @@
             <figcaption>{% translate "Bus" %}</figcaption>
           </figure>
           <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_CNS.webp' %}" alt="{% translate "Cannes board" %}" loading="lazy">
-            <figcaption>{% translate "Cannes" %}</figcaption>
-          </figure>
-          <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_WEB.webp' %}" alt="{% translate "Web board" %}" loading="lazy">
-            <figcaption>{% translate "Web" %}</figcaption>
-          </figure>
-          <figure class="board-slide">
-            <img src="{% static 'Lobby/images/carousel/carousel_RNB.webp' %}" alt="{% translate "Roads & Boats board" %}" loading="lazy">
-            <figcaption>{% translate "Roads &amp; Boats" %}</figcaption>
+            <img src="{% static 'Lobby/images/carousel/carousel_HLC.webp' %}" alt="{% translate "Horseless Carriage board" %}" loading="lazy">
+            <figcaption>{% translate "Horseless Carriage" %}</figcaption>
           </figure>
           <figure class="board-slide">
             <img src="{% static 'Lobby/images/carousel/carousel_KFW.webp' %}" alt="{% translate "Keyflower board" %}" loading="lazy">
             <figcaption>{% translate "Keyflower" %}</figcaption>
           </figure>
+          <figure class="board-slide">
+            <img src="{% static 'Lobby/images/carousel/carousel_URR.webp' %}" alt="{% translate "UR: 1830 BC board" %}" loading="lazy">
+            <figcaption>{% translate "UR: 1830 BC" %}</figcaption>
+          </figure>
+          {% if "ROW" not in hidden_game_codes %}
+          <figure class="board-slide">
+            <img src="{% static 'Lobby/images/carousel/carousel_ROW.webp' %}" alt="{% translate "Ranchers of the Old West board" %}" loading="lazy">
+            <figcaption>{% translate "Ranchers of the Old West" %}</figcaption>
+          </figure>
+          {% endif %}
           {% if "LBR" not in hidden_game_codes %}
           <figure class="board-slide">
             <img src="{% static 'Lobby/images/carousel/carousel_LBR.webp' %}" alt="{% translate "Land Between Rivers board" %}" loading="lazy">

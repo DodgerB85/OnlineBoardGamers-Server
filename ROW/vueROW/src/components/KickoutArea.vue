@@ -5,7 +5,7 @@
  * remaining players agree, or immediately in a 2-player game / with a 2-day-old
  * solo vote.
  */
-import { computed, onUnmounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
@@ -19,22 +19,44 @@ const personal = usePersonalStore()
 const confirming = ref(false)
 const submitting = ref(false)
 const now = ref(Date.now())
+const flexiSeconds = ref(0)
 let timer
+
+const FLEXI_BANK_SECONDS = 24 * 60 * 60
 
 const target = computed(() => store.game?.currentPlayer ?? "")
 const voterName = computed(() => window.initData?.playerNames?.[personal.pov] ?? personal.name)
-const myVote = computed(() => (personal.pov >= 0 ? store.kickoutVotesData?.[voterName.value] : null))
+const myVote = computed(() => {
+	if (personal.pov < 0) return null
+	const vote = store.kickoutVotesData?.[voterName.value]
+	return vote?.[0] === target.value ? vote : null
+})
 const voters = computed(() =>
 	Object.entries(store.kickoutVotesData ?? {})
 		.filter(([voter, vote]) => voter !== target.value && vote?.[0] === target.value)
 		.map(([voter]) => voter)
 )
 const soloRemaining = computed(() => {
-	if (!myVote.value || myVote.value[0] !== target.value) return 0
+	if (!myVote.value) return 0
 	return Math.max(0, Math.ceil((myVote.value[1] + rf.KICKOUT_SOLO_DELAY_MS - now.value) / 1000))
 })
-const canKickoutNow = computed(() => store.kickoutVoteThreshold <= 1 || soloRemaining.value === 0)
+const canKickoutNow = computed(() => store.kickoutVoteThreshold <= 1 || (!!myVote.value && soloRemaining.value === 0))
 const isLastVote = computed(() => !myVote.value && voters.value.length + 1 >= store.kickoutVoteThreshold)
+
+/**
+ * The timed-out player's remaining 24h bank. At flexi stage the standard
+ * deadline has passed, so secondsToNextKickout is negative by the overtime.
+ */
+function computeFlexiSeconds() {
+	const entries = window.initData?.KickoutFlexiDataArray ?? []
+	const used = entries.find((entry) => Array.isArray(entry) && entry[0] === target.value)?.[1] ?? 0
+	return Math.max(0, FLEXI_BANK_SECONDS - Number(used || 0) + Number(personal.secondsToNextKickout || 0))
+}
+watch(
+	() => personal.kickoutRequired,
+	(required) => (flexiSeconds.value = required === 1 ? computeFlexiSeconds() : 0),
+	{ immediate: true },
+)
 
 const visible = computed(
 	() =>
@@ -79,7 +101,12 @@ async function confirmKickout() {
 }
 
 watch(() => [personal.latestUpdate, personal.kickoutRequired, target.value], () => (confirming.value = false))
-timer = setInterval(() => (now.value = Date.now()), 1000)
+onMounted(() => {
+	timer = setInterval(() => {
+		now.value = Date.now()
+		if (personal.kickoutRequired === 1) flexiSeconds.value = Math.max(0, flexiSeconds.value - 1)
+	}, 1000)
+})
 onUnmounted(() => clearInterval(timer))
 </script>
 
@@ -93,7 +120,7 @@ onUnmounted(() => clearInterval(timer))
 		</template>
 		<template v-else-if="personal.kickoutRequired === 1">
 			<div>{{ t('kickout.standardTimeUsed', { player: target }) }}</div>
-			<div :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">{{ t('kickout.flexTime', { time: duration(Math.max(0, personal.secondsToNextKickout)) }) }}</div>
+			<div :class="{ kickoutTimerBlink: flexiSeconds < 60 }">{{ t('kickout.flexTime', { time: duration(flexiSeconds) }) }}</div>
 			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
 		</template>
 		<template v-else>

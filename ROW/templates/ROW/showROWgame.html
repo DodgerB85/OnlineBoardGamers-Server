@@ -81,6 +81,7 @@
     initData.hiddenData = "{{ hiddenData|default:"{}"|escapejs }}";
     initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
     initData.myZoomLevel = {{ myZoomLevel }};
+    initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|default:"[]"|script_json }};
     initData.startingOptions = {{ startingOptions|safe }};
     initData.displayNames = {{ displayNames|script_json }};
     initData.playerNames = {{ allPlayerListBySeat|script_json }};
