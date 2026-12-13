@@ -844,6 +844,45 @@ class LBRSiteWiringTests(TestCase):
         self.assertContains(self.client.get(reverse("about")), "Land Between Rivers")
         self.assertContains(self.client.get(reverse("playerInfo", args=["outsider"])), 'id="LBR"')
 
+    @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})
+    def test_a_game_created_by_a_non_dev_is_listed_and_playable_while_unreleased(self):
+        User.objects.create_user(username="SHADOW", password="pw")
+        User.objects.create_user(username="outsider", password="pw")
+        self.client.force_login(User.objects.get(username="outsider"))
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="2", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+
+        lobby = self.client.get(reverse("indexListType", kwargs={"listType": "current"}), follow=True)
+        self.assertContains(lobby, f"LBRgamesRow{game.id}")
+
+        show = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": game.id}))
+        self.assertEqual(show.status_code, 200)
+        self.assertContains(show, "initData.gameData")
+
+        # The creator can take their turn like in any other game.
+        seat = game.players.get(player__username="outsider").seat_order
+        state = json.loads(game.gameData)
+        state["activeSeat"] = seat
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(player__username="outsider").update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "move",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "rulesVersion": rules_engine.RULES_VERSION,
+                "actionID": "unreleased-test",
+                "actions": [{"type": "pass"}, {"type": "pass"}],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+
     @override_settings(DEBUG=True, GAMES_IN_DEV={"LBR"}, STORAGES=TEST_STORAGES)
     def test_landing_carousel_shows_a_development_game_when_debug_is_on(self):
         self.assertContains(self.client.get(reverse("index")), "carousel_LBR.webp")
