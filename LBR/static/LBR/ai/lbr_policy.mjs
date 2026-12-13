@@ -1,4 +1,4 @@
-/* @ts-self-types="./tne.d.ts" */
+/* @ts-self-types="./lbr.d.ts" */
 
 export class LbrPolicy {
     __destroy_into_raw() {
@@ -202,7 +202,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./tne_bg.js": import0,
+        "./lbr_bg.js": import0,
     };
 }
 
@@ -486,7 +486,7 @@ async function __wbg_init(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('tne_bg.wasm', import.meta.url);
+        module_or_path = new URL('lbr_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

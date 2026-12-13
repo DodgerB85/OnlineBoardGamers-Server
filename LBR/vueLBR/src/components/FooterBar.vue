@@ -6,15 +6,9 @@ const cover = "/static/LBR/images/lbr_icon.png";
 	<div id="footer">
 		<div class="content">
 			<img :src="cover" class="cover" :alt="$t('footer.alt')" />
-			<p>
-				<i18n-t keypath="footer.basedOn" tag="span" scope="global">
-					<template #title><i>Tigris &amp; Euphrates</i></template>
-					<template #designer>Reiner Knizia</template>
-				</i18n-t>
-			</p>
 			<p>{{ $t("footer.implementation") }}</p>
 			<p>
-				<i18n-t keypath="footer.icons" tag="span" scope="global">
+				<i18n-t keypath="footer.menuIcons" tag="span" scope="global">
 					<template #link><a href="http://game-icons.net" target="_blank" rel="noopener">game-icons.net</a></template>
 				</i18n-t>
 			</p>

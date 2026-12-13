@@ -1,8 +1,8 @@
 # Land Between Rivers (LBR) — rules transcription
 
-Implementation of Reiner Knizia's river-tile game, published here as *Land
-Between Rivers* (3–4 players; the donor engine also defines a 2-player practice
-variant). Client owns the rules; the server stores the last accepted state.
+A river-tile strategy game, published here as *Land Between Rivers* (3–4
+players; the donor engine also defines a 2-player practice variant). Client owns
+the rules; the server stores the last accepted state.
 
 Sources:
 

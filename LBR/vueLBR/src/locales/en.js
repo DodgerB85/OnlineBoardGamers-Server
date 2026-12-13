@@ -126,9 +126,8 @@ export default {
 	},
 	footer: {
 		alt: "Land Between Rivers",
-		basedOn: "Land Between Rivers is based on {title}, designed by {designer}.",
 		implementation: "Online Board Gamers implementation by Mihai & DodgerB. Board and piece artwork by Mihai.",
-		icons: "Menu icons and tile symbols from {link} (Lorc and Delapouite, CC BY 3.0).",
+		menuIcons: "Menu icons from {link}",
 	},
 	app: {
 		loadError: "The game could not be loaded. Reload the page.",
