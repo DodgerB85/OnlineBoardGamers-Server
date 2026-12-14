@@ -2477,6 +2477,43 @@ class FCMpresenter(GamePresenter):
         gp.currentMoveTime = ""
         gp.save(update_fields=["currentMoveTime", "moveDataJSON"])
 
+    def clearMoveDataForNotification(self, name, referring_phase):
+        """Clear the invalid phase move, but keep a cleanup preset when a payday
+        notification fires: that preset is still valid for CLEAN_UP and is the
+        only server-side record of the player's fridge choice."""
+        cleanup = None
+        if referring_phase == rfFCM.PHASE_PAYDAY:
+            gp = self._get_game_player(name)
+            if gp and isinstance(gp.moveDataJSON, dict):
+                data = gp.moveDataJSON.get("data")
+                phases = gp.moveDataJSON.get("phases") or []
+                if (
+                    rfFCM.PHASE_CLEAN_UP in phases
+                    and isinstance(data, list)
+                    and len(data) == 2
+                    and isinstance(data[1], list)
+                    and data[1]
+                    and data[1][0] != -9
+                ):
+                    cleanup = data[1]
+        if cleanup is None:
+            self.insertPlayerMoveData(name, [-1], [])
+            return
+        self.insertPlayerMoveData(
+            name,
+            [
+                rfFCM.PHASE_WORKING_DAY,
+                rfFCM.PHASE_DINNERTIME,
+                rfFCM.PHASE_PAYDAY,
+                rfFCM.PHASE_MARKETING_CAMPAIGNS,
+                rfFCM.PHASE_CLEAN_UP,
+                rfFCM.PHASE_PIZZA_BOMB,
+                rfFCM.PHASE_COFFE_SHOP_MS,
+                rfFCM.PHASE_CHOOSE_CEO_BONUS,
+            ],
+            [[[-9], []], cleanup],
+        )
+
     def clearAllMoveDataV2(self):
         self.gameObj.players.update(moveDataJSON=None, currentMoveTime="")
 

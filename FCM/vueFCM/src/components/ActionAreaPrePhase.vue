@@ -201,7 +201,9 @@ function saveCleanup() {
 	playerObj.value.beach = [...savedBeach.value]
 	playerObj.value.employees = [...savedEmployees.value]
 	playerObj.value.resources = [...savedResources.value]
-	if (store.context.preMoveData[1].length === 0) store.context.preMoveData[1] = [-1]
+	// -2 marks "keep in this order"; without it the list is read as items to bin.
+	const priority = store.context.preMoveData[1]
+	store.context.preMoveData[1] = priority.length > 0 ? [-2, ...priority] : [-1]
 	IO.savePreTurn(store.context.preMoveData)
 	emit("close")
 }
