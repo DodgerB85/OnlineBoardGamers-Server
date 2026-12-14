@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from LBR import rules_engine
+from LBR import gameplay, rules_engine
 from Lobby.models import Game, User
 
 
@@ -45,6 +45,89 @@ class LBRAISeatCreationTests(TestCase):
         self.assertEqual(
             set(game.players.values_list("player__username", "is_ai")),
             {("creator", False), ("LBRAI2", True), ("LBRAI3", True)},
+        )
+
+    def test_finished_standings_use_the_treasure_tiebreak(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        state = json.loads(game.gameData)
+        for seat, treasures in enumerate([0, 1, 2]):
+            state["players"][seat]["score"] = {"R": 4, "B": 4, "G": 4, "K": 4}
+            state["players"][seat]["treasures"] = treasures
+        state["treasures"] = [False] * 176
+        state["treasures"][0] = True
+        state["treasures"][1] = True
+        state["activeSeat"] = creator.seat_order
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(seat_order=creator.seat_order).update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "move",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "rulesVersion": rules_engine.RULES_VERSION,
+                "actionID": "treasure-tiebreak",
+                "actions": [{"type": "endTurn"}],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        finished = json.loads(game.gameData)
+        standings = finished["standings"]
+        self.assertEqual(standings["winners"], [2])
+        self.assertEqual(standings["rows"][0]["seat"], 2)
+        self.assertEqual(standings["rows"][0]["score"], 4)
+        self.assertEqual(standings["rows"][0]["treasures"], 2)
+        self.assertEqual(
+            list(game.players.filter(winner=True).values_list("seat_order", flat=True)),
+            [2],
+        )
+
+        # A game saved by the old joint-winner path is recomputed on view.
+        standings["winners"] = [0, 1, 2]
+        game.gameData = json.dumps(finished, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+        projected = json.loads(gameplay.projection(game, creator.seat_order, self.creator))
+        self.assertEqual(projected["standings"]["winners"], [2])
+
+    def test_last_human_finish_marks_the_survivor_winner(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        state = json.loads(game.gameData)
+        for seat in range(3):
+            state["players"][seat]["score"] = {"R": 9, "B": 9, "G": 9, "K": 9}
+        state["players"][creator.seat_order]["score"] = {"R": 0, "B": 0, "G": 0, "K": 0}
+        state["activeSeat"] = creator.seat_order
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(seat_order=creator.seat_order).update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "finish", "gameID": game.id, "latestUpdate": game.latestUpdate},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        finished = json.loads(game.gameData)
+        self.assertEqual(finished["standings"]["winners"], [creator.seat_order])
+        self.assertEqual(
+            list(game.players.filter(winner=True).values_list("seat_order", flat=True)),
+            [creator.seat_order],
         )
 
     def test_practice_wins_when_ai_game_is_posted_too(self):

@@ -86,6 +86,34 @@ def ensure_state(game):
     return state
 
 
+def final_standings(state, game, extra_departed=(), winner_seats=None):
+    """The finished table in engine tiebreak order, with departed seats last.
+
+    The engine sorts by final score, then treasures, raw points and seat. The
+    winner is the first live row; only a two-player exact score tie is a draw.
+    A departure finish passes the remaining human seats instead: the last human
+    wins, and no human left means no winner.
+    """
+    standings = rules_engine.standings(state)
+    departed = set(extra_departed)
+    departed.update(game.players.filter(is_missing=True).values_list("seat_order", flat=True))
+    departed.update(game.players.filter(is_kicked=True).values_list("seat_order", flat=True))
+    rows = standings["rows"]
+    if winner_seats is not None:
+        # The surviving human wins regardless of score, so show them first.
+        winners = list(winner_seats)
+        rows = [row for row in rows if row["seat"] in winners] + [
+            row for row in rows if row["seat"] not in winners
+        ]
+    else:
+        live = [row for row in rows if row["seat"] not in departed]
+        draw = state["numSeats"] == 2 and len(live) == 2 and live[0]["score"] == live[1]["score"]
+        winners = [] if draw or not live else [live[0]["seat"]]
+    live_rows = [row for row in rows if row["seat"] not in departed]
+    departed_rows = [row for row in rows if row["seat"] in departed]
+    return {**standings, "rows": live_rows + departed_rows, "winners": winners}
+
+
 def projection(game, pov, user):
     if not game.gameData:
         return ""
@@ -102,6 +130,24 @@ def projection(game, pov, user):
     except rules_engine.EngineError:
         logger.exception("LBR projection failed for game %s", game.id)
         return ""
+    if projected.get("gameOver"):
+        # The stored standings are derived data from the build that finished
+        # the game; recompute so old saves show the current tiebreak winner.
+        over = next(
+            (entry for entry in reversed(state.get("history", [])) if entry.get("a") == "over"),
+            None,
+        )
+        if over and over.get("r") == "lastPlayer":
+            # A last-player finish is won by the surviving human, not by score.
+            humans = list(
+                game.players.filter(
+                    player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
+                ).values_list("seat_order", flat=True)
+            )
+            if len(humans) <= 1:
+                projected["standings"] = final_standings(state, game, winner_seats=humans)
+        else:
+            projected["standings"] = final_standings(state, game)
     # Rust tracks seat turns for move processing. The table counts full rounds.
     projected["turnNumber"] = round_number(state["turnNumber"], state["numSeats"])
     project_history_rounds(projected["history"], state["numSeats"])

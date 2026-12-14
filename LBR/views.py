@@ -471,6 +471,7 @@ def perform_last_player_finish(request, currentGame, jsonData, presenter):
     state = gameplay.ensure_state(currentGame)
     if state.get("gameOver"):
         return move_response(request, currentGame, presenter)
+    survivor = currentGame.players.filter(player=request.user).values_list("seat_order", flat=True).first()
     new_state = rules_engine.finish(state, "lastPlayer")
     action_id = jsonData.get("actionID")
     if not isinstance(action_id, str) or not action_id:
@@ -483,6 +484,7 @@ def perform_last_player_finish(request, currentGame, jsonData, presenter):
         new_state,
         action_id,
         request.user.username,
+        winner_seats=[survivor],
     )
 
 
@@ -497,23 +499,16 @@ def commit_state(
     acting_username,
     track_availability=True,
     selected_seat=None,
+    winner_seats=None,
 ):
     new_state = dict(new_state)
     new_state["lastActionID"] = action_id
     finished = bool(new_state.get("gameOver"))
-    standings = new_state.get("standings") or {"rows": [], "winners": []}
-    if finished and standings.get("rows"):
-        departed = set(currentGame.players.filter(is_missing=True).values_list("seat_order", flat=True))
-        departed |= set(currentGame.players.filter(is_kicked=True).values_list("seat_order", flat=True))
-        live_rows = [row for row in standings["rows"] if row.get("seat") not in departed]
-        departed_rows = [row for row in standings["rows"] if row.get("seat") in departed]
-        top = max((row.get("score") for row in live_rows), default=None)
-        standings = {
-            **standings,
-            "rows": live_rows + departed_rows,
-            "winners": [row["seat"] for row in live_rows if row.get("score") == top] if live_rows else [],
-        }
+    if finished:
+        standings = gameplay.final_standings(new_state, currentGame, winner_seats=winner_seats)
         new_state["standings"] = standings
+    else:
+        standings = {"rows": [], "winners": []}
     next_seats = [] if finished else [state_actor(new_state)]
     next_players = presenter.namesForSeats(next_seats)
     winner_seats = standings.get("winners", []) if finished else []
@@ -627,15 +622,12 @@ def prepare_departure_finish(game, departing_player):
     # The server derives the end position instead of trusting client scores.
     state = gameplay.ensure_state(game)
     finished = rules_engine.finish(state, "lastPlayer")
-    rows = {row["seat"]: row for row in finished["standings"]["rows"]}
-    live_rows = [rows[seat] for seat in remaining if seat in rows]
-    # Departed seats stay in the final table, below every live player.
-    departed_rows = [row for seat, row in rows.items() if seat not in remaining]
-    top = max((row["score"] for row in live_rows), default=None)
-    finished["standings"] = {
-        "rows": live_rows + departed_rows,
-        "winners": [row["seat"] for row in live_rows if row["score"] == top] if live_rows else [],
-    }
+    finished["standings"] = gameplay.final_standings(
+        finished,
+        game,
+        extra_departed={departing_player.seat_order},
+        winner_seats=remaining,
+    )
     return finished
 
 
