@@ -425,6 +425,10 @@ def createFCMspinoff(request):
         return JsonResponse({"error": "No game data."}, status=400)
 
     startingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+    # Practice games resolve Payday/Clean-up in the client's turn-ordered path,
+    # which is only enabled when SO_STRICT_PAYDAY_FRIDGE is also set.
+    if rfFCM.SO_STRICT_PAYDAY_FRIDGE not in startingOptions:
+        startingOptions = [rfFCM.SO_STRICT_PAYDAY_FRIDGE, *startingOptions]
     if rf.SO_TRAINING_GAME not in startingOptions:
         startingOptions = [rf.SO_TRAINING_GAME, *startingOptions]
     maxPlayers = currentGame.maxPlayers
