@@ -71,7 +71,7 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 					</td>
 					<td>{{ row.score }}</td>
 					<td class="colours">
-						<span v-for="c in scoreRows(row.scores)" :key="c.colour" class="cube" :class="`c-${c.colour}`">{{ c.value }}</span>
+						<span v-for="c in scoreRows(store.game.players[row.seat].score)" :key="c.colour" class="cube" :class="`c-${c.colour}`">{{ c.value }}</span>
 					</td>
 					<td>{{ row.treasures }}</td>
 				</tr>

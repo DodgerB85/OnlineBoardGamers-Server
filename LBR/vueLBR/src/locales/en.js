@@ -106,7 +106,7 @@ export default {
 		congratulations: "Congratulations!",
 		winner: "Winner: {names}.",
 		jointWinner: "Joint winners: {names}.",
-		scoreNote: "Your final score is your lowest colour. The colours below already include your treasures; treasures are also the first tiebreak.",
+		scoreNote: "Your final score is your lowest colour after treasures. The colours below are the points collected; treasures are wild and change the score.",
 		rematch: "Rematch with the same players",
 		bgStats: "Export to BG Stats",
 		bgStatsQr: "QR code",
