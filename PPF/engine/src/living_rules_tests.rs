@@ -17,12 +17,16 @@ fn hand_sale_refusal_spends_nothing_and_hides_seller_choices() {
     assert_eq!(state.paid_actions, 0);
     assert_eq!(state.rupees[buyer as usize], 4);
     assert!(state.hands[seller as usize].contains(&44));
-    state.apply(Action::PurchasePlayer(seller)).unwrap();
-    state.apply(Action::Card(44)).unwrap();
+    // A refused seller cannot be asked again this turn; another seat can.
+    assert!(!state.legal_actions().contains(&Action::PurchasePlayer(seller)));
+    let other = (buyer + 2) % state.players;
+    give_hand(&mut state, other, 45);
+    state.apply(Action::PurchasePlayer(other)).unwrap();
+    state.apply(Action::Card(45)).unwrap();
     state.apply(Action::Amount(3)).unwrap();
     state.apply(Action::Yes).unwrap();
     assert_eq!(state.rupees[buyer as usize], 1); // negotiated prices are not doubled
-    assert_eq!(state.rupees[seller as usize], 7);
+    assert_eq!(state.rupees[other as usize], 7);
     assert_eq!(state.paid_actions, 1);
 }
 

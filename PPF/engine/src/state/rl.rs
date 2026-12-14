@@ -158,6 +158,22 @@ impl State {
         h.finish()
     }
 
+    /// Final result per seat for training: 1 to the winner; with no single
+    /// winner, 1 split over the seats tied on the standings key.
+    pub fn outcome(&self) -> [f32; PLAYERS_MAX] {
+        let mut v = [0.0; PLAYERS_MAX];
+        if let Some(w) = self.winner {
+            v[w as usize] = 1.0;
+            return v;
+        }
+        let best = (0..self.players).map(|p| self.result_key(p)).max().unwrap();
+        let top: Vec<u8> = (0..self.players).filter(|&p| self.result_key(p) == best).collect();
+        for &p in &top {
+            v[p as usize] = 1.0 / top.len() as f32;
+        }
+        v
+    }
+
     /// The position as `viewer` sees it, seats rotated so `viewer` is seat 0.
     /// Holds only what `view(Some(viewer))` reveals: other hands appear as
     /// counts, the deck as unseen cards. Pending sub-steps are not encoded:
@@ -280,9 +296,11 @@ impl State {
     /// For information-set search: sample, then search the sampled state.
     pub fn determinize(&mut self, viewer: u8, seed: u64) {
         self.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-        // A hand-sale card the seller has named stays with the seller.
+        // A hand-sale card the seller has named, or a card whose play cost is
+        // being negotiated, is public and stays in its owner's hand.
         let pinned = match self.pending {
             Pending::HandSale { seller, card: Some(c), .. } if seller != viewer => Some(c),
+            Pending::PlayCost { card, .. } => Some(card),
             _ => None,
         };
         let pool_end = if self.khyber_knives { WAZIR_FIRST } else { EXPANSION_FIRST };
@@ -335,7 +353,7 @@ impl Hash for State {
             gifts, tribes, armies, roads, regime, turn, order, paid_actions, standard_discards,
             used_cards, blocked, campaign_boosted, campaign_acting, topples_left,
             nation_building, khyber_knives, wazirs_enabled, vp, expansion, badal_enabled, badal,
-            badal_bank, badal_taken_this_turn, badal_queue, leveraged_queue,
+            badal_bank, badal_taken_this_turn, sale_refused, badal_queue, leveraged_queue,
             leveraged_favor_queue, payment_queue, interrupt_resume, badal_give, last_supremacy,
             campaign_rank, campaign_intel, campaign_consent_asked, over, winner, end_reason,
             winning_empire, decision, pending, favor,
@@ -346,7 +364,7 @@ impl Hash for State {
         (setup_done, rupees, gifts, tribes, armies, roads, regime, turn, order).hash(h);
         (paid_actions, standard_discards, used_cards, blocked, campaign_boosted).hash(h);
         (campaign_acting, topples_left, nation_building, khyber_knives, wazirs_enabled).hash(h);
-        (vp, expansion, badal_enabled, badal, badal_bank, badal_taken_this_turn).hash(h);
+        (vp, expansion, badal_enabled, badal, badal_bank, badal_taken_this_turn, sale_refused).hash(h);
         (badal_queue, leveraged_queue, leveraged_favor_queue, payment_queue).hash(h);
         (interrupt_resume, badal_give, last_supremacy, campaign_rank, campaign_intel).hash(h);
         (campaign_consent_asked, over, winner, end_reason, winning_empire).hash(h);
@@ -533,6 +551,12 @@ mod tests {
                 assert_eq!(s.place[id as usize], Place::Hand(p));
                 seen[id as usize] += 1;
             }
+            for &id in s.tableaus[p as usize].iter().chain(&s.prizes[p as usize]) {
+                seen[id as usize] += 1;
+            }
+        }
+        for &id in s.discard.iter().chain(s.market.iter().flatten().flatten()) {
+            seen[id as usize] += 1;
         }
         assert!(seen.iter().all(|&n| n <= 1), "a card is dealt twice");
     }
@@ -569,6 +593,14 @@ mod tests {
                 let legal = s.legal_actions();
                 s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
                 step += 1;
+                if !s.over {
+                    // Every step: a sampled world stays consistent through its next action.
+                    let mut a = s.clone();
+                    a.determinize(s.decision.player, x);
+                    let legal = a.legal_actions();
+                    a.apply_legal(legal[x as usize % legal.len()]);
+                    assert_places_agree(&a);
+                }
                 if step % 37 != 0 || s.over {
                     continue;
                 }

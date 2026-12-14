@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 4;
+pub const RULES_VERSION: u32 = 5;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -126,6 +126,8 @@ enum Pending {
         zone: SpyZone,
         steps: u8,
         dest: u8,
+        /// The current spy has moved, so the remaining steps may pass to another.
+        moved: bool,
     },
     Counter {
         card: u8,
@@ -283,6 +285,8 @@ pub struct State {
     pub badal: [u8; PLAYERS_MAX],
     pub badal_bank: u8,
     badal_taken_this_turn: [bool; PLAYERS_MAX],
+    /// Sellers who refused a hand sale this turn; the buyer may not ask them again.
+    sale_refused: [bool; PLAYERS_MAX],
     badal_queue: Vec<u8>,
     leveraged_queue: Vec<(u8, u8)>,
     leveraged_favor_queue: u8,
@@ -349,6 +353,7 @@ impl State {
             badal: [0; PLAYERS_MAX],
             badal_bank: if config.badal { 10 } else { 0 },
             badal_taken_this_turn: [false; PLAYERS_MAX],
+            sale_refused: [false; PLAYERS_MAX],
             badal_queue: Vec::new(),
             leveraged_queue: Vec::new(),
             leveraged_favor_queue: 0,
@@ -1067,7 +1072,7 @@ impl State {
         }
         if can_take_paid && self.hands[p as usize].len() < self.hand_size(p) {
             for seller in 0..self.players {
-                if seller != p && !self.hands[seller as usize].is_empty() {
+                if seller != p && !self.hands[seller as usize].is_empty() && !self.sale_refused[seller as usize] {
                     out.push(Action::PurchasePlayer(seller));
                 }
             }
@@ -1077,7 +1082,7 @@ impl State {
         out
     }
 
-    fn ability_available(&self, p: u8, id: u8, ability: Ability) -> bool {
+    pub(super) fn ability_available(&self, p: u8, id: u8, ability: Ability) -> bool {
         let c = card(id);
         match ability {
             Ability::Travel => !self.tableaus_with_spy(p).is_empty(),
@@ -1271,7 +1276,7 @@ impl State {
 
     fn travel_step_actions(&self) -> Vec<Action> {
         let Pending::Travel {
-            card: id, steps, ..
+            card: id, steps, moved, ..
         } = self.pending
         else {
             return Vec::new();
@@ -1289,9 +1294,9 @@ impl State {
             out.push(Action::Step(1));
         }
         out.extend(self.travel_destinations(id).into_iter().map(Action::Card));
-        // Remaining moves may be given to another spy.
+        // Remaining moves may be given to another spy once this one has moved.
         let p = self.current_player();
-        for id in 0..CARD_COUNT as usize {
+        for id in (0..CARD_COUNT as usize).filter(|_| moved) {
             let s = &self.spies[id];
             for (zone, n) in [
                 (SpyZone::Center, s.center[p as usize]),
@@ -2514,6 +2519,7 @@ impl State {
                 self.set_decision(seller, DecisionKind::HandSalePrice);
             }
             Action::No => {
+                self.sale_refused[seller as usize] = true;
                 self.pending = Pending::None;
                 self.set_decision(self.current_player(), DecisionKind::Turn);
             }
@@ -2545,6 +2551,8 @@ impl State {
             self.gain(seller, price);
             self.paid_actions += 1;
             self.events.push(format!("hand purchase from {}", seller));
+        } else {
+            self.sale_refused[seller as usize] = true;
         }
         self.pending = Pending::None;
         self.set_decision(buyer, DecisionKind::Turn);
@@ -2619,6 +2627,7 @@ impl State {
                     zone: SpyZone::Center,
                     steps: rank,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(p, DecisionKind::TravelStart);
             }
@@ -2791,6 +2800,7 @@ impl State {
         self.blocked = [false; CARD_COUNT as usize];
         self.turn = (self.turn + 1) % self.players;
         self.badal_taken_this_turn = [false; PLAYERS_MAX];
+        self.sale_refused = [false; PLAYERS_MAX];
         self.pending = Pending::None;
         self.set_decision(self.current_player(), DecisionKind::Turn);
         self.opening_claim();
@@ -3194,6 +3204,7 @@ impl State {
                     zone,
                     steps,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(self.current_player(), DecisionKind::TravelStep);
             }
@@ -3239,6 +3250,7 @@ impl State {
                     zone: new_zone,
                     steps,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(p, DecisionKind::TravelStep);
             }
@@ -3254,6 +3266,7 @@ impl State {
                         zone,
                         steps: left,
                         dest,
+                        moved: true,
                     };
                     if self.travel_band_actions().is_empty() {
                         self.place_spy(p, dest, SpyZone::Center);
@@ -3262,6 +3275,7 @@ impl State {
                             zone: SpyZone::Center,
                             steps: left,
                             dest: 0,
+                            moved: true,
                         };
                         if left == 0 {
                             self.pending = Pending::None;
@@ -3283,6 +3297,7 @@ impl State {
                             zone: SpyZone::Center,
                             steps: steps - 1,
                             dest: 0,
+                            moved: true,
                         };
                         self.set_decision(p, DecisionKind::TravelStep);
                     }
@@ -3314,6 +3329,7 @@ impl State {
                 zone,
                 steps: left,
                 dest: 0,
+                moved: true,
             };
             self.set_decision(p, DecisionKind::TravelStep);
         }
@@ -4408,6 +4424,7 @@ impl State {
                 zone,
                 steps,
                 dest,
+                ..
             } => json!({
                 "card": id,
                 "zone": zone,
@@ -5054,6 +5071,28 @@ mod tests {
         state.apply(Action::Card(target)).unwrap();
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TravelStep);
+    }
+
+    #[test]
+    fn travel_passes_steps_to_another_spy_only_after_moving() {
+        let mut state = start(2, 37);
+        let p = state.current_player();
+        let q = 1 - p;
+        let (travel, target, other) = (7, 9, 3);
+        give_tableau(&mut state, p, travel);
+        give_tableau(&mut state, q, target);
+        give_tableau(&mut state, p, other);
+        state.spies[travel as usize].center[p as usize] = 1;
+        state.spies[other as usize].center[p as usize] = 1;
+        let switch = Action::Spy { card: other, zone: SpyZone::Center };
+        state.apply(Action::Ability { card: travel, ability: Ability::Travel }).unwrap();
+        state.apply(Action::Spy { card: travel, zone: SpyZone::Center }).unwrap();
+        assert!(!state.legal_actions().contains(&switch));
+        state.apply(Action::Card(target)).unwrap();
+        state.apply(Action::Band(BandKind::Prize)).unwrap();
+        assert!(state.legal_actions().contains(&switch));
+        state.apply(switch).unwrap();
+        assert!(!state.legal_actions().iter().any(|a| matches!(a, Action::Spy { .. })));
     }
 
     #[test]
@@ -5821,6 +5860,29 @@ mod tests {
         assert!(state.hands[buyer as usize].contains(&id));
         assert!(!state.hands[seller as usize].contains(&id));
         assert_eq!(state.paid_actions, 1);
+    }
+
+    #[test]
+    fn a_refused_hand_sale_cannot_be_asked_again_that_turn() {
+        let mut state = start(2, 173);
+        let buyer = state.current_player();
+        let seller = 1 - buyer;
+        give_hand(&mut state, seller, 44);
+        state.rupees[buyer as usize] = 6;
+        let offer = Action::PurchasePlayer(seller);
+        state.apply(offer).unwrap();
+        state.apply(Action::No).unwrap();
+        assert!(!state.legal_actions().contains(&offer));
+        state.finish_cleanup();
+        state.finish_cleanup();
+        assert_eq!(state.current_player(), buyer);
+        assert!(state.legal_actions().contains(&offer));
+        // The buyer turning down the price counts as a refusal too.
+        state.apply(offer).unwrap();
+        state.apply(Action::Card(44)).unwrap();
+        state.apply(Action::Amount(2)).unwrap();
+        state.apply(Action::No).unwrap();
+        assert!(!state.legal_actions().contains(&offer));
     }
 
     #[test]

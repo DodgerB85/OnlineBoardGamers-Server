@@ -256,7 +256,7 @@ impl State {
         gains
     }
 
-    fn result_key(&self, p: u8) -> (u16, u8, u8) {
+    pub(super) fn result_key(&self, p: u8) -> (u16, u8, u8) {
         let points = if self.nation_building {
             self.vp[p as usize]
         } else {
@@ -785,9 +785,15 @@ impl State {
             Pending::HandSale { price, .. } => after.rupees[self.current_player() as usize] >= price,
             _ => true,
         };
+        // An ability waiting on its Badal boost must still have a target after paying.
+        let ability_still_usable = match self.pending {
+            Pending::Ability { card, ability, .. } => after.ability_available(self.current_player(), card, ability),
+            _ => true,
+        };
         !after.legal_actions().is_empty()
             && after.can_pay_rightmost(self.decision.player, owed)
             && buyer_can_pay
+            && ability_still_usable
     }
 
     fn suspend_expansion(&mut self, pending: ExpansionPending, actor: u8, kind: DecisionKind) {

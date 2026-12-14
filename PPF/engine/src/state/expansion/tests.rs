@@ -1503,4 +1503,14 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     state.rupees[p as usize] = 3;
     state.check_capability_activation();
     assert!(matches!(state.expansion.pending, ExpansionPending::Capability { .. }));
+
+    // A Gifts ability waiting on its Badal boost needs a rupee left after paying.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.pending = Pending::Ability { card: 0, ability: Ability::Gifts, rank: 1 };
+    state.set_decision(p, DecisionKind::BadalSpend);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::BadalSpend);
 }
