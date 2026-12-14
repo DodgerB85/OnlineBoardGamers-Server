@@ -550,8 +550,9 @@ export function exportPracticeFCMmodel() {
 	const mapOffset = store.startingOptions.lobbyists || store.startingOptions.seniorBusinessDeveloper ? 1 : 0
 	const players = data[mapOffset]
 	const flow = data[mapOffset + 2]
+	const phase = flow?.[1]
 
-	if (flow?.[1] === rf.PHASE_RESTRUCTURING) {
+	if (phase === rf.PHASE_RESTRUCTURING) {
 		for (let i = 0; i < players.length; i++) {
 			const player = players[i]
 			const cards = [...(player[4] || []).filter((employee) => employee !== rf.BLANK_EMPLOYEE_SPACE), ...(player[5] || [])]
@@ -559,11 +560,32 @@ export function exportPracticeFCMmodel() {
 			player[5] = cards
 		}
 		flow[1] = rf.PHASE_RESTRUCTURING
+	}
+
+	// A practice game is turn-ordered, so phases that are simultaneous online
+	// must start from the first player in the full turn order, not the source's
+	// partial simul queue (which excludes players who already submitted/preset).
+	if ([rf.PHASE_RESTRUCTURING, rf.PHASE_SETUP_RESERVE, rf.PHASE_PAYDAY, rf.PHASE_CLEAN_UP].includes(flow?.[1])) {
 		flow[2] = [...flow[0]]
 		if (flow.length > 3) flow.splice(3)
 	}
 
-	return { data: compressData(data), turn: store.gameflow.turn, phase: store.gameflow.phase }
+	// Salaries are already paid in a copy taken at the payday summary step.
+	const history = historyCutoff === undefined ? store.history : store.history.slice(0, historyCutoff)
+	const lastAction = history.length > 0 ? history[history.length - 1][0] : undefined
+	if (flow?.[1] === rf.PHASE_PAYDAY && lastAction === rf.HIST_SALARY) {
+		flow[1] = rf.PHASE_CLEAN_UP
+	}
+	// Online cleanup clears food from players without a fridge at the payday ->
+	// cleanup transition; mirror that so the turn-ordered cleanup is consistent.
+	if (flow?.[1] === rf.PHASE_CLEAN_UP) {
+		for (let i = 0; i < players.length; i++) {
+			const milestones = players[i][6] || []
+			if (!milestones.includes(rf.FIRST_THROW_AWAY) && !milestones.includes(rf.FIRST_COKE_SOLD)) players[i][8] = []
+		}
+	}
+
+	return { data: compressData(data), turn: store.gameflow.turn, phase: flow?.[1] ?? store.gameflow.phase }
 }
 
 export function exportFCMmodel(forGameOver, includeContext, historyCutoff) {

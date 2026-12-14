@@ -244,6 +244,8 @@ function copyToClipboard() {
 }
 
 .popup {
+    display: none;
+    pointer-events: none;
     position: fixed;
     z-index: 10000;
     background-color: #f7f7f7;
