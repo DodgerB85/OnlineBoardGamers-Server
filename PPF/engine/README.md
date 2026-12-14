@@ -32,6 +32,12 @@ released. A game with no legal action before its end, or longer than
 `MAX_STEPS`, is an engine bug: `VecEnv::step` and the rollout bench stop with an
 error that holds the config and log to replay.
 
+Self-play training (ported from bob-app): `src/az.rs` is PUCT search over
+`worlds` determinizations per decision, `src/net.rs` the MLP forward pass,
+`src/bin/selfplay.rs` writes samples and plays evals, `train/az.py` runs the
+loop (`--check` self-tests it). Best-move play skips a move that returns the
+game to a position already seen (start an action, then cancel it).
+
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.
 Production builds the binding from source. Do not commit generated binaries.
@@ -41,6 +47,7 @@ Production builds the binding from source. Do not commit generated binaries.
 Base games support 2–5 players. Setup selects 40 + 8 cards per player from the
 93-card pool and adds four Topples using the six-stack recipe. Standard actions
 are Discard, Purchase (market or a negotiated hand-card sale) and Play.
+A refused hand sale cannot be asked of the same seller again that turn.
 Special actions belong to their printed regimes and use a tableau card once per
 turn. Matching-regime actions are free; other actions use the turn's two actions.
 Passing with fewer than two actions is permitted.
