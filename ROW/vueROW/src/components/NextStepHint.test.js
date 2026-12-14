@@ -1,0 +1,67 @@
+import { expect, it } from "vitest"
+import { createSSRApp } from "vue"
+import { renderToString } from "vue/server-renderer"
+import { createPinia, setActivePinia } from "pinia"
+import NextStepHint from "./NextStepHint.vue"
+import i18n from "../i18n"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions } from "../js/ROWindex"
+import { useModelStore } from "../stores/ROWstore"
+import { usePersonalStore } from "../stores/ROWpersonal"
+
+function setup(stack) {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	personal.trainingGame = false
+	store.setGame(game)
+	if (stack) game.state.actionStack = stack
+	store.touch()
+	i18n.global.locale.value = "en"
+	return pinia
+}
+
+const render = (pinia) => renderToString(createSSRApp(NextStepHint).use(pinia).use(i18n))
+
+it("explains the hired engineer's Jersey-cow bonus", async () => {
+	const stack = new ActionStack([], [PossibleAction.optionalAction(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)])
+	const html = await render(setup(stack))
+	expect(html).toContain("Click the matching card in your hand: Discard 1 Jersey to gain 1 certificate")
+})
+
+it("walks the station upgrade from the disc to the optional station master", async () => {
+	const disc = new ActionStack([], [PossibleAction.mandatory(ActionType.UNLOCK_WHITE)])
+	expect(await render(setup(disc))).toContain("Place a white disc from your player board on to the station")
+
+	const master = new ActionStack([], [PossibleAction.optionalAction(ActionType.APPOINT_STATION_MASTER)])
+	expect(await render(setup(master))).toContain("Optional: Click a worker on your player board")
+})
+
+it("explains a single card step from a building", async () => {
+	const stack = new ActionStack([], [])
+	stack.addActions([PossibleAction.optionalAction(ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_DOLLARS)])
+	const html = await render(setup(stack))
+	expect(html).toContain("Click the matching card in your hand: Discard 1 Black Angus to gain 2 dollars")
+})
+
+it("stays quiet when several actions are still available", async () => {
+	const stack = new ActionStack([], [])
+	stack.addActions([PossibleAction.anyActions([ActionType.GAIN_1_DOLLAR, ActionType.DRAW_CARD])])
+	const html = await render(setup(stack))
+	expect(html).not.toContain("nextStep")
+})
+
+it("prompts the mandatory opening move", async () => {
+	const html = await render(setup(null))
+	expect(html).toContain("Move — click a highlighted spot")
+})

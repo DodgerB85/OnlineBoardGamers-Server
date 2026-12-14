@@ -20,6 +20,36 @@ export function isHiddenInfoAction(actionType) {
 	return HIDDEN_INFO_ACTIONS.has(actionType)
 }
 
+// No-choice gains that would otherwise need a pointless click: money, certificates
+// and exchange tokens. Auto-collected only when the stack offers exactly this one
+// action, and recorded as a follow-up so undo and replay see one step.
+const AUTO_COLLECT_ACTIONS = new Set([
+	ActionType.GAIN_1_DOLLAR,
+	ActionType.GAIN_2_DOLLARS,
+	ActionType.GAIN_3_DOLLARS,
+	ActionType.GAIN_4_DOLLARS,
+	ActionType.GAIN_5_DOLLARS,
+	ActionType.GAIN_12_DOLLARS,
+	ActionType.GAIN_1_DOLLAR_PER_ENGINEER,
+	ActionType.GAIN_1_DOLLAR_PER_CRAFTSMAN,
+	ActionType.GAIN_2_DOLLARS_PER_BUILDING_IN_WOODS,
+	ActionType.GAIN_2_DOLLARS_PER_STATION,
+	ActionType.GAIN_1_CERTIFICATE,
+	ActionType.GAIN_2_CERTIFICATES,
+	ActionType.GAIN_2_CERTIFICATES_AND_2_DOLLARS_PER_TEEPEE_PAIR,
+	ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL,
+	ActionType.GAIN_EXCHANGE_TOKEN,
+])
+
+/** The next automatic gain, unless the stack leaves the player a real choice. */
+function autoCollectAction(g) {
+	const stack = g.getActionStack?.()
+	const next = stack?.immediateActions?.[0] ?? stack?.actions?.[0]
+	if (!next) return null
+	const actions = [...next.getPossibleActions()]
+	return actions.length === 1 && AUTO_COLLECT_ACTIONS.has(actions[0]) ? actions[0] : null
+}
+
 /** Coalesces mid-turn saves triggered by hidden-information reveals. */
 let midTurnSavePromise = null
 let midTurnSaveDirty = false
@@ -73,14 +103,16 @@ export function submit(action) {
 	}
 	const before = captureUndo()
 	const from = action.steps?.length ? g.getTrail().currentLocation(g.currentPlayer) : null
-	// The delivery exchange-token bonus is mandatory and has no downside, so collect
-	// it without making the player click the token counter. Keep it in the same
-	// history entry as the action that triggered it, so one undo undoes both.
+	// Collect simple no-choice gains without making the player click again. Keep
+	// them in the same history entry as the action that triggered them, so one
+	// undo undoes both.
 	const followups = []
 	try {
 		g.perform(g.currentPlayer, action, model.getRng())
-		while (g.pendingMandatoryAction() === ActionType.GAIN_EXCHANGE_TOKEN) {
-			const gain = { type: ActionType.GAIN_EXCHANGE_TOKEN }
+		for (let guard = 0; guard < 20; guard++) {
+			const next = autoCollectAction(g)
+			if (!next) break
+			const gain = { type: next }
 			g.perform(g.currentPlayer, gain, model.getRng())
 			followups.push(gain)
 		}
@@ -99,7 +131,15 @@ export function submit(action) {
 		model.actionHistoryParams(action, followups, from),
 		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
 	)
-	if (followups.length) store.gameMessages.successText = i18n.global.t("row.actions.descriptions.GAIN_EXCHANGE_TOKEN")
+	if (followups.length) {
+		const messages = followups
+			.map((followup) => {
+				const key = `row.actions.descriptions.${followup.type}`
+				return i18n.global.te(key) ? i18n.global.t(key) : ""
+			})
+			.filter(Boolean)
+		if (messages.length) store.gameMessages.successText = messages.join(" · ")
+	}
 	// A revealed card is already committed; move the reset point past it and persist
 	// immediately so a refresh cannot hand the player a different card.
 	if (revealsHiddenInfo) model.snapshotTurn()

@@ -466,5 +466,7 @@ export function actionPanelTitle(store) {
 	const actions = store.actions ?? []
 	if (actions.includes(ActionType.MOVE)) return humanizeAction(ActionType.MOVE)
 	if (actions.length) return humanizeAction(actions[0])
-	return i18n.global.t("app.waitingForOthers")
+	// No live action means only End Turn is left: saying "waiting for others" on
+	// the viewer's own turn is wrong. The banner still shows the current player.
+	return ""
 }

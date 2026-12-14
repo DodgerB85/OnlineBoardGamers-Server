@@ -639,7 +639,10 @@
       "pickDeliveryCity": "Pick Delivery City",
       "removePlayerDisc": "Remove Player Disc",
       "pickStationMaster": "Pick a Station Master",
+      "clickCardForAction": "Click the matching card in your hand: {action}",
+      "optionalHint": "Optional: {hint}",
       "removeStationDisc": "Remove a Station Disc",
+      "clickStationDisc": "Click a highlighted station on the map to move its disc back to your player board.",
       "completeRequiredAction": "Complete the Required Action"
     },
     "permanentAction": {

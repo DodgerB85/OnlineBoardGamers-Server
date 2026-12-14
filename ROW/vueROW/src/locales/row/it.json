@@ -641,7 +641,10 @@
       "pickDeliveryCity": "Pick Delivery City",
       "removePlayerDisc": "Remove Player Disc",
       "pickStationMaster": "Pick a Station Master",
+      "clickCardForAction": "Fai clic sulla carta corrispondente della tua mano: {action}",
+      "optionalHint": "Facoltativo: {hint}",
       "removeStationDisc": "Remove a Station Disc",
+      "clickStationDisc": "Fai clic su una stazione evidenziata sulla mappa per riportare il suo disco sulla tua plancia giocatore.",
       "completeRequiredAction": "Complete the Required Action"
     },
     "permanentAction": {

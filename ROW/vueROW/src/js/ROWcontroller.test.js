@@ -121,6 +121,21 @@ describe("hidden-information checkpoints", () => {
 		expect(store.history.at(-1).slice(0, 2)).toEqual([rf.actionCode(ActionType.GAIN_1_DOLLAR), 0])
 	})
 
+	it("collects a simple station master gain without another click", () => {
+		const ps = game.currentPlayerState()
+		const station = game.getRailroadTrack().stations[0]
+		station.stationMaster = "TWELVE_DOLLARS"
+		ps.lastUpgradedStation = 0
+		ps.workers[Worker.COWBOY] = 2
+		const before = ps.balance
+
+		arm(ActionType.APPOINT_STATION_MASTER)
+		expect(controller.submit({ type: ActionType.APPOINT_STATION_MASTER, worker: "COWBOY" })).toBe(true)
+
+		expect(ps.balance).toBe(before + 12)
+		expect(game.getActionStack().hasImmediate()).toBe(false)
+	})
+
 	it("records the departure location of a trail move", () => {
 		game.getTrail().movePlayer(game.currentPlayer, "E")
 		const move = game.possibleMoves(game.currentPlayer)[0]

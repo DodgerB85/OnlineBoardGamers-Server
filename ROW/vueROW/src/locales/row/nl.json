@@ -639,7 +639,10 @@
       "pickDeliveryCity": "Pick Delivery City",
       "removePlayerDisc": "Remove Player Disc",
       "pickStationMaster": "Pick a Station Master",
+      "clickCardForAction": "Klik op de passende kaart in je hand: {action}",
+      "optionalHint": "Optioneel: {hint}",
       "removeStationDisc": "Remove a Station Disc",
+      "clickStationDisc": "Klik op een gemarkeerd station op de kaart om de schijf terug op je spelersbord te leggen.",
       "completeRequiredAction": "Complete the Required Action"
     },
     "permanentAction": {
