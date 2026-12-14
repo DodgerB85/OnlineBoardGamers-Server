@@ -8,7 +8,7 @@ from django.urls import reverse
 
 import Lobby.sharedFunctions.constants as rf
 import LBR.LBRconstants as rfLBR
-from LBR import rules_engine
+from LBR import gameplay, rules_engine
 from Lobby.models import Game, User
 
 TEST_STORAGES = {
@@ -546,6 +546,17 @@ class LBRTurnTests(TestCase):
             ],
         )
         self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
+        projected = json.loads(
+            gameplay.projection(
+                self.game,
+                self.game.players.get(player=self.other).seat_order,
+                self.creator,
+            )
+        )
+        self.assertEqual(
+            projected["standings"]["winners"],
+            [self.game.players.get(player=self.other).seat_order],
+        )
 
     def test_only_human_can_end_a_game_against_ai_by_resigning(self):
         self.game.players.update(is_current=False)
@@ -564,6 +575,14 @@ class LBRTurnTests(TestCase):
         state = json.loads(self.game.gameData)
         self.assertEqual(len(state["standings"]["rows"]), 2)
         self.assertEqual(state["standings"]["winners"], [])
+        projected = json.loads(
+            gameplay.projection(
+                self.game,
+                self.game.players.get(player=self.creator).seat_order,
+                self.creator,
+            )
+        )
+        self.assertEqual(projected["standings"]["winners"], [])
 
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
