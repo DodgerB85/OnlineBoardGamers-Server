@@ -687,7 +687,11 @@ def save_lbr_state(
     else:
         loadedStartingOptions = json.loads(current_game.startingOptions) if current_game.startingOptions else []
         current_players = presenter.getArrayOfIsCurrentPlayers()
-        if current_players and rf.SO_TRAINING_GAME not in loadedStartingOptions:
+        if (
+            current_players
+            and rf.SO_TRAINING_GAME not in loadedStartingOptions
+            and not presenter.isSoloAiGame()
+        ):
             ai_usernames = presenter.getAiPlayerUsernames()
             playerListToNotify = [name for name in current_players if name not in ai_usernames and name != acting_username]
             if playerListToNotify:

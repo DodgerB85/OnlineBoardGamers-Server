@@ -50,6 +50,10 @@ USERNAMES_NOT_TO_NOTIFY = [
     "WebBot",
     "KfwBot",
     "RowAI",
+    "LBRAI",
+    "LBRAI2",
+    "LBRAI3",
+    "LBRAI4",
     "SHADOW",
     # Shadows
     "SHADOW_2",
@@ -517,6 +521,12 @@ def SN_localizedPositionText(posText):
 def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, currentGamePace, currentGameName, excludeUsername=None):
     originalLang = get_language()
 
+    from Lobby.models import Game
+
+    game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+    if game and game.presenter().isSoloAiGame():
+        return
+
     # Pre-fetch users and profiles to avoid N+1 queries
     usernames = [entry[0] for entry in finalPositions]
     users = User.objects.filter(username__in=usernames).select_related('profile')
@@ -601,6 +611,9 @@ def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, game
         try:
             current_game = Game.objects.get(id=gameID, gameCode=gameCode)
         except Game.DoesNotExist:
+            return
+
+        if current_game.presenter().isSoloAiGame():
             return
 
         # 2. Early Exit: Validate state before doing any player logic

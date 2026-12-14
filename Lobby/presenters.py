@@ -212,6 +212,17 @@ class GamePresenter:
         startingOptions = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
         return rf.SO_TRAINING_GAME in startingOptions
 
+    def isSoloAiGame(self):
+        """A filled LBR game with one human and AI seats only."""
+        if self.gameObj.gameCode != "LBR" or self.gameObj.invitedPlayers.exists():
+            return False
+        players = self.gameObj.players.all()
+        return (
+            players.count() == self.gameObj.maxPlayers
+            and players.filter(is_ai=True).exists()
+            and players.filter(player__isnull=False, is_ai=False).count() == 1
+        )
+
     # KICKOUT STUFF
     def getSecondsToNextKickout(self):
         from Lobby.sharedFunctions.sharedFunctions import SF_getSecondsToNextKickout
@@ -3832,7 +3843,7 @@ class LBRpresenter(GamePresenter):
 
         ensure_state(self.gameObj)
 
-        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+        if not self.gameObj.players.filter(player__username="SHADOW").exists() and not self.isSoloAiGame():
             playerListToNotify = [
                 gp.player.username
                 for gp in game_players
@@ -3872,18 +3883,19 @@ class LBRpresenter(GamePresenter):
             convertedFinalPositions.append([username, posText, pos])
 
         ai_usernames = self.getAiPlayerUsernames()
-        transaction.on_commit(
-            partial(
-                async_task,
-                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
-                "LBR",
-                [row for row in convertedFinalPositions if row[0] not in ai_usernames],
-                _gameID,
-                self.gameObj.gamePace,
-                self.getGameName(),
-                request.user.username,
-            ),
-        )
+        if not self.isSoloAiGame():
+            transaction.on_commit(
+                partial(
+                    async_task,
+                    "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                    "LBR",
+                    [row for row in convertedFinalPositions if row[0] not in ai_usernames],
+                    _gameID,
+                    self.gameObj.gamePace,
+                    self.getGameName(),
+                    request.user.username,
+                ),
+            )
 
         finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]
         for seatPos in _finalPositions:

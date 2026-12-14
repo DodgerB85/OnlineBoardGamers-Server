@@ -3882,7 +3882,11 @@ def joinGame(request, gameType):
 
     # Delete Training Game // Can never really fail
     if currentGame and action == "deleteTrgGame":
-        if request.user == currentGame.creator and (currentGame.presenter().isTrainingGame() or currentGame.maxPlayers == 1):
+        if request.user == currentGame.creator and (
+            currentGame.presenter().isTrainingGame()
+            or currentGame.maxPlayers == 1
+            or currentGame.presenter().isSoloAiGame()
+        ):
             currentGame.delete()
             messages.success(request, ("Game Deleted"))
             return JsonResponse(["Ok"], safe=False)
@@ -4238,7 +4242,11 @@ def deleteGame(request, gameCode):
 
     # Delete Training Game // Can never really fail
     if jsonData["action"] == "deleteTrgGame":
-        if request.user == currentGame.creator and (currentGame.presenter().isTrainingGame() or currentGame.maxPlayers == 1):
+        if request.user == currentGame.creator and (
+            currentGame.presenter().isTrainingGame()
+            or currentGame.maxPlayers == 1
+            or currentGame.presenter().isSoloAiGame()
+        ):
             gameStatus = currentGame.gameStatus
             currentGame.delete()
             return JsonResponse(
