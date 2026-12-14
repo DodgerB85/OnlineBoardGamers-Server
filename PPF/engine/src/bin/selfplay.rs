@@ -115,6 +115,7 @@ fn config(players: u8, seed: u64) -> Config {
 fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize, seed: u64, params: &Params) {
     let next = AtomicU32::new(0);
     let samples = Mutex::new(Vec::new());
+    let failed = Mutex::new(Vec::new());
     let t = Instant::now();
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -126,8 +127,16 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
                     }
                     let game_seed = seed.wrapping_mul(1_000_003).wrapping_add(g as u64);
                     let p = players[g as usize % players.len()];
-                    let (s, _) = az::self_play(net, config(p, game_seed), params, game_seed ^ 0xA5A5);
-                    samples.lock().unwrap().extend(s);
+                    // An engine bug in one game must not end a night's run: skip the game,
+                    // report how to replay it, count it.
+                    let game = || az::self_play(net, config(p, game_seed), params, game_seed ^ 0xA5A5);
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
+                        Ok((s, _)) => samples.lock().unwrap().extend(s),
+                        Err(_) => {
+                            eprintln!("selfplay: game {g} failed; replay: --seed {seed} --games {} --players {p}", g + 1);
+                            failed.lock().unwrap().push(g);
+                        }
+                    }
                 }
             });
         }
@@ -135,7 +144,8 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
     let samples = samples.into_inner().unwrap();
     az::write_samples(out, &samples).unwrap_or_else(|e| die(&format!("{out}: {e}")));
     println!(
-        "{{\"games\": {games}, \"samples\": {}, \"seconds\": {:.1}}}",
+        "{{\"games\": {games}, \"failed_games\": {:?}, \"samples\": {}, \"seconds\": {:.1}}}",
+        failed.into_inner().unwrap(),
         samples.len(),
         t.elapsed().as_secs_f64()
     );
@@ -147,6 +157,7 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
 fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, params: &Params, threads: usize, seed: u64) {
     let next = AtomicU32::new(0);
     let shares = Mutex::new(vec![0f64; setups as usize]);
+    let failed = Mutex::new(Vec::new());
     let total = setups * players as u32;
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -158,6 +169,8 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                     }
                     let (setup, seat) = (g / players as u32, (g % players as u32) as u8);
                     let game_seed = seed.wrapping_mul(7_919).wrapping_add(setup as u64);
+                    // Same as play: a failing game is reported and skipped (its setup scores 0 for it).
+                    let game = || {
                     let mut s = State::new(config(players, game_seed)).expect("eval config");
                     let mut searches: Vec<Search> = (0..players)
                         .map(|p| {
@@ -172,7 +185,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                         last.push_back((s.decision.player, s.decision.kind));
                         if last.len() > MAX_STEPS {
                             last.drain(..MAX_STEPS - 12);
-                            die(&format!("eval game {game_seed} seat {seat} passed MAX_STEPS; last decisions {last:?}"));
+                            panic!("eval game {game_seed} seat {seat} passed MAX_STEPS; last decisions {last:?}");
                         }
                         let legal = s.legal_actions();
                         let a = if legal.len() == 1 {
@@ -184,7 +197,15 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                         s.apply_legal(a);
                         seen.insert(s.state_hash());
                     }
-                    shares.lock().unwrap()[setup as usize] += s.outcome()[seat as usize] as f64 / players as f64;
+                    s.outcome()[seat as usize] as f64 / players as f64
+                    };
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
+                        Ok(share) => shares.lock().unwrap()[setup as usize] += share,
+                        Err(_) => {
+                            eprintln!("selfplay: eval game {g} failed; replay: eval --seed {seed} --players {players}");
+                            failed.lock().unwrap().push(g);
+                        }
+                    }
                 }
             });
         }
@@ -194,7 +215,8 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
     let mean = x.iter().sum::<f64>() / n;
     let var = x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
     println!(
-        "{{\"games\": {total}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
+        "{{\"games\": {total}, \"failed_games\": {:?}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
+        failed.into_inner().unwrap(),
         1.0 / players as f64,
         1.96 * (var / n).sqrt()
     );

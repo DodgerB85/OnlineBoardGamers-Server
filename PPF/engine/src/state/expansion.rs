@@ -785,6 +785,19 @@ impl State {
             Pending::HandSale { price, .. } => after.rupees[self.current_player() as usize] >= price,
             _ => true,
         };
+        // Battle groups change how a campaign counts its force and casualties;
+        // a campaign that began without them finishes without them.
+        let campaign = matches!(
+            self.pending,
+            Pending::CampaignMove { .. }
+                | Pending::CampaignCount { .. }
+                | Pending::CampaignAttack { .. }
+                | Pending::Overthrow { .. }
+                | Pending::CampaignConsent { .. }
+        );
+        if expansion_asset(id) == Some(51) && campaign {
+            return false;
+        }
         // An ability waiting on its Badal boost must still have a target after paying.
         let ability_still_usable = match self.pending {
             Pending::Ability { card, ability, .. } => after.ability_available(self.current_player(), card, ability),

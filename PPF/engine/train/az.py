@@ -162,7 +162,8 @@ def evaluate(model, window, size=8192):
 
 
 def selfplay(*args):
-    out = subprocess.run([str(SELFPLAY), *map(str, args)], check=True, capture_output=True, text=True)
+    # stderr passes through, so engine errors land in the run's log.
+    out = subprocess.run([str(SELFPLAY), *map(str, args)], check=True, stdout=subprocess.PIPE, text=True)
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
@@ -215,7 +216,10 @@ def main():
     ap.add_argument("--fast-sims", type=int, default=80)
     ap.add_argument("--worlds", type=int, default=4, help="determinizations per decision")
     ap.add_argument("--mix-pct", type=int, default=50,
-                    help="percent of each leaf value from a random rollout (net value is weak early on)")
+                    help="starting percent of each leaf value from a random rollout (net value is weak early on)")
+    ap.add_argument("--mix-step", type=int, default=10,
+                    help="after each eval: lower the rollout share this much if the net beats rollout search "
+                         "at 2p and 4p, raise it if it loses at both (0 keeps it fixed)")
     ap.add_argument("--window", type=int, default=300_000, help="samples kept for training")
     ap.add_argument("--reuse", type=float, default=1.0, help="times each new sample is trained on")
     ap.add_argument("--batch", type=int, default=512)
@@ -234,6 +238,7 @@ def main():
     (run / "weights").mkdir(exist_ok=True)
     ck = torch.load(run / "model.pt", map_location=device) if (run / "model.pt").exists() else None
     gen = ck["gen"] if ck else 0
+    mix = ck.get("mix", a.mix_pct) if ck else a.mix_pct
     # Resume: refill the window with the newest data files.
     window, recent, total = Window(a.window, device), [], 0
     for f in sorted(run.joinpath("data").glob("gen_*.bin"), reverse=True):
@@ -244,13 +249,13 @@ def main():
     for f in recent:
         window.add(load_samples(f))
     model = opt = None
-    sp_args = ["--players", a.players, "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", a.mix_pct]
+    sp_args = ["--players", a.players, "--threads", a.threads, "--worlds", a.worlds]
     for gen_i in range(gen, gen + a.gens):
         t0 = time.time()
         weights = run / "weights" / f"gen_{gen_i:04d}.bin"
         data = run / "data" / f"gen_{gen_i:04d}.bin"
         sp = selfplay("play", "--out", data, "--games", a.games, "--seed", gen_i + 1,
-                      "--full-sims", a.full_sims, "--fast-sims", a.fast_sims, *sp_args,
+                      "--full-sims", a.full_sims, "--fast-sims", a.fast_sims, "--mix-pct", mix, *sp_args,
                       *(["--weights", weights] if weights.exists() else []))
         t_play = time.time() - t0
         s = load_samples(data)
@@ -272,22 +277,29 @@ def main():
         loss_p, loss_v = train(model, opt, window, steps, a.batch)
         new = run / "weights" / f"gen_{gen_i + 1:04d}.bin"
         export(model, new)
-        torch.save({"gen": gen_i + 1, "model": model.state_dict(), "opt": opt.state_dict()}, run / "model.pt.tmp")
-        os.replace(run / "model.pt.tmp", run / "model.pt")
         line = {
             "gen": gen_i + 1, "selfplay": sp, "window": window.n, "steps": steps,
             "loss_policy": round(loss_p, 4), "loss_value": round(loss_v, 4),
             **({"val_policy": round(val[0], 4), "val_value": round(val[1], 4)} if val else {}),
-            "t_play": round(t_play, 1),
+            "t_play": round(t_play, 1), "mix_pct": mix,
         }
         if (gen_i + 1) % a.eval_every == 0:
             ev = ["eval", "--weights", new, "--games", a.eval_games, "--sims", a.full_sims,
-                  "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", a.mix_pct, "--seed", gen_i + 1]
+                  "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1]
+            edges = []
             for p in (2, 4):
-                line[f"vs_rollout_{p}p"] = selfplay(*ev, "--players", p)
+                r = line[f"vs_rollout_{p}p"] = selfplay(*ev, "--players", p)
+                edges.append((r["share"] - r["fair"]) / max(r["ci95"], 1e-6))
+            if all(e > 1 for e in edges):
+                mix = max(0, mix - a.mix_step)
+            elif all(e < -1 for e in edges):
+                mix = min(100, mix + a.mix_step)
             past = run / "weights" / f"gen_{gen_i + 1 - a.eval_past:04d}.bin"
             if past.exists():
                 line[f"vs_past{a.eval_past}_3p"] = selfplay(*ev, "--players", 3, "--vs", past)
+        torch.save({"gen": gen_i + 1, "mix": mix, "model": model.state_dict(), "opt": opt.state_dict()},
+                   run / "model.pt.tmp")
+        os.replace(run / "model.pt.tmp", run / "model.pt")
         line["t_total"] = round(time.time() - t0, 1)
         with open(run / "log.jsonl", "a") as f:
             f.write(json.dumps(line) + "\n")

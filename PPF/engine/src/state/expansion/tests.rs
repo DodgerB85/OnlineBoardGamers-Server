@@ -1504,6 +1504,15 @@ fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
     state.check_capability_activation();
     assert!(matches!(state.expansion.pending, ExpansionPending::Capability { .. }));
 
+    // Battle groups wait until a campaign that began without them is over.
+    let mut state = game(2);
+    let p = state.current_player();
+    let id = capability(&mut state, p, 51, false);
+    assert!(state.activation_leaves_a_choice(id, p));
+    state.pending = Pending::CampaignAttack { card: 0, location: 0, defender: Empire::Russia, left: 1 };
+    state.set_decision(p, DecisionKind::CampaignAttack);
+    assert!(!state.activation_leaves_a_choice(id, p));
+
     // A Gifts ability waiting on its Badal boost needs a rupee left after paying.
     let mut state = game(2);
     let p = state.current_player();
