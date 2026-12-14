@@ -1831,7 +1831,7 @@ def _processTurn(request):
             playerListToNotify.append(playerNames[playerIndex])
         for playerName in playerListToNotify:
             if not trainingGame:
-                presenter.insertPlayerMoveData(playerName, [-1], [])
+                presenter.clearMoveDataForNotification(playerName, jsonData.get("referringPhase"))
 
         # Add players to currentPlayers
         currentPlayersArr = presenter.getArrayOfIsCurrentPlayers()
