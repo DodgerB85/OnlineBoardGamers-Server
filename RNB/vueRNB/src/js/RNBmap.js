@@ -2226,10 +2226,7 @@ export function clickedBuilding(buildingID, forcedInputGoods = []) {
 	// recipes are feasible, defer to the recipe bubble choice.
 	if (building.type === rf.BLDG_ATELIER) {
 		const feasibleRecipes = atelier.findFeasibleRecipeIndices(transporterID)
-		if (feasibleRecipes.length === 0) {
-			rf.doAdminAlrt("Atelier: no feasible recipe")
-			return
-		}
+		if (feasibleRecipes.length === 0) return
 		if (feasibleRecipes.length === 1) {
 			const recipeIdx = feasibleRecipes[0]
 			inputResources = [...bldgStats.inputRes[recipeIdx]]

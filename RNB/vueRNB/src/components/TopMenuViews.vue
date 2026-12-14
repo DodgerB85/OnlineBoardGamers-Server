@@ -224,6 +224,9 @@ const heldResourcesBreakdown = computed(() => {
 		.filter((entry) => entry.score > 0) // Only show if carrying items
 })
 
+// Solo scenarios can set their own length in the map editor (TL in the map setup data)
+const customTurnLimit = computed(() => (store.players.length === 1 ? store.mapData.setupData.TL || 0 : 0))
+
 function getStatsExcludeVotes(returnPlayers = false) {
 	let votes = 0
 	let players = i18n.global.t("common.none")
@@ -410,7 +413,14 @@ function localCastVote(topic) {
 			<h3 class="mapDescriptionH">{{ personal.mapDescription }}</h3>
 			<div class="moduleIcons">
 				<img v-for="[value, name, icon] in rf.MODULES.filter((m) => store.gameOptions[m[3]])" :key="value" :src="rf.moduleIconUrl(icon)" :title="name" :alt="name" />
+				<img
+					v-if="customTurnLimit && customTurnLimit !== rf.NORMAL_SOLO_TURNS"
+					:src="rf.moduleIconUrl(customTurnLimit > rf.NORMAL_SOLO_TURNS ? 'RNB_moreTurns' : 'RNB_fewerTurns')"
+					:title="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+					:alt="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+				/>
 			</div>
+			<div v-if="customTurnLimit" class="turnLimitText">{{ $t("topMenuViews.turnLimit", { turns: customTurnLimit }) }}</div>
 			<!-- &c Jumpstart preset piles from the map -->
 			<div v-if="store.gameOptions.useJumpStart && store.mapData.setupData.JS" class="jsMapPiles">
 				<div v-for="(pile, pileIdx) in store.mapData.setupData.JS" :key="pileIdx" class="jsMapPile">
@@ -458,6 +468,9 @@ function localCastVote(topic) {
 .moduleIcons img {
 	width: 32px;
 	height: 32px;
+}
+.turnLimitText {
+	text-align: center;
 }
 .singleHexDiv {
 	position: relative;

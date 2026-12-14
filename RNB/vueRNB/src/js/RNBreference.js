@@ -3942,6 +3942,10 @@ export const CR_START_WITH_ONE_EXTRA_BOARDS = 4
 export const CR_USE_ONLY_28_NEUTRAL_BRICKS = 5
 export const CR_ONLY_START_WITH_1_DONKEY = 6
 
+// Normal solo length: 17 neutral bricks start on the wonder and one is added each turn,
+// ending at 37 neutral bricks = 20 turns.
+export const NORMAL_SOLO_TURNS = 20
+
 /* COMMENTS ABOUT DEVELOPMENT
 
 ===

@@ -56,6 +56,8 @@ const hexesForDisplay = computed(() =>
 		roadSegments: hex.roadSegments,
 		hexGfx: hex.hexGfx,
 		mineData: hex.mineData,
+		fullRoadPath: hex.fullRoadPath,
+		fullPowerLinePath: hex.fullPowerLinePath,
 		fullTrainTrackPath: hex.fullTrainTrackPath,
 		fullTrainTrackPathOffset: hex.fullTrainTrackPathOffset,
 	}))
@@ -238,6 +240,11 @@ const playerFilledSVG = `<svg version="1.1" id="Layer_1" xmlns="http://www.w3.or
 								<path :d="hex.fullRoadPath" stroke="#1C2526" :stroke-width="60 * store.RATIO" stroke-linejoin="round" stroke-linecap="round" />
 								<path :d="hex.fullRoadPath" stroke="#F5F5F5" :stroke-width="(7 * store.RATIO).toFixed(0)" :stroke-dasharray="`${(25 * store.RATIO).toFixed(0)} ${(20 * store.RATIO).toFixed(0)}`" fill="none" />
 							</g>
+						</g>
+						<!-- POWER LINES - same look as in game -->
+						<g v-if="hex.fullPowerLinePath">
+							<path :d="hex.fullPowerLinePath" stroke="#1C2526" :stroke-width="Math.max(3, 14 * store.RATIO).toFixed(0)" stroke-linejoin="round" stroke-linecap="round" fill="none" />
+							<path :d="hex.fullPowerLinePath" stroke="#E74C3C" :stroke-width="Math.max(2, 8 * store.RATIO).toFixed(0)" stroke-linejoin="round" stroke-linecap="round" fill="none" />
 						</g>
 					</g>
 					<!-- NOT FINE TO ROTATE TO FLAT-->

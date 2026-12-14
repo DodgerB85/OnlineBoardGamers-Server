@@ -57,6 +57,10 @@ const incomingTradeNames = computed(() =>
 
 const productionSetupSummary = computed(() => productionSetup.setupSummary())
 
+// Solo scenarios can set their own length in the map editor (TL in the map setup data)
+const customTurnLimit = computed(() => (store.players.length === 1 ? store.mapData.setupData.TL || 0 : 0))
+const activeStartingModules = computed(() => rf.MODULES.filter((m) => store.gameOptions[m[3]]))
+
 const tradeClearedPresetsThisTurn = computed(() => {
 	for (let index = store.history.length - 1; index >= 0; index--) {
 		const entry = store.history[index]
@@ -820,9 +824,22 @@ const getGameOverReason = computed(() => {
 				<br />
 				{{ $t("action.soloStarts17") }}
 				<br />
-				{{ $t("action.soloEnds20") }}
+				{{ customTurnLimit ? $t("action.soloEndsCustom", { turns: customTurnLimit }) : $t("action.soloEnds20") }}
 				<br />
 				{{ $t("action.soloMines") }}
+			</template>
+			<template v-if="activeStartingModules.length > 0 || customTurnLimit">
+				<br />
+				<br />
+				<b>{{ $t("action.startingOptions") }}:</b>&nbsp;
+				<img v-for="[value, name, icon] in activeStartingModules" :key="value" :src="rf.moduleIconUrl(icon)" class="introOptionIcon" :title="name" :alt="name" />
+				<img
+					v-if="customTurnLimit && customTurnLimit !== rf.NORMAL_SOLO_TURNS"
+					:src="rf.moduleIconUrl(customTurnLimit > rf.NORMAL_SOLO_TURNS ? 'RNB_moreTurns' : 'RNB_fewerTurns')"
+					class="introOptionIcon"
+					:title="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+					:alt="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+				/>
 			</template>
 			<br />
 			<br />
@@ -1598,6 +1615,13 @@ const getGameOverReason = computed(() => {
 
 .summaryMiniHex {
 	vertical-align: middle;
+}
+
+.introOptionIcon {
+	width: 28px;
+	height: 28px;
+	vertical-align: middle;
+	margin-left: 4px;
 }
 
 .allResearchOptions {

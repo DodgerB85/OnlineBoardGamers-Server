@@ -242,6 +242,10 @@ function mapSetup(hexData) {
 	return last && !Array.isArray(last) ? last : {}
 }
 
+// Normal solo length: 17 neutral bricks start on the wonder and one is added each turn,
+// ending at 37 neutral bricks = 20 turns. TL in the map setup data overrides it.
+const NORMAL_SOLO_TURNS = 20
+
 function recommendedModules(hexData) {
 	return mapSetup(hexData).RM || []
 }
@@ -253,10 +257,15 @@ function passesMapFilters(map) {
 }
 
 function moduleIconsHTML(hexData) {
-	return recommendedModules(hexData)
+	const icons = recommendedModules(hexData)
 		.filter((value) => MODULE_INFO[value])
 		.map((value) => `<img class="mapModuleIcon" src="/static/Lobby/images/startingOptions/${MODULE_INFO[value][1]}.svg" title="${MODULE_INFO[value][0]}" alt="${MODULE_INFO[value][0]}">`)
 		.join("")
+	const turnLimit = mapSetup(hexData).TL
+	if (!turnLimit || turnLimit === NORMAL_SOLO_TURNS) return icons
+	const icon = turnLimit > NORMAL_SOLO_TURNS ? "RNB_moreTurns" : "RNB_fewerTurns"
+	const title = `Turn limit: ${turnLimit} turns`
+	return icons + `<img class="mapModuleIcon" src="/static/Lobby/images/startingOptions/${icon}.svg" title="${title}" alt="${title}">`
 }
 
 // Selecting a map with RM ticks exactly its recommended modules; maps without RM leave the boxes alone
@@ -500,6 +509,39 @@ let galleryPlayerFilter = null
 let galleryLastPlayerCount = null
 let galleryThumbSeq = 0
 
+// Scenario element images for the lightweight map thumbnail (mirrors RNBview.getImage)
+const THUMB_RES_FILES = ["res_trunks", "res_boards", "res_paper", "res_goose", "res_clay", "res_stone", "res_fuel", "res_iron", "res_gold", "res_coins", "res_stock", "res_bomb", "res_manager", "res_pearl", "res_marble", "res_woodcarving", "res_ring", "res_sketch", "res_pottery", "res_statue"]
+const THUMB_BLDG_FILES = {
+	50: "bldg_woodcutter",
+	51: "bldg_sawmill",
+	52: "bldg_papermill",
+	53: "bldg_claypit",
+	54: "bldg_stonefactory",
+	55: "bldg_quarry",
+	56: "bldg_oilrig",
+	57: "bldg_coalburner",
+	59: "bldg_mint",
+	60: "bldg_stockexchange",
+	61: "bldg_wagonfactory",
+	62: "bldg_truckfactory",
+	63: "bldg_raftfactory",
+	64: "bldg_rowboatfactory",
+	65: "bldg_steamerfactory",
+	66: "bldg_airport",
+	67: "bldg_bombfactory",
+	68: "bldg_powerplant",
+	70: "bldg_pearlfishery",
+	71: "bldg_atelier",
+	72: "bldg_mbawoods",
+	73: "bldg_mbamountain",
+	74: "bldg_mbarock",
+	75: "bldg_mbapasture",
+	76: "bldg_mbacoast",
+	77: "bldg_mbadesert",
+}
+const THUMB_TRANS_FILES = { 30: "donkey", 31: "wagon", 32: "truck", 33: "raft", 34: "rowboat", 35: "steamer", 36: "plane", 37: "caravan" }
+const THUMB_PLAYER_COLOURS = ["red", "blue", "green", "yellow", "grey", "black"]
+
 document.addEventListener("DOMContentLoaded", function () {
 	const picker = document.getElementById("galleryPlayerPicker")
 	if (picker) picker.addEventListener("click", galleryPlayerIconClicked)
@@ -635,6 +677,81 @@ function railsSVG(chains) {
 	return chains.map((c) => line(c.d, 'stroke="black" stroke-width="26.8"')).join("") + chains.map((c) => line(c.d, `pathLength="${2 * c.dashes}" stroke="white" stroke-width="13.8" stroke-dasharray="1 1" stroke-dashoffset="0.5"`)).join("")
 }
 
+// Pre-built roads, power lines and bridges from the map setup data
+function scenarioLinesSVG(setup, centres, S) {
+	let out = ""
+	const line = (fromLoc, toLoc, stroke, width, dash) => {
+		const a = Array.isArray(fromLoc) ? centres[fromLoc[0]] : null
+		const b = Array.isArray(toLoc) ? centres[toLoc[0]] : null
+		if (!a || !b) return ""
+		return `<path d="M${a[0]} ${a[1]} L${b[0]} ${b[1]}" stroke="${stroke}" stroke-width="${width}" ${dash} stroke-linecap="round" fill="none"/>`
+	}
+	for (const [from, to] of Array.isArray(setup?.RD) ? setup.RD : []) {
+		out += line(from, to, "#1C2526", 9) + line(from, to, "#F5F5F5", 2.5, 'stroke-dasharray="4 3"')
+	}
+	for (const [from, to] of Array.isArray(setup?.PL) ? setup.PL : []) {
+		out += line(from, to, "#1C2526", 5) + line(from, to, "#E74C3C", 2.5)
+	}
+	// A bridge has no stored geometry in the thumbnail; mark its hex with a small bar
+	for (const bridge of Array.isArray(setup?.BR) ? setup.BR : []) {
+		const c = centres[bridge[0]]
+		if (!c) continue
+		const angle = ((bridge[1] + bridge[2]) % 6) * 30
+		out += `<g transform="translate(${c[0]} ${c[1]}) rotate(${angle})"><rect x="${-0.22 * S}" y="${-0.06 * S}" width="${0.44 * S}" height="${0.12 * S}" fill="black" stroke="white" stroke-width="1.5"/></g>`
+	}
+	return out
+}
+
+// Pre-built goods, buildings and transporters placed around the hex centres
+function scenarioIconsSVG(setup, centres, S) {
+	const slots = [
+		[-0.3, -0.24],
+		[0.3, -0.24],
+		[-0.3, 0.24],
+		[0.3, 0.24],
+		[0, -0.36],
+		[0, 0.36],
+		[-0.5, 0],
+		[0.5, 0],
+	]
+	const countByHex = {}
+	const nextPosition = (hexID) => {
+		const c = centres[hexID]
+		if (!c) return null
+		const n = countByHex[hexID] || 0
+		countByHex[hexID] = n + 1
+		const [dx, dy] = slots[n % slots.length]
+		return [c[0] + dx * S, c[1] + dy * S]
+	}
+	const image = (href, centre, size) => `<image href="${href}" x="${centre[0] - size / 2}" y="${centre[1] - size / 2}" width="${size}" height="${size}"/>`
+	let out = ""
+	for (const entry of Array.isArray(setup?.RX) ? setup.RX : []) {
+		const file = THUMB_RES_FILES[entry[0]]
+		const loc = entry[1]
+		const pos = Array.isArray(loc) ? nextPosition(loc[0]) : null
+		if (file && pos) out += image(`/static/RNB/images/resources/${file}.jpg`, pos, S * 0.26)
+	}
+	for (const entry of Array.isArray(setup?.BX) ? setup.BX : []) {
+		const loc = entry[1]
+		const pos = Array.isArray(loc) ? nextPosition(loc[0]) : null
+		if (!pos) continue
+		if (entry[0] === 58) out += `<circle cx="${pos[0]}" cy="${pos[1]}" r="${S * 0.14}" fill="gray" stroke="#734A36" stroke-width="${S * 0.03}"/>`
+		else {
+			const file = THUMB_BLDG_FILES[entry[0]]
+			if (file) out += image(`/static/RNB/images/buildings/${file}.jpg`, pos, S * 0.36)
+		}
+	}
+	for (const entry of Array.isArray(setup?.TX) ? setup.TX : []) {
+		const loc = entry[2]
+		const pos = Array.isArray(loc) ? nextPosition(loc[0]) : null
+		const file = THUMB_TRANS_FILES[entry[1]]
+		if (!file || !pos) continue
+		const colour = THUMB_PLAYER_COLOURS[entry[0]] || "red"
+		out += image(`/static/RNB/images/transporters/transport_${file}_${colour}.png`, pos, S * 0.3)
+	}
+	return out
+}
+
 function buildMapThumbnailSVG(hexData) {
 	if (!Array.isArray(hexData) || hexData.length < 2) return ""
 	const last = hexData[hexData.length - 1]
@@ -727,7 +844,9 @@ function buildMapThumbnailSVG(hexData) {
 		})
 	}
 	const tracks = railsSVG(tp ? tpChains : trackSegmentsToPath(segments))
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet"><rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="#f9f9f9"/><defs>${defs}</defs>${body}${tracks}</svg>`
+	const scenarioLines = scenarioLinesSVG(setup, centres, S)
+	const scenarioIcons = scenarioIconsSVG(setup, centres, S)
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet"><rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="#f9f9f9"/><defs>${defs}</defs>${body}${scenarioLines}${tracks}${scenarioIcons}</svg>`
 }
 
 function escapeGalleryHTML(str) {

@@ -251,20 +251,29 @@ export function importStartingMap(inputArr) {
 		addMapExhibitionHomes(true)
 	}
 
+	applyMapScenarioElements()
+}
+
+// Apply the scenario elements stored in the map setup data. Used on game start and
+// after the map editor rebuilds its hex list.
+export function applyMapScenarioElements() {
+	const store = useModelStore()
+	const setup = store.mapData.setupData
+
 	// RX = [[resType, [loc]], ....]
-	if (store.mapData.setupData.RX) {
-		for (const inputRes of store.mapData.setupData.RX) {
+	if (setup.RX) {
+		for (const inputRes of setup.RX) {
 			const resType = inputRes[0]
 			const resLoc = inputRes[1]
 			const bucketLocation = stack.decompressLocation(resLoc)
 			model.addResourceToGame_core(resType, bucketLocation, 9)
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_RESOURCE, ...store.mapData.setupData.RX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_RESOURCE, ...setup.RX]])
 	}
 
 	// BX = [[bldgType, [loc]], ....]
-	if (store.mapData.setupData.BX) {
-		for (const inputBldg of store.mapData.setupData.BX) {
+	if (setup.BX) {
+		for (const inputBldg of setup.BX) {
 			const bldgType = inputBldg[0]
 			const bldgLoc = inputBldg[1]
 			const bucketLocation = stack.decompressLocation(bldgLoc)
@@ -275,20 +284,42 @@ export function importStartingMap(inputArr) {
 				store.ALL_BUILDINGS[store.ALL_BUILDINGS.length - 1].remainingMineContent = [...remainingMineContent]
 			}
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BUILDING, ...store.mapData.setupData.BX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BUILDING, ...setup.BX]])
 	}
 
 	// TX = [[transPlayer, transType, [loc]], ....]
 	// This must come after the map setting calcs
-	if (store.mapData.setupData.TX) {
-		for (const inputTrans of store.mapData.setupData.TX) {
+	if (setup.TX) {
+		for (const inputTrans of setup.TX) {
 			const playerIndex = inputTrans[0]
 			const transType = inputTrans[1]
 			const transLoc = inputTrans[2]
 			const bucketLocation = stack.decompressLocation(transLoc)
 			model.addTransporterToGame(playerIndex, transType, bucketLocation, true)
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_TRANSPORTER, ...store.mapData.setupData.TX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_TRANSPORTER, ...setup.TX]])
+	}
+
+	// BR = [[hexID, nodeA, nodeB], ....]
+	if (setup.BR) {
+		for (const [hexID, nodeA, nodeB] of setup.BR) {
+			map.addBridgeToMap_core(hexID, -1, [nodeA, nodeB], false)
+			model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BRIDGE, hexID, [nodeA, nodeB]]])
+		}
+	}
+
+	// RD / PL = [[[fromHex, fromBucket?], [toHex, toBucket?]], ....]
+	for (const [key, customCode, addFunction] of [
+		["RD", rf.CUSTOM_ADD_ROAD, map.addRoadToMap_core],
+		["PL", rf.CUSTOM_ADD_POWER_LINE, map.addPowerLineToMap_core],
+	]) {
+		if (!setup[key]) continue
+		for (const [fromLoc, toLoc] of setup[key]) {
+			const fromLocation = stack.decompressLocation(fromLoc)
+			const toLocation = stack.decompressLocation(toLoc)
+			addFunction([fromLocation[1], fromLocation[2]], [toLocation[1], toLocation[2]], -1, false)
+		}
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[customCode, ...setup[key]]])
 	}
 }
 

@@ -427,11 +427,21 @@ export function getPlayerWonderPoints(playerIndex) {
 	return totalScore
 }
 
-export function checkAndPerformEndGame(fromStack = false) {
+export function checkAndPerformEndGame(fromStack = false, atTurnEnd = false) {
 	// Game ends with 33 neutral bricks, OR any brick on the "game end" brick space
 	// length 45 is the desert spot
 	const store = useModelStore()
 	const personal = usePersonalStore()
+	// A solo scenario's custom turn limit replaces every normal end trigger: the game
+	// only ends at the end of the chosen turn, never before and never mid-turn.
+	const customTurnLimit = store.players.length === 1 ? store.mapData.setupData.TL || 0 : 0
+	if (customTurnLimit > 0) {
+		if (!atTurnEnd || store.gameflow.turn < customTurnLimit) return
+		setFullTurnOrderForGameover()
+		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.phase = rf.PHASE_GAME_OVER
+		return
+	}
 	let gameOver = false
 	let gameOverDueToWonderBrick = false
 	let gameOverDueToNeutralBrick = false

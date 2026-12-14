@@ -24,6 +24,19 @@ const blockedEntry = ref([])
 const transporters = computed(() => model.getTransportersByPlayerIndex(controller.currentPlayerIndex()))
 const trainFares = computed(() => store.context.selectedTrainMode ? train.getEligibleTrainFares(store.context.selectedTransporterIDforTM) : [])
 
+// One column each for land, sea and air; empty columns are omitted. Exhibition caravans move on land.
+const transporterColumns = computed(() => {
+	const land = []
+	const sea = []
+	const air = []
+	for (const t of transporters.value) {
+		if (rf.AIR_TRANSPORTERS.includes(t.type)) air.push(t)
+		else if (rf.WATER_TRANSPORTERS.includes(t.type)) sea.push(t)
+		else land.push(t)
+	}
+	return [land, sea, air].filter((column) => column.length > 0)
+})
+
 function transImage(t) {
 	return view.getImage("transporter_" + String(t.type) + "_" + personal.getCorrectedColour(store.players[t.ownerIndex].colour))
 }
@@ -73,28 +86,30 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 			<span class="errorText">{{ $t("action.cantResetTransporter") }}</span>
 			<HistoryEntry :entry="blockedHistoryEntry" />
 		</div>
-		<table>
-			<tr v-for="t in transporters" :key="t.id" :class="{ selectedRow: store.context.selectedTransporterIDforTM === t.id }" @click="selectTransporter(t)">
-				<td>
-					<MiniHex v-if="loc.isAnyHexLocation(t.location)" :hexID="t.location[1]" :scale-factor="0.48" class="transMiniHex" />
-					<img class="transImg transImgBesideHex" :src="transImage(t)" />
-				</td>
-				<td>
-					<template v-if="carrier(t)">{{ $t("action.carriedBy") }} <img class="transImg" :src="transImage(carrier(t))" /></template>
-				</td>
-				<td>
-					<img v-for="res in cargo(t)" :key="res.id" class="resImg" :src="view.getImage(`res_${res.type}`)" />
-					<img v-for="c in model.transportersOnTransporter(t.id)" :key="'t' + c.id" class="resImg" :src="transImage(c)" />
-				</td>
-				<td>
-					{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}
-					<button v-if="loc.isAnyHexLocation(t.location) && train.canTransporterUseTrain(t.id)" type="button" class="actionsLineButton" @click.stop="startTrain(t)">{{ $t("action.useTrain") }}</button>
-				</td>
-				<td>
-					<button v-if="context.stackEntriesForTransporter(t).length > 0" class="actionsLineButton" @click.stop="resetTransporter(t)">{{ $t("action.resetTransporter") }}</button>
-				</td>
-			</tr>
-		</table>
+		<div class="transporterColumns">
+			<table v-for="(column, columnIdx) in transporterColumns" :key="columnIdx">
+				<tr v-for="t in column" :key="t.id" :class="{ selectedRow: store.context.selectedTransporterIDforTM === t.id }" @click="selectTransporter(t)">
+					<td>
+						<MiniHex v-if="loc.isAnyHexLocation(t.location)" :hexID="t.location[1]" :scale-factor="0.48" class="transMiniHex" />
+						<img class="transImg transImgBesideHex" :src="transImage(t)" />
+					</td>
+					<td>
+						<template v-if="carrier(t)">{{ $t("action.carriedBy") }} <img class="transImg" :src="transImage(carrier(t))" /></template>
+					</td>
+					<td>
+						<img v-for="res in cargo(t)" :key="res.id" class="resImg" :src="view.getImage(`res_${res.type}`)" />
+						<img v-for="c in model.transportersOnTransporter(t.id)" :key="'t' + c.id" class="resImg" :src="transImage(c)" />
+					</td>
+					<td>
+						{{ t.remainingMoves }}/{{ rf.getTransporterStats(t.type).maxMoves }}
+						<button v-if="loc.isAnyHexLocation(t.location) && train.canTransporterUseTrain(t.id)" type="button" class="actionsLineButton" @click.stop="startTrain(t)">{{ $t("action.useTrain") }}</button>
+					</td>
+					<td>
+						<button v-if="context.stackEntriesForTransporter(t).length > 0" class="actionsLineButton" @click.stop="resetTransporter(t)">{{ $t("action.resetTransporter") }}</button>
+					</td>
+				</tr>
+			</table>
+		</div>
 		<div v-if="store.context.selectedTrainMode" class="trainFares">
 			<button
 				v-for="fare in trainFares"
@@ -114,6 +129,12 @@ const blockedHistoryEntry = computed(() => [rf.HIST_STACK_ACTIONS, controller.cu
 .transporterList {
 	margin: 4px auto;
 	width: fit-content;
+}
+.transporterColumns {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 10px;
 }
 table {
 	border-collapse: collapse;

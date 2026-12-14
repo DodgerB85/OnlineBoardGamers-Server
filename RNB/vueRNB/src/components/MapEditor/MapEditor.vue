@@ -54,6 +54,26 @@ const customRuleOptions = [
 	{ value: rf.CR_ONLY_START_WITH_1_DONKEY, labelKey: "mapEditor.customRuleOnly1Donkey" },
 ]
 
+// Solo scenarios can override the normal 20-turn length (TL saved with the map setup data)
+const customTurnLimit = computed(() => store.mapData.setupData.TL || 0)
+const hasCustomTurnLimit = computed(() => customTurnLimit.value > 0)
+
+function setCustomTurnLimit(event) {
+	const turns = Math.max(1, Math.min(99, parseInt(event.target.value, 10) || rf.NORMAL_SOLO_TURNS))
+	event.target.value = turns
+	store.mapData.setupData.TL = turns
+}
+
+function toggleCustomTurnLimit() {
+	if (hasCustomTurnLimit.value) delete store.mapData.setupData.TL
+	else store.mapData.setupData.TL = rf.NORMAL_SOLO_TURNS
+}
+
+function adjustCustomTurnLimit(delta) {
+	const turns = Math.max(1, Math.min(99, customTurnLimit.value + delta))
+	store.mapData.setupData.TL = turns
+}
+
 //import { usePersonalStore } from "../stores/RNBpersonal.js"
 //const personal = usePersonalStore()
 
@@ -86,6 +106,7 @@ const hexesForDisplay = computed(() =>
 		bridgeRiverLines: hex.bridgeRiverLines,
 		roadJoinPoints: hex.roadJoinPoints,
 		fullRoadPath: hex.fullRoadPath,
+		fullPowerLinePath: hex.fullPowerLinePath,
 		fullTrainTrackPath: hex.fullTrainTrackPath,
 		fullTrainTrackPathOffset: hex.fullTrainTrackPathOffset,
 	}))
@@ -303,6 +324,8 @@ function clearMap() {
 function removeHex(hexID) {
 	// Make a copy of all hexes except the one to remove
 	const remainingHexes = store.mapData.hexData.filter((hex) => hex.hexID !== hexID)
+	// Scenario elements are stored by hex ID, so remember where each old hex was
+	const hexCoordByOldID = store.mapData.hexData.map((hex) => hex.coord)
 
 	// Save home markers before clearing the map, storing hex coordinates instead of hexID
 	const savedHomeMarkers = store.ALL_HOME_MARKERS
@@ -338,6 +361,10 @@ function removeHex(hexID) {
 			else store.ALL_HOME_MARKERS.push(item.marker)
 		}
 	}
+
+	// Rebuild the stored scenario elements against the new hex IDs
+	ME.remapScenarioSetupToHexData(hexCoordByOldID, store.mapData.hexData)
+	funcs.applyMapScenarioElements()
 }
 
 function getHexOutlineColor(hexID) {
@@ -526,6 +553,45 @@ store.refSize = 2400
 				</svg>
 			</button>
 		</div>
+		<!-- Scenario elements: goods, buildings, transporters, bridges, roads, power lines -->
+		<div class="mapButtonsDiv scenarioToolsDiv">
+			<span class="scenarioTool">
+				<select v-model="store.adminCheatMoveData.selectedRes" class="scenarioSelect" :title="$t('mapEditor.scenarioGoods')">
+					<option v-for="(res, index) in rf.ALL_RES_STRINGS" :key="res" :value="index">{{ res }}</option>
+				</select>
+				<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_ADMIN_ADD_RES }" @click="ME.setupAddScenarioResource()">
+					{{ store.context.action === rf.ACT_ADMIN_ADD_RES ? "×" : $t("mapEditor.addGood") }}
+				</button>
+			</span>
+			<span class="scenarioTool">
+				<select v-model="store.adminCheatMoveData.selectedBldg" class="scenarioSelect" :title="$t('mapEditor.scenarioBuilding')">
+					<option v-for="(bldg, index) in rf.ALL_BUILDING_STRINGS" :key="index" :value="rf.ALL_BUILDINGS[index]">{{ bldg }}</option>
+				</select>
+				<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_ADMIN_ADD_BLDG }" @click="ME.setupAddScenarioBuilding()">
+					{{ store.context.action === rf.ACT_ADMIN_ADD_BLDG ? "×" : $t("mapEditor.addBuilding") }}
+				</button>
+			</span>
+			<span class="scenarioTool">
+				<select v-model="store.adminCheatMoveData.selectedTransportPlayerIndex" class="scenarioSelect" :title="$t('mapEditor.scenarioPlayer')">
+					<option v-for="(player, index) in store.players.slice(0, playerCount)" :key="index" :value="index">{{ index + 1 }}</option>
+				</select>
+				<select v-model="store.adminCheatMoveData.selectedTransporter" class="scenarioSelect" :title="$t('mapEditor.scenarioTransporter')">
+					<option v-for="(transporter, index) in rf.ALL_TRANSPORTER_STRINGS" :key="index" :value="index + rf.DONKEY">{{ transporter }}</option>
+				</select>
+				<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_ADMIN_ADD_TRANSPORTER }" @click="ME.setupAddScenarioTransporter()">
+					{{ store.context.action === rf.ACT_ADMIN_ADD_TRANSPORTER ? "×" : $t("mapEditor.addTransporter") }}
+				</button>
+			</span>
+			<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_BUILD_BRIDGE }" @click="ME.setupAddScenarioBridge()">
+				{{ store.context.action === rf.ACT_BUILD_BRIDGE ? "×" : $t("mapEditor.addBridge") }}
+			</button>
+			<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_BUILD_ROAD }" @click="ME.setupAddScenarioRoad()">
+				{{ store.context.action === rf.ACT_BUILD_ROAD ? "×" : $t("mapEditor.addRoad") }}
+			</button>
+			<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE }" @click="ME.setupAddScenarioPowerLine()">
+				{{ store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE ? "×" : $t("mapEditor.addPowerLine") }}
+			</button>
+		</div>
 		<div
 			id="hexMapEditorDIV"
 			:style="{
@@ -600,6 +666,11 @@ store.refSize = 2400
 								<path :d="hex.fullRoadPath" stroke="#1C2526" :stroke-width="60 * store.RATIO" stroke-linejoin="round" stroke-linecap="round" />
 								<path :d="hex.fullRoadPath" stroke="#F5F5F5" :stroke-width="(7 * store.RATIO).toFixed(0)" :stroke-dasharray="`${(25 * store.RATIO).toFixed(0)} ${(20 * store.RATIO).toFixed(0)}`" fill="none" />
 							</g>
+						</g>
+						<!-- POWER LINES - same look as in game -->
+						<g v-if="hex.fullPowerLinePath">
+							<path :d="hex.fullPowerLinePath" stroke="#1C2526" :stroke-width="Math.max(3, 14 * store.RATIO).toFixed(0)" stroke-linejoin="round" stroke-linecap="round" fill="none" />
+							<path :d="hex.fullPowerLinePath" stroke="#E74C3C" :stroke-width="Math.max(2, 8 * store.RATIO).toFixed(0)" stroke-linejoin="round" stroke-linecap="round" fill="none" />
 						</g>
 					</g>
 					<!-- NOT FINE TO ROTATE TO FLAT-->
@@ -840,7 +911,7 @@ store.refSize = 2400
 						<!-- BRIDGE POINTS - RED -->
 						<line v-if="rf.DEBUG_USERS.includes(personal.name)" :x1="model.getHexByID(entry[0]).vertices[entry[1][0]][0] * store.RATIO" :y1="model.getHexByID(entry[0]).vertices[entry[1][0]][1] * store.RATIO" :x2="model.getHexByID(entry[0]).vertices[entry[1][1]][0] * store.RATIO" :y2="model.getHexByID(entry[0]).vertices[entry[1][1]][1] * store.RATIO" stroke="red" :stroke-width="20" fill="none" />
 					</g>
-					<path :transform="`translate(${model.getHexByID(entry[0], 'MapArea1-1').rawXY[0]}, ${model.getHexByID(entry[0], 'MapArea2').rawXY[1]}) ${store.hexStyle === rf.FLAT ? 'rotate(30 0 0)' : ''}`" @click="map.clickedBridgeOption(entry)" :d="view.getBridgeSVGpath(entry[0], entry[1], true, false).bridgeD" class="bridgeOptionPath" :stroke-width="40 * store.RATIO" />
+					<path :transform="`translate(${model.getHexByID(entry[0], 'MapArea1-1').rawXY[0]}, ${model.getHexByID(entry[0], 'MapArea2').rawXY[1]}) ${store.hexStyle === rf.FLAT ? 'rotate(30 0 0)' : ''}`" @click="ME.clickedScenarioBridge(entry)" :d="view.getBridgeSVGpath(entry[0], entry[1], true, false).bridgeD" class="bridgeOptionPath" :stroke-width="40 * store.RATIO" />
 				</g>
 
 				<!-- HEX PIECES TO Highlight -->
@@ -1030,6 +1101,15 @@ store.refSize = 2400
 							<input type="checkbox" :value="rule.value" v-model="store.CUSTOM_RULES" />
 							{{ $t(rule.labelKey) }}
 						</label>
+						<label class="customRuleLabel" :title="playerCount > 1 ? $t('mapEditor.customTurnLimitSoloOnly') : ''">
+							<input type="checkbox" :checked="hasCustomTurnLimit" :disabled="playerCount > 1" @change="toggleCustomTurnLimit" />
+							{{ $t("mapEditor.customTurnLimit") }}
+						</label>
+						<div v-if="hasCustomTurnLimit" class="customTurnLimitRow">
+							<button type="button" class="turnLimitButton" :disabled="playerCount > 1" @click="adjustCustomTurnLimit(-1)">−</button>
+							<input type="number" class="turnLimitInput" :value="customTurnLimit" min="1" max="99" step="1" :disabled="playerCount > 1" @change="setCustomTurnLimit($event)" />
+							<button type="button" class="turnLimitButton" :disabled="playerCount > 1" @click="adjustCustomTurnLimit(1)">+</button>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -1429,6 +1509,48 @@ store.refSize = 2400
 	gap: 6px;
 	cursor: pointer;
 	user-select: none;
+}
+
+.customTurnLimitRow {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding-left: 22px;
+}
+
+.turnLimitButton {
+	width: 26px;
+	height: 26px;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.turnLimitInput {
+	width: 60px;
+	height: 26px;
+	text-align: center;
+}
+
+.scenarioToolsDiv {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.scenarioTool {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.scenarioSelect {
+	max-width: 160px;
+}
+
+.scenarioToolActive {
+	outline: 3px solid orange;
 }
 
 /*
