@@ -95,13 +95,16 @@ else if (window.initData.mapEditor) {
 
 
 if (window.initData.mapEditor || window.initData.showMapOnly) {
-	// Scaffolf a dummy player
-	store.players.push({
-		name: "Example User",
-		displayName: "Example User",
-		colour: rf.RED,
-		RnD: [0, 0, 0, 0, 0, 0, 0, 0],
-	})
+	// Scaffold enough dummy players for pre-placed transporters owned by any seat
+	const dummyColours = [rf.RED, rf.BLUE, rf.GREEN, rf.YELLOW, rf.GREY, rf.BLACK]
+	for (let i = 0; i < dummyColours.length; i++) {
+		store.players.push({
+			name: "Example User " + (i + 1),
+			displayName: "Example User " + (i + 1),
+			colour: dummyColours[i],
+			RnD: [0, 0, 0, 0, 0, 0, 0, 0],
+		})
+	}
 }
 
 /********************************* */

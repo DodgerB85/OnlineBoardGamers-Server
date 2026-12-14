@@ -244,7 +244,7 @@ async function loadMap() {
 	try {
 		funcs.importStartingMap(selectedMap.hexData)
 		store.CUSTOM_RULES = store.mapData.setupData.CR ? [...store.mapData.setupData.CR] : []
-		if (store.CUSTOM_RULES.length > 0) emit("showCustomRules")
+		if (store.CUSTOM_RULES.length > 0 || store.mapData.setupData.TL) emit("showCustomRules")
 		mapName.value = selectedMap.name
 		mapDescription.value = selectedMap.description
 		isVerified.value = selectedMap.isVerified || false

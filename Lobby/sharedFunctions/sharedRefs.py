@@ -1286,6 +1286,24 @@ def SR_getRNBstartingOptionsHTML(startingOptionsArr):
     return startingOptionsHTML
 
 
+RNB_NORMAL_SOLO_TURNS = 20
+
+
+def SR_getRNBturnLimitOptionHTML(startingMap):
+    """Starting-option icon for a solo map's custom turn limit (TL in the final map setup object)."""
+    try:
+        mapData = json.loads(startingMap) if isinstance(startingMap, str) else startingMap
+        setup = mapData[-1] if mapData and isinstance(mapData[-1], dict) else {}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return ""
+    turnLimit = setup.get("TL")
+    if not isinstance(turnLimit, int) or turnLimit <= 0 or turnLimit == RNB_NORMAL_SOLO_TURNS:
+        return ""
+    icon = "RNB_moreTurns" if turnLimit > RNB_NORMAL_SOLO_TURNS else "RNB_fewerTurns"
+    title = escape(gettext("Turn limit: %(turns)s turns") % {"turns": turnLimit})
+    return f"<img class='startingOption' src='/static/Lobby/images/startingOptions/{icon}.svg' title='{title}'>"
+
+
 def SR_getPointsForPosition(position, maxPlayers):
     """
     Calculate points for a given position (0-based) and number of players.

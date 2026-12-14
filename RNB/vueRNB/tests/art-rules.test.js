@@ -346,6 +346,21 @@ test("every atelier recipe output has a bubble name", skip, () => {
 	assert.equal(rf.ALL_TRANSPORTER_STRINGS[rf.EXHIBITION_TRANSPORTER - rf.DONKEY], "Exhibition Caravan")
 })
 
+test("an atelier is only selectable when a recipe is feasible", skip, () => {
+	const { store, bucketID } = setupArtMap()
+	const atelierLocation = [rf.LOCATION_BUCKET, 0, bucketID]
+	store.ALL_BUILDINGS.push({ id: 0, type: rf.BLDG_ATELIER, location: atelierLocation, remainingConversions: 1, uniqueID: "atelier" })
+	addTransporter(store, 0, rf.WAGON, [rf.LOCATION_LAND_VERTEX, 0, 0])
+
+	highlight.highlightEligibleSecondaryBuildingsForManualProduction(-1, false, 0)
+	assert.ok(!store.context.buildingIDsToHighlight.includes(0), "no recipe inputs: not selectable")
+
+	// Three trunks make the wood-carving recipe feasible
+	for (let i = 0; i < 3; i++) model.addResourceToGame_core(rf.RES_TRUNKS, [rf.LOCATION_BUCKET, 0, bucketID], 9)
+	highlight.highlightEligibleSecondaryBuildingsForManualProduction(-1, false, 0)
+	assert.ok(store.context.buildingIDsToHighlight.includes(0), "three trunks: selectable")
+})
+
 test("artwork scores 20 each, multiplied by one plus the number of tiles shown", skip, () => {
 	const { store, bucketID } = setupArtMap()
 	addTransporter(store, 0, rf.DONKEY, [rf.LOCATION_LAND_VERTEX, 0, 0])

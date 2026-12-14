@@ -148,8 +148,13 @@ export function startPlayerTurn(loadedPreMove = false) {
 	}
 
 	if (personal.soloGame) {
-		const neutralBricksUsed = store.wonderBricks.filter((num) => num === 8 || num === 9).length
-		if (neutralBricksUsed >= 36) store.gameMessages.errorText = i18n.global.t("io.finalTurn")
+		const customTurnLimit = store.mapData.setupData.TL || 0
+		if (customTurnLimit > 0) {
+			if (store.gameflow.turn >= customTurnLimit) store.gameMessages.errorText = i18n.global.t("io.finalTurn")
+		} else {
+			const neutralBricksUsed = store.wonderBricks.filter((num) => num === 8 || num === 9).length
+			if (neutralBricksUsed >= 36) store.gameMessages.errorText = i18n.global.t("io.finalTurn")
+		}
 	}
 	if (!loadedPreMove) {
 		// Reset all transporter movements -- BUT ONLY if you haven't loaded a stack
@@ -331,7 +336,7 @@ export function endCurrentPhase(endingConflictDecisionWithConflict = false) {
 		wonder.addBrickToWonder_core(8, [])
 		// Check for game over here -- use fromStack=true so PHASE_GAME_OVER is set directly,
 		// since the ACT_CONFIRM_END_GAME dialog path is not handled by endCurrentPhase
-		wonder.checkAndPerformEndGame(true)
+		wonder.checkAndPerformEndGame(true, true)
 		//if (store.gameflow.phase === rf.PHASE_GAME_OVER) wonder.endAndSaveGame()
 		// If the game has ended, don't carry on
 		if (store.gameflow.phase === rf.PHASE_GAME_OVER) return

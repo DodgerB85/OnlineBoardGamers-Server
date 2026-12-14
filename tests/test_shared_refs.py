@@ -13,6 +13,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getKFWstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getRNBturnLimitOptionHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTimeNow,
     SR_getTournamentTypeDisplay,
@@ -106,6 +107,23 @@ class TestSRgetRNBstartingOptionsHTML(TestCase):
 
     def test_unknown_option_is_ignored(self):
         self.assertEqual(SR_getRNBstartingOptionsHTML([999]), "")
+
+
+class TestSRgetRNBturnLimitOptionHTML(TestCase):
+    def test_no_custom_limit_returns_empty_html(self):
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(""), "")
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {}])), "")
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 20}])), "")
+
+    def test_longer_custom_limit_renders_more_turns_icon(self):
+        result = SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 25}]))
+        self.assertIn("RNB_moreTurns.svg", result)
+        self.assertIn("Turn limit: 25 turns", result)
+
+    def test_shorter_custom_limit_renders_fewer_turns_icon(self):
+        result = SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 15}]))
+        self.assertIn("RNB_fewerTurns.svg", result)
+        self.assertIn("Turn limit: 15 turns", result)
 
 
 class TestSRgetKFWstartingOptionsHTML(TestCase):

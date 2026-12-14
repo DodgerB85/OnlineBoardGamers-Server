@@ -8,6 +8,7 @@ import { ref } from "vue"
 
 const store = useModelStore()
 const goodToAdd = ref(jumpstart.PILE_GOODS[0])
+const showModules = ref(false)
 
 
 const JUMPSTART = 7
@@ -49,13 +50,17 @@ function removeGood(pileIdx, goodIdx) {
 <template>
 	<div class="scenarioOptions">
 		<div class="scenarioSection">
-			<b>{{ $t("mapEditor.recommendedModules") }}</b>
-			<div class="modules">
-				<label v-for="[value, name, icon] in rf.MODULES" :key="value" class="moduleLabel" :class="{ on: (setup().RM || []).includes(value) }" :title="name">
-					<input type="checkbox" :checked="(setup().RM || []).includes(value)" @change="toggleModule(value)" />
-					<img :src="rf.moduleIconUrl(icon)" class="moduleIcon" :alt="name" />
-					{{ name }}
-				</label>
+			<button type="button" class="sectionToggle" @click="showModules = !showModules" :aria-expanded="showModules">{{ $t("mapEditor.recommendedModules") }} {{ showModules ? "▾" : "▸" }}</button>
+			<div class="sectionCollapse" :class="{ open: showModules }" :inert="!showModules">
+				<div class="sectionCollapseInner">
+					<div class="modules">
+						<label v-for="[value, name, icon] in rf.MODULES" :key="value" class="moduleLabel" :class="{ on: (setup().RM || []).includes(value) }" :title="name">
+							<input type="checkbox" :checked="(setup().RM || []).includes(value)" @change="toggleModule(value)" />
+							<img :src="rf.moduleIconUrl(icon)" class="moduleIcon" :alt="name" />
+							{{ name }}
+						</label>
+					</div>
+				</div>
 			</div>
 		</div>
 		<div v-if="(setup().RM || []).includes(JUMPSTART)" class="scenarioSection">
@@ -92,10 +97,34 @@ function removeGood(pileIdx, goodIdx) {
 	display: flex;
 	flex-direction: column;
 }
+.sectionToggle {
+	padding: 4px 8px;
+	border: 2px solid black;
+	background: white;
+	font-weight: bold;
+	text-align: left;
+	cursor: pointer;
+}
+.sectionToggle:hover {
+	background: #f0f0f0;
+}
+.sectionCollapse {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows 0.3s ease;
+}
+.sectionCollapse.open {
+	grid-template-rows: 1fr;
+}
+.sectionCollapseInner {
+	overflow: hidden;
+	min-height: 0;
+}
 .modules {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
 	gap: 2px 4px;
+	padding: 6px 0;
 }
 .moduleLabel {
 	display: flex;

@@ -46,6 +46,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getPPFstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getRNBturnLimitOptionHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
     SR_getWEBstartingOptionsHTML,
@@ -281,6 +282,7 @@ def SF_serializeGame(game, user, player_context):
         startingOptionsHTML = SR_getDDLstartingOptionsHTML(startingOptionsArr)
     if game_code == "RNB":
         startingOptionsHTML = SR_getRNBstartingOptionsHTML(startingOptionsArr)
+        startingOptionsHTML += SR_getRNBturnLimitOptionHTML(game.startingMap)
     if game_code == "LBR":
         startingOptionsHTML = SR_getLBRstartingOptionsHTML(startingOptionsArr)
     if game_code == "NTR":

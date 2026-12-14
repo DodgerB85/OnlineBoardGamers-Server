@@ -21,6 +21,7 @@ import * as map from "./RNBmap"
 import i18n from "../i18n"
 import * as loc from "./RNBlocation.js"
 import * as graph from "./RNBgraph.js"
+import * as atelier from "./RNBatelier.js"
 import * as controller from "./RNBcontroller"
 import * as context from "./RNBcontext"
 import * as produce from "./RNBproduce"
@@ -630,6 +631,14 @@ export function highlightEligibleSecondaryBuildingsForManualProduction(transport
 	}
 	function hasEnoughResourcesAndOutputAreaAndRemainingConversions(building, locations, playerIndex) {
 		if (building.remainingConversions === 0) return false
+		// Atelier: recipes include a transporter input, so only offer it when a recipe for the
+		// transporter a click would use is actually feasible (same choice as clickedBuilding).
+		if (building.type === rf.BLDG_ATELIER) {
+			const hexTransporters = model.getTransportersByPlayerIndexAndHexID(playerIndex, building.location[1])
+			const effectiveTransporterID = transporterID >= 0 ? transporterID : Math.min(...hexTransporters.map((t) => t.id))
+			if (!Number.isFinite(effectiveTransporterID)) return false
+			return atelier.findFeasibleRecipeIndices(effectiveTransporterID).length > 0
+		}
 		const stats = rf.BUILDING_STATS.find((a) => a.building === building.type)
 		// NB - Check RES input only - not trans input. Can only select bldg with trans input if trans selected
 		const inputs = stats.inputRes.map(resourceCount)
