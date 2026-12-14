@@ -218,7 +218,14 @@ def SF_serializeGame(game, user, player_context):
 
     # 5. Shadow/Delete Logic
     is_training_game = any(name in all_usernames for name in rf.SHADOW_USERNAMES) or game.maxPlayers == 1
-    is_deleteable = is_training_game and (user == game.creator if user else False)
+    is_solo_ai_game = (
+        game_code == "LBR"
+        and not invited_usernames
+        and len(all_game_players) == game.maxPlayers
+        and any(gp.is_ai for gp in all_game_players)
+        and sum(1 for gp in all_game_players if gp.player and not gp.is_ai) == 1
+    )
+    is_deleteable = (is_training_game or is_solo_ai_game) and (user == game.creator if user else False)
 
     creator = game.creator.username if game.creator else "Unknown Creator"
     if creator == "Unknown Creator":

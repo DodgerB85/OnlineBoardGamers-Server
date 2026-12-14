@@ -7,6 +7,8 @@ from django.urls import reverse
 
 from LBR import gameplay, rules_engine
 from Lobby.models import Game, User
+from Lobby.sharedFunctions import sharedNotifications
+from Lobby.sharedFunctions.sharedFunctions import SF_buildGamePlayerContext, SF_serializeGame
 
 
 def base_post(**overrides):
@@ -98,6 +100,63 @@ class LBRAISeatCreationTests(TestCase):
         game.save(update_fields=["gameData"])
         projected = json.loads(gameplay.projection(game, creator.seat_order, self.creator))
         self.assertEqual(projected["standings"]["winners"], [2])
+
+    def test_finished_scores_apply_treasures(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="4", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        state = json.loads(game.gameData)
+        values = [(6, 4, 5, 4, 3), (7, 4, 8, 6, 1), (6, 4, 5, 8, 1), (5, 2, 1, 3, 0)]
+        seats = [creator.seat_order]
+        seats += list(
+            game.players.exclude(pk=creator.pk).order_by("seat_order").values_list("seat_order", flat=True)
+        )
+        for seat, (red, blue, green, black, treasures) in zip(seats, values):
+            state["players"][seat]["score"] = {"R": red, "B": blue, "G": green, "K": black}
+            state["players"][seat]["treasures"] = treasures
+        state["treasures"] = [False] * 176
+        state["treasures"][0] = True
+        state["treasures"][1] = True
+        state["activeSeat"] = creator.seat_order
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(seat_order=creator.seat_order).update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+
+        self.async_task.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("LBR:processLBRturn"),
+                {
+                    "action": "move",
+                    "gameID": game.id,
+                    "latestUpdate": game.latestUpdate,
+                    "rulesVersion": rules_engine.RULES_VERSION,
+                    "actionID": "treasure-score",
+                    "actions": [{"type": "endTurn"}],
+                },
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        standings = json.loads(game.gameData)["standings"]
+        self.assertEqual(standings["winners"], [creator.seat_order])
+        row = next(row for row in standings["rows"] if row["seat"] == creator.seat_order)
+        self.assertEqual(row["score"], 5)
+        self.assertEqual(row["treasures"], 3)
+        projected = json.loads(gameplay.projection(game, creator.seat_order, self.creator))
+        projected_row = next(
+            row for row in projected["standings"]["rows"] if row["seat"] == creator.seat_order
+        )
+        self.assertEqual(projected_row["score"], 5)
+        end_game_calls = [
+            call for call in self.async_task.call_args_list
+            if call.args and call.args[0] == "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame"
+        ]
+        self.assertEqual(end_game_calls, [])
 
     def test_last_human_finish_marks_the_survivor_winner(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
@@ -312,7 +371,7 @@ class LBRBrowserAITests(TestCase):
         payload.update(overrides)
         return self.client.post(self.turn_url, payload, content_type="application/json")
 
-    def test_browser_moves_finish_the_ai_turn_and_notify_the_human(self):
+    def test_browser_moves_finish_the_ai_turn_without_notifying_the_solo_human(self):
         self.set_actor(self.ai.seat_order)
         first = self.submit({"type": "pass"})
         self.assertEqual(first.status_code, 200)
@@ -330,8 +389,35 @@ class LBRBrowserAITests(TestCase):
             call.args for call in self.schedule.call_args_list
             if call.args[0] == "Lobby.sharedFunctions.sharedNotifications.SN_sendNextTurnNotificationWithValidation"
         ]
-        self.assertEqual(len(notification_calls), 1)
-        self.assertIn("creator", notification_calls[0][2])
+        self.assertEqual(notification_calls, [])
+
+    def test_solo_ai_game_is_deleteable_from_the_lobby(self):
+        data = SF_serializeGame(self.game, self.creator, SF_buildGamePlayerContext(self.game))
+        self.assertTrue(data["deleteableGame"])
+        response = self.client.delete(
+            reverse("deleteGame", args=["LBR"]),
+            data=json.dumps({"gameID": self.game.id, "action": "deleteTrgGame"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Game.objects.filter(id=self.game.id).exists())
+
+    def test_queued_turn_reminder_is_suppressed_for_a_solo_ai_game(self):
+        self.set_actor(self.human.seat_order)
+        self.game.refresh_from_db()
+        with patch("Lobby.sharedFunctions.sharedNotifications.SN_sendNextTurnNotification") as send:
+            sharedNotifications.SN_sendNextTurnNotificationWithValidation(
+                "LBR",
+                [self.creator.username],
+                self.game.id,
+                "AI Test Game",
+                self.game.latestUpdate,
+                self.game.turn,
+                self.game.phase,
+                "",
+                self.game.latestUpdate,
+            )
+        send.assert_not_called()
 
     def test_stale_ai_submission_is_rejected(self):
         self.set_actor(self.ai.seat_order)
