@@ -639,7 +639,10 @@
       "pickDeliveryCity": "Pick Delivery City",
       "removePlayerDisc": "Remove Player Disc",
       "pickStationMaster": "Pick a Station Master",
+      "clickCardForAction": "点击你手中对应的卡牌：{action}",
+      "optionalHint": "可选：{hint}",
       "removeStationDisc": "Remove a Station Disc",
+      "clickStationDisc": "点击地图上高亮的车站，将该圆片放回你的玩家板图。",
       "completeRequiredAction": "Complete the Required Action"
     },
     "permanentAction": {
