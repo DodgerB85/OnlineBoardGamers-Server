@@ -1273,7 +1273,7 @@ export async function updateDataFromLoadRewind() {
 	let nextPlayerSeats = [controller.currentPlayerIndex()]
 	let phase = store.gameflow.phase
 	// Simul Next Player
-	if (phase == rf.PHASE_SETUP_RESERVE || phase == rf.PHASE_RESTRUCTURING || ((phase == rf.PHASE_CLEAN_UP || phase == rf.PHASE_PAYDAY) && !store.startingOptions.strictPaydayFridge)) {
+	if (phase == rf.PHASE_SETUP_RESERVE || phase == rf.PHASE_RESTRUCTURING || ((phase == rf.PHASE_CLEAN_UP || phase == rf.PHASE_PAYDAY) && !store.startingOptions.strictPaydayFridge && !personal.trainingGame)) {
 		nextPlayer = []
 		nextPlayerSeats = store.players.map((_, index) => index)
 		//let u = _.uniq(store.gameflow.ready);
