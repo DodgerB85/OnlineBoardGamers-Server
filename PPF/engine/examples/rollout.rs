@@ -1,6 +1,7 @@
 //! Random-playout bench and rules-unchanged check.
 //! `cargo run --release --example rollout` prints timings and a hash of every
 //! game's action sequence and result; the hash must not move on a speed-only change.
+use ppf_engine::state::rl::MAX_STEPS;
 use ppf_engine::state::{Config, State};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Instant;
@@ -23,17 +24,21 @@ fn main() {
             khyber_knives: flags & 8 != 0,
         })
         .unwrap();
-        for _ in 0..20_000 {
+        for step in 0.. {
             if s.over {
                 done += 1;
                 break;
+            }
+            if step == MAX_STEPS {
+                eprintln!("game {g}: over {MAX_STEPS} steps at {:?}", s.decision);
+                std::process::exit(1);
             }
             let t0 = Instant::now();
             let v = s.legal_actions();
             tl += t0.elapsed().as_secs_f64();
             if v.is_empty() {
-                eprintln!("stuck: game {g} {:?} {:?}", s.decision, s.players);
-                break;
+                eprintln!("game {g}: no legal action before the end at {:?}", s.decision);
+                std::process::exit(1);
             }
             rng ^= rng << 13;
             rng ^= rng >> 7;

@@ -354,23 +354,27 @@ impl Hash for State {
     }
 }
 
+/// A game longer than this is a rules loop, not a game (random play averages
+/// ~470 steps).
+pub const MAX_STEPS: usize = 5000;
+
 /// Many games stepped together, split across threads. Finished games restart
 /// with the next seed, so every slot always holds a live game.
 pub struct VecEnv {
     pub games: Vec<State>,
+    /// Each game's config (with its seed) and `[seat, action]` log, the
+    /// shape Django replays, so a failing game can be reproduced.
+    configs: Vec<Config>,
+    logs: Vec<Vec<(u8, Action)>>,
     config: Config,
     next_seed: u64,
     threads: usize,
-    /// Games restarted because they reached a position with no legal action
-    /// before the end: an engine bug, counted so training can report it.
-    pub stuck: u64,
 }
 
 /// What `VecEnv::step` reports per game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StepResult {
-    /// The game ended (or got stuck, see `VecEnv::stuck`) on this step and
-    /// was replaced by a new one.
+    /// The game ended on this step and was replaced by a new one.
     pub done: bool,
     /// Winning seat of the finished game, if any.
     pub winner: Option<u8>,
@@ -380,15 +384,22 @@ impl VecEnv {
     /// `threads == 0` uses every core.
     pub fn new(count: usize, config: Config, threads: usize) -> Result<Self, Illegal> {
         config.validate()?;
-        let games = (0..count as u64)
-            .map(|i| State::new(Config { seed: config.seed + i, ..config }))
-            .collect::<Result<_, _>>()?;
+        let configs: Vec<Config> =
+            (0..count as u64).map(|i| Config { seed: config.seed + i, ..config }).collect();
+        let games = configs.iter().map(|&c| State::new(c)).collect::<Result<_, _>>()?;
         let threads = if threads == 0 {
             std::thread::available_parallelism().map_or(1, |n| n.get())
         } else {
             threads
         };
-        Ok(VecEnv { games, config, next_seed: config.seed + count as u64, threads, stuck: 0 })
+        Ok(VecEnv {
+            games,
+            configs,
+            logs: vec![Vec::new(); count],
+            config,
+            next_seed: config.seed + count as u64,
+            threads,
+        })
     }
 
     fn chunk(&self) -> usize {
@@ -421,7 +432,9 @@ impl VecEnv {
     }
 
     /// Applies one action index per game. Errors, changing nothing, if any
-    /// index is not legal in its game.
+    /// index is not legal in its game. Errors after applying if a game reaches
+    /// a position with no legal action before its end, or passes `MAX_STEPS`:
+    /// both are engine bugs, and the message holds the game to replay.
     pub fn step(&mut self, actions: &[usize]) -> Result<Vec<StepResult>, String> {
         if actions.len() != self.games.len() {
             return Err(format!("{} actions for {} games", actions.len(), self.games.len()));
@@ -440,26 +453,45 @@ impl VecEnv {
             .collect::<Result<_, _>>()?;
         let chunk = self.chunk();
         let mut results = vec![StepResult { done: false, winner: None }; self.games.len()];
+        let mut failed: Vec<Option<&'static str>> = vec![None; self.games.len()];
         std::thread::scope(|scope| {
-            for ((games, chosen), results) in self
+            for ((((games, logs), chosen), results), failed) in self
                 .games
                 .chunks_mut(chunk)
+                .zip(self.logs.chunks_mut(chunk))
                 .zip(chosen.chunks(chunk))
                 .zip(results.chunks_mut(chunk))
+                .zip(failed.chunks_mut(chunk))
             {
                 scope.spawn(move || {
-                    for ((s, &a), r) in games.iter_mut().zip(chosen).zip(results) {
+                    for ((((s, log), &a), r), f) in
+                        games.iter_mut().zip(logs).zip(chosen).zip(results).zip(failed)
+                    {
+                        log.push((s.decision.player, a));
                         s.apply_legal(a);
-                        let stuck = !s.over && s.legal_actions().is_empty();
-                        *r = StepResult { done: s.over || stuck, winner: s.winner };
+                        *r = StepResult { done: s.over, winner: s.winner };
+                        if !s.over && s.legal_actions().is_empty() {
+                            *f = Some("no legal action before the end");
+                        } else if log.len() > MAX_STEPS {
+                            *f = Some("over MAX_STEPS steps");
+                        }
                     }
                 });
             }
         });
-        for (s, r) in self.games.iter_mut().zip(&results) {
+        if let Some((i, why)) = failed.iter().enumerate().find_map(|(i, f)| f.map(|w| (i, w))) {
+            return Err(format!(
+                "game {i}: {why} at {:?}; replay config {} log {}",
+                self.games[i].decision,
+                serde_json::to_string(&self.configs[i]).unwrap(),
+                serde_json::to_string(&self.logs[i]).unwrap(),
+            ));
+        }
+        for (i, r) in results.iter().enumerate() {
             if r.done {
-                self.stuck += u64::from(!s.over);
-                *s = State::new(Config { seed: self.next_seed, ..self.config }).unwrap();
+                self.configs[i] = Config { seed: self.next_seed, ..self.config };
+                self.games[i] = State::new(self.configs[i]).unwrap();
+                self.logs[i].clear();
                 self.next_seed += 1;
             }
         }
@@ -560,9 +592,6 @@ mod tests {
                 let mut y = x;
                 while !a.over {
                     let legal = a.legal_actions();
-                    if legal.is_empty() {
-                        break; // a known engine dead end (see VecEnv::stuck), not a sampling bug
-                    }
                     a.apply_legal(legal[xorshift(&mut y) % legal.len()]);
                 }
             }
@@ -603,4 +632,6 @@ mod tests {
         assert!(env.step(&[usize::MAX; 6]).is_err());
     }
 }
+
+
 

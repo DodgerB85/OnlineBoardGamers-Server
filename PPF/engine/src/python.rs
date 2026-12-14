@@ -393,12 +393,6 @@ impl PyVecEnv {
             .map(|r| (r.done, r.winner.map_or(-1, |w| w as i8)))
             .unzip())
     }
-
-    /// Games restarted after reaching a position with no legal action.
-    #[getter]
-    fn stuck(&self) -> u64 {
-        self.0.stuck
-    }
 }
 
 #[pymodule]

@@ -28,9 +28,9 @@ Training helpers live in `src/state/rl.rs`; Django does not use them:
 (per-viewer features, nothing hidden leaks), `State::determinize` (re-deal what a
 viewer cannot see, for information-set search), `State::state_hash`, and `VecEnv`
 (many games stepped on threads). The Python binding exposes `VecEnv` with the GIL
-released. Random play can still reach a position with no legal action
-(`GiftAmount`, `Consolidate` with rank 0); `VecEnv` restarts those games and
-counts them in `stuck`.
+released. A game with no legal action before its end, or longer than
+`MAX_STEPS`, is an engine bug: `VecEnv::step` and the rollout bench stop with an
+error that holds the config and log to replay.
 
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.
