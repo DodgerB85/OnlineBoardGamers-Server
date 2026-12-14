@@ -9,6 +9,7 @@ use crate::map::{CONNECTION_ENDS, CONNECTIONS, LOCATIONS, connections_at, other_
 use serde::{Deserialize, Serialize};
 
 mod expansion;
+pub mod rl;
 use expansion::Expansion;
 
 pub const RULES_VERSION: u32 = 3;
@@ -23,7 +24,7 @@ const LOYALTY_CARDS: [(u8, Empire, u8, Empire); 5] = [
     (5, Empire::Russia, 10, Empire::Britain),
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     pub players: u8,
@@ -60,7 +61,7 @@ impl Config {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Illegal(pub &'static str);
 
 impl std::fmt::Display for Illegal {
@@ -71,13 +72,13 @@ impl std::fmt::Display for Illegal {
 
 impl std::error::Error for Illegal {}
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndReason {
     Supremacy,
     FinalTopple,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Place {
     Deck,
     Discard,
@@ -87,7 +88,7 @@ enum Place {
     Prize(u8),
 }
 
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, Hash)]
 pub struct Spies {
     pub center: [u8; PLAYERS_MAX],
     pub patriot: [u8; PLAYERS_MAX],
@@ -112,7 +113,7 @@ impl Spies {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Pending {
     None,
     Roads {
@@ -233,7 +234,7 @@ enum Pending {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum RecycleKind {
     Cube,
     Cylinder,
@@ -705,45 +706,48 @@ impl State {
     }
 
     pub fn influence(&self, player: u8, empire: Empire) -> u8 {
-        let p = player as usize;
-        let mut total = u8::from(self.starting_loyalty[p] && self.loyalty[p] == empire);
-        for &id in &self.prizes[p] {
-            if card(id).prize == Some(empire) {
-                total += 1;
-            }
-        }
-        if self.loyalty[p] == empire {
-            total += self.gifts[p].iter().filter(|&&g| g).count() as u8
-                * if self.has_capability(player, 35) {
-                    2
-                } else {
-                    1
-                };
-        }
-        for &id in &self.tableaus[p] {
-            if is_regular(id) && card(id).patriot == Some(empire) {
-                total += if self.has_capability(player, 36) {
-                    2
-                } else {
-                    1
-                };
-            }
-        }
-        for id in 0..CARD_COUNT as usize {
-            let c = match id {
-                id if is_regular(id as u8) => card(id as u8),
-                _ => continue,
-            };
-            let s = &self.spies[id];
-            if s.patriot[p] > 0 && c.patriot == Some(empire) {
-                total += s.patriot[p];
-            }
-            if s.prize[p] > 0 && c.prize == Some(empire) {
-                total += s.prize[p];
-            }
-        }
-        total
+        self.influences()[player as usize][empire as usize]
     }
+
+    /// Every player's influence in every empire, in one pass over the cards.
+    fn influences(&self) -> [[u8; 3]; PLAYERS_MAX] {
+        let mut out = [[0u8; 3]; PLAYERS_MAX];
+        for p in 0..self.players as usize {
+            let total = &mut out[p];
+            let loyal = self.loyalty[p] as usize;
+            total[loyal] += u8::from(self.starting_loyalty[p]);
+            for &id in &self.prizes[p] {
+                if let Some(e) = card(id).prize {
+                    total[e as usize] += 1;
+                }
+            }
+            let gift = if self.has_capability(p as u8, 35) { 2 } else { 1 };
+            total[loyal] += self.gifts[p].iter().filter(|&&g| g).count() as u8 * gift;
+            let patriot = if self.has_capability(p as u8, 36) { 2 } else { 1 };
+            for &id in &self.tableaus[p] {
+                if let Some(e) = card(id).patriot.filter(|_| is_regular(id)) {
+                    total[e as usize] += patriot;
+                }
+            }
+        }
+        for id in 0..CARD_COUNT {
+            let s = &self.spies[id as usize];
+            if !is_regular(id) || !s.any() {
+                continue;
+            }
+            let c = card(id);
+            for p in 0..self.players as usize {
+                if let Some(e) = c.patriot {
+                    out[p][e as usize] += s.patriot[p];
+                }
+                if let Some(e) = c.prize {
+                    out[p][e as usize] += s.prize[p];
+                }
+            }
+        }
+        out
+    }
+
 
     /// Glossary LOYALTY: with no Loyalty card, Patriot or Prize left, default to Afghan.
     fn default_loyalty(&mut self) {
@@ -768,11 +772,13 @@ impl State {
             self.favor = [None; 3];
             return;
         }
+        let influence = self.influences();
+        let stars: [u8; PLAYERS_MAX] = std::array::from_fn(|p| self.military_stars(p as u8));
         for e in [Empire::Britain, Empire::Russia, Empire::Afghan] {
             let key = |p: u8| {
                 (
-                    self.influence(p, e),
-                    self.military_stars(p),
+                    influence[p as usize][e as usize],
+                    stars[p as usize],
                     self.rupees[p as usize],
                 )
             };
@@ -1701,11 +1707,18 @@ impl State {
         if !self.legal_actions().contains(&action) {
             return Err(Illegal("illegal action"));
         }
+        self.apply_legal(action);
+        Ok(())
+    }
+
+    /// `apply` without the legality re-check, for search and self-play that
+    /// pick from `legal_actions()`. Untrusted input must go through `apply`.
+    pub fn apply_legal(&mut self, action: Action) {
+        debug_assert!(!self.over && self.legal_actions().contains(&action));
         self.events.clear();
         if !self.apply_optional_expansion(action) {
             self.apply_unchecked(action);
         }
-        Ok(())
     }
 
     fn apply_unchecked(&mut self, action: Action) {
@@ -4273,7 +4286,7 @@ impl State {
                 "expansionAsset": expansion_asset(id),
                 "active": self.expansion.active[id as usize],
                 "effectiveRank": self.effective_rank(id),
-                "attachments": self.expansion.augments[id as usize].iter().map(|&id|serde_json::json!({"id":id,"expansionAsset":expansion_asset(id),"name":card(id).name,"kind":"capability"})).collect::<Vec<_>>(),
+                "attachments": self.augments_of(id).map(|id|serde_json::json!({"id":id,"expansionAsset":expansion_asset(id),"name":card(id).name,"kind":"capability"})).collect::<Vec<_>>(),
                 "topple": false,
                 "name": c.name,
                 "location": c.location,

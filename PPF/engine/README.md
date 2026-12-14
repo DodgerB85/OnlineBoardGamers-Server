@@ -19,6 +19,19 @@ PPF/engine/build_native.sh
 npm --prefix PPF/vuePPF test
 ```
 
+Speed: `cargo run --release --example rollout [games]` times random playouts
+and prints a hash of every game; a speed-only change must keep the hash.
+Search and self-play use `State::apply_legal` (no legality re-check).
+
+Training helpers live in `src/state/rl.rs`; Django does not use them:
+`action_index` (fixed numbering below `ACTION_SPACE`), `State::observe`
+(per-viewer features, nothing hidden leaks), `State::determinize` (re-deal what a
+viewer cannot see, for information-set search), `State::state_hash`, and `VecEnv`
+(many games stepped on threads). The Python binding exposes `VecEnv` with the GIL
+released. Random play can still reach a position with no legal action
+(`GiftAmount`, `Consolidate` with rank 0); `VecEnv` restarts those games and
+counts them in `stuck`.
+
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.
 Production builds the binding from source. Do not commit generated binaries.

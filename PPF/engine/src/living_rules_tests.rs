@@ -386,9 +386,9 @@ fn loyalty_change_discards_the_augments_of_a_departing_patriot() {
     let p = state.current_player();
     state.loyalty[p as usize] = Empire::Russia;
     give_tableau(&mut state, p, 8); // Russian Patriot must leave
-    state.expansion.augments[8] = vec![142];
+    state.expansion.augments = vec![(8, 142)];
     state.set_loyalty(p, Empire::Britain);
-    assert!(state.expansion.augments[8].is_empty());
+    assert!(state.expansion.augments.is_empty());
     assert_eq!(state.place[142], Place::Discard);
     assert!(state.discard.contains(&142));
 }

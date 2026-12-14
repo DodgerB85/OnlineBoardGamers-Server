@@ -12,7 +12,7 @@ pub const EXPANSION_FIRST: u8 = GAME_CARDS + TOPPLE_CARDS;
 pub const WAZIR_FIRST: u8 = EXPANSION_FIRST + 54;
 pub const CARD_COUNT: u8 = WAZIR_FIRST + 6;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Mode {
     Military,
@@ -21,7 +21,7 @@ pub enum Mode {
     Economic,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Empire {
     Britain,
@@ -29,7 +29,7 @@ pub enum Empire {
     Afghan,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Slot {
     Assassinate,
     Travel,

@@ -206,13 +206,13 @@ fn augmented_leveraged_rank_is_charged_before_the_augments_are_lost() {
     let second = expansion_id(24);
     extract(&mut state, first);
     extract(&mut state, second);
-    state.expansion.augments[64] = vec![first, second];
+    state.expansion.augments = vec![(64, first), (64, second)];
     state.rupees[p as usize] = 5;
     state.return_tableau_to_hand(p, 64);
     state.start_interrupt();
     assert_eq!(state.rupees[p as usize], 2);
     assert_eq!(state.effective_rank(64), 1);
-    assert!(state.expansion.augments[64].is_empty());
+    assert_eq!(state.augments_of(64).count(), 0);
     assert!(state.discard.contains(&first) && state.discard.contains(&second));
     assert!(state.favor.iter().all(Option::is_none));
 }
@@ -225,7 +225,7 @@ fn hiding_pays_for_augmented_rank_and_its_separate_leveraged_debt() {
     give_tableau(&mut state, p, 64);
     let augment = expansion_id(23);
     extract(&mut state, augment);
-    state.expansion.augments[64].push(augment);
+    state.expansion.augments.push((64, augment));
     state.rupees[p as usize] = 10;
     state.apply(Action::Capability(hiding)).unwrap();
     state.apply(Action::Card(64)).unwrap();
@@ -1387,7 +1387,7 @@ fn overhead_counts_active_and_inactive_capabilities_but_excludes_augments() {
     let first = capability(&mut state, p, 47, true);
     let second = capability(&mut state, p, 24, false);
     give_tableau(&mut state, p, 44);
-    state.expansion.augments[44].push(expansion_id(23));
+    state.expansion.augments.push((44, expansion_id(23)));
     state.resolve_headline(expansion_id(21));
     assert_eq!(state.decision.player, p);
     state.apply(Action::Yes).unwrap();

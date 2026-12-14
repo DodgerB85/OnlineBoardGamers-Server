@@ -2,7 +2,7 @@ use super::*;
 use crate::action::MapUnit;
 use serde_json::{Value, json};
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub(super) enum ExpansionPending {
     #[default]
     None,
@@ -92,7 +92,8 @@ pub(super) struct Expansion {
     pub force_limits: [u8; 3],
     pub capabilities: [Vec<u8>; PLAYERS_MAX],
     pub active: [bool; CARD_COUNT as usize],
-    pub augments: [Vec<u8>; CARD_COUNT as usize],
+    /// (host, augment) pairs in attach order; one Vec keeps `State` small to clone.
+    pub augments: Vec<(u8, u8)>,
     pub prisoners: [[u8; PLAYERS_MAX]; PLAYERS_MAX],
     pub famine: bool,
     pub isolated: [bool; LOCATIONS],
@@ -116,6 +117,25 @@ pub(super) struct Expansion {
     pub scores: Vec<Value>,
 }
 
+impl std::hash::Hash for Expansion {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        // Exhaustive: a new field fails to compile until it is listed here.
+        let Expansion {
+            force_pools, force_limits, capabilities, active, augments, prisoners, famine,
+            isolated, weather, pots, wazir_hosts, wazir_used, pending, resume,
+            activation_offered, loyalty_changed, campaign_removals, cruelty_discards,
+            cleanup_row, cleanup_resolving, release_offered, commerce_earned, campaign_group,
+            deferred_action, reaction_checked,
+            scores: _,
+        } = self;
+        (force_pools, force_limits, capabilities, active, augments, prisoners, famine).hash(h);
+        (isolated, weather, pots, wazir_hosts, wazir_used, pending, resume).hash(h);
+        (activation_offered, loyalty_changed, campaign_removals, cruelty_discards).hash(h);
+        (cleanup_row, cleanup_resolving, release_offered, commerce_earned).hash(h);
+        (campaign_group, deferred_action, reaction_checked).hash(h);
+    }
+}
+
 impl Expansion {
     pub fn new(full: bool) -> Self {
         Self {
@@ -123,7 +143,7 @@ impl Expansion {
             force_limits: if full { [14, 12, 12] } else { [10; 3] },
             capabilities: std::array::from_fn(|_| Vec::new()),
             active: [false; CARD_COUNT as usize],
-            augments: std::array::from_fn(|_| Vec::new()),
+            augments: Vec::new(),
             prisoners: [[0; PLAYERS_MAX]; PLAYERS_MAX],
             famine: false,
             isolated: [false; LOCATIONS],
@@ -151,7 +171,7 @@ impl Expansion {
 
 impl State {
     pub(super) fn effective_rank(&self, id: u8) -> u8 {
-        (card(id).rank + self.expansion.augments[id as usize].len() as u8).min(3)
+        (card(id).rank + self.augments_of(id).count() as u8).min(3)
     }
 
     pub(super) fn has_capability(&self, player: u8, asset: u8) -> bool {
@@ -161,10 +181,20 @@ impl State {
     }
 
     pub(super) fn discard_augments(&mut self, id: u8) {
-        for augment in std::mem::take(&mut self.expansion.augments[id as usize]) {
+        let mut all = std::mem::take(&mut self.expansion.augments);
+        all.retain(|&(host, augment)| {
+            if host != id {
+                return true;
+            }
             self.place[augment as usize] = Place::Discard;
             self.discard.push(augment);
-        }
+            false
+        });
+        self.expansion.augments = all;
+    }
+
+    pub(super) fn augments_of(&self, host: u8) -> impl Iterator<Item = u8> + '_ {
+        self.expansion.augments.iter().filter(move |a| a.0 == host).map(|a| a.1)
     }
 
     pub(super) fn ruler(&self, location: u8) -> Option<u8> {
@@ -172,10 +202,12 @@ impl State {
     }
 
     fn qualifies(&self, player: u8, asset: u8) -> bool {
-        let m = self.mode_stars(player, Mode::Military);
-        let i = self.mode_stars(player, Mode::Intelligence);
-        let p = self.mode_stars(player, Mode::Political);
-        let e = self.mode_stars(player, Mode::Economic);
+        let mut stars = [0u8; 4];
+        for &id in &self.tableaus[player as usize] {
+            stars[card(id).mode as usize] += self.effective_rank(id);
+        }
+        let [m, i, p, e] = [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic]
+            .map(|mode| stars[mode as usize]);
         match asset {
             23 => i >= 2 && m >= 1,
             24 | 26 | 45 => e >= 3,
@@ -820,7 +852,8 @@ impl State {
             return;
         }
         for p in 0..self.players {
-            for id in self.expansion.capabilities[p as usize].clone() {
+            for k in 0..self.expansion.capabilities[p as usize].len() {
+                let id = self.expansion.capabilities[p as usize][k];
                 if self.expansion.active[id as usize] {
                     continue;
                 }
@@ -1199,7 +1232,7 @@ impl State {
                 let Action::Augment(host) = action else {
                     return;
                 };
-                self.expansion.augments[host as usize].push(id);
+                self.expansion.augments.push((host, id));
                 self.place[id as usize] = Place::Tableau(p);
                 let c = card(host);
                 let source = match c.mode {
