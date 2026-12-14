@@ -1455,3 +1455,52 @@ fn cleanup_waits_for_an_odd_overhead_payment_before_shifting_market_cards() {
         .unwrap();
     assert_eq!(state.market_rupees[slot.0 as usize][slot.1 as usize], 1);
 }
+
+#[test]
+fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
+    let mut state = game(2);
+    let p = state.current_player();
+    let id = capability(&mut state, p, 35, false);
+    // Gift recipient chosen; the gift itself needs one more rupee.
+    state.pending = Pending::Gift { rank: 2, recipient: Some(1 - p) };
+    state.set_decision(p, DecisionKind::GiftAmount);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::GiftAmount);
+    assert!(!state.legal_actions().is_empty());
+    state.rupees[p as usize] = 3;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::Activation(card) if card == id));
+
+    // Wazir Consolidate is paid two rupees after the host is chosen.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.expansion.pending = ExpansionPending::WazirHost { wazir: WAZIR_FIRST, action: 0 };
+    state.set_decision(p, DecisionKind::WazirHost);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::WazirHost { .. }));
+
+    // A hand-sale buyer has offered a price the seller may still accept.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    let id = state.hands[1 - p as usize].first().copied().unwrap_or(0);
+    give_hand(&mut state, 1 - p, id);
+    state.pending = Pending::HandSale { seller: 1 - p, price: 1, card: None };
+    state.set_decision(1 - p, DecisionKind::HandSaleCard);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::HandSaleCard);
+
+    // Capability 26 names a location before charging its two rupees.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.expansion.pending = ExpansionPending::Capability { asset: 26, stage: 0, source: 0 };
+    state.set_decision(p, DecisionKind::CapabilityAction);
+    state.rupees[p as usize] = 3;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::Capability { .. }));
+}

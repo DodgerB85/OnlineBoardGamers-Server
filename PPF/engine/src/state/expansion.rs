@@ -545,6 +545,7 @@ impl State {
                 }
                 if (self.paid_actions < 2 || self.regime == Mode::Political)
                     && self.can_pay_rightmost(p, 2)
+                    && self.tableaus[p as usize].iter().any(|&host| self.consolidate_host(p, host))
                 {
                     out.push(Action::Wazir {
                         card: id,
@@ -757,6 +758,38 @@ impl State {
             .push(format!("capability activated {} {}", owner, id));
     }
 
+    /// Owner ruling: a Consolidate host needs rank 1+, or Badal to boost it
+    /// there, since J4.1 caps the units at the host's rank.
+    fn consolidate_host(&self, p: u8, host: u8) -> bool {
+        !self.used_cards[host as usize]
+            && (self.effective_rank(host) > 0 || (self.badal_enabled && self.badal[p as usize] > 0))
+    }
+
+    /// Owner ruling: an activation is not offered mid-action when taking it
+    /// (Koh-i-Noor's payment) would leave the action in progress unaffordable.
+    fn activation_leaves_a_choice(&self, id: u8, owner: u8) -> bool {
+        let mut after = self.clone();
+        after.activate(id, owner);
+        // A Wazir action is chosen with its price in hand but paid for later.
+        let owed = match self.expansion.pending {
+            ExpansionPending::WazirHost { wazir, action }
+            | ExpansionPending::WazirBoost { wazir, action, .. } => match (action, wazir - WAZIR_FIRST) {
+                (0, _) => 2,
+                (_, 0 | 3) => 0,
+                _ => 6,
+            },
+            _ => 0,
+        };
+        // A hand-sale buyer has offered a price paid on the seller's acceptance.
+        let buyer_can_pay = match self.pending {
+            Pending::HandSale { price, .. } => after.rupees[self.current_player() as usize] >= price,
+            _ => true,
+        };
+        !after.legal_actions().is_empty()
+            && after.can_pay_rightmost(self.decision.player, owed)
+            && buyer_can_pay
+    }
+
     fn suspend_expansion(&mut self, pending: ExpansionPending, actor: u8, kind: DecisionKind) {
         self.expansion
             .resume
@@ -862,6 +895,9 @@ impl State {
                     self.expansion.activation_offered[id as usize] = false;
                 }
                 if qualifies && !self.expansion.activation_offered[id as usize] {
+                    if !self.activation_leaves_a_choice(id, p) {
+                        continue; // offered again once the action in progress is over
+                    }
                     self.expansion.activation_offered[id as usize] = true;
                     self.suspend_expansion(
                         ExpansionPending::Activation(id),
@@ -913,13 +949,15 @@ impl State {
             }
             ExpansionPending::PlayContinuation{card:id,..}=>connections_at(card(id).location).map(Action::Connection).collect(),
             ExpansionPending::SelfOverthrow { location } => self.tableaus[p as usize].iter().copied().filter(|&id|card(id).mode==Mode::Political&&card(id).location==location).map(Action::Card).collect(),
-            ExpansionPending::WazirBoost { host, .. } => (0..=(3 - self.effective_rank(host))
+            // A rank-0 Consolidate host must be boosted to place anything.
+            ExpansionPending::WazirBoost { host, action, .. } => (u8::from(action == 0 && self.effective_rank(host) == 0)..=(3 - self.effective_rank(host))
                 .min(self.badal[p as usize]))
                 .map(Action::Amount)
                 .collect(),
-            ExpansionPending::WazirHost { .. } => self.tableaus[p as usize]
+            ExpansionPending::WazirHost { action, .. } => self.tableaus[p as usize]
                 .iter()
                 .filter(|&&id| !self.used_cards[id as usize])
+                .filter(|&&id| action != 0 || self.consolidate_host(p, id))
                 .copied()
                 .map(Action::Card)
                 .collect(),
@@ -1101,18 +1139,20 @@ impl State {
                 .filter(|&l| self.tribes[p as usize][l as usize] > 0)
                 .map(Action::Location)
                 .collect(),
-            26 => vec![Action::Location(2), Action::Location(4)],
+            26 if self.can_pay_rightmost(p, 2) => vec![Action::Location(2), Action::Location(4)],
+            26 => Vec::new(),
             27 => self.tableaus[p as usize]
                 .iter()
                 .filter(|&&id| self.can_pay_rightmost(p, self.effective_rank(id) * 2))
                 .copied()
                 .map(Action::Card)
                 .collect(),
-            28 => self.tableaus[p as usize]
+            28 if self.can_pay_rightmost(p, 2) => self.tableaus[p as usize]
                 .iter()
                 .copied()
                 .map(Action::Card)
                 .collect(),
+            28 => Vec::new(),
             29 => self.tableaus[p as usize]
                 .iter()
                 .flat_map(|&id| {
