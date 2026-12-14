@@ -1102,7 +1102,7 @@ def _processTurn(request):
 
         starting_options = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
 
-        if oldPhase == rfFCM.PHASE_PAYDAY and jsonData["phase"] == rfFCM.PHASE_PAYDAY and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options:
+        if oldPhase == rfFCM.PHASE_PAYDAY and jsonData["phase"] == rfFCM.PHASE_PAYDAY and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options and rf.SO_TRAINING_GAME not in starting_options:
             if not presenter.getMissingPlayersNamesArray():
                 turn = jsonData.get("turn", "N/A")
                 phase = jsonData.get("phase", "N/A")
@@ -1113,7 +1113,7 @@ def _processTurn(request):
                 )
                 SN_sendAdminErrorMessage(message)
 
-        if oldPhase == rfFCM.PHASE_CLEAN_UP and jsonData["phase"] == rfFCM.PHASE_CLEAN_UP and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options:
+        if oldPhase == rfFCM.PHASE_CLEAN_UP and jsonData["phase"] == rfFCM.PHASE_CLEAN_UP and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options and rf.SO_TRAINING_GAME not in starting_options:
             if not presenter.getMissingPlayersNamesArray():
                 turn = jsonData.get("turn", "N/A")
                 phase = jsonData.get("phase", "N/A")
@@ -1138,10 +1138,10 @@ def _processTurn(request):
             returnOOBpreferences = True
 
         # If the stored game is not payday, and the new data IS payday, then we need to return payday preturns
-        if (oldPhase != rfFCM.PHASE_PAYDAY or had_bailout) and not bailout_next and jsonData["phase"] == rfFCM.PHASE_PAYDAY and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options:
+        if (oldPhase != rfFCM.PHASE_PAYDAY or had_bailout) and not bailout_next and jsonData["phase"] == rfFCM.PHASE_PAYDAY and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options and rf.SO_TRAINING_GAME not in starting_options:
             returnPaydayPreturns = True
         # Same for cleanup
-        if (oldPhase != rfFCM.PHASE_CLEAN_UP or had_bailout) and not bailout_next and jsonData["phase"] == rfFCM.PHASE_CLEAN_UP and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options:
+        if (oldPhase != rfFCM.PHASE_CLEAN_UP or had_bailout) and not bailout_next and jsonData["phase"] == rfFCM.PHASE_CLEAN_UP and rfFCM.SO_STRICT_PAYDAY_FRIDGE not in starting_options and rf.SO_TRAINING_GAME not in starting_options:
             returnFridgePreturns = True
 
         # Remove move data at start of reatruc

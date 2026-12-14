@@ -2124,7 +2124,9 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 	} else if (store.gameflow.phase === rf.PHASE_CHOOSE_CEO_BONUS) {
 		model.addHistory(rf.HIST_CEO_BONUS_CHOSEN, [currentPlayerObj().ceoAction], currentPlayerIndex(), 0)
 	} else if (store.gameflow.phase === rf.PHASE_PAYDAY) {
-		if (store.startingOptions.strictPaydayFridge) {
+		// Training games are always turn-ordered; old practice copies may lack
+		// SO_STRICT_PAYDAY_FRIDGE even though they use this path.
+		if (store.startingOptions.strictPaydayFridge || personal.trainingGame) {
 			let histo = []
 			let paidItems = 0
 			const normalDue = rules.baseSalary(playerIndex)
@@ -2162,7 +2164,7 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 			rules.clearHeadhuntSalaries(playerIndex)
 		}
 	} else if (store.gameflow.phase === rf.PHASE_CLEAN_UP) {
-		if (store.startingOptions.strictPaydayFridge) model.addHistory(rf.HIST_FRIDGE_RESOURCES, [...currentPlayerObj().resources], currentPlayerIndex(), 0)
+		if (store.startingOptions.strictPaydayFridge || personal.trainingGame) model.addHistory(rf.HIST_FRIDGE_RESOURCES, [...currentPlayerObj().resources], currentPlayerIndex(), 0)
 	}
 
 	// END NON SIMUL TURN
