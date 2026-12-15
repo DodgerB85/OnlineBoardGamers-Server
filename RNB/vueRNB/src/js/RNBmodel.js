@@ -978,6 +978,19 @@ export function getManagerProductionMultiplierForHex(hexID) {
 	return isManagerActiveOnHex(hexID) ? 2 : 1
 }
 
+// Move each secondary producer's remaining capacity by the multiplier difference,
+// preserving conversions already used this phase.
+function updateSecondaryCapacityForManagerChange(hexID, oldMultiplier) {
+	const newMultiplier = getManagerProductionMultiplierForHex(hexID)
+	if (oldMultiplier === newMultiplier) return
+	for (const bldg of getAllInGameBuildings().filter((b) => b.location[1] === hexID && isSecondaryProducer(b))) {
+		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
+		const used = bldgStats.maxConversions * oldMultiplier - bldg.remainingConversions
+		bldg.managerMultiplier = newMultiplier
+		bldg.remainingConversions = Math.max(0, bldgStats.maxConversions * newMultiplier - used)
+	}
+}
+
 // Record a manager choice and move each secondary producer's remaining capacity by the
 // difference, preserving conversions already used this phase.
 export function setManagerActivation(playerIndex, hexID, active) {
@@ -990,14 +1003,7 @@ export function setManagerActivation(playerIndex, hexID, active) {
 	if (!decisions.managers) decisions.managers = {}
 	const oldMultiplier = getManagerProductionMultiplierForHex(hexID)
 	decisions.managers[hexID] = active
-	const newMultiplier = getManagerProductionMultiplierForHex(hexID)
-	if (oldMultiplier === newMultiplier) return
-	for (const bldg of getAllInGameBuildings().filter((b) => b.location[1] === hexID && isSecondaryProducer(b))) {
-		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
-		const used = bldgStats.maxConversions * oldMultiplier - bldg.remainingConversions
-		bldg.managerMultiplier = newMultiplier
-		bldg.remainingConversions = Math.max(0, bldgStats.maxConversions * newMultiplier - used)
-	}
+	updateSecondaryCapacityForManagerChange(hexID, oldMultiplier)
 }
 
 export function resetBuildingsAfterProduction() {
@@ -1016,6 +1022,7 @@ export function addResourceToGame_core(resource, location, playerIndex) {
 	const store = useModelStore()
 	let nextID = 0
 	const newLocation = loc.convertLocationToBucket(location)
+	const oldManagerMultiplier = resource === rf.RES_MANAGER ? getManagerProductionMultiplierForHex(newLocation[1]) : 1
 	nextID = store.ALL_RESOURCES.length
 
 	let nextUniqueID = 0
@@ -1064,6 +1071,11 @@ export function addResourceToGame_core(resource, location, playerIndex) {
 		uniqueID: finalUniqueIDString,
 		//  designate them for secondary production or building. Or set geese to follow.
 	})
+
+	// A manager produced mid-production (eg by an MBA) immediately doubles capacity on its tile.
+	if (resource === rf.RES_MANAGER && rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
+		updateSecondaryCapacityForManagerChange(newLocation[1], oldManagerMultiplier)
+	}
 }
 
 export function removeResourcesFromGameUsingBucket_core(hexID, bucketID, resArr) {
