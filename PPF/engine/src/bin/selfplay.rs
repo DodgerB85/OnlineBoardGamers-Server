@@ -1,6 +1,6 @@
 //! Self-play data and evaluation games for `train/az.py`.
 //!
-//!   selfplay play --out F --games N [--weights W] [--players 2,3,4,5]
+//!   selfplay play --out F --games N [--first N] [--weights W] [--players 2,3,4,5]
 //!            [--threads T] [--seed S] [--full-sims N] [--fast-sims N] [--mix-pct M] [--worlds K]
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
 //!            [--mix-pct M] [--worlds K] [--threads T] [--seed S]
@@ -57,7 +57,7 @@ fn main() {
                 .split(',')
                 .map(|p| p.parse().ok().filter(|n| (2..=5).contains(n)).unwrap_or_else(|| die("--players: list of 2..5")))
                 .collect();
-            play(load("weights").as_ref(), out, games, &players, threads, seed, &params);
+            play(load("weights").as_ref(), out, num("first", 0) as u32, games, &players, threads, seed, &params);
         }
         "eval" => {
             let net = load("weights").unwrap_or_else(|| die("eval needs --weights"));
@@ -112,8 +112,10 @@ fn config(players: u8, seed: u64) -> Config {
     }
 }
 
-fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize, seed: u64, params: &Params) {
-    let next = AtomicU32::new(0);
+/// Games `first..games`: `--first N --games N+1` replays game N alone.
+#[allow(clippy::too_many_arguments)]
+fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], threads: usize, seed: u64, params: &Params) {
+    let next = AtomicU32::new(first);
     let samples = Mutex::new(Vec::new());
     let failed = Mutex::new(Vec::new());
     let lengths = Mutex::new(Vec::new());
@@ -137,7 +139,7 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
                             lengths.lock().unwrap().push(steps);
                         }
                         Err(_) => {
-                            eprintln!("selfplay: game {g} failed; replay: --seed {seed} --games {} --players {p}", g + 1);
+                            eprintln!("selfplay: game {g} failed; replay: the same play command with --first {g} --games {}", g + 1);
                             failed.lock().unwrap().push(g);
                         }
                     }

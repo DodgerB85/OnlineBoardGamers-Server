@@ -235,6 +235,7 @@ impl<'a> Search<'a> {
 
     fn rollout(&mut self, s: &State) -> [f32; PLAYERS_MAX] {
         let mut r = s.clone();
+        let mut last = std::collections::VecDeque::new();
         for _ in 0..MAX_STEPS {
             if r.over {
                 break;
@@ -242,9 +243,13 @@ impl<'a> Search<'a> {
             let legal = r.legal_actions();
             assert!(!legal.is_empty(), "rollout dead end at {:?} (replay: selfplay play --seed)", r.decision);
             let i = (self.next_u64() % legal.len() as u64) as usize;
+            last.push_back((r.decision.player, legal[i]));
+            if last.len() > 40 {
+                last.pop_front();
+            }
             r.apply_legal(legal[i]);
         }
-        assert!(r.over, "rollout passed MAX_STEPS at {:?}", r.decision);
+        assert!(r.over, "rollout passed MAX_STEPS; deck {:?}; last moves {last:?}", (r.deck.len(), r.topples_left));
         r.outcome()
     }
 
@@ -368,7 +373,7 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
         seen.insert(s.state_hash());
         searched += 1;
     }
-    assert!(s.over, "self-play game passed MAX_STEPS");
+    assert!(s.over, "self-play game passed MAX_STEPS; deck {:?}", (s.deck.len(), s.topples_left));
     let outcome = s.outcome();
     let n = s.players as usize;
     let samples = pending
