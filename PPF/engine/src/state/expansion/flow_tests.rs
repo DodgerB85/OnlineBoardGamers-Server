@@ -99,7 +99,7 @@ fn consolidate_is_political_free_and_uses_effective_host_rank() {
     let mut s = game(2);
     let p = s.current_player();
     give_tableau(&mut s, p, 44);
-    s.expansion.augments[44].push(expansion_id(24));
+    s.expansion.augments.push((44, expansion_id(24)));
     s.tribes[p as usize][0] = 1;
     s.regime = Mode::Political;
     s.paid_actions = 2;
