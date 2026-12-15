@@ -343,6 +343,58 @@ fn replay_all(config: &str, entries: &str, viewer: i32, admin: bool) -> String {
     result.unwrap_or_else(|error| error).to_string()
 }
 
+/// Batched self-play for training: `n` games stepped in parallel with the GIL
+/// released. Observations are little-endian f32 bytes and masks u8 bytes, for
+/// `numpy.frombuffer(...).reshape(n, -1)`. Not used by Django.
+#[pyclass(name = "VecEnv")]
+struct PyVecEnv(crate::state::rl::VecEnv);
+
+#[pymethods]
+impl PyVecEnv {
+    #[new]
+    #[pyo3(signature = (n, config_json, threads = 0))]
+    fn new(n: usize, config_json: &str, threads: usize) -> PyResult<Self> {
+        let config: Config = serde_json::from_str(config_json)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+        crate::state::rl::VecEnv::new(n, config, threads)
+            .map(PyVecEnv)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.0))
+    }
+
+    /// `(observations, legal_masks, seats_to_play)`.
+    fn observe<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> (Bound<'py, pyo3::types::PyBytes>, Bound<'py, pyo3::types::PyBytes>, Vec<u8>) {
+        use crate::state::rl::{ACTION_SPACE, OBSERVATION_SIZE};
+        let n = self.0.games.len();
+        let (obs, mask, seats) = py.detach(|| {
+            let mut obs = vec![0f32; n * OBSERVATION_SIZE];
+            let mut mask = vec![0u8; n * ACTION_SPACE];
+            let seats = self.0.observe(&mut obs, &mut mask);
+            let obs: Vec<u8> = obs.iter().flat_map(|f| f.to_le_bytes()).collect();
+            (obs, mask, seats)
+        });
+        (
+            pyo3::types::PyBytes::new(py, &obs),
+            pyo3::types::PyBytes::new(py, &mask),
+            seats,
+        )
+    }
+
+    /// One action index per game; returns `(done, winner)` lists, winner -1
+    /// for none. Finished games restart in place.
+    fn step(&mut self, py: Python<'_>, actions: Vec<usize>) -> PyResult<(Vec<bool>, Vec<i8>)> {
+        let results = py
+            .detach(|| self.0.step(&actions))
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        Ok(results
+            .iter()
+            .map(|r| (r.done, r.winner.map_or(-1, |w| w as i8)))
+            .unzip())
+    }
+}
+
 #[pymodule]
 fn ppf_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(rules_version, module)?)?;
@@ -350,6 +402,9 @@ fn ppf_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(batch, module)?)?;
     module.add_function(wrap_pyfunction!(history, module)?)?;
     module.add_function(wrap_pyfunction!(replay_all, module)?)?;
+    module.add_class::<PyVecEnv>()?;
+    module.add("OBSERVATION_SIZE", crate::state::rl::OBSERVATION_SIZE)?;
+    module.add("ACTION_SPACE", crate::state::rl::ACTION_SPACE)?;
     Ok(())
 }
 

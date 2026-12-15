@@ -1,0 +1,223 @@
+//! Self-play data and evaluation games for `train/az.py`.
+//!
+//!   selfplay play --out F --games N [--weights W] [--players 2,3,4,5]
+//!            [--threads T] [--seed S] [--full-sims N] [--fast-sims N] [--mix-pct M] [--worlds K]
+//!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
+//!            [--mix-pct M] [--worlds K] [--threads T] [--seed S]
+//!   selfplay infer --weights W --input F
+//!            (F: per position u32 players, u32 n, u32 slots[n], f32 obs[];
+//!             prints one JSON line {"value", "logits"} per position)
+//!
+//! Without --weights, play uses uniform priors and random-rollout values.
+//! Every game draws its modules (Nation Building, Badal, Wazirs, Khyber
+//! Knives) from its seed. eval without --vs plays against rollout search.
+//! eval plays each of N setups once per seat of the candidate and prints
+//! {"games", "share", "fair", "ci95"}: the candidate's mean win share per
+//! setup with a 95% interval; fair is 1 / players.
+
+use ppf_engine::az::{self, Params, Search};
+use ppf_engine::net::Net;
+use ppf_engine::state::rl::{MAX_STEPS, OBSERVATION_SIZE};
+use ppf_engine::state::{Config, State};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::time::Instant;
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let mode = args.get(1).map(String::as_str).unwrap_or("");
+    let mut opt: HashMap<String, String> = HashMap::new();
+    for kv in args[2.min(args.len())..].chunks(2) {
+        let [k, v] = kv else { die("options come in --key value pairs") };
+        let Some(k) = k.strip_prefix("--") else { die(&format!("bad option {k}")) };
+        opt.insert(k.to_string(), v.clone());
+    }
+    let num = |k: &str, d: u64| {
+        opt.get(k).map_or(d, |v| v.parse().unwrap_or_else(|_| die(&format!("--{k} must be a number"))))
+    };
+    let threads = num("threads", std::thread::available_parallelism().map_or(8, |n| n.get() as u64)) as usize;
+    let games = num("games", 64) as u32;
+    let seed = num("seed", 1);
+    let load = |k: &str| opt.get(k).map(|p| Net::load(p).unwrap_or_else(|e| die(&e)));
+    let params = Params {
+        full_sims: num("full-sims", 400) as u32,
+        fast_sims: num("fast-sims", 80) as u32,
+        rollout_mix: num("mix-pct", 0) as f32 / 100.0,
+        c_puct: num("c-puct-pct", 150) as f32 / 100.0,
+        worlds: num("worlds", 4) as u32,
+        ..Params::default()
+    };
+    match mode {
+        "play" => {
+            let out = opt.get("out").unwrap_or_else(|| die("play needs --out"));
+            let players: Vec<u8> = opt
+                .get("players")
+                .map_or("2,3,4,5", String::as_str)
+                .split(',')
+                .map(|p| p.parse().ok().filter(|n| (2..=5).contains(n)).unwrap_or_else(|| die("--players: list of 2..5")))
+                .collect();
+            play(load("weights").as_ref(), out, games, &players, threads, seed, &params);
+        }
+        "eval" => {
+            let net = load("weights").unwrap_or_else(|| die("eval needs --weights"));
+            let players = num("players", 2) as u8;
+            if !(2..=5).contains(&players) {
+                die("--players: 2..5");
+            }
+            let vs = load("vs");
+            eval(&net, vs.as_ref(), games, players, num("sims", 400) as u32, &params, threads, seed);
+        }
+        "infer" => {
+            let net = load("weights").unwrap_or_else(|| die("infer needs --weights"));
+            let input = opt.get("input").unwrap_or_else(|| die("infer needs --input"));
+            infer(&net, input);
+        }
+        _ => die("usage: selfplay play|eval|infer --key value ... (see source header)"),
+    }
+}
+
+fn die(msg: &str) -> ! {
+    eprintln!("selfplay: {msg}");
+    std::process::exit(2);
+}
+
+fn infer(net: &Net, input: &str) {
+    let bytes = std::fs::read(input).unwrap_or_else(|e| die(&format!("{input}: {e}")));
+    let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|&c| u32::from_le_bytes(c)).collect();
+    let mut at = 0;
+    let mut logits = Vec::new();
+    while at < words.len() {
+        let (players, n) = (words[at] as usize, words[at + 1] as usize);
+        let slots: Vec<usize> = words[at + 2..at + 2 + n].iter().map(|&w| w as usize).collect();
+        at += 2 + n;
+        let obs: Vec<f32> = words[at..at + OBSERVATION_SIZE].iter().map(|&w| f32::from_bits(w)).collect();
+        at += OBSERVATION_SIZE;
+        let value = net.eval(&obs, &slots, players, &mut logits);
+        println!("{{\"value\": {value:?}, \"logits\": {logits:?}}}");
+    }
+}
+
+/// Modules come from the seed, so every combination is trained on.
+fn config(players: u8, seed: u64) -> Config {
+    let m = (seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 60) as u8;
+    Config {
+        players,
+        seed,
+        // Khyber Knives is the full expansion: it brings Nation Building and Wazirs.
+        nation_building: m & 9 != 0,
+        badal: m & 2 != 0,
+        wazirs: m & 12 != 0,
+        khyber_knives: m & 8 != 0,
+    }
+}
+
+fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize, seed: u64, params: &Params) {
+    let next = AtomicU32::new(0);
+    let samples = Mutex::new(Vec::new());
+    let failed = Mutex::new(Vec::new());
+    let t = Instant::now();
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let g = next.fetch_add(1, Relaxed);
+                    if g >= games {
+                        break;
+                    }
+                    let game_seed = seed.wrapping_mul(1_000_003).wrapping_add(g as u64);
+                    let p = players[g as usize % players.len()];
+                    // An engine bug in one game must not end a night's run: skip the game,
+                    // report how to replay it, count it.
+                    let game = || az::self_play(net, config(p, game_seed), params, game_seed ^ 0xA5A5);
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
+                        Ok((s, _)) => samples.lock().unwrap().extend(s),
+                        Err(_) => {
+                            eprintln!("selfplay: game {g} failed; replay: --seed {seed} --games {} --players {p}", g + 1);
+                            failed.lock().unwrap().push(g);
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let samples = samples.into_inner().unwrap();
+    az::write_samples(out, &samples).unwrap_or_else(|e| die(&format!("{out}: {e}")));
+    println!(
+        "{{\"games\": {games}, \"failed_games\": {:?}, \"samples\": {}, \"seconds\": {:.1}}}",
+        failed.into_inner().unwrap(),
+        samples.len(),
+        t.elapsed().as_secs_f64()
+    );
+}
+
+/// `net` against `other` (or rollout search) at `sims` per decision, best
+/// move, no noise. Each setup is played once with `net` in every seat.
+#[allow(clippy::too_many_arguments)]
+fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, params: &Params, threads: usize, seed: u64) {
+    let next = AtomicU32::new(0);
+    let shares = Mutex::new(vec![0f64; setups as usize]);
+    let failed = Mutex::new(Vec::new());
+    let total = setups * players as u32;
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let g = next.fetch_add(1, Relaxed);
+                    if g >= total {
+                        break;
+                    }
+                    let (setup, seat) = (g / players as u32, (g % players as u32) as u8);
+                    let game_seed = seed.wrapping_mul(7_919).wrapping_add(setup as u64);
+                    // Same as play: a failing game is reported and skipped (its setup scores 0 for it).
+                    let game = || {
+                    let mut s = State::new(config(players, game_seed)).expect("eval config");
+                    let mut searches: Vec<Search> = (0..players)
+                        .map(|p| {
+                            let mut x = Search::new(if p == seat { Some(net) } else { other }, game_seed + 31 * p as u64 + g as u64);
+                            x.rollout_mix = params.rollout_mix;
+                            x
+                        })
+                        .collect();
+                    let mut last = std::collections::VecDeque::new();
+                    let mut seen = std::collections::HashSet::from([s.state_hash()]);
+                    while !s.over {
+                        last.push_back((s.decision.player, s.decision.kind));
+                        if last.len() > MAX_STEPS {
+                            last.drain(..MAX_STEPS - 12);
+                            panic!("eval game {game_seed} seat {seat} passed MAX_STEPS; last decisions {last:?}");
+                        }
+                        let legal = s.legal_actions();
+                        let a = if legal.len() == 1 {
+                            legal[0]
+                        } else {
+                            let (visits, _) = searches[s.decision.player as usize].decide(&s, sims, params, false);
+                            az::choose(&s, &visits, None, &seen)
+                        };
+                        s.apply_legal(a);
+                        seen.insert(s.state_hash());
+                    }
+                    s.outcome()[seat as usize] as f64 / players as f64
+                    };
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
+                        Ok(share) => shares.lock().unwrap()[setup as usize] += share,
+                        Err(_) => {
+                            eprintln!("selfplay: eval game {g} failed; replay: eval --seed {seed} --players {players}");
+                            failed.lock().unwrap().push(g);
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let x = shares.into_inner().unwrap();
+    let n = x.len() as f64;
+    let mean = x.iter().sum::<f64>() / n;
+    let var = x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
+    println!(
+        "{{\"games\": {total}, \"failed_games\": {:?}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
+        failed.into_inner().unwrap(),
+        1.0 / players as f64,
+        1.96 * (var / n).sqrt()
+    );
+}

@@ -2,7 +2,7 @@ use crate::cards::Empire;
 use serde::{Deserialize, Serialize};
 
 /// The eight Special Actions printed on cards. Impacts are not actions.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Ability {
     Assassinate,
@@ -15,14 +15,14 @@ pub enum Ability {
     Campaign,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Side {
     Left,
     Right,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpyZone {
     Center,
@@ -30,7 +30,7 @@ pub enum SpyZone {
     Prize,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BandKind {
     Patriot,
@@ -38,7 +38,7 @@ pub enum BandKind {
 }
 
 /// A unit removed by a Campaign attack.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Target {
     /// One army of the defending empire in the chosen location.
@@ -51,7 +51,7 @@ pub enum Target {
 
 /// A unit the player gives up when the supply is full or a Leveraged
 /// shortfall must be paid.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RecycleSource {
     /// One of the player's tribes in this location.
@@ -66,7 +66,7 @@ pub enum RecycleSource {
     Road(u8),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MapUnit {
     Tribe { player: u8, location: u8 },
@@ -77,7 +77,7 @@ pub enum MapUnit {
 /// Every accepted action. Most variants are answers to the current
 /// `DecisionKind`; a few (`Purchase`, `Play`, `Discard`, `Ability`, `Done`)
 /// belong to the turn menu.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     BattleGroup {
@@ -155,7 +155,7 @@ pub enum Action {
     Done,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DecisionKind {
     Headline,
@@ -212,7 +212,7 @@ pub enum DecisionKind {
 }
 
 /// Who must choose next and what kind of choice it is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Decision {
     pub player: u8,
     pub kind: DecisionKind,

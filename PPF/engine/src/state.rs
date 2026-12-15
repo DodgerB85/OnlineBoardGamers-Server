@@ -9,9 +9,10 @@ use crate::map::{CONNECTION_ENDS, CONNECTIONS, LOCATIONS, connections_at, other_
 use serde::{Deserialize, Serialize};
 
 mod expansion;
+pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 3;
+pub const RULES_VERSION: u32 = 5;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -23,7 +24,7 @@ const LOYALTY_CARDS: [(u8, Empire, u8, Empire); 5] = [
     (5, Empire::Russia, 10, Empire::Britain),
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     pub players: u8,
@@ -60,7 +61,7 @@ impl Config {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Illegal(pub &'static str);
 
 impl std::fmt::Display for Illegal {
@@ -71,13 +72,13 @@ impl std::fmt::Display for Illegal {
 
 impl std::error::Error for Illegal {}
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndReason {
     Supremacy,
     FinalTopple,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Place {
     Deck,
     Discard,
@@ -87,7 +88,7 @@ enum Place {
     Prize(u8),
 }
 
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, Hash)]
 pub struct Spies {
     pub center: [u8; PLAYERS_MAX],
     pub patriot: [u8; PLAYERS_MAX],
@@ -112,7 +113,7 @@ impl Spies {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Pending {
     None,
     Roads {
@@ -125,6 +126,8 @@ enum Pending {
         zone: SpyZone,
         steps: u8,
         dest: u8,
+        /// The current spy has moved, so the remaining steps may pass to another.
+        moved: bool,
     },
     Counter {
         card: u8,
@@ -233,7 +236,7 @@ enum Pending {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum RecycleKind {
     Cube,
     Cylinder,
@@ -282,6 +285,8 @@ pub struct State {
     pub badal: [u8; PLAYERS_MAX],
     pub badal_bank: u8,
     badal_taken_this_turn: [bool; PLAYERS_MAX],
+    /// Sellers who refused a hand sale this turn; the buyer may not ask them again.
+    sale_refused: [bool; PLAYERS_MAX],
     badal_queue: Vec<u8>,
     leveraged_queue: Vec<(u8, u8)>,
     leveraged_favor_queue: u8,
@@ -348,6 +353,7 @@ impl State {
             badal: [0; PLAYERS_MAX],
             badal_bank: if config.badal { 10 } else { 0 },
             badal_taken_this_turn: [false; PLAYERS_MAX],
+            sale_refused: [false; PLAYERS_MAX],
             badal_queue: Vec::new(),
             leveraged_queue: Vec::new(),
             leveraged_favor_queue: 0,
@@ -705,45 +711,48 @@ impl State {
     }
 
     pub fn influence(&self, player: u8, empire: Empire) -> u8 {
-        let p = player as usize;
-        let mut total = u8::from(self.starting_loyalty[p] && self.loyalty[p] == empire);
-        for &id in &self.prizes[p] {
-            if card(id).prize == Some(empire) {
-                total += 1;
-            }
-        }
-        if self.loyalty[p] == empire {
-            total += self.gifts[p].iter().filter(|&&g| g).count() as u8
-                * if self.has_capability(player, 35) {
-                    2
-                } else {
-                    1
-                };
-        }
-        for &id in &self.tableaus[p] {
-            if is_regular(id) && card(id).patriot == Some(empire) {
-                total += if self.has_capability(player, 36) {
-                    2
-                } else {
-                    1
-                };
-            }
-        }
-        for id in 0..CARD_COUNT as usize {
-            let c = match id {
-                id if is_regular(id as u8) => card(id as u8),
-                _ => continue,
-            };
-            let s = &self.spies[id];
-            if s.patriot[p] > 0 && c.patriot == Some(empire) {
-                total += s.patriot[p];
-            }
-            if s.prize[p] > 0 && c.prize == Some(empire) {
-                total += s.prize[p];
-            }
-        }
-        total
+        self.influences()[player as usize][empire as usize]
     }
+
+    /// Every player's influence in every empire, in one pass over the cards.
+    fn influences(&self) -> [[u8; 3]; PLAYERS_MAX] {
+        let mut out = [[0u8; 3]; PLAYERS_MAX];
+        for p in 0..self.players as usize {
+            let total = &mut out[p];
+            let loyal = self.loyalty[p] as usize;
+            total[loyal] += u8::from(self.starting_loyalty[p]);
+            for &id in &self.prizes[p] {
+                if let Some(e) = card(id).prize {
+                    total[e as usize] += 1;
+                }
+            }
+            let gift = if self.has_capability(p as u8, 35) { 2 } else { 1 };
+            total[loyal] += self.gifts[p].iter().filter(|&&g| g).count() as u8 * gift;
+            let patriot = if self.has_capability(p as u8, 36) { 2 } else { 1 };
+            for &id in &self.tableaus[p] {
+                if let Some(e) = card(id).patriot.filter(|_| is_regular(id)) {
+                    total[e as usize] += patriot;
+                }
+            }
+        }
+        for id in 0..CARD_COUNT {
+            let s = &self.spies[id as usize];
+            if !is_regular(id) || !s.any() {
+                continue;
+            }
+            let c = card(id);
+            for p in 0..self.players as usize {
+                if let Some(e) = c.patriot {
+                    out[p][e as usize] += s.patriot[p];
+                }
+                if let Some(e) = c.prize {
+                    out[p][e as usize] += s.prize[p];
+                }
+            }
+        }
+        out
+    }
+
 
     /// Glossary LOYALTY: with no Loyalty card, Patriot or Prize left, default to Afghan.
     fn default_loyalty(&mut self) {
@@ -768,11 +777,13 @@ impl State {
             self.favor = [None; 3];
             return;
         }
+        let influence = self.influences();
+        let stars: [u8; PLAYERS_MAX] = std::array::from_fn(|p| self.military_stars(p as u8));
         for e in [Empire::Britain, Empire::Russia, Empire::Afghan] {
             let key = |p: u8| {
                 (
-                    self.influence(p, e),
-                    self.military_stars(p),
+                    influence[p as usize][e as usize],
+                    stars[p as usize],
                     self.rupees[p as usize],
                 )
             };
@@ -1061,7 +1072,7 @@ impl State {
         }
         if can_take_paid && self.hands[p as usize].len() < self.hand_size(p) {
             for seller in 0..self.players {
-                if seller != p && !self.hands[seller as usize].is_empty() {
+                if seller != p && !self.hands[seller as usize].is_empty() && !self.sale_refused[seller as usize] {
                     out.push(Action::PurchasePlayer(seller));
                 }
             }
@@ -1071,7 +1082,7 @@ impl State {
         out
     }
 
-    fn ability_available(&self, p: u8, id: u8, ability: Ability) -> bool {
+    pub(super) fn ability_available(&self, p: u8, id: u8, ability: Ability) -> bool {
         let c = card(id);
         match ability {
             Ability::Travel => !self.tableaus_with_spy(p).is_empty(),
@@ -1265,7 +1276,7 @@ impl State {
 
     fn travel_step_actions(&self) -> Vec<Action> {
         let Pending::Travel {
-            card: id, steps, ..
+            card: id, steps, moved, ..
         } = self.pending
         else {
             return Vec::new();
@@ -1283,9 +1294,9 @@ impl State {
             out.push(Action::Step(1));
         }
         out.extend(self.travel_destinations(id).into_iter().map(Action::Card));
-        // Remaining moves may be given to another spy.
+        // Remaining moves may be given to another spy once this one has moved.
         let p = self.current_player();
-        for id in 0..CARD_COUNT as usize {
+        for id in (0..CARD_COUNT as usize).filter(|_| moved) {
             let s = &self.spies[id];
             for (zone, n) in [
                 (SpyZone::Center, s.center[p as usize]),
@@ -1701,11 +1712,18 @@ impl State {
         if !self.legal_actions().contains(&action) {
             return Err(Illegal("illegal action"));
         }
+        self.apply_legal(action);
+        Ok(())
+    }
+
+    /// `apply` without the legality re-check, for search and self-play that
+    /// pick from `legal_actions()`. Untrusted input must go through `apply`.
+    pub fn apply_legal(&mut self, action: Action) {
+        debug_assert!(!self.over && self.legal_actions().contains(&action));
         self.events.clear();
         if !self.apply_optional_expansion(action) {
             self.apply_unchecked(action);
         }
-        Ok(())
     }
 
     fn apply_unchecked(&mut self, action: Action) {
@@ -2501,6 +2519,7 @@ impl State {
                 self.set_decision(seller, DecisionKind::HandSalePrice);
             }
             Action::No => {
+                self.sale_refused[seller as usize] = true;
                 self.pending = Pending::None;
                 self.set_decision(self.current_player(), DecisionKind::Turn);
             }
@@ -2532,6 +2551,8 @@ impl State {
             self.gain(seller, price);
             self.paid_actions += 1;
             self.events.push(format!("hand purchase from {}", seller));
+        } else {
+            self.sale_refused[seller as usize] = true;
         }
         self.pending = Pending::None;
         self.set_decision(buyer, DecisionKind::Turn);
@@ -2606,6 +2627,7 @@ impl State {
                     zone: SpyZone::Center,
                     steps: rank,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(p, DecisionKind::TravelStart);
             }
@@ -2778,6 +2800,7 @@ impl State {
         self.blocked = [false; CARD_COUNT as usize];
         self.turn = (self.turn + 1) % self.players;
         self.badal_taken_this_turn = [false; PLAYERS_MAX];
+        self.sale_refused = [false; PLAYERS_MAX];
         self.pending = Pending::None;
         self.set_decision(self.current_player(), DecisionKind::Turn);
         self.opening_claim();
@@ -3181,6 +3204,7 @@ impl State {
                     zone,
                     steps,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(self.current_player(), DecisionKind::TravelStep);
             }
@@ -3226,6 +3250,7 @@ impl State {
                     zone: new_zone,
                     steps,
                     dest: 0,
+                    moved: false,
                 };
                 self.set_decision(p, DecisionKind::TravelStep);
             }
@@ -3241,6 +3266,7 @@ impl State {
                         zone,
                         steps: left,
                         dest,
+                        moved: true,
                     };
                     if self.travel_band_actions().is_empty() {
                         self.place_spy(p, dest, SpyZone::Center);
@@ -3249,6 +3275,7 @@ impl State {
                             zone: SpyZone::Center,
                             steps: left,
                             dest: 0,
+                            moved: true,
                         };
                         if left == 0 {
                             self.pending = Pending::None;
@@ -3270,6 +3297,7 @@ impl State {
                             zone: SpyZone::Center,
                             steps: steps - 1,
                             dest: 0,
+                            moved: true,
                         };
                         self.set_decision(p, DecisionKind::TravelStep);
                     }
@@ -3301,6 +3329,7 @@ impl State {
                 zone,
                 steps: left,
                 dest: 0,
+                moved: true,
             };
             self.set_decision(p, DecisionKind::TravelStep);
         }
@@ -4273,7 +4302,7 @@ impl State {
                 "expansionAsset": expansion_asset(id),
                 "active": self.expansion.active[id as usize],
                 "effectiveRank": self.effective_rank(id),
-                "attachments": self.expansion.augments[id as usize].iter().map(|&id|serde_json::json!({"id":id,"expansionAsset":expansion_asset(id),"name":card(id).name,"kind":"capability"})).collect::<Vec<_>>(),
+                "attachments": self.augments_of(id).map(|id|serde_json::json!({"id":id,"expansionAsset":expansion_asset(id),"name":card(id).name,"kind":"capability"})).collect::<Vec<_>>(),
                 "topple": false,
                 "name": c.name,
                 "location": c.location,
@@ -4395,6 +4424,7 @@ impl State {
                 zone,
                 steps,
                 dest,
+                ..
             } => json!({
                 "card": id,
                 "zone": zone,
@@ -5041,6 +5071,28 @@ mod tests {
         state.apply(Action::Card(target)).unwrap();
         state.apply(Action::Band(BandKind::Prize)).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::TravelStep);
+    }
+
+    #[test]
+    fn travel_passes_steps_to_another_spy_only_after_moving() {
+        let mut state = start(2, 37);
+        let p = state.current_player();
+        let q = 1 - p;
+        let (travel, target, other) = (7, 9, 3);
+        give_tableau(&mut state, p, travel);
+        give_tableau(&mut state, q, target);
+        give_tableau(&mut state, p, other);
+        state.spies[travel as usize].center[p as usize] = 1;
+        state.spies[other as usize].center[p as usize] = 1;
+        let switch = Action::Spy { card: other, zone: SpyZone::Center };
+        state.apply(Action::Ability { card: travel, ability: Ability::Travel }).unwrap();
+        state.apply(Action::Spy { card: travel, zone: SpyZone::Center }).unwrap();
+        assert!(!state.legal_actions().contains(&switch));
+        state.apply(Action::Card(target)).unwrap();
+        state.apply(Action::Band(BandKind::Prize)).unwrap();
+        assert!(state.legal_actions().contains(&switch));
+        state.apply(switch).unwrap();
+        assert!(!state.legal_actions().iter().any(|a| matches!(a, Action::Spy { .. })));
     }
 
     #[test]
@@ -5808,6 +5860,29 @@ mod tests {
         assert!(state.hands[buyer as usize].contains(&id));
         assert!(!state.hands[seller as usize].contains(&id));
         assert_eq!(state.paid_actions, 1);
+    }
+
+    #[test]
+    fn a_refused_hand_sale_cannot_be_asked_again_that_turn() {
+        let mut state = start(2, 173);
+        let buyer = state.current_player();
+        let seller = 1 - buyer;
+        give_hand(&mut state, seller, 44);
+        state.rupees[buyer as usize] = 6;
+        let offer = Action::PurchasePlayer(seller);
+        state.apply(offer).unwrap();
+        state.apply(Action::No).unwrap();
+        assert!(!state.legal_actions().contains(&offer));
+        state.finish_cleanup();
+        state.finish_cleanup();
+        assert_eq!(state.current_player(), buyer);
+        assert!(state.legal_actions().contains(&offer));
+        // The buyer turning down the price counts as a refusal too.
+        state.apply(offer).unwrap();
+        state.apply(Action::Card(44)).unwrap();
+        state.apply(Action::Amount(2)).unwrap();
+        state.apply(Action::No).unwrap();
+        assert!(!state.legal_actions().contains(&offer));
     }
 
     #[test]

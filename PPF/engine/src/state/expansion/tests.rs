@@ -206,13 +206,13 @@ fn augmented_leveraged_rank_is_charged_before_the_augments_are_lost() {
     let second = expansion_id(24);
     extract(&mut state, first);
     extract(&mut state, second);
-    state.expansion.augments[64] = vec![first, second];
+    state.expansion.augments = vec![(64, first), (64, second)];
     state.rupees[p as usize] = 5;
     state.return_tableau_to_hand(p, 64);
     state.start_interrupt();
     assert_eq!(state.rupees[p as usize], 2);
     assert_eq!(state.effective_rank(64), 1);
-    assert!(state.expansion.augments[64].is_empty());
+    assert_eq!(state.augments_of(64).count(), 0);
     assert!(state.discard.contains(&first) && state.discard.contains(&second));
     assert!(state.favor.iter().all(Option::is_none));
 }
@@ -225,7 +225,7 @@ fn hiding_pays_for_augmented_rank_and_its_separate_leveraged_debt() {
     give_tableau(&mut state, p, 64);
     let augment = expansion_id(23);
     extract(&mut state, augment);
-    state.expansion.augments[64].push(augment);
+    state.expansion.augments.push((64, augment));
     state.rupees[p as usize] = 10;
     state.apply(Action::Capability(hiding)).unwrap();
     state.apply(Action::Card(64)).unwrap();
@@ -1387,7 +1387,7 @@ fn overhead_counts_active_and_inactive_capabilities_but_excludes_augments() {
     let first = capability(&mut state, p, 47, true);
     let second = capability(&mut state, p, 24, false);
     give_tableau(&mut state, p, 44);
-    state.expansion.augments[44].push(expansion_id(23));
+    state.expansion.augments.push((44, expansion_id(23)));
     state.resolve_headline(expansion_id(21));
     assert_eq!(state.decision.player, p);
     state.apply(Action::Yes).unwrap();
@@ -1454,4 +1454,72 @@ fn cleanup_waits_for_an_odd_overhead_payment_before_shifting_market_cards() {
         .find(|&(_, _, id)| id == rightmost)
         .unwrap();
     assert_eq!(state.market_rupees[slot.0 as usize][slot.1 as usize], 1);
+}
+
+#[test]
+fn koh_i_noor_is_not_offered_mid_action_when_paying_would_strand_the_action() {
+    let mut state = game(2);
+    let p = state.current_player();
+    let id = capability(&mut state, p, 35, false);
+    // Gift recipient chosen; the gift itself needs one more rupee.
+    state.pending = Pending::Gift { rank: 2, recipient: Some(1 - p) };
+    state.set_decision(p, DecisionKind::GiftAmount);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::GiftAmount);
+    assert!(!state.legal_actions().is_empty());
+    state.rupees[p as usize] = 3;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::Activation(card) if card == id));
+
+    // Wazir Consolidate is paid two rupees after the host is chosen.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.expansion.pending = ExpansionPending::WazirHost { wazir: WAZIR_FIRST, action: 0 };
+    state.set_decision(p, DecisionKind::WazirHost);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::WazirHost { .. }));
+
+    // A hand-sale buyer has offered a price the seller may still accept.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    let id = state.hands[1 - p as usize].first().copied().unwrap_or(0);
+    give_hand(&mut state, 1 - p, id);
+    state.pending = Pending::HandSale { seller: 1 - p, price: 1, card: None };
+    state.set_decision(1 - p, DecisionKind::HandSaleCard);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::HandSaleCard);
+
+    // Capability 26 names a location before charging its two rupees.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.expansion.pending = ExpansionPending::Capability { asset: 26, stage: 0, source: 0 };
+    state.set_decision(p, DecisionKind::CapabilityAction);
+    state.rupees[p as usize] = 3;
+    state.check_capability_activation();
+    assert!(matches!(state.expansion.pending, ExpansionPending::Capability { .. }));
+
+    // Battle groups wait until a campaign that began without them is over.
+    let mut state = game(2);
+    let p = state.current_player();
+    let id = capability(&mut state, p, 51, false);
+    assert!(state.activation_leaves_a_choice(id, p));
+    state.pending = Pending::CampaignAttack { card: 0, location: 0, defender: Empire::Russia, left: 1 };
+    state.set_decision(p, DecisionKind::CampaignAttack);
+    assert!(!state.activation_leaves_a_choice(id, p));
+
+    // A Gifts ability waiting on its Badal boost needs a rupee left after paying.
+    let mut state = game(2);
+    let p = state.current_player();
+    capability(&mut state, p, 35, false);
+    state.pending = Pending::Ability { card: 0, ability: Ability::Gifts, rank: 1 };
+    state.set_decision(p, DecisionKind::BadalSpend);
+    state.rupees[p as usize] = 2;
+    state.check_capability_activation();
+    assert_eq!(state.decision.kind, DecisionKind::BadalSpend);
 }
