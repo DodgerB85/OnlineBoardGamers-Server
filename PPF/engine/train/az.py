@@ -219,7 +219,7 @@ def main():
                     help="starting percent of each leaf value from a random rollout (net value is weak early on)")
     ap.add_argument("--mix-step", type=int, default=10,
                     help="after each eval: lower the rollout share this much if the net clearly beats rollout "
-                         "search at 2p or 4p and clearly loses at neither; raise it on the reverse (0 keeps it fixed)")
+                         "search at 2p, raise it if it clearly loses (0 keeps it fixed)")
     ap.add_argument("--window", type=int, default=300_000, help="samples kept for training")
     ap.add_argument("--reuse", type=float, default=1.0, help="times each new sample is trained on")
     ap.add_argument("--batch", type=int, default=512)
@@ -286,14 +286,12 @@ def main():
         if (gen_i + 1) % a.eval_every == 0:
             ev = ["eval", "--weights", new, "--games", a.eval_games, "--sims", a.full_sims,
                   "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1]
-            edges = []
-            for p in (2, 4):
-                r = line[f"vs_rollout_{p}p"] = selfplay(*ev, "--players", p)
-                edges.append((r["share"] - r["fair"]) / max(r["ci95"], 1e-6))
-            # Clear win (edge beyond the 95% interval) at one player count and no clear loss at the other.
-            if max(edges) > 1 and min(edges) > -1:
+            # 2p only: the net already clearly beats rollout search at 4p.
+            r = line["vs_rollout_2p"] = selfplay(*ev, "--players", 2)
+            edge = (r["share"] - r["fair"]) / max(r["ci95"], 1e-6)  # beyond +-1: outside the 95% interval
+            if edge > 1:
                 mix = max(0, mix - a.mix_step)
-            elif min(edges) < -1 and max(edges) < 1:
+            elif edge < -1:
                 mix = min(100, mix + a.mix_step)
             past = run / "weights" / f"gen_{gen_i + 1 - a.eval_past:04d}.bin"
             if past.exists():
