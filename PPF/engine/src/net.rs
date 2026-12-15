@@ -2,7 +2,8 @@
 //! (`Mlp` there; the two must match):
 //!   h1 = relu(W1 obs + b1);  h2 = relu(W2 h1 + b2)
 //!   policy slot a = Wp[a] h2 + bp[a] (only legal slots are computed)
-//!   value = softmax over the first `players` of Wv h2 + bv (seat 0 = viewer)
+//!   value = softmax over the first `players` of Wv h2 + bv (seat 0 = viewer) and
+//!   the last ("nobody": the share lost to discounting or a game that never ends)
 //! File: b"PPFM", u32 obs, hidden, policy, seats, then f32 arrays
 //! W1 [obs][hidden] (input-major), b1, W2 [hidden][hidden] (row-major [out][in]),
 //! b2, Wp [policy][hidden], bp, Wv [seats][hidden], bv.
@@ -35,9 +36,10 @@ impl Net {
         }
         let word = |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
         let (obs, hidden, policy, seats) = (word(0), word(1), word(2), word(3));
-        if (obs, policy, seats) != (OBSERVATION_SIZE, ACTION_SPACE, PLAYERS_MAX) {
+        if (obs, policy, seats) != (OBSERVATION_SIZE, ACTION_SPACE, PLAYERS_MAX + 1) {
             return Err(format!(
-                "shape {obs}/{policy}/{seats}, engine wants {OBSERVATION_SIZE}/{ACTION_SPACE}/{PLAYERS_MAX}"
+                "shape {obs}/{policy}/{seats}, engine wants {OBSERVATION_SIZE}/{ACTION_SPACE}/{}",
+                PLAYERS_MAX + 1
             ));
         }
         let floats: Vec<f32> = b[20..]
@@ -84,12 +86,16 @@ impl Net {
         let n = self.hidden;
         logits.clear();
         logits.extend(slots.iter().map(|&a| self.bp[a] + dot(&self.wp[a * n..][..n], &h2)));
-        let mut v = [0.0; PLAYERS_MAX];
+        let mut v = [0.0; PLAYERS_MAX + 1];
+        let logit = |s: usize| self.bv[s] + dot(&self.wv[s * n..][..n], &h2);
         for (s, x) in v.iter_mut().enumerate().take(players) {
-            *x = self.bv[s] + dot(&self.wv[s * n..][..n], &h2);
+            *x = logit(s);
         }
-        softmax(&mut v[..players]);
-        v
+        v[players] = logit(PLAYERS_MAX);
+        softmax(&mut v[..=players]);
+        let mut seats = [0.0; PLAYERS_MAX];
+        seats[..players].copy_from_slice(&v[..players]);
+        seats
     }
 }
 

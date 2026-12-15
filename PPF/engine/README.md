@@ -31,13 +31,41 @@ viewer cannot see, for information-set search), `State::state_hash`, and `VecEnv
 released. A game with no legal action before its end, or longer than
 `MAX_STEPS` (about 3x the median game), is an engine bug or a stall: `VecEnv::step`
 and the rollout bench stop with an error that holds the config and log to replay;
-self-play skips the game and lists it in `failed_games`.
+self-play keeps a game stopped at `MAX_STEPS` as a stall (see below) and lists it
+in `stalled_games`; a game that panics is skipped and listed in `failed_games`.
 
 Self-play training (ported from bob-app): `src/az.rs` is PUCT search over
 `worlds` determinizations per decision, `src/net.rs` the MLP forward pass,
 `src/bin/selfplay.rs` writes samples and plays evals, `train/az.py` runs the
 loop (`--check` self-tests it). Best-move play skips a move that returns the
 game to a position already seen (start an action, then cancel it).
+
+### Value discount (since 2026-12-15, run `az2`)
+
+Why: in run `az1` (gen 240-330) self-play kept hitting `MAX_STEPS`. Replaying one
+(gen 330 game 75) showed the leader at 0.95 win estimate with 0 rupees and the
+last Topple in the market at cost 3: a win now and a win in 200 moves were worth
+the same, so the leader never went for the rupees to end it, and the only seat
+that could afford it would lose by buying it. Strength fell (gen 300 lost to gen
+250 at 3p and to rollout search at 2p).
+
+What: a result `k` steps ahead counts `gamma^k` (`Params::gamma`, default 0.999),
+in sample targets and in rollouts. The value head has one extra output,
+"nobody", that takes the share lost to discounting; a game stopped at
+`MAX_STEPS` puts it all there (0 for every seat). Seats losing anyway stay
+indifferent; the leader now prefers to finish. Search values inside the tree are
+not discounted (`shortcut: a few dozen steps, about 3% at 0.999; discount per
+edge if it matters`).
+
+Watch: `stalled_games` per generation should fall to about 0 and `steps_median`
+below about 550 within about 30 generations. Risk: the net trades a little win
+chance for speed (0.999^100 = 0.90); raise `--gamma` to 0.9995 if evals drop.
+
+Revert: `train/az.py --gamma 1` (selfplay `--gamma-permille 1000`) disables it;
+"nobody" then only takes stalled games. Run `az1` (no discount, 5 value outputs)
+is kept on the training machine; its weights do not load into this engine
+(the value head shape check fails), so going back fully means reverting this
+change in git.
 
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.

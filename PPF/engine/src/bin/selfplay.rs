@@ -2,6 +2,7 @@
 //!
 //!   selfplay play --out F --games N [--first N] [--weights W] [--players 2,3,4,5]
 //!            [--threads T] [--seed S] [--full-sims N] [--fast-sims N] [--mix-pct M] [--worlds K]
+//!            [--gamma-permille G]  (value discount per step, default 999; 1000 = off)
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
 //!            [--mix-pct M] [--worlds K] [--threads T] [--seed S]
 //!   selfplay infer --weights W --input F
@@ -46,6 +47,7 @@ fn main() {
         rollout_mix: num("mix-pct", 0) as f32 / 100.0,
         c_puct: num("c-puct-pct", 150) as f32 / 100.0,
         worlds: num("worlds", 4) as u32,
+        gamma: num("gamma-permille", 999) as f32 / 1000.0,
         ..Params::default()
     };
     match mode {
@@ -118,6 +120,7 @@ fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], th
     let next = AtomicU32::new(first);
     let samples = Mutex::new(Vec::new());
     let failed = Mutex::new(Vec::new());
+    let stalled = Mutex::new(Vec::new());
     let lengths = Mutex::new(Vec::new());
     let t = Instant::now();
     std::thread::scope(|scope| {
@@ -134,7 +137,10 @@ fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], th
                     // report how to replay it, count it.
                     let game = || az::self_play(net, config(p, game_seed), params, game_seed ^ 0xA5A5);
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
-                        Ok((s, _, steps)) => {
+                        Ok((s, end, steps)) => {
+                            if !end.over {
+                                stalled.lock().unwrap().push(g);
+                            }
                             samples.lock().unwrap().extend(s);
                             lengths.lock().unwrap().push(steps);
                         }
@@ -154,8 +160,9 @@ fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], th
     let longest = lengths.last().copied().unwrap_or(0);
     az::write_samples(out, &samples).unwrap_or_else(|e| die(&format!("{out}: {e}")));
     println!(
-        "{{\"games\": {games}, \"failed_games\": {:?}, \"steps_median\": {}, \"steps_max\": {}, \"samples\": {}, \"seconds\": {:.1}}}",
+        "{{\"games\": {games}, \"failed_games\": {:?}, \"stalled_games\": {:?}, \"steps_median\": {}, \"steps_max\": {}, \"samples\": {}, \"seconds\": {:.1}}}",
         failed.into_inner().unwrap(),
+        stalled.into_inner().unwrap(),
         median,
         longest,
         samples.len(),
@@ -191,6 +198,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                         .map(|p| {
                             let mut x = Search::new(if p == seat { Some(net) } else { other }, game_seed + 31 * p as u64 + g as u64);
                             x.rollout_mix = params.rollout_mix;
+                            x.gamma = params.gamma;
                             x
                         })
                         .collect();
@@ -200,8 +208,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                     while !s.over {
                         steps += 1;
                         if steps > MAX_STEPS {
-                            let deck = (s.deck.len(), s.topples_left);
-                            eprintln!("selfplay: eval game {g} stalled; deck {deck:?}; last moves {last:?}");
+                            eprintln!("selfplay: eval game {g} stalled; {}; last moves {last:?}", s.stall_report());
                             return (None, steps);
                         }
                         let legal = s.legal_actions();

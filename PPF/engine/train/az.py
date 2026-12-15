@@ -103,7 +103,11 @@ class Window:
         obs, _ = self._dense("obs", rows, self.obs_size)
         policy, legal = self._dense("pol", rows, self.policy_size)
         seats = torch.arange(SEATS, device=self.device)[None, :] < self.players[rows][:, None]
-        return obs, policy, legal, self.value[rows], seats
+        # Last column "nobody": the share the seats lost to discounting or a game that never ended.
+        value = self.value[rows]
+        value = torch.cat([value, (1 - value.sum(1, keepdim=True)).clamp(min=0)], 1)
+        seats = torch.cat([seats, torch.ones_like(seats[:, :1])], 1)
+        return obs, policy, legal, value, seats
 
 
 class Mlp(nn.Module):
@@ -112,7 +116,7 @@ class Mlp(nn.Module):
     def __init__(self, obs_size, policy_size, hidden=256):
         super().__init__()
         self.l1, self.l2 = nn.Linear(obs_size, hidden), nn.Linear(hidden, hidden)
-        self.policy, self.value = nn.Linear(hidden, policy_size), nn.Linear(hidden, SEATS)
+        self.policy, self.value = nn.Linear(hidden, policy_size), nn.Linear(hidden, SEATS + 1)
 
     def forward(self, x):
         h = F.relu(self.l2(F.relu(self.l1(x))))
@@ -127,7 +131,7 @@ def masked_ce(logits, target, mask):
 
 def export(model, path):
     """Rust weights file: header then f32 arrays in net.rs order."""
-    header = b"PPFM" + struct.pack("<4I", model.l1.in_features, model.l1.out_features, model.policy.out_features, SEATS)
+    header = b"PPFM" + struct.pack("<4I", model.l1.in_features, model.l1.out_features, model.policy.out_features, SEATS + 1)
     arrays = [model.l1.weight.T, model.l1.bias, model.l2.weight, model.l2.bias,
               model.policy.weight, model.policy.bias, model.value.weight, model.value.bias]
     tmp = f"{path}.tmp"
@@ -189,15 +193,15 @@ def check(device):
         plog, vlog = model(obs)
     with open(tmp / "in.bin", "wb") as f:
         for i in range(16):
-            n, slots = int(seats[i].sum()), legal[i].nonzero().flatten().tolist()
+            n, slots = int(seats[i].sum()) - 1, legal[i].nonzero().flatten().tolist()
             f.write(struct.pack(f"<2I{len(slots)}I", n, len(slots), *slots))
             f.write(obs[i].cpu().numpy().astype("<f4").tobytes())
     out = subprocess.run([str(SELFPLAY), "infer", "--weights", tmp / "w.bin", "--input", tmp / "in.bin"],
                          check=True, capture_output=True, text=True).stdout.splitlines()
     for i, line in enumerate(out):
         r = json.loads(line)
-        n = int(seats[i].sum())
-        want_v = torch.softmax(vlog[i, :n], 0).cpu()
+        n = int(seats[i].sum()) - 1
+        want_v = torch.softmax(torch.cat([vlog[i, :n], vlog[i, SEATS:]]), 0)[:n].cpu()
         want_l = plog[i][legal[i]].cpu()
         assert torch.allclose(torch.tensor(r["value"][:n]), want_v, atol=1e-4), (i, r["value"], want_v)
         assert torch.allclose(torch.tensor(r["logits"]), want_l, atol=1e-3), i
@@ -215,6 +219,8 @@ def main():
     ap.add_argument("--full-sims", type=int, default=400)
     ap.add_argument("--fast-sims", type=int, default=80)
     ap.add_argument("--worlds", type=int, default=4, help="determinizations per decision")
+    ap.add_argument("--gamma", type=float, default=0.999,
+                    help="value discount per step so the leader wants to finish (1 = off); see README 'Value discount'")
     ap.add_argument("--mix-pct", type=int, default=50,
                     help="starting percent of each leaf value from a random rollout (net value is weak early on)")
     ap.add_argument("--mix-step", type=int, default=10,
@@ -249,7 +255,8 @@ def main():
     for f in recent:
         window.add(load_samples(f))
     model = opt = None
-    sp_args = ["--players", a.players, "--threads", a.threads, "--worlds", a.worlds]
+    sp_args = ["--players", a.players, "--threads", a.threads, "--worlds", a.worlds,
+               "--gamma-permille", round(a.gamma * 1000)]
     for gen_i in range(gen, gen + a.gens):
         t0 = time.time()
         weights = run / "weights" / f"gen_{gen_i:04d}.bin"
@@ -285,7 +292,8 @@ def main():
         }
         if (gen_i + 1) % a.eval_every == 0:
             ev = ["eval", "--weights", new, "--games", a.eval_games, "--sims", a.full_sims,
-                  "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1]
+                  "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1,
+                  "--gamma-permille", round(a.gamma * 1000)]
             # 2p only: the net already clearly beats rollout search at 4p.
             r = line["vs_rollout_2p"] = selfplay(*ev, "--players", 2)
             edge = (r["share"] - r["fair"]) / max(r["ci95"], 1e-6)  # beyond +-1: outside the 95% interval

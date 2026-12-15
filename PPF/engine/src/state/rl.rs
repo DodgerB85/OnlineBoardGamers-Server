@@ -158,6 +158,16 @@ impl State {
         h.finish()
     }
 
+    /// Where a stalled game stands, for the MAX_STEPS messages.
+    pub fn stall_report(&self) -> String {
+        let topples: Vec<_> = (0..CARD_COUNT).filter(|&c| crate::cards::is_topple(c)).map(|c| (c, self.place[c as usize])).collect();
+        format!(
+            "deck {} topples_left {} topples {topples:?} market {:?} market_rupees {:?} rupees {:?} vp {:?} standings {:?}",
+            self.deck.len(), self.topples_left, self.market, self.market_rupees, &self.rupees[..self.players as usize],
+            &self.vp[..self.players as usize], (0..self.players).map(|p| self.result_key(p)).collect::<Vec<_>>()
+        )
+    }
+
     /// Final result per seat for training: 1 to the winner; with no single
     /// winner, 1 split over the seats tied on the standings key.
     pub fn outcome(&self) -> [f32; PLAYERS_MAX] {
@@ -665,6 +675,7 @@ mod tests {
         assert!(env.step(&[usize::MAX; 6]).is_err());
     }
 }
+
 
 
 
