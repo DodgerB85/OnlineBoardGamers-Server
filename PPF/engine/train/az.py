@@ -244,7 +244,8 @@ def main():
     (run / "weights").mkdir(exist_ok=True)
     ck = torch.load(run / "model.pt", map_location=device) if (run / "model.pt").exists() else None
     gen = ck["gen"] if ck else 0
-    mix = ck.get("mix", a.mix_pct) if ck else a.mix_pct
+    # --mix-step 0 pins the share at --mix-pct; otherwise it resumes from the checkpoint.
+    mix = ck.get("mix", a.mix_pct) if ck and a.mix_step else a.mix_pct
     # Resume: refill the window with the newest data files.
     window, recent, total = Window(a.window, device), [], 0
     for f in sorted(run.joinpath("data").glob("gen_*.bin"), reverse=True):
