@@ -116,3 +116,15 @@ test("switching a manager off preserves conversions already used", { skip }, () 
 	model.setManagerActivation(0, 0, false)
 	assert.equal(store.ALL_BUILDINGS[0].remainingConversions, 0, "the used conversion is kept")
 })
+
+test("a manager produced during production doubles the tile without losing conversions already used", { skip }, () => {
+	const store = setup()
+	addBuilding(store, 0, rf.BLDG_MBA_DESERT)
+	const mba = rf.BUILDING_STATS.find((b) => b.building === rf.BLDG_MBA_DESERT)
+	// The MBA already produced once in the pre-production pass.
+	store.ALL_BUILDINGS[0].remainingConversions = 0
+	store.ALL_BUILDINGS[0].managerMultiplier = 1
+	model.addResourceToGame_core(rf.RES_MANAGER, [rf.LOCATION_BUCKET, 0, 0], 9)
+	assert.equal(store.ALL_BUILDINGS[0].managerMultiplier, 2, "the new manager doubles the tile")
+	assert.equal(store.ALL_BUILDINGS[0].remainingConversions, mba.maxConversions * 2 - 1, "the conversion already used is preserved")
+})
