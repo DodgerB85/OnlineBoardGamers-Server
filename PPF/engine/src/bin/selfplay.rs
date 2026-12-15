@@ -4,7 +4,7 @@
 //!            [--threads T] [--seed S] [--full-sims N] [--fast-sims N] [--mix-pct M] [--worlds K]
 //!            [--gamma-permille G]  (value discount per step, default 999; 1000 = off)
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
-//!            [--mix-pct M] [--worlds K] [--threads T] [--seed S]
+//!            [--mix-pct M] [--worlds K] [--threads T] [--seed S] [--vs-sims N] [--vs-mix-pct M]
 //!   selfplay infer --weights W --input F
 //!            (F: per position u32 players, u32 n, u32 slots[n], f32 obs[];
 //!             prints one JSON line {"value", "logits"} per position)
@@ -68,7 +68,10 @@ fn main() {
                 die("--players: 2..5");
             }
             let vs = load("vs");
-            eval(&net, vs.as_ref(), games, players, num("sims", 400) as u32, &params, threads, seed);
+            let sims = num("sims", 400) as u32;
+            // The other seats may search more or less, or blend rollouts differently.
+            let vs_side = (num("vs-sims", sims as u64) as u32, num("vs-mix-pct", (params.rollout_mix * 100.0) as u64) as f32 / 100.0);
+            eval(&net, vs.as_ref(), games, players, sims, vs_side, &params, threads, seed);
         }
         "infer" => {
             let net = load("weights").unwrap_or_else(|| die("infer needs --weights"));
@@ -173,7 +176,7 @@ fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], th
 /// `net` against `other` (or rollout search) at `sims` per decision, best
 /// move, no noise. Each setup is played once with `net` in every seat.
 #[allow(clippy::too_many_arguments)]
-fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, params: &Params, threads: usize, seed: u64) {
+fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs_sims, vs_mix): (u32, f32), params: &Params, threads: usize, seed: u64) {
     let next = AtomicU32::new(0);
     let shares = Mutex::new(vec![0f64; setups as usize]);
     let failed = Mutex::new(Vec::new());
@@ -197,7 +200,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                     let mut searches: Vec<Search> = (0..players)
                         .map(|p| {
                             let mut x = Search::new(if p == seat { Some(net) } else { other }, game_seed + 31 * p as u64 + g as u64);
-                            x.rollout_mix = params.rollout_mix;
+                            x.rollout_mix = if p == seat { params.rollout_mix } else { vs_mix };
                             x.gamma = params.gamma;
                             x
                         })
@@ -215,7 +218,9 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                         let a = if legal.len() == 1 {
                             legal[0]
                         } else {
-                            let (visits, _) = searches[s.decision.player as usize].decide(&s, sims, params, false);
+                            let mover = s.decision.player;
+                            let n = if mover == seat { sims } else { vs_sims };
+                            let (visits, _) = searches[mover as usize].decide(&s, n, params, false);
                             az::choose(&s, &visits, None, &seen)
                         };
                         last.push_back((s.decision.player, a));
