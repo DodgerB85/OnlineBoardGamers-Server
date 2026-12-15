@@ -29,8 +29,9 @@ Training helpers live in `src/state/rl.rs`; Django does not use them:
 viewer cannot see, for information-set search), `State::state_hash`, and `VecEnv`
 (many games stepped on threads). The Python binding exposes `VecEnv` with the GIL
 released. A game with no legal action before its end, or longer than
-`MAX_STEPS`, is an engine bug: `VecEnv::step` and the rollout bench stop with an
-error that holds the config and log to replay.
+`MAX_STEPS` (about 3x the median game), is an engine bug or a stall: `VecEnv::step`
+and the rollout bench stop with an error that holds the config and log to replay;
+self-play skips the game and lists it in `failed_games`.
 
 Self-play training (ported from bob-app): `src/az.rs` is PUCT search over
 `worlds` determinizations per decision, `src/net.rs` the MLP forward pass,

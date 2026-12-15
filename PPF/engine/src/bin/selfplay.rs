@@ -116,6 +116,7 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
     let next = AtomicU32::new(0);
     let samples = Mutex::new(Vec::new());
     let failed = Mutex::new(Vec::new());
+    let lengths = Mutex::new(Vec::new());
     let t = Instant::now();
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -131,7 +132,10 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
                     // report how to replay it, count it.
                     let game = || az::self_play(net, config(p, game_seed), params, game_seed ^ 0xA5A5);
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
-                        Ok((s, _)) => samples.lock().unwrap().extend(s),
+                        Ok((s, _, steps)) => {
+                            samples.lock().unwrap().extend(s);
+                            lengths.lock().unwrap().push(steps);
+                        }
                         Err(_) => {
                             eprintln!("selfplay: game {g} failed; replay: --seed {seed} --games {} --players {p}", g + 1);
                             failed.lock().unwrap().push(g);
@@ -142,10 +146,16 @@ fn play(net: Option<&Net>, out: &str, games: u32, players: &[u8], threads: usize
         }
     });
     let samples = samples.into_inner().unwrap();
+    let mut lengths = lengths.into_inner().unwrap();
+    lengths.sort();
+    let median = lengths.get(lengths.len() / 2).copied().unwrap_or(0);
+    let longest = lengths.last().copied().unwrap_or(0);
     az::write_samples(out, &samples).unwrap_or_else(|e| die(&format!("{out}: {e}")));
     println!(
-        "{{\"games\": {games}, \"failed_games\": {:?}, \"samples\": {}, \"seconds\": {:.1}}}",
+        "{{\"games\": {games}, \"failed_games\": {:?}, \"steps_median\": {}, \"steps_max\": {}, \"samples\": {}, \"seconds\": {:.1}}}",
         failed.into_inner().unwrap(),
+        median,
+        longest,
         samples.len(),
         t.elapsed().as_secs_f64()
     );
@@ -158,6 +168,8 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
     let next = AtomicU32::new(0);
     let shares = Mutex::new(vec![0f64; setups as usize]);
     let failed = Mutex::new(Vec::new());
+    let stalled = Mutex::new(Vec::new());
+    let lengths = Mutex::new(Vec::new());
     let total = setups * players as u32;
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -170,6 +182,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                     let (setup, seat) = (g / players as u32, (g % players as u32) as u8);
                     let game_seed = seed.wrapping_mul(7_919).wrapping_add(setup as u64);
                     // Same as play: a failing game is reported and skipped (its setup scores 0 for it).
+                    // A game reaching MAX_STEPS is a stall (nobody drives it to an end): skipped too, listed apart.
                     let game = || {
                     let mut s = State::new(config(players, game_seed)).expect("eval config");
                     let mut searches: Vec<Search> = (0..players)
@@ -181,11 +194,13 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                         .collect();
                     let mut last = std::collections::VecDeque::new();
                     let mut seen = std::collections::HashSet::from([s.state_hash()]);
+                    let mut steps = 0;
                     while !s.over {
-                        last.push_back((s.decision.player, s.decision.kind));
-                        if last.len() > MAX_STEPS {
-                            last.drain(..MAX_STEPS - 12);
-                            panic!("eval game {game_seed} seat {seat} passed MAX_STEPS; last decisions {last:?}");
+                        steps += 1;
+                        if steps > MAX_STEPS {
+                            let deck = (s.deck.len(), s.topples_left);
+                            eprintln!("selfplay: eval game {g} stalled; deck {deck:?}; last moves {last:?}");
+                            return (None, steps);
                         }
                         let legal = s.legal_actions();
                         let a = if legal.len() == 1 {
@@ -194,13 +209,23 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
                             let (visits, _) = searches[s.decision.player as usize].decide(&s, sims, params, false);
                             az::choose(&s, &visits, None, &seen)
                         };
+                        last.push_back((s.decision.player, a));
+                        if last.len() > 40 {
+                            last.pop_front();
+                        }
                         s.apply_legal(a);
                         seen.insert(s.state_hash());
                     }
-                    s.outcome()[seat as usize] as f64 / players as f64
+                    (Some(s.outcome()[seat as usize] as f64 / players as f64), steps)
                     };
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
-                        Ok(share) => shares.lock().unwrap()[setup as usize] += share,
+                        Ok((share, steps)) => {
+                            lengths.lock().unwrap().push(steps);
+                            match share {
+                                Some(x) => shares.lock().unwrap()[setup as usize] += x,
+                                None => stalled.lock().unwrap().push(g),
+                            }
+                        }
                         Err(_) => {
                             eprintln!("selfplay: eval game {g} failed; replay: eval --seed {seed} --players {players}");
                             failed.lock().unwrap().push(g);
@@ -210,13 +235,17 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, par
             });
         }
     });
+    let mut lengths = lengths.into_inner().unwrap();
+    lengths.sort();
     let x = shares.into_inner().unwrap();
     let n = x.len() as f64;
     let mean = x.iter().sum::<f64>() / n;
     let var = x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
     println!(
-        "{{\"games\": {total}, \"failed_games\": {:?}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
+        "{{\"games\": {total}, \"failed_games\": {:?}, \"stalled_games\": {:?}, \"steps_median\": {}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
         failed.into_inner().unwrap(),
+        stalled.into_inner().unwrap(),
+        lengths.get(lengths.len() / 2).copied().unwrap_or(0),
         1.0 / players as f64,
         1.96 * (var / n).sqrt()
     );

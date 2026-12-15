@@ -372,9 +372,10 @@ impl Hash for State {
     }
 }
 
-/// A game longer than this is a rules loop, not a game (random play averages
-/// ~470 steps).
-pub const MAX_STEPS: usize = 5000;
+/// A game longer than this is a loop or a stall, not a game: about 3x the
+/// median game (random play 466 steps, self-play search 513; the longest of
+/// 2000 random games was 1288).
+pub const MAX_STEPS: usize = 1500;
 
 /// Many games stepped together, split across threads. Finished games restart
 /// with the next seed, so every slot always holds a live game.

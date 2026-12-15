@@ -218,13 +218,13 @@ def main():
     ap.add_argument("--mix-pct", type=int, default=50,
                     help="starting percent of each leaf value from a random rollout (net value is weak early on)")
     ap.add_argument("--mix-step", type=int, default=10,
-                    help="after each eval: lower the rollout share this much if the net beats rollout search "
-                         "at 2p and 4p, raise it if it loses at both (0 keeps it fixed)")
+                    help="after each eval: lower the rollout share this much if the net clearly beats rollout "
+                         "search at 2p or 4p and clearly loses at neither; raise it on the reverse (0 keeps it fixed)")
     ap.add_argument("--window", type=int, default=300_000, help="samples kept for training")
     ap.add_argument("--reuse", type=float, default=1.0, help="times each new sample is trained on")
     ap.add_argument("--batch", type=int, default=512)
     ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--eval-every", type=int, default=10)
+    ap.add_argument("--eval-every", type=int, default=40)
     ap.add_argument("--eval-games", type=int, default=50, help="setups per eval (each played once per seat)")
     ap.add_argument("--eval-past", type=int, default=50, help="also play the net from this many generations ago")
     ap.add_argument("--check", action="store_true")
@@ -290,9 +290,10 @@ def main():
             for p in (2, 4):
                 r = line[f"vs_rollout_{p}p"] = selfplay(*ev, "--players", p)
                 edges.append((r["share"] - r["fair"]) / max(r["ci95"], 1e-6))
-            if all(e > 1 for e in edges):
+            # Clear win (edge beyond the 95% interval) at one player count and no clear loss at the other.
+            if max(edges) > 1 and min(edges) > -1:
                 mix = max(0, mix - a.mix_step)
-            elif all(e < -1 for e in edges):
+            elif min(edges) < -1 and max(edges) < 1:
                 mix = min(100, mix + a.mix_step)
             past = run / "weights" / f"gen_{gen_i + 1 - a.eval_past:04d}.bin"
             if past.exists():

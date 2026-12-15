@@ -323,9 +323,10 @@ pub fn choose(s: &State, visits: &[(Action, u32)], mut pick: Option<u64>, seen: 
     }
 }
 
-/// Play one self-play game; returns the recorded samples and the final state.
+/// Play one self-play game; returns the recorded samples, the final state and
+/// the number of steps played.
 /// Single-option decisions are applied without a search or a sample.
-pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) -> (Vec<Sample>, State) {
+pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) -> (Vec<Sample>, State, usize) {
     let mut search = Search::new(net, seed);
     search.rollout_mix = params.rollout_mix;
     let mut s = State::new(config).expect("self-play config");
@@ -334,8 +335,11 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
     let mut pending: Vec<(Sample, u8, [f32; PLAYERS_MAX])> = Vec::new();
     let mut searched = 0u32;
     let mut seen = HashSet::from([s.state_hash()]);
-    for _ in 0..MAX_STEPS {
+    let mut steps = 0;
+    while steps < MAX_STEPS {
+        steps += 1;
         if s.over {
+            steps -= 1;
             break;
         }
         let legal = s.legal_actions();
@@ -379,7 +383,7 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
             sample
         })
         .collect();
-    (samples, s)
+    (samples, s, steps)
 }
 
 /// Columnar sample file read by `train/az.py`:
@@ -432,7 +436,7 @@ mod tests {
     fn rollout_self_play_records_valid_samples() {
         let params = Params { full_sims: 8, fast_sims: 4, full_prob: 0.3, worlds: 2, ..Params::default() };
         let config = Config { players: 3, seed: 5, nation_building: true, badal: false, wazirs: true, khyber_knives: false };
-        let (samples, end) = self_play(None, config, &params, 9);
+        let (samples, end, _) = self_play(None, config, &params, 9);
         assert!(end.over && !samples.is_empty());
         for s in &samples {
             let total: f32 = s.policy.iter().map(|p| p.1).sum();
