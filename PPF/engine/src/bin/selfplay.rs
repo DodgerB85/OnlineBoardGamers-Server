@@ -5,6 +5,7 @@
 //!            [--gamma-permille G]  (value discount per step, default 999; 1000 = off)
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
 //!            [--mix-pct M] [--worlds K] [--threads T] [--seed S] [--vs-sims N] [--vs-mix-pct M]
+//!   selfplay trace --weights W [--players P] [--sims N] [--seed S] [--mix-pct M]  (one game, every choice printed)
 //!   selfplay infer --weights W --input F
 //!            (F: per position u32 players, u32 n, u32 slots[n], f32 obs[];
 //!             prints one JSON line {"value", "logits"} per position)
@@ -78,7 +79,71 @@ fn main() {
             let input = opt.get("input").unwrap_or_else(|| die("infer needs --input"));
             infer(&net, input);
         }
-        _ => die("usage: selfplay play|eval|infer --key value ... (see source header)"),
+        "trace" => {
+            let net = load("weights").unwrap_or_else(|| die("trace needs --weights"));
+            trace(&net, num("players", 3) as u8, num("sims", 400) as u32, &params, seed);
+        }
+        _ => die("usage: selfplay play|eval|infer|trace --key value ... (see source header)"),
+    }
+}
+
+/// One game, the net in every seat, every real choice printed: who, state,
+/// the move, the top searched moves and the search's win estimate per seat.
+fn trace(net: &Net, players: u8, sims: u32, params: &Params, seed: u64) {
+    let config = config(players, seed);
+    println!("{config:?}");
+    let mut s = State::new(config).expect("trace config");
+    let mut search = Search::new(Some(net), seed);
+    search.rollout_mix = params.rollout_mix;
+    search.gamma = params.gamma;
+    let mut seen = std::collections::HashSet::from([s.state_hash()]);
+    let mut logged = 0;
+    let n = players as usize;
+    for step in 0..MAX_STEPS {
+        if s.over {
+            break;
+        }
+        let legal = s.legal_actions();
+        let p = s.decision.player;
+        let a = if legal.len() == 1 {
+            legal[0]
+        } else {
+            let (visits, value) = search.decide(&s, sims, params, false);
+            let total: u32 = visits.iter().map(|v| v.1).sum::<u32>().max(1);
+            let mut top = visits.clone();
+            top.sort_by_key(|v| std::cmp::Reverse(v.1));
+            let top: Vec<String> = top.iter().take(3).map(|(a, k)| format!("{}={}%", describe(&s, *a), 100 * k / total)).collect();
+            let a = az::choose(&s, &visits, None, &seen);
+            println!(
+                "{step:4} P{p} {:?} vp {:?} rs {:?} | {} | top {} | win {:.2?}",
+                s.decision.kind, &s.vp[..n], &s.rupees[..n], describe(&s, a), top.join(" "), &value[..n]
+            );
+            a
+        };
+        s.apply_legal(a);
+        seen.insert(s.state_hash());
+        logged = logged.min(s.events.len()); // the engine clears its log between turns
+        for e in &s.events[logged..] {
+            println!("       . {e}");
+        }
+        logged = s.events.len();
+    }
+    println!("end over={} winner={:?} reason={:?} vp {:?}", s.over, s.winner, s.end_reason, &s.vp[..n]);
+}
+
+/// An action with card names and market prices spelled out.
+fn describe(s: &State, a: ppf_engine::action::Action) -> String {
+    use ppf_engine::action::Action;
+    use ppf_engine::cards::is_topple;
+    let name = |id: u8| if is_topple(id) { "Topple" } else { ppf_engine::cards::card(id).name };
+    match a {
+        Action::Purchase { row, col } => match s.market[row as usize][col as usize] {
+            Some(id) => format!("Buy[{} ${col} +{}r]", name(id), s.market_rupees[row as usize][col as usize]),
+            None => format!("{a:?}"),
+        },
+        Action::Card(id) => format!("Card[{}]", name(id)),
+        Action::Play { card: id, side } => format!("Play[{} {side:?}]", name(id)),
+        _ => format!("{a:?}"),
     }
 }
 
