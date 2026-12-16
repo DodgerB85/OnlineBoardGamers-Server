@@ -141,7 +141,7 @@ pub fn action_index(a: Action) -> usize {
 }
 
 const DECISION_KINDS: usize = DecisionKind::DiscountResponse as usize + 1;
-const CARD_FEATURES: usize = 28;
+const CARD_FEATURES: usize = 30;
 const SEAT_FEATURES: usize = 27;
 const GLOBAL_FEATURES: usize =
     3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12;
@@ -202,7 +202,12 @@ impl State {
                 Place::Deck => f[0] = 1.0,
                 Place::Hand(p) if p != viewer => f[0] = 1.0,
                 Place::Discard => f[1] = 1.0,
-                Place::Market(..) => f[2] = 1.0,
+                Place::Market(row, col) => {
+                    f[2] = 1.0;
+                    // Price is the column; 0 stays "not in market" (and "unknown" in pre-2026-12-16 data).
+                    f[28] = (col + 1) as f32 / 6.0;
+                    f[29] = self.market_rupees[row as usize][col as usize] as f32 / 5.0;
+                }
                 Place::Hand(_) => f[3] = 1.0,
                 Place::Tableau(p) => f[4 + rel(p)] = 1.0,
                 Place::Prize(p) => f[9 + rel(p)] = 1.0,
