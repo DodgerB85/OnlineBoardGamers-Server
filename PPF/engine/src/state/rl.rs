@@ -141,10 +141,10 @@ pub fn action_index(a: Action) -> usize {
 }
 
 const DECISION_KINDS: usize = DecisionKind::DiscountResponse as usize + 1;
-const CARD_FEATURES: usize = 30;
-const SEAT_FEATURES: usize = 27;
+const CARD_FEATURES: usize = 32;
+const SEAT_FEATURES: usize = 36;
 const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12;
+    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3;
 
 /// Length of `State::observe`'s output.
 pub const OBSERVATION_SIZE: usize = C * CARD_FEATURES + P * SEAT_FEATURES + GLOBAL_FEATURES;
@@ -226,6 +226,16 @@ impl State {
                 cards[id as usize * CARD_FEATURES + 14 + rel(p)] = 1.0;
             }
         }
+        // Wazirs: the host card counts its Wazirs; the Wazir card itself says hosted and used.
+        // shortcut: which Wazir sits on which host is left out, add it if Wazir play looks weak.
+        for w in 0..6 {
+            let wazir = (WAZIR_FIRST as usize + w) * CARD_FEATURES;
+            if let Some(host) = self.expansion.wazir_hosts[w] {
+                cards[host as usize * CARD_FEATURES + 30] += 1.0;
+                cards[wazir + 30] = 1.0;
+            }
+            cards[wazir + 31] = f32::from(u8::from(self.expansion.wazir_used[w]));
+        }
 
         let influence = self.influences();
         for p in 0..self.players {
@@ -258,6 +268,17 @@ impl State {
                 f[25] += f32::from(u8::from(self.favor[e] == Some(p))) * (e + 1) as f32 / 3.0;
             }
             f[26] = self.expansion.capabilities[i].len() as f32 / 5.0;
+            for e in 0..3 {
+                f[27 + e] = f32::from(u8::from(self.favor[e] == Some(p)));
+            }
+            if self.setup_done == self.players {
+                // Turns until this seat plays, counted from 1 so 0 stays "unknown".
+                let at = self.order[..n].iter().position(|&q| q == p).unwrap();
+                f[30] = ((at + n - self.turn as usize) % n + 1) as f32 / 5.0;
+            }
+            for q in 0..self.players {
+                f[31 + rel(q)] = self.expansion.prisoners[i][q as usize] as f32 / 5.0;
+            }
         }
 
         let mut g = global.iter_mut();
@@ -300,6 +321,9 @@ impl State {
             for col in 0..6 {
                 put(self.market_rupees[row][col] as f32 / 5.0);
             }
+        }
+        for e in 0..3 {
+            put(self.expansion.force_pools[e] as f32 / 10.0);
         }
         assert!(g.next().is_none(), "GLOBAL_FEATURES is out of date");
     }

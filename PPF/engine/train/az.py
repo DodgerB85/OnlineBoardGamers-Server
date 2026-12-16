@@ -85,6 +85,9 @@ class Window:
             setattr(self, name + "_idx", cat(name + "_idx"))
             setattr(self, name + "_val", cat(name + "_val"))
         self.players, self.value = cat("players"), cat("value")
+        # The GPU shares system memory: cached copies of old windows grew to ~85 GB and got the trainer killed.
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     def _dense(self, name, rows, width):
         start, length = getattr(self, name + "_start")[rows], getattr(self, name + "_len")[rows]
