@@ -25,6 +25,7 @@ import * as rf from "./RNBreference.js"
 import * as util from "./RNButil.js"
 import * as loc from "./RNBlocation.js"
 import * as model from "./RNBmodel.js"
+import * as teams from "./RNBteams.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
 
@@ -180,7 +181,7 @@ export function createInternalGraph(hexId, playerIndex, ignoreWalls) {
 			return false
 		} else {
 			const edge = store.mapData.edgeData[edgeId]
-			return ![playerIndex, -1].includes(edge.wall[1])
+			return teams.wallBlocksPlayer(edge.wall[1], playerIndex)
 		}
 	}
 
@@ -460,7 +461,7 @@ export function createCompleteGraph(hexData, edgeData, playerIndex, ignoreWalls,
 			const hasRoad = edge.hasRoad
 
 			// Check if edge is blocked by a wall (exhibition caravans ignore walls)
-			const blockedByWall = !ignoreWalls && ![playerIndex, -1].includes(edge.wall[1])
+			const blockedByWall = !ignoreWalls && teams.wallBlocksPlayer(edge.wall[1], playerIndex)
 			// CITY: a city is ringed by a moat, so land movement across its edge needs a bridge+road
 			const involvesCity = hexes.some((h) => h.hexTerrainID === rf.CITY)
 

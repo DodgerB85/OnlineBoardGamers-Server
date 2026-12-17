@@ -18,6 +18,7 @@ import * as stack from "./RNBstack"
 import * as wonder from "./RNBwonder"
 import * as Bot from "./RNBbot"
 import * as jumpstart from "./RNBjumpstart"
+import * as teams from "./RNBteams"
 import i18n from "../i18n"
 
 import * as IO from "../backend/RNB_IO.js"
@@ -33,6 +34,13 @@ export function currentPlayerObj() {
 
 	// If you are in a prephase, then you must be interacting with yourself
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return store.players[personal.pov]
+
+	if (teams.isTeamGame()) {
+		const activeSeat = store.gameflow.turnOrder[0]
+		if (Number.isInteger(activeSeat) && activeSeat >= 0 && activeSeat < store.players.length) return store.players[activeSeat]
+		if (personal.pov >= 0 && personal.pov < store.players.length) return store.players[personal.pov]
+		return store.players[0]
+	}
 
 	if (store.gameflow.turnOrder.length > 0) {
 		if (isSimulPhase() && store.gameflow.turnOrder.includes(personal.pov)) return store.players[personal.pov]
@@ -58,6 +66,12 @@ export function currentPlayerIndex() {
 
 	// If you are in a prephase, then you must be interacting with yourself
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return personal.pov
+
+	if (teams.isTeamGame()) {
+		const activeSeat = store.gameflow.turnOrder[0]
+		if (Number.isInteger(activeSeat) && activeSeat >= 0 && activeSeat < store.players.length) return activeSeat
+		return personal.pov
+	}
 
 	if (store.gameflow.turnOrder.length > 0) {
 		if (isSimulPhase() && store.gameflow.turnOrder.includes(personal.pov)) return personal.pov
@@ -94,6 +108,7 @@ export function isStrictTOphase() {
 	const personal = usePersonalStore()
 	if (personal.trainingGame) return true
 	if (personal.soloGame) return true
+	if (teams.isTeamGame()) return true
 	if (store.gameflow.phase === rf.PHASE_CHOOSE_HOME_TILE) return true
 	if (rf.PHASE_JUMPSTARTS.includes(store.gameflow.phase)) return true
 	if (rf.PHASE_CONFLICT_PRAYINGS.includes(store.gameflow.phase)) return true
@@ -133,6 +148,7 @@ export function playingOutOfTurn() {
 	if (personal.pov < 0) return false
 	if (personal.trainingGame) return false
 	if (personal.soloGame) return false
+	if (teams.isTeamGame()) return false
 	if (isMainPhaseAndPseudoSimul() && store.gameflow.turnOrder[0] !== personal.pov) return true
 	return false
 }
@@ -157,11 +173,15 @@ export function startPlayerTurn(loadedPreMove = false) {
 		}
 	}
 	if (!loadedPreMove) {
-		// Reset all transporter movements -- BUT ONLY if you haven't loaded a stack
-		model.resetTransportersForNewTurn()
-		// Reset all resource movements
-		for (let i = 0; i < model.getAllInGameResources().length; i++) {
-			model.getAllInGameResources()[i].movedTransporterID = -1
+		// Team mode keeps moved markers across the two members of the same team turn.
+		const activeSeat = store.gameflow.turnOrder[0] ?? personal.pov
+		if (teams.shouldResetMovedMarkers(activeSeat, store.gameflow.phase)) {
+			// Reset all transporter movements -- BUT ONLY if you haven't loaded a stack
+			model.resetTransportersForNewTurn()
+			// Reset all resource movements
+			for (let i = 0; i < model.getAllInGameResources().length; i++) {
+				model.getAllInGameResources()[i].movedTransporterID = -1
+			}
 		}
 
 		// Reset the stack
@@ -206,18 +226,21 @@ export function startPlayerTurn(loadedPreMove = false) {
 
 export function startPlayerMainPhasePreTurn() {
 	const store = useModelStore()
-	//const personal = usePersonalStore()
+	const personal = usePersonalStore()
 	context.resetContextAndHighlights()
 
 	// Check if a pre-set move failed during loading. If so, keep existing
 	// remainingMoves so partially-executed pre-set moves aren't erased.
 	const preMoveFailed = store.stackControl.failedStackHistoryEntry.length > 0
 	if (!preMoveFailed) {
-		// Reset all transporter movements -- BUT ONLY if you haven't loaded a stack
-		model.resetTransportersForNewTurn()
-		// Reset all resource movements
-		for (let i = 0; i < model.getAllInGameResources().length; i++) {
-			model.getAllInGameResources()[i].movedTransporterID = -1
+		const activeSeat = store.gameflow.turnOrder[0] ?? personal.pov
+		if (teams.shouldResetMovedMarkers(activeSeat, store.gameflow.phase)) {
+			// Reset all transporter movements -- BUT ONLY if you haven't loaded a stack
+			model.resetTransportersForNewTurn()
+			// Reset all resource movements
+			for (let i = 0; i < model.getAllInGameResources().length; i++) {
+				model.getAllInGameResources()[i].movedTransporterID = -1
+			}
 		}
 
 		// Reset the stack
@@ -261,12 +284,12 @@ export function endCurrentPhase(endingConflictDecisionWithConflict = false) {
 	const personal = usePersonalStore()
 	context.resetContextAndHighlights()
 	if (store.gameflow.phase === rf.PHASE_CHOOSE_HOME_TILE) {
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.fullTurnOrder)
 		store.gameflow.phase = rf.PHASE_MOVEMENT_TO
 	} else if (store.gameflow.phase === rf.PHASE_PRODUCTION_SETUP_TO) {
 		productionSetup.resolveSetupMineOutputs()
 		store.gameflow.phase = rf.PHASE_PRODUCTION_TO
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.fullTurnOrder)
 	} else if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
 		store.context.historyObj.splice(0)
 		store.context.historyObj.push([])
@@ -399,11 +422,11 @@ export function startPhase() {
 	if (phase === rf.PHASE_PRODUCTION_SETUP_TO) {
 		productionSetup.pruneProductionDecisions()
 		// Only players with a manager / power plant choice take part; skip the phase if there are none
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.fullTurnOrder)
 		productionSetup.dropPlayersWithoutChoices()
 		if (store.gameflow.turnOrder.length > 0) return
 		store.gameflow.phase = phase = rf.PHASE_PRODUCTION_TO
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.fullTurnOrder)
 	}
 	if (rf.PHASE_PRODUCTIONS.includes(phase)) {
 		productionSetup.pruneProductionDecisions()
@@ -420,7 +443,7 @@ export function startPhase() {
 	}
 	// Start conflict phases
 	else if (rf.PHASE_CONFLICT_PRAYINGS.includes(phase)) {
-		store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		store.gameflow.newWonderPrayingOrder = Array(teams.isTeamGame() ? teams.unitCount() : store.players.length).fill(-1)
 		// Set the TO's - don't carry -1 placeholders from an incomplete praying order forward
 		const validPrayingOrder = store.gameflow.wonderPrayingOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length)
 		store.gameflow.fullTurnOrder = [...validPrayingOrder].reverse()
@@ -516,7 +539,7 @@ export async function endPlayerTurn(overridePlayerName = null, overridePlayerInd
 				// newWonderPrayingOrder is fully populated when processOnePlayerLeftDuringConflict copies it
 				for (let i = 0; i < store.gameflow.turnOrder.length; i++) {
 					const idx = store.gameflow.turnOrder[i]
-					if (store.players[idx].displayName === rf.BOT_NAME) {
+					if (!teams.isTeamGame() && store.players[idx].displayName === rf.BOT_NAME) {
 						wonder.cashInPraying(idx, true)
 					}
 				}
@@ -598,14 +621,15 @@ export function processOnePlayerLeftDuringConflict() {
 	const store = useModelStore()
 	// You should only be here if there is 0 or 1 person left
 	if (store.gameflow.turnOrder.length > 1) return
+	const unitSeats = teams.isTeamGame() ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
 	if (rf.PHASE_CONFLICT_PRAYINGS.includes(store.gameflow.phase)) {
 		// Ensure newWonderPrayingOrder is complete before using it as the praying order
 		// (players can time out or be kicked before praying, leaving -1 slots behind)
 		const existingIndexes = new Set(store.gameflow.newWonderPrayingOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length))
-		for (let i = 0; i < store.players.length; i++) {
-			if (!existingIndexes.has(i)) {
+		for (const seat of unitSeats) {
+			if (!existingIndexes.has(seat)) {
 				const firstEmpty = store.gameflow.newWonderPrayingOrder.indexOf(-1)
-				if (firstEmpty !== -1) store.gameflow.newWonderPrayingOrder[firstEmpty] = i
+				if (firstEmpty !== -1) store.gameflow.newWonderPrayingOrder[firstEmpty] = seat
 			}
 		}
 		// Choose TO in REVERSE praying order
@@ -614,22 +638,22 @@ export function processOnePlayerLeftDuringConflict() {
 		store.gameflow.newWonderPrayingOrder.splice(0)
 		//store.gameflow.newWonderTurnOrder = Array(store.players.length).fill(-1)
 		store.gameflow.wonderTurnOrder.splice(0)
-		store.gameflow.wonderTurnOrder = Array(store.players.length).fill(-1)
+		store.gameflow.wonderTurnOrder = Array(unitSeats.length).fill(-1)
 		// Move to next TO decision phase
 		store.gameflow.phase++
 	} else if (rf.PHASE_CONFLICT_TURN_ORDERS.includes(store.gameflow.phase)) {
 		// Ensure wonderTurnOrder is complete before using it as the full turn order
 		// (recovery can advance the phase before all players have chosen a position)
 		const existingIndexes = new Set(store.gameflow.wonderTurnOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length))
-		for (let i = 0; i < store.players.length; i++) {
-			if (!existingIndexes.has(i)) {
+		for (const seat of unitSeats) {
+			if (!existingIndexes.has(seat)) {
 				const firstEmpty = store.gameflow.wonderTurnOrder.indexOf(-1)
-				if (firstEmpty !== -1) store.gameflow.wonderTurnOrder[firstEmpty] = i
-				else store.gameflow.wonderTurnOrder.push(i)
+				if (firstEmpty !== -1) store.gameflow.wonderTurnOrder[firstEmpty] = seat
+				else store.gameflow.wonderTurnOrder.push(seat)
 			}
 		}
 		store.gameflow.fullTurnOrder = [...store.gameflow.wonderTurnOrder]
-		store.gameflow.turnOrder = [...store.gameflow.wonderTurnOrder]
+		store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.wonderTurnOrder)
 		//Bot.removeBotPlayers()
 		// Set to the next phase
 		store.gameflow.phase = wonder.getNextPhaseFromHistory()

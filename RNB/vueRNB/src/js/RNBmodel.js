@@ -52,6 +52,7 @@ import * as stack from "./RNBstack.js"
 import * as highlight from "./RNBhighlight.js"
 import * as view from "./RNBview.js"
 import * as jumpstart from "./RNBjumpstart.js"
+import * as teams from "./RNBteams.js"
 import i18n from "../i18n"
 
 export async function initGame() {
@@ -95,6 +96,11 @@ export async function initGame() {
 	}
 	if (store.internalStartingOptions.includes(rf.SO_JUMP_START)) {
 		store.gameOptions.useJumpStart = true
+	}
+	if (store.internalStartingOptions.includes(rf.SO_TEAM_GAME)) {
+		store.gameOptions.useTeams = true
+		store.teamNumbers.splice(0)
+		if (Array.isArray(window.initData.teamNumbers)) store.teamNumbers.push(...window.initData.teamNumbers)
 	}
 
 	// Set up all Data
@@ -285,13 +291,27 @@ export async function initNewGame() {
 	}
 
 	// Initialize workflow structures and initial map layouts
-	store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
-	store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+	if (store.gameOptions.useTeams) {
+		if (store.teamNumbers.length !== store.players.length) {
+			store.teamNumbers.splice(0)
+			for (let i = 0; i < store.players.length; i++) store.teamNumbers.push(Math.floor(i / 2))
+		}
+		const teamUnits = teams.allUnitSeats()
+		store.gameflow.fullTurnOrder = [...teamUnits]
+		store.gameflow.turnOrder = teams.expandTeamOrder(teamUnits)
+		store.gameflow.wonderPrayingOrder = [...teamUnits]
+		store.gameflow.wonderTurnOrder = [...teamUnits]
+		store.gameflow.newWonderPrayingOrder = Array(teamUnits.length).fill(-1)
+		store.gameflow.newWonderTurnOrder = []
+	} else {
+		store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
+		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		store.gameflow.newWonderTurnOrder = []
+	}
 	store.gameflow.phase = rf.PHASE_CHOOSE_HOME_TILE
-	store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder]
-	store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
-	store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
-	store.gameflow.newWonderTurnOrder = []
 
 	personal.haltPlay = true
 	store.mapData.externalMapData = [...window.initData.startingMap]

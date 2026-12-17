@@ -61,6 +61,10 @@ function initGameCreation(fillData, setupData = {}) {
 		if (startingOptions.includes(8)) {
 			document.getElementById("useSoloMineRules").checked = true
 		}
+		if (startingOptions.includes(10)) {
+			document.getElementById("useTeams").checked = true
+			validateOptions("useTeams")
+		}
 	}
 }
 
@@ -77,6 +81,10 @@ function validateOptions(change) {
 		validateGameType(change)
 	} else if (change == "useJumpStart") {
 		updateMapPlayerCountWarning()
+	} else if (change == "useTeams") {
+		if (document.getElementById("useTeams").checked) removeOption("useJumpStart")
+		else addOption("useJumpStart")
+		selectPlayers()
 	}
 }
 
@@ -148,7 +156,18 @@ function updateMapPlayerCountWarning() {
 }
 
 function selectPlayers() {
-	var solo = document.getElementById("playerNumber").value == "1"
+	var playerNumberSelect = document.getElementById("playerNumber")
+	var teamGame = document.getElementById("useTeams") && document.getElementById("useTeams").checked
+	if (teamGame) {
+		for (var t = 0; t < playerNumberSelect.options.length; t++) {
+			var opt = playerNumberSelect.options[t]
+			if (["1", "2", "3", "5"].includes(opt.value)) opt.disabled = true
+		}
+		if (!["4", "6"].includes(playerNumberSelect.value)) playerNumberSelect.value = "4"
+	} else {
+		for (var t = 0; t < playerNumberSelect.options.length; t++) playerNumberSelect.options[t].disabled = false
+	}
+	var solo = playerNumberSelect.value == "1"
 	showSeats()
 
 	if (solo) {
@@ -172,6 +191,16 @@ function selectPlayers() {
 		if (document.getElementById("useSoloMineRules").disabled) document.getElementById("useSoloMineRules").checked = false
 		addOption("useSoloMineRules")
 		if (global.experienced) addOption("experiencedGame")
+	}
+
+	if (teamGame) {
+		removeOption("trainingGame")
+		document.getElementById("trainingGame").checked = false
+		removeOption("learningGame")
+		removeOption("useJumpStart")
+		addOption("privateGame")
+	} else {
+		addOption("useJumpStart")
 	}
 
 	// Re-sort maps based on new player count

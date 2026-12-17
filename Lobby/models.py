@@ -543,7 +543,8 @@ class GamePlayer(models.Model):
     is_pending_finish = models.BooleanField(default=False)
 
     # Team number for RNB team games (two players per team). Null in every other game.
-    teamNumber = models.PositiveSmallIntegerField(null=True, blank=True, default=None)
+    # Plain SmallIntegerField: a positive-only field adds a MySQL CHECK constraint that can collide with existing ones.
+    teamNumber = models.SmallIntegerField(null=True, blank=True, default=None)
 
     seat_order = models.PositiveSmallIntegerField(null=True, blank=True)
 

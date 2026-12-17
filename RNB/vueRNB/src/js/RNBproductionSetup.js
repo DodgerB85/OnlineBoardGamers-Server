@@ -174,6 +174,7 @@ export function isSetupMode() {
 	// loaded pre-move still needs the panel so it can be finished.
 	if (store.gameflow.phase !== rf.PHASE_PRODUCTION_SETUP_TO) return false
 	if (personal.trainingGame || personal.soloGame) return true
+	if (store.gameOptions?.useTeams) return personal.canPlay()
 	return personal.pov >= 0 && store.gameflow.turnOrder.includes(personal.pov)
 }
 

@@ -16,6 +16,7 @@ import * as electricity from "../../js/RNBelectricity"
 import * as productionSetup from "../../js/RNBproductionSetup"
 import * as atelier from "../../js/RNBatelier"
 import * as train from "../../js/RNBtrain"
+import * as teams from "../../js/RNBteams"
 import i18n from "../../i18n"
 
 import { useModelStore } from "../../stores/RNBstore.js"
@@ -1086,7 +1087,7 @@ function replayStackDoResearch(stackAction, playerIndex) {
 	let researchResources = [rf.RES_GOOSE, rf.RES_PAPER]
 	if (geeseUsed !== 1) researchResources.push(rf.RES_GOOSE)
 	model.removeResourcesFromGameUsingTransporter(transporterID, researchResources, false)
-	store.players[playerIndex].RnD[RND_IDX] = 1
+	teams.grantResearch(playerIndex, RND_IDX)
 }
 
 function replayStackUpgradeBuilding(stackAction, playerIndex) {

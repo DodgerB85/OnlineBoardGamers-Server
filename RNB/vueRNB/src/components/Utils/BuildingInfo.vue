@@ -7,6 +7,7 @@ import * as loc from "../../js/RNBlocation"
 import * as model from "../../js/RNBmodel"
 import * as context from "../../js/RNBcontext"
 import * as util from "../../js/RNButil"
+import * as teams from "../../js/RNBteams"
 
 import { useModelStore } from "../../stores/RNBstore.js"
 const store = useModelStore()
@@ -267,7 +268,7 @@ function clickedNewBuilding(bldgNum) {
 				const edgeEntry = store.mapData.edgeData[reachableEdgeIDs[i]]
 				//const edgeEntry = store.mapData.edgeData.find((edge) => edge.edgeID === reachableEdgeIDs[i])
 				const hexIds = edgeEntry.edgeHexIDs
-				const ownedByOpponent = ![controller.currentPlayerIndex(), -1].includes(edgeEntry.wall[1])
+				const ownedByOpponent = teams.wallBlocksPlayer(edgeEntry.wall[1], controller.currentPlayerIndex())
 				// Polder restrictions: no polder-to-polder or polder-to-sea walls
 				const hex1 = model.getHexByID(hexIds[0])
 				const hex2 = model.getHexByID(hexIds[1])
@@ -295,7 +296,7 @@ function clickedNewBuilding(bldgNum) {
 			for (let i = 0; i < reachableEdgeIDs.length; i++) {
 				const edgeEntry = store.mapData.edgeData[reachableEdgeIDs[i]]
 				const hexIds = edgeEntry.edgeHexIDs
-				const ownedByOpponent = ![controller.currentPlayerIndex(), -1].includes(edgeEntry.wall[1])
+				const ownedByOpponent = teams.wallBlocksPlayer(edgeEntry.wall[1], controller.currentPlayerIndex())
 				// Polder restrictions: no polder-to-polder or polder-to-sea walls
 				const hex1 = model.getHexByID(hexIds[0])
 				const hex2 = model.getHexByID(hexIds[1])

@@ -38,6 +38,7 @@ export const SO_PLANES = 5
 export const SO_BOMBS = 6
 export const SO_JUMP_START = 7
 export const SO_USE_SOLO_MINE_RULES = 8 
+export const SO_TEAM_GAME = 10
 
 // These are not "selectable" SO's, but rather defined by the map
 //export const SO_POLDER = 4

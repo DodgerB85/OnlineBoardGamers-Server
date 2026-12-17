@@ -16,7 +16,7 @@ import * as computes from "./RNBcomputes"
 import { useModelStore } from "../stores/RNBstore.js"
 import { usePersonalStore } from "../stores/RNBpersonal"
 import i18n from "../i18n"
-import { reactive } from "vue"
+import { reactive, nextTick } from "vue"
 
 const t = (key, named) => i18n.global.t(key, named)
 
@@ -1342,6 +1342,9 @@ export function resetConflictPreferences() {
 	store.conflictPreset.turnOrderDecision = rf.CONFLICT_TURN_ORDER_WAIT_AND_SEE // Default: Last option
 	store.conflictPreset.skipWonderPhaseDecision = rf.CONFLICT_SKIP_WONDER_PHASE_WAIT_AND_SEE // Default: Last option
 	store.conflictPreset.skipProductionPhaseDecision = rf.CONFLICT_SKIP_PRODUCTION_PHASE_WAIT_AND_SEE // Default: Last option
+	nextTick(() => {
+		store.conflictPresetTouched = false
+	})
 }
 
 // Art & The Atelier: the arrival popup and its celebration.

@@ -77,6 +77,10 @@ def RNBhelp(request):
     return render(request, "RNB/RNBhelp.html")
 
 
+def RNBteamHelp(request):
+    return render(request, "RNB/RNBteamHelp.html")
+
+
 def RNBnotBugs(request):
     return render(request, "RNB/RNBnotBugs.html")
 
@@ -223,6 +227,7 @@ def showRNBgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "mapName": mapName,
             "mapDescription": mapDescription,
             "preferredRNBoptions": [-1, 1],
+            "teamNumbers": presenter.getRNBTeamNumbers(),
         }
     )
 
@@ -409,7 +414,7 @@ def _processRNBturn(request):
         # If the client and server both agree that this person is first, then the browser will only allow valid moves
         # So it must be a valid move. So update the game with the ALREADY PROCESSED game data, and move on
         current_players = presenter.getRemainingTurnOrderNames()
-        if jsonData["isCurrent"] and (current_players and current_players[0] == nameToUse and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"])):
+        if jsonData["isCurrent"] and (current_players and presenter.rnbCanActForQueueHead(current_players[0], nameToUse) and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"])):
             # Perform most of a normal save
             db_latest_update = currentGame.latestUpdate
             latest_update = jsonData.get("latestUpdate", 0)
@@ -515,7 +520,7 @@ def _processRNBturn(request):
         # But if you are the current player on the SERVER, thenn proceed for immediate processing
         # If you are current player on SERVER, the client must have missed an update
         # So return the mvoe for immediate client-side verification
-        if current_players and current_players[0] == nameToUse and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"]):
+        if current_players and presenter.rnbCanActForQueueHead(current_players[0], nameToUse) and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"]):
             # First save the move in case the return somehow fails
             newMoveEntry = {
                 "turn": jsonData["turn"],
@@ -1442,6 +1447,20 @@ def _processRNBtrade(request):
     return HttpResponse(status=204)
 
 
+def _rnb_trade_team_number(currentGame, player_index):
+    """Team number for a seat in an RNB team game, else None."""
+    gps = list(currentGame.players.order_by("seat_order"))
+    if 0 <= player_index < len(gps):
+        return gps[player_index].teamNumber
+    return None
+
+
+def _rnb_same_team(currentGame, player_a, player_b):
+    team_a = _rnb_trade_team_number(currentGame, player_a)
+    team_b = _rnb_trade_team_number(currentGame, player_b)
+    return team_a is not None and team_b is not None and team_a == team_b
+
+
 def _handle_rnb_propose_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
     if is_game_admin(request.user):
@@ -1460,6 +1479,9 @@ def _handle_rnb_propose_trade(request, currentGame, presenter, raw_data, trade_d
 
     if proposer_idx == target_idx:
         return JsonResponse({"tradeError": "Cannot trade with yourself"}, safe=False)
+
+    if _rnb_same_team(currentGame, proposer_idx, target_idx):
+        return JsonResponse({"tradeError": "Cannot trade with your teammate"}, safe=False)
 
     if currentGame.phase != rfRNB.PHASE_WONDER_TO:
         return JsonResponse({"tradeError": "Trade only allowed during wonder phase"}, safe=False)
@@ -1540,6 +1562,12 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
     proposer_idx = trade_entry[0]
     offered_res_ids = trade_entry[2]  # proposer offered these
     requested_res_ids = trade_entry[3]  # acceptor gives these
+
+    if _rnb_same_team(currentGame, proposer_idx, acceptor_idx):
+        _remove_matching_trades(trade_data, proposer_idx, acceptor_idx, offered_res_ids, requested_res_ids)
+        currentGame.playerTradeData = _compress_rnb_trade_data(trade_data)
+        currentGame.save()
+        return JsonResponse({"tradeError": "Cannot trade with your teammate"}, safe=False)
 
     matching_trades = [
         t
