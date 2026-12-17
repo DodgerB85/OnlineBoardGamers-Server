@@ -768,6 +768,8 @@ export function getHexShoreSides(hexId) {
 
 export function isHexIDshore(hexId) {
 	let hex = getHexByID(hexId)
+	// &c rule: shoreline buildings are allowed on polders whether flooded or not.
+	if (rf.TERR_IS_POLDER.includes(hex.currentTerrain)) return true
 	return hex.riverType !== rf.RIVER_NONE || getHexShoreSides(hexId).length > 0
 }
 
