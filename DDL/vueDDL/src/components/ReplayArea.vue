@@ -134,12 +134,12 @@ function copyToClipboard() {
 </template>
 
 <style scoped>
-#replayArea { position: sticky; top: 0; z-index: 9998; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; }
+#replayArea { position: sticky; top: 0; z-index: 9998; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; max-width: calc(100vw - 24px); box-sizing: border-box; }
 #replayArea.replayAtBottom { top: auto; bottom: 0; }
 #replayArea input[type="range"] { width: min(300px, 35vw); }
 .replayStepSpan { min-width: 100px; font-weight: bold; }
-.replayActionLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; }
-.replaySummary { display: block; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replayActionLine { flex: 1 1 100%; width: 100%; max-width: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; box-sizing: border-box; }
+.replaySummary { display: block; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: normal; overflow-wrap: anywhere; text-align: center; box-sizing: border-box; }
 .replaySummary :deep(.historyEntry) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; cursor: default; }
 .replaySummary :deep(.historyEntry *) { display: inline !important; margin: 0 4px 0 0 !important; font-size: inherit !important; line-height: inherit !important; }
 .spinoffSuccessText, .spinoffErrorText { flex-basis: 100%; width: 100%; padding: 10px; font-weight: bold; }
