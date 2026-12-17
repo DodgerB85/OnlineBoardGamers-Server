@@ -152,10 +152,12 @@ export async function actionResign() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 
+	IO.clearUnfinalizedPreMoveBeforeExport()
 	model.addHistory(rf.HIST_RESIGN, controller.currentPlayerIndex(), 0, [controller.currentPlayerObj().displayName])
 
 	// This just sets the server settings
-	await IO.resign()
+	const resignResult = await IO.resign()
+	if (!resignResult) return
 
 	// The resigning player leaves the game: their transporters and goods come off the map
 	model.removeAllTransportersAndGoodsForPlayerIndex(personal.pov)
@@ -164,27 +166,34 @@ export async function actionResign() {
 
 	store.players[personal.pov].displayName = rf.BOT_NAME
 
-	// Reform the turnOrder
-	/*for (let i = 0; i < store.gameflow.fullTurnOrder.length; i++) {
-		if (store.players[store.gameflow.fullTurnOrder[i]].displayName != rf.BOT_NAME) store.gameflow.turnOrder.push(store.gameflow.fullTurnOrder[i])
-	}*/
-
 	// Check that there is more than 1 player left, otherwise end game
 	let nbNonPlayers = 0
 	for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) nbNonPlayers++
 
 	if (nbNonPlayers >= store.players.length - 1) {
 		// Only 1 player left, so end game
-		//store.gameflow.phase = rf.PHASE_GAME_OVER
 		wonder.checkAndPerformEndGame()
-		if (store.gameflow.phase === rf.PHASE_GAME_OVER) IO.saveGame()
-
+		if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
+			await IO.saveGame()
+		} else {
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
+		}
 		return
-	} else controller.endPlayerTurn()
+	}
 
-	// This then ends and saves the game
-	//controller.endPlayerTurn()
+	const tookActions = store.actionStack.length > 0
+	store.actionStack.splice(0)
+	store.context.possibleDonkeyReproductionData.splice(0)
+	if (!tookActions && rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
+		model.addHistory(rf.HIST_NO_PRODUCTION_ACTIONS, personal.pov, 0, [])
+	}
 
-	// Save the game
-	//IO.saveGame(false)
+	// The server already dropped this seat, so saveStackMove would store a premove.
+	// Persist the cleanup and hand the turn to the next player in the queue instead.
+	store.gameflow.turnOrder = store.gameflow.turnOrder.filter((idx) => idx !== personal.pov)
+	removeBotPlayers()
+	productionSetup.dropPlayersWithoutChoices()
+	if (store.gameflow.turnOrder.length === 0) controller.endCurrentPhase()
+	await IO.saveGame(true, false)
 }

@@ -1272,20 +1272,8 @@ export function importRNBmodel(input, forGameOver) {
 		model.getBuildingByID(bldgID).remainingMineContent = [...remainingMineContent]
 	}
 
-	// Use conversions of building if this is produciton phase
-	if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
-		let histIdx = store.history.length - 1
-		while (store.history[histIdx][0] === rf.HIST_STACK_ACTIONS && rf.PHASE_PRODUCTIONS.includes(store.history[histIdx][3][0])) {
-			for (const stackAction of store.history[histIdx][3].slice(1)) {
-				if (stackAction[0] === rf.STACK_MANUAL_PRODUCTION) {
-					const bldgID = stackAction[1]
-					const bldgObj = model.getBuildingByID(bldgID)
-					bldgObj.remainingConversions--
-				}
-			}
-			histIdx--
-		}
-	}
+	// Restore per-turn secondary capacities (manager doubling and spent conversions) mid-production.
+	if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) model.restoreProductionCapacitiesForImport()
 
 	// Power plants working this turn (buildings exist only now)
 	if (!forGameOver && inputModel[6]?.length > 8) {

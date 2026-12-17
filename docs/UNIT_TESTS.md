@@ -63,7 +63,7 @@ Run `npm test` from `KFW/vueKFW/`. The Vitest suite covers the Farmers expansion
 Run `npm test` from `RNB/vueRNB/`. It runs both suites:
 
 - Vitest (`src/js/*.test.js`): production-setup preset draws, explicit carried fuel selection, and style-2 track offsets.
-- Node's test runner (`tests/*.test.js`): city and polder building, trains, presets, exhibitions/art, research, map thumbnails, pre-placed scenario map elements, resetting one transporter mid-turn, solo custom turn limits, and the transaction/preview regressions.
+- Node's test runner (`tests/*.test.js`): city and polder building, trains, presets, exhibitions/art, research, map thumbnails, pre-placed scenario map elements, resetting one transporter mid-turn, manager doubling across production reloads, solo custom turn limits, and the transaction/preview regressions.
 
 To run only the Node suite: `node --test tests/*.test.js`. Pass the glob rather than the `tests` directory: on Windows, Node 21+ treats a bare directory as a path and fails.
 

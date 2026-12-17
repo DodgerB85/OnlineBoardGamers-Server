@@ -11,6 +11,7 @@ import * as util from "./RNButil.js"
 export function clearDataForGameReload() {
 	const store = useModelStore()
 	resetContextAndHighlights()
+	store.clearHistoryHelpers()
 	store.clearMessages()
 	store.undoPoints.splice(0)
 	store.actionStack.splice(0)
@@ -29,6 +30,7 @@ export function clearDataForGameReload() {
 export function resetWholeTurn() {
 	const store = useModelStore()
 	resetContextAndHighlights()
+	store.clearHistoryHelpers()
 	store.clearMessages()
 	store.undoPoints.splice(0)
 	store.actionStack.splice(0)
