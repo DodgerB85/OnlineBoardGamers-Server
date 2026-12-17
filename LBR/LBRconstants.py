@@ -18,3 +18,11 @@ MAP_NAMES = ["default", "twin-bends", "long-bend", "the-fork"]
 # GamePlayer row is unique per (game, player). The client renders these seats as
 # "LBR AI"; the seat itself is identified by GamePlayer.is_ai, never by name.
 AI_USERNAMES = ["LBRAI", "LBRAI2", "LBRAI3", "LBRAI4"]
+
+# AI difficulty, chosen on the create page and kept in startingOptions as
+# "ai:<level>". Search budget per move; games without the option play "hard",
+# which is the LBR_AI_SIMS setting.
+AI_LEVEL_SIMS = {"easy": 500, "hard": None}
+# Optional AI handicaps, each a startingOptions flag the browser policy reads.
+AI_WEAKER = "aiWeaker"  # sometimes plays the search's second choices
+AI_FORGET = "aiForget"  # searches as if no tiles had left the bag
