@@ -73,9 +73,11 @@
                             {% if user.is_authenticated %}{{ user.username }}{% endif %}
                             <div id="WSstatus" class="WSconnecting" title="{% translate 'Connecting to server' %}" aria-label="{% translate 'Connecting to server' %}" role="status"></div>
                             <br />
-                            <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
-                            <br />
-                            <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% if not finishedGame %}
+                              <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
+                              <br />
+                              <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% endif %}
                           </div>
                           <div id="testDiv"></div>
                           <div id="zoomDiv">
