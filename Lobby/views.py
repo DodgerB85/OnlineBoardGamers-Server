@@ -4239,14 +4239,25 @@ def checkJoinGame(request, gameType, gameID):
 
             # 5. START GAME LOGIC
             if new_total_count == selectedGameForJoin.maxPlayers:
-                selectedGameForJoin.presenter().startGame(request)
+                presenter = selectedGameForJoin.presenter()
+                if hasattr(presenter, "isRNBTeamHostSetupEligible") and presenter.isRNBTeamHostSetupEligible():
+                    # RNB team game: the creator-host who is playing gets a team setup step before the game starts.
+                    if selectedGameForJoin.gameStatus == "AVAILABLE":
+                        selectedGameForJoin.gameStatus = "WAITING"
+                    messages.success(
+                        request,
+                        gettext("All players have joined. The host can now set the teams and start the game."),
+                    )
+                    response = JsonResponse({"listToShow": "WAITING"}, safe=False)
+                else:
+                    presenter.startGame(request)
 
-                messages.success(
-                    request,
-                    (gettext("You have joined the game and the game has started")),
-                )
-                request.session["listType"] = "ACTIVE"
-                response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
+                    messages.success(
+                        request,
+                        (gettext("You have joined the game and the game has started")),
+                    )
+                    request.session["listType"] = "ACTIVE"
+                    response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
             else:
                 # Check if it should move from WAITING to AVAILABLE
                 # (If no more specific invites remain and game isn't private)

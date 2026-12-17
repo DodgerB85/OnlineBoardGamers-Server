@@ -158,19 +158,30 @@ export function isMemberDoneThisPhase(seat, phase) {
 	return hasMemberActedInPhaseThisTurn(seat, phase)
 }
 
+export function teamLetter(teamNumber) {
+	return String.fromCharCode(65 + Math.max(0, teamNumber))
+}
+
 export function teamLabel(teamNumber) {
-	return `Team ${teamNumber + 1}`
+	return `Team ${teamLetter(teamNumber)}`
+}
+
+function rawPlayerName(seat) {
+	const store = useModelStore()
+	const player = store.players[seat]
+	if (!player) return ""
+	return player.displayName === rf.BOT_NAME ? player.name : player.displayName || player.name
+}
+
+/** Display name with the team letter, e.g. "Alice (A)" in team games. */
+export function playerLabel(seat) {
+	const base = rawPlayerName(seat)
+	if (!base || !isTeamGame() || seat < 0) return base
+	return `${base} (${teamLetter(teamOf(seat))})`
 }
 
 export function teamMemberNames(teamNumber) {
-	const store = useModelStore()
-	return teamMembers(teamNumber)
-		.map((seat) => {
-			const player = store.players[seat]
-			if (!player) return ""
-			return player.displayName === rf.BOT_NAME ? player.name : player.displayName || player.name
-		})
-		.filter(Boolean)
+	return teamMembers(teamNumber).map(rawPlayerName).filter(Boolean)
 }
 
 export function teamNameWithMembers(teamNumber) {

@@ -7,6 +7,7 @@ import * as hd from "../../js/RNBhex"
 import * as controller from "../../js/RNBcontroller.js"
 import * as model from "../../js/RNBmodel"
 import * as loc from "../../js/RNBlocation"
+import * as teams from "../../js/RNBteams"
 //import * as loc from "../../js/RNBlocation"
 
 import { useModelStore } from "../../stores/RNBstore.js"
@@ -275,7 +276,7 @@ function shouldShowUnableToDropGeeseText(transporterID) {
 				<template v-for="marker in homeMarkers" :key="marker.ownerIndex">
 					<img class="homeMarkerSummaryImg" :src="view.getImage(`home_${marker.ownerIndex < -1 ? marker.colour : personal.getCorrectedColour(marker.colour)}`)" :title="marker.ownerIndex < -1 ? $t('exhibition.neutralHome') : undefined" />
 					<template v-if="store.gameOptions.useArt">
-						<div v-for="[stagerIndex, beauty] in atelier.showsAtTarget(marker.ownerIndex)" :key="'show' + stagerIndex" class="showBadge" :title="$t('history.showAtTile', { name: store.players[stagerIndex].displayName, beauty })">
+						<div v-for="[stagerIndex, beauty] in atelier.showsAtTarget(marker.ownerIndex)" :key="'show' + stagerIndex" class="showBadge" :title="$t('history.showAtTile', { name: teams.playerLabel(stagerIndex), beauty })">
 							<img class="showBadgeImg" :src="view.getImage('transporter_' + rf.EXHIBITION_TRANSPORTER + '_' + personal.getCorrectedColour(store.players[stagerIndex].colour))" />
 							<span class="showBadgeNum">{{ beauty }}</span>
 						</div>

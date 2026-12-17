@@ -83,7 +83,10 @@ describe("RNB team helpers", () => {
 		store.history.push([rf.HIST_NEW_TURN, -1, 0, [2]])
 		store.history.push([rf.HIST_STACK_ACTIONS, 0, 0, [rf.PHASE_MOVEMENT_TO, [1]]])
 		expect(teams.teamMemberNames(0)).toEqual(["Player 0", "Player 1"])
-		expect(teams.teamLabel(0)).toBe("Team 1")
+		expect(teams.teamLabel(0)).toBe("Team A")
+		expect(teams.teamLabel(1)).toBe("Team B")
+		expect(teams.playerLabel(0)).toBe("Player 0 (A)")
+		expect(teams.playerLabel(2)).toBe("Player 2 (B)")
 	})
 
 	test("compact export tail carries roster and moved locks, and restores them", () => {

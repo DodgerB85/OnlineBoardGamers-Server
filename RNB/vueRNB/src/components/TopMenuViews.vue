@@ -8,6 +8,7 @@ import * as wonder from "../js/RNBwonder"
 import * as controller from "../js/RNBcontroller"
 import * as model from "../js/RNBmodel"
 import * as loc from "../js/RNBlocation"
+import * as teams from "../js/RNBteams"
 import i18n from "../i18n"
 //import HistoryEntry from './HistoryEntry.vue'
 
@@ -436,7 +437,7 @@ function localCastVote(topic) {
 			<!-- FLEXI-TIMES -->
 			<div id="timesDiv">
 				{{ $t("topMenuViews.flexiTimes") }}
-				<span v-for="(player, idx) in store.players" :key="idx">{{ player.displayName }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
+				<span v-for="(player, idx) in store.players" :key="idx">{{ teams.playerLabel(idx) }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
 				&nbsp;&nbsp;&nbsp;
 			</div>
 		</div>

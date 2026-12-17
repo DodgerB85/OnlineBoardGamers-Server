@@ -246,7 +246,7 @@
                         </select>
                     </div>
                     <div class="form-row" id="selPlayer2">
-                        <label class="form-label" for="player2">{% translate "Player 2" %}</label>
+                        <label class="form-label" for="player2" data-normal-label="{% translate "Player 2" %}" data-team-label="{% translate "Player 2 - Team A" %}">{% translate "Player 2" %}</label>
                         <div class="field">
                             <div class="autocomplete">
                                 <input type="text" id="player2" name="player2" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
@@ -255,25 +255,25 @@
                         </div>
                     </div>
                     <div class="form-row" id="selPlayer3" style="display:none">
-                        <label class="form-label" for="player3">{% translate "Player 3" %}</label>
+                        <label class="form-label" for="player3" data-normal-label="{% translate "Player 3" %}" data-team-label="{% translate "Player 3 - Team B" %}">{% translate "Player 3" %}</label>
                         <div class="field"><div class="autocomplete">
                             <input type="text" id="player3" name="player3" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
                         </div></div>
                     </div>
                     <div class="form-row" id="selPlayer4" style="display:none">
-                        <label class="form-label" for="player4">{% translate "Player 4" %}</label>
+                        <label class="form-label" for="player4" data-normal-label="{% translate "Player 4" %}" data-team-label="{% translate "Player 4 - Team B" %}">{% translate "Player 4" %}</label>
                         <div class="field"><div class="autocomplete">
                             <input type="text" id="player4" name="player4" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
                         </div></div>
                     </div>
                     <div class="form-row" id="selPlayer5" style="display:none">
-                        <label class="form-label" for="player5">{% translate "Player 5" %}</label>
+                        <label class="form-label" for="player5" data-normal-label="{% translate "Player 5" %}" data-team-label="{% translate "Player 5 - Team C" %}">{% translate "Player 5" %}</label>
                         <div class="field"><div class="autocomplete">
                             <input type="text" id="player5" name="player5" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
                         </div></div>
                     </div>
                     <div class="form-row" id="selPlayer6" style="display:none">
-                        <label class="form-label" for="player6">{% translate "Player 6" %}</label>
+                        <label class="form-label" for="player6" data-normal-label="{% translate "Player 6" %}" data-team-label="{% translate "Player 6 - Team C" %}">{% translate "Player 6" %}</label>
                         <div class="field"><div class="autocomplete">
                             <input type="text" id="player6" name="player6" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
                         </div></div>
@@ -320,7 +320,7 @@
                             <div>
                                 <div>{% translate "Team game (4 or 6 players, two per team)" %}</div>
                                 <div class="opt-help">
-                                    {% blocktranslate %}Players in seats 1 and 2, 3 and 4, 5 and 6 form teams. <a class="linkOther" href="{{ team_help_url }}" target="_blank" rel="noopener">Team Play Help</a>{% endblocktranslate %}
+                                    {% blocktranslate %}Seats 1 and 2 are Team A, 3 and 4 Team B, 5 and 6 Team C. <a class="linkOther" href="{{ team_help_url }}" target="_blank" rel="noopener">Team Play Help</a>{% endblocktranslate %}
                                 </div>
                             </div>
                         </label>

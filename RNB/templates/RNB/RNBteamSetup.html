@@ -1,0 +1,46 @@
+{% extends "Lobby/help_shell.html" %}
+{% load i18n %}
+{% block title %}{% translate "Set Teams" %} | Online Board Gamers{% endblock title %}
+{% block page_title %}
+  {% translate "Set Teams Before Starting" %}
+{% endblock page_title %}
+{% block content %}
+  <div class="card section">
+    <h2>{{ gameName }}</h2>
+    <p>
+      {% blocktranslate trimmed %}
+        All players have joined. Put two players in each team, then start the game.
+        The host can only do this before the game starts.
+      {% endblocktranslate %}
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <table class="table" style="width:100%;max-width:560px">
+        <thead>
+          <tr>
+            <th>{% translate "Player" %}</th>
+            <th>{% translate "Team" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in player_rows %}
+            <tr>
+              <td>{{ row.username }}</td>
+              <td>
+                <select name="team_{{ row.gp.id }}" aria-label="{% translate "Team" %}">
+                  {% for option in team_options %}
+                    <option value="{{ option.0 }}"{% if option.0 == row.teamNumber %} selected{% endif %}>{{ option.1 }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p>
+        <button type="submit" class="button button-primary">{% translate "Save Teams and Start Game" %}</button>
+        <a class="button button-ghost" href="{% url 'indexListType' listType='waiting' %}">{% translate "Back to Lobby" %}</a>
+      </p>
+    </form>
+  </div>
+{% endblock content %}

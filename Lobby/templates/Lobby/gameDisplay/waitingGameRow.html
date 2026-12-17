@@ -21,6 +21,11 @@
   </td>
   <td class="col-status" data-label="{% translate "Created" %}"><span class="timeToConvertSpan">{{ game.created }}</span></td>
   <td class="col-cta" data-label="{% translate "Leave" %}">
+    {% if game.teamSetupReady %}
+      <a class="button button-primary button-sm" href="{% url 'RNB:RNBteamSetup' game.gameID %}">{% translate "Set Teams & Start" %}</a>
+    {% elif game.teamSetupPending %}
+      <span class="pill pill-accent">{% translate "Waiting for host to set teams" %}</span>
+    {% endif %}
     <button type="button"
             class="buttonDiv Leave leaveDeclineLink waiting">{% translate "Leave" %}</button>
     <button class="copyGameLinkButtonInTable button-ghost button-sm"

@@ -1127,7 +1127,7 @@ const computedEntry3 = computed(() => {
 				{{ $t("history.welcome") }}
 				<br />
 				<div v-for="(player, idx) in store.players" :key="idx" class="playerScoreSummaryDiv">
-					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ store.players[idx].name }}</span>
+					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ teams.playerLabel(idx) }}</span>
 				</div>
 			</div>
 		</div>
@@ -1144,7 +1144,7 @@ const computedEntry3 = computed(() => {
 				<br />
 				<br />
 				<!--<template v-if="store.context.finalPositions.length === 1">
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ store.players[store.context.finalPositions[0]].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ teams.playerLabel(store.context.finalPositions[0]) }}</span>
 					wins as King of the Hill
 				</template>
 				<template v-else>-->

@@ -57,12 +57,11 @@ const activeTeamInfo = computed(() => {
 	const activeSeat = store.gameflow.turnOrder[0]
 	if (!Number.isInteger(activeSeat) || activeSeat < 0) return null
 	const teamNumber = teams.teamOf(activeSeat)
-	const activePlayer = store.players[activeSeat]
 	const isUnitPhase = teams.isTeamUnitPhase(store.gameflow.phase)
 	const teammate = teams.teammateOf(activeSeat)
 	const activeIsInactive = teams.isSeatInactive(activeSeat)
-	let actorName = activePlayer?.displayName || ""
-	if (activeIsInactive && teammate !== -1) actorName = store.players[teammate].displayName
+	const actorSeat = activeIsInactive && teammate !== -1 ? teammate : activeSeat
+	const actorName = teams.playerLabel(actorSeat)
 	return {
 		label: teams.teamLabel(teamNumber),
 		members: teams.teamMemberNames(teamNumber).join(" & "),
@@ -99,7 +98,7 @@ const isWinningTeam = computed(() => {
 
 // Offers are only answered in the wonder phase, so name the sender in the earlier phases
 const incomingTradeNames = computed(() =>
-	store.context.tradeRelevantIncoming.map((entry) => store.players[entry[0]]?.displayName).filter(Boolean)
+	store.context.tradeRelevantIncoming.map((entry) => teams.playerLabel(entry[0])).filter(Boolean)
 )
 
 const productionSetupSummary = computed(() => productionSetup.setupSummary())
@@ -819,13 +818,13 @@ const getGameOverReason = computed(() => {
 						<br />
 					</template>
 					{{ $t("action.winner") }}
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.gameflow.fullTurnOrder[0]].colour)">{{ store.players[store.gameflow.fullTurnOrder[0]].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.gameflow.fullTurnOrder[0]].colour)">{{ teams.playerLabel(store.gameflow.fullTurnOrder[0]) }}</span>
 
 					({{ wonder.getPlayerTotalScore(store.gameflow.fullTurnOrder[0]) }})
 					<br />
 					<template v-for="(playerIndex, idx1) in store.gameflow.fullTurnOrder.slice(1)" :key="idx1">
 						{{ getOrdinal(idx1 + 2) }}:
-						<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+						<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ teams.playerLabel(playerIndex) }}</span>
 
 						({{ wonder.getPlayerTotalScore(playerIndex) }})
 						<br />
@@ -970,7 +969,7 @@ const getGameOverReason = computed(() => {
 			<div v-if="rf.PHASE_CONFLICT_PRAYINGS.includes(store.gameflow.phase)">
 				{{ $t("action.conflictCalledBy") }}
 				<template v-for="(playerIndex, idx) in getConflictCallingPlayerIndexes()" :key="idx">
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ teams.playerLabel(playerIndex) }}</span>
 				</template>
 				<br />
 				{{ $t("action.nextPhase") }}
@@ -1021,7 +1020,7 @@ const getGameOverReason = computed(() => {
 			<div v-else-if="rf.PHASE_CONFLICT_TURN_ORDERS.includes(store.gameflow.phase)">
 				{{ $t("action.conflictCalledBy") }}
 				<template v-for="(playerIndex, idx) in getConflictCallingPlayerIndexes()" :key="idx">
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ teams.playerLabel(playerIndex) }}</span>
 				</template>
 				<br />
 				{{ $t("action.nextPhase") }}

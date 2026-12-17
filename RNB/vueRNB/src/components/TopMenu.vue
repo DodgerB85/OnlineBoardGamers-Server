@@ -15,6 +15,7 @@ import * as replay from "../components/History/RNBreplay"
 import * as context from "../js/RNBcontext"
 import * as highlight from "../js/RNBhighlight"
 import * as atelier from "../js/RNBatelier"
+import * as teams from "../js/RNBteams"
 //import * as model from "../js/RNBmodel"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -240,7 +241,7 @@ function debugButton() {
 			</span>
 			<div class="playerLineDiv">
 				<template v-for="(playerIndex, idx) in store.gameflow.turnOrder" :key="idx">
-					<span v-if="playerIndex !== -1" class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+					<span v-if="playerIndex !== -1" class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ teams.playerLabel(playerIndex) }}</span>
 				</template>
 			</div>
 		</div>

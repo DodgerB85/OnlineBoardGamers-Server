@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, cast
 
 from decouple import config
 
-# from django.contrib import messages
-# from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
-from django.shortcuts import render  # get_object_or_404,
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from django_q.tasks import schedule
@@ -79,6 +79,58 @@ def RNBhelp(request):
 
 def RNBteamHelp(request):
     return render(request, "RNB/RNBteamHelp.html")
+
+
+@login_required
+def RNBteamSetup(request, game_id):
+    currentGame = get_object_or_404(Game, id=game_id, gameCode="RNB")
+    presenter = cast("RNBpresenter", currentGame.presenter())
+
+    if currentGame.host_id != request.user.id or not presenter.isRNBTeamHostSetupEligible():
+        messages.error(request, gettext("Only the host can set teams before the game starts."))
+        return redirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+    if currentGame.gameStatus not in ("WAITING", "AVAILABLE", "PRIVATE"):
+        return redirect(reverse("RNB:showRNBgame", kwargs={"game_id": currentGame.id}))
+
+    players = list(currentGame.players.filter(player__isnull=False, is_kicked=False, is_missing=False).select_related("player").order_by("seat_order"))
+    if len(players) != currentGame.maxPlayers:
+        messages.error(request, gettext("All players must join before teams can be set."))
+        return redirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+
+    team_count = currentGame.maxPlayers // 2
+    team_options = [(i, "Team " + chr(65 + i)) for i in range(team_count)]
+    submitted = {gp.id: gp.teamNumber if gp.teamNumber is not None and 0 <= gp.teamNumber < team_count else idx // 2 for idx, gp in enumerate(players)}
+
+    if request.method == "POST":
+        counts = [0] * team_count
+        for gp in players:
+            try:
+                team_number = int(request.POST.get(f"team_{gp.id}", "-1"))
+            except (TypeError, ValueError):
+                team_number = -1
+            submitted[gp.id] = team_number
+            if 0 <= team_number < team_count:
+                counts[team_number] += 1
+        if all(count == 2 for count in counts) and all(0 <= submitted[gp.id] < team_count for gp in players):
+            with transaction.atomic():
+                for gp in players:
+                    if gp.teamNumber != submitted[gp.id]:
+                        gp.teamNumber = submitted[gp.id]
+                        gp.save(update_fields=["teamNumber"])
+                presenter.startGame(request, preserve_team_order=True)
+            return redirect(reverse("RNB:showRNBgame", kwargs={"game_id": currentGame.id}))
+        messages.error(request, gettext("Each team must have exactly two players."))
+
+    player_rows = [{"gp": gp, "username": gp.player.username, "teamNumber": submitted[gp.id]} for gp in players]
+    return render(
+        request,
+        "RNB/RNBteamSetup.html",
+        {
+            "gameName": presenter.getGameName(),
+            "player_rows": player_rows,
+            "team_options": team_options,
+        },
+    )
 
 
 def RNBnotBugs(request):
