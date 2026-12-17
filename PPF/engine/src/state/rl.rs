@@ -141,10 +141,55 @@ pub fn action_index(a: Action) -> usize {
 }
 
 const DECISION_KINDS: usize = DecisionKind::DiscountResponse as usize + 1;
-const CARD_FEATURES: usize = 32;
-const SEAT_FEATURES: usize = 36;
+const CARD_FEATURES: usize = 50;
+const SEAT_FEATURES: usize = 36 + ATTRS;
+/// Printed attributes of one card, see `card_attrs`.
+const ATTRS: usize = 33;
 const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3;
+    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS;
+
+/// Adds what is printed on card `id` to `out` (`ATTRS` long), so the net can
+/// share what it learns between cards alike: rank, mode, location, Patriot
+/// and Prize empire, action icons, card kind.
+fn card_attrs(id: u8, out: &mut [f32]) {
+    use crate::cards::{Slot, card, is_capability, is_headline, is_topple};
+    if is_topple(id) {
+        out[32] += 1.0;
+        return;
+    }
+    let c = card(id);
+    out[0] += c.rank as f32 / 3.0;
+    out[1 + c.mode as usize] += 1.0;
+    if (c.location as usize) < L {
+        out[5 + c.location as usize] += 1.0;
+    }
+    if let Some(e) = c.patriot {
+        out[11 + e as usize] += 1.0;
+    }
+    if let Some(e) = c.prize {
+        out[14 + e as usize] += 1.0;
+    }
+    for &slot in c.slots {
+        let i = match slot {
+            Slot::Assassinate => 0,
+            Slot::Travel => 1,
+            Slot::CounterEspionage => 2,
+            Slot::Bribe => 3,
+            Slot::Commerce => 4,
+            Slot::Gifts => 5,
+            Slot::Tax => 6,
+            Slot::Campaign => 7,
+            Slot::Garrison => 8,
+            Slot::Informants => 9,
+            Slot::Leveraged => 10,
+            Slot::Regime(_) => 11,
+        };
+        out[17 + i] += 1.0;
+    }
+    out[29] += f32::from(u8::from(is_headline(id)));
+    out[30] += f32::from(u8::from(is_capability(id)));
+    out[31] += f32::from(u8::from(id >= WAZIR_FIRST));
+}
 
 /// Length of `State::observe`'s output.
 pub const OBSERVATION_SIZE: usize = C * CARD_FEATURES + P * SEAT_FEATURES + GLOBAL_FEATURES;
@@ -204,6 +249,7 @@ impl State {
                 Place::Discard => f[1] = 1.0,
                 Place::Market(row, col) => {
                     f[2] = 1.0;
+                    f[44] = (row + 1) as f32 / 2.0;
                     // Price is the column; 0 stays "not in market" (and "unknown" in pre-2026-12-16 data).
                     f[28] = (col + 1) as f32 / 6.0;
                     f[29] = self.market_rupees[row as usize][col as usize] as f32 / 5.0;
@@ -215,6 +261,10 @@ impl State {
             let s = &self.spies[id as usize];
             for p in 0..self.players {
                 f[19 + rel(p)] = s.count_of(p) as f32;
+                // The band decides which empire a spy gives influence in.
+                f[32 + rel(p)] = s.patriot[p as usize] as f32;
+                f[37 + rel(p)] = s.prize[p as usize] as f32;
+                f[45 + rel(p)] = s.center[p as usize] as f32;
             }
             f[24] = f32::from(u8::from(self.used_cards[id as usize]));
             f[25] = f32::from(u8::from(self.blocked[id as usize]));
@@ -235,6 +285,16 @@ impl State {
                 cards[wazir + 30] = 1.0;
             }
             cards[wazir + 31] = f32::from(u8::from(self.expansion.wazir_used[w]));
+        }
+
+        // Spies travel along all tableaus as one track: where each card sits in its tableau.
+        for p in 0..self.players as usize {
+            let t = &self.tableaus[p];
+            for (i, &id) in t.iter().enumerate() {
+                let f = &mut cards[id as usize * CARD_FEATURES..][..CARD_FEATURES];
+                f[42] = (i + 1) as f32 / 10.0;
+                f[43] = (t.len() - i) as f32 / 10.0;
+            }
         }
 
         let influence = self.influences();
@@ -268,6 +328,9 @@ impl State {
                 f[25] += f32::from(u8::from(self.favor[e] == Some(p))) * (e + 1) as f32 / 3.0;
             }
             f[26] = self.expansion.capabilities[i].len() as f32 / 5.0;
+            for &id in &self.tableaus[i] {
+                card_attrs(id, &mut f[36..]);
+            }
             for e in 0..3 {
                 f[27 + e] = f32::from(u8::from(self.favor[e] == Some(p)));
             }
@@ -324,6 +387,21 @@ impl State {
         }
         for e in 0..3 {
             put(self.expansion.force_pools[e] as f32 / 10.0);
+        }
+        // What is printed on the card in each market slot, then on the viewer's hand.
+        let mut slots = [0.0; 13 * ATTRS];
+        for row in 0..2 {
+            for col in 0..6 {
+                if let Some(id) = self.market[row][col] {
+                    card_attrs(id, &mut slots[(row * 6 + col) * ATTRS..][..ATTRS]);
+                }
+            }
+        }
+        for &id in &self.hands[viewer as usize] {
+            card_attrs(id, &mut slots[12 * ATTRS..]);
+        }
+        for v in slots {
+            put(v);
         }
         assert!(g.next().is_none(), "GLOBAL_FEATURES is out of date");
     }

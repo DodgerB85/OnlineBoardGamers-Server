@@ -236,6 +236,7 @@ def main():
     ap.add_argument("--eval-every", type=int, default=40)
     ap.add_argument("--eval-games", type=int, default=50, help="setups per eval (each played once per seat)")
     ap.add_argument("--eval-past", type=int, default=50, help="also play the net from this many generations ago")
+    ap.add_argument("--eval-ref-gen", type=int, default=0, help="also play this fixed generation's net (0: off)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -308,6 +309,9 @@ def main():
             past = run / "weights" / f"gen_{gen_i + 1 - a.eval_past:04d}.bin"
             if past.exists():
                 line[f"vs_past{a.eval_past}_3p"] = selfplay(*ev, "--players", 3, "--vs", past)
+            ref = run / "weights" / f"gen_{a.eval_ref_gen:04d}.bin"
+            if a.eval_ref_gen and ref.exists():  # a fixed opponent, so progress adds up across tests
+                line[f"vs_gen{a.eval_ref_gen}_3p"] = selfplay(*ev, "--players", 3, "--vs", ref)
         torch.save({"gen": gen_i + 1, "mix": mix, "model": model.state_dict(), "opt": opt.state_dict()},
                    run / "model.pt.tmp")
         os.replace(run / "model.pt.tmp", run / "model.pt")
