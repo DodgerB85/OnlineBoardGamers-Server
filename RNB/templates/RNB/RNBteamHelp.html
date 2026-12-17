@@ -1,0 +1,177 @@
+{% extends "Lobby/help_shell.html" %}
+{% load static %}
+{% load i18n %}
+{% block title %}{% translate "Team Play Help" %} | Online Board Gamers{% endblock title %}
+{% block description %}
+  <meta name="description" content="{% translate "How to play Roads & Boats in teams of two: shared research and walls, team turns, wonder bricks, scoring and trade." %}">
+{% endblock description %}
+{% block page_title %}
+  {% translate "Roads & Boats Team Play" %}
+{% endblock page_title %}
+{% block content %}
+  <div class="card section">
+    <h2>{% translate "What is a team game?" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          A team game is Roads &amp; Boats for 4 or 6 players in teams of two: two teams of two, or three teams of two.
+          Each player still has their own home tile, transporters, goods, buildings and individual score.
+          Teammates share research, walls and the wonder effort, and their final scores are added together.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Team games have a <b>[Team]</b> prefix on the game name and a Team banner above the Action Area, so they are easy
+          to tell apart from normal games. Normal games are completely unchanged.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>{% translate "Creating a team game" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          On the Create Roads &amp; Boats Game page, tick <b>Team game</b>. Only 4 or 6 players can be selected.
+          The player slots are paired into teams: seats 1 and 2 are Team 1, seats 3 and 4 are Team 2, and for a
+          six-player game seats 5 and 6 are Team 3.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Put teammates in the matching pair of player boxes. If you leave boxes blank, players who join later fill
+          the open team places (two players per team). The host cannot move players between teams once the game starts.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Team games cannot be training games, learning games, Jump Start games or tournaments, and bots are not used.
+          Electricity, Management, Art, Trade, Fundamental Research, Planes, Bombs, Polders and City all work in team games.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>{% translate "How a team turn works" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          A team is a single player for turn order, conflict decisions, praying and sequence selection.
+          Each team has one praying figure and one sequence marker. Either teammate may set the team's conflict
+          decision, keep or cash in the team's praying figure, and choose the team's turn-order position.
+          If both teammates set a conflict choice, the most recently set choice is used.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          In a main phase (production setup, production, movement, building and wonder), the two members act one after
+          the other inside the same team turn. Only the active member can act. The board updates after the first member
+          finishes, so the second member sees the result before taking their half of the turn.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Items moved by one member cannot be moved again by the other member during the same team turn.
+          If one member moves a good with a transporter, the other cannot pick that good up and move it again until
+          the next team turn. Goods, transporters and transports are locked for the rest of that team turn.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Transporters are personal. You still move your own transporters and use your own goods. Buildings can be used
+          by anyone as usual, and shared research means a building unlocked by your teammate can be built by you too.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>{% translate "Shared rules" %}</h2>
+    <div class="help-qa">
+      <p>
+        <b>{% translate "Research:" %}</b>
+        {% blocktranslate trimmed %}
+          the team has one research table. Research completed by either member unlocks that technology for both
+          immediately, including building requirements, research options, Fundamental Research and pre-researched map setups.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Walls:" %}</b>
+        {% blocktranslate trimmed %}
+          walls are shared. You can cross your teammate's walls and build another level on a wall your teammate built or
+          co-built. Teammates cannot demolish the team's wall; opponents demolish it with boards as normal. The wall keeps
+          its builder's colour.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Wonder:" %}</b>
+        {% blocktranslate trimmed %}
+          one or both members may add bricks in the wonder phase, but the rising cost is counted across the team for that
+          phase. If one member adds a brick, the next brick added by either member costs one good more, and so on.
+          Each brick must be paid for by a single member from goods available at that member's home tile.
+          Bricks keep their individual colour for wonder-row scoring. The global cost rise after 17 bricks, polder flips
+          and game-end thresholds still use the total number of bricks and players (4 or 6 players, not teams).
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Trade:" %}</b>
+        {% blocktranslate trimmed %}
+          when the Trade option is used, you may only trade with members of other teams. You cannot offer a trade to
+          your teammate, and the server rejects same-team trades.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "Scoring and game end:" %}</b>
+        {% blocktranslate trimmed %}
+          the game ends at the normal number of wonder bricks for 4 or 6 players. Each member keeps their own wonder,
+          goods and Art points; the team's score is the sum of its two members' scores. Teams are ranked by combined score.
+          Ties are broken by the team whose praying figure is closest to the temple. Both members of the winning team win.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "If a teammate leaves:" %}</b>
+        {% blocktranslate trimmed %}
+          if one member is kicked out or resigns, the other member keeps playing and controls both seats. The remaining
+          member takes the turns of both seats, and the departed member's pieces stay on the map. If both members of a
+          team leave, the game ends.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>{% translate "Playing well in teams" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Teams usually score much more than two players playing separately, so be ambitious. It often helps to divide
+          jobs: one member concentrates on wood, boards and coal, while the other develops mines, coins or stock.
+          Plan building sites together, and agree who will move which goods before the movement phase; the second member
+          cannot relay a good the first member just moved.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          You do not need as many transporters as in a free-for-all game because teammates can share the results of
+          research, walls and buildings. Communication is important: use in-game chat or talk with your teammate.
+          Team play is best once everyone already knows the standard rules.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>{% translate "Maps and scenarios" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Any 4- or 6-player Roads &amp; Boats map can be used for a team game. For asymmetric team scenarios, put the
+          member who should specialise in mines and wood in one seat of the pair and the member who should specialise in
+          stone in the other seat. The map's starting positions follow the seat order after teams are shuffled as pairs.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+{% endblock content %}

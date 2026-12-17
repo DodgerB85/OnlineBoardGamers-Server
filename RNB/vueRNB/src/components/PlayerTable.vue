@@ -9,6 +9,7 @@ import * as wonder from "../js/RNBwonder.js"
 import * as util from "../js/RNButil.js"
 import * as atelier from "../js/RNBatelier.js"
 import * as jumpstart from "../js/RNBjumpstart.js"
+import * as teams from "../js/RNBteams.js"
 import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -91,7 +92,25 @@ const playerTransportCounts = computed(() => {
 	return result
 })
 
+const teamTotals = computed(() => {
+	if (!teams.isTeamGame()) return []
+	return teams.teamNumbersList().map((teamNumber) => ({
+		teamNumber,
+		label: teams.teamNameWithMembers(teamNumber),
+		score: wonder.getTeamTotalScore(teamNumber),
+	}))
+})
+
 const getFullTurnOrderArray = computed(() => {
+	if (teams.isTeamGame()) {
+		let units = store.gameflow.fullTurnOrder
+		if (rf.PHASE_CONFLICT_TURN_ORDERS.includes(store.gameflow.phase)) {
+			units = !store.gameflow.wonderPrayingOrder.includes(-1) ? store.gameflow.wonderPrayingOrder : store.gameflow.turnOrder
+		}
+		const allUnits = [...units]
+		for (const seat of teams.allUnitSeats()) if (!allUnits.includes(seat)) allUnits.push(seat)
+		return teams.expandTeamOrder(allUnits)
+	}
 	if (rf.PHASE_CONFLICT_TURN_ORDERS.includes(store.gameflow.phase)) {
 		if (!store.gameflow.wonderPrayingOrder.includes(-1)) return store.gameflow.wonderPrayingOrder
 		return store.gameflow.turnOrder
@@ -164,6 +183,7 @@ const getFullTurnOrderArray = computed(() => {
 								<span class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">
 									{{ store.players[playerIndex].displayName }}
 								</span>
+								<span v-if="teams.isTeamGame()" class="teamTag">({{ teams.teamLabel(teams.teamOf(playerIndex)) }})</span>
 							</td>
 
 							<!-- Wealth Points -->
@@ -200,6 +220,11 @@ const getFullTurnOrderArray = computed(() => {
 			</div>
 			<div id="infoDiv">
 				<!-- Leftover from IND. Keep as required -->
+				<div v-if="teamTotals.length > 0" class="teamTotalsDiv">
+					<div v-for="team in teamTotals" :key="team.teamNumber" class="teamTotalRow">
+						<b>{{ team.label }}:</b> {{ team.score }}
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -415,5 +440,24 @@ const getFullTurnOrderArray = computed(() => {
 	max-width: 150px;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.teamTag {
+	margin-left: 4px;
+	font-size: 12px;
+	color: #46607a;
+	white-space: nowrap;
+}
+
+.teamTotalsDiv {
+	margin: 8px 0 0 12px;
+	padding: 8px 10px;
+	border: 1px solid #9fb7d4;
+	border-radius: 6px;
+	background: #eef4fb;
+	color: #1f3a56;
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: nowrap;
 }
 </style>

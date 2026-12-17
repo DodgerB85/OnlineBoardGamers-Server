@@ -43,6 +43,7 @@ import * as produce from "./RNBproduce"
 import * as atelier from "./RNBatelier"
 import * as train from "./RNBtrain"
 import * as productionSetup from "./RNBproductionSetup.js"
+import * as teams from "./RNBteams.js"
 import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -1798,13 +1799,14 @@ export function addWallToMap_core(transporterID, hex1ID, hex2ID, playerIndex, de
 		if (loc.isWaterVertexLocation(transporterLocation)) resIncreaseDueBuildingFromWater = 2
 		let requiredResources = []
 		let stoneUsed = true
+		const sameWallTeam = teams.wallAllowsPlayer(currentOwner, playerIndex)
 		// At level 0, you are building the first wall
 		if (currentLevel === 0) {
 			requiredResources = [rf.RES_STONE]
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
-		// Else if you own it, OR are building up a demolished wall, need lvl+1 stone
-		else if (currentOwner === playerIndex || currentOwner === -1) {
+		// Else if you own it (or your teammate does), OR are building up a demolished wall, need lvl+1 stone
+		else if (sameWallTeam) {
 			for (let i = 0; i <= currentLevel; i++) requiredResources.push(rf.RES_STONE)
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
@@ -1821,9 +1823,11 @@ export function addWallToMap_core(transporterID, hex1ID, hex2ID, playerIndex, de
 			return
 		}
 	}
-	// If it is level 0, or you own it, OR FORCE BUILD (eg map editor) add a level
-	if (currentLevel === 0 || currentOwner === playerIndex || currentOwner === -1 || forceBuild === true) {
-		edgeEntry.wall[1] = playerIndex
+	// If it is level 0, or you/your teammate own it, OR FORCE BUILD (eg map editor) add a level
+	if (currentLevel === 0 || teams.wallAllowsPlayer(currentOwner, playerIndex) || forceBuild === true) {
+		// Keep the first builder's colour when a teammate adds a level to the shared wall.
+		if (currentLevel === 0 || currentOwner === -1 || !teams.isSameTeam(currentOwner, playerIndex)) edgeEntry.wall[1] = playerIndex
+		else if (!teams.isTeamGame()) edgeEntry.wall[1] = playerIndex
 		edgeEntry.wall[0]++
 		let shiftedBoatIDs = []
 		// Now check for docked boats on that edge (during resource deduction, ie live builds SHOULD move shift)

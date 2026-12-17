@@ -3,6 +3,7 @@ import * as rf from "../js/RNBreference"
 import * as model from "../js/RNBmodel"
 import * as view from "../js/RNBview"
 import * as highlight from "../js/RNBhighlight"
+import * as teams from "../js/RNBteams"
 import * as IO from "../backend/RNB_IO"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -31,7 +32,7 @@ const hasEndedTurn = computed(() => {
 const eligibleOpponents = computed(() => {
 	return store.players
 		.map((player, idx) => ({ idx, name: player.displayName || player.name }))
-		.filter((p) => p.idx !== personal.pov)
+		.filter((p) => p.idx !== personal.pov && !teams.isSameTeam(p.idx, personal.pov))
 })
 
 function resIDsOnHomeTile(playerIndex) {

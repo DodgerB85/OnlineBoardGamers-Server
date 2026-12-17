@@ -313,6 +313,18 @@
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Game Options" %}</h2></div>
                     <div class="check-list">
+                        {% if not MT_Creation %}
+                        {% url 'RNB:RNBteamHelp' as team_help_url %}
+                        <label class="check-label">
+                            <input type="checkbox" onchange="validateOptions(this.id)" class="myCheckbox" id="useTeams" name="useTeams" value="10">
+                            <div>
+                                <div>{% translate "Team game (4 or 6 players, two per team)" %}</div>
+                                <div class="opt-help">
+                                    {% blocktranslate %}Players in seats 1 and 2, 3 and 4, 5 and 6 form teams. <a class="linkOther" href="{{ team_help_url }}" target="_blank" rel="noopener">Team Play Help</a>{% endblocktranslate %}
+                                </div>
+                            </div>
+                        </label>
+                        {% endif %}
                         <label class="check-label">
                             <input type="checkbox" onchange="validateOptions(this.id)" class="myCheckbox" id="useSoloMineRules" name="useSoloMineRules" value="8">
                             <div>

@@ -22,6 +22,7 @@ import * as stack from "../js/RNBstack"
 import * as wonder from "../js/RNBwonder"
 import * as Bot from "../js/RNBbot"
 import * as build from "../js/RNBbuild"
+import * as teams from "../js/RNBteams"
 import * as IO from "../backend/RNB_IO"
 import { buildBgStatsUrl } from "../js/RNB_bgStats"
 
@@ -49,6 +50,52 @@ const bgStatsUrl = computed(() =>
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
 const bgStatsQrSvg = computed(() => (showBgStatsQr.value ? window.OBGQR.toSvg(bgStatsUrl.value) : ""))
+
+// Team game status banner and team standings
+const activeTeamInfo = computed(() => {
+	if (!teams.isTeamGame() || store.gameflow.phase === rf.PHASE_GAME_OVER) return null
+	const activeSeat = store.gameflow.turnOrder[0]
+	if (!Number.isInteger(activeSeat) || activeSeat < 0) return null
+	const teamNumber = teams.teamOf(activeSeat)
+	const activePlayer = store.players[activeSeat]
+	const isUnitPhase = teams.isTeamUnitPhase(store.gameflow.phase)
+	const teammate = teams.teammateOf(activeSeat)
+	const activeIsInactive = teams.isSeatInactive(activeSeat)
+	let actorName = activePlayer?.displayName || ""
+	if (activeIsInactive && teammate !== -1) actorName = store.players[teammate].displayName
+	return {
+		label: teams.teamLabel(teamNumber),
+		members: teams.teamMemberNames(teamNumber).join(" & "),
+		actorName,
+		activeIsInactive,
+		teamNumber,
+		isUnitPhase,
+		isMyTeam: personal.pov >= 0 && teams.teamOf(personal.pov) === teamNumber,
+	}
+})
+
+const teamStandings = computed(() => {
+	if (!teams.isTeamGame() || store.gameflow.phase !== rf.PHASE_GAME_OVER) return []
+	const seen = new Set()
+	const standings = []
+	for (const seat of store.gameflow.fullTurnOrder) {
+		const teamNumber = teams.teamOf(seat)
+		if (teamNumber < 0 || seen.has(teamNumber)) continue
+		seen.add(teamNumber)
+		standings.push({
+			teamNumber,
+			label: teams.teamLabel(teamNumber),
+			names: teams.teamMemberNames(teamNumber).join(" & "),
+			score: wonder.getTeamTotalScore(teamNumber),
+		})
+	}
+	return standings
+})
+
+const isWinningTeam = computed(() => {
+	if (!teams.isTeamGame() || teamStandings.value.length === 0 || personal.pov < 0) return false
+	return teamStandings.value[0].teamNumber === teams.teamOf(personal.pov)
+})
 
 // Offers are only answered in the wonder phase, so name the sender in the earlier phases
 const incomingTradeNames = computed(() =>
@@ -494,7 +541,7 @@ function passKickout() {
 			store.gameflow.newWonderPrayingOrder[lastEmptyIndex] = timedOutPlayerIndex
 		}
 		if (store.gameflow.newWonderPrayingOrder.filter((x) => x === -1).length === 1) {
-			const requiredNumbers = Array.from({ length: store.players.length }, (_, i) => i)
+			const requiredNumbers = teams.isTeamGame() ? teams.allUnitSeats() : Array.from({ length: store.players.length }, (_, i) => i)
 			const missingNumber = requiredNumbers.find((x) => !store.gameflow.newWonderPrayingOrder.includes(x))
 			const emptyIdx = store.gameflow.newWonderPrayingOrder.lastIndexOf(-1)
 			store.gameflow.newWonderPrayingOrder[emptyIdx] = missingNumber
@@ -508,7 +555,7 @@ function passKickout() {
 			store.gameflow.wonderTurnOrder[idx] = timedOutPlayerIndex
 		}
 		if (store.gameflow.wonderTurnOrder.filter((x) => x === -1).length === 1) {
-			const requiredNumbers = Array.from({ length: store.players.length }, (_, i) => i)
+			const requiredNumbers = teams.isTeamGame() ? teams.allUnitSeats() : Array.from({ length: store.players.length }, (_, i) => i)
 			const missingNumber = requiredNumbers.find((x) => !store.gameflow.wonderTurnOrder.includes(x))
 			const emptyIdx = store.gameflow.wonderTurnOrder.lastIndexOf(-1)
 			store.gameflow.wonderTurnOrder[emptyIdx] = missingNumber
@@ -573,6 +620,14 @@ const getGameOverReason = computed(() => {
 	</div>
 
 	<div id="actionAreaDiv">
+		<!-- TEAM GAME BANNER -->
+		<div v-if="activeTeamInfo" class="teamGameBanner" :class="{ teamGameBannerMine: activeTeamInfo.isMyTeam }">
+			<strong>{{ $t("team.bannerLabel", { team: activeTeamInfo.label, members: activeTeamInfo.members }) }}</strong>
+			<br />
+			<span v-if="activeTeamInfo.isUnitPhase">{{ $t("team.unitChoice", { team: activeTeamInfo.label }) }}</span>
+			<span v-else>{{ $t("team.turnOf", { name: activeTeamInfo.actorName }) }}</span>
+			<span v-if="activeTeamInfo.activeIsInactive"> {{ $t("team.survivorPlayingBoth") }}</span>
+		</div>
 		<!-- LOGGED OUT TEXT -->
 		<template v-if="personal.pov === -99">
 			<div id="loggedOutText">
@@ -740,24 +795,41 @@ const getGameOverReason = computed(() => {
 				{{ $t("action.gameOver") }}
 				<br />
 				{{ getGameOverReason }}
-				<template v-if="store.gameflow.fullTurnOrder === personal.pov">
-					<h1>{{ $t("action.congratulations") }}</h1>
+				<template v-if="teamStandings.length > 0">
+					<template v-if="isWinningTeam">
+						<h1>{{ $t("action.congratulations") }}</h1>
+					</template>
+					<template v-else>
+						<br />
+						<br />
+					</template>
+					<template v-for="(standing, sIdx) in teamStandings" :key="standing.teamNumber">
+						<span v-if="sIdx === 0"><b>{{ $t("team.winnerTeam", { team: standing.label }) }}</b></span>
+						<span v-else>{{ getOrdinal(sIdx + 1) }}: <b>{{ standing.label }}</b></span>
+						&nbsp;{{ standing.names }} ({{ standing.score }})
+						<br />
+					</template>
 				</template>
 				<template v-else>
-					<br />
-					<br />
-				</template>
-				{{ $t("action.winner") }}
-				<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.gameflow.fullTurnOrder[0]].colour)">{{ store.players[store.gameflow.fullTurnOrder[0]].displayName }}</span>
+					<template v-if="store.gameflow.fullTurnOrder === personal.pov">
+						<h1>{{ $t("action.congratulations") }}</h1>
+					</template>
+					<template v-else>
+						<br />
+						<br />
+					</template>
+					{{ $t("action.winner") }}
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.gameflow.fullTurnOrder[0]].colour)">{{ store.players[store.gameflow.fullTurnOrder[0]].displayName }}</span>
 
-				({{ wonder.getPlayerTotalScore(store.gameflow.fullTurnOrder[0]) }})
-				<br />
-				<template v-for="(playerIndex, idx1) in store.gameflow.fullTurnOrder.slice(1)" :key="idx1">
-					{{ getOrdinal(idx1 + 2) }}:
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
-
-					({{ wonder.getPlayerTotalScore(playerIndex) }})
+					({{ wonder.getPlayerTotalScore(store.gameflow.fullTurnOrder[0]) }})
 					<br />
+					<template v-for="(playerIndex, idx1) in store.gameflow.fullTurnOrder.slice(1)" :key="idx1">
+						{{ getOrdinal(idx1 + 2) }}:
+						<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+
+						({{ wonder.getPlayerTotalScore(playerIndex) }})
+						<br />
+					</template>
 				</template>
 				<br />
 				<i18n-t keypath="action.fancyRematch" tag="span" scope="global">
@@ -1322,6 +1394,26 @@ const getGameOverReason = computed(() => {
 </template>
 
 <style scoped>
+#actionAreaDiv {
+	width: 100%;
+}
+
+.teamGameBanner {
+	margin: 0 0 10px 0;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid #9fb7d4;
+	background: #eef4fb;
+	color: #1f3a56;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.teamGameBannerMine {
+	border-color: #4f8a3d;
+	background: #edf7e8;
+	color: #24451b;
+}
 #actionAreaDiv {
 	font-weight: bolder;
 	background-color: aliceblue;

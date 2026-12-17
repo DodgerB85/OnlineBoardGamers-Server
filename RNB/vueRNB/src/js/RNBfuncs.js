@@ -22,6 +22,7 @@ import * as context from "./RNBcontext"
 import i18n from "../i18n"
 import * as wonder from "./RNBwonder"
 import * as electricity from "./RNBelectricity"
+import * as teams from "./RNBteams.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
 import { usePersonalStore } from "../stores/RNBpersonal.js"
@@ -856,6 +857,9 @@ export function exportRNBmodel(forGameOver) {
 		temp.push(JSON.parse(JSON.stringify(tempOngoingvars)))
 	}
 
+	const teamTail = teams.buildTeamExportTail(forGameOver)
+	if (teamTail !== undefined) temp[8] = teamTail
+
 	let step1 = JSON.stringify(temp)
 
 	// eslint-disable-next-line no-undef
@@ -945,6 +949,9 @@ export function importRNBmodel(input, forGameOver) {
 	// 1 - Wonder Bricks
 	store.wonderBricks.splice(0)
 	Object.assign(store.wonderBricks, inputModel[1])
+
+	// Team roster (optional tail entry; absent in normal games)
+	teams.importTeamRoster(inputModel)
 
 	// Sync polder state to match the loaded wonder brick count (must be before transporters are positioned)
 	wonder.syncPoldersToBrickCount()
@@ -1044,12 +1051,13 @@ export function importRNBmodel(input, forGameOver) {
 		// Repair legacy conflict arrays that can carry -1 placeholders
 		// (players dropped from the turn order during an earlier conflict without praying)
 		const repairMissingPlayerIndexes = (arr) => {
-			if (arr.length !== store.players.length) return arr
+			const unitSeats = teams.isTeamGame() ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
+			if (arr.length !== unitSeats.length) return arr
 			const result = [...arr]
-			for (let i = 0; i < store.players.length; i++) {
-				if (!result.includes(i)) {
+			for (const seat of unitSeats) {
+				if (!result.includes(seat)) {
 					const emptyPos = result.indexOf(-1)
-					if (emptyPos !== -1) result[emptyPos] = i
+					if (emptyPos !== -1) result[emptyPos] = seat
 				}
 			}
 			return result
@@ -1058,9 +1066,10 @@ export function importRNBmodel(input, forGameOver) {
 		store.gameflow.fullTurnOrder = repairMissingPlayerIndexes(store.gameflow.fullTurnOrder)
 		// During praying, any player not yet prayed and not in the turn order should still get their pray turn
 		if (rf.PHASE_CONFLICT_PRAYINGS.includes(store.gameflow.phase)) {
+			const unitSeats = teams.isTeamGame() ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
 			const prayedSoFar = new Set(store.gameflow.newWonderPrayingOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length))
-			for (let i = 0; i < store.players.length; i++) {
-				if (!prayedSoFar.has(i) && !store.gameflow.turnOrder.includes(i)) store.gameflow.turnOrder.push(i)
+			for (const seat of unitSeats) {
+				if (!prayedSoFar.has(seat) && !store.gameflow.turnOrder.includes(seat)) store.gameflow.turnOrder.push(seat)
 			}
 		}
 
@@ -1070,12 +1079,32 @@ export function importRNBmodel(input, forGameOver) {
 		store.gameflow.turn = 1
 		store.gameflow.phase = rf.PHASE_GAME_OVER
 
-		store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
-		store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder] //.reverse()
-		store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
-		store.gameflow.newWonderTurnOrder = []
-		store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		if (teams.isTeamGame()) {
+			const tail = inputModel[8]
+			const savedFinalOrder = Array.isArray(tail) && Array.isArray(tail[1]) ? tail[1].filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length) : []
+			if (savedFinalOrder.length === store.players.length) {
+				store.gameflow.fullTurnOrder = [...savedFinalOrder]
+				store.gameflow.turnOrder = [...savedFinalOrder]
+				store.gameflow.wonderPrayingOrder = teams.teamOrderFromPlayerOrder(savedFinalOrder)
+				store.gameflow.wonderTurnOrder = [...store.gameflow.wonderPrayingOrder]
+				store.gameflow.newWonderTurnOrder = []
+				store.gameflow.newWonderPrayingOrder = Array(store.gameflow.wonderPrayingOrder.length).fill(-1)
+			} else {
+				store.gameflow.wonderPrayingOrder = teams.allUnitSeats()
+				store.gameflow.wonderTurnOrder = [...store.gameflow.wonderPrayingOrder]
+				store.gameflow.newWonderTurnOrder = []
+				store.gameflow.newWonderPrayingOrder = Array(store.gameflow.wonderPrayingOrder.length).fill(-1)
+				store.gameflow.fullTurnOrder = teams.expandTeamOrder(store.gameflow.wonderPrayingOrder)
+				store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+			}
+		} else {
+			store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
+			store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+			store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder] //.reverse()
+			store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
+			store.gameflow.newWonderTurnOrder = []
+			store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		}
 	}
 
 	context.resetContextAndHighlights()
@@ -1219,7 +1248,7 @@ export function importRNBmodel(input, forGameOver) {
 					}
 					if (stackAction[0] === rf.STACK_DO_RESEARCH) {
 						const researchIdx = stackAction[2]
-						store.players[entry[1]].RnD[researchIdx] = 1
+						teams.grantResearch(entry[1], researchIdx)
 					}
 				}
 			}
@@ -1287,6 +1316,9 @@ export function importRNBmodel(input, forGameOver) {
 		store.context.powerPlantsFueledTurn = fueledTurn
 		electricity.computePoweredStateFromActivePlants()
 	}
+
+	// Team games preserve moved markers between the two members of a team turn.
+	teams.restoreTeamMovedLocks(inputModel)
 
 	// Finally, check if deserts need to be converted
 	if (store.wonderBricks.length >= 45) wonder.convertDesertsToPastures()

@@ -768,4 +768,11 @@ export default {
 		histBids: "bids {amount} on pile {pile}",
 		histResult: "Jumpstart piles won:",
 	},
+	team: {
+		bannerLabel: "{team} — {members}",
+		turnOf: "{name}'s half of the team turn",
+		unitChoice: "{team}: either teammate may make this choice",
+		survivorPlayingBoth: "(playing both seats)",
+		winnerTeam: "Winner: {team}",
+	},
 }

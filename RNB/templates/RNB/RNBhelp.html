@@ -35,6 +35,15 @@
     </div>
   </div>
   <div class="card section">
+    <h2>{% translate "Team Play" %}</h2>
+    <div class="help-qa">
+      {% url 'RNB:RNBteamHelp' as team_help_url %}
+      <p>
+        {% blocktranslate trimmed %}Want to play Roads &amp; Boats in teams of two? Read the <a class="linkOther" href="{{ team_help_url }}">Team Play Help</a>.{% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+  <div class="card section">
     <h2>{% translate "Playing the Game" %}</h2>
     <div class="help-qa">
       {% blocktranslate trimmed %}
