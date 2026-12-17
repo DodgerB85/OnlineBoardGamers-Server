@@ -317,10 +317,10 @@ function planetTooltip(item) {
 		<div class="boardScaler" :style="{ width: boardWidth + 'px', height: boardHeight + 'px' }">
 		<div class="board" :style="[boardStyle, { transform: `scale(${scale})` }]">
 			<template v-for="item in planetItems" :key="item.planet.id">
-				<div class="planet" :class="{ startPlanet: item.planet.start, highlighted: highlightedPlanets.has(item.planet.id), selected: store.context.selectedPlanet === item.planet.id || (choosingPathways && [store.context.selectedPathwayIn, store.context.selectedPathwayOut].includes(item.planet.id)) }" :style="item.style">
+				<div class="planet" :class="{ startPlanet: item.planet.start, highlighted: highlightedPlanets.has(item.planet.id), selected: store.context.selectedPlanet === item.planet.id || (choosingPathways && [store.context.selectedPathwayIn, store.context.selectedPathwayOut].includes(item.planet.id)), historyGlow: store.historyHelpers.planets.includes(item.planet.id) }" :style="item.style">
 					<button type="button" class="planetDisc" :data-planet="item.planet.id" :class="{ start: item.planet.start }" :title="planetTooltip(item)" :aria-label="item.planet.name" @click="onPlanetClick(item.planet)"></button>
 				</div>
-				<div class="planetStatus" :data-planet="item.planet.id" :style="item.panelStyle">
+				<div class="planetStatus" :class="{ historyGlow: store.historyHelpers.planets.includes(item.planet.id) }" :data-planet="item.planet.id" :style="item.panelStyle">
 					<button v-if="item.mine !== null" type="button" class="mapTile mineTile" :disabled="!canTradeHere(item.planet.id)" :title="$t('map.mineTitle', { good: rf.goodName(item.mine) })" :aria-label="$t('action.takeGood', { good: rf.goodName(item.mine) })" @click="controller.tradeMine">
 						<img :src="funcs.goodImage(item.mine)" alt="" />
 						<span v-if="item.state.privileges.mine >= 0" class="privDot" :style="{ backgroundColor: privilegeColour(item.state.privileges.mine) }" :title="$t('map.minePrivilege')"></span>
@@ -339,21 +339,21 @@ function planetTooltip(item) {
 				</div>
 			</template>
 
-			<div v-for="ship in shipItems" :key="ship.i" class="ship" :class="{ currentShip: ship.current }" :style="ship.style" :title="ship.player.displayName">
+			<div v-for="ship in shipItems" :key="ship.i" class="ship" :class="{ currentShip: ship.current, historyGlow: store.historyHelpers.ships.includes(ship.i) }" :style="ship.style" :title="ship.player.displayName">
 				<span class="shipBody" :style="{ backgroundColor: ship.colour }"></span>
 			</div>
 
-			<div v-for="hw in highwayItems" :key="hw.node" class="highwayCube" :style="{ ...hw.style, '--cube-colour': hw.colour }" :title="$t('map.highwayOwned', { player: store.players[hw.owner].displayName })"></div>
+			<div v-for="hw in highwayItems" :key="hw.node" class="highwayCube" :class="{ historyGlow: store.historyHelpers.highways.includes(hw.node) }" :style="{ ...hw.style, '--cube-colour': hw.colour }" :title="$t('map.highwayOwned', { player: store.players[hw.owner].displayName })"></div>
 
-			<div v-for="cube in turnCubeItems" :key="cube.turn" class="turnCube" :style="{ ...cube.style, backgroundColor: cube.colour }" :title="$t('map.turnCube', { turn: cube.turn })"></div>
+			<div v-for="cube in turnCubeItems" :key="cube.turn" class="turnCube" :class="{ historyGlow: store.historyHelpers.turns.includes(cube.turn) }" :style="{ ...cube.style, backgroundColor: cube.colour }" :title="$t('map.turnCube', { turn: cube.turn })"></div>
 
-			<button v-for="item in pathwayItems" :key="item.planetId + item.dir + item.owner" type="button" class="pathwayMarker" :disabled="item.dir !== 'in' || !canTradeHere(item.planetId)" :title="item.dir === 'in' ? $t('action.usePathway') : $t('action.exitPlanet')" :aria-label="item.dir === 'in' ? $t('action.usePathway') : $t('action.exitPlanet')" :class="item.dir" :style="{ ...item.style, borderColor: item.colour, color: item.colour }" @click="controller.usePathway">{{ item.dir === "in" ? "↘" : "↗" }}</button>
+			<button v-for="item in pathwayItems" :key="item.planetId + item.dir + item.owner" type="button" class="pathwayMarker" :disabled="item.dir !== 'in' || !canTradeHere(item.planetId)" :title="item.dir === 'in' ? $t('action.usePathway') : $t('action.exitPlanet')" :aria-label="item.dir === 'in' ? $t('action.usePathway') : $t('action.exitPlanet')" :class="[item.dir, { historyGlow: store.historyHelpers.pathways.includes(item.planetId + ':' + item.dir + ':' + item.owner) }]" :style="{ ...item.style, borderColor: item.colour, color: item.colour }" @click="controller.usePathway">{{ item.dir === "in" ? "↘" : "↗" }}</button>
 
 			<svg class="overlaySvg" viewBox="0 0 1800 1200" preserveAspectRatio="none">
 				<polygon v-for="node in roadTargets" :key="node" class="dotTarget" :data-node="node" :points="map.roadPolygon(node)" role="button" tabindex="0" :aria-label="map.nodeLabel(node)" @keydown.enter.prevent="onNodeClick(node)" @keydown.space.prevent="onNodeClick(node)" @click="onNodeClick(node)"><title>{{ map.nodeLabel(node) }}</title></polygon>
 			</svg>
 
-			<div v-for="card in consumerCards" :key="card.col + '-' + card.row" class="consumerCard" :class="{ empty: card.tileId === null, top: card.top, selectable: choosingExplore && card.top }" :style="card.style">
+			<div v-for="card in consumerCards" :key="card.col + '-' + card.row" class="consumerCard" :class="{ empty: card.tileId === null, top: card.top, selectable: choosingExplore && card.top, historyGlow: store.historyHelpers.cards.includes(card.col + '-' + card.row) }" :style="card.style">
 				<button v-if="choosingExplore && card.top" type="button" class="cardTarget" :data-column="card.col" :aria-label="$t('map.cardTitle', { good: rf.goodName(card.tileId), value: card.value })" @click="controller.explore(card.col)"></button>
 				<img v-if="card.tileId !== null" :src="funcs.goodImage(card.tileId)" :title="$t('map.cardTitle', { good: rf.goodName(card.tileId), value: card.value })" />
 				<span v-else class="emptySlot">{{ $t("map.emptySlotValue", { points: card.value }) }}</span>
@@ -568,4 +568,31 @@ function planetTooltip(item) {
 .cardTarget { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; background: transparent; border: 0; z-index: 1; }
 .consumerCard.selectable { outline: 3px solid #00ff88; outline-offset: 2px; }
 .cardTarget:focus-visible { outline: 4px solid white; }
+
+.planet.historyGlow .planetDisc {
+	box-shadow: 0 0 0 4px #ffd700, 0 0 14px #ffd700;
+	animation: historyPulse 0.6s infinite alternate;
+}
+.planetStatus.historyGlow {
+	outline: 2px solid #ffd700;
+	outline-offset: 2px;
+	box-shadow: 0 0 10px #ffd700;
+	animation: historyPulse 0.6s infinite alternate;
+}
+.ship.historyGlow .shipBody {
+	box-shadow: 0 0 0 3px #ffd700, 0 0 10px #ffd700;
+	animation: historyPulse 0.6s infinite alternate;
+}
+.highwayCube.historyGlow,
+.turnCube.historyGlow,
+.pathwayMarker.historyGlow,
+.consumerCard.historyGlow {
+	box-shadow: 0 0 0 3px #ffd700, 0 0 10px #ffd700;
+	animation: historyPulse 0.6s infinite alternate;
+}
+@keyframes historyPulse {
+	to {
+		opacity: 0.35;
+	}
+}
 </style>

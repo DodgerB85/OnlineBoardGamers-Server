@@ -50,6 +50,62 @@ export async function rebuildPositionsWithProgress(opening, actions, onProgress)
   return positions
 }
 
+
+/** Pieces, locales and approaches changed between two consecutive replay positions. */
+export function diffPositions(before, after) {
+  const out = { unitIds: [], commanderIds: [], locales: [], approaches: [] }
+  if (!before || !after) return out
+  const add = (list, value) => {
+    if (value === undefined || value === null) return
+    if (!list.includes(value)) list.push(value)
+  }
+  const addPosition = (position) => {
+    if (!position) return
+    add(out.locales, String(position.locale))
+    if (position.approach !== undefined) add(out.approaches, String(position.approach))
+  }
+  const beforeUnits = new Map((before.units || []).map((unit) => [unit.id, unit]))
+  const afterUnits = new Map((after.units || []).map((unit) => [unit.id, unit]))
+  for (const [id, unit] of afterUnits) {
+    const previous = beforeUnits.get(id)
+    if (!previous) {
+      if (unit.position) {
+        add(out.unitIds, id)
+        addPosition(unit.position)
+      }
+      continue
+    }
+    const moved = JSON.stringify(previous.position) !== JSON.stringify(unit.position)
+    const revealed = JSON.stringify(previous.shown) !== JSON.stringify(unit.shown)
+    const faceChanged = JSON.stringify(previous.face) !== JSON.stringify(unit.face)
+    if (moved || revealed || faceChanged) {
+      add(out.unitIds, id)
+      addPosition(unit.position)
+      if (moved) addPosition(previous.position)
+    }
+  }
+  for (const [id, previous] of beforeUnits) {
+    if (!afterUnits.has(id)) addPosition(previous.position)
+  }
+
+  const onMap = (commander) => !!(commander && commander.position && !commander.eliminated)
+  const beforeCommanders = new Map((before.commanders || []).map((commander) => [commander.id, commander]))
+  const afterCommanders = new Map((after.commanders || []).map((commander) => [commander.id, commander]))
+  for (const [id, commander] of afterCommanders) {
+    const previous = beforeCommanders.get(id)
+    if (!onMap(commander)) continue
+    if (!onMap(previous) || JSON.stringify(previous.position) !== JSON.stringify(commander.position)) {
+      add(out.commanderIds, id)
+      addPosition(commander.position)
+      if (previous?.position) addPosition(previous.position)
+    }
+  }
+  for (const [id, previous] of beforeCommanders) {
+    if (onMap(previous) && !onMap(afterCommanders.get(id))) addPosition(previous.position)
+  }
+  return out
+}
+
 export const handoffSeats = (state) => activePlayers(state).map(Number)
 
 const sameSeats = (a, b) => a.length === b.length && a.every((seat) => b.includes(seat))

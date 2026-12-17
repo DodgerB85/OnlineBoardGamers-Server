@@ -11,6 +11,7 @@ import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { applyAdminChanges } from "./ROWadmin"
+import { highlightHistoryEntry } from "./ROWhistory"
 
 function clone(value) {
 	return JSON.parse(JSON.stringify(value))
@@ -233,6 +234,9 @@ function viewFrame() {
 		store.setGame(deserializeGame(frame))
 	}
 	store.touch()
+	const historyIndex = store.replayFrameHistory[store.replayIndex] ?? -1
+	if (historyIndex >= 0) highlightHistoryEntry(historyIndex)
+	else store.clearHistoryHighlights()
 }
 
 /** Leave replay and restore the live position. */
@@ -243,6 +247,7 @@ export function exitReplay() {
 	store.viewSettings.generatingReplay = false
 	store.viewSettings.replayProgress = 0
 	store.replayIndex = -1
+	store.clearHistoryHighlights()
 	if (store.liveBeforeReplay) {
 		const snap = store.liveBeforeReplay
 		store.liveBeforeReplay = null

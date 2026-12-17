@@ -53,6 +53,8 @@ export function goToStep(step) {
 	const index = Math.max(0, Math.min(last, Number(step) || 0));
 	store.replayIndex = index;
 	store.game = store.replayPoints[index];
+	const entry = store.game?.history?.[index];
+	store.viewSettings.historySelected = entry ? { index, pos: entry.p ?? entry.keep ?? null, seat: entry.s ?? -1 } : null;
 }
 
 export function stopReplay() {
@@ -62,4 +64,5 @@ export function stopReplay() {
 	store.liveGame = null;
 	store.replayPoints = [];
 	store.replayIndex = -1;
+	store.viewSettings.historySelected = null;
 }

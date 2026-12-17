@@ -5,6 +5,8 @@ import * as model from "../js/URRmodel.js"
 import * as funcs from "../js/URRfuncs.js"
 import * as IO from "../backend/URR_IO.js"
 import { previousOwnStep } from "../js/URRhistoryStorage.js"
+import { historyAction } from "../js/URRhistoryActions.js"
+import { setupHistoryHighlight } from "../js/URRhistory.js"
 import HistoryEntry from "./HistoryEntry.vue"
 import { useModelStore } from "../stores/URRstore.js"
 import { usePersonalStore } from "../stores/URRpersonal.js"
@@ -31,6 +33,7 @@ watch(step, applyStep)
 // position available for live moves.
 onBeforeUnmount(() => {
 	window.removeEventListener("keydown", replayKey)
+	store.clearHistoryHelpers()
 	funcs.simpleImportWholeURRmodel(liveSnapshot)
 	IO.checkForLatestData()
 })
@@ -60,6 +63,10 @@ function applyStep() {
 	} catch (e) {
 		console.error("Unable to restore URR replay snapshot:", e)
 	}
+	const entry = store.history[step.value]
+	const action = entry ? historyAction(entry) : null
+	if (action) setupHistoryHighlight(action, entry[3], {}, step.value)
+	else store.clearHistoryHelpers()
 }
 
 function jump(amount) {

@@ -1,4 +1,5 @@
 import * as rf from "../../js/RNBreference"
+import * as history from "./RNBhistory"
 import * as funcs from "../../js/RNBfuncs"
 import * as map from "../../js/RNBmap"
 import * as model from "../../js/RNBmodel"
@@ -126,8 +127,8 @@ export function goToReplayStep(replayDataIndex) {
 
 	funcs.simpleImportWholeRNBmodelNoCompression(replayEntry.importData, true)
 	hd.calculateCanvasSize()
-
-	//history.setupHistoryHighlight(store.computedHistory[store.replayStep][0], store.computedHistory[store.replayStep][3], store.replayStep) // ADD STEP???
+	const previousEntry = replayDataIndex > 0 ? store.replayData[replayDataIndex - 1] : null
+	history.highlightChangedLocations(previousEntry?.importData, replayEntry.importData)
 }
 
 // Land on the final replay frame for a history row (stack actions have several frames).

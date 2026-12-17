@@ -157,6 +157,7 @@ function toggleNotes() {
 	if (!store.topMenuViews.showNotes) store.topMenuViews.showNoteHexIDs = false
 }
 function toggleChat() {
+	if (store.topMenuViews.showHistory) store.clearHistoryHelpers()
 	store.topMenuViews.showHistory = false
 	document.getElementById("boardContainer").classList.remove("slideRight")
 	if (store.topMenuViews.showChat) store.topMenuViews.showChat = false

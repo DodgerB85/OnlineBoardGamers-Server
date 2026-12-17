@@ -59,6 +59,7 @@ function toggleNotes() {
 	store.viewSettings.showNotes = !store.viewSettings.showNotes
 }
 function toggleChat() {
+	if (store.viewSettings.showHistory) store.clearHistoryHighlights()
 	store.viewSettings.showHistory = false
 	document.getElementById("boardContainer").classList.remove("slideRight")
 	if (store.viewSettings.showChat) store.viewSettings.showChat = false

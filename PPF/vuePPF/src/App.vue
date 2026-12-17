@@ -14,7 +14,7 @@ import { backURL, icons } from "./art.js";
 import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, empireName, empires, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
-import { historyLabel } from "./labels.js";
+import { historyLabel, historyTargets } from "./labels.js";
 import "./style.css";
 
 const init = window.initData;
@@ -36,6 +36,19 @@ const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
 const currentReplayRow = computed(() => (replayState.value ? replayState.value.rows[replayState.value.step] : null));
+const glowTargets = ref([]);
+function rowForStep(rows, step) {
+	return rows?.find((row) => row.step === step) ?? rows?.[step] ?? null;
+}
+function setGlowFromRow(row) {
+	glowTargets.value = row ? historyTargets(row, view.value) : [];
+}
+function clearGlow() {
+	glowTargets.value = [];
+}
+function previewHistory(step) {
+	setGlowFromRow(rowForStep(history.value, step));
+}
 const replayLink = (step) => replayURL(init.urls.replay, step, init.selectedSeat);
 const showLink = init.urls.show + (init.selectedSeat == null ? "" : "?seat=" + init.selectedSeat);
 const latestUpdate = ref(init.latestUpdate);
@@ -75,6 +88,10 @@ let chatRevision = 0;
 let chatBusy = false;
 let zoomTimer;
 let zoomSave = Promise.resolve();
+
+watch(panel, (next, previous) => {
+	if (previous === "history" && next !== "history") clearGlow();
+});
 
 const participant = computed(() => init.pov >= 0 && !missing.value.includes(init.name));
 const practice = computed(() => participant.value && init.startingOptions.includes(102));
@@ -247,6 +264,7 @@ async function startReplay(step, fromPage = false) {
 
 function showStep(to) {
 	view.value = replayState.value.goTo(to);
+	setGlowFromRow(rowForStep(replayState.value.rows, replayState.value.step));
 	window.history.replaceState(null, "", replayLink(replayState.value.step));
 }
 
@@ -255,6 +273,7 @@ function stopReplay() {
 	if (!live) return window.location.assign(showLink);
 	replay.value = false;
 	replayState.value = null;
+	clearGlow();
 	({ view: view.value, committedView: committedView.value, history: history.value } = live);
 	liveHeld = null;
 	panel.value = "";
@@ -614,7 +633,7 @@ onBeforeUnmount(() => {
 		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
 	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
-		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep"
+		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"
 		:request="utilityRequest" :rewind="rewind" @notes="notes = $event" @close="panel = ''" />
@@ -703,11 +722,11 @@ onBeforeUnmount(() => {
 				</section>
 				<GameOverPanel v-if="gameOver" :view="view" :player-name="realName" :missing="missing" :game-id="init.gameID" />
 				<div class="boardAndMarket">
-					<MarketArea :view="view" :targets="targets" :player-name="playerName" @peek="peek = $event" @pick="pick" />
-					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
+					<MarketArea :view="view" :targets="targets" :glow="glowTargets" :player-name="playerName" @peek="peek = $event" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" :glow="glowTargets" @pick="pick" />
 				</div>
-				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" @peek="peek = $event" @pick="pick" />
-				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
+				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" :glow="glowTargets" @peek="peek = $event" @pick="pick" />
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :glow="glowTargets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>

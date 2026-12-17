@@ -193,6 +193,14 @@ function isOwnLeader(pos) {
 						:height="PITCH"
 						class="history-hover"
 					/>
+					<rect
+						v-if="store.viewSettings.historySelected?.pos != null"
+						:x="cellX(store.viewSettings.historySelected.pos)"
+						:y="cellY(store.viewSettings.historySelected.pos)"
+						:width="CELL_W"
+						:height="PITCH"
+						class="history-selected"
+					/>
 				</g>
 
 				<!-- Hit targets sit on top so a piece never swallows a click. -->
@@ -286,6 +294,19 @@ function isOwnLeader(pos) {
 	fill: rgba(251, 242, 54, 0.22);
 	stroke: #fbf236;
 	stroke-width: 0.8;
+	pointer-events: none;
+}
+.history-selected {
+	fill: rgba(251, 242, 54, 0.32);
+	stroke: #ffd700;
+	stroke-width: 1.2;
+	pointer-events: none;
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		opacity: 0.3;
+	}
 }
 
 .treasure {

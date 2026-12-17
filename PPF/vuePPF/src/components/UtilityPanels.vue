@@ -10,7 +10,7 @@ const props = defineProps({
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
 });
-const emit = defineEmits(["close", "notes", "step"]);
+const emit = defineEmits(["close", "notes", "step", "preview"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
 const bugDraft = ref("");
@@ -113,8 +113,7 @@ async function submit(kind, value) {
 						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat], color: readableTextColour(seatColours[event.seat]) }">{{ playerNames[event.seat] }}</span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a v-if="replayStep != null" href="#" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event) }}</a>
-					<span v-else>{{ historyLabel(event) }}</span>
+					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event) }}</a>
 					<div v-if="historyDetail(event)">{{ historyDetail(event) }}</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
 					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
@@ -199,4 +198,7 @@ ol { padding: 0; margin: 0; list-style: none; }
 .panel-enter-active, .panel-leave-active { transition: opacity .2s; }
 .panel-enter-from, .panel-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .panel-enter-active, .panel-leave-active { transition: none; } }
+
+.stepLink { color: inherit; text-decoration: none; cursor: pointer; }
+.stepLink:hover { text-decoration: underline dotted; }
 </style>

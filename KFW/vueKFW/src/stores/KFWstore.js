@@ -300,10 +300,14 @@ export const useModelStore = defineStore("store", () => {
 
 	const historyHelpers = reactive({
 		histTerritoriesToHighlight: [],
+		histTileIDsToHighlight: [],
+		histPlayerIndexesToHighlight: [],
 	})
 
 	function clearHistoryHelpers() {
 		historyHelpers.histTerritoriesToHighlight.splice(0)
+		historyHelpers.histTileIDsToHighlight.splice(0)
+		historyHelpers.histPlayerIndexesToHighlight.splice(0)
 	}
 
 	const wholeTurnResetData = ref("")

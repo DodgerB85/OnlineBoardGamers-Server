@@ -17,7 +17,7 @@ const FIRM_ORDER_COLOUR = "#6a5acd";
 const PRES_REGION = [3, 7, 2]; // presidency -> its home region (control token = that region's governor overlay)
 const POWER_TOKENS = ["power-social", "power-shares", "power-shipping", "power-manufacturing"];
 
-const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() } });
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, disabled: Boolean, targets: { type: Map, default: () => new Map() }, glow: { type: Array, default: () => [] } });
 const emit = defineEmits(["pick", "choose"]);
 const peek = ref(null); // a London card on the board shown large on hover/focus, like the player-board cards
 
@@ -52,9 +52,10 @@ function panEnd() {
 // Regions already toggled into the list the engine is building (Trade declare).
 const selected = computed(() => new Set(props.view.decision.kind === "tradeDeclare" ? (props.view.ctx?.list ?? []).map((r) => `region:${r}`) : []));
 const isTarget = (key) => props.targets.has(key);
+const isGlow = (key) => props.glow.includes(key);
 const pick = (key) => isTarget(key) && (key.startsWith("spend:") ? openSpend() : emit("pick", key));
 const hit = (key, name) => ({
-	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key) },
+	class: { hit: true, legalTarget: isTarget(key), selected: selected.value.has(key), historyGlow: isGlow(key) },
 	role: isTarget(key) ? "button" : undefined,
 	tabindex: isTarget(key) ? 0 : undefined,
 	"aria-label": isTarget(key) ? targetName(name, props.targets.get(key).map((c) => c.label)) : undefined,
@@ -66,20 +67,21 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Amount choices on the board. Chips: a fan above the office box being funded. Debt: the next spaces of the Company Debt track.
 // Spend: a popover with the amount stepper, opened by clicking the highlighted office box (too many amounts for chips).
-const keysWith = (prefix) => [...props.targets.keys()].filter((key) => key.startsWith(prefix));
+const keysWith = (prefix) => [...new Set([...props.targets.keys(), ...props.glow])].filter((key) => key.startsWith(prefix));
+const targetKeysWith = (prefix) => [...props.targets.keys()].filter((key) => key.startsWith(prefix));
 const CHIP_STEP = 112;
 const chips = computed(() => {
 	const keys = keysWith("chip:"), office = amountOffice(props.view);
 	if (!keys.length || office == null) return [];
 	const [bx, by, bw] = OFFICES[office].box, mid = (keys.length - 1) / 2;
-	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)[0].label, x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
+	return keys.map((key, i) => ({ key, n: Number(key.slice(5)), label: props.targets.get(key)?.[0]?.label ?? "", x: bx + bw / 2 + (i - mid) * CHIP_STEP, y: by - 85 + (i - mid) ** 2 * 8 }));
 });
 const fundBox = computed(() => (chips.value.length ? OFFICES[amountOffice(props.view)].box : null));
 const debtSteps = computed(() => keysWith("debt:").map((key) => Number(key.slice(5))));
 const debtAt = (n) => DEBT[clamp(props.view.debt + n, 0, DEBT.length - 1)];
 const debtHover = ref(null); // steps being hovered (0 = no new debt)
 const debtText = (n) => n === 0 ? t("No new debt") : `${n} ${t(n === 1 ? "step" : "steps")} · +£${5 * n}`; // each step adds £5 to the balance
-const spendKey = computed(() => keysWith("spend:")[0]);
+const spendKey = computed(() => targetKeysWith("spend:")[0]);
 const spendAmounts = computed(() => (spendKey.value ? props.targets.get(spendKey.value).map((c) => c.option.amount).sort((a, b) => a - b) : []));
 const spendChoice = (n) => props.targets.get(spendKey.value).find((c) => c.option.amount === n);
 const section = ref(null), svg = ref(null), pop = ref(null);
@@ -301,7 +303,7 @@ const hits = computed(() => {
 				<g v-if="debtHover != null" class="bubble" :transform="`translate(${debtAt(debtHover)[0]} ${debtAt(debtHover)[1] - 100})`">
 					<rect x="-170" y="-34" width="340" height="68" rx="34" /><text y="2">{{ debtText(debtHover) }}</text>
 				</g>
-				<g v-for="c in chips" :key="c.key" class="chip" role="button" tabindex="0" :aria-label="c.label" @click="pick(c.key)"
+				<g v-for="c in chips" :key="c.key" class="chip" :class="{ historyGlow: isGlow(c.key) }" :role="isTarget(c.key) ? 'button' : undefined" :tabindex="isTarget(c.key) ? 0 : undefined" :aria-label="c.label || undefined" @click="pick(c.key)"
 					@keydown.enter.prevent="pick(c.key)" @keydown.space.prevent="pick(c.key)">
 					<title>{{ c.label }}</title>
 					<circle :cx="c.x" :cy="c.y" r="52" /><text :x="c.x" :y="c.y">£{{ c.n }}</text>
@@ -341,6 +343,10 @@ const hits = computed(() => {
 .zoneLabel { fill: #14355a; font: bold 56px Arial, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
 .hit.selected { fill: #3fae5a; fill-opacity: .25; stroke: #14702c; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: all; }
 .hit.legalTarget.selected { fill-opacity: .3; }
+.hit.historyGlow { fill: #ffe14a; fill-opacity: .18; stroke: #ffd700; stroke-width: 8; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 12px #ffd700); animation: historyGlow 0.6s infinite alternate; }
+.hit.zone.historyGlow { fill-opacity: .28; stroke: #ffd700; }
+.chip.historyGlow { animation: historyGlow 0.6s infinite alternate; }
+@keyframes historyGlow { to { opacity: .3; } }
 .fundBox { fill: #ffe14a; fill-opacity: .12; stroke: #e0a800; stroke-width: 6; stroke-dasharray: 24 12; pointer-events: none; }
 .chip { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .1s; }
 .chip circle { fill: #fff; stroke: #222; stroke-width: 4; filter: drop-shadow(0 6px 6px #0007); }

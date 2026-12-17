@@ -4,7 +4,7 @@ import { backURL, icons } from "../art.js";
 import { empireColours, empireName, empires, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
-const props = defineProps({ view: Object, targets: Map, playerName: Function });
+const props = defineProps({ view: Object, targets: Map, glow: { type: Array, default: () => [] }, playerName: Function });
 
 // What a topple would do now under each regime; the engine's toppleOutcomes mirrors its own topple.
 const modes = ["military", "intelligence", "political", "economic"];
@@ -55,7 +55,7 @@ defineEmits(["peek", "pick"]);
 		<div class="marketGrid">
 			<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
-					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)" :rupees="slot.rupees"
+					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)" :glow="glow?.includes('card:' + slot.card.id)" :rupees="slot.rupees"
 						@peek="$emit('peek', $event)" @pick="$emit('pick', 'card:' + $event.id)">
 						<span v-if="slot.blocked" class="blocked" :title="t('Blocked')"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#b3261e" stroke="#fff" stroke-width="1.5" /><path d="M3.8 12.2l8.4-8.4" stroke="#fff" stroke-width="2" /></svg></span>
 					</GameCard>

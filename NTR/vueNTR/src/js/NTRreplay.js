@@ -3,9 +3,10 @@
 import { watch } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
-import { openingState, rebuildPositionsWithProgress } from './NTRsave'
+import { diffPositions, openingState, rebuildPositions, rebuildPositionsWithProgress } from './NTRsave'
 
 let positions = [] // positions[i] is the position after the first i actions; positions[0] is the opening one
+let liveCache = null // lazy rebuilt positions for history clicks outside replay: { key, positions }
 let generation = 0
 
 async function yieldForPaint() {
@@ -27,6 +28,7 @@ async function startReplay() {
   positions = []
   store.replayState = null
   store.replayIndex = -1
+  store.clearHistoryHighlights()
   try {
     await yieldForPaint()
     const opened = openingState(store.scenario, store.gameID)
@@ -60,6 +62,7 @@ function exitReplay() {
   positions = []
   store.replayState = null
   store.replayIndex = -1
+  store.clearHistoryHighlights()
   store.viewSettings.generatingReplay = false
   store.viewSettings.replayProgress = 0
 }
@@ -69,12 +72,39 @@ export function performStep(direction) {
   if (store.replayState) jumpTo(store.replayIndex + direction)
 }
 
+function applyHighlights(diff) {
+  const store = useModelStore()
+  store.clearHistoryHighlights()
+  store.historyHighlights.unitIds.push(...diff.unitIds)
+  store.historyHighlights.commanderIds.push(...diff.commanderIds)
+  store.historyHighlights.locales.push(...diff.locales)
+  store.historyHighlights.approaches.push(...diff.approaches)
+}
+
 export function jumpTo(index) {
   const store = useModelStore()
   if (!positions.length) return
   const next = Math.max(0, Math.min(positions.length - 1, Math.trunc(Number(index)) || 0))
   store.replayIndex = next
   store.replayState = positions[next]
+  applyHighlights(next > 0 ? diffPositions(positions[next - 1], positions[next]) : { unitIds: [], commanderIds: [], locales: [], approaches: [] })
+}
+
+function positionsForHistory() {
+  const store = useModelStore()
+  if (positions.length) return positions
+  const key = `${store.gameID}|${store.scenario}|${store.actions.length}`
+  if (!liveCache || liveCache.key !== key) {
+    liveCache = { key, positions: rebuildPositions(openingState(store.scenario, store.gameID), store.actions) }
+  }
+  return liveCache.positions
+}
+
+/** Highlight one history entry out of replay without changing the live position. */
+export function highlightHistoryEntry(historyIndex) {
+  if (!Number.isFinite(historyIndex) || historyIndex < 0) return
+  const built = positionsForHistory()
+  applyHighlights(diffPositions(built[historyIndex], built[historyIndex + 1]))
 }
 
 export function goToHistoryStep(historyIndex) {

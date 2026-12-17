@@ -663,6 +663,46 @@ const jobToken = computed(() => {
 	return { img: view.jobMarketTokenImage(), x: JOB_MARKET.tokenX, y: JOB_MARKET.tokenY0 + jm.currentRowIndex * JOB_MARKET.rowStep }
 })
 
+// ---- history/replay highlight overlay ----
+const historyProjections = computed(() => {
+	const h = store.historyHighlights
+	const rects = new Map()
+	const add = (key, x, y, w, h, transform = null) => {
+		if (!rects.has(key)) rects.set(key, { key, x, y, w, h, transform })
+	}
+	for (const name of h.locations) {
+		const r = spot(name)
+		if (r) add("loc:" + name, r.x, r.y, r.w, r.h)
+	}
+	for (const city of h.cities) {
+		const c = cityGroups.value.find((group) => group.city === city)
+		if (c) add("city:" + city, c.pos.rect.x, c.pos.rect.y, 52, 50)
+	}
+	for (const name of h.towns) {
+		const t = towns.value.find((town) => town.name === name)
+		if (t) add("town:" + name, t.x, t.y, 36, 36)
+	}
+	for (const i of h.stations) {
+		const st = stations.value.find((station) => station.i === i)
+		if (st) add("station:" + i, st.pos.x, st.pos.y, 33, 33)
+	}
+	for (const space of h.spaces) {
+		const sr = SPACE_RECTS.find((rect) => rect.space === space)
+		if (sr) add("space:" + space, 0, 0, sr.w, sr.h, `translate(${sr.x},${sr.y}) ${sr.transform ?? ""}`)
+	}
+	for (const to of h.tos) {
+		const r = spot(to)
+		if (r) { add("loc:" + to, r.x, r.y, r.w, r.h); continue }
+		const c = cityGroups.value.find((group) => group.city === to)
+		if (c) { add("city:" + to, c.pos.rect.x, c.pos.rect.y, 52, 50); continue }
+		const t = towns.value.find((town) => town.name === to)
+		if (t) { add("town:" + to, t.x, t.y, 36, 36); continue }
+		const sr = SPACE_RECTS.find((rect) => rect.space === to)
+		if (sr) add("space:" + to, 0, 0, sr.w, sr.h, `translate(${sr.x},${sr.y}) ${sr.transform ?? ""}`)
+	}
+	return [...rects.values()]
+})
+
 // ---- clickable-target highlighting (yellow = available, green = hover) ----
 /** Live actions whose targets/choices may light up right now. */
 const focusedLiveActions = computed(() => {
@@ -1360,6 +1400,11 @@ function leaveTarget(t) {
 					/>
 				</g>
 
+				<!-- history/replay highlight overlay -->
+				<g v-if="historyProjections.length" class="historyOverlay" aria-hidden="true">
+					<rect v-for="rect in historyProjections" :key="rect.key" class="historyHighlightRect" :x="rect.x" :y="rect.y" :width="rect.w" :height="rect.h" :transform="rect.transform || undefined" rx="3" ry="3" />
+				</g>
+
 				<!-- phase B warning: stopping here only allows one single auxiliary action -->
 				<g v-if="singleAuxBadges.length" class="singleAuxBadges" aria-hidden="true">
 					<g v-for="b in singleAuxBadges" :key="'aux-' + b.name" :transform="`translate(${b.x},${b.y})`">
@@ -1765,4 +1810,17 @@ function leaveTarget(t) {
 .chooser .cand.disabled { opacity: 0.55; cursor: default; }
 .chooser .cand:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .chooser.tiled .cancel { width: 100%; text-align: center; }
+
+.historyOverlay { pointer-events: none; }
+.historyHighlightRect {
+	fill: rgba(255, 215, 0, 0.25);
+	stroke: #ffd700;
+	stroke-width: 3;
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		opacity: 0.3;
+	}
+}
 </style>

@@ -54,7 +54,8 @@ export function goToReplayStep(step) {
 
 	// The frame restores the history prefix for this step, so the entry is here.
 	const histEntry = store.history[target]
-	if (histEntry) history.setupHistoryHighlight(histEntry[0], histEntry[3], target)
+	if (histEntry) history.setupHistoryHighlight(histEntry[0], histEntry[3], target, histEntry[1])
+	else store.clearHistoryHelpers()
 }
 
 export function performStep(amount) {

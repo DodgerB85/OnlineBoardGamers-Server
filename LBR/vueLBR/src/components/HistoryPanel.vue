@@ -70,8 +70,12 @@ function mark(pos) {
 }
 
 function seek(row) {
-	if (!replaying.value) return;
-	replay.goToStep(row.index);
+	if (replaying.value) replay.goToStep(row.index);
+	else store.viewSettings.historySelected = { index: row.index, pos: row.pos, seat: row.seat };
+}
+
+function isSelectedRow(row) {
+	return store.viewSettings.historySelected?.index === row.index;
 }
 
 async function findReplayPosition() {
@@ -108,6 +112,7 @@ function fitHeight() {
 function close() {
 	store.viewSettings.showHistory = false;
 	store.viewSettings.historyHover = null;
+	store.viewSettings.historySelected = null;
 }
 
 onMounted(() => {
@@ -120,6 +125,7 @@ onBeforeUnmount(() => {
 	window.removeEventListener("resize", fitHeight);
 	window.removeEventListener("scroll", fitHeight);
 	store.viewSettings.historyHover = null;
+	store.viewSettings.historySelected = null;
 });
 </script>
 
@@ -146,9 +152,9 @@ onBeforeUnmount(() => {
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
 				<li
 					class="log"
-					:class="{ system: row.seat < 0, linked: row.pos != null, selectable: replaying, current: row.current }"
-					:role="replaying ? 'button' : null"
-					:tabindex="replaying ? 0 : null"
+					:class="{ system: row.seat < 0, linked: row.pos != null, selectable: true, current: row.current, selected: isSelectedRow(row) }"
+					role="button"
+					tabindex="0"
 					:aria-current="row.current ? 'step' : null"
 					:title="row.title"
 					@mouseenter="mark(row.pos)"
@@ -339,6 +345,13 @@ li.selectable:hover {
 li.selectable:focus-visible {
 	outline: 2px solid #177daf;
 	outline-offset: -2px;
+}
+li.selectable {
+	cursor: pointer;
+}
+li.selected {
+	border-color: #fbf236;
+	box-shadow: inset 3px 0 #fbf236;
 }
 li.current {
 	background: #e5f3ff;
