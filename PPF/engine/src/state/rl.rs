@@ -141,8 +141,8 @@ pub fn action_index(a: Action) -> usize {
 }
 
 const DECISION_KINDS: usize = DecisionKind::DiscountResponse as usize + 1;
-const CARD_FEATURES: usize = 50;
-const SEAT_FEATURES: usize = 36 + ATTRS;
+pub const CARD_FEATURES: usize = 50;
+pub const SEAT_FEATURES: usize = 36 + ATTRS;
 /// Printed attributes of one card, see `card_attrs`.
 const ATTRS: usize = 33;
 const GLOBAL_FEATURES: usize =

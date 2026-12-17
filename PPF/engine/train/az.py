@@ -212,6 +212,23 @@ def check(device):
           selfplay("eval", "--weights", tmp / "w.bin", "--games", 2, "--sims", 16))
 
 
+def make_model(arch, obs_size, policy_size):
+    if arch == "mlp":
+        return Mlp(obs_size, policy_size)
+    import bakeoff  # imports this module: only at call time
+    return {"tf64vis": lambda: bakeoff.VisibleCardTransformer(obs_size, policy_size, d=64),
+            "tf128vis": lambda: bakeoff.VisibleCardTransformer(obs_size, policy_size)}[arch]()
+
+
+def export_any(model, path):
+    if isinstance(model, Mlp):
+        return export(model, path)
+    import bakeoff
+    tmp = f"{path}.tmp"
+    bakeoff.export_tf(model, tmp)
+    os.replace(tmp, path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -237,6 +254,7 @@ def main():
     ap.add_argument("--eval-games", type=int, default=50, help="setups per eval (each played once per seat)")
     ap.add_argument("--eval-past", type=int, default=50, help="also play the net from this many generations ago")
     ap.add_argument("--eval-ref-gen", type=int, default=0, help="also play this fixed generation's net (0: off)")
+    ap.add_argument("--arch", help="mlp or a bakeoff.py transformer (tf64vis, tf128vis); default: the checkpoint's, else mlp")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -248,6 +266,7 @@ def main():
     (run / "weights").mkdir(exist_ok=True)
     ck = torch.load(run / "model.pt", map_location=device) if (run / "model.pt").exists() else None
     gen = ck["gen"] if ck else 0
+    arch = a.arch or (ck or {}).get("arch", "mlp")
     # --mix-step 0 pins the share at --mix-pct; otherwise it resumes from the checkpoint.
     mix = ck.get("mix", a.mix_pct) if ck and a.mix_step else a.mix_pct
     # Resume: refill the window with the newest data files.
@@ -278,17 +297,18 @@ def main():
             val = evaluate(model, fresh)
         window.add(s)
         if model is None:
-            model = Mlp(s["obs_size"], s["policy_size"]).to(device)
+            model = make_model(arch, s["obs_size"], s["policy_size"]).to(device)
             opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
             if ck:
                 model.load_state_dict(ck["model"])
-                opt.load_state_dict(ck["opt"])
+                if "opt" in ck:  # a model started from bakeoff.py weights has none
+                    opt.load_state_dict(ck["opt"])
                 for g in opt.param_groups:  # --lr wins over the saved rate
                     g["lr"] = a.lr
         steps = max(1, int(s["n"] * a.reuse / a.batch))
         loss_p, loss_v = train(model, opt, window, steps, a.batch)
         new = run / "weights" / f"gen_{gen_i + 1:04d}.bin"
-        export(model, new)
+        export_any(model, new)
         line = {
             "gen": gen_i + 1, "selfplay": sp, "window": window.n, "steps": steps,
             "loss_policy": round(loss_p, 4), "loss_value": round(loss_v, 4),
@@ -312,7 +332,7 @@ def main():
             ref = run / "weights" / f"gen_{a.eval_ref_gen:04d}.bin"
             if a.eval_ref_gen and ref.exists():  # a fixed opponent, so progress adds up across tests
                 line[f"vs_gen{a.eval_ref_gen}_3p"] = selfplay(*ev, "--players", 3, "--vs", ref)
-        torch.save({"gen": gen_i + 1, "mix": mix, "model": model.state_dict(), "opt": opt.state_dict()},
+        torch.save({"gen": gen_i + 1, "mix": mix, "arch": arch, "model": model.state_dict(), "opt": opt.state_dict()},
                    run / "model.pt.tmp")
         os.replace(run / "model.pt.tmp", run / "model.pt")
         line["t_total"] = round(time.time() - t0, 1)
