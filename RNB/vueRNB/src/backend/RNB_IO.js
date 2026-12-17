@@ -155,6 +155,8 @@ export async function saveGame(saveRewind, saveContext = false) {
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -170,6 +172,8 @@ export async function saveGame(saveRewind, saveContext = false) {
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}`
 		const gameInfo = `Game ${personal.gameID} - User ${personal.name || "unknown"} - ${payloadInfo}`
 		const errorName = error && error.name ? error.name : "Error"
@@ -285,6 +289,8 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 	// Check for stacks of ridiculouts lengths
 	if (store.actionStack.length >= 100) {
 		store.gameMessages.errorText = t("io.tooManyActions", { count: store.actionStack.length })
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		return
 	}
 
@@ -436,6 +442,8 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 		// If your move was saved, then just store that
@@ -553,6 +561,8 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		console.error("Error fetching data:", error)
 		sendDiscordWebhook(`saveStackMove failed: ${error.message}. Game may be in inconsistent state. GameID: ${personal.gameID}`)
 		store.gameMessages.errorText = t("io.saveError")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 	}
 }
 
@@ -677,6 +687,8 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 
@@ -770,6 +782,8 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}`
 		const gameInfo = `Game ${personal.gameID} - User ${personal.name || "unknown"} - ${payloadInfo}`
 		const errorName = error && error.name ? error.name : "Error"
@@ -1692,11 +1706,17 @@ export async function resign() {
 		if (!response.ok) {
 			throw new Error("Network response was not ok")
 		}
-		//const data = await response.json()
-		await response.json()
+		const data = await response.json()
+		personal.latestUpdate = data.latestUpdate
+		window.initData.latestUpdate = data.latestUpdate
+		if (data.secondsToNextKickout !== undefined) personal.secondsToNextKickout = data.secondsToNextKickout
+		return data
 	} catch (error) {
 		console.error("Error resiging:", error)
 		store.gameMessages.errorText = t("io.resignError")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
+		return null
 	}
 }
 
@@ -1731,6 +1751,7 @@ export async function kickout() {
 		const data = await response.json()
 		if (data.syncError) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
 			return
 		}
 		if (data.voteCast) {
@@ -1752,6 +1773,7 @@ export async function kickout() {
 	} catch (error) {
 		console.error("Error kicking:", error)
 		rf.doAdminAlrt("Error Kicking")
+		store.viewSettings.showLoader = false
 	}
 }
 

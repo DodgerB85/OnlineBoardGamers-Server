@@ -958,24 +958,32 @@ export function isCarriedManagerSwitchedOff(transporter) {
 		&& !getManagerActivation(transporter.ownerIndex, transporter.location[1])
 }
 
-export function isManagerActiveOnHex(hexID) {
+// Ruling: capacity is fixed at the start of production (BGG 3758406); a manager
+// produced during production does not double a tile until the next turn.
+function managerWasPresentAtProductionStart(resource) {
+	const store = useModelStore()
+	return Number(String(resource.uniqueID || "").slice(3, -5)) !== store.gameflow.turn
+}
+
+export function isManagerActiveOnHex(hexID, atProductionStart = false) {
+	const counts = (r) => r.type === rf.RES_MANAGER && (!atProductionStart || managerWasPresentAtProductionStart(r))
 	// Managers placed directly on the tile (bucket / vertex / docked / river)
-	const managersOnTile = getAllInGameResources().filter((r) => r.type === rf.RES_MANAGER && loc.isSpecificHexLocation(r.location, hexID))
+	const managersOnTile = getAllInGameResources().filter((r) => counts(r) && loc.isSpecificHexLocation(r.location, hexID))
 	if (managersOnTile.length > 0) return true
 
 	// Managers carried inside transporters that are on the tile - active unless the
 	// transporter owner announced otherwise for this turn.
 	const transportersOnTile = getAllInGameTransporters().filter((t) => loc.isSpecificHexLocation(t.location, hexID))
 	for (const t of transportersOnTile) {
-		const carriedManager = resourcesOnTransport(t.id).find((r) => r.type === rf.RES_MANAGER)
+		const carriedManager = resourcesOnTransport(t.id).find(counts)
 		if (carriedManager && getManagerActivation(t.ownerIndex, hexID)) return true
 	}
 	return false
 }
 
 // Doubles secondary producer capacity on a tile when a manager is active there.
-export function getManagerProductionMultiplierForHex(hexID) {
-	return isManagerActiveOnHex(hexID) ? 2 : 1
+export function getManagerProductionMultiplierForHex(hexID, atProductionStart = false) {
+	return isManagerActiveOnHex(hexID, atProductionStart) ? 2 : 1
 }
 
 // Move each secondary producer's remaining capacity by the multiplier difference,
@@ -1018,11 +1026,42 @@ export function resetBuildingsAfterProduction() {
 	}
 }
 
+// A mid-production reload rebuilds buildings from history without their per-turn
+// capacity: restore the production-start manager multiplier, then subtract the
+// conversions this turn's automatic and manual production already spent.
+export function restoreProductionCapacitiesForImport() {
+	const store = useModelStore()
+	for (const bldg of getAllInGameBuildings()) {
+		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
+		const capacityMultiplier = isSecondaryProducer(bldg) ? getManagerProductionMultiplierForHex(bldg.location[1], true) : 1
+		bldg.managerMultiplier = capacityMultiplier
+		bldg.remainingConversions = bldgStats.maxConversions * capacityMultiplier
+	}
+	const spendConversion = (buildingID) => {
+		const bldg = getBuildingByID(buildingID)
+		if (bldg && bldg.remainingConversions > 0) bldg.remainingConversions--
+	}
+	let historyTurn = 1
+	for (const entry of store.history) {
+		if (entry[0] === rf.HIST_NEW_TURN) {
+			historyTurn = entry[3][0]
+			continue
+		}
+		if (historyTurn !== store.gameflow.turn) continue
+		if (entry[0] === rf.HIST_PRE_PRODUCTION) {
+			for (const secondary of entry[3]?.[2] || []) spendConversion(secondary[0])
+		} else if (entry[0] === rf.HIST_STACK_ACTIONS && rf.PHASE_PRODUCTIONS.includes(entry[3]?.[0])) {
+			for (const stackAction of entry[3].slice(1)) {
+				if (stackAction?.[0] === rf.STACK_MANUAL_PRODUCTION) spendConversion(stackAction[1])
+			}
+		}
+	}
+}
+
 export function addResourceToGame_core(resource, location, playerIndex) {
 	const store = useModelStore()
 	let nextID = 0
 	const newLocation = loc.convertLocationToBucket(location)
-	const oldManagerMultiplier = resource === rf.RES_MANAGER ? getManagerProductionMultiplierForHex(newLocation[1]) : 1
 	nextID = store.ALL_RESOURCES.length
 
 	let nextUniqueID = 0
@@ -1071,11 +1110,6 @@ export function addResourceToGame_core(resource, location, playerIndex) {
 		uniqueID: finalUniqueIDString,
 		//  designate them for secondary production or building. Or set geese to follow.
 	})
-
-	// A manager produced mid-production (eg by an MBA) immediately doubles capacity on its tile.
-	if (resource === rf.RES_MANAGER && rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
-		updateSecondaryCapacityForManagerChange(newLocation[1], oldManagerMultiplier)
-	}
 }
 
 export function removeResourcesFromGameUsingBucket_core(hexID, bucketID, resArr) {

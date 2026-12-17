@@ -1633,20 +1633,30 @@ def rnbPhaseOrder(phase):
 
 
 class RNBpresenter(GamePresenter):
-    def setServerCurrentPlayerNamesInTurnOrder(self, playersInTurnOrderArray, seats=None):
-        super().setServerCurrentPlayerNamesInTurnOrder(playersInTurnOrderArray, seats)
+    def _takeQueueHeadAsCurrentIfNone(self):
         # A conflict-end save can send a queue that starts with a real player but name
-        # the just-kicked bot as its single current player; the bot is filtered out and
+        # the just-kicked bot as its single current player, and a production-phase
+        # resignation removes the head without naming the next player; either way
         # nobody is current, so the homepage goes blank and no turn notification fires.
         # The queue itself is correct, so take its head.
-        if self.gameObj.gameStatus == "ACTIVE" and self.gameObj.phase in rfRNB.MAIN_PHASES:
-            queue = self.getRemainingTurnOrderNames()
-            if queue and not self.gameObj.players.filter(is_current=True).exists():
-                head = self.gameObj.players.filter(player__username=queue[0]).first()
-                if head:
-                    head.is_current = True
-                    head.availabilityAnchor = int(time.time() * 1000)
-                    head.save(update_fields=["is_current", "availabilityAnchor"])
+        if self.gameObj.gameStatus != "ACTIVE" or self.gameObj.phase not in rfRNB.MAIN_PHASES:
+            return
+        queue = self.getRemainingTurnOrderNames()
+        if queue and not self.gameObj.players.filter(is_current=True).exists():
+            self._setRemainingTurnOrder(queue)
+            head = self.gameObj.players.filter(player__username=queue[0]).first()
+            if head:
+                head.is_current = True
+                head.availabilityAnchor = int(time.time() * 1000)
+                head.save(update_fields=["is_current", "availabilityAnchor"])
+
+    def setServerCurrentPlayerNamesInTurnOrder(self, playersInTurnOrderArray, seats=None):
+        super().setServerCurrentPlayerNamesInTurnOrder(playersInTurnOrderArray, seats)
+        self._takeQueueHeadAsCurrentIfNone()
+
+    def addMissingPlayer(self, user):
+        super().addMissingPlayer(user)
+        self._takeQueueHeadAsCurrentIfNone()
 
     def quickIsMyMove(self, loggedInPlayerUsername=None):
         # Return False if no username is provided
