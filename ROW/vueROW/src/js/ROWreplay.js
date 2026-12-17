@@ -16,28 +16,37 @@ function clone(value) {
 	return JSON.parse(JSON.stringify(value))
 }
 
-/**
- * Pure replay builder so the action history can be tested without the store.
- * `history` is oldest-first; each row is [event, playerIndex, time, params].
- */
-export function buildReplayFrames(initial, history) {
-	if (!initial || initial.v !== 1) return []
-	const frames = [clone(initial)]
+async function yieldForPaint() {
+	if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+	else await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+function* replayHistorySteps(initial, history) {
+	const frames = []
+	const historyIndices = []
+	if (!initial || initial.v !== 1) return { frames, historyIndices }
+	frames.push(clone(initial))
+	historyIndices.push(-1)
 	let turnStart = frames[0]
 	const missing = []
 	const seats = initial.playerOrder ?? initial.players?.map((player) => player.name) ?? []
 	const playerName = (index) => seats[index] ?? null
-	for (const entry of history ?? []) {
-		if (!Array.isArray(entry)) continue
+	const entries = history ?? []
+	for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+		const entry = entries[entryIndex]
+		if (!Array.isArray(entry)) { yield entryIndex; continue }
 		const [event, playerIndex, , params] = entry
 		const player = playerName(playerIndex)
 		const actionType = rf.actionTypeByCode(event)
 		if (event === rf.HIST_UNDO) {
-			if (frames.length > 1) frames.pop()
+			if (frames.length > 1) { frames.pop(); historyIndices.pop() }
+			yield entryIndex
 			continue
 		}
 		if (event === rf.HIST_RESET_WHOLE_TURN) {
 			frames.push(clone(turnStart))
+			historyIndices.push(entryIndex)
+			yield entryIndex
 			continue
 		}
 		const current = frames[frames.length - 1]
@@ -57,6 +66,8 @@ export function buildReplayFrames(initial, history) {
 			}
 			else if (event === rf.HIST_REWIND) {
 				frames.push(current)
+				historyIndices.push(entryIndex)
+				yield entryIndex
 				continue
 			}
 			else if (event === rf.HIST_SKIP) game.skip(player)
@@ -67,7 +78,7 @@ export function buildReplayFrames(initial, history) {
 				// triggering action's frame, so one undo still removes the whole step.
 				for (const followup of params?.slice(1) ?? []) game.perform(player, expandAction(followup), rng)
 			}
-			else continue
+			else { yield entryIndex; continue }
 		} catch {
 			// Stop at the first action this version cannot rebuild rather than
 			// showing a replay that silently diverges from the live game.
@@ -76,8 +87,39 @@ export function buildReplayFrames(initial, history) {
 		const frame = clone(serializeGame(game, rng))
 		if (event === rf.HIST_END_TURN || HIDDEN_INFO_ACTIONS.has(actionType) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
 		frames.push(frame)
+		historyIndices.push(entryIndex)
+		yield entryIndex
 	}
-	return frames
+	return { frames, historyIndices }
+}
+
+/**
+ * Pure replay builder so the action history can be tested without the store.
+ * `history` is oldest-first; each row is [event, playerIndex, time, params].
+ */
+export function buildReplayFrames(initial, history) {
+	const iterator = replayHistorySteps(initial, history)
+	let result = iterator.next()
+	while (!result.done) result = iterator.next()
+	return result.value.frames
+}
+
+async function buildReplayFramesWithProgress(initial, history, onProgress) {
+	const iterator = replayHistorySteps(initial, history)
+	let result = iterator.next()
+	let lastYield = performance.now()
+	const total = Math.max(1, (history ?? []).length)
+	while (!result.done) {
+		const entryIndex = result.value
+		if (performance.now() - lastYield > 50) {
+			onProgress(Math.round(((entryIndex + 1) / total) * 100))
+			await yieldForPaint()
+			lastYield = performance.now()
+		}
+		result = iterator.next()
+	}
+	onProgress(100)
+	return result.value
 }
 
 /** First frame of the viewer's previous turn before `currentFrame`. */
@@ -89,36 +131,79 @@ export function previousOwnTurnIndex(frames, playerName, currentFrame) {
 	return null
 }
 
+/** History row shown for the current frame. */
+export function currentFrameHistoryIndex() {
+	const store = useModelStore()
+	return store.replayFrameHistory[store.replayIndex] ?? -1
+}
+
+/** Nearest frame at or before a history row, for jumping from the history panel. */
+export function frameIndexForHistory(historyIndex) {
+	const store = useModelStore()
+	let best = 0
+	for (let index = 0; index < store.replayFrameHistory.length; index++) {
+		if (store.replayFrameHistory[index] <= historyIndex) best = index
+	}
+	return best
+}
+
+export function goToHistoryStep(historyIndex) {
+	const store = useModelStore()
+	if (!store.viewSettings.showReplay) return
+	goToReplayStep(frameIndexForHistory(historyIndex))
+}
+
 /** Enter read-only replay: view the most recent recorded position. */
-export function enterReplay() {
+export async function enterReplay() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (store.viewSettings.showReplay) return
+	if (store.viewSettings.showReplay || store.viewSettings.generatingReplay) return
 	const g = store.game
-	if (!g || !g.isEnded()) return
-	store.liveBeforeReplay = g ? clone(serializeGame(g, model.getRng())) : null
+	if (!g) return
+	store.viewSettings.generatingReplay = true
+	store.viewSettings.replayProgress = 0
+	try {
+		await yieldForPaint()
+		store.liveBeforeReplay = clone(serializeGame(g, model.getRng()))
 
-	if (!store.replayInitial && store.replayOpening) {
-		const opening = store.replayOpening
-		const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
-		store.replayInitial = recipe ? expandSetupRecipe(opening, store.state) : expandGameState(opening)
-		store.setupSeed = recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null
-		store.setupPlayers = recipe
-			? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => store.state?.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
-			: null
-	}
-	if (store.replayInitial && !personal.automaGame) {
-		const rebuilt = buildReplayFrames(store.replayInitial, store.history)
-		if (rebuilt.length > 1) store.replayFrames = rebuilt
-	}
-	if (store.replayFrames.length <= 1) {
+		if (!store.replayInitial && store.replayOpening) {
+			const opening = store.replayOpening
+			const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+			store.replayInitial = recipe ? expandSetupRecipe(opening, store.state) : expandGameState(opening)
+			store.setupSeed = recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null
+			store.setupPlayers = recipe
+				? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => store.state?.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
+				: null
+		}
+		let builtNew = false
+		if (store.replayInitial && !personal.automaGame) {
+			const built = await buildReplayFramesWithProgress(store.replayInitial, store.history, (progress) => {
+				store.viewSettings.replayProgress = progress
+			})
+			if (built.frames.length > 1) {
+				store.replayFrames = built.frames
+				store.replayFrameHistory = built.historyIndices
+				builtNew = true
+			}
+		}
+		if (!builtNew) store.replayFrameHistory = store.replayFrames.map((_, index) => index)
+		if (store.replayFrames.length <= 1) {
+			store.gameMessages.errorText = i18n.global.t("error.noReplayData")
+			store.liveBeforeReplay = null
+			return
+		}
+		store.viewSettings.showReplay = true
+		const requested = window.initData?.spoilerFree ? Math.floor(Number(window.initData.replayStep)) : NaN
+		store.replayIndex = Number.isFinite(requested) && requested > 0 ? Math.min(requested - 1, store.replayFrames.length - 1) : store.replayFrames.length - 1
+		viewFrame()
+	} catch (error) {
+		console.error("ROW replay failed", error)
 		store.gameMessages.errorText = i18n.global.t("error.noReplayData")
-		return
+		store.liveBeforeReplay = null
+	} finally {
+		store.viewSettings.generatingReplay = false
+		store.viewSettings.replayProgress = 0
 	}
-	store.viewSettings.showReplay = true
-	const requested = window.initData?.spoilerFree ? Number(window.initData.replayStep) : NaN
-	store.replayIndex = Number.isInteger(requested) && requested >= 0 ? Math.min(requested, store.replayFrames.length - 1) : store.replayFrames.length - 1
-	viewFrame()
 }
 
 /** Jump to a frame (used by the replay slider). */
@@ -155,6 +240,8 @@ export function exitReplay() {
 	const store = useModelStore()
 	if (!store.viewSettings.showReplay) return
 	store.viewSettings.showReplay = false
+	store.viewSettings.generatingReplay = false
+	store.viewSettings.replayProgress = 0
 	store.replayIndex = -1
 	if (store.liveBeforeReplay) {
 		const snap = store.liveBeforeReplay

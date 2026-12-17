@@ -116,6 +116,7 @@ export default {
 		oldestFirst: "Oldest First",
 		newestFirst: "Newest First",
 		replayMode: "Replay Mode - click an entry to jump to that point in time",
+		findCurrent: "Find current move",
 	},
 	history: {
 		welcome: "Welcome to Web!",
@@ -152,8 +153,9 @@ export default {
 		copyGameError: "Unable to create the practice game.",
 		backToMyLastMove: "Back to my last move",
 		useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
-		copyUrl: "Copy URL to this move to clipboard",
+		copyUrl: "Copy URL to this move",
 		copied: "{url} Copied to Clipboard",
+		exitReplay: "Exit Replay",
 	},
 	footer: {
 		gameBy: "Web is a board game by Jeroen Doumen and Joris Wiersinga, published by {publisher}.",

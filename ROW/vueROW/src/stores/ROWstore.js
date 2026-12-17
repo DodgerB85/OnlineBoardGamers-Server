@@ -32,6 +32,9 @@ export const useModelStore = defineStore("store", () => {
 		showResignConfirm: false,
 		showEndedDialog: true,
 		showReplay: false,
+		generatingReplay: false,
+		replayProgress: 0,
+		replayAtBottom: false,
 		showRewindPanel: false,
 		performingRewind: false,
 	})
@@ -88,6 +91,7 @@ export const useModelStore = defineStore("store", () => {
 	const setupSeed = ref(null)
 	/** Client-side replay frames (one per rebuilt action, or turn starts for old/automa games). */
 	const replayFrames = ref([])
+	const replayFrameHistory = ref([])
 	const replayIndex = ref(-1)
 
 	const state = computed(() => {
@@ -198,6 +202,7 @@ export const useModelStore = defineStore("store", () => {
 		setupPlayers,
 		setupSeed,
 		replayFrames,
+		replayFrameHistory,
 		replayIndex,
 		state,
 		currentPlayer,

@@ -33,6 +33,23 @@ export function rebuildPositions(opening, actions) {
   return positions
 }
 
+export async function rebuildPositionsWithProgress(opening, actions, onProgress) {
+  const positions = [opening]
+  const total = Math.max(1, actions.length)
+  let lastYield = performance.now()
+  for (let index = 0; index < actions.length; index++) {
+    positions.push(applyAction(positions[positions.length - 1], actions[index]))
+    if (performance.now() - lastYield > 50) {
+      onProgress(Math.round(((index + 1) / total) * 100))
+      if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+      else await new Promise((resolve) => setTimeout(resolve, 0))
+      lastYield = performance.now()
+    }
+  }
+  onProgress(100)
+  return positions
+}
+
 export const handoffSeats = (state) => activePlayers(state).map(Number)
 
 const sameSeats = (a, b) => a.length === b.length && a.every((seat) => b.includes(seat))

@@ -44,11 +44,21 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 @media (max-width: 880px) { .marketSection { width: auto; } }
 
 #replayArea {
+	position: sticky; top: 0; z-index: 9998;
 	display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
-	background: #d4eafd; border: 1px solid black; padding: 8px;
+	background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0;
+	text-align: center; font-size: 16px; font-weight: 400;
 }
-#replayArea input { width: min(300px, 30vw); }
+#replayArea.replayAtBottom { top: auto; bottom: 0; }
+#replayArea input { width: min(300px, 35vw); }
 #replayArea .actionsLineButton { margin: 0; text-decoration: none; }
+.replayStepSpan { min-width: 100px; font-weight: bold; }
+.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replayCopyMessage { flex-basis: 100%; font-size: 14px; }
+.progress-bar { border-radius: 5px; width: 80%; margin: auto; background-color: #999; height: 30px; position: relative; overflow: hidden; }
+.progress-bar div { border-radius: 5px; background-color: #1f1f85; height: 30px; width: 0%; }
+.progress-bar.indeterminate div { width: 100%; animation: replay-loading 1.2s linear infinite; background: linear-gradient(90deg, #1f1f85 0%, #4a4ab8 50%, #1f1f85 100%); background-size: 200% 100%; }
+@keyframes replay-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .purchasedCard { width: 110px; }
 .abilityIcon { height: 28px; vertical-align: middle; margin-right: 6px; }
 .phaseIcon { height: 18px; vertical-align: -4px; margin-right: 4px; }

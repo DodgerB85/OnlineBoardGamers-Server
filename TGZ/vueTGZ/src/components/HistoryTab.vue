@@ -161,6 +161,10 @@ function downloadHistoryAsPDF() {
 	w.print()
 }
 
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
+}
+
 function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
@@ -188,11 +192,16 @@ function historyToggle() {
 				</label>
 				<label class="textLabel">{{ $t("history.newestFirst") }}</label>
 			</div>
-			<div v-if="store.topMenuViews.showReplay"><b>{{ $t("history.replayModeHint") }}</b></div>
+			<div v-if="store.topMenuViews.showReplay" class="replayHint">
+				<b>{{ $t("history.replayModeHint") }}</b>
+				<button type="button" @click="findReplayPosition">{{ $t("history.findCurrent") }}</button>
+			</div>
 
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, index1) in store.history" :key="index1">
-					<HistoryEntry :entry="entry" :entry_-i-d="index1" />
+					<div :class="{ replayCurrent: store.topMenuViews.showReplay && store.replayStep === index1 }">
+						<HistoryEntry :entry="entry" :entry_-i-d="index1" />
+					</div>
 				</template>
 			</div>
 
@@ -405,4 +414,8 @@ function historyToggle() {
 #historyToggleDiv .slider.round:before {
 	border-radius: 50%;
 }
+
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 8px; font-size: 15px; }
+.replayHint button { font: inherit; font-weight: normal; padding: 5px 8px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 </style>

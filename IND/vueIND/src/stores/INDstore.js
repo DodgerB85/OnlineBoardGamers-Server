@@ -218,6 +218,8 @@ export const useModelStore = defineStore("store", () => {
 		currentGhostIndex: -1,
 		mapInspectorMode: false,
 		generatingReplay: false,
+		replayProgress: 0,
+		replayAtBottom: false,
 		showStatsExcludeDropdown: false,
 		showWholeTable: false,
 		showIntroInfo: true,

@@ -34,7 +34,7 @@ store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
 // A copied replay link opens straight into replay and does not start the live socket.
 if (window.initData.spoilerFree && store.game) {
-	replay.startReplay(window.initData.replayStep || 0).then((started) => {
+	replay.startReplay(Math.max(0, (Number(window.initData.replayStep) || 1) - 1)).then((started) => {
 		if (started) store.viewSettings.showReplayPanel = true;
 		else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
 	});

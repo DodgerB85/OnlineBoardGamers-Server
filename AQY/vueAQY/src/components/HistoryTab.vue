@@ -16,6 +16,27 @@ import * as rf from "../js/AQYreference.js"
 import { useModelStore } from "../stores/AQYstore.js"
 const store = useModelStore()
 
+const insertedRows = new Set([rf.HIST_NEW_PHASE, rf.HIST_FAMINE_INCREASE])
+
+function historyIndexForComputed(index) {
+	let count = 0
+	for (let i = 0; i <= index; i++) {
+		const entry = store.computedHistory[i]
+		if (!entry || insertedRows.has(entry[0])) continue
+		if (i === 0 && entry[0] === rf.HIST_NEW_GAME && store.history[0]?.[0] !== rf.HIST_NEW_GAME) continue
+		count++
+	}
+	return Math.max(0, count - 1)
+}
+
+function isCurrentReplay(index) {
+	return store.topMenuViews.showReplay && !insertedRows.has(store.computedHistory[index]?.[0]) && historyIndexForComputed(index) === store.replayStep
+}
+
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent")?.scrollIntoView({ block: "center" })
+}
+
 function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
@@ -44,11 +65,16 @@ function historyToggle() {
 				</label>
 				<label class="textLabel">{{ $t("historyTab.newestFirst") }}</label>
 			</div>
-			<div v-if="store.topMenuViews.showReplay"><b>{{ $t("historyTab.replayMode") }}</b></div>
+			<div v-if="store.topMenuViews.showReplay" class="replayHint">
+				<b>{{ $t("historyTab.replayMode") }}</b>
+				<button type="button" @click="findReplayPosition">{{ $t("historyTab.findCurrent") }}</button>
+			</div>
 
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, index1) in store.computedHistory" :key="index1">
-					<HistoryEntry :entry="entry" :entry_-i-d="index1" />
+					<div :class="{ replayCurrent: isCurrentReplay(index1) }">
+						<HistoryEntry :entry="entry" :entry_-i-d="index1" :replay-index="historyIndexForComputed(index1)" />
+					</div>
 				</template>
 			</div>
 
@@ -101,6 +127,10 @@ function historyToggle() {
 	display: flex;
 	flex-direction: column-reverse;
 }
+
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 8px; font-size: 15px; }
+.replayHint button { font: inherit; font-weight: normal; padding: 5px 8px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 
 /* The switch - the box around the slider */
 #historyToggleDiv .switch {

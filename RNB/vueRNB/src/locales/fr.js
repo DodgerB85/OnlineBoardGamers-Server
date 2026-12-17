@@ -496,6 +496,7 @@ export default {
 		emptyMine: "est vide",
 		poweredDoubled: "Alimenté par l'électricité – production doublée",
 		total: "Total : {score}",
+		findCurrent: "Trouver le coup actuel",
 	},
 	replay: {
 		step: "Étape : {current} / {total}",
@@ -510,8 +511,9 @@ export default {
 		toBottom: "en bas",
 		toTop: "en haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie actuelle",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
+		exitReplay: "Quitter la relecture",
 	},
 	exhibition: {
 		neutralHome: "Domicile d'exposition",

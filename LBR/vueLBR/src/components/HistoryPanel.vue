@@ -74,6 +74,15 @@ function seek(row) {
 	replay.goToStep(row.index);
 }
 
+async function findReplayPosition() {
+	const position = orderedRows.value.findIndex((row) => row.index === store.replayIndex);
+	if (position >= visibleCount.value) {
+		visibleCount.value = position + 1;
+		await nextTick();
+	}
+	panel.value?.querySelector("li.current")?.scrollIntoView({ block: "center" });
+}
+
 function timeLabel(t) {
 	const base = Number(personal.gameCreationTimestamp) || Date.now();
 	const date = new Date(base + Number(t) * 1000);
@@ -128,6 +137,10 @@ onBeforeUnmount(() => {
 			</label>
 			<label class="textLabel">{{ $t("panel.newestFirst") }}</label>
 		</div>
+		<p v-if="replaying" class="replayHint">
+			<span>{{ $t("panel.replayHint") }}</span>
+			<button type="button" class="actionsLineButton" @click="findReplayPosition">{{ $t("panel.findCurrent") }}</button>
+		</p>
 		<ol>
 			<template v-for="row in visibleRows" :key="row.index">
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
@@ -331,6 +344,8 @@ li.current {
 	background: #e5f3ff;
 	box-shadow: inset 3px 0 #177daf;
 }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 14px; }
+.replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
 li.system {
 	opacity: 0.7;
 	font-style: italic;

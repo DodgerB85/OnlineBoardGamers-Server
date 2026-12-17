@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "Oldest First",
 		newestFirst: "Newest First",
 		clickEntryReplay: "Replay Mode - click an entry to jump to that point in time",
+		findCurrent: "Find current move",
 	},
 	playerTable: {
 		newEra: "New Era",
@@ -473,7 +474,7 @@ export default {
 		moveUiToTop: "Move UI to Top",
 		useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
 		jumpToStep: "Jump to step {step} of {total}",
-		copyUrl: "Copy URL to this move to clipboard",
+		copyUrl: "Copy URL to this move",
 		copiedToClipboard: "{url} Copied to Clipboard",
 		cannotCopyHidden: "You cannot copy a hidden money game until it has finished",
 		cannotCopyBeforeCities: "You cannot copy a game before the first cities have all been placed",
@@ -481,6 +482,8 @@ export default {
 		errorCreating: "Error Creating a New Game",
 		gameCreated: "Game Created. View in Lobby or click",
 		here: "Here",
+		exitReplay: "Exit Replay",
+		moveUi: "Move replay bar to top or bottom",
 	},
 	io: {
 		olderVersion: "It appears you have an older version of the game. Please refresh the page",

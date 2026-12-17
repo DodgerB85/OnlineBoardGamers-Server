@@ -511,6 +511,7 @@ export default {
 		emptyMine: "is empty",
 		poweredDoubled: "Powered by electricity - doubled output",
 		total: "Total: {score}",
+		findCurrent: "Find current move",
 	},
 	exhibition: {
 		neutralHome: "Exhibition home",
@@ -535,8 +536,9 @@ export default {
 		toBottom: "to Bottom",
 		toTop: "to Top",
 		useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
-		copyUrl: "Copy URL to this move to clipboard",
+		copyUrl: "Copy URL to this move",
 		copiedToClipboard: "{url} Copied to Clipboard",
+		exitReplay: "Exit Replay",
 	},
 	footer: {
 		gameBy: "Roads & Boats is a board game by Jeroen Doumen and Joris Wiersinga, published by {publisher}.",

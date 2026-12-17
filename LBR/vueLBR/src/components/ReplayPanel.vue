@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
@@ -28,7 +28,7 @@ const stepParts = computed(() => {
 
 const link = computed(() => {
 	if (!store.gameID) return "";
-	return `${window.location.origin}/LBR/${store.gameID}/replay/${index.value}/`;
+	return `${window.location.origin}/LBR/${store.gameID}/replay/${index.value + 1}/`;
 });
 
 const canCopyPractice = computed(
@@ -57,8 +57,6 @@ function close() {
 async function copyLink() {
 	try {
 		await navigator.clipboard.writeText(link.value);
-		copied.value = true;
-		setTimeout(() => (copied.value = false), 2000);
 	} catch {
 		const field = document.createElement("textarea");
 		field.value = link.value;
@@ -66,9 +64,9 @@ async function copyLink() {
 		field.select();
 		document.execCommand("copy");
 		document.body.removeChild(field);
-		copied.value = true;
-		setTimeout(() => (copied.value = false), 2000);
 	}
+	copied.value = true;
+	setTimeout(() => (copied.value = false), 2000);
 }
 
 async function copyPractice() {
@@ -82,34 +80,51 @@ async function copyPractice() {
 		practiceError.value = t("replay.practiceFailed");
 	}
 }
+
+function replayKey(event) {
+	if (!store.viewSettings.showReplayPanel || store.viewSettings.generatingReplay || store.replayIndex < 0) return;
+	if (event.ctrlKey || event.metaKey || event.altKey) return;
+	const target = event.target;
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return;
+	if (event.key === "ArrowLeft") {
+		event.preventDefault();
+		go(index.value - 1);
+	} else if (event.key === "ArrowRight") {
+		event.preventDefault();
+		go(index.value + 1);
+	}
+}
+
+onMounted(() => window.addEventListener("keydown", replayKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", replayKey));
 </script>
 
 <template>
-	<div id="replayPanel" v-if="store.viewSettings.showReplayPanel" role="region" :aria-label="$t('replay.title')">
-		<div class="replayHeading">
-			<b>{{ $t("panel.replayTitle") }}</b>
-			<button type="button" class="utilityClose" @click="close" :aria-label="$t('common.close')">×</button>
-		</div>
-		<div class="replayControls">
-			<button v-if="personal.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastTurn === null" @click="goToMyLastTurn">
-				{{ $t("panel.backToMyLastTurn") }}
-			</button>
-			<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="go(0)" :aria-label="$t('panel.replayFirst')">|&lt;</button>
-			<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="jump(-5)" aria-label="-5">&lt;&lt;</button>
-			<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="go(index - 1)">{{ $t("panel.replayPrev") }}</button>
-			<span class="replayStep">{{ $t("panel.replayStep", { step: index + 1, total: total + 1 }) }}</span>
-			<button type="button" class="actionsLineButton" :disabled="index >= total" @click="go(index + 1)">{{ $t("panel.replayNext") }}</button>
-			<button type="button" class="actionsLineButton" :disabled="index >= total" @click="jump(5)" aria-label="+5">&gt;&gt;</button>
-			<button type="button" class="actionsLineButton" :disabled="index >= total" @click="go(total)" :aria-label="$t('panel.replayLast')">&gt;|</button>
-			<button type="button" class="actionsLineButton" :aria-pressed="store.viewSettings.showHistory" @click="store.viewSettings.showHistory = !store.viewSettings.showHistory">
-				{{ $t("panel.history") }}
-			</button>
-			<button type="button" class="actionsLineButton" :disabled="!link" @click="copyLink">{{ copied ? $t("panel.copied") : $t("panel.copyLink") }}</button>
-			<button v-if="canCopyPractice" type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="copyPractice">
-				{{ $t("panel.copyPractice") }}
-			</button>
-		</div>
-		<input class="replaySlider" type="range" min="0" :max="total" :value="index" :aria-label="$t('panel.replayTitle')" @input="go($event.target.value)" />
+	<div v-if="store.viewSettings.generatingReplay" class="progress-bar indeterminate" id="progressBarID" role="progressbar" aria-busy="true">
+		<div id="pBarEl"></div><span id="pBarTextEl"></span>
+	</div>
+	<div id="replayPanel" v-if="store.viewSettings.showReplayPanel && !store.viewSettings.generatingReplay" :class="{ replayAtBottom: store.viewSettings.replayAtBottom }" role="region" :aria-label="$t('panel.replayTitle')">
+		<b>{{ $t("panel.replayTitle") }}</b>
+		<button v-if="personal.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastTurn === null" @click="goToMyLastTurn">
+			{{ $t("panel.backToMyLastTurn") }}
+		</button>
+		<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="go(0)" :aria-label="$t('panel.replayFirst')">|&lt;</button>
+		<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="jump(-5)">&lt;&lt;</button>
+		<button type="button" class="actionsLineButton" :disabled="index <= 0" @click="go(index - 1)">&lt;</button>
+		<input type="range" min="0" :max="total" :value="index" :aria-label="$t('panel.replayTitle')" @input="go($event.target.value)" />
+		<span class="replayStep">{{ index + 1 }} / {{ total + 1 }}</span>
+		<button type="button" class="actionsLineButton" :disabled="index >= total" @click="go(index + 1)">&gt;</button>
+		<button type="button" class="actionsLineButton" :disabled="index >= total" @click="jump(5)">&gt;&gt;</button>
+		<button type="button" class="actionsLineButton" :disabled="index >= total" @click="go(total)" :aria-label="$t('panel.replayLast')">&gt;|</button>
+		<button type="button" class="actionsLineButton" :aria-pressed="store.viewSettings.showHistory" @click="store.viewSettings.showHistory = !store.viewSettings.showHistory">
+			{{ $t("panel.history") }}
+		</button>
+		<button type="button" class="actionsLineButton" :disabled="!link" @click="copyLink">{{ copied ? $t("panel.copied") : $t("panel.copyLink") }}</button>
+		<button v-if="canCopyPractice" type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="copyPractice">
+			{{ $t("panel.copyPractice") }}
+		</button>
+		<button type="button" class="actionsLineButton" :aria-label="$t('panel.moveUi')" :title="$t('panel.moveUi')" @click="store.viewSettings.replayAtBottom = !store.viewSettings.replayAtBottom">{{ store.viewSettings.replayAtBottom ? "▲" : "▼" }}</button>
+		<button type="button" class="actionsLineButton" @click="close">{{ $t("panel.exitReplay") }}</button>
 		<p class="replayLine"><HistoryLine :parts="stepParts" /></p>
 		<p v-if="practiceLink" class="practiceNotice">
 			<a :href="practiceLink" target="_blank" rel="noopener">{{ $t("panel.copyPracticeOpen") }}</a>
@@ -119,81 +134,19 @@ async function copyPractice() {
 </template>
 
 <style scoped>
-#replayPanel {
-	position: sticky;
-	top: calc(var(--lbr-menu-height, 60px) + 4px);
-	z-index: 9998;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	align-items: center;
-	gap: 6px;
-	width: min(1100px, calc(100vw - 24px));
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
-	overflow-y: auto;
-	margin: 4px auto 0;
-	box-sizing: border-box;
-	background-color: #d4eafd;
-	border: 2px solid black;
-	padding: 5px 10px 8px;
-	font-size: 16px;
-	color: #302f27;
-}
-.replayHeading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	flex-basis: 100%;
-}
-.replayHeading button {
-	border: 0;
-	background: none;
-	color: inherit;
-	font-size: 26px;
-	cursor: pointer;
-}
-.replayControls {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	align-items: center;
-	gap: 4px;
-}
-.replayControls .actionsLineButton {
-	margin: 2px;
-	padding: 4px 7px;
-}
-.replayStep {
-	font-weight: bold;
-	margin: 0 6px;
-}
-.replaySlider {
-	flex-basis: 100%;
-	width: 100%;
-	margin: 4px 0 0;
-}
-.replayLine {
-	flex-basis: 100%;
-	min-height: 20px;
-	font-size: 14px;
-	margin: 2px 0 0;
-}
-.practiceNotice,
-.practiceError {
-	flex-basis: 100%;
-	margin: 2px 0 0;
-	font-size: 14px;
-}
-.practiceError {
-	color: #8b1d1d;
-	font-weight: bold;
-}
-@media (max-width: 1050px) {
-	.replayHeading button {
-		min-width: 44px;
-		min-height: 44px;
-		box-sizing: border-box;
-	}
-}
+.progress-bar { border-radius: 5px; width: 80%; margin: auto; background-color: #999; height: 30px; position: relative; overflow: hidden; }
+.progress-bar div { border-radius: 5px; background-color: #1f1f85; height: 30px; width: 0%; }
+.progress-bar.indeterminate div { width: 100%; animation: replay-loading 1.2s linear infinite; background: linear-gradient(90deg, #1f1f85 0%, #4a4ab8 50%, #1f1f85 100%); background-size: 200% 100%; }
+@keyframes replay-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+#replayPanel { position: sticky; top: 0; z-index: 9998; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background-color: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; color: #302f27; }
+#replayPanel.replayAtBottom { top: auto; bottom: 0; }
+#replayPanel input[type="range"] { width: min(300px, 35vw); }
+.replayStep { min-width: 100px; font-weight: bold; }
+.replayLine { flex-basis: 100%; max-width: 100%; min-height: 0; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.practiceNotice, .practiceError { flex-basis: 100%; margin: 0; font-size: 14px; }
+.practiceError { color: #8b1d1d; font-weight: bold; }
+.actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
+.actionsLineButton:hover:enabled { background-color: lightgrey; }
+.actionsLineButton:disabled { background-color: darkgray; cursor: default; }
+@media (max-width: 1050px) { .actionsLineButton, #replayPanel input { min-height: 44px; box-sizing: border-box; } }
 </style>

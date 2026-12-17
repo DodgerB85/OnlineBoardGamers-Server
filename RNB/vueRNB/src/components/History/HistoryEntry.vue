@@ -3,6 +3,7 @@ import * as rf from "../../js/RNBreference"
 import * as funcs from "../../js/RNBfuncs"
 import * as view from "../../js/RNBview"
 import * as history from "./RNBhistory"
+import * as replay from "./RNBreplay"
 import * as model from "../../js/RNBmodel.js"
 import * as loc from "../../js/RNBlocation"
 import * as stack from "../../js/RNBstack"
@@ -45,7 +46,10 @@ function clickedHistoryEntry(action, entry3, computedEntry3, entry_id) {
 	// If not replay, or if clicking on the replay entry, just do highlights
 	if (!store.viewSettings.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
 	// Otherwise, you are clicking in history during replay
-	//else history.goToReplayStep(entry_id)
+	else {
+		replay.goToHistoryStep(entry_id)
+		history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
+	}
 }
 
 function clickedStackEntry(action, hexPiecesToHighlight = [], riversToHighlight = [], shoresToHighlight = [], halfShoresToHighlight = [], bridgeHighlight = [], wallsToHighlight = [], buildingsToHighlight = []) {

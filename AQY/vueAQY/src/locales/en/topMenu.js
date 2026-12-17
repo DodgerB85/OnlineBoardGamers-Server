@@ -114,12 +114,14 @@ export default {
     toBottom: "to Bottom",
     toTop: "to Top",
     useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
-    copyUrl: "Copy URL to this move to clipboard",
+    copyUrl: "Copy URL to this move",
+  	exitReplay: "Exit Replay",
   },
   historyTab: {
     oldestFirst: "Oldest First",
     newestFirst: "Newest First",
     replayMode: "Replay Mode - click an entry to jump to that point in time",
+  	findCurrent: "Find current move",
   },
   turnNudge: {
     loadError: "Unable to load turn reminders.",

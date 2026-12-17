@@ -496,6 +496,7 @@ export default {
 		emptyMine: "是空的",
 		poweredDoubled: "由电力驱动——产量翻倍",
 		total: "总计：{score}",
+		findCurrent: "定位当前步骤",
 	},
 	replay: {
 		step: "步骤：{current} / {total}",
@@ -510,8 +511,9 @@ export default {
 		toBottom: "到底部",
 		toTop: "到顶部",
 		useArrows: "使用箭头逐步浏览游戏。这不会以任何方式改变当前游戏",
-		copyUrl: "复制此行动的 URL 到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "已复制 {url} 到剪贴板",
+		exitReplay: "退出回放",
 	},
 	exhibition: {
 		neutralHome: "展览之家",

@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "Más antiguos primero",
 		newestFirst: "Más recientes primero",
 		clickEntryReplay: "Modo repetición: haz clic en una entrada para saltar a ese momento",
+		findCurrent: "Buscar jugada actual",
 	},
 	playerTable: {
 		newEra: "Nueva Era",
@@ -473,7 +474,7 @@ export default {
 		moveUiToTop: "Mover IU arriba",
 		useArrows: "Usa las flechas para avanzar por la partida. Esto no alterará la partida actual",
 		jumpToStep: "Ir al paso {step} de {total}",
-		copyUrl: "Copiar URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
 		cannotCopyHidden: "No puedes copiar una partida con dinero oculto hasta que haya terminado",
 		cannotCopyBeforeCities: "No puedes copiar una partida antes de que se hayan colocado todas las primeras ciudades",
@@ -481,6 +482,8 @@ export default {
 		errorCreating: "Error al crear una partida nueva",
 		gameCreated: "Partida creada. Mírala en la sala o haz clic",
 		here: "Aquí",
+		exitReplay: "Salir de la repetición",
+		moveUi: "Mover la barra de repetición arriba o abajo",
 	},
 	io: {
 		olderVersion: "Parece que tienes una versión más antigua del juego. Recarga la página",

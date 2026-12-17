@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
 import { contextCard, describeOption, historyLabel, optionCard, optionTarget } from "./labels.js";
@@ -34,15 +34,15 @@ test("market and nested spy options identify the corresponding card even for ID 
 	const option = { purchase: { row: 0, col: 0 } };
 
 	assert.equal(optionCard(option, view), 0);
-	assert.equal(describeOption(option, view, null, new Map()), "Buy Court card (0 ₹)");
+	assert.equal(describeOption(option, view, null, new Map()), "Buy Court card (0 â‚¹)");
 	assert.equal(optionCard({ recycle: { spy: { card: 0 } } }, view), 0);
 	assert.equal(optionCard("done", view), undefined);
 });
 
 test("a starting loyalty choice names its printed turn order number", () => {
 	const view = { decision: { kind: "setupLoyalty" }, context: { seatNumbers: { britain: 3, afghan: 6 } } };
-	assert.equal(describeOption({ loyalty: "britain" }, view, null, new Map()), "Britain · Turn order 3");
-	assert.equal(describeOption({ loyalty: "afghan" }, view, null, new Map()), "Afghan · Turn order 6");
+	assert.equal(describeOption({ loyalty: "britain" }, view, null, new Map()), "Britain Â· Turn order 3");
+	assert.equal(describeOption({ loyalty: "afghan" }, view, null, new Map()), "Afghan Â· Turn order 6");
 	assert.equal(describeOption({ loyalty: "britain" }, { ...view, decision: { kind: "turn" } }, null, new Map()), "Britain");
 });
 
@@ -54,8 +54,8 @@ test("chat reads newest-first deltas and legacy absolute timestamps", () => {
 });
 
 test("replay links keep the requested admin seat when moving between steps", () => {
-	assert.equal(replayURL("/PPF/10/replay/0/", 18, 0), "/PPF/10/replay/18/?seat=0");
-	assert.equal(replayURL("/PPF/10/replay/0/", 1, null), "/PPF/10/replay/1/");
+	assert.equal(replayURL("/PPF/10/replay/0/", 18, 0), "/PPF/10/replay/19/?seat=0");
+	assert.equal(replayURL("/PPF/10/replay/0/", 1, null), "/PPF/10/replay/2/");
 });
 
 test("options map to the board, card or player they are clicked on", () => {

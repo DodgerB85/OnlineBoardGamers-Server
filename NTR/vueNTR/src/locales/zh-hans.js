@@ -1,8 +1,8 @@
 // Simplified Chinese translations
 export const zhHans = {
   common: { yes: '是', cancel: '取消' },
-  history: { empty: '暂无历史', actions: { DeployArmy: '部署了军队', Move: '移动了', Attach: '将一个单位编入指挥官麾下', ThreatenAttack: '威胁发动攻击', DeclareDefense: '选择防御', DeclareFeint: '宣布佯攻', PressAttack: '继续进攻', LeadDefense: '指定了领头的防御单位', DeclareAttack: '宣布了攻击', CounterAttack: '发动了反击', AssignLosses: '分配了损失', Regroup: '重新集结', Advance: '推进了', Retreat: '撤退了', Occupy: '占领了该地区', EndTurn: '结束了回合', AcknowledgeReveal: '确认了被揭示的骑兵', StayInReserve: '留在预备队' } },
-  replay: { failed: '无法回放此对局。', readOnly: '回放：查看时不能行动。', opening: '开局位置', title: '回放', first: '第一步', prev: '上一步', next: '下一步', last: '最后一步' },
+  history: { empty: '暂无历史', actions: { DeployArmy: '部署了军队', Move: '移动了', Attach: '将一个单位编入指挥官麾下', ThreatenAttack: '威胁发动攻击', DeclareDefense: '选择防御', DeclareFeint: '宣布佯攻', PressAttack: '继续进攻', LeadDefense: '指定了领头的防御单位', DeclareAttack: '宣布了攻击', CounterAttack: '发动了反击', AssignLosses: '分配了损失', Regroup: '重新集结', Advance: '推进了', Retreat: '撤退了', Occupy: '占领了该地区', EndTurn: '结束了回合', AcknowledgeReveal: '确认了被揭示的骑兵', StayInReserve: '留在预备队' } , findCurrent: "定位当前步骤", replayMode: "回放模式 - 点击条目跳转到该时间点"},
+  replay: { failed: '无法回放此对局。', readOnly: '回放：查看时不能行动。', opening: '开局位置', title: '回放', first: '第一步', prev: '上一步', next: '下一步', last: '最后一步' , exitReplay: "退出回放", moveUi: "将回放栏移到顶部或底部", backToMyLastMove: "回到我的上一步", copyUrl: "复制此步骤的 URL", copiedToClipboard: "已复制到剪贴板：{url}", stepAria: '回放步骤'},
   player: { you: ' (你)', missing: ' (缺席)', kicked: ' (被踢)', alliedMorale: '联军士气', frenchMorale: '法军士气' },
   action: { undo: '撤销', reset: '重置', endTurn: '结束回合', suggestedDeployment: '使用建议部署', legacySave: '此游戏由测试版本创建，无法继续。', confirmPass: '确定结束回合？这将结束你的阶段。', alliedTurn: '联军回合', frenchTurn: '法军回合', waiting: '等待对手...', gameOver: '游戏结束' },
   map: { strength: '兵力 {n}', moveHere: '移动到此', blockHere: '封锁此通道', threatHere: '在此威胁攻击', moved: '本回合已移动', seen: '已被敌方看到', fixed: '固定', legendMove: '移动', legendRoad: '道路行军', legendThreat: '威胁', locale: '区域', capacity: '容量', resetView: '重置视图', allied: '联军', french: '法军', objective: '目标', fogged: '战争迷雾' },

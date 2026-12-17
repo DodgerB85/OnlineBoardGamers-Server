@@ -402,10 +402,10 @@ document.addEventListener("keyup", function (event) {
 		else if (store.context.action === rf.ACT_BUILD_SEC_CRAFTSMAN) store.context.indexesToHighlightClick = map.getAllowedIndexesToPlaceSecCraftsman(store.context.itemBeingAdded, store.context.range, store.context.itemBeingAddedRotation)[0]
 	} else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) history.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) history.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) history.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) history.performStep(1)
 	}
 })
 
@@ -470,7 +470,7 @@ function getSplitUIleftMinWidth() {
 							<div id="mainAreaLessHistory">
 								<ActionArea />
 								<MapArea />
-								<ReplayArea v-if="store.topMenuViews.replayUIlocation === 1" />
+								<ReplayArea v-if="store.topMenuViews.replayUIlocation === 1 && !store.topMenuViews.generatingReplay" />
 
 								<DebugArea />
 							</div>

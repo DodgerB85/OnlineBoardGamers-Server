@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Status, defaultOptions, serializeGame } from "./ROWindex"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions, serializeGame } from "./ROWindex"
 import { compactAction, compactHistoryActionParams, finalPositionsFor } from "./ROWfuncs"
 import * as rf from "./ROWreference"
 import { skipMissingTurns } from "./ROWmodel"
@@ -27,24 +27,21 @@ describe("ROW replay rebuilding", () => {
 		expect(frames[1]).toEqual(JSON.parse(JSON.stringify(serializeGame(game, rng))))
 	})
 
-	it("does not enter replay until the game has ended", () => {
+	it("enters replay for active games and opens at the shared 1-based step", async () => {
 		setActivePinia(createPinia())
 		const store = useModelStore()
 		const rng = new JavaRandom(9)
 		const game = Game.start(players, defaultOptions(), rng)
 		store.setGame(game)
 		const frame = JSON.parse(JSON.stringify(serializeGame(game, rng)))
-		store.replayFrames = [frame, frame]
+		store.replayFrames = [frame, frame, frame]
 		const previousWindow = globalThis.window
-		globalThis.window = { initData: {} }
+		globalThis.window = { initData: { spoilerFree: true, replayStep: 2 } }
 
 		try {
-			enterReplay()
-			expect(store.viewSettings.showReplay).toBe(false)
-
-			game.state.status = Status.ENDED
-			enterReplay()
+			await enterReplay()
 			expect(store.viewSettings.showReplay).toBe(true)
+			expect(store.replayIndex).toBe(1)
 		} finally {
 			globalThis.window = previousWindow
 		}

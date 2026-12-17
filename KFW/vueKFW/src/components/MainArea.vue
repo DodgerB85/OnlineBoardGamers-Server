@@ -276,7 +276,7 @@ function getOrdinalForIdx1(idx1) {
 
 				<!-- VILLAGES -->
 				<VillagesArea v-if="store.gameflow.phase !== rf.PHASE_GAME_OVER" />
-				<ReplayArea v-if="store.viewSettings.replayAtBottom" />
+				<ReplayArea v-if="store.viewSettings.replayAtBottom && !store.viewSettings.generatingReplay" />
 				<template v-if="IO.DEBUG_USERS.includes(personal.name)">
 					<DebugArea />
 				</template>

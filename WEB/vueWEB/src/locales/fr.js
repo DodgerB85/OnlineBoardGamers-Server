@@ -116,6 +116,7 @@ export default {
 		oldestFirst: "Plus ancien d'abord",
 		newestFirst: "Plus récent d'abord",
 		replayMode: "Mode rediffusion : cliquez sur une entrée pour revenir à ce moment",
+		findCurrent: "Trouver le coup actuel",
 	},
 	history: {
 		welcome: "Bienvenue dans Web !",
@@ -152,8 +153,9 @@ export default {
 		copyGameError: "Impossible de créer la partie d'entraînement.",
 		backToMyLastMove: "Revenir à mon dernier coup",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie en cours",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copied: "{url} copié dans le presse-papiers",
+		exitReplay: "Quitter la relecture",
 	},
 	footer: {
 		gameBy: "Web est un jeu de société de Jeroen Doumen et Joris Wiersinga, publié par {publisher}.",

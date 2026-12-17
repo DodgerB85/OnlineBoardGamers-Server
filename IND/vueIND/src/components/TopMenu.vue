@@ -50,6 +50,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.topMenuViews.generatingReplay) return
 	if (!store.topMenuViews.showReplay) {
 		if (store.hiddenMoney) {
 			store.gameMessages.rewindErrorText = i18n.global.t("topMenu.replayHiddenMoney")

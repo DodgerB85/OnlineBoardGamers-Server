@@ -96,12 +96,14 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
 	if (store.viewSettings.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.viewSettings.showReplay) replay.performStep(-1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.viewSettings.showReplay) replay.performStep(1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
 	}
 })
 
@@ -154,7 +156,7 @@ function getUniqueTileGfx() {
 							<div class="mapAndControlPanelContainer">
 								<MapArea />
 							</div>
-							<ReplayArea v-if="store.viewSettings.replayAtBottom" />
+							<ReplayArea v-if="store.viewSettings.replayAtBottom && !store.viewSettings.generatingReplay" />
 
 							<DebugArea v-if="IO.DEBUG_USERS.includes(personal.name)" />
 						</div>

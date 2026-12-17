@@ -4,6 +4,7 @@
  */
 
 import { useModelStore } from "../stores/DDLstore.js"
+import { usePersonalStore } from "../stores/DDLpersonal.js"
 import * as model from "./DDLmodel.js"
 import * as IO from "../backend/DDL_IO.js"
 import * as controller from "./DDLcontroller.js"
@@ -15,12 +16,30 @@ let liveSnapshot = null
 export function buildReplayData() {
 	const store = useModelStore()
 	store.replayData.splice(0)
+	let lastSnapshot = null
 	for (const entry of store.history) {
-		if (entry && entry[2]) store.replayData.push(entry[2])
+		if (entry?.[2]) lastSnapshot = entry[2]
+		store.replayData.push(lastSnapshot)
 	}
 	liveSnapshot = model.snapshotState()
 	store.replayData.push(liveSnapshot)
-	store.replayStep = 0
+	store.replayStep = store.replayData.length - 1
+}
+
+export function goToHistoryStep(historyIndex) {
+	const store = useModelStore()
+	if (!store.viewSettings.showReplay || historyIndex < 0 || historyIndex >= store.history.length) return
+	applyStep(historyIndex)
+}
+
+export function previousOwnReplayIndex() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.pov < 0) return null
+	for (let index = store.replayStep - 1; index >= 0; index--) {
+		if (store.history[index]?.[1] === personal.pov) return index
+	}
+	return null
 }
 
 export function applyStep(step) {

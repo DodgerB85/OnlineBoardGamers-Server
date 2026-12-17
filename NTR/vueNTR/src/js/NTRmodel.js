@@ -34,6 +34,8 @@ export function initGame() {
     console.warn('Failed to parse startingMap:', e)
   }
   loadPosition(d.gameData || '')
+  // A shared spoiler-free link opens straight into replay at its step.
+  if (d.spoilerFree) store.viewSettings.showReplay = true
 }
 
 // The server keeps chat as base64 gzip of [[name, ms, text], ...], newest first.

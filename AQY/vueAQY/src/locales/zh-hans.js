@@ -190,12 +190,14 @@ export default {
 		toBottom: "到底部",
 		toTop: "到顶部",
 		useArrows: "使用箭头逐步浏览棋局。这不会对当前游戏产生任何改变",
-		copyUrl: "将此步的 URL 复制到剪贴板",
+		copyUrl: "复制此步骤的 URL",
+		exitReplay: "退出回放",
 	},
 	historyTab: {
 		oldestFirst: "最早优先",
 		newestFirst: "最新优先",
 		replayMode: "回放模式 - 点击某条记录可跳转到该时间点",
+		findCurrent: "定位当前步骤",
 	},
 	turnNudge: {
 		loadError: "无法加载回合提醒。",

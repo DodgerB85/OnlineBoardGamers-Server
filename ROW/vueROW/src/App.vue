@@ -90,7 +90,7 @@ onUnmounted(() => {
 					<TopMenuViews />
 					<HistoryTab />
 
-					<ReplayArea v-if="store.viewSettings.showReplay" />
+					<ReplayArea v-if="store.viewSettings.showReplay || store.viewSettings.generatingReplay" />
 
 					<div id="mainAreaLessHistory" :style="{ zoom: personal.zoom / 16 }">
 						<BiddingArea />

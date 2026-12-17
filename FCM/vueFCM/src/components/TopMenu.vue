@@ -107,6 +107,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.viewSettings.generatingReplay) return
 	if (!store.viewSettings.showReplay) {
 		store.replayResetData = funcs.simpleExportWholeFCMmodel()
 		store.viewSettings.showReplay = true

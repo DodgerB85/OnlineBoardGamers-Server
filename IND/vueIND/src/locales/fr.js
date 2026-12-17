@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "Plus anciens d'abord",
 		newestFirst: "Plus récents d'abord",
 		clickEntryReplay: "Mode relecture - cliquez sur une entrée pour aller à ce moment",
+		findCurrent: "Trouver le coup actuel",
 	},
 	playerTable: {
 		newEra: "Nouvelle Ère",
@@ -473,7 +474,7 @@ export default {
 		moveUiToTop: "Déplacer l'interface en haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie actuelle",
 		jumpToStep: "Aller à l'étape {step} sur {total}",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
 		cannotCopyHidden: "Vous ne pouvez pas copier une partie à argent caché avant qu'elle ne soit terminée",
 		cannotCopyBeforeCities: "Vous ne pouvez pas copier une partie avant que les premières villes aient toutes été placées",
@@ -481,6 +482,8 @@ export default {
 		errorCreating: "Erreur lors de la création d'une nouvelle partie",
 		gameCreated: "Partie créée. Consultez le salon ou cliquez",
 		here: "Ici",
+		exitReplay: "Quitter la relecture",
+		moveUi: "Déplacer la barre de relecture en haut ou en bas",
 	},
 	io: {
 		olderVersion: "Il semble que vous ayez une ancienne version du jeu. Veuillez recharger la page",

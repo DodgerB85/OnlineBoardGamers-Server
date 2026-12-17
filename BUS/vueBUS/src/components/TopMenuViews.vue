@@ -93,6 +93,10 @@ function updateHistoryHeight() {
 	el.style["max-height"] = String(Math.max(0, parseInt(footerTop - historyTop))) + "px"
 }
 
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
+}
+
 function historyToggle() {
 	setTimeout(function () {
 		const mainDiv = document.getElementById("historyMainDiv")
@@ -297,10 +301,13 @@ function localCastVote(topic) {
 				<br />
 				<span v-if="store.topMenuViews.showReplay">{{ $t('topMenuViews.clickEntryReplay') }}</span>
 				<span v-else>{{ $t('topMenuViews.clickEntryHighlight') }}</span>
+				<button v-if="store.topMenuViews.showReplay" type="button" class="actionsLineButton" @click="findReplayPosition">{{ $t('topMenuViews.findCurrent') }}</button>
 			</div>
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, index) in store.history" v-bind:key="index">
-					<HistoryEntry :entry="entry" :entry_-i-d="index" />
+					<div :class="{ replayCurrent: store.topMenuViews.showReplay && store.replayStep === index }">
+						<HistoryEntry :entry="entry" :entry_-i-d="index" />
+					</div>
 				</template>
 			</div>
 			<div id="historyButtonDiv"></div>
@@ -313,6 +320,8 @@ function localCastVote(topic) {
 	display: flex;
 	flex-direction: column-reverse;
 }
+
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 
 #bugReport,
 #notesBox {

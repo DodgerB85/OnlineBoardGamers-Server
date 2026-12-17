@@ -679,7 +679,8 @@ export default {
 		"tab": {
 			"oldestFirst": "Le plus âgé en premier",
 			"newestFirst": "Le plus récent en premier",
-			"replayMode": "Mode Replay - cliquez sur une entrée pour accéder à ce moment précis"
+			"replayMode": "Mode Replay - cliquez sur une entrée pour accéder à ce moment précis",
+			findCurrent: "Trouver le coup actuel",
 		},
 		"system": "Système",
 		"admin": "administrateur",
@@ -974,8 +975,10 @@ export default {
 		"copyThisGame": "Copier ce jeu<br />vers un nouveau jeu",
 		"arrowsHint": "Utilisez les flèches pour parcourir le jeu. Cela ne modifiera en rien le jeu en cours",
 		"stepAria": "Étape de relecture",
-		"copyUrlToClipboard": "Copiez l'URL de ce déplacement dans le presse-papiers",
-		"copiedToClipboard": "{url} Copié dans le Presse-papiers"
+		"copyUrlToClipboard": "Copier l'URL de ce coup",
+		"copiedToClipboard": "{url} Copié dans le Presse-papiers",
+		moveUi: "Déplacer la barre de relecture en haut ou en bas",
+		exitReplay: "Quitter la relecture",
 	},
 	"alerts": {
 		"missingPhase": "Veuillez contacter l'administrateur : phase manquante : code d'erreur : {phase}",

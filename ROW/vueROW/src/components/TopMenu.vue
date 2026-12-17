@@ -94,9 +94,8 @@ const phaseLabel = computed(() => {
 const canReplay = computed(
 	() =>
 		store.viewSettings.showReplay ||
-		(!!store.game?.isEnded() &&
-			(store.replayFrames.length > 1 ||
-				(!!(store.replayInitial || store.replayOpening) && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)))),
+		store.replayFrames.length > 1 ||
+		(!!(store.replayInitial || store.replayOpening) && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)),
 )
 const showConnection = computed(() => !personal.trainingGame && !window.initData?.spoilerFree)
 const kickoutText = computed(() => {

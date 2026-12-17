@@ -101,6 +101,7 @@ export const useModelStore = defineStore("store", () => {
 		showRewindPanel: false,
 		performingRewind: false,
 		showReplay: false,
+		replayAtBottom: false,
 		showAuction: false,
 		showTrade: false,
 		showDiscardCargo: false,

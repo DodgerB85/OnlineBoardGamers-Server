@@ -216,12 +216,14 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
 	if (store.topMenuViews.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 function getWholeMiddleAreaClass() {
@@ -551,7 +553,7 @@ function getWholeMiddleAreaClass() {
 										<MapArea />
 									</div>
 								</transition>
-								<ReplayArea v-if="store.topMenuViews.replayAtBottom" />
+								<ReplayArea v-if="store.topMenuViews.replayAtBottom && !store.topMenuViews.generatingReplay" />
 								<div id="mapLegend" v-if="!store.historyOnly">
 									<span class="legendTitle">{{ $t('map.legend') }}</span>
 									<span v-for="size in [1, 2, 3]" :key="'legend-city-' + size" class="legendItem">
