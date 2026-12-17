@@ -10,7 +10,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 }
 .actionsLineButton:hover:not(:disabled) { background: lightgray; }
 .actionsLineButton:active:not(:disabled) { background: darkgray; }
-#wholeMiddleArea { min-height: calc(100dvh - 211px); background: #d4eafd; transition: background-color 1s, padding-left .2s; }
+#wholeMiddleArea { min-width: 1440px; min-height: calc(100dvh - 211px); background: #d4eafd; transition: background-color 1s, padding-left .2s; }
 #wholeMiddleArea.waiting { background: #ccc; }
 .tableArea { width: min(100%, 1680px); margin: 0 auto; padding: 8px; display: grid; gap: 8px; }
 @media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
@@ -41,7 +41,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 #footer .content { width: 95%; margin: auto; text-align: left; }
 #footer .cover { float: left; height: 100px; margin-right: 10px; }
 #footer a { color: #d4eafd; }
-@media (max-width: 880px) { .marketSection { width: auto; } }
 
 #replayArea {
 	display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;

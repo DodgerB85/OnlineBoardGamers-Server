@@ -52,7 +52,9 @@ defineEmits(["peek", "pick"]);
 				</span>
 			</div>
 		</details>
-		<div class="marketGrid">
+		<p v-if="view.regime === 'military'" class="struggleTag" role="status"><img :src="icons['suit-military']" alt="" class="ico" />{{ t("Military Struggle: market costs doubled") }}</p>
+		<div class="marketGrid" :class="{ struggle: view.regime === 'military' }">
+			<span v-for="col in view.market[0]?.length ?? 0" :key="'cost' + col" class="cost">{{ (col - 1) * (view.regime === 'military' ? 2 : 1) }} ₹</span>
 			<template v-for="(row, rowIndex) in view.market" :key="rowIndex">
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
 					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)" :rupees="slot.rupees"
@@ -80,8 +82,12 @@ defineEmits(["peek", "pick"]);
 .outcome .mode { font-variant: small-caps; font-weight: 600; }
 .outcome .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outcome .gains { grid-column: 1 / -1; margin-top: 3px; font-size: 11px; }
-.outcome.current { opacity: 1; background: #fffdf5; box-shadow: 0 1px 4px #0005; }
-@media (max-width: 600px) { .outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.outcome:not(.current) { filter: grayscale(1); opacity: .55; }
+.outcome.current { opacity: 1; background: #fffdf5; outline: 2px solid #8a3b2a; box-shadow: 0 1px 6px #0006; }
+.struggleTag { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 4px 8px; border-radius: 6px; background: #8a3b2a; color: #fff; font-weight: bold; }
+.marketGrid.struggle { background: none; padding: 0; outline: 2px solid #8a3b2a; outline-offset: 3px; border-radius: 4px; }
+.cost { text-align: center; font-size: 12px; font-weight: bold; color: #56636c; }
+.marketGrid.struggle .cost { color: #8a3b2a; }
 .blocked { position: absolute; inset: 0; display: grid; place-items: center; background: #0007; border-radius: 5px; pointer-events: none; }
 .blocked svg { width: 40%; }
 .scoreHistory { margin-bottom: 8px; font-size: 13px; }

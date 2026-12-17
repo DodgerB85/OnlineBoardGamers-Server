@@ -265,7 +265,7 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
 
         log = [*state["log"], *batch["entries"]]
         departed = gameplay.departed_seats(currentGame)
-        if not batch["over"] and batch["actor"] in departed:
+        if not batch["over"] and departed & set(gameplay.actor_seats(batch)):
             new_state, result = gameplay.play_departed({**state, "log": log}, departed)
         else:
             new_state, result = {**state, "log": log}, batch
@@ -319,7 +319,7 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
         presenter,
         game_data=rules_engine.dump(new_state),
         phase=PHASE_GAME_OVER if finished else PHASE_TURN,
-        next_seats=[] if finished else [result["actor"]],
+        next_seats=[] if finished else gameplay.actor_seats(result),
         acting_username=acting_username,
         finished=finished,
         winner_seats=[winner] if winner is not None else [],
@@ -469,7 +469,8 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
     currentGame.rewindData = json.dumps(currentRewindDataArray)
     currentGame.phase = PHASE_TURN
     presenter.clearKickoutVotes()
-    presenter.setCurrentPlayersFromArrInTurnOrder(presenter.namesForSeats([result["actor"]]), current_player_seats=[result["actor"]])
+    seats = gameplay.actor_seats(result)
+    presenter.setCurrentPlayersFromArrInTurnOrder(presenter.namesForSeats(seats), current_player_seats=seats)
 
     newVer = (int(currentGame.latestUpdate) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)

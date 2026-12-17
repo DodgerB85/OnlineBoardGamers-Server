@@ -101,13 +101,28 @@ class PPFTurnTests(TestCase):
         view = json.loads(response.json()["gameData"])
         self.assertIn("options", view)
 
-    def test_wrong_seat_and_stale_moves_are_rejected_without_change(self):
+    def test_stale_moves_are_rejected_without_change(self):
         result = self.view()
-        self.login_seat(1 - result["actor"])
-        self.assertEqual(self.submit([result["passive"]]).status_code, 400)
         self.login_seat(result["actor"])
         self.assertEqual(self.submit([result["passive"]], latestUpdate="1").json(), {"syncError": True})
         self.assertEqual(rules_engine.load(self.game.gameData)["log"], [])
+
+    def test_both_seats_choose_loyalty_in_any_order_and_are_current(self):
+        self.assertTrue(all(gp.is_current for gp in self.game.players.all()))
+        seat1_choice = next(choice for seat, choice in self.view()["actors"] if seat == 1)
+        self.login_seat(1)
+        self.assertEqual(self.submit([seat1_choice]).status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual([gp.seat_order for gp in self.game.players.all() if gp.is_current], [0])
+        self.assertEqual(self.submit([seat1_choice]).status_code, 400)
+        self.login_seat(0)
+        self.assertEqual(self.submit([self.view()["passive"]]).status_code, 200)
+        self.assertEqual(self.view()["view"]["decision"]["kind"], "turn")
+
+    def test_wrong_seat_is_rejected_after_setup(self):
+        actor = self.finish_setup()
+        self.login_seat(1 - actor)
+        self.assertEqual(self.submit([self.view()["passive"]]).status_code, 400)
 
     def test_spectator_sees_no_options(self):
         self.client.force_login(User.objects.get(username="outsider"))

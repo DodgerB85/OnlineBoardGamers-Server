@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 5;
+pub const RULES_VERSION: u32 = 6;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -477,6 +477,25 @@ impl State {
 
     pub fn current_player(&self) -> u8 {
         self.order[self.turn as usize]
+    }
+
+    /// Seats still choosing a starting loyalty; the choice is simultaneous.
+    pub fn loyalty_choosers(&self) -> Vec<u8> {
+        if self.decision.kind != DecisionKind::SetupLoyalty {
+            return Vec::new();
+        }
+        (0..self.players)
+            .filter(|&p| !self.starting_loyalty[p as usize])
+            .collect()
+    }
+
+    /// Let `seat` take the open setup decision if it has yet to choose.
+    pub fn take_loyalty_choice(&mut self, seat: u8) -> bool {
+        let open = self.loyalty_choosers().contains(&seat);
+        if open {
+            self.decision.player = seat;
+        }
+        open
     }
 
     fn loyalty_choice_number(&self, player: u8, empire: Empire) -> u8 {
@@ -1002,7 +1021,7 @@ impl State {
     }
 
     fn setup_actions(&self) -> Vec<Action> {
-        let (a, b) = self.loyalty_options(self.setup_done);
+        let (a, b) = self.loyalty_options(self.decision.player);
         vec![Action::Loyalty(a), Action::Loyalty(b)]
     }
 
@@ -1812,7 +1831,7 @@ impl State {
         let Action::Loyalty(empire) = action else {
             return;
         };
-        let p = self.setup_done;
+        let p = self.decision.player;
         self.loyalty[p as usize] = empire;
         self.starting_loyalty[p as usize] = true;
         self.seat_number[p as usize] = self.loyalty_card_number(p);
@@ -1825,7 +1844,7 @@ impl State {
             self.update_favor();
             self.set_decision(self.current_player(), DecisionKind::Turn);
         } else {
-            self.set_decision(self.setup_done, DecisionKind::SetupLoyalty);
+            self.set_decision(self.loyalty_choosers()[0], DecisionKind::SetupLoyalty);
         }
     }
 
@@ -4284,6 +4303,14 @@ impl State {
     pub fn view(&self, viewer: Option<u8>) -> serde_json::Value {
         use serde_json::{Value, json};
 
+        // Every seat still choosing a loyalty sees its own choice as the open decision.
+        if let Some(seat) = viewer.filter(|&v| v != self.decision.player) {
+            let mut own = self.clone();
+            if own.take_loyalty_choice(seat) {
+                return own.view(viewer);
+            }
+        }
+
         let card_value = |id: u8| -> Value {
             if is_topple(id) {
                 return json!({
@@ -4324,7 +4351,7 @@ impl State {
                 };
                 let loyalty_visible = self.setup_done == self.players
                     || viewer.is_none()
-                    || (viewer == Some(p as u8) && p < self.setup_done as usize);
+                    || (viewer == Some(p as u8) && self.starting_loyalty[p]);
                 json!({
                     "loyalty": loyalty_visible.then(|| crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize]),
                     "rupees": self.rupees[p],
@@ -4690,6 +4717,7 @@ impl State {
             },
             "context": context,
             "options": options,
+            "loyaltyChoosers": self.loyalty_choosers(),
             "events": self.events,
         })
     }
@@ -4812,6 +4840,32 @@ mod tests {
     }
 
     #[test]
+    fn loyalty_is_chosen_simultaneously_and_revealed_together() {
+        let mut state = State::new(Config {
+            players: 3,
+            seed: 5,
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(state.loyalty_choosers(), vec![0, 1, 2]);
+        for seat in [2, 0] {
+            assert!(state.take_loyalty_choice(seat));
+            let pick = state.legal_actions()[0];
+            state.apply(pick).unwrap();
+            assert!(!state.take_loyalty_choice(seat));
+        }
+        assert_eq!(state.loyalty_choosers(), vec![1]);
+        assert_eq!(state.decision.player, 1);
+        assert!(state.view(Some(0))["players"][0]["loyalty"].is_string());
+        assert!(state.view(Some(1))["players"][0]["loyalty"].is_null());
+        assert!(state.view(Some(0))["options"].as_array().unwrap().is_empty());
+        let pick = state.legal_actions()[0];
+        state.apply(pick).unwrap();
+        assert_eq!(state.decision.kind, DecisionKind::Turn);
+        assert!(state.view(Some(1))["players"][2]["loyalty"].is_string());
+    }
+
+    #[test]
     fn setup_shows_each_loyalty_orientations_seating_number_to_the_chooser() {
         let state = State::new(Config {
             players: 3,
@@ -4822,7 +4876,8 @@ mod tests {
         let chooser = state.decision.player;
         let other = (chooser + 1) % state.players;
         let numbers = state.view(Some(chooser))["context"]["seatNumbers"].clone();
-        assert!(state.view(Some(other))["context"].is_null());
+        assert_eq!(state.view(Some(other))["decision"]["player"], other);
+        assert!(state.view(Some(other))["context"]["seatNumbers"].is_object());
         for action in state.legal_actions() {
             let Action::Loyalty(empire) = action else {
                 unreachable!()

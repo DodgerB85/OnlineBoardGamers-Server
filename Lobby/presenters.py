@@ -3935,7 +3935,7 @@ class PPFpresenter(GamePresenter):
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
-            gp.is_current = idx == 0
+            gp.is_current = True  # every seat picks its starting loyalty at once
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
 

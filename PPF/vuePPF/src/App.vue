@@ -286,12 +286,15 @@ function applyPosition(data) {
 	if (data.gameData !== undefined) {
 		const nextView = JSON.parse(data.gameData);
 		const changed = String(data.latestUpdate) !== String(latestUpdate.value);
-		if (changed) {
+		// Loyalty picks are simultaneous: another seat's pick must not cost this seat its own.
+		const keepLoyalty = changed && draft.value && kind.value === "setupLoyalty" && nextView.options.length;
+		if (keepLoyalty) draft.value = { ...draft.value, latestUpdate: data.latestUpdate };
+		else if (changed) {
 			confirmation.value = "";
 			discardDraft();
 		}
 		committedView.value = nextView;
-		if (!draft.value) view.value = nextView;
+		if (!draft.value || keepLoyalty) view.value = nextView;
 		latestUpdate.value = data.latestUpdate;
 		if (changed && panel.value === "history") loadHistory();
 		finished.value = data.finishedGame;
@@ -341,13 +344,16 @@ async function submitTurn(payload) {
 	error.value = "";
 	message.value = "";
 	let refresh = false;
+	let resend = false;
 	try {
 		const data = await post("turn", payload);
 		connection.value = "online";
 		if (data.reload) reloadRequired.value = true;
 		if (data.syncError) {
 			pendingMove.value = null;
-			discardDraft();
+			// Another seat picked first; the refresh keeps this pick and it is sent again.
+			resend = kind.value === "setupLoyalty" && !!draft.value;
+			if (!resend) discardDraft();
 			error.value = t("The position changed. Loading the latest position.");
 			refreshNeeded.value = true;
 			refresh = true;
@@ -369,8 +375,9 @@ async function submitTurn(payload) {
 		refresh = !pendingMove.value;
 	} finally {
 		busy.value = false;
-		if (refresh) poll();
 	}
+	if (refresh) await poll();
+	if (resend && draft.value && !refreshNeeded.value) commitDraft();
 }
 
 function commitDraft(payload = draft.value) {
@@ -630,7 +637,8 @@ onBeforeUnmount(() => {
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" @pick="pick" />
 				</div>
 				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" @peek="peek = $event" @pick="pick" />
-				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :slots="pickSlots"
+					:pending-loyalty="kind === 'setupLoyalty' && pendingChoiceLabel ? draft.actions.at(-1).loyalty : ''" :busy="disabled" @confirm="commitDraft()" @undo="undo" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>

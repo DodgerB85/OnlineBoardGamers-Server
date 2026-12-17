@@ -78,11 +78,17 @@ def play_departed(state, departed):
     """
     result = rules_engine.run(state, -1)
     for _ in range(MAX_PASSIVE_STEPS):
-        if result["over"] or result["actor"] not in departed:
+        # Several seats can be open at once (simultaneous loyalty); answer one at a time.
+        move = next(([seat, choice] for seat, choice in result["actors"] if seat in departed), None)
+        if result["over"] or move is None:
             return state, result
-        state = {**state, "log": [*state["log"], [result["actor"], result["passive"]]]}
+        state = {**state, "log": [*state["log"], move]}
         result = rules_engine.run(state, -1)
     raise rules_engine.EngineError("departedLoop")
+
+
+def actor_seats(result):
+    return [seat for seat, _ in result["actors"]]
 
 
 def projection(game, seat):

@@ -30,7 +30,7 @@ fn opening(config_json: &str) -> Result<State, Value> {
 }
 
 fn apply(state: &mut State, seat: u8, action: Action) -> Result<(), Value> {
-    if seat != state.decision.player {
+    if seat != state.decision.player && !state.take_loyalty_choice(seat) {
         return Err(json!({"error": "notYourTurn"}));
     }
     state
@@ -45,7 +45,7 @@ fn transition(state: &mut State, seat: u8, action: Action) -> Result<(bool, bool
     let next = state.decision;
     let handoff = next.player != seat;
     let revealed = state.deck.len() != deck
-        || (kind == DecisionKind::SetupLoyalty && next.kind != kind)
+        || kind == DecisionKind::SetupLoyalty
         || (handoff
             && matches!(
                 next.kind,
@@ -89,6 +89,22 @@ fn passive(state: &State) -> Option<Action> {
         .copied()
 }
 
+/// Every seat whose decision is open, with the choice it makes if departed.
+fn actors(state: &State) -> Value {
+    if state.over {
+        return json!([]);
+    }
+    let seats = state.loyalty_choosers();
+    if seats.is_empty() {
+        return json!([[state.decision.player, passive(state)]]);
+    }
+    json!(seats.into_iter().map(|seat| {
+        let mut own = state.clone();
+        own.take_loyalty_choice(seat);
+        json!([seat, passive(&own)])
+    }).collect::<Vec<_>>())
+}
+
 /// Replay `log` and describe the result for `viewer` (negative = spectator).
 /// Returns `{view, actor, over, winner, deck, passive}` or `{error, at?}`.
 #[pyfunction]
@@ -108,6 +124,7 @@ fn position(state: &State, viewer: i32) -> Value {
     json!({
         "view": state.view(Some(seat)),
         "actor": state.decision.player,
+        "actors": actors(state),
         "over": state.over,
         "winner": state.winner,
         "deck": state.deck.len(),
@@ -129,6 +146,9 @@ fn choice_batch(
         .map_err(|e| json!({"error": format!("actions: {e}")}))?;
     if json!(actions) != submitted {
         return Err(json!({"error": "invalidActionShape"}));
+    }
+    if let Ok(own) = u8::try_from(seat) {
+        state.take_loyalty_choice(own);
     }
     let actor = state.decision.player;
     if seat != -2 && seat != i32::from(actor) {
