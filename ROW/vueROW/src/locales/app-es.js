@@ -23,7 +23,7 @@ export default {
 		frame: "Fotograma {current} / {total}",
 		backToMyLastTurn: "Volver a mi última jugada",
 		replayStep: "Paso de repetición",
-		copyUrl: "Copiar la URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
 		confirmResign: "¿Seguro que quieres rendirte? No podrás continuar.",
 		resignUnbalance: "Rendirse desequilibrará la partida para los jugadores restantes",
@@ -34,6 +34,9 @@ export default {
 		footerAttribution: "Great Western Trail es un juego de mesa de Alexander Pfister. Portado a Online Board Gamers.",
 		footerLicense: "Código original GPL-3.0 (Tom Wetjens / Board Game Fiesta).",
 		footerIcons: "Iconos del menú de",
+		moveUi: "Mover la barra de repetición arriba o abajo",
+		findCurrentReplay: "Buscar jugada actual",
+		replayMode: "Modo repetición: haz clic en una entrada para saltar a ese momento",
 	},
 	topMenu: {
 		home: "Inicio",

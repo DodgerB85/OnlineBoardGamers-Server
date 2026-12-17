@@ -26,6 +26,8 @@ export const de = {
       AcknowledgeReveal: 'hat die aufgedeckte Kavallerie zur Kenntnis genommen',
       StayInReserve: 'bleibt in Reserve',
     },
+  	findCurrent: "Aktuellen Zug finden",
+  	replayMode: "Wiedergabemodus – klicke auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
   },
   replay: {
     failed: 'Dieses Spiel kann nicht wiederholt werden.',
@@ -36,6 +38,12 @@ export const de = {
     prev: 'Zurück',
     next: 'Weiter',
     last: 'Letzter',
+  	exitReplay: "Wiedergabe beenden",
+  	moveUi: "Wiedergabeleiste nach oben oder unten verschieben",
+  	backToMyLastMove: "Zurück zu meinem letzten Zug",
+  	copyUrl: "URL zu diesem Zug kopieren",
+  	copiedToClipboard: "{url} in die Zwischenablage kopiert",
+    stepAria: 'Wiedergabeschritt',
   },
   player: {
     you: ' (Du)',

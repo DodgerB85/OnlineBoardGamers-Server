@@ -1154,7 +1154,7 @@ function getAtelierRecipeName(recipeIdx) {
 			<!-- Building Options Card -->
 			<BuildingOptionsCard v-if="store.context.eligibleBuildingsToBuild.length > 0 && store.context.selectedTransporterIDforTM !== -1" :position="transporterScreenPosition" />
 		</div>
-		<ReplayArea v-if="store.viewSettings.replayAtBottom" />
+		<ReplayArea v-if="store.viewSettings.replayAtBottom && !store.viewSettings.generatingReplay" />
 	</div>
 </template>
 

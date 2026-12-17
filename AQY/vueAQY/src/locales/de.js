@@ -190,12 +190,14 @@ export default {
 		toBottom: "nach unten",
 		toTop: "nach oben",
 		useArrows: "Verwenden Sie die Pfeile, um durch das Spiel zu blättern. Das ändert das aktuelle Spiel in keiner Weise",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
+		exitReplay: "Wiedergabe beenden",
 	},
 	historyTab: {
 		oldestFirst: "Älteste zuerst",
 		newestFirst: "Neueste zuerst",
 		replayMode: "Wiedergabemodus - klicken Sie auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	turnNudge: {
 		loadError: "Zug-Erinnerungen konnten nicht geladen werden.",

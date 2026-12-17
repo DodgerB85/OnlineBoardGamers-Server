@@ -1336,11 +1336,24 @@ function applyHistoryEntry(historyIndex) {
 	if (TURN_ENDING_EVENTS.includes(event)) advanceTurn(playerIndex, phaseBefore)
 }
 
+export function exitReplay() {
+	const store = useModelStore()
+	store.clearHistoryHelpers()
+	store.clearMessages()
+	store.viewSettings.showReplay = false
+	store.viewSettings.generatingReplay = false
+	store.viewSettings.replayProgress = 0
+	funcs.importKFWmodel(store.replayResetData, true)
+	store.replayData.splice(0)
+	store.replayStep = 0
+}
+
 /**************************** ENTRY POINT ****************************/
 
 export async function generateReplayData(spoilerFree = false) {
 	const store = useModelStore()
 	store.viewSettings.generatingReplay = true
+	store.viewSettings.replayProgress = 0
 	replayErrors = []
 
 	const fullHistory = store.history.map((entry) => JSON.parse(JSON.stringify(entry)))
@@ -1350,15 +1363,8 @@ export async function generateReplayData(spoilerFree = false) {
 		store.history.splice(0, store.history.length, ...fullHistory)
 
 		const replayData = []
-		let pBarEl = null
-		let pBarTextEl = null
 		let lastYield = performance.now()
-		if (typeof document !== "undefined") {
-			// Let Vue render the progress bar before looking it up.
-			await funcs.sleep(0)
-			pBarEl = document.getElementById("pBarEl")
-			pBarTextEl = document.getElementById("pBarTextEl")
-		}
+		await funcs.sleep(0)
 
 		for (let i = 0; i < store.history.length; i++) {
 			try {
@@ -1369,11 +1375,10 @@ export async function generateReplayData(spoilerFree = false) {
 			}
 			replayData.push(funcs.exportKFWmodel(false, true))
 
-			if (pBarEl != null && pBarTextEl != null && performance.now() - lastYield > 50) {
-				const percent = Math.round(((i + 1) / store.history.length) * 100)
-				pBarEl.style.width = percent + "%"
-				pBarTextEl.innerText = percent + "%"
+			if (performance.now() - lastYield > 50) {
+				store.viewSettings.replayProgress = Math.round(((i + 1) / store.history.length) * 100)
 				if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(resolve))
+				else await funcs.sleep(0)
 				lastYield = performance.now()
 			}
 		}
@@ -1383,7 +1388,7 @@ export async function generateReplayData(spoilerFree = false) {
 		let startStep = replayData.length - 1
 		if (spoilerFree && replayData.length > 0) {
 			const requested = Number(window.initData.replayStep)
-			if (Number.isFinite(requested)) startStep = Math.max(0, Math.min(Math.floor(requested), replayData.length - 1))
+			if (Number.isFinite(requested)) startStep = Math.max(0, Math.min(Math.floor(requested) - 1, replayData.length - 1))
 		}
 		if (startStep < 0) startStep = 0
 
@@ -1395,5 +1400,6 @@ export async function generateReplayData(spoilerFree = false) {
 	} finally {
 		replayBase = null
 		store.viewSettings.generatingReplay = false
+		store.viewSettings.replayProgress = 0
 	}
 }

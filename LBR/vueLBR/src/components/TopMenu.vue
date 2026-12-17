@@ -78,15 +78,16 @@ function toggleBug() {
 	store.viewSettings.showBug = !open;
 }
 
-function toggleReplay() {
+async function toggleReplay() {
 	if (store.viewSettings.showReplayPanel) {
 		store.viewSettings.showReplayPanel = false;
 		replay.stopReplay();
 		return;
 	}
+	if (store.viewSettings.generatingReplay) return;
 	closePanels();
 	const lastStep = Math.max(0, (store.game?.history?.length || 1) - 1);
-	if (replay.startReplay(lastStep)) store.viewSettings.showReplayPanel = true;
+	if (await replay.startReplay(lastStep)) store.viewSettings.showReplayPanel = true;
 }
 
 function nextGame() {

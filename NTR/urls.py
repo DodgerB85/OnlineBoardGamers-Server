@@ -7,6 +7,12 @@ app_name = "NTR"
 urlpatterns = [
     path("", views.index, name="index"),
     path("<int:game_id>/show/", views.showNTRgame, name="showNTRgame"),
+    path(
+        "<int:game_id>/replay/<int:replayStep>/",
+        views.showNTRgame,
+        {"spoilerFree": True},
+        name="showNTRreplayStep",
+    ),
     path("help/", views.NTRhelp, name="NTRhelp"),
     # API routes
     path("createNTRgame/", views.createNTRgame, name="createNTRgame"),

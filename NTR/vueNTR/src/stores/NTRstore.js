@@ -46,6 +46,8 @@ export const useModelStore = defineStore('model', () => {
     isSavingNotes: false,
     mapView: { x: 0, y: 0, scale: 1 },
     generatingReplay: false,
+    replayProgress: 0,
+    replayAtBottom: false,
     performingRewind: false,
     showLoader: false,
   })

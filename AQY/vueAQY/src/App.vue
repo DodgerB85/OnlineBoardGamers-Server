@@ -328,9 +328,9 @@ document.addEventListener("keyup", function (event) {
 	} else if (event.key === "?") {
 		window.open("/AQY/help/", "_blank")
 	} else if (event.key == "ArrowLeft") {
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 </script>
@@ -477,7 +477,7 @@ document.addEventListener("keyup", function (event) {
 								<CityArea :playerIndexProp="store.topMenuViews.showingPlayerIndex" />
 							</template>
 
-							<ReplayArea v-if="store.topMenuViews.replayAtBottom" />
+							<ReplayArea v-if="store.topMenuViews.replayAtBottom && !store.topMenuViews.generatingReplay" />
 
 							<DebugArea v-if="IO.DEBUG_USERS.includes(personal.name)" />
 						</div>

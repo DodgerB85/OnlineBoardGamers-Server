@@ -167,9 +167,9 @@ describe("KFW replay", () => {
 		expect(store.availableWheat).toBe(rf.AVAILABLE_WHEAT_START - 1)
 	})
 
-	it("opens a spoiler-free link on the requested 0-based step", async () => {
+	it("opens a spoiler-free link on the requested 1-based step", async () => {
 		const { store } = setupGame()
-		globalThis.window.initData.replayStep = 1
+		globalThis.window.initData.replayStep = 2
 		await replay.generateReplayData(true)
 		expect(store.replayStep).toBe(1)
 		expect(store.availableTiles.length).toBe(2)

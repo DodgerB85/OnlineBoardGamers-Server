@@ -21,6 +21,16 @@ export function goToReplayStep(step) {
   history.setupHistoryHighlight(store.history[store.replayStep][0], store.history[store.replayStep][3])
 }
 
+export function exitReplay() {
+  const store = useModelStore()
+  store.clearHistoryHelpers()
+  store.resetContext(false)
+  store.topMenuViews.showReplay = false
+  store.topMenuViews.generatingReplay = false
+  store.topMenuViews.replayProgress = 0
+  funcs.importModel(store.replayResetData, true)
+}
+
 export function performStep(amount) {
   const store = useModelStore()
   const personal = usePersonalStore()
@@ -37,7 +47,7 @@ export function performStep(amount) {
 	if (amount === -999) {
 		let idx = store.replayStep
 		idx--
-		while (idx > 0) {
+		while (idx >= 0) {
 			let histEntry = store.history[idx]
 			if (histEntry[1] === personal.pov) {
 				store.replayStep = idx
@@ -112,13 +122,14 @@ async function resetDataForReplay() {
 export async function generateReplayData(spoilerFree = false) {
   const store = useModelStore()
   store.topMenuViews.generatingReplay = true
+  store.topMenuViews.replayProgress = 0
 
   let replayData = []
-
+  let lastYield = performance.now()
+  try {
   // Reset the data
   await resetDataForReplay()
-  let pBarEl = document.querySelector('.progress-bar div');
-  const pBarTextEl = document.querySelector('.progress-bar span');
+  await funcs.sleep(0)
 
   for (let i = 0; i < store.history.length; i++) {
 
@@ -143,24 +154,26 @@ export async function generateReplayData(spoilerFree = false) {
 
     replayData.push(funcs.exportModel(true, true))
 
-    if (i % 3 === 0 && pBarEl != null) {
-      let percent = (i / store.history.length) * 100;
-      pBarEl.style.width = percent + '%';
-      pBarTextEl.innerText = Math.round(percent) + '%';
-      await funcs.sleep(0);
+    if (performance.now() - lastYield > 50) {
+      store.topMenuViews.replayProgress = Math.round(((i + 1) / store.history.length) * 100)
+      if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(resolve))
+      else await funcs.sleep(0)
+      lastYield = performance.now()
     }
   }
 
   store.replayData = replayData
   store.replayStep = replayData.length - 1
   if (spoilerFree) {
-    if (window.initData.replayStep <= 0) store.replayStep = 0
-    else if (window.initData.replayStep >= store.replayData.length - 1) store.replayStep = store.replayData.length - 1
-    else store.replayStep = window.initData.replayStep
+    const requested = Math.floor(Number(window.initData.replayStep))
+    if (Number.isFinite(requested)) store.replayStep = Math.max(0, Math.min(requested - 1, store.replayData.length - 1))
   }
   if (store.replayData.length > 0) store.topMenuViews.showReplay = true
   goToReplayStep(store.replayStep)
-  store.topMenuViews.generatingReplay = false
+  } finally {
+    store.topMenuViews.generatingReplay = false
+    store.topMenuViews.replayProgress = 0
+  }
 }
 
 function replayGameEnd() {

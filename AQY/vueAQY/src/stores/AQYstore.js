@@ -312,6 +312,8 @@ export const useModelStore = defineStore("store", () => {
 		hubRangesToHighlight: [],
 		currentGhostIndex: -1,
 		generatingReplay: false,
+		replayProgress: 0,
+		replayAtBottom: false,
 		showStatsExcludeDropdown: false,
 
 		showFullColourHex: 1,

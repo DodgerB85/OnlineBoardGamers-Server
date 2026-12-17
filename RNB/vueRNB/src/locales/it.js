@@ -496,6 +496,7 @@ export default {
 		emptyMine: "è vuota",
 		poweredDoubled: "Alimentato dall'elettricità – produzione raddoppiata",
 		total: "Totale: {score}",
+		findCurrent: "Trova la mossa attuale",
 	},
 	replay: {
 		step: "Passo: {current} / {total}",
@@ -510,8 +511,9 @@ export default {
 		toBottom: "in basso",
 		toTop: "in alto",
 		useArrows: "Usa le frecce per scorrere la partita. Questo non altererà in alcun modo la partita attuale",
-		copyUrl: "Copia l'URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copiedToClipboard: "{url} copiato negli appunti",
+		exitReplay: "Esci dalla replica",
 	},
 	exhibition: {
 		neutralHome: "Casa espositiva",

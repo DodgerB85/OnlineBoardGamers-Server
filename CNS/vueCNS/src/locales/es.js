@@ -212,6 +212,7 @@ export default {
 		addsLinks: "Añade {count} enlace | Añade {count} enlaces",
 		movesLinks: "Mueve {count} enlace | Mueve {count} enlaces",
 		addsAndMovesLink: "Añade un enlace y mueve un enlace",
+		findCurrent: "Buscar jugada actual",
 	},
 	playerTable: {
 		player: "Jugador",
@@ -256,8 +257,9 @@ export default {
 		toBottom: "abajo",
 		toTop: "arriba",
 		useArrows: "Usa las flechas para recorrer la partida. Esto no alterará la partida actual de ninguna manera",
-		copyUrl: "Copiar la URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
+		exitReplay: "Salir de la repetición",
 	},
 	footer: {
 		gameBy: "Cannes es un juego de mesa de Jeroen Doumen y Joris Wiersinga, publicado por {publisher}.",

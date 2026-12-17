@@ -359,6 +359,7 @@ export const useModelStore = defineStore("store", () => {
 		rewindHostHTML: "",
 
 		generatingReplay: false,
+		replayProgress: 0,
 		showReplay: false,
 		replayAtBottom: false,
 

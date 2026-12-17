@@ -699,7 +699,8 @@ export default {
 		"tab": {
 			"oldestFirst": "旧记录在上",
 			"newestFirst": "新记录在上",
-			"replayMode": "回放模式 - 点击条目可跳转到该时间点"
+			"replayMode": "回放模式 - 点击条目可跳转到该时间点",
+			findCurrent: "定位当前步骤",
 		},
 		"system": "系统",
 		"admin": "admin",
@@ -1027,8 +1028,10 @@ export default {
 		"copyThisGame": "将本局复制为<br />新游戏",
 		"arrowsHint": "使用箭头逐步查看游戏。这不会以任何方式改变当前游戏",
 		"stepAria": "回放步骤",
-		"copyUrlToClipboard": "复制此步的URL到剪贴板",
-		"copiedToClipboard": "{url} 已复制到剪贴板"
+		"copyUrlToClipboard": "复制此步骤的 URL",
+		"copiedToClipboard": "{url} 已复制到剪贴板",
+		moveUi: "将回放栏移到顶部或底部",
+		exitReplay: "退出回放",
 	},
 	"alerts": {
 		"missingPhase": "请联系管理员：缺少阶段：错误代码：{phase}",

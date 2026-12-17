@@ -313,6 +313,7 @@ export default {
 		oldestFirst: "Le plus ancien en premier",
 		newestFirst: "Le plus récent en premier",
 		replayMode: "Mode replay - cliquez sur une entrée pour accéder à ce moment précis",
+		findCurrent: "Trouver le coup actuel",
 	},
 	replay: {
 		notImplemented: "Pas encore implémenté",
@@ -326,8 +327,9 @@ export default {
 		toBottom: "vers le bas",
 		toTop: "vers le haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie en cours",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
+		exitReplay: "Quitter la relecture",
 	},
 	footer: {
 		gameBy: "Keyflower est un jeu de société de Richard Breese & Sebastian Bleasdale, édité par {publisher}.",

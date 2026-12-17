@@ -121,14 +121,16 @@ if (!window.initData.showMapOnly && !window.initData.mapEditor) {
 
 	document.addEventListener("keyup", function (event) {
 		if (store.viewSettings.showChat) return
+		const target = event.target
+		if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 		else if (event.key.toLowerCase() === "d") {
 			highlight.deselectTransporter()
 		} else if (event.key == "ArrowLeft") {
 			// left arrow
-			if (store.viewSettings.showReplay) replay.performStep(-1)
+			if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
 		} else if (event.key == "ArrowRight") {
 			// right arrow
-			if (store.viewSettings.showReplay) replay.performStep(1)
+			if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
 		}
 	})
 }

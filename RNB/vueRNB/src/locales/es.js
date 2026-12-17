@@ -496,6 +496,7 @@ export default {
 		emptyMine: "está vacía",
 		poweredDoubled: "Alimentado por electricidad – producción duplicada",
 		total: "Total: {score}",
+		findCurrent: "Buscar jugada actual",
 	},
 	replay: {
 		step: "Paso: {current} / {total}",
@@ -510,8 +511,9 @@ export default {
 		toBottom: "abajo",
 		toTop: "arriba",
 		useArrows: "Usa las flechas para recorrer la partida. Esto no alterará la partida actual de ninguna manera",
-		copyUrl: "Copiar URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
+		exitReplay: "Salir de la repetición",
 	},
 	exhibition: {
 		neutralHome: "Hogar de exposición",

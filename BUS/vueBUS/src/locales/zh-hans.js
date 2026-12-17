@@ -57,6 +57,7 @@ export default {
 		clickEntryReplay: "点击记录可跳转到回放中的该时间点",
 		clickEntryHighlight: "点击线路 / 建筑 / VRROOOMM 可在棋盘上高亮",
 		none: "无",
+		findCurrent: "定位当前步骤",
 	},
 	playerInfo: {
 		player: "玩家",
@@ -251,12 +252,13 @@ export default {
 		stepAria: "回放步骤",
 		copyThisGame: "复制本局游戏",
 		toNewGame: "到新游戏",
-		copyUrl: "将此步骤的 URL 复制到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "{url} 已复制到剪贴板",
 		gameCreated: "游戏已创建：",
 		copyGameError: "无法创建练习游戏。",
 		backToMyLastMove: "回到我的最后一步",
-		exitReplayMode: "退出回放模式",
+		exitReplayMode: "退出回放",
+		moveUi: "将回放栏移到顶部或底部",
 	},
 	io: {
 		zeroToLength: "回合顺序为空",

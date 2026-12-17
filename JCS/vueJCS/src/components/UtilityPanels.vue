@@ -27,6 +27,10 @@ watch(() => props.panel, (panel) => {
 	if (panel === "notes") notesDraft.value = props.notes;
 });
 
+function findReplayPosition() {
+	document.querySelector("#history [aria-current='step']")?.scrollIntoView({ block: "center" });
+}
+
 const voteTopics = computed(() => [
 	{ topic: "stats_exclude_votes", intro: t("If all players agree, this game can be excluded from the stats (won't count towards wins/losses)"), button: t("Vote to Exclude Game from Stats") },
 	{ topic: "delete_game_votes", intro: t("If all players agree, this game will be deleted"), button: t("Vote to Delete Game") },
@@ -80,12 +84,16 @@ async function submit(kind, value) {
 			</div>
 			<p v-if="historyError" class="errorText" role="alert">{{ historyError }}</p>
 			<p v-if="historyLoading && !events.length" role="status">{{ t("Loading history…") }}</p>
+			<p v-if="replayStep != null" class="replayHint">
+				<span>{{ t("Replay Mode - click an entry to jump to that point in time") }}</span>
+				<button type="button" class="actionsLineButton" @click="findReplayPosition">{{ t("Find current move") }}</button>
+			</p>
 			<button v-if="events.length > 1" type="button" class="actionsLineButton" @click="newestFirst = !newestFirst">
 				{{ newestFirst ? t("Oldest first") : t("Newest first") }}
 			</button>
 			<ol v-if="events.length">
 				<li v-for="event in orderedEvents" :key="event.step" class="log"
-					:class="{ system: event.kind === 'start' || event.finished }">
+					:class="{ system: event.kind === 'start' || event.finished, currentReplay: replayStep === event.step }">
 					<div class="entryHeading">
 						<span v-if="event.seat != null" class="seatDot" :style="{ background: seatColours[event.seat] }"></span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
@@ -169,6 +177,9 @@ ol { padding: 0; margin: 0; list-style: none; }
 .stepLink { color: inherit; text-decoration: none; }
 .stepLink:hover { text-decoration: underline dotted; }
 .log a[aria-current] { font-weight: bold; }
+.log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; }
+.replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoice { margin: 8px 12px; }
 .panel-enter-active, .panel-leave-active { transition: opacity .2s; }

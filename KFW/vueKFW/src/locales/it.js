@@ -313,6 +313,7 @@ export default {
 		oldestFirst: "Prima i più vecchi",
 		newestFirst: "Prima i più recenti",
 		replayMode: "Modalità replay - clicca su una voce per passare a quel momento",
+		findCurrent: "Trova la mossa attuale",
 	},
 	replay: {
 		notImplemented: "Non ancora implementato",
@@ -326,8 +327,9 @@ export default {
 		toBottom: "in basso",
 		toTop: "in alto",
 		useArrows: "Usa le frecce per scorrere la partita. Questo non altererà in alcun modo la partita attuale",
-		copyUrl: "Copia l'URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copiedToClipboard: "{url} copiato negli appunti",
+		exitReplay: "Esci dalla replica",
 	},
 	footer: {
 		gameBy: "Keyflower è un gioco da tavolo di Richard Breese & Sebastian Bleasdale, pubblicato da {publisher}.",

@@ -334,8 +334,9 @@ export const useModelStore = defineStore("store", () => {
 		performingRewind: false,
 
 		generatingReplay: false,
+		replayProgress: 0,
 		showReplay: false,
-		replayAtBottm: false,
+		replayAtBottom: false,
 
 		showIntroInfo: true,
 

@@ -153,6 +153,7 @@ export const useModelStore = defineStore("store", () => {
 		showResignPanel: false,
 		performingRewind: false,
 		showReplay: false,
+		replayAtBottom: false,
 	})
 
 	const gameMessages = reactive({

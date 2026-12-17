@@ -496,6 +496,7 @@ export default {
 		emptyMine: "ist leer",
 		poweredDoubled: "Mit Strom versorgt – doppelte Ausbeute",
 		total: "Gesamt: {score}",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	replay: {
 		step: "Schritt: {current} / {total}",
@@ -510,8 +511,9 @@ export default {
 		toBottom: "nach unten",
 		toTop: "nach oben",
 		useArrows: "Mit den Pfeilen kannst du durch das Spiel gehen. Das ändert das aktuelle Spiel in keiner Weise",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
+		exitReplay: "Wiedergabe beenden",
 	},
 	exhibition: {
 		neutralHome: "Ausstellungsheim",

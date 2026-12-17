@@ -32,6 +32,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.viewSettings.generatingReplay) return
 	if (!store.viewSettings.showReplay) {
 		// Art & The Atelier: a show waiting on its arrival animation must be recorded
 		// before the replay snapshot is taken, or it would be lost on exit

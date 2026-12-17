@@ -136,6 +136,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.topMenuViews.generatingReplay) return
 	if (!store.topMenuViews.showReplay) {
 		store.replayResetData = funcs.simpleExportWholeModel()
 		store.topMenuViews.showReplay = true

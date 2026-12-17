@@ -23,6 +23,10 @@ const cardMap = mapLayout === 1;
 const unitArt = ["icons", "cards", "physical"][unitArtChoice] ?? "icons";
 const replay = ref(Boolean(init.spoilerFree));
 const replayState = ref(null);
+const replayLoading = ref(false);
+const replayAtBottom = ref(false);
+const replayCopyMessage = ref("");
+let replayCopyTimer = null;
 let liveHeld = null;
 const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
@@ -220,8 +224,9 @@ function discardDraft() {
 }
 
 async function startReplay(step, fromPage = false) {
-	if (replay.value && !fromPage) return;
+	if ((replay.value && !fromPage) || replayLoading.value) return;
 	error.value = "";
+	replayLoading.value = true;
 	try {
 		const data = await post("replayData");
 		check(data);
@@ -234,6 +239,8 @@ async function startReplay(step, fromPage = false) {
 		showStep(replayState.value.step);
 	} catch (failure) {
 		error.value = failure.message;
+	} finally {
+		replayLoading.value = false;
 	}
 }
 
@@ -255,9 +262,59 @@ function stopReplay() {
 }
 
 function replayKey(event) {
-	if (!replayState.value || event.target.closest?.("input, textarea")) return;
-	if (event.key === "ArrowLeft") showStep(replayState.value.step - 1);
-	else if (event.key === "ArrowRight") showStep(replayState.value.step + 1);
+	if (!replayState.value || replayLoading.value || event.ctrlKey || event.metaKey || event.altKey) return;
+	if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+	if (event.key === "ArrowLeft") {
+		event.preventDefault();
+		showStep(replayState.value.step - 1);
+	} else if (event.key === "ArrowRight") {
+		event.preventDefault();
+		showStep(replayState.value.step + 1);
+	}
+}
+
+function stepReplay(amount) {
+	const state = replayState.value;
+	if (!state) return;
+	if (amount === -99) showStep(0);
+	else if (amount === 99) showStep(state.last);
+	else if (amount === -9) showStep(state.step - 5);
+	else if (amount === 9) showStep(state.step + 5);
+	else showStep(state.step + amount);
+}
+
+function myLastReplayStep() {
+	const state = replayState.value;
+	if (!state || init.pov < 0) return null;
+	const seat = init.selectedSeat ?? init.pov;
+	let found = null;
+	for (const row of state.rows) {
+		if (row.seat === seat && row.step < state.step && (found === null || row.step > found)) found = row.step;
+	}
+	return found;
+}
+
+function toggleReplayHistory() {
+	panel.value = panel.value === "history" ? "" : "history";
+}
+
+async function copyReplayUrl() {
+	const state = replayState.value;
+	if (!state) return;
+	const url = window.location.origin + replayLink(state.step);
+	try {
+		await navigator.clipboard.writeText(url);
+	} catch {
+		const field = document.createElement("textarea");
+		field.value = url;
+		document.body.appendChild(field);
+		field.select();
+		document.execCommand("copy");
+		document.body.removeChild(field);
+	}
+	replayCopyMessage.value = t("URL copied");
+	clearTimeout(replayCopyTimer);
+	replayCopyTimer = setTimeout(() => (replayCopyMessage.value = ""), 2000);
 }
 
 function switchSeat(event) {
@@ -523,7 +580,7 @@ onMounted(() => {
 		menuObserver = new ResizeObserver(() => document.documentElement.style.setProperty("--menu-height", menu.offsetHeight + "px"));
 		menuObserver.observe(menu);
 	}
-	if (init.spoilerFree) startReplay(init.replayStep, true);
+	if (init.spoilerFree) startReplay(Math.max(0, (Number(init.replayStep) || 1) - 1), true);
 	else {
 	poll();
 	pollTimer = setInterval(poll, 5000);
@@ -538,6 +595,7 @@ onBeforeUnmount(() => {
 	clearInterval(pollTimer);
 	clearInterval(clockTimer);
 	clearTimeout(zoomTimer);
+	clearTimeout(replayCopyTimer);
 	window.removeEventListener("keydown", replayKey);
 });
 </script>
@@ -568,14 +626,27 @@ onBeforeUnmount(() => {
 				<button v-if="reloadRequired" type="button" class="actionsLineButton" @click="reloadGame">{{ t("Reload game") }}</button>
 				<button v-else type="button" class="actionsLineButton" :disabled="busy" @click="submitTurn(pendingMove)">{{ busy ? t("Saving…") : t("Retry move") }}</button>
 			</div>
-			<nav v-if="replayState" id="replayArea" :aria-label="t('Replay controls')">
-				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="showStep(replayState.step - 1)">{{ t("Previous") }}</button>
+			<div v-if="replayLoading" class="progress-bar indeterminate" id="progressBarID" role="progressbar" aria-busy="true">
+				<div id="pBarEl"></div><span id="pBarTextEl"></span>
+			</div>
+			<nav v-if="replayState && !replayLoading" id="replayArea" :class="{ replayAtBottom }" :aria-label="t('Replay controls')">
+				<b>{{ t("Replay") }}</b>
+				<button v-if="init.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastReplayStep() === null" @click="showStep(myLastReplayStep())">{{ t("Back to my last move") }}</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-99)">|&lt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-9)">&lt;&lt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-1)">&lt;</button>
 				<input type="range" min="0" :max="replayState.last" :value="replayState.step" :aria-label="t('Replay step')"
 					@input="showStep($event.target.value)" />
-				<span>{{ replayState.step }} / {{ replayState.last }}</span>
-				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="showStep(replayState.step + 1)">{{ t("Next step") }}</button>
-				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step]) }}</span>
-				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
+				<span class="replayStepSpan">{{ replayState.step + 1 }} / {{ replayState.last + 1 }}</span>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(1)">&gt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(9)">&gt;&gt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(99)">&gt;|</button>
+				<button type="button" class="actionsLineButton" @click="toggleReplayHistory">{{ t("History") }}</button>
+				<button type="button" class="actionsLineButton" :aria-label="t('Move UI')" :title="t('Move UI')" @click="replayAtBottom = !replayAtBottom">{{ replayAtBottom ? "▲" : "▼" }}</button>
+				<button id="copyURLbutton" type="button" class="actionsLineButton" @click="copyReplayUrl">{{ t("Copy URL to this move") }}</button>
+				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Exit Replay") }}</button>
+				<span v-if="replayCopyMessage" class="replayCopyMessage" role="status">{{ replayCopyMessage }}</span>
+				<div v-if="replayState.rows[replayState.step]" class="replayActionLine">{{ historyLabel(replayState.rows[replayState.step]) }}</div>
 			</nav>			<template v-if="view">
 				<section v-if="myTurn || canKick || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
 					class="actionArea" :aria-label="t('Actions')">

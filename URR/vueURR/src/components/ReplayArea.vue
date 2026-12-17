@@ -5,29 +5,48 @@ import * as model from "../js/URRmodel.js"
 import * as funcs from "../js/URRfuncs.js"
 import * as IO from "../backend/URR_IO.js"
 import { previousOwnStep } from "../js/URRhistoryStorage.js"
+import HistoryEntry from "./HistoryEntry.vue"
 import { useModelStore } from "../stores/URRstore.js"
 import { usePersonalStore } from "../stores/URRpersonal.js"
 const store = useModelStore()
 const personal = usePersonalStore()
 const { t } = useI18n()
 
-// Replay opens on the latest position, or on the shared link's step.
+// Replay opens on the latest position, or on the shared 1-based link's step.
 const requestedStep = window.initData?.spoilerFree ? Number(window.initData.replayStep) : NaN
-store.replayStep.index = Number.isInteger(requestedStep) && requestedStep >= 0 ? Math.min(requestedStep, store.history.length - 1) : Math.max(0, store.history.length - 1)
+store.replayStep.index = Number.isInteger(requestedStep) && requestedStep > 0 ? Math.min(requestedStep - 1, store.history.length - 1) : Math.max(0, store.history.length - 1)
 const step = computed({ get: () => store.replayStep.index, set: (index) => { store.replayStep.index = index } })
 const liveSnapshot = funcs.simpleExportWholeURRmodel()
 const copyMessage = ref("")
 const spinoffSuccessText = ref("")
 const spinoffErrorText = ref("")
+const currentEntry = computed(() => store.computedHistory.find((entry) => entry.historyIndex === step.value))
 
-onMounted(applyStep)
+onMounted(() => {
+	applyStep()
+	window.addEventListener("keydown", replayKey)
+})
 watch(step, applyStep)
 // The menu can close replay without reloading; never leave a historical
 // position available for live moves.
 onBeforeUnmount(() => {
+	window.removeEventListener("keydown", replayKey)
 	funcs.simpleImportWholeURRmodel(liveSnapshot)
 	IO.checkForLatestData()
 })
+
+function replayKey(event) {
+	if (!store.viewSettings.showReplay || event.ctrlKey || event.metaKey || event.altKey) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
+	if (event.key === "ArrowLeft") {
+		event.preventDefault()
+		prev()
+	} else if (event.key === "ArrowRight") {
+		event.preventDefault()
+		next()
+	}
+}
 
 function maxStep() {
 	return store.history.length - 1
@@ -68,6 +87,10 @@ function next() {
 	jump(1)
 }
 
+function exitReplay() {
+	store.viewSettings.showReplay = false
+}
+
 async function copyGameToNewPracticeGame() {
 	spinoffErrorText.value = ""
 	spinoffSuccessText.value = ""
@@ -81,7 +104,7 @@ async function copyGameToNewPracticeGame() {
 }
 
 function copyToClipboard() {
-	const textToCopy = `${window.location.origin}/URR/${personal.gameID}/replay/${step.value + 1}`
+	const textToCopy = `${window.location.origin}/URR/${personal.gameID}/replay/${step.value + 1}/`
 	const textarea = document.createElement("textarea")
 	textarea.value = textToCopy
 	document.body.appendChild(textarea)
@@ -118,32 +141,47 @@ function copyToClipboard() {
 </script>
 
 <template>
-	<div id="replayArea" :aria-label="$t('replay.aria')">
+	<div id="replayArea" :class="{ replayAtBottom: store.viewSettings.replayAtBottom }" :aria-label="$t('replay.aria')">
 		<b>{{ $t("replay.title") }}</b>
-		<button v-if="personal.pov >= 0" class="actionsLineButton" :disabled="step === 0" @click="backToMyLastMove">{{ $t("replay.backToMyLastMove") }}</button>
-		<button class="actionsLineButton" :disabled="step === 0" :aria-label="$t('replay.first')" @click="first">|&lt;</button>
-		<button class="actionsLineButton" :disabled="step === 0" :aria-label="$t('replay.prev5')" @click="jump(-5)">&lt;&lt;</button>
-		<button class="actionsLineButton" :disabled="step === 0" @click="prev">&lt; {{ $t("replay.prev") }}</button>
+		<button v-if="personal.pov >= 0" class="actionsLineButton" :disabled="previousOwnStep(store.history, personal.pov, step) === null" @click="backToMyLastMove">{{ $t("replay.backToMyLastMove") }}</button>
+		<button class="actionsLineButton" :disabled="step <= 0" :aria-label="$t('replay.first')" @click="first">|&lt;</button>
+		<button class="actionsLineButton" :disabled="step <= 0" :aria-label="$t('replay.prev5')" @click="jump(-5)">&lt;&lt;</button>
+		<button class="actionsLineButton" :disabled="step <= 0" :aria-label="$t('replay.prev')" @click="prev">&lt;</button>
 		<input :aria-label="$t('replay.stepAria')" type="range" min="0" :max="Math.max(0, maxStep())" v-model.number="step" />
-		<span>{{ $t("replay.step", { step: step + 1, total: maxStep() + 1 }) }}</span>
-		<button class="actionsLineButton" :disabled="step >= maxStep()" @click="next">{{ $t("replay.next") }} &gt;</button>
+		<span class="replayStepSpan">{{ $t("replay.step", { step: step + 1, total: maxStep() + 1 }) }}</span>
+		<button class="actionsLineButton" :disabled="step >= maxStep()" :aria-label="$t('replay.next')" @click="next">&gt;</button>
 		<button class="actionsLineButton" :disabled="step >= maxStep()" :aria-label="$t('replay.next5')" @click="jump(5)">&gt;&gt;</button>
 		<button class="actionsLineButton" :disabled="step >= maxStep()" :aria-label="$t('replay.last')" @click="last">&gt;|</button>
 		<button class="actionsLineButton" @click="store.viewSettings.showHistory = !store.viewSettings.showHistory">{{ $t("replay.history") }}</button>
 		<button v-if="personal.pov >= 0" class="actionsLineButton" @click="copyGameToNewPracticeGame">{{ $t("replay.copyThisGame") }}<br />{{ $t("replay.toNewGame") }}</button>
+		<button class="actionsLineButton" :aria-label="$t('replay.moveUi')" :title="$t('replay.moveUi')" @click="store.viewSettings.replayAtBottom = !store.viewSettings.replayAtBottom">{{ store.viewSettings.replayAtBottom ? "▲" : "▼" }}</button>
 		<button id="copyURLbutton" class="actionsLineButton" @click="copyToClipboard">{{ $t("replay.copyUrl") }}</button>
+		<button class="actionsLineButton" @click="exitReplay">{{ $t("replay.exitReplay") }}</button>
 		<div id="popup" class="popup">{{ copyMessage }}</div>
 		<div v-if="spinoffSuccessText !== ''" class="spinoffSuccessText" v-html="spinoffSuccessText"></div>
 		<div v-if="spinoffErrorText !== ''" class="spinoffErrorText">{{ spinoffErrorText }}</div>
+		<div v-if="currentEntry" class="replayActionLine">
+			<HistoryEntry :entry="currentEntry" :index="currentEntry.historyIndex" :newest-first="false" />
+		</div>
 	</div>
 </template>
 
 <style scoped>
-#replayArea { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; }
+#replayArea { position: sticky; top: 0; z-index: 9998; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; }
+#replayArea.replayAtBottom { top: auto; bottom: 0; }
 #replayArea input { width: min(300px, 35vw); }
+.replayStepSpan { min-width: 100px; font-weight: bold; }
 .spinoffSuccessText, .spinoffErrorText { flex-basis: 100%; padding: 10px; font-weight: bold; }
 .spinoffSuccessText { color: darkgreen; background-color: lightblue; }
 .spinoffErrorText { color: darkred; background-color: lightblue; }
 .popup { position: fixed; z-index: 10000; background-color: #f7f7f7; padding: 10px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); opacity: 0; transition: opacity 0.3s; }
+.actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
+.actionsLineButton:hover:enabled { background-color: lightgrey; }
+.actionsLineButton:disabled { background-color: darkgray; cursor: default; }
+.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replayActionLine :deep(.historyGroup), .replayActionLine :deep(.log) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; line-height: inherit !important; font-size: inherit !important; }
+.replayActionLine :deep(.log *) { display: inline !important; margin: 0 2px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; }
+.replayActionLine :deep(br), .replayActionLine :deep(.historyTimestamp), .replayActionLine :deep(.phaseHeading), .replayActionLine :deep(.administrationDetails), .replayActionLine :deep(.waterReplayControls), .replayActionLine :deep(.actionImages), .replayActionLine :deep(.balanceDetails), .replayActionLine :deep(.nationAwardNotice), .replayActionLine :deep(details), .replayActionLine :deep(.replayPosition) { display: none !important; }
+.replayActionLine :deep(img) { display: inline-block !important; height: 18px !important; width: auto !important; margin: 0 2px !important; vertical-align: -4px !important; }
 @media (max-width: 1050px) { .actionsLineButton, #replayArea input { min-height: 44px; box-sizing: border-box; } }
 </style>
