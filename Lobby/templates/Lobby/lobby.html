@@ -2,6 +2,42 @@
 {% load static i18n compress %}
 {% block head %}
     <link href="{% static 'Lobby/CSS/lobby_new.css' %}?v=20261212" rel="stylesheet" />
+    <style>
+        /* Ranchers of the Old West release teaser - remove after launch */
+        .new-game-teaser { text-align: center; margin-bottom: 14px; }
+        .new-game-teaser-box { position: relative; display: inline-block; line-height: 0; }
+        .new-game-teaser-box img {
+            height: 300px;
+            max-width: 90vw;
+            display: block;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        .new-game-teaser-box::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            border-radius: 8px;
+        }
+        .new-game-teaser-timer {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            padding: 0 10px;
+            color: #fff;
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1.2;
+            text-align: center;
+            overflow-wrap: anywhere;
+            text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000;
+        }
+    </style>
 {% endblock head %}
 {% block body %}
     {% compress js %}
@@ -99,6 +135,16 @@
         </div>
         <!-- hidden map editor forms (required by Lobby.js) -->
         {% include 'Lobby/map_editor_forms.html' %}
+        <!-- Ranchers of the Old West countdown - remove after launch -->
+        <div class="new-game-teaser">
+            <div class="new-game-teaser-box">
+                <img src="{% static 'ROW/images/row/box.jpg' %}"
+                     alt="Ranchers of the Old West" />
+                <span class="new-game-teaser-timer"
+                      id="newGameCountdown"
+                      data-done="{% translate "Coming Soon..." %}"></span>
+            </div>
+        </div>
         <div class="tabs">
             <button class="tab tablinks" id="available" data-tab="available">
                 <span class="tab-label">{% translate "Available" %}</span>
@@ -439,6 +485,30 @@
     <!-- end lobby -->
     {% block script %}
         <script>
+        /* Ranchers of the Old West countdown - remove after launch */
+        (function () {
+            var el = document.getElementById("newGameCountdown");
+            if (!el) return;
+            var release = Date.UTC(2026, 11, 23, 3, 0, 0); /* 23 Dec 2026, 11:00 Hong Kong (UTC+8) */
+            var timer;
+            function tick() {
+                var distance = release - Date.now();
+                if (distance < 0) {
+                    el.textContent = el.dataset.done;
+                    clearInterval(timer);
+                    return;
+                }
+                var s = Math.floor(distance / 1000);
+                var days = Math.floor(s / 86400);
+                var hours = Math.floor((s % 86400) / 3600);
+                var minutes = Math.floor((s % 3600) / 60);
+                var seconds = s % 60;
+                el.textContent = (days > 0 ? days + "d " : "") + hours + "h " + minutes + "m " + seconds + "s";
+            }
+            timer = setInterval(tick, 1000);
+            tick();
+        })();
+
         /* The start card should select the Available tab and scroll to the games,
            rather than reloading the lobby. */
         (function () {

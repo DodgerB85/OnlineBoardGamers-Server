@@ -369,6 +369,7 @@ export default {
 		companyRemoved: "Empresa eliminada - no hay espacio para empezar",
 		finalIncomeDoubled: "Los ingresos del último turno se duplican",
 		gains: "gana {amount}",
+		gainsAnother: "gana otros {amount}",
 		buildsCityIn: "construye una ciudad en",
 		using: "usando",
 		cannotPlaceCity: "no puede colocar una ciudad.",

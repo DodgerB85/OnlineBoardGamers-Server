@@ -369,6 +369,7 @@ export default {
 		companyRemoved: "公司已移除 - 没有空间开始",
 		finalIncomeDoubled: "最后一回合收入翻倍",
 		gains: "获得 {amount}",
+		gainsAnother: "再获得 {amount}",
 		buildsCityIn: "在以下位置建造城市：",
 		using: "使用",
 		cannotPlaceCity: "无法放置城市。",

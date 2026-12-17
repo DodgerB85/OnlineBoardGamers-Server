@@ -369,6 +369,7 @@ export default {
 		companyRemoved: "Société retirée - pas de place pour démarrer",
 		finalIncomeDoubled: "Le revenu du dernier tour est doublé",
 		gains: "gagne {amount}",
+		gainsAnother: "gagne {amount} de plus",
 		buildsCityIn: "construit une ville dans",
 		using: "avec",
 		cannotPlaceCity: "ne peut pas placer de ville.",

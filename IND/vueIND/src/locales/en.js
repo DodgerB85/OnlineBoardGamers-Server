@@ -369,6 +369,7 @@ export default {
 		companyRemoved: "Company removed - no space to start",
 		finalIncomeDoubled: "Final turn income is doubled",
 		gains: "gains {amount}",
+		gainsAnother: "gains another {amount}",
 		buildsCityIn: "builds a city in",
 		using: "using",
 		cannotPlaceCity: "cannot place a city.",
