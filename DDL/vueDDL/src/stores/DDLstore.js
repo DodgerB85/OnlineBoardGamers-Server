@@ -134,8 +134,24 @@ export const useModelStore = defineStore("store", () => {
 	const replayData = reactive([])
 	const replayStep = ref(0)
 
+	const historyHelpers = reactive({
+		planets: [],
+		ships: [],
+		highways: [],
+		turns: [],
+		pathways: [],
+		cards: [],
+		player: -1,
+	})
+
 	function clearHistoryHelpers() {
-		// reserved for history highlights
+		historyHelpers.planets.splice(0)
+		historyHelpers.ships.splice(0)
+		historyHelpers.highways.splice(0)
+		historyHelpers.turns.splice(0)
+		historyHelpers.pathways.splice(0)
+		historyHelpers.cards.splice(0)
+		historyHelpers.player = -1
 	}
 
 	function replaceBoard(newBoard) {
@@ -168,6 +184,7 @@ export const useModelStore = defineStore("store", () => {
 		kickoutVoteThreshold,
 		replayData,
 		replayStep,
+		historyHelpers,
 		resetContext,
 		clearMessages,
 		clearHistoryHelpers,

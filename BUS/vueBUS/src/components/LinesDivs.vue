@@ -417,6 +417,13 @@ const lineEndCircles = computed(() => {
 	fill: yellow;
 	stroke: yellow;
 	stroke-width: 30;
+	animation: historyGlow 0.6s infinite alternate;
+}
+
+@keyframes historyGlow {
+	to {
+		opacity: 0.2;
+	}
 }
 
 .bridgePolygon.bridgeIn {

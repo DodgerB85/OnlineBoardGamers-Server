@@ -8,6 +8,7 @@ import * as rf from "../js/ROWreference"
 import { expandAction, expandHistoryAction } from "../js/ROWfuncs"
 import { formatTimestamp } from "../js/ROWchat"
 import * as replay from "../js/ROWreplay"
+import { highlightHistoryEntry } from "../js/ROWhistory"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 
@@ -79,8 +80,8 @@ const orderedRows = computed(() => {
 })
 
 function seek(row) {
-	if (!store.viewSettings.showReplay) return
-	replay.goToReplayStep(replay.frameIndexForHistory(row.historyIndex))
+	if (store.viewSettings.showReplay) replay.goToReplayStep(replay.frameIndexForHistory(row.historyIndex))
+	else highlightHistoryEntry(row.historyIndex)
 }
 
 function findReplayPosition() {
@@ -99,6 +100,7 @@ watch(
 
 function close() {
 	store.viewSettings.showHistory = false
+	store.clearHistoryHighlights()
 	nextTick(() => {
 		if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
 	})
@@ -106,6 +108,7 @@ function close() {
 
 onBeforeUnmount(() => {
 	previousFocus = null
+	store.clearHistoryHighlights()
 })
 </script>
 
@@ -138,12 +141,12 @@ onBeforeUnmount(() => {
 			</p>
 			<div class="historyList" role="list">
 				<template v-for="(h, i) in orderedRows" :key="i">
-					<div v-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: store.viewSettings.showReplay }" :role="store.viewSettings.showReplay ? 'button' : 'listitem'" :tabindex="store.viewSettings.showReplay ? 0 : undefined" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
+					<div v-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyTurnLabel">{{ h.label }}</span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
 					</div>
-					<div v-else class="historyEntry" :class="{ currentReplay: h.current, selectableReplay: store.viewSettings.showReplay }" :role="store.viewSettings.showReplay ? 'button' : 'listitem'" :tabindex="store.viewSettings.showReplay ? 0 : undefined" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
+					<div v-else class="historyEntry" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyParts">
 							<template v-for="(part, j) in h.tokens" :key="j">

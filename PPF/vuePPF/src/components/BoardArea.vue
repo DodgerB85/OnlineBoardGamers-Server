@@ -13,7 +13,7 @@ import kabul from "../../../assets/cards/backs/kabul.webp?url";
 import kandahar from "../../../assets/cards/backs/kandahar.webp?url";
 import punjab from "../../../assets/cards/backs/punjab-map.webp?url";
 
-const props = defineProps({ view: Object, zoom: Number, playerName: Function, cardMap: Boolean, unitArt: String, targets: { type: Map, default: () => new Map() } });
+const props = defineProps({ view: Object, zoom: Number, playerName: Function, cardMap: Boolean, unitArt: String, targets: { type: Map, default: () => new Map() }, glow: { type: Array, default: () => [] } });
 const emit = defineEmits(["pick"]);
 
 // Region circle centres on the supplied 2:1 board, in its artwork coordinates (circles are about 48 across the ring).
@@ -77,9 +77,10 @@ const sector = (i) => {
 
 const label = (key) => props.targets.get(key)?.map(({ label }) => label).join(", ");
 const isTarget = (key) => props.targets.has(key);
+const isGlow = (key) => props.glow.includes(key);
 const pick = (key) => isTarget(key) && emit("pick", key);
 const hit = (key, name) => ({
-	class: { hit: true, legalTarget: isTarget(key) },
+	class: { hit: true, legalTarget: isTarget(key), historyGlow: isGlow(key) },
 	role: isTarget(key) ? "button" : undefined,
 	tabindex: isTarget(key) ? 0 : undefined,
 	"aria-label": isTarget(key) ? `${name}: ${label(key)}` : undefined,
@@ -154,7 +155,7 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 						<title>{{ location.name }}<template v-if="leader != null"> · {{ t("Most local units") }} · {{ playerName(leader) }}</template></title>
 					</path>
 					<g v-for="{ marks, type, y, size } in rows" :key="type" :transform="`translate(0 ${y})`">
-						<g v-for="(mark, i) in marks" :key="mark.title" class="pieceGroup" :class="{ legalTarget: isTarget(mark.key) }"
+						<g v-for="(mark, i) in marks" :key="mark.title" class="pieceGroup" :class="{ legalTarget: isTarget(mark.key), historyGlow: isGlow(mark.key) }"
 							:transform="`translate(${(i - (marks.length - 1) / 2) * (size + 2)} 0)`"
 							:role="isTarget(mark.key) ? 'button' : undefined" :tabindex="isTarget(mark.key) ? 0 : undefined"
 							:aria-label="isTarget(mark.key) ? `${location.name} · ${mark.title}: ${label(mark.key)}` : undefined"
@@ -190,6 +191,10 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 .pieces, .pieceGroup { pointer-events: none; }
 .hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
 .hit.legalTarget { fill: #ffe14a; fill-opacity: .35; stroke: #b88a00; stroke-width: 3; cursor: pointer; pointer-events: all; }
+.hit.historyGlow { fill: #ffe14a; fill-opacity: .3; stroke: #ffd700; stroke-width: 4; pointer-events: none; animation: historyGlow 0.6s infinite alternate; }
+.hit.historyGlow.legalTarget { pointer-events: all; }
+.pieceGroup.historyGlow .halo { fill: #ffd700; fill-opacity: .55; stroke: #ffd700; stroke-width: 3; animation: historyGlow 0.6s infinite alternate; }
+@keyframes historyGlow { to { opacity: .3; } }
 .hit.legalTarget:hover, .hit.legalTarget:focus { fill-opacity: .55; outline: none; }
 .halo { fill: none; pointer-events: none; }
 .pieceGroup.legalTarget { cursor: pointer; pointer-events: all; }

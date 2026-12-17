@@ -11,14 +11,15 @@ import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
 
-const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, you: { type: Number, default: -1 } });
+const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, glow: { type: Array, default: () => [] }, you: { type: Number, default: -1 } });
 const emit = defineEmits(["pick"]);
 
 const legal = (key) => props.targets?.has(key);
+const isGlow = (key) => props.glow?.includes(key);
 const pick = (key) => emit("pick", key);
 // Same aria-label as the board's hit shape for this key: "<name>: <options>".
 const hit = (key, name) => ({
-	class: { legalTarget: legal(key) },
+	class: { legalTarget: legal(key), historyGlow: isGlow(key) },
 	title: name,
 	"aria-label": legal(key) ? targetName(name, props.targets.get(key).map(({ label }) => label)) : name,
 	role: legal(key) ? "button" : null,
@@ -184,6 +185,8 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .fan:hover::before, .fan:focus-within::before { content: ""; position: absolute; left: -4px; top: -4px; width: 236px; height: 108px; background: #edf5fc; border: 1px solid #9ab; border-radius: 4px; box-shadow: 0 3px 10px #0005; }
 .fan:hover .miniCard, .fan:focus-within .miniCard { left: calc(var(--c) * 76px); top: calc(var(--r) * 52px); }
 .legalTarget { cursor: pointer; outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; }
+.historyGlow { outline: 3px solid #ffd700; outline-offset: 1px; box-shadow: 0 0 10px 2px #ffd700; animation: historyGlow 0.6s infinite alternate; }
+@keyframes historyGlow { to { opacity: .35; } }
 .playerCard.legalTarget { outline-offset: 1px; }
 /* Inspector never takes pointer events, so choosing a legal card still works. */
 .peekCharter { position: fixed; right: 12px; top: 80px; z-index: 30; width: min(70vw, 960px) !important; background: #fff; border: 2px solid #252219; border-radius: 6px; box-shadow: 0 4px 16px #0008; pointer-events: none; }

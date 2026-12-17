@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { optionTarget } from "./labels.js";
+import { historyTargets, optionTarget } from "./labels.js";
 
 test("options map to the board or card element the player clicks", () => {
 	const cases = [
@@ -48,4 +48,11 @@ test("options map to the board or card element the player clicks", () => {
 	assert.equal(optionTarget({ amount: 31 }, at("blackmailWindow")), "region:3"); // elephant spot: the region, then which way
 	assert.equal(optionTarget({ amount: 2 }, at("blackmailWindow")), null); // power swap: no place on the board
 	for (const [option, key] of cases) assert.equal(optionTarget(option), key, JSON.stringify(option));
+});
+
+test("history rows map choices to their board or player target", () => {
+	assert.deepEqual(historyTargets({ kind: "buildShip", seat: 0, choice: { region: 1 } }), ["region:1"]);
+	assert.deepEqual(historyTargets({ kind: "play", seat: 1, choice: { play: 3 } }), ["london:3"]);
+	assert.deepEqual(historyTargets({ kind: "tax", seat: 2, choice: "done" }), ["seat:2"]);
+	assert.deepEqual(historyTargets({ kind: "start", seat: null }), []);
 });

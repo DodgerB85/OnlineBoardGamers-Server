@@ -20,20 +20,29 @@ watch(toggleNewestFirst, (value) => {
 	sortTimer = setTimeout(() => { newestFirst.value = value }, 400)
 })
 watch(() => store.viewSettings.showHistory, (isOpen) => {
-	if (!isOpen) return
+	if (!isOpen) {
+		store.clearHistoryHighlights()
+		return
+	}
 	previousFocus = document.activeElement
 	historyPanel.value.focus({ preventScroll: true })
 }, { flush: "post" })
 
 function close() {
 	store.viewSettings.showHistory = false
+	store.clearHistoryHighlights()
 	nextTick(() => { if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true }) })
 }
 
 function seek(entry) {
-	if (!store.viewSettings.showReplay || store.viewSettings.generatingReplay || !store.replayState) return
-	replay.goToHistoryStep(entry.index)
+	if (store.viewSettings.showReplay) {
+		if (!store.viewSettings.generatingReplay && store.replayState) replay.goToHistoryStep(entry.index)
+		return
+	}
+	replay.highlightHistoryEntry(entry.index)
 }
+
+onBeforeUnmount(() => store.clearHistoryHighlights())
 
 function isCurrent(entry) {
 	return store.viewSettings.showReplay && store.replayState && store.replayIndex === entry.index + 1
@@ -58,7 +67,7 @@ function findReplayPosition() {
 			</p>
 			<div id="historyMainDiv">
 				<p v-if="!entries.length">{{ t("history.empty") }}</p>
-				<div v-for="entry in entries" :key="entry.index" class="log" :class="{ currentReplay: isCurrent(entry), selectableReplay: store.viewSettings.showReplay && store.replayState }" :role="store.viewSettings.showReplay && store.replayState ? 'button' : undefined" :tabindex="store.viewSettings.showReplay && store.replayState ? 0 : undefined" :aria-current="isCurrent(entry) ? 'step' : undefined" @click="seek(entry)" @keydown.enter.prevent="seek(entry)" @keydown.space.prevent="seek(entry)">
+				<div v-for="entry in entries" :key="entry.index" class="log" :class="{ currentReplay: isCurrent(entry), selectableReplay: true }" role="button" tabindex="0" :aria-current="isCurrent(entry) ? 'step' : undefined" @click="seek(entry)" @keydown.enter.prevent="seek(entry)" @keydown.space.prevent="seek(entry)">
 					<div class="historyTimestamp">{{ entry.index + 1 }}</div>
 					<div class="container"><span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span><span>{{ t("history.actions." + entry.action) }}</span></div>
 				</div>

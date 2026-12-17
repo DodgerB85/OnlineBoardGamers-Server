@@ -516,6 +516,30 @@ function answerText(row, who, view) {
 	return t(text);
 }
 // One history row as a sentence: who did what to whom. `row.before` is the position the choice was made in (the replay data).
+
+// Board/card/player targets a history row points at; falls back to the acting player's board.
+export function historyTargets(row, view) {
+	const keys = [];
+	const add = (key) => {
+		if (key && !keys.includes(key)) keys.push(key);
+	};
+	if (row && row.choice != null) {
+		const context = {
+			...(view ?? {}),
+			...(row.before ?? {}),
+			decision: row.before?.decision ?? { kind: row.kind },
+		};
+		if (!context.regions && view?.regions) context.regions = view.regions;
+		try {
+			add(optionTarget(row.choice, context));
+		} catch {
+			// A missing positional detail only means this row has no board target.
+		}
+	}
+	if (!keys.length && row?.seat != null) add(`seat:${row.seat}`);
+	return keys;
+}
+
 export function historyLabel(row, playerName = (seat) => String(seat)) {
 	if (row.kind === "start") return t("Game started");
 	const who = (seat) => playerName(seat) ?? f("Seat %s", seat + 1), actor = row.seat == null ? "" : who(row.seat) + " ";

@@ -60,18 +60,27 @@ export function performStep(amount) {
 	// that prefix when rebuilding buses/timeStones/etc from the embedded history
 	funcs.importBUSmodel(store.replayData[store.replayStep], false, false, store.replayStep + 1, true)
 
-	let requireHighlights = [rf.HIST_ADD_BLDG, rf.HIST_ADD_LINE, rf.HIST_VROM]
-	if (requireHighlights.includes(store.history[store.replayStep][0])) setupReplayHighlights(store.history[store.replayStep][3])
+	const currentEntry = store.history[store.replayStep]
+	if (currentEntry) setupHistoryHighlight(currentEntry[0], currentEntry[3])
 }
 
-function setupReplayHighlights(entry3) {
+export function setupHistoryHighlight(action, entry3) {
 	const store = useModelStore()
 
 	store.clearHistoryHelpers()
+	if (!entry3) return
 
-	if (store.history[store.replayStep][0] === rf.HIST_ADD_BLDG) store.historyHelpers.buildingsToHighlight = [...entry3]
-	else if (store.history[store.replayStep][0] === rf.HIST_ADD_LINE) store.historyHelpers.linesToHighlight = [...entry3]
-	else if (store.history[store.replayStep][0] === rf.HIST_VROM) {
+	if (action === rf.HIST_ADD_BLDG) store.historyHelpers.buildingsToHighlight = [...entry3]
+	else if (action === rf.HIST_ADD_LINE) store.historyHelpers.linesToHighlight = [...entry3]
+	else if (action === rf.HIST_ADD_PAX) {
+		const junctions = []
+		for (let i = 0; i < entry3.length; i++) {
+			if (Array.isArray(entry3[i])) junctions.push(entry3[i][0])
+			else if (entry3[i] !== -1) junctions.push(entry3[i])
+		}
+		store.historyHelpers.junctionsToHighlight = [...new Set(junctions)]
+	}
+	else if (action === rf.HIST_VROM) {
 		let junctions = []
 		let buildings = []
 

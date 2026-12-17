@@ -5,7 +5,7 @@ import { readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 import UnitMark from "./UnitMark.vue";
 
-const props = defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, unitArt: { type: String, default: "icons" } });
+const props = defineProps({ card: Object, spies: Object, rupees: Number, playerName: Function, legal: Boolean, glow: Boolean, unitArt: { type: String, default: "icons" } });
 const emit = defineEmits(["peek", "pick"]);
 const label = computed(() => [
 	props.card.number == null ? props.card.name : `${props.card.name} (#${props.card.number})`,
@@ -16,7 +16,7 @@ const label = computed(() => [
 
 <template>
 	<div class="cardWrap" @mouseenter="emit('peek', card)" @mouseleave="emit('peek', null)">
-		<button type="button" class="gameCard" :class="{ legal }" @click="legal && emit('pick', card)"
+		<button type="button" class="gameCard" :class="{ legal, historyGlow: glow }" @click="legal && emit('pick', card)"
 			@focus="emit('peek', card)" @blur="emit('peek', null)"
 			:aria-label="label" :title="label">
 			<img :src="cardArt(card)" alt="" loading="lazy" decoding="async" />
@@ -39,6 +39,8 @@ const label = computed(() => [
 .gameCard { display: block; width: 100%; padding: 0; overflow: hidden; background: #f7f0dd; border: 1px solid #74644e; border-radius: 5px; cursor: default; }
 .gameCard:hover { border-color: #145826; }
 .gameCard.legal { cursor: pointer; border-color: #f2c200; box-shadow: 0 0 0 2px #f2c200, 0 0 8px 2px #f2c200; }
+.gameCard.historyGlow { border-color: #ffd700; box-shadow: 0 0 0 3px #ffd700, 0 0 12px #ffd700; animation: historyGlow 0.6s infinite alternate; }
+@keyframes historyGlow { to { opacity: .35; } }
 .gameCard img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
 .spies { position: absolute; inset: auto 3px 3px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; pointer-events: none; }
 .spyZone { display: flex; flex-direction: row-reverse; } /* the left spy sits on top, so every count badge (top right) shows */

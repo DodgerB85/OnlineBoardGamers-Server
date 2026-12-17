@@ -13,8 +13,8 @@ const { t } = useI18n()
 const store = useModelStore()
 
 function clickedHistoryEntry() {
-	if (!store.viewSettings.showReplay) return
-	replay.goToHistoryStep(props.index)
+	if (store.viewSettings.showReplay) replay.goToHistoryStep(props.index)
+	else replay.highlightHistoryEntry(props.index)
 }
 
 function playerName() {
@@ -73,7 +73,7 @@ function eventText() {
 </script>
 
 <template>
-	<div class="historyEntry" :class="{ selectableHistory: store.viewSettings.showReplay }" :role="store.viewSettings.showReplay ? 'button' : undefined" :tabindex="store.viewSettings.showReplay ? 0 : undefined" @click="clickedHistoryEntry" @keydown.enter.prevent="clickedHistoryEntry" @keydown.space.prevent="clickedHistoryEntry">
+	<div class="historyEntry selectableHistory" role="button" tabindex="0" @click="clickedHistoryEntry" @keydown.enter.prevent="clickedHistoryEntry" @keydown.space.prevent="clickedHistoryEntry">
 		<span v-if="entry[1] >= 0" class="playerName">{{ playerName() }}</span>
 		<span class="event">{{ eventText() }}</span>
 		<span v-if="entry[2] && entry[2].gameflow" class="turn">{{ $t("history.turn", { turn: entry[2].gameflow.turn }) }}</span>

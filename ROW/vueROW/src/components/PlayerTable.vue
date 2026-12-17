@@ -475,7 +475,7 @@ function selectCard(card) {
 </script>
 
 <template>
-	<div v-if="ps" id="playerBoard" :style="{ borderColor: color }">
+	<div v-if="ps" id="playerBoard" :class="{ historyGlow: !!store.historyHighlights.playerName && (store.historyHighlights.playerName === props.playerName || store.historyHighlights.playerName === ps.player) }" :style="{ borderColor: color }">
 		<div class="header">
 			<strong :style="{ color }">{{ view.displayName(ps.player) }}</strong>
 			<span class="balance" :class="{ selectable: canCollectDollars }" :role="canCollectDollars ? 'button' : undefined" :tabindex="canCollectDollars ? 0 : undefined" @click="collectDollars" @keydown.enter.prevent="collectDollars" @keydown.space.prevent="collectDollars">${{ ps.balance }}</span>
@@ -878,5 +878,14 @@ function selectCard(card) {
 	fill: white;
 	stroke: black;
 	stroke-width: 1;
+}
+
+#playerBoard.historyGlow {
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		box-shadow: 0 0 14px 4px #ffd700;
+	}
 }
 </style>

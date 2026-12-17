@@ -153,9 +153,11 @@ function copyToClipboard() {
 .replaySummary :deep(.log *), .replaySummary :deep(.historyEntry *), .replaySummary :deep(.historyGroup *) { display: inline !important; vertical-align: middle !important; margin: 0 !important; font-size: inherit !important; line-height: inherit !important; white-space: normal !important; }
 .replaySummary :deep(.log [class*="mainEntryPlayer"]), .replaySummary :deep(.historyEntry .playerName), .replaySummary :deep(.log .historyPlayerName) { display: inline-block !important; padding: 1px 6px !important; margin: 0 2px !important; border-radius: 3px; line-height: 1.3 !important; }
 .replaySummary :deep(.log br), .replaySummary :deep(.log .header), .replaySummary :deep(.log .historyTimestamp), .replaySummary :deep(.log .phaseHeading), .replaySummary :deep(.log .administrationDetails), .replaySummary :deep(.log .waterReplayControls), .replaySummary :deep(.log .actionImages), .replaySummary :deep(.log .balanceDetails), .replaySummary :deep(.log .nationAwardNotice), .replaySummary :deep(.log details), .replaySummary :deep(.log .replayPosition), .replaySummary > :deep(br), .replaySummary > :deep(span:first-child), .replaySummary :deep(.entry3Div) { display: none !important; }
-.replaySummary :deep(.log svg) { display: none !important; }
+.replaySummary :deep(.log svg), .replaySummary :deep(.log img) { display: none !important; }
+.replaySummary :deep(.log .slotImgsDiv), .replaySummary :deep(.log .singleCompanyHolderDiv), .replaySummary :deep(.log .shipCompanyBackground), .replaySummary :deep(.log .shipCardImgSVG) { display: none !important; }
+.replaySummary :deep(.log .playerScoreSummaryDiv) { border: 0 !important; margin: 0 2px !important; padding: 0 !important; }
 .replaySummary :deep(.log .new_turn), .replaySummary :deep(.log .rewind), .replaySummary :deep(.log .administrationHeading) { display: inline-block !important; padding: 1px 8px !important; font-size: inherit !important; line-height: 1.4 !important; }
-.replaySummary :deep(.log img), .replaySummary :deep(.historyEntry img) { display: inline-block !important; height: 18px !important; width: auto !important; max-width: 28px !important; margin: 0 2px !important; vertical-align: -4px !important; border: 0 !important; }
+.replaySummary :deep(.log .mainEntryPlayer) { white-space: nowrap !important; }
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }

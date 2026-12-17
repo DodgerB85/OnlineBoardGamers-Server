@@ -38,7 +38,7 @@ function statusText(player, idx) {
 
 <template>
 	<div id="playerTable" :class="{ minimise: minimiseInfoForMainScreen }">
-		<div v-for="(player, idx) in store.players" :key="idx" class="playerCard" :class="{ currentPlayer: isCurrent(idx), me: idx === personal.pov }">
+		<div v-for="(player, idx) in store.players" :key="idx" class="playerCard" :class="{ currentPlayer: isCurrent(idx), me: idx === personal.pov, historyGlow: store.historyHelpers.player === idx }">
 			<span class="colourSwatch" :style="{ backgroundColor: personal.getCorrectedColourHex(player.colour) }"></span>
 			<span class="playerName">{{ player.displayName }}</span>
 			<span class="playerScore" :title="player.auctionBid ? $t('playerTable.scoreBeforeBid') : $t('playerTable.score')">{{ player.score }}</span>
@@ -82,4 +82,15 @@ function statusText(player, idx) {
 .auctionStat { color: #8a4b00; }
 .queueStat { color: #1c4f8b; }
 .status { font-size: 11px; color: #555; font-style: italic; }
+
+.playerCard.historyGlow {
+	outline: 3px solid #ffd700;
+	outline-offset: 1px;
+	animation: historyPulse 0.6s infinite alternate;
+}
+@keyframes historyPulse {
+	to {
+		opacity: 0.35;
+	}
+}
 </style>

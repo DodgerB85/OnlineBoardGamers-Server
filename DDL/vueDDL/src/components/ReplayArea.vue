@@ -22,6 +22,8 @@ onMounted(() => {
 	if (window.initData?.spoilerFree) {
 		const requested = Math.floor(Number(window.initData.replayStep))
 		replay.applyStep(Number.isFinite(requested) && requested > 0 ? requested - 1 : 0)
+	} else {
+		replay.applyStep(store.replayStep)
 	}
 	window.addEventListener("keydown", replayKey)
 })

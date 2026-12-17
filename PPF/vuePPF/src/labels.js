@@ -256,6 +256,25 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 	return describe(kind, value);
 }
 
+
+// Board/card/player targets a history row points at; falls back to the acting player's court.
+export function historyTargets(row, view) {
+	const keys = [];
+	const add = (key) => {
+		if (key && !keys.includes(key)) keys.push(key);
+	};
+	if (row && row.choice != null) {
+		try {
+			add(optionTarget(row.choice, view));
+		} catch {
+			// A missing positional detail only means this row has no board target.
+		}
+	}
+	if (!keys.length && row?.card != null && (typeof row.card === "number" || /^\d+$/.test(String(row.card)))) add(`card:${row.card}`);
+	if (!keys.length && row?.seat != null) add(`player:${row.seat}`);
+	return keys;
+}
+
 export function historyLabel(row) {
 	if (row.kind === "start") return t("Game started");
 	if (row.kind === "rewind") return t("Rewound the game");

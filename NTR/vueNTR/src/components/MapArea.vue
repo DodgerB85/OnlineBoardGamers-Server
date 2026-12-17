@@ -208,7 +208,7 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
           :key="locale.id"
           :points="polygonPoints(locale)"
           class="locale"
-          :class="{ moveTarget: localeTargets[locale.id] && !localeTargets[locale.id].road, roadTarget: localeTargets[locale.id]?.road, setupLocale: setupLocales.includes(locale.id) }"
+          :class="{ moveTarget: localeTargets[locale.id] && !localeTargets[locale.id].road, roadTarget: localeTargets[locale.id]?.road, setupLocale: setupLocales.includes(locale.id), historyGlow: store.historyHighlights.locales.includes(String(locale.id)) }"
           :tabindex="localeTargets[locale.id] ? 0 : undefined"
           :role="localeTargets[locale.id] ? 'button' : undefined"
           :aria-label="localeTargets[locale.id] ? t('map.moveHere') + ' ' + localeName(Number(locale.id)) : undefined"
@@ -240,6 +240,10 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
         </g>
       </g>
 
+      <g v-if="store.historyHighlights.approaches.length" class="historyApproaches" aria-hidden="true">
+        <line v-for="id in store.historyHighlights.approaches" :key="'history-approach-' + id" :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="historyApproachLine" />
+      </g>
+
       <!-- Blocks and commanders: own faces open, the enemy's hidden (the plain back of the block) unless shown -->
       <g class="pieces">
         <g
@@ -250,12 +254,12 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
           <title>{{ group.name }}</title>
           <rect class="groupHit" :x="group.hit.x" :y="group.hit.y" :width="group.hit.w" :height="group.hit.h" rx="4" />
           <g v-for="bar in group.bars" :key="bar.piece.id" class="unit" @click.stop="pick(group, bar.piece)">
-            <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
+            <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
             <circle v-if="bar.piece.moved" class="markMoved" :cx="bar.x" :cy="bar.y - 22" r="2.6" />
             <circle v-if="isRevealed(bar.piece)" class="markRevealed" :cx="bar.x" :cy="bar.y" r="2.6" />
             <rect v-if="bar.piece.fixed" class="markFixed" :x="bar.x - FILL_W / 2" :y="bar.y + BAR_H / 2 - 7" :width="FILL_W" height="7" rx="2" />
           </g>
-          <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
+          <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
           <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(-90)`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
         </g>
       </g>
@@ -324,4 +328,33 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
 .markMoved { fill: #111; }
 .markRevealed { fill: #fff; stroke: #111; stroke-width: 0.8; }
 .markFixed { fill: #f3d36a; stroke: #111; stroke-width: 1; }
+
+.locale.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(4 * var(--px));
+  animation: historyGlow 0.6s infinite alternate;
+}
+.historyApproachLine {
+  fill: none;
+  stroke: #ffd700;
+  stroke-width: calc(5 * var(--px));
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: historyGlow 0.6s infinite alternate;
+}
+.bar.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(3 * var(--px));
+  animation: historyGlow 0.6s infinite alternate;
+}
+.commander.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(3 * var(--px));
+  animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+  to {
+    opacity: 0.3;
+  }
+}
 </style>
