@@ -79,6 +79,28 @@ function activeGame() {
 	return { store, personal, game, render }
 }
 
+it("shows the move instruction only once, in the green next-step bar", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
+	expect(html.match(/Move — click a highlighted spot/g) ?? []).toHaveLength(1)
+	expect(html).toContain("nextStep")
+})
+
 it("offers Resign in the action bar left of Undo", async () => {
 	const { render } = activeGame()
 	const html = await render()
