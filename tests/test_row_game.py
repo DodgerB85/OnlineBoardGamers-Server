@@ -647,6 +647,38 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual([row[0] for row in final_results], ["row-other", "creator"])
         self.assertEqual(final_results[-1][1], "Last")
 
+    @patch("django_q.tasks.async_task")
+    def test_save_resets_kickout_state_for_the_next_turn(self, async_task):
+        game, other = self._active_two_player_game(kickout_duration=100)
+        old_update = str(int(time.time() * 1000) - 25 * 60 * 60 * 1000)
+        game.latestUpdate = old_update
+        game.save(update_fields=["latestUpdate"])
+        other_gp = GamePlayer.objects.get(game=game, player=other)
+        creator_gp = GamePlayer.objects.get(game=game, player=self.creator)
+
+        response = self._post_turn(
+            {
+                "action": "saveGame",
+                "gameID": game.id,
+                "latestUpdate": old_update,
+                "gameData": row_payload(),
+                "turn": 2,
+                "phase": 1,
+                "status": "ACTIVE",
+                "allIsCurrentPlayers": ["row-other"],
+                "allRemainingPlayersInTurnOrder": ["row-other", "creator"],
+                "allIsCurrentPlayerSeats": [other_gp.seat_order],
+                "allRemainingPlayerSeats": [other_gp.seat_order, creator_gp.seat_order],
+                "saveRewind": False,
+                "checkName": "creator",
+            }
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(body["kickoutRequired"], 0)
+        flexi = dict(body["KickoutFlexiDataArray"])
+        self.assertGreaterEqual(flexi.get("creator", 0), 3500)
+
     def test_lightweight_poll_returns_latest_without_game_data(self):
         game, _other = self._active_two_player_game()
         unchanged = self.client.post(
@@ -658,6 +690,8 @@ class ROWGameFlowTests(TestCase):
         self.assertTrue(unchanged_body["latest"])
         self.assertIn("kickoutVotesData", unchanged_body)
         self.assertIn("secondsToNextKickout", unchanged_body)
+        self.assertIn("kickoutRequired", unchanged_body)
+        self.assertIn("KickoutFlexiDataArray", unchanged_body)
         self.assertNotIn("gameData", unchanged_body)
 
         changed = self.client.post(

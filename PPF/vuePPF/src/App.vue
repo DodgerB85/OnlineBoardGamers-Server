@@ -35,6 +35,7 @@ const pendingChoiceLabel = ref("");
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
+const currentReplayRow = computed(() => (replayState.value ? replayState.value.rows[replayState.value.step] : null));
 const replayLink = (step) => replayURL(init.urls.replay, step, init.selectedSeat);
 const showLink = init.urls.show + (init.selectedSeat == null ? "" : "?seat=" + init.selectedSeat);
 const latestUpdate = ref(init.latestUpdate);
@@ -646,7 +647,12 @@ onBeforeUnmount(() => {
 				<button id="copyURLbutton" type="button" class="actionsLineButton" @click="copyReplayUrl">{{ t("Copy URL to this move") }}</button>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Exit Replay") }}</button>
 				<span v-if="replayCopyMessage" class="replayCopyMessage" role="status">{{ replayCopyMessage }}</span>
-				<div v-if="replayState.rows[replayState.step]" class="replayActionLine">{{ historyLabel(replayState.rows[replayState.step]) }}</div>
+				<div v-if="currentReplayRow" class="replayActionLine">
+					<div class="replaySummary">
+						<span v-if="currentReplayRow.seat != null" class="replayPlayerName" :style="{ backgroundColor: seatColours[currentReplayRow.seat] }">{{ playerName(currentReplayRow.seat) }}</span>
+						<span>{{ historyLabel(currentReplayRow) }}</span>
+					</div>
+				</div>
 			</nav>			<template v-if="view">
 				<section v-if="myTurn || canKick || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
 					class="actionArea" :aria-label="t('Actions')">

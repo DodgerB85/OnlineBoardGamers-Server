@@ -28,7 +28,7 @@ let game
 beforeEach(() => {
 	setActivePinia(createPinia())
 	vi.mocked(saveGame).mockReset()
-	vi.mocked(saveGame).mockResolvedValue({ latestUpdate: "2", secondsToNextKickout: 0 })
+	vi.mocked(saveGame).mockResolvedValue({ latestUpdate: "2", secondsToNextKickout: 0, kickoutRequired: 0, KickoutFlexiDataArray: [] })
 	store = useModelStore()
 	personal = usePersonalStore()
 	personal.gameID = 1
@@ -144,5 +144,21 @@ describe("hidden-information checkpoints", () => {
 		const [mask, , from] = store.history.at(-1)[3][0]
 		expect(mask & rf.ACTION_PARAM_BIT.from).toBeTruthy()
 		expect(from).toBe(rf.TRAIL_LOCATION_VALUES.indexOf("E"))
+	})
+
+	it("resets the kickout state and flexi bank from the save response", async () => {
+		personal.kickoutRequired = 1
+		personal.secondsToNextKickout = -60
+		personal.kickoutFlexiData = [["One", 1200]]
+		vi.mocked(saveGame).mockResolvedValue({
+			latestUpdate: "2",
+			secondsToNextKickout: 3600,
+			kickoutRequired: 0,
+			KickoutFlexiDataArray: [["One", 3600]],
+		})
+		expect(await controller.persistTurn()).toBe(true)
+		expect(personal.kickoutRequired).toBe(0)
+		expect(personal.secondsToNextKickout).toBe(3600)
+		expect(personal.kickoutFlexiData).toEqual([["One", 3600]])
 	})
 })

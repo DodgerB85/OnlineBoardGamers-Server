@@ -28,7 +28,8 @@ function setup(kickoutRequired, secondsToNextKickout, flexiData = []) {
 	personal.pov = 0
 	personal.kickoutRequired = kickoutRequired
 	personal.secondsToNextKickout = secondsToNextKickout
-	globalThis.window = { initData: { playerNames: [personal.name, target], KickoutFlexiDataArray: flexiData } }
+	personal.kickoutFlexiData = flexiData
+	globalThis.window = { initData: { playerNames: [personal.name, target] } }
 	i18n.global.locale.value = "en"
 	return { pinia, store, personal, target }
 }
@@ -36,9 +37,9 @@ function setup(kickoutRequired, secondsToNextKickout, flexiData = []) {
 const render = (pinia) => renderToString(createSSRApp(KickoutArea).use(pinia).use(i18n))
 
 it("shows the timed-out player's remaining flexi bank, not the expired standard timer", async () => {
-	const { pinia, target } = setup(1, -60, [])
 	// 24h bank - 1h already charged - 1min overtime.
-	window.initData.KickoutFlexiDataArray = [[target, 3600]]
+	const { pinia, personal, target } = setup(1, -60)
+	personal.kickoutFlexiData = [[target, 3600]]
 
 	const html = await render(pinia)
 

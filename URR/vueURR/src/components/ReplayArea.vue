@@ -161,7 +161,9 @@ function copyToClipboard() {
 		<div v-if="spinoffSuccessText !== ''" class="spinoffSuccessText" v-html="spinoffSuccessText"></div>
 		<div v-if="spinoffErrorText !== ''" class="spinoffErrorText">{{ spinoffErrorText }}</div>
 		<div v-if="currentEntry" class="replayActionLine">
+			<div class="replaySummary">
 			<HistoryEntry :entry="currentEntry" :index="currentEntry.historyIndex" :newest-first="false" />
+			</div>
 		</div>
 	</div>
 </template>
@@ -178,10 +180,13 @@ function copyToClipboard() {
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }
-.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.replayActionLine :deep(.historyGroup), .replayActionLine :deep(.log) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; line-height: inherit !important; font-size: inherit !important; }
-.replayActionLine :deep(.log *) { display: inline !important; margin: 0 2px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; }
-.replayActionLine :deep(br), .replayActionLine :deep(.historyTimestamp), .replayActionLine :deep(.phaseHeading), .replayActionLine :deep(.administrationDetails), .replayActionLine :deep(.waterReplayControls), .replayActionLine :deep(.actionImages), .replayActionLine :deep(.balanceDetails), .replayActionLine :deep(.nationAwardNotice), .replayActionLine :deep(details), .replayActionLine :deep(.replayPosition) { display: none !important; }
-.replayActionLine :deep(img) { display: inline-block !important; height: 18px !important; width: auto !important; margin: 0 2px !important; vertical-align: -4px !important; }
+.replayActionLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; }
+.replaySummary { display: block; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replaySummary :deep(.historyGroup), .replaySummary :deep(.log) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; font-size: inherit !important; line-height: inherit !important; white-space: nowrap !important; text-align: left; }
+.replaySummary :deep(.historyGroup *), .replaySummary :deep(.log *) { display: inline !important; vertical-align: middle !important; margin: 0 !important; font-size: inherit !important; line-height: inherit !important; white-space: nowrap !important; }
+.replaySummary :deep(.log .historyPlayerName) { display: inline-block !important; padding: 1px 6px !important; margin: 0 2px !important; border-radius: 3px; line-height: 1.3 !important; }
+.replaySummary :deep(.log br), .replaySummary :deep(.log .historyTimestamp), .replaySummary :deep(.log .phaseHeading), .replaySummary :deep(.log .administrationDetails), .replaySummary :deep(.log .waterReplayControls), .replaySummary :deep(.log .actionImages), .replaySummary :deep(.log .balanceDetails), .replaySummary :deep(.log .nationAwardNotice), .replaySummary :deep(.log details), .replaySummary :deep(.log .replayPosition) { display: none !important; }
+.replaySummary :deep(.log .new_turn), .replaySummary :deep(.log .rewind), .replaySummary :deep(.log .administrationHeading) { display: inline-block !important; padding: 1px 8px !important; font-size: inherit !important; line-height: 1.4 !important; }
+.replaySummary :deep(.log img) { display: inline-block !important; height: 18px !important; width: auto !important; max-width: 28px !important; margin: 0 2px !important; vertical-align: -4px !important; border: 0 !important; }
 @media (max-width: 1050px) { .actionsLineButton, #replayArea input { min-height: 44px; box-sizing: border-box; } }
 </style>

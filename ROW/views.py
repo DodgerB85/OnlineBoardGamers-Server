@@ -34,6 +34,11 @@ from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 
 ROW_DB_LOCK_NAME = "lockROWgame_"
 
+
+def _row_kickout_flexi_data(game):
+    return [[gp.player.username, gp.flexiSecondsUsed] for gp in game.players.select_related("player") if gp.player and gp.flexiSecondsUsed]
+
+
 if TYPE_CHECKING:
     from Lobby.presenters import ROWpresenter
 
@@ -651,6 +656,8 @@ def _processROWturn(request):
             {
                 "latestUpdate": currentGame.latestUpdate,
                 "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                "kickoutRequired": presenter.kickoutRequired(),
+                "KickoutFlexiDataArray": _row_kickout_flexi_data(currentGame),
             },
             safe=False,
         )
@@ -756,6 +763,8 @@ def performSaveROWGame(request, currentGame, jsonData):
         {
             "latestUpdate": currentGame.latestUpdate,
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": _row_kickout_flexi_data(currentGame),
         },
         safe=False,
     )
@@ -920,6 +929,7 @@ def ROWdata(request, dataType=1):
                 "kickoutVotesData": presenter.getKickoutVotesData(),
                 "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                 "kickoutRequired": presenter.kickoutRequired(),
+                "KickoutFlexiDataArray": _row_kickout_flexi_data(currentGame),
                 "currentMoveData": presenter.getCurrentMoveDataForPlayer(viewer_username),
                 "allMyMoveData": presenter.getAllMyMoveDataForPlayer(viewer_username),
                 "transactionID": currentGame.transactionID,
@@ -945,6 +955,7 @@ def ROWdata(request, dataType=1):
                     "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                     "kickoutRequired": presenter.kickoutRequired(),
                     "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                    "KickoutFlexiDataArray": _row_kickout_flexi_data(currentGame),
                 },
                 safe=False,
             )
@@ -962,6 +973,7 @@ def ROWdata(request, dataType=1):
                 "kickoutVotesData": presenter.getKickoutVotesData(),
                 "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
                 "kickoutRequired": presenter.kickoutRequired(),
+                "KickoutFlexiDataArray": _row_kickout_flexi_data(currentGame),
                 "currentMoveData": presenter.getCurrentMoveDataForPlayer(viewer_username),
                 "allMyMoveData": presenter.getAllMyMoveDataForPlayer(viewer_username),
                 "transactionID": currentGame.transactionID,

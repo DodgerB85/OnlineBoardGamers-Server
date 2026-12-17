@@ -412,6 +412,11 @@ export async function rewind() {
 		personal.latestUpdate = Number(result.latestUpdate)
 		window.initData.latestUpdate = result.latestUpdate
 		personal.secondsToNextKickout = result.secondsToNextKickout
+		personal.kickoutRequired = Number(result.kickoutRequired ?? 0)
+		if (Array.isArray(result.KickoutFlexiDataArray)) {
+			personal.kickoutFlexiData = result.KickoutFlexiDataArray
+			window.initData.KickoutFlexiDataArray = result.KickoutFlexiDataArray
+		}
 		broadcastGameUpdate()
 		store.touch()
 	} catch (error) {
@@ -515,6 +520,11 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 		personal.latestUpdate = Number(result.latestUpdate)
 		window.initData.latestUpdate = result.latestUpdate
 		personal.secondsToNextKickout = result.secondsToNextKickout
+		personal.kickoutRequired = Number(result.kickoutRequired ?? 0)
+		if (Array.isArray(result.KickoutFlexiDataArray)) {
+			personal.kickoutFlexiData = result.KickoutFlexiDataArray
+			window.initData.KickoutFlexiDataArray = result.KickoutFlexiDataArray
+		}
 		broadcastGameUpdate()
 		return true
 	} catch (error) {
@@ -556,6 +566,10 @@ export async function reloadFromServer() {
 		if (data.kickoutVoteThreshold != null) store.kickoutVoteThreshold = Number(data.kickoutVoteThreshold)
 		if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
 		if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+		if (Array.isArray(data.KickoutFlexiDataArray)) {
+			personal.kickoutFlexiData = data.KickoutFlexiDataArray
+			window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+		}
 		if (data.latest) return
 		if (String(data.latestUpdate) === String(personal.latestUpdate)) return
 		let gd = data.gameData

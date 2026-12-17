@@ -126,7 +126,9 @@ function copyToClipboard() {
 		<div v-if="spinoffSuccessText !== ''" class="spinoffSuccessText" v-html="spinoffSuccessText"></div>
 		<div v-if="spinoffErrorText !== ''" class="spinoffErrorText">{{ spinoffErrorText }}</div>
 		<div v-if="store.history[store.replayStep]" class="replayActionLine">
-			<HistoryEntry :entry="store.history[store.replayStep]" :index="store.replayStep" />
+			<div class="replaySummary">
+				<HistoryEntry :entry="store.history[store.replayStep]" :index="store.replayStep" />
+			</div>
 		</div>
 	</div>
 </template>
@@ -136,9 +138,10 @@ function copyToClipboard() {
 #replayArea.replayAtBottom { top: auto; bottom: 0; }
 #replayArea input[type="range"] { width: min(300px, 35vw); }
 .replayStepSpan { min-width: 100px; font-weight: bold; }
-.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.replayActionLine :deep(.historyEntry) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; cursor: default; }
-.replayActionLine :deep(.historyEntry *) { display: inline !important; margin: 0 4px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; }
+.replayActionLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; }
+.replaySummary { display: block; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replaySummary :deep(.historyEntry) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; cursor: default; }
+.replaySummary :deep(.historyEntry *) { display: inline !important; margin: 0 4px 0 0 !important; font-size: inherit !important; line-height: inherit !important; }
 .spinoffSuccessText, .spinoffErrorText { flex-basis: 100%; width: 100%; padding: 10px; font-weight: bold; }
 .spinoffSuccessText { color: darkgreen; background-color: lightblue; }
 .spinoffErrorText { color: darkred; background-color: lightblue; }

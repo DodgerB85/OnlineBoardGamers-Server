@@ -22,26 +22,27 @@ const currentHistoryEntry = computed(() => {
 	const index = replay.currentFrameHistoryIndex()
 	return index >= 0 ? store.history[index] : null
 })
-const currentActionText = computed(() => {
+const currentActionItem = computed(() => {
 	const entry = currentHistoryEntry.value
-	if (!entry) return ""
+	if (!entry) return null
 	const [event, playerIndex, , publicParams] = entry
 	const playerName = model.playerNameByIndex(playerIndex)
 	const playerLabel = playerIndex === -1 ? t("row.history.admin") : view.historyName(playerName) || t("row.history.unknownPlayer")
+	const player = (store.state?.players ?? []).find((p) => p.name === playerName)
+	const colour = player ? view.displayColour(player) : "red"
+	const playerStyle = { backgroundColor: colour, color: colour === "yellow" || colour === "white" ? "black" : "white" }
 	const eventName = rf.historyEventName(event)
 	const actionType = rf.actionTypeByCode(event)
 	const params = publicParams ?? []
-	if (event === rf.HIST_ADMIN_EDIT) return `${playerLabel}: ${view.describeAdminChanges(params)}`
+	if (event === rf.HIST_ADMIN_EDIT) return { playerLabel, playerStyle, text: view.describeAdminChanges(params) }
 	const action = actionType ? expandHistoryAction(event, params[0]) : null
-	if (!action) return `${playerLabel}: ${view.humanizeAction(eventName)}`
-	const player = (store.state?.players ?? []).find((p) => p.name === playerName)
-	const colour = player ? view.displayColour(player) : "red"
+	if (!action) return { playerLabel, playerStyle, text: view.humanizeAction(eventName) }
 	const followups = params.slice(1).map((payload) => payload && expandAction(payload)).filter(Boolean)
 	const text = [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour))]
 		.map((part) => part.text || "")
 		.filter(Boolean)
 		.join(" ")
-	return `${playerLabel}: ${text || view.humanizeAction(eventName)}`
+	return { playerLabel, playerStyle, text: text || view.humanizeAction(eventName) }
 })
 
 onMounted(() => window.addEventListener("keydown", replayKey))
@@ -130,7 +131,12 @@ function copyToClipboard() {
 		<button id="copyURLbutton" class="actionsLineButton" @click="copyToClipboard">{{ t("app.copyUrl") }}</button>
 		<button class="actionsLineButton" @click="replay.exitReplay()">{{ t("app.exitReplay") }}</button>
 		<div id="popup" class="popup">{{ copyMessage }}</div>
-		<div v-if="currentActionText" class="replayActionLine">{{ currentActionText }}</div>
+		<div v-if="currentActionItem" class="replayActionLine">
+			<div class="replaySummary">
+				<span class="historyPlayer" :style="currentActionItem.playerStyle">{{ currentActionItem.playerLabel }}</span>
+				<span class="replayActionText">{{ currentActionItem.text }}</span>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -142,7 +148,10 @@ function copyToClipboard() {
 #replayArea.replayAtBottom { top: auto; bottom: 0; }
 #replayArea input[type="range"] { width: min(300px, 35vw); }
 .replayStepSpan { min-width: 120px; font-weight: bold; }
-.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replayActionLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; }
+.replaySummary { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.historyPlayer { flex: 0 0 auto; max-width: 130px; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; border: 1px solid #222; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 20px; white-space: nowrap; }
+.replayActionText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actionsLineButton { margin: 0; border: 2px solid green; border-radius: 5px; font-weight: bolder; padding: 4px 8px; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }

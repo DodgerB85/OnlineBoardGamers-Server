@@ -19,6 +19,8 @@ export const usePersonalStore = defineStore("personal", () => {
 	const yourTurnAudioType = ref(0)
 	const haltPlay = ref(false)
 	const kickoutRequired = ref(0)
+	/** Per-player flexi seconds used: [[username, seconds], ...] from the server. */
+	const kickoutFlexiData = ref([])
 	const transactionID = ref("")
 	const chatNotification = ref(false)
 	const zoom = ref(16)
@@ -51,6 +53,7 @@ export const usePersonalStore = defineStore("personal", () => {
 		yourTurnAudioType,
 		haltPlay,
 		kickoutRequired,
+		kickoutFlexiData,
 		transactionID,
 		chatNotification,
 		zoom,
