@@ -120,6 +120,7 @@ class RNBTeamCreationTests(TestCase):
         self.assertEqual(game.gameName, "[Team] Friends")
         options = json.loads(game.startingOptions)
         self.assertIn(rfRNB.SO_TEAM_GAME, options)
+        self.assertTrue(game.statsExcludedGame)
         self.assertIn("rnbteam:0:teamp2", options)
         self.assertIn("rnbteam:1:teamp3", options)
         self.assertIn("rnbteam:1:teamp4", options)
@@ -148,6 +149,7 @@ class RNBTeamCreationTests(TestCase):
         game = Game.objects.get(gameCode="RNB")
         self.assertEqual(game.gameName, "Normal")
         self.assertNotIn(rfRNB.SO_TEAM_GAME, json.loads(game.startingOptions))
+        self.assertFalse(game.statsExcludedGame)
         self.assertTrue(all(gp.teamNumber is None for gp in game.players.all()))
 
     def test_invited_players_keep_their_assigned_team_when_they_join(self):

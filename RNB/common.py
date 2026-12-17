@@ -186,6 +186,7 @@ def create_rnb_game(
                 messages.error(request, gettext("Jump Start cannot be combined with a team game."))
                 return HttpResponseRedirect(reverse("createRNBpage"))
             use_team_game = True
+            stats_exclude = True
             starting_options.append(rfRNB.SO_TEAM_GAME)
 
         if not isTrainingGame:
