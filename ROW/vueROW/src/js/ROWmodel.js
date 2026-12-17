@@ -362,6 +362,7 @@ export function initGame() {
 	personal.finishedGame = Boolean(initData.finishedGame)
 	personal.secondsToNextKickout = Number(initData.secondsToNextKickout ?? 99999)
 	personal.kickoutRequired = Number(initData.kickoutRequired ?? 0)
+	personal.kickoutFlexiData = Array.isArray(initData.KickoutFlexiDataArray) ? initData.KickoutFlexiDataArray : []
 	store.kickoutVotesData = initData.kickoutVotesData ?? {}
 	store.kickoutVoteThreshold = Number(initData.kickoutVoteThreshold ?? 0)
 	store.missingPlayers = Array.isArray(initData.missingPlayers) ? initData.missingPlayers : []

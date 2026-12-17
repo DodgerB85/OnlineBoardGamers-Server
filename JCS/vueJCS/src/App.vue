@@ -38,6 +38,7 @@ const revealPending = ref(false);
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
+const currentReplayRow = computed(() => (replayState.value ? replayState.value.rows[replayState.value.step] : null));
 const replayLink = (step) => replayURL(init.urls.replay, step, init.selectedSeat);
 const showLink = init.urls.show + (init.selectedSeat == null ? "" : "?seat=" + init.selectedSeat);
 const latestUpdate = ref(init.latestUpdate);
@@ -266,6 +267,13 @@ function replayKey(event) {
 		event.preventDefault();
 		showStep(replayState.value.step + 1);
 	}
+}
+
+function replayActionText(row) {
+	const full = historyLabel(row, playerName);
+	if (row.seat == null) return full;
+	const prefix = playerName(row.seat) + " ";
+	return full.startsWith(prefix) ? full.slice(prefix.length) : full;
 }
 
 function stepReplay(amount) {
@@ -637,7 +645,12 @@ onBeforeUnmount(() => {
 				<button id="copyURLbutton" type="button" class="actionsLineButton" @click="copyReplayUrl">{{ t("Copy URL to this move") }}</button>
 				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Exit Replay") }}</button>
 				<span v-if="replayCopyMessage" class="replayCopyMessage" role="status">{{ replayCopyMessage }}</span>
-				<div v-if="replayState.rows[replayState.step]" class="replayActionLine">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</div>
+				<div v-if="currentReplayRow" class="replayActionLine">
+					<div class="replaySummary">
+						<span v-if="currentReplayRow.seat != null" class="replayPlayerName" :style="{ backgroundColor: seatColours[currentReplayRow.seat] }">{{ playerName(currentReplayRow.seat) }}</span>
+						<span>{{ replayActionText(currentReplayRow) }}</span>
+					</div>
+				</div>
 			</nav>			<template v-if="view">
 								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="draft || myTurn || canKick || transfers.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"

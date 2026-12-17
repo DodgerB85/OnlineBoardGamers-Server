@@ -20,8 +20,10 @@ const practiceError = ref("");
 const total = computed(() => Math.max(0, store.replayPoints.length - 1));
 const index = computed(() => Math.max(0, store.replayIndex));
 
+const stepEntry = computed(() => store.game?.history?.[index.value] ?? null);
+const stepSeat = computed(() => stepEntry.value?.s ?? -1);
 const stepParts = computed(() => {
-	const entry = store.game?.history?.[index.value];
+	const entry = stepEntry.value;
 	const names = store.playerNames.map((_, seat) => model.historyName(seat));
 	return entry ? historyParts(entry, names) : [];
 });
@@ -125,7 +127,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", replayKey));
 		</button>
 		<button type="button" class="actionsLineButton" :aria-label="$t('panel.moveUi')" :title="$t('panel.moveUi')" @click="store.viewSettings.replayAtBottom = !store.viewSettings.replayAtBottom">{{ store.viewSettings.replayAtBottom ? "▲" : "▼" }}</button>
 		<button type="button" class="actionsLineButton" @click="close">{{ $t("panel.exitReplay") }}</button>
-		<p class="replayLine"><HistoryLine :parts="stepParts" /></p>
+		<div class="replayLine">
+			<div class="replaySummary">
+				<span v-if="stepSeat >= 0" class="historyPlayerName" :style="{ backgroundColor: model.seatColour(stepSeat) }">{{ model.historyName(stepSeat) }}</span>
+				<HistoryLine :parts="stepParts" />
+			</div>
+		</div>
 		<p v-if="practiceLink" class="practiceNotice">
 			<a :href="practiceLink" target="_blank" rel="noopener">{{ $t("panel.copyPracticeOpen") }}</a>
 		</p>
@@ -142,7 +149,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", replayKey));
 #replayPanel.replayAtBottom { top: auto; bottom: 0; }
 #replayPanel input[type="range"] { width: min(300px, 35vw); }
 .replayStep { min-width: 100px; font-weight: bold; }
-.replayLine { flex-basis: 100%; max-width: 100%; min-height: 0; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replayLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; min-height: 0; margin: 0; }
+.replaySummary { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.historyPlayerName { display: inline-block; flex: 0 0 auto; max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; border: 1px solid black; color: #fff; font-size: 13px; font-weight: bold; line-height: 1.3; }
+.replaySummary > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .practiceNotice, .practiceError { flex-basis: 100%; margin: 0; font-size: 14px; }
 .practiceError { color: #8b1d1d; font-weight: bold; }
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }

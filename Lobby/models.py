@@ -542,6 +542,9 @@ class GamePlayer(models.Model):
     has_chat_notification = models.BooleanField(default=False)
     is_pending_finish = models.BooleanField(default=False)
 
+    # Team number for RNB team games (two players per team). Null in every other game.
+    teamNumber = models.PositiveSmallIntegerField(null=True, blank=True, default=None)
+
     seat_order = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # Position in the current turn-order queue (1..N), or null when the player is

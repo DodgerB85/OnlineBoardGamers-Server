@@ -118,7 +118,9 @@ function copyToClipboard() {
 		<div v-if="spinoffSuccessText !== ''" class="spinoffSuccessText" v-html="spinoffSuccessText"></div>
 		<div v-if="spinoffErrorText !== ''" class="spinoffErrorText">{{ spinoffErrorText }}</div>
 		<div v-if="store.computedHistory[store.replayStep]" class="replayActionLine">
+			<div class="replaySummary">
 			<HistoryEntry :entry="store.computedHistory[store.replayStep]" :entry_-i-d="-1" />
+			</div>
 		</div>
 	</div>
 </template>
@@ -128,19 +130,15 @@ function copyToClipboard() {
 .progress-bar div { border-radius: 5px; background-color: #1f1f85; height: 30px; width: 0%; }
 .progress-bar span { position: absolute; top: 0; left: 0; display: block; width: 100%; text-align: center; color: #fff; margin-top: 5px; font-family: Verdana; }
 .replayHistoryEntry { width: fit-content; margin: auto; min-height: 111px; }
-.replayActionLine { flex-basis: 100%; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.replayActionLine :deep(.log), .replayActionLine :deep(.historyEntry) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; line-height: inherit !important; font-size: inherit !important; }
-.replayActionLine :deep(.log *), .replayActionLine :deep(.historyEntry *) { display: inline !important; margin: 0 2px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: inherit !important; line-height: inherit !important; }
-.replayActionLine :deep(br), .replayActionLine :deep(.header), .replayActionLine :deep(.historyTimestamp) { display: none !important; }
-.replayActionLine :deep(img) { display: inline-block !important; height: 18px !important; width: auto !important; margin: 0 2px !important; vertical-align: -4px !important; }
-.spinoffSuccessText, .spinoffErrorText { flex-basis: 100%; margin: 10px; padding: 10px; font-weight: bold; }
-.spinoffSuccessText { color: darkgreen; background-color: lightblue; }
-.spinoffErrorText { color: darkred; background-color: lightblue; }
-.popup { position: fixed; z-index: 10000; background-color: #f7f7f7; padding: 10px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); opacity: 0; transition: opacity 0.3s; }
-#replayArea { position: sticky; top: 0; z-index: 9998; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #d4eafd; border: 1px solid black; padding: 8px; margin: 10px 12px 0; text-align: center; font-size: 16px; font-weight: 400; }
-#replayArea.replayAtBottom { top: auto; bottom: 0; }
-#replayArea input[type="range"] { width: min(300px, 35vw); }
-.replayStepSpan { min-width: 100px; font-weight: bold; }
+.replayActionLine { flex-basis: 100%; display: flex; justify-content: center; min-width: 0; margin: 0; }
+.replaySummary { display: block; width: fit-content; max-width: 100%; min-width: 0; padding: 2px 10px; border: 1px solid #9cc3dd; border-radius: 3px; background: #edf6fd; font-size: 14px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.replaySummary :deep(.log), .replaySummary :deep(.historyEntry), .replaySummary :deep(.historyGroup) { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; background-image: none !important; font-size: inherit !important; line-height: inherit !important; white-space: nowrap !important; text-align: left; }
+.replaySummary :deep(.log *), .replaySummary :deep(.historyEntry *), .replaySummary :deep(.historyGroup *) { display: inline !important; vertical-align: middle !important; margin: 0 !important; font-size: inherit !important; line-height: inherit !important; white-space: nowrap !important; }
+.replaySummary :deep(.log [class*="mainEntryPlayer"]), .replaySummary :deep(.historyEntry .playerName), .replaySummary :deep(.log .historyPlayerName) { display: inline-block !important; padding: 1px 6px !important; margin: 0 2px !important; border-radius: 3px; line-height: 1.3 !important; }
+.replaySummary :deep(.log br), .replaySummary :deep(.log .header), .replaySummary :deep(.log .historyTimestamp), .replaySummary :deep(.log .phaseHeading), .replaySummary :deep(.log .administrationDetails), .replaySummary :deep(.log .waterReplayControls), .replaySummary :deep(.log .actionImages), .replaySummary :deep(.log .balanceDetails), .replaySummary :deep(.log .nationAwardNotice), .replaySummary :deep(.log details), .replaySummary :deep(.log .replayPosition), .replaySummary > :deep(br), .replaySummary > :deep(span:first-child), .replaySummary :deep(.entry3Div) { display: none !important; }
+.replaySummary :deep(.log svg) { display: none !important; }
+.replaySummary :deep(.log .new_turn), .replaySummary :deep(.log .rewind), .replaySummary :deep(.log .administrationHeading) { display: inline-block !important; padding: 1px 8px !important; font-size: inherit !important; line-height: 1.4 !important; }
+.replaySummary :deep(.log img), .replaySummary :deep(.historyEntry img) { display: inline-block !important; height: 18px !important; width: auto !important; max-width: 28px !important; margin: 0 2px !important; vertical-align: -4px !important; border: 0 !important; }
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }
