@@ -65,3 +65,21 @@ it("prompts the mandatory opening move", async () => {
 	const html = await render(setup(null))
 	expect(html).toContain("Move — click a highlighted spot")
 })
+
+it("keeps the move instruction when other actions are also available", async () => {
+	const stack = new ActionStack([], [])
+	stack.addActions([PossibleAction.anyActions([ActionType.MOVE, ActionType.GAIN_1_DOLLAR])])
+	const html = await render(setup(stack))
+	expect(html).toContain("Move — click a highlighted spot")
+})
+
+it("shows the range when a building arms a trail move", async () => {
+	const stack = new ActionStack([], [])
+	stack.addActions([PossibleAction.anyActions([ActionType.MOVE_3_FORWARD, ActionType.GAIN_1_DOLLAR])])
+	const pinia = setup(stack)
+	const store = useModelStore()
+	store.selectedAction = ActionType.MOVE_3_FORWARD
+	store.touch()
+	const html = await render(pinia)
+	expect(html).toContain("Move — click a highlighted spot (at most 3 steps)")
+})

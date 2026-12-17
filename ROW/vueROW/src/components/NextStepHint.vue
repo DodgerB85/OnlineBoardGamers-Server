@@ -1,9 +1,8 @@
 <script setup>
 /**
  * Green "what to click next" prompt for the step the engine is waiting on.
- * Only prompts for a mandatory or granted step (the opening move, a hired
- * worker's bonus, the disc after a station upgrade, ...), never while the
- * player still has a free choice among actions.
+ * Prompts for a mandatory or granted step, an armed trail move, or the turn's
+ * move instruction while the player is still choosing among actions.
  */
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
@@ -60,11 +59,16 @@ function describe(action) {
 	return `${view.humanizeAction(action)} — ${t("row.actionArea.clickHighlighted")}`
 }
 
+const focusedActions = computed(() => (store.game ? map.focusedActions(store.game, store.actions, store.focusedBuildingAction) : []))
+const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, focusedActions.value, store.selectedAction) : null))
+const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
+
 const hint = computed(() => {
 	store.version
 	const game = store.game
 	if (!game || game.isEnded() || !controller.canAct()) return ""
 	if (store.viewSettings.showReplay || store.viewSettings.showResignConfirm) return ""
+	if (armedMove.value) return t("row.actionArea.moveAtMost", { limit: armedMove.value.limit })
 	const stack = game.getActionStack?.()
 	if (!stack) return ""
 	// An immediate step is what the last action left to resolve. A regular step
@@ -73,10 +77,11 @@ const hint = computed(() => {
 	const immediate = (stack.immediateActions?.length ?? 0) > 0
 	const top = immediate ? stack.immediateActions[0] : stack.actions?.[0]
 	const nextActions = top ? [...top.getPossibleActions()] : []
-	if (!nextActions.length) return ""
-	if (!immediate && nextActions.length > 1) return ""
+	if (!nextActions.length) return canMove.value ? describe(ActionType.MOVE) : ""
+	if (!immediate && nextActions.length > 1) return canMove.value ? describe(ActionType.MOVE) : ""
 	if (nextActions.length === 1) return describe(nextActions[0])
 	if (nextActions.some((action) => CARD_ACTION.test(action))) return t("row.actionArea.cardActionsHint")
+	if (canMove.value) return describe(ActionType.MOVE)
 	return t("row.actionArea.clickHighlighted")
 })
 </script>

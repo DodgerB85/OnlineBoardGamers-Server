@@ -77,11 +77,6 @@ const DRAW_DISCARD_UI_ACTIONS = new Set([
 	ActionType.DRAW_UP_TO_CARD,
 ])
 
-// --- Moves on the trail (done by clicking the map, not from here) ---
-const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
-const stepsLeft = computed(() => store.moveStepsLeft)
-const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, focusedActions.value, store.selectedAction) : null))
-
 // --- Hire worker ---
 const hiring = computed(() => map.WORKER_ACTIONS.some((a) => focusedActions.value.includes(a)))
 /** DRAW_2_CATTLE_CARDS is performed by clicking the cattle draw pile. */
@@ -243,14 +238,6 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		</div>
 		<template v-else>
 		<template v-if="!isBidding">
-		<div v-if="canMove" class="group">
-			<div class="label">{{ t('row.actionArea.moveStepsLeft', { steps: stepsLeft }) }}</div>
-		</div>
-
-		<div v-if="armedMove" class="group">
-			<div class="label">{{ t('row.actionArea.moveAtMost', { limit: armedMove.limit }) }}</div>
-		</div>
-
 		<div v-if="hiring" class="group">
 			<div class="label">{{ t('row.actionArea.hireWorker') }}</div>
 			<div class="note">{{ t('row.actionArea.hireHint') }}</div>
