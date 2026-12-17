@@ -31,7 +31,7 @@ const hasEndedTurn = computed(() => {
 
 const eligibleOpponents = computed(() => {
 	return store.players
-		.map((player, idx) => ({ idx, name: player.displayName || player.name }))
+		.map((player, idx) => ({ idx, name: teams.playerLabel(idx) }))
 		.filter((p) => p.idx !== personal.pov && !teams.isSameTeam(p.idx, personal.pov))
 })
 
@@ -169,13 +169,13 @@ function resName(resID) {
 				<div v-if="store.context.tradeRelevantIncoming.length > 0" class="tradeSection">
 					<strong>{{ $t("trade.incomingTrades") }}</strong>
 					<div v-for="(entry, idx) in store.context.tradeRelevantIncoming" :key="idx" class="tradeEntry">
-						<span :class="playerColorClass(entry[0])">{{ store.players[entry[0]].displayName }}</span>
+						<span :class="playerColorClass(entry[0])">{{ teams.playerLabel(entry[0]) }}</span>
 						{{ $t("trade.offers") }}
 						<span class="tradeResList">
 							<img v-for="resID in entry[2]" :key="resID" class="tradeResImg" :src="resName(resID)" />
 						</span>
 						{{ $t("trade.to") }}
-						<span :class="playerColorClass(entry[1])">{{ store.players[entry[1]].displayName }}</span>
+						<span :class="playerColorClass(entry[1])">{{ teams.playerLabel(entry[1]) }}</span>
 						{{ $t("trade.for") }}
 						<span class="tradeResList">
 							<img v-for="resID in entry[3]" :key="resID" class="tradeResImg" :src="resName(resID)" />
@@ -204,13 +204,13 @@ function resName(resID) {
 				<div v-if="store.context.tradeRelevantOutgoing.length > 0" class="tradeSection">
 					<strong>{{ $t("trade.yourPendingTrades") }}</strong>
 					<div v-for="(entry, idx) in store.context.tradeRelevantOutgoing" :key="idx" class="tradeEntry">
-						<span :class="playerColorClass(entry[0])">{{ store.players[entry[0]].displayName }}</span>
+						<span :class="playerColorClass(entry[0])">{{ teams.playerLabel(entry[0]) }}</span>
 						{{ $t("trade.offers") }}
 						<span class="tradeResList">
 							<img v-for="resID in entry[2]" :key="resID" class="tradeResImg" :src="resName(resID)" />
 						</span>
 						{{ $t("trade.to") }}
-						<span :class="playerColorClass(entry[1])">{{ store.players[entry[1]].displayName }}</span>
+						<span :class="playerColorClass(entry[1])">{{ teams.playerLabel(entry[1]) }}</span>
 						{{ $t("trade.for") }}
 						<span class="tradeResList">
 							<img v-for="resID in entry[3]" :key="resID" class="tradeResImg" :src="resName(resID)" />
@@ -261,7 +261,7 @@ function resName(resID) {
 						<div class="tradeGoodsSection">
 							<strong>
 								<i18n-t keypath="trade.theirGoods" tag="span" scope="global">
-									<template #name><span :class="playerColorClass(tradeOpponentIdx)">{{ store.players[tradeOpponentIdx].displayName }}</span></template>
+									<template #name><span :class="playerColorClass(tradeOpponentIdx)">{{ teams.playerLabel(tradeOpponentIdx) }}</span></template>
 								</i18n-t>
 							</strong>
 							<div class="tradeResPicker">
@@ -269,8 +269,8 @@ function resName(resID) {
 							</div>
 						</div>
 
-						<button v-if="isTrainingMode" class="actionsLineButton" :disabled="!canPropose" @click="completeTradeLocal">{{ $t("trade.proposeTo", { name: store.players[tradeOpponentIdx].displayName }) }}</button>
-						<button v-else class="actionsLineButton" :disabled="!canPropose" @click="proposeTrade">{{ $t("trade.proposeTo", { name: store.players[tradeOpponentIdx].displayName }) }}</button>
+						<button v-if="isTrainingMode" class="actionsLineButton" :disabled="!canPropose" @click="completeTradeLocal">{{ $t("trade.proposeTo", { name: teams.playerLabel(tradeOpponentIdx) }) }}</button>
+						<button v-else class="actionsLineButton" :disabled="!canPropose" @click="proposeTrade">{{ $t("trade.proposeTo", { name: teams.playerLabel(tradeOpponentIdx) }) }}</button>
 
 						<div class="tradeSummary">
 							<div>

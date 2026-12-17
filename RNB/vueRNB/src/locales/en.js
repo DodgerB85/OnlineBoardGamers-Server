@@ -770,7 +770,7 @@ export default {
 	},
 	team: {
 		bannerLabel: "{team} — {members}",
-		turnOf: "{name}'s half of the team turn",
+		turnOf: "{name}: playing this half of the team turn",
 		unitChoice: "{team}: either teammate may make this choice",
 		survivorPlayingBoth: "(playing both seats)",
 		winnerTeam: "Winner: {team}",

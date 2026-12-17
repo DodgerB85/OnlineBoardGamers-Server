@@ -15,6 +15,7 @@ urlpatterns = [
     path("RNBmapHelp/", views.RNBmapHelp, name="RNBmapHelp"),
     path("help/", views.RNBhelp, name="RNBhelp"),
     path("team-help/", views.RNBteamHelp, name="RNBteamHelp"),
+    path("team-setup/<int:game_id>/", views.RNBteamSetup, name="RNBteamSetup"),
     path("help/notbugs/", views.RNBnotBugs, name="RNBnotBugs"),
     ## API routes
     path("createRNBgame/", views.createRNBgame, name="createRNBgame"),

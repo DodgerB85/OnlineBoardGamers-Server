@@ -30,6 +30,7 @@ import * as view from "./js/RNBview"
 //import * as funcs from "./js/RNBfuncs"
 import * as highlight from "./js/RNBhighlight"
 import * as replay from "./components/History/RNBreplay"
+import * as teams from "./js/RNBteams"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
@@ -70,7 +71,7 @@ const statusBanner = computed(() => {
 		isPreMove,
 		isGameOver: store.gameflow.phase === rf.PHASE_GAME_OVER,
 		isReplay: store.viewSettings.showReplay || store.viewSettings.generatingReplay,
-		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
+		player: !isMyTurn && playerObj ? { name: teams.playerLabel(playerIndex), background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
 

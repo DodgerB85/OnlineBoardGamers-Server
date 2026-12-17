@@ -155,9 +155,19 @@ function updateMapPlayerCountWarning() {
 	warningSpan.style.display = "none"
 }
 
+function updatePlayerTeamLabels(teamGame) {
+	for (var i = 2; i <= 6; i++) {
+		var label = document.querySelector('label[for="player' + i + '"]')
+		if (!label) continue
+		var text = teamGame ? label.dataset.teamLabel : label.dataset.normalLabel
+		if (text) label.textContent = text
+	}
+}
+
 function selectPlayers() {
 	var playerNumberSelect = document.getElementById("playerNumber")
 	var teamGame = document.getElementById("useTeams") && document.getElementById("useTeams").checked
+	updatePlayerTeamLabels(teamGame)
 	if (teamGame) {
 		for (var t = 0; t < playerNumberSelect.options.length; t++) {
 			var opt = playerNumberSelect.options[t]

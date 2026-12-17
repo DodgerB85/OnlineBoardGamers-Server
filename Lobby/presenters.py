@@ -1801,6 +1801,22 @@ class RNBpresenter(GamePresenter):
             return [-1] * self.gameObj.players.count()
         return [gp.teamNumber if gp.teamNumber is not None else i // 2 for i, gp in enumerate(self.gameObj.players.order_by("seat_order"))]
 
+    def isRNBTeamHostSetupEligible(self):
+        """Only the creator-host who is actually playing may use the pre-start team setup."""
+        if not self.isRNBTeamGame():
+            return False
+        if not self.gameObj.host_id or not self.gameObj.creator_id or self.gameObj.host_id != self.gameObj.creator_id:
+            return False
+        return self.gameObj.players.filter(player_id=self.gameObj.host_id, is_kicked=False, is_missing=False).exists()
+
+    def isRNBTeamSetupPending(self):
+        if not self.isRNBTeamHostSetupEligible():
+            return False
+        if self.gameObj.gameStatus not in ("WAITING", "AVAILABLE", "PRIVATE"):
+            return False
+        player_count = self.gameObj.players.filter(player__isnull=False, is_kicked=False, is_missing=False).count()
+        return player_count == self.gameObj.maxPlayers
+
     def _teamHasActiveTeammate(self, gp):
         if not gp or not self.isRNBTeamGame() or gp.teamNumber is None:
             return False
@@ -1873,7 +1889,7 @@ class RNBpresenter(GamePresenter):
             return False
         return bool(head_gp.is_missing or head_gp.is_kicked)
 
-    def startGame(self, request):
+    def startGame(self, request, preserve_team_order=False):
         from Lobby.models import GamePlayer
 
         self.gameObj.gameStatus = "ACTIVE"
@@ -1891,7 +1907,10 @@ class RNBpresenter(GamePresenter):
                 ordered = sorted(game_players, key=lambda gp: (gp.seat_order is None, gp.seat_order or 0, gp.id))
                 by_team = {i // 2: ordered[i : i + 2] for i in range(0, len(ordered) - 1, 2)}
             team_keys = list(by_team.keys())
-            random.Random(self.gameObj.playerOrderSeed).shuffle(team_keys)
+            if preserve_team_order:
+                team_keys.sort()
+            else:
+                random.Random(self.gameObj.playerOrderSeed).shuffle(team_keys)
             ordered_players = []
             for new_team, key in enumerate(team_keys):
                 members = sorted(by_team[key], key=lambda gp: (gp.seat_order is None, gp.seat_order or 0, gp.id))

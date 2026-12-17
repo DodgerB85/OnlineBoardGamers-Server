@@ -142,6 +142,7 @@ export const YELLOW = 5
 	function getHistoryName(playerIndex) {
 		const player = store.players[playerIndex]
 		if (!player) return "Unknown"
+		if (teams.isTeamGame()) return teams.playerLabel(playerIndex)
 		return player.displayName === rf.BOT_NAME ? player.name : player.displayName
 	}
 

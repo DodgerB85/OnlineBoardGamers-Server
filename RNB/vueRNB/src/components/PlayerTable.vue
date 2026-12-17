@@ -64,7 +64,7 @@ function getPlayerNameClass(playerIndex) {
 // Art: hover text for the ×N multiplier - where this player staged shows and how big
 function artShowsTooltip(playerIndex) {
 	const shown = store.players[playerIndex].artShownAt || {}
-	return Object.entries(shown).map(([target, beauty]) => `${store.players[target]?.displayName ?? i18n.global.t("exhibition.neutralHome")}: ${beauty}`).join(", ")
+	return Object.entries(shown).map(([target, beauty]) => `${teams.playerLabel(Number(target)) || i18n.global.t("exhibition.neutralHome")}: ${beauty}`).join(", ")
 }
 
 const playerResources = computed(() => {
@@ -181,9 +181,8 @@ const getFullTurnOrderArray = computed(() => {
 							<!-- Player Name -->
 							<td :class="getPlayerNameClass(playerIndex)">
 								<span class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">
-									{{ store.players[playerIndex].displayName }}
+									{{ teams.playerLabel(playerIndex) }}
 								</span>
-								<span v-if="teams.isTeamGame()" class="teamTag">({{ teams.teamLabel(teams.teamOf(playerIndex)) }})</span>
 							</td>
 
 							<!-- Wealth Points -->

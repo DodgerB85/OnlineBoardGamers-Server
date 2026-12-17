@@ -18,6 +18,7 @@ from django.urls import reverse
 
 from Lobby.models import Game, GamePlayer, User
 from Lobby.presenters import RNBpresenter
+from Lobby.sharedFunctions.sharedFunctions import SF_buildGamePlayerContext, SF_serializeGame
 from RNB import RNBconstants as rfRNB
 from RNB.views import (
     _handle_rnb_propose_trade,
@@ -158,12 +159,31 @@ class RNBTeamCreationTests(TestCase):
             self.client.force_login(user)
             self.client.post(join_url, json.dumps({"gameID": game.id}), content_type="application/json")
         teams = {gp.player.username: gp.teamNumber for gp in game.players.select_related("player")}
-        # The game starts when the last invitee joins, which shuffles the team blocks but keeps pairs together.
-        self.assertEqual(teams["teamcreator"], teams["teamp2"])
-        self.assertEqual(teams["teamp3"], teams["teamp4"])
-        self.assertNotEqual(teams["teamcreator"], teams["teamp3"])
+        # A full team game waits for the host to confirm/tweak teams before starting.
+        self.assertEqual(teams, {"teamcreator": 0, "teamp2": 0, "teamp3": 1, "teamp4": 1})
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "WAITING")
+
+        # Host swaps the two teams on the setup page; team order is preserved for seat order.
+        gps = {gp.player.username: gp for gp in game.players.select_related("player")}
+        self.client.force_login(self.creator)
+        with patch.object(RNBpresenter, "_sendStartGameNotification"):
+            response = self.client.post(
+                reverse("RNB:RNBteamSetup", kwargs={"game_id": game.id}),
+                {
+                    f"team_{gps['teamcreator'].id}": 1,
+                    f"team_{gps['teamp2'].id}": 1,
+                    f"team_{gps['teamp3'].id}": 0,
+                    f"team_{gps['teamp4'].id}": 0,
+                },
+            )
+        self.assertEqual(response.status_code, 302)
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "ACTIVE")
+        ordered = list(game.players.select_related("player").order_by("seat_order"))
+        self.assertEqual([gp.player.username for gp in ordered[:2]], ["teamp3", "teamp4"])
+        self.assertEqual([gp.player.username for gp in ordered[2:]], ["teamcreator", "teamp2"])
+        self.assertEqual([gp.teamNumber for gp in ordered], [0, 0, 1, 1])
 
     def test_open_slot_joiner_keeps_room_for_pending_invitees(self):
         self.client.post(
@@ -179,9 +199,9 @@ class RNBTeamCreationTests(TestCase):
             self.client.force_login(user)
             self.client.post(join_url, json.dumps({"gameID": game.id}), content_type="application/json")
         teams = {gp.player.username: gp.teamNumber for gp in game.players.select_related("player")}
-        self.assertEqual(teams["teamcreator"], teams["teamp2"])
-        self.assertEqual(teams["teamp3"], teams["teamp4"])
-        self.assertNotEqual(teams["teamcreator"], teams["teamp3"])
+        self.assertEqual(teams, {"teamcreator": 0, "teamp2": 0, "teamp3": 1, "teamp4": 1})
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "WAITING")
 
     def test_start_game_keeps_teammates_as_adjacent_seats(self):
         self._create_team_game()
@@ -202,6 +222,67 @@ class RNBTeamCreationTests(TestCase):
         pairs = [{players[0].player.username, players[1].player.username}, {players[2].player.username, players[3].player.username}]
         self.assertIn({"teamcreator", "teamp2"}, pairs)
         self.assertIn({"teamp3", "teamp4"}, pairs)
+
+
+    def test_team_setup_only_eligible_for_creator_host_who_is_playing(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        for user, team in ((self.p2, 0), (self.p3, 1), (self.p4, 1)):
+            GamePlayer.objects.create(game=game, player=user, teamNumber=team, seat_order=game.players.count())
+        presenter = RNBpresenter(game)
+        self.assertTrue(presenter.isRNBTeamHostSetupEligible())
+        self.assertTrue(presenter.isRNBTeamSetupPending())
+
+        game.host = self.p2
+        game.save(update_fields=["host"])
+        self.assertFalse(presenter.isRNBTeamHostSetupEligible())
+        self.assertFalse(presenter.isRNBTeamSetupPending())
+
+        game.host = self.creator
+        game.save(update_fields=["host"])
+        game.players.filter(player=self.creator).delete()
+        self.assertFalse(presenter.isRNBTeamHostSetupEligible())
+        self.assertFalse(presenter.isRNBTeamSetupPending())
+
+    def test_lobby_serializer_marks_full_team_game_ready_for_host_only(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        for user, team in ((self.p2, 0), (self.p3, 1), (self.p4, 1)):
+            GamePlayer.objects.create(game=game, player=user, teamNumber=team, seat_order=game.players.count())
+        host_data = SF_serializeGame(game, self.creator, SF_buildGamePlayerContext(game))
+        self.assertTrue(host_data["teamSetupPending"])
+        self.assertTrue(host_data["teamSetupReady"])
+        other_data = SF_serializeGame(game, self.p2, SF_buildGamePlayerContext(game))
+        self.assertTrue(other_data["teamSetupPending"])
+        self.assertFalse(other_data["teamSetupReady"])
+
+    def test_team_setup_page_requires_host_and_two_players_per_team(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        gps = {}
+        for user, team in ((self.p2, 0), (self.p3, 1), (self.p4, 1)):
+            gps[user.username] = GamePlayer.objects.create(game=game, player=user, teamNumber=team, seat_order=game.players.count())
+        gps[self.creator.username] = game.players.get(player=self.creator)
+        setup_url = reverse("RNB:RNBteamSetup", kwargs={"game_id": game.id})
+
+        self.client.force_login(self.p2)
+        response = self.client.get(setup_url)
+        self.assertEqual(response.status_code, 302)
+
+        self.client.force_login(self.creator)
+        self.assertEqual(self.client.get(setup_url).status_code, 200)
+        invalid_post = {f"team_{gps[username].id}": 0 for username in gps}
+        response = self.client.post(setup_url, invalid_post)
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "WAITING")
+
+        valid_post = {f"team_{gps[username].id}": (0 if username in ("teamcreator", "teamp2") else 1) for username in gps}
+        with patch.object(RNBpresenter, "_sendStartGameNotification"):
+            response = self.client.post(setup_url, valid_post)
+        self.assertEqual(response.status_code, 302)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "ACTIVE")
 
 
 if __name__ == "__main__":
