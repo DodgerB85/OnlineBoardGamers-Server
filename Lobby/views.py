@@ -2320,21 +2320,32 @@ def profileROW(request):
             colour = int(request.POST.get("rowColour", -1))
         except (TypeError, ValueError):
             colour = -1
+        try:
+            arrows = int(request.POST.get("rowArrows", 0))
+        except (TypeError, ValueError):
+            arrows = 0
         if colour not in colours:
             messages.error(request, gettext("Invalid colour."))
             return redirect("profileROW")
-        profile.preferredROWoptions = json.dumps([colour])
+        if arrows not in (0, 1):
+            messages.error(request, gettext("Invalid trail arrows preference."))
+            return redirect("profileROW")
+        profile.preferredROWoptions = json.dumps([colour, arrows])
         profile.save(update_fields=["preferredROWoptions"])
         messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
         return redirect("profileROW")
 
     try:
-        colour = int(json.loads(profile.preferredROWoptions or "[-1]")[0])
+        stored = json.loads(profile.preferredROWoptions or "[-1, 0]")
+        colour = int(stored[0])
+        arrows = int(stored[1]) if len(stored) > 1 else 0
     except (IndexError, TypeError, ValueError):
-        colour = -1
+        colour, arrows = -1, 0
     if colour not in colours:
         colour = -1
-    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour})
+    if arrows not in (0, 1):
+        arrows = 0
+    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour, "arrows": arrows})
 
 
 @login_required

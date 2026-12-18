@@ -300,7 +300,7 @@ function adminBKSbutton() {
 			<button class="zoomButton" @click="fitMapToScreen">🔍{{ $t("topMenu.fitMap") }}</button>
 			<button class="zoomButton" @click="doZoom(1)">🔍+</button>
 			<button class="zoomButton" @click="doZoom(-1)">🔍-</button>
-			<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+			<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 				<br />
 				<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 					{{ $t("topMenu.timeToNextKickout") }}

@@ -114,12 +114,13 @@ async function initGame() {
 		personal.liveWS = true
 		personal.pov = window.initData.pov
 
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200 && !personal.trainingGame) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200 && !personal.trainingGame) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 
 		// KICKOUT REQUIRED
 		if (window.initData.kickoutRequired > 0) {
@@ -145,7 +146,7 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		} // END KICKOUT REQUIRED
 		personal.notes = funcs.htmlUnescape(window.initData.notes)
@@ -270,6 +271,13 @@ async function initGame() {
 } // end initGame
 
 initGame()
+
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 store.wholeTestResetData = funcs.simpleExportWholeModel()
 

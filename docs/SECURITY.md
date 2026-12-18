@@ -41,8 +41,9 @@ header.
 
 ### Origin
 
-- The origin certificate is issued and renewed by the host's reverse proxy;
-  Cloudflare must reach the origin over HTTPS.
+- The origin certificate is installed in the host's reverse proxy and is not
+  auto-renewed; replace it before expiry. Cloudflare must reach the origin over
+  HTTPS.
 - The reverse proxy terminates TLS and forwards `X-Forwarded-Proto: https`.
 - `OnlineBoardGamers/settings.py` keeps
   `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` and

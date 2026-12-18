@@ -66,3 +66,13 @@ it("offers the direct kickout once the viewer's own vote is two days old", async
 
 	expect(html).toContain("Confirm kickout")
 })
+
+it("does not show the kickout timer or flexi time for a finished game", async () => {
+	const { pinia, personal } = setup(1, -60)
+	personal.finishedGame = true
+
+	const html = await render(pinia)
+
+	expect(html).not.toContain("kickoutArea")
+	expect(html).not.toContain("Remaining flex-time")
+})

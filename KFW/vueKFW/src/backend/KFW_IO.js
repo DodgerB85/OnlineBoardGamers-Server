@@ -739,6 +739,7 @@ export async function reloadGameData() {
 		window.initData.latestUpdate = data.latestUpdate
 		window.initData.secondsToNextKickout = data.secondsToNextKickout
 		window.initData.finishedGame = data.finishedGame
+		if (data.finishedGame !== undefined) personal.finishedGame = data.finishedGame
 		window.initData.gameData = data.gameData
 		window.initData.gameData1 = data.gameData1
 		window.initData.gameData3 = data.gameData3

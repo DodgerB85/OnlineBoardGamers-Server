@@ -47,6 +47,12 @@ import ActionArea from "./components/ActionArea.vue"
 const personal = usePersonalStore()
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 const statusBanner = computed(() => {
 	const playerIndex = store.gameflow.turnOrder[0]

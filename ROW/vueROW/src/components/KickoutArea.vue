@@ -61,6 +61,7 @@ watch(
 const visible = computed(
 	() =>
 		personal.kickoutRequired > 0 &&
+		!personal.finishedGame &&
 		personal.pov >= 0 &&
 		!personal.trainingGame &&
 		!!store.game &&
@@ -102,7 +103,9 @@ async function confirmKickout() {
 
 watch(() => [personal.latestUpdate, personal.kickoutRequired, target.value], () => (confirming.value = false))
 onMounted(() => {
+	if (personal.finishedGame) return
 	timer = setInterval(() => {
+		if (personal.finishedGame) { clearInterval(timer); timer = null; return }
 		now.value = Date.now()
 		if (personal.kickoutRequired === 1) flexiSeconds.value = Math.max(0, flexiSeconds.value - 1)
 	}, 1000)

@@ -41,7 +41,7 @@ import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/status
 
 import i18n from "./i18n"
 
-import { computed, watchEffect } from "vue"
+import { computed, watch, watchEffect } from "vue"
 
 import { usePersonalStore } from "./stores/INDpersonal.js"
 const personal = usePersonalStore()
@@ -186,6 +186,12 @@ store.mapData.seaNeighbours = dataSet.sea
 store.mapData.landWithExpansionRestrictionsNeighbours = dataSet.landWithExpansionRestrictionsNeighbours
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 /* // 17 rice ships
 let data = 

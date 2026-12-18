@@ -705,7 +705,7 @@ const sortedCampaigns = computed(() => {
 			</div>
 
 			<!-- FLEXI-TIMES -->
-			<div id="timesDiv">
+			<div v-if="!personal.finishedGame" id="timesDiv">
 				{{ $t('topMenuViews.flexiTimes') }}
 				<span v-for="(player, idx) in store.players" :key="idx">{{ player.displayName }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
 				&nbsp;&nbsp;&nbsp;

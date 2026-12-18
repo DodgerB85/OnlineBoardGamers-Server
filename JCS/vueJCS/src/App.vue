@@ -601,9 +601,12 @@ onMounted(() => {
 	else {
 	poll();
 	pollTimer = setInterval(poll, 5000);
-	clockTimer = setInterval(() => {
-		if (seconds.value > 0) seconds.value -= 1;
-	}, 1000);
+	if (!gameOver.value) {
+		clockTimer = setInterval(() => {
+			if (gameOver.value) { clearInterval(clockTimer); clockTimer = undefined; return; }
+			if (seconds.value > 0) seconds.value -= 1;
+		}, 1000);
+	}
 	}
 	window.addEventListener("keydown", replayKey);
 	for (const type of ["click", "keydown"]) document.addEventListener(type, markAt, true);

@@ -109,9 +109,15 @@ class ROWGameFlowTests(TestCase):
         page = self.client.get(reverse("profileROW"))
         self.assertContains(page, "page-profile")
         self.assertContains(page, 'name="rowColour"')
+        self.assertContains(page, 'name="rowArrows"')
         self.assertEqual(self.client.post(reverse("profileROW"), {"rowColour": 3}).status_code, 302)
         show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
-        self.assertEqual(show.context["preferredROWoptions"], [3])
+        self.assertEqual(show.context["preferredROWoptions"], [3, 0])
+        self.assertEqual(self.client.post(reverse("profileROW"), {"rowColour": 3, "rowArrows": 1}).status_code, 302)
+        page = self.client.get(reverse("profileROW"))
+        self.assertEqual(page.context["arrows"], 1)
+        show = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertEqual(show.context["preferredROWoptions"], [3, 1])
 
     def test_mini_tournament_dispatch_creates_row_game(self):
         admin = User.objects.create_user(username="admin")

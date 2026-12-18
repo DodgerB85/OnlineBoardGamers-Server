@@ -285,6 +285,10 @@ def FCMhelp(request):
     return render(request, "FCM/FCMhelp.html")
 
 
+def FCMrulingsHelp(request):
+    return render(request, "FCM/FCMrulingsHelp.html")
+
+
 def FCMchinaHelp(request):
     return render(request, "FCM/FCMchinaHelp.html")
 

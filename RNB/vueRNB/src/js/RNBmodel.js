@@ -359,7 +359,7 @@ export async function initLoadGame(gameDataB64) {
 	personal.secondsToNextKickout = window.initData.secondsToNextKickout
 	// Set up kickout timer / kickout options
 	clearInterval(personal.kickoutCountdownIntervalTimer)
-	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 
 	if (window.initData.kickoutRequired > 0) {
 		personal.kickoutRequired = window.initData.kickoutRequired

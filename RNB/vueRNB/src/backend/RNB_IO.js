@@ -1587,6 +1587,7 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 		window.initData.latestUpdate = data.latestUpdate
 		window.initData.secondsToNextKickout = data.secondsToNextKickout
 		window.initData.finishedGame = data.finishedGame
+		if (data.finishedGame !== undefined) personal.finishedGame = data.finishedGame
 
 		// Check if the load is a rewind
 		let loadingFromRewind = false

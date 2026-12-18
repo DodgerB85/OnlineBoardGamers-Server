@@ -50,7 +50,7 @@ import AvailableTiles from "./components/AvailableTiles.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 //import { ref } from 'vue';
 const personal = usePersonalStore()
@@ -75,6 +75,12 @@ let options = window.initData.preferredWEBoptions
 personal.preferredColour = options[0]
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 /*
 let data =

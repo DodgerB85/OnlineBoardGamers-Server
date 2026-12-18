@@ -4042,7 +4042,8 @@ var View = function (model) {
 
 	this.renderKickoutCountdown = function () {
 		var currentPlayer = getHeaderCurrentPlayer()
-		if (global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
+		if (M.gameEnded > 0) global.finishedGame = true
+		if (global.finishedGame || global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
 			$("#kickoutTimerSpan").hide()
 			$("#flexiTimerSpan").hide()
 			if (global.kickoutCountdownIntervalTimer != undefined) clearInterval(global.kickoutCountdownIntervalTimer)
@@ -4057,7 +4058,7 @@ var View = function (model) {
 	}
 	this.kickoutTimeFunction = function () {
 		var currentPlayer = getHeaderCurrentPlayer()
-		if (global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
+		if (global.finishedGame || global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
 			$("#kickoutTimerSpan").hide()
 			$("#flexiTimerSpan").hide()
 			if (global.kickoutCountdownIntervalTimer != undefined) clearInterval(global.kickoutCountdownIntervalTimer)

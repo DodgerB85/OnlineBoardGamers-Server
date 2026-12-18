@@ -69,9 +69,16 @@ onMounted(() => {
   pollTimer = setInterval(() => {
     if (!document.hidden) IO.checkForLatestData().then(controller.resolveMissingSeats)
   }, IO.POLL_INTERVAL_MS)
-  kickoutTimer = setInterval(() => {
-    if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
-  }, 1000)
+  if (!store.isGameOver) {
+    kickoutTimer = setInterval(() => {
+      if (store.isGameOver) {
+        clearInterval(kickoutTimer)
+        kickoutTimer = null
+        return
+      }
+      if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
+    }, 1000)
+  }
 })
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)

@@ -46,7 +46,7 @@ import ReplayArea from "./components/History/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 import { useModelStore } from "./stores/RNBstore.js"
 import i18n from "./i18n"
@@ -94,6 +94,12 @@ else if (window.initData.mapEditor) {
 	}
 }
 
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 if (window.initData.mapEditor || window.initData.showMapOnly) {
 	// Scaffold enough dummy players for pre-placed transporters owned by any seat
