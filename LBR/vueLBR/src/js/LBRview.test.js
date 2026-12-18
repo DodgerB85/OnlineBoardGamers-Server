@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { historyParts, neededColours, toggleSwapPick } from "./LBRview.js";
+import { historyParts, neededColours, scoreBreakdown, toggleSwapPick } from "./LBRview.js";
 
 test("swap tiles are picked one at a time and only the clicked one goes back", () => {
 	assert.deepEqual(toggleSwapPick({}, 1, 0), { 0: true });
@@ -50,4 +50,33 @@ test("history names the loser in a war and draws swapped tiles", () => {
 	assert.equal(war[2].text, " war against Bob and destroyed 2 tile(s).");
 	const swap = historyParts({ s: 0, a: "swap", n: 2, t: { R: 1, B: 1 } }, names);
 	assert.deepEqual(swap.filter((part) => part.tile), [{ tile: "R" }, { tile: "B" }]);
+});
+
+test("a placement that opens a conflict says so", () => {
+	const names = ["Ann", "Bob"];
+	assert.equal(historyParts({ s: 0, a: "tile", c: "G", p: 0, x: "war" }, names).at(-1).text, " tile at A1, starting a war.");
+	assert.equal(historyParts({ s: 0, a: "leader", c: "G", p: 0, x: "revolt" }, names).at(-1).text, " leader to A1, starting a revolt.");
+	assert.equal(historyParts({ s: 0, a: "tile", c: "G", p: 0 }, names).at(-1).text, " tile at A1.");
+});
+
+test("a war outcome names the loser's leader and the tiles removed besides it", () => {
+	const names = ["Ann", "Bob"];
+	const war = historyParts({ s: 0, a: "war", c: "G", l: 1, n: 3, cells: [1, 2, 3] }, names);
+	assert.deepEqual(war.slice(1), [
+		{ tile: "G" },
+		{ text: " war against Bob, removing their " },
+		{ leader: { seat: 1, colour: "G" } },
+		{ text: " and 3 tiles." },
+	]);
+	assert.equal(historyParts({ s: 0, a: "war", c: "G", l: 1, n: 1, cells: [1] }, names).at(-1).text, " and 1 tile.");
+	assert.equal(historyParts({ s: 1, a: "revolt", c: "K", l: 0, n: 0, cells: [] }, names).at(-1).text, ".");
+});
+
+test("the score breakdown lists colours lowest first with the treasures on each", () => {
+	const rows = scoreBreakdown({ score: { R: 3, B: 1, G: 5, K: 0 }, treasures: 3 });
+	assert.deepEqual(
+		rows.map(({ colour, value, treasures }) => [colour, value, treasures]),
+		[["B", 1, 1], ["K", 0, 2], ["R", 3, 0], ["G", 5, 0]],
+	);
+	assert.equal(rows[0].total, 2, "the first entry is the final score");
 });

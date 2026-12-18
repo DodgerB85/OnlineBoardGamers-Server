@@ -33,6 +33,15 @@ model files from `LBR/static/LBR/ai/`. The rules engine is served from
 collection when deploying. `LBR_AI_SIMS` (default `2000`) and `LBR_AI_ALPHA`
 (default `0.7`) configure the browser policy.
 
+The create page sets the AI's difficulty, stored in `startingOptions`:
+`ai:easy` (500 simulations) or `ai:hard` (`LBR_AI_SIMS`,
+also used by games created before the option existed). Two optional handicaps
+ride beside the state in each policy request. `aiWeaker` draws the move in
+proportion to its search visits instead of always taking the best, among
+moves with at least 5% of one deal's simulations. `aiForget` redeals the hidden
+tiles in the starting colour mix, so the search stops counting which tiles have
+left the bag.
+
 The default net, `best.bin`, is the engine's `runs/best.bin` at the pinned
 submodule tag (the 5-factor policy with the `score` term). The three per-map
 nets are the donor's `runs/<map>/best.bin` files trained at engine commit

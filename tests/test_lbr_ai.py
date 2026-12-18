@@ -205,6 +205,25 @@ class LBRAISeatCreationTests(TestCase):
         response = self.client.get(reverse("createLBRpage", args=[game.id]))
         self.assertContains(response, "setupData.aiGame = true;")
 
+    def test_ai_difficulty_is_stored_and_reaches_the_browser_policy(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1", aiLevel="easy", aiForget="1"))
+        game = Game.objects.get(gameCode="LBR")
+        options = json.loads(game.startingOptions)
+        self.assertIn("ai:easy", options)
+        self.assertIn("aiForget", options)
+        self.assertNotIn("aiWeaker", options)
+        response = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": game.id}))
+        self.assertContains(response, "sims: 500,")
+        self.assertContains(response, "weaker: false,")
+        self.assertContains(response, "forget: true")
+
+    def test_unknown_ai_level_and_human_games_fall_back_to_hard(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1", aiLevel="godlike"))
+        game = Game.objects.get(gameCode="LBR")
+        self.assertIn("ai:hard", json.loads(game.startingOptions))
+        response = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": game.id}))
+        self.assertContains(response, "sims: 2000,")
+
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRAITakeoverTests(TestCase):

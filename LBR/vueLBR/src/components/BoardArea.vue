@@ -186,9 +186,10 @@ function isOwnLeader(pos) {
 					</svg>
 
 					<rect
-						v-if="store.viewSettings.historyHover != null"
-						:x="cellX(store.viewSettings.historyHover)"
-						:y="cellY(store.viewSettings.historyHover)"
+						v-for="pos in store.viewSettings.historyHover || []"
+						:key="`hover-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
 						:width="CELL_W"
 						:height="PITCH"
 						class="history-hover"

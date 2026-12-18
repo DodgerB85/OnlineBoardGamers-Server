@@ -2464,6 +2464,23 @@ a.create-tile {
     border-bottom: none;
 }
 
+/* LBR AI difficulty, nested under "Play against the LBR AI" like the Schism
+   sub-options below: indented, joined by a line, with the usual row dividers. */
+.check-list > .ai-suboptions {
+    margin-left: 6px;
+    padding: 0 0 6px 18px;
+    border-left: 2px solid var(--color-border-strong);
+    border-bottom: 1px solid var(--color-border);
+}
+.check-list > .ai-suboptions > .form-row,
+.check-list > .ai-suboptions > .check-label {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.check-list > .ai-suboptions > .check-label:last-child {
+    border-bottom: none;
+}
+
 /* D4c TGZ Schism expansion sub-options: tree-branch connector under the
    "Use Schism Expansion" checkbox. The 3 schism radios are wrapped in
    .schism-suboptions, so they are no longer children of .check-list and

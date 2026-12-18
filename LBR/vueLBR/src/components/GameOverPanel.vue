@@ -5,7 +5,7 @@ import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
 import { buildBgStatsUrl } from "../js/LBR_bgStats.js";
-import { scoreRows } from "../js/LBRview.js";
+import { colourName, scoreBreakdown } from "../js/LBRview.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
@@ -58,7 +58,10 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 					<th>{{ $t("gameOver.place") }}</th>
 					<th>{{ $t("gameOver.player") }}</th>
 					<th>{{ $t("gameOver.score") }}</th>
-					<th>{{ $t("gameOver.colours") }}</th>
+					<th>{{ $t("gameOver.lowest") }}</th>
+					<th>{{ $t("gameOver.second") }}</th>
+					<th>{{ $t("gameOver.third") }}</th>
+					<th>{{ $t("gameOver.fourth") }}</th>
 					<th>{{ $t("gameOver.treasures") }}</th>
 				</tr>
 			</thead>
@@ -70,8 +73,12 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 						<span v-if="standings.winners.includes(row.seat)" class="crown">★</span>
 					</td>
 					<td>{{ row.score }}</td>
-					<td class="colours">
-						<span v-for="c in scoreRows(store.game.players[row.seat].score)" :key="c.colour" class="cube" :class="`c-${c.colour}`">{{ c.value }}</span>
+					<td v-for="c in scoreBreakdown(store.game.players[row.seat])" :key="c.colour" class="colour">
+						<span class="cube" :class="`c-${c.colour}`" :title="colourName(c.colour)">{{ c.value }}</span>
+						<template v-if="c.treasures">
+							<span class="plus">+</span>
+							<span class="treasure" :title="$t('gameOver.treasuresOn', { count: c.treasures })">{{ c.treasures }}</span>
+						</template>
 					</td>
 					<td>{{ row.treasures }}</td>
 				</tr>
@@ -120,9 +127,22 @@ tr.winner {
 	color: #ac3232;
 }
 
-.colours {
-	display: flex;
-	gap: 3px;
+.colour {
+	white-space: nowrap;
+}
+
+.plus {
+	margin: 0 2px;
+}
+
+.treasure {
+	display: inline-block;
+	width: 18px;
+	text-align: center;
+	color: #302f27;
+	border: 1px solid #663931;
+	border-radius: 2px;
+	background: radial-gradient(circle at 30% 30%, #fff6d8, #fbf236 50%, #b98151);
 }
 
 .cube {

@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 
 from LBR import gameplay, rules_engine
+from LBR import LBRconstants as rfLBR
 from LBR.LBRconstants import PHASE_GAME_OVER, PHASE_TURN
 
 import Lobby.sharedFunctions.constants as rf
@@ -32,6 +33,17 @@ from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 
 if TYPE_CHECKING:
     from Lobby.presenters import LBRpresenter
+
+
+def ai_difficulty(game):
+    """The browser policy's search budget and handicaps for this game's AI seats."""
+    options = json.loads(game.startingOptions) if game.startingOptions else []
+    level = next((o[3:] for o in options if isinstance(o, str) and o.startswith("ai:")), "hard")
+    return {
+        "aiSims": rfLBR.AI_LEVEL_SIMS.get(level) or settings.LBR_AI_SIMS,
+        "aiWeaker": rfLBR.AI_WEAKER in options,
+        "aiForget": rfLBR.AI_FORGET in options,
+    }
 
 
 def index(request):
@@ -81,7 +93,7 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "preferredLBRoptions": [-1],
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True, False)),
             **browser_ai_data(request, currentGame),
-            "aiSims": settings.LBR_AI_SIMS,
+            **ai_difficulty(currentGame),
             "aiAlpha": settings.LBR_AI_ALPHA,
             "rulesVersion": rules_engine.RULES_VERSION,
         }

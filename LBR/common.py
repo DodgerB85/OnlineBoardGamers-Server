@@ -140,6 +140,10 @@ def create_lbr_game(
         starting_options.append(f"map:{map_name}")
         if "finishRound" in request.POST:
             starting_options.append("finishRound")
+        if ai_seats:
+            level = request.POST.get("aiLevel", "hard")
+            starting_options.append(f"ai:{level if level in rfLBR.AI_LEVEL_SIMS else 'hard'}")
+            starting_options.extend(flag for flag in (rfLBR.AI_WEAKER, rfLBR.AI_FORGET) if flag in request.POST)
 
     with transaction.atomic():
         new_game = Game(

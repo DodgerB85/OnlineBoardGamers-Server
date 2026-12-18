@@ -43,6 +43,10 @@ function initGameCreation(fillData, setupData = {}) {
 			showBoardPreview()
 		}
 		document.getElementById("finishRound").checked = startingOptions.includes("finishRound")
+		const aiLevel = startingOptions.find((option) => typeof option === "string" && option.startsWith("ai:"))
+		if (aiLevel) document.getElementById("aiLevel").value = aiLevel.slice(3)
+		document.getElementById("aiWeaker").checked = startingOptions.includes("aiWeaker")
+		document.getElementById("aiForget").checked = startingOptions.includes("aiForget")
 	}
 }
 
@@ -88,6 +92,8 @@ function syncAiSeats() {
 		return document.getElementById(id).checked
 	})
 	if (aiGame) document.getElementById("player2help").innerHTML = global.player2aiText
+	var aiOptions = document.getElementById("aiOptions")
+	if (aiOptions) aiOptions.hidden = !aiGame
 	for (var seat = 2; seat <= 4; seat++) {
 		var input = document.getElementById("player" + seat)
 		if (!input) continue

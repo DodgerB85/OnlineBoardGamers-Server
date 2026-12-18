@@ -27,12 +27,15 @@ const rows = computed(() => {
 	for (let index = 0; index < store.game.history.length; index++) {
 		const entry = store.game.history[index];
 		const parts = historyParts(entry, labels.value, false);
+		const pos = entry.p ?? entry.keep ?? null;
 		out.push({
 			index,
 			seat: entry.s,
 			parts,
 			title: parts.map((part) => part.text || "").join(" ").trim(),
-			pos: entry.p ?? entry.keep ?? null,
+			pos,
+			// Cells a hover marks: a war's removed tiles, or the row's one cell.
+			cells: entry.cells ?? (pos == null ? [] : [pos]),
 			// Older rows of this build used `t`, which collides with swap/monument
 			// payloads; keep only a numeric legacy value.
 			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
@@ -64,9 +67,9 @@ watch(newestFirst, () => {
 	panel.value?.scrollTo({ top: 0 });
 });
 
-// Hovering a line with a position marks that cell on the board.
-function mark(pos) {
-	store.viewSettings.historyHover = pos;
+// Hovering a line marks its cells on the board.
+function mark(cells) {
+	store.viewSettings.historyHover = cells;
 }
 
 function seek(row) {
@@ -152,12 +155,12 @@ onBeforeUnmount(() => {
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
 				<li
 					class="log"
-					:class="{ system: row.seat < 0, linked: row.pos != null, selectable: true, current: row.current, selected: isSelectedRow(row) }"
+					:class="{ system: row.seat < 0, linked: row.cells.length > 0, selectable: true, current: row.current, selected: isSelectedRow(row) }"
 					role="button"
 					tabindex="0"
 					:aria-current="row.current ? 'step' : null"
 					:title="row.title"
-					@mouseenter="mark(row.pos)"
+					@mouseenter="mark(row.cells)"
 					@mouseleave="mark(null)"
 					@click="seek(row)"
 					@keydown.enter.prevent="seek(row)"
@@ -300,9 +303,8 @@ li.log {
 	display: block;
 	flex: 1 1 auto;
 	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	/* Wrap rather than cut: conflict rows carry their outcome at the end. */
+	overflow-wrap: anywhere;
 }
 .historyTime {
 	margin-left: auto;
