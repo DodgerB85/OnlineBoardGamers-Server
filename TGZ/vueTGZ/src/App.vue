@@ -117,13 +117,14 @@ async function initGame() {
 			rf.SUPER_USERS.push("TGZtourneyAdmin")
 			rf.debugUsers.push("TGZtourneyAdmin")
 		}
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 		if (personal.statsExcludedGame) personal.votedToExclude = true
 		//store.refSize = 240
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
 			if (personal.kickoutRequired === 1) {
@@ -145,7 +146,7 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 
@@ -343,6 +344,12 @@ async function initGame() {
 } // end initGame
 
 initGame()
+watch(
+  () => store.gameflow.phase,
+  (phase) => {
+    if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+  }
+)
 
 if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
 	model.setupStatsMode()

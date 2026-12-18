@@ -99,7 +99,7 @@ const canReplay = computed(
 )
 const showConnection = computed(() => !personal.trainingGame && !window.initData?.spoilerFree)
 const kickoutText = computed(() => {
-	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""
+	if (personal.trainingGame || personal.pov < 0 || personal.finishedGame || store.game?.isEnded()) return ""
 	const s = Math.max(0, personal.secondsToNextKickout)
 	if (s > 1200) return ""
 	const m = Math.floor(s / 60)
@@ -206,7 +206,6 @@ const kickoutText = computed(() => {
 				<button @click="fitMap" :title="t('topMenu.fitMapTitle')">{{ t('topMenu.fitMap') }}</button>
 				<button @click="zoom(1)" :disabled="personal.zoom >= rf.MAX_ZOOM" :aria-label="t('topMenu.zoomIn')">🔍+</button>
 				<button @click="zoom(-1)" :disabled="personal.zoom <= rf.MIN_ZOOM" :aria-label="t('topMenu.zoomOut')">🔍−</button>
-				<button class="arrowsToggle" :class="{ on: store.viewSettings.showTrailArrows }" :aria-pressed="store.viewSettings.showTrailArrows" :title="t('topMenu.trailArrows')" @click="store.viewSettings.showTrailArrows = !store.viewSettings.showTrailArrows">➜</button>
 			</div>
 		</div>
 	</div>
@@ -352,8 +351,6 @@ button.viewerName { background: none; border: 0; color: inherit; font: inherit; 
 }
 #zoomDiv button:hover:enabled { background: #444; }
 #zoomDiv button:disabled { opacity: 0.4; cursor: default; }
-#zoomDiv button.arrowsToggle { color: #ffd24a; }
-#zoomDiv button.arrowsToggle.on { background: #ffd24a; color: #26231d; }
 
 .error { color: #ff8080; }
 .missing { color: #ffb0b0; }

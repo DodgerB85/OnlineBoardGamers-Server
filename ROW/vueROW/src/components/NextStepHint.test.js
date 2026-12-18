@@ -83,3 +83,40 @@ it("shows the range when a building arms a trail move", async () => {
 	const html = await render(pinia)
 	expect(html).toContain("Move — click a highlighted spot (at most 3 steps)")
 })
+
+it("asks for the building tile action before its target after a hire", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	store.setGame(game)
+	const loc = [...game.getTrail().locations.values()].find((location) => location.building?.name === "A")
+	const ps = game.currentPlayerState()
+	ps.balance = 50
+	ps.hand.push({ type: "GUERNSEY", value: 2, points: 0 })
+	game.getTrail().movePlayer(game.currentPlayer, loc.name)
+	const jm = game.getJobMarket()
+	jm.rows[0].workers = ["COWBOY", "COWBOY"]
+	jm.currentRowIndex = 1
+	game.state.actionStack = new ActionStack([game.activateLocation(loc)])
+	store.focusedBuildingAction = { location: loc.name, action: ActionType.HIRE_WORKER }
+	store.touch()
+	const rng = new JavaRandom(1)
+	game.perform(game.currentPlayer, { type: ActionType.DISCARD_1_GUERNSEY }, rng)
+	game.perform(game.currentPlayer, { type: ActionType.HIRE_WORKER, row: 0, worker: "COWBOY" }, rng)
+	store.clearAction()
+	store.touch()
+	i18n.global.locale.value = "en"
+	const html = await render(pinia)
+	expect(html).toContain("Click the Hire a worker (-$2) action on the building tile first")
+})

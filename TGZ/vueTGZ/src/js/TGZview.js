@@ -17,7 +17,7 @@ export function getIndexPos(index, rotation = 0) {
 export function kickoutTimerTicker() {
 	const personal = usePersonalStore()
 
-	if (personal.trainingGame || personal.secondsToNextKickout == undefined || personal.secondsToNextKickout > 1200) {
+	if (personal.finishedGame || personal.trainingGame || personal.secondsToNextKickout == undefined || personal.secondsToNextKickout > 1200) {
 		clearInterval(personal.kickoutCountdownIntervalTimer)
 		return
 	}
@@ -27,7 +27,7 @@ export function kickoutTimerTicker() {
 export function kickoutFlexiTimerTicker() {
 	const personal = usePersonalStore()
 
-	if (personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200 || personal.canPlay()) {
+	if (personal.finishedGame || personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200 || personal.canPlay()) {
 		clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
 		return
 	}

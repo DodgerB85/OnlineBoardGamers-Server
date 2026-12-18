@@ -1,8 +1,9 @@
 <script setup>
 /**
- * Green "what to click next" prompt for the step the engine is waiting on.
- * Prompts for a mandatory or granted step, an armed trail move, or the turn's
- * move instruction while the player is still choosing among actions.
+ * Green "what to click next" instruction bar. This is the single place for
+ * action instructions: action-strip boxes only hold controls and the
+ * available-building art. Prompts for a mandatory or granted step, an armed
+ * trail move, draw/discard counters, or the currently focused action.
  */
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
@@ -50,55 +51,115 @@ function describe(action) {
 		case ActionType.DELIVER_TO_CITY:
 			return t("row.actionArea.pickDeliveryCity")
 		case ActionType.TAKE_OBJECTIVE_CARD:
+		case ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND:
 			return t("row.actionArea.objectiveHint")
 		case ActionType.PLACE_BRANCHLET:
 			return t("row.actionArea.placeBranchletHint")
 		case ActionType.PLACE_BID:
 			return t("row.actions.buttons.PLACE_BID")
+		case ActionType.DRAW_2_CATTLE_CARDS:
+			return t("row.cattleMarket.drawTwoHint", { cowboys: game ? game.currentPlayerState().cowboysRemaining() : 0 })
 	}
 	return `${view.humanizeAction(action)} — ${t("row.actionArea.clickHighlighted")}`
 }
 
 const focusedActions = computed(() => (store.game ? map.focusedActions(store.game, store.actions, store.focusedBuildingAction) : []))
+const unfocusedActions = computed(() => (store.game ? map.unfocusedBuildingActions(store.game, store.actions, store.focusedBuildingAction) : []))
 const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, focusedActions.value, store.selectedAction) : null))
 const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
+const objectiveActive = computed(() => focusedActions.value.includes(ActionType.TAKE_OBJECTIVE_CARD) || focusedActions.value.includes(ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND))
+const auxiliaryWrapperActive = computed(
+	() =>
+		!objectiveActive.value &&
+		(focusedActions.value.includes(ActionType.SINGLE_AUXILIARY_ACTION) || focusedActions.value.includes(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)),
+)
+const onUsableBuilding = computed(() => {
+	if (!store.game) return false
+	const game = store.game
+	const ps = game.currentPlayerState()
+	for (const locName of [game.getTrail().currentLocation(game.currentPlayer), ps.getLastActivatedLocation()]) {
+		if (locName && map.buildingInteraction(locName, game, store.actions)?.mode === "activate") return true
+	}
+	return false
+})
+const drawDiscard = computed(() => {
+	store.version
+	return store.game ? store.game.getDrawDiscardState?.() ?? null : null
+})
+const drawDiscardLabel = computed(() => {
+	const state = drawDiscard.value
+	if (!state) return ""
+	if (state.drawsLeft > 0 && state.discardsNeeded > 0)
+		return t("row.actionArea.drawDiscardBoth", { draws: state.drawsLeft, discards: state.discardsNeeded })
+	if (state.drawsLeft > 0) return t("row.actionArea.drawDiscardDraw", { draws: state.drawsLeft })
+	return t("row.actionArea.drawDiscardDiscard", { discards: state.discardsNeeded })
+})
 
-const hint = computed(() => {
+const instruction = computed(() => {
 	store.version
 	const game = store.game
-	if (!game || game.isEnded() || !controller.canAct()) return ""
-	if (store.viewSettings.showReplay || store.viewSettings.showResignConfirm) return ""
-	if (armedMove.value) return t("row.actionArea.moveAtMost", { limit: armedMove.value.limit })
+	if (!game || game.isEnded() || !controller.canAct()) return { text: "", note: "" }
+	if (store.viewSettings.showReplay || store.viewSettings.showResignConfirm) return { text: "", note: "" }
+	if (armedMove.value) return { text: t("row.actionArea.moveAtMost", { limit: armedMove.value.limit }), note: "" }
+	if (drawDiscard.value) return { text: drawDiscardLabel.value, note: t("row.actionArea.permanentDrawWarning") }
+
+	const focused = focusedActions.value
+	const unfocused = unfocusedActions.value
+	if (canMove.value) return { text: describe(ActionType.MOVE), note: "" }
+	if (focused.some((action) => HIRE_ACTIONS.has(action))) return { text: t("row.actionArea.hireHint"), note: "" }
+	if (focused.some((action) => BUILDING_ACTIONS.has(action))) return { text: t("row.actionArea.placeBuildingHint"), note: "" }
+	if (focused.some((action) => map.engineMoveRange(action, game))) return { text: t("row.actionArea.engineHint"), note: "" }
+	if (objectiveActive.value) return { text: t("row.actionArea.objectiveHint"), note: "" }
+	if (focused.includes(ActionType.PLACE_BRANCHLET)) return { text: t("row.actionArea.placeBranchletHint"), note: "" }
+	if (focused.includes(ActionType.APPOINT_STATION_MASTER)) return { text: t("row.actionArea.optionalHint", { hint: t("row.actionArea.clickWorker") }), note: "" }
+	if (focused.includes(ActionType.TAKE_BONUS_STATION_MASTER)) return { text: t("row.actionArea.bonusStationMasterHint"), note: "" }
+	if (focused.includes(ActionType.DRAW_2_CATTLE_CARDS))
+		return { text: t("row.cattleMarket.drawTwoHint", { cowboys: game.currentPlayerState().cowboysRemaining() }), note: "" }
+	const focusedCards = focused.filter((action) => CARD_ACTION.test(action))
+	if (focusedCards.length) return { text: focusedCards.length === 1 ? describe(focusedCards[0]) : t("row.actionArea.cardActionsHint"), note: "" }
+	if (auxiliaryWrapperActive.value) {
+		return {
+			text: t(onUsableBuilding.value ? "row.actionArea.auxiliaryWrapperBuildingHint" : "row.actionArea.auxiliaryWrapperHint"),
+			note: t("row.actionArea.clickHighlighted"),
+		}
+	}
+
 	const stack = game.getActionStack?.()
-	if (!stack) return ""
-	// An immediate step is what the last action left to resolve. A regular step
-	// only gets a prompt when it is the single remaining action; with several
-	// live actions the player still has a free choice.
-	const immediate = (stack.immediateActions?.length ?? 0) > 0
-	const top = immediate ? stack.immediateActions[0] : stack.actions?.[0]
+	const immediate = (stack?.immediateActions?.length ?? 0) > 0
+	const top = stack ? (immediate ? stack.immediateActions[0] : stack.actions?.[0]) : null
 	const nextActions = top ? [...top.getPossibleActions()] : []
-	if (!nextActions.length) return canMove.value ? describe(ActionType.MOVE) : ""
-	if (!immediate && nextActions.length > 1) return canMove.value ? describe(ActionType.MOVE) : ""
-	if (nextActions.length === 1) return describe(nextActions[0])
-	if (nextActions.some((action) => CARD_ACTION.test(action))) return t("row.actionArea.cardActionsHint")
-	if (canMove.value) return describe(ActionType.MOVE)
-	return t("row.actionArea.clickHighlighted")
+
+	// Every remaining choice is a building action whose printed region has not
+	// been picked yet; its target clicks only light up after that first click.
+	const actionable = nextActions.filter((action) => map.canAffordAction(game, action))
+	const waiting = actionable.length ? actionable.filter((action) => unfocused.includes(action)) : []
+	if (!focused.length && actionable.length && waiting.length === actionable.length) {
+		if (actionable.length === 1) return { text: t("row.actionArea.selectTileAction", { action: view.humanizeAction(actionable[0]) }), note: "" }
+		return { text: t("row.actionArea.selectBuildingAction"), note: "" }
+	}
+	if (!nextActions.length) return { text: focused.length === 1 ? describe(focused[0]) : "", note: "" }
+	if (nextActions.length === 1) return { text: describe(nextActions[0]), note: "" }
+	if (!immediate) return { text: focused.length === 1 ? describe(focused[0]) : "", note: "" }
+	if (nextActions.some((action) => CARD_ACTION.test(action))) return { text: t("row.actionArea.cardActionsHint"), note: "" }
+	return { text: t("row.actionArea.clickHighlighted"), note: "" }
 })
+const hint = computed(() => instruction.value.text)
+const note = computed(() => instruction.value.note)
 </script>
 
 <template>
 	<div v-if="hint" class="nextStep" role="status">
 		<span class="nextStepArrow" aria-hidden="true">➜</span>
 		{{ hint }}
+		<div v-if="note" class="nextStepNote">{{ note }}</div>
 	</div>
 </template>
 
 <style scoped>
 .nextStep {
-	flex-basis: 100%;
 	width: fit-content;
-	max-width: min(760px, calc(100vw - 20px));
-	margin: 0 auto;
+	max-width: min(900px, calc(100vw - 20px));
+	min-width: 0;
 	padding: 7px 14px;
 	border: 2px solid #2e7d32;
 	border-radius: 6px;
@@ -111,5 +172,10 @@ const hint = computed(() => {
 }
 .nextStepArrow {
 	margin-right: 6px;
+}
+.nextStepNote {
+	margin-top: 2px;
+	font-size: 14px;
+	font-weight: 600;
 }
 </style>

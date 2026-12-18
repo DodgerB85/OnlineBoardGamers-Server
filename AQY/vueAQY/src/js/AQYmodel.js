@@ -923,6 +923,7 @@ export function endGame_core() {
 	const personal = usePersonalStore()
 
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 	let res = []
 
 	// Check for last man standing game over here

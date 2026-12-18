@@ -5,6 +5,7 @@
 ## Game rules and help
 
 - [Food Chain Magnate](https://www.onlineboardgamers.com/FCM/help/): Rules, interface help and common questions for playing Food Chain Magnate online.
+- [Food Chain Magnate official rulings](https://www.onlineboardgamers.com/FCM/rulingsHelp/): Designer rulings and FAQ answers from BoardGameGeek for the base game and Ketchup expansion.
 - [Food Chain Magnate coffee rules](https://www.onlineboardgamers.com/FCM/coffeeHelp/): How coffee tokens, pricing and reserves work.
 - [Food Chain Magnate China expansion](https://www.onlineboardgamers.com/FCM/chinaHelp/): Rules for the China expansion.
 - [Food Chain Magnate fan expansions](https://www.onlineboardgamers.com/FCM/fanExpansionsHelp/): Fan expansion rules.

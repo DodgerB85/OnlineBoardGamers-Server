@@ -462,8 +462,10 @@ export function endGame() {
 
 export function endGame_core() {
 	const store = useModelStore()
+	const personal = usePersonalStore()
 
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 
 	// Build the final turn order reference (only the completed rounds)
 	const finalTurnOrder = store.gameflow.turnOrder.concat(store.gameflow.fullTurnOrder)

@@ -158,6 +158,11 @@ function isLastVoteRequired() {
 }
 const soloKickoutCountdown = ref("")
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		clearInterval(personal.kickoutCountdownIntervalTimer)
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
 		soloKickoutCountdown.value = ""
@@ -470,7 +475,7 @@ function skipModuleAndEndTurn() {
 		</template>
 
 		<div v-if="store.context.action !== rf.ACT_CONFIRM_RESIGN">
-			<template v-if="personal.kickoutRequired > 0 && store.gameflow.phase !== rf.PHASE_GAME_OVER && timedOutPlayerIndex !== personal.pov">
+			<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && store.gameflow.phase !== rf.PHASE_GAME_OVER && timedOutPlayerIndex !== personal.pov">
 				<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 					<i18n-t keypath="actionArea.playerUsedAllKickoutTime" tag="div" scope="global">
 						<template #name><b>{{ kickoutTargetObj.name }}</b></template>

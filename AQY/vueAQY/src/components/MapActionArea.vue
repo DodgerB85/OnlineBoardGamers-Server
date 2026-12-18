@@ -124,6 +124,12 @@ const soloKickoutCountdown = ref("")
 let soloKickoutCountdownTimer = null
 
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (soloKickoutCountdownTimer != null) clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || store.kickoutVoteThreshold <= 1) {
 		soloKickoutCountdown.value = ""
@@ -791,7 +797,7 @@ function flatmapResourceArray(array) {
 	</template>
 
 	<!-- KICKOUT-->
-	<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 		<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 			<i18n-t keypath="mapActionArea.playerUsedAllKickoutTime" tag="span" scope="global">
 				<template #name><b>{{ controller.currentPlayerObj().name }}</b></template>

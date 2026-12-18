@@ -1,6 +1,6 @@
 <script setup>
 import GameMessages from "./components/GameMessages.vue"
-import { computed, onMounted, onUnmounted } from "vue"
+import { computed, onMounted, onUnmounted, watch } from "vue"
 import * as model from "./js/DDLmodel"
 import * as controller from "./js/DDLcontroller"
 import * as IO from "./backend/DDL_IO"
@@ -31,6 +31,12 @@ const store = useModelStore()
 const personal = usePersonalStore()
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 if (window.initData?.spoilerFree) store.viewSettings.showReplay = true
 controller.startPlayerTurn()
 
@@ -53,9 +59,16 @@ onMounted(() => {
 	// loaded already holds the state.
 	if (personal.pov >= -9) WS.StartWebSocket()
 	pollTimer = setInterval(poll, 5000)
-	kickoutTimer = setInterval(() => {
-		if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
-	}, 1000)
+	if (!personal.finishedGame) {
+		kickoutTimer = setInterval(() => {
+			if (personal.finishedGame) {
+				clearInterval(kickoutTimer)
+				kickoutTimer = null
+				return
+			}
+			if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
+		}, 1000)
+	}
 })
 onUnmounted(() => {
 	if (pollTimer) clearInterval(pollTimer)

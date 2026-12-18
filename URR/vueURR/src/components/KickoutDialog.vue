@@ -42,12 +42,18 @@ watch(() => [personal.latestUpdate, personal.kickoutRequired, target.value], () 
 	isDismissed.value = false
 	isConfirming.value = false
 })
-onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 1000) })
+onMounted(() => {
+	if (personal.finishedGame) return
+	timer = setInterval(() => {
+		if (personal.finishedGame) { clearInterval(timer); return }
+		now.value = Date.now()
+	}, 1000)
+})
 onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-	<div v-if="personal.kickoutRequired > 0 && personal.pov >= 0 && !store.players[personal.pov]?.isMissing && !controller.timedOutPlayerObj().isMissing && !personal.trainingGame && !personal.canPlay() && !store.viewSettings.showReplay && store.gameflow.phase !== rf.PHASE_GAME_OVER && !isDismissed" class="kickoutDialog">
+	<div v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !store.players[personal.pov]?.isMissing && !controller.timedOutPlayerObj().isMissing && !personal.trainingGame && !personal.canPlay() && !store.viewSettings.showReplay && store.gameflow.phase !== rf.PHASE_GAME_OVER && !isDismissed" class="kickoutDialog">
 		<template v-if="personal.kickoutRequired === 1">
 			<p>{{ $t("kickout.player") }} <PlayerMarker :index="view.playerIndexByName(store, target)" /> {{ $t("kickout.usedStandardTime") }}</p>
 			<p :class="{ kickoutTimerBlink: flexSeconds < 60 }">{{ $t("kickout.remainingFlex", { time: duration(flexSeconds) }) }}</p>

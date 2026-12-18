@@ -28,7 +28,7 @@ Requirements:
 - Python 3.12+ (Django 6) and Node.js 22.22+ or 24.15+ (Vite) on your PATH for the non-Docker routes.
 - Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux) for the Docker route.
 
-The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 9 in a container.
+The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 8.4 in a container.
 
 ## Quick setup (Windows)
 

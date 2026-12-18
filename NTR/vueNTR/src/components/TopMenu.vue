@@ -167,7 +167,7 @@ function getKickoutTimerText() {
 				<template v-if="store.pov >= 0 && !store.practice && store.secondsToNextKickout > 0 && store.secondsToNextKickout <= 1200 && !store.isGameOver">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: store.secondsToNextKickout < 60 }">{{ $t("topMenu.timeToNextKickout") }} <span id="kickoutTimerTimer">{{ getKickoutTimerText() }}</span></span>
 				</template>
-				<span v-else-if="store.kickoutRequired > 0" class="kickoutTimerBlink">{{ $t("topMenu.kickoutImminent") }}</span>
+				<span v-else-if="!store.isGameOver && store.kickoutRequired > 0" class="kickoutTimerBlink">{{ $t("topMenu.kickoutImminent") }}</span>
 			</div>
 			<div id="zoomDiv" class="mapZoom">
 				<button @click="controller.fitMap" :title="$t('topMenu.fitMapTitle')">{{ $t("topMenu.fitMap") }}</button>

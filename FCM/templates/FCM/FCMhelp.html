@@ -18,6 +18,7 @@
     <div class="help-qa">
       {% url 'FCM:FCMchinaHelp' as fcm_china_help_url %}
       {% url 'FCM:fanExpansionsHelp' as fcm_fan_help_url %}
+      {% url 'FCM:FCMrulingsHelp' as fcm_rulings_help_url %}
       {% static 'FCM/rules/FoodChainMagnate_rules.pdf' as fcm_rules_url %}
       {% static 'FCM/rules/FCM_Ketchup_rules.pdf' as fcm_ketchup_rules_url %}
       {% blocktranslate trimmed %}
@@ -32,6 +33,11 @@
         How to play guide example <a href="https://www.myboardgameguides.com/game-strategy/game-specific-strategy/food-chain-magnate-strategy-guide/"
     target="_blank">here</a>
       {% endblocktranslate %}
+      <p>
+        {% blocktranslate trimmed %}
+          Official rulings FAQ (designer answers from BoardGameGeek, base game and Ketchup expansion) available <a href="{{ fcm_rulings_help_url }}">here</a>
+        {% endblocktranslate %}
+      </p>
     </div>
   </div>
   <div class="card section">

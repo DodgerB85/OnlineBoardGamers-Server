@@ -20,7 +20,7 @@ import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 import * as rf from "./js/CNSreference"
 import * as funcs from "./js/CNSfuncs"
@@ -90,12 +90,13 @@ async function initGame() {
 		personal.liveWS = true
 		personal.pov = window.initData.pov
 
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 		//store.refSize = 240
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
 			if (personal.kickoutRequired === 1) {
@@ -117,7 +118,7 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 
@@ -250,6 +251,13 @@ async function initGame() {
 } // end initGame
 
 initGame()
+
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 /********************************* */
 

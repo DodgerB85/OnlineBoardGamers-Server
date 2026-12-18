@@ -435,7 +435,7 @@ function localCastVote(topic) {
 			</template>
 
 			<!-- FLEXI-TIMES -->
-			<div id="timesDiv">
+			<div v-if="!personal.finishedGame" id="timesDiv">
 				{{ $t("topMenuViews.flexiTimes") }}
 				<span v-for="(player, idx) in store.players" :key="idx">{{ teams.playerLabel(idx) }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
 				&nbsp;&nbsp;&nbsp;

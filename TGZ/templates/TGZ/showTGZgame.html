@@ -113,6 +113,7 @@
   initData.gameData = '{{ gameData|escapejs }}';
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
+{% if finishedGame %}initData.finishedGame = true;{% endif %}
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.latestUpdate = {{ latestUpdateLiteral }};
   initData.deleteVotesData = {{ deleteVotesData |script_json }};

@@ -21,6 +21,7 @@ function restartKickoutTimers() {
 	const personal = usePersonalStore()
 	clearInterval(personal.kickoutCountdownIntervalTimer)
 	clearInterval(personal.flexiKickoutCountdownIntervalTimer)
+	if (personal.finishedGame) return
 	if (personal.secondsToNextKickout <= 1200) {
 		personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 	}

@@ -377,6 +377,7 @@ export function initGame() {
 	personal.transactionID = String(initData.transactionID ?? "")
 	personal.chatNotification = Boolean(initData.chatNotification)
 	personal.zoom = Number(initData.myZoomLevel ?? DEFAULT_ZOOM)
+	store.viewSettings.showTrailArrows = Number(initData.preferredROWoptions?.[1]) === 1
 	store.turn = Number(initData.turn ?? 1)
 
 	const edition = initData.edition ?? Edition.FIRST

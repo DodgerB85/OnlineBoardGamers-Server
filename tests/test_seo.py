@@ -12,7 +12,7 @@ class SeoTests(TestCase):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         body = response.content.decode()
         self.assertIn("<loc>https://www.onlineboardgamers.com/help/</loc>", body)
-        for path in ("/FCM/help/", "/HLC/help/", "/RNB/help/", "/URR/help/"):
+        for path in ("/FCM/help/", "/FCM/rulingsHelp/", "/HLC/help/", "/RNB/help/", "/URR/help/"):
             self.assertIn(path, body)
 
     @override_settings(GAMES_IN_DEV=set())
@@ -80,6 +80,7 @@ class SeoTests(TestCase):
             "/helpTournaments/",
             "/helpTournamentsMini/",
             "/FCM/help/",
+            "/FCM/rulingsHelp/",
             "/FCM/coffeeHelp/",
             "/FCM/chinaHelp/",
             "/FCM/fanExpansionsHelp/",

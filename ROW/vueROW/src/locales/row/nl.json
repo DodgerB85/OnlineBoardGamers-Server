@@ -621,6 +621,8 @@
       "engineHint": "Verplaats je locomotief — klik op een gemarkeerd spoortvak.",
       "bonusStationMasterHint": "Klik op New York City en kies een bonusstationsmeester-tegel.",
       "clickHighlighted": "Klik op het gemarkeerde item op het bord of je spelersbord.",
+      "selectTileAction": "Klik eerst op de actie {action} op de gebouwtegel",
+      "selectBuildingAction": "Klik eerst op een actie op de gebouwtegel",
       "otherActions": "Andere acties",
       "auxiliaryWrapperHint": "Kies een hulpaactie op je spelerbord",
       "auxiliaryWrapperBuildingHint": "Gebruik je huidige gebouw, OF kies een hulpaactie op je spelerbord",

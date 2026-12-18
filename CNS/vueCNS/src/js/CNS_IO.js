@@ -193,7 +193,10 @@ export async function reloadGameData() {
 			throw new Error("Network response was not ok")
 		}
 		const data = await response.json()
-		if (data.finishedGame) window.initData.finishedGame = true
+		if (data.finishedGame) {
+			window.initData.finishedGame = true
+			personal.finishedGame = true
+		}
 		if (data.seatPlayerNames) window.initData.seatPlayerNames = data.seatPlayerNames
 		if (data.myName) window.initData.name = data.myName
 		funcs.importModel(data.gameData, false)

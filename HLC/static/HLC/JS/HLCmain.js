@@ -114,7 +114,7 @@ function buildKickoutActions() {
 		global.remainingFlexiSeconds = remainingFlexSecondsBeforeThisMove + global.secondsToNextKickout
 
 		if (global.kickoutFlexiCountdownIntervalTimer != undefined) clearInterval(global.kickoutFlexiCountdownIntervalTimer)
-		global.kickoutFlexiCountdownIntervalTimer = setInterval(V.kickoutFlexiTimeFunction, 1000)
+		if (!global.finishedGame) global.kickoutFlexiCountdownIntervalTimer = setInterval(V.kickoutFlexiTimeFunction, 1000)
 
 		if (global.remainingFlexiSeconds < 0) global.remainingFlexiSeconds = 0
 		let hoursToGo = String(Math.floor(global.remainingFlexiSeconds / 60 / 60))
@@ -178,7 +178,7 @@ function buildKickoutActions() {
 			} else {
 				$("#actions").append(interpolate(gettext("You have voted to kick out <b>%(playerToKickName)s</b><br/>If the other players do not also vote, you will be able to kick them out directly in <span id='soloKickoutCountdownSpan'></span>"), { playerToKickName: playerToKickName }, true))
 				if (global.kickoutSoloCountdownIntervalTimer != undefined) clearInterval(global.kickoutSoloCountdownIntervalTimer)
-				global.kickoutSoloCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
+				if (!global.finishedGame) global.kickoutSoloCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
 				updateSoloKickoutCountdown()
 				$("#actions").append("<br/><br/>")
 				var cancelButtonSpan = $("<BR/><span><button class='actionsLineButton' id='cancelKickoutButton'>" + gettext("Not now - allow more time") + "</button>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>")

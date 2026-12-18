@@ -261,11 +261,11 @@ export async function initGame() {
 				}
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
-				personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 		// Start standard kickout timer if within last 20 minutes
-		if (personal.secondsToNextKickout <= 1200) {
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) {
 			personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		}
 		// Load kickout vote data
@@ -1523,7 +1523,9 @@ export function getHouseOffset(house) {
 
 export function endGame() {
 	const store = useModelStore()
+	const personal = usePersonalStore()
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 	// Reform turnOrder and fullTurnOrder
 	//store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 

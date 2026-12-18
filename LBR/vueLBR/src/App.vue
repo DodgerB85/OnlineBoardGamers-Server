@@ -30,6 +30,10 @@ const store = useModelStore();
 const personal = usePersonalStore();
 
 model.initGame();
+watch(
+	() => !!store.game?.gameOver,
+	(over) => { if (over) store.finishedGame = true },
+);
 store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
 // A copied replay link opens straight into replay and does not start the live socket.
@@ -156,9 +160,16 @@ onMounted(async () => {
 	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
 	if (!window.initData.spoilerFree && !personal.trainingGame) WS.startWebSocket();
-	kickoutTimer = setInterval(() => {
-		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
-	}, 1000);
+	if (!store.finishedGame && !store.game?.gameOver) {
+		kickoutTimer = setInterval(() => {
+			if (store.finishedGame || store.game?.gameOver) {
+				clearInterval(kickoutTimer);
+				kickoutTimer = null;
+				return;
+			}
+			if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
+		}, 1000);
+	}
 	document.addEventListener("keydown", onKeydown);
 	await ready;
 	continueLiveGame();
