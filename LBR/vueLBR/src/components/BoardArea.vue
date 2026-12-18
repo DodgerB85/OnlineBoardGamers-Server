@@ -195,9 +195,10 @@ function isOwnLeader(pos) {
 						class="history-hover"
 					/>
 					<rect
-						v-if="store.viewSettings.historySelected?.pos != null"
-						:x="cellX(store.viewSettings.historySelected.pos)"
-						:y="cellY(store.viewSettings.historySelected.pos)"
+						v-for="pos in store.viewSettings.historySelected?.cells || []"
+						:key="`selected-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
 						:width="CELL_W"
 						:height="PITCH"
 						class="history-selected"
