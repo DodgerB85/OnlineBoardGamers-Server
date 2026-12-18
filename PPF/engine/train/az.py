@@ -255,6 +255,8 @@ def main():
     ap.add_argument("--eval-past", type=int, default=50, help="also play the net from this many generations ago")
     ap.add_argument("--eval-ref-gen", type=int, default=0, help="also play this fixed generation's net (0: off)")
     ap.add_argument("--arch", help="mlp or a bakeoff.py transformer (tf64vis, tf128vis); default: the checkpoint's, else mlp")
+    ap.add_argument("--gpu-selfplay", action="store_true",
+                    help="transformer evals on the GPU via serve.py (slower than the CPU path on toaster01)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -279,8 +281,13 @@ def main():
     for f in recent:
         window.add(load_samples(f))
     model = opt = None
-    sp_args = ["--players", a.players, "--threads", a.threads, "--worlds", a.worlds,
-               "--gamma-permille", round(a.gamma * 1000)]
+    threads, server = a.threads, []
+    if a.gpu_selfplay and arch != "mlp":  # games wait in parallel on GPU batches
+        import serve
+        serve.start(run / "gpu.sock", device)
+        threads, server = max(a.threads, a.games), ["--server", run / "gpu.sock"]
+    sp_args = ["--players", a.players, "--threads", threads, "--worlds", a.worlds,
+               "--gamma-permille", round(a.gamma * 1000), *server]
     for gen_i in range(gen, gen + a.gens):
         t0 = time.time()
         weights = run / "weights" / f"gen_{gen_i:04d}.bin"
@@ -317,15 +324,16 @@ def main():
         }
         if (gen_i + 1) % a.eval_every == 0:
             ev = ["eval", "--weights", new, "--games", a.eval_games, "--sims", a.full_sims,
-                  "--threads", a.threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1,
-                  "--gamma-permille", round(a.gamma * 1000)]
-            # 2p only: the net already clearly beats rollout search at 4p.
-            r = line["vs_rollout_2p"] = selfplay(*ev, "--players", 2)
-            edge = (r["share"] - r["fair"]) / max(r["ci95"], 1e-6)  # beyond +-1: outside the 95% interval
-            if edge > 1:
-                mix = max(0, mix - a.mix_step)
-            elif edge < -1:
-                mix = min(100, mix + a.mix_step)
+                  "--threads", threads, "--worlds", a.worlds, "--mix-pct", mix, "--seed", gen_i + 1,
+                  "--gamma-permille", round(a.gamma * 1000), *server]
+            if a.mix_step:  # the match only steers the rollout share
+                # 2p only: the net already clearly beats rollout search at 4p.
+                r = line["vs_rollout_2p"] = selfplay(*ev, "--players", 2)
+                edge = (r["share"] - r["fair"]) / max(r["ci95"], 1e-6)  # beyond +-1: outside the 95% interval
+                if edge > 1:
+                    mix = max(0, mix - a.mix_step)
+                elif edge < -1:
+                    mix = min(100, mix + a.mix_step)
             past = run / "weights" / f"gen_{gen_i + 1 - a.eval_past:04d}.bin"
             if past.exists():
                 line[f"vs_past{a.eval_past}_3p"] = selfplay(*ev, "--players", 3, "--vs", past)

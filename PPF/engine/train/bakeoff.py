@@ -21,9 +21,6 @@ import torch.nn as nn
 
 from az import SEATS, SELFPLAY, Mlp, Window, evaluate, load_samples, selfplay, train
 
-# The eval-mode fast path gives NaN with GraphCardTransformer's per-head masks.
-torch.backends.mha.set_fastpath_enabled(False)
-
 # Observation layout (src/state/rl.rs): per-card block, per-seat block, globals.
 CARDS, CARD_F, SEAT_F = 157, 50, 69
 
@@ -72,12 +69,17 @@ class VisibleCardTransformer(CardTransformer):
         hidden = (c[:, :, 0] > 0.5).float()[..., None]
         ct = self.card(c) + self.token[:CARDS]
         pool = (ct * hidden).sum(1) / hidden.sum(1).clamp(min=1)
-        t = torch.cat([ct, self.seat(s) + self.token[CARDS:CARDS + SEATS],
-                       (self.glob(g) + self.token[-2])[:, None], (pool + self.token[-1])[:, None]], 1)
-        keep = torch.cat([visible, torch.ones(b, SEATS + 2, dtype=torch.bool, device=x.device)], 1)
+        # Global and pool tokens first, then seats and cards; token order does not change the result.
+        t = torch.cat([(self.glob(g) + self.token[-2])[:, None], (pool + self.token[-1])[:, None],
+                       self.seat(s) + self.token[CARDS:CARDS + SEATS], ct], 1)
+        keep = torch.cat([torch.ones(b, SEATS + 2, dtype=torch.bool, device=x.device), visible], 1)
+        # Pack kept tokens to the front and drop columns nobody keeps: ~60 tokens instead of 164.
+        order = torch.argsort(~keep, dim=1, stable=True)[:, :int(keep.sum(1).max())]
+        t = t.gather(1, order[..., None].expand(-1, -1, t.shape[-1]))
+        keep = keep.gather(1, order)
         h = self.enc(t, src_key_padding_mask=~keep)
         mean = (h * keep[..., None]).sum(1) / keep.sum(1, keepdim=True)
-        z = torch.cat([h[:, -2], mean], 1)
+        z = torch.cat([h[:, 0], mean], 1)
         return self.policy(z), self.value(z)
 
 
@@ -119,22 +121,41 @@ class GraphCardTransformer(VisibleCardTransformer):
         return self.policy(z), self.value(z)
 
 
+def tf_arrays(model):
+    """A VisibleCardTransformer's weights in the order of net.rs `Tf`, each as stored (matrices input-major)."""
+    arrays = [model.card.weight.T, model.card.bias, model.seat.weight.T, model.seat.bias,
+              model.glob.weight.T, model.glob.bias, model.token]
+    for l in model.enc.layers:
+        arrays += [l.norm1.weight, l.norm1.bias, l.self_attn.in_proj_weight.T, l.self_attn.in_proj_bias,
+                   l.self_attn.out_proj.weight.T, l.self_attn.out_proj.bias, l.norm2.weight, l.norm2.bias,
+                   l.linear1.weight.T, l.linear1.bias, l.linear2.weight.T, l.linear2.bias]
+    return arrays + [model.policy.weight, model.policy.bias, model.value.weight, model.value.bias]
+
+
 def export_tf(model, path):
     """Rust weights file for a VisibleCardTransformer: the layout in net.rs `Tf`."""
     d, layers = model.card.out_features, model.enc.layers
     header = b"PPFT" + struct.pack("<6I", model.card.in_features * CARDS + model.seat.in_features * SEATS + model.g_size,
                                    d, len(layers), layers[0].self_attn.num_heads, model.policy.out_features, SEATS + 1)
-    arrays = [model.card.weight.T, model.card.bias, model.seat.weight.T, model.seat.bias,
-              model.glob.weight.T, model.glob.bias, model.token]
-    for l in layers:
-        arrays += [l.norm1.weight, l.norm1.bias, l.self_attn.in_proj_weight.T, l.self_attn.in_proj_bias,
-                   l.self_attn.out_proj.weight.T, l.self_attn.out_proj.bias, l.norm2.weight, l.norm2.bias,
-                   l.linear1.weight.T, l.linear1.bias, l.linear2.weight.T, l.linear2.bias]
-    arrays += [model.policy.weight, model.policy.bias, model.value.weight, model.value.bias]
     with open(path, "wb") as f:
         f.write(header)
-        for a in arrays:
+        for a in tf_arrays(model):
             f.write(a.detach().float().cpu().contiguous().numpy().astype("<f4").tobytes())
+
+
+@torch.no_grad()
+def import_tf(path):
+    """The VisibleCardTransformer an export_tf file holds."""
+    b = Path(path).read_bytes()
+    assert b[:4] == b"PPFT", path
+    obs, d, layers, heads, policy, _ = struct.unpack_from("<6I", b, 4)
+    model = VisibleCardTransformer(obs, policy, d, layers, heads)
+    flat, at = torch.frombuffer(bytearray(b[28:]), dtype=torch.float32), 0
+    for a in tf_arrays(model):
+        a.copy_(flat[at:at + a.numel()].view(a.shape))  # a may be a transposed view: copy_ writes through
+        at += a.numel()
+    assert at == flat.numel(), path
+    return model
 
 
 @torch.no_grad()
@@ -191,6 +212,8 @@ def main():
     a = ap.parse_args()
     if a.check:
         return check_tf()
+    if "tf128graph" in a.models:  # the eval-mode fast path gives NaN with its per-head masks
+        torch.backends.mha.set_fastpath_enabled(False)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     files = [f for f in sorted(Path(a.run, "data").glob("gen_*.bin")) if int(f.stem[4:]) >= a.first_gen]
     tr, va = window_of(files[:-a.val_gens], device), window_of(files[-a.val_gens:], device)
