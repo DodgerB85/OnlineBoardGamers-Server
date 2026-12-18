@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 6;
+pub const RULES_VERSION: u32 = 7;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -1029,6 +1029,7 @@ impl State {
         let p = self.current_player();
         let mut out = Vec::new();
         let can_take_paid = self.paid_actions < 2;
+        let mut free_abilities = 0;
         if can_take_paid {
             for (row, col, id) in self.market_cards() {
                 if self.blocked[id as usize]
@@ -1086,6 +1087,7 @@ impl State {
                 }
                 if self.ability_available(p, id, ability) {
                     out.push(Action::Ability { card: id, ability });
+                    free_abilities += usize::from(free);
                 }
             }
         }
@@ -1096,8 +1098,13 @@ impl State {
                 }
             }
         }
+        // E1.1: a turn takes two actions; ending early is a skip of the free
+        // regime actions left, or allowed when no paid action is possible.
+        let paid_left = can_take_paid && out.len() > free_abilities;
         out.extend(self.expansion_turn_actions());
-        out.push(Action::Done);
+        if !paid_left {
+            out.push(Action::Done);
+        }
         out
     }
 
@@ -1742,6 +1749,10 @@ impl State {
         self.events.clear();
         if !self.apply_optional_expansion(action) {
             self.apply_unchecked(action);
+        }
+        // Done is a skip, never a step: a turn with nothing left ends by itself.
+        while !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done] {
+            self.end_turn();
         }
     }
 
@@ -5241,6 +5252,7 @@ mod tests {
         state.topples_left = 1;
         state.market[0][0] = Some(topple);
         state.place[topple as usize] = Place::Market(0, 0);
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert!(state.over);
         assert_eq!(state.end_reason, Some(EndReason::FinalTopple));
@@ -5254,6 +5266,7 @@ mod tests {
         for id in [0u8, 2, 4, 6] {
             give_tableau(&mut state, p, id);
         }
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::CleanupDiscard);
         assert_eq!(state.legal_actions().len(), 4);
@@ -6095,6 +6108,7 @@ mod tests {
         state.market[0][0] = Some(patriot);
         state.place[patriot as usize] = Place::Market(0, 0);
         state.market_rupees[0][0] = 2;
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert!(state.discard.contains(&patriot));
         assert_ne!(state.market[0][0], Some(patriot));

@@ -74,7 +74,8 @@ class Window:
     def _merge(self):
         cat = lambda k: torch.cat([p[k] for p in self.parts])
         self.n = sum(p["n"] for p in self.parts)
-        self.obs_size, self.policy_size = self.parts[0]["obs_size"], self.parts[0]["policy_size"]
+        # Older data is narrower: newer observation features are appended at the end.
+        self.obs_size, self.policy_size = max(p["obs_size"] for p in self.parts), self.parts[0]["policy_size"]
         for name in ("obs", "pol"):
             offs, base = [], 0
             for p in self.parts:

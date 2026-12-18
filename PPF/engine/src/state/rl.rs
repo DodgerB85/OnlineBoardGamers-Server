@@ -146,7 +146,7 @@ pub const SEAT_FEATURES: usize = 36 + ATTRS;
 /// Printed attributes of one card, see `card_attrs`.
 const ATTRS: usize = 33;
 const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS;
+    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS + PENDING_FEATURES;
 
 /// Adds what is printed on card `id` to `out` (`ATTRS` long), so the net can
 /// share what it learns between cards alike: rank, mode, location, Patriot
@@ -189,6 +189,55 @@ fn card_attrs(id: u8, out: &mut [f32]) {
     out[29] += f32::from(u8::from(is_headline(id)));
     out[30] += f32::from(u8::from(is_capability(id)));
     out[31] += f32::from(u8::from(id >= WAZIR_FIRST));
+}
+
+/// The open sub-step (`Pending`): which kind, its cards' printed attributes,
+/// seat, locations, empire and counts; without it the steps of one action look alike.
+const PENDING_KINDS: usize = 26;
+const PENDING_FEATURES: usize = PENDING_KINDS + 2 * ATTRS + P + 2 * L + 3 + 2;
+
+/// `(kind, cards, seat, locations, empire, counts)` of a pending sub-step.
+/// ponytail: cards by printed attributes, not identity; add a per-card flag
+/// if two alike cards on one tableau ever matter.
+type PendingView = (usize, [Option<u8>; 2], Option<u8>, [Option<u8>; 2], Option<Empire>, [u8; 2]);
+
+fn pending_view(p: &Pending) -> PendingView {
+    use Pending as X;
+    let n = None;
+    match *p {
+        X::None => (0, [n, n], n, [n, n], None, [0, 0]),
+        X::Roads { card, remaining } => (1, [Some(card), n], n, [n, n], None, [remaining, 0]),
+        X::Cleanup => (2, [n, n], n, [n, n], None, [0, 0]),
+        X::Travel { card, steps, dest, moved, .. } => (3, [Some(card), Some(dest)], n, [n, n], None, [steps, u8::from(moved)]),
+        X::Counter { card, left } => (4, [Some(card), n], n, [n, n], None, [left, 0]),
+        X::Bribe { card, owner } => (5, [Some(card), n], Some(owner), [n, n], None, [0, 0]),
+        X::Assassinate { card } => (6, [Some(card), n], n, [n, n], None, [0, 0]),
+        X::Commerce { card, left } => (7, [Some(card), n], n, [n, n], None, [left, 0]),
+        X::Tax { card, left, target } => {
+            (8, [Some(card), n], (target < PLAYERS_MAX as u8).then_some(target), [n, n], None, [left, 0])
+        }
+        X::CampaignMove { card, location } => (9, [Some(card), n], n, [Some(location), n], None, [0, 0]),
+        X::CampaignCount { card, location, dest } => (10, [Some(card), n], n, [Some(location), Some(dest)], None, [0, 0]),
+        X::CampaignAttack { card, location, defender, left } => {
+            (11, [Some(card), n], n, [Some(location), n], Some(defender), [left, 0])
+        }
+        X::Overthrow { card, location, defender, left, victim } => {
+            (12, [Some(card), n], Some(victim), [Some(location), n], Some(defender), [left, 0])
+        }
+        X::Purge { index, card } => (13, [card, n], n, [n, n], None, [index, 0]),
+        X::Ability { card, rank, .. } => (14, [Some(card), n], n, [n, n], None, [rank, 0]),
+        X::PlayPlace { card, stage } => (15, [Some(card), n], n, [n, n], None, [stage, 0]),
+        X::PlayRecycle { card, needed, count, .. } => (16, [Some(card), n], n, [n, n], None, [needed, count]),
+        X::CoupRecycle { card, owner, needed, count } => (17, [Some(card), n], Some(owner), [n, n], None, [needed, count]),
+        X::GiftRecycle { slot, needed } => (18, [n, n], n, [n, n], None, [needed, slot]),
+        X::Honeymoon { index, card } => (19, [card, n], n, [n, n], None, [index, 0]),
+        X::CampaignConsent { location } => (20, [n, n], n, [Some(location), n], None, [0, 0]),
+        X::Consent { location, owner } => (21, [n, n], Some(owner), [Some(location), n], None, [0, 0]),
+        X::HandSale { seller, price, card } => (22, [card, n], Some(seller), [n, n], None, [price, 0]),
+        X::Gift { rank, recipient } => (23, [n, n], recipient, [n, n], None, [rank, 0]),
+        X::CullDiscard { index, honeymoon } => (24, [n, n], n, [n, n], None, [index, u8::from(honeymoon)]),
+        X::PlayCost { card, target, offered, .. } => (25, [Some(card), n], Some(target), [n, n], None, [offered, 0]),
+    }
 }
 
 /// Length of `State::observe`'s output.
@@ -402,6 +451,34 @@ impl State {
         }
         for v in slots {
             put(v);
+        }
+        let (kind, cards, seat, locs, empire, counts) = pending_view(&self.pending);
+        let mut v = [0.0; PENDING_FEATURES];
+        v[kind] = 1.0;
+        for (i, c) in cards.iter().enumerate() {
+            if let Some(c) = *c {
+                card_attrs(c, &mut v[PENDING_KINDS + i * ATTRS..][..ATTRS]);
+            }
+        }
+        let mut at = PENDING_KINDS + 2 * ATTRS;
+        if let Some(q) = seat {
+            v[at + rel(q)] = 1.0;
+        }
+        at += P;
+        for (i, l) in locs.iter().enumerate() {
+            if let Some(l) = *l {
+                v[at + i * L + l as usize] = 1.0;
+            }
+        }
+        at += 2 * L;
+        if let Some(e) = empire {
+            v[at + e as usize] = 1.0;
+        }
+        at += 3;
+        v[at] = counts[0] as f32 / 5.0;
+        v[at + 1] = counts[1] as f32 / 5.0;
+        for x in v {
+            put(x);
         }
         assert!(g.next().is_none(), "GLOBAL_FEATURES is out of date");
     }

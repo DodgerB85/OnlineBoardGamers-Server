@@ -60,14 +60,14 @@ impl Mlp {
         }
         let word = |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
         let (obs, hidden, policy, seats) = (word(0), word(1), word(2), word(3));
-        if (obs, policy, seats) != (OBSERVATION_SIZE, ACTION_SPACE, PLAYERS_MAX + 1) {
+        if obs > OBSERVATION_SIZE || (policy, seats) != (ACTION_SPACE, PLAYERS_MAX + 1) {
             return Err(format!(
                 "shape {obs}/{policy}/{seats}, engine wants {OBSERVATION_SIZE}/{ACTION_SPACE}/{}",
                 PLAYERS_MAX + 1
             ));
         }
-        let floats = f32s(&b[20..]);
-        let sizes = [obs * hidden, hidden, hidden * hidden, hidden, policy * hidden, policy, seats * hidden, seats];
+        let floats = widen(f32s(&b[20..]), 0, obs, OBSERVATION_SIZE, hidden);
+        let sizes = [OBSERVATION_SIZE * hidden, hidden, hidden * hidden, hidden, policy * hidden, policy, seats * hidden, seats];
         if floats.len() != sizes.iter().sum::<usize>() || b.len() % 4 != 0 {
             return Err("weights file has the wrong length".into());
         }
@@ -120,6 +120,15 @@ fn heads([wp, bp, wv, bv]: [&[f32]; 4], z: &[f32], slots: &[usize], players: usi
     seats
 }
 
+/// Old weights load into a newer engine: observation features are only ever
+/// appended at the end of the globals, so the `have` input-major rows of
+/// `width` at `at` get zero rows up to `want` and the old net ignores them.
+fn widen(mut floats: Vec<f32>, at: usize, have: usize, want: usize, width: usize) -> Vec<f32> {
+    let end = (at + have * width).min(floats.len());
+    floats.splice(end..end, std::iter::repeat_n(0.0, (want - have) * width));
+    floats
+}
+
 fn f32s(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>().0.iter().map(|&c| f32::from_le_bytes(c)).collect()
 }
@@ -157,7 +166,7 @@ impl Tf {
         }
         let word = |i: usize| u32::from_le_bytes(b[4 + 4 * i..8 + 4 * i].try_into().unwrap()) as usize;
         let (obs, d, layers, heads, policy, seats) = (word(0), word(1), word(2), word(3), word(4), word(5));
-        if (obs, policy, seats) != (OBSERVATION_SIZE, ACTION_SPACE, PLAYERS_MAX + 1) || heads == 0 || d % heads != 0 {
+        if obs > OBSERVATION_SIZE || (policy, seats) != (ACTION_SPACE, PLAYERS_MAX + 1) || heads == 0 || d % heads != 0 {
             return Err(format!(
                 "shape {obs}/{policy}/{seats}, engine wants {OBSERVATION_SIZE}/{ACTION_SPACE}/{}",
                 PLAYERS_MAX + 1
@@ -165,7 +174,8 @@ impl Tf {
         }
         let g = OBSERVATION_SIZE - C * CARD_FEATURES - P * SEAT_FEATURES;
         let layer = [d, d, d * 3 * d, 3 * d, d * d, d, d, d, d * 4 * d, 4 * d, 4 * d * d, d];
-        let floats = f32s(&b[28..]);
+        let blocks = (CARD_FEATURES + 1 + SEAT_FEATURES + 1) * d; // card W, b, seat W, b
+        let floats = widen(f32s(&b[28..]), blocks, (obs + g).saturating_sub(OBSERVATION_SIZE), g, d);
         let total = (CARD_FEATURES + SEAT_FEATURES + g + 3 + C + P + 2) * d
             + layers * layer.iter().sum::<usize>()
             + (policy + seats) * (2 * d + 1);

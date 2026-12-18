@@ -271,8 +271,7 @@ fn standard_capability_actions_can_be_used_twice() {
     }
     assert_eq!(state.tribes[p as usize][2], 1);
     assert_eq!(state.tribes[p as usize][4], 1);
-    assert_eq!(state.paid_actions, 2);
-    assert!(!state.legal_actions().contains(&Action::Capability(id)));
+    assert_ne!(state.current_player(), p, "both paid actions used and nothing free left: the turn ends");
 }
 
 #[test]
@@ -1078,8 +1077,10 @@ fn cruelty_does_not_carry_a_lone_discard_to_a_later_turn() {
     give_hand(&mut state, p, 55);
     state.apply(Action::Discard { card: 44 }).unwrap();
     assert_eq!(state.expansion.cruelty_discards, 1);
+    state.paid_actions = 2; // E1.1: a turn ends only after its two actions
     state.apply(Action::Done).unwrap();
     assert_eq!(state.expansion.cruelty_discards, 0);
+    state.paid_actions = 2;
     state.apply(Action::Done).unwrap();
     assert_eq!(state.current_player(), p);
     state.apply(Action::Discard { card: 55 }).unwrap();
@@ -1440,6 +1441,7 @@ fn cleanup_waits_for_an_odd_overhead_payment_before_shifting_market_cards() {
     }
     state.place[55] = Place::Market(1, 0);
     let rightmost = state.market[1][5].unwrap();
+    state.paid_actions = 2; // E1.1: a turn ends only after its two actions
     state.apply(Action::Done).unwrap();
     assert_eq!(state.current_player(), p);
     state.apply(Action::Yes).unwrap();
