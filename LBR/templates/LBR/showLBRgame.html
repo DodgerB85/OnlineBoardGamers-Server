@@ -86,10 +86,10 @@
       <script type="module" data-cfasync="false" src="http://localhost:3069/static/@vite/client"></script>
       <script type="module" data-cfasync="false" src="http://localhost:3069/static/main.js"></script>
     {% else %}
-      <link href="{% static 'LBR/LBRvuedist/main.css' %}?v=20261212" rel="stylesheet" />
+      <link href="{% static 'LBR/LBRvuedist/main.css' %}?v=20261217" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              data-cfasync="false" src="{% static 'LBR/LBRvuedist/main.js' %}?v=20261212"></script>
+              data-cfasync="false" src="{% static 'LBR/LBRvuedist/main.js' %}?v=20261217"></script>
     {% endif %}
   </head>
   <body>
@@ -136,7 +136,9 @@
       "the-fork": "{% static 'LBR/ai/the-fork.bin' %}"
     },
     sims: {{ aiSims|script_json }},
-    alpha: {{ aiAlpha|script_json }}
+    alpha: {{ aiAlpha|script_json }},
+    weaker: {{ aiWeaker|yesno:"true,false" }},
+    forget: {{ aiForget|yesno:"true,false" }}
   };
   {% translate "The browser could not play the AI move. Reload the page to try again." as ai_error %}
   initData.aiError = "{{ ai_error|escapejs }}";

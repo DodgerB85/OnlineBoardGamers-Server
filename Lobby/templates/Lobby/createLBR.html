@@ -122,6 +122,28 @@
                                 <div class="opt-help">{% translate "You take seat 1 and the AI takes every other seat." %}</div>
                             </div>
                         </label>
+                        <div id="aiOptions" class="ai-suboptions" hidden>
+                            <div class="form-row">
+                                <label class="form-label" for="aiLevel">{% translate "AI strength" %}</label>
+                                <select name="aiLevel" id="aiLevel">
+                                    <option value="easy">{% translate "Easy" %}</option>
+                                    <option value="hard" selected="selected">{% translate "Hard" %}</option>
+                                </select>
+                                <div class="form-help" style="padding-left:0">{% translate "How long the AI thinks before each move." %}</div>
+                            </div>
+                            <label class="check-label">
+                                <input type="checkbox" class="myCheckbox" id="aiWeaker" name="aiWeaker" value="1">
+                                <div>
+                                    <div>{% translate "Impulsive" %}</div>
+                                </div>
+                            </label>
+                            <label class="check-label">
+                                <input type="checkbox" class="myCheckbox" id="aiForget" name="aiForget" value="1">
+                                <div>
+                                    <div>{% translate "Forgetful" %}</div>
+                                </div>
+                            </label>
+                        </div>
                         {% endif %}
                         <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="finishRound" name="finishRound" value="1">

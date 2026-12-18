@@ -139,16 +139,26 @@ export function historyParts(entry, seatNames, includeName = true) {
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
 	const catastrophe = () => ({ catastrophe: true });
 	const treasure = () => ({ treasure: true });
+	// "War" / "Revolt" when the placement opened a conflict.
+	const started = { war: "War", revolt: "Revolt" }[entry.x] || "";
+	// Newer conflict rows list the removed cells; they also name the loser's leader.
+	const removed = (kind) => [
+		{ text: t("history.wonThe", { who }) },
+		tile(entry.c),
+		{ text: t(`history.${kind}Removing`, { loser }) },
+		leader(entry.l, entry.c),
+		{ text: entry.n === 0 ? t("history.removedLeaderOnly") : entry.n === 1 ? t("history.removedOneTile") : t("history.removedTiles", { count: entry.n }) },
+	];
 	switch (entry.a) {
 		case "start":
 			return [{ text: t("history.start", { count: entry.n }) }];
 		case "tile": {
 			const cell = cellName(entry.p);
-			return [{ text: t("history.placedPrefix", { who }) }, tile(entry.c), { text: t("history.placedSuffix", { cell }) }];
+			return [{ text: t("history.placedPrefix", { who }) }, tile(entry.c), { text: t(`history.placedSuffix${started}`, { cell }) }];
 		}
 		case "leader": {
 			const cell = cellName(entry.p);
-			return [{ text: t("history.movedPrefix", { who }) }, leader(entry.s, entry.c), { text: t("history.movedSuffix", { cell }) }];
+			return [{ text: t("history.movedPrefix", { who }) }, leader(entry.s, entry.c), { text: t(`history.movedSuffix${started}`, { cell }) }];
 		}
 		case "withdraw":
 			return [{ text: t("history.withdrewPrefix", { who }) }, leader(entry.s, entry.c), { text: t("history.withdrewSuffix") }];
@@ -171,12 +181,14 @@ export function historyParts(entry, seatNames, includeName = true) {
 		case "support":
 			return [{ text: t("history.supportPrefix", { who, count: entry.n }) }, tile(entry.c), { text: t("history.supportSuffix") }];
 		case "war":
+			if (entry.cells) return removed("war");
 			return [
 				{ text: t("history.wonThe", { who }) },
 				tile(entry.c),
 				{ text: t(loser ? "history.warSuffixAgainst" : "history.warSuffix", { loser, count: entry.n }) },
 			];
 		case "revolt":
+			if (entry.cells) return removed("revolt");
 			return [
 				{ text: t("history.wonThe", { who }) },
 				tile(entry.c || "R"),
@@ -217,6 +229,15 @@ export function historyParts(entry, seatNames, includeName = true) {
 		default:
 			return [{ text: entry.a }];
 	}
+}
+
+// Every colour from lowest to highest final value, with how many treasures
+// went onto it. The first one is the player's score.
+export function scoreBreakdown(player) {
+	const totals = scoresAfterTreasures(player);
+	return ["R", "B", "G", "K"]
+		.map((colour) => ({ colour, value: player.score[colour], treasures: totals[colour] - player.score[colour], total: totals[colour] }))
+		.sort((a, b) => a.total - b.total);
 }
 
 export function scoreRows(score) {

@@ -49,7 +49,7 @@ async function fetchFile(url) {
 	return response.arrayBuffer();
 }
 
-export function createAiPolicy({ glue, wasm, models, sims, alpha }) {
+export function createAiPolicy({ glue, wasm, models, sims, alpha, weaker = false, forget = false }) {
 	const bindingsUrl = new URL(glue, document.baseURI).href;
 	let workers = [];
 	let coordinator = null;
@@ -83,7 +83,7 @@ export function createAiPolicy({ glue, wasm, models, sims, alpha }) {
 				currentModel = model;
 			}
 
-			const request = JSON.stringify({ state, seat });
+			const request = JSON.stringify({ state, seat, weaker, forget });
 			const seed = crypto.getRandomValues(new BigUint64Array(1))[0];
 			const plan = JSON.parse(coordinator.plan(request, seed, sims, alpha));
 			let action = plan.action;
