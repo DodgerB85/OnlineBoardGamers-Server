@@ -9,7 +9,6 @@ use crate::map::{CONNECTION_ENDS, CONNECTIONS, LOCATIONS, connections_at, other_
 use serde::{Deserialize, Serialize};
 
 mod expansion;
-mod heuristic;
 pub mod rl;
 use expansion::Expansion;
 
