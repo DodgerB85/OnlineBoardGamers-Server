@@ -89,6 +89,8 @@ pub struct Search<'a> {
     pub rng: u64,
     pub rollout_mix: f32,
     pub gamma: f32,
+    /// Evaluate with `State::heuristic_*` instead of the net (a fixed baseline).
+    pub heuristic: bool,
     path: Vec<u32>,
     slots: Vec<usize>,
     logits: Vec<f32>,
@@ -103,6 +105,7 @@ impl<'a> Search<'a> {
             rng: seed | 1,
             rollout_mix: 0.0,
             gamma: 1.0,
+            heuristic: false,
             path: Vec::new(),
             slots: Vec::new(),
             logits: Vec::new(),
@@ -207,6 +210,12 @@ impl<'a> Search<'a> {
         let players = s.players as usize;
         let mut value = [0.0; PLAYERS_MAX];
         match self.net {
+            _ if self.heuristic => {
+                for (&a, &w) in legal.iter().zip(&s.heuristic_priors(&legal)) {
+                    self.nodes.push(new_node(a, player, w));
+                }
+                value = s.heuristic_value();
+            }
             Some(net) => {
                 s.observe(player, &mut self.obs);
                 self.slots.clear();

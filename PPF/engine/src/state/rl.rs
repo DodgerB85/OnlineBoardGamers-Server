@@ -280,8 +280,8 @@ impl State {
 
     /// The position as `viewer` sees it, seats rotated so `viewer` is seat 0.
     /// Holds only what `view(Some(viewer))` reveals: other hands appear as
-    /// counts, the deck as unseen cards. Pending sub-steps are not encoded:
-    /// the decision kind and the legal mask carry them.
+    /// counts, the deck as unseen cards. The open sub-step is in the globals
+    /// (`pending_view`).
     pub fn observe(&self, viewer: u8, out: &mut [f32]) {
         assert_eq!(out.len(), OBSERVATION_SIZE);
         out.fill(0.0);
