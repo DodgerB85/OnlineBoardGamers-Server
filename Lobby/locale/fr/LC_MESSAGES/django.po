@@ -12520,12 +12520,10 @@ msgstr ""
 #: .\RNB\templates\RNB\RNBhelp.html:15
 msgid ""
 "&c Rules Available <a class=\"linkOther\" "
-"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a> "
-"(coming SOON&trade;)"
+"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a>"
 msgstr ""
 "Règles &c disponibles <a class=\"linkOther\" "
-"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>ici</a> (à"
-" venir BIENTÔT™)"
+"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>ici</a>"
 
 #: .\RNB\templates\RNB\RNBhelp.html:18
 msgid ""

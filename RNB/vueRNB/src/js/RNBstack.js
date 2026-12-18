@@ -1735,10 +1735,11 @@ export function verifySingleStackAction(stackActionData) {
 		const transporterObj = model.getTransporterByID(transporterID)
 		const validLocations = loc.getEligibleLocationsForInteractionWithinHexFromSingleLocation(transporterObj.location, false, "sbb")
 		let bridgeReachable = util.includesArray(validLocations, [rf.LOCATION_LAND_VERTEX, hexID, bridgeArr[0]]) || util.includesArray(validLocations, [rf.LOCATION_LAND_VERTEX, hexID, bridgeArr[1]])
-		// CITY: a moat bridge may also be built from a neighbouring hex facing the crossing
+		// CITY: a moat bridge may also be built from a neighbouring hex facing the
+		// crossing (including another city - a city-city edge is one centre bridge per city)
 		if (!bridgeReachable && hexObj.hexTerrainID === rf.CITY && loc.isAnyHexLocation(transporterObj.location)) {
 			const transHex = model.getHexByID(transporterObj.location[1])
-			if (transHex && transHex.hexTerrainID !== rf.CITY) {
+			if (transHex) {
 				for (const side of util.indexArray(6)) {
 					if (transHex.hexLookup[side] !== hexID) continue
 					const citySide = (side + 3) % 6
@@ -1747,7 +1748,9 @@ export function verifySingleStackAction(stackActionData) {
 						bridgeReachable = true
 						break
 					}
-					// bank bridge: the transporter must be on the aligned bank
+					// bank bridge only from a non-city (river) neighbour: the
+					// transporter must be on the aligned bank
+					if (transHex.hexTerrainID === rf.CITY) continue
 					const bankNodes = map.cityBankNodesForSide(hexObj, citySide)
 					const bankIdx = bridgeArr[1] === bankNodes[0] ? 0 : bridgeArr[1] === bankNodes[1] ? 1 : -1
 					if (bankIdx === -1) continue
@@ -1766,12 +1769,13 @@ export function verifySingleStackAction(stackActionData) {
 		// CITY: a moat bridge may not be built on a side facing sea or void
 		if (hexObj.hexTerrainID === rf.CITY && !map.cityBridgeSideIsBuildable(hexObj, bridgeArr)) return 5
 		// CITY: centre bridges only on sides without a river, bank bridges only on
-		// sides joined to a river (never a centre bridge across a river side)
+		// sides joined to a river (never a centre bridge across a river side).
+		// Another city is a land edge with a centre bridge, not a river side.
 		if (hexObj.hexTerrainID === rf.CITY) {
 			const citySide = map.citySideOfBridge(hexObj, bridgeArr)
 			if (citySide >= 0) {
 				const neighbour = model.getHexByID(hexObj.hexLookup[citySide])
-				const sideIsRiver = neighbour.sideRiverVertexIds[(citySide + 3) % 6] >= 0
+				const sideIsRiver = neighbour.hexTerrainID !== rf.CITY && neighbour.sideRiverVertexIds[(citySide + 3) % 6] >= 0
 				const isCentre = util.arraysEqual(hexObj.cornerNodeIds[citySide], bridgeArr)
 				if (isCentre && sideIsRiver) return 5
 				if (!isCentre && !sideIsRiver) return 5

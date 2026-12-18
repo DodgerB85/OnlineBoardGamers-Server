@@ -86,6 +86,7 @@ urlpatterns = [
     path("KFW/", include("KFW.urls")),
     path("PPF/", include("PPF.urls")),
     path("JCS/", include("JCS.urls")),
+    path("TGT/", include("TGT.urls")),
     path("WEB/", include("WEB.urls")),
     path("RNB/", include("RNB.urls")),
     path("LBR/", include("LBR.urls")),

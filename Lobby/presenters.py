@@ -18,7 +18,7 @@ from django.utils.translation import gettext
 import FCM.FCMconstants as rfFCM
 import Lobby.sharedFunctions.constants as rf
 import RNB.RNBconstants as rfRNB
-from Lobby.sharedFunctions.availability import record_player_availability_for_turn_change
+from Lobby.sharedFunctions.availability import get_starting_options, record_player_availability_for_turn_change
 from Lobby.sharedFunctions.hotStreaks import record_hot_streak
 from Lobby.sharedFunctions.sharedRefs import (
     SR_currentTurnString,
@@ -209,8 +209,7 @@ class GamePresenter:
         return rf.SO_LEARNING_GAME in starting_options
 
     def isTrainingGame(self):
-        startingOptions = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
-        return rf.SO_TRAINING_GAME in startingOptions
+        return rf.SO_TRAINING_GAME in get_starting_options(self.gameObj.startingOptions)
 
     def isSoloAiGame(self):
         """A filled LBR game with one human and AI seats only."""
@@ -221,6 +220,15 @@ class GamePresenter:
             players.count() == self.gameObj.maxPlayers
             and players.filter(is_ai=True).exists()
             and players.filter(player__isnull=False, is_ai=False).count() == 1
+        )
+
+    def isPracticeOrAiGame(self):
+        """Training/solo games and games with any AI or shadow seat never notify."""
+        if self.gameObj.maxPlayers <= 1 or self.isTrainingGame():
+            return True
+        return any(
+            is_ai or (username and (username in rf.SHADOW_USERNAMES or username == "RowAI" or username.startswith("LBRAI")))
+            for is_ai, username in self.gameObj.players.values_list("is_ai", "player__username")
         )
 
     # KICKOUT STUFF
@@ -694,7 +702,7 @@ class GamePresenter:
         """Send async game-start notification to other players."""
         from django_q.tasks import async_task
 
-        if not playerListToNotify:
+        if not playerListToNotify or self.isPracticeOrAiGame():
             return
 
         message_data = rf.BLANK_MESSAGE_TEMPLATE.copy()
@@ -4281,3 +4289,14 @@ class JCSpresenter(GamePresenter):
                 winner_usernames,
                 finalPositionRows,
             )
+
+
+class TGTpresenter(GamePresenter):
+    """Minimal presenter for the unlinked TGT test app: no notifications or tournaments."""
+
+    def startGame(self, request):
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.save(update_fields=["gameStatus"])
+
+    def endGame(self, request, _winnerUsernames, _finalPositions, _gameID, winnerSeats=None):
+        self.clearGeneralDataOnGameEndWithoutSave()

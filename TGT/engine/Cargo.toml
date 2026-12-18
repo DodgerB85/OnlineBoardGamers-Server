@@ -1,0 +1,23 @@
+[package]
+name = "tgt-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+
+[features]
+default = []
+python = ["dep:pyo3"]
+wasm = ["dep:wasm-bindgen"]
+
+[lib]
+name = "tgt_engine"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+lto = true
+codegen-units = 1

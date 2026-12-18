@@ -1,0 +1,4 @@
+[toolchain]
+channel = "1.100.1"
+# Both the native Django module and the browser AI policy Wasm build.
+targets = ["wasm32-unknown-unknown"]

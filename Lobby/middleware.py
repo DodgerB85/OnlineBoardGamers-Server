@@ -73,6 +73,7 @@ class ForceTrailingSlashMiddleware:
             "/KFW",
             "/PPF",
             "/JCS",
+            "/TGT",
             "/WEB",
             "/RNB",
             "/URR",

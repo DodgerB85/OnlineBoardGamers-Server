@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "摧毁一座建筑",
 		makeBombProof: "使其防爆",
 		bridgeCityMoat: "在城市护城河上架桥",
+		bridgeBothCityMoats: "在两座城市的护城河上架桥",
 		standard: "标准",
 		specIron: "专精（铁）",
 		specGold: "专精（金）",
@@ -629,6 +630,7 @@ export default {
 			"107": "炸弹",
 			"108": "加固",
 			"109": "道路和桥梁",
+			"110": "双桥",
 		},
 	},
 	mapEditor: {

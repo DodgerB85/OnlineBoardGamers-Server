@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "Distruggi un edificio",
 		makeBombProof: "Rendi a prova di bomba",
 		bridgeCityMoat: "Ponte sul fossato della città",
+		bridgeBothCityMoats: "Ponte su entrambi i fossati della città",
 		standard: "Standard",
 		specIron: "Spec. (ferro)",
 		specGold: "Spec. (oro)",
@@ -629,6 +630,7 @@ export default {
 			"107": "Bomba",
 			"108": "Rinforza",
 			"109": "Strada e ponte",
+			"110": "Doppio ponte",
 		},
 	},
 	mapEditor: {

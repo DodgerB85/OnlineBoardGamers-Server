@@ -994,7 +994,7 @@ const computedMaxNeutralBricks = computed(() => {
 					<g :transform="`rotate(${store.hexStyle === rf.FLAT ? 30 : 0} 0 0)`">
 						<!-- BRIDGE OPTIONS -->
 						<g v-for="(entry, idx) in computedZoomData.eligibleBridgesToBuild" :key="idx">
-							<path @click="map.clickedBridgeOption(entry)" :d="view.getBridgeSVGpath(entry[0], entry[1], true, false, true, false).bridgeD" class="bridgeOptionPath" :stroke-width="40" />
+							<path @click="map.clickedBridgeOption(entry)" :d="view.getBridgeHighlightSVG(entry, true)" class="bridgeOptionPath" :stroke-width="40" />
 						</g>
 
 						<!-- HEX PIECES TO Highlight -->

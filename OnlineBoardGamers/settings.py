@@ -144,6 +144,7 @@ INSTALLED_APPS = [
     "KFW",
     "PPF",
     "JCS",
+    "TGT",
     "WEB",
     "RNB",
     "URR",

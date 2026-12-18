@@ -71,6 +71,11 @@ export function setEligibleItemsToBuild(playerIndex, transporterID) {
 	if (stoneOnHex >= 2 && cityRoadBridges.length > 0) {
 		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_ROAD_BRIDGE)
 	}
+	// CITY: Double Bridge - build both cities' centre moat bridges together (2 stone).
+	const cityDoubleBridges = hexObj.hexTerrainID === rf.CITY ? map.getEligibleCityDoubleBridges(hexID) : []
+	if (stoneOnHex >= 2 && cityDoubleBridges.length > 0) {
+		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)
+	}
 
 	// Is wall build/demolish possible
 	if (stoneOnHex >= 1 || boardsOnHex >= 2) {

@@ -107,6 +107,8 @@ allActiveGames = list(
 user_to_games_map = {}
 
 for game in allActiveGames:
+    if game.presenter().isPracticeOrAiGame():
+        continue
     days_elapsed = daysSinceLastMove(game.latestUpdate)
 
     if 1 <= days_elapsed <= 6:

@@ -322,6 +322,7 @@ export default {
 		destroyBuilding: "Destroy a building",
 		makeBombProof: "Make bomb-proof",
 		bridgeCityMoat: "Bridge the city moat",
+		bridgeBothCityMoats: "Bridge both city moats",
 		standard: "Standard",
 		specIron: "Spec (Iron)",
 		specGold: "Spec (Gold)",
@@ -638,6 +639,7 @@ export default {
 			"107": "Bomb",
 			"108": "Strengthen",
 			"109": "Road & Bridge",
+			"110": "Double Bridge",
 		},
 	},
 	mapEditor: {

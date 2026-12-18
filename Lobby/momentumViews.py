@@ -28,7 +28,7 @@ def is_active_participant(game, user):
 
 
 def get_nudge_targets(game, user):
-    if game.gameStatus != "ACTIVE" or game.presenter().kickoutRequired() == 0:
+    if game.gameStatus != "ACTIVE" or game.presenter().isPracticeOrAiGame() or game.presenter().kickoutRequired() == 0:
         return []
     now = timezone.now()
     return [

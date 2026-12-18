@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "Ein Gebäude zerstören",
 		makeBombProof: "Bombensicher machen",
 		bridgeCityMoat: "Den Stadtgraben überbrücken",
+		bridgeBothCityMoats: "Beide Stadtgräben überbrücken",
 		standard: "Standard",
 		specIron: "Spez. (Eisen)",
 		specGold: "Spez. (Gold)",
@@ -629,6 +630,7 @@ export default {
 			"107": "Bombe",
 			"108": "Verstärken",
 			"109": "Straße & Brücke",
+			"110": "Doppelbrücke",
 		},
 	},
 	mapEditor: {
