@@ -1,6 +1,7 @@
 // LBR replay: the server rebuilds every position from the private deal and
 // recorded draws, then projects each step for this viewer.
 import { useModelStore } from "../stores/LBRstore.js";
+import { historyCells } from "./LBRview.js";
 import * as IO from "../backend/LBR_IO.js";
 
 // Replay jumps land on the first position of the viewer's previous turn.
@@ -54,7 +55,7 @@ export function goToStep(step) {
 	store.replayIndex = index;
 	store.game = store.replayPoints[index];
 	const entry = store.game?.history?.[index];
-	store.viewSettings.historySelected = entry ? { index, pos: entry.p ?? entry.keep ?? null, seat: entry.s ?? -1 } : null;
+	store.viewSettings.historySelected = entry ? { index, cells: historyCells(entry), seat: entry.s ?? -1 } : null;
 }
 
 export function stopReplay() {

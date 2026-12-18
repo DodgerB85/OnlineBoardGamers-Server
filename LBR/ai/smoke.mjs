@@ -20,7 +20,7 @@ for (const map of Object.keys(MAPS)) {
 	let searched = 0;
 	while (completed < steps && !state.gameOver) {
 		const seat = currentActor(state);
-		const request = JSON.stringify({ state, seat });
+		const request = JSON.stringify({ state, seat, weaker: completed % 2 === 0 });
 		const searchSeed = BigInt(++completed);
 		const plan = JSON.parse(policy.plan(request, searchSeed, sims, 0.7));
 		let action = plan.action;

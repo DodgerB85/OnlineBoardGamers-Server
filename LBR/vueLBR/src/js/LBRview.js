@@ -231,13 +231,18 @@ export function historyParts(entry, seatNames, includeName = true) {
 	}
 }
 
-// Every colour from lowest to highest final value, with how many treasures
-// went onto it. The first one is the player's score.
+// Older treasure rows have no taken cells; their kept treasure must not be marked.
+export function historyCells(entry) {
+	const cells = entry.cells ?? [];
+	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
+}
+
+// Sort the colour points before adding gold, keeping its allocation visible.
 export function scoreBreakdown(player) {
 	const totals = scoresAfterTreasures(player);
 	return ["R", "B", "G", "K"]
 		.map((colour) => ({ colour, value: player.score[colour], treasures: totals[colour] - player.score[colour], total: totals[colour] }))
-		.sort((a, b) => a.total - b.total);
+		.sort((a, b) => a.value - b.value || b.treasures - a.treasures);
 }
 
 export function scoreRows(score) {

@@ -77,8 +77,9 @@ JSON/binding adapter tests are in `LBR/engine/lbr-web` (`cargo test`); together
 they cover the rulebook cases, draws, replay and the per-seat projection.
 
 Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
-same rules through the browser facade, plus hand selection, score and history
-display and naming, pending-decision board targets, server replay, live updates,
+same rules through the browser facade, plus hand selection, raw-colour score
+ordering with gold allocations, taken-gold and removed-leader history highlights,
+history naming, pending-decision board targets, server replay, live updates,
 kickout history, and BG Stats export.
 The Django tests cover server-authoritative moves, stale and retried batches,
 the private deal, visibility by seat, anonymous public data, superuser seat

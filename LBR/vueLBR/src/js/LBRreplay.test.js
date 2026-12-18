@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createPinia, setActivePinia } from "pinia";
 
 import { createInitialState, initEngine } from "./LBRrules.js";
-import { isReplayable, previousOwnTurnStep, startReplay, stopReplay } from "./LBRreplay.js";
+import { goToStep, isReplayable, previousOwnTurnStep, startReplay, stopReplay } from "./LBRreplay.js";
 import { kickout } from "../backend/LBR_IO.js";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -87,4 +87,18 @@ test("kickout imports the history entry with the version in the response", async
 	assert.equal(fetch.mock.callCount(), 1);
 	assert.equal(store.latestUpdate, "101");
 	assert.deepEqual(store.game.history.at(-1), entry);
+});
+
+test("replay selection marks every changed cell in a history row", () => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const history = [
+		{ a: "treasure", s: 0, keep: 9, cells: [2, 3] },
+		{ a: "war", s: 1, p: 4, cells: [5, 6] },
+	];
+	store.replayPoints = history.map(() => ({ history }));
+	goToStep(0);
+	assert.deepEqual(store.viewSettings.historySelected.cells, [2, 3]);
+	goToStep(1);
+	assert.deepEqual(store.viewSettings.historySelected.cells, [5, 6, 4]);
 });

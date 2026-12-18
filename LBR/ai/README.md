@@ -37,10 +37,12 @@ The create page sets the AI's difficulty, stored in `startingOptions`:
 `ai:easy` (500 simulations) or `ai:hard` (`LBR_AI_SIMS`,
 also used by games created before the option existed). Two optional handicaps
 ride beside the state in each policy request. `aiWeaker` draws the move in
-proportion to its search visits instead of always taking the best, among
-moves with at least 5% of one deal's simulations. `aiForget` redeals the hidden
-tiles in the starting colour mix, so the search stops counting which tiles have
-left the bag.
+proportion to its search visits among the top three moves within 0.05 of the
+best mean per-deal evaluation. Only moves with at least 5% of one deal's
+simulations overall, and sufficient exploration in at least two deals, qualify.
+A clearly better move is always taken; second and third choices are never forced.
+`aiForget` redeals the hidden tiles in the starting colour mix, so the search
+stops counting which tiles have left the bag.
 
 The default net, `best.bin`, is the engine's `runs/best.bin` at the pinned
 submodule tag (the 5-factor policy with the `score` term). The three per-map
@@ -59,7 +61,8 @@ differ from a fresh build. The production image always uses fresh builds.
 
 Open an LBR game with AI seats to verify worker loading and turn handoff.
 Run `node LBR/ai/smoke.mjs` to exercise the shipped policy on the supported
-maps. The server side needs no Node process: the donor engine behind `LBR/engine/lbr-web` validates proposals.
+maps, alternating normal and Impulsive decisions. The server side needs no
+Node process: the donor engine behind `LBR/engine/lbr-web` validates proposals.
 
 ## Migrating from the Node rules step
 

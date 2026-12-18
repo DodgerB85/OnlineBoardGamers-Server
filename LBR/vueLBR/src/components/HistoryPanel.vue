@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { dynastyStyle, historyParts } from "../js/LBRview.js";
+import { dynastyStyle, historyCells, historyParts } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import HistoryLine from "./HistoryLine.vue";
@@ -27,15 +27,12 @@ const rows = computed(() => {
 	for (let index = 0; index < store.game.history.length; index++) {
 		const entry = store.game.history[index];
 		const parts = historyParts(entry, labels.value, false);
-		const pos = entry.p ?? entry.keep ?? null;
 		out.push({
 			index,
 			seat: entry.s,
 			parts,
 			title: parts.map((part) => part.text || "").join(" ").trim(),
-			pos,
-			// Cells a hover marks: a war's removed tiles, or the row's one cell.
-			cells: entry.cells ?? (pos == null ? [] : [pos]),
+			cells: historyCells(entry),
 			// Older rows of this build used `t`, which collides with swap/monument
 			// payloads; keep only a numeric legacy value.
 			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
@@ -74,7 +71,7 @@ function mark(cells) {
 
 function seek(row) {
 	if (replaying.value) replay.goToStep(row.index);
-	else store.viewSettings.historySelected = { index: row.index, pos: row.pos, seat: row.seat };
+	else store.viewSettings.historySelected = { index: row.index, cells: row.cells, seat: row.seat };
 }
 
 function isSelectedRow(row) {
