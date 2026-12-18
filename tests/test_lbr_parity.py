@@ -36,6 +36,31 @@ class NativeWasmParityTests(SimpleTestCase):
         state.pop("seed", None)
         state.pop("rng", None)
         steps = [{"seat": 0, "action": {"type": "pass"}}]
+        self.assert_native_wasm_match(state, steps)
+
+    def test_leaderless_groups_allow_scoring_and_leader_placement(self):
+        state = rules_engine.new_state(2, "default", False)
+        state.pop("seed", None)
+        state.pop("rng", None)
+        state["tiles"] = [0] * len(state["tiles"])
+        state["treasures"] = [False] * len(state["treasures"])
+        state["tiles"][3 * 16 + 5] = 1
+        state["tiles"][3 * 16 + 7] = 1
+        leader_pos = 4 * 16 + 5
+        state["leaders"][leader_pos] = {"s": 0, "c": "G"}
+        state["players"][0]["leaders"]["G"] = leader_pos
+        state["players"][0]["hand"]["G"] = 1
+        pos = 3 * 16 + 6
+        for kind, colour in [("placeTile", "G"), ("placeLeader", "R")]:
+            with self.subTest(kind=kind):
+                steps = [{"seat": 0, "action": {"type": kind, "colour": colour, "pos": pos}}]
+                result = self.assert_native_wasm_match(state, steps)
+                if kind == "placeTile":
+                    self.assertEqual(result["players"][0]["score"]["G"], 1)
+                else:
+                    self.assertEqual(result["leaders"][pos], {"s": 0, "c": "R"})
+
+    def assert_native_wasm_match(self, state, steps):
         native = rules_engine.apply_actions(state, 0, [step["action"] for step in steps])
 
         process = subprocess.run(
@@ -50,3 +75,4 @@ class NativeWasmParityTests(SimpleTestCase):
         wasm = json.loads(process.stdout)
         self.assertNotIn("error", wasm)
         self.assertEqual(wasm, native)
+        return native
