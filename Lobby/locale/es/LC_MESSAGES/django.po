@@ -12452,12 +12452,10 @@ msgstr ""
 #: .\RNB\templates\RNB\RNBhelp.html:15
 msgid ""
 "&c Rules Available <a class=\"linkOther\" "
-"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a> "
-"(coming SOON&trade;)"
+"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a>"
 msgstr ""
 "&c Reglas disponibles <a class=\"linkOther\" "
-"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>aquí</a> "
-"(próximamente™)"
+"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>aquí</a>"
 
 #: .\RNB\templates\RNB\RNBhelp.html:18
 msgid ""

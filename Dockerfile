@@ -10,6 +10,22 @@ WORKDIR /src/JCS
 COPY JCS/engine engine
 RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
+FROM rust:1-alpine AS tgt-engine
+RUN apk add --no-cache musl-dev
+WORKDIR /src/TGT
+COPY TGT/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY TGT/engine engine
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
+FROM rust:1-alpine AS tgt-wasm
+RUN apk add --no-cache musl-dev && cargo install wasm-pack --version 0.15.1 --locked
+WORKDIR /src/TGT
+COPY TGT/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY TGT/engine engine
+RUN sh engine/build_wasm.sh
+
 FROM python:3.13-alpine
 
 RUN apk add --no-cache mariadb-connector-c-dev libgcc
@@ -38,5 +54,7 @@ RUN pip install django-debug-toolbar django-debug-toolbar-template-profiler pyin
 
 # Copy the project code into the container
 COPY . /app/
+COPY --from=tgt-engine /src/TGT/tgt_engine.so /app/TGT/tgt_engine.so
+COPY --from=tgt-wasm /src/TGT/static/TGT/ai/ /app/TGT/static/TGT/ai/
 
 CMD ./start.sh

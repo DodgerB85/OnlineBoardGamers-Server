@@ -94,9 +94,15 @@ live.sql
 # Rust build output
 /PPF/engine/target/
 /JCS/engine/target/
+/TGT/engine/target/
 # PPF rules native module (run PPF/engine/build_native.sh)
 /PPF/ppf_engine.so
 /PPF/ppf_engine.pyd
 # JCS rules native module (run JCS/engine/build_native.sh)
 /JCS/jcs_engine.so
 /JCS/jcs_engine.pyd
+# TGT rules native module (run TGT/engine/build_native.sh)
+/TGT/tgt_engine.so
+/TGT/tgt_engine.pyd
+# TGT browser AI policy Wasm (run TGT/engine/build_wasm.sh)
+/TGT/static/TGT/ai/

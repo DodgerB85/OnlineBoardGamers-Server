@@ -1021,7 +1021,7 @@ function lineIntersection(p1, p2, p3, p4) {
 }
 
 // Main function to get bridge path
-export function getBridgeSVGpath(hexID, bridgeEntry, outlineHighlight = false, withRoad = false, forZoomPanel = false, returnRiverPointsForDebugOnly = false, returnMidpointForDebugOnly = false) {
+export function getBridgeSVGpath(hexID, bridgeEntry, outlineHighlight = false, withRoad = false, forZoomPanel = false, returnRiverPointsForDebugOnly = false, returnMidpointForDebugOnly = false, returnOutlineCorners = false) {
 	const store = useModelStore()
 	const hexObj = model.getHexByID(hexID, "view")
 
@@ -1110,6 +1110,8 @@ export function getBridgeSVGpath(hexID, bridgeEntry, outlineHighlight = false, w
 	const right3 = vec.sum(getPos(u3), vec.scaleBy(hwMiddle, perp))
 	const right4 = vec.sum(getPos(1), vec.scaleBy(hwEnd, perp))
 
+	if (returnOutlineCorners) return [left1, right1, right4, left4]
+
 	// Construct bridge path (two lines)
 	let bridgeD = `M${left1[0]} ${left1[1]} L${left2[0]} ${left2[1]} L${left3[0]} ${left3[1]} L${left4[0]} ${left4[1]} M${right1[0]} ${right1[1]} L${right2[0]} ${right2[1]} L${right3[0]} ${right3[1]} L${right4[0]} ${right4[1]}`
 
@@ -1123,6 +1125,51 @@ export function getBridgeSVGpath(hexID, bridgeEntry, outlineHighlight = false, w
 	const roadD = `M${startPoint[0]} ${startPoint[1]} L${endPoint[0]} ${endPoint[1]}`
 
 	return { bridgeD, roadD }
+}
+
+// Convex hull (monotonic chain) for the single combined double-bridge highlight.
+function convexHull(points) {
+	const pts = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1])
+	const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+	const lower = []
+	for (const p of pts) {
+		while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop()
+		lower.push(p)
+	}
+	const upper = []
+	for (let i = pts.length - 1; i >= 0; i--) {
+		const p = pts[i]
+		while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop()
+		upper.push(p)
+	}
+	lower.pop()
+	upper.pop()
+	return lower.concat(upper)
+}
+
+// Highlight path for a bridge option entry. A double-bridge entry carries the
+// second city/bridge at [2]/[3]; combine both outlines into one larger highlight.
+export function getBridgeHighlightSVG(entry, forZoomPanel = false) {
+	const store = useModelStore()
+	if (entry.length < 4) return getBridgeSVGpath(entry[0], entry[1], true, false, forZoomPanel).bridgeD
+	const [hexAID, bridgeA, hexBID, bridgeB] = entry
+	const pointsA = getBridgeSVGpath(hexAID, bridgeA, true, false, forZoomPanel, false, false, true)
+	const pointsB = getBridgeSVGpath(hexBID, bridgeB, true, false, forZoomPanel, false, false, true)
+	const hexA = model.getHexByID(hexAID)
+	const hexB = model.getHexByID(hexBID)
+	// Offset into the first hex's local (pointy) frame
+	const scale = forZoomPanel ? 1 / store.RATIO : 1
+	let dx = (hexB.rawXY[0] - hexA.rawXY[0]) * scale
+	let dy = (hexB.rawXY[1] - hexA.rawXY[1]) * scale
+	if (store.hexStyle === rf.FLAT) {
+		const angle = -Math.PI / 6
+		const cos = Math.cos(angle)
+		const sin = Math.sin(angle)
+		;[dx, dy] = [dx * cos - dy * sin, dx * sin + dy * cos]
+	}
+	const hull = convexHull(pointsA.concat(pointsB.map(([x, y]) => [x + dx, y + dy])))
+	if (hull.length === 0) return ""
+	return `M${hull[0][0]} ${hull[0][1]} ` + hull.slice(1).map((p) => `L${p[0]} ${p[1]}`).join(" ") + " Z"
 }
 /*** END NEW BRIDGES */
 

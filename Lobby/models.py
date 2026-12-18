@@ -39,6 +39,7 @@ from .presenters import (
     RNBpresenter,
     ROWpresenter,
     TGZpresenter,
+    TGTpresenter,
     URRpresenter,
     WEBpresenter,
 )
@@ -501,6 +502,7 @@ class Game(BaseGame):
         "LBR": LBRpresenter,
         "PPF": PPFpresenter,
         "JCS": JCSpresenter,
+        "TGT": TGTpresenter,
         "NTR": NTRpresenter,
     }
 

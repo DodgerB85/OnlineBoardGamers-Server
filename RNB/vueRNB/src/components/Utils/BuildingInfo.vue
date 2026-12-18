@@ -159,6 +159,27 @@ function clickedNewBuilding(bldgNum) {
 		for (const cityBridge of cityBridges) context.addEligibleBridgeToBuild([cityBridge.cityHexID, [...cityBridge.bridgeArr]])
 		store.context.action = rf.ACT_BUILD_ROAD_BRIDGE_SELECT
 	}
+	// CITY: Double Bridge - offer city-city edges where both centre bridges are unbuilt
+	else if (bldgNum === rf.BLDG_PSEUDO_DOUBLE_BRIDGE) {
+		store.context.hexPiecesToHighlight.splice(0)
+		store.context.eligibleWallsToBuild.splice(0)
+		store.context.eligibleBridgesToBuild.splice(0)
+		store.context.eligibleWallsToDemolish.splice(0)
+		store.context.eligibleBuildingsToBuild.splice(0)
+		const transporterID = store.context.selectedTransporterIDforTM
+		const transporterObj = model.getTransporterByID(transporterID)
+		const hexID = transporterObj.location[1]
+		const doubleBridges = map.getEligibleCityDoubleBridges(hexID)
+		if (doubleBridges.length === 0) {
+			rf.doAdminAlrt("No city double bridge available")
+			return
+		}
+		for (const doubleBridge of doubleBridges) {
+			// Single combined highlight entry spanning both city bridges
+			context.addEligibleBridgeToBuild([doubleBridge.cityHexID, [...doubleBridge.bridgeArr], doubleBridge.otherCityHexID, [...doubleBridge.otherBridgeArr]])
+		}
+		store.context.action = rf.ACT_BUILD_DOUBLE_BRIDGE_SELECT
+	}
 	// Else If it's a pseudo building, set up the highlights EG WALL / ROAD / ETC
 	else if (bldgNum >= rf.BLDG_PSEUDO_INDEX) {
 		store.context.hexPiecesToHighlight.splice(0)
@@ -490,6 +511,8 @@ function transporterLimitIssue() {
 					<template v-else-if="buildingStats.building === rf.BLDG_PSEUDO_STRENGTHEN">{{ $t("buildingInfo.makeBombProof") }}</template>
 					<!-- ROAD & BRIDGE (CITY) TEXT -->
 					<template v-else-if="buildingStats.building === rf.BLDG_PSEUDO_ROAD_BRIDGE">{{ $t("buildingInfo.bridgeCityMoat") }}</template>
+					<!-- DOUBLE BRIDGE (CITY) TEXT -->
+					<template v-else-if="buildingStats.building === rf.BLDG_PSEUDO_DOUBLE_BRIDGE">{{ $t("buildingInfo.bridgeBothCityMoats") }}</template>
 				</div>
 			</div>
 		</div>

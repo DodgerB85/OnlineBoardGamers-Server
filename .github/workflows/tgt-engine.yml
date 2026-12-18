@@ -1,0 +1,65 @@
+name: TGT engine
+
+# Compile the pinned Rust engine, its Wasm AI policy and run the engine tests on
+# pull requests.
+# PR checks only: the main image build compiles the engine already.
+on:
+  pull_request:
+    paths:
+      - "TGT/engine/**"
+      - "Dockerfile"
+      - "Dockerfile.prod"
+      - ".github/workflows/tgt-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: scope
+        name: Is the TGT stage of Dockerfile.prod affected?
+        run: |
+          if sh tools/changed_engine_stage.sh tgt-engine "${{ github.event.pull_request.base.sha }}" ||
+             sh tools/changed_engine_stage.sh tgt-wasm "${{ github.event.pull_request.base.sha }}"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.scope.outputs.run == 'true'
+
+      - name: Build the engine
+        if: steps.scope.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          target: tgt-engine
+          load: true
+          tags: obg-tgt-engine:ci
+          cache-from: type=gha,scope=tgt-engine
+          cache-to: type=gha,mode=max,scope=tgt-engine
+
+      - name: Build the Wasm policy
+        if: steps.scope.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          target: tgt-wasm
+          load: true
+          tags: obg-tgt-wasm:ci
+          cache-from: type=gha,scope=tgt-wasm
+          cache-to: type=gha,mode=max,scope=tgt-wasm
+
+      - name: Engine tests
+        if: steps.scope.outputs.run == 'true'
+        run: docker run --rm -w /src/TGT/engine obg-tgt-engine:ci cargo test --release --locked

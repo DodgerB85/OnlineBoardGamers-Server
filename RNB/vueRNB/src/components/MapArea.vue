@@ -885,7 +885,7 @@ function getAtelierRecipeName(recipeIdx) {
     ${store.hexStyle === rf.FLAT ? 'rotate(30 0 0)' : ''}
   `"
 						@click="map.clickedBridgeOption(entry)"
-						:d="view.getBridgeSVGpath(entry[0], entry[1], true, false).bridgeD"
+						:d="view.getBridgeHighlightSVG(entry, false)"
 						class="bridgeOptionPath"
 						:stroke-width="40 * store.RATIO" />
 				</g>
