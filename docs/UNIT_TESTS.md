@@ -78,7 +78,7 @@ they cover the rulebook cases, leaderless groups in placement and scoring,
 draws, replay and the per-seat projection.
 
 Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
-same rules through the browser facade, plus hand selection, raw-colour score
+same rules through the browser facade, plus hand selection, final-score
 ordering with gold allocations, taken-gold and removed-leader history highlights,
 history naming, pending-decision board targets, server replay, live updates,
 kickout history, and BG Stats export.
