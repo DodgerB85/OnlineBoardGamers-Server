@@ -6,8 +6,6 @@
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
 //!            [--mix-pct M] [--worlds K] [--threads T] [--seed S] [--vs-sims N] [--vs-mix-pct M]
 //!   selfplay trace --weights W [--players P] [--sims N] [--seed S] [--mix-pct M]  (one game, every choice printed)
-//!   any mode: [--server SOCKET] evaluates transformer weights on the GPU via train/serve.py
-//!            (use --threads in the hundreds so its batches fill)
 //!   selfplay infer --weights W --input F
 //!            (F: per position u32 players, u32 n, u32 slots[n], f32 obs[];
 //!             prints one JSON line {"value", "logits"} per position)
@@ -43,9 +41,6 @@ fn main() {
     let threads = num("threads", std::thread::available_parallelism().map_or(8, |n| n.get() as u64)) as usize;
     let games = num("games", 64) as u32;
     let seed = num("seed", 1);
-    if let Some(sock) = opt.get("server") {
-        ppf_engine::remote::connect(sock).unwrap_or_else(|e| die(&e));
-    }
     let load = |k: &str| opt.get(k).map(|p| Net::load(p).unwrap_or_else(|e| die(&e)));
     let params = Params {
         full_sims: num("full-sims", 400) as u32,

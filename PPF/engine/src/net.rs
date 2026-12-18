@@ -16,19 +16,11 @@ use crate::state::rl::{ACTION_SPACE, CARD_FEATURES, OBSERVATION_SIZE, SEAT_FEATU
 pub enum Net {
     Mlp(Mlp),
     Tf(Tf),
-    /// A transformer evaluated on the GPU by `train/serve.py` (see `remote.rs`).
-    #[cfg(unix)]
-    Remote(crate::remote::Remote),
 }
 
 impl Net {
-    /// With `crate::remote::connect` done, transformer weights go to the GPU server.
     pub fn load(path: &str) -> Result<Net, String> {
         let b = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-        #[cfg(unix)]
-        if b.starts_with(b"PPFT") && let Some(r) = crate::remote::Remote::load(path)? {
-            return Ok(Net::Remote(r));
-        }
         Net::from_bytes(&b).map_err(|e| format!("{path}: {e}"))
     }
 
@@ -45,8 +37,6 @@ impl Net {
         match self {
             Net::Mlp(m) => m.eval(obs, slots, players, logits),
             Net::Tf(t) => t.eval(obs, slots, players, logits),
-            #[cfg(unix)]
-            Net::Remote(r) => r.eval(obs, slots, players, logits),
         }
     }
 }
@@ -118,12 +108,8 @@ fn heads([wp, bp, wv, bv]: [&[f32]; 4], z: &[f32], slots: &[usize], players: usi
     let n = z.len();
     logits.clear();
     logits.extend(slots.iter().map(|&a| bp[a] + dot(&wp[a * n..][..n], z)));
-    value_shares(|s| bv[s] + dot(&wv[s * n..][..n], z), players)
-}
-
-/// Softmax over the value logits of the first `players` seats and "nobody".
-pub(crate) fn value_shares(logit: impl Fn(usize) -> f32, players: usize) -> [f32; PLAYERS_MAX] {
     let mut v = [0.0; PLAYERS_MAX + 1];
+    let logit = |s: usize| bv[s] + dot(&wv[s * n..][..n], z);
     for (s, x) in v.iter_mut().enumerate().take(players) {
         *x = logit(s);
     }

@@ -144,21 +144,6 @@ def export_tf(model, path):
 
 
 @torch.no_grad()
-def import_tf(path):
-    """The VisibleCardTransformer an export_tf file holds."""
-    b = Path(path).read_bytes()
-    assert b[:4] == b"PPFT", path
-    obs, d, layers, heads, policy, _ = struct.unpack_from("<6I", b, 4)
-    model = VisibleCardTransformer(obs, policy, d, layers, heads)
-    flat, at = torch.frombuffer(bytearray(b[28:]), dtype=torch.float32), 0
-    for a in tf_arrays(model):
-        a.copy_(flat[at:at + a.numel()].view(a.shape))  # a may be a transposed view: copy_ writes through
-        at += a.numel()
-    assert at == flat.numel(), path
-    return model
-
-
-@torch.no_grad()
 def check_tf(rows=256):
     """The Rust transformer gives PyTorch's outputs on rollout self-play positions; prints its speed."""
     tmp = Path(tempfile.mkdtemp(prefix="ppf_tf_check_"))

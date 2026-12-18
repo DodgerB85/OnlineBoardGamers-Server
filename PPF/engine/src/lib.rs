@@ -3,8 +3,6 @@ pub mod cards;
 pub mod az;
 pub mod map;
 pub mod net;
-#[cfg(unix)]
-pub mod remote;
 #[cfg(feature = "python")]
 mod python;
 pub mod state;
