@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BIN = ROOT / "target" / "release" / ("tgt_train.exe" if os.name == "nt" else "tgt_train")
 TRAIN = Path(__file__).resolve().parent / "train.py"
+TRAIN_TORCH = Path(__file__).resolve().parent / "train_torch.py"
 GATE_RE = re.compile(r"players=(\d+).*?win_rate=([\d.]+)%.*?mean_rank=([\d.]+).*?score_edge=([+-][\d.]+)")
 
 
@@ -90,7 +91,7 @@ def main():
     parser.add_argument("--run", required=True, help="run directory (checkpoints, data, log)")
     parser.add_argument("--iters", type=int, default=4)
     parser.add_argument("--games", type=int, default=1000, help="self-play games per iteration")
-    parser.add_argument("--sims", type=int, default=32, help="search simulations per decision")
+    parser.add_argument("--sims", type=int, default=64, help="teacher search simulations per decision")
     parser.add_argument("--players", default="2,4")
     parser.add_argument(
         "--gen-players",
@@ -116,13 +117,24 @@ def main():
     parser.add_argument("--temp-actions", type=int, default=24, help="early decisions sampled at --temp")
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--lr", type=float, default=2e-3)
-    parser.add_argument("--alpha-schedule", default="0,0.35,0.7,0.85")
+    parser.add_argument("--alpha-schedule", default="0.5,0.75,0.9,1.0",
+                        help="self-play/search network blend schedule; raise to 1.0 as value+search improve")
+    parser.add_argument("--trainer", choices=["numpy", "torch"], default="numpy",
+                        help="training backend; torch uses GPU and separate policy/value branches")
+    parser.add_argument("--policy-hidden", type=int, default=None,
+                        help="separate policy branch width (torch default 128)")
+    parser.add_argument("--value-hidden", type=int, default=None,
+                        help="separate value branch width (torch default 128)")
+    parser.add_argument("--search-value-mix", type=float, default=0.25,
+                        help="blend replay search_value into value targets")
+    parser.add_argument("--torch-device", default="auto", help="auto, cpu or cuda for the torch trainer")
     parser.add_argument("--gate-alpha", type=float, default=0.85, help="net blend used by both gate and browser")
     parser.add_argument("--gate-games", type=int, default=100)
-    parser.add_argument("--gate-sims", type=int, default=16)
+    parser.add_argument("--gate-sims", type=int, default=64)
     parser.add_argument("--gate-seed", type=int, default=2000)
     parser.add_argument("--min-gain", type=float, default=0.5, help="minimum mean net-gate score-edge gain to promote")
     parser.add_argument("--start-iter", type=int, default=0)
+    parser.add_argument("--init-best", default="", help="optional checkpoint copied to RUN/best.bin before iteration 0")
     parser.add_argument("--binary", default=str(DEFAULT_BIN))
     args = parser.parse_args()
 
@@ -130,6 +142,8 @@ def main():
     data_dir = run_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     best = run_dir / "best.bin"
+    if args.init_best and not best.exists():
+        shutil.copy2(Path(args.init_best), best)
     best_metric_path = run_dir / "best.json"
     alphas = [float(v) for v in args.alpha_schedule.split(",") if v.strip()]
     binary = str(args.binary)
@@ -161,16 +175,35 @@ def main():
         shards = sorted(str(p) for p in data_dir.glob("it*.bin"))
         if args.window_shards > 0:
             shards = shards[-args.window_shards:]
+        train_py = str(TRAIN_TORCH if args.trainer == "torch" else TRAIN)
         train_cmd = [
             sys.executable, train_py, "--replay", *shards,
             "--out", str(candidate), "--epochs", str(args.epochs),
             "--batch", str(args.batch), "--lr", str(args.lr),
             "--seed", str(iteration + 1), "--patience", str(args.patience),
+            "--search-value-mix", str(args.search_value_mix),
         ]
         if args.train_samples > 0:
             train_cmd += ["--max-samples", str(args.train_samples)]
-        if had_best:
+        if args.trainer == "torch":
+            train_cmd += ["--device", args.torch_device]
+            if args.policy_hidden is not None:
+                train_cmd += ["--policy-hidden", str(args.policy_hidden)]
+            elif args.policy_hidden is None:
+                train_cmd += ["--policy-hidden", "128"]
+            if args.value_hidden is not None:
+                train_cmd += ["--value-hidden", str(args.value_hidden)]
+            elif args.value_hidden is None:
+                train_cmd += ["--value-hidden", "128"]
+            if had_best:
+                train_cmd += ["--init", str(best), "--expand-init"]
+        elif had_best:
             train_cmd += ["--init", str(best)]
+        if args.trainer == "numpy":
+            if args.policy_hidden is not None:
+                train_cmd += ["--policy-hidden", str(args.policy_hidden)]
+            if args.value_hidden is not None:
+                train_cmd += ["--value-hidden", str(args.value_hidden)]
         train_started = time.time()
         run(train_cmd)
         train_seconds = time.time() - train_started
@@ -228,6 +261,10 @@ def main():
             "gate_weights": args.gate_weights,
             "guard_players": guard_players,
             "net_gate": net_gate,
+            "trainer": args.trainer,
+            "policy_hidden": args.policy_hidden,
+            "value_hidden": args.value_hidden,
+            "search_value_mix": args.search_value_mix,
         }
         if promote:
             shutil.copy2(candidate, best)
@@ -235,6 +272,9 @@ def main():
         row = {
             "iteration": iteration,
             "alpha": alpha,
+            "sims": args.sims,
+            "gate_sims": args.gate_sims,
+            "gate_alpha": args.gate_alpha,
             "seconds": round(time.time() - started, 1),
             "gen_seconds": round(gen_seconds, 1),
             "train_seconds": round(train_seconds, 1),

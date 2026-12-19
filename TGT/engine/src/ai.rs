@@ -487,6 +487,7 @@ pub(crate) fn price_options(
 /// is first, so ties keep the posted price. Used as the heuristic floor and
 /// no-net fallback; the dedicated net pricing branch blends with it in
 /// `search::price_search`.
+#[allow(dead_code)]
 pub(crate) fn price_choice_scores(
     game: &Game,
     actor: usize,
@@ -502,6 +503,7 @@ pub(crate) fn price_choice_scores(
         .collect()
 }
 
+#[allow(dead_code)]
 pub(crate) fn best_price_action(game: &Game, actor: usize) -> Option<ActionSlots> {
     let options = price_options(game, actor, game.legal_action_slots());
     let scored = price_choice_scores(game, actor, &options);

@@ -296,6 +296,7 @@ impl Game {
             self.pending = Pending::SetPrices {
                 reason: PriceReason::StartOfTurn,
                 staged: self.players[actor].craftsmen_prices,
+                adjusted: [false; 8],
             };
         }
     }
@@ -922,7 +923,7 @@ impl Game {
             }
             Pending::Raise(raise) => self.legal_raise(actor, raise),
             Pending::PlaceCraftsmen => self.legal_place_craftsmen(actor),
-            Pending::SetPrices { reason: _, staged: _ } => self.legal_set_prices(actor),
+            Pending::SetPrices { .. } => self.legal_set_prices(actor),
             Pending::ChooseShamanResource { .. } => {
                 let mut out = Vec::new();
                 for res in [WOOD_TILE, CLAY_TILE, IVORY_TILE, DIAMOND_TILE] {
@@ -1255,9 +1256,17 @@ impl Game {
     }
 
     fn legal_set_prices(&self, actor: usize) -> Vec<ActionSlots> {
+        let adjusted = match &self.pending {
+            Pending::SetPrices { adjusted, .. } => *adjusted,
+            _ => [false; 8],
+        };
         let mut out = Vec::new();
         for tile in CRAFTSMEN_TILES {
             if !self.tile_owned(actor, tile) {
+                continue;
+            }
+            let slot = Self::price_slot(tile);
+            if adjusted[slot] {
                 continue;
             }
             for price in self.allowed_price_values(actor, tile) {
@@ -1545,19 +1554,21 @@ impl Game {
                 self.pending = Pending::SetPrices {
                     reason: PriceReason::AfterCraftsmen,
                     staged: self.players[actor].craftsmen_prices,
+                    adjusted: [false; 8],
                 };
             }
             KIND_SET_PRICE => {
                 let tile = action.tile as i8;
                 let price = action.amount as i16;
                 let slot = Self::price_slot(tile);
-                if let Pending::SetPrices { staged, .. } = &mut self.pending {
+                if let Pending::SetPrices { staged, adjusted, .. } = &mut self.pending {
                     staged[slot] = price;
+                    adjusted[slot] = true;
                 }
             }
             KIND_CONFIRM_PRICES => {
                 let (reason, staged) = match std::mem::replace(&mut self.pending, Pending::None) {
-                    Pending::SetPrices { reason, staged } => (reason, staged),
+                    Pending::SetPrices { reason, staged, .. } => (reason, staged),
                     _ => (PriceReason::StartOfTurn, self.players[actor].craftsmen_prices),
                 };
                 self.players[actor].craftsmen_prices = staged;
@@ -1663,6 +1674,7 @@ impl Game {
                 self.pending = Pending::SetPrices {
                     reason: PriceReason::AfterChooseGod,
                     staged: self.players[actor].craftsmen_prices,
+                    adjusted: [false; 8],
                 };
             }
         } else if god == ANYANWU {

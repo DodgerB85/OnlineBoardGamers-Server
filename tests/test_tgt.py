@@ -81,6 +81,11 @@ class TGTServerTests(TestCase):
         self.creator = User.objects.create_user(username="tgtcreator", password="pw")
         self.other = User.objects.create_user(username="tgtother", password="pw")
         self.client.force_login(self.creator)
+        # Keep existing seat-order assertions deterministic; the shuffle test
+        # below changes this value to the swapped order.
+        self.player_order_patcher = patch("TGT.common.random.randint", return_value=1000)
+        self.player_order_mock = self.player_order_patcher.start()
+        self.addCleanup(self.player_order_patcher.stop)
         response = self.client.post(
             reverse("TGT:createTGTgame"), create_post(player2="tgtother")
         )
@@ -480,6 +485,25 @@ class TGTServerTests(TestCase):
         data = response.json()
         self.assertEqual(data["actor"], 1)
         self.assertTrue(data["view"]["options"])
+
+    def test_player_seats_are_shuffled_by_player_order_seed(self):
+        self.player_order_mock.return_value = 1001
+        User.objects.create_user(username="tgtother2", password="pw")
+        response = self.client.post(
+            reverse("TGT:createTGTgame"), create_post(player2="tgtother2")
+        )
+        self.assertEqual(response.status_code, 302)
+        game = Game.objects.order_by("-id").first()
+        self.assertNotEqual(game.id, self.game.id)
+        self.assertEqual(game.playerOrderSeed, 1001)
+        self.assertEqual(
+            list(game.players.order_by("seat_order").values_list("player__username", flat=True)),
+            ["tgtother2", "tgtcreator"],
+        )
+        gameplay.ensure_state(game)
+        self.assertEqual(gameplay.viewer_for_user(game, self.creator), 1)
+        result = rules_engine.run(game.gameData, -1)
+        self.assertEqual(result["actor"], 0)
 
     def test_ai_weights_prefer_player_count_override(self):
         per_count = "TGT/ai/tgt_weights_3p.bin"

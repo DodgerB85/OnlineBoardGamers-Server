@@ -140,7 +140,7 @@ impl<R: Read> ReplayReader<R> {
         let actor = meta[0];
         let players = meta[1];
         let n_actions = u16::from_le_bytes([meta[2], meta[3]]) as usize;
-        if n_actions == 0 || n_actions > 128 {
+        if n_actions == 0 {
             return Err(format!("invalid replay action count {n_actions}"));
         }
         let mut actions = Vec::with_capacity(n_actions);

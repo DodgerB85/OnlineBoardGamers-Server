@@ -193,6 +193,7 @@ pub enum Pending {
     SetPrices {
         reason: PriceReason,
         staged: [i16; 8],
+        adjusted: [bool; 8],
     },
     ChooseShamanResource {
         counter: i32, // cost paid during this use (for history/stats), 0 if chosen this turn

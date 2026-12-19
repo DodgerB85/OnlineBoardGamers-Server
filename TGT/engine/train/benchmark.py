@@ -82,7 +82,7 @@ def main() -> None:
     parser.add_argument("--players", default="2,3,4,5")
     parser.add_argument("--games", type=int, default=300, help="games per player count")
     parser.add_argument("--seed", type=int, default=3000)
-    parser.add_argument("--sims", type=int, default=16)
+    parser.add_argument("--sims", type=int, default=64)
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--alpha", type=float, default=0.85)
     parser.add_argument(

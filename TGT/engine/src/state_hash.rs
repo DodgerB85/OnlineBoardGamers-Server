@@ -58,9 +58,6 @@ impl Hash128 {
     fn i16(&mut self, tag: u8, value: i16) {
         self.word(tag, value as u64);
     }
-    fn u16(&mut self, tag: u8, value: u16) {
-        self.word(tag, value as u64);
-    }
     fn i32(&mut self, tag: u8, value: i32) {
         self.word(tag, value as u64);
     }
@@ -214,7 +211,7 @@ fn hash_pending(h: &mut Hash128, pending: &Pending) {
             h.bool(1, ctx.ignore_aje);
         }
         Pending::PlaceCraftsmen => h.u8(1, 4),
-        Pending::SetPrices { reason, staged } => {
+        Pending::SetPrices { reason, staged, adjusted } => {
             h.u8(1, 5);
             let reason_tag = match reason {
                 PriceReason::StartOfTurn => 0u8,
@@ -224,6 +221,9 @@ fn hash_pending(h: &mut Hash128, pending: &Pending) {
             h.u8(1, reason_tag);
             for price in staged {
                 h.i16(1, *price);
+            }
+            for flag in adjusted {
+                h.bool(1, *flag);
             }
         }
         Pending::ChooseShamanResource { counter } => {
@@ -266,7 +266,8 @@ fn hash_game(h: &mut Hash128, game: &Game, depth: usize) {
     h.usize(1, game.players.len());
     for player in &game.players {
         h.i8(1, player.colour);
-        h.i32(1, player.cows);
+        // Cows are excluded: passive revenue can grow indefinitely while
+        // nobody builds anything, which is still a stalled position.
         h.usize(1, player.monuments.len());
         for (sq, level) in &player.monuments {
             h.i16(1, *sq);
@@ -416,6 +417,110 @@ impl Game {
     pub fn state_key(&self) -> StateKey {
         let mut h = Hash128::new();
         hash_game(&mut h, self, 0);
+        h.key()
+    }
+}
+
+fn hash_progress_state(h: &mut Hash128, game: &Game) {
+    // Persistent game progress only: board, resources, per-player economies and
+    // public god/specialist state. Turn counters, flags and bidding transient
+    // fields are excluded so a full no-progress round is detectable.
+    h.usize(1, game.players.len());
+    for player in &game.players {
+        h.i8(1, player.colour);
+        // Cows are excluded: passive revenue can grow indefinitely while
+        // nobody builds anything, which is still a stalled position.
+        h.usize(1, player.monuments.len());
+        for (sq, level) in &player.monuments {
+            h.i16(1, *sq);
+            h.i16(1, *level);
+        }
+        h.usize(1, player.craftsmen.len());
+        for (sq, tile, rot) in &player.craftsmen {
+            h.i16(1, *sq);
+            h.i8(1, *tile);
+            h.i8(1, *rot);
+        }
+        for price in player.craftsmen_prices {
+            h.i16(1, price);
+        }
+        h.usize(1, player.god.len());
+        for (god, data) in &player.god {
+            h.i16(1, *god);
+            h.i32(1, *data);
+        }
+        h.usize(1, player.specialists.len());
+        for (spec, data) in &player.specialists {
+            h.i8(1, *spec);
+            h.i32(1, *data);
+        }
+        h.usize(1, player.techs.len());
+        for (tech, data) in &player.techs {
+            h.i8(1, *tech);
+            h.i32(1, *data);
+        }
+        h.i32(1, player.max_vr10);
+    }
+    h.usize(1, game.map_tiles.len());
+    for tile in &game.map_tiles {
+        h.i16(1, *tile);
+    }
+    h.usize(1, game.coords.len());
+    for value in &game.coords {
+        h.i8(1, *value);
+    }
+    h.usize(1, game.added_resources.len());
+    for (sq, resource) in &game.added_resources {
+        h.i16(1, *sq);
+        h.i8(1, *resource);
+    }
+    h.usize(1, game.added_water.len());
+    for (sq, rot) in &game.added_water {
+        h.i16(1, *sq);
+        h.i8(1, *rot);
+    }
+    h.usize(1, game.depleted_resources.len());
+    for sq in &game.depleted_resources {
+        h.i16(1, *sq);
+    }
+    h.usize(1, game.remaining_items.len());
+    for item in &game.remaining_items {
+        h.i16(1, *item);
+    }
+    h.usize(1, game.available_gods.len());
+    for god in &game.available_gods {
+        h.i16(1, *god);
+    }
+    h.usize(1, game.available_specialists.len());
+    for spec in &game.available_specialists {
+        h.i8(1, *spec);
+    }
+    h.usize(1, game.god_vr.len());
+    for vr in &game.god_vr {
+        h.i16(1, *vr);
+    }
+    for vr in game.spec_vr {
+        h.i16(1, vr);
+    }
+    h.i8(1, game.phase);
+    match game.current_actor() {
+        Some(actor) => {
+            h.bool(1, true);
+            h.usize(1, actor);
+        }
+        None => h.bool(1, false),
+    }
+    h.usize(1, game.full_turn_order.len());
+    for seat in &game.full_turn_order {
+        h.usize(1, *seat);
+    }
+    h.bool(1, game.over);
+}
+
+impl Game {
+    pub fn progress_key(&self) -> StateKey {
+        let mut h = Hash128::new();
+        hash_progress_state(&mut h, self);
         h.key()
     }
 }
