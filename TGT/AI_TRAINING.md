@@ -34,7 +34,7 @@ Short version:
 
 1. Django stores a game as `{config, log}` and uses `TGT/tgt_engine.pyd` to
    validate every submitted action and compute views. `views.py` emits
-   `aiPolicy` with `sims=256`, `alpha=1.0`, `timeMs=600`, the selected weights
+   `aiPolicy` with `sims=512`, `alpha=1.0`, `timeMs=600`, the selected weights
    URL and its SHA-256 version prefix.
 2. When the current seat is an AI seat, `TGT/vueTGT/src/js/TGTvueRuntime.js`
    fetches the saved state (`/TGT/data/4/`) and calls `createAiPolicy` from
@@ -226,14 +226,15 @@ and stops further deepening when exceeded; at least one simulation always runs
 (fast-path decisions return immediately). The persistent session, TT and leaf
 cache stay intact for the next move. Native `gen`/gates call the unbounded path.
 
-Live browser play uses `gameplay.AI_SIMS = 256` simulations per decision (the
+Live browser play uses `gameplay.AI_SIMS = 512` simulations per decision (the
 same persistent worker/tree and 600 ms deadline). Same-checkpoint ladder tests
 (seed 11000, 100 games) showed 256 beating 64 by `+0.84` edge at 4p and `+1.99`
-at 5p, and 512 beating 256 by `+0.65` at 4p; 256 is the default balance
-(Node Wasm on this machine: ~20-125 ms cold for 4p states, 512 ~110-180 ms).
-The 600 ms deadline remains the hard cap on slower hardware or large 5p action
-sets. Native `gen`/gates use 64 simulations, so the benchmark/gates below
-remain directly comparable.
+at 5p, and 512 beating 256 by `+0.65` at 4p. Cold Wasm latency matrix across
+2p/3p/4p/5p generated states (Node, this machine): 256 ~35-110 ms, 512
+~75-220 ms, 1024 ~165-440 ms; two forced-action states return immediately.
+512 was chosen because 1024 leaves too little margin on slower devices; the
+600 ms deadline remains the hard cap. Native `gen`/gates use 64 simulations,
+so the benchmark/gates below remain directly comparable.
 
 ### Alpha and self-play root noise
 
@@ -399,38 +400,48 @@ alpha, pure alpha, trainer, arch, branch widths, search-value mix) and gates to
 The engine and trainers speak pure-network `TGTN` v4; the deployed files are
 almost all v4 with the rejected 3p count kept on v3:
 
-| file | arch | role / origin | fresh-seed paired gate (sims 64, alpha 1.0, seeds 7000, 8000, 100 games per seed) |
+| file | arch | role / origin | latest accepted fresh-seed paired gate (sims 64, alpha 1.0) |
 |---|---|---|---|
-| `weights/best.bin` | v4 | shared / 2p: warm-start from previous v3 `best.bin` upgraded to v4, trained on 260 clean pure-search 64-sim teacher games (260 games / 53,850 samples), `td-lambda 0.7`, `--anchor 0.1`, `--lr 0.0005`, value-selected epoch 2 | 2p `+0.21`, `+0.57` (mean `+0.39`); promoted |
-| `weights/best_3p.bin` | v3 | unchanged v3 specialist with pricing-branch masked columns zeroed for the unmasked runtime | candidate `-0.34`, `-0.36` (mean `-0.35`); rejected, old checkpoint kept |
-| `weights/best_4p.bin` | v4 | 4p: warm-start from previous v4 `best_4p.bin`, trained on 260 clean pure-search 64-sim teacher games (75,753 samples), `td-lambda 0.7`, value-selected epoch 1 | 4p `+0.49`, `+0.86` (mean `+0.68`); promoted |
-| `weights/best_5p.bin` | v4 | 5p: warm-start from previous v3 `best_5p.bin` upgraded to v4, trained on 220 clean pure-search 64-sim teacher games (220 games / 78,706 samples), `td-lambda 0.7`, value-selected epoch 2 | 5p `+0.63`, `+0.32` (mean `+0.48`); promoted |
+| `weights/best.bin` | v4 | shared / 2p: warm-start from previous v3 `best.bin` upgraded to v4, trained on 260 clean pure-search 64-sim teacher games (260 games / 53,850 samples), `td-lambda 0.7`, `--anchor 0.1`, `--lr 0.0005`, value-selected epoch 2 | seeds 7000/8000, 100 games/seed: 2p `+0.21`, `+0.57` (mean `+0.39`); promoted |
+| `weights/best_3p.bin` | v3 | unchanged v3 specialist with pricing-branch masked columns zeroed for the unmasked runtime | seeds 7000/8000, 100 games/seed: candidate `-0.34`, `-0.36` (mean `-0.35`); rejected, old checkpoint kept |
+| `weights/best_4p.bin` | v4 | 4p: warm-start from previous 4p v4 (`acd4a235379d`), trained on 1,600 clean pure-search 128-sim teacher games (421,865 samples, seed 2400), `td-lambda 0.9`, `--anchor 0.1`, `--lr 0.0005`, value-selected epoch 1 (seed 431) | seeds 14000/15000, 400 games/seed: 4p `+0.19` (CI95 `?0.47`), `+0.27` (`?0.48`), mean `+0.23`; promoted (`962bfc777d20`) |
+| `weights/best_5p.bin` | v4 | 5p: warm-start from previous v3 `best_5p.bin` upgraded to v4, trained on 220 clean pure-search 64-sim teacher games (220 games / 78,706 samples), `td-lambda 0.7`, value-selected epoch 2 | seeds 7000/8000, 100 games/seed: 5p `+0.63`, `+0.32` (mean `+0.48`); promoted |
 
-All four candidates were trained with the same pure-net, no-Dirichlet teacher
-pipeline (`--temp 1.0 --temp-actions 24 --root-dirichlet 0`, `--arch v4
---expand-init`, `--value-target-mode td-lambda --td-lambda 0.7 --select-metric
-value`). The full-weight candidates were gated against the previous deployed
-weights under the final pure-network search with root dead-end prior veto; all
-gates had 0 errors. The 3p candidate was rejected on both fresh seeds. A
-separate value-head-only pass (`--value-head-only`) improved validation value
-MSE/MAE and sign accuracy (for example 3p MSE `0.0136 -> 0.0121`, sign
-accuracy `0.8276 -> 0.8456`) but its paired gates were negative, so value-only
-checkpoints were not promoted. Validation now also logs terminal-outcome MSE
-and sign accuracy independently of the bootstrap target.
+The initial 2p/4p/5p candidates were trained with the same pure-net,
+no-Dirichlet 64-sim teacher pipeline (`--temp 1.0 --temp-actions 24
+--root-dirichlet 0`, `--arch v4 --expand-init`, `--value-target-mode
+td-lambda --td-lambda 0.7 --select-metric value`) and gated against the
+previous deployed weights under the final pure-network search with root
+dead-end prior veto; all gates had 0 errors. The 3p candidate was rejected on
+both fresh seeds. A separate value-head-only pass (`--value-head-only`)
+improved validation value MSE/MAE and sign accuracy (for example 3p MSE
+`0.0136 -> 0.0121`, sign accuracy `0.8276 -> 0.8456`) but its paired gates
+were negative, so value-only checkpoints were not promoted. Validation now
+also logs terminal-outcome MSE and sign accuracy independently of the
+bootstrap target.
 
-Post-promotion retrain trials (fresh seeds 9000/10000 unless noted; 100 games
-per count/seed, 64 sims, alpha 1.0) also failed both-seed promotion: a 600-game
-3p candidate scored `-0.75`/`-0.93`; a 3p value-head-only candidate on the
-same shard `-0.08`/`-0.36`; a 600-game 4p candidate `+0.41`/`-0.14`;
-the same 4p data selected on terminal-outcome validation `+0.87`/`-0.64`; and
-a mixed 4p candidate trained on the 600-game pure shard plus a 500-game
-`self,heur` league shard (`--pool self,heur --learner-seats 2`, learner
-plies only) `+0.12`/`-0.29`; and a 400-game 128-sim teacher candidate
-(`104,864` samples, value-selected epoch 1) `+0.77`/`-0.10` on seeds
-12000/13000. All were rejected and the promoted lineup below was kept. The
-league generator itself completed 500 games with 0 errors and is available for
-future iterations via `gen --pool` or `iterate.py --pool self,heur
---learner-seats 2`.
+Post-promotion retrain trials on earlier fresh seeds failed both-seed
+promotion: a 600-game 3p candidate `-0.75`/`-0.93` on seeds 9000/10000; a 3p
+value-head-only candidate `-0.08`/`-0.36`; a 600-game 4p candidate
+`+0.41`/`-0.14`; the same 4p data selected on terminal-outcome validation
+`+0.87`/`-0.64`; a mixed 4p candidate trained on the 600-game pure shard plus
+a 500-game `self,heur` league shard (`--pool self,heur --learner-seats 2`,
+learner plies only) `+0.12`/`-0.29`; and a 400-game 128-sim 4p candidate
+(104,864 samples) `+0.77`/`-0.10` on seeds 12000/13000 (100 games/seed).
+All were rejected and the then-deployed lineup was kept. The league generator
+completed 500 games with 0 errors and remains available via `gen --pool` or
+`iterate.py --pool self,heur --learner-seats 2`.
+
+The 4p checkpoint was then replaced by a larger 1,600-game 128-sim teacher
+run (421,865 samples, 0 gen errors, seed 2400; no Dirichlet root noise). The
+v4 candidate was warm-started from the previous 4p checkpoint with
+`--expand-init`, trained at `--lr 0.0005 --anchor 0.1 --value-target-mode
+td-lambda --td-lambda 0.9 --select-metric value`; best epoch 1 logged
+validation value MSE `0.0048`, terminal-outcome MSE `0.0552` / sign accuracy
+`0.7285`, policy top-1 `0.8625`. It cleared fresh paired gates at 64 sims /
+alpha 1.0 on seeds 14000 and 15000 with 400 games each: `+0.19` (CI95
+`?0.47`, 33.5% wins, mean rank 2.14) and `+0.27` (CI95 `?0.48`, 39.0% wins,
+mean rank 2.08), 0 errors, and was promoted to `best_4p.bin`.
 
 Final seed-3000 heuristic benchmark (`--sims 64 --alpha 1.0`, 120 games per
 count, pure-network search; `TGT/engine/weights/benchmark.json`):
@@ -439,17 +450,19 @@ count, pure-network search; `TGT/engine/weights/benchmark.json`):
 |---:|---|---:|---:|---:|
 | 2 | `best.bin` (v4) | 69.2% | 1.31 | +6.13 |
 | 3 | `best_3p.bin` (v3) | 74.2% | 1.32 | +10.84 |
-| 4 | `best_4p.bin` (v4) | 87.5% | 1.18 | +14.53 |
+| 4 | `best_4p.bin` (v4) | 85.8% | 1.19 | +14.61 |
 | 5 | `best_5p.bin` (v4) | 76.7% | 1.40 | +15.17 |
 
-Priority-weighted summary: **79.77% wins, mean rank 1.287, mean edge +13.14**
+Priority-weighted summary: **79.09% wins, mean rank 1.291, mean edge +13.18**
 (weights 4:4,5:3,3:2,2:1). Compared with the pre-pure benchmark (`+12.89`
 priority edge, `81.52%` wins), the pure-network v4 lineup improves the
-priority-weighted score edge by `+0.25` and the 4p edge by `+1.26` (`+14.53`
+priority-weighted score edge by `+0.29` and the 4p edge by `+1.34` (`+14.61`
 vs `+13.27`), while 2p/3p fall back to pure-net scores (`+6.13`/`+10.84`).
-Weight file hashes (first 12 hex chars of SHA-256): `best.bin
-3fd04d061d8b`, `best_3p.bin d645cbea475e`, `best_4p.bin acd4a235379d`,
-`best_5p.bin 569adbc0dba9`.
+The new 4p benchmark row compares with the prior 4p row (`87.5%`, rank
+`1.18`, `+14.53`) on the same seed-3000 120-game block; promotion is decided
+by fresh-seed paired gates, not the heuristic benchmark. Weight file hashes
+(first 12 hex chars of SHA-256): `best.bin 3fd04d061d8b`, `best_3p.bin
+d645cbea475e`, `best_4p.bin 962bfc777d20`, `best_5p.bin 569adbc0dba9`.
 
 Important search finding: the root soft heuristic veto (cancel, uncompletable
 raise, free-build pass, unchanged price, already-failed action) is required for

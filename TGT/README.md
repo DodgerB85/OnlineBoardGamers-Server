@@ -45,8 +45,8 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   authoritative: every submitted batch is replayed/validated server-side before
   saving. `ai.js` / `ai.worker.js` load the Wasm policy and optional trained
   `tgt_weights.bin` into a single shared-tree worker, run each move with the
-  `timeMs=600` budget, then submit `aiMove`. With `AI_SIMS = 256` the browser
-  tree stays fast (~20-125 ms cold on local 4p fixtures) while the 600 ms
+  `timeMs=600` budget, then submit `aiMove`. With `AI_SIMS = 512` the browser
+  tree stays fast (~75-220 ms cold on local 2p-5p fixtures) while the 600 ms
   budget caps slower devices; same-net ladder checks showed 256 sims beating 64
   at 4p and 5p. The page logs `[TGT AI] players=... weights=... version=...
   alpha=... sims=... aiSeats=...` with a SHA-256 prefix of the selected
@@ -122,11 +122,14 @@ AlphaZero-style loop with pure-network search and multi-seed priority-weighted
 paired gates plus a pure-network gate (4p > 5p > 3p > 2p, guards all 2p-5p).
 Only candidates with paired wins are promoted. The current lineup uses v4
 checkpoints for 2p (`best.bin`), 4p (`best_4p.bin`) and 5p (`best_5p.bin`), and
-the retained v3 `best_3p.bin` (candidate rejected on fresh gates). Fresh-seed
-64-sim paired gates (`7000,8000`, alpha 1.0) were 2p `+0.21/+0.57`, 3p
-`-0.34/-0.36`, 4p `+0.49/+0.86`, 5p `+0.63/+0.32`; all 0 errors. Seed-3000
+the retained v3 `best_3p.bin` (candidate rejected on fresh gates). Initial
+fresh-seed 64-sim gates (`7000,8000`, alpha 1.0, 100 games/seed) were 2p
+`+0.21/+0.57`, 3p `-0.34/-0.36`, 4p `+0.49/+0.86`, 5p `+0.63/+0.32`; all 0
+errors. The 4p checkpoint was then replaced by a 1,600-game, 128-sim teacher
+retrain that cleared larger fresh gates on seeds `14000,15000` (400
+games/seed, 64 sims): `+0.19`/`+0.27` (mean `+0.23`, 0 errors). Seed-3000
 120-game pure-net heuristic benchmark: 2p 69.2%/+6.13, 3p 74.2%/+10.84,
-4p 87.5%/+14.53, 5p 76.7%/+15.17 (priority mean 79.77% wins / +13.14 edge).
+4p 85.8%/+14.61, 5p 76.7%/+15.17 (priority mean 79.09% wins / +13.18 edge).
 The root dead-end prior veto must stay even with pure network search; removing
 it collapses 2p/3p strength. See `TGT/engine/weights/benchmark.json` and
 `AI_TRAINING.md` for full results.
@@ -149,7 +152,7 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
 - Temporary test app; old TGZ saved games are not imported.
 - No chat, notes, votes, kickout/flexi-time, rewind, stats or notifications; the
   copied UI keeps those visual controls, but the unsupported endpoints are stubbed.
-- AI is PUCT MCTS (256 simulations per decision in one shared browser Wasm tree
+- AI is PUCT MCTS (512 simulations per decision in one shared browser Wasm tree
   with a persistent session and a 600 ms wall-clock budget). The default
   checkpoint line-up uses `TGT/engine/weights/best.bin` for 2p/fallback and
   optional per-count overrides `best_3p.bin`, `best_4p.bin`, `best_5p.bin`;
