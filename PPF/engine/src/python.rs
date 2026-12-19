@@ -198,10 +198,10 @@ enum Entry {
     },
 }
 
-fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) -> Value {
+/// `actor` is the logged seat: in the simultaneous loyalty pick it is not `decision.player`.
+fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Option<u64>) -> Value {
     use DecisionKind::*;
     let kind = state.decision.kind;
-    let actor = state.decision.player;
     // Private choices never appear in the history index. The position at each
     // step exposes the proposal only to the parties allowed to see it then.
     let choice = match (kind, action) {
@@ -293,7 +293,7 @@ fn timeline(
                 } else {
                     u8::try_from(viewer).unwrap_or(SPECTATOR)
                 };
-                let mut row = decision_row(&state, *action, pov, *time);
+                let mut row = decision_row(&state, *seat, *action, pov, *time);
                 apply(&mut state, *seat, *action)?;
                 row["events"] = json!(state.events);
                 if let Some(id) = state
@@ -433,6 +433,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_loyalty_row_names_the_seat_that_picked() {
+        let config = r#"{"players":3,"seed":9}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries = Vec::new();
+        for seat in [2, 1] {
+            assert!(state.take_loyalty_choice(seat));
+            let action = state.legal_actions()[0];
+            apply(&mut state, seat, action).unwrap();
+            entries.push(Entry::Decision(seat, action, None));
+        }
+        let rows = timeline(config, &entries, -1, false, false).unwrap();
+        let seats: Vec<_> = rows["rows"].as_array().unwrap().iter().filter_map(|row| row["seat"].as_u64()).collect();
+        assert_eq!(&seats[seats.len() - 2..], [2, 1]);
+    }
+
+    #[test]
     fn departed_seats_pass_when_they_can_else_pick_a_legal_option() {
         let mut state = opening(r#"{"players":3,"seed":9}"#).unwrap();
         let mut picks = std::collections::BTreeSet::new();
@@ -486,24 +502,21 @@ mod tests {
         let deck = state.deck.len();
         let preview = choice_batch(config, &log, &json!([chosen]).to_string(), -2, true).unwrap();
         assert_eq!(preview["deck"], deck);
+        // A turn takes two actions; finish it with legal ones (never Done).
+        let mut turn = vec![chosen];
+        let mut rest = state.clone();
+        apply(&mut rest, 1, chosen).unwrap();
+        while !rest.over && rest.decision.player == 1 {
+            let next = *rest.legal_actions().iter().find(|a| **a != Action::Done).unwrap();
+            apply(&mut rest, 1, next).unwrap();
+            turn.push(next);
+        }
+        let turn = json!(turn).to_string();
         assert_eq!(
-            choice_batch(
-                config,
-                &log,
-                &json!([chosen, Action::Done]).to_string(),
-                -2,
-                true
-            ),
+            choice_batch(config, &log, &turn, -2, true),
             Ok(json!({"commitRequired": true}))
         );
-        let commit = choice_batch(
-            config,
-            &log,
-            &json!([chosen, Action::Done]).to_string(),
-            -2,
-            false,
-        )
-        .unwrap();
+        let commit = choice_batch(config, &log, &turn, -2, false).unwrap();
         assert!(commit["deck"].as_u64().unwrap() < deck as u64);
     }
 
