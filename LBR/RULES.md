@@ -84,8 +84,9 @@ After the turn's actions:
 - Game end (at end of turn): ≤2 treasures remain on the board, or a player
   would draw but the bag is empty.
 
-Winner: highest lowest-colour score. Tiebreak: treasures collected, then total
-raw colour points, then lower seat index. 2-player exact tie is a draw.
+Winner: the highest lowest-colour score after treasures. Tied players compare
+their second lowest colour score, then the third and fourth; players equal on
+all four colour scores share the victory.
 
 ## Actions in detail
 
