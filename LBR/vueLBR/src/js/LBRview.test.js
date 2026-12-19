@@ -72,7 +72,7 @@ test("a war outcome names the loser's leader and the tiles removed besides it", 
 	assert.equal(historyParts({ s: 1, a: "revolt", c: "K", l: 0, n: 0, cells: [] }, names).at(-1).text, ".");
 });
 
-test("the score breakdown orders raw colour points before adding gold", () => {
+test("the score breakdown orders final totals and shows gold allocations", () => {
 	const rows = scoreBreakdown({ score: { R: 3, B: 1, G: 5, K: 0 }, treasures: 3 });
 	assert.deepEqual(
 		rows.map(({ colour, value, treasures }) => [colour, value, treasures]),
@@ -81,9 +81,18 @@ test("the score breakdown orders raw colour points before adding gold", () => {
 	assert.deepEqual(rows.map(({ total }) => total), [2, 2, 3, 5], "gold still counts toward each final total");
 });
 
-test("equal colour points put the larger gold allocation first", () => {
+test("equal totals put the larger gold allocation first", () => {
 	const rows = scoreBreakdown({ score: { R: 1, B: 0, G: 0, K: 0 }, treasures: 2 });
-	assert.deepEqual(rows.map(({ colour, treasures }) => [colour, treasures]), [["B", 1], ["G", 1], ["K", 0], ["R", 0]]);
+	assert.deepEqual(rows.map(({ colour, treasures }) => [colour, treasures]), [["K", 0], ["B", 1], ["G", 1], ["R", 0]]);
+});
+
+test("gold cannot put a higher total in the lowest column", () => {
+	const rows = scoreBreakdown({ score: { R: 4, B: 4, G: 6, K: 8 }, treasures: 1 });
+	assert.deepEqual(
+		rows.map(({ colour, value, treasures }) => [colour, value, treasures]),
+		[["B", 4, 0], ["R", 4, 1], ["G", 6, 0], ["K", 8, 0]],
+	);
+	assert.deepEqual(rows.map(({ total }) => total), [4, 5, 6, 8]);
 });
 
 test("history highlights taken gold and removed leaders as well as tiles", () => {

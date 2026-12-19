@@ -136,6 +136,47 @@ test("a tile joining two kingdoms scores nothing", () => {
 	assert.equal(s.players[1].score.R, 0);
 });
 
+test("a tile joining a kingdom to leaderless groups still scores", () => {
+	for (const colour of ["G", "K"]) {
+		let s = blank();
+		put(s, 3, 5, 1);
+		put(s, 3, 7, 3);
+		put(s, 2, 6, 1);
+		leader(s, 1, colour, 4, 5);
+		s = act(s, 0, { type: "placeTile", colour: "G", pos: idx(3, 6) });
+		assert.equal(s.players[1].score.G, 1);
+		assert.equal(s.players[0].score.G, 0);
+		assert.equal(s.pending, null);
+	}
+});
+
+test("a leader may join leaderless groups but cannot join two kingdoms", () => {
+	for (let kingdoms = 0; kingdoms <= 2; kingdoms++) {
+		let s = blank();
+		put(s, 3, 5, 1);
+		put(s, 3, 7, 1);
+		if (kingdoms >= 1) leader(s, 1, "R", 4, 5);
+		if (kingdoms >= 2) leader(s, 1, "B", 4, 7);
+		const pos = idx(3, 6);
+		assert.equal(canPlaceLeader(s, 0, "G", pos), kingdoms < 2 ? null : "joinTwoKingdoms");
+		assert.equal(legalCells(s, 0, "leader", "G").includes(pos), kingdoms < 2);
+		if (kingdoms < 2) {
+			s = act(s, 0, { type: "placeLeader", colour: "G", pos });
+			assert.deepEqual(s.leaders[pos], { s: 0, c: "G" });
+		}
+	}
+});
+
+test("joining a leaderless group and a rival kingdom still starts a revolt", () => {
+	let s = blank();
+	put(s, 3, 5, 1);
+	put(s, 3, 7, 1);
+	leader(s, 1, "G", 4, 5);
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(3, 6) });
+	assert.equal(s.pending.kind, "revoltSupport");
+	assert.equal(s.revolt.defender, 1);
+});
+
 test("a revolt tie goes to the defender", () => {
 	let s = blank();
 	put(s, 1, 10, 1);

@@ -114,7 +114,7 @@ export default {
 		congratulations: "Congratulations!",
 		winner: "Winner: {names}.",
 		jointWinner: "Joint winners: {names}.",
-		scoreNote: "Your final score is your lowest colour. Treasures are wild: each one goes onto your lowest colour. Colours are listed from lowest to highest before adding treasures.",
+		scoreNote: "Your final score is your lowest colour. Treasures are wild: each one goes onto your lowest colour. Colours are listed from lowest to highest after adding treasures.",
 		rematch: "Rematch with the same players",
 		bgStats: "Export to BG Stats",
 		bgStatsQr: "QR code",

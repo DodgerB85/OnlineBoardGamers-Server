@@ -237,12 +237,12 @@ export function historyCells(entry) {
 	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
 }
 
-// Sort the colour points before adding gold, keeping its allocation visible.
+// Sort by the final totals, keeping the gold allocation visible.
 export function scoreBreakdown(player) {
 	const totals = scoresAfterTreasures(player);
 	return ["R", "B", "G", "K"]
 		.map((colour) => ({ colour, value: player.score[colour], treasures: totals[colour] - player.score[colour], total: totals[colour] }))
-		.sort((a, b) => a.value - b.value || b.treasures - a.treasures);
+		.sort((a, b) => a.total - b.total || b.treasures - a.treasures);
 }
 
 export function scoreRows(score) {
