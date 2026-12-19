@@ -167,13 +167,13 @@ fn forced_build_filter_blocks_passing_while_a_free_build_exists() {
 
 #[test]
 fn root_prior_floor_keeps_low_prior_candidates_explorable() {
-    use crate::search::blend_root_prior_floor;
+    use crate::search::{blend_root_prior_floor, ROOT_PRIOR_FLOOR};
     let mut priors = vec![1.0, 0.0, 0.0, 0.0];
     blend_root_prior_floor(&mut priors);
     assert!((priors.iter().sum::<f64>() - 1.0).abs() < 1e-9);
     assert!(priors[1] > 0.0);
     assert!(priors[0] > priors[1]);
-    assert!(priors[1] >= (1.0 - 0.35) * 0.0 + 0.35 / 4.0 - 1e-9);
+    assert!(priors[1] >= (1.0 - ROOT_PRIOR_FLOOR) * 0.0 + ROOT_PRIOR_FLOOR / 4.0 - 1e-9);
 }
 
 #[test]
@@ -237,6 +237,7 @@ fn price_options_keep_real_choices_and_converge_without_noop_loop() {
     g.pending = Pending::SetPrices {
         reason: PriceReason::StartOfTurn,
         staged: g.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let options = crate::ai::filter_ai_actions(&g, 0, g.legal_action_slots());
     assert_eq!(options[0].kind, KIND_CONFIRM_PRICES);
@@ -326,6 +327,7 @@ fn price_search_and_heuristic_pick_contextual_price() {
     g.pending = Pending::SetPrices {
         reason: PriceReason::StartOfTurn,
         staged: g.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let chose_price = |action: &serde_json::Value| {
         action
@@ -349,6 +351,7 @@ fn price_search_and_heuristic_pick_contextual_price() {
     secondary.pending = Pending::SetPrices {
         reason: PriceReason::StartOfTurn,
         staged: secondary.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let secondary_action = crate::search::search(&secondary, 0, 16, 7).unwrap().action;
     assert_eq!(secondary_action["type"], "confirm_prices", "{secondary_action}");
@@ -365,6 +368,7 @@ fn price_search_and_heuristic_pick_contextual_price() {
     late.pending = Pending::SetPrices {
         reason: PriceReason::StartOfTurn,
         staged: late.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let late_heur = late.ai_choose_slots(0).unwrap().to_value();
     let late_search = crate::search::search(&late, 0, 16, 7).unwrap().action;
@@ -389,6 +393,7 @@ fn pricing_multi_tile_converges_to_confirm() {
     g.pending = Pending::SetPrices {
         reason: PriceReason::AfterCraftsmen,
         staged: g.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let mut steps = 0;
     while matches!(g.pending, Pending::SetPrices { .. }) {
@@ -856,6 +861,7 @@ fn search_handles_pricing_with_network_branch() {
     g.pending = Pending::SetPrices {
         reason: PriceReason::AfterCraftsmen,
         staged: g.players[0].craftsmen_prices,
+        adjusted: [false; 8],
     };
     let net = Net::new_random(N_FEATURES, 32, 16, POLICY_PARAM_COUNT, 19);
     let out = crate::search::search_full(&g, 0, 8, 5, Some(&net), 0.85).unwrap();
@@ -880,4 +886,128 @@ fn json_saved_round_trip_and_replay() {
     }
     assert_eq!(game.players[0].monuments.len(), 1);
     assert_eq!(game.current_actor(), Some(1));
+}
+
+#[test]
+fn state_hash_tracks_rules_state_and_pricing_session() {
+    use crate::model::{History, HistoryRow, Pending, PriceReason};
+    let g = base_game(2);
+    let same = g.clone();
+    assert_eq!(g.state_key(), same.state_key());
+    let mut changed = g.clone();
+    changed.turn += 1;
+    assert_ne!(g.state_key(), changed.state_key());
+    let mut pricing = base_game(2);
+    pricing.players = vec![blank_player(0), blank_player(1)];
+    pricing.phase = PHASE_BUILD;
+    pricing.turn = 1;
+    pricing.turn_order = vec![0, 1];
+    pricing.full_turn_order = vec![0, 1];
+    pricing.new_turn_order = vec![-1, -1];
+    pricing.pending = Pending::SetPrices {
+        reason: PriceReason::StartOfTurn,
+        staged: pricing.players[0].craftsmen_prices,
+        adjusted: [false; 8],
+    };
+    let key = pricing.state_key();
+    pricing.players[0].craftsmen_prices[0] = 2;
+    if let Pending::SetPrices { staged, .. } = &mut pricing.pending {
+        staged[0] = 2;
+    }
+    assert_ne!(key, pricing.state_key());
+    let mut hist = History::from_rows(vec![HistoryRow {
+        kind: "new_turn".into(),
+        seat: -1,
+        data: serde_json::json!({"turn": 1}),
+        step: 4,
+    }]);
+    let before = hist.chain_key();
+    hist.push(HistoryRow {
+        kind: "bid".into(),
+        seat: 0,
+        data: serde_json::json!({"amount": 2}),
+        step: 5,
+    });
+    assert_ne!(before, hist.chain_key());
+}
+
+#[test]
+fn search_root_exposes_every_legal_action_without_caps() {
+    use std::rc::Rc;
+    let mut g = base_game(4);
+    g.players = (0..4).map(blank_player).collect();
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1, 2, 3];
+    g.full_turn_order = vec![0, 1, 2, 3];
+    g.new_turn_order = vec![-1; 4];
+    g.place_snapshot = Some(Rc::new(g.clone()));
+    g.pending = crate::model::Pending::PlaceCraftsmen;
+    let legal = g.legal_action_slots();
+    assert!(legal.len() > 48, "expected large placement list, got {}", legal.len());
+    let out = crate::search::search_full(&g, 0, 8, 17, None, 0.0).unwrap();
+    assert_eq!(out.root.len(), legal.len());
+    assert!(legal.contains(&out.action));
+    let root_actions: std::collections::BTreeSet<_> =
+        out.root.iter().map(|(a, _, _)| format!("{:?}", a)).collect();
+    assert_eq!(root_actions.len(), legal.len());
+    assert_eq!(out.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
+}
+
+#[test]
+fn search_session_reuses_cached_tree() {
+    let game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let mut session = crate::search::SearchSession::new();
+    let first = crate::search::search_full_session(&mut session, &game, actor, 8, 11, None, 0.0).unwrap();
+    assert!(game.legal_action_slots().contains(&first.action));
+    assert_eq!(first.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
+    let second = crate::search::search_full_session(&mut session, &game, actor, 8, 12, None, 0.0).unwrap();
+    assert_eq!(second.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 16);
+}
+
+#[test]
+fn nn_v3_branched_round_trip_and_forward_parity() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let net = Net::new_branched(N_FEATURES, 16, 8, 12, 10, POLICY_PARAM_COUNT, 23);
+    let bytes = net.to_bytes().unwrap();
+    let loaded = Net::from_bytes(&bytes).unwrap();
+    assert_eq!(loaded.policy_hidden, 12);
+    assert_eq!(loaded.value_hidden, 10);
+    assert_eq!(loaded.parameter_count(), net.parameter_count());
+    let features = vec![0.1f32; N_FEATURES];
+    let (policy_a, value_a) = net.forward(&features);
+    let (policy_b, value_b) = loaded.forward(&features);
+    assert_eq!(policy_a, policy_b);
+    assert_eq!(value_a.0, value_b.0);
+}
+
+#[test]
+fn progress_key_tracks_structural_progress_not_cows_or_passes() {
+    let g = base_game(2);
+    let mut richer = g.clone();
+    richer.players[0].cows += 12;
+    assert_eq!(g.progress_key(), richer.progress_key());
+    let mut built = g.clone();
+    built.players[0].monuments.push((12, 1));
+    assert_ne!(g.progress_key(), built.progress_key());
+}
+
+#[test]
+fn search_session_breaks_stalled_pass_cycles() {
+    use crate::action_codec::KIND_END_TURN;
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    let mut session = crate::search::SearchSession::new();
+    for seed in 1..=4 {
+        let out = crate::search::search_full_session(&mut session, &g, 0, 8, seed, None, 0.0).unwrap();
+        assert_ne!(out.action.kind, KIND_END_TURN);
+    }
 }

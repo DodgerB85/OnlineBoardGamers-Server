@@ -164,7 +164,7 @@ fn decision_context(game: &Game, actor: Option<usize>) -> Value {
                 "actor": actor,
                 "techsTaken": game.flags.techs_taken,
             }),
-            Pending::SetPrices { reason, staged } => json!({
+            Pending::SetPrices { reason, staged, .. } => json!({
                 "kind": "set_prices",
                 "actor": actor,
                 "reason": match reason {

@@ -13,7 +13,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::action_codec::*;
-use crate::ai::action_bias;
+use crate::ai::{action_bias, placed_new_craftsman};
 use crate::features;
 use crate::model::*;
 use crate::nn::{softmax, Net, NetScratch};
@@ -23,11 +23,12 @@ use serde_json::{json, Value};
 const EXPLORE: f64 = 1.4;
 // Keep enough prior mass on every root action that PUCT with a small
 // simulation budget can still explore low-net-prior moves.
-const ROOT_PRIOR_FLOOR: f64 = 0.35;
+pub(crate) const ROOT_PRIOR_FLOOR: f64 = 0.15;
 // Progressive widening: internal nodes start with this many children and
 // unlock more of the complete legal action list as visits grow.
 const PW_MIN_CHILDREN: usize = 8;
 const PW_SCALE: f64 = 4.0;
+const REUSE_DISCOUNT: f64 = 0.25;
 const MAX_CACHED_NODES: usize = 80_000;
 const MAX_LEAF_CACHE: usize = 60_000;
 
@@ -48,6 +49,8 @@ struct SearchContext<'a> {
     alpha: f64,
     scratch: Option<NetScratch>,
     features: Vec<f32>,
+    stalled: bool,
+    failed_actions: Vec<ActionSlots>,
 }
 
 impl<'a> SearchContext<'a> {
@@ -58,6 +61,8 @@ impl<'a> SearchContext<'a> {
             alpha,
             scratch: net.map(|net| net.scratch()),
             features: Vec::with_capacity(features::N_FEATURES),
+            stalled: false,
+            failed_actions: Vec::new(),
         }
     }
 
@@ -93,26 +98,31 @@ struct Node {
     key: StateKey,
     actor: Option<usize>,
     expanded: bool,
+    root_priors: bool,
     dead_end: bool,
     /// Complete legal action list sorted by prior for progressive widening.
     options: Vec<(ActionSlots, f64)>,
     children: Vec<Child>,
     visits: u32,
+    value_sum: Vec<f64>,
 }
 
 impl Node {
     fn new(state: Game) -> Self {
         let key = state.state_key();
         let actor = state.current_actor();
+        let n = state.players.len();
         Node {
             state,
             key,
             actor,
             expanded: false,
+            root_priors: false,
             dead_end: false,
             options: Vec::new(),
             children: Vec::new(),
             visits: 0,
+            value_sum: vec![0.0; n],
         }
     }
 
@@ -143,12 +153,63 @@ impl Node {
     fn expand(&mut self, is_root: bool, rng: &mut Rng, ctx: &mut SearchContext) {
         let players = self.state.players.len();
         if self.expanded {
-            if is_root {
+            if is_root && (!self.root_priors || ctx.stalled || !ctx.failed_actions.is_empty()) {
+                let promoting_from_internal = !self.root_priors;
+                // A node expanded as an internal search node keeps its node
+                // statistics, but its action priors are recomputed with the
+                // fuller root heuristic now that it is the decision root.
+                let Some(actor) = self.actor else {
+                    return;
+                };
+                if self.options.is_empty() {
+                    return;
+                }
+                let actions: Vec<ActionSlots> =
+                    self.options.iter().map(|(action, _)| *action).collect();
+                let priors =
+                    compute_priors(&self.state, actor, &actions, true, rng, ctx);
+                let mut pairs: Vec<(ActionSlots, f64)> =
+                    actions.into_iter().zip(priors).collect();
+                pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| action_cmp(&a.0, &b.0)));
+                let mut existing = std::mem::take(&mut self.children);
+                let mut children = Vec::with_capacity(pairs.len());
+                for (action, prior) in &pairs {
+                    if let Some(pos) = existing.iter().position(|child| child.action == *action) {
+                        let mut child = existing.swap_remove(pos);
+                        child.prior = *prior;
+                        children.push(child);
+                    } else {
+                        children.push(Child {
+                            action: *action,
+                            prior: *prior,
+                            visits: 0,
+                            value_sum: vec![0.0; players],
+                            node: None,
+                        });
+                    }
+                }
+                if promoting_from_internal && REUSE_DISCOUNT != 1.0 {
+                    self.visits = (self.visits as f64 * REUSE_DISCOUNT).round() as u32;
+                    for value in &mut self.value_sum {
+                        *value *= REUSE_DISCOUNT;
+                    }
+                    for child in &mut children {
+                        child.visits = (child.visits as f64 * REUSE_DISCOUNT).round() as u32;
+                        for value in &mut child.value_sum {
+                            *value *= REUSE_DISCOUNT;
+                        }
+                    }
+                }
+                self.options = pairs;
+                self.children = children;
+                self.root_priors = true;
+            } else if is_root {
                 self.activate(self.options.len(), players);
             }
             return;
         }
         self.expanded = true;
+        self.root_priors = is_root;
         let Some(actor) = self.actor else {
             self.dead_end = true;
             return;
@@ -180,6 +241,9 @@ pub struct SearchSession {
     nodes: Vec<Node>,
     tt: HashMap<StateKey, usize>,
     leaf_cache: HashMap<StateKey, Vec<f64>>,
+    progress_seen: HashMap<StateKey, u32>,
+    failed_actions: HashMap<StateKey, Vec<ActionSlots>>,
+    last_decision: Option<(StateKey, ActionSlots)>,
 }
 
 impl Default for SearchSession {
@@ -194,13 +258,23 @@ impl SearchSession {
             nodes: Vec::new(),
             tt: HashMap::new(),
             leaf_cache: HashMap::new(),
+            progress_seen: HashMap::new(),
+            failed_actions: HashMap::new(),
+            last_decision: None,
         }
     }
 
-    pub fn reset(&mut self) {
+    fn reset_tree(&mut self) {
         self.nodes.clear();
         self.tt.clear();
         self.leaf_cache.clear();
+    }
+
+    pub fn reset(&mut self) {
+        self.reset_tree();
+        self.progress_seen.clear();
+        self.failed_actions.clear();
+        self.last_decision = None;
     }
 
     fn add_node(&mut self, state: Game) -> usize {
@@ -240,6 +314,11 @@ impl SearchSession {
         let actor = node.actor.unwrap_or(0);
         let total = node.visits as f64;
         let sqrt_total = (total + 1.0).sqrt();
+        let parent_q = if node.visits > 0 {
+            node.value_sum[actor] / node.visits as f64
+        } else {
+            0.5
+        };
         let mut best = 0usize;
         let mut best_score = f64::NEG_INFINITY;
         let mut ties = 0usize;
@@ -248,7 +327,7 @@ impl SearchSession {
             let q = if visits > 0 {
                 child.value_sum[actor] / visits as f64
             } else {
-                0.5
+                parent_q
             };
             let u = EXPLORE * child.prior * sqrt_total / (1.0 + visits as f64);
             let score = q + u;
@@ -279,12 +358,20 @@ impl SearchSession {
         let values;
         if self.nodes[node_index].state.over {
             values = utility_vec(&self.nodes[node_index].state);
+        } else if !self.nodes[node_index].expanded {
+            // Standard MCTS expansion: expand exactly one new leaf per
+            // simulation, then back up its value. Depth grows naturally as
+            // visits recurse into the tree instead of expanding a whole path.
+            self.expand_node(node_index, false, rng, ctx);
+            if self.nodes[node_index].dead_end || self.nodes[node_index].children.is_empty() {
+                values = dead_end_values(&self.nodes[node_index].state);
+            } else {
+                values = self.leaf_values(node_index, ctx);
+            }
         } else if depth >= depth_limit {
             values = self.leaf_values(node_index, ctx);
         } else {
-            if !self.nodes[node_index].expanded {
-                self.expand_node(node_index, false, rng, ctx);
-            } else if !self.nodes[node_index].dead_end {
+            if !self.nodes[node_index].dead_end {
                 let target = self.nodes[node_index].desired_children();
                 let players = self.nodes[node_index].state.players.len();
                 self.nodes[node_index].activate(target, players);
@@ -301,25 +388,18 @@ impl SearchSession {
                         let mut next_state = self.nodes[node_index].state.clone();
                         next_state.apply_slots_for_ai(&child_action);
                         let key = next_state.state_key();
-                        let existing = self.tt.get(&key).copied();
-                        let child_index = match existing {
+                        match self.tt.get(&key).copied() {
                             Some(index) => index,
-                            None => {
-                                let index = self.add_node(next_state);
-                                index
-                            }
-                        };
-                        self.nodes[node_index].children[child_pos].node = Some(child_index);
-                        child_index
+                            None => self.add_node(next_state),
+                        }
                     }
                 };
+                self.nodes[node_index].children[child_pos].node = Some(child_node);
                 if child_node == node_index || path.contains(&child_node) {
                     let mut cycle_values = self.leaf_values(child_node, ctx);
                     if let Some(actor) = self.nodes[node_index].actor {
-                        // A move back to an ancestor state is discouraged but
-                        // not treated as a loss (cancel can be the only escape).
                         if actor < cycle_values.len() {
-                            cycle_values[actor] = (cycle_values[actor] - 0.25).max(0.0);
+                            cycle_values[actor] = 0.0;
                         }
                     }
                     values = cycle_values;
@@ -332,6 +412,9 @@ impl SearchSession {
         }
         let node = &mut self.nodes[node_index];
         node.visits += 1;
+        for (slot, value) in node.value_sum.iter_mut().zip(values.iter()) {
+            *slot += *value;
+        }
         if let Some(child_pos) = selected_child {
             let child = &mut node.children[child_pos];
             child.visits += 1;
@@ -356,28 +439,50 @@ fn compute_priors(
     }
     let use_nn = ctx.use_net();
     let use_heur = !use_nn || ctx.alpha < 1.0;
-    let use_pricing_heur = matches!(game.pending, Pending::SetPrices { .. });
-    let heuristic_prior = |is_root: bool| {
-        if is_root || use_pricing_heur {
-            root_prior_distribution(game, actor, options)
-        } else {
-            static_priors(options)
-        }
+    let use_full_heur = matches!(game.pending, Pending::SetPrices { .. } | Pending::Raise(_));
+    let (heur, veto) = if is_root || use_full_heur {
+        let failed: &[ActionSlots] = if is_root { &ctx.failed_actions } else { &[] };
+        let root = root_prior_distribution(
+            game,
+            actor,
+            options,
+            ctx.stalled && is_root,
+            failed,
+        );
+        (root.probs, root.veto)
+    } else {
+        let probs = static_priors(options);
+        let veto = options
+            .iter()
+            .map(|option| action_bias(option) <= -50.0)
+            .collect();
+        (probs, veto)
     };
     let mut values = if use_nn {
         let nn = ctx.net_priors(game, actor, options);
         if use_heur {
-            let heur = heuristic_prior(is_root);
             let alpha = ctx.alpha;
             nn.into_iter()
                 .zip(heur)
-                .map(|(net_p, heur_p)| heur_p * (1.0 - alpha) + net_p * alpha)
+                .enumerate()
+                .map(|(index, (net_p, heur_p))| {
+                    let mut blended = heur_p * (1.0 - alpha) + net_p * alpha;
+                    if veto[index] {
+                        // Keep legal but heavily disfavor no-ops, cancels and
+                        // dead-end openings even when the raw net is untrained.
+                        blended *= 1e-4;
+                    }
+                    blended
+                })
                 .collect()
         } else {
             nn
         }
     } else {
-        heuristic_prior(is_root)
+        heur.into_iter()
+            .enumerate()
+            .map(|(index, value)| if veto[index] { value * 1e-4 } else { value })
+            .collect()
     };
     let pricing = matches!(game.pending, Pending::SetPrices { .. });
     for prior in &mut values {
@@ -393,19 +498,48 @@ fn compute_priors(
     }
     if is_root {
         blend_root_prior_floor(&mut values);
+        for (index, value) in values.iter_mut().enumerate() {
+            if veto.get(index).copied().unwrap_or(false) {
+                *value *= 1e-3;
+            }
+        }
     }
     values
 }
 
-fn root_prior_distribution(game: &Game, actor: usize, options: &[ActionSlots]) -> Vec<f64> {
+struct RootPriorDistribution {
+    probs: Vec<f64>,
+    veto: Vec<bool>,
+}
+
+fn is_pass_action(option: &ActionSlots) -> bool {
+    option.kind == KIND_END_TURN || (option.kind == KIND_BID && option.amount == 0)
+}
+
+fn is_progress_action(option: &ActionSlots) -> bool {
+    !option.is_cancel() && !is_pass_action(option)
+}
+
+fn root_prior_distribution(
+    game: &Game,
+    actor: usize,
+    options: &[ActionSlots],
+    stalled: bool,
+    failed: &[ActionSlots],
+) -> RootPriorDistribution {
     let mut scores = Vec::with_capacity(options.len());
+    let mut veto = Vec::with_capacity(options.len());
     for option in options {
         let mut next = game.clone();
         next.apply_slots_for_ai(option);
+        let mut is_veto = action_bias(option) <= -50.0;
         let mut score = if option.kind == KIND_RAISE_MONUMENT {
             match next.simulate_raise_completion(actor) {
                 Some(done) => done.evaluate_for(actor),
-                None => next.evaluate_for(actor) - 500.0,
+                None => {
+                    is_veto = true;
+                    next.evaluate_for(actor) - 500.0
+                }
             }
         } else if option.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
             let has_placement = next
@@ -415,16 +549,69 @@ fn root_prior_distribution(game: &Game, actor: usize, options: &[ActionSlots]) -
             if has_placement {
                 next.evaluate_for(actor)
             } else {
+                is_veto = true;
                 next.evaluate_for(actor) - 500.0
             }
+        } else if matches!(game.pending, Pending::Raise(_))
+            && next.simulate_raise_completion(actor).is_none()
+        {
+            is_veto = true;
+            next.evaluate_for(actor) - 500.0
         } else {
             next.evaluate_for(actor)
         };
-        if next.state_key() == game.state_key() {
-            // No-op moves (e.g. re-posting the staged price) stay legal but
-            // should not outrank a move that makes progress.
+        if option.kind == KIND_CONFIRM_PLACEMENTS
+            && matches!(game.pending, Pending::PlaceCraftsmen)
+            && !placed_new_craftsman(game, actor)
+        {
+            is_veto = true;
             score -= 500.0;
         }
+        if option.kind == KIND_END_TURN
+            && game.phase == crate::data::PHASE_BUILD
+            && matches!(game.pending, Pending::None)
+            && !game.flags.actions_taken.contains(&crate::data::ACT_BUILD_MON)
+            && game
+                .legal_action_slots()
+                .iter()
+                .any(|candidate| candidate.kind == KIND_BUILD_MONUMENT)
+        {
+            // Passing up a free monument is legal but strictly worse; keep it
+            // in the tree with a veto prior so search does not waste visits.
+            is_veto = true;
+            score -= 500.0;
+        }
+        let unchanged_price = option.kind == KIND_SET_PRICE
+            && match &game.pending {
+                Pending::SetPrices { staged, .. } => {
+                    let tile = option.tile as i8;
+                    let slot = if tile == crate::data::BLACKSMITH_TILE {
+                        7
+                    } else {
+                        tile as usize
+                    };
+                    slot < 8 && staged[slot] == option.amount as i16
+                }
+                _ => false,
+            };
+        if unchanged_price {
+            // Re-posting the staged price stays legal but is a no-op.
+            is_veto = true;
+            score -= 500.0;
+        }
+        if stalled && is_pass_action(option) {
+            // Break a no-progress pass cycle; every legal action stays in the
+            // tree, but further passing gets a tiny prior until someone acts.
+            is_veto = true;
+            score -= 500.0;
+        }
+        if failed.iter().any(|action| action == option) {
+            // This action already returned us to the same structural state
+            // without progress; still legal, but not worth repeating blindly.
+            is_veto = true;
+            score -= 500.0;
+        }
+        veto.push(is_veto);
         scores.push(score + action_bias(option));
     }
     let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -438,7 +625,10 @@ fn root_prior_distribution(game: &Game, actor: usize, options: &[ActionSlots]) -
         .map(|score| ((score - max_score) / temperature).exp().max(1e-9))
         .collect();
     let total: f64 = weights.iter().sum::<f64>().max(1e-9);
-    weights.into_iter().map(|weight| weight / total).collect()
+    RootPriorDistribution {
+        probs: weights.into_iter().map(|weight| weight / total).collect(),
+        veto,
+    }
 }
 
 fn static_priors(options: &[ActionSlots]) -> Vec<f64> {
@@ -523,6 +713,100 @@ fn depth_schedule(sims: u32) -> Vec<(usize, u32)> {
     caps.into_iter().zip(budgets.into_iter().map(|value| value as u32)).collect()
 }
 
+fn pricing_search(
+    game: &Game,
+    actor: usize,
+    sims: u32,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
+    let options = game.legal_action_slots();
+    if options.is_empty() {
+        return Err("no legal actions".into());
+    }
+    let heuristic = root_prior_distribution(game, actor, &options, false, &[]);
+    let heur_probs = &heuristic.probs;
+    let mut heur_index = 0usize;
+    for (index, prob) in heur_probs.iter().enumerate() {
+        if *prob > heur_probs[heur_index] + 1e-12 {
+            heur_index = index;
+        }
+    }
+    let count = options.len();
+    let mut probs = vec![0.0f64; count];
+    let use_net = net.is_some() && alpha > 0.0;
+    if use_net {
+        let net = net.unwrap();
+        let blend = alpha.clamp(0.0, 1.0);
+        let mut features = features::encode_features(game, actor);
+        features.shrink_to_fit();
+        let mut scratch = net.scratch();
+        let logits = net.action_logits_into(&features, &options, &mut scratch);
+        let net_probs = softmax(&logits);
+        for (index, prob) in probs.iter_mut().enumerate() {
+            *prob = blend * net_probs.get(index).copied().unwrap_or(0.0);
+        }
+        probs[heur_index] += 1.0 - blend;
+    } else {
+        probs[heur_index] = 1.0;
+    }
+    for (index, prob) in probs.iter_mut().enumerate() {
+        if heuristic.veto.get(index).copied().unwrap_or(false) {
+            *prob *= 1e-4;
+        }
+    }
+    let prob_total: f64 = probs.iter().sum();
+    if prob_total > 0.0 {
+        for prob in &mut probs {
+            *prob /= prob_total;
+        }
+    }
+    let mut best_index = 0usize;
+    for index in 1..count {
+        if probs[index] > probs[best_index] + 1e-12 {
+            best_index = index;
+        }
+    }
+    let action = options[best_index];
+    let total = sims.max(1);
+    let scaled: Vec<f64> = probs.iter().map(|prob| prob * total as f64).collect();
+    let mut visits: Vec<u32> = scaled.iter().map(|value| value.floor() as u32).collect();
+    let used: u32 = visits.iter().sum();
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by(|a, b| {
+        let ra = scaled[*a] - visits[*a] as f64;
+        let rb = scaled[*b] - visits[*b] as f64;
+        rb.total_cmp(&ra)
+            .then_with(|| probs[*b].total_cmp(&probs[*a]))
+            .then_with(|| a.cmp(b))
+    });
+    for &index in order.iter().take(total.saturating_sub(used) as usize) {
+        visits[index] += 1;
+    }
+    let root = options
+        .into_iter()
+        .enumerate()
+        .map(|(index, option)| {
+            let q = if index == best_index { 1.0 } else { 0.0 };
+            (option, visits[index], q)
+        })
+        .collect();
+    let mut next = game.clone();
+    next.apply_slots_for_ai(&action);
+    let n = game.players.len();
+    let mut root_value = [0.0f32; 5];
+    let raw = utility_vec(&next);
+    for offset in 0..n.min(5) {
+        let seat = (actor + offset) % n;
+        root_value[offset] = (2.0 * raw[seat] - 1.0).clamp(-1.0, 1.0) as f32;
+    }
+    Ok(SearchOutput {
+        action,
+        root,
+        root_value,
+    })
+}
+
 fn search_impl(
     session: &mut SearchSession,
     game: &Game,
@@ -540,23 +824,64 @@ fn search_impl(
     if game.over {
         return Err("game is over".into());
     }
-    if !reuse_session || session.nodes.len() > MAX_CACHED_NODES {
+    if matches!(game.pending, Pending::SetPrices { .. }) {
+        return pricing_search(game, actor, sims, net, alpha);
+    }
+    if !reuse_session {
         session.reset();
+    } else if session.nodes.len() > MAX_CACHED_NODES {
+        session.reset_tree();
     }
     let root_key = game.state_key();
     let root_index = if reuse_session {
         if let Some(&existing) = session.tt.get(&root_key) {
             existing
         } else {
-            session.reset();
+            session.reset_tree();
             session.add_node(game.clone())
         }
     } else {
         session.add_node(game.clone())
     };
+    let root_progress = if matches!(game.pending, Pending::None) {
+        let progress = game.progress_key();
+        if let Some((previous_progress, previous_action)) = session.last_decision.take() {
+            if previous_progress == progress {
+                let entry = session.failed_actions.entry(progress).or_default();
+                if !entry.contains(&previous_action) {
+                    entry.push(previous_action);
+                }
+            }
+        }
+        Some(progress)
+    } else {
+        None
+    };
+    let stalled = if let Some(progress) = root_progress {
+        match session.progress_seen.get_mut(&progress) {
+            Some(count) => {
+                *count = count.saturating_add(1);
+                true
+            }
+            None => {
+                if session.progress_seen.len() < 4096 {
+                    session.progress_seen.insert(progress, 1);
+                }
+                false
+            }
+        }
+    } else {
+        false
+    };
 
     let mut rng = Rng::new(seed);
     let mut ctx = SearchContext::new(net, alpha);
+    ctx.stalled = stalled;
+    if let Some(progress) = root_progress {
+        if let Some(failed) = session.failed_actions.get(&progress) {
+            ctx.failed_actions = failed.clone();
+        }
+    }
     session.expand_node(root_index, true, &mut rng, &mut ctx);
     if session.nodes[root_index].dead_end || session.nodes[root_index].children.is_empty() {
         return Err("no legal actions".into());
@@ -614,6 +939,47 @@ fn search_impl(
             best_idx = idx;
         }
     }
+    let mut chosen_idx = best_idx;
+    let chosen_action = root.children[chosen_idx].action;
+    let chosen_blocked = ctx.failed_actions.iter().any(|action| *action == chosen_action);
+    if ctx.stalled && (is_pass_action(&chosen_action) || chosen_blocked) {
+        let pick = |progress_only: bool, skip_failed: bool| -> Option<usize> {
+            root.children
+                .iter()
+                .enumerate()
+                .filter(|(_, child)| {
+                    let action = &child.action;
+                    if progress_only && !is_progress_action(action) {
+                        return false;
+                    }
+                    if skip_failed && ctx.failed_actions.iter().any(|failed| failed == action) {
+                        return false;
+                    }
+                    true
+                })
+                .max_by(|(_, a), (_, b)| {
+                    a.visits.cmp(&b.visits).then_with(|| {
+                        let qa = if a.visits > 0 {
+                            a.value_sum[actor] / a.visits as f64
+                        } else {
+                            0.0
+                        };
+                        let qb = if b.visits > 0 {
+                            b.value_sum[actor] / b.visits as f64
+                        } else {
+                            0.0
+                        };
+                        qa.total_cmp(&qb)
+                    })
+                })
+                .map(|(idx, _)| idx)
+        };
+        if let Some(idx) = pick(true, true)
+            .or_else(|| if ctx.failed_actions.is_empty() { None } else { pick(false, false) })
+        {
+            chosen_idx = idx;
+        }
+    }
     let mut root_value = [0.0f32; 5];
     if value_visits > 0 {
         for offset in 0..n.min(5) {
@@ -622,8 +988,12 @@ fn search_impl(
             root_value[offset] = (2.0 * avg - 1.0).clamp(-1.0, 1.0) as f32;
         }
     }
+    let action = root.children[chosen_idx].action;
+    if let Some(progress) = root_progress {
+        session.last_decision = Some((progress, action));
+    }
     Ok(SearchOutput {
-        action: root.children[best_idx].action,
+        action,
         root: root_stats,
         root_value,
     })
@@ -803,4 +1173,43 @@ fn utility_vec(game: &Game) -> Vec<f64> {
         .into_iter()
         .map(|v| 0.5 + 0.5 * (v / 120.0).tanh())
         .collect()
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
+
+    #[test]
+    fn depth_schedule_is_iterative_deepening_and_sums_budget() {
+        let schedule = depth_schedule(64);
+        assert!(schedule.len() >= 5);
+        assert_eq!(schedule.last().unwrap().0, 64);
+        assert!(schedule.last().unwrap().0 > 8);
+        assert_eq!(schedule.iter().map(|(_, sims)| *sims as u32).sum::<u32>(), 64);
+        for pair in schedule.windows(2) {
+            assert!(pair[1].0 > pair[0].0);
+        }
+        let small = depth_schedule(16);
+        assert_eq!(small.iter().map(|(_, sims)| *sims as u32).sum::<u32>(), 16);
+        assert_eq!(small.last().unwrap().0, 16);
+    }
+
+    #[test]
+    fn progressive_widening_has_no_permanent_cap() {
+        let mut node = Node::new(crate::model::Game::new(crate::model::Config {
+            players: 2,
+            seed: 42,
+            starting_options: vec![],
+            map_tiles: None,
+            version: None,
+        }).unwrap());
+        node.options = (0..300)
+            .map(|_| (ActionSlots::empty(), 1.0 / 300.0))
+            .collect();
+        node.activate(node.desired_children(), 2);
+        assert!(node.children.len() < node.options.len());
+        node.visits = 100_000;
+        node.activate(node.desired_children(), 2);
+        assert_eq!(node.children.len(), node.options.len());
+    }
 }
