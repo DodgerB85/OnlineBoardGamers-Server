@@ -146,12 +146,12 @@ export async function actionPlayerKickout(targetIndex) {
 	const timedOutPlayerIndex = claimant >= 0 ? claimant : Number.isInteger(targetIndex) && targetIndex >= 0 ? targetIndex : store.gameflow.turnOrder[0]
 	if (personal.kickoutRequired !== 2 || !Number.isInteger(timedOutPlayerIndex) || !store.players[timedOutPlayerIndex]) return
 
-	personal.kickoutRequired = 0
 	const player = store.players[timedOutPlayerIndex]
 	// A recorded vote or a failed request is not a kick: never mark the seat
 	// bot-like or write kickout history until the server confirms it.
 	const result = await IO.kickout(timedOutPlayerIndex)
 	if (!result || result.voteCast) return
+	personal.kickoutRequired = 0
 	model.addHistory(rf.HIST_KICKOUT, [timedOutPlayerIndex, personal.pov], personal.pov, 0)
 	makeBot(player)
 
