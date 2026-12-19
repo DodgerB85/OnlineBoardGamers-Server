@@ -1,6 +1,6 @@
 // PPF create page. Shared plumbing lives in createGamePage.js.
 
-const PPF_OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives"]
+const PPF_OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives", "openHands"]
 
 function updatePPFExpansions() {
 	const hasKhyberKnives = document.getElementById("khyberKnives").checked

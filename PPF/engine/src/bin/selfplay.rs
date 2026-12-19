@@ -179,6 +179,7 @@ fn config(players: u8, seed: u64) -> Config {
         badal: m & 2 != 0,
         wazirs: m & 12 != 0,
         khyber_knives: m & 8 != 0,
+        open_hands: false,
     }
 }
 

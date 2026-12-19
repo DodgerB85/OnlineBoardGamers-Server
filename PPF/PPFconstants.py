@@ -14,7 +14,7 @@ MAX_PLAYERS = 5
 
 # Optional rules the create page can switch on. Each rides in startingOptions
 # and maps to the engine Config flag of the same name.
-OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives"]
+OPTIONAL_RULES = ["nationBuilding", "badal", "wazirs", "khyberKnives", "openHands"]
 
 
 def canonical_optional_rules(options):

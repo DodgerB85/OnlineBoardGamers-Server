@@ -551,7 +551,7 @@ impl Hash for State {
             leveraged_favor_queue, payment_queue, interrupt_resume, badal_give, last_supremacy,
             campaign_rank, campaign_intel, campaign_consent_asked, over, winner, end_reason,
             winning_empire, decision, pending, favor,
-            events: _,
+            events: _, open_hands: _,
         } = self;
         (players, rng, deck, discard, market, market_rupees, hands, tableaus).hash(h);
         (prizes, place, spies, loyalty, starting_loyalty, loyalty_card, seat_number).hash(h);
@@ -724,6 +724,7 @@ mod tests {
             badal: g / 4 & 2 != 0,
             wazirs: g / 4 & 4 != 0,
             khyber_knives: g / 4 & 8 != 0,
+            open_hands: false,
         })
     }
 

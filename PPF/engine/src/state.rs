@@ -37,6 +37,8 @@ pub struct Config {
     pub wazirs: bool,
     #[serde(default)]
     pub badal: bool,
+    #[serde(default)]
+    pub open_hands: bool,
 }
 
 impl Default for Config {
@@ -48,6 +50,7 @@ impl Default for Config {
             khyber_knives: false,
             wazirs: false,
             badal: false,
+            open_hands: false,
         }
     }
 }
@@ -278,6 +281,7 @@ pub struct State {
     pub topples_left: u8,
     pub nation_building: bool,
     pub khyber_knives: bool,
+    pub open_hands: bool,
     pub wazirs_enabled: bool,
     pub vp: [u16; PLAYERS_MAX],
     expansion: Expansion,
@@ -346,6 +350,7 @@ impl State {
             topples_left: TOPPLE_CARDS,
             nation_building: config.nation_building || config.khyber_knives,
             khyber_knives: config.khyber_knives,
+            open_hands: config.open_hands,
             wazirs_enabled: config.wazirs || config.khyber_knives,
             vp: [0; PLAYERS_MAX],
             expansion: Expansion::new(config.khyber_knives),
@@ -4355,7 +4360,7 @@ impl State {
         let players: Vec<Value> = (0..self.players)
             .map(|p| {
                 let p = p as usize;
-                let hands = if viewer.is_none() || viewer == Some(p as u8) {
+                let hands = if viewer.is_none() || viewer == Some(p as u8) || self.open_hands {
                     json!(self.hands[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>())
                 } else {
                     json!(self.hands[p].len())
@@ -4797,6 +4802,7 @@ mod tests {
             khyber_knives: false,
             wazirs: false,
             badal,
+            open_hands: false,
         })
         .unwrap();
         while state.decision.kind == DecisionKind::SetupLoyalty {
@@ -5594,6 +5600,14 @@ mod tests {
             }
         }
         serde_json::to_string(&view).unwrap();
+    }
+
+    #[test]
+    fn open_hands_show_other_seats_hands() {
+        let mut state = start(3, 59);
+        assert!(state.view(Some(0))["players"][1]["hand"].is_number());
+        state.open_hands = true;
+        assert!(state.view(Some(0))["players"][1]["hand"].is_array());
     }
 
     #[test]

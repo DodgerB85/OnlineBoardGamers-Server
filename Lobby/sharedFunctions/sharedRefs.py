@@ -1134,6 +1134,7 @@ def SR_getPPFstartingOptionsHTML(startingOptionsArr):
         "badal": gettext("Badal"),
         "wazirs": gettext("Wazirs only"),
         "khyberKnives": gettext("Khyber Knives"),
+        "openHands": gettext("Open hands"),
     }
     badges = [
         "<span class='startingOption startingOptionText' title='"

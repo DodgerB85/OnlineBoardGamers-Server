@@ -450,7 +450,7 @@ mod tests {
     #[test]
     fn rollout_self_play_records_valid_samples() {
         let params = Params { full_sims: 8, fast_sims: 4, full_prob: 0.3, worlds: 2, ..Params::default() };
-        let config = Config { players: 3, seed: 5, nation_building: true, badal: false, wazirs: true, khyber_knives: false };
+        let config = Config { players: 3, seed: 5, nation_building: true, badal: false, wazirs: true, khyber_knives: false, open_hands: false };
         let (samples, end, _) = self_play(None, config, &params, 9);
         assert!(end.over && !samples.is_empty());
         for s in &samples {
