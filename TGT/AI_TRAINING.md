@@ -465,6 +465,16 @@ champion: direct 3p paired gates gave `+0.39` (seed 3000) and `+1.06`
 3-player games while 2p/4p/5p keep the shared champion. Further work should use
 3p-heavy data or a dedicated 3p tune, but no candidate beat that override yet.
 
+4p-only and 5p-only specialists were then trained on two 64-sim shards per
+count (2,000 games each) with the frozen-torso recipe and gated on 300 games
+per seed. The 4p top-1 specialist beat the shared champion by `+0.69`
+(seed 3000) and `+0.63` (seed 4000) and is shipped as `best_4p.bin`; its
+seed-3000 heuristic gate was `79.0% / +11.18`. The 5p top-2 specialist beat
+the shared champion by `+0.07` (seed 3000) and `+0.32` (seed 4000) and is
+shipped as `best_5p.bin`; its heuristic gate was `80.7% / +13.10`. Current
+selection is: shared `best.bin` for 2p, `best_3p.bin` for 3p, `best_4p.bin`
+for 4p, and `best_5p.bin` for 5p.
+
 ## 8. GPU training (`train_torch.py`)
 
 PyTorch 2.11.0+cu128 is installed in `.venv` for the RTX 5050 Laptop GPU
