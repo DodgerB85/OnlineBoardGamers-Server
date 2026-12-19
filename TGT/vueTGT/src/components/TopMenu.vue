@@ -154,10 +154,10 @@ function loadRewind() {
 }
 function clickedLoggedInDiv() {
 	if (rf.SUPER_USERS.includes(personal.name)) {
-		personal.pov++
-		if (personal.pov === store.players.length) personal.pov = 0
+		if (!store.players.length) return
+		personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % store.players.length
 		store.gameName = String(personal.pov) + "  :  " + store.players[personal.pov].name
-		controller.startPlayerTurn()
+		IO.reloadGameData()
 	} else {
 		/*else if (personal.trainingGame) {
 		personal.aidText = true

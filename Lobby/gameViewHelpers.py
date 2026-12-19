@@ -10,7 +10,7 @@ from django.utils.translation import gettext
 import Lobby.sharedFunctions.constants as rf
 from Lobby.models import Game, Profile
 from Lobby.sharedFunctions.db_mutex import db_mutex
-from Lobby.sharedFunctions.permissions import is_game_admin
+from Lobby.sharedFunctions.permissions import is_game_admin, is_super_user
 from Lobby.sharedFunctions.rateLimit import is_rate_limited
 
 
@@ -114,7 +114,7 @@ def build_show_game_data(
     is_in_all = user_id in all_player_ids
     is_missing = user_gp.is_missing if user_gp else False
     involvedPlayer = is_in_all and not is_missing
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         involvedPlayer = True
 
     chatData = currentGame.chatData
@@ -174,9 +174,9 @@ def build_show_game_data(
 
     # --- Involved player ---
     pov = presenter.seatPosition(username)
-    # A game admin observing (no seat, or a missing one) views as -1; a seated
-    # admin keeps their own seat so they can still play.
-    if is_game_admin(request.user) and (pov < 0 or is_missing):
+    # A game admin/super user observing (no seat, or a missing one) views as -1;
+    # a seated one keeps their own seat so they can still play.
+    if (is_game_admin(request.user) or is_super_user(request.user)) and (pov < 0 or is_missing):
         pov = -1
 
     secondsToNextKickout = presenter.getSecondsToNextKickout()

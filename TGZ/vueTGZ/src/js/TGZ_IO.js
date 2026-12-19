@@ -201,6 +201,7 @@ export async function saveGame(saveRewind) {
 			postData.tournamentData = [...tournamentData]
 		}
 	}
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 	if (personal.removeCurrentFlexTime) {
 		personal.removeCurrentFlexTime = false
 		postData.checkName = personal.removeCurrentFlexTimeName
@@ -548,6 +549,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 
@@ -566,7 +568,8 @@ export async function kickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			store.topMenuViews.showLoader = false
 			return data
 		}

@@ -106,7 +106,7 @@ export async function initGame() {
 
 	personal.pov = window.initData.pov
 	// Set up Involved Player data
-	if (personal.pov >= 0) {
+	if (personal.pov >= 0 || rf.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
@@ -142,13 +142,13 @@ export async function initGame() {
 			}
 		} // END kickout settings
 
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 
 		// Set up and save new game if there's no data
-		if (window.initData.gameData === "") {
+		if (window.initData.gameData === "" && personal.pov >= 0) {
 			/************************* SETUP GAME *************************/
 
 			let COLOURS = funcs.shuffle([rf.BLACK, rf.BLUE, rf.WHITE, rf.YELLOW])

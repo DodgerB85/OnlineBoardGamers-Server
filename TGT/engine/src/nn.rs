@@ -23,9 +23,6 @@ pub const LEGACY_NET_VERSION: u32 = 1;
 pub const NET_VALUE_OUT: usize = 5;
 pub const PRICE_HIDDEN: usize = 32;
 pub const PRICE_ROWS: usize = 2 + N_PRICE_TILE_SLOTS + N_PRICE_AMOUNT_SLOTS;
-const PRICE_FEATURE_MASK_START: usize = 133;
-const PRICE_FEATURE_MASK_END: usize = 173;
-
 #[derive(Clone, Debug)]
 pub struct Net {
     pub features: usize,
@@ -761,10 +758,8 @@ impl Net {
             .iter()
             .any(|a| a.kind == KIND_SET_PRICE || a.kind == KIND_CONFIRM_PRICES);
         if pricing {
-            let mut price_features = features.to_vec();
-            price_features[PRICE_FEATURE_MASK_START..PRICE_FEATURE_MASK_END].fill(0.0);
             Self::dense_layer(
-                &price_features,
+                features,
                 &self.price_w1,
                 &self.price_b1,
                 &mut scratch.price_hidden,

@@ -27,7 +27,7 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
 )
 from Lobby.models import Game, GamePlayer, Profile, User
-from Lobby.sharedFunctions.permissions import is_game_admin, is_site_admin
+from Lobby.sharedFunctions.permissions import is_game_admin, is_site_admin, is_super_user, resolve_kickout_voter
 from Lobby.sharedFunctions.rateLimit import is_rate_limited
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import (
@@ -70,7 +70,7 @@ def _syncErrorResponse(label, request, currentGame, presenter, jsonData):
 
 def _canActInGame(request, currentGame):
     # Kicked players stay included: they can still chat and resign
-    return is_game_admin(request.user) or currentGame.players.filter(player=request.user).exists()
+    return is_game_admin(request.user) or is_super_user(request.user) or currentGame.players.filter(player=request.user).exists()
 
 
 def _resolvePassKickoutTarget(request, currentGame, presenter, jsonData):
@@ -593,7 +593,7 @@ def showFCMgame(request, game_id, spoilerFree=False, replayStep=1):
 
     involvedPlayer = result["is_involved"]
     # Re-check involvement if FCMtourneyAdmin was added after helper ran
-    if not involvedPlayer and is_game_admin(request.user):
+    if not involvedPlayer and (is_game_admin(request.user) or is_super_user(request.user)):
         involvedPlayer = True
 
     if involvedPlayer:
@@ -1050,8 +1050,8 @@ def _processTurn(request):
             return blocked
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
-            nameToUse = jsonData["BKSN"]
+        if is_game_admin(request.user) or is_super_user(request.user):
+            nameToUse = jsonData.get("BKSN") or request.user.username
             if nameToUse.startswith("FCMtourneyAdmin/"):
                 name_parts = nameToUse.split("/", 1)
                 nameToUse = name_parts[1] if len(name_parts) > 1 else nameToUse
@@ -1327,7 +1327,7 @@ def _processTurn(request):
 
         if not continueFromStalledGame:
             passKickoutTarget = ""
-            if not is_game_admin(request.user) and jsonData.get("passKickoutFor"):
+            if not (is_game_admin(request.user) or is_super_user(request.user)) and jsonData.get("passKickoutFor"):
                 passKickoutTarget, passKickoutReject = _resolvePassKickoutTarget(request, currentGame, presenter, jsonData)
                 if passKickoutReject:
                     return JsonResponse({"syncError": True}, safe=False)
@@ -1336,7 +1336,7 @@ def _processTurn(request):
             currentGame.phase = jsonData["phase"]
 
             nameToUpdate = request.user.username
-            if is_game_admin(request.user):
+            if is_game_admin(request.user) or is_super_user(request.user):
                 nameToUpdate = jsonData["BKSN"]
                 if nameToUpdate.startswith("FCMtourneyAdmin/"):
                     name_parts = nameToUpdate.split("/", 1)
@@ -1381,7 +1381,7 @@ def _processTurn(request):
             if currentGame.phase != rfFCM.PHASE_SETUP_RESTAURANT1 and currentGame.phase != rfFCM.PHASE_SETUP_RESTAURANT2:
                 presenter.setCurrentPlayersFromArrInTurnOrder(presenter.getCurrentSimulPlayersFCM(), acting_username=nameToUpdate, old_latest_update=oldVer)
 
-            if is_game_admin(request.user):
+            if is_game_admin(request.user) or is_super_user(request.user):
                 flexName = jsonData["BKSN"]
                 if flexName.startswith("FCMtourneyAdmin/"):
                     name_parts = flexName.split("/", 1)
@@ -1474,7 +1474,8 @@ def _processTurn(request):
 
     elif jsonData["action"] == "resign":
         # Always do this
-        _missingPlayer = User.objects.get(username=request.user.username)
+        resign_name = jsonData.get("user") if is_super_user(request.user) and jsonData.get("user") else request.user.username
+        _missingPlayer = User.objects.get(username=resign_name)
         presenter.addMissingPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
         currentGame.save()
@@ -1579,9 +1580,12 @@ def _processTurn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             raise Http404(gettext("Player not found"))
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
         _missingPlayer = target_gp.player
         if jsonData.get("supportsVoting"):
-            kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+            kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
             if kickout_vote_result["voteCast"]:
                 currentGame.save()
                 return JsonResponse(kickout_vote_result, safe=False)

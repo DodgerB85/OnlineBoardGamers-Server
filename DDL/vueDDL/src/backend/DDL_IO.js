@@ -89,6 +89,7 @@ async function performSave(saveRewind = true, options = {}) {
 	if (personal.removeCurrentFlexTime && personal.removeCurrentFlexTimeName) {
 		postData.checkName = personal.removeCurrentFlexTimeName
 	}
+	if (rf.SUPER_USERS.includes(personal.name) && personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 
 	if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
 		postData.status = "FINISHED"
@@ -265,6 +266,7 @@ export async function kickout() {
 				gameID: personal.gameID,
 				kickedName: kickedPlayerObj.name,
 				kickedSeat: controller.currentPlayerIndex(),
+				seat: personal.pov,
 				latestUpdate: personal.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
@@ -276,7 +278,8 @@ export async function kickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			store.gameMessages.successText = t("messages.kickoutVote")
 			return data
 		}

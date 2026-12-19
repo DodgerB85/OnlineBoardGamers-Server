@@ -55,7 +55,6 @@ export const usePersonalStore = defineStore("personal", () => {
 		if (store.gameflow.phase === rf.PHASE_GAME_OVER) return false
 
 		if (this.pov < 0) return false
-		if (IO.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
 		if (this.pov === store.gameflow.turnOrder[0]) return true
 		return false

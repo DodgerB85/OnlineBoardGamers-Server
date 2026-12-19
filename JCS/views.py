@@ -20,7 +20,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, resolve_kickout_voter
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
@@ -54,14 +54,14 @@ def pov_for_user(game, user):
         return rules_engine.run(gameplay.ensure_state(game), -1)["actor"]
     gp = game.players.filter(player=user).first()
     if gp is None or gp.is_missing or gp.is_kicked:
-        return -9
+        return -1 if is_game_admin(user) or is_super_user(user) else -9
     return gp.seat_order
 
 
 def requested_seat(request, game, value):
     if value is None:
         return None, None
-    if not is_game_admin(request.user):
+    if not (is_game_admin(request.user) or is_super_user(request.user)):
         return None, JsonResponse({"error": gettext("Only game admins can switch seats.")}, status=403)
     if str(value) not in {str(seat) for seat in range(game.maxPlayers)}:
         return None, JsonResponse({"error": gettext("Invalid seat")}, status=404)
@@ -92,7 +92,7 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
             "rulesVersion": rules_engine.RULES_VERSION,
             "positionVersion": currentGame.latestUpdate,
-            "canSwitchSeats": is_game_admin(request.user),
+            "canSwitchSeats": is_game_admin(request.user) or is_super_user(request.user),
             "selectedSeat": selected_seat,
             "replayLast": len(rules_engine.timeline(state)),
         }
@@ -101,7 +101,7 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
         returnData.update(result["auth_data"])
         if result["is_involved"]:
             returnData.update(result["involved_data"])
-    returnData["pov"] = pov_for_user(currentGame, request.user)
+    returnData["pov"] = selected_seat if selected_seat is not None else pov_for_user(currentGame, request.user)
     if spoilerFree:
         player_names = json.loads(returnData["allPlayerListBySeat"])
         history = gameplay.history(currentGame, request.user, selected_seat, replayStep)
@@ -183,24 +183,28 @@ def _processJCSturn(request):
     if currentGame.gameStatus != "ACTIVE":
         return JsonResponse({"error": gettext("The game is not active.")}, status=403)
     if action == "loadRewind":
-        if selected_seat is None and pov_for_user(currentGame, request.user) < 0 and not is_game_admin(request.user):
+        if selected_seat is None and pov_for_user(currentGame, request.user) < 0 and not (is_game_admin(request.user) or is_super_user(request.user)):
             return JsonResponse({"error": gettext("You are not an active player in this game")}, status=403)
         return loadRewind(request, currentGame, jsonData, presenter, selected_seat)
     if action in ("resign", "kickout") and gameplay.is_training(currentGame):
         return JsonResponse({"error": gettext("Players cannot leave a seat in a practice game.")}, status=403)
+    voter, voter_gp = request.user, None
     if action == "resign":
-        target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
-        if target_gp is None or not presenter.isMyMove(request.user.username):
+        if is_super_user(request.user) and selected_seat is not None:
+            target_gp = currentGame.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
+        else:
+            target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
+        if target_gp is None or not presenter.isMyMove(target_gp.player.username):
             return JsonResponse({"error": gettext("You can only resign on your turn.")}, status=403)
         if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
             return JsonResponse({"syncError": True})
     elif action == "kickout":
-        participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
-        if not participant or target_gp.player == request.user:
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
         target_is_current = target_gp.is_current and not target_gp.is_missing and not target_gp.is_kicked
         if not target_is_current or presenter.kickoutRequired() != 2:
@@ -213,7 +217,7 @@ def _processJCSturn(request):
     else:
         return HttpResponse(status=204)
 
-    return apply_departure(request, currentGame, presenter, target_gp, action, selected_seat)
+    return apply_departure(request, currentGame, presenter, target_gp, action, selected_seat, voter, voter_gp)
 
 
 def perform_move(request, currentGame, jsonData, presenter, selected_seat):
@@ -296,7 +300,7 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
         currentGame.rewindTempData = ""
     present = [gp.seat_order for gp in currentGame.players.all() if not (gp.is_missing or gp.is_kicked)]
     acting_username = request.user.username
-    if selected_seat is not None and not event and not gameplay.is_training(currentGame):
+    if selected_seat is not None and not gameplay.is_training(currentGame) and (not event or is_super_user(request.user)):
         acting_username = presenter.getSeatNameMap().get(selected_seat, acting_username)
     save_jcs_state(
         currentGame,
@@ -315,9 +319,9 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
 
 
 @transaction.atomic
-def apply_departure(request, currentGame, presenter, target_gp, action, selected_seat):
+def apply_departure(request, currentGame, presenter, target_gp, action, selected_seat, voter=None, voter_gp=None):
     if action == "kickout":
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter or request.user, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

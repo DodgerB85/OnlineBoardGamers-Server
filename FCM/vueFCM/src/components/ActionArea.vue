@@ -124,7 +124,7 @@ function currentKickoutTarget() {
 }
 function myKickoutVote() {
 	if (personal.pov < 0) return false
-	return store.kickoutVotesData[personal.name]
+	return store.kickoutVotesData[store.players[personal.pov]?.name]
 }
 function canKickoutNow() {
 	const target = currentKickoutTarget()
@@ -177,7 +177,7 @@ function updateSoloKickoutCountdown() {
 	if (remainingMs <= 0) soloKickoutCountdown.value = ""
 }
 watch(
-	() => (personal.pov >= 0 ? store.kickoutVotesData[personal.name] : false),
+	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
 		if (personal.pov < 0) return
 		updateSoloKickoutCountdown()
@@ -475,7 +475,7 @@ function skipModuleAndEndTurn() {
 		</template>
 
 		<div v-if="store.context.action !== rf.ACT_CONFIRM_RESIGN">
-			<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && store.gameflow.phase !== rf.PHASE_GAME_OVER && timedOutPlayerIndex !== personal.pov">
+			<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && store.gameflow.phase !== rf.PHASE_GAME_OVER && timedOutPlayerIndex !== personal.pov">
 				<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 					<i18n-t keypath="actionArea.playerUsedAllKickoutTime" tag="div" scope="global">
 						<template #name><b>{{ kickoutTargetObj.name }}</b></template>
