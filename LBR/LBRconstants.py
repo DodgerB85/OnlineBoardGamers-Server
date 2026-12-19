@@ -17,6 +17,7 @@ MAP_NAMES = ["default", "twin-bends", "long-bend", "the-fork"]
 # One User per possible AI seat. Distinct usernames are required because a
 # GamePlayer row is unique per (game, player). The client renders these seats as
 # "LBR AI"; the seat itself is identified by GamePlayer.is_ai, never by name.
+# is_ai is set only at game creation; kicked/resigned seats are pass-only bots.
 AI_USERNAMES = ["LBRAI", "LBRAI2", "LBRAI3", "LBRAI4"]
 
 # AI difficulty, chosen on the create page and kept in startingOptions as

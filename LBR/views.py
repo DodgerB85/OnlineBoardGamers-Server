@@ -180,7 +180,11 @@ def can_play_ai(user, game, seats):
 def browser_ai_data(request, game):
     seats = list(game.players.all())
     return {
-        "aiSeats": json.dumps(sorted(seat.seat_order for seat in seats if seat.is_ai or seat.is_missing or seat.is_kicked)),
+        "aiSeats": json.dumps(sorted(
+            seat.seat_order
+            for seat in seats
+            if seat.is_ai and not (seat.is_missing or seat.is_kicked)
+        )),
         "canPlayAi": can_play_ai(request.user, game, seats),
         "missingPlayers": [seat.player.username for seat in seats if seat.player_id and (seat.is_missing or seat.is_kicked)],
     }
@@ -442,14 +446,14 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
     if not isinstance(move, dict):
         return JsonResponse({"error": gettext("An AI move is required.")}, status=400)
 
+    if actor.is_missing or actor.is_kicked:
+        if move != gameplay.passive_action(state):
+            return JsonResponse({"error": gettext("This seat only passes.")}, status=400)
+
     try:
         new_state = rules_engine.apply_actions(state, actor.seat_order, [move])
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("The AI proposed an illegal move.")}, status=400)
-
-    if not actor.is_ai:
-        actor.is_ai = True
-        actor.save(update_fields=["is_ai"])
 
     if not isinstance(action_id, str) or not action_id:
         action_id = f"ai-{currentGame.id}-{time.time_ns()}"
@@ -578,7 +582,6 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
     presenter.addMissingPlayer(missing_player)
     if action == "kickout":
         presenter.addKickedPlayer(missing_player)
-    presenter.handSeatToAi(missing_player)
     presenter.checkForHostChange(missing_player)
     event = {"s": target_gp.seat_order, "a": "leave"}
     if action == "kickout":
@@ -704,8 +707,18 @@ def save_lbr_state(
             and rf.SO_TRAINING_GAME not in loadedStartingOptions
             and not presenter.isSoloAiGame()
         ):
-            ai_usernames = presenter.getAiPlayerUsernames()
-            playerListToNotify = [name for name in current_players if name not in ai_usernames and name != acting_username]
+            bots = presenter.getAiPlayerUsernames()
+            bots.update(
+                current_game.players.filter(player__isnull=False, is_missing=True).values_list(
+                    "player__username", flat=True
+                )
+            )
+            bots.update(
+                current_game.players.filter(player__isnull=False, is_kicked=True).values_list(
+                    "player__username", flat=True
+                )
+            )
+            playerListToNotify = [name for name in current_players if name not in bots and name != acting_username]
             if playerListToNotify:
                 presenter.sendYourTurnNotification(
                     "LBR",
@@ -830,7 +843,7 @@ def LBRdata(request, dataType=1):
             return JsonResponse({"syncError": True})
         state = gameplay.ensure_state(currentGame)
         actor = bot_actor(state, seats)
-        if actor is None:
+        if actor is None or not actor.is_ai or actor.is_missing or actor.is_kicked:
             return JsonResponse({"syncError": True})
         # shortcut: the AI browser sees every hand and the bag for now; the
         # policy's search and net need them. Upgrade to an AI-specific
