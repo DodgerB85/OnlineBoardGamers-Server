@@ -241,7 +241,7 @@ export default {
 		"firstMarketingTraineeDesc": "Ottieni un apprendista di cucina gratuito e un fattorino",
 		"firstCampaignManager": "Primo responsabile della campagna",
 		"firstCampaignManagerTitle": "Primo gestore della campagna utilizzato",
-		"firstCampaignManagerDesc": "In questo turno, puoi posizionare 1 tessera marketing (stessa durata, tipo e intervallo)",
+		"firstCampaignManagerDesc": "In questo turno, puoi posizionare 1 tessera marketing (stessa durata, tipo e merce)",
 		"firstBrandManager": "Primo direttore del marchio",
 		"firstBrandManagerTitle": "Primo brand manager utilizzato",
 		"firstBrandManagerDesc": "In questo turno puoi posizionare 2 merci diverse su 1 piano",

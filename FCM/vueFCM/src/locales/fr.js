@@ -239,7 +239,7 @@ export default {
 		"firstMarketingTraineeDesc": "Obtenez un stagiaire en cuisine gratuit et un garçon de courses",
 		"firstCampaignManager": "Premier directeur de campagne",
 		"firstCampaignManagerTitle": "Premier gestionnaire de campagne utilisé",
-		"firstCampaignManagerDesc": "Ce tour, vous pouvez placer 1 tuile marketing (même durée, même type et portée)",
+		"firstCampaignManagerDesc": "Ce tour, vous pouvez placer 1 tuile marketing (même durée, même type et même marchandise)",
 		"firstBrandManager": "Premier chef de marque",
 		"firstBrandManagerTitle": "Premier gestionnaire de marque utilisé",
 		"firstBrandManagerDesc": "Ce tour-ci, vous pouvez placer 2 marchandises différentes sur 1 plan",
