@@ -239,7 +239,7 @@ export default {
 		"firstMarketingTraineeDesc": "Holen Sie sich einen kostenlosen Küchenlehrling und einen Laufburschen",
 		"firstCampaignManager": "Erster Kampagnenmanager",
 		"firstCampaignManagerTitle": "Erster eingesetzter Kampagnenmanager",
-		"firstCampaignManagerDesc": "In dieser Runde darf 1 Marketingplättchen (gleiche Dauer, Art und Reichweite) platziert werden.",
+		"firstCampaignManagerDesc": "In dieser Runde darf 1 Marketingplättchen (gleiche Dauer, Art und Ware) platziert werden.",
 		"firstBrandManager": "Erster Markenmanager",
 		"firstBrandManagerTitle": "Erster Markenmanager im Einsatz",
 		"firstBrandManagerDesc": "In dieser Runde darf man 2 verschiedene Waren auf einer Ebene platzieren",

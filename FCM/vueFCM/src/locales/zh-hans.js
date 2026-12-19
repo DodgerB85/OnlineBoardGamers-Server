@@ -254,7 +254,7 @@ export default {
 		"firstLobbyist": "首个提案人",
 		"firstLobbyistTitle": "首个使用提案人",
 		"firstLobbyistDesc": "可以向城市增加1个地图板块",
-		"firstCampaignManagerDesc": "本回合可放置1个营销板块（相同时长、类型和范围）",
+		"firstCampaignManagerDesc": "本回合可放置1个营销板块（相同时长、类型和物品）",
 		"firstDumplingSold": "首个卖出饺子",
 		"firstDumplingSoldTitle": "首个卖出饺子",
 		"firstDumplingSoldDesc": "您的CEO获得一个奖励",

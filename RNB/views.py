@@ -2148,13 +2148,10 @@ def replaceRNBmap(request):
 def deleteRNBmap(request):
     """
     Delete an RNB map from the database.
-    Only admin can delete maps.
+    The creator can delete their own unverified maps; only admin can delete anything else.
     """
     if request.method != "POST":
         return JsonResponse({"error": "POST method required"}, status=405)
-
-    if not is_site_admin(request.user):
-        return JsonResponse({"error": "Only admin can delete maps"}, status=403)
 
     try:
         data = json.loads(request.body)
@@ -2162,6 +2159,10 @@ def deleteRNBmap(request):
 
         # Find the existing map
         existing_map = RNBmap.objects.get(id=map_id)
+
+        if not is_site_admin(request.user) and (existing_map.creator != request.user or existing_map.isVerified):
+            return JsonResponse({"error": "Only the map creator can delete an unverified map"}, status=403)
+
         map_name = existing_map.name
 
         # Delete the map
@@ -2209,6 +2210,7 @@ def getRNBmaps(request):
                     "isVerified": map_obj.isVerified,
                     "hexData": map_obj.hexData,
                     "canReplace": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
+                    "canDelete": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
                 }
             )
 

@@ -220,9 +220,8 @@ export function endWorkingDaySubphase() {
 		if (store.context.justHired.length >= 3) {
 			plyr.awardMilestone(playerIndex, rf.FIRST_HIRE_3)
 		}
-		// A hire already wrote this entry; only turns with no hires still need it.
-		if (hireEntryThisTurn(playerIndex)) syncHireEntry(playerIndex)
-		else model.addHistory(rf.HIST_HIRE, [...store.context.justHired], playerIndex, 0)
+		// Hires already write this entry as they change; only turns with no entry need it.
+		if (!hireEntryThisTurn(playerIndex)) model.addHistory(rf.HIST_HIRE, [...store.context.justHired], playerIndex, 0)
 
 		store.gameflow.subphase = rf.SUBPHASE_TRAINING
 		store.context.justTrained.length = 0
@@ -1339,6 +1338,7 @@ export function resetMarketingSelection() {
 	store.context.marketerSelectionMilestones.length = 0
 	store.context.campaign = -1
 	store.context.campaigns.splice(0)
+	store.context.secondCampaignManager = false
 	store.context.double = false
 	store.context.secondGood = -1
 	store.context.refusePlaneDouble = false
@@ -1419,7 +1419,7 @@ export function selectMarketer(marketer, nightShift, temporary = false) {
 export function chooseCampaign(campaign) {
 	if (phone.pending()) return
 	const store = useModelStore()
-	if (phone.modern() && (!Number.isInteger(campaign) || !store.context.campaigns.includes(campaign))) return
+	if (!Number.isInteger(campaign) || !store.context.campaigns.includes(campaign)) return
 	const newType = rf.MARKETING_CAMPAIGNS[campaign]?.type
 	const wasPlane = rf.MARKETING_CAMPAIGNS[store.context.campaign]?.type === rf.AIRPLANE
 	store.context.campaign = campaign
@@ -1443,6 +1443,7 @@ export function chooseCampaign(campaign) {
 export function chooseGood(good) {
 	if (phone.pending()) return
 	const store = useModelStore()
+	if (store.context.secondCampaignManager || store.context.mediaLineSecondCall) return
 	store.context.good = good
 
 	// Keep the second good distinct from the main one
@@ -1461,8 +1462,9 @@ export function chooseSecondGood(good) {
 
 export function chooseDuration(duration) {
 	if (phone.pending()) return
-	if (phone.modern() && phone.isPhone(useModelStore().context.campaign) && (!Number.isInteger(duration) || duration < 1 || duration > 3)) return
 	const store = useModelStore()
+	if (store.context.secondCampaignManager || store.context.mediaLineSecondCall) return
+	if (phone.modern() && phone.isPhone(store.context.campaign) && (!Number.isInteger(duration) || duration < 1 || duration > 3)) return
 	store.context.duration = duration
 }
 
@@ -2616,6 +2618,17 @@ export function startPlayerTurn(startingMidPhase) {
 	if (!personal.canPlay() && !tutorialAlwaysPrepare) {
 		return
 	}
+	// Clear before setup so a working-day restore can rebuild justHired from history.
+	if (!startingMidPhase) {
+		store.context.justHired.splice(0)
+		store.context.justCoffeeShopped.splice(0)
+		store.context.justMarketed.splice(0)
+		context.resetJustProduced()
+		store.context.justBuilt.splice(0)
+		store.context.justLobbied.splice(0)
+		store.context.justOpened.splice(0)
+	}
+	const startingWorkingDayHiring = store.gameflow.phase === rf.PHASE_WORKING_DAY && store.gameflow.subphase === rf.SUBPHASE_HIRING
 	if (store.gameflow.phase === rf.PHASE_URBAN_PLANNING) {
 		if (store.startingOptions.urbanPlanningPlus) {
 			let minus2idx = store.mapData.tiles.indexOf(-2)
@@ -2716,17 +2729,7 @@ store.context.justFired.push(
 		store.context.justBinned.splice(0)
 	}
 
-	if (!startingMidPhase) {
-		store.context.justHired.splice(0)
-		store.context.justCoffeeShopped.splice(0)
-		store.context.justMarketed.splice(0)
-		context.resetJustProduced()
-		store.context.justBuilt.splice(0)
-		store.context.justLobbied.splice(0)
-		store.context.justOpened.splice(0)
-	}
-
-	if (!startingMidPhase) store.wholeTurnResetData = funcs.exportFCMmodel(false, false)
+	if (!startingMidPhase || startingWorkingDayHiring) store.wholeTurnResetData = funcs.exportFCMmodel(false, false)
 	store.subphaseResetData = funcs.simpleExportWholeFCMmodel()
 }
 

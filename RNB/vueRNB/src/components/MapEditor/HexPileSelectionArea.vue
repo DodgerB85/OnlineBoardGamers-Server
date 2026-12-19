@@ -59,6 +59,11 @@ const messageType = ref("") // "success" or "error"
 const existingMaps = ref([])
 const selectedMapId = ref("")
 
+const canDeleteSelectedMap = computed(() => {
+	const selectedMap = existingMaps.value.find((m) => m.id === parseInt(selectedMapId.value))
+	return !!selectedMap && selectedMap.canDelete
+})
+
 function clickedNewHexOption(hexIndex) {
 	clearMessages() // Clear messages when clicking hex options
 	store.context.action = rf.ACT_PLACE_HEX
@@ -452,9 +457,9 @@ const errorText = computed(() => {
 				<label for="isVerified">{{ $t("mapEditor.verifiedMap") }}</label>
 			</div>
 
-			<!-- Admin-only delete map button -->
-			<div v-if="personal.name === 'admin'" class="deleteMapButtonContainer">
-				<button @click="deleteMap" class="deleteMapButton" :disabled="!selectedMapId" :title="$t('mapEditor.deleteMap')">
+			<!-- Delete map button: creator for unverified maps, admin for any map -->
+			<div v-if="canDeleteSelectedMap" class="deleteMapButtonContainer">
+				<button @click="deleteMap" class="deleteMapButton" :title="$t('mapEditor.deleteMap')">
 					<span class="deleteMapX">×</span>
 				</button>
 			</div>

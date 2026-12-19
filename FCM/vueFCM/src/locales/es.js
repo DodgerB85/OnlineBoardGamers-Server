@@ -239,7 +239,7 @@ export default {
 		"firstMarketingTraineeDesc": "Consigue gratis un aprendiz de cocina y un chico de los recados",
 		"firstCampaignManager": "Primer director de campaña",
 		"firstCampaignManagerTitle": "Primer administrador de campaña utilizado",
-		"firstCampaignManagerDesc": "Este turno, puede colocar 1 ficha de marketing (misma duración, tipo y rango)",
+		"firstCampaignManagerDesc": "Este turno, puede colocar 1 ficha de marketing (misma duración, tipo y mercancía)",
 		"firstBrandManager": "Primer gerente de marca",
 		"firstBrandManagerTitle": "Primer administrador de marca utilizado",
 		"firstBrandManagerDesc": "Este turno, se pueden colocar 2 mercancías diferentes en 1 plano.",

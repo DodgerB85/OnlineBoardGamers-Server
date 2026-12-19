@@ -222,17 +222,14 @@ fn price_search(game: &Game, actor: usize, sims: u32) -> Result<SearchOutput, St
         .map(|(option, _)| *option)
         .ok_or_else(|| "no legal actions".to_string())?;
     let total = sims.max(1);
-    let count = scored.len() as u32;
-    let floor = u32::from(count > 1 && total > count);
-    let chosen_visits = total - floor * count.saturating_sub(1);
     let root = scored
         .into_iter()
         .enumerate()
         .map(|(index, (option, _))| {
             if index == best_index {
-                (option, chosen_visits, 1.0)
+                (option, total, 1.0)
             } else {
-                (option, floor, 0.0)
+                (option, 0, 0.0)
             }
         })
         .collect();

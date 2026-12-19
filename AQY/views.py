@@ -1136,6 +1136,7 @@ def AQYstats(request):
                 "finishedGamesCount": player_data["finishedGamesCount"],
                 "avg_turns_overall": player_data["avg_turns_overall"],
                 "saint_stats": player_data["saint_stats"],
+                "first_saint_stats": player_data.get("first_saint_stats", {}),
             }
 
     total_games = all_data["combined_2_3_4"]["finishedGamesCount"]
