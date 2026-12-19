@@ -89,10 +89,10 @@ def ensure_state(game):
 def final_standings(state, game, extra_departed=(), winner_seats=None):
     """The finished table in engine tiebreak order, with departed seats last.
 
-    The engine sorts by final score, then treasures, raw points and seat. The
-    winner is the first live row; only a two-player exact score tie is a draw.
-    A departure finish passes the remaining human seats instead: the last human
-    wins, and no human left means no winner.
+    The engine sorts by the four colour scores after treasures from lowest to
+    highest. The top live row wins, and every live row matching it on all four
+    shares the victory. A departure finish passes the remaining human seats
+    instead: the last human wins, and no human left means no winner.
     """
     standings = rules_engine.standings(state)
     departed = set(extra_departed)
@@ -107,8 +107,11 @@ def final_standings(state, game, extra_departed=(), winner_seats=None):
         ]
     else:
         live = [row for row in rows if row["seat"] not in departed]
-        draw = state["numSeats"] == 2 and len(live) == 2 and live[0]["score"] == live[1]["score"]
-        winners = [] if draw or not live else [live[0]["seat"]]
+        if live:
+            best = sorted(live[0]["scores"].values())
+            winners = [row["seat"] for row in live if sorted(row["scores"].values()) == best]
+        else:
+            winners = []
     live_rows = [row for row in rows if row["seat"] not in departed]
     departed_rows = [row for row in rows if row["seat"] in departed]
     return {**standings, "rows": live_rows + departed_rows, "winners": winners}
