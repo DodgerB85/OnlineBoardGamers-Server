@@ -162,6 +162,14 @@ export async function initTgtGame() {
 	store.refSize = Number(init.myZoomLevel) || 240
 	personal.liveWS = false
 	personal.latestUpdate = init.latestUpdate
+	const ai = init.aiPolicy || {}
+	const aiWeights = ai.weights ? new URL(ai.weights, document.baseURI) : null
+	const aiWeightLabel = aiWeights ? `${aiWeights.pathname}${aiWeights.search}` : "heuristic-only"
+	console.info(
+		`[TGT AI] players=${init.position?.view?.players?.length ?? "?"} weights=${aiWeightLabel} ` +
+		`version=${ai.weightsVersion ?? "none"} alpha=${ai.alpha ?? 0} sims=${ai.sims ?? "?"} ` +
+		`aiSeats=${JSON.stringify(init.aiSeats ?? [])}`,
+	)
 	personal.name = init.name ?? ""
 	personal.pov = init.pov ?? -1
 	personal.trainingGame = Boolean(init.isPractice)

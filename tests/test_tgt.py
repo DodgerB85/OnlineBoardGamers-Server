@@ -1,4 +1,6 @@
+import hashlib
 import json
+import tempfile
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -488,3 +490,18 @@ class TGTServerTests(TestCase):
             self.assertEqual(tgt_views._ai_weights_path(3), default)
         with patch.object(tgt_views.finders, "find", return_value=None):
             self.assertIsNone(tgt_views._ai_weights_path(4))
+
+    def test_ai_weights_info_adds_version_query(self):
+        with tempfile.NamedTemporaryFile(delete=False) as handle:
+            handle.write(b"test-weights")
+            path = handle.name
+        try:
+            with patch.object(tgt_views.finders, "find", return_value=path):
+                info = tgt_views._ai_weights_info(3)
+            expected = hashlib.sha256(b"test-weights").hexdigest()[:12]
+            self.assertEqual(info["weightsFile"], "tgt_weights_3p.bin")
+            self.assertEqual(info["weightsVersion"], expected)
+            self.assertIn(f"?v={expected}", info["weights"])
+        finally:
+            import os
+            os.unlink(path)

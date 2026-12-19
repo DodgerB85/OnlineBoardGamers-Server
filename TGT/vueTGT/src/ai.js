@@ -46,42 +46,30 @@ export function createAiPolicy({ glue, wasm, sims, weights, alpha }) {
 	const wasmUrl = new URL(wasm, document.baseURI).href
 	const weightsUrl = weights ? new URL(weights, document.baseURI).href : null
 	const policyAlpha = Number.isFinite(Number(alpha)) ? Number(alpha) : 1.0
-	let workers = []
-	let coordinator = null
+	const totalSims = Math.max(1, Number(sims) || 1)
+	let worker = null
 	let disposed = false
-	let weightBytes = null
+	let weightBytes
 
 	function reset() {
-		workers.forEach((worker) => worker.close())
-		workers = []
-		try {
-			coordinator?.free()
-		} catch {
-			// Already freed.
-		}
-		coordinator = null
+		worker?.close()
+		worker = null
 	}
 
 	async function ensure() {
-		if (coordinator) return
-		const [bindings, module] = await Promise.all([
-			import(/* @vite-ignore */ bindingsUrl),
-			fetch(wasmUrl).then((response) => {
-				if (!response.ok) throw new Error(`TGT policy asset HTTP ${response.status}`)
-				return response.arrayBuffer()
-			}).then((bytes) => WebAssembly.compile(bytes)),
-		])
-		if (weightsUrl && !weightBytes) {
+		if (worker) return
+		const module = await fetch(wasmUrl).then((response) => {
+			if (!response.ok) throw new Error(`TGT policy asset HTTP ${response.status}`)
+			return response.arrayBuffer()
+		}).then((bytes) => WebAssembly.compile(bytes))
+		if (weightsUrl && weightBytes === undefined) {
 			weightBytes = await fetch(weightsUrl)
 				.then((response) => (response.ok ? response.arrayBuffer() : null))
 				.catch(() => null)
 		}
-		await bindings.default({ module_or_path: module })
 		if (disposed) throw new Error("TGT AI policy stopped")
-		coordinator = new bindings.TgtPolicy()
-		const count = Math.max(1, Math.min(4, Math.max(1, sims || 1), navigator.hardwareConcurrency || 1))
-		for (let index = 0; index < count; index++) workers.push(createWorker())
-		await Promise.all(workers.map((worker) => worker.send({ glue: bindingsUrl, module, weights: weightBytes || null })))
+		worker = createWorker()
+		await worker.send({ glue: bindingsUrl, module, weights: weightBytes || null })
 	}
 
 	async function decide(state, seat) {
@@ -89,22 +77,10 @@ export function createAiPolicy({ glue, wasm, sims, weights, alpha }) {
 			await ensure()
 			if (disposed) throw new Error("TGT AI policy stopped")
 			const request = JSON.stringify({ state, seat, alpha: policyAlpha })
-			const seed = crypto.getRandomValues(new BigUint64Array(1))[0]
-			const plan = JSON.parse(coordinator.plan(request, seed, Math.max(1, sims || 1), workers.length))
-			if (!plan.splits) throw new Error("TGT policy returned no search splits")
-			const results = new Array(plan.splits.length)
-			await Promise.all(workers.map(async (worker, slot) => {
-				for (let index = slot; index < plan.splits.length; index += workers.length) {
-					const split = plan.splits[index]
-					results[index] = await worker.send({
-						request,
-						splitSeed: split.seed,
-						sims: split.sims,
-					})
-				}
-			}))
+			const splitSeed = crypto.getRandomValues(new BigUint64Array(1))[0].toString()
+			const result = await worker.send({ request, splitSeed, sims: totalSims })
 			if (disposed) throw new Error("TGT AI policy stopped")
-			const action = JSON.parse(coordinator.combine(`[${results.join(",")}]`))
+			const action = JSON.parse(result)
 			if (!action || typeof action.type !== "string") throw new Error("TGT policy returned no action")
 			return action
 		} catch (error) {
