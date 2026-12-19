@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "Ein Gebäude zerstören",
 		makeBombProof: "Bombensicher machen",
 		bridgeCityMoat: "Den Stadtgraben überbrücken",
+		bridgeBothCityMoats: "Beide Stadtgräben überbrücken",
 		standard: "Standard",
 		specIron: "Spez. (Eisen)",
 		specGold: "Spez. (Gold)",
@@ -496,6 +497,7 @@ export default {
 		emptyMine: "ist leer",
 		poweredDoubled: "Mit Strom versorgt – doppelte Ausbeute",
 		total: "Gesamt: {score}",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	replay: {
 		step: "Schritt: {current} / {total}",
@@ -510,8 +512,9 @@ export default {
 		toBottom: "nach unten",
 		toTop: "nach oben",
 		useArrows: "Mit den Pfeilen kannst du durch das Spiel gehen. Das ändert das aktuelle Spiel in keiner Weise",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
+		exitReplay: "Wiedergabe beenden",
 	},
 	exhibition: {
 		neutralHome: "Ausstellungsheim",
@@ -627,6 +630,7 @@ export default {
 			"107": "Bombe",
 			"108": "Verstärken",
 			"109": "Straße & Brücke",
+			"110": "Doppelbrücke",
 		},
 	},
 	mapEditor: {

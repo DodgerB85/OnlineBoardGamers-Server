@@ -42,10 +42,29 @@ COPY JCS/engine engine
 # musl needs -crt-static to emit a cdylib.
 RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
+# The TGT Django module, from TGT/engine with its pinned toolchain.
+FROM rust:1-alpine AS tgt-engine
+RUN apk add --no-cache musl-dev
+WORKDIR /src/TGT
+COPY TGT/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY TGT/engine engine
+# musl needs -crt-static to emit a cdylib.
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
+# The TGT browser AI policy Wasm, from TGT/engine with its pinned toolchain.
+FROM rust:1-alpine AS tgt-wasm
+RUN apk add --no-cache musl-dev && cargo install wasm-pack --version 0.15.1 --locked
+WORKDIR /src/TGT
+COPY TGT/engine/rust-toolchain.toml engine/
+RUN cd engine && rustup toolchain install
+COPY TGT/engine engine
+RUN sh engine/build_wasm.sh
+
 FROM python:3.13-alpine
 
 # Runtime libraries: MySQL client, timezone data, and curl for the host panel's HTTP healthcheck.
-# libgcc: the LBR, PPF and JCS rules modules link libgcc_s.
+# libgcc: the LBR, PPF, JCS and TGT rules modules link libgcc_s.
 RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl libgcc
 
 # Build-only libraries for mysqlclient.
@@ -70,6 +89,8 @@ COPY --from=lbr-engine --chown=obg:obg /src/LBR/lbr_rules.so /app/LBR/lbr_rules.
 COPY --from=ppf-engine --chown=obg:obg /src/PPF/ppf_engine.so /app/PPF/ppf_engine.so
 COPY --from=ppf-assets --chown=obg:obg /PPF/ /app/PPF/
 COPY --from=jcs-engine --chown=obg:obg /src/JCS/jcs_engine.so /app/JCS/jcs_engine.so
+COPY --from=tgt-engine --chown=obg:obg /src/TGT/tgt_engine.so /app/TGT/tgt_engine.so
+COPY --from=tgt-wasm --chown=obg:obg /src/TGT/static/TGT/ai/ /app/TGT/static/TGT/ai/
 
 # Compile every Vue client from source; the *vuedist output is gitignored, so the
 # image is the only place it exists. Node is removed again below.

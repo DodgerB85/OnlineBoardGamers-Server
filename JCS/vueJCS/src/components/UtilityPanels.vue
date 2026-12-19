@@ -10,7 +10,7 @@ const props = defineProps({
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
 });
-const emit = defineEmits(["close", "notes", "step"]);
+const emit = defineEmits(["close", "notes", "step", "preview"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
 const bugDraft = ref("");
@@ -26,6 +26,10 @@ watch(() => props.panel, (panel) => {
 	error.value = "";
 	if (panel === "notes") notesDraft.value = props.notes;
 });
+
+function findReplayPosition() {
+	document.querySelector("#history [aria-current='step']")?.scrollIntoView({ block: "center" });
+}
 
 const voteTopics = computed(() => [
 	{ topic: "stats_exclude_votes", intro: t("If all players agree, this game can be excluded from the stats (won't count towards wins/losses)"), button: t("Vote to Exclude Game from Stats") },
@@ -80,18 +84,21 @@ async function submit(kind, value) {
 			</div>
 			<p v-if="historyError" class="errorText" role="alert">{{ historyError }}</p>
 			<p v-if="historyLoading && !events.length" role="status">{{ t("Loading history…") }}</p>
+			<p v-if="replayStep != null" class="replayHint">
+				<span>{{ t("Replay Mode - click an entry to jump to that point in time") }}</span>
+				<button type="button" class="actionsLineButton" @click="findReplayPosition">{{ t("Find current move") }}</button>
+			</p>
 			<button v-if="events.length > 1" type="button" class="actionsLineButton" @click="newestFirst = !newestFirst">
 				{{ newestFirst ? t("Oldest first") : t("Newest first") }}
 			</button>
 			<ol v-if="events.length">
 				<li v-for="event in orderedEvents" :key="event.step" class="log"
-					:class="{ system: event.kind === 'start' || event.finished }">
+					:class="{ system: event.kind === 'start' || event.finished, currentReplay: replayStep === event.step }">
 					<div class="entryHeading">
 						<span v-if="event.seat != null" class="seatDot" :style="{ background: seatColours[event.seat] }"></span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a v-if="replayStep != null" href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="emit('step', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
-					<span v-else>{{ historyLabel(event, (seat) => playerNames[seat]) }}</span>
+					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
 					<div v-for="(roll, i) in event.rolls" :key="'r' + i" class="rollRow"><Dice :dice="roll.dice" /> {{ rollText(roll, false, event.rolls[i - 1], event.choice?.play) }}</div>
 					<div v-for="(note, i) in event.notes" :key="'n' + i">{{ noteText(note) }}</div>
 					<div v-if="event.auto">{{ autoText(event.auto, (seat) => playerNames[seat]) }}</div>
@@ -166,9 +173,12 @@ ol { padding: 0; margin: 0; list-style: none; }
 .log time { margin-left: auto; }
 .seatDot { width: 12px; height: 12px; border: 1px solid #fff; border-radius: 50%; }
 .rollRow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
-.stepLink { color: inherit; text-decoration: none; }
+.stepLink { color: inherit; text-decoration: none; cursor: pointer; }
 .stepLink:hover { text-decoration: underline dotted; }
 .log a[aria-current] { font-weight: bold; }
+.log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; }
+.replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoice { margin: 8px 12px; }
 .panel-enter-active, .panel-leave-active { transition: opacity .2s; }

@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { dynastyStyle, historyParts } from "../js/LBRview.js";
+import { dynastyStyle, historyCells, historyParts } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import HistoryLine from "./HistoryLine.vue";
@@ -32,7 +32,7 @@ const rows = computed(() => {
 			seat: entry.s,
 			parts,
 			title: parts.map((part) => part.text || "").join(" ").trim(),
-			pos: entry.p ?? entry.keep ?? null,
+			cells: historyCells(entry),
 			// Older rows of this build used `t`, which collides with swap/monument
 			// payloads; keep only a numeric legacy value.
 			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
@@ -64,14 +64,27 @@ watch(newestFirst, () => {
 	panel.value?.scrollTo({ top: 0 });
 });
 
-// Hovering a line with a position marks that cell on the board.
-function mark(pos) {
-	store.viewSettings.historyHover = pos;
+// Hovering a line marks its cells on the board.
+function mark(cells) {
+	store.viewSettings.historyHover = cells;
 }
 
 function seek(row) {
-	if (!replaying.value) return;
-	replay.goToStep(row.index);
+	if (replaying.value) replay.goToStep(row.index);
+	else store.viewSettings.historySelected = { index: row.index, cells: row.cells, seat: row.seat };
+}
+
+function isSelectedRow(row) {
+	return store.viewSettings.historySelected?.index === row.index;
+}
+
+async function findReplayPosition() {
+	const position = orderedRows.value.findIndex((row) => row.index === store.replayIndex);
+	if (position >= visibleCount.value) {
+		visibleCount.value = position + 1;
+		await nextTick();
+	}
+	panel.value?.querySelector("li.current")?.scrollIntoView({ block: "center" });
 }
 
 function timeLabel(t) {
@@ -99,6 +112,7 @@ function fitHeight() {
 function close() {
 	store.viewSettings.showHistory = false;
 	store.viewSettings.historyHover = null;
+	store.viewSettings.historySelected = null;
 }
 
 onMounted(() => {
@@ -111,6 +125,7 @@ onBeforeUnmount(() => {
 	window.removeEventListener("resize", fitHeight);
 	window.removeEventListener("scroll", fitHeight);
 	store.viewSettings.historyHover = null;
+	store.viewSettings.historySelected = null;
 });
 </script>
 
@@ -128,17 +143,21 @@ onBeforeUnmount(() => {
 			</label>
 			<label class="textLabel">{{ $t("panel.newestFirst") }}</label>
 		</div>
+		<p v-if="replaying" class="replayHint">
+			<span>{{ $t("panel.replayHint") }}</span>
+			<button type="button" class="actionsLineButton" @click="findReplayPosition">{{ $t("panel.findCurrent") }}</button>
+		</p>
 		<ol>
 			<template v-for="row in visibleRows" :key="row.index">
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
 				<li
 					class="log"
-					:class="{ system: row.seat < 0, linked: row.pos != null, selectable: replaying, current: row.current }"
-					:role="replaying ? 'button' : null"
-					:tabindex="replaying ? 0 : null"
+					:class="{ system: row.seat < 0, linked: row.cells.length > 0, selectable: true, current: row.current, selected: isSelectedRow(row) }"
+					role="button"
+					tabindex="0"
 					:aria-current="row.current ? 'step' : null"
 					:title="row.title"
-					@mouseenter="mark(row.pos)"
+					@mouseenter="mark(row.cells)"
 					@mouseleave="mark(null)"
 					@click="seek(row)"
 					@keydown.enter.prevent="seek(row)"
@@ -281,9 +300,8 @@ li.log {
 	display: block;
 	flex: 1 1 auto;
 	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	/* Wrap rather than cut: conflict rows carry their outcome at the end. */
+	overflow-wrap: anywhere;
 }
 .historyTime {
 	margin-left: auto;
@@ -327,10 +345,19 @@ li.selectable:focus-visible {
 	outline: 2px solid #177daf;
 	outline-offset: -2px;
 }
+li.selectable {
+	cursor: pointer;
+}
+li.selected {
+	border-color: #fbf236;
+	box-shadow: inset 3px 0 #fbf236;
+}
 li.current {
 	background: #e5f3ff;
 	box-shadow: inset 3px 0 #177daf;
 }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 14px; }
+.replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
 li.system {
 	opacity: 0.7;
 	font-style: italic;

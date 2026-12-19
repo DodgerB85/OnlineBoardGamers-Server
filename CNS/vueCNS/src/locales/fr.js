@@ -212,6 +212,7 @@ export default {
 		addsLinks: "Ajoute {count} liaison | Ajoute {count} liaisons",
 		movesLinks: "Déplace {count} liaison | Déplace {count} liaisons",
 		addsAndMovesLink: "Ajoute une liaison et déplace une liaison",
+		findCurrent: "Trouver le coup actuel",
 	},
 	playerTable: {
 		player: "Joueur",
@@ -256,8 +257,9 @@ export default {
 		toBottom: "vers le bas",
 		toTop: "vers le haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie en cours",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
+		exitReplay: "Quitter la relecture",
 	},
 	footer: {
 		gameBy: "Cannes est un jeu de société de Jeroen Doumen et Joris Wiersinga, édité par {publisher}.",

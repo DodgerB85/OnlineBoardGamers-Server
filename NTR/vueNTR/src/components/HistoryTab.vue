@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 import { useModelStore } from "../stores/NTRstore.js"
 import * as view from "../js/NTRview"
+import * as replay from "../js/NTRreplay"
 import { t } from "../i18n"
 const store = useModelStore()
 const newestFirst = ref(true)
@@ -19,14 +20,36 @@ watch(toggleNewestFirst, (value) => {
 	sortTimer = setTimeout(() => { newestFirst.value = value }, 400)
 })
 watch(() => store.viewSettings.showHistory, (isOpen) => {
-	if (!isOpen) return
+	if (!isOpen) {
+		store.clearHistoryHighlights()
+		return
+	}
 	previousFocus = document.activeElement
 	historyPanel.value.focus({ preventScroll: true })
 }, { flush: "post" })
 
 function close() {
 	store.viewSettings.showHistory = false
+	store.clearHistoryHighlights()
 	nextTick(() => { if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true }) })
+}
+
+function seek(entry) {
+	if (store.viewSettings.showReplay) {
+		if (!store.viewSettings.generatingReplay && store.replayState) replay.goToHistoryStep(entry.index)
+		return
+	}
+	replay.highlightHistoryEntry(entry.index)
+}
+
+onBeforeUnmount(() => store.clearHistoryHighlights())
+
+function isCurrent(entry) {
+	return store.viewSettings.showReplay && store.replayState && store.replayIndex === entry.index + 1
+}
+
+function findReplayPosition() {
+	historyPanel.value?.querySelector(".currentReplay")?.scrollIntoView({ block: "center" })
 }
 </script>
 
@@ -38,9 +61,13 @@ function close() {
 				<label class="switch"><input type="checkbox" v-model="toggleNewestFirst" :aria-label="t('historyTab.newestFirst')" /><span class="slider round"></span></label>
 				<span>{{ t("historyTab.newestFirst") }}</span>
 			</div></div>
+			<p v-if="store.viewSettings.showReplay" class="replayHint">
+				<span>{{ t("history.replayMode") }}</span>
+				<button type="button" @click="findReplayPosition">{{ t("history.findCurrent") }}</button>
+			</p>
 			<div id="historyMainDiv">
 				<p v-if="!entries.length">{{ t("history.empty") }}</p>
-				<div v-for="entry in entries" :key="entry.index" class="log">
+				<div v-for="entry in entries" :key="entry.index" class="log" :class="{ currentReplay: isCurrent(entry), selectableReplay: true }" role="button" tabindex="0" :aria-current="isCurrent(entry) ? 'step' : undefined" @click="seek(entry)" @keydown.enter.prevent="seek(entry)" @keydown.space.prevent="seek(entry)">
 					<div class="historyTimestamp">{{ entry.index + 1 }}</div>
 					<div class="container"><span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span><span>{{ t("history.actions." + entry.action) }}</span></div>
 				</div>
@@ -63,6 +90,11 @@ input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
 .log { direction: ltr; margin: 5px; border: #000 1px solid; text-align: left; padding: 3px; background-color: #d4eafd; line-height: 25px; }
 .historyTimestamp { font-size: 0.8em; }
 .historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; margin-right: 6px; color: white; border: 1px solid black; padding: 1px 6px; font-size: 0.9em; line-height: 1.4; }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; font-size: 14px; }
+.replayHint button { font: inherit; font-weight: normal; padding: 4px 8px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.selectableReplay { cursor: pointer; }
+.selectableReplay:hover { border-color: yellow; }
+.log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease-in-out; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 @media (max-width: 1050px) { .switch { height: 40px; }.slider { top: 3px; bottom: 3px; } }

@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "Prima i più vecchi",
 		newestFirst: "Prima i più recenti",
 		clickEntryReplay: "Modalità replay - clicca una voce per saltare a quel momento",
+		findCurrent: "Trova la mossa attuale",
 	},
 	playerTable: {
 		newEra: "Nuova Era",
@@ -369,6 +370,7 @@ export default {
 		companyRemoved: "Società rimossa - nessuno spazio per iniziare",
 		finalIncomeDoubled: "Il reddito dell'ultimo turno è raddoppiato",
 		gains: "guadagna {amount}",
+		gainsAnother: "guadagna altri {amount}",
 		buildsCityIn: "costruisce una città in",
 		using: "usando",
 		cannotPlaceCity: "non può posizionare una città.",
@@ -472,7 +474,7 @@ export default {
 		moveUiToTop: "Sposta interfaccia in alto",
 		useArrows: "Usa le frecce per scorrere la partita. Questo non modificherà in alcun modo la partita attuale",
 		jumpToStep: "Vai al passaggio {step} di {total}",
-		copyUrl: "Copia URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copiedToClipboard: "{url} copiato negli appunti",
 		cannotCopyHidden: "Non puoi copiare una partita con denaro nascosto finché non è terminata",
 		cannotCopyBeforeCities: "Non puoi copiare una partita prima che tutte le prime città siano state posizionate",
@@ -480,6 +482,8 @@ export default {
 		errorCreating: "Errore nella creazione di una nuova partita",
 		gameCreated: "Partita creata. Guarda nella lobby o clicca",
 		here: "Qui",
+		exitReplay: "Esci dalla replica",
+		moveUi: "Sposta la barra della replica in alto o in basso",
 	},
 	io: {
 		olderVersion: "Sembra che tu abbia una versione precedente del gioco. Ricarica la pagina",

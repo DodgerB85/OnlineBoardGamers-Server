@@ -6,9 +6,10 @@ from django.test import TestCase
 from django.utils import translation
 
 import RNB.RNBconstants as rfRNB
-from Lobby.models import Profile, User
+from Lobby.models import Game, GamePlayer, Profile, User
 from Lobby.sharedFunctions.sharedNotifications import (
     SN_localizedPositionText,
+    SN_send24HourTimedOutReminderEmail,
     SN_sendFixNextTurnNotification,
     SN_sendNextTurnNotification,
     SN_sendPendingRNBturnNotification,
@@ -164,6 +165,104 @@ class TestReminderContent(TestCase):
         message = mock_webhooks.call_args[0][1]
         self.assertIn("Build Factory is in progress", message)
         self.assertNotIn("Your turn at OnlineBoardGamers", message)
+
+
+class TestPracticeAndAiGamesDoNotNotify(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="pvp_player", email="pvp@example.com", password="testpass123")
+        self.other = User.objects.create_user(username="pvp_other", email="other@example.com", password="testpass123")
+        self.profile = self.user.profile
+        self.profile.email_confirmed = True
+        self.profile.emailNotifications = json.dumps([1] * 11)
+        self.profile.save()
+
+    def create_game(self, **overrides):
+        fields = {
+            "gameCode": "CNS",
+            "gameName": "Notification Test",
+            "gameStatus": "ACTIVE",
+            "maxPlayers": 2,
+            "creator": self.user,
+            "host": self.user,
+            "startingOptions": "[]",
+        }
+        fields.update(overrides)
+        return Game.objects.create(**fields)
+
+    def test_practice_or_ai_game_detection(self):
+        pvp = self.create_game()
+        GamePlayer.objects.create(game=pvp, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=pvp, player=self.other, seat_order=1)
+        self.assertFalse(pvp.presenter().isPracticeOrAiGame())
+
+        solo = self.create_game(maxPlayers=1)
+        GamePlayer.objects.create(game=solo, player=self.user, seat_order=0)
+        self.assertTrue(solo.presenter().isPracticeOrAiGame())
+
+        training = self.create_game(startingOptions=json.dumps([102]))
+        GamePlayer.objects.create(game=training, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=training, player=self.other, seat_order=1)
+        self.assertTrue(training.presenter().isPracticeOrAiGame())
+
+        shadow_user, _ = User.objects.get_or_create(username="SHADOW")
+        shadow = self.create_game()
+        GamePlayer.objects.create(game=shadow, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=shadow, player=shadow_user, seat_order=1)
+        self.assertTrue(shadow.presenter().isPracticeOrAiGame())
+
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+        self.assertTrue(lbr_ai.presenter().isPracticeOrAiGame())
+
+        row_ai_user, _ = User.objects.get_or_create(username="RowAI")
+        row_ai = self.create_game(gameCode="ROW")
+        GamePlayer.objects.create(game=row_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=row_ai, player=row_ai_user, seat_order=1)
+        self.assertTrue(row_ai.presenter().isPracticeOrAiGame())
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
+    def test_24hr_reminder_skips_practice_and_ai_games(self, mock_discord, mock_webhooks, mock_email):
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(lbr_ai, 2)])
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
+        mock_discord.assert_not_called()
+
+        pvp = self.create_game()
+        GamePlayer.objects.create(game=pvp, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=pvp, player=self.other, seat_order=1)
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(pvp, 2)])
+        mock_email.assert_called_once()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    def test_two_hour_and_expired_reminders_skip_practice_or_ai_games(self, mock_webhooks, mock_email):
+        self.profile.webhooks = json.dumps([["DC", "https://discord.com/api/webhooks/1/test", ""]])
+        self.profile.save()
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+
+        SN_sendReminderEmail(self.user.username, "LBR", lbr_ai.id, lbr_ai.gameName, flexiTimeString="20:00")
+        SN_sendReminderExpiredEmail(
+            self.user.username,
+            "LBR",
+            lbr_ai.id,
+            lbr_ai.gameName,
+            flexiTimeString="20:00",
+            flexiRemainingSeconds=72000,
+        )
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
 
 
 class TestNotificationLanguage(TestCase):

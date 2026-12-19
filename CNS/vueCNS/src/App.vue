@@ -20,7 +20,7 @@ import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 import * as rf from "./js/CNSreference"
 import * as funcs from "./js/CNSfuncs"
@@ -90,12 +90,13 @@ async function initGame() {
 		personal.liveWS = true
 		personal.pov = window.initData.pov
 
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 		//store.refSize = 240
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
 			if (personal.kickoutRequired === 1) {
@@ -117,7 +118,7 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 
@@ -251,6 +252,13 @@ async function initGame() {
 
 initGame()
 
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
+
 /********************************* */
 
 if (!rf.DEBUG_USERS.includes(personal.name)) {
@@ -264,6 +272,8 @@ if (!rf.DEBUG_USERS.includes(personal.name)) {
 
 document.addEventListener("keyup", function (event) {
 	if (store.topMenuViews.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	//if (event.altKey && event.which === 82)
 	// r = rotate
 	if (event.key === "r" || event.key === "R") {
@@ -286,10 +296,10 @@ document.addEventListener("keyup", function (event) {
  */
 	} else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 </script>
@@ -332,7 +342,7 @@ document.addEventListener("keyup", function (event) {
 								<ProductionLine v-if="store.gameflow.phase === rf.PHASE_PRODUCTION || store.gameflow.phase === rf.PHASE_NETWORK" />
 							</template>
 							<MapArea />
-							<ReplayArea v-if="store.topMenuViews.replayAtBottom" />
+							<ReplayArea v-if="store.topMenuViews.replayAtBottom && !store.topMenuViews.generatingReplay" />
 
 							<DebugArea />
 						</div>

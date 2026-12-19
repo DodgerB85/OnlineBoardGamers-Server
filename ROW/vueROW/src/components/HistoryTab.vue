@@ -7,6 +7,8 @@ import * as view from "../js/ROWview"
 import * as rf from "../js/ROWreference"
 import { expandAction, expandHistoryAction } from "../js/ROWfuncs"
 import { formatTimestamp } from "../js/ROWchat"
+import * as replay from "../js/ROWreplay"
+import { highlightHistoryEntry } from "../js/ROWhistory"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 
@@ -55,6 +57,7 @@ const rows = computed(() => {
 		else if (action?.town) detail = view.locationLabel(action.town)
 		return {
 			isTurnBreak: event === rf.HIST_END_TURN,
+			historyIndex: index,
 			playerLabel,
 			playerStyle: {
 				backgroundColor: colour,
@@ -70,7 +73,20 @@ const rows = computed(() => {
 	})
 })
 // Stored oldest first; show newest first by default like the sibling history tabs.
-const orderedRows = computed(() => (oldestFirst.value ? rows.value : [...rows.value].reverse()))
+const orderedRows = computed(() => {
+	const ordered = oldestFirst.value ? rows.value : [...rows.value].reverse()
+	const currentHistory = store.viewSettings.showReplay ? replay.currentFrameHistoryIndex() : -1
+	return ordered.map((row) => ({ ...row, current: store.viewSettings.showReplay && row.historyIndex === currentHistory }))
+})
+
+function seek(row) {
+	if (store.viewSettings.showReplay) replay.goToReplayStep(replay.frameIndexForHistory(row.historyIndex))
+	else highlightHistoryEntry(row.historyIndex)
+}
+
+function findReplayPosition() {
+	historyPanel.value?.querySelector(".currentReplay")?.scrollIntoView({ block: "center" })
+}
 
 watch(
 	() => store.viewSettings.showHistory,
@@ -84,6 +100,7 @@ watch(
 
 function close() {
 	store.viewSettings.showHistory = false
+	store.clearHistoryHighlights()
 	nextTick(() => {
 		if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
 	})
@@ -91,6 +108,7 @@ function close() {
 
 onBeforeUnmount(() => {
 	previousFocus = null
+	store.clearHistoryHighlights()
 })
 </script>
 
@@ -117,14 +135,18 @@ onBeforeUnmount(() => {
 				</div>
 				<button type="button" class="actionsLineButton" @click="close">{{ t("panels.close") }}</button>
 			</div>
+			<p v-if="store.viewSettings.showReplay" class="replayHint">
+				<span>{{ t("app.replayMode") }}</span>
+				<button type="button" class="actionsLineButton" @click="findReplayPosition">{{ t("app.findCurrentReplay") }}</button>
+			</p>
 			<div class="historyList" role="list">
 				<template v-for="(h, i) in orderedRows" :key="i">
-					<div v-if="h.isTurnBreak" class="historyTurn" role="listitem" :aria-label="h.aria" :title="h.title">
+					<div v-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyTurnLabel">{{ h.label }}</span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
 					</div>
-					<div v-else class="historyEntry" role="listitem" :aria-label="h.aria" :title="h.title">
+					<div v-else class="historyEntry" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyParts">
 							<template v-for="(part, j) in h.tokens" :key="j">
@@ -242,6 +264,11 @@ onBeforeUnmount(() => {
 	white-space: nowrap;
 }
 .empty { color: #666; padding: 6px; text-align: center; }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; }
+.replayHint .actionsLineButton { padding: 3px 8px; font-size: 13px; }
+.selectableReplay { cursor: pointer; }
+.selectableReplay:hover { outline: 1px solid #177daf; }
+.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease-in-out; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

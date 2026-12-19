@@ -2321,21 +2321,32 @@ def profileROW(request):
             colour = int(request.POST.get("rowColour", -1))
         except (TypeError, ValueError):
             colour = -1
+        try:
+            arrows = int(request.POST.get("rowArrows", 0))
+        except (TypeError, ValueError):
+            arrows = 0
         if colour not in colours:
             messages.error(request, gettext("Invalid colour."))
             return redirect("profileROW")
-        profile.preferredROWoptions = json.dumps([colour])
+        if arrows not in (0, 1):
+            messages.error(request, gettext("Invalid trail arrows preference."))
+            return redirect("profileROW")
+        profile.preferredROWoptions = json.dumps([colour, arrows])
         profile.save(update_fields=["preferredROWoptions"])
         messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
         return redirect("profileROW")
 
     try:
-        colour = int(json.loads(profile.preferredROWoptions or "[-1]")[0])
+        stored = json.loads(profile.preferredROWoptions or "[-1, 0]")
+        colour = int(stored[0])
+        arrows = int(stored[1]) if len(stored) > 1 else 0
     except (IndexError, TypeError, ValueError):
-        colour = -1
+        colour, arrows = -1, 0
     if colour not in colours:
         colour = -1
-    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour})
+    if arrows not in (0, 1):
+        arrows = 0
+    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour, "arrows": arrows})
 
 
 @login_required
@@ -4177,9 +4188,54 @@ def checkJoinGame(request, gameType, gameID):
             max_seat_order = selectedGameForJoin.players.aggregate(max_seat=Max("seat_order"))["max_seat"]
             next_seat_order = (max_seat_order + 1) if max_seat_order is not None else 0
 
+            team_number = None
+            team_option = None
+            try:
+                starting_options = json.loads(selectedGameForJoin.startingOptions or "[]")
+                from RNB.RNBconstants import SO_TEAM_GAME
+
+                if SO_TEAM_GAME in starting_options:
+                    team_option = SO_TEAM_GAME
+                    invite_team_numbers = {}
+                    for option in starting_options:
+                        if isinstance(option, str) and option.startswith("rnbteam:"):
+                            try:
+                                _prefix, assigned_team, assigned_username = option.split(":", 2)
+                                invite_team_numbers[assigned_username] = int(assigned_team)
+                            except (ValueError, TypeError):
+                                pass
+                    if request.user.username in invite_team_numbers:
+                        team_number = invite_team_numbers[request.user.username]
+                    team_counts = {}
+                    for existing_team in selectedGameForJoin.players.exclude(is_kicked=True).values_list("teamNumber", flat=True):
+                        team_counts[existing_team] = team_counts.get(existing_team, 0) + 1
+                    if team_number is not None and team_counts.get(team_number, 0) >= 2:
+                        team_number = None
+                    if team_number is None:
+                        # Keep a place for invitees who have not answered yet, so open-slot joiners do not overflow a team.
+                        pending_invitees = set(selectedGameForJoin.invitedPlayers.values_list("username", flat=True))
+                        reserved_counts = {}
+                        for token_username, token_team in invite_team_numbers.items():
+                            if token_username in pending_invitees:
+                                reserved_counts[token_team] = reserved_counts.get(token_team, 0) + 1
+                        for candidate_team in range(selectedGameForJoin.maxPlayers // 2):
+                            if team_counts.get(candidate_team, 0) + reserved_counts.get(candidate_team, 0) < 2:
+                                team_number = candidate_team
+                                break
+                        if team_number is None:
+                            for candidate_team in range(selectedGameForJoin.maxPlayers // 2):
+                                if team_counts.get(candidate_team, 0) < 2:
+                                    team_number = candidate_team
+                                    break
+                        if team_number is None:
+                            team_number = current_count // 2
+            except (ValueError, TypeError):
+                team_option = None
+
             GamePlayer.objects.create(
                 game=selectedGameForJoin,
                 player=_newPlayer,
+                teamNumber=team_number if team_option is not None else None,
                 seat_order=next_seat_order,
                 is_current=False,
                 is_missing=False,
@@ -4198,14 +4254,25 @@ def checkJoinGame(request, gameType, gameID):
 
             # 5. START GAME LOGIC
             if new_total_count == selectedGameForJoin.maxPlayers:
-                selectedGameForJoin.presenter().startGame(request)
+                presenter = selectedGameForJoin.presenter()
+                if hasattr(presenter, "isRNBTeamHostSetupEligible") and presenter.isRNBTeamHostSetupEligible():
+                    # RNB team game: the creator-host who is playing gets a team setup step before the game starts.
+                    if selectedGameForJoin.gameStatus == "AVAILABLE":
+                        selectedGameForJoin.gameStatus = "WAITING"
+                    messages.success(
+                        request,
+                        gettext("All players have joined. The host can now set the teams and start the game."),
+                    )
+                    response = JsonResponse({"listToShow": "WAITING"}, safe=False)
+                else:
+                    presenter.startGame(request)
 
-                messages.success(
-                    request,
-                    (gettext("You have joined the game and the game has started")),
-                )
-                request.session["listType"] = "ACTIVE"
-                response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
+                    messages.success(
+                        request,
+                        (gettext("You have joined the game and the game has started")),
+                    )
+                    request.session["listType"] = "ACTIVE"
+                    response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
             else:
                 # Check if it should move from WAITING to AVAILABLE
                 # (If no more specific invites remain and game isn't private)

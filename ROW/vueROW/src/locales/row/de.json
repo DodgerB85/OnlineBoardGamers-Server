@@ -621,6 +621,8 @@
       "engineHint": "Bewege deine Lok — klicke auf ein hervorgehobenes Gleisfeld.",
       "bonusStationMasterHint": "Klicke auf New York City und wähle dann ein Bonus-Bahnhofsvorsteher-Plättchen.",
       "clickHighlighted": "Klicke auf das hervorgehobene Element auf dem Spielbrett oder deinem Spielertableau.",
+      "selectTileAction": "Klicke zuerst auf die Aktion {action} auf dem Gebaeudeplaettchen",
+      "selectBuildingAction": "Klicke zuerst auf eine Aktion auf dem Gebaeudeplaettchen",
       "otherActions": "Andere Aktionen",
       "auxiliaryWrapperHint": "Wähle eine Hilfsaktion auf deinem Spielertableau",
       "auxiliaryWrapperBuildingHint": "Nutze dein aktuelles Gebäude ODER wähle eine Hilfsaktion auf deinem Spielertableau",

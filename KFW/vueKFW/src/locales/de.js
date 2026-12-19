@@ -313,6 +313,7 @@ export default {
 		oldestFirst: "Älteste zuerst",
 		newestFirst: "Neueste zuerst",
 		replayMode: "Wiederholungsmodus - klicke auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	replay: {
 		notImplemented: "Noch nicht implementiert",
@@ -326,8 +327,9 @@ export default {
 		toBottom: "unten verschieben",
 		toTop: "oben verschieben",
 		useArrows: "Benutze die Pfeile, um durch das Spiel zu gehen. Das verändert das aktuelle Spiel in keiner Weise",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
+		exitReplay: "Wiedergabe beenden",
 	},
 	footer: {
 		gameBy: "Keyflower ist ein Brettspiel von Richard Breese & Sebastian Bleasdale, veröffentlicht von {publisher}.",

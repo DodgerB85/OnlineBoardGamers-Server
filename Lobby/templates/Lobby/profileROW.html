@@ -1,7 +1,7 @@
 {% extends "Lobby/layout.html" %}
 {% load static i18n %}
 {% block head %}
-    <link href="{% static 'Lobby/CSS/profile.css' %}?v=20261212" rel="stylesheet">
+    <link href="{% static 'Lobby/CSS/profile.css' %}" rel="stylesheet">
     <style>
         .rowColourSwatch {
             display: block;
@@ -10,6 +10,36 @@
             border: 2px solid #fff;
             border-radius: 6px;
             box-shadow: 2px 2px 4px #0005;
+        }
+        .rowColourSwatchNone {
+            background: transparent;
+            border: 2px dashed #999;
+            box-shadow: none;
+        }
+        .rowPrefChoices {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: flex-start;
+        }
+        .rowPrefChoice {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .rowPrefChoice label {
+            display: block;
+            cursor: pointer;
+        }
+        .rowPrefChoice img {
+            display: block;
+            width: 300px;
+            height: auto;
+            max-width: 100%;
+        }
+        .rowPrefChoice b {
+            font-size: 18px;
         }
     </style>
 {% endblock head %}
@@ -26,11 +56,12 @@
             <form method="post">
                 {% csrf_token %}
                 <input type="hidden" id="action" name="action" value="updateProfileFavourites">
-                <div class="form-row" style="border-bottom:none;">
+                <div class="form-row">
                     <label class="form-label">{% translate "Favourite Colour" %}</label>
                     <div class="field row-flex" style="flex-wrap:wrap; gap:12px; align-items:flex-start;">
                         <div class="favRestChoice">
-                            <label for="rowRadM1"><b>{% translate "None" %}</b></label>
+                            <label for="rowRadM1"><span class="rowColourSwatch rowColourSwatchNone" aria-hidden="true"></span></label>
+                            <b>{% translate "None" %}</b>
                             <input type="radio" id="rowRadM1" name="rowColour" value="-1" {% if colour == -1 %}checked{% endif %} />
                         </div>
                         <div class="favRestChoice">
@@ -52,6 +83,24 @@
                             <label for="rowRad3"><span class="rowColourSwatch" style="background:#3d8b37;"></span></label>
                             <b>{% translate "Green" %}</b>
                             <input type="radio" id="rowRad3" name="rowColour" value="3" {% if colour == 3 %}checked{% endif %} />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label class="form-label">{% translate "Trail Arrows" %}</label>
+                    <div class="field row-flex" style="flex-wrap:wrap; gap:12px; align-items:flex-start;">
+                        <div class="form-help" style="flex-basis:100%;padding-left:0;">{% trans "Choose whether to show direction arrows along the trail" %}</div>
+                        <div class="rowPrefChoices">
+                            <div class="rowPrefChoice">
+                                <label for="rowArrows0"><img src="{% static 'Lobby/images/ROWprofile/arrows_off.webp' %}" width="300" height="204" alt="{% translate 'Trail arrows off' %}" /></label>
+                                <b>{% translate "Arrows Off" %}</b>
+                                <input type="radio" id="rowArrows0" name="rowArrows" value="0" {% if arrows == 0 %}checked{% endif %} />
+                            </div>
+                            <div class="rowPrefChoice">
+                                <label for="rowArrows1"><img src="{% static 'Lobby/images/ROWprofile/arrows_on.webp' %}" width="300" height="204" alt="{% translate 'Trail arrows on' %}" /></label>
+                                <b>{% translate "Arrows On" %}</b>
+                                <input type="radio" id="rowArrows1" name="rowArrows" value="1" {% if arrows == 1 %}checked{% endif %} />
+                            </div>
                         </div>
                     </div>
                 </div>

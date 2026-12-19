@@ -88,6 +88,8 @@ for gameCode in GAME_CODES:
 
     allGames = Game.objects.filter(query).all()
     for singleGame in allGames:
+        if singleGame.presenter().isPracticeOrAiGame():
+            continue
         timeRemaining = singleGame.presenter().getSecondsToNextKickout()
 
         if timeRemaining >= remaining_start_time and timeRemaining <= remaining_finish_time:

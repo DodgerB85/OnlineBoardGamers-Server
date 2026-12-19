@@ -261,10 +261,10 @@
       <script type="module" src="http://localhost:3042/static/@vite/client"></script>
       <script type="module" src="http://localhost:3042/static/main.js"></script>
     {% else %}
-      <link href="{% static 'RNB/RNBvuedist/main.css' %}?v=20261212" rel="stylesheet" />
+      <link href="{% static 'RNB/RNBvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}?v=20261212"></script>
+              data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -407,6 +407,7 @@
   initData.startingOptions = {{startingOptions}};
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
+  initData.teamNumbers = {{ teamNumbers |script_json }};
   initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.preferredRNBoptions = {{ preferredRNBoptions }};
   initData.statsExcludeVotesData = {{ statsExcludeVotesData |script_json }};

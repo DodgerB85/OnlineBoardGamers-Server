@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "Détruire un bâtiment",
 		makeBombProof: "Rendre à l'épreuve des bombes",
 		bridgeCityMoat: "Pont sur les douves de la ville",
+		bridgeBothCityMoats: "Pont sur les deux douves de la ville",
 		standard: "Standard",
 		specIron: "Spéc. (fer)",
 		specGold: "Spéc. (or)",
@@ -496,6 +497,7 @@ export default {
 		emptyMine: "est vide",
 		poweredDoubled: "Alimenté par l'électricité – production doublée",
 		total: "Total : {score}",
+		findCurrent: "Trouver le coup actuel",
 	},
 	replay: {
 		step: "Étape : {current} / {total}",
@@ -510,8 +512,9 @@ export default {
 		toBottom: "en bas",
 		toTop: "en haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie actuelle",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
+		exitReplay: "Quitter la relecture",
 	},
 	exhibition: {
 		neutralHome: "Domicile d'exposition",
@@ -627,6 +630,7 @@ export default {
 			"107": "Bombe",
 			"108": "Renforcer",
 			"109": "Route et pont",
+			"110": "Double pont",
 		},
 	},
 	mapEditor: {

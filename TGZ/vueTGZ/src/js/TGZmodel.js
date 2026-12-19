@@ -1253,7 +1253,10 @@ export function endGame() {
 
 export function endGame_core(simulateOnly) {
 	const store = useModelStore()
-	if (!simulateOnly) store.gameflow.phase = rf.PHASE_GAME_OVER
+	if (!simulateOnly) {
+		store.gameflow.phase = rf.PHASE_GAME_OVER
+		usePersonalStore().finishedGame = true
+	}
 
 	// Step 1: Create overshoot array [overshootValue, playerIndex]
 	let overshoot = store.players.map((player, index) => [getScore(index) - getVR(player), index])

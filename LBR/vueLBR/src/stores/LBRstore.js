@@ -41,12 +41,16 @@ export const useModelStore = defineStore("model", () => {
 		showRewindPanel: false,
 		showResignPanel: false,
 		showReplayPanel: false,
+		generatingReplay: false,
+		replayProgress: 0,
+		replayAtBottom: false,
 		mode: "idle",
 		selectedColour: null,
 		pendingMonumentAt: null,
 		saving: false,
 		boardZoom: 1,
 		historyHover: null,
+		historySelected: null,
 	});
 	const selectedSwap = reactive({ R: {}, B: {}, G: {}, K: {} });
 

@@ -1,6 +1,7 @@
 <script setup>
 import * as rf from "../js/DDLreference.js"
 import * as view from "../js/DDLview.js"
+import * as replay from "../js/DDLreplay.js"
 import { useModelStore } from "../stores/DDLstore.js"
 import { useI18n } from "vue-i18n"
 
@@ -10,6 +11,11 @@ const props = defineProps({
 })
 const { t } = useI18n()
 const store = useModelStore()
+
+function clickedHistoryEntry() {
+	if (store.viewSettings.showReplay) replay.goToHistoryStep(props.index)
+	else replay.highlightHistoryEntry(props.index)
+}
 
 function playerName() {
 	return props.entry[1] >= 0 && store.players[props.entry[1]] 
@@ -67,7 +73,7 @@ function eventText() {
 </script>
 
 <template>
-	<div class="historyEntry">
+	<div class="historyEntry selectableHistory" role="button" tabindex="0" @click="clickedHistoryEntry" @keydown.enter.prevent="clickedHistoryEntry" @keydown.space.prevent="clickedHistoryEntry">
 		<span v-if="entry[1] >= 0" class="playerName">{{ playerName() }}</span>
 		<span class="event">{{ eventText() }}</span>
 		<span v-if="entry[2] && entry[2].gameflow" class="turn">{{ $t("history.turn", { turn: entry[2].gameflow.turn }) }}</span>
@@ -76,6 +82,8 @@ function eventText() {
 
 <style scoped>
 .historyEntry { border-bottom: 1px solid #bbb; padding: 3px 6px; font-size: 13px; text-align: left; }
+.historyEntry.selectableHistory { cursor: pointer; }
+.historyEntry.selectableHistory:hover { border: 1px solid yellow; }
 .playerName { font-weight: bold; color: #1b3f6b; margin-right: 5px; }
 .event { color: #222; }
 .turn { color: #888; margin-left: 6px; font-size: 11px; }

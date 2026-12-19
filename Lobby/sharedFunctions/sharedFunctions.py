@@ -264,6 +264,19 @@ def SF_serializeGame(game, user, player_context):
         else True
     )
 
+    team_setup_pending = False
+    if game_code == "RNB" and game.gameStatus in ("WAITING", "AVAILABLE", "PRIVATE") and user and getattr(user, "is_authenticated", False):
+        from RNB import RNBconstants as rfRNB
+
+        host_id = getattr(game, "host_id", None)
+        creator_id = getattr(game, "creator_id", None)
+        host_is_creator = bool(host_id and creator_id and host_id == creator_id)
+        if host_is_creator and rfRNB.SO_TEAM_GAME in startingOptionsArr:
+            active_team_players = [gp for gp in all_game_players if gp.player and not gp.is_kicked and not gp.is_missing]
+            host_is_playing = any(gp.player_id == host_id for gp in active_team_players)
+            team_setup_pending = host_is_playing and len(active_team_players) == game.maxPlayers
+    team_setup_ready = team_setup_pending and user.id == getattr(game, "host_id", None)
+
     startingOptionsHTML = ""
     if game_code == "FCM":
         startingOptionsHTML = SR_getFCMstartingOptionsHTML(startingOptionsArr)
@@ -344,6 +357,8 @@ def SF_serializeGame(game, user, player_context):
         "experiencedRequiredGames": SF_getRequiredExp(game_code),
         "maxPlayers": game.maxPlayers,
         "startingOptionsHTML": startingOptionsHTML,
+        "teamSetupPending": team_setup_pending,
+        "teamSetupReady": team_setup_ready,
         "pace": SR_gamePaceString(game.gamePace, game.kickoutDuration),
         "startingMap": game.startingMap if hasattr(game, "startingMap") else "",
         "latestUpdate": game.latestUpdate,

@@ -1,11 +1,11 @@
-export const t = (message) => globalThis.gettext?.(message) ?? message;
+﻿export const t = (message) => globalThis.gettext?.(message) ?? message;
 
 export function makeMove(gameID, latestUpdate, rulesVersion, actions, actionID) {
 	return { action: "move", gameID, latestUpdate, rulesVersion, actionID, actions };
 }
 
 export function replayURL(base, step, seat) {
-	const url = base.replace(/0\/$/, step + "/");
+	const url = base.replace(/0\/$/, (step + 1) + "/");
 	return seat == null ? url : url + "?seat=" + seat;
 }
 

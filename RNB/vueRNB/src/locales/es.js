@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "Destruir un edificio",
 		makeBombProof: "Hacer a prueba de bombas",
 		bridgeCityMoat: "Tender un puente sobre el foso de la ciudad",
+		bridgeBothCityMoats: "Tender un puente sobre ambos fosos",
 		standard: "Estándar",
 		specIron: "Esp. (hierro)",
 		specGold: "Esp. (oro)",
@@ -496,6 +497,7 @@ export default {
 		emptyMine: "está vacía",
 		poweredDoubled: "Alimentado por electricidad – producción duplicada",
 		total: "Total: {score}",
+		findCurrent: "Buscar jugada actual",
 	},
 	replay: {
 		step: "Paso: {current} / {total}",
@@ -510,8 +512,9 @@ export default {
 		toBottom: "abajo",
 		toTop: "arriba",
 		useArrows: "Usa las flechas para recorrer la partida. Esto no alterará la partida actual de ninguna manera",
-		copyUrl: "Copiar URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
+		exitReplay: "Salir de la repetición",
 	},
 	exhibition: {
 		neutralHome: "Hogar de exposición",
@@ -627,6 +630,7 @@ export default {
 			"107": "Bomba",
 			"108": "Reforzar",
 			"109": "Carretera y puente",
+			"110": "Doble puente",
 		},
 	},
 	mapEditor: {

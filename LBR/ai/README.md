@@ -1,5 +1,9 @@
 # AI seats in Land Between Rivers
 
+The trained policy only plays AI seats created at game creation (`GamePlayer.is_ai`).
+A kicked or resigned seat is a separate pass-only bot: the browser submits its
+default pass action without loading this policy, and Django verifies it.
+
 AI seats play when a human participant or game admin has the live game visible
 in a browser. The creator can also run an all-AI game. Leaving the game closes
 its search workers. If nobody eligible has the game open, the turn waits.
@@ -33,6 +37,17 @@ model files from `LBR/static/LBR/ai/`. The rules engine is served from
 collection when deploying. `LBR_AI_SIMS` (default `2000`) and `LBR_AI_ALPHA`
 (default `0.7`) configure the browser policy.
 
+The create page sets the AI's difficulty, stored in `startingOptions`:
+`ai:easy` (500 simulations) or `ai:hard` (`LBR_AI_SIMS`,
+also used by games created before the option existed). Two optional handicaps
+ride beside the state in each policy request. `aiWeaker` draws the move in
+proportion to its search visits among the top three moves within 0.05 of the
+best mean per-deal evaluation. Only moves with at least 5% of one deal's
+simulations overall, and sufficient exploration in at least two deals, qualify.
+A clearly better move is always taken; second and third choices are never forced.
+`aiForget` redeals the hidden tiles in the starting colour mix, so the search
+stops counting which tiles have left the bag.
+
 The default net, `best.bin`, is the engine's `runs/best.bin` at the pinned
 submodule tag (the 5-factor policy with the `score` term). The three per-map
 nets are the donor's `runs/<map>/best.bin` files trained at engine commit
@@ -50,7 +65,8 @@ differ from a fresh build. The production image always uses fresh builds.
 
 Open an LBR game with AI seats to verify worker loading and turn handoff.
 Run `node LBR/ai/smoke.mjs` to exercise the shipped policy on the supported
-maps. The server side needs no Node process: the donor engine behind `LBR/engine/lbr-web` validates proposals.
+maps, alternating normal and Impulsive decisions. The server side needs no
+Node process: the donor engine behind `LBR/engine/lbr-web` validates proposals.
 
 ## Migrating from the Node rules step
 

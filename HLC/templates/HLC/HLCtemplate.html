@@ -5,10 +5,10 @@
 <html lang="en">
   <head>
     <meta charset="iso8859-1">
-    <link href="{% static 'HLC/HLC.css' %}?v=20261212" rel="stylesheet">
+    <link href="{% static 'HLC/HLC.css' %}" rel="stylesheet">
     <link rel="icon"
           type="image/png"
-          href="{% static 'HLC/images/hlc_icon.png' %}?v=2" />
+          href="{% static 'HLC/images/hlc_icon.png' %}" />
     <meta name="title" content="Online Board Gamers - Horseless Carriage">
     <meta name="description"
           content="Play Splotter's Horseless Carriage Online for free with others, or solo!">
@@ -73,9 +73,11 @@
                             {% if user.is_authenticated %}{{ user.username }}{% endif %}
                             <div id="WSstatus" class="WSconnecting" title="{% translate 'Connecting to server' %}" aria-label="{% translate 'Connecting to server' %}" role="status"></div>
                             <br />
-                            <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
-                            <br />
-                            <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% if not finishedGame %}
+                              <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
+                              <br />
+                              <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% endif %}
                           </div>
                           <div id="testDiv"></div>
                           <div id="zoomDiv">
@@ -330,6 +332,7 @@
 
     global.gameID = {{ gameID }};
     global.openReplay = {{ openReplay|yesno:"true,false" }};
+    global.finishedGame = {{ finishedGame|yesno:"true,false" }};
     global.replayStep = {{ replayStep|default:0 }};
     global.spoilerFree = {{ spoilerFree|yesno:"true,false" }};
 

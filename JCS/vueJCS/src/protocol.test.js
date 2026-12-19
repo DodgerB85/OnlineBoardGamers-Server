@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
 import { describeOption, historyLabel } from "./labels.js";
@@ -25,5 +25,5 @@ test("chat reads newest-first deltas", () => {
 });
 
 test("replay links keep the requested admin seat", () => {
-	assert.equal(replayURL("/JCS/10/replay/0/", 18, 0), "/JCS/10/replay/18/?seat=0");
+	assert.equal(replayURL("/JCS/10/replay/0/", 18, 0), "/JCS/10/replay/19/?seat=0");
 });

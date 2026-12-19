@@ -1,0 +1,81 @@
+{% load i18n static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TGT — TGZ Two</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #d4eafd; color: #222; margin: 0; }
+    .page { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #aac; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+    h1 { margin-top: 0; }
+    label { display: block; font-weight: bold; margin-top: 10px; }
+    input[type=text], select, textarea { width: 100%; box-sizing: border-box; padding: 6px; font-size: 14px; }
+    textarea { font-family: monospace; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 180px; }
+    .help { font-size: 12px; color: #556; margin-top: 2px; }
+    .errorlist, .messages.error { color: #a00; }
+    button { margin-top: 16px; padding: 10px 18px; font-size: 15px; cursor: pointer; }
+    .seat { display: none; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <h1>The Great Zimbabwe Two <span style="font-size:14px;color:#557;">(TGT test app)</span></h1>
+  {% if messages %}
+    <div class="card">{% for message in messages %}<div class="messages {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+  {% endif %}
+  <form method="post" action="{% url 'TGT:createTGTgame' %}" id="tgtCreateForm">
+    {% csrf_token %}
+    <div class="card">
+      <h2>Game</h2>
+      <label for="gameName">Name</label>
+      <input type="text" id="gameName" name="gameName" maxlength="100" placeholder="Optional">
+      <label for="gameDescription">Description</label>
+      <input type="text" id="gameDescription" name="gameDescription" maxlength="100" placeholder="Optional">
+      <label for="playerNumber">Number of players</label>
+      <select id="playerNumber" name="playerNumber" onchange="showSeats()">
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <div id="seat2"><label for="player2">Player 2 username</label><input type="text" id="player2" name="player2" autocomplete="off"></div>
+      <div id="seat3" class="seat"><label for="player3">Player 3 username</label><input type="text" id="player3" name="player3" autocomplete="off"></div>
+      <div id="seat4" class="seat"><label for="player4">Player 4 username</label><input type="text" id="player4" name="player4" autocomplete="off"></div>
+      <div id="seat5" class="seat"><label for="player5">Player 5 username</label><input type="text" id="player5" name="player5" autocomplete="off"></div>
+      <label style="font-weight:normal;margin-top:12px;"><input type="checkbox" id="practice" name="practice"> Practice / hotseat game (you control every seat; seat fields are display names, not usernames)</label>
+      <label style="font-weight:normal;margin-top:6px;"><input type="checkbox" id="fillWithAi" name="fillWithAi"> Fill blank seats with AI bots (leave player fields empty for bot seats)</label>
+      <div class="help">Games start immediately. The other players open the game URL directly; no invites or reminders are sent. AI seats are played by the acting player's browser using the Rust Wasm policy.</div>
+    </div>
+    <div class="card">
+      <h2>Setup options</h2>
+      <label for="schismMode">God pool</label>
+      <select id="schismMode" name="schismMode">
+        <option value="">Base game (8 random base gods)</option>
+        <option value="7">Schism: mix original + Schism (8 random)</option>
+        <option value="8">Schism: 4 original + 4 Schism</option>
+        <option value="9">Schism only (8 of 12)</option>
+      </select>
+      <label for="mapData">Custom map (optional JSON list of [tile, rotation, ...])</label>
+      <textarea id="mapData" name="mapData" rows="2" placeholder="e.g. [0,0,1,2,3,1,4,0,5,2,6,1,7,0,8,1]"></textarea>
+      <label for="advancedOptions">Advanced startingOptions JSON (optional)</label>
+      <textarea id="advancedOptions" name="advancedOptions" rows="3" placeholder='e.g. [[90,0,1,2,3,4,5,6,7],[91,4,4,2,4,4,7,5,3]]'></textarea>
+      <div class="help">Expert god pool: [90, godIds...] (8 gods), custom god VR: [91, vr...], specialist VR: [92, 6,1,1,3,2]. See TGZ create options for the god ids.</div>
+    </div>
+    <button type="submit">Create TGT game</button>
+  </form>
+</div>
+<script>
+function showSeats() {
+  var n = parseInt(document.getElementById("playerNumber").value, 10);
+  for (var i = 2; i <= 5; i++) {
+    document.getElementById("seat" + i).style.display = i <= n ? "block" : "none";
+  }
+}
+showSeats();
+</script>
+</body>
+</html>

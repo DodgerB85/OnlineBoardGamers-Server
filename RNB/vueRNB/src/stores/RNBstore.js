@@ -20,7 +20,7 @@ import * as wonder from "../js/RNBwonder"
 
 import { defineStore } from "pinia"
 
-import { ref, reactive, computed } from "vue"
+import { ref, reactive, computed, watch, nextTick } from "vue"
 //import * as refFuncs from '../js/RNBfuncs'
 //import * as map from '../js/RNBmap'
 
@@ -46,7 +46,9 @@ export const useModelStore = defineStore("store", () => {
 		useJumpStart: false,
 		usePolders: false,
 		useTrains: false,
+		useTeams: false,
 	}
+	const teamNumbers = reactive([])
 	var CUSTOM_RULES = []
 
 	// This var affects the ZOOM level
@@ -226,6 +228,20 @@ export const useModelStore = defineStore("store", () => {
 		skipWonderPhaseDecision: rf.CONFLICT_SKIP_WONDER_PHASE_WAIT_AND_SEE, // Default: Last option
 		skipProductionPhaseDecision: rf.CONFLICT_SKIP_PRODUCTION_PHASE_WAIT_AND_SEE, // Default: Last option
 	})
+	// Team mode: only a choice a member actually touched is submitted for the team.
+	const conflictPresetTouched = ref(false)
+	watch(
+		() => [
+			conflictPreset.conflictDecision,
+			conflictPreset.prayingDecision,
+			conflictPreset.turnOrderDecision,
+			conflictPreset.skipWonderPhaseDecision,
+			conflictPreset.skipProductionPhaseDecision,
+		],
+		() => {
+			conflictPresetTouched.value = true
+		}
+	)
 
 	const allStackData = reactive([])
 	/*************************************** UNSAVED - TEMP VARS -- these do not need to be stored or saved */
@@ -334,8 +350,9 @@ export const useModelStore = defineStore("store", () => {
 		performingRewind: false,
 
 		generatingReplay: false,
+		replayProgress: 0,
 		showReplay: false,
-		replayAtBottm: false,
+		replayAtBottom: false,
 
 		showIntroInfo: true,
 
@@ -528,7 +545,9 @@ export const useModelStore = defineStore("store", () => {
 		trainingGameSkipConflictPhase,
 		stackControl,
 		gameOptions,
+		teamNumbers,
 		conflictPreset,
+		conflictPresetTouched,
 		allStackData,
 		internalStartingOptions,
 		knownFinalHistoryidx,

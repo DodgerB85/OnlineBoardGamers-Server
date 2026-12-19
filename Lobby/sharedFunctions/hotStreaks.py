@@ -6,8 +6,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django_q.tasks import schedule
 
-from Lobby.sharedFunctions.availability import get_starting_options, should_skip_availability_username
-import Lobby.sharedFunctions.constants as rf
+from Lobby.sharedFunctions.availability import should_skip_availability_username
 
 
 def get_hot_streak(game, now=None):
@@ -18,13 +17,11 @@ def get_hot_streak(game, now=None):
 
 
 def record_hot_streak(game, acting_username, now=None):
-    if not acting_username or game.maxPlayers == 1 or game.gameStatus not in {"ACTIVE", "FINISHED"}:
+    if not acting_username or game.gameStatus not in {"ACTIVE", "FINISHED"}:
         return
-    if should_skip_availability_username(acting_username) or rf.SO_TRAINING_GAME in get_starting_options(game.startingOptions):
+    if should_skip_availability_username(acting_username) or game.presenter().isPracticeOrAiGame():
         return
     players = list(game.players.select_related("player"))
-    if any(gp.player and gp.player.username in rf.SHADOW_USERNAMES for gp in players):
-        return
     if not any(gp.player and gp.player.username == acting_username and gp.is_current and not gp.is_missing and not gp.is_kicked for gp in players):
         return
     today = (now or timezone.now()).astimezone(datetime_timezone.utc).date()

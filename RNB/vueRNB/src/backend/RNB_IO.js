@@ -11,6 +11,7 @@ import * as produce from "../js/RNBproduce.js"
 import * as highlight from "../js/RNBhighlight.js"
 import * as view from "../js/RNBview.js"
 import * as productionSetup from "../js/RNBproductionSetup.js"
+import * as teams from "../js/RNBteams.js"
 import i18n from "../i18n"
 
 const t = (key, named) => i18n.global.t(key, named)
@@ -120,7 +121,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 		postData.finalPositions = [...store.gameflow.fullTurnOrder]
 
 		const turnOrder = store.gameflow.fullTurnOrder
-		const winningPlayerScore = wonder.getPlayerTotalScore(turnOrder[0])
+		const winningPlayerScore = teams.isTeamGame() ? wonder.getTeamTotalScore(teams.teamOf(turnOrder[0])) : wonder.getPlayerTotalScore(turnOrder[0])
 		postData.winningPlayerScore = winningPlayerScore
 		postData.tournamentData = turnOrder.map((playerIdx, i) => {
 			const player = store.players[playerIdx]
@@ -155,6 +156,8 @@ export async function saveGame(saveRewind, saveContext = false) {
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -170,6 +173,8 @@ export async function saveGame(saveRewind, saveContext = false) {
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}`
 		const gameInfo = `Game ${personal.gameID} - User ${personal.name || "unknown"} - ${payloadInfo}`
 		const errorName = error && error.name ? error.name : "Error"
@@ -201,6 +206,31 @@ export function getNextCurrentPlayers() {
 			allRemainingPlayerSeats: [0],
 			pendingPlayersArr: pendingPlayers,
 		}
+	}
+
+	// Team mode is strict: only the head seat/team acts, and the whole team queue is kept.
+	if (teams.isTeamGame()) {
+		const queue = store.gameflow.turnOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length)
+		if (queue.length === 0) {
+			return { allIsCurrentPlayers, allRemainingPlayersInTurnOrder, allIsCurrentPlayerSeats, allRemainingPlayerSeats, pendingPlayersArr: pendingPlayers }
+		}
+		const activeSeat = queue[0]
+		const decisionUnits = rf.PHASE_CONFLICT_DECISIONS.includes(store.gameflow.phase) ? queue.map((seat) => teams.leaderSeat(seat)) : [activeSeat]
+		for (const idx of queue) {
+			allRemainingPlayersInTurnOrder.push(store.players[idx].name)
+			allRemainingPlayerSeats.push(idx)
+		}
+		for (const unitSeat of decisionUnits) {
+			for (let idx = 0; idx < store.players.length; idx++) {
+				if (store.players[idx].displayName === rf.BOT_NAME) continue
+				if (allIsCurrentPlayerSeats.includes(idx)) continue
+				if (teams.canPovPlayActive(idx, unitSeat, store.gameflow.phase)) {
+					allIsCurrentPlayers.push(store.players[idx].name)
+					allIsCurrentPlayerSeats.push(idx)
+				}
+			}
+		}
+		return { allIsCurrentPlayers, allRemainingPlayersInTurnOrder, allIsCurrentPlayerSeats, allRemainingPlayerSeats, pendingPlayersArr: pendingPlayers }
 	}
 
 	// If there is no one left, then that is fine, as phase ticks over later
@@ -285,21 +315,27 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 	// Check for stacks of ridiculouts lengths
 	if (store.actionStack.length >= 100) {
 		store.gameMessages.errorText = t("io.tooManyActions", { count: store.actionStack.length })
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		return
 	}
 
 	stack.resetStackControlData()
 	let conflictPresetData = ""
 	let mainPhaseSkipsData = []
-	// Only save conflict at the end of a MAIN phase -- production setup is followed directly by production
-	if (rf.MAIN_PHASES.includes(store.gameflow.phase) && store.gameflow.phase !== rf.PHASE_PRODUCTION_SETUP_TO) {
+	// Only save conflict at the end of a MAIN phase -- production setup is followed directly by production.
+	// Team mode saves the choice only when this member actually touched it, so the last touched choice wins.
+	const saveConflictPreset = !teams.isTeamGame() || store.conflictPresetTouched
+	if (rf.MAIN_PHASES.includes(store.gameflow.phase) && store.gameflow.phase !== rf.PHASE_PRODUCTION_SETUP_TO && saveConflictPreset) {
 		let conflictPresetMoves = []
+		const teamPresetStamp = teams.isTeamGame() ? Date.now() : undefined
 		// Add the directly upcoming conflict
 		let conflictPresetMove = {
 			turn: store.gameflow.turn,
 			phase: store.gameflow.phase + 1,
 			conflictPreset: [store.conflictPreset.conflictDecision, store.conflictPreset.prayingDecision, store.conflictPreset.turnOrderDecision],
 		}
+		if (teamPresetStamp !== undefined) conflictPresetMove.setAt = teamPresetStamp
 		if (conflictPresetMove.phase === rf.MAX_PHASE_REACHED) {
 			conflictPresetMove.phase = rf.PHASE_CONFLICT_PRODUCTION_DECISION
 			conflictPresetMove.turn++
@@ -313,6 +349,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 					turn: store.gameflow.turn + 1,
 					phase: rf.PHASE_CONFLICT_PRODUCTION_DECISION,
 					conflictPreset: [rf.CONFLICT_DECISION_NO_CONFLICT, 0, 0],
+					...(teamPresetStamp !== undefined ? { setAt: teamPresetStamp } : {}),
 				})
 		}
 		// Add any preset-conflicts
@@ -323,6 +360,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 					turn: store.gameflow.turn + 1,
 					phase: rf.PHASE_CONFLICT_MOVEMENT_DECISION,
 					conflictPreset: [rf.CONFLICT_DECISION_NO_CONFLICT, 0, 0],
+					...(teamPresetStamp !== undefined ? { setAt: teamPresetStamp } : {}),
 				})
 		}
 		conflictPresetData = funcs.compressData64(conflictPresetMoves)
@@ -349,13 +387,17 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 	// In multiplayer, auto-remove consecutive bots from the turn order. This must
 	// happen before the isCurrent check: a kicked seat can head the order after a
 	// conflict, and it would otherwise hide the real player behind it.
-	while (store.gameflow.turnOrder.length > 0 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
-		store.gameflow.turnOrder.shift()
+	// Team mode keeps kicked seats: their teammate plays both seats.
+	if (!teams.isTeamGame()) {
+		while (store.gameflow.turnOrder.length > 0 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
+			store.gameflow.turnOrder.shift()
+		}
 	}
 
 	// If we are first in TO, we SHOULD only be able to submit valid move data
 	let isCurrent = false
-	const effectivePov = overridePlayerIndex !== null ? overridePlayerIndex : personal.pov
+	const rawEffectivePov = overridePlayerIndex !== null ? overridePlayerIndex : personal.pov
+	const effectivePov = teams.isTeamGame() ? teams.actingSeatForPov(rawEffectivePov, store.gameflow.phase) : rawEffectivePov
 	if (store.gameflow.turnOrder.length > 0 && store.gameflow.turnOrder[0] === effectivePov) {
 		isCurrent = true
 		store.gameflow.turnOrder.shift()
@@ -405,7 +447,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		saveRewind: saveRewind,
 		knownArrayLengths: store.knownArrayLengths,
 		knownFinalHistoryidx: store.knownFinalHistoryidx,
-		playerIndex: overridePlayerIndex !== null ? overridePlayerIndex : personal.pov,
+		playerIndex: teams.isTeamGame() ? effectivePov : overridePlayerIndex !== null ? overridePlayerIndex : personal.pov,
 		expectedResPreProduction: store.expectedResPreProduction,
 	}
 
@@ -436,6 +478,8 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 		// If your move was saved, then just store that
@@ -467,7 +511,7 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 			let turnorder = []
 			for (let i = 0; i < stackCurrentPlayers.length; i++) {
 				let playerIndex = store.players.findIndex((player) => player.name === stackCurrentPlayers[i])
-				if (playerIndex !== -1 && store.players[playerIndex].displayName !== rf.BOT_NAME) {
+				if (playerIndex !== -1 && (teams.isTeamGame() || store.players[playerIndex].displayName !== rf.BOT_NAME)) {
 					turnorder.push(playerIndex)
 				}
 			}
@@ -553,6 +597,8 @@ export async function saveStackMove(saveRewind = true, overrideBKSN = null, over
 		console.error("Error fetching data:", error)
 		sendDiscordWebhook(`saveStackMove failed: ${error.message}. Game may be in inconsistent state. GameID: ${personal.gameID}`)
 		store.gameMessages.errorText = t("io.saveError")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 	}
 }
 
@@ -593,6 +639,7 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 		phase: rf.getBaseConflictPhase(store.gameflow.phase),
 		conflictPreset: [store.conflictPreset.conflictDecision, store.conflictPreset.prayingDecision, store.conflictPreset.turnOrderDecision],
 	}
+	if (teams.isTeamGame()) conflictPresetMove.setAt = Date.now()
 	// Now reset the conflict choices
 	view.resetConflictPreferences()
 
@@ -602,15 +649,18 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 
 	let gameDataB64 = funcs.exportRNBmodel(false)
 	let BKSN = overrideBKSN !== null ? overrideBKSN : (personal.pov >= 0 ? store.players[personal.pov].name : personal.name)
-	const effectivePov = overridePlayerIndex !== null ? overridePlayerIndex : personal.pov
+	const rawEffectivePov = overridePlayerIndex !== null ? overridePlayerIndex : personal.pov
+	const effectivePov = teams.isTeamGame() && teams.isTeamUnitPhase(store.gameflow.phase) ? teams.leaderSeat(rawEffectivePov) : rawEffectivePov
 	let clientNextPlayerNames = []
 	let clientNextPlayerSeats = []
 	// Decision is simul, so add everyone who hasn't moved
 	if (rf.PHASE_CONFLICT_DECISIONS.includes(store.gameflow.phase)) {
 		for (let i = 0; i < store.gameflow.turnOrder.length; i++) {
-			if (store.gameflow.turnOrder[i] !== effectivePov && store.players[store.gameflow.turnOrder[i]].displayName !== rf.BOT_NAME) {
-				clientNextPlayerNames.push(store.players[store.gameflow.turnOrder[i]].name)
-				clientNextPlayerSeats.push(store.gameflow.turnOrder[i])
+			const seat = store.gameflow.turnOrder[i]
+			const botsOnly = teams.isTeamGame() ? teams.teamMembers(teams.teamOf(seat)).every((member) => store.players[member].displayName === rf.BOT_NAME) : store.players[seat].displayName === rf.BOT_NAME
+			if (seat !== effectivePov && !botsOnly) {
+				clientNextPlayerNames.push(store.players[seat].name)
+				clientNextPlayerSeats.push(seat)
 			}
 		}
 	} else if (rf.PHASE_CONFLICT_PRAYINGS.concat(rf.PHASE_CONFLICT_TURN_ORDERS).includes(store.gameflow.phase)) {
@@ -677,6 +727,8 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 		const data = await response.json()
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
 			return
 		}
 
@@ -690,7 +742,7 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 			let turnorder = []
 			for (let i = 0; i < isCurrentPlayersArr.length; i++) {
 				let playerIndex = store.players.findIndex((player) => player.name === isCurrentPlayersArr[i])
-				if (playerIndex !== -1 && store.players[playerIndex].displayName !== rf.BOT_NAME) {
+				if (playerIndex !== -1 && (teams.isTeamGame() || store.players[playerIndex].displayName !== rf.BOT_NAME)) {
 					turnorder.push(playerIndex)
 				}
 			}
@@ -770,6 +822,8 @@ export async function saveConflictMove(saveRewind = true, overrideBKSN = null, o
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = t("io.saveFailed")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
 		const payloadInfo = `turn=${postData.turn}, phase=${postData.phase}, LU=${postData.latestUpdate}, action=${postData.action}`
 		const gameInfo = `Game ${personal.gameID} - User ${personal.name || "unknown"} - ${payloadInfo}`
 		const errorName = error && error.name ? error.name : "Error"
@@ -1110,7 +1164,7 @@ export async function saveAndUpdateNotifictionsAfterStack(currentPlayerNeedsToFi
 		postData.finalPositions = [...store.gameflow.fullTurnOrder]
 
 		const turnOrder = store.gameflow.fullTurnOrder
-		const winningPlayerScore = wonder.getPlayerTotalScore(turnOrder[0])
+		const winningPlayerScore = teams.isTeamGame() ? wonder.getTeamTotalScore(teams.teamOf(turnOrder[0])) : wonder.getPlayerTotalScore(turnOrder[0])
 		postData.winningPlayerScore = winningPlayerScore
 		postData.tournamentData = turnOrder.map((playerIdx, i) => {
 			const player = store.players[playerIdx]
@@ -1533,6 +1587,7 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 		window.initData.latestUpdate = data.latestUpdate
 		window.initData.secondsToNextKickout = data.secondsToNextKickout
 		window.initData.finishedGame = data.finishedGame
+		if (data.finishedGame !== undefined) personal.finishedGame = data.finishedGame
 
 		// Check if the load is a rewind
 		let loadingFromRewind = false
@@ -1581,7 +1636,7 @@ export async function reloadGameData(updatingFromWSAndCanPlay = false, forceRepa
 		// BOT RECOVERY: if the current player is a bot, auto-process to end its turn and advance the game.
 		// processStacks already strips/handles bots in all phases (main, conflict decision, praying, TO).
 		const firstPlayerIdx = store.gameflow.turnOrder[0]
-		if (!data.transactionID && personal.pov >= 0 && store.gameflow.phase !== rf.PHASE_GAME_OVER && Number.isInteger(firstPlayerIdx) && firstPlayerIdx >= 0 && firstPlayerIdx < store.players.length && store.players[firstPlayerIdx].displayName === rf.BOT_NAME) {
+		if (!teams.isTeamGame() && !data.transactionID && personal.pov >= 0 && store.gameflow.phase !== rf.PHASE_GAME_OVER && Number.isInteger(firstPlayerIdx) && firstPlayerIdx >= 0 && firstPlayerIdx < store.players.length && store.players[firstPlayerIdx].displayName === rf.BOT_NAME) {
 			const allStackData = data.allStackData || []
 			store.allStackData = allStackData
 			processStacks(allStackData)
@@ -1692,11 +1747,17 @@ export async function resign() {
 		if (!response.ok) {
 			throw new Error("Network response was not ok")
 		}
-		//const data = await response.json()
-		await response.json()
+		const data = await response.json()
+		personal.latestUpdate = data.latestUpdate
+		window.initData.latestUpdate = data.latestUpdate
+		if (data.secondsToNextKickout !== undefined) personal.secondsToNextKickout = data.secondsToNextKickout
+		return data
 	} catch (error) {
 		console.error("Error resiging:", error)
 		store.gameMessages.errorText = t("io.resignError")
+		store.viewSettings.showLoader = false
+		personal.haltPlay = false
+		return null
 	}
 }
 
@@ -1731,6 +1792,7 @@ export async function kickout() {
 		const data = await response.json()
 		if (data.syncError) {
 			store.gameMessages.errorText = t("io.olderVersion")
+			store.viewSettings.showLoader = false
 			return
 		}
 		if (data.voteCast) {
@@ -1752,6 +1814,7 @@ export async function kickout() {
 	} catch (error) {
 		console.error("Error kicking:", error)
 		rf.doAdminAlrt("Error Kicking")
+		store.viewSettings.showLoader = false
 	}
 }
 
@@ -1973,9 +2036,12 @@ export function processStacks(allStackData) {
 		if (rf.MAIN_PHASES.includes(store.gameflow.phase)) {
 			// Recovery: turnOrder may contain -1 placeholders if it was rebuilt from incomplete arrays
 			store.gameflow.turnOrder = store.gameflow.turnOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length)
-			// In multiplayer, skip bot players when processing stacks sequentially
-			while (store.gameflow.turnOrder.length > 0 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
-				store.gameflow.turnOrder.shift()
+			// In multiplayer, skip bot players when processing stacks sequentially.
+			// Team mode keeps bot seats because their teammate plays both seats.
+			if (!teams.isTeamGame()) {
+				while (store.gameflow.turnOrder.length > 0 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
+					store.gameflow.turnOrder.shift()
+				}
 			}
 			productionSetup.dropPlayersWithoutChoices()
 
@@ -2231,7 +2297,8 @@ export function processMainMoveStacks(allStackData) {
 	}
 
 	// In multiplayer, remove any bot players that remain at the front of the turn order
-	if (store.gameflow.turnOrder.length > 0) {
+	// (team mode keeps kicked seats: their teammate plays both seats).
+	if (!teams.isTeamGame() && store.gameflow.turnOrder.length > 0) {
 		while (store.gameflow.turnOrder.length > 0 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
 			store.gameflow.turnOrder.shift()
 		}
@@ -2240,30 +2307,50 @@ export function processMainMoveStacks(allStackData) {
 	return true
 }
 
+// Team mode: either teammate may submit a conflict decision; the latest touched submission wins.
+function findConflictPresetEntry(allStackData, unitSeat, turn, phase) {
+	const store = useModelStore()
+	if (!teams.isTeamGame()) {
+		const username = store.players[unitSeat]?.name
+		return allStackData.find((data) => data.turn === turn && data.phase === phase && data.username === username) ?? null
+	}
+	const usernames = new Set(teams.teamMembers(teams.teamOf(unitSeat)).map((seat) => store.players[seat].name))
+	let best = null
+	let bestStamp = -1
+	for (const data of allStackData) {
+		if (data.turn !== turn || data.phase !== phase || data.actionStack || !usernames.has(data.username)) continue
+		const stamp = typeof data.setAt === "number" ? data.setAt : -1
+		if (stamp > bestStamp) {
+			best = data
+			bestStamp = stamp
+		}
+	}
+	return best
+}
+
 // Return 0 for no error, or flag if error found (except only 0 is returned, apparently)
 export function processConflictMoveStacks(allStackData) {
 	const store = useModelStore()
+	const teamGame = teams.isTeamGame()
+	const unitSeats = teamGame ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
 	// const conflictPreset = [callingConflict T=1,F=0, prayingDecisionVal wait=0,cash=1,pray=2, turnOrderDecisionVal 0/Early/Late]
 	// First find out if there's any conflict, or any wait & see
 	if (rf.PHASE_CONFLICT_DECISIONS.includes(store.gameflow.phase)) {
-		let conflictResult = Array(store.players.length).fill(-1)
-		for (let i = 0; i < allStackData.length; i++) {
-			if (allStackData[i].turn === store.gameflow.turn && allStackData[i].phase === store.gameflow.phase) {
-				const playerIndex = store.players.findIndex((p) => p.name === allStackData[i].username)
-				conflictResult[playerIndex] = allStackData[i].conflictPreset[0]
-			}
+		let conflictResult = Array(unitSeats.length).fill(-1)
+		for (let u = 0; u < unitSeats.length; u++) {
+			const presetEntry = findConflictPresetEntry(allStackData, unitSeats[u], store.gameflow.turn, store.gameflow.phase)
+			if (presetEntry && presetEntry.conflictPreset) conflictResult[u] = presetEntry.conflictPreset[0]
 		}
-		// In multiplayer, bots always choose "no conflict"
-		for (let i = 0; i < store.players.length; i++) {
-			if (store.players[i].displayName === rf.BOT_NAME) {
-				conflictResult[i] = rf.CONFLICT_DECISION_NO_CONFLICT
-			}
+		// Kicked seats: normal multiplayer bots always choose "no conflict"; in team mode only a fully inactive team does.
+		for (let u = 0; u < unitSeats.length; u++) {
+			const members = teamGame ? teams.teamMembers(teams.teamOf(unitSeats[u])) : [unitSeats[u]]
+			if (members.every((seat) => store.players[seat].displayName === rf.BOT_NAME)) conflictResult[u] = rf.CONFLICT_DECISION_NO_CONFLICT
 		}
 
 		// Firstly, if ANYONE has ALREADY called conflict, move to conflict praying
 		if (conflictResult.includes(rf.CONFLICT_DECISION_CONFLICT)) {
-			// Add history for players who called conflict
-			const conflictPlayerIndexes = conflictResult.reduce((acc, val, idx) => (val === rf.CONFLICT_DECISION_CONFLICT ? [...acc, idx] : acc), [])
+			// Add history for units who called conflict
+			const conflictPlayerIndexes = conflictResult.reduce((acc, val, idx) => (val === rf.CONFLICT_DECISION_CONFLICT ? [...acc, unitSeats[idx]] : acc), [])
 			model.addHistory(rf.HIST_CHOOSE_CONFLICT, -1, 0, [...conflictPlayerIndexes])
 			// Go to the next phase - DECISION > PRAYING
 			store.gameflow.phase++
@@ -2273,14 +2360,12 @@ export function processConflictMoveStacks(allStackData) {
 		// Check all conflict presets have been filled in
 		// If not, it could be a rewind deleting data. So go to "conflict wait & see"
 		if (conflictResult.includes(-1) || conflictResult.includes(0)) {
-			// Set the turn order with the missing names
+			// Set the turn order with the missing units
 			let missingConflictDecisions = []
-			let fullIndexSet = []
 			for (let i = 0; i < conflictResult.length; i++) {
-				if (conflictResult[i] === -1 || conflictResult[i] === 0) missingConflictDecisions.push(i)
-				fullIndexSet.push(i)
+				if (conflictResult[i] === -1 || conflictResult[i] === 0) missingConflictDecisions.push(unitSeats[i])
 			}
-			store.gameflow.fullTurnOrder = [...fullIndexSet]
+			store.gameflow.fullTurnOrder = [...unitSeats]
 			store.gameflow.turnOrder = [...missingConflictDecisions]
 
 			return 0
@@ -2293,7 +2378,7 @@ export function processConflictMoveStacks(allStackData) {
 			else if (rf.PHASE_CONFLICT_BUILDINGS.includes(store.gameflow.phase)) store.gameflow.phase = rf.PHASE_BUILDING_TO
 			else if (rf.PHASE_CONFLICT_WONDERS.includes(store.gameflow.phase)) store.gameflow.phase = rf.PHASE_WONDER_TO
 			store.gameflow.fullTurnOrder = [...store.gameflow.wonderTurnOrder]
-			store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+			store.gameflow.turnOrder = teams.expandTeamOrder(store.gameflow.fullTurnOrder)
 
 			controller.startPhase()
 			return 0
@@ -2308,46 +2393,41 @@ export function processConflictMoveStacks(allStackData) {
 		// data is stored under decision. So compare currentPhase-1 wtih stored phase
 		// Recovery: turnOrder may contain -1 placeholders if it was rebuilt from incomplete arrays
 		store.gameflow.turnOrder = store.gameflow.turnOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length)
-		// In multiplayer, bots always cash in praying
-		while (store.gameflow.turnOrder.length > 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
-			wonder.cashInPraying(controller.currentPlayerIndex(), true)
-			store.gameflow.turnOrder.shift()
-		}
-		// If the last remaining player is a bot, process it too so
-		// newWonderPrayingOrder is fully populated before phase advance
-		if (store.gameflow.turnOrder.length === 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
-			wonder.cashInPraying(controller.currentPlayerIndex(), true)
-			store.gameflow.turnOrder.shift()
+		// In multiplayer, bots always cash in praying (team mode kept seats are played by the survivor)
+		if (!teamGame) {
+			while (store.gameflow.turnOrder.length > 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
+				wonder.cashInPraying(controller.currentPlayerIndex(), true)
+				store.gameflow.turnOrder.shift()
+			}
+			// If the last remaining player is a bot, process it too so
+			// newWonderPrayingOrder is fully populated before phase advance
+			if (store.gameflow.turnOrder.length === 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
+				wonder.cashInPraying(controller.currentPlayerIndex(), true)
+				store.gameflow.turnOrder.shift()
+			}
 		}
 
 		if (store.gameflow.turnOrder.length === 0) return 0
-		let nextDataIndex = allStackData.findIndex((data) => data.turn === store.gameflow.turn && data.phase === store.gameflow.phase - 1 && data.username === store.players[store.gameflow.turnOrder[0]].name)
+		let nextEntry = store.gameflow.turnOrder.length > 0 ? findConflictPresetEntry(allStackData, store.gameflow.turnOrder[0], store.gameflow.turn, store.gameflow.phase - 1) : null
 		// Only process if there's data AND more than 1 player to move
 
-		while (nextDataIndex !== -1 && store.gameflow.turnOrder.length > 1) {
-			const nextData = allStackData[nextDataIndex]
-			const prayerPreset = nextData.conflictPreset[1]
+		while (nextEntry && store.gameflow.turnOrder.length > 1) {
+			const prayerPreset = nextEntry.conflictPreset[1]
 			// Check if we are in prayers phase
 			if (store.gameflow.newWonderPrayingOrder.length > 0) {
 				// If no preset, stop processing
 				if (prayerPreset === rf.CONFLICT_PRAYING_WAIT_AND_SEE) {
-					nextDataIndex = -1
 					return 0
 				}
 				if (prayerPreset === rf.CONFLICT_PRAYING_CASH_IN) {
 					wonder.cashInPraying(controller.currentPlayerIndex(), true)
-					// Remove the data from the stack -- NO! IT HOLDS 3 ENTRIES!!!!!
-					//allStackData.splice(nextDataIndex, 1)
 					store.gameflow.turnOrder.shift()
 				} else if (prayerPreset === rf.CONFLICT_PRAYING_KEEP_PRAYING) {
 					wonder.keepPraying(controller.currentPlayerIndex(), true)
-					// Remove the data from the stack
-					//allStackData.splice(nextDataIndex, 1)
 					store.gameflow.turnOrder.shift()
 				}
 
-				if (store.gameflow.turnOrder.length > 1) nextDataIndex = allStackData.findIndex((data) => data.turn === store.gameflow.turn && data.phase === store.gameflow.phase - 1 && data.username === store.players[store.gameflow.turnOrder[0]].name)
-				else nextDataIndex = -1
+				nextEntry = store.gameflow.turnOrder.length > 1 ? findConflictPresetEntry(allStackData, store.gameflow.turnOrder[0], store.gameflow.turn, store.gameflow.phase - 1) : null
 			}
 		}
 	}
@@ -2356,21 +2436,21 @@ export function processConflictMoveStacks(allStackData) {
 		// data is stored under decision. So compare currentPhase-1 wtih stored phase
 		// Recovery: turnOrder may contain -1 placeholders if it was rebuilt from incomplete arrays
 		store.gameflow.turnOrder = store.gameflow.turnOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length)
-		// In multiplayer, bots always choose earliest turn order
-		while (store.gameflow.turnOrder.length > 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
-			wonder.setNewTurnOrderPosition(controller.currentPlayerIndex(), -1, true, false, true)
-			store.gameflow.turnOrder.shift()
+		// In multiplayer, bots always choose earliest turn order (team mode kept seats are played by the survivor)
+		if (!teamGame) {
+			while (store.gameflow.turnOrder.length > 1 && store.players[store.gameflow.turnOrder[0]].displayName === rf.BOT_NAME) {
+				wonder.setNewTurnOrderPosition(controller.currentPlayerIndex(), -1, true, false, true)
+				store.gameflow.turnOrder.shift()
+			}
 		}
 
 		if (store.gameflow.turnOrder.length === 0) return 0
-		let nextDataIndex = allStackData.findIndex((data) => data.turn === store.gameflow.turn && data.phase === store.gameflow.phase - 2 && data.username === store.players[store.gameflow.turnOrder[0]].name)
+		let nextEntry = findConflictPresetEntry(allStackData, store.gameflow.turnOrder[0], store.gameflow.turn, store.gameflow.phase - 2)
 		// Only process if there's data AND more than 1 player to move
-		while (nextDataIndex !== -1 && store.gameflow.turnOrder.length > 1) {
-			const nextData = allStackData[nextDataIndex]
-			const turnOrderDecisionVal = nextData.conflictPreset[2]
+		while (nextEntry && store.gameflow.turnOrder.length > 1) {
+			const turnOrderDecisionVal = nextEntry.conflictPreset[2]
 			// If no preset, stop processing
 			if (turnOrderDecisionVal === rf.CONFLICT_TURN_ORDER_WAIT_AND_SEE) {
-				nextDataIndex = -1
 				return 0
 			}
 			if (turnOrderDecisionVal === rf.CONFLICT_TURN_ORDER_EARLIEST) {
@@ -2380,10 +2460,10 @@ export function processConflictMoveStacks(allStackData) {
 				wonder.setNewTurnOrderPosition(controller.currentPlayerIndex(), -1, false, true, true)
 				store.gameflow.turnOrder.shift()
 			}
-			if (store.gameflow.turnOrder.length > 1) nextDataIndex = allStackData.findIndex((data) => data.turn === store.gameflow.turn && data.phase === store.gameflow.phase - 2 && data.username === store.players[store.gameflow.turnOrder[0]].name)
+			if (store.gameflow.turnOrder.length > 1) nextEntry = findConflictPresetEntry(allStackData, store.gameflow.turnOrder[0], store.gameflow.turn, store.gameflow.phase - 2)
 			else {
 				controller.processOnePlayerLeftDuringConflict()
-				nextDataIndex = -1
+				nextEntry = null
 			}
 		}
 	}

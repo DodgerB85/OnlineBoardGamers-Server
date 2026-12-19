@@ -212,6 +212,7 @@ export default {
 		addsLinks: "添加 {count} 个连接",
 		movesLinks: "移动 {count} 个连接",
 		addsAndMovesLink: "添加一个连接并移动一个连接",
+		findCurrent: "定位当前步骤",
 	},
 	playerTable: {
 		player: "玩家",
@@ -256,8 +257,9 @@ export default {
 		toBottom: "到底部",
 		toTop: "到顶部",
 		useArrows: "使用箭头逐步浏览游戏。这不会以任何方式改变当前游戏",
-		copyUrl: "将此步骤的 URL 复制到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "{url} 已复制到剪贴板",
+		exitReplay: "退出回放",
 	},
 	footer: {
 		gameBy: "戛纳是一款由 Jeroen Doumen 和 Joris Wiersinga 设计、由 {publisher} 出版的桌游。",

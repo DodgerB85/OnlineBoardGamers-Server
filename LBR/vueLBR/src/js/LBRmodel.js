@@ -2,7 +2,7 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor } from "./LBRrules.js";
-import { BOT_NAME, SEAT_COLOURS, SEAT_MARKS } from "./LBRreference.js";
+import { BOT_NAME, PASS_BOT_NAME, SEAT_COLOURS, SEAT_MARKS } from "./LBRreference.js";
 import i18n from "../i18n.js";
 
 const AI_LABELS = {
@@ -91,6 +91,7 @@ export function seatName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
 	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
+	if (isMissing(seat)) return PASS_BOT_NAME;
 	if (isAiSeat(seat)) return AI_LABELS[username] || BOT_NAME;
 	return store.displayNames[username] || username;
 }
@@ -136,7 +137,6 @@ export function mySeat() {
 
 export function isMissing(seat) {
 	const store = useModelStore();
-	if (isAiSeat(seat)) return false;
 	return store.missingPlayers.includes(seatUsername(seat));
 }
 

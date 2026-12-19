@@ -65,24 +65,24 @@
         <link rel="icon"
               type="image/png"
               sizes="32x32"
-              href="{% static 'Lobby/favicons/favicon-32x32.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon-32x32.png' %}" />
         <link rel="icon"
               type="image/png"
               sizes="16x16"
-              href="{% static 'Lobby/favicons/favicon-16x16.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon-16x16.png' %}" />
         <link rel="icon"
-              href="{% static 'Lobby/favicons/favicon.ico' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon.ico' %}" />
         <!-- Apple/Mobile Icons -->
         <link rel="apple-touch-icon"
               sizes="180x180"
-              href="{% static 'Lobby/favicons/apple-touch-icon.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/apple-touch-icon.png' %}" />
         <link rel="manifest"
-              href="{% static 'Lobby/favicons/site.webmanifest' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/site.webmanifest' %}" />
         <meta name="theme-color" content="#19343c">
         <!-- Social Media (Open Graph) -->
         {% block og_image %}
         <meta property="og:image"
-              content="https://www.onlineboardgamers.com{% static 'Lobby/favicons/web-app-manifest-512x512.png' %}?v=20261022b" />
+              content="https://www.onlineboardgamers.com{% static 'Lobby/favicons/web-app-manifest-512x512.png' %}" />
         {% endblock og_image %}
         <meta property="og:type" content="website">
         {% if request.path|slice:":7" != "/reset/" and request.path|slice:":10" != "/activate/" %}
@@ -94,12 +94,12 @@
               as="font"
               type="font/woff2"
               crossorigin>
-        <link href="{% static 'Lobby/CSS/components.css' %}?v=20261212"
+        <link href="{% static 'Lobby/CSS/components.css' %}"
               rel="stylesheet">
-        <link href="{% static 'Lobby/CSS/layout_new.css' %}?v=20261212" rel="stylesheet">
+        <link href="{% static 'Lobby/CSS/layout_new.css' %}" rel="stylesheet">
         {% block head %}{% endblock %}
         {% if user.is_authenticated and user.profile.darkMode %}
-            <link id="darkModeStyles" href="{% static 'Lobby/CSS/dark.css' %}?v=20261212" rel="stylesheet">
+            <link id="darkModeStyles" href="{% static 'Lobby/CSS/dark.css' %}" rel="stylesheet">
         {% endif %}
     </head>
     <body class="{% if user.is_authenticated %}authed{% else %}guest{% endif %} {% block body_class %}{% endblock %}">
@@ -357,7 +357,7 @@
                  data-create-confirm="{% translate 'Create this game now with the options below? Defaults are already selected. Choose Cancel to change the options first.' %}"
                  data-practice-confirm="{% translate 'Create this practice game now with the options below? Defaults are already selected. Choose Cancel to change the options first.' %}"
                  data-review="{% translate 'Review options first' %}"></div>
-            <script src="{% static 'Lobby/js/createActions.js' %}?v=1"></script>
+            <script src="{% static 'Lobby/js/createActions.js' %}"></script>
         {% endif %}
         <script>
         document.addEventListener('DOMContentLoaded', function () {

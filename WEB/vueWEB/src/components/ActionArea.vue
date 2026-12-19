@@ -163,6 +163,11 @@ function isLastVoteRequired() {
 }
 const soloKickoutCountdown = ref("")
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
 		soloKickoutCountdown.value = ""
@@ -211,7 +216,7 @@ onUnmounted(() => {
 		</template>
 
 		<!-- KICKOUT INFO -->
-		<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+		<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 			<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 				{{ $t("action.standardKickoutTimeUsed", { name: controller.currentPlayerObj().name }) }}
 				<br />

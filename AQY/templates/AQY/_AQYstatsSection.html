@@ -1,0 +1,177 @@
+{% load i18n %}
+<h3 class="aqy-stats-title">{{ heading }}</h3>
+<p>{{ description }}</p>
+<canvas class="bar_canvas"
+        id="bar-chart{{ section }}players{{ playerCount }}"
+        width="1000"></canvas>
+<script>
+  (function () {
+    // SAINTS BAR CHART
+    var saintStats = {{ stats|safe }};
+    var bar_ctx = document.getElementById('bar-chart{{ section }}players{{ playerCount }}').getContext('2d');
+
+    // Modify the datasets based on god_name
+    var datasets = [{
+        label: 'Picked and Won',
+        data: [{% for saint_name, saint_data in stats.items %}{{ saint_data.bar_chart_data.0 }},{% endfor %}],
+        backgroundColor: 'green',
+        gameIdsKey: 'won_game_ids'
+      }, {
+        label: 'Picked and Lost',
+        data: [{% for saint_name, saint_data in stats.items %}{{ saint_data.bar_chart_data.1 }},{% endfor %}],
+        backgroundColor: 'red',
+        gameIdsKey: 'picked_game_ids'
+      }];
+
+    var notPickedData = [{% for saint_name, saint_data in stats.items %}{{ saint_data.bar_chart_data.2 }},{% endfor %}];
+
+    datasets.push({
+        label: 'Not Picked',
+        data: notPickedData,
+        backgroundColor: 'grey',
+        gameIdsKey: 'not_picked_game_ids'
+    });
+
+    var bar_chart = new Chart(bar_ctx, {
+      type: 'bar',
+      data: {
+        labels: [{% for saint_name, saint_data in stats.items %}"{{ saint_name }}",{% endfor %}],
+        datasets: datasets
+      },
+      options: {
+        responsive: false,
+        legend: {
+          display: true
+        },
+        title: {
+          display: true,
+          text: "{{ chart_title|escapejs }}",
+          fontSize: 40
+        },
+        scales: {
+          yAxes: [{
+            stacked: true,
+            ticks: {
+              beginAtZero: true
+            }
+          }],
+          xAxes: [{
+            stacked: true,
+            ticks: {
+              fontStyle: 'bold',
+              fontSize: 20
+            }
+          }]
+        },
+        onClick: function(evt, item) {
+          if (item.length > 0) {
+            var clickedItem = item[0];
+            var clickedIndex = clickedItem._index;
+            var clickedSaint = this.data.labels[clickedIndex];
+
+            var clickX = evt.offsetX;
+            var clickY = evt.offsetY;
+
+            var chart = this.chart;
+            var yScale = chart.scales['y-axis-0'];
+
+            var baseValue = 0;
+            var clickedSegmentLabel = null;
+            var gameIds = [];
+
+            for (var i = 0; i < this.data.datasets.length; i++) {
+              var dataset = this.data.datasets[i];
+              var dataValue = dataset.data[clickedIndex];
+              var segmentTop = yScale.getPixelForValue(baseValue + dataValue);
+              var segmentBottom = yScale.getPixelForValue(baseValue);
+
+              if (clickY >= segmentTop && clickY <= segmentBottom) {
+                clickedSegmentLabel = dataset.label;
+                break;
+              }
+              baseValue += dataValue;
+            }
+
+            if (clickedSegmentLabel === 'Picked and Won') {
+              gameIds = saintStats[clickedSaint].won_game_ids || [];
+            } else if (clickedSegmentLabel === 'Picked and Lost') {
+              var pickedGameIds = saintStats[clickedSaint].picked_game_ids || [];
+              var wonGameIds = saintStats[clickedSaint].won_game_ids || [];
+
+              if (clickedSaint === 'None') {
+                // For the "None" column, exclude IDs in wonGameIds from pickedGameIds
+                gameIds = pickedGameIds.filter(function(gameId) {
+                  return !wonGameIds.includes(gameId);
+                });
+              } else {
+                gameIds = saintStats[clickedSaint].lost_game_ids || [];
+              }
+            } else if (clickedSegmentLabel === 'Not Picked') {
+              gameIds = saintStats[clickedSaint].not_picked_game_ids || [];
+            }
+
+            openGameIdsPage(gameIds);
+          }
+        }
+      }
+    });
+  })();
+  // END SAINTS BAR CHART
+</script>
+<br />
+{% translate "In this stats table, a 'picked' game includes both 'lost' and 'won'" %}
+<br />
+{% translate "Click a cell to see the games" %}
+<br />
+<table class="generalTable TGZstatsTable">
+  <tr>
+    <th>{% translate "Saint" %}</th>
+    <th>{% translate "Turns to Win" %}</th>
+    <th>{% translate "Available" %}</th>
+    <th>{% translate "Not Picked" %}</th>
+    <th>{% translate "Picked" %}</th>
+    <th>{% translate "Lost" %}</th>
+    <th>{% translate "Won" %}</th>
+    {% if section == "first" %}
+      <th>{% translate "Won with First Saint" %}</th>
+      <th>{% translate "Won After Switching" %}</th>
+      <th>{% translate "Switched" %}</th>
+    {% endif %}
+    <th>{% translate "Picked Per Player &#37;" %}</th>
+    <th>{% translate "Won When Available &#37;" %}</th>
+    <th>{% translate "Won When Picked &#37;" %}</th>
+  </tr>
+  {% for saint_name, saint_data in stats.items %}
+    <tr>
+      <td>{{ saint_name }}</td>
+      <td>{{ saint_data.avg_turns_when_won }}</td>
+      <td class="clickableStatTD"
+          onclick="openGameIdsPage({{ saint_data.available_game_ids }})">{{ saint_data.available }}</td>
+      <td class="clickableStatTD"
+          onclick="openGameIdsPage({{ saint_data.not_picked_game_ids }})">{{ saint_data.not_picked }}</td>
+      <td class="clickableStatTD"
+          onclick="openGameIdsPage({{ saint_data.picked_game_ids }})">{{ saint_data.picked }}</td>
+      <td class="clickableStatTD"
+          onclick="openGameIdsPage({{ saint_data.lost_game_ids }})">{{ saint_data.lost }}</td>
+      <td class="clickableStatTD"
+          onclick="openGameIdsPage({{ saint_data.won_game_ids }})">{{ saint_data.won }}</td>
+      {% if section == "first" %}
+        <td class="clickableStatTD"
+            onclick="openGameIdsPage({{ saint_data.won_with_first_saint_game_ids }})">
+          {{ saint_data.won_with_first_saint }} ({{ saint_data.won_with_first_saint_percentage }} %)
+        </td>
+        <td class="clickableStatTD"
+            onclick="openGameIdsPage({{ saint_data.won_after_switching_game_ids }})">
+          {{ saint_data.won_after_switching }} ({{ saint_data.won_after_switching_percentage }} %)
+        </td>
+        <td class="clickableStatTD"
+            onclick="openGameIdsPage({{ saint_data.switched_game_ids }})">
+          {{ saint_data.switched }} ({{ saint_data.switched_percentage }} %)
+        </td>
+      {% endif %}
+      <td>{{ saint_data.picked_percentage }} %</td>
+      <td>{{ saint_data.won_percentage }} %</td>
+      <td>{{ saint_data.won_when_picked_percentage }} %</td>
+    </tr>
+  {% endfor %}
+</table>

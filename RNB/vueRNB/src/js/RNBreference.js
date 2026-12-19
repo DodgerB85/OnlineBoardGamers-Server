@@ -38,6 +38,7 @@ export const SO_PLANES = 5
 export const SO_BOMBS = 6
 export const SO_JUMP_START = 7
 export const SO_USE_SOLO_MINE_RULES = 8 
+export const SO_TEAM_GAME = 10
 
 // These are not "selectable" SO's, but rather defined by the map
 //export const SO_POLDER = 4
@@ -249,6 +250,7 @@ export const ACT_TM_DECIDE_ON_TRANSPORTER_PICKUP_OR_SELECT = 32
 export const ACT_TM_BUILD_SELECT_BRIDGE_ROAD_WALL_BUILDING_RES_PICKUP_DROP = 40
 export const ACT_TM_CHOOSE_BUILDING_SEGMENT = 41
 export const ACT_BUILD_ROAD_BRIDGE_SELECT = 42 // CITY: picking which city moat bridge to build a road over
+export const ACT_BUILD_DOUBLE_BRIDGE_SELECT = 43 // CITY: picking a city-city edge to build both moat bridges on
 
 export const ACT_CONFIRM_RESIGN = 97
 export const ACT_CONFIRM_KICKOUT = 98
@@ -680,6 +682,7 @@ export const BLDG_PSEUDO_POWER_LINE = 106
 export const BLDG_PSEUDO_BOMB = 107
 export const BLDG_PSEUDO_STRENGTHEN = 108
 export const BLDG_PSEUDO_ROAD_BRIDGE = 109
+export const BLDG_PSEUDO_DOUBLE_BRIDGE = 110
 
 export const ALL_BUILDINGS = [BLDG_WOODCUTTER, BLDG_SAWMILL, BLDG_PAPERMILL, BLDG_CLAY_PIT, BLDG_STONE_FACTORY, BLDG_QUARRY, BLDG_OILRIG, BLDG_COAL_BURNER, BLDG_MINE, BLDG_MINT, BLDG_STOCK_EXCHANGE, BLDG_WAGON_FACTORY, BLDG_TRUCK_FACTORY, BLDG_RAFT_FACTORY, BLDG_ROWBOAT_FACTORY, BLDG_STEAMER_FACTORY, BLDG_AEROPORT, BLDG_BOMB_FACTORY, BLDG_POWER_PLANT, BLDG_PEARL_FISHERY, BLDG_ATELIER, ...ALL_MBA_BUILDINGS]
 
@@ -687,7 +690,7 @@ export const ALL_TRANSPORTER_FACTORIES = [BLDG_WAGON_FACTORY, BLDG_TRUCK_FACTORY
 // NB Wagon factory REMOVES and ADDS
 export const ALL_TRANSPORTER_ADDING_BUILDINGS = [BLDG_TRUCK_FACTORY, BLDG_RAFT_FACTORY, BLDG_ROWBOAT_FACTORY, BLDG_STEAMER_FACTORY, BLDG_ATELIER, BLDG_AEROPORT]
 export const ALL_WATER_TRANSPORTER_BUILDINGS = [BLDG_RAFT_FACTORY, BLDG_ROWBOAT_FACTORY, BLDG_STEAMER_FACTORY]
-export const ALL_PSEUDO_BUILDINGS = [BLDG_PSEUDO_RESHAFT_MINE, BLDG_PSEUDO_ROAD, BLDG_PSEUDO_BRIDGE, BLDG_PSEUDO_WALL, BLDG_PSEUDO_DEMOLISH_WALL, BLDG_PSEUDO_POWER_LINE, BLDG_PSEUDO_BOMB, BLDG_PSEUDO_STRENGTHEN, BLDG_PSEUDO_ROAD_BRIDGE]
+export const ALL_PSEUDO_BUILDINGS = [BLDG_PSEUDO_RESHAFT_MINE, BLDG_PSEUDO_ROAD, BLDG_PSEUDO_BRIDGE, BLDG_PSEUDO_WALL, BLDG_PSEUDO_DEMOLISH_WALL, BLDG_PSEUDO_POWER_LINE, BLDG_PSEUDO_BOMB, BLDG_PSEUDO_STRENGTHEN, BLDG_PSEUDO_ROAD_BRIDGE, BLDG_PSEUDO_DOUBLE_BRIDGE]
 
 // NB ONLY USED IN ADMIN ACTION SELECT
 export const ALL_BUILDING_STRINGS = ["Woodcutter", "Sawmill", "Papermill", "Clay Pit", "Stone Factory", "Quarry", "Oil Rig", "Coal Burner", "Mine", "Mint", "Stock Exchange", "Wagon Factory", "Truck Factory", "Raft Factory", "Rowboat Factory", "Steamer Factory", "Airport", "Bomb Factory", "Power Plant", "Pearl Fisher", "Atelier", "MBA (Woods)", "MBA (Mountain)", "MBA (Rock)", "MBA (Pasture)", "MBA (Coast)", "MBA (Desert)"]
@@ -3829,6 +3832,20 @@ export const BUILDING_STATS = [
 		building: BLDG_PSEUDO_ROAD_BRIDGE,
 		bldg_name: "Road & Bridge",
 		bldg_name_summary: "Road & Bridge",
+		isValidTerrain: terrainIsType(TERR_ANY_LAND),
+		cost: [RES_STONE, RES_STONE],
+		inputRes: [[]],
+		outputRes: [],
+		makesTransporter: false,
+		maxConversions: 99,
+		startingOptionRequired: SO_BASE_GAME,
+		requiredResearchIndex: -1,
+	},
+	{
+		// CITY: build both cities' centre moat bridges together across a city-city edge. Costs 2 stone.
+		building: BLDG_PSEUDO_DOUBLE_BRIDGE,
+		bldg_name: "Double Bridge",
+		bldg_name_summary: "Double Brid",
 		isValidTerrain: terrainIsType(TERR_ANY_LAND),
 		cost: [RES_STONE, RES_STONE],
 		inputRes: [[]],

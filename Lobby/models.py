@@ -39,6 +39,7 @@ from .presenters import (
     RNBpresenter,
     ROWpresenter,
     TGZpresenter,
+    TGTpresenter,
     URRpresenter,
     WEBpresenter,
 )
@@ -501,6 +502,7 @@ class Game(BaseGame):
         "LBR": LBRpresenter,
         "PPF": PPFpresenter,
         "JCS": JCSpresenter,
+        "TGT": TGTpresenter,
         "NTR": NTRpresenter,
     }
 
@@ -541,6 +543,10 @@ class GamePlayer(models.Model):
     is_current = models.BooleanField(default=False)
     has_chat_notification = models.BooleanField(default=False)
     is_pending_finish = models.BooleanField(default=False)
+
+    # Team number for RNB team games (two players per team). Null in every other game.
+    # Plain SmallIntegerField: a positive-only field adds a MySQL CHECK constraint that can collide with existing ones.
+    teamNumber = models.SmallIntegerField(null=True, blank=True, default=None)
 
     seat_order = models.PositiveSmallIntegerField(null=True, blank=True)
 

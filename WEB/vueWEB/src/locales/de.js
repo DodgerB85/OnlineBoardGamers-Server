@@ -116,6 +116,7 @@ export default {
 		oldestFirst: "Älteste zuerst",
 		newestFirst: "Neueste zuerst",
 		replayMode: "Wiederholungsmodus – klicke auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	history: {
 		welcome: "Willkommen bei Web!",
@@ -152,8 +153,9 @@ export default {
 		copyGameError: "Das Übungsspiel konnte nicht erstellt werden.",
 		backToMyLastMove: "Zurück zu meinem letzten Zug",
 		useArrows: "Mit den Pfeilen kannst du durch die Partie gehen. Das verändert die aktuelle Partie in keiner Weise",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copied: "{url} in die Zwischenablage kopiert",
+		exitReplay: "Wiedergabe beenden",
 	},
 	footer: {
 		gameBy: "Web ist ein Brettspiel von Jeroen Doumen und Joris Wiersinga, herausgegeben von {publisher}.",

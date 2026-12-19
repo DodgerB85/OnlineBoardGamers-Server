@@ -362,6 +362,7 @@ export function initGame() {
 	personal.finishedGame = Boolean(initData.finishedGame)
 	personal.secondsToNextKickout = Number(initData.secondsToNextKickout ?? 99999)
 	personal.kickoutRequired = Number(initData.kickoutRequired ?? 0)
+	personal.kickoutFlexiData = Array.isArray(initData.KickoutFlexiDataArray) ? initData.KickoutFlexiDataArray : []
 	store.kickoutVotesData = initData.kickoutVotesData ?? {}
 	store.kickoutVoteThreshold = Number(initData.kickoutVoteThreshold ?? 0)
 	store.missingPlayers = Array.isArray(initData.missingPlayers) ? initData.missingPlayers : []
@@ -376,6 +377,7 @@ export function initGame() {
 	personal.transactionID = String(initData.transactionID ?? "")
 	personal.chatNotification = Boolean(initData.chatNotification)
 	personal.zoom = Number(initData.myZoomLevel ?? DEFAULT_ZOOM)
+	store.viewSettings.showTrailArrows = Number(initData.preferredROWoptions?.[1]) === 1
 	store.turn = Number(initData.turn ?? 1)
 
 	const edition = initData.edition ?? Edition.FIRST

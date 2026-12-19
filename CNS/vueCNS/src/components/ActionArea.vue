@@ -180,6 +180,12 @@ const soloKickoutCountdown = ref("")
 let soloKickoutCountdownTimer = null
 
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (soloKickoutCountdownTimer != null) clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || store.kickoutVoteThreshold <= 1) {
 		soloKickoutCountdown.value = ""
@@ -202,9 +208,10 @@ function updateSoloKickoutCountdown() {
 watch(
 	() => store.kickoutVotesData[personal.name],
 	(vote) => {
+		if (personal.finishedGame) return
 		if (vote && Array.isArray(vote) && soloKickoutCountdownTimer == null) {
 			updateSoloKickoutCountdown()
-			soloKickoutCountdownTimer = setInterval(updateSoloKickoutCountdown, 1000)
+			if (soloKickoutCountdown.value !== "") soloKickoutCountdownTimer = setInterval(updateSoloKickoutCountdown, 1000)
 		}
 	},
 	{ immediate: true }
@@ -238,7 +245,7 @@ function cancelSales() {
 			<br />
 		</template>
 
-		<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+		<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 			<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 				{{ $t("action.kickoutUsedAllTime", { name: controller.currentPlayerObj().name }) }}
 				<br />

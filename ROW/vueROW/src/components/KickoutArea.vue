@@ -48,19 +48,20 @@ const isLastVote = computed(() => !myVote.value && voters.value.length + 1 >= st
  * deadline has passed, so secondsToNextKickout is negative by the overtime.
  */
 function computeFlexiSeconds() {
-	const entries = window.initData?.KickoutFlexiDataArray ?? []
+	const entries = personal.kickoutFlexiData ?? []
 	const used = entries.find((entry) => Array.isArray(entry) && entry[0] === target.value)?.[1] ?? 0
 	return Math.max(0, FLEXI_BANK_SECONDS - Number(used || 0) + Number(personal.secondsToNextKickout || 0))
 }
 watch(
-	() => personal.kickoutRequired,
-	(required) => (flexiSeconds.value = required === 1 ? computeFlexiSeconds() : 0),
-	{ immediate: true },
+	() => [personal.kickoutRequired, target.value, personal.secondsToNextKickout, personal.kickoutFlexiData],
+	() => (flexiSeconds.value = personal.kickoutRequired === 1 ? computeFlexiSeconds() : 0),
+	{ immediate: true, deep: true },
 )
 
 const visible = computed(
 	() =>
 		personal.kickoutRequired > 0 &&
+		!personal.finishedGame &&
 		personal.pov >= 0 &&
 		!personal.trainingGame &&
 		!!store.game &&
@@ -102,7 +103,9 @@ async function confirmKickout() {
 
 watch(() => [personal.latestUpdate, personal.kickoutRequired, target.value], () => (confirming.value = false))
 onMounted(() => {
+	if (personal.finishedGame) return
 	timer = setInterval(() => {
+		if (personal.finishedGame) { clearInterval(timer); timer = null; return }
 		now.value = Date.now()
 		if (personal.kickoutRequired === 1) flexiSeconds.value = Math.max(0, flexiSeconds.value - 1)
 	}, 1000)

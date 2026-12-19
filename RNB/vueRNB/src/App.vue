@@ -30,6 +30,7 @@ import * as view from "./js/RNBview"
 //import * as funcs from "./js/RNBfuncs"
 import * as highlight from "./js/RNBhighlight"
 import * as replay from "./components/History/RNBreplay"
+import * as teams from "./js/RNBteams"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
@@ -45,7 +46,7 @@ import ReplayArea from "./components/History/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 import { useModelStore } from "./stores/RNBstore.js"
 import i18n from "./i18n"
@@ -70,7 +71,7 @@ const statusBanner = computed(() => {
 		isPreMove,
 		isGameOver: store.gameflow.phase === rf.PHASE_GAME_OVER,
 		isReplay: store.viewSettings.showReplay || store.viewSettings.generatingReplay,
-		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
+		player: !isMyTurn && playerObj ? { name: teams.playerLabel(playerIndex), background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
 
@@ -93,6 +94,12 @@ else if (window.initData.mapEditor) {
 	}
 }
 
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 if (window.initData.mapEditor || window.initData.showMapOnly) {
 	// Scaffold enough dummy players for pre-placed transporters owned by any seat
@@ -121,14 +128,16 @@ if (!window.initData.showMapOnly && !window.initData.mapEditor) {
 
 	document.addEventListener("keyup", function (event) {
 		if (store.viewSettings.showChat) return
+		const target = event.target
+		if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 		else if (event.key.toLowerCase() === "d") {
 			highlight.deselectTransporter()
 		} else if (event.key == "ArrowLeft") {
 			// left arrow
-			if (store.viewSettings.showReplay) replay.performStep(-1)
+			if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
 		} else if (event.key == "ArrowRight") {
 			// right arrow
-			if (store.viewSettings.showReplay) replay.performStep(1)
+			if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
 		}
 	})
 }

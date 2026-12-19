@@ -1,4 +1,5 @@
 import * as rf from "../../js/RNBreference"
+import * as history from "./RNBhistory"
 import * as funcs from "../../js/RNBfuncs"
 import * as map from "../../js/RNBmap"
 import * as model from "../../js/RNBmodel"
@@ -16,6 +17,7 @@ import * as electricity from "../../js/RNBelectricity"
 import * as productionSetup from "../../js/RNBproductionSetup"
 import * as atelier from "../../js/RNBatelier"
 import * as train from "../../js/RNBtrain"
+import * as teams from "../../js/RNBteams"
 import i18n from "../../i18n"
 
 import { useModelStore } from "../../stores/RNBstore.js"
@@ -125,8 +127,41 @@ export function goToReplayStep(replayDataIndex) {
 
 	funcs.simpleImportWholeRNBmodelNoCompression(replayEntry.importData, true)
 	hd.calculateCanvasSize()
+	const previousEntry = replayDataIndex > 0 ? store.replayData[replayDataIndex - 1] : null
+	history.highlightChangedLocations(previousEntry?.importData, replayEntry.importData)
+}
 
-	//history.setupHistoryHighlight(store.computedHistory[store.replayStep][0], store.computedHistory[store.replayStep][3], store.replayStep) // ADD STEP???
+// Land on the final replay frame for a history row (stack actions have several frames).
+export function goToHistoryStep(historyIndex) {
+	const store = useModelStore()
+	if (!store.viewSettings.showReplay || historyIndex < 0) return
+	let target = -1
+	for (let index = 0; index < store.replayData.length; index++) {
+		if (store.replayData[index].computedHistoryIndex === historyIndex) target = index
+	}
+	if (target !== -1) goToReplayStep(target)
+}
+
+export function previousOwnReplayIndex() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.pov < 0 || !store.replayData.length) return null
+	const currentHistIdx = store.replayData[store.replayStep.index]?.computedHistoryIndex ?? 0
+	for (let index = store.replayStep.index - 1; index >= 0; index--) {
+		const entry = store.replayData[index]
+		if (entry.computedHistoryIndex < currentHistIdx && store.computedHistory[entry.computedHistoryIndex]?.[1] === personal.pov) return index
+	}
+	return null
+}
+
+export function exitReplay() {
+	const store = useModelStore()
+	store.clearHistoryHelpers()
+	context.resetContextAndHighlights()
+	funcs.simpleImportWholeRNBmodel(store.replayResetData, true)
+	store.viewSettings.showReplay = false
+	store.viewSettings.generatingReplay = false
+	store.viewSettings.replayProgress = 0
 }
 
 export function getReplayEntry(computedHistoryIndexStep, subStep) {
@@ -215,6 +250,7 @@ async function resetDataForReplay() {
 export async function generateReplayData(spoilerFree = false) {
 	const store = useModelStore()
 	store.viewSettings.generatingReplay = true
+	store.viewSettings.replayProgress = 0
 
 	// First, copy the static data used in history
 	store.ALL_BUILDINGS_HIST = JSON.parse(JSON.stringify(store.ALL_BUILDINGS))
@@ -240,11 +276,10 @@ export async function generateReplayData(spoilerFree = false) {
 		if (store.computedHistory[i][0] === rf.HIST_STACK_ACTIONS) totalLength += store.computedHistory[i][3].length - 2
 	}
 
+	try {
 	// Reset the data
 	await resetDataForReplay()
-
-	let pBarEl = document.querySelector(".progress-bar div")
-	const pBarTextEl = document.querySelector(".progress-bar span")
+	await funcs.sleep(0)
 
 	replayStopRequested = false
 
@@ -331,11 +366,10 @@ export const HIST_CONFLICT_TURN_ORDER = 6
 				dataAlreadySaved = true
 
 				progressBarCounter++
-				if (pBarEl != null && pBarTextEl != null && performance.now() - lastYield > 50) {
-					let percent = (progressBarCounter / totalLength) * 100
-					pBarEl.style.width = percent + "%"
-					pBarTextEl.innerText = Math.round(percent) + "%"
-					await new Promise((resolve) => requestAnimationFrame(resolve))
+				if (performance.now() - lastYield > 50) {
+					store.viewSettings.replayProgress = Math.round((progressBarCounter / totalLength) * 100)
+					if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(resolve))
+					else await funcs.sleep(0)
 					lastYield = performance.now()
 				}
 			}
@@ -356,11 +390,10 @@ export const HIST_CONFLICT_TURN_ORDER = 6
 			})
 
 			progressBarCounter++
-			if (pBarEl != null && pBarTextEl != null && performance.now() - lastYield > 50) {
-				let percent = (progressBarCounter / totalLength) * 100
-				pBarEl.style.width = percent + "%"
-				pBarTextEl.innerText = Math.round(percent) + "%"
-				await new Promise((resolve) => requestAnimationFrame(resolve))
+			if (performance.now() - lastYield > 50) {
+				store.viewSettings.replayProgress = Math.round((progressBarCounter / totalLength) * 100)
+				if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(resolve))
+				else await funcs.sleep(0)
 				lastYield = performance.now()
 			}
 		}
@@ -370,13 +403,15 @@ export const HIST_CONFLICT_TURN_ORDER = 6
 	store.replayStep.index = replayData.length - 1
 
 	if (spoilerFree) {
-		if (window.initData.replayStep <= 0) store.replayStep.index = 0
-		else if (window.initData.replayStep >= store.replayData.length - 1) store.replayStep.index = store.replayData.length - 1
-		else store.replayStep.index = window.initData.replayStep
+		const requested = Math.floor(Number(window.initData.replayStep))
+		if (Number.isFinite(requested)) store.replayStep.index = Math.max(0, Math.min(requested - 1, store.replayData.length - 1))
 	}
 	if (store.replayData.length > 0) store.viewSettings.showReplay = true
 	goToReplayStep(store.replayStep.index)
-	store.viewSettings.generatingReplay = false
+	} finally {
+		store.viewSettings.generatingReplay = false
+		store.viewSettings.replayProgress = 0
+	}
 }
 
 /*** REPLAY FUNCTIONS HERE */
@@ -1053,7 +1088,7 @@ function replayStackDoResearch(stackAction, playerIndex) {
 	let researchResources = [rf.RES_GOOSE, rf.RES_PAPER]
 	if (geeseUsed !== 1) researchResources.push(rf.RES_GOOSE)
 	model.removeResourcesFromGameUsingTransporter(transporterID, researchResources, false)
-	store.players[playerIndex].RnD[RND_IDX] = 1
+	teams.grantResearch(playerIndex, RND_IDX)
 }
 
 function replayStackUpgradeBuilding(stackAction, playerIndex) {

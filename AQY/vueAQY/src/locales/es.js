@@ -186,12 +186,14 @@ export default {
 		toBottom: "al final",
 		toTop: "al principio",
 		useArrows: "Use las flechas para recorrer la partida. Esto no alterará la partida actual de ninguna manera",
-		copyUrl: "Copiar al portapapeles la URL de este movimiento",
+		copyUrl: "Copiar URL de esta jugada",
+		exitReplay: "Salir de la repetición",
 	},
 	historyTab: {
 		oldestFirst: "Más antiguo primero",
 		newestFirst: "Más reciente primero",
 		replayMode: "Modo repetición: haga clic en una entrada para saltar a ese momento",
+		findCurrent: "Buscar jugada actual",
 	},
 	turnNudge: {
 		loadError: "No se pueden cargar los recordatorios de turno.",

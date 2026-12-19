@@ -18,7 +18,7 @@
         {% blocktranslate %}Roads & Boats Rules Available <a class='linkOther' href='{{ rnb_rules_url }}' target='_blank' download>here</a>{% endblocktranslate %}
       </p>
       <p>
-        {% blocktranslate %}&c Rules Available <a class="linkOther" href="/static/RNB/help/&C_Rules.pdf" target="_blank" download>here</a> (coming SOON&trade;){% endblocktranslate %}
+        {% blocktranslate %}&c Rules Available <a class="linkOther" href="/static/RNB/help/&C_Rules.pdf" target="_blank" download>here</a>{% endblocktranslate %}
       </p>
       <p>
         {% blocktranslate %}Player Aid Available <a class='linkOther' href='/static/RNB/help/RnB_Player_AId.jpg' target='_blank' downlod>here</a>{% endblocktranslate %}
@@ -31,6 +31,15 @@
       {% url 'RNB:RNBmapHelp' as map_help_url %}
       <p>
         {% blocktranslate trimmed %}Map Editor Help &amp; Map Verification Info Available <a class="linkOther" href="{{ map_help_url }}">here</a>{% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+  <div class="card section">
+    <h2>{% translate "Team Play" %}</h2>
+    <div class="help-qa">
+      {% url 'RNB:RNBteamHelp' as team_help_url %}
+      <p>
+        {% blocktranslate trimmed %}Want to play Roads &amp; Boats in teams of two? Read the <a class="linkOther" href="{{ team_help_url }}">Team Play Help</a>.{% endblocktranslate %}
       </p>
     </div>
   </div>

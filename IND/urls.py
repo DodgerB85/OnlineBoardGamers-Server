@@ -24,10 +24,17 @@ urlpatterns = [
     path("<int:game_id>/show/", views.showINDgame, name="showINDgame"),
     path("<int:game_id>/history/", views.showINDhistory, name="showINDhistory"),
     path(
-        "<int:game_id>/show/replay/<int:replayStep>/",
+        "<int:game_id>/replay/<int:replayStep>/",
         views.showINDgame,
         {"spoilerFree": True},
         name="showINDreplayStep",
+    ),
+    # Legacy replay URL kept working.
+    path(
+        "<int:game_id>/show/replay/<int:replayStep>/",
+        views.showINDgame,
+        {"spoilerFree": True},
+        name="showINDreplayStepLegacy",
     ),
     # Old URL format redirect (original_id is the old IND model _Game.id)
     path("<int:original_id>/", redirect_old_url, name="redirect_old_url"),

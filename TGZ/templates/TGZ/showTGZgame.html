@@ -85,10 +85,10 @@
       <script type="module" src="http://localhost:3006/static/@vite/client"></script>
       <script type="module" src="http://localhost:3006/static/main.js"></script>
     {% else %}
-      <link href="{% static 'TGZ/TGZvuedist/main.css' %}?v=20261212" rel="stylesheet" />
+      <link href="{% static 'TGZ/TGZvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin="anonymous"
-              data-cfasync="false" src="{% static 'TGZ/TGZvuedist/main.js' %}?v=20261212"></script>
+              data-cfasync="false" src="{% static 'TGZ/TGZvuedist/main.js' %}"></script>
     {% endif %}
   </head>
   <body>
@@ -113,6 +113,7 @@
   initData.gameData = '{{ gameData|escapejs }}';
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
+{% if finishedGame %}initData.finishedGame = true;{% endif %}
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.latestUpdate = {{ latestUpdateLiteral }};
   initData.deleteVotesData = {{ deleteVotesData |script_json }};

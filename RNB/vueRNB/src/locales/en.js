@@ -322,6 +322,7 @@ export default {
 		destroyBuilding: "Destroy a building",
 		makeBombProof: "Make bomb-proof",
 		bridgeCityMoat: "Bridge the city moat",
+		bridgeBothCityMoats: "Bridge both city moats",
 		standard: "Standard",
 		specIron: "Spec (Iron)",
 		specGold: "Spec (Gold)",
@@ -511,6 +512,7 @@ export default {
 		emptyMine: "is empty",
 		poweredDoubled: "Powered by electricity - doubled output",
 		total: "Total: {score}",
+		findCurrent: "Find current move",
 	},
 	exhibition: {
 		neutralHome: "Exhibition home",
@@ -535,8 +537,9 @@ export default {
 		toBottom: "to Bottom",
 		toTop: "to Top",
 		useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
-		copyUrl: "Copy URL to this move to clipboard",
+		copyUrl: "Copy URL to this move",
 		copiedToClipboard: "{url} Copied to Clipboard",
+		exitReplay: "Exit Replay",
 	},
 	footer: {
 		gameBy: "Roads & Boats is a board game by Jeroen Doumen and Joris Wiersinga, published by {publisher}.",
@@ -636,6 +639,7 @@ export default {
 			"107": "Bomb",
 			"108": "Strengthen",
 			"109": "Road & Bridge",
+			"110": "Double Bridge",
 		},
 	},
 	mapEditor: {
@@ -765,5 +769,12 @@ export default {
 		histAddsGood: "adds to pile {pile}:",
 		histBids: "bids {amount} on pile {pile}",
 		histResult: "Jumpstart piles won:",
+	},
+	team: {
+		bannerLabel: "{team} — {members}",
+		turnOf: "{name}: playing this half of the team turn",
+		unitChoice: "{team}: either teammate may make this choice",
+		survivorPlayingBoth: "(playing both seats)",
+		winnerTeam: "Winner: {team}",
 	},
 }

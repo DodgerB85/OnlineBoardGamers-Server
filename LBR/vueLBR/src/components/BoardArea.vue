@@ -186,12 +186,22 @@ function isOwnLeader(pos) {
 					</svg>
 
 					<rect
-						v-if="store.viewSettings.historyHover != null"
-						:x="cellX(store.viewSettings.historyHover)"
-						:y="cellY(store.viewSettings.historyHover)"
+						v-for="pos in store.viewSettings.historyHover || []"
+						:key="`hover-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
 						:width="CELL_W"
 						:height="PITCH"
 						class="history-hover"
+					/>
+					<rect
+						v-for="pos in store.viewSettings.historySelected?.cells || []"
+						:key="`selected-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
+						:width="CELL_W"
+						:height="PITCH"
+						class="history-selected"
 					/>
 				</g>
 
@@ -286,6 +296,19 @@ function isOwnLeader(pos) {
 	fill: rgba(251, 242, 54, 0.22);
 	stroke: #fbf236;
 	stroke-width: 0.8;
+	pointer-events: none;
+}
+.history-selected {
+	fill: rgba(251, 242, 54, 0.32);
+	stroke: #ffd700;
+	stroke-width: 1.2;
+	pointer-events: none;
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		opacity: 0.3;
+	}
 }
 
 .treasure {

@@ -2,7 +2,7 @@
 import GameCard from "./GameCard.vue";
 import { t } from "../protocol.js";
 
-defineProps({ view: Object, cards: Map, playerName: Function, targets: Map });
+defineProps({ view: Object, cards: Map, playerName: Function, targets: Map, glow: { type: Array, default: () => [] } });
 defineEmits(["peek", "pick"]);
 </script>
 
@@ -18,7 +18,7 @@ defineEmits(["peek", "pick"]);
 			<h2>{{ t("Wazirs") }}</h2>
 			<div class="wazirs">
 				<article v-for="card in view.wazirs" :key="card.id">
-					<GameCard :card="card" :legal="targets.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard :card="card" :legal="targets.has('card:' + card.id)" :glow="glow?.includes('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					<span>{{ card.owner == null ? t("No ruler") : playerName(card.owner) }}</span>
 					<small v-if="card.host != null">{{ t("Host") }} · {{ cards.get(card.host)?.name }}</small>
 				</article>

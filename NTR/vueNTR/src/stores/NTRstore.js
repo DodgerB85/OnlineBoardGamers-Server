@@ -46,6 +46,8 @@ export const useModelStore = defineStore('model', () => {
     isSavingNotes: false,
     mapView: { x: 0, y: 0, scale: 1 },
     generatingReplay: false,
+    replayProgress: 0,
+    replayAtBottom: false,
     performingRewind: false,
     showLoader: false,
   })
@@ -63,6 +65,13 @@ export const useModelStore = defineStore('model', () => {
   const notes = ref('')
 
   const replayIndex = ref(-1)
+  const historyHighlights = reactive({ unitIds: [], commanderIds: [], locales: [], approaches: [] })
+  function clearHistoryHighlights() {
+    historyHighlights.unitIds.splice(0)
+    historyHighlights.commanderIds.splice(0)
+    historyHighlights.locales.splice(0)
+    historyHighlights.approaches.splice(0)
+  }
 
   // Shared by the map and the panel: the pieces picked to move (kind Corps/Detach/Unit) and the approach to threaten.
   const selection = ref(emptySelection())
@@ -134,6 +143,7 @@ export const useModelStore = defineStore('model', () => {
     scenario, practice, legacySave, engineState, actions, savedActions, undoStack, replayState,
     viewSettings, secondsToNextKickout, kickoutRequired,
     deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
+    historyHighlights, clearHistoryHighlights,
     selection, inspected, draft, victory, gameMessages,
     // Computed
     viewState, activeSeats, turn, phase, isAlliedTurn, isGameOver, canResign, myMove, viewerSeat, viewerId, board, history,

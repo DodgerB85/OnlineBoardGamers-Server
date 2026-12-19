@@ -57,6 +57,7 @@ export default {
 		clickEntryReplay: "Cliquez sur une entrée pour aller à ce point de la relecture",
 		clickEntryHighlight: "Cliquez sur Lignes / Bâtiments / VRROOOMM pour mettre en évidence le plateau",
 		none: "Aucun",
+		findCurrent: "Trouver le coup actuel",
 	},
 	playerInfo: {
 		player: "Joueur",
@@ -251,12 +252,13 @@ export default {
 		stepAria: "Étape de relecture",
 		copyThisGame: "Copier cette partie",
 		toNewGame: "Vers un nouveau jeu",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
 		gameCreated: "Partie créée :",
 		copyGameError: "Impossible de créer la partie d'entraînement.",
 		backToMyLastMove: "Revenir à mon dernier coup",
-		exitReplayMode: "Quitter le mode relecture",
+		exitReplayMode: "Quitter la relecture",
+		moveUi: "Déplacer la barre de relecture en haut ou en bas",
 	},
 	io: {
 		zeroToLength: "L'ORDRE DE TOUR EST VIDE",

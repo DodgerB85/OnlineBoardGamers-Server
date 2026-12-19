@@ -14,7 +14,7 @@ import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
 import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
-import { chipsFor, lawName, decisionHint, decisionTitle, describeOption, historyLabel, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
@@ -23,6 +23,10 @@ import "./style.css";
 const init = window.initData;
 const replay = ref(Boolean(init.spoilerFree));
 const replayState = ref(null);
+const replayLoading = ref(false);
+const replayAtBottom = ref(false);
+const replayCopyMessage = ref("");
+let replayCopyTimer = null;
 let liveHeld = null;
 const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
@@ -34,6 +38,20 @@ const revealPending = ref(false);
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
+const currentReplayRow = computed(() => (replayState.value ? replayState.value.rows[replayState.value.step] : null));
+const glowTargets = ref([]);
+function rowForStep(rows, step) {
+	return rows?.find((row) => row.step === step) ?? rows?.[step] ?? null;
+}
+function setGlowFromRow(row) {
+	glowTargets.value = row ? historyTargets(row, view.value) : [];
+}
+function clearGlow() {
+	glowTargets.value = [];
+}
+function previewHistory(step) {
+	setGlowFromRow(rowForStep(history.value, step));
+}
 const replayLink = (step) => replayURL(init.urls.replay, step, init.selectedSeat);
 const showLink = init.urls.show + (init.selectedSeat == null ? "" : "?seat=" + init.selectedSeat);
 const latestUpdate = ref(init.latestUpdate);
@@ -71,6 +89,10 @@ let chatRevision = 0;
 let chatBusy = false;
 let zoomTimer;
 let zoomSave = Promise.resolve();
+
+watch(panel, (next, previous) => {
+	if (previous === "history" && next !== "history") clearGlow();
+});
 
 const participant = computed(() => init.pov >= 0 && !missing.value.includes(init.name));
 const practice = computed(() => participant.value && init.startingOptions.includes(102));
@@ -215,8 +237,9 @@ function discardDraft() {
 }
 
 async function startReplay(step, fromPage = false) {
-	if (replay.value && !fromPage) return;
+	if ((replay.value && !fromPage) || replayLoading.value) return;
 	error.value = "";
+	replayLoading.value = true;
 	try {
 		const data = await post("replayData");
 		check(data);
@@ -229,11 +252,14 @@ async function startReplay(step, fromPage = false) {
 		showStep(replayState.value.step);
 	} catch (failure) {
 		error.value = failure.message;
+	} finally {
+		replayLoading.value = false;
 	}
 }
 
 function showStep(to) {
 	view.value = replayState.value.goTo(to);
+	setGlowFromRow(rowForStep(replayState.value.rows, replayState.value.step));
 	window.history.replaceState(null, "", replayLink(replayState.value.step));
 }
 
@@ -242,6 +268,7 @@ function stopReplay() {
 	if (!live) return window.location.assign(showLink);
 	replay.value = false;
 	replayState.value = null;
+	clearGlow();
 	({ view: view.value, committedView: committedView.value, history: history.value } = live);
 	liveHeld = null;
 	panel.value = "";
@@ -250,9 +277,66 @@ function stopReplay() {
 }
 
 function replayKey(event) {
-	if (!replayState.value || event.target.closest?.("input, textarea")) return;
-	if (event.key === "ArrowLeft") showStep(replayState.value.step - 1);
-	else if (event.key === "ArrowRight") showStep(replayState.value.step + 1);
+	if (!replayState.value || replayLoading.value || event.ctrlKey || event.metaKey || event.altKey) return;
+	if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+	if (event.key === "ArrowLeft") {
+		event.preventDefault();
+		showStep(replayState.value.step - 1);
+	} else if (event.key === "ArrowRight") {
+		event.preventDefault();
+		showStep(replayState.value.step + 1);
+	}
+}
+
+function replayActionText(row) {
+	const full = historyLabel(row, playerName);
+	if (row.seat == null) return full;
+	const prefix = playerName(row.seat) + " ";
+	return full.startsWith(prefix) ? full.slice(prefix.length) : full;
+}
+
+function stepReplay(amount) {
+	const state = replayState.value;
+	if (!state) return;
+	if (amount === -99) showStep(0);
+	else if (amount === 99) showStep(state.last);
+	else if (amount === -9) showStep(state.step - 5);
+	else if (amount === 9) showStep(state.step + 5);
+	else showStep(state.step + amount);
+}
+
+function myLastReplayStep() {
+	const state = replayState.value;
+	if (!state || init.pov < 0) return null;
+	const seat = init.selectedSeat ?? init.pov;
+	let found = null;
+	for (const row of state.rows) {
+		if (row.seat === seat && row.step < state.step && (found === null || row.step > found)) found = row.step;
+	}
+	return found;
+}
+
+function toggleReplayHistory() {
+	panel.value = panel.value === "history" ? "" : "history";
+}
+
+async function copyReplayUrl() {
+	const state = replayState.value;
+	if (!state) return;
+	const url = window.location.origin + replayLink(state.step);
+	try {
+		await navigator.clipboard.writeText(url);
+	} catch {
+		const field = document.createElement("textarea");
+		field.value = url;
+		document.body.appendChild(field);
+		field.select();
+		document.execCommand("copy");
+		document.body.removeChild(field);
+	}
+	replayCopyMessage.value = t("URL copied");
+	clearTimeout(replayCopyTimer);
+	replayCopyTimer = setTimeout(() => (replayCopyMessage.value = ""), 2000);
 }
 
 function switchSeat(event) {
@@ -513,13 +597,16 @@ onMounted(() => {
 		menuObserver = new ResizeObserver(() => document.documentElement.style.setProperty("--menu-height", menu.offsetHeight + "px"));
 		menuObserver.observe(menu);
 	}
-	if (init.spoilerFree) startReplay(init.replayStep, true);
+	if (init.spoilerFree) startReplay(Math.max(0, (Number(init.replayStep) || 1) - 1), true);
 	else {
 	poll();
 	pollTimer = setInterval(poll, 5000);
-	clockTimer = setInterval(() => {
-		if (seconds.value > 0) seconds.value -= 1;
-	}, 1000);
+	if (!gameOver.value) {
+		clockTimer = setInterval(() => {
+			if (gameOver.value) { clearInterval(clockTimer); clockTimer = undefined; return; }
+			if (seconds.value > 0) seconds.value -= 1;
+		}, 1000);
+	}
 	}
 	window.addEventListener("keydown", replayKey);
 	for (const type of ["click", "keydown"]) document.addEventListener(type, markAt, true);
@@ -529,6 +616,7 @@ onBeforeUnmount(() => {
 	clearInterval(pollTimer);
 	clearInterval(clockTimer);
 	clearTimeout(zoomTimer);
+	clearTimeout(replayCopyTimer);
 	window.removeEventListener("keydown", replayKey);
 	for (const type of ["click", "keydown"]) document.removeEventListener(type, markAt, true);
 });
@@ -546,7 +634,7 @@ onBeforeUnmount(() => {
 		:player="endTurnReady || actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
-		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep"
+		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"
 		:request="utilityRequest" :rewind="rewind" @notes="notes = $event" @close="panel = ''" />
@@ -559,14 +647,32 @@ onBeforeUnmount(() => {
 				<button v-if="reloadRequired" type="button" class="actionsLineButton" @click="reloadGame">{{ t("Reload game") }}</button>
 				<button v-else type="button" class="actionsLineButton" :disabled="busy" @click="submitTurn(pendingMove)">{{ busy ? t("Saving…") : t("Retry move") }}</button>
 			</div>
-			<nav v-if="replayState" id="replayArea" :aria-label="t('Replay controls')">
-				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="showStep(replayState.step - 1)">{{ t("Previous") }}</button>
+			<div v-if="replayLoading" class="progress-bar indeterminate" id="progressBarID" role="progressbar" aria-busy="true">
+				<div id="pBarEl"></div><span id="pBarTextEl"></span>
+			</div>
+			<nav v-if="replayState && !replayLoading" id="replayArea" :class="{ replayAtBottom }" :aria-label="t('Replay controls')">
+				<b>{{ t("Replay") }}</b>
+				<button v-if="init.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastReplayStep() === null" @click="showStep(myLastReplayStep())">{{ t("Back to my last move") }}</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-99)">|&lt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-9)">&lt;&lt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-1)">&lt;</button>
 				<input type="range" min="0" :max="replayState.last" :value="replayState.step" :aria-label="t('Replay step')"
 					@input="showStep($event.target.value)" />
-				<span>{{ replayState.step }} / {{ replayState.last }}</span>
-				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="showStep(replayState.step + 1)">{{ t("Next step") }}</button>
-				<span v-if="replayState.rows[replayState.step]">{{ historyLabel(replayState.rows[replayState.step], playerName) }}</span>
-				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Live game") }}</button>
+				<span class="replayStepSpan">{{ replayState.step + 1 }} / {{ replayState.last + 1 }}</span>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(1)">&gt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(9)">&gt;&gt;</button>
+				<button type="button" class="actionsLineButton" :disabled="replayState.step >= replayState.last" @click="stepReplay(99)">&gt;|</button>
+				<button type="button" class="actionsLineButton" @click="toggleReplayHistory">{{ t("History") }}</button>
+				<button type="button" class="actionsLineButton" :aria-label="t('Move UI')" :title="t('Move UI')" @click="replayAtBottom = !replayAtBottom">{{ replayAtBottom ? "▲" : "▼" }}</button>
+				<button id="copyURLbutton" type="button" class="actionsLineButton" @click="copyReplayUrl">{{ t("Copy URL to this move") }}</button>
+				<button type="button" class="actionsLineButton" @click="stopReplay">{{ t("Exit Replay") }}</button>
+				<span v-if="replayCopyMessage" class="replayCopyMessage" role="status">{{ replayCopyMessage }}</span>
+				<div v-if="currentReplayRow" class="replayActionLine">
+					<div class="replaySummary">
+						<span v-if="currentReplayRow.seat != null" class="replayPlayerName" :style="{ backgroundColor: seatColours[currentReplayRow.seat] }">{{ playerName(currentReplayRow.seat) }}</span>
+						<span>{{ replayActionText(currentReplayRow) }}</span>
+					</div>
+				</div>
 			</nav>			<template v-if="view">
 								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
 				<section v-if="draft || myTurn || canKick || transfers.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
@@ -631,8 +737,8 @@ onBeforeUnmount(() => {
 				</aside>
 				<img v-if="peek" class="peek" :src="peek" alt="" />
 				<div class="boardAndMarket">
-					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" :disabled="disabled" @pick="pick" @choose="choose($event)" />
-					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
+					<BoardArea :view="view" :zoom="zoom" :player-name="playerName" :targets="shownTargets" :disabled="disabled" :glow="glowTargets" @pick="pick" @choose="choose($event)" />
+					<PlayerArea :view="view" :player-name="playerName" :missing="missing" :finished="gameOver" :targets="shownTargets" :glow="glowTargets" :you="participant && !practice && !replay ? init.pov : -1" @pick="pick" />
 				</div>
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>

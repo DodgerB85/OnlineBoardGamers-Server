@@ -4,6 +4,10 @@ import HistoryEntry from "./HistoryEntry.vue"
 import { useModelStore } from "../stores/INDstore.js"
 const store = useModelStore()
 
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
+}
+
 function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
@@ -40,11 +44,16 @@ function historyToggle() {
 				</label>
 				<label class="textLabel">{{ $t('topMenuViews.newestFirst') }}</label>
 			</div>
-			<div v-if="store.topMenuViews.showReplay"><b>{{ $t('topMenuViews.clickEntryReplay') }}</b></div>
+			<div v-if="store.topMenuViews.showReplay" class="replayHint">
+				<b>{{ $t('topMenuViews.clickEntryReplay') }}</b>
+				<button type="button" @click="findReplayPosition">{{ $t('topMenuViews.findCurrent') }}</button>
+			</div>
 
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, idx) in store.computedHistory" :key="idx">
-					<HistoryEntry :entry="entry" :entry_-i-d="idx" />
+					<div :class="{ replayCurrent: store.topMenuViews.showReplay && store.replayStep === idx }">
+						<HistoryEntry :entry="entry" :entry_-i-d="idx" />
+					</div>
 				</template>
 			</div>
 
@@ -80,6 +89,10 @@ function historyToggle() {
 	display: flex;
 	flex-direction: column-reverse;
 }
+
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 8px; font-size: 15px; }
+.replayHint button { font: inherit; font-weight: normal; padding: 5px 8px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 
 /* The switch - the box around the slider */
 #historyToggleDiv .switch {

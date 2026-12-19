@@ -63,29 +63,6 @@ const drawDiscard = computed(() => {
 	return store.game ? store.game.getDrawDiscardState?.() ?? null : null
 })
 const discardsPending = computed(() => (drawDiscard.value?.discardsNeeded ?? 0) > 0)
-const drawDiscardLabel = computed(() => {
-	const state = drawDiscard.value
-	if (!state) return ""
-	if (state.drawsLeft > 0 && state.discardsNeeded > 0)
-		return t("row.actionArea.drawDiscardBoth", { draws: state.drawsLeft, discards: state.discardsNeeded })
-	if (state.drawsLeft > 0)
-		return t("row.actionArea.drawDiscardDraw", { draws: state.drawsLeft })
-	return t("row.actionArea.drawDiscardDiscard", { discards: state.discardsNeeded })
-})
-const DRAW_DISCARD_UI_ACTIONS = new Set([
-	ActionType.DRAW_UP_TO_COWBOYS,
-	ActionType.DRAW_UP_TO_CARD,
-])
-
-// --- Moves on the trail (done by clicking the map, not from here) ---
-const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
-const stepsLeft = computed(() => store.moveStepsLeft)
-const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, focusedActions.value, store.selectedAction) : null))
-
-// --- Hire worker ---
-const hiring = computed(() => map.WORKER_ACTIONS.some((a) => focusedActions.value.includes(a)))
-/** DRAW_2_CATTLE_CARDS is performed by clicking the cattle draw pile. */
-const drawingTwo = computed(() => controller.canAct() && focusedActions.value.includes(ActionType.DRAW_2_CATTLE_CARDS))
 
 // --- Buildings ---
 const buildingActions = computed(() => focusedActions.value.filter((a) => a === ActionType.PLACE_BUILDING || a === ActionType.PLACE_CHEAP_BUILDING || a === ActionType.PLACE_BUILDING_FOR_FREE))
@@ -117,61 +94,6 @@ function buildingLabel(building) {
 	return t("row.buildingInfo.label", { building, craftsmen: info.craftsmen, hand: t(HAND_LABEL[info.hand]), points: info.points })
 }
 
-// --- Engine moves ---
-const engineActive = computed(() => focusedActions.value.some((a) => map.engineMoveRange(a, g())))
-
-// --- Actions with no extra target ---
-const TARGET_ACTIONS = new Set([
-	ActionType.MOVE, ActionType.DELIVER_TO_CITY, ActionType.CHOOSE_FORESIGHT_1, ActionType.CHOOSE_FORESIGHT_2, ActionType.CHOOSE_FORESIGHT_3,
-	ActionType.BUY_CATTLE, ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2, ActionType.HIRE_WORKER_MINUS_1, ActionType.HIRE_WORKER_MINUS_2,
-	ActionType.UNLOCK_WHITE, ActionType.UNLOCK_BLACK_OR_WHITE, ActionType.REMOVE_HAZARD, ActionType.REMOVE_HAZARD_FOR_2_DOLLARS, ActionType.REMOVE_HAZARD_FOR_5_DOLLARS, ActionType.REMOVE_HAZARD_FOR_FREE,
-	ActionType.TRADE_WITH_TRIBES, ActionType.PLACE_BUILDING, ActionType.PLACE_CHEAP_BUILDING, ActionType.PLACE_BUILDING_FOR_FREE,
-	ActionType.REMOVE_CARD, ActionType.DISCARD_CARD, ActionType.TAKE_OBJECTIVE_CARD, ActionType.PLAY_OBJECTIVE_CARD,
-	ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES, ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE,
-	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_3_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND, ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_6_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND,
-	ActionType.DISCARD_CATTLE_CARD_TO_GAIN_7_DOLLARS, ActionType.DISCARD_PAIR_TO_GAIN_3_DOLLARS, ActionType.DISCARD_PAIR_TO_GAIN_4_DOLLARS,
-	ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD, ActionType.APPOINT_STATION_MASTER, ActionType.DOWNGRADE_STATION,
-	ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE, ActionType.USE_ADJACENT_BUILDING,
-	ActionType.UPGRADE_SIMMENTAL, ActionType.TAKE_BONUS_STATION_MASTER,
-])
-// Actions offered by a placed building are shown on the board (hover the building), not here.
-const buildingActionSet = computed(() => map.activeBuildingActions(g(), actions.value))
-
-// Card-target actions: click the matching card on the player table.
-const CARD_TARGET_ACTIONS = new Set([
-	ActionType.DISCARD_CARD, ActionType.REMOVE_CARD,
-	ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES, ActionType.PLAY_OBJECTIVE_CARD,
-	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE,
-	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_3_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND,
-	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_6_DOLLARS_AND_ADD_1_OBJECTIVE_CARD_TO_HAND,
-	ActionType.DISCARD_CATTLE_CARD_TO_GAIN_7_DOLLARS,
-	ActionType.DISCARD_PAIR_TO_GAIN_3_DOLLARS, ActionType.DISCARD_PAIR_TO_GAIN_4_DOLLARS,
-	ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET,
-	ActionType.DISCARD_1_JERSEY_TO_GAIN_2_DOLLARS, ActionType.DISCARD_1_JERSEY_TO_GAIN_4_DOLLARS,
-	ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE, ActionType.DISCARD_1_JERSEY_TO_GAIN_2_CERTIFICATES,
-	ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE_AND_2_DOLLARS, ActionType.DISCARD_1_JERSEY_FOR_SINGLE_AUXILIARY_ACTION,
-	ActionType.DISCARD_1_JERSEY_TO_MOVE_ENGINE_1_FORWARD, ActionType.DISCARD_1_DUTCH_BELT_TO_MOVE_ENGINE_2_FORWARD,
-	ActionType.DISCARD_1_DUTCH_BELT_TO_GAIN_2_DOLLARS, ActionType.DISCARD_1_DUTCH_BELT_TO_GAIN_3_DOLLARS,
-	ActionType.DISCARD_1_GUERNSEY, ActionType.DISCARD_1_GUERNSEY_TO_GAIN_4_DOLLARS,
-	ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_DOLLARS, ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_CERTIFICATES,
-	ActionType.DISCARD_1_HOLSTEIN_TO_GAIN_10_DOLLARS,
-	ActionType.UPGRADE_SIMMENTAL,
-])
-
-// Taking an objective card: pick one of the visible cards or draw a random one.
-const objectiveActive = computed(() =>
-	focusedActions.value.includes(ActionType.TAKE_OBJECTIVE_CARD) ||
-	focusedActions.value.includes(ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND)
-)
-
-// When the auxiliary wrapper is active, the player must choose on the player board,
-// not via action area buttons. An objective choice supersedes this hint.
-const auxiliaryWrapperActive = computed(() =>
-	!objectiveActive.value && (
-		focusedActions.value.includes(ActionType.SINGLE_AUXILIARY_ACTION) ||
-		focusedActions.value.includes(ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)
-	)
-)
 /** A non-skippable action that must be finished before End Turn can work. */
 const pendingAction = computed(() => {
 	store.version
@@ -200,26 +122,6 @@ const pendingActionLabel = computed(() => {
 		default: return t("row.actionArea.completeRequiredAction")
 	}
 })
-// Standing on (or just activated) a building whose actions are still live: its own
-// action is an alternative to the auxiliary one on the player board.
-const onUsableBuilding = computed(() => {
-	if (!store.game) return false
-	const game = g()
-	const ps = game.currentPlayerState()
-	for (const locName of [game.getTrail().currentLocation(game.currentPlayer), ps.getLastActivatedLocation()]) {
-		if (locName && map.buildingInteraction(locName, game, actions.value)?.mode === "activate") return true
-	}
-	return false
-})
-
-const directActions = computed(() => {
-	if (auxiliaryWrapperActive.value) return []
-	return focusedActions.value.filter((a) => a !== ActionType.PLACE_BRANCHLET && a !== ActionType.PLACE_BID && !map.MARKET_DRAW_ACTIONS.has(a) && !DRAW_DISCARD_UI_ACTIONS.has(a) && !TARGET_ACTIONS.has(a) && !CARD_TARGET_ACTIONS.has(a) && !map.engineMoveRange(a, g()) && !buildingActionSet.value.has(a))
-})
-
-const cardActions = computed(() => focusedActions.value.filter((a) => CARD_TARGET_ACTIONS.has(a)))
-/** A draw-then-discard leaves DISCARD_CARD as the only card action: clicking a card discards it. */
-const discardOnly = computed(() => cardActions.value.length === 1 && cardActions.value[0] === ActionType.DISCARD_CARD)
 
 </script>
 
@@ -243,68 +145,10 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 		</div>
 		<template v-else>
 		<template v-if="!isBidding">
-		<div v-if="canMove" class="group">
-			<div class="label">{{ t('row.actionArea.moveStepsLeft', { steps: stepsLeft }) }}</div>
-		</div>
-
-		<div v-if="armedMove" class="group">
-			<div class="label">{{ t('row.actionArea.moveAtMost', { limit: armedMove.limit }) }}</div>
-		</div>
-
-		<div v-if="hiring" class="group">
-			<div class="label">{{ t('row.actionArea.hireWorker') }}</div>
-			<div class="note">{{ t('row.actionArea.hireHint') }}</div>
-		</div>
-
 		<div v-if="buildingOptions && buildingOptions.length" class="group">
-			<div class="label">{{ t('row.actionArea.placeBuildingHint') }}</div>
 			<div class="supply">
 				<img v-for="b in buildingOptions" :key="b" class="buildingTile display" :src="buildingImageFor(b)" :alt="b" :title="buildingLabel(b)" draggable="false" />
 			</div>
-		</div>
-
-		<div v-if="focusedActions.includes(ActionType.PLACE_BRANCHLET)" class="group">
-			<div class="label">{{ t('row.actionArea.placeBranchletHint') }}</div>
-		</div>
-
-		<div v-if="focusedActions.includes(ActionType.APPOINT_STATION_MASTER)" class="group">
-			<div class="label">{{ t('row.actions.buttons.APPOINT_STATION_MASTER') }}</div>
-			<div class="note">{{ t('row.actionArea.clickWorker') }}</div>
-		</div>
-
-		<div v-if="focusedActions.includes(ActionType.TAKE_BONUS_STATION_MASTER)" class="group">
-			<div class="label">{{ t('row.actions.buttons.TAKE_BONUS_STATION_MASTER') }}</div>
-			<div class="note">{{ t('row.actionArea.bonusStationMasterHint') }}</div>
-		</div>
-
-		<div v-if="engineActive" class="group">
-			<div class="label">{{ t('row.actionArea.engineHint') }}</div>
-		</div>
-
-		<div v-if="objectiveActive" class="group">
-			<div class="label">{{ t('row.actionArea.objectiveHint') }}</div>
-		</div>
-
-		<div v-if="auxiliaryWrapperActive" class="group">
-			<div class="label">{{ t(onUsableBuilding ? 'row.actionArea.auxiliaryWrapperBuildingHint' : 'row.actionArea.auxiliaryWrapperHint') }}</div>
-			<div class="note">{{ t('row.actionArea.clickHighlighted') }}</div>
-		</div>
-
-		<div v-if="drawDiscard" class="group">
-			<div class="label">{{ drawDiscardLabel }}</div>
-			<div class="permanentWarning">{{ t('row.actionArea.permanentDrawWarning') }}</div>
-		</div>
-
-		<div v-if="cardActions.length" class="group">
-			<div class="label">{{ discardOnly ? t('row.actionArea.clickCardToDiscard') : t('row.actionArea.cardActionsHint') }}</div>
-			<div v-for="a in cardActions" :key="a" class="note">{{ view.humanizeAction(a) }}</div>
-		</div>
-
-		<div v-if="directActions.length || drawingTwo" class="group">
-			<div class="label">{{ t('row.actionArea.otherActions') }}</div>
-			<div v-for="a in directActions" :key="a" class="note">{{ view.humanizeAction(a) }}</div>
-			<div v-if="drawingTwo" class="note">{{ t('row.cattleMarket.drawTwoHint', { cowboys: g().currentPlayerState().cowboysRemaining() }) }}</div>
-			<div v-if="directActions.length" class="note">{{ t('row.actionArea.clickHighlighted') }}</div>
 		</div>
 		</template>
 
@@ -337,7 +181,6 @@ const discardOnly = computed(() => cardActions.value.length === 1 && cardActions
 .mustActHint { display: inline-flex; align-items: center; padding: 4px 8px; color: #5a1a00; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }
-.permanentWarning { margin-top: 3px; padding: 3px 5px; border-radius: 4px; background: #ffd400; color: #000; font-size: 12px; font-weight: bold; }
 .supply { display: flex; flex-wrap: wrap; gap: 3px; }
 .buildingTile { width: 44px; height: 52px; border: 2px solid #ffffff; border-radius: 4px; cursor: pointer; background: #fff; }
 .buildingTile:hover { border-color: black; }

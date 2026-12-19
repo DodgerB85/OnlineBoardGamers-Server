@@ -529,7 +529,7 @@ def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, curren
     from Lobby.models import Game
 
     game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
-    if game and game.presenter().isSoloAiGame():
+    if game and game.presenter().isPracticeOrAiGame():
         return
 
     # Pre-fetch users and profiles to avoid N+1 queries
@@ -618,7 +618,7 @@ def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, game
         except Game.DoesNotExist:
             return
 
-        if current_game.presenter().isSoloAiGame():
+        if current_game.presenter().isPracticeOrAiGame():
             return
 
         # 2. Early Exit: Validate state before doing any player logic
@@ -744,6 +744,9 @@ def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, g
         except Game.DoesNotExist:
             return
 
+        if current_game.presenter().isPracticeOrAiGame():
+            return
+
         # 2. Early Exit: Validate state before doing any player logic
         if not (expected_latestUpdate == current_game.latestUpdate and expected_turn == current_game.turn and expected_phase == current_game.phase):
             print(f"{gameCode}: {gameID} has mismatched state. latestUpdate: {expected_latestUpdate!r} vs {current_game.latestUpdate!r}, turn: {expected_turn!r} vs {current_game.turn!r}, phase: {expected_phase!r} vs {current_game.phase!r}. Skipping.")
@@ -833,6 +836,9 @@ def SN_sendPendingRNBturnNotificationWithValidation(gameCode, playerList, gameID
         try:
             current_game = Game.objects.get(id=gameID, gameCode=gameCode)
         except Game.DoesNotExist:
+            return
+
+        if current_game.presenter().isPracticeOrAiGame():
             return
 
         # 2. Early Exit: Validate state before doing any player logic
@@ -932,6 +938,9 @@ def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_us
         except Game.DoesNotExist:
             return
 
+        if current_game.presenter().isPracticeOrAiGame():
+            return
+
         # Recovery already happened — nothing to do
         if current_game.transactionID != expected_transaction_id:
             return
@@ -1000,7 +1009,7 @@ def _SN_sendStuckTransactionNotification(username, game_id, game_name, currentGa
 
 # TODO async
 def SN_sendFactoryAlertNotification(request, player, gameID, currentGame):
-    if player in USERNAMES_NOT_TO_NOTIFY:
+    if player in USERNAMES_NOT_TO_NOTIFY or currentGame.presenter().isPracticeOrAiGame():
         return
 
     originalLang = get_language()
@@ -1247,6 +1256,10 @@ def SN_M_sendGameStartNotification(playerListToNotify, message_data):
     maxPlayers = message_data["maxPlayers"]
     relatedMainTournamentID = message_data["relatedMainTournamentID"]
     relatedMiniTournamentID = message_data["relatedMiniTournamentID"]
+
+    game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+    if game and game.presenter().isPracticeOrAiGame():
+        return
 
     originalLang = get_language()
 
@@ -1531,6 +1544,10 @@ def SN_sendReminderEmail(playerName, gameCode, gameID, gameName, flexiTimeString
             print(f"Error: could not find user object {playerName} in SN_sendReminderEmail" + str(e))
             return
 
+        game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+        if game and game.presenter().isPracticeOrAiGame():
+            return
+
         try:
             profile = Profile.objects.get(user=user)
 
@@ -1589,6 +1606,10 @@ def SN_sendReminderExpiredEmail(playerName, gameCode, gameID, gameName, flexiTim
             print(f"Error: could not find user object {playerName} in SN_sendReminderExpiredEmail" + str(e))
             return
 
+        game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+        if game and game.presenter().isPracticeOrAiGame():
+            return
+
         try:
             profile = Profile.objects.get(user=user)
             activate(profile.profileLanguage)
@@ -1639,6 +1660,13 @@ def SN_sendReminderExpiredEmail(playerName, gameCode, gameID, gameName, flexiTim
 
 # This is not async, but is only run from a script
 def SN_send24HourTimedOutReminderEmail(user_obj, profile_obj, allPlayerMyMoveGamesList):
+    allPlayerMyMoveGamesList = [
+        (game, days_since_last_move)
+        for game, days_since_last_move in allPlayerMyMoveGamesList
+        if not game.presenter().isPracticeOrAiGame()
+    ]
+    if not allPlayerMyMoveGamesList:
+        return
     username = user_obj.username
     originalLang = get_language()
     try:
@@ -2046,7 +2074,7 @@ def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
 
 def SN_sendMomentumNotification(game, user, message, subject, is_streak=False):
     profile = user.profile
-    if user.username in USERNAMES_NOT_TO_NOTIFY:
+    if user.username in USERNAMES_NOT_TO_NOTIFY or game.presenter().isPracticeOrAiGame():
         return
     if is_streak and (not profile.hotStreakEnabled or not profile.hotStreakReminders):
         return
@@ -2071,7 +2099,7 @@ def SN_sendMomentumNotification(game, user, message, subject, is_streak=False):
 
 def SN_sendHotStreakReminder(game_id, last_move_date):
     game = Game.objects.filter(pk=game_id, gameStatus="ACTIVE", streakLastMoveDate=last_move_date).first()
-    if game is None:
+    if game is None or game.presenter().isPracticeOrAiGame():
         return
     today = timezone.now().date()
     if game.streakLastMoveDate != today - timedelta(days=1):
@@ -2084,7 +2112,7 @@ def SN_sendHotStreakReminder(game_id, last_move_date):
 
 def SN_sendTurnNudge(game_id, target_id, sender_name, expected_update, nudged_at):
     game = Game.objects.filter(pk=game_id, gameStatus="ACTIVE", latestUpdate=expected_update).first()
-    if game is None or game.presenter().kickoutRequired() == 0:
+    if game is None or game.presenter().isPracticeOrAiGame() or game.presenter().kickoutRequired() == 0:
         return
     gp = game.players.filter(player_id=target_id, is_current=True, is_kicked=False, is_missing=False, lastNudgedAt=nudged_at).select_related("player__profile").first()
     if gp is None:

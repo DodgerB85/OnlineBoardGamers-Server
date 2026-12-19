@@ -25,16 +25,21 @@ import * as IO from "./backend/LBR_IO.js";
 import * as WS from "./backend/LBRwebsocket.js";
 import * as replay from "./js/LBRreplay.js";
 import { createAiPolicy } from "./js/LBRai.js";
+import { defaultAiAction } from "./js/LBRaiActions.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
 
 model.initGame();
+watch(
+	() => !!store.game?.gameOver,
+	(over) => { if (over) store.finishedGame = true },
+);
 store.canPlayAi = !!window.initData.canPlayAi;
 if (store.chatData) store.chatMessages = IO.decompressChat(store.chatData);
 // A copied replay link opens straight into replay and does not start the live socket.
 if (window.initData.spoilerFree && store.game) {
-	replay.startReplay(window.initData.replayStep || 0).then((started) => {
+	replay.startReplay(Math.max(0, (Number(window.initData.replayStep) || 1) - 1)).then((started) => {
 		if (started) store.viewSettings.showReplayPanel = true;
 		else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
 	});
@@ -96,17 +101,25 @@ const statusBanner = computed(() => {
 
 let aiPolicy = null;
 let aiRunning = false;
+let passiveRunning = false;
 let aiClosed = false;
 let failedAiVersion;
+let failedPassiveVersion;
 const aiToAct = computed(() => {
 	if (!store.game || !store.canPlayAi || store.finishedGame || store.game.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
 		return false;
 	}
 	return store.aiSeats.includes(model.actorSeat());
 });
+const passiveToAct = computed(() => {
+	if (!store.game || !store.canPlayAi || store.finishedGame || store.game.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
+		return false;
+	}
+	return model.isMissing(model.actorSeat());
+});
 
 async function playAi() {
-	if (aiClosed || aiRunning || !aiToAct.value || document.hidden) return;
+	if (aiClosed || aiRunning || passiveRunning || !aiToAct.value || document.hidden) return;
 	const latestUpdate = store.latestUpdate;
 	if (latestUpdate === failedAiVersion) return;
 	aiRunning = true;
@@ -131,14 +144,34 @@ async function playAi() {
 	}
 }
 
+async function playPassive() {
+	if (aiClosed || aiRunning || passiveRunning || !passiveToAct.value || document.hidden) return;
+	const latestUpdate = store.latestUpdate;
+	if (latestUpdate === failedPassiveVersion) return;
+	passiveRunning = true;
+	try {
+		await IO.submitAiMove(defaultAiAction(store.game), latestUpdate);
+	} catch (error) {
+		if (!aiClosed && store.latestUpdate === latestUpdate) {
+			failedPassiveVersion = latestUpdate;
+			console.error("LBR pass bot move failed", error);
+			store.gameMessages.errorText = window.initData.aiError;
+		}
+	} finally {
+		passiveRunning = false;
+		if (store.latestUpdate !== latestUpdate) continueLiveGame();
+	}
+}
+
 let legacyFinishVersion;
 async function continueLiveGame() {
 	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
 	if (await controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
+	else if (passiveToAct.value) await playPassive();
 	else playAi();
 }
 
-watch([aiToAct, () => store.latestUpdate], continueLiveGame);
+watch([aiToAct, passiveToAct, () => store.latestUpdate], continueLiveGame);
 watch(() => store.replayIndex, (index) => {
 	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
 });
@@ -156,9 +189,16 @@ onMounted(async () => {
 	document.addEventListener("visibilitychange", continueLiveGame);
 	const ready = IO.checkForLatestData(true);
 	if (!window.initData.spoilerFree && !personal.trainingGame) WS.startWebSocket();
-	kickoutTimer = setInterval(() => {
-		if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
-	}, 1000);
+	if (!store.finishedGame && !store.game?.gameOver) {
+		kickoutTimer = setInterval(() => {
+			if (store.finishedGame || store.game?.gameOver) {
+				clearInterval(kickoutTimer);
+				kickoutTimer = null;
+				return;
+			}
+			if (store.secondsToNextKickout > 0) store.secondsToNextKickout--;
+		}, 1000);
+	}
 	document.addEventListener("keydown", onKeydown);
 	await ready;
 	continueLiveGame();

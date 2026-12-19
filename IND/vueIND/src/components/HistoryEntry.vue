@@ -340,7 +340,7 @@ function landOperatingOwnerAlsoHadShips(entry) {
 				<span class="mainEntryPlayer"
 					:class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{
 						personal.getHistoryName(playerIndex) }}</span>
-				{{ $t('history.gains', { amount }) }}
+				{{ $t('history.gainsAnother', { amount }) }}
 				<br />
 			</template>
 		</div>

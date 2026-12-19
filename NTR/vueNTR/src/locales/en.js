@@ -26,6 +26,8 @@ export const en = {
       AcknowledgeReveal: 'acknowledged the revealed cavalry',
       StayInReserve: 'stayed in reserve',
     },
+  	findCurrent: "Find current move",
+  	replayMode: "Replay Mode - click an entry to jump to that point in time",
   },
   replay: {
     failed: 'This game cannot be replayed.',
@@ -36,6 +38,12 @@ export const en = {
     prev: 'Previous',
     next: 'Next',
     last: 'Last',
+  	exitReplay: "Exit Replay",
+  	moveUi: "Move replay bar to top or bottom",
+  	backToMyLastMove: "Back to my last move",
+  	copyUrl: "Copy URL to this move",
+  	copiedToClipboard: "{url} Copied to Clipboard",
+    stepAria: 'Replay step',
   },
   player: {
     you: ' (You)',

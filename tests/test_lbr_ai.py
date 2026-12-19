@@ -49,7 +49,7 @@ class LBRAISeatCreationTests(TestCase):
             {("creator", False), ("LBRAI2", True), ("LBRAI3", True)},
         )
 
-    def test_finished_standings_use_the_treasure_tiebreak(self):
+    def test_finished_standings_compare_spheres_from_lowest_up(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
@@ -94,7 +94,7 @@ class LBRAISeatCreationTests(TestCase):
             [2],
         )
 
-        # A game saved by the old joint-winner path is recomputed on view.
+        # A game saved by the old tiebreak path is recomputed on view.
         standings["winners"] = [0, 1, 2]
         game.gameData = json.dumps(finished, separators=(",", ":"))
         game.save(update_fields=["gameData"])
@@ -143,7 +143,7 @@ class LBRAISeatCreationTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
         standings = json.loads(game.gameData)["standings"]
-        self.assertEqual(standings["winners"], [creator.seat_order])
+        self.assertEqual(standings["winners"], [seats[1]])
         row = next(row for row in standings["rows"] if row["seat"] == creator.seat_order)
         self.assertEqual(row["score"], 5)
         self.assertEqual(row["treasures"], 3)
@@ -157,6 +157,52 @@ class LBRAISeatCreationTests(TestCase):
             if call.args and call.args[0] == "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame"
         ]
         self.assertEqual(end_game_calls, [])
+
+    def test_finished_standings_share_victory_when_all_four_spheres_match(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        state = json.loads(game.gameData)
+        values = [
+            {"R": 4, "B": 5, "G": 6, "K": 7},
+            {"R": 7, "B": 4, "G": 5, "K": 6},
+            {"R": 3, "B": 9, "G": 9, "K": 9},
+        ]
+        for seat, score in enumerate(values):
+            state["players"][seat]["score"] = score
+            state["players"][seat]["treasures"] = 0
+        state["treasures"] = [False] * 176
+        state["treasures"][0] = True
+        state["treasures"][1] = True
+        state["activeSeat"] = creator.seat_order
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(seat_order=creator.seat_order).update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "move",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "rulesVersion": rules_engine.RULES_VERSION,
+                "actionID": "joint-victory",
+                "actions": [{"type": "endTurn"}],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        standings = json.loads(game.gameData)["standings"]
+        self.assertEqual(standings["winners"], [0, 1])
+        self.assertEqual(
+            set(game.players.filter(winner=True).values_list("seat_order", flat=True)),
+            {0, 1},
+        )
 
     def test_last_human_finish_marks_the_survivor_winner(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
@@ -205,6 +251,25 @@ class LBRAISeatCreationTests(TestCase):
         response = self.client.get(reverse("createLBRpage", args=[game.id]))
         self.assertContains(response, "setupData.aiGame = true;")
 
+    def test_ai_difficulty_is_stored_and_reaches_the_browser_policy(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1", aiLevel="easy", aiForget="1"))
+        game = Game.objects.get(gameCode="LBR")
+        options = json.loads(game.startingOptions)
+        self.assertIn("ai:easy", options)
+        self.assertIn("aiForget", options)
+        self.assertNotIn("aiWeaker", options)
+        response = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": game.id}))
+        self.assertContains(response, "sims: 500,")
+        self.assertContains(response, "weaker: false,")
+        self.assertContains(response, "forget: true")
+
+    def test_unknown_ai_level_and_human_games_fall_back_to_hard(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(aiGame="1", aiLevel="godlike"))
+        game = Game.objects.get(gameCode="LBR")
+        self.assertIn("ai:hard", json.loads(game.startingOptions))
+        response = self.client.get(reverse("LBR:showLBRgame", kwargs={"game_id": game.id}))
+        self.assertContains(response, "sims: 2000,")
+
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRAITakeoverTests(TestCase):
@@ -226,7 +291,7 @@ class LBRAITakeoverTests(TestCase):
         self.game.refresh_from_db()
         self.seat_names = list(self.game.players.order_by("seat_order").values_list("player__username", flat=True))
 
-    def test_resign_hands_the_seat_to_the_ai_in_place(self):
+    def test_resign_marks_the_seat_missing_without_adding_the_ai(self):
         self.game.players.update(is_current=False)
         self.game.players.filter(player=self.other).update(is_current=True)
         self.game.save()
@@ -243,9 +308,11 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         gp = self.game.players.get(player=self.other)
-        self.assertTrue(gp.is_ai)
+        self.assertFalse(gp.is_ai)
         self.assertTrue(gp.is_missing)
         self.assertEqual(gp.seat_order, seat_order)
+        self.assertEqual(json.loads(response.json()["aiSeats"]), [])
+        self.assertEqual(response.json()["missingPlayers"], [self.other.username])
         state = json.loads(self.game.gameData)
         self.assertEqual(len(state["history"]), len(old_history) + 2)
         self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
@@ -472,7 +539,23 @@ class LBRBrowserAITests(TestCase):
         response = self.submit({"type": "pass"})
         self.assertEqual(response.status_code, 200)
         self.human.refresh_from_db()
-        self.assertTrue(self.human.is_ai)
+        self.assertFalse(self.human.is_ai)
+
+    def test_departed_seat_only_accepts_the_passive_action(self):
+        self.human.is_missing = True
+        self.human.save(update_fields=["is_missing"])
+        state = self.set_actor(self.human.seat_order)
+        version = self.game.latestUpdate
+        refused = self.submit({"type": "swap", "tiles": {"R": 1, "B": 0, "G": 0, "K": 0}})
+        self.assertEqual(refused.status_code, 400)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.latestUpdate, version)
+        self.assertEqual(json.loads(self.game.gameData), state)
+        self.assertFalse(self.game.players.get(pk=self.human.pk).is_ai)
+
+        accepted = self.submit({"type": "pass"})
+        self.assertEqual(accepted.status_code, 200)
+        self.assertFalse(self.game.players.get(pk=self.human.pk).is_ai)
 
     def test_human_move_handing_off_to_ai_does_not_schedule_a_notification(self):
         self.set_actor(self.human.seat_order)

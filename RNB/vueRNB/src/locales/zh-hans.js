@@ -314,6 +314,7 @@ export default {
 		destroyBuilding: "摧毁一座建筑",
 		makeBombProof: "使其防爆",
 		bridgeCityMoat: "在城市护城河上架桥",
+		bridgeBothCityMoats: "在两座城市的护城河上架桥",
 		standard: "标准",
 		specIron: "专精（铁）",
 		specGold: "专精（金）",
@@ -496,6 +497,7 @@ export default {
 		emptyMine: "是空的",
 		poweredDoubled: "由电力驱动——产量翻倍",
 		total: "总计：{score}",
+		findCurrent: "定位当前步骤",
 	},
 	replay: {
 		step: "步骤：{current} / {total}",
@@ -510,8 +512,9 @@ export default {
 		toBottom: "到底部",
 		toTop: "到顶部",
 		useArrows: "使用箭头逐步浏览游戏。这不会以任何方式改变当前游戏",
-		copyUrl: "复制此行动的 URL 到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "已复制 {url} 到剪贴板",
+		exitReplay: "退出回放",
 	},
 	exhibition: {
 		neutralHome: "展览之家",
@@ -627,6 +630,7 @@ export default {
 			"107": "炸弹",
 			"108": "加固",
 			"109": "道路和桥梁",
+			"110": "双桥",
 		},
 	},
 	mapEditor: {

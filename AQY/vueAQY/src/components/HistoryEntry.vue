@@ -21,13 +21,17 @@ const personal = usePersonalStore()
 import { useI18n } from "vue-i18n"
 const { t } = useI18n()
 
-defineProps(["entry", "entry_ID"])
+const props = defineProps({
+	entry: { type: Array, required: true },
+	entry_ID: { type: [Number, String], default: undefined },
+	replayIndex: { type: Number, default: null },
+})
 
 function clickedHistoryEntry(action, entry3, entry_id) {
 	// If not replay, or if clicking on the replay entry, just do highlights
 	if (!store.topMenuViews.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, entry_id)
 	// Otherwise, you are clicking in history during replay
-	else replay.goToReplayStep(entry_id)
+	else replay.goToReplayStep(props.replayIndex ?? entry_id)
 }
 
 function getBldgName(bldgNum) {

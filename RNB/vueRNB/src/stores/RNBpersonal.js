@@ -15,6 +15,7 @@ import * as controller from "../js/RNBcontroller"
 //import { ref } from 'vue'
 import { defineStore } from "pinia"
 import * as rf from "../js/RNBreference"
+import * as teams from "../js/RNBteams"
 
 import { useModelStore } from "./RNBstore.js"
 
@@ -78,9 +79,13 @@ export const usePersonalStore = defineStore("personal", () => {
 		if (store.stackControl.previewingPhase) return false
 		if (rf.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
-		if (this.pov === store.gameflow.turnOrder[0]) return true
 		// If you are playing a pre-phase, you can play
 		if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return true
+		if (teams.isTeamGame()) {
+			if (store.stackControl.loadedPreMove === true) return this.pov === store.gameflow.turnOrder[0]
+			return teams.canPovPlayActive(this.pov, store.gameflow.turnOrder[0], store.gameflow.phase)
+		}
+		if (this.pov === store.gameflow.turnOrder[0]) return true
 		// If you loaded a pre move, you need to unlock before moving again
 		if (store.stackControl.loadedPreMove === true) return false
 		if (controller.isSimulPhase() && store.gameflow.turnOrder.includes(this.pov)) return true
@@ -137,6 +142,7 @@ export const YELLOW = 5
 	function getHistoryName(playerIndex) {
 		const player = store.players[playerIndex]
 		if (!player) return "Unknown"
+		if (teams.isTeamGame()) return teams.playerLabel(playerIndex)
 		return player.displayName === rf.BOT_NAME ? player.name : player.displayName
 	}
 

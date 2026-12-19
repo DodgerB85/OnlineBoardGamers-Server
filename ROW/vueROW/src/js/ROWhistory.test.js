@@ -3,7 +3,8 @@ import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
 import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
 import { historyActionTokens, locationLabel, historyName } from "./ROWview"
-import { compactAction, expandHistoryAction } from "./ROWfuncs"
+import { compactAction, compactHistoryActionParams, expandHistoryAction } from "./ROWfuncs"
+import { actionTargets } from "./ROWhistory"
 import { ActionType } from "./ROWcore"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
@@ -105,4 +106,22 @@ it("names a departed human with their own name and the loser mark", () => {
 	store.displayNames = { Two: "Deux" }
 	expect(historyName("One")).toBe("One")
 	expect(historyName("Two")).toBe("Deux (L)")
+})
+
+function entryFor(action) {
+	return [rf.actionCode(action.type), 0, 0, [compactHistoryActionParams(action)]]
+}
+
+it("collects the trail spots a move history row points at", () => {
+	const from = rf.TRAIL_LOCATION_VALUES[0]
+	const step = rf.TRAIL_LOCATION_VALUES[1]
+	const targets = actionTargets(entryFor({ type: ActionType.MOVE, from, steps: [step] }))
+	expect(targets.locations).toContain(from)
+	expect(targets.locations).toContain(step)
+})
+
+it("collects the city a delivery history row points at", () => {
+	const city = rf.CITY_VALUES[0]
+	const targets = actionTargets(entryFor({ type: ActionType.DELIVER_TO_CITY, city, certificates: 2 }))
+	expect(targets.cities).toEqual([city])
 })

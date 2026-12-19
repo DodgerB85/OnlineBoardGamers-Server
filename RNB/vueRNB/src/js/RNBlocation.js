@@ -11,6 +11,7 @@ import * as highlight from "../js/RNBhighlight"
 import * as context from "../js/RNBcontext"
 import * as stack from "../js/RNBstack"
 import * as atelier from "../js/RNBatelier"
+import * as teams from "../js/RNBteams"
 import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -322,7 +323,7 @@ export function getEveryLocationWithinSingleHex(hexID, playerIndex) {
 				const otherHexIsDockable = rf.TERR_ACTS_LIKE_WATER.includes(otherHex.currentTerrain) || rf.TERR_IS_POLDER.includes(otherHex.currentTerrain)
 				// CITY: a city is ringed by its moat, so a boat interacts with it via the
 				// river - it never docks into the city.
-				if (hex.hexTerrainID !== rf.CITY && otherHexIsDockable && [playerIndex, -1].includes(edge.wall[1])) {
+				if (hex.hexTerrainID !== rf.CITY && otherHexIsDockable && teams.wallAllowsPlayer(edge.wall[1], playerIndex)) {
 					if (hex.sideNodeIds[n] >= 0) {
 						eligibleLocations = eligibleLocations.concat(util.indexArray(3).map((offset) => setDockedLocation(hexID, n, rf.BANK_NONE, offset)))
 					} else {

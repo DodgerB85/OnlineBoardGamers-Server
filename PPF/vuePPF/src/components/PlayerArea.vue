@@ -5,7 +5,8 @@ import { empireColours, empireName, empireNames, empires, seatColours } from "..
 import { t } from "../protocol.js";
 import { regionalLeader } from "../regionalLeader.js";
 
-const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, slots: { type: Object, default: () => ({}) }, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
+const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
+const isGlow = (key) => props.glow?.includes(key);
 defineEmits(["peek", "pick", "slot", "confirm", "undo"]);
 
 const limit = (size) => size == null ? "∞" : size;
@@ -24,7 +25,7 @@ const favors = [
 <template>
 	<section class="courts" :aria-label="t('Player courts')">
 		<article v-for="seat in view.turnOrder" :key="seat" class="court" :style="{ '--seat': seatColours[seat] }">
-			<h2 :class="{ legal: targets?.has('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
+			<h2 :class="{ legal: targets?.has('player:' + seat), historyGlow: isGlow('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
 				<span class="seatMarker" :style="{ backgroundColor: seatColours[seat] }" aria-hidden="true"></span>
 				{{ playerName(seat) }}
 			</h2>
@@ -60,10 +61,10 @@ const favors = [
 					<i class="badge" :style="{ background: empireColours[i] }"></i>{{ view.players[seat].influence[i] }}
 				</span>
 				<template v-for="(owned, i) in view.players[seat].gifts" :key="'g' + i">
-					<button v-if="targets?.has('gift:' + i)" type="button" class="gift legal" :aria-label="targets.get('gift:' + i)[0].label" :title="targets.get('gift:' + i)[0].label" @click="$emit('pick', 'gift:' + i)">
+					<button v-if="targets?.has('gift:' + i)" type="button" class="gift legal" :class="{ historyGlow: isGlow('gift:' + i) }" :aria-label="targets.get('gift:' + i)[0].label" :title="targets.get('gift:' + i)[0].label" @click="$emit('pick', 'gift:' + i)">
 						<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#fff" stroke="#333" stroke-width="1.5"/></svg>{{ view.giftCosts[i] }} ₹
 					</button>
-					<span v-else class="gift" role="img" :title="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹'" :aria-label="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹' + (owned ? '' : ' –')">
+					<span v-else class="gift" :class="{ historyGlow: isGlow('gift:' + i) }" role="img" :title="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹'" :aria-label="t('Gifts') + ' · ' + view.giftCosts[i] + ' ₹' + (owned ? '' : ' –')">
 						<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" :fill="owned ? seatColours[seat] : '#fff'" stroke="#333" stroke-width="1.5"/></svg>{{ view.giftCosts[i] }} ₹
 					</span>
 				</template>
@@ -93,7 +94,7 @@ const favors = [
 			<div v-if="view.players[seat].tableau.length || (seat === view.decision?.player && (slots.left || slots.right))" class="cardFan">
 				<div v-if="slots['left'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.left.label" :title="slots.left.label" @click="$emit('slot', slots.left.option)"></button></div>
 				<div v-for="card in view.players[seat].tableau" :key="card.id" :class="{ augmented: card.attachments?.length }" :style="{ '--n': card.attachments?.length }">
-					<GameCard class="host" :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard class="host" :card="card" :spies="spies.get(card.id)" :player-name="playerName" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					<button v-for="(augment, i) in card.attachments" :key="augment.id" type="button" class="augment" :style="{ '--i': i + 1 }" :aria-label="augment.name" :title="augment.name"
 						@mouseenter="$emit('peek', augment)" @mouseleave="$emit('peek', null)" @focus="$emit('peek', augment)" @blur="$emit('peek', null)"><img :src="cardArt(augment)" alt="" loading="lazy" decoding="async" /></button>
 				</div>
@@ -103,7 +104,7 @@ const favors = [
 				<h3>{{ t("Capabilities") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].capabilities" :key="card.id" :class="{ sideways: card.active === false }">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -116,7 +117,7 @@ const favors = [
 			<h3>{{ t("Hand") }} · {{ view.players[seat].hand.length ?? view.players[seat].hand }} / {{ limit(view.players[seat].handSize) }}</h3>
 			<div v-if="Array.isArray(view.players[seat].hand)" class="cardFan">
 				<div v-for="card in view.players[seat].hand" :key="card.id">
-					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+					<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 				</div>
 			</div>
 			<div v-else-if="view.players[seat].hand" class="hiddenHand">
@@ -126,7 +127,7 @@ const favors = [
 				<h3>{{ t("Loyalty prizes") }}</h3>
 				<div class="cardFan">
 					<div v-for="card in view.players[seat].prizes" :key="card.id">
-						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
+						<GameCard :card="card" :legal="targets?.has('card:' + card.id)" :glow="isGlow('card:' + card.id)" :unit-art="unitArt" @pick="$emit('pick', 'card:' + $event.id)" @peek="$emit('peek', $event)" />
 					</div>
 				</div>
 			</template>
@@ -164,4 +165,7 @@ button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cu
 .cardFan > .sideways { position: relative; width: 180px; height: 120px; } /* inactive capabilities lie sideways, J7.3.1 */
 .sideways > :deep(.cardWrap) { position: absolute; top: 0; left: 0; width: 120px; transform-origin: 0 0; transform: translateX(180px) rotate(90deg); }
 .prisoners .chip { margin-right: 10px; }
+
+.historyGlow { outline: 3px solid #ffd700; outline-offset: 1px; box-shadow: 0 0 10px 2px #ffd700; animation: historyGlow 0.6s infinite alternate; }
+@keyframes historyGlow { to { opacity: .35; } }
 </style>

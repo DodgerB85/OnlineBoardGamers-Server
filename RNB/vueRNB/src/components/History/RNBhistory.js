@@ -3,6 +3,7 @@
 import * as rf from "../../js/RNBreference"
 //import * as controller from "../../js/RNBcontroller"
 import * as model from "../../js/RNBmodel"
+import * as loc from "../../js/RNBlocation"
 //import * as util from "../../js/RNButil"
 //import * as stack from "../../js/RNBstack"
 
@@ -57,6 +58,54 @@ export function getTransporterByID_HIST(transporterID) {
 		}
 	}
 	return transporterObj
+}
+
+
+// Glow every map piece location changed by one replay step.
+export function highlightChangedLocations(previousSnapshot, currentSnapshot) {
+	const store = useModelStore()
+	store.clearHistoryHelpers()
+	if (!previousSnapshot || !currentSnapshot) return
+	const locations = []
+	const collect = (before = [], after = []) => {
+		const key = (o) => o?.id ?? o?.uniqueID ?? o?.uniqueId
+		const oldById = new Map(before.map((o) => [key(o), o]))
+		for (const item of after) {
+			const old = oldById.get(key(item))
+			if (old) oldById.delete(key(item))
+			if (!old || JSON.stringify(old) !== JSON.stringify(item)) {
+				if (old?.location) locations.push(old.location)
+				if (item?.location) locations.push(item.location)
+			}
+		}
+		for (const old of oldById.values()) if (old?.location) locations.push(old.location)
+	}
+	// 4 transporters, 5 buildings, 6 resources, 8 home markers
+	for (const index of [4, 5, 6, 8]) collect(previousSnapshot[index], currentSnapshot[index])
+	if (!locations.length) return
+
+	for (const singleLoc of locations) {
+		if (!Array.isArray(singleLoc) || !singleLoc.length || singleLoc[0] < 0) continue
+		try {
+			if (loc.isBucketLocation(singleLoc)) {
+				store.historyHelpers.histHexPiecesToHighlight.push([singleLoc[1], [singleLoc[2]]])
+			} else if (loc.isNonRiverVertexLocation(singleLoc)) {
+				store.historyHelpers.histHexPiecesToHighlight.push([singleLoc[1], [loc.getBucketIDfromAnyHexIDandVertex(singleLoc[1], singleLoc[2])]])
+			} else if (loc.isRiverBucketLocation(singleLoc)) {
+				store.historyHelpers.histRiversToHighlight.push([singleLoc[1], singleLoc[2]])
+			} else if (loc.isRiverVertexLocation(singleLoc)) {
+				store.historyHelpers.histRiversToHighlight.push([singleLoc[1], loc.getRiverIDfromAnyHexIDandRiverVertex(singleLoc[1], singleLoc[2])])
+			} else if (loc.isDockedLocation(singleLoc)) {
+				const hexID = singleLoc[1]
+				const side = singleLoc[2]
+				const bank = singleLoc[3]
+				if (bank === rf.BANK_NONE) store.historyHelpers.histShoresToHighlight.push([hexID, side])
+				else store.historyHelpers.histHalfShoresToHighlight.push([hexID, [(bank === rf.BANK_LEFT ? side : (side + 1) % 6), side]])
+			}
+		} catch (error) {
+			console.error("RNB history highlight location failed", error)
+		}
+	}
 }
 
 export async function setupHistoryHighlight(action, _entry3, computedEntry3, _entry_id) {

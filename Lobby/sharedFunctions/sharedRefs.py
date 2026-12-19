@@ -1283,6 +1283,8 @@ def SR_getRNBstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_jumpStart.svg' title='" + gettext("Jump Start") + "'>"
         if option == rfRNB.SO_USE_SOLO_MINE_RULES:
             startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_useSoloMineRules.svg' title='" + gettext("Solo Mine Rules\nFixed Mine Output") + "'>"
+        if option == rfRNB.SO_TEAM_GAME:
+            startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_teamGame.svg' title='" + gettext("Team Game") + "'>"
 
     return startingOptionsHTML
 

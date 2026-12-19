@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { historyParts, neededColours, toggleSwapPick } from "./LBRview.js";
+import { historyCells, historyParts, neededColours, scoreBreakdown, toggleSwapPick } from "./LBRview.js";
 
 test("swap tiles are picked one at a time and only the clicked one goes back", () => {
 	assert.deepEqual(toggleSwapPick({}, 1, 0), { 0: true });
@@ -50,4 +50,67 @@ test("history names the loser in a war and draws swapped tiles", () => {
 	assert.equal(war[2].text, " war against Bob and destroyed 2 tile(s).");
 	const swap = historyParts({ s: 0, a: "swap", n: 2, t: { R: 1, B: 1 } }, names);
 	assert.deepEqual(swap.filter((part) => part.tile), [{ tile: "R" }, { tile: "B" }]);
+});
+
+test("a placement that opens a conflict says so", () => {
+	const names = ["Ann", "Bob"];
+	assert.equal(historyParts({ s: 0, a: "tile", c: "G", p: 0, x: "war" }, names).at(-1).text, " tile at A1, starting a war.");
+	assert.equal(historyParts({ s: 0, a: "leader", c: "G", p: 0, x: "revolt" }, names).at(-1).text, " leader to A1, starting a revolt.");
+	assert.equal(historyParts({ s: 0, a: "tile", c: "G", p: 0 }, names).at(-1).text, " tile at A1.");
+});
+
+test("a war outcome names the loser's leader and the tiles removed besides it", () => {
+	const names = ["Ann", "Bob"];
+	const war = historyParts({ s: 0, a: "war", c: "G", l: 1, n: 3, cells: [1, 2, 3] }, names);
+	assert.deepEqual(war.slice(1), [
+		{ tile: "G" },
+		{ text: " war against Bob, removing their " },
+		{ leader: { seat: 1, colour: "G" } },
+		{ text: " and 3 tiles." },
+	]);
+	assert.equal(historyParts({ s: 0, a: "war", c: "G", l: 1, n: 1, cells: [1] }, names).at(-1).text, " and 1 tile.");
+	assert.equal(historyParts({ s: 1, a: "revolt", c: "K", l: 0, n: 0, cells: [] }, names).at(-1).text, ".");
+});
+
+test("the score breakdown orders final totals and shows gold allocations", () => {
+	const rows = scoreBreakdown({ score: { R: 3, B: 1, G: 5, K: 0 }, treasures: 3 });
+	assert.deepEqual(
+		rows.map(({ colour, value, treasures }) => [colour, value, treasures]),
+		[["K", 0, 2], ["B", 1, 1], ["R", 3, 0], ["G", 5, 0]],
+	);
+	assert.deepEqual(rows.map(({ total }) => total), [2, 2, 3, 5], "gold still counts toward each final total");
+});
+
+test("equal totals put the larger gold allocation first", () => {
+	const rows = scoreBreakdown({ score: { R: 1, B: 0, G: 0, K: 0 }, treasures: 2 });
+	assert.deepEqual(rows.map(({ colour, treasures }) => [colour, treasures]), [["B", 0], ["G", 1], ["K", 1], ["R", 0]]);
+});
+
+test("gold and needed colours follow the engine tie order", () => {
+	const player = { score: { R: 5, B: 9, G: 6, K: 5 }, treasures: 3 };
+	assert.deepEqual(neededColours(player), ["R", "K"]);
+	assert.deepEqual(
+		scoreBreakdown(player).map(({ colour, total }) => [colour, total]),
+		[["R", 6], ["K", 6], ["G", 7], ["B", 9]],
+	);
+});
+
+test("gold cannot put a higher total in the lowest column", () => {
+	const rows = scoreBreakdown({ score: { R: 4, B: 4, G: 6, K: 8 }, treasures: 1 });
+	assert.deepEqual(
+		rows.map(({ colour, value, treasures }) => [colour, value, treasures]),
+		[["B", 4, 0], ["R", 4, 1], ["G", 6, 0], ["K", 8, 0]],
+	);
+	assert.deepEqual(rows.map(({ total }) => total), [4, 5, 6, 8]);
+});
+
+test("history highlights taken gold and removed leaders as well as tiles", () => {
+	assert.deepEqual(historyCells({ a: "treasure", keep: 7, cells: [3, 5] }), [3, 5]);
+	assert.deepEqual(historyCells({ a: "treasure", keep: 7 }), [], "old rows never mark the kept gold");
+	assert.deepEqual(historyCells({ a: "war", p: 8, cells: [1, 2] }), [1, 2, 8]);
+	assert.deepEqual(historyCells({ a: "revolt", p: 8, cells: [] }), [8]);
+	assert.deepEqual(historyCells({ a: "war", cells: [1, 2] }), [1, 2], "old conflicts keep their tile highlights");
+	assert.deepEqual(historyCells({ a: "tile", p: 0 }), [0]);
+	assert.deepEqual(historyCells({ p: 1, cells: [1] }), [1]);
+	assert.deepEqual(historyCells({ a: "pass" }), []);
 });

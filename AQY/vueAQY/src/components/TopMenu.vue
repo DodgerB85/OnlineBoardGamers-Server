@@ -136,6 +136,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.topMenuViews.generatingReplay) return
 	if (!store.topMenuViews.showReplay) {
 		store.replayResetData = funcs.simpleExportWholeModel()
 		store.topMenuViews.showReplay = true
@@ -156,6 +157,7 @@ function toggleNotes() {
 	if (!store.topMenuViews.showNotes) store.topMenuViews.showNoteHexIDs = false
 }
 function toggleChat() {
+	if (store.topMenuViews.showHistory) store.clearHistoryHelpers()
 	store.topMenuViews.showHistory = false
 	document.getElementById("boardContainer").classList.remove("slideRight")
 	if (store.topMenuViews.showChat) store.topMenuViews.showChat = false
@@ -325,7 +327,7 @@ function toggleReserve() {
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />
 
-				<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+				<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 						{{ $t("topMenu.timeToNextKickout") }}
 						<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>

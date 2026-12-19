@@ -100,7 +100,7 @@ function chooseLeader(colour) {
 			v-for="seat in shownSeats"
 			:key="seat"
 			class="seat"
-			:class="{ active: current(seat), mine: isMine(seat) }"
+			:class="{ active: current(seat), mine: isMine(seat), historyGlow: store.viewSettings.historySelected?.seat === seat && !store.viewSettings.historySelected?.cells?.length }"
 		>
 			<div class="seat-head">
 				<span class="avatar" :style="dynastyStyle(seat, 72)" aria-hidden="true"></span>
@@ -477,6 +477,16 @@ function chooseLeader(colour) {
 
 	.seat {
 		flex: 1 1 260px;
+	}
+}
+
+.seat.historyGlow {
+	box-shadow: 0 0 0 3px #ffd700;
+	animation: historySeatGlow 0.6s infinite alternate;
+}
+@keyframes historySeatGlow {
+	to {
+		box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.25);
 	}
 }
 </style>

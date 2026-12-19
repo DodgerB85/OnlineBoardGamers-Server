@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
 import { contextCard, describeOption, historyLabel, optionCard, optionTarget } from "./labels.js";
@@ -54,8 +54,8 @@ test("chat reads newest-first deltas and legacy absolute timestamps", () => {
 });
 
 test("replay links keep the requested admin seat when moving between steps", () => {
-	assert.equal(replayURL("/PPF/10/replay/0/", 18, 0), "/PPF/10/replay/18/?seat=0");
-	assert.equal(replayURL("/PPF/10/replay/0/", 1, null), "/PPF/10/replay/1/");
+	assert.equal(replayURL("/PPF/10/replay/0/", 18, 0), "/PPF/10/replay/19/?seat=0");
+	assert.equal(replayURL("/PPF/10/replay/0/", 1, null), "/PPF/10/replay/2/");
 });
 
 test("options map to the board, card or player they are clicked on", () => {

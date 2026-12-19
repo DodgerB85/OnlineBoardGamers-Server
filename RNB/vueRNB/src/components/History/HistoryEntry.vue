@@ -3,11 +3,13 @@ import * as rf from "../../js/RNBreference"
 import * as funcs from "../../js/RNBfuncs"
 import * as view from "../../js/RNBview"
 import * as history from "./RNBhistory"
+import * as replay from "./RNBreplay"
 import * as model from "../../js/RNBmodel.js"
 import * as loc from "../../js/RNBlocation"
 import * as stack from "../../js/RNBstack"
 import * as atelier from "../../js/RNBatelier"
 import * as jumpstart from "../../js/RNBjumpstart"
+import * as teams from "../../js/RNBteams"
 import i18n from "../../i18n"
 //import * as map from "../../js/RNBmap"
 
@@ -36,6 +38,26 @@ const props = defineProps({
 	},
 })
 
+const teamFinalEntries = computed(() => {
+	if (!teams.isTeamGame() || !props.entry || props.entry[0] !== rf.HIST_GAME_END) return []
+	const seen = new Set()
+	const result = []
+	for (const finalEntry of props.entry[3] || []) {
+		const seat = finalEntry[0]
+		const teamNumber = teams.teamOf(seat)
+		if (teamNumber < 0 || seen.has(teamNumber)) continue
+		seen.add(teamNumber)
+		const members = (props.entry[3] || []).filter((e) => teams.teamOf(e[0]) === teamNumber)
+		result.push({
+			teamNumber,
+			label: teams.teamLabel(teamNumber),
+			names: teams.teamMemberNames(teamNumber).join(" & "),
+			score: members.reduce((sum, e) => sum + e[1], 0),
+		})
+	}
+	return result
+})
+
 function getRewindName(num) {
 	if (num >= 0) return store.players[num].name
 	return "admin"
@@ -45,7 +67,10 @@ function clickedHistoryEntry(action, entry3, computedEntry3, entry_id) {
 	// If not replay, or if clicking on the replay entry, just do highlights
 	if (!store.viewSettings.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
 	// Otherwise, you are clicking in history during replay
-	//else history.goToReplayStep(entry_id)
+	else {
+		replay.goToHistoryStep(entry_id)
+		history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
+	}
 }
 
 function clickedStackEntry(action, hexPiecesToHighlight = [], riversToHighlight = [], shoresToHighlight = [], halfShoresToHighlight = [], bridgeHighlight = [], wallsToHighlight = [], buildingsToHighlight = []) {
@@ -1102,7 +1127,7 @@ const computedEntry3 = computed(() => {
 				{{ $t("history.welcome") }}
 				<br />
 				<div v-for="(player, idx) in store.players" :key="idx" class="playerScoreSummaryDiv">
-					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ store.players[idx].name }}</span>
+					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ teams.playerLabel(idx) }}</span>
 				</div>
 			</div>
 		</div>
@@ -1119,15 +1144,26 @@ const computedEntry3 = computed(() => {
 				<br />
 				<br />
 				<!--<template v-if="store.context.finalPositions.length === 1">
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ store.players[store.context.finalPositions[0]].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ teams.playerLabel(store.context.finalPositions[0]) }}</span>
 					wins as King of the Hill
 				</template>
 				<template v-else>-->
-				<template v-for="(finalEntry, idx) in entry[3]" :key="idx">
-					{{ view.getOrdinal(idx + 1) }}:
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[finalEntry[0]].colour)">{{ personal.getHistoryName(finalEntry[0]) }}</span>
-					{{ $t("history.total", { score: finalEntry[1] }) }}
-					<br />
+				<template v-if="teamFinalEntries.length > 0">
+					<template v-for="(finalTeam, idx) in teamFinalEntries" :key="finalTeam.teamNumber">
+						{{ view.getOrdinal(idx + 1) }}:
+						<b>{{ finalTeam.label }}</b>
+						— {{ finalTeam.names }}
+						{{ $t("history.total", { score: finalTeam.score }) }}
+						<br />
+					</template>
+				</template>
+				<template v-else>
+					<template v-for="(finalEntry, idx) in entry[3]" :key="idx">
+						{{ view.getOrdinal(idx + 1) }}:
+						<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[finalEntry[0]].colour)">{{ personal.getHistoryName(finalEntry[0]) }}</span>
+						{{ $t("history.total", { score: finalEntry[1] }) }}
+						<br />
+					</template>
 				</template>
 				<br />
 			</div>

@@ -3,7 +3,7 @@ import GameMessages from "./components/GameMessages.vue"
 /**
  * main app file. Initialise the store/model here.
  */
-import { computed, onMounted, onUnmounted } from "vue"
+import { computed, onMounted, onUnmounted, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import * as model from "./js/ROWmodel"
@@ -35,6 +35,10 @@ import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanne
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 model.initGame()
+watch(
+	() => !!store.game?.isEnded?.(),
+	(ended) => { if (ended) personal.finishedGame = true },
+)
 
 const { t } = useI18n()
 const boardPlayers = computed(() => player.boardPlayersOrder())
@@ -69,9 +73,16 @@ const statusBanner = computed(() => ({
 let kickoutTimer = null
 onMounted(() => {
 	if (window.initData?.spoilerFree) replay.enterReplay()
-	kickoutTimer = setInterval(() => {
-		if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
-	}, 1000)
+	if (!personal.finishedGame && !store.game?.isEnded?.()) {
+		kickoutTimer = setInterval(() => {
+			if (personal.finishedGame || store.game?.isEnded?.()) {
+				clearInterval(kickoutTimer)
+				kickoutTimer = null
+				return
+			}
+			if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
+		}, 1000)
+	}
 })
 onUnmounted(() => {
 	if (kickoutTimer) clearInterval(kickoutTimer)
@@ -90,7 +101,7 @@ onUnmounted(() => {
 					<TopMenuViews />
 					<HistoryTab />
 
-					<ReplayArea v-if="store.viewSettings.showReplay" />
+					<ReplayArea v-if="store.viewSettings.showReplay || store.viewSettings.generatingReplay" />
 
 					<div id="mainAreaLessHistory" :style="{ zoom: personal.zoom / 16 }">
 						<BiddingArea />

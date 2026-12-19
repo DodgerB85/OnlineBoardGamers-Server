@@ -69,9 +69,16 @@ onMounted(() => {
   pollTimer = setInterval(() => {
     if (!document.hidden) IO.checkForLatestData().then(controller.resolveMissingSeats)
   }, IO.POLL_INTERVAL_MS)
-  kickoutTimer = setInterval(() => {
-    if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
-  }, 1000)
+  if (!store.isGameOver) {
+    kickoutTimer = setInterval(() => {
+      if (store.isGameOver) {
+        clearInterval(kickoutTimer)
+        kickoutTimer = null
+        return
+      }
+      if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
+    }, 1000)
+  }
 })
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
@@ -91,10 +98,12 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
   if (store.viewSettings.showChat) return
+  const target = event.target
+  if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
   else if (event.key == "ArrowLeft") {
-    if (store.viewSettings.showReplay) replay.performStep(-1)
+    if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
   } else if (event.key == "ArrowRight") {
-    if (store.viewSettings.showReplay) replay.performStep(1)
+    if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
   }
 })
 </script>

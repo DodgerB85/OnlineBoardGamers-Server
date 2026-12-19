@@ -19,7 +19,7 @@ import { computed } from "vue"
 
 function clickedHistoryEntry(action, entry3, entry_id) {
 	// If not replay, or if clicking on the replay entry, just do highlights
-	if (!store.viewSettings.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, entry_id)
+	if (!store.viewSettings.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, entry_id, props.entry[1])
 	// Otherwise, you are clicking in history during replay
 	else if (action === rf.HIST_GAME_END) replay.goToReplayStep(store.replayData.length - 1)
 	else replay.goToReplayStep(entry_id)

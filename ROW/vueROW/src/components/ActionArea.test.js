@@ -28,7 +28,8 @@ it("offers the current building next to the auxiliary action on the player board
 	store.focusedBuildingAction = { location: location.name, action: ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION }
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
-	expect(html).toContain("Use your current building, OR choose an auxiliary action on your player board")
+	expect(html).toMatch(/<div class="nextStep"[^>]*>[\s\S]*?Use your current building, OR choose an auxiliary action on your player board[\s\S]*?Click the highlighted item on the board or your player board\.[\s\S]*?<\/div>/)
+	expect(html.match(/Use your current building, OR choose an auxiliary action on your player board/g)).toHaveLength(1)
 })
 
 it("replaces End Turn with a concise required action", async () => {
@@ -79,6 +80,28 @@ function activeGame() {
 	return { store, personal, game, render }
 }
 
+it("shows the move instruction only once, in the green next-step bar", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
+	expect(html.match(/Move — click a highlighted spot/g) ?? []).toHaveLength(1)
+	expect(html).toContain("nextStep")
+})
+
 it("offers Resign in the action bar left of Undo", async () => {
 	const { render } = activeGame()
 	const html = await render()
@@ -112,7 +135,7 @@ it("shows the draw-two hint that belongs to the cattle draw pile", async () => {
 	game.state.actionStack = ActionStack.initial([PossibleAction.optionalAction(ActionType.DRAW_2_CATTLE_CARDS)])
 	store.touch()
 	const html = await render()
-	expect(html).toContain("Other actions")
+	expect(html).not.toContain("Other actions")
 	expect(html).toContain("Click the draw pile to draw 2 cattle cards")
 })
 

@@ -42,5 +42,6 @@ class FcmSpinoffTest(TestCase):
         self.assertEqual(new_game.turn, 5)
         self.assertEqual(new_game.phase, 3)
         self.assertIn(102, json.loads(new_game.startingOptions))
+        self.assertIn(101, json.loads(new_game.startingOptions), "practice copy needs turn-ordered Payday/Clean-up")
         self.assertTrue(new_game.statsExcludedGame)
         self.assertEqual(new_game.players.get(player=self.player).seat_order, 0)
