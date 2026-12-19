@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::action::{Action, DecisionKind};
-use crate::cards::{card, is_topple};
+use crate::cards::{card, expansion_asset, is_topple};
 use crate::state::{Config, RULES_VERSION, State};
 
 /// Seat number that exists in no game: hides every hand and option.
@@ -216,6 +216,11 @@ enum Entry {
     },
 }
 
+/// Art lookup keys, matching the card view's `number` / `expansionAsset`.
+fn card_face(id: u8) -> Value {
+    json!({"number": expansion_asset(id).map(|a| a + 93).unwrap_or(id + 1), "expansionAsset": expansion_asset(id)})
+}
+
 /// `actor` is the logged seat: in the simultaneous loyalty pick it is not `decision.player`.
 fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Option<u64>) -> Value {
     use DecisionKind::*;
@@ -264,6 +269,7 @@ fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Opti
         "seat": actor, "time": time, "kind": kind, "choice": choice,
         "contextKind": state.decision_context_kind(),
         "card": card_id.map(|id| if is_topple(id) { "Topple" } else { card(id).name }),
+        "face": card_id.filter(|&id| !is_topple(id)).map(card_face),
     })
 }
 
@@ -320,6 +326,7 @@ fn timeline(
                     .find_map(|event| event.strip_prefix("play ")?.parse::<u8>().ok())
                 {
                     row["card"] = json!(card(id).name);
+                    row["face"] = card_face(id);
                 }
                 log.push((*seat, *action));
                 if state.over {
