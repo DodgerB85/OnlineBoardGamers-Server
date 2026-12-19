@@ -206,31 +206,76 @@ impl Node {
     }
 }
 
-fn price_search(game: &Game, actor: usize, sims: u32) -> Result<SearchOutput, String> {
+fn price_search(
+    game: &Game,
+    actor: usize,
+    sims: u32,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
     let options = price_options(game, actor, game.legal_action_slots());
     let scored = price_choice_scores(game, actor, &options);
-    let mut best_index = 0usize;
+    let mut heur_index = 0usize;
     let mut best_score = f64::NEG_INFINITY;
     for (index, (_, score)) in scored.iter().enumerate() {
         if *score > best_score + 1e-12 {
             best_score = *score;
+            heur_index = index;
+        }
+    }
+    if options.is_empty() {
+        return Err("no legal actions".into());
+    }
+    let count = options.len();
+    let mut probs = vec![0.0f64; count];
+    if let Some(net) = net {
+        let blend = alpha.clamp(0.0, 1.0);
+        if blend > 0.0 {
+            let mut features = features::encode_features(game, actor);
+            features.shrink_to_fit();
+            let mut scratch = net.scratch();
+            let logits = net.action_logits_into(&features, &options, &mut scratch);
+            let net_probs = softmax(&logits);
+            for (index, prob) in probs.iter_mut().enumerate() {
+                *prob = blend * net_probs.get(index).copied().unwrap_or(0.0);
+            }
+            probs[heur_index] += 1.0 - blend;
+        } else {
+            probs[heur_index] = 1.0;
+        }
+    } else {
+        probs[heur_index] = 1.0;
+    }
+    let mut best_index = 0usize;
+    let mut best_prob = f64::NEG_INFINITY;
+    for (index, prob) in probs.iter().enumerate() {
+        if *prob > best_prob + 1e-12 {
+            best_prob = *prob;
             best_index = index;
         }
     }
-    let action = scored
-        .get(best_index)
-        .map(|(option, _)| *option)
-        .ok_or_else(|| "no legal actions".to_string())?;
     let total = sims.max(1);
-    let root = scored
+    let scaled: Vec<f64> = probs.iter().map(|prob| prob * total as f64).collect();
+    let mut visits: Vec<u32> = scaled.iter().map(|value| value.floor() as u32).collect();
+    let used: u32 = visits.iter().sum();
+    let mut remainders: Vec<usize> = (0..count).collect();
+    remainders.sort_by(|a, b| {
+        let ra = scaled[*a] - visits[*a] as f64;
+        let rb = scaled[*b] - visits[*b] as f64;
+        rb.total_cmp(&ra)
+            .then_with(|| probs[*b].total_cmp(&probs[*a]))
+            .then_with(|| a.cmp(b))
+    });
+    for &index in remainders.iter().take(total.saturating_sub(used) as usize) {
+        visits[index] += 1;
+    }
+    let action = options[best_index];
+    let root = options
         .into_iter()
         .enumerate()
-        .map(|(index, (option, _))| {
-            if index == best_index {
-                (option, total, 1.0)
-            } else {
-                (option, 0, 0.0)
-            }
+        .map(|(index, option)| {
+            let q = if index == best_index { 1.0 } else { 0.0 };
+            (option, visits[index], q)
         })
         .collect();
     Ok(SearchOutput {
@@ -256,7 +301,7 @@ fn search_impl(
         return Err("game is over".into());
     }
     if matches!(game.pending, Pending::SetPrices { .. }) {
-        return price_search(game, actor, sims);
+        return price_search(game, actor, sims, net, alpha);
     }
     let mut rng = Rng::new(seed);
     let mut ctx = SearchContext::new(net, alpha);

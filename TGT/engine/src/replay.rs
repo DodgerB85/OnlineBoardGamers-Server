@@ -172,13 +172,23 @@ impl<R: Read> ReplayReader<R> {
             };
             let mut action = ActionSlots::empty();
             action.kind = field(indices[0], KIND_OFFSET, N_ACTION_KINDS - 1)?;
-            action.tile = field(indices[1], TILE_OFFSET, N_TILE_SLOTS - 1)?;
+            if action.kind == KIND_SET_PRICE {
+                action.tile = field(indices[1], PRICE_TILE_OFFSET, N_PRICE_TILE_SLOTS - 1)?;
+                action.amount = match field(indices[7], PRICE_AMOUNT_OFFSET, N_PRICE_AMOUNT_SLOTS - 1)? {
+                    0 => 1,
+                    1 => 2,
+                    2 => 3,
+                    _ => 0,
+                };
+            } else {
+                action.tile = field(indices[1], TILE_OFFSET, N_TILE_SLOTS - 1)?;
+                action.amount = field(indices[7], AMOUNT_OFFSET, N_AMOUNT_SLOTS - 1)?;
+            }
             action.rotation = field(indices[2], ROTATION_OFFSET, N_ROTATION_SLOTS - 1)?;
             action.square = field(indices[3], SQUARE_OFFSET, N_SQUARE_SLOTS - 1)?;
             action.god = field(indices[4], GOD_OFFSET, N_GOD_SLOTS - 1)?;
             action.spec = field(indices[5], SPEC_OFFSET, N_SPEC_SLOTS - 1)?;
             action.resource = field(indices[6], RESOURCE_OFFSET, N_RESOURCE_SLOTS - 1)?;
-            action.amount = field(indices[7], AMOUNT_OFFSET, N_AMOUNT_SLOTS - 1)?;
             action.extra = field(indices[8], EXTRA_OFFSET, N_EXTRA_SLOTS - 1)?;
             actions.push(action);
             policy_target.push(read_f32(&mut self.reader).map_err(|e| e.to_string())?);

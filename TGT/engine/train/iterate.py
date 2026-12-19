@@ -61,6 +61,30 @@ def parse_gate(output: str) -> dict[int, dict[str, float]]:
     return rows
 
 
+def parse_weights(text: str) -> dict[int, float]:
+    weights = {}
+    for item in text.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        players, weight = item.split(":", 1)
+        weights[int(players)] = float(weight)
+    return weights
+
+
+def weighted_gate(
+    gate: dict[int, dict[str, float]], weights: dict[int, float]
+) -> tuple[float, float]:
+    selected = [(players, row, weights.get(players, 0.0)) for players, row in gate.items()]
+    selected = [(players, row, weight) for players, row, weight in selected if weight > 0]
+    if not selected:
+        selected = [(players, row, 1.0) for players, row in gate.items()]
+    total = sum(weight for _, _, weight in selected)
+    win = sum(row["win_rate"] * weight for _, row, weight in selected) / total
+    edge = sum(row["score_edge"] * weight for _, row, weight in selected) / total
+    return win, edge
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True, help="run directory (checkpoints, data, log)")
@@ -68,6 +92,21 @@ def main():
     parser.add_argument("--games", type=int, default=1000, help="self-play games per iteration")
     parser.add_argument("--sims", type=int, default=32, help="search simulations per decision")
     parser.add_argument("--players", default="2,4")
+    parser.add_argument(
+        "--gen-players",
+        default="",
+        help="optional weighted player list for gen (duplicates allowed); defaults to --players",
+    )
+    parser.add_argument(
+        "--gate-weights",
+        default="4:4,5:3,3:2,2:1",
+        help="player-count weights for promotion decisions (4p > 5p > 3p > 2p by default)",
+    )
+    parser.add_argument(
+        "--guard-players",
+        default="4,5",
+        help="player counts that must not regress in the net gate (empty disables)",
+    )
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--patience", type=int, default=2, help="validation early-stop patience; 0 disables")
@@ -95,6 +134,9 @@ def main():
     alphas = [float(v) for v in args.alpha_schedule.split(",") if v.strip()]
     binary = str(args.binary)
     train_py = str(TRAIN)
+    gate_weights = parse_weights(args.gate_weights)
+    guard_players = [int(v) for v in args.guard_players.split(",") if v.strip()]
+    gen_players = args.gen_players or args.players
 
     for iteration in range(args.start_iter, args.start_iter + args.iters):
         started = time.time()
@@ -105,7 +147,7 @@ def main():
         use_net = had_best and alpha > 0
         gen_cmd = [
             binary, "gen", "--out", str(data_path),
-            "--games", str(args.games), "--players", args.players,
+            "--games", str(args.games), "--players", gen_players,
             "--sims", str(args.sims), "--threads", str(args.threads),
             "--seed", str(100 + iteration), "--alpha", str(alpha if use_net else 0.0),
             "--temp", str(args.temp), "--temp-actions", str(args.temp_actions),
@@ -143,9 +185,12 @@ def main():
         heur_gate = parse_gate(run(heur_cmd))
         heur_win = sum(row["win_rate"] for row in heur_gate.values()) / len(heur_gate)
         heur_edge = sum(row["score_edge"] for row in heur_gate.values()) / len(heur_gate)
+        heur_weighted_win, heur_weighted_edge = weighted_gate(heur_gate, gate_weights)
         net_gate = None
         net_win = None
         net_edge = None
+        net_weighted_win = None
+        net_weighted_edge = None
         if had_best:
             net_cmd = [
                 binary, "ladder", "--players", args.players,
@@ -158,7 +203,12 @@ def main():
             net_gate = parse_gate(run(net_cmd))
             net_win = sum(row["win_rate"] for row in net_gate.values()) / len(net_gate)
             net_edge = sum(row["score_edge"] for row in net_gate.values()) / len(net_gate)
-            promote = net_edge >= args.min_gain
+            net_weighted_win, net_weighted_edge = weighted_gate(net_gate, gate_weights)
+            guard_ok = all(
+                player not in net_gate or net_gate[player]["score_edge"] >= 0.0
+                for player in guard_players
+            )
+            promote = net_weighted_edge >= args.min_gain and guard_ok
         else:
             promote = True
         gate_seconds = time.time() - gate_started
@@ -168,9 +218,15 @@ def main():
             "alpha": alpha,
             "mean_win": round(heur_win, 2),
             "mean_edge": round(heur_edge, 2),
+            "weighted_win": round(heur_weighted_win, 2),
+            "weighted_edge": round(heur_weighted_edge, 2),
             "gate": heur_gate,
             "net_mean_win": None if net_win is None else round(net_win, 2),
             "net_mean_edge": None if net_edge is None else round(net_edge, 2),
+            "net_weighted_win": None if net_weighted_win is None else round(net_weighted_win, 2),
+            "net_weighted_edge": None if net_weighted_edge is None else round(net_weighted_edge, 2),
+            "gate_weights": args.gate_weights,
+            "guard_players": guard_players,
             "net_gate": net_gate,
         }
         if promote:
@@ -185,8 +241,12 @@ def main():
             "gate_seconds": round(gate_seconds, 1),
             "mean_win": round(heur_win, 2),
             "mean_edge": round(heur_edge, 2),
+            "weighted_win": round(heur_weighted_win, 2),
+            "weighted_edge": round(heur_weighted_edge, 2),
             "net_mean_win": None if net_win is None else round(net_win, 2),
             "net_mean_edge": None if net_edge is None else round(net_edge, 2),
+            "net_weighted_win": None if net_weighted_win is None else round(net_weighted_win, 2),
+            "net_weighted_edge": None if net_weighted_edge is None else round(net_weighted_edge, 2),
             "promoted": promote,
             "gate": heur_gate,
             "net_gate": net_gate,

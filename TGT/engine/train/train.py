@@ -19,12 +19,22 @@ from pathlib import Path
 import numpy as np
 
 NET_MAGIC = b"TGTN"
-NET_VERSION = 1
+NET_VERSION = 2
+LEGACY_NET_VERSION = 1
 REPLAY_MAGIC = b"TGTR"
 VALUE_OUT = 5
 FEATURE_VERSION = 1
 N_FEATURES = 655
-POLICY_PARAMS = 697
+POLICY_PARAMS = 715
+LEGACY_POLICY_PARAMS = 697
+PRICE_HIDDEN = 32
+PRICE_ROWS = 20
+PRICE_FEATURE_MASK_START = 133
+PRICE_FEATURE_MASK_END = 173
+PRICE_TILE_SLOT_START = 697
+PRICE_AMOUNT_SLOT_START = 711
+KIND_SET_PRICE_SLOT = 24
+KIND_CONFIRM_PRICES_SLOT = 13
 DEFAULT_H1 = 192
 DEFAULT_H2 = 96
 
@@ -80,13 +90,14 @@ def load_replay(paths: list[str], max_samples: int | None = None):
     value_targets = np.empty((take, VALUE_OUT), dtype=np.float32)
     game_indices = np.empty(take, dtype=np.int64)
     players_arr = np.empty(take, dtype=np.int64)
+    shard_arr = np.empty(take, dtype=np.int64)
     action_slots = []
     action_targets = []
     record_tail = N_FEATURES * 4 + VALUE_OUT * 8
     out = 0
     global_index = 0
     keep_pos = 0
-    for path_str, count in shard_counts:
+    for shard_idx, (path_str, count) in enumerate(shard_counts):
         data = Path(path_str).read_bytes()
         pos = HEADER_REPLAY.size
         for _ in range(count):
@@ -107,6 +118,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
                 pos += VALUE_OUT * 4
                 game_indices[out] = game_index
                 players_arr[out] = players
+                shard_arr[out] = shard_idx
                 action_slots.append(idx)
                 action_targets.append(weights)
                 out += 1
@@ -121,9 +133,25 @@ def load_replay(paths: list[str], max_samples: int | None = None):
         "value_targets": value_targets,
         "game_indices": game_indices,
         "players": players_arr,
+        "shards": shard_arr,
         "action_slots": action_slots,
         "action_targets": action_targets,
     }
+
+
+def validation_mask(data, val_every: int) -> np.ndarray:
+    """Hold out whole games evenly across shards and player counts."""
+    n = len(data["game_indices"])
+    if val_every <= 0 or n == 0:
+        return np.zeros(n, dtype=bool)
+    games = data["game_indices"].astype(np.int64)
+    players = data["players"].astype(np.int64)
+    shards = data.get("shards", np.zeros(n, dtype=np.int64)).astype(np.int64)
+    key = games * 1000003 + players * 9176 + shards * 5381
+    mask = ((key * 2654435761) & 0xFFFFFFFF) % val_every == 0
+    if mask.all() or not mask.any():
+        return np.zeros(n, dtype=bool)
+    return mask
 
 
 class Net:
@@ -139,6 +167,10 @@ class Net:
         self.bp = np.zeros(POLICY_PARAMS, dtype=np.float32)
         self.wv = (rng.standard_normal((VALUE_OUT, h2)) * np.sqrt(1.0 / h2)).astype(np.float32)
         self.bv = np.zeros(VALUE_OUT, dtype=np.float32)
+        self.price_w1 = (rng.standard_normal((PRICE_HIDDEN, N_FEATURES)) * np.sqrt(2.0 / N_FEATURES)).astype(np.float32)
+        self.price_b1 = np.zeros(PRICE_HIDDEN, dtype=np.float32)
+        self.price_wp = (rng.standard_normal((PRICE_ROWS, PRICE_HIDDEN)) * 0.05).astype(np.float32)
+        self.price_bp = np.zeros(PRICE_ROWS, dtype=np.float32)
 
     @classmethod
     def load(cls, path: str) -> "Net":
@@ -146,12 +178,16 @@ class Net:
         if len(data) < HEADER_NET.size:
             raise SystemExit(f"{path}: truncated network")
         magic, version, feat_ver, n_feat, h1, h2, p, v = HEADER_NET.unpack_from(data, 0)
-        if magic != NET_MAGIC or version != NET_VERSION:
+        if magic != NET_MAGIC or version not in (NET_VERSION, LEGACY_NET_VERSION):
             raise SystemExit(f"{path}: not a TGT network")
-        if (feat_ver, n_feat, p, v) != (FEATURE_VERSION, N_FEATURES, POLICY_PARAMS, VALUE_OUT):
+        if (feat_ver, n_feat, v) != (FEATURE_VERSION, N_FEATURES, VALUE_OUT):
             raise SystemExit(f"{path}: network shape/version mismatch")
+        if p != POLICY_PARAMS and not (version == LEGACY_NET_VERSION and p == LEGACY_POLICY_PARAMS):
+            raise SystemExit(f"{path}: network policy size mismatch")
         floats = np.frombuffer(data, dtype="<f4", offset=HEADER_NET.size).astype(np.float32)
         expected = h1 * n_feat + h1 + h2 * h1 + h2 + p * h2 + p + v * h2 + v
+        if version == NET_VERSION:
+            expected += PRICE_HIDDEN * n_feat + PRICE_HIDDEN + PRICE_ROWS * PRICE_HIDDEN + PRICE_ROWS
         if floats.size != expected:
             raise SystemExit(f"{path}: network float count {floats.size} != {expected}")
         net = cls(h1, h2)
@@ -159,12 +195,45 @@ class Net:
         for name, shape in [
             ("w1", (h1, n_feat)), ("b1", (h1,)),
             ("w2", (h2, h1)), ("b2", (h2,)),
-            ("wp", (p, h2)), ("bp", (p,)),
+        ]:
+            size = int(np.prod(shape))
+            setattr(net, name, floats[at:at + size].reshape(shape).copy())
+            at += size
+        wp = floats[at:at + p * h2].reshape(p, h2).copy()
+        at += p * h2
+        bp = floats[at:at + p].copy()
+        at += p
+        if p != POLICY_PARAMS:
+            padded_wp = np.zeros((POLICY_PARAMS, h2), dtype=np.float32)
+            padded_wp[:p] = wp
+            wp = padded_wp
+            padded_bp = np.zeros(POLICY_PARAMS, dtype=np.float32)
+            padded_bp[:p] = bp
+            bp = padded_bp
+        net.wp = wp
+        net.bp = bp
+        for name, shape in [
             ("wv", (v, h2)), ("bv", (v,)),
         ]:
             size = int(np.prod(shape))
             setattr(net, name, floats[at:at + size].reshape(shape).copy())
             at += size
+        if version == NET_VERSION:
+            for name, shape in [
+                ("price_w1", (PRICE_HIDDEN, n_feat)), ("price_b1", (PRICE_HIDDEN,)),
+                ("price_wp", (PRICE_ROWS, PRICE_HIDDEN)), ("price_bp", (PRICE_ROWS,)),
+            ]:
+                size = int(np.prod(shape))
+                setattr(net, name, floats[at:at + size].reshape(shape).copy())
+                at += size
+        else:
+            rows = min(PRICE_HIDDEN, h1)
+            net.price_w1 = np.zeros((PRICE_HIDDEN, n_feat), dtype=np.float32)
+            net.price_w1[:rows] = net.w1[:rows]
+            net.price_b1 = np.zeros(PRICE_HIDDEN, dtype=np.float32)
+            net.price_b1[:rows] = net.b1[:rows]
+            net.price_wp = np.zeros((PRICE_ROWS, PRICE_HIDDEN), dtype=np.float32)
+            net.price_bp = np.zeros(PRICE_ROWS, dtype=np.float32)
         return net
 
     def save(self, path: Path):
@@ -175,7 +244,10 @@ class Net:
         )
         with open(path, "wb") as handle:
             handle.write(header)
-            for arr in (self.w1, self.b1, self.w2, self.b2, self.wp, self.bp, self.wv, self.bv):
+            for arr in (
+                self.w1, self.b1, self.w2, self.b2, self.wp, self.bp, self.wv, self.bv,
+                self.price_w1, self.price_b1, self.price_wp, self.price_bp,
+            ):
                 handle.write(np.ascontiguousarray(arr, dtype="<f4").tobytes())
 
     def forward(self, x: np.ndarray):
@@ -194,7 +266,8 @@ class Adam:
         self.t = 0
         self.m = {}
         self.v = {}
-        for name in ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv"):
+        for name in ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv",
+                     "price_w1", "price_b1", "price_wp", "price_bp"):
             param = getattr(net, name)
             self.m[name] = np.zeros_like(param)
             self.v[name] = np.zeros_like(param)
@@ -236,13 +309,45 @@ def make_batch(data, indices):
     return x, targets, seat_mask, idx, weights, action_mask
 
 
+def forward_actions(net: Net, x: np.ndarray, idx: np.ndarray, action_mask: np.ndarray):
+    z1, h1, z2, h2, policy, value = net.forward(x)
+    bsz, n_actions, _ = idx.shape
+    base_logits = policy[np.arange(bsz)[:, None, None], idx].sum(axis=2)
+    price_x = x.copy()
+    price_x[:, PRICE_FEATURE_MASK_START:PRICE_FEATURE_MASK_END] = 0.0
+    zp = price_x @ net.price_w1.T + net.price_b1
+    hp = np.maximum(zp, 0.0)
+    price_outputs = hp @ net.price_wp.T + net.price_bp
+    is_set = idx[:, :, 0] == KIND_SET_PRICE_SLOT
+    is_confirm = idx[:, :, 0] == KIND_CONFIRM_PRICES_SLOT
+    is_price = (is_set | is_confirm) & action_mask
+    price_logits = np.zeros((bsz, n_actions), dtype=np.float32)
+    rows = np.arange(bsz)
+    for a in range(n_actions):
+        set_m = is_set[:, a] & action_mask[:, a]
+        confirm_m = is_confirm[:, a] & action_mask[:, a]
+        if not (set_m.any() or confirm_m.any()):
+            continue
+        kind_row = np.where(set_m, 1, 0)
+        vals = price_outputs[rows, kind_row]
+        tile_row = 2 + np.clip(idx[:, a, 1] - PRICE_TILE_SLOT_START, 0, 13)
+        amount_row = 16 + np.clip(idx[:, a, 7] - PRICE_AMOUNT_SLOT_START, 0, 3)
+        vals = vals + np.where(
+            set_m,
+            price_outputs[rows, tile_row] + price_outputs[rows, amount_row],
+            0.0,
+        )
+        price_logits[:, a] = vals
+    logits = np.where(is_price, price_logits, base_logits)
+    details = (z1, h1, z2, h2, policy, zp, hp, price_outputs, is_set, is_confirm, is_price)
+    return logits, value, details
+
+
 def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     x, targets, seat_mask, idx, weights, action_mask = make_batch(data, indices)
     bsz = len(indices)
-    z1, h1, z2, h2, policy, value = net.forward(x)
-    # Gather factorised action logits: sum the 9 parameter logits per action.
-    gathered = policy[np.arange(bsz)[:, None, None], idx]
-    logits = gathered.sum(axis=2)
+    logits, value, details = forward_actions(net, x, idx, action_mask)
+    z1, h1, z2, h2, policy, zp, hp, price_outputs, is_set, is_confirm, is_price = details
     masked_logits = np.where(action_mask, logits, -1e9)
     max_logit = masked_logits.max(axis=1, keepdims=True)
     exp_logits = np.exp(masked_logits - max_logit) * action_mask
@@ -251,13 +356,31 @@ def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     policy_loss = -(weights * np.log(np.maximum(probs, 1e-30)) * action_mask).sum(axis=1).mean()
 
     dlogits = (probs - weights) * action_mask / bsz
+    dlogits_base = np.where(is_price, 0.0, dlogits)
     d_policy = np.zeros_like(policy)
     rows = np.broadcast_to(np.arange(bsz)[:, None], action_mask.shape)
     valid_rows = rows[action_mask]
     valid_idx = idx[action_mask]
-    valid_grad = dlogits[action_mask]
+    valid_grad = dlogits_base[action_mask]
     for slot in range(9):
         np.add.at(d_policy, (valid_rows, valid_idx[:, slot]), valid_grad)
+
+    d_price_outputs = np.zeros_like(price_outputs)
+    for a in range(idx.shape[1]):
+        set_m = action_mask[:, a] & is_set[:, a]
+        confirm_m = action_mask[:, a] & is_confirm[:, a]
+        if set_m.any():
+            br = np.flatnonzero(set_m)
+            d = dlogits[br, a]
+            tile_row = 2 + np.clip(idx[br, a, 1] - PRICE_TILE_SLOT_START, 0, 13)
+            amount_row = 16 + np.clip(idx[br, a, 7] - PRICE_AMOUNT_SLOT_START, 0, 3)
+            np.add.at(d_price_outputs, (br, np.ones(len(br), dtype=np.int64)), d)
+            np.add.at(d_price_outputs, (br, tile_row), d)
+            np.add.at(d_price_outputs, (br, amount_row), d)
+        if confirm_m.any():
+            br = np.flatnonzero(confirm_m)
+            d = dlogits[br, a]
+            np.add.at(d_price_outputs, (br, np.zeros(len(br), dtype=np.int64)), d)
 
     seat_count = np.maximum(seat_mask.sum(axis=1, keepdims=True), 1)
     diff = (value - targets) * seat_mask
@@ -279,6 +402,14 @@ def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     dz1 = dh1 * (z1 > 0)
     grads["w1"] = (dz1.T @ x).astype(np.float32)
     grads["b1"] = dz1.sum(axis=0).astype(np.float32)
+    d_price_hidden = d_price_outputs @ net.price_wp
+    d_price_raw = d_price_hidden * (zp > 0)
+    price_x = x.copy()
+    price_x[:, PRICE_FEATURE_MASK_START:PRICE_FEATURE_MASK_END] = 0.0
+    grads["price_wp"] = (d_price_outputs.T @ hp).astype(np.float32)
+    grads["price_bp"] = d_price_outputs.sum(axis=0).astype(np.float32)
+    grads["price_w1"] = (d_price_raw.T @ price_x).astype(np.float32)
+    grads["price_b1"] = d_price_raw.sum(axis=0).astype(np.float32)
     total = float(policy_loss + value_coef * value_loss)
     return total, float(policy_loss), float(value_loss), grads
 
@@ -288,9 +419,7 @@ def evaluate(net: Net, data, indices, batch: int):
     for start in range(0, len(indices), batch):
         part = indices[start:start + batch]
         x, targets, seat_mask, idx, weights, action_mask = make_batch(data, part)
-        _, _, _, _, policy, value = net.forward(x)
-        gathered = policy[np.arange(len(part))[:, None, None], idx]
-        logits = gathered.sum(axis=2)
+        logits, value, _ = forward_actions(net, x, idx, action_mask)
         masked_logits = np.where(action_mask, logits, -1e9)
         max_logit = masked_logits.max(axis=1, keepdims=True)
         probs = np.exp(masked_logits - max_logit) * action_mask
@@ -360,6 +489,12 @@ def main():
     parser.add_argument("--patience", type=int, default=2, help="early stop without val improvement; 0 disables")
     parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--pricing-head-only", action="store_true", help="train only the dedicated pricing branch")
+    parser.add_argument("--value-head-only", action="store_true", help="train only the value output head")
+    parser.add_argument("--freeze-torso", action="store_true", help="freeze the shared hidden layers")
+    parser.add_argument("--anchor", type=float, default=0.0, help="L2 anchor strength toward the initial weights")
+    parser.add_argument("--target-temp", type=float, default=1.0, help="temperature applied to replay policy targets (>1 softens)")
+    parser.add_argument("--target-top-k", type=int, default=0, help="keep only the top K replay policy targets (0 = all)")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.check:
@@ -369,11 +504,21 @@ def main():
         parser.error("--replay and --out are required unless --check")
     net = Net.load(args.init) if args.init else Net(args.hidden1, args.hidden2, args.seed)
     data = load_replay(args.replay, args.max_samples)
+    if args.target_top_k > 0 or args.target_temp != 1.0:
+        for weights in data["action_targets"]:
+            if args.target_top_k > 0 and len(weights) > args.target_top_k:
+                keep = np.argsort(weights)[-args.target_top_k:]
+                mask = np.zeros(len(weights), dtype=bool)
+                mask[keep] = True
+                weights[~mask] = 0.0
+            if args.target_temp != 1.0:
+                weights[:] = np.power(np.maximum(weights, 0.0), 1.0 / args.target_temp)
+            total = weights.sum()
+            if total > 0:
+                weights /= total
     games = data["game_indices"]
     if args.val_every > 0 and len(np.unique(games)) > 2:
-        val_mask = (games % args.val_every) == 0
-        if val_mask.all() or not val_mask.any():
-            val_mask = np.zeros(len(games), dtype=bool)
+        val_mask = validation_mask(data, args.val_every)
         train_idx = np.flatnonzero(~val_mask)
         val_idx = np.flatnonzero(val_mask)
     else:
@@ -381,6 +526,13 @@ def main():
         val_idx = np.array([], dtype=np.int64)
     rng = np.random.default_rng(args.seed)
     opt = Adam(net, args.lr)
+    anchor_base = None
+    if args.anchor > 0.0:
+        anchor_base = {
+            name: getattr(net, name).copy()
+            for name in ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv",
+                         "price_w1", "price_b1", "price_wp", "price_bp")
+        }
     print(json.dumps({
         "samples": int(len(games)),
         "games": int(len(np.unique(games))),
@@ -402,6 +554,16 @@ def main():
         for start in range(0, len(order), args.batch):
             batch_idx = order[start:start + args.batch]
             total, pl, vl, grads = loss_and_grads(net, data, batch_idx)
+            if args.freeze_torso:
+                grads = {name: grad for name, grad in grads.items()
+                         if name not in ("w1", "b1", "w2", "b2")}
+            if args.pricing_head_only:
+                grads = {name: grad for name, grad in grads.items() if name.startswith("price_")}
+            if args.value_head_only:
+                grads = {name: grad for name, grad in grads.items() if name in ("wv", "bv")}
+            if anchor_base is not None:
+                for name in list(grads):
+                    grads[name] = grads[name] + args.anchor * (getattr(net, name) - anchor_base[name])
             opt.step(net, grads)
             sums[0] += total
             sums[1] += pl
@@ -434,7 +596,10 @@ def main():
         final = best_final
     out = Path(args.out)
     net.save(out)
-    print(json.dumps({"saved": str(out), "params": int(sum(arr.size for arr in (net.w1, net.b1, net.w2, net.b2, net.wp, net.bp, net.wv, net.bv))), "final": final}), flush=True)
+    print(json.dumps({"saved": str(out), "params": int(sum(arr.size for arr in (
+        net.w1, net.b1, net.w2, net.b2, net.wp, net.bp, net.wv, net.bv,
+        net.price_w1, net.price_b1, net.price_wp, net.price_bp,
+    ))), "final": final}), flush=True)
 
 
 if __name__ == "__main__":

@@ -484,11 +484,9 @@ pub(crate) fn price_options(
 }
 
 /// Score every pricing choice by the price-aware position evaluator. Confirm
-/// is first, so ties keep the posted price. Pricing is resolved on this
-/// evaluator instead of PUCT/net priors: the shipped net was trained while
-/// prices were forced, and search visits are too noisy for small price edges.
-/// shortcut: pricing bypasses the net policy, upgrade after pricing self-play
-/// data is trained into the net.
+/// is first, so ties keep the posted price. Used as the heuristic floor and
+/// no-net fallback; the dedicated net pricing branch blends with it in
+/// `search::price_search`.
 pub(crate) fn price_choice_scores(
     game: &Game,
     actor: usize,

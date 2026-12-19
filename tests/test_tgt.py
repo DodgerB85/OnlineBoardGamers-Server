@@ -1,10 +1,12 @@
 import json
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
 
 from Lobby.models import Game, User
 from TGT import gameplay, rules_engine
+from TGT import views as tgt_views
 
 
 def create_post(**overrides):
@@ -476,3 +478,13 @@ class TGTServerTests(TestCase):
         data = response.json()
         self.assertEqual(data["actor"], 1)
         self.assertTrue(data["view"]["options"])
+
+    def test_ai_weights_prefer_player_count_override(self):
+        per_count = "TGT/ai/tgt_weights_3p.bin"
+        with patch.object(tgt_views.finders, "find", side_effect=lambda path: path == per_count):
+            self.assertEqual(tgt_views._ai_weights_path(3), per_count)
+        default = "TGT/ai/tgt_weights.bin"
+        with patch.object(tgt_views.finders, "find", side_effect=lambda path: path == default):
+            self.assertEqual(tgt_views._ai_weights_path(3), default)
+        with patch.object(tgt_views.finders, "find", return_value=None):
+            self.assertIsNone(tgt_views._ai_weights_path(4))

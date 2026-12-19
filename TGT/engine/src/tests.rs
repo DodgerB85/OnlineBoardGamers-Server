@@ -427,7 +427,8 @@ fn feature_encoder_is_versioned_fixed_length_and_normalised() {
 #[test]
 fn action_slots_cover_all_kinds_and_reject_bad_actions() {
     use crate::action_codec::{
-        encode_action_slots, kind_index, ACTION_KINDS, POLICY_PARAM_COUNT,
+        encode_action_slots, kind_index, ACTION_KINDS, POLICY_PARAM_COUNT, PRICE_AMOUNT_OFFSET,
+        PRICE_TILE_OFFSET,
     };
     use serde_json::json;
     let mut seen = std::collections::BTreeSet::new();
@@ -457,6 +458,9 @@ fn action_slots_cover_all_kinds_and_reject_bad_actions() {
         assert_eq!(slots.kind_name(), name);
         assert!(slots.flat_indices().iter().all(|idx| *idx < POLICY_PARAM_COUNT));
     }
+    let price = encode_action_slots(&json!({"type": "set_price", "tile": 3, "price": 2})).unwrap();
+    assert_eq!(price.flat_indices()[1], PRICE_TILE_OFFSET + 3);
+    assert_eq!(price.flat_indices()[7], PRICE_AMOUNT_OFFSET + 1);
     assert_eq!(seen.len(), 31);
     assert!(encode_action_slots(&json!({"type": "nope"})).is_err());
     assert!(encode_action_slots(&json!({"type": "place_craftsman", "tile": 3, "rotation": 0})).is_err());
@@ -775,12 +779,16 @@ fn replay_round_trip_and_terminal_targets() {
     let game = base_game(2);
     let actor = game.current_actor().unwrap();
     let slots = game.legal_action_slots()[0];
+    let price_slots = crate::action_codec::encode_action_slots(
+        &serde_json::json!({"type": "set_price", "tile": 3, "price": 2}),
+    )
+    .unwrap();
     let sample = ReplaySample {
         game_index: 17,
         actor: actor as u8,
         players: 2,
-        actions: vec![slots],
-        policy_target: vec![1.0],
+        actions: vec![slots, price_slots],
+        policy_target: vec![0.75, 0.25],
         features: encode_features(&game, actor),
         search_value: [0.25; VALUE_OUT],
         value_target: [-0.5, 0.5, 0.0, 0.0, 0.0],
@@ -793,8 +801,8 @@ fn replay_round_trip_and_terminal_targets() {
     assert_eq!(read.game_index, 17);
     assert_eq!(read.actor, actor as u8);
     assert_eq!(read.players, 2);
-    assert_eq!(read.actions, vec![slots]);
-    assert_eq!(read.policy_target, vec![1.0]);
+    assert_eq!(read.actions, vec![slots, price_slots]);
+    assert_eq!(read.policy_target, vec![0.75, 0.25]);
     assert_eq!(read.features.len(), N_FEATURES);
     assert_eq!(read.search_value, sample.search_value);
     assert_eq!(read.value_target, sample.value_target);
@@ -829,6 +837,31 @@ fn search_with_network_and_alpha_returns_legal_actions() {
         assert!(game.legal_action_slots().contains(&out.action));
         assert!(out.root_value.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
     }
+}
+
+#[test]
+fn search_handles_pricing_with_network_branch() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    g.players[0].craftsmen_prices[0] = 1;
+    g.pending = Pending::SetPrices {
+        reason: PriceReason::AfterCraftsmen,
+        staged: g.players[0].craftsmen_prices,
+    };
+    let net = Net::new_random(N_FEATURES, 32, 16, POLICY_PARAM_COUNT, 19);
+    let out = crate::search::search_full(&g, 0, 8, 5, Some(&net), 0.85).unwrap();
+    assert!(g.legal_action_slots().contains(&out.action));
+    assert_eq!(out.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
+    assert!(out.root.iter().all(|(_, _, q)| q.is_finite()));
 }
 
 #[test]
