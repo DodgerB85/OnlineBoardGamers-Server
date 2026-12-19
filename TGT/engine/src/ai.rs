@@ -1,5 +1,6 @@
-// Simple deterministic heuristic bot for TGT. Full-information: it scores a
-// slimmed set of legal actions by simulating them and evaluating the resulting state.
+// Deterministic heuristic bot for TGT. Full-information: it scores every legal
+// action by simulating it and evaluating the resulting state, with large
+// dead-end penalties instead of hard filters.
 use crate::action_codec::*;
 use crate::data::*;
 use crate::model::*;
@@ -39,49 +40,80 @@ impl Game {
         if actor != seat {
             return Err("notYourTurn".into());
         }
-        if let Some(action) = raise_plan_slots(self, actor) {
-            return Ok(action);
-        }
-        let opts = filter_ai_actions(self, actor, self.legal_action_slots());
-        if opts.is_empty() {
+        let all_opts = self.legal_action_slots();
+        if all_opts.is_empty() {
             return Err("no legal actions".into());
         }
-        let filtered: Vec<ActionSlots> = if exclude_types.is_empty() {
-            opts.clone()
+        let mut candidates: Vec<ActionSlots> = if exclude_types.is_empty() {
+            all_opts.clone()
         } else {
-            opts.iter()
-                .filter(|o| {
-                    let name = ACTION_KINDS[o.kind as usize];
-                    !exclude_types.contains(&name)
-                })
+            all_opts
+                .iter()
+                .filter(|o| !exclude_types.contains(&ACTION_KINDS[o.kind as usize]))
                 .copied()
                 .collect()
         };
-        let use_opts = if filtered.is_empty() { opts } else { filtered };
-        let candidates = slim_options(&use_opts);
+        if candidates.is_empty() {
+            candidates = all_opts;
+        }
         let mut best = candidates[0];
         let mut best_score = f64::NEG_INFINITY;
         for opt in candidates {
             let mut g = self.clone();
             g.apply_slots_for_ai(&opt);
-            let score = if opt.kind == KIND_RAISE_MONUMENT {
+            // Dead-end penalties dwarf board evaluation so an impossible raise
+            // or forced-build pass is never chosen over a legal alternative.
+            let dead_end = -1_000_000.0;
+            let mut score = if opt.kind == KIND_RAISE_MONUMENT {
                 match g.simulate_raise_completion(seat) {
-                    Some(done) => done.evaluate_for(seat) + action_bias(&opt),
-                    None => g.evaluate_for(seat) - 500.0,
+                    Some(done) => done.evaluate_for(seat),
+                    None => g.evaluate_for(seat) + dead_end,
                 }
             } else if opt.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
                 let has_next = g
-                    .search_action_slots(4)
+                    .legal_action_slots()
                     .iter()
-                    .any(|o| o.kind != KIND_CANCEL_PLACE_CRAFTSMEN);
+                    .any(|o| o.kind == KIND_PLACE_CRAFTSMAN);
                 if has_next {
-                    g.evaluate_for(seat) + action_bias(&opt)
+                    g.evaluate_for(seat)
                 } else {
-                    g.evaluate_for(seat) - 500.0
+                    g.evaluate_for(seat) + dead_end
                 }
             } else {
-                g.evaluate_for(seat) + action_bias(&opt)
+                g.evaluate_for(seat)
             };
+            if opt.kind == KIND_CONFIRM_PLACEMENTS
+                && matches!(self.pending, Pending::PlaceCraftsmen)
+                && !placed_new_craftsman(self, actor)
+            {
+                score += dead_end;
+            }
+            if matches!(&self.pending, Pending::Raise(_))
+                && g.simulate_raise_completion(seat).is_none()
+            {
+                score += dead_end;
+            }
+            if opt.kind == KIND_END_TURN
+                && self.phase == PHASE_BUILD
+                && matches!(self.pending, Pending::None)
+                && !self.flags.actions_taken.contains(&ACT_BUILD_MON)
+                && self
+                    .legal_action_slots()
+                    .iter()
+                    .any(|o| o.kind == KIND_BUILD_MONUMENT)
+            {
+                score += dead_end;
+            }
+            if opt.kind == KIND_SET_PRICE {
+                if let Pending::SetPrices { staged, .. } = &self.pending {
+                    let tile = opt.tile as i8;
+                    let slot = if tile == BLACKSMITH_TILE { 7 } else { tile as usize };
+                    if slot < 8 && staged[slot] == opt.amount as i16 {
+                        score += dead_end;
+                    }
+                }
+            }
+            score += action_bias(&opt);
             if score > best_score {
                 best_score = score;
                 best = opt;
@@ -409,39 +441,6 @@ fn choose_raise_option(g: &Game, seat: usize, filtered: &[ActionSlots]) -> Optio
     best.copied().or_else(|| filtered.first().copied())
 }
 
-/// Deterministic next action for an in-progress raise (non-MoreMonuments so
-/// completion is still needed). Picks an action that keeps completion feasible.
-pub(crate) fn raise_plan_slots(game: &Game, actor: usize) -> Option<ActionSlots> {
-    let Pending::Raise(ctx) = &game.pending else {
-        return None;
-    };
-    if ctx.step == OfferStep::MoreMonuments {
-        return None;
-    }
-    let filtered: Vec<ActionSlots> = game
-        .legal_action_slots()
-        .into_iter()
-        .filter(|o| o.kind != KIND_CANCEL_RAISE)
-        .collect();
-    if filtered.is_empty() {
-        return Some(bare_action(KIND_CANCEL_RAISE));
-    }
-    let default = choose_raise_option(game, actor, &filtered).unwrap_or(filtered[0]);
-    let mut tries = 0usize;
-    for candidate in std::iter::once(&default).chain(filtered.iter().filter(|o| **o != default)) {
-        let mut next = game.clone();
-        next.apply_slots_for_ai(candidate);
-        if next.simulate_raise_completion(actor).is_some() {
-            return Some(*candidate);
-        }
-        tries += 1;
-        if tries >= 16 {
-            break;
-        }
-    }
-    Some(bare_action(KIND_CANCEL_RAISE))
-}
-
 fn price_slot_index(tile: i8) -> usize {
     if tile == BLACKSMITH_TILE { 7 } else { tile as usize }
 }
@@ -552,6 +551,7 @@ fn is_bulk(kind: u16) -> bool {
     )
 }
 
+#[allow(dead_code)]
 pub(crate) fn slim_options(opts: &[ActionSlots]) -> Vec<ActionSlots> {
     if opts.len() <= 60 {
         return opts.to_vec();

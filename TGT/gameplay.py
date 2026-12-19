@@ -7,6 +7,7 @@ from TGT import rules_engine
 
 SO_TRAINING_GAME = 102
 AI_SIMS = 64
+AI_TIME_MS = 600
 # Live browser/gate network blend; iterate.py anneals self-play toward 1.0
 # behind paired gates as the value head improves.
 AI_ALPHA = 0.85

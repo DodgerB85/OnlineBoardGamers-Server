@@ -1011,3 +1011,52 @@ fn search_session_breaks_stalled_pass_cycles() {
         assert_ne!(out.action.kind, KIND_END_TURN);
     }
 }
+
+#[test]
+fn search_time_budget_runs_at_least_one_simulation_and_returns_legal() {
+    let g = base_game(2);
+    let actor = g.current_actor().unwrap();
+    let mut session = crate::search::SearchSession::new();
+    let out = crate::search::search_full_session_timed(
+        &mut session,
+        &g,
+        actor,
+        64,
+        5,
+        None,
+        0.0,
+        Some(0.0),
+    )
+    .unwrap();
+    assert!(g.legal_actions().contains(&out.action.to_value()));
+    assert!(out.root.iter().map(|(_, visits, _)| *visits).sum::<u32>() >= 1);
+}
+
+#[test]
+fn nn_v4_interactions_and_value_trunk_round_trip() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let mut net = Net::new_v4(N_FEATURES, 16, 8, 12, 10, POLICY_PARAM_COUNT, 29);
+    for (index, value) in net.interactions.iter_mut().enumerate() {
+        *value = ((index % 17) as f32 - 8.0) * 0.01;
+    }
+    let bytes = net.to_bytes().unwrap();
+    let loaded = Net::from_bytes(&bytes).unwrap();
+    assert!(loaded.is_v4());
+    assert_eq!(loaded.interactions.len(), crate::action_codec::POLICY_INTERACTION_PARAMS);
+    assert_eq!(loaded.val_torso_w1, net.val_torso_w1);
+    let features = vec![0.1f32; N_FEATURES];
+    let (policy_a, value_a) = net.forward(&features);
+    let (policy_b, value_b) = loaded.forward(&features);
+    assert_eq!(policy_a, policy_b);
+    assert_eq!(value_a.0, value_b.0);
+    let game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let actions = game.legal_action_slots();
+    let mut scratch_a = net.scratch();
+    let mut scratch_b = loaded.scratch();
+    let logits_a = net.action_logits_into(&features, &actions, &mut scratch_a);
+    let logits_b = loaded.action_logits_into(&features, &actions, &mut scratch_b);
+    assert_eq!(logits_a, logits_b);
+}

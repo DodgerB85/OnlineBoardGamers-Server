@@ -21,7 +21,7 @@ fn load_fast(state: &serde_json::Value) -> Result<Game, String> {
     Ok(game)
 }
 
-fn parse_request(request: &str) -> Result<(Game, usize, f64), String> {
+fn parse_request(request: &str) -> Result<(Game, usize, f64, Option<f64>), String> {
     let value: serde_json::Value = serde_json::from_str(request).map_err(|e| e.to_string())?;
     let seat = value
         .get("seat")
@@ -31,6 +31,7 @@ fn parse_request(request: &str) -> Result<(Game, usize, f64), String> {
         return Err("invalid seat".into());
     }
     let alpha = value.get("alpha").and_then(|v| v.as_f64()).unwrap_or(1.0);
+    let time_budget_ms = value.get("timeBudgetMs").and_then(|v| v.as_f64());
     let state = value
         .get("state")
         .ok_or_else(|| "request has no state".to_string())?;
@@ -49,7 +50,7 @@ fn parse_request(request: &str) -> Result<(Game, usize, f64), String> {
     if actor != seat as usize {
         return Err("notYourTurn".into());
     }
-    Ok((game, actor, alpha))
+    Ok((game, actor, alpha, time_budget_ms))
 }
 
 #[wasm_bindgen(js_name = rulesVersion)]
@@ -109,14 +110,14 @@ impl TgtPolicy {
         seed: u64,
         sims: u32,
     ) -> Result<search::SearchOutput, JsValue> {
-        let (game, seat, alpha) = parse_request(request).map_err(js_error)?;
+        let (game, seat, alpha, time_budget_ms) = parse_request(request).map_err(js_error)?;
         let net = self.net.borrow();
         if *self.session_alpha.borrow() != Some(alpha) {
             self.session.borrow_mut().reset();
             *self.session_alpha.borrow_mut() = Some(alpha);
         }
         let mut session = self.session.borrow_mut();
-        search::search_full_session(
+        search::search_full_session_timed(
             &mut session,
             &game,
             seat,
@@ -124,6 +125,7 @@ impl TgtPolicy {
             seed,
             net.as_ref(),
             alpha,
+            time_budget_ms,
         )
         .map_err(js_error)
     }
