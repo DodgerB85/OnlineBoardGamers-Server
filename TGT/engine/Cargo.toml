@@ -13,6 +13,12 @@ wasm-bindgen = { version = "0.2", optional = true }
 default = []
 python = ["dep:pyo3"]
 wasm = ["dep:wasm-bindgen"]
+cli = []
+
+[[bin]]
+name = "tgt_train"
+path = "src/bin/tgt_train.rs"
+required-features = ["cli"]
 
 [lib]
 name = "tgt_engine"

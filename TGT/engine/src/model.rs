@@ -2,7 +2,11 @@
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
+
+pub type GeoKey = (u32, u8, bool, i8, u8, [u16; 4]);
 
 pub const RULES_VERSION: u32 = 1;
 
@@ -46,6 +50,60 @@ pub struct HistoryRow {
     pub seat: i8,
     pub data: Value,
     pub step: usize,
+}
+
+#[derive(Debug)]
+struct HistoryLink {
+    row: HistoryRow,
+    prev: Option<Rc<HistoryLink>>,
+}
+
+/// Persistent reverse-chronological history. Cloning a Game shares the list;
+/// pushing a new row is O(1), which matters for search nodes and AI rollouts.
+#[derive(Clone, Debug, Default)]
+pub struct History {
+    head: Option<Rc<HistoryLink>>,
+}
+
+impl History {
+    pub fn new() -> Self {
+        History { head: None }
+    }
+
+    pub fn from_rows(rows: Vec<HistoryRow>) -> Self {
+        let mut history = History::new();
+        for row in rows {
+            history.push(row);
+        }
+        history
+    }
+
+    pub fn push(&mut self, row: HistoryRow) {
+        self.head = Some(Rc::new(HistoryLink {
+            row,
+            prev: self.head.take(),
+        }));
+    }
+
+    pub fn iter_rev(&self) -> HistoryRev<'_> {
+        HistoryRev {
+            node: self.head.as_deref(),
+        }
+    }
+}
+
+pub struct HistoryRev<'a> {
+    node: Option<&'a HistoryLink>,
+}
+
+impl<'a> Iterator for HistoryRev<'a> {
+    type Item = &'a HistoryRow;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let link = self.node?;
+        self.node = link.prev.as_deref();
+        Some(&link.row)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -186,7 +244,7 @@ pub struct Game {
     pub bids_this_round: Vec<i32>,
     pub pending: Pending,
     pub flags: TurnFlags,
-    pub history: Rc<Vec<HistoryRow>>,
+    pub history: History,
     pub action_step: usize,
     pub over: bool,
     pub winner: Option<usize>,
@@ -195,6 +253,13 @@ pub struct Game {
     pub shad_last_paid: bool,
     pub raise_snapshot: Option<Rc<Game>>,
     pub place_snapshot: Option<Rc<Game>>,
+    pub map_revision: u32,
+    pub range_cache: Rc<RefCell<HashMap<GeoKey, Rc<Vec<usize>>>>>,
+    pub hub_cache: Rc<RefCell<HashMap<GeoKey, Rc<Vec<Vec<usize>>>>>>,
+    pub possible_cache: Rc<RefCell<HashMap<(u32, u8, bool, i8, u16), Rc<Vec<(i16, i16)>>>>>,
+    pub connected_cache: Rc<RefCell<HashMap<(u32, u16, u8), Rc<Vec<usize>>>>>,
+    pub cell_cache: Rc<RefCell<Option<(u32, Rc<Vec<Option<(i16, i8, i8, usize)>>>)>>>,
+    pub squares_hubs_cache: Rc<RefCell<HashMap<GeoKey, Rc<(Vec<usize>, Vec<usize>)>>>>,
 }
 
 impl Game {
@@ -394,7 +459,7 @@ impl Game {
             bids_this_round: Vec::new(),
             pending: Pending::None,
             flags: TurnFlags::default(),
-            history: Rc::new(Vec::new()),
+            history: History::new(),
             action_step: 0,
             over: false,
             winner: None,
@@ -403,6 +468,13 @@ impl Game {
             shad_last_paid: false,
             raise_snapshot: None,
             place_snapshot: None,
+            map_revision: 0,
+            range_cache: Rc::new(RefCell::new(HashMap::new())),
+            hub_cache: Rc::new(RefCell::new(HashMap::new())),
+            possible_cache: Rc::new(RefCell::new(HashMap::new())),
+            connected_cache: Rc::new(RefCell::new(HashMap::new())),
+            cell_cache: Rc::new(RefCell::new(None)),
+            squares_hubs_cache: Rc::new(RefCell::new(HashMap::new())),
         };
         game.push_history("new_game", -1, json!({"order": game.full_turn_order.clone()}));
         Ok(game)
@@ -410,7 +482,7 @@ impl Game {
 
     pub fn push_history(&mut self, kind: &str, seat: i8, data: Value) {
         let step = self.action_step;
-        Rc::make_mut(&mut self.history).push(HistoryRow {
+        self.history.push(HistoryRow {
             kind: kind.to_string(),
             seat,
             data,
@@ -484,7 +556,7 @@ impl Game {
         }
         // count HIST_BID since last new_turn
         let mut count = 0;
-        for row in self.history.iter().rev() {
+        for row in self.history.iter_rev() {
             if row.kind == "new_turn" {
                 break;
             }
@@ -576,7 +648,7 @@ impl Game {
     }
 
     fn process_yemoja_difference(&self, seat: usize, mut score: i32) -> i32 {
-        for row in self.history.iter() {
+        for row in self.history.iter_rev() {
             if row.kind == "raise_monument" {
                 let raiser = row.seat;
                 if raiser < 0 {
@@ -683,7 +755,10 @@ impl Game {
 
     pub fn history_rows(&self) -> Vec<Value> {
         self.history
-            .iter()
+            .iter_rev()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
             .map(|r| {
                 json!({
                     "k": r.kind,

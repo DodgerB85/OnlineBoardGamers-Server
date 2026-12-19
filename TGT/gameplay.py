@@ -7,6 +7,9 @@ from TGT import rules_engine
 
 SO_TRAINING_GAME = 102
 AI_SIMS = 64
+# Keep a heuristic floor in priors/leaf values: pure-net alpha 1.0 self-play
+# can stall on pass loops before the value head is well calibrated.
+AI_ALPHA = 0.85
 
 
 def starting_options(game):
