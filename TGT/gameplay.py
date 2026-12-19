@@ -7,7 +7,7 @@ from Lobby.sharedFunctions.permissions import is_super_user
 from TGT import rules_engine
 
 SO_TRAINING_GAME = 102
-AI_SIMS = 256
+AI_SIMS = 512
 AI_TIME_MS = 600
 # Loaded networks search with pure network priors and values (heuristic only
 # when no network is available).
