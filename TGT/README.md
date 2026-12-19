@@ -174,8 +174,8 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
   to 4 browser Wasm workers). It blends a trained MLP policy/value net at
   `AI_ALPHA = 0.85` (weights from `TGT/engine/weights/best.bin` are built into the
   static AI assets; optional `weights/best_<N>p.bin` checkpoints are selected
-  per player count — currently `best_3p.bin` is the previous champion) and
-  falls back to heuristic priors/values when no weights are
+  per player count — currently `best_3p.bin`, `best_4p.bin` and `best_5p.bin`
+  override the shared model) and falls back to heuristic priors/values when no weights are
   present. Heuristic search ranks root candidates by heuristic priors (top 12
   searched), uses a deterministic planner for multi-step raises, scores legal
   1/2/3 craftsman prices with a dedicated net pricing branch blended with a
