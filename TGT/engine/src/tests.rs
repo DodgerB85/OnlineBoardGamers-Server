@@ -73,7 +73,7 @@ fn scoring_uses_monument_chart_and_yemoja_transfers() {
     assert_eq!(g.get_score(0), 13);
 
     g.players[1].god = vec![(YEMOJA, 0)];
-    g.history = std::rc::Rc::new(vec![HistoryRow {
+    g.history = History::from_rows(vec![HistoryRow {
         kind: "raise_monument".into(),
         seat: 1,
         data: serde_json::json!({"monument": 10, "level": 3}),
@@ -134,6 +134,61 @@ fn random_playouts_finish_for_all_player_counts() {
 }
 
 #[test]
+fn forced_build_filter_blocks_passing_while_a_free_build_exists() {
+    use crate::action_codec::{KIND_BUILD_MONUMENT, KIND_END_TURN};
+    let mut g = base_game(2);
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.pending = Pending::None;
+    g.flags = TurnFlags::default();
+    let mut options = g.legal_action_slots();
+    assert!(options.iter().any(|o| o.kind == KIND_BUILD_MONUMENT));
+    assert!(options.iter().any(|o| o.kind == KIND_END_TURN));
+    crate::ai::filter_forced_build(&g, 0, &mut options);
+    assert!(!options.iter().any(|o| o.kind == KIND_END_TURN));
+    assert!(options.iter().any(|o| o.kind == KIND_BUILD_MONUMENT));
+    g.flags.actions_taken.push(ACT_BUILD_MON);
+    let mut used = g.legal_action_slots();
+    crate::ai::filter_forced_build(&g, 0, &mut used);
+    assert!(used.iter().any(|o| o.kind == KIND_END_TURN));
+}
+
+#[test]
+fn root_prior_floor_keeps_low_prior_candidates_explorable() {
+    use crate::search::blend_root_prior_floor;
+    let mut priors = vec![1.0, 0.0, 0.0, 0.0];
+    blend_root_prior_floor(&mut priors);
+    assert!((priors.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    assert!(priors[1] > 0.0);
+    assert!(priors[0] > priors[1]);
+    assert!(priors[1] >= (1.0 - 0.35) * 0.0 + 0.35 / 4.0 - 1e-9);
+}
+
+#[test]
+fn pending_craftsmen_search_drops_noop_confirm() {
+    use std::rc::Rc;
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    g.place_snapshot = Some(Rc::new(g.clone()));
+    g.pending = Pending::PlaceCraftsmen;
+    let legal = g.legal_action_slots();
+    assert!(legal.iter().any(|o| o.kind == crate::action_codec::KIND_CONFIRM_PLACEMENTS));
+    let filtered = crate::ai::filter_ai_actions(&g, 0, legal);
+    assert!(!filtered.iter().any(|o| o.kind == crate::action_codec::KIND_CONFIRM_PLACEMENTS));
+    let searched = crate::search::search(&g, 0, 8, 11).unwrap();
+    assert_ne!(searched.action["type"], "confirm_placements");
+}
+
+#[test]
 fn custom_setup_options_and_map_are_accepted() {
     // 2-player custom map with tile 0 and tile 1
     let map = vec![0, 0, 1, 0, 2, 1, 3, 3];
@@ -173,20 +228,445 @@ fn price_plan_raises_prices_without_noop_loop() {
         reason: PriceReason::StartOfTurn,
         staged: g.players[0].craftsmen_prices,
     };
-    let first = crate::ai::price_plan_action(&g, 0).expect("price action");
-    assert!(g.legal_actions().contains(&first));
+    let first = crate::ai::price_plan_slots(&g, 0).expect("price action");
+    assert!(g.legal_action_slots().contains(&first));
     let searched = crate::search::search(&g, 0, 4, 7).unwrap();
-    assert_eq!(searched.action, first);
+    assert_eq!(searched.action, first.to_value());
     let mut applied = 0;
     while matches!(g.pending, Pending::SetPrices { .. }) {
-        let action = crate::ai::price_plan_action(&g, 0).expect("price action");
-        assert!(g.legal_actions().contains(&action), "legality failed: {action}");
-        g.apply(&action).unwrap();
+        let action = crate::ai::price_plan_slots(&g, 0).expect("price action");
+        assert!(g.legal_action_slots().contains(&action));
+        g.apply_slots(&action).unwrap();
         applied += 1;
         assert!(applied <= 8, "price plan did not converge");
     }
     assert_eq!(g.players[0].craftsmen_prices[0], 3);
     assert_eq!(applied, 2);
+}
+
+#[test]
+fn feature_encoder_is_versioned_fixed_length_and_normalised() {
+    use crate::features::{encode_features, FEATURE_VERSION, N_FEATURES};
+    assert_eq!(FEATURE_VERSION, 1);
+    assert_eq!(N_FEATURES, 655);
+    for players in 2..=5u8 {
+        let game = base_game(players);
+        for actor in 0..players as usize {
+            let first = encode_features(&game, actor);
+            let second = encode_features(&game, actor);
+            assert_eq!(first.len(), N_FEATURES);
+            assert_eq!(first, second);
+            assert!(first.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+        }
+        assert_ne!(encode_features(&game, 0), encode_features(&game, 1));
+    }
+}
+
+#[test]
+fn action_slots_cover_all_kinds_and_reject_bad_actions() {
+    use crate::action_codec::{
+        encode_action_slots, kind_index, ACTION_KINDS, POLICY_PARAM_COUNT,
+    };
+    use serde_json::json;
+    let mut seen = std::collections::BTreeSet::new();
+    for name in ACTION_KINDS {
+        assert!(seen.insert(name), "duplicate kind {name}");
+        let action = match name {
+            "first_monument" | "build_monument" | "raise_monument"
+            | "choose_anyanwu_monument" | "choose_offering_resource" | "place_resource" => {
+                json!({"type": name, "square": 17})
+            }
+            "bid" | "bid_aja" | "use_herd" => json!({"type": name, "amount": 4}),
+            "choose_god" => json!({"type": name, "god": 7}),
+            "choose_spec" => json!({"type": name, "spec": 3}),
+            "choose_offering_craftsman" => {
+                json!({"type": name, "primary_sq": 42, "ekwensu_use": 2})
+            }
+            "choose_shaman_resource" => json!({"type": name, "resource": 7}),
+            "place_craftsman" => {
+                json!({"type": name, "tile": 3, "square": 200, "rotation": 1})
+            }
+            "place_water" => json!({"type": name, "square": 12, "rotation": 1}),
+            "set_price" => json!({"type": name, "tile": 3, "price": 2}),
+            _ => json!({"type": name}),
+        };
+        let slots = encode_action_slots(&action).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(slots.kind, kind_index(name).unwrap());
+        assert_eq!(slots.kind_name(), name);
+        assert!(slots.flat_indices().iter().all(|idx| *idx < POLICY_PARAM_COUNT));
+    }
+    assert_eq!(seen.len(), 31);
+    assert!(encode_action_slots(&json!({"type": "nope"})).is_err());
+    assert!(encode_action_slots(&json!({"type": "place_craftsman", "tile": 3, "rotation": 0})).is_err());
+    assert!(encode_action_slots(&json!({"type": "bid", "amount": 300})).is_err());
+    assert!(encode_action_slots(&json!({"type": "choose_god", "god": 40})).is_err());
+}
+
+#[test]
+fn legal_actions_have_unique_slots_and_valid_features_in_play() {
+    use crate::action_codec::{encode_action_slots, POLICY_PARAM_COUNT};
+    use crate::features::{encode_features, N_FEATURES};
+    use std::collections::BTreeSet;
+    for players in [2u8, 4] {
+        let mut game = Game::new(config(players, 77)).unwrap();
+        let mut rng = Rng::new(9000 + players as u64);
+        for step in 0..90 {
+            if game.over {
+                break;
+            }
+            let actor = game.current_actor().unwrap();
+            let vector = encode_features(&game, actor);
+            assert_eq!(vector.len(), N_FEATURES);
+            assert!(vector.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+            let opts = game.legal_actions();
+            let mut slots_seen = BTreeSet::new();
+            for option in &opts {
+                let slots = encode_action_slots(option).unwrap_or_else(|e| {
+                    panic!("step {step} option {option}: {e}")
+                });
+                assert!(slots.flat_indices().iter().all(|idx| *idx < POLICY_PARAM_COUNT));
+                assert!(
+                    slots_seen.insert(slots.flat_indices()),
+                    "duplicate slots at step {step}: {option}"
+                );
+            }
+            let non_cancel: Vec<_> = opts
+                .iter()
+                .filter(|o| o["type"] != "cancel_raise" && o["type"] != "cancel_place_craftsmen")
+                .collect();
+            let pool: Vec<_> = if non_cancel.is_empty() {
+                opts.iter().collect()
+            } else {
+                non_cancel
+            };
+            let choice = pool[rng.range(pool.len())].clone();
+            game.apply_for_ai(&choice);
+        }
+    }
+}
+
+mod old_geo {
+    use super::*;
+
+    pub fn dedupe(v: &mut Vec<usize>) {
+        let mut out = Vec::with_capacity(v.len());
+        for x in v.drain(..) {
+            if !out.contains(&x) { out.push(x); }
+        }
+        *v = out;
+    }
+    pub fn is_in_layers(layers: &[Vec<usize>], item: &usize) -> bool {
+        layers.iter().any(|l| l.contains(item))
+    }
+    pub fn flatten(layers: &[Vec<usize>]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for l in layers { out.extend(l.iter().copied()); }
+        out
+    }
+    pub fn expand_connected(g: &Game, index: usize, valid: &[i8]) -> Vec<usize> {
+        let c = g.coords.get(index).copied().unwrap_or(OOB_SQ);
+        if !valid.contains(&c) { return Vec::new(); }
+        let mut res = vec![index];
+        let mut to_explo = vec![index];
+        while !to_explo.is_empty() {
+            let mut new_squares = Vec::new();
+            for sq in &to_explo {
+                for n in g.neighbours(*sq, false, false) {
+                    let nc = g.coords.get(n).copied().unwrap_or(OOB_SQ);
+                    if valid.contains(&nc) && !res.contains(&n) && !new_squares.contains(&n) { new_squares.push(n); }
+                }
+            }
+            res.extend(new_squares.iter().copied());
+            to_explo = new_squares;
+        }
+        res
+    }
+    pub fn expand_water(g: &Game, index: usize) -> Vec<usize> {
+        let c = g.coords.get(index).copied().unwrap_or(OOB_SQ);
+        if c != WATER_SQ { return Vec::new(); }
+        expand_connected(g, index, &[WATER_SQ])
+    }
+    pub fn squares_in_range_layers(g: &Game, actor: usize, zone: &[usize], range: i32) -> Vec<Vec<usize>> {
+        let mut res = Vec::new();
+        let mut layer0 = zone.to_vec();
+        dedupe(&mut layer0);
+        res.push(layer0.clone());
+        let mut to_explo = layer0;
+        let simbi = g.has_god(actor, SIMBI);
+        let mut remaining = range;
+        while remaining > 0 {
+            let mut this_range = Vec::new();
+            for sq in &to_explo {
+                for n in g.neighbours(*sq, true, false) {
+                    if !is_in_layers(&res, &n) { this_range.push(n); }
+                }
+            }
+            let mut water_sqs = Vec::new();
+            for sq in &this_range {
+                if g.coords[*sq] == WATER_SQ && !water_sqs.contains(sq) {
+                    water_sqs.extend(expand_water(g, *sq));
+                }
+            }
+            if simbi {
+                let mut simbi_sqs = Vec::new();
+                let snapshot = this_range.clone();
+                for sq in snapshot {
+                    let c = g.coords[sq];
+                    if VALID_SIMBI_SQS.contains(&c) && !simbi_sqs.contains(&sq) {
+                        simbi_sqs.extend(expand_connected(g, sq, &VALID_SIMBI_SQS));
+                    }
+                }
+                this_range.extend(simbi_sqs);
+            }
+            this_range.extend(water_sqs);
+            dedupe(&mut this_range);
+            to_explo = this_range.clone();
+            res.push(this_range);
+            remaining -= 1;
+        }
+        res
+    }
+    pub fn squares_and_hubs(g: &Game, actor: usize, zone: &[usize], range: i32) -> (Vec<usize>, Vec<usize>) {
+        let mut res = zone.to_vec();
+        let mut to_explo = zone.to_vec();
+        let mut already_found = zone.to_vec();
+        let mut found_hubs = Vec::new();
+        let simbi = g.has_god(actor, SIMBI);
+        let mut remaining = range;
+        while remaining > 0 {
+            let mut this_range = Vec::new();
+            for sq in &to_explo {
+                for n in g.neighbours(*sq, true, false) {
+                    if !already_found.contains(&n) { this_range.push(n); }
+                }
+            }
+            let mut water_sqs = Vec::new();
+            for sq in &this_range {
+                if g.coords[*sq] == WATER_SQ && !water_sqs.contains(sq) {
+                    water_sqs.extend(expand_water(g, *sq));
+                }
+            }
+            if simbi {
+                let mut simbi_sqs = Vec::new();
+                let snapshot = this_range.clone();
+                for sq in snapshot {
+                    let c = g.coords[sq];
+                    if VALID_SIMBI_SQS.contains(&c) && !simbi_sqs.contains(&sq) {
+                        simbi_sqs.extend(expand_connected(g, sq, &VALID_SIMBI_SQS));
+                    }
+                }
+                this_range.extend(simbi_sqs);
+            }
+            this_range.extend(water_sqs);
+            dedupe(&mut this_range);
+            already_found.extend(this_range.iter().copied());
+            for i in (0..this_range.len()).rev() {
+                if g.is_hub(this_range[i]) {
+                    found_hubs.push(this_range[i]);
+                    this_range.remove(i);
+                }
+            }
+            to_explo = this_range.clone();
+            res.extend(this_range);
+            remaining -= 1;
+        }
+        res.extend(found_hubs.iter().copied());
+        (res, found_hubs)
+    }
+    pub fn all_or_any(g: &Game, actor: usize, zone: &[usize], range: i32) -> Vec<Vec<usize>> {
+        let mut to_explo = zone.to_vec();
+        let mut res = Vec::new();
+        let mut found_hubs = Vec::new();
+        let mut found_squares_flat = Vec::new();
+        let mut guard = 0;
+        while !to_explo.is_empty() && guard < 100 {
+            guard += 1;
+            let (mut new_squares, mut new_hubs) = squares_and_hubs(g, actor, &to_explo, range);
+            new_squares.retain(|sq| !found_squares_flat.contains(sq));
+            new_hubs.retain(|h| !found_hubs.contains(h));
+            to_explo = new_hubs.clone();
+            found_hubs.extend(new_hubs.iter().copied());
+            found_squares_flat.extend(new_squares.iter().copied());
+            res.push(new_squares);
+        }
+        res
+    }
+}
+
+#[test]
+fn optimized_geometry_matches_original_order() {
+    for players in [2u8, 4] {
+        let mut game = Game::new(config(players, 99)).unwrap();
+        let mut rng = Rng::new(500 + players as u64);
+        for step in 0..120 {
+            if game.over { break; }
+            let actor = game.current_actor().unwrap();
+            for sq in [0usize, 50, 120, 250] {
+                let zone = [sq];
+                let new_layers = game.squares_in_range_layers(actor, &zone, 3);
+                let old_layers = old_geo::squares_in_range_layers(&game, actor, &zone, 3);
+                assert_eq!(new_layers, old_layers, "layers players={players} step={step} sq={sq}");
+                let new_any = game.all_or_any_squares_using_hubs(actor, &zone, 3);
+                let old_any = old_geo::all_or_any(&game, actor, &zone, 3);
+                assert_eq!(new_any, old_any, "all_or_any players={players} step={step} sq={sq}");
+                let new_flat = game.squares_in_range(actor, &zone, 3);
+                let old_flat = old_geo::flatten(&old_layers);
+                assert_eq!(new_flat, old_flat, "flat players={players} step={step} sq={sq}");
+            }
+            if let Pending::Raise(ctx) = &game.pending {
+                let sq = game
+                    .players
+                    .iter()
+                    .flat_map(|p| p.monuments.iter())
+                    .find(|(s, _)| *s == ctx.target_sq)
+                    .map(|(s, _)| *s)
+                    .unwrap_or(0) as usize;
+                let allowed = game.allowed_sqs_for_mon_raise(actor, ctx);
+                let new_possible = game.possible_craftsmen_to_raise(actor, &[sq], 3, ctx);
+                let old_layers = old_geo::all_or_any(&game, actor, &[sq], 3);
+                let mut old_possible: Vec<(i16, i16)> = Vec::new();
+                for (layer_idx, layer) in old_layers.iter().enumerate() {
+                    for sq2 in layer {
+                        if allowed.contains(&game.coords[*sq2]) {
+                            if let Some(data) = game.get_craftsman_data_from_any_sq(*sq2) {
+                                if !old_possible.iter().any(|(idx, _)| *idx == data.0) {
+                                    old_possible.push((data.0, layer_idx as i16));
+                                }
+                            }
+                        }
+                    }
+                }
+                assert_eq!(new_possible, old_possible, "possible players={players} step={step}");
+            }
+            let opts = game.legal_action_slots();
+            if opts.is_empty() { break; }
+            let non_cancel: Vec<_> = opts.iter().filter(|o| !o.is_cancel()).copied().collect();
+            let pool = if non_cancel.is_empty() { &opts } else { &non_cancel };
+            let choice = pool[rng.range(pool.len())];
+            game.apply_slots_for_ai(&choice);
+        }
+    }
+}
+
+#[test]
+fn nn_round_trip_and_forward_shapes() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let net = Net::new_random(N_FEATURES, 8, 4, POLICY_PARAM_COUNT, 7);
+    let bytes = net.to_bytes().unwrap();
+    let loaded = Net::from_bytes(&bytes).unwrap();
+    assert_eq!(loaded.features, N_FEATURES);
+    assert_eq!(loaded.hidden1, 8);
+    assert_eq!(loaded.hidden2, 4);
+    let features = vec![0.1f32; N_FEATURES];
+    let (policy_a, value_a) = net.forward(&features);
+    let (policy_b, value_b) = loaded.forward(&features);
+    assert_eq!(policy_a, policy_b);
+    assert_eq!(value_a.0, value_b.0);
+    assert_eq!(policy_a.len(), POLICY_PARAM_COUNT);
+    assert!(value_a.0.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    assert!(bytes.len() > 32);
+}
+
+#[test]
+fn sample_root_action_uses_visits_and_temperature() {
+    use crate::model::{Config, Game, Rng};
+    use crate::search::sample_root_action;
+    let game = Game::new(Config {
+        players: 2,
+        seed: 123,
+        starting_options: Vec::new(),
+        map_tiles: None,
+        version: None,
+    })
+    .unwrap();
+    let options = game.legal_action_slots();
+    assert!(options.len() >= 2);
+    let a = options[0];
+    let b = options[1];
+    let root = vec![(a, 3, 0.0), (b, 1, 0.0)];
+    assert_eq!(sample_root_action(&root, &mut Rng::new(9), 0.0), Some(a));
+    assert_eq!(sample_root_action(&root, &mut Rng::new(9), 0.01), Some(a));
+    let mut rng = Rng::new(5);
+    let mut saw_a = false;
+    let mut saw_b = false;
+    for _ in 0..200 {
+        match sample_root_action(&root, &mut rng, 1.0) {
+            Some(action) if action == a => saw_a = true,
+            Some(action) if action == b => saw_b = true,
+            other => panic!("unexpected sampled action: {other:?}"),
+        }
+    }
+    assert!(saw_a && saw_b, "temperature sampling should reach both actions");
+    assert_eq!(sample_root_action(&[], &mut rng, 1.0), None);
+}
+
+#[test]
+fn replay_round_trip_and_terminal_targets() {
+    use crate::action_codec::ActionSlots;
+    use crate::features::{encode_features, N_FEATURES};
+    use crate::replay::{
+        open_reader, relative_values, terminal_value_target, write_replay_header,
+        write_sample, ReplayReader, ReplaySample, VALUE_OUT,
+    };
+    let game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let slots = game.legal_action_slots()[0];
+    let sample = ReplaySample {
+        game_index: 17,
+        actor: actor as u8,
+        players: 2,
+        actions: vec![slots],
+        policy_target: vec![1.0],
+        features: encode_features(&game, actor),
+        search_value: [0.25; VALUE_OUT],
+        value_target: [-0.5, 0.5, 0.0, 0.0, 0.0],
+    };
+    let mut bytes = Vec::new();
+    write_replay_header(&mut bytes).unwrap();
+    write_sample(&mut bytes, &sample).unwrap();
+    let mut reader = ReplayReader::new(bytes.as_slice()).unwrap();
+    let read = reader.read_sample().unwrap().unwrap();
+    assert_eq!(read.game_index, 17);
+    assert_eq!(read.actor, actor as u8);
+    assert_eq!(read.players, 2);
+    assert_eq!(read.actions, vec![slots]);
+    assert_eq!(read.policy_target, vec![1.0]);
+    assert_eq!(read.features.len(), N_FEATURES);
+    assert_eq!(read.search_value, sample.search_value);
+    assert_eq!(read.value_target, sample.value_target);
+    assert!(reader.read_sample().unwrap().is_none());
+
+    let absolute = terminal_value_target(&game);
+    assert_eq!(absolute.len(), 2);
+    assert!(absolute.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    let relative = relative_values(actor, 2, &absolute);
+    assert_eq!(relative[0], absolute[actor]);
+    assert_eq!(relative[1], absolute[(actor + 1) % 2]);
+
+    // Smoke-test disk reader helper too.
+    let path = std::env::temp_dir().join(format!("tgt_replay_unit_{}.bin", std::process::id()));
+    std::fs::write(&path, &bytes).unwrap();
+    let mut file_reader = open_reader(&path).unwrap();
+    assert!(file_reader.read_sample().unwrap().is_some());
+    let _ = std::fs::remove_file(&path);
+    let _ = ActionSlots::empty();
+}
+
+#[test]
+fn search_with_network_and_alpha_returns_legal_actions() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let net = Net::new_random(N_FEATURES, 8, 4, POLICY_PARAM_COUNT, 13);
+    for alpha in [0.35, 1.0] {
+        let game = base_game(2);
+        let actor = game.current_actor().unwrap();
+        let out = crate::search::search_full(&game, actor, 8, 11, Some(&net), alpha).unwrap();
+        assert!(game.legal_action_slots().contains(&out.action));
+        assert!(out.root_value.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
 }
 
 #[test]

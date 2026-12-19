@@ -1,74 +1,82 @@
 // Simple deterministic heuristic bot for TGT. Full-information: it scores a
 // slimmed set of legal actions by simulating them and evaluating the resulting state.
+use crate::action_codec::*;
 use crate::data::*;
 use crate::model::*;
 use serde_json::Value;
 
-const BULK_TYPES: [&str; 8] = [
-    "place_craftsman",
-    "choose_offering_craftsman",
-    "choose_offering_resource",
-    "build_monument",
-    "place_water",
-    "place_resource",
-    "bid",
-    "bid_aja",
-];
-
 impl Game {
     pub fn apply_for_ai(&mut self, action: &Value) {
+        if let Ok(slots) = encode_action_slots(action) {
+            self.apply_slots_for_ai(&slots);
+        }
+    }
+
+    pub fn apply_slots_for_ai(&mut self, action: &ActionSlots) {
         self.action_step += 1;
         self.apply_legal_pub(action);
     }
 
     pub fn ai_choose(&self, seat: usize) -> Result<Value, String> {
-        self.ai_choose_excluding(seat, &[])
+        self.ai_choose_slots(seat).map(|action| action.to_value())
     }
 
     pub fn ai_choose_excluding(&self, seat: usize, exclude_types: &[&str]) -> Result<Value, String> {
+        self.ai_choose_slots_excluding(seat, exclude_types)
+            .map(|action| action.to_value())
+    }
+
+    pub fn ai_choose_slots(&self, seat: usize) -> Result<ActionSlots, String> {
+        self.ai_choose_slots_excluding(seat, &[])
+    }
+
+    pub fn ai_choose_slots_excluding(
+        &self,
+        seat: usize,
+        exclude_types: &[&str],
+    ) -> Result<ActionSlots, String> {
         let actor = self.current_actor().ok_or("no current actor")?;
         if actor != seat {
             return Err("notYourTurn".into());
         }
-        if let Some(action) = price_plan_action(self, actor) {
+        if let Some(action) = price_plan_slots(self, actor) {
             return Ok(action);
         }
-        if let Some(action) = raise_plan_action(self, actor) {
+        if let Some(action) = raise_plan_slots(self, actor) {
             return Ok(action);
         }
-        let opts = filter_ai_actions(self, actor, self.legal_actions());
+        let opts = filter_ai_actions(self, actor, self.legal_action_slots());
         if opts.is_empty() {
             return Err("no legal actions".into());
         }
-        let filtered: Vec<Value> = if exclude_types.is_empty() {
+        let filtered: Vec<ActionSlots> = if exclude_types.is_empty() {
             opts.clone()
         } else {
             opts.iter()
                 .filter(|o| {
-                    let t = o["type"].as_str().unwrap_or("");
-                    !exclude_types.contains(&t)
+                    let name = ACTION_KINDS[o.kind as usize];
+                    !exclude_types.contains(&name)
                 })
-                .cloned()
+                .copied()
                 .collect()
         };
         let use_opts = if filtered.is_empty() { opts } else { filtered };
         let candidates = slim_options(&use_opts);
-        let mut best = candidates[0].clone();
+        let mut best = candidates[0];
         let mut best_score = f64::NEG_INFINITY;
         for opt in candidates {
             let mut g = self.clone();
-            g.apply_for_ai(&opt);
-            let t = opt["type"].as_str().unwrap_or("");
-            let score = if t == "raise_monument" {
+            g.apply_slots_for_ai(&opt);
+            let score = if opt.kind == KIND_RAISE_MONUMENT {
                 match g.simulate_raise_completion(seat) {
                     Some(done) => done.evaluate_for(seat) + action_bias(&opt),
                     None => g.evaluate_for(seat) - 500.0,
                 }
-            } else if t == "begin_place_craftsmen" {
+            } else if opt.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
                 let has_next = g
-                    .search_actions(4)
+                    .search_action_slots(4)
                     .iter()
-                    .any(|o| o["type"].as_str() != Some("cancel_place_craftsmen"));
+                    .any(|o| o.kind != KIND_CANCEL_PLACE_CRAFTSMEN);
                 if has_next {
                     g.evaluate_for(seat) + action_bias(&opt)
                 } else {
@@ -94,16 +102,16 @@ impl Game {
                 Pending::Raise(_) => {}
                 _ => return Some(g),
             }
-            let opts = g.legal_actions();
-            let filtered: Vec<Value> = opts
+            let opts = g.legal_action_slots();
+            let filtered: Vec<ActionSlots> = opts
                 .into_iter()
-                .filter(|o| o["type"].as_str() != Some("cancel_raise"))
+                .filter(|o| o.kind != KIND_CANCEL_RAISE)
                 .collect();
             if filtered.is_empty() {
                 return None;
             }
             let choice = choose_raise_option(&g, seat, &filtered)?;
-            g.apply_for_ai(&choice);
+            g.apply_slots_for_ai(&choice);
         }
         None
     }
@@ -208,64 +216,101 @@ impl Game {
         }
     }
 }
+
+/// True once the current PlaceCraftsmen session has added at least one
+/// craftsman (or there is no session snapshot).
+pub(crate) fn placed_new_craftsman(game: &Game, actor: usize) -> bool {
+    match &game.place_snapshot {
+        Some(snapshot) => {
+            game.players[actor].craftsmen.len() > snapshot.players[actor].craftsmen.len()
+        }
+        None => true,
+    }
+}
+
+/// Once the free building action is still available this turn, passing the
+/// turn (or letting PUCT pick end_turn) is pure stalling: building a monument
+/// costs no cattle and always scores a point. Keep the engine rule intact;
+/// this only narrows AI/search candidates.
+pub(crate) fn filter_forced_build(
+    game: &Game,
+    _actor: usize,
+    options: &mut Vec<ActionSlots>,
+) {
+    if game.phase == PHASE_BUILD
+        && matches!(game.pending, Pending::None)
+        && !game.flags.actions_taken.contains(&ACT_BUILD_MON)
+        && options
+            .iter()
+            .any(|o| o.kind == KIND_BUILD_MONUMENT)
+    {
+        options.retain(|o| o.kind != KIND_END_TURN);
+    }
+}
+
 /// Drop root-level menu actions that would immediately dead-end: raises the
 /// greedy planner cannot finish, and build-craftsmen openings with nowhere to place.
-pub(crate) fn filter_ai_actions(game: &Game, actor: usize, options: Vec<Value>) -> Vec<Value> {
-    let has_raise = options.iter().any(|o| o["type"].as_str() == Some("raise_monument"));
+pub(crate) fn filter_ai_actions(
+    game: &Game,
+    actor: usize,
+    options: Vec<ActionSlots>,
+) -> Vec<ActionSlots> {
+    let mut options = options;
+    filter_forced_build(game, actor, &mut options);
+    if matches!(game.pending, Pending::PlaceCraftsmen) && !placed_new_craftsman(game, actor) {
+        options.retain(|o| o.kind != KIND_CONFIRM_PLACEMENTS);
+    }
+    let has_raise = options.iter().any(|o| o.kind == KIND_RAISE_MONUMENT);
     let has_begin = options
         .iter()
-        .any(|o| o["type"].as_str() == Some("begin_place_craftsmen"));
+        .any(|o| o.kind == KIND_BEGIN_PLACE_CRAFTSMEN);
     if !has_raise && !has_begin {
         return options;
     }
     options
         .into_iter()
-        .filter(|o| match o["type"].as_str() {
-            Some("raise_monument") => {
+        .filter(|o| match o.kind {
+            KIND_RAISE_MONUMENT => {
                 let mut next = game.clone();
-                next.apply_for_ai(o);
+                next.apply_slots_for_ai(o);
                 next.simulate_raise_completion(actor).is_some()
             }
-            Some("begin_place_craftsmen") => {
+            KIND_BEGIN_PLACE_CRAFTSMEN => {
                 let mut next = game.clone();
-                next.apply_for_ai(o);
-                next.search_actions(8)
+                next.apply_slots_for_ai(o);
+                next.search_action_slots(8)
                     .iter()
-                    .any(|x| x["type"].as_str() == Some("place_craftsman"))
+                    .any(|x| x.kind == KIND_PLACE_CRAFTSMAN)
             }
             _ => true,
         })
         .collect()
 }
 
-fn choose_raise_option(g: &Game, seat: usize, filtered: &[Value]) -> Option<Value> {
+fn choose_raise_option(g: &Game, seat: usize, filtered: &[ActionSlots]) -> Option<ActionSlots> {
     if let Some(o) = filtered
         .iter()
-        .find(|o| o["type"].as_str() == Some("choose_offering_resource"))
+        .find(|o| o.kind == KIND_CHOOSE_OFFERING_RESOURCE)
     {
-        return Some(o.clone());
+        return Some(*o);
     }
     if let Some(o) = filtered
         .iter()
-        .find(|o| o["type"].as_str() == Some("skip_secondary_resource"))
+        .find(|o| o.kind == KIND_SKIP_SECONDARY_RESOURCE)
     {
-        return Some(o.clone());
+        return Some(*o);
     }
-    if let Some(o) = filtered
-        .iter()
-        .find(|o| o["type"].as_str() == Some("finish_raise"))
-    {
-        return Some(o.clone());
+    if let Some(o) = filtered.iter().find(|o| o.kind == KIND_FINISH_RAISE) {
+        return Some(*o);
     }
     // Cheapest craftsman, preferring primary craftsmen (secondary craftsmen
     // need a related primary partner and are the usual dead end).
-    let mut best: Option<&Value> = None;
+    let mut best: Option<&ActionSlots> = None;
     let mut best_cost = i32::MAX;
     for o in filtered {
         let mut cost = offering_cost_estimate(g, seat, o);
-        if o["type"].as_str() == Some("choose_offering_craftsman") {
-            let sq = o["primary_sq"].as_i64().unwrap_or(-1) as usize;
-            let tile = g.get_craftsman_data_from_any_sq_strict(sq).1;
+        if o.kind == KIND_CHOOSE_OFFERING_CRAFTSMAN {
+            let tile = g.get_craftsman_data_from_any_sq_strict(o.square as usize).1;
             if is_sec_craftsman(tile) {
                 cost += 1000;
             }
@@ -275,45 +320,45 @@ fn choose_raise_option(g: &Game, seat: usize, filtered: &[Value]) -> Option<Valu
             best = Some(o);
         }
     }
-    best.cloned().or_else(|| filtered.first().cloned())
+    best.copied().or_else(|| filtered.first().copied())
 }
 
 /// Deterministic next action for an in-progress raise (non-MoreMonuments so
 /// completion is still needed). Picks an action that keeps completion feasible.
-pub(crate) fn raise_plan_action(game: &Game, actor: usize) -> Option<Value> {
+pub(crate) fn raise_plan_slots(game: &Game, actor: usize) -> Option<ActionSlots> {
     let Pending::Raise(ctx) = &game.pending else {
         return None;
     };
     if ctx.step == OfferStep::MoreMonuments {
         return None;
     }
-    let filtered: Vec<Value> = game
-        .legal_actions()
+    let filtered: Vec<ActionSlots> = game
+        .legal_action_slots()
         .into_iter()
-        .filter(|o| o["type"].as_str() != Some("cancel_raise"))
+        .filter(|o| o.kind != KIND_CANCEL_RAISE)
         .collect();
     if filtered.is_empty() {
-        return Some(serde_json::json!({"type": "cancel_raise"}));
+        return Some(bare_action(KIND_CANCEL_RAISE));
     }
-    let default = choose_raise_option(game, actor, &filtered).unwrap_or_else(|| filtered[0].clone());
+    let default = choose_raise_option(game, actor, &filtered).unwrap_or(filtered[0]);
     let mut tries = 0usize;
-    for candidate in std::iter::once(&default).chain(filtered.iter().filter(|o| *o != &default)) {
+    for candidate in std::iter::once(&default).chain(filtered.iter().filter(|o| **o != default)) {
         let mut next = game.clone();
-        next.apply_for_ai(candidate);
+        next.apply_slots_for_ai(candidate);
         if next.simulate_raise_completion(actor).is_some() {
-            return Some(candidate.clone());
+            return Some(*candidate);
         }
         tries += 1;
         if tries >= 16 {
             break;
         }
     }
-    Some(serde_json::json!({"type": "cancel_raise"}))
+    Some(bare_action(KIND_CANCEL_RAISE))
 }
 
 /// Deterministic price plan: raise every owned craftsman to 3, then confirm.
 /// One action per aiMove call, so there is never a no-op set_price loop.
-pub(crate) fn price_plan_action(game: &Game, actor: usize) -> Option<Value> {
+pub(crate) fn price_plan_slots(game: &Game, actor: usize) -> Option<ActionSlots> {
     let Pending::SetPrices { staged, .. } = &game.pending else {
         return None;
     };
@@ -323,15 +368,27 @@ pub(crate) fn price_plan_action(game: &Game, actor: usize) -> Option<Value> {
         }
         let slot = if tile == BLACKSMITH_TILE { 7usize } else { tile as usize };
         if staged[slot] < 3 {
-            return Some(serde_json::json!({"type": "set_price", "tile": tile, "price": 3}));
+            return Some(ActionSlots {
+                tile: tile as u16,
+                amount: 3,
+                ..bare_action(KIND_SET_PRICE)
+            });
         }
     }
-    Some(serde_json::json!({"type": "confirm_prices"}))
+    Some(bare_action(KIND_CONFIRM_PRICES))
 }
 
-fn offering_cost_estimate(g: &Game, seat: usize, opt: &Value) -> i32 {
-    let sq = opt["primary_sq"].as_i64().unwrap_or(-1) as i16;
-    let ekwensu = opt["ekwensu_use"].as_i64().unwrap_or(0) as i32;
+#[inline]
+pub(crate) fn bare_action(kind: u16) -> ActionSlots {
+    ActionSlots {
+        kind,
+        ..ActionSlots::empty()
+    }
+}
+
+fn offering_cost_estimate(g: &Game, seat: usize, opt: &ActionSlots) -> i32 {
+    let sq = opt.square as i16;
+    let ekwensu = opt.extra as i32;
     for (owner, p) in g.players.iter().enumerate() {
         for (c_sq, tile, _) in &p.craftsmen {
             if *c_sq == sq {
@@ -343,84 +400,88 @@ fn offering_cost_estimate(g: &Game, seat: usize, opt: &Value) -> i32 {
     9999
 }
 
-pub(crate) fn slim_options(opts: &[Value]) -> Vec<Value> {
+fn is_bulk(kind: u16) -> bool {
+    matches!(
+        kind,
+        KIND_PLACE_CRAFTSMAN
+            | KIND_CHOOSE_OFFERING_CRAFTSMAN
+            | KIND_CHOOSE_OFFERING_RESOURCE
+            | KIND_BUILD_MONUMENT
+            | KIND_PLACE_WATER
+            | KIND_PLACE_RESOURCE
+            | KIND_BID
+            | KIND_BID_AJA
+    )
+}
+
+pub(crate) fn slim_options(opts: &[ActionSlots]) -> Vec<ActionSlots> {
     if opts.len() <= 60 {
         return opts.to_vec();
     }
-    let mut out: Vec<Value> = Vec::new();
+    let mut out: Vec<ActionSlots> = Vec::new();
     for o in opts {
-        let t = o["type"].as_str().unwrap_or("");
-        if !BULK_TYPES.contains(&t) {
-            out.push(o.clone());
+        if !is_bulk(o.kind) {
+            out.push(*o);
         }
     }
-    let mut seen: Vec<String> = Vec::new();
-    for o in opts.iter() {
-        let t = o["type"].as_str().unwrap_or("");
-        if !BULK_TYPES.contains(&t) {
+    let mut seen: Vec<ActionSlots> = Vec::new();
+    for o in opts {
+        if !is_bulk(o.kind) {
             continue;
         }
-        let key = match t {
-            "place_craftsman" => format!("pc:{}:{}", o["tile"], o["rotation"]),
-            "choose_offering_craftsman" => format!("oc:{}", o["primary_sq"]),
-            "choose_offering_resource" => "or".to_string(),
-            "build_monument" => "bm".to_string(),
-            "place_water" => "pw".to_string(),
-            "place_resource" => "pr".to_string(),
-            "bid" => "bid".to_string(),
-            "bid_aja" => "bid_aja".to_string(),
-            _ => t.to_string(),
-        };
-        if !seen.contains(&key) {
-            seen.push(key);
-            out.push(o.clone());
-        } else if t == "choose_offering_craftsman" {
-            // Keep the option using the most Ekwensu cattle for each craftsman.
-            if let Some(pos) = out.iter().position(|x| {
-                x["type"].as_str() == Some("choose_offering_craftsman")
-                    && x["primary_sq"] == o["primary_sq"]
-            }) {
-                let old_use = out[pos]["ekwensu_use"].as_i64().unwrap_or(0);
-                let new_use = o["ekwensu_use"].as_i64().unwrap_or(0);
-                if new_use > old_use {
-                    out[pos] = o.clone();
+        let pos = seen.iter().position(|x| {
+            x.kind == o.kind
+                && match o.kind {
+                    KIND_PLACE_CRAFTSMAN => x.tile == o.tile && x.rotation == o.rotation,
+                    KIND_CHOOSE_OFFERING_CRAFTSMAN => x.square == o.square,
+                    _ => true,
+                }
+        });
+        if let Some(pos) = pos {
+            if o.kind == KIND_CHOOSE_OFFERING_CRAFTSMAN && o.extra > seen[pos].extra {
+                let old = seen[pos];
+                seen[pos] = *o;
+                if let Some(out_pos) = out.iter().position(|x| *x == old) {
+                    out[out_pos] = *o;
                 }
             }
+            continue;
         }
+        seen.push(*o);
+        out.push(*o);
     }
     if out.is_empty() {
-        out.push(opts[0].clone());
+        out.push(opts[0]);
     }
     out
 }
 
-pub(crate) fn action_bias(opt: &Value) -> f64 {
-    let t = opt["type"].as_str().unwrap_or("");
-    match t {
-        "cancel_raise" | "cancel_place_craftsmen" => -1000.0,
-        "ignore_aje_shaluga" => 0.5,
-        "confirm_prices" => 12.0,
-        "finish_raise" => 10.0,
-        "confirm_placements" => 3.0,
-        "finish_build_monument" => 2.0,
-        "choose_god" => 15.0,
-        "choose_spec" => 13.0,
-        "use_herd" | "use_nomads" | "use_builder" | "use_rain" | "use_shaman" => 8.0,
-        "build_monument" => 5.0,
-        "raise_monument" => 9.0,
-        "begin_place_craftsmen" => 5.0,
-        "place_craftsman" => 3.0,
-        "choose_offering_craftsman" => 0.5,
-        "choose_offering_resource" => 0.5,
-        "place_water" | "place_resource" | "choose_shaman_resource" => 2.0,
-        "choose_anyanwu_monument" => 5.0,
-        "skip_secondary_resource" => 0.0,
-        "bid" => {
-            let amount = opt["amount"].as_i64().unwrap_or(0) as f64;
+pub(crate) fn action_bias(opt: &ActionSlots) -> f64 {
+    match opt.kind {
+        KIND_CANCEL_RAISE | KIND_CANCEL_PLACE_CRAFTSMEN => -1000.0,
+        KIND_IGNORE_AJE_SHALUGA => 0.5,
+        KIND_CONFIRM_PRICES => 12.0,
+        KIND_FINISH_RAISE => 10.0,
+        KIND_CONFIRM_PLACEMENTS => 3.0,
+        KIND_FINISH_BUILD_MONUMENT => 2.0,
+        KIND_CHOOSE_GOD => 15.0,
+        KIND_CHOOSE_SPEC => 13.0,
+        KIND_USE_HERD | KIND_USE_NOMADS | KIND_USE_BUILDER | KIND_USE_RAIN | KIND_USE_SHAMAN => 8.0,
+        KIND_BUILD_MONUMENT => 5.0,
+        KIND_RAISE_MONUMENT => 9.0,
+        KIND_BEGIN_PLACE_CRAFTSMEN => 5.0,
+        KIND_PLACE_CRAFTSMAN => 3.0,
+        KIND_CHOOSE_OFFERING_CRAFTSMAN => 0.5,
+        KIND_CHOOSE_OFFERING_RESOURCE => 0.5,
+        KIND_PLACE_WATER | KIND_PLACE_RESOURCE | KIND_CHOOSE_SHAMAN_RESOURCE => 2.0,
+        KIND_CHOOSE_ANYANWU_MONUMENT => 5.0,
+        KIND_SKIP_SECONDARY_RESOURCE => 0.0,
+        KIND_BID => {
+            let amount = opt.amount as f64;
             if amount == 0.0 { 2.0 } else { -0.2 * amount }
         }
-        "bid_aja" => -2.0,
-        "end_turn" => 0.0,
+        KIND_BID_AJA => -2.0,
+        KIND_END_TURN => 0.0,
         _ => 0.0,
     }
 }

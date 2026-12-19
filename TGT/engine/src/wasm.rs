@@ -1,9 +1,11 @@
 //! Browser Wasm bindings for the TGT AI policy.
 //!
 //! The browser only runs AI search here; human moves stay server-validated.
+use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
 use crate::model::{Game, SavedGame, RULES_VERSION};
+use crate::nn::Net;
 use crate::search;
 
 fn js_error(message: impl std::fmt::Display) -> JsValue {
@@ -19,7 +21,7 @@ fn load_fast(state: &serde_json::Value) -> Result<Game, String> {
     Ok(game)
 }
 
-fn parse_request(request: &str) -> Result<(Game, usize), String> {
+fn parse_request(request: &str) -> Result<(Game, usize, f64), String> {
     let value: serde_json::Value = serde_json::from_str(request).map_err(|e| e.to_string())?;
     let seat = value
         .get("seat")
@@ -28,6 +30,7 @@ fn parse_request(request: &str) -> Result<(Game, usize), String> {
     if seat < 0 {
         return Err("invalid seat".into());
     }
+    let alpha = value.get("alpha").and_then(|v| v.as_f64()).unwrap_or(1.0);
     let state = value
         .get("state")
         .ok_or_else(|| "request has no state".to_string())?;
@@ -46,7 +49,7 @@ fn parse_request(request: &str) -> Result<(Game, usize), String> {
     if actor != seat as usize {
         return Err("notYourTurn".into());
     }
-    Ok((game, actor))
+    Ok((game, actor, alpha))
 }
 
 #[wasm_bindgen(js_name = rulesVersion)]
@@ -55,13 +58,29 @@ pub fn rules_version() -> u32 {
 }
 
 #[wasm_bindgen(js_name = TgtPolicy)]
-pub struct TgtPolicy;
+pub struct TgtPolicy {
+    net: RefCell<Option<Net>>,
+}
 
 #[wasm_bindgen]
 impl TgtPolicy {
     #[wasm_bindgen(constructor)]
     pub fn new() -> TgtPolicy {
-        TgtPolicy
+        TgtPolicy {
+            net: RefCell::new(None),
+        }
+    }
+
+    /// Optional trained policy/value weights. Without weights the policy uses
+    /// the heuristic search path, so deployment never depends on a model file.
+    pub fn load_weights(&self, bytes: &[u8]) -> Result<(), JsValue> {
+        let net = Net::from_bytes(bytes).map_err(js_error)?;
+        *self.net.borrow_mut() = Some(net);
+        Ok(())
+    }
+
+    pub fn clear_weights(&self) {
+        *self.net.borrow_mut() = None;
     }
 
     pub fn plan(&self, _request: &str, seed: u64, sims: u32, workers: u32) -> Result<String, JsValue> {
@@ -85,9 +104,18 @@ impl TgtPolicy {
         split_seed: u64,
         sims: u32,
     ) -> Result<String, JsValue> {
-        let (game, seat) = parse_request(request).map_err(js_error)?;
-        let result = search::search(&game, seat, sims.max(1), split_seed).map_err(js_error)?;
-        Ok(search::root_stats_json(&result).to_string())
+        let (game, seat, alpha) = parse_request(request).map_err(js_error)?;
+        let net = self.net.borrow();
+        let output = search::search_full(
+            &game,
+            seat,
+            sims.max(1),
+            split_seed,
+            net.as_ref(),
+            alpha,
+        )
+        .map_err(js_error)?;
+        Ok(search::output_stats_json(&output).to_string())
     }
 
     pub fn combine(&self, results_json: &str) -> Result<String, JsValue> {

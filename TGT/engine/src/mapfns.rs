@@ -1,9 +1,86 @@
 // Map geometry ported from TGZmap.js. All functions take the acting seat explicitly because
 // Simbi range expansion depends on the current player's god.
 use crate::data::*;
-use crate::model::{Game, RaiseCtx};
+use crate::model::{Game, GeoKey, RaiseCtx};
+use std::rc::Rc;
 
 pub const CRAFTSMAN_DATA_NONE: (i16, i8, i8, usize) = (-1, -1, -1, 0);
+
+const MASK_WORDS: usize = 6; // 6*64 = 384 bits, covers 18x18 boards
+
+#[derive(Clone, Copy, Default)]
+struct Mask([u64; MASK_WORDS]);
+
+impl Mask {
+    #[inline]
+    fn insert(&mut self, index: usize) -> bool {
+        let word = index >> 6;
+        if word >= MASK_WORDS {
+            return false;
+        }
+        let bit = 1u64 << (index & 63);
+        let fresh = self.0[word] & bit == 0;
+        self.0[word] |= bit;
+        fresh
+    }
+
+    #[inline]
+    fn contains(&self, index: usize) -> bool {
+        let word = index >> 6;
+        word < MASK_WORDS && (self.0[word] & (1u64 << (index & 63))) != 0
+    }
+
+}
+
+#[inline]
+fn fill_neighbours(
+    index: usize,
+    sw: usize,
+    len: usize,
+    coords: &[i8],
+    all_sqs: bool,
+    remove_water: bool,
+    out: &mut [usize; 8],
+) -> usize {
+    let mut count = 0usize;
+    let col = index % sw;
+    let mut push = |candidate: usize, count: &mut usize| {
+        if candidate < len {
+            let coord = coords.get(candidate).copied().unwrap_or(OOB_SQ);
+            if coord != OOB_SQ && !(remove_water && coord == WATER_SQ) {
+                out[*count] = candidate;
+                *count += 1;
+            }
+        }
+    };
+    if index >= sw {
+        push(index - sw, &mut count);
+    }
+    if index + sw < len {
+        push(index + sw, &mut count);
+    }
+    if col > 0 {
+        push(index - 1, &mut count);
+    }
+    if col + 1 < sw {
+        push(index + 1, &mut count);
+    }
+    if all_sqs {
+        if index >= sw && col > 0 {
+            push(index - sw - 1, &mut count);
+        }
+        if index >= sw && col + 1 < sw {
+            push(index - sw + 1, &mut count);
+        }
+        if index + sw < len && col > 0 {
+            push(index + sw - 1, &mut count);
+        }
+        if index + sw < len && col + 1 < sw {
+            push(index + sw + 1, &mut count);
+        }
+    }
+    count
+}
 
 impl Game {
     pub fn sw(&self) -> usize {
@@ -16,40 +93,17 @@ impl Game {
     }
 
     pub fn neighbours(&self, index: usize, all_sqs: bool, remove_water: bool) -> Vec<usize> {
-        let sw = self.sw();
-        let len = self.coords.len();
-        let mut res: Vec<usize> = Vec::new();
-        if index >= sw {
-            res.push(index - sw);
-        }
-        if index + sw < len {
-            res.push(index + sw);
-        }
-        if index % sw > 0 {
-            res.push(index - 1);
-        }
-        if index % sw < sw - 1 {
-            res.push(index + 1);
-        }
-        if all_sqs {
-            if index >= sw && index % sw > 0 {
-                res.push(index - sw - 1);
-            }
-            if index >= sw && index % sw < sw - 1 {
-                res.push(index - sw + 1);
-            }
-            if index + sw < len && index % sw > 0 {
-                res.push(index + sw - 1);
-            }
-            if index + sw < len && index % sw < sw - 1 {
-                res.push(index + sw + 1);
-            }
-        }
-        res.retain(|i| self.coords.get(*i).copied().unwrap_or(OOB_SQ) != OOB_SQ);
-        if remove_water {
-            res.retain(|i| self.coords.get(*i).copied().unwrap_or(OOB_SQ) != WATER_SQ);
-        }
-        res
+        let mut out = [0usize; 8];
+        let count = fill_neighbours(
+            index,
+            self.sw(),
+            self.coords.len(),
+            &self.coords,
+            all_sqs,
+            remove_water,
+            &mut out,
+        );
+        out[..count].to_vec()
     }
 
     pub fn expand_water(&self, index: usize) -> Vec<usize> {
@@ -65,16 +119,21 @@ impl Game {
         if !valid_sqs.contains(&c) {
             return Vec::new();
         }
+        let mut visited = Mask::default();
+        visited.insert(index);
         let mut res = vec![index];
         let mut to_explo = vec![index];
+        let sw = self.sw();
+        let len = self.coords.len();
+        let mut out = [0usize; 8];
         while !to_explo.is_empty() {
             let mut new_squares: Vec<usize> = Vec::new();
             for sq in &to_explo {
-                let neighbours = self.neighbours(*sq, false, false);
-                for n in neighbours {
-                    let nc = self.coords.get(n).copied().unwrap_or(OOB_SQ);
-                    if valid_sqs.contains(&nc) && !res.contains(&n) && !new_squares.contains(&n) {
-                        new_squares.push(n);
+                let count = fill_neighbours(*sq, sw, len, &self.coords, false, false, &mut out);
+                for n in &out[..count] {
+                    let nc = self.coords.get(*n).copied().unwrap_or(OOB_SQ);
+                    if valid_sqs.contains(&nc) && visited.insert(*n) {
+                        new_squares.push(*n);
                     }
                 }
             }
@@ -94,53 +153,136 @@ impl Game {
     }
 
     /// Port of getAllSquaresWithinRangeOfZone (with water + Simbi expansion).
+    fn expand_connected_kind(&self, index: usize, kind: u8) -> Rc<Vec<usize>> {
+        let key = (self.map_revision, index as u16, kind);
+        if let Some(cached) = self.connected_cache.borrow().get(&key) {
+            return cached.clone();
+        }
+        let valid: &[i8] = if kind == 0 { &[WATER_SQ] } else { &VALID_SIMBI_SQS };
+        let result = Rc::new(self.expand_connected(index, valid));
+        let mut cache = self.connected_cache.borrow_mut();
+        if cache.len() > 4096 {
+            cache.clear();
+        }
+        cache.insert(key, result.clone());
+        result
+    }
+
     pub fn squares_in_range_layers(&self, actor: usize, zone: &[usize], range: i32) -> Vec<Vec<usize>> {
         let mut res: Vec<Vec<usize>> = Vec::new();
-        let mut layer0: Vec<usize> = zone.to_vec();
-        dedupe_preserve(&mut layer0);
+        let mut layer0: Vec<usize> = Vec::with_capacity(zone.len());
+        let mut visited = Mask::default();
+        for sq in zone {
+            if visited.insert(*sq) {
+                layer0.push(*sq);
+            }
+        }
+        let mut visited_prev = Mask::default();
+        for sq in &layer0 {
+            visited_prev.insert(*sq);
+        }
         res.push(layer0.clone());
         let mut to_explo = layer0;
         let simbi = self.has_god(actor, SIMBI);
         let mut remaining = range;
+        let sw = self.sw();
+        let len = self.coords.len();
+        let mut neighbours = [0usize; 8];
         while remaining > 0 {
             let mut this_range: Vec<usize> = Vec::new();
             for sq in &to_explo {
-                for n in self.neighbours(*sq, true, false) {
-                    if !is_in_layers(&res, &n) {
+                let count = fill_neighbours(*sq, sw, len, &self.coords, true, false, &mut neighbours);
+                for n in neighbours[..count].iter().copied() {
+                    if !visited_prev.contains(n) {
                         this_range.push(n);
                     }
                 }
             }
             // water expansion
             let mut water_sqs: Vec<usize> = Vec::new();
+            let mut water_seen = Mask::default();
             for sq in &this_range {
-                if self.coords[*sq] == WATER_SQ && !water_sqs.contains(sq) {
-                    water_sqs.extend(self.expand_water(*sq));
+                if self.coords[*sq] == WATER_SQ && water_seen.insert(*sq) {
+                    for extra in self.expand_connected_kind(*sq, 0).iter().copied() {
+                        water_seen.insert(extra);
+                        water_sqs.push(extra);
+                    }
                 }
             }
             if simbi {
                 let mut simbi_sqs: Vec<usize> = Vec::new();
+                let mut simbi_seen = Mask::default();
                 let snapshot = this_range.clone();
                 for sq in snapshot {
                     let c = self.coords[sq];
-                    if VALID_SIMBI_SQS.contains(&c) && !simbi_sqs.contains(&sq) {
-                        simbi_sqs.extend(self.expand_connected(sq, &VALID_SIMBI_SQS));
+                    if VALID_SIMBI_SQS.contains(&c) && simbi_seen.insert(sq) {
+                        for extra in self.expand_connected_kind(sq, 1).iter().copied() {
+                            simbi_seen.insert(extra);
+                            simbi_sqs.push(extra);
+                        }
                     }
                 }
                 this_range.extend(simbi_sqs);
             }
             this_range.extend(water_sqs);
-            dedupe_preserve(&mut this_range);
-            to_explo = this_range.clone();
-            res.push(this_range);
+            let mut deduped: Vec<usize> = Vec::with_capacity(this_range.len());
+            let mut layer_seen = Mask::default();
+            for sq in this_range {
+                if layer_seen.insert(sq) {
+                    deduped.push(sq);
+                }
+            }
+            for sq in &deduped {
+                visited_prev.insert(*sq);
+            }
+            let _ = visited;
+            to_explo = deduped.clone();
+            res.push(deduped);
             remaining -= 1;
         }
         res
     }
 
     pub fn squares_in_range(&self, actor: usize, zone: &[usize], range: i32) -> Vec<usize> {
-        flatten_layers(&self.squares_in_range_layers(actor, zone, range))
+        (*self.squares_in_range_rc(actor, zone, range)).clone()
     }
+
+    pub(crate) fn squares_in_range_rc(&self, actor: usize, zone: &[usize], range: i32) -> Rc<Vec<usize>> {
+        let key = self.geo_key(actor, zone, range);
+        if let Some(key) = key {
+            if let Some(cached) = self.range_cache.borrow().get(&key) {
+                return cached.clone();
+            }
+        }
+        let result = Rc::new(flatten_layers(&self.squares_in_range_layers(actor, zone, range)));
+        if let Some(key) = key {
+            let mut cache = self.range_cache.borrow_mut();
+            if cache.len() > 4096 {
+                cache.clear();
+            }
+            cache.insert(key, result.clone());
+        }
+        result
+    }
+
+    fn geo_key(&self, actor: usize, zone: &[usize], range: i32) -> Option<GeoKey> {
+        if zone.len() > 4 {
+            return None;
+        }
+        let mut packed = [u16::MAX; 4];
+        for (index, square) in zone.iter().enumerate() {
+            packed[index] = *square as u16;
+        }
+        Some((
+            self.map_revision,
+            actor as u8,
+            self.has_god(actor, SIMBI),
+            range as i8,
+            zone.len() as u8,
+            packed,
+        ))
+    }
+
 
     pub fn squares_in_range_without_water_layers(&self, actor: usize, zone: &[usize], range: i32) -> Vec<Vec<usize>> {
         let mut res: Vec<Vec<usize>> = Vec::new();
@@ -186,9 +328,10 @@ impl Game {
     }
 
     pub fn squares_of_types_within_range(&self, actor: usize, zone: &[usize], range: i32, types: &[i8]) -> Vec<usize> {
-        self.squares_in_range(actor, zone, range)
-            .into_iter()
-            .filter(|i| types.contains(&self.coords[*i]))
+        self.squares_in_range_rc(actor, zone, range)
+            .iter()
+            .filter(|i| types.contains(&self.coords[**i]))
+            .copied()
             .collect()
     }
 
@@ -196,19 +339,26 @@ impl Game {
         if start_monument {
             return self.squares_of_same_type(START_SQ);
         }
-        let mut res = self.squares_of_same_type(EMPTY_SQ);
         if has_nomads {
-            return res;
+            return self.squares_of_same_type(EMPTY_SQ);
         }
-        res.retain(|sq| {
-            for n in self.neighbours(*sq, true, false) {
-                let c = self.coords[n];
-                if (50..=100).contains(&c) {
-                    return false;
+        let sw = self.sw();
+        let len = self.coords.len();
+        let mut out = [0usize; 8];
+        let mut res = Vec::new();
+        for sq in self.squares_of_same_type(EMPTY_SQ) {
+            let count = fill_neighbours(sq, sw, len, &self.coords, true, false, &mut out);
+            let mut blocked = false;
+            for n in &out[..count] {
+                if (50..=100).contains(&self.coords[*n]) {
+                    blocked = true;
+                    break;
                 }
             }
-            true
-        });
+            if !blocked {
+                res.push(sq);
+            }
+        }
         res
     }
 
@@ -298,11 +448,12 @@ impl Game {
             -1
         };
         let all_cman_squares = self.squares_of_same_type(sq_type);
-        let used_squares = self.squares_in_range(actor, &all_cman_squares, range);
+        let used_squares = self.squares_in_range_rc(actor, &all_cman_squares, range);
         let wanted = primary_resource_sqs(cman);
         used_squares
-            .into_iter()
-            .filter(|sq| wanted.contains(&self.coords[*sq]))
+            .iter()
+            .filter(|sq| wanted.contains(&self.coords[**sq]))
+            .copied()
             .collect()
     }
 
@@ -336,6 +487,10 @@ impl Game {
 
     pub fn allowed_placements_pri(&self, actor: usize, cman: i8, range: i32, rotation: i8) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
         let taken = self.get_taken_resource_squares_for_craftsman(actor, cman, range);
+        let mut taken_mask = Mask::default();
+        for sq in &taken {
+            taken_mask.insert(*sq);
+        }
         let mut all_res = if cman == BLACKSMITH_TILE {
             let mut v = self.squares_of_same_type(WOOD_SQ);
             v.extend(self.squares_of_same_type(CLAY_SQ));
@@ -348,7 +503,7 @@ impl Game {
         };
         let available: Vec<usize> = all_res
             .drain(..)
-            .filter(|sq| !taken.contains(sq))
+            .filter(|sq| !taken_mask.contains(*sq))
             .collect();
         let within_range: Vec<usize> = if cman != BLACKSMITH_TILE {
             self.squares_in_range(actor, &available, range)
@@ -367,17 +522,23 @@ impl Game {
             let wr = self.squares_in_range(actor, &wood, range);
             let cr = self.squares_in_range(actor, &clay, range);
             let ivr = self.squares_in_range(actor, &ivory, range);
+            let mut wr_mask = Mask::default();
+            let mut cr_mask = Mask::default();
+            let mut ivr_mask = Mask::default();
+            for sq in &wr { wr_mask.insert(*sq); }
+            for sq in &cr { cr_mask.insert(*sq); }
+            for sq in &ivr { ivr_mask.insert(*sq); }
             let mut out = Vec::new();
             for sq in &wr {
-                if cr.contains(sq) || ivr.contains(sq) {
+                if cr_mask.contains(*sq) || ivr_mask.contains(*sq) {
                     out.push(*sq);
                 }
             }
             for sq in &cr {
-                if wr.contains(sq) {
+                if wr_mask.contains(*sq) {
                     out.push(*sq);
                 }
-                if ivr.contains(sq) {
+                if ivr_mask.contains(*sq) {
                     out.push(*sq);
                 }
             }
@@ -388,6 +549,10 @@ impl Game {
             .into_iter()
             .filter(|i| self.coords.get(*i).copied().unwrap_or(OOB_SQ) == EMPTY_SQ)
             .collect();
+        let mut filtered_mask = Mask::default();
+        for sq in &filtered {
+            filtered_mask.insert(*sq);
+        }
         let sw = self.sw();
         let mut tile_w = 1usize;
         let mut tile_h = 1usize;
@@ -404,7 +569,7 @@ impl Game {
                 'outer: for j in 0..tile_w {
                     for k in 0..tile_h {
                         let idx = i + j + sw * k;
-                        if filtered.contains(&idx) {
+                        if filtered_mask.contains(idx) {
                             good = true;
                             break 'outer;
                         }
@@ -419,93 +584,185 @@ impl Game {
     }
 
     pub fn all_or_any_squares_using_hubs(&self, actor: usize, zone: &[usize], range: i32) -> Vec<Vec<usize>> {
+        (*self.all_or_any_squares_using_hubs_rc(actor, zone, range)).clone()
+    }
+
+    pub(crate) fn all_or_any_squares_using_hubs_rc(&self, actor: usize, zone: &[usize], range: i32) -> Rc<Vec<Vec<usize>>> {
+        let key = self.geo_key(actor, zone, range);
+        if let Some(key) = key {
+            if let Some(cached) = self.hub_cache.borrow().get(&key) {
+                return cached.clone();
+            }
+        }
         let mut to_explo: Vec<usize> = zone.to_vec();
         let mut res: Vec<Vec<usize>> = Vec::new();
         let mut found_hubs: Vec<usize> = Vec::new();
+        let mut found_hub_mask = Mask::default();
         let mut found_squares_flat: Vec<usize> = Vec::new();
+        let mut found_square_mask = Mask::default();
         let mut guard = 0;
         while !to_explo.is_empty() && guard < 100 {
             guard += 1;
-            let (new_squares_full, new_hubs_raw) = self.squares_and_hubs_within_range(actor, &to_explo, range);
-            let mut new_squares = new_squares_full;
-            let mut new_hubs = new_hubs_raw;
-            new_squares.retain(|sq| !found_squares_flat.contains(sq));
-            new_hubs.retain(|h| !found_hubs.contains(h));
+            let pair = self.squares_and_hubs_within_range_rc(actor, &to_explo, range);
+            let mut new_squares = Vec::with_capacity(pair.0.len());
+            for sq in pair.0.iter().copied() {
+                if !found_square_mask.contains(sq) {
+                    new_squares.push(sq);
+                }
+            }
+            let mut new_hubs = Vec::with_capacity(pair.1.len());
+            for hub in pair.1.iter().copied() {
+                if !found_hub_mask.contains(hub) {
+                    new_hubs.push(hub);
+                }
+            }
             to_explo = new_hubs.clone();
+            for hub in &new_hubs {
+                found_hub_mask.insert(*hub);
+            }
             found_hubs.extend(new_hubs.iter().copied());
+            for sq in &new_squares {
+                found_square_mask.insert(*sq);
+            }
             found_squares_flat.extend(new_squares.iter().copied());
             res.push(new_squares);
         }
-        res
+        if let Some(key) = key {
+            let result = Rc::new(res);
+            let mut cache = self.hub_cache.borrow_mut();
+            if cache.len() > 4096 {
+                cache.clear();
+            }
+            cache.insert(key, result.clone());
+            return result;
+        }
+        Rc::new(res)
     }
 
     pub fn squares_and_hubs_within_range(&self, actor: usize, zone: &[usize], range: i32) -> (Vec<usize>, Vec<usize>) {
+        (*self.squares_and_hubs_within_range_rc(actor, zone, range)).clone()
+    }
+
+    pub(crate) fn squares_and_hubs_within_range_rc(&self, actor: usize, zone: &[usize], range: i32) -> Rc<(Vec<usize>, Vec<usize>)> {
+        let key = self.geo_key(actor, zone, range);
+        if let Some(key) = key {
+            if let Some(cached) = self.squares_hubs_cache.borrow().get(&key) {
+                return cached.clone();
+            }
+        }
         let mut res: Vec<usize> = zone.to_vec();
         let mut to_explo: Vec<usize> = zone.to_vec();
-        let mut already_found: Vec<usize> = zone.to_vec();
+        let mut already_found_mask = Mask::default();
+        for sq in zone {
+            already_found_mask.insert(*sq);
+        }
         let mut found_hubs: Vec<usize> = Vec::new();
         let simbi = self.has_god(actor, SIMBI);
         let mut remaining = range;
+        let sw = self.sw();
+        let len = self.coords.len();
+        let mut neighbours = [0usize; 8];
         while remaining > 0 {
             let mut this_range: Vec<usize> = Vec::new();
             for sq in &to_explo {
-                for n in self.neighbours(*sq, true, false) {
-                    if !already_found.contains(&n) {
+                let count = fill_neighbours(*sq, sw, len, &self.coords, true, false, &mut neighbours);
+                for n in neighbours[..count].iter().copied() {
+                    if !already_found_mask.contains(n) {
                         this_range.push(n);
                     }
                 }
             }
             let mut water_sqs: Vec<usize> = Vec::new();
+            let mut water_seen = Mask::default();
             for sq in &this_range {
-                if self.coords[*sq] == WATER_SQ && !water_sqs.contains(sq) {
-                    water_sqs.extend(self.expand_water(*sq));
+                if self.coords[*sq] == WATER_SQ && water_seen.insert(*sq) {
+                    for extra in self.expand_connected_kind(*sq, 0).iter().copied() {
+                        water_seen.insert(extra);
+                        water_sqs.push(extra);
+                    }
                 }
             }
             if simbi {
                 let mut simbi_sqs: Vec<usize> = Vec::new();
+                let mut simbi_seen = Mask::default();
                 let snapshot = this_range.clone();
                 for sq in snapshot {
                     let c = self.coords[sq];
-                    if VALID_SIMBI_SQS.contains(&c) && !simbi_sqs.contains(&sq) {
-                        simbi_sqs.extend(self.expand_connected(sq, &VALID_SIMBI_SQS));
+                    if VALID_SIMBI_SQS.contains(&c) && simbi_seen.insert(sq) {
+                        for extra in self.expand_connected_kind(sq, 1).iter().copied() {
+                            simbi_seen.insert(extra);
+                            simbi_sqs.push(extra);
+                        }
                     }
                 }
                 this_range.extend(simbi_sqs);
             }
             this_range.extend(water_sqs);
-            dedupe_preserve(&mut this_range);
-            already_found.extend(this_range.iter().copied());
-            for i in (0..this_range.len()).rev() {
-                if self.is_hub(this_range[i]) {
-                    found_hubs.push(this_range[i]);
-                    this_range.remove(i);
+            let mut deduped: Vec<usize> = Vec::with_capacity(this_range.len());
+            let mut layer_seen = Mask::default();
+            for sq in this_range {
+                if layer_seen.insert(sq) {
+                    deduped.push(sq);
                 }
             }
-            to_explo = this_range.clone();
-            res.extend(this_range);
+            for sq in &deduped {
+                already_found_mask.insert(*sq);
+            }
+            let mut non_hubs: Vec<usize> = Vec::with_capacity(deduped.len());
+            let mut hub_flags: Vec<bool> = Vec::with_capacity(deduped.len());
+            for sq in &deduped {
+                let hub = self.is_hub(*sq);
+                hub_flags.push(hub);
+                if !hub {
+                    non_hubs.push(*sq);
+                }
+            }
+            let mut hub_here: Vec<usize> = Vec::new();
+            for i in (0..deduped.len()).rev() {
+                if hub_flags[i] {
+                    hub_here.push(deduped[i]);
+                }
+            }
+            found_hubs.extend(hub_here.iter().copied());
+            res.extend(non_hubs.iter().copied());
+            to_explo = non_hubs;
             remaining -= 1;
         }
         res.extend(found_hubs.iter().copied());
-        (res, found_hubs)
+        if let Some(key) = key {
+            let result = Rc::new((res, found_hubs));
+            let mut cache = self.squares_hubs_cache.borrow_mut();
+            if cache.len() > 4096 {
+                cache.clear();
+            }
+            cache.insert(key, result.clone());
+            return result;
+        }
+        Rc::new((res, found_hubs))
     }
 
     pub fn allowed_placements_sec(&self, actor: usize, cman: i8, range: i32, rotation: i8) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
         let (in_unique, available, taken) = self.allowed_placements_pri(actor, cman, range, rotation);
         let pri_sq = primary_craftsman_sq_from_sec(cman);
         let pri_squares = self.squares_of_same_type(pri_sq);
-        let layers = self.all_or_any_squares_using_hubs(actor, &pri_squares, range);
-        let flat = flatten_layers(&layers);
+        let layers = self.all_or_any_squares_using_hubs_rc(actor, &pri_squares, range);
+        let mut flat_mask = Mask::default();
+        for layer in layers.iter() {
+            for sq in layer {
+                flat_mask.insert(*sq);
+            }
+        }
         let sw = self.sw();
         let mut valid = Vec::new();
         for idx in in_unique {
             let mut ok = false;
-            if flat.contains(&idx) {
+            if flat_mask.contains(idx) {
                 ok = true;
-            } else if (is_four_size(cman) || rotation == 0) && flat.contains(&(idx + 1)) {
+            } else if (is_four_size(cman) || rotation == 0) && flat_mask.contains(idx + 1) {
                 ok = true;
-            } else if (is_four_size(cman) || rotation == 1) && flat.contains(&(idx + sw)) {
+            } else if (is_four_size(cman) || rotation == 1) && flat_mask.contains(idx + sw) {
                 ok = true;
-            } else if is_four_size(cman) && flat.contains(&(idx + 1 + sw)) {
+            } else if is_four_size(cman) && flat_mask.contains(idx + 1 + sw) {
                 ok = true;
             }
             if ok {
@@ -573,6 +830,84 @@ impl Game {
         all_res
     }
 
+    fn craftsman_cells_cached(&self) -> Rc<Vec<Option<(i16, i8, i8, usize)>>> {
+        if let Some((rev, cells)) = &*self.cell_cache.borrow() {
+            if *rev == self.map_revision {
+                return cells.clone();
+            }
+        }
+        let len = self.coords.len();
+        let mut cells: Vec<Option<(i16, i8, i8, usize)>> = vec![None; len];
+        for (player_index, player) in self.players.iter().enumerate() {
+            for &(craftsman_sq, tile, rotation) in &player.craftsmen {
+                let data = (craftsman_sq, tile, rotation, player_index);
+                for cell in self.craftsman_zone_from_data(&data) {
+                    if cell < len {
+                        cells[cell] = Some(data);
+                    }
+                }
+            }
+        }
+        let cells = Rc::new(cells);
+        *self.cell_cache.borrow_mut() = Some((self.map_revision, cells.clone()));
+        cells
+    }
+
+    /// Call `visit(data, hub_layer)` for each distinct craftsman offering in
+    /// layer order without materialising all layers; stops when `visit` returns true.
+    pub(crate) fn scan_possible_craftsmen_to_raise(
+        &self,
+        actor: usize,
+        zone: &[usize],
+        range: i32,
+        raise: &RaiseCtx,
+        mut visit: impl FnMut((i16, i8, i8, usize), i16) -> bool,
+    ) -> bool {
+        let allowed = self.allowed_sqs_for_mon_raise(actor, raise);
+        let cells = self.craftsman_cells_cached();
+        let mut to_explo: Vec<usize> = zone.to_vec();
+        let mut found_square_mask = Mask::default();
+        let mut found_hub_mask = Mask::default();
+        let mut seen = Mask::default();
+        let mut guard = 0;
+        while !to_explo.is_empty() && guard < 100 {
+            guard += 1;
+            let pair = self.squares_and_hubs_within_range_rc(actor, &to_explo, range);
+            let mut new_squares = Vec::with_capacity(pair.0.len());
+            for sq in pair.0.iter().copied() {
+                if !found_square_mask.contains(sq) {
+                    new_squares.push(sq);
+                }
+            }
+            let mut new_hubs = Vec::with_capacity(pair.1.len());
+            for hub in pair.1.iter().copied() {
+                if !found_hub_mask.contains(hub) {
+                    new_hubs.push(hub);
+                }
+            }
+            for hub in &new_hubs {
+                found_hub_mask.insert(*hub);
+            }
+            for sq in &new_squares {
+                found_square_mask.insert(*sq);
+            }
+            for sq in &new_squares {
+                if !allowed.contains(&self.coords[*sq]) {
+                    continue;
+                }
+                if let Some(data) = cells[*sq] {
+                    if data.0 >= 0 && seen.insert(data.0 as usize) {
+                        if visit(data, (guard - 1) as i16) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            to_explo = new_hubs;
+        }
+        false
+    }
+
     pub fn possible_craftsmen_to_raise(
         &self,
         actor: usize,
@@ -580,20 +915,37 @@ impl Game {
         range: i32,
         raise: &RaiseCtx,
     ) -> Vec<(i16, i16)> {
-        let allowed = self.allowed_sqs_for_mon_raise(actor, raise);
-        let layers = self.all_or_any_squares_using_hubs(actor, zone, range);
-        let mut out: Vec<(i16, i16)> = Vec::new();
-        for (layer_idx, layer) in layers.iter().enumerate() {
-            for sq in layer {
-                let coord = self.coords[*sq];
-                if allowed.contains(&coord) {
-                    if let Some(data) = self.get_craftsman_data_from_any_sq(*sq) {
-                        if !out.iter().any(|(idx, _)| *idx == data.0) {
-                            out.push((data.0, layer_idx as i16));
-                        }
-                    }
-                }
+        let cache_key = if zone.len() == 1
+            && raise.completed_goods.is_empty()
+            && raise.cur_secondary.is_none()
+            && raise.cur_primary.is_none()
+        {
+            Some((
+                self.map_revision,
+                actor as u8,
+                self.has_god(actor, SIMBI),
+                range as i8,
+                zone[0] as u16,
+            ))
+        } else {
+            None
+        };
+        if let Some(key) = cache_key {
+            if let Some(cached) = self.possible_cache.borrow().get(&key) {
+                return (**cached).clone();
             }
+        }
+        let mut out: Vec<(i16, i16)> = Vec::new();
+        self.scan_possible_craftsmen_to_raise(actor, zone, range, raise, |data, layer| {
+            out.push((data.0, layer));
+            false
+        });
+        if let Some(key) = cache_key {
+            let mut cache = self.possible_cache.borrow_mut();
+            if cache.len() > 4096 {
+                cache.clear();
+            }
+            cache.insert(key, Rc::new(out.clone()));
         }
         out
     }
