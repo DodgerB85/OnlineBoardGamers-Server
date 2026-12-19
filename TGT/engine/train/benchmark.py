@@ -82,6 +82,7 @@ def main() -> None:
     parser.add_argument("--players", default="2,3,4,5")
     parser.add_argument("--games", type=int, default=300, help="games per player count")
     parser.add_argument("--seed", type=int, default=3000)
+    parser.add_argument("--seeds", default="", help="optional comma-separated seeds (averaged; overrides --seed)")
     parser.add_argument("--sims", type=int, default=64)
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--alpha", type=float, default=0.85)
@@ -93,33 +94,61 @@ def main() -> None:
     parser.add_argument("--out", help="optional JSON output path")
     args = parser.parse_args()
     weights = parse_weights(args.priority_weights)
+    seeds = [int(v) for v in args.seeds.split(",") if v.strip()] or [args.seed]
 
-    common = [
-        "--players", args.players, "--games", str(args.games),
-        "--seed", str(args.seed), "--threads", str(args.threads),
-    ]
-    heuristic = run_ladder([
-        *common, "--a", f"search:{args.sims}", "--b", "heuristic",
-        "--net", args.net, "--alpha", str(args.alpha),
-    ])
+    def average(rows_by_seed):
+        players = sorted({p for rows in rows_by_seed.values() for p in rows})
+        out = {}
+        for players_key in players:
+            vals = [rows[players_key] for rows in rows_by_seed.values() if players_key in rows]
+            if not vals:
+                continue
+            out[players_key] = {
+                "win_rate": round(sum(v["win_rate"] for v in vals) / len(vals), 2),
+                "mean_rank": round(sum(v["mean_rank"] for v in vals) / len(vals), 3),
+                "score_edge": round(sum(v["score_edge"] for v in vals) / len(vals), 2),
+            }
+        return out
+
+    heuristic_seeds = {}
+    for seed in seeds:
+        common = [
+            "--players", args.players, "--games", str(args.games),
+            "--seed", str(seed), "--threads", str(args.threads),
+        ]
+        heuristic_seeds[seed] = run_ladder([
+            *common, "--a", f"search:{args.sims}", "--b", "heuristic",
+            "--net", args.net, "--alpha", str(args.alpha),
+        ])
+    heuristic = average(heuristic_seeds)
     payload = {
         "config": {
             "games_per_players": args.games,
-            "seed": args.seed,
+            "seeds": seeds,
+            "seed": seeds[0],
             "sims": args.sims,
             "alpha": args.alpha,
             "priority_weights": args.priority_weights,
         },
         "heuristic": heuristic,
+        "heuristic_seeds": heuristic_seeds,
         "priority_heuristic": priority_summary(heuristic, weights),
     }
     if args.net_b:
-        net_b = run_ladder([
-            *common, "--a", f"search:{args.sims}", "--b", f"search:{args.sims}",
-            "--net", args.net, "--alpha", str(args.alpha),
-            "--net-b", args.net_b, "--alpha-b", str(args.alpha),
-        ])
+        net_b_seeds = {}
+        for seed in seeds:
+            common = [
+                "--players", args.players, "--games", str(args.games),
+                "--seed", str(seed), "--threads", str(args.threads),
+            ]
+            net_b_seeds[seed] = run_ladder([
+                *common, "--a", f"search:{args.sims}", "--b", f"search:{args.sims}",
+                "--net", args.net, "--alpha", str(args.alpha),
+                "--net-b", args.net_b, "--alpha-b", str(args.alpha),
+            ])
+        net_b = average(net_b_seeds)
         payload["net_b"] = net_b
+        payload["net_b_seeds"] = net_b_seeds
         payload["priority_net_b"] = priority_summary(net_b, weights)
     text = json.dumps(payload, indent=2)
     print(text)

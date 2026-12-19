@@ -106,6 +106,20 @@ pub const PRICE_TILE_OFFSET: usize = LEGACY_POLICY_PARAM_COUNT;
 pub const PRICE_AMOUNT_OFFSET: usize = PRICE_TILE_OFFSET + N_PRICE_TILE_SLOTS;
 pub const POLICY_PARAM_COUNT: usize = PRICE_AMOUNT_OFFSET + N_PRICE_AMOUNT_SLOTS;
 
+// TGTN v4 policy-head interaction tables: (kind, field) pairs plus
+// (tile, rotation), all indexed by slot values from ActionSlots.
+pub const INTERACTION_KIND_TILE: usize = 0;
+pub const INTERACTION_KIND_ROTATION: usize = INTERACTION_KIND_TILE + N_ACTION_KINDS * N_TILE_SLOTS;
+pub const INTERACTION_KIND_SQUARE: usize = INTERACTION_KIND_ROTATION + N_ACTION_KINDS * N_ROTATION_SLOTS;
+pub const INTERACTION_KIND_GOD: usize = INTERACTION_KIND_SQUARE + N_ACTION_KINDS * N_SQUARE_SLOTS;
+pub const INTERACTION_KIND_SPEC: usize = INTERACTION_KIND_GOD + N_ACTION_KINDS * N_GOD_SLOTS;
+pub const INTERACTION_KIND_RESOURCE: usize = INTERACTION_KIND_SPEC + N_ACTION_KINDS * N_SPEC_SLOTS;
+pub const INTERACTION_KIND_AMOUNT: usize = INTERACTION_KIND_RESOURCE + N_ACTION_KINDS * N_RESOURCE_SLOTS;
+pub const INTERACTION_KIND_EXTRA: usize = INTERACTION_KIND_AMOUNT + N_ACTION_KINDS * N_AMOUNT_SLOTS;
+pub const INTERACTION_TILE_ROTATION: usize = INTERACTION_KIND_EXTRA + N_ACTION_KINDS * N_EXTRA_SLOTS;
+pub const POLICY_INTERACTION_PARAMS: usize =
+    INTERACTION_TILE_ROTATION + N_TILE_SLOTS * N_ROTATION_SLOTS;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ActionSlots {
     pub kind: u16,
@@ -136,6 +150,31 @@ impl ActionSlots {
 
     pub fn kind_name(&self) -> &'static str {
         ACTION_KINDS[self.kind as usize]
+    }
+
+    /// Nine interaction-table indices: eight (kind, field) pairs plus
+    /// (tile, rotation). Pricing actions use their dedicated branch instead.
+    pub fn interaction_indices(&self) -> [usize; 9] {
+        let kind = (self.kind as usize).min(N_ACTION_KINDS - 1);
+        let tile = (self.tile as usize).min(N_TILE_SLOTS - 1);
+        let rotation = (self.rotation as usize).min(N_ROTATION_SLOTS - 1);
+        let square = (self.square as usize).min(N_SQUARE_SLOTS - 1);
+        let god = (self.god as usize).min(N_GOD_SLOTS - 1);
+        let spec = (self.spec as usize).min(N_SPEC_SLOTS - 1);
+        let resource = (self.resource as usize).min(N_RESOURCE_SLOTS - 1);
+        let amount = (self.amount as usize).min(N_AMOUNT_SLOTS - 1);
+        let extra = (self.extra as usize).min(N_EXTRA_SLOTS - 1);
+        [
+            INTERACTION_KIND_TILE + kind * N_TILE_SLOTS + tile,
+            INTERACTION_KIND_ROTATION + kind * N_ROTATION_SLOTS + rotation,
+            INTERACTION_KIND_SQUARE + kind * N_SQUARE_SLOTS + square,
+            INTERACTION_KIND_GOD + kind * N_GOD_SLOTS + god,
+            INTERACTION_KIND_SPEC + kind * N_SPEC_SLOTS + spec,
+            INTERACTION_KIND_RESOURCE + kind * N_RESOURCE_SLOTS + resource,
+            INTERACTION_KIND_AMOUNT + kind * N_AMOUNT_SLOTS + amount,
+            INTERACTION_KIND_EXTRA + kind * N_EXTRA_SLOTS + extra,
+            INTERACTION_TILE_ROTATION + tile * N_ROTATION_SLOTS + rotation,
+        ]
     }
 
     /// The nine flat indices into the policy parameter table.

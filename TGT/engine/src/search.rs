@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 const EXPLORE: f64 = 1.4;
 // Keep enough prior mass on every root action that PUCT with a small
 // simulation budget can still explore low-net-prior moves.
-pub(crate) const ROOT_PRIOR_FLOOR: f64 = 0.15;
+pub(crate) const ROOT_PRIOR_FLOOR: f64 = 0.02;
 // Progressive widening: internal nodes start with this many children and
 // unlock more of the complete legal action list as visits grow.
 const PW_MIN_CHILDREN: usize = 8;
@@ -31,6 +31,28 @@ const PW_SCALE: f64 = 4.0;
 const REUSE_DISCOUNT: f64 = 0.25;
 const MAX_CACHED_NODES: usize = 80_000;
 const MAX_LEAF_CACHE: usize = 60_000;
+
+#[cfg(all(target_arch = "wasm32", feature = "wasm"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_namespace = performance, js_name = now)]
+    fn performance_now() -> f64;
+}
+
+fn clock_ms() -> f64 {
+    #[cfg(all(target_arch = "wasm32", feature = "wasm"))]
+    {
+        performance_now()
+    }
+    #[cfg(not(all(target_arch = "wasm32", feature = "wasm")))]
+    {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64() * 1000.0)
+            .unwrap_or(0.0)
+    }
+}
 
 pub struct SearchResult {
     pub action: Value,
@@ -50,6 +72,9 @@ struct SearchContext<'a> {
     scratch: Option<NetScratch>,
     features: Vec<f32>,
     stalled: bool,
+    pricing_only: bool,
+    root_noise_alpha: f64,
+    root_noise_mix: f64,
     failed_actions: Vec<ActionSlots>,
 }
 
@@ -62,6 +87,9 @@ impl<'a> SearchContext<'a> {
             scratch: net.map(|net| net.scratch()),
             features: Vec::with_capacity(features::N_FEATURES),
             stalled: false,
+            pricing_only: false,
+            root_noise_alpha: 0.0,
+            root_noise_mix: 0.0,
             failed_actions: Vec::new(),
         }
     }
@@ -358,6 +386,14 @@ impl SearchSession {
         let values;
         if self.nodes[node_index].state.over {
             values = utility_vec(&self.nodes[node_index].state);
+        } else if ctx.pricing_only
+            && depth > 0
+            && !matches!(self.nodes[node_index].state.pending, Pending::SetPrices { .. })
+        {
+            // Pricing search evaluates each candidate session against the
+            // value of the completed position instead of wandering into the
+            // rest of the turn on a few noisy simulations.
+            values = self.leaf_values(node_index, ctx);
         } else if !self.nodes[node_index].expanded {
             // Standard MCTS expansion: expand exactly one new leaf per
             // simulation, then back up its value. Depth grows naturally as
@@ -484,19 +520,13 @@ fn compute_priors(
             .map(|(index, value)| if veto[index] { value * 1e-4 } else { value })
             .collect()
     };
-    let pricing = matches!(game.pending, Pending::SetPrices { .. });
-    for prior in &mut values {
-        *prior *= if pricing {
-            0.98 + 0.04 * next_unit(rng)
-        } else {
-            0.8 + 0.4 * next_unit(rng)
-        };
-    }
+    let _ = &rng;
     let total: f64 = values.iter().sum::<f64>().max(1e-9);
     for prior in &mut values {
         *prior /= total;
     }
     if is_root {
+        mix_root_dirichlet(&mut values, ctx.root_noise_alpha, ctx.root_noise_mix, rng);
         blend_root_prior_floor(&mut values);
         for (index, value) in values.iter_mut().enumerate() {
             if veto.get(index).copied().unwrap_or(false) {
@@ -505,6 +535,59 @@ fn compute_priors(
         }
     }
     values
+}
+
+fn next_unit(rng: &mut Rng) -> f64 {
+    (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+}
+
+fn next_normal(rng: &mut Rng) -> f64 {
+    let u1 = next_unit(rng).max(1e-12);
+    let u2 = next_unit(rng);
+    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+}
+
+fn sample_gamma(rng: &mut Rng, alpha: f64) -> f64 {
+    let alpha = alpha.max(0.05);
+    if alpha < 1.0 {
+        let u = next_unit(rng).max(1e-12);
+        return sample_gamma(rng, alpha + 1.0) * u.powf(1.0 / alpha);
+    }
+    let d = alpha - 1.0 / 3.0;
+    let c = 1.0 / (9.0 * d).sqrt();
+    loop {
+        let x = next_normal(rng);
+        let v = (1.0 + c * x).powi(3);
+        if v <= 0.0 {
+            continue;
+        }
+        let u = next_unit(rng);
+        let x2 = x * x;
+        if u < 1.0 - 0.0331 * x2 * x2
+            || u.max(1e-12).ln() < 0.5 * x2 + d * (1.0 - v + v.ln())
+        {
+            return d * v;
+        }
+    }
+}
+
+fn mix_root_dirichlet(priors: &mut [f64], alpha: f64, mix: f64, rng: &mut Rng) {
+    if priors.len() <= 1 || mix <= 0.0 || alpha <= 0.0 {
+        return;
+    }
+    let mut noise = Vec::with_capacity(priors.len());
+    let mut total = 0.0;
+    for _ in 0..priors.len() {
+        let value = sample_gamma(rng, alpha);
+        noise.push(value);
+        total += value;
+    }
+    if total <= 0.0 {
+        return;
+    }
+    for (prior, value) in priors.iter_mut().zip(noise) {
+        *prior = (1.0 - mix) * *prior + mix * (value / total);
+    }
 }
 
 struct RootPriorDistribution {
@@ -616,7 +699,7 @@ fn root_prior_distribution(
     }
     let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let temperature = if matches!(game.pending, Pending::SetPrices { .. }) {
-        2.0
+        1.0
     } else {
         45.0
     };
@@ -659,9 +742,6 @@ pub(crate) fn blend_root_prior_floor(priors: &mut [f64]) {
     }
 }
 
-fn next_unit(rng: &mut Rng) -> f64 {
-    (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-}
 
 fn action_cmp(a: &ActionSlots, b: &ActionSlots) -> Ordering {
     (
@@ -713,100 +793,6 @@ fn depth_schedule(sims: u32) -> Vec<(usize, u32)> {
     caps.into_iter().zip(budgets.into_iter().map(|value| value as u32)).collect()
 }
 
-fn pricing_search(
-    game: &Game,
-    actor: usize,
-    sims: u32,
-    net: Option<&Net>,
-    alpha: f64,
-) -> Result<SearchOutput, String> {
-    let options = game.legal_action_slots();
-    if options.is_empty() {
-        return Err("no legal actions".into());
-    }
-    let heuristic = root_prior_distribution(game, actor, &options, false, &[]);
-    let heur_probs = &heuristic.probs;
-    let mut heur_index = 0usize;
-    for (index, prob) in heur_probs.iter().enumerate() {
-        if *prob > heur_probs[heur_index] + 1e-12 {
-            heur_index = index;
-        }
-    }
-    let count = options.len();
-    let mut probs = vec![0.0f64; count];
-    let use_net = net.is_some() && alpha > 0.0;
-    if use_net {
-        let net = net.unwrap();
-        let blend = alpha.clamp(0.0, 1.0);
-        let mut features = features::encode_features(game, actor);
-        features.shrink_to_fit();
-        let mut scratch = net.scratch();
-        let logits = net.action_logits_into(&features, &options, &mut scratch);
-        let net_probs = softmax(&logits);
-        for (index, prob) in probs.iter_mut().enumerate() {
-            *prob = blend * net_probs.get(index).copied().unwrap_or(0.0);
-        }
-        probs[heur_index] += 1.0 - blend;
-    } else {
-        probs[heur_index] = 1.0;
-    }
-    for (index, prob) in probs.iter_mut().enumerate() {
-        if heuristic.veto.get(index).copied().unwrap_or(false) {
-            *prob *= 1e-4;
-        }
-    }
-    let prob_total: f64 = probs.iter().sum();
-    if prob_total > 0.0 {
-        for prob in &mut probs {
-            *prob /= prob_total;
-        }
-    }
-    let mut best_index = 0usize;
-    for index in 1..count {
-        if probs[index] > probs[best_index] + 1e-12 {
-            best_index = index;
-        }
-    }
-    let action = options[best_index];
-    let total = sims.max(1);
-    let scaled: Vec<f64> = probs.iter().map(|prob| prob * total as f64).collect();
-    let mut visits: Vec<u32> = scaled.iter().map(|value| value.floor() as u32).collect();
-    let used: u32 = visits.iter().sum();
-    let mut order: Vec<usize> = (0..count).collect();
-    order.sort_by(|a, b| {
-        let ra = scaled[*a] - visits[*a] as f64;
-        let rb = scaled[*b] - visits[*b] as f64;
-        rb.total_cmp(&ra)
-            .then_with(|| probs[*b].total_cmp(&probs[*a]))
-            .then_with(|| a.cmp(b))
-    });
-    for &index in order.iter().take(total.saturating_sub(used) as usize) {
-        visits[index] += 1;
-    }
-    let root = options
-        .into_iter()
-        .enumerate()
-        .map(|(index, option)| {
-            let q = if index == best_index { 1.0 } else { 0.0 };
-            (option, visits[index], q)
-        })
-        .collect();
-    let mut next = game.clone();
-    next.apply_slots_for_ai(&action);
-    let n = game.players.len();
-    let mut root_value = [0.0f32; 5];
-    let raw = utility_vec(&next);
-    for offset in 0..n.min(5) {
-        let seat = (actor + offset) % n;
-        root_value[offset] = (2.0 * raw[seat] - 1.0).clamp(-1.0, 1.0) as f32;
-    }
-    Ok(SearchOutput {
-        action,
-        root,
-        root_value,
-    })
-}
-
 fn search_impl(
     session: &mut SearchSession,
     game: &Game,
@@ -816,6 +802,8 @@ fn search_impl(
     net: Option<&Net>,
     alpha: f64,
     reuse_session: bool,
+    time_budget_ms: Option<f64>,
+    root_noise: Option<(f64, f64)>,
 ) -> Result<SearchOutput, String> {
     let actor = game.current_actor().ok_or("no current actor")?;
     if actor != seat {
@@ -823,9 +811,6 @@ fn search_impl(
     }
     if game.over {
         return Err("game is over".into());
-    }
-    if matches!(game.pending, Pending::SetPrices { .. }) {
-        return pricing_search(game, actor, sims, net, alpha);
     }
     if !reuse_session {
         session.reset();
@@ -877,6 +862,11 @@ fn search_impl(
     let mut rng = Rng::new(seed);
     let mut ctx = SearchContext::new(net, alpha);
     ctx.stalled = stalled;
+    ctx.pricing_only = matches!(game.pending, Pending::SetPrices { .. });
+    if let Some((alpha, mix)) = root_noise {
+        ctx.root_noise_alpha = alpha;
+        ctx.root_noise_mix = mix;
+    }
     if let Some(progress) = root_progress {
         if let Some(failed) = session.failed_actions.get(&progress) {
             ctx.failed_actions = failed.clone();
@@ -890,18 +880,44 @@ fn search_impl(
     if root_children == 1 {
         let action = session.nodes[root_index].children[0].action;
         let visits = sims.max(1);
+        let mut next = game.clone();
+        next.apply_slots_for_ai(&action);
+        let values = if next.over {
+            utility_vec(&next)
+        } else {
+            leaf_values(&next, &mut ctx)
+        };
+        let n = game.players.len();
+        let mut root_value = [0.0f32; 5];
+        for offset in 0..n.min(5) {
+            let seat = (actor + offset) % n;
+            root_value[offset] = (2.0 * values[seat] - 1.0).clamp(-1.0, 1.0) as f32;
+        }
+        if let Some(progress) = root_progress {
+            session.last_decision = Some((progress, action));
+        }
         return Ok(SearchOutput {
             action,
-            root: vec![(action, visits, 0.5)],
-            root_value: [0.0; 5],
+            root: vec![(action, visits, values[actor as usize % n.max(1)])],
+            root_value,
         });
     }
 
     let schedule = depth_schedule(sims.max(1));
+    let deadline = time_budget_ms
+        .filter(|ms| ms.is_finite() && *ms >= 0.0)
+        .map(|ms| clock_ms() + ms);
+    let mut executed = 0u32;
     let mut path = Vec::new();
-    for (depth_limit, pass_sims) in schedule {
+    'passes: for (depth_limit, pass_sims) in schedule {
         for _ in 0..pass_sims {
+            if let Some(deadline) = deadline {
+                if executed > 0 && clock_ms() >= deadline {
+                    break 'passes;
+                }
+            }
             session.simulate(root_index, 0, depth_limit, &mut rng, &mut ctx, &mut path);
+            executed += 1;
         }
     }
 
@@ -1007,7 +1023,7 @@ pub fn search_slots(
     seed: u64,
 ) -> Result<(ActionSlots, Vec<(ActionSlots, u32, f64)>), String> {
     let mut session = SearchSession::new();
-    search_impl(&mut session, game, seat, sims, seed, None, 0.0, false)
+    search_impl(&mut session, game, seat, sims, seed, None, 0.0, false, None, None)
         .map(|out| (out.action, out.root))
 }
 
@@ -1063,7 +1079,7 @@ pub fn search_full(
     alpha: f64,
 ) -> Result<SearchOutput, String> {
     let mut session = SearchSession::new();
-    search_impl(&mut session, game, seat, sims, seed, net, alpha, false)
+    search_impl(&mut session, game, seat, sims, seed, net, alpha, false, None, None)
 }
 
 /// Search using persistent session memory (browser Wasm). When the new root
@@ -1077,7 +1093,44 @@ pub fn search_full_session(
     net: Option<&Net>,
     alpha: f64,
 ) -> Result<SearchOutput, String> {
-    search_impl(session, game, seat, sims, seed, net, alpha, true)
+    search_impl(session, game, seat, sims, seed, net, alpha, true, None, None)
+}
+
+/// Search with a wall-clock budget (milliseconds). At least one simulation is
+/// always run; further deepening stops as soon as the deadline is reached.
+pub fn search_full_session_timed(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+    time_budget_ms: Option<f64>,
+) -> Result<SearchOutput, String> {
+    search_impl(session, game, seat, sims, seed, net, alpha, true, time_budget_ms, None)
+}
+
+/// Self-play search with optional Dirichlet root noise.
+#[allow(clippy::too_many_arguments)]
+pub fn search_full_session_noisy(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+    time_budget_ms: Option<f64>,
+    root_noise_alpha: f64,
+    root_noise_mix: f64,
+) -> Result<SearchOutput, String> {
+    let noise = if root_noise_alpha > 0.0 && root_noise_mix > 0.0 {
+        Some((root_noise_alpha, root_noise_mix))
+    } else {
+        None
+    };
+    search_impl(session, game, seat, sims, seed, net, alpha, true, time_budget_ms, noise)
 }
 
 pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchResult, String> {

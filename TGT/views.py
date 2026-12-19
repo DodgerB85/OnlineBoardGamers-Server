@@ -88,6 +88,7 @@ def showTGTgame(request, game_id):
         "glue": static("TGT/ai/tgt_policy.mjs"),
         "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
         "sims": gameplay.AI_SIMS,
+        "timeMs": gameplay.AI_TIME_MS,
     }
     weights_info = _ai_weights_info(game.maxPlayers)
     if weights_info:

@@ -502,6 +502,8 @@ fn generate_game(
     alpha: f64,
     temperature: f64,
     temp_actions: usize,
+    root_noise_alpha: f64,
+    root_noise_mix: f64,
 ) -> Result<Vec<ReplaySample>, String> {
     let mut game = Game::new(Config {
         players,
@@ -526,31 +528,40 @@ fn generate_game(
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (actions as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
             ^ (game_index as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        let out = search::search_full_session(&mut session, &game, actor, sims, move_seed, net, alpha)?;
+        let out = search::search_full_session_noisy(
+            &mut session,
+            &game,
+            actor,
+            sims,
+            move_seed,
+            net,
+            alpha,
+            None,
+            root_noise_alpha,
+            root_noise_mix,
+        )?;
         let chosen = if temperature > 0.0 && actions < temp_actions {
             let mut sample_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
             search::sample_root_action(&out.root, &mut sample_rng, temperature).unwrap_or(out.action)
         } else {
             out.action
         };
-        if out.root.len() > 1 {
-            let total_visits: u32 = out.root.iter().map(|(_, visits, _)| *visits).sum();
-            if total_visits > 0 {
-                samples.push(ReplaySample {
-                    game_index,
-                    actor: actor as u8,
-                    players,
-                    actions: out.root.iter().map(|(action, _, _)| *action).collect(),
-                    policy_target: out
-                        .root
-                        .iter()
-                        .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
-                        .collect(),
-                    features: features::encode_features(&game, actor),
-                    search_value: out.root_value,
-                    value_target: [0.0; 5],
-                });
-            }
+        let total_visits: u32 = out.root.iter().map(|(_, visits, _)| *visits).sum();
+        if total_visits > 0 {
+            samples.push(ReplaySample {
+                game_index,
+                actor: actor as u8,
+                players,
+                actions: out.root.iter().map(|(action, _, _)| *action).collect(),
+                policy_target: out
+                    .root
+                    .iter()
+                    .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
+                    .collect(),
+                features: features::encode_features(&game, actor),
+                search_value: out.root_value,
+                value_target: [0.0; 5],
+            });
         }
         game.apply_slots_for_ai(&chosen);
         actions += 1;
@@ -580,6 +591,10 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
     let alpha = parse_arg_f64(args, "--alpha", if net.is_some() { 1.0 } else { 0.0 })?;
     let temperature = parse_arg_f64(args, "--temp", 1.0)?;
     let temp_actions = parse_arg_u64(args, "--temp-actions", 24)? as usize;
+    // Off by default: at 64-sim teacher budgets Dirichlet root noise added
+    // label noise and hurt paired strength; pass --root-dirichlet 0.3 --root-dirichlet-mix 0.25 to enable.
+    let root_noise_alpha = parse_arg_f64(args, "--root-dirichlet", 0.0)?;
+    let root_noise_mix = parse_arg_f64(args, "--root-dirichlet-mix", 0.25)?;
     let writer = Mutex::new(ReplayWriter::create(&out_path)?);
     let next_game = AtomicUsize::new(0);
     let started = Instant::now();
@@ -613,6 +628,8 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
                         alpha,
                         temperature,
                         temp_actions,
+                        root_noise_alpha,
+                        root_noise_mix,
                     ) {
                         Ok(samples) => {
                             let mut writer = writer.lock().unwrap();

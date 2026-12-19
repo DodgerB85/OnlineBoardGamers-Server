@@ -41,12 +41,13 @@ function createWorker() {
 	}
 }
 
-export function createAiPolicy({ glue, wasm, sims, weights, alpha }) {
+export function createAiPolicy({ glue, wasm, sims, weights, alpha, timeMs }) {
 	const bindingsUrl = new URL(glue, document.baseURI).href
 	const wasmUrl = new URL(wasm, document.baseURI).href
 	const weightsUrl = weights ? new URL(weights, document.baseURI).href : null
 	const policyAlpha = Number.isFinite(Number(alpha)) ? Number(alpha) : 1.0
 	const totalSims = Math.max(1, Number(sims) || 1)
+	const timeBudgetMs = Number.isFinite(Number(timeMs)) && Number(timeMs) > 0 ? Number(timeMs) : null
 	let worker = null
 	let disposed = false
 	let weightBytes
@@ -76,7 +77,12 @@ export function createAiPolicy({ glue, wasm, sims, weights, alpha }) {
 		try {
 			await ensure()
 			if (disposed) throw new Error("TGT AI policy stopped")
-			const request = JSON.stringify({ state, seat, alpha: policyAlpha })
+			const request = JSON.stringify({
+				state,
+				seat,
+				alpha: policyAlpha,
+				...(timeBudgetMs == null ? {} : { timeBudgetMs }),
+			})
 			const splitSeed = crypto.getRandomValues(new BigUint64Array(1))[0].toString()
 			const result = await worker.send({ request, splitSeed, sims: totalSims })
 			if (disposed) throw new Error("TGT AI policy stopped")
