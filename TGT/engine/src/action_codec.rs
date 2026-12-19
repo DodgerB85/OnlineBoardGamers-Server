@@ -99,7 +99,12 @@ pub const SPEC_OFFSET: usize = GOD_OFFSET + N_GOD_SLOTS;
 pub const RESOURCE_OFFSET: usize = SPEC_OFFSET + N_SPEC_SLOTS;
 pub const AMOUNT_OFFSET: usize = RESOURCE_OFFSET + N_RESOURCE_SLOTS;
 pub const EXTRA_OFFSET: usize = AMOUNT_OFFSET + N_AMOUNT_SLOTS;
-pub const POLICY_PARAM_COUNT: usize = EXTRA_OFFSET + N_EXTRA_SLOTS;
+pub const LEGACY_POLICY_PARAM_COUNT: usize = EXTRA_OFFSET + N_EXTRA_SLOTS;
+pub const N_PRICE_TILE_SLOTS: usize = 14; // pricing uses its own tile slots
+pub const N_PRICE_AMOUNT_SLOTS: usize = 4; // prices 1..3 => 0..2, 3 = none
+pub const PRICE_TILE_OFFSET: usize = LEGACY_POLICY_PARAM_COUNT;
+pub const PRICE_AMOUNT_OFFSET: usize = PRICE_TILE_OFFSET + N_PRICE_TILE_SLOTS;
+pub const POLICY_PARAM_COUNT: usize = PRICE_AMOUNT_OFFSET + N_PRICE_AMOUNT_SLOTS;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ActionSlots {
@@ -135,15 +140,32 @@ impl ActionSlots {
 
     /// The nine flat indices into the policy parameter table.
     pub fn flat_indices(&self) -> [usize; 9] {
+        let (tile_index, amount_index) = if self.kind == KIND_SET_PRICE {
+            let price_index = match self.amount {
+                1 => 0,
+                2 => 1,
+                3 => 2,
+                _ => N_PRICE_AMOUNT_SLOTS - 1,
+            };
+            (
+                PRICE_TILE_OFFSET + (self.tile as usize).min(N_PRICE_TILE_SLOTS - 1),
+                PRICE_AMOUNT_OFFSET + price_index,
+            )
+        } else {
+            (
+                TILE_OFFSET + self.tile as usize,
+                AMOUNT_OFFSET + self.amount as usize,
+            )
+        };
         [
             KIND_OFFSET + self.kind as usize,
-            TILE_OFFSET + self.tile as usize,
+            tile_index,
             ROTATION_OFFSET + self.rotation as usize,
             SQUARE_OFFSET + self.square as usize,
             GOD_OFFSET + self.god as usize,
             SPEC_OFFSET + self.spec as usize,
             RESOURCE_OFFSET + self.resource as usize,
-            AMOUNT_OFFSET + self.amount as usize,
+            amount_index,
             EXTRA_OFFSET + self.extra as usize,
         ]
     }

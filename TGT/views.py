@@ -36,6 +36,15 @@ def _settings_debug():
     return config("TGT_USE_SOURCE_CODE", default=False, cast=bool)
 
 
+def _ai_weights_path(players):
+    per_count = f"TGT/ai/tgt_weights_{players}p.bin"
+    if finders.find(per_count):
+        return per_count
+    if finders.find("TGT/ai/tgt_weights.bin"):
+        return "TGT/ai/tgt_weights.bin"
+    return None
+
+
 @login_required
 @never_cache
 def showTGTgame(request, game_id):
@@ -54,8 +63,9 @@ def showTGTgame(request, game_id):
         "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
         "sims": gameplay.AI_SIMS,
     }
-    if finders.find("TGT/ai/tgt_weights.bin"):
-        ai_policy["weights"] = static("TGT/ai/tgt_weights.bin")
+    weights_path = _ai_weights_path(game.maxPlayers)
+    if weights_path:
+        ai_policy["weights"] = static(weights_path)
         ai_policy["alpha"] = gameplay.AI_ALPHA
     init_data = {
         "gameID": game.id,
