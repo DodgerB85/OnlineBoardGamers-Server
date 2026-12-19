@@ -1,4 +1,4 @@
-pub mod action_codec;
+﻿pub mod action_codec;
 pub mod actions;
 pub mod ai;
 pub mod data;
@@ -9,6 +9,7 @@ pub mod model;
 pub mod nn;
 pub mod replay;
 pub mod search;
+pub mod state_hash;
 pub mod view;
 
 #[cfg(test)]

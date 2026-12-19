@@ -56,6 +56,7 @@ pub struct HistoryRow {
 struct HistoryLink {
     row: HistoryRow,
     prev: Option<Rc<HistoryLink>>,
+    chain: crate::state_hash::StateKey,
 }
 
 /// Persistent reverse-chronological history. Cloning a Game shares the list;
@@ -79,10 +80,25 @@ impl History {
     }
 
     pub fn push(&mut self, row: HistoryRow) {
+        let row_hash = crate::state_hash::hash_history_row(&row);
+        let previous = self.head.take();
+        let prev_chain = previous
+            .as_ref()
+            .map(|link| link.chain)
+            .unwrap_or_default();
+        let chain = crate::state_hash::extend_history_key(prev_chain, row_hash);
         self.head = Some(Rc::new(HistoryLink {
             row,
-            prev: self.head.take(),
+            prev: previous,
+            chain,
         }));
+    }
+
+    pub(crate) fn chain_key(&self) -> crate::state_hash::StateKey {
+        self.head
+            .as_ref()
+            .map(|link| link.chain)
+            .unwrap_or_default()
     }
 
     pub fn iter_rev(&self) -> HistoryRev<'_> {

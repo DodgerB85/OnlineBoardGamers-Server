@@ -1,3 +1,4 @@
+import hashlib
 import json
 import time
 
@@ -45,6 +46,31 @@ def _ai_weights_path(players):
     return None
 
 
+def _ai_weights_version(path):
+    found = finders.find(path)
+    if not found:
+        return None
+    try:
+        with open(found, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()[:12]
+    except OSError:
+        return None
+
+
+def _ai_weights_info(players):
+    path = _ai_weights_path(players)
+    if not path:
+        return {}
+    version = _ai_weights_version(path)
+    url = static(path)
+    info = {"weightsFile": path.rsplit("/", 1)[-1]}
+    if version:
+        info["weightsVersion"] = version
+        url = f"{url}?v={version}"
+    info["weights"] = url
+    return info
+
+
 @login_required
 @never_cache
 def showTGTgame(request, game_id):
@@ -63,9 +89,9 @@ def showTGTgame(request, game_id):
         "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
         "sims": gameplay.AI_SIMS,
     }
-    weights_path = _ai_weights_path(game.maxPlayers)
-    if weights_path:
-        ai_policy["weights"] = static(weights_path)
+    weights_info = _ai_weights_info(game.maxPlayers)
+    if weights_info:
+        ai_policy.update(weights_info)
         ai_policy["alpha"] = gameplay.AI_ALPHA
     init_data = {
         "gameID": game.id,

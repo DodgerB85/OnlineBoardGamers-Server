@@ -52,6 +52,10 @@ training and browser play. The short version:
 4. `ai.js` splits the decision budget (64 simulations by default) across up to
    four Web Workers. Each worker calls the Wasm `TgtPolicy.search_split`; the
    page combines the root visit counts, picks the action and submits `aiMove`.
+   On page start the browser logs `[TGT AI] players=... weights=... version=...
+   alpha=... sims=... aiSeats=...`; `version` is a short SHA-256 of the selected
+   weights file and the weight URL carries it as `?v=...`, so console values
+   prove which checkpoint is loaded and bust stale browser caches.
 5. Django independently checks turn ownership, stale-update token, mutex and
    rules version, then replays and validates the action before saving it. The
    browser is never trusted for legality.

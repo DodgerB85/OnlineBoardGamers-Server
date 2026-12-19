@@ -60,6 +60,8 @@ pub fn rules_version() -> u32 {
 #[wasm_bindgen(js_name = TgtPolicy)]
 pub struct TgtPolicy {
     net: RefCell<Option<Net>>,
+    session: RefCell<search::SearchSession>,
+    session_alpha: RefCell<Option<f64>>,
 }
 
 #[wasm_bindgen]
@@ -68,6 +70,8 @@ impl TgtPolicy {
     pub fn new() -> TgtPolicy {
         TgtPolicy {
             net: RefCell::new(None),
+            session: RefCell::new(search::SearchSession::new()),
+            session_alpha: RefCell::new(None),
         }
     }
 
@@ -76,46 +80,75 @@ impl TgtPolicy {
     pub fn load_weights(&self, bytes: &[u8]) -> Result<(), JsValue> {
         let net = Net::from_bytes(bytes).map_err(js_error)?;
         *self.net.borrow_mut() = Some(net);
+        self.session.borrow_mut().reset();
+        *self.session_alpha.borrow_mut() = None;
         Ok(())
     }
 
     pub fn clear_weights(&self) {
         *self.net.borrow_mut() = None;
+        self.session.borrow_mut().reset();
+        *self.session_alpha.borrow_mut() = None;
     }
 
-    pub fn plan(&self, _request: &str, seed: u64, sims: u32, workers: u32) -> Result<String, JsValue> {
-        let worker_count = workers.clamp(1, sims.max(1));
-        let base = sims / worker_count;
-        let remainder = sims % worker_count;
+    /// Search configuration helper kept for the worker protocol. Search v2
+    /// always runs one shared tree, so the decision is a single split.
+    pub fn plan(&self, _request: &str, seed: u64, sims: u32, _workers: u32) -> Result<String, JsValue> {
         let mut rng = crate::model::Rng::new(seed);
-        let mut splits = Vec::new();
-        for index in 0..worker_count {
-            splits.push(serde_json::json!({
-                "seed": rng.next_u64().to_string(),
-                "sims": base + u32::from(index < remainder),
-            }));
-        }
-        Ok(serde_json::json!({"splits": splits, "perSplitSims": base}).to_string())
+        let split_seed = rng.next_u64().to_string();
+        Ok(serde_json::json!({
+            "splits": [{"seed": split_seed, "sims": sims.max(1)}],
+            "perSplitSims": sims.max(1),
+        })
+        .to_string())
     }
 
+    fn run_search(
+        &self,
+        request: &str,
+        seed: u64,
+        sims: u32,
+    ) -> Result<search::SearchOutput, JsValue> {
+        let (game, seat, alpha) = parse_request(request).map_err(js_error)?;
+        let net = self.net.borrow();
+        if *self.session_alpha.borrow() != Some(alpha) {
+            self.session.borrow_mut().reset();
+            *self.session_alpha.borrow_mut() = Some(alpha);
+        }
+        let mut session = self.session.borrow_mut();
+        search::search_full_session(
+            &mut session,
+            &game,
+            seat,
+            sims.max(1),
+            seed,
+            net.as_ref(),
+            alpha,
+        )
+        .map_err(js_error)
+    }
+
+    /// Full visit statistics (used by tests/diagnostics; the live worker uses
+    /// `search_action` so it does not serialize every legal root action).
     pub fn search_split(
         &self,
         request: &str,
         split_seed: u64,
         sims: u32,
     ) -> Result<String, JsValue> {
-        let (game, seat, alpha) = parse_request(request).map_err(js_error)?;
-        let net = self.net.borrow();
-        let output = search::search_full(
-            &game,
-            seat,
-            sims.max(1),
-            split_seed,
-            net.as_ref(),
-            alpha,
-        )
-        .map_err(js_error)?;
+        let output = self.run_search(request, split_seed, sims)?;
         Ok(search::output_stats_json(&output).to_string())
+    }
+
+    /// One decision from one shared search tree; returns only the action JSON.
+    pub fn search_action(
+        &self,
+        request: &str,
+        split_seed: u64,
+        sims: u32,
+    ) -> Result<String, JsValue> {
+        let output = self.run_search(request, split_seed, sims)?;
+        Ok(output.action.to_value().to_string())
     }
 
     pub fn combine(&self, results_json: &str) -> Result<String, JsValue> {
