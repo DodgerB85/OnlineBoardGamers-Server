@@ -48,7 +48,8 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   `timeMs=600` budget, then submit `aiMove`. With `AI_SIMS = 512` the browser
   tree stays fast (~75-220 ms cold on local 2p-5p fixtures) while the 600 ms
   budget caps slower devices; same-net ladder checks showed 256 sims beating 64
-  at 4p and 5p. The page logs `[TGT AI] players=... weights=... version=...
+  at 4p and 5p and 512 beating 256 at 4p; a 1024-vs-512 screening was mixed at
+  4p and noisy-positive at 5p, so 512 was kept. The page logs `[TGT AI] players=... weights=... version=...
   alpha=... sims=... aiSeats=...` with a SHA-256 prefix of the selected
   checkpoint. If weights are absent or rejected, the policy automatically falls
   back to the heuristic path.

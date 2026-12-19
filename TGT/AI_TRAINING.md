@@ -233,8 +233,11 @@ at 5p, and 512 beating 256 by `+0.65` at 4p. Cold Wasm latency matrix across
 2p/3p/4p/5p generated states (Node, this machine): 256 ~35-110 ms, 512
 ~75-220 ms, 1024 ~165-440 ms; two forced-action states return immediately.
 512 was chosen because 1024 leaves too little margin on slower devices; the
-600 ms deadline remains the hard cap. Native `gen`/gates use 64 simulations,
-so the benchmark/gates below remain directly comparable.
+600 ms deadline remains the hard cap. A same-net 1024-vs-512 screening
+(alpha 1.0, 100 games/seed, seeds 18000/19000) was mixed at 4p (`+0.60`,
+`-0.44`, CI95 `?1.03`/`?0.95`) and positive but noisy at 5p (`+0.67`,
+`+1.26`, CI95 `?1.08`/`?1.09`), so live play stays at 512. Native `gen`/gates
+use 64 simulations, so the benchmark/gates below remain directly comparable.
 
 ### Alpha and self-play root noise
 
@@ -442,6 +445,14 @@ validation value MSE `0.0048`, terminal-outcome MSE `0.0552` / sign accuracy
 alpha 1.0 on seeds 14000 and 15000 with 400 games each: `+0.19` (CI95
 `?0.47`, 33.5% wins, mean rank 2.14) and `+0.27` (CI95 `?0.48`, 39.0% wins,
 mean rank 2.08), 0 errors, and was promoted to `best_4p.bin`.
+
+After that promotion, a second parallel deep round (1,600-game
+128-sim teachers run on 4p and 5p; fresh gates seeds 16000/17000, 400
+games/seed) was rejected for both counts: 4p round-two candidate
+`-0.21`/`-0.18` (val value MSE `0.0044`, terminal sign accuracy `0.7503`,
+policy top-1 `0.8858`); 5p deep candidate `+0.05`/`-0.33` (val value MSE
+`0.0066`, terminal sign accuracy `0.6908`, policy top-1 `0.8496`). Both
+incumbents were kept.
 
 Final seed-3000 heuristic benchmark (`--sims 64 --alpha 1.0`, 120 games per
 count, pure-network search; `TGT/engine/weights/benchmark.json`):
