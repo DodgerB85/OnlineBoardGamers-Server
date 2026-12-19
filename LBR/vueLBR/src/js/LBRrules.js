@@ -108,10 +108,11 @@ export function computeStandings(state) {
 export function scoresAfterTreasures(player) {
 	const scores = { ...player.score };
 	for (let i = 0; i < player.treasures; i++) {
-		let lowest = "R";
-		for (const colour of ["R", "B", "G", "K"]) {
-			if (scores[colour] < scores[lowest]) lowest = colour;
-		}
+		// Same tie order as the Rust engine: Green, Black, Red, Blue.
+		let lowest = "B";
+		if (scores.G <= scores.R && scores.G <= scores.B && scores.G <= scores.K) lowest = "G";
+		else if (scores.K <= scores.R && scores.K <= scores.B && scores.K <= scores.G) lowest = "K";
+		else if (scores.R <= scores.B && scores.R <= scores.G && scores.R <= scores.K) lowest = "R";
 		scores[lowest] += 1;
 	}
 	return scores;
