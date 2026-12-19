@@ -212,6 +212,30 @@
         "samples": 421865,
         "promoted": true,
         "new_hash": "962bfc777d20"
+      },
+      "4p_round2_1600_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "16000": -0.21,
+          "17000": -0.18
+        },
+        "games_per_seed": 400,
+        "samples": 380505,
+        "seed": 451,
+        "best_epoch": 2,
+        "promoted": false,
+        "note": "Second 128-sim round from promoted 4p champion; both fresh gates negative, incumbent kept."
+      },
+      "5p_round2_1600_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "16000": 0.05,
+          "17000": -0.33
+        },
+        "games_per_seed": 400,
+        "samples": 443712,
+        "seed": 551,
+        "best_epoch": 3,
+        "promoted": false,
+        "note": "First deep 128-sim 5p round; mixed gates, incumbent kept."
       }
     },
     "note": "Earlier trials did not clear both fresh seeds. The 4p 1600-game 128-sim candidate cleared both seeds 14000/15000 at 400 games/seed (+0.19/+0.27) and replaced best_4p.bin. Live browser play uses 512 sims under the 600 ms budget (cold Wasm 2p-5p: 512 ~75-220 ms; same-net 256>64 +0.84 at 4p/+1.99 at 5p, 512>256 +0.65 at 4p, seed 11000).",
@@ -288,5 +312,38 @@
       "mean_rank": 1.19,
       "score_edge": 14.61
     }
+  },
+  "search_budget_screen": {
+    "a_sims": 1024,
+    "b_sims": 512,
+    "alpha": 1.0,
+    "games_per_seed": 100,
+    "seeds": [
+      18000,
+      19000
+    ],
+    "results": {
+      "4p": {
+        "18000": {
+          "score_edge": 0.6,
+          "ci95": 1.03
+        },
+        "19000": {
+          "score_edge": -0.44,
+          "ci95": 0.95
+        }
+      },
+      "5p": {
+        "18000": {
+          "score_edge": 0.67,
+          "ci95": 1.08
+        },
+        "19000": {
+          "score_edge": 1.26,
+          "ci95": 1.09
+        }
+      }
+    },
+    "decision": "Keep AI_SIMS=512 globally: 4p mixed, 5p positive on both seeds but noisy (100 games/seed, CI95 ~ +/-1.0)."
   }
 }
