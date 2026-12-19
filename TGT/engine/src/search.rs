@@ -316,9 +316,10 @@ impl SearchSession {
                 if child_node == node_index || path.contains(&child_node) {
                     let mut cycle_values = self.leaf_values(child_node, ctx);
                     if let Some(actor) = self.nodes[node_index].actor {
-                        // A move back to an ancestor state wastes the turn.
+                        // A move back to an ancestor state is discouraged but
+                        // not treated as a loss (cancel can be the only escape).
                         if actor < cycle_values.len() {
-                            cycle_values[actor] = 0.0;
+                            cycle_values[actor] = (cycle_values[actor] - 0.25).max(0.0);
                         }
                     }
                     values = cycle_values;
@@ -378,8 +379,13 @@ fn compute_priors(
     } else {
         heuristic_prior(is_root)
     };
+    let pricing = matches!(game.pending, Pending::SetPrices { .. });
     for prior in &mut values {
-        *prior *= 0.8 + 0.4 * next_unit(rng);
+        *prior *= if pricing {
+            0.98 + 0.04 * next_unit(rng)
+        } else {
+            0.8 + 0.4 * next_unit(rng)
+        };
     }
     let total: f64 = values.iter().sum::<f64>().max(1e-9);
     for prior in &mut values {
@@ -419,14 +425,17 @@ fn root_prior_distribution(game: &Game, actor: usize, options: &[ActionSlots]) -
             // should not outrank a move that makes progress.
             score -= 500.0;
         }
-        let total_score = score + action_bias(option);
-        eprintln!("PRIOR OPT {:?} score={} total={}", option.to_value(), score, total_score);
-        scores.push(total_score);
+        scores.push(score + action_bias(option));
     }
     let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let temperature = if matches!(game.pending, Pending::SetPrices { .. }) {
+        2.0
+    } else {
+        45.0
+    };
     let weights: Vec<f64> = scores
         .iter()
-        .map(|score| ((score - max_score) / 45.0).exp().max(1e-9))
+        .map(|score| ((score - max_score) / temperature).exp().max(1e-9))
         .collect();
     let total: f64 = weights.iter().sum::<f64>().max(1e-9);
     weights.into_iter().map(|weight| weight / total).collect()
