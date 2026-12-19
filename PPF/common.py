@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.translation import gettext
 
 import Lobby.sharedFunctions.constants as rf
-from Lobby.models import Game, GamePlayer
+from Lobby.models import Game, GamePlayer, User
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_getGameCreationJsonReturn,
     SF_setupTrainingGameShadows,
@@ -22,6 +22,12 @@ from . import PPFconstants as rfPPF
 
 if TYPE_CHECKING:
     from Lobby.presenters import PPFpresenter
+
+
+def get_ai_seat_user(seat):
+    """The User that holds AI seat `seat` (1-based). Never notifies or logs in."""
+    user, _ = User.objects.get_or_create(username=rfPPF.AI_USERNAMES[seat - 1], defaults={"is_active": False})
+    return user
 
 
 @login_required()
@@ -43,6 +49,8 @@ def create_ppf_game(request):
     usernames_to_notify = []
     invited_users = []
     is_training_game = "trainingGame" in request.POST
+    # An AI game puts the AI in every seat but the creator's; it starts at once.
+    ai_game = "aiGame" in request.POST and not is_training_game
 
     if is_training_game:
         starting_options.append(rf.SO_TRAINING_GAME)
@@ -50,6 +58,10 @@ def create_ppf_game(request):
         stats_exclude = True
         shadow_users, shadow_name_notes = SF_setupTrainingGameShadows(request, max_players)
         all_players = [request.user, *shadow_users]
+    elif ai_game:
+        game_status = "ACTIVE"
+        stats_exclude = True
+        all_players = [request.user, *(get_ai_seat_user(seat) for seat in range(2, max_players + 1))]
     else:
         usernames = [request.POST.get(f"player{seat}", "") for seat in range(2, max_players + 1)]
         invited_users = SF_validatePlayers(
@@ -104,16 +116,20 @@ def create_ppf_game(request):
                 game=new_game,
                 player=player,
                 seat_order=idx,
+                is_ai=ai_game and idx > 0,
                 notes=shadow_name_notes if player == request.user else "",
             )
 
-        if is_training_game:
+        if is_training_game or ai_game:
             cast("PPFpresenter", new_game.presenter()).startGame(request)
 
     if usernames_to_notify:
         presenter = cast("PPFpresenter", new_game.presenter())
         presenter.sendInviteNotifications(usernames_to_notify, presenter.getGameName(), max_players, "PPF")
 
+    if ai_game:
+        messages.success(request, gettext("Your game against the AI has started"))
+        return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
     if is_training_game:
         messages.success(request, gettext("Your Practice game has started"))
         return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))

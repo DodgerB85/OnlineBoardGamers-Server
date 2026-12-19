@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import aiWorkerSource from "./ai.worker.js?raw";
 import GameCard from "./components/GameCard.vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
@@ -363,12 +364,15 @@ function applyPosition(data) {
 	if (data.gameData !== undefined) {
 		const nextView = JSON.parse(data.gameData);
 		const changed = String(data.latestUpdate) !== String(latestUpdate.value);
-		if (changed) {
+		// Loyalty picks are simultaneous: another seat's pick must not cost this seat its own.
+		const keepLoyalty = changed && draft.value && kind.value === "setupLoyalty" && nextView.options.length;
+		if (keepLoyalty) draft.value = { ...draft.value, latestUpdate: data.latestUpdate };
+		else if (changed) {
 			confirmation.value = "";
 			discardDraft();
 		}
 		committedView.value = nextView;
-		if (!draft.value) view.value = nextView;
+		if (!draft.value || keepLoyalty) view.value = nextView;
 		latestUpdate.value = data.latestUpdate;
 		if (changed && panel.value === "history") loadHistory();
 		finished.value = data.finishedGame;
@@ -418,13 +422,16 @@ async function submitTurn(payload) {
 	error.value = "";
 	message.value = "";
 	let refresh = false;
+	let resend = false;
 	try {
 		const data = await post("turn", payload);
 		connection.value = "online";
 		if (data.reload) reloadRequired.value = true;
 		if (data.syncError) {
 			pendingMove.value = null;
-			discardDraft();
+			// Another seat picked first; the refresh keeps this pick and it is sent again.
+			resend = kind.value === "setupLoyalty" && !!draft.value;
+			if (!resend) discardDraft();
 			error.value = t("The position changed. Loading the latest position.");
 			refreshNeeded.value = true;
 			refresh = true;
@@ -446,9 +453,50 @@ async function submitTurn(payload) {
 		refresh = !pendingMove.value;
 	} finally {
 		busy.value = false;
-		if (refresh) poll();
+	}
+	if (refresh) await poll();
+	if (resend && draft.value && !refreshNeeded.value) commitDraft();
+}
+
+// AI seats are played by the browser of a human in the game: fetch the saved
+// game, search in a worker, submit the choice. One try per position version.
+let aiWorker;
+let aiTried = null;
+function searchAi(job) {
+	// A Blob worker runs on the page's origin, also when the dev server serves the source.
+	aiWorker ||= new Worker(URL.createObjectURL(new Blob([aiWorkerSource], { type: "text/javascript" })), { type: "module" });
+	return new Promise((resolve, reject) => {
+		aiWorker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.move));
+		const absolute = (path) => new URL(path, location.href).href;
+		aiWorker.postMessage({ ...job, glue: absolute(job.glue), wasm: absolute(job.wasm), weights: absolute(job.weights) });
+	});
+}
+
+async function playAi() {
+	if (!init.canPlayAi || !init.aiSeats?.length || gameOver.value || replay.value || document.hidden) return;
+	if (!init.aiSeats.includes(actor.value) && kind.value !== "setupLoyalty") return;
+	const version = latestUpdate.value;
+	if (aiTried === version) return;
+	aiTried = version;
+	try {
+		const position = await post("turn", { action: "aiPosition", latestUpdate: version });
+		if (position.syncError) return;
+		check(position);
+		const move = await searchAi({ ...init.ai, config: position.config, log: position.log, seat: position.seat, seed: Date.now() });
+		if (version !== latestUpdate.value) return;
+		const data = await post("turn", {
+			action: "aiMove", latestUpdate: version, rulesVersion: rulesVersion.value,
+			actionID: `ai-${version}-${position.seat}`, move,
+		});
+		if (data.syncError) return poll();
+		check(data);
+		applyPosition(data);
+	} catch (failure) {
+		console.error("PPF AI failed", failure);
+		error.value = init.aiError;
 	}
 }
+watch(latestUpdate, playAi);
 
 function commitDraft(payload = draft.value) {
 	if (!payload || disabled.value) return;
@@ -490,7 +538,8 @@ async function previewActions(actions, actionID, endingTurn = false) {
 			const mustConfirm = !!data.commitRequired || actions.length === 64;
 			pendingChoiceLabel.value = mustConfirm ? describeOption(actions.at(-1), view.value, playerName, cards.value) : "";
 			draft.value = payload;
-			if (!data.commitRequired) view.value = JSON.parse(data.gameData);
+			// At a turn's end the server shows the last action before its cards are drawn.
+			if (data.gameData) view.value = JSON.parse(data.gameData);
 			shouldCommit = mustConfirm && endingTurn;
 		}
 	} catch (failure) {
@@ -612,6 +661,8 @@ onMounted(() => {
 	}
 	}
 	window.addEventListener("keydown", replayKey);
+	document.addEventListener("visibilitychange", playAi);
+	playAi();
 });
 onBeforeUnmount(() => {
 	menuObserver?.disconnect();
@@ -620,6 +671,8 @@ onBeforeUnmount(() => {
 	clearTimeout(zoomTimer);
 	clearTimeout(replayCopyTimer);
 	window.removeEventListener("keydown", replayKey);
+	document.removeEventListener("visibilitychange", playAi);
+	aiWorker?.terminate();
 });
 </script>
 
@@ -636,7 +689,7 @@ onBeforeUnmount(() => {
 		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
 	</GameStatusBanner>
 	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
-		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
+		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="replay ? showStep($event) : startReplay($event)" @preview="previewHistory" @peek="peek = $event"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"
 		:request="utilityRequest" :rewind="rewind" @notes="notes = $event" @close="panel = ''" />
@@ -729,7 +782,8 @@ onBeforeUnmount(() => {
 					<BoardArea :view="view" :zoom="zoom" :card-map="cardMap" :unit-art="unitArt" :player-name="playerName" :targets="targets" :glow="glowTargets" @pick="pick" />
 				</div>
 				<ExpansionArea :view="view" :cards="cards" :player-name="playerName" :targets="targets" :glow="glowTargets" @peek="peek = $event" @pick="pick" />
-				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :glow="glowTargets" :slots="pickSlots" @peek="peek = $event" @pick="pick" @slot="choose" />
+				<PlayerArea :view="view" :unit-art="unitArt" :player-name="playerName" :spies="spies" :targets="targets" :glow="glowTargets" :slots="pickSlots"
+					:pending-loyalty="kind === 'setupLoyalty' && pendingChoiceLabel ? draft.actions.at(-1).loyalty : ''" :busy="disabled" @confirm="commitDraft()" @undo="undo" @peek="peek = $event" @pick="pick" @slot="choose" />
 			</template>
 			<p v-else class="errorText" role="alert">{{ t("The position could not be loaded.") }}</p>
 		</div>

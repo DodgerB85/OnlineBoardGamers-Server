@@ -54,6 +54,11 @@ USERNAMES_NOT_TO_NOTIFY = [
     "LBRAI2",
     "LBRAI3",
     "LBRAI4",
+    "PPFAI",
+    "PPFAI2",
+    "PPFAI3",
+    "PPFAI4",
+    "PPFAI5",
     "SHADOW",
     # Shadows
     "SHADOW_2",

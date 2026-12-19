@@ -96,7 +96,7 @@ GAME_CODES = [
     "LBR",
 ]
 
-EXCLUDE_USERS = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5", "FcmAI", "LBRAI", "LBRAI2", "LBRAI3", "LBRAI4"]
+EXCLUDE_USERS = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5", "FcmAI", "LBRAI", "LBRAI2", "LBRAI3", "LBRAI4", "PPFAI", "PPFAI2", "PPFAI3", "PPFAI4", "PPFAI5"]
 
 # one_month_ago = datetime.now() - timedelta(days=30)
 # three_months_ago = datetime.now() - timedelta(days=90)

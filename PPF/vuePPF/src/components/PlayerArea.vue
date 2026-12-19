@@ -5,11 +5,14 @@ import { empireColours, empireName, empireNames, empires, seatColours } from "..
 import { t } from "../protocol.js";
 import { regionalLeader } from "../regionalLeader.js";
 
-const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, unitArt: { type: String, default: "icons" } });
+const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
 const isGlow = (key) => props.glow?.includes(key);
-defineEmits(["peek", "pick", "slot"]);
+defineEmits(["peek", "pick", "slot", "confirm", "undo"]);
 
 const limit = (size) => size == null ? "∞" : size;
+// Starting loyalties stay hidden until every seat has chosen.
+const loyaltyLabel = (seat) => props.view.players[seat].loyalty ? empireName(props.view.players[seat].loyalty)
+	: !props.view.loyaltyChoosers?.length ? t("Undecided") : props.view.loyaltyChoosers.includes(seat) ? t("Choosing…") : t("Chosen");
 
 // Favor cards, in empire order: printed name and effect.
 const favors = [
@@ -28,8 +31,8 @@ const favors = [
 			</h2>
 			<div class="courtStats">
 				<span v-if="view.flags.nationBuilding" class="chip">{{ t("Victory points") }} · {{ view.players[seat].vp }}</span>
-				<span class="chip" :title="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" :aria-label="t('Loyalty') + ' · ' + empireName(view.players[seat].loyalty)" role="img">
-					<img :src="icons['faction-' + view.players[seat].loyalty]" alt="" class="ico faction" />{{ empireName(view.players[seat].loyalty) }}
+				<span class="chip" :class="{ choosing: view.loyaltyChoosers?.includes(seat) }" :title="t('Loyalty') + ' · ' + loyaltyLabel(seat)" :aria-label="t('Loyalty') + ' · ' + loyaltyLabel(seat)" role="img">
+					<img v-if="view.players[seat].loyalty" :src="icons['faction-' + view.players[seat].loyalty]" alt="" class="ico faction" />{{ loyaltyLabel(seat) }}
 				</span>
 				<span class="chip" :title="t('Rupees')" :aria-label="t('Rupees') + ' ' + view.players[seat].rupees" role="img">
 					<span class="rupee">{{ view.players[seat].rupees }}</span>
@@ -80,6 +83,13 @@ const favors = [
 				<button v-for="e in empires.filter((e) => targets.has('empire:' + e))" :key="e" type="button" class="chip legal" :aria-label="targets.get('empire:' + e)[0].label" :title="targets.get('empire:' + e)[0].label" @click="$emit('pick', 'empire:' + e)">
 					<i class="badge" :style="{ background: empireColours[empires.indexOf(e)] }"></i>{{ empireName(e) }}<template v-if="view.context?.seatNumbers?.[e]"> · {{ t("Turn order") }} {{ view.context.seatNumbers[e] }}</template>
 				</button>
+			</div>
+			<div v-if="pendingLoyalty && seat === view.decision?.player" class="courtStats">
+				<span class="chip" role="status">
+					<i class="badge" :style="{ background: empireColours[empires.indexOf(pendingLoyalty)] }"></i>{{ empireName(pendingLoyalty) }}<template v-if="view.context?.seatNumbers?.[pendingLoyalty]"> · {{ t("Turn order") }} {{ view.context.seatNumbers[pendingLoyalty] }}</template>
+				</span>
+				<button type="button" class="chip legal" :disabled="busy" @click="$emit('confirm')">{{ t("Confirm") }}</button>
+				<button type="button" class="chip quiet" :disabled="busy" @click="$emit('undo')">{{ t("Undo") }}</button>
 			</div>
 			<div v-if="view.players[seat].tableau.length || (seat === view.decision?.player && (slots.left || slots.right))" class="cardFan">
 				<div v-if="slots['left'] && seat === view.decision?.player"><button type="button" class="slot legal" :aria-label="slots.left.label" :title="slots.left.label" @click="$emit('slot', slots.left.option)"></button></div>
@@ -133,6 +143,7 @@ const favors = [
 .cardFan > div { width: 120px; }
 .slot { display: block; width: 100%; aspect-ratio: 5 / 7; background: #fff6c2; border: 0; padding: 0; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.chip.choosing { font-style: italic; color: #56636c; }
 .chip svg, .gift svg { width: 18px; height: 18px; }
 .chip .rupee { font-size: 17px; }
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
@@ -143,6 +154,7 @@ const favors = [
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cursor: pointer; }
 .legal { outline: 3px solid gold; outline-offset: 1px; cursor: pointer; }
+.quiet { outline: 2px solid #9aa4ab; outline-offset: 1px; }
 .court h2.legal { background: #fff6c2; }
 .hiddenHand img { width: 29px; margin-right: 4px; border-radius: 2px; }
 .court h3 { margin: 8px 0 4px; font-size: 14px; }
