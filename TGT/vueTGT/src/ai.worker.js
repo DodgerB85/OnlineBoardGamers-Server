@@ -17,7 +17,7 @@ self.onmessage = async ({ data }) => {
 			self.postMessage({ result: null })
 			return
 		}
-		const result = policy.search_split(data.request, BigInt(data.splitSeed), data.sims)
+		const result = policy.search_action(data.request, BigInt(data.splitSeed), data.sims)
 		self.postMessage({ result })
 	} catch (error) {
 		self.postMessage({ error: String(error) })
