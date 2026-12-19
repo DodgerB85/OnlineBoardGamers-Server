@@ -2,6 +2,7 @@ import json
 import time
 
 from decouple import config
+from django.contrib.staticfiles import finders
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
@@ -48,6 +49,14 @@ def showTGTgame(request, game_id):
     gameplay.ensure_state(game)
     position = gameplay.position_data(game, request.user)
     ai_error = gettext("The browser could not play the AI move. Reload the page to try again.")
+    ai_policy = {
+        "glue": static("TGT/ai/tgt_policy.mjs"),
+        "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
+        "sims": gameplay.AI_SIMS,
+    }
+    if finders.find("TGT/ai/tgt_weights.bin"):
+        ai_policy["weights"] = static("TGT/ai/tgt_weights.bin")
+        ai_policy["alpha"] = gameplay.AI_ALPHA
     init_data = {
         "gameID": game.id,
         "gameName": game.gameName or f"TGT Game {game.id}",
@@ -64,11 +73,7 @@ def showTGTgame(request, game_id):
         "aiSeats": sorted(gameplay.ai_seats(game)),
         "canPlayAi": gameplay.can_play_ai(game, request.user),
         "aiError": ai_error,
-        "aiPolicy": {
-            "glue": static("TGT/ai/tgt_policy.mjs"),
-            "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
-            "sims": gameplay.AI_SIMS,
-        },
+        "aiPolicy": ai_policy,
         "urls": {
             "show": reverse("TGT:showTGTgame", args=[game.id]),
             "turn": reverse("TGT:processTGTturn"),

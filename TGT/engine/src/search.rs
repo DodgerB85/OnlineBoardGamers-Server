@@ -1,8 +1,13 @@
 // Deterministic multi-player PUCT search used by the browser Wasm policy.
 // Full-information: nodes keep complete positions and evaluate leaves with the
 // heuristic from ai.rs. Each seat backs up its own utility component.
-use crate::ai::{action_bias, filter_ai_actions, price_plan_action, raise_plan_action};
+use crate::action_codec::*;
+use crate::ai::{
+    action_bias, filter_ai_actions, filter_forced_build, price_plan_slots, raise_plan_slots,
+};
+use crate::features;
 use crate::model::*;
+use crate::nn::{softmax, Net, NetScratch};
 use serde_json::{json, Value};
 
 const MAX_DEPTH: usize = 8;
@@ -10,14 +15,60 @@ const ROOT_ACTION_LIMIT: usize = 48;
 const ROOT_CANDIDATES: usize = 12;
 const NODE_ACTION_LIMIT: usize = 18;
 const EXPLORE: f64 = 1.4;
+// Keep enough prior mass on low-net-prior root candidates that PUCT with a
+// small simulation budget actually evaluates them instead of locking onto a
+// single high-Q action (e.g. endless end_turn when near the VR target).
+const ROOT_PRIOR_FLOOR: f64 = 0.35;
 
 pub struct SearchResult {
     pub action: Value,
     pub root: Vec<(Value, u32, f64)>,
 }
 
+pub struct SearchOutput {
+    pub action: ActionSlots,
+    pub root: Vec<(ActionSlots, u32, f64)>,
+    /// Visit-weighted root value, actor-relative seats, centered in [-1, 1].
+    pub root_value: [f32; 5],
+}
+
+struct SearchContext<'a> {
+    net: Option<&'a Net>,
+    alpha: f64,
+    scratch: Option<NetScratch>,
+    features: Vec<f32>,
+}
+
+impl<'a> SearchContext<'a> {
+    fn new(net: Option<&'a Net>, alpha: f64) -> Self {
+        let alpha = if net.is_some() { alpha.clamp(0.0, 1.0) } else { 0.0 };
+        SearchContext {
+            net,
+            alpha,
+            scratch: net.map(|net| net.scratch()),
+            features: Vec::with_capacity(features::N_FEATURES),
+        }
+    }
+
+    fn use_net(&self) -> bool {
+        self.net.is_some() && self.alpha > 0.0
+    }
+
+    fn net_priors(&mut self, game: &Game, actor: usize, options: &[ActionSlots]) -> Vec<f64> {
+        let Some(net) = self.net else {
+            return vec![0.0; options.len()];
+        };
+        let Some(scratch) = self.scratch.as_mut() else {
+            return vec![0.0; options.len()];
+        };
+        features::encode_features_into(game, actor, &mut self.features);
+        let logits = net.action_logits_into(&self.features, options, scratch);
+        softmax(&logits)
+    }
+}
+
 struct Child {
-    action: Value,
+    action: ActionSlots,
     prior: f64,
     visits: u32,
     value_sum: Vec<f64>,
@@ -42,7 +93,7 @@ impl Node {
         }
     }
 
-    fn expand(&mut self, depth: usize, rng: &mut Rng) {
+    fn expand(&mut self, depth: usize, rng: &mut Rng, ctx: &mut SearchContext) {
         self.expanded = true;
         let actor = match self.actor {
             Some(a) => a,
@@ -59,14 +110,37 @@ impl Node {
         }
         let mut priors = if options.len() == 1 {
             vec![1.0]
-        } else if depth == 0 {
-            root_priors(&self.state, actor, &options)
         } else {
-            static_priors(&options)
+            let use_nn = ctx.use_net();
+            let use_heur = !use_nn || ctx.alpha < 1.0;
+            let heur = if use_heur {
+                if depth == 0 {
+                    root_priors(&self.state, actor, &options)
+                } else {
+                    static_priors(&options)
+                }
+            } else {
+                vec![0.0; options.len()]
+            };
+            let mut values = vec![0.0f64; options.len()];
+            if use_nn {
+                let nn = ctx.net_priors(&self.state, actor, &options);
+                let alpha = ctx.alpha;
+                for (index, value) in values.iter_mut().enumerate() {
+                    *value = if use_heur {
+                        heur[index] * (1.0 - alpha) + nn[index] * alpha
+                    } else {
+                        nn[index]
+                    };
+                }
+            } else {
+                values = heur;
+            }
+            for prior in &mut values {
+                *prior *= 0.8 + 0.4 * next_unit(rng);
+            }
+            values
         };
-        for prior in &mut priors {
-            *prior *= 0.8 + 0.4 * next_unit(rng);
-        }
         if depth == 0 && options.len() > ROOT_CANDIDATES {
             let mut ranked: Vec<usize> = (0..options.len()).collect();
             ranked.sort_by(|a, b| priors[*b].total_cmp(&priors[*a]));
@@ -74,7 +148,7 @@ impl Node {
             let mut kept_options = Vec::with_capacity(ROOT_CANDIDATES);
             let mut kept_priors = Vec::with_capacity(ROOT_CANDIDATES);
             for index in ranked {
-                kept_options.push(options[index].clone());
+                kept_options.push(options[index]);
                 kept_priors.push(priors[index]);
             }
             options = kept_options;
@@ -83,6 +157,9 @@ impl Node {
         let total: f64 = priors.iter().sum::<f64>().max(1e-9);
         for prior in &mut priors {
             *prior /= total;
+        }
+        if depth == 0 {
+            blend_root_prior_floor(&mut priors);
         }
         let n = self.state.players.len();
         self.children = options
@@ -128,7 +205,14 @@ impl Node {
     }
 }
 
-pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchResult, String> {
+fn search_impl(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
     let actor = game.current_actor().ok_or("no current actor")?;
     if actor != seat {
         return Err("notYourTurn".into());
@@ -137,34 +221,45 @@ pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchRe
         return Err("game is over".into());
     }
     let mut rng = Rng::new(seed);
+    let mut ctx = SearchContext::new(net, alpha);
     let mut root = Node::new(game.clone());
-    root.expand(0, &mut rng);
+    root.expand(0, &mut rng, &mut ctx);
     if root.children.is_empty() {
         return Err("no legal actions".into());
     }
     if root.children.len() == 1 {
-        let action = root.children[0].action.clone();
+        let action = root.children[0].action;
         let visits = sims.max(1);
-        return Ok(SearchResult {
-            root: vec![(action.clone(), visits, 0.5)],
+        return Ok(SearchOutput {
             action,
+            root: vec![(action, visits, 0.5)],
+            root_value: [0.0; 5],
         });
     }
     for _ in 0..sims.max(1) {
-        simulate(&mut root, 0, &mut rng);
+        simulate(&mut root, 0, &mut rng, &mut ctx);
     }
+    let n = game.players.len();
     let mut best_idx = 0usize;
     let mut best_visits = 0u32;
     let mut best_q = f64::NEG_INFINITY;
     let mut best_prior = f64::NEG_INFINITY;
     let mut root_stats = Vec::with_capacity(root.children.len());
+    let mut value_sum = vec![0.0f64; n];
+    let mut value_visits = 0u32;
     for (idx, child) in root.children.iter().enumerate() {
         let q = if child.visits > 0 {
             child.value_sum[actor] / child.visits as f64
         } else {
             0.0
         };
-        root_stats.push((child.action.clone(), child.visits, q));
+        root_stats.push((child.action, child.visits, q));
+        if child.visits > 0 {
+            value_visits += child.visits;
+            for seat_index in 0..n {
+                value_sum[seat_index] += child.value_sum[seat_index];
+            }
+        }
         let better = child.visits > best_visits
             || (child.visits == best_visits
                 && (q > best_q + 1e-9
@@ -176,9 +271,94 @@ pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchRe
             best_idx = idx;
         }
     }
-    Ok(SearchResult {
-        action: root.children[best_idx].action.clone(),
+    let mut root_value = [0.0f32; 5];
+    if value_visits > 0 {
+        for offset in 0..n.min(5) {
+            let seat_index = (actor + offset) % n;
+            let avg = value_sum[seat_index] / value_visits as f64;
+            root_value[offset] = (2.0 * avg - 1.0).clamp(-1.0, 1.0) as f32;
+        }
+    }
+    Ok(SearchOutput {
+        action: root.children[best_idx].action,
         root: root_stats,
+        root_value,
+    })
+}
+
+/// Compact search result used by the native harness/self-play generator.
+pub fn search_slots(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+) -> Result<(ActionSlots, Vec<(ActionSlots, u32, f64)>), String> {
+    search_impl(game, seat, sims, seed, None, 0.0).map(|out| (out.action, out.root))
+}
+
+/// Sample a root action from visit counts with the given temperature.
+/// Temperature 0 (or <= 0) returns the most-visited action.
+pub fn sample_root_action(
+    root: &[(ActionSlots, u32, f64)],
+    rng: &mut Rng,
+    temperature: f64,
+) -> Option<ActionSlots> {
+    if root.is_empty() {
+        return None;
+    }
+    if temperature <= 0.0 {
+        return root
+            .iter()
+            .max_by_key(|(_, visits, _)| *visits)
+            .map(|(action, _, _)| *action);
+    }
+    let inv = 1.0 / temperature;
+    let mut total = 0.0f64;
+    let mut weights = Vec::with_capacity(root.len());
+    for (_, visits, _) in root {
+        let weight = if *visits == 0 {
+            0.0
+        } else {
+            (*visits as f64).powf(inv)
+        };
+        weights.push(weight);
+        total += weight;
+    }
+    if total <= 0.0 {
+        return None;
+    }
+    let mut target = ((rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64) * total;
+    for ((action, _, _), weight) in root.iter().zip(weights) {
+        if target < weight {
+            return Some(*action);
+        }
+        target -= weight;
+    }
+    root.last().map(|(action, _, _)| *action)
+}
+
+/// Full search result, optionally guided by a neural network blended with the
+/// heuristic evaluator/priors by `alpha` (0 = heuristic, 1 = network only).
+pub fn search_full(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
+    search_impl(game, seat, sims, seed, net, alpha)
+}
+
+pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchResult, String> {
+    let output = search_impl(game, seat, sims, seed, None, 0.0)?;
+    Ok(SearchResult {
+        action: output.action.to_value(),
+        root: output
+            .root
+            .into_iter()
+            .map(|(a, visits, q)| (a.to_value(), visits, q))
+            .collect(),
     })
 }
 
@@ -191,24 +371,64 @@ pub fn root_stats_json(result: &SearchResult) -> Value {
     })
 }
 
-fn simulate(node: &mut Node, depth: usize, rng: &mut Rng) -> Vec<f64> {
-    if node.state.over || depth >= MAX_DEPTH {
+pub fn output_stats_json(output: &SearchOutput) -> Value {
+    json!({
+        "action": output.action.to_value(),
+        "root": output.root.iter().map(|(action, visits, q)| {
+            json!({"action": action.to_value(), "visits": visits, "q": q})
+        }).collect::<Vec<_>>(),
+    })
+}
+
+fn leaf_values(game: &Game, ctx: &mut SearchContext) -> Vec<f64> {
+    if game.over || !ctx.use_net() {
+        return utility_vec(game);
+    }
+    let n = game.players.len();
+    let actor = game.current_actor().unwrap_or(0);
+    let alpha = ctx.alpha;
+    let mut out = if alpha < 1.0 {
+        utility_vec(game)
+    } else {
+        vec![0.0; n]
+    };
+    let Some(net) = ctx.net else {
+        return utility_vec(game);
+    };
+    let Some(scratch) = ctx.scratch.as_mut() else {
+        return utility_vec(game);
+    };
+    features::encode_features_into(game, actor, &mut ctx.features);
+    let value = net.value_only_into(&ctx.features, scratch).0;
+    for offset in 0..n.min(5) {
+        let seat = (actor + offset) % n;
+        let net_util = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
+        out[seat] = out[seat] * (1.0 - alpha) + net_util * alpha;
+    }
+    out
+}
+
+fn simulate(node: &mut Node, depth: usize, rng: &mut Rng, ctx: &mut SearchContext) -> Vec<f64> {
+    if node.state.over {
         return utility_vec(&node.state);
+    }
+    if depth >= MAX_DEPTH {
+        return leaf_values(&node.state, ctx);
     }
     if !node.expanded {
-        node.expand(depth, rng);
+        node.expand(depth, rng, ctx);
     }
     if node.children.is_empty() {
-        return utility_vec(&node.state);
+        return leaf_values(&node.state, ctx);
     }
     let idx = node.select(rng);
     if node.children[idx].node.is_none() {
-        let action = node.children[idx].action.clone();
+        let action = node.children[idx].action;
         let mut child_state = node.state.clone();
-        child_state.apply_for_ai(&action);
+        child_state.apply_slots_for_ai(&action);
         node.children[idx].node = Some(Box::new(Node::new(child_state)));
     }
-    let values = simulate(node.children[idx].node.as_mut().unwrap(), depth + 1, rng);
+    let values = simulate(node.children[idx].node.as_mut().unwrap(), depth + 1, rng, ctx);
     let child = &mut node.children[idx];
     child.visits += 1;
     for (slot, value) in child.value_sum.iter_mut().zip(values.iter()) {
@@ -247,21 +467,29 @@ fn utility_vec(game: &Game) -> Vec<f64> {
         .collect()
 }
 
-fn select_options(game: &Game, actor: usize, limit: usize, is_root: bool) -> Vec<Value> {
-    if let Some(action) = price_plan_action(game, actor) {
+fn select_options(
+    game: &Game,
+    actor: usize,
+    limit: usize,
+    is_root: bool,
+) -> Vec<ActionSlots> {
+    if let Some(action) = price_plan_slots(game, actor) {
         return vec![action];
     }
-    if let Some(action) = raise_plan_action(game, actor) {
+    if let Some(action) = raise_plan_slots(game, actor) {
         return vec![action];
     }
-    let mut options = game.search_actions(limit);
+    let mut options = game.search_action_slots(limit);
     if is_root {
         options = filter_ai_actions(game, actor, options);
+    } else if matches!(game.pending, Pending::PlaceCraftsmen) && !crate::ai::placed_new_craftsman(game, actor) {
+        options.retain(|o| o.kind != KIND_CONFIRM_PLACEMENTS);
     }
-    let non_cancel: Vec<Value> = options
+    filter_forced_build(game, actor, &mut options);
+    let non_cancel: Vec<ActionSlots> = options
         .iter()
-        .filter(|o| !is_cancel(o))
-        .cloned()
+        .filter(|o| !o.is_cancel())
+        .copied()
         .collect();
     if !non_cancel.is_empty() {
         options = non_cancel;
@@ -269,23 +497,20 @@ fn select_options(game: &Game, actor: usize, limit: usize, is_root: bool) -> Vec
     if options.len() <= limit {
         return options;
     }
-    let mut out: Vec<Value> = Vec::new();
-    let mut groups: Vec<(String, Vec<Value>)> = Vec::new();
+    let mut out: Vec<ActionSlots> = Vec::new();
+    let mut groups: Vec<((u16, u16, u16), Vec<ActionSlots>)> = Vec::new();
     for option in options {
-        let kind = option["type"].as_str().unwrap_or("");
-        if !is_bulk(kind) {
+        if !is_bulk(option.kind) {
             if out.len() < limit {
                 out.push(option);
             }
             continue;
         }
-        let key = bulk_key(kind, &option);
-        if key.starts_with("oc:") {
+        let key = bulk_key(&option);
+        if option.kind == KIND_CHOOSE_OFFERING_CRAFTSMAN {
             // For one craftsman keep the option using the most Ekwensu cattle.
             if let Some((_, group)) = groups.iter_mut().find(|(k, _)| *k == key) {
-                let old_use = group[0]["ekwensu_use"].as_i64().unwrap_or(0);
-                let new_use = option["ekwensu_use"].as_i64().unwrap_or(0);
-                if new_use > old_use {
+                if option.extra > group[0].extra {
                     group[0] = option;
                 }
             } else {
@@ -313,7 +538,7 @@ fn select_options(game: &Game, actor: usize, limit: usize, is_root: bool) -> Vec
                 break;
             }
             if rounds[idx] < group.len() {
-                out.push(group[rounds[idx]].clone());
+                out.push(group[rounds[idx]]);
                 rounds[idx] += 1;
                 added = true;
             }
@@ -323,47 +548,39 @@ fn select_options(game: &Game, actor: usize, limit: usize, is_root: bool) -> Vec
         }
     }
     if out.is_empty() {
-        out.push(game.legal_actions().into_iter().next().unwrap_or(Value::Null));
+        if let Some(first) = game.legal_action_slots().into_iter().next() {
+            out.push(first);
+        }
     }
     out
 }
 
-fn is_bulk(kind: &str) -> bool {
+fn is_bulk(kind: u16) -> bool {
     matches!(
         kind,
-        "place_craftsman"
-            | "choose_offering_craftsman"
-            | "choose_offering_resource"
-            | "build_monument"
-            | "place_water"
-            | "place_resource"
-            | "bid"
-            | "bid_aja"
+        KIND_PLACE_CRAFTSMAN
+            | KIND_CHOOSE_OFFERING_CRAFTSMAN
+            | KIND_CHOOSE_OFFERING_RESOURCE
+            | KIND_BUILD_MONUMENT
+            | KIND_PLACE_WATER
+            | KIND_PLACE_RESOURCE
+            | KIND_BID
+            | KIND_BID_AJA
     )
 }
 
-fn bulk_key(kind: &str, option: &Value) -> String {
-    match kind {
-        "place_craftsman" => format!("pc:{}:{}", option["tile"], option["rotation"]),
-        "choose_offering_craftsman" => format!("oc:{}", option["primary_sq"]),
-        "choose_offering_resource" => format!("or:{}", option["square"]),
-        "build_monument" => format!("bm:{}", option["square"]),
-        "place_water" => format!("pw:{}:{}", option["square"], option["rotation"]),
-        "place_resource" => format!("pr:{}", option["square"]),
-        "bid" => format!("bid:{}", option["amount"]),
-        "bid_aja" => format!("bid_aja:{}", option["amount"]),
-        _ => kind.to_string(),
+fn bulk_key(option: &ActionSlots) -> (u16, u16, u16) {
+    match option.kind {
+        KIND_PLACE_CRAFTSMAN => (option.kind, option.tile, option.rotation),
+        KIND_CHOOSE_OFFERING_CRAFTSMAN | KIND_CHOOSE_OFFERING_RESOURCE
+        | KIND_BUILD_MONUMENT | KIND_PLACE_RESOURCE => (option.kind, option.square, 0),
+        KIND_PLACE_WATER => (option.kind, option.square, option.rotation),
+        KIND_BID | KIND_BID_AJA => (option.kind, option.amount, 0),
+        kind => (kind, 0, 0),
     }
 }
 
-fn is_cancel(option: &Value) -> bool {
-    matches!(
-        option["type"].as_str().unwrap_or(""),
-        "cancel_raise" | "cancel_place_craftsmen"
-    )
-}
-
-fn static_priors(options: &[Value]) -> Vec<f64> {
+fn static_priors(options: &[ActionSlots]) -> Vec<f64> {
     let weights: Vec<f64> = options
         .iter()
         .map(|o| {
@@ -379,27 +596,27 @@ fn static_priors(options: &[Value]) -> Vec<f64> {
     weights.into_iter().map(|w| w / total).collect()
 }
 
-fn root_priors(game: &Game, actor: usize, options: &[Value]) -> Vec<f64> {
+fn root_priors(game: &Game, actor: usize, options: &[ActionSlots]) -> Vec<f64> {
     let mut scores = Vec::with_capacity(options.len());
     for option in options {
         let mut next = game.clone();
-        next.apply_for_ai(option);
-        let score = if option["type"].as_str() == Some("raise_monument") {
+        next.apply_slots_for_ai(option);
+        let score = if option.kind == KIND_RAISE_MONUMENT {
             match next.simulate_raise_completion(actor) {
                 Some(done) => done.evaluate_for(actor),
                 None => next.evaluate_for(actor) - 500.0,
             }
-        } else if option["type"].as_str() == Some("begin_place_craftsmen") {
-            let samples = next.search_actions(8);
+        } else if option.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
+            let samples = next.search_action_slots(8);
             let mut any_placement = false;
             let mut best = f64::NEG_INFINITY;
             for placement in samples {
-                if placement["type"].as_str() != Some("place_craftsman") {
+                if placement.kind != KIND_PLACE_CRAFTSMAN {
                     continue;
                 }
                 any_placement = true;
                 let mut after = next.clone();
-                after.apply_for_ai(&placement);
+                after.apply_slots_for_ai(&placement);
                 best = best.max(after.evaluate_for(actor));
             }
             if any_placement {
@@ -419,6 +636,18 @@ fn root_priors(game: &Game, actor: usize, options: &[Value]) -> Vec<f64> {
         .collect();
     let total: f64 = weights.iter().sum::<f64>().max(1e-9);
     weights.into_iter().map(|w| w / total).collect()
+}
+
+/// Mix a small uniform component into normalised root priors so top-12
+/// candidate pruning plus a tiny net logit cannot hide an action from PUCT.
+pub(crate) fn blend_root_prior_floor(priors: &mut [f64]) {
+    if priors.len() <= 1 {
+        return;
+    }
+    let floor = ROOT_PRIOR_FLOOR / priors.len() as f64;
+    for prior in priors {
+        *prior = (1.0 - ROOT_PRIOR_FLOOR) * *prior + floor;
+    }
 }
 
 fn next_unit(rng: &mut Rng) -> f64 {

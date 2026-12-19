@@ -106,3 +106,7 @@ live.sql
 /TGT/tgt_engine.pyd
 # TGT browser AI policy Wasm (run TGT/engine/build_wasm.sh)
 /TGT/static/TGT/ai/
+# TGT engine training output (large local replay shards and checkpoints)
+/TGT/engine/runs/
+# Office lock files
+.~lock.*#

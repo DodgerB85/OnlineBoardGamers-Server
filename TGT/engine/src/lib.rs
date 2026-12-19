@@ -1,9 +1,13 @@
+pub mod action_codec;
 pub mod actions;
 pub mod ai;
 pub mod data;
+pub mod features;
 pub mod helpers;
 pub mod mapfns;
 pub mod model;
+pub mod nn;
+pub mod replay;
 pub mod search;
 pub mod view;
 

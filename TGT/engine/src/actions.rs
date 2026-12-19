@@ -1,4 +1,5 @@
 // Action legality and application, ported from TGZmodel.js / TGZcontroller.js / ActionArea.vue / MapArea.vue.
+use crate::action_codec::*;
 use crate::data::*;
 use crate::helpers::RaiseCraftOption;
 use crate::model::*;
@@ -7,14 +8,36 @@ use std::rc::Rc;
 
 const MAX_PASSIVE_STEPS: usize = 10_000;
 
+
+#[inline]
+fn bare(kind: u16) -> ActionSlots {
+    ActionSlots {
+        kind,
+        ..ActionSlots::empty()
+    }
+}
+
 impl Game {
     pub fn apply(&mut self, action: &Value) -> Result<(), String> {
-        let legal = self.legal_actions();
+        let Ok(slots) = encode_action_slots(action) else {
+            return Err("illegal action".into());
+        };
+        let legal = self.legal_action_slots();
+        if !legal.iter().any(|a| *a == slots) {
+            return Err("illegal action".into());
+        }
+        self.action_step += 1;
+        self.apply_legal_slots(&slots);
+        Ok(())
+    }
+
+    pub fn apply_slots(&mut self, action: &ActionSlots) -> Result<(), String> {
+        let legal = self.legal_action_slots();
         if !legal.iter().any(|a| a == action) {
             return Err("illegal action".into());
         }
         self.action_step += 1;
-        self.apply_legal(action);
+        self.apply_legal_slots(action);
         Ok(())
     }
 
@@ -39,6 +62,7 @@ impl Game {
         if square < self.coords.len() {
             self.coords[square] = code;
         }
+        self.map_revision = self.map_revision.wrapping_add(1);
     }
 
     fn set_coord(&mut self, idx: usize, val: i8) {
@@ -65,6 +89,7 @@ impl Game {
         if (resource as usize) < self.remaining_items.len() {
             self.remaining_items[resource as usize] -= 1;
         }
+        self.map_revision = self.map_revision.wrapping_add(1);
     }
 
     fn place_craftsman_core(
@@ -111,6 +136,7 @@ impl Game {
         if self.players[actor].craftsmen_prices[price_slot] == 0 {
             self.players[actor].craftsmen_prices[price_slot] = 1;
         }
+        self.map_revision = self.map_revision.wrapping_add(1);
         builder_cows
     }
 
@@ -695,7 +721,7 @@ impl Game {
             return false;
         }
         // Check recent consecutive raise_monument history for same monument
-        for row in self.history.iter().rev() {
+        for row in self.history.iter_rev() {
             if row.kind != "raise_monument" {
                 break;
             }
@@ -816,6 +842,14 @@ impl Game {
 
     /// Build the legal actions for the current state.
     pub fn legal_actions(&self) -> Vec<Value> {
+        self.legal_action_slots()
+            .into_iter()
+            .map(|action| action.to_value())
+            .collect()
+    }
+
+    /// Compact legal actions for search/heuristic/self-play (no JSON allocation).
+    pub fn legal_action_slots(&self) -> Vec<ActionSlots> {
         if self.over || self.phase == PHASE_GAME_OVER {
             return Vec::new();
         }
@@ -827,7 +861,10 @@ impl Game {
             PHASE_FIRST_MON => self
                 .get_spaces_for_monument(false, true)
                 .into_iter()
-                .map(|sq| json!({"type": "first_monument", "square": sq}))
+                .map(|sq| ActionSlots {
+                    square: sq as u16,
+                    ..bare(KIND_FIRST_MONUMENT)
+                })
                 .collect(),
             PHASE_BID => self.legal_bid_actions(actor),
             PHASE_BUILD => self.legal_build_actions(actor),
@@ -835,23 +872,32 @@ impl Game {
         }
     }
 
-    fn legal_bid_actions(&self, actor: usize) -> Vec<Value> {
+    fn legal_bid_actions(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         let elegua = self.elegua_available();
         let max_cows = self.players[actor].cows + if elegua { 3 } else { 0 };
-        out.push(json!({"type": "bid", "amount": 0}));
+        out.push(ActionSlots {
+            amount: 0,
+            ..bare(KIND_BID)
+        });
         let mut amount = self.current_bid + 1;
         while amount <= max_cows {
-            out.push(json!({"type": "bid", "amount": amount}));
+            out.push(ActionSlots {
+                amount: amount as u16,
+                ..bare(KIND_BID)
+            });
             if self.has_god(actor, AJA) && self.god_data(actor, AJA) == 0 {
-                out.push(json!({"type": "bid_aja", "amount": amount}));
+                out.push(ActionSlots {
+                    amount: amount as u16,
+                    ..bare(KIND_BID_AJA)
+                });
             }
             amount += 1;
         }
         out
     }
 
-    fn legal_build_actions(&self, actor: usize) -> Vec<Value> {
+    fn legal_build_actions(&self, actor: usize) -> Vec<ActionSlots> {
         // Pending states
         match &self.pending {
             Pending::None => self.legal_build_menu(actor),
@@ -859,14 +905,17 @@ impl Game {
             Pending::BuildMonument { placed, remaining, from_oya } => {
                 let has_nomads = self.has_nomads(actor);
                 let spaces = self.get_spaces_for_monument(has_nomads, false);
-                let mut out: Vec<Value> = spaces
+                let mut out: Vec<ActionSlots> = spaces
                     .into_iter()
-                    .map(|sq| json!({"type": "build_monument", "square": sq}))
+                    .map(|sq| ActionSlots {
+                        square: sq as u16,
+                        ..bare(KIND_BUILD_MONUMENT)
+                    })
                     .collect();
                 if !from_oya && !placed.is_empty() {
-                    out.push(json!({"type": "finish_build_monument"}));
+                    out.push(bare(KIND_FINISH_BUILD_MONUMENT));
                 } else if *from_oya && out.is_empty() {
-                    out.push(json!({"type": "finish_build_monument"}));
+                    out.push(bare(KIND_FINISH_BUILD_MONUMENT));
                 }
                 let _ = remaining;
                 out
@@ -878,7 +927,10 @@ impl Game {
                 let mut out = Vec::new();
                 for res in [WOOD_TILE, CLAY_TILE, IVORY_TILE, DIAMOND_TILE] {
                     if self.remaining_items[res as usize] > 0 {
-                        out.push(json!({"type": "choose_shaman_resource", "resource": res}));
+                        out.push(ActionSlots {
+                            resource: res as u16,
+                            ..bare(KIND_CHOOSE_SHAMAN_RESOURCE)
+                        });
                     }
                 }
                 out
@@ -886,13 +938,20 @@ impl Game {
             Pending::PlaceShamanResource { .. } => self
                 .get_spaces_for_resource(false, 0)
                 .into_iter()
-                .map(|sq| json!({"type": "place_resource", "square": sq}))
+                .map(|sq| ActionSlots {
+                    square: sq as u16,
+                    ..bare(KIND_PLACE_RESOURCE)
+                })
                 .collect(),
             Pending::PlaceWater { .. } => {
                 let mut out = Vec::new();
                 for rot in [0i8, 1i8] {
                     for sq in self.get_spaces_for_resource(true, rot) {
-                        out.push(json!({"type": "place_water", "square": sq, "rotation": rot}));
+                        out.push(ActionSlots {
+                            square: sq as u16,
+                            rotation: rot as u16,
+                            ..bare(KIND_PLACE_WATER)
+                        });
                     }
                 }
                 out
@@ -909,7 +968,7 @@ impl Game {
             || !self.get_spaces_for_resource(true, 1).is_empty()
     }
 
-    fn legal_build_menu(&self, actor: usize) -> Vec<Value> {
+    fn legal_build_menu(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         let actions = &self.flags.actions_taken;
         let religion_used = actions.contains(&ACT_CHOOSE_GOD) || actions.contains(&ACT_CHOOSE_SPEC);
@@ -920,7 +979,10 @@ impl Game {
         if !religion_used && self.players[actor].god.iter().any(|(g, _)| *g == NO_GOD) {
             for god in &self.available_gods {
                 if self.get_vr_with_candidate(actor, true, *god) <= 40 {
-                    out.push(json!({"type": "choose_god", "god": god}));
+                    out.push(ActionSlots {
+                        god: *god as u16,
+                        ..bare(KIND_CHOOSE_GOD)
+                    });
                 }
             }
         }
@@ -938,7 +1000,10 @@ impl Game {
                     _ => true,
                 };
                 if vr_ok && cows_ok && supply_ok {
-                    out.push(json!({"type": "choose_spec", "spec": spec}));
+                    out.push(ActionSlots {
+                        spec: *spec as u16,
+                        ..bare(KIND_CHOOSE_SPEC)
+                    });
                 }
             }
         }
@@ -957,18 +1022,21 @@ impl Game {
                             _ => false,
                         };
                         if allowed {
-                            out.push(json!({"type": "use_herd", "amount": amount}));
+                            out.push(ActionSlots {
+                                amount: amount as u16,
+                                ..bare(KIND_USE_HERD)
+                            });
                         }
                     }
                 }
                 NOMADS => {
                     if *data == 0 && self.players[actor].cows >= SPEC_COST[NOMADS as usize] {
-                        out.push(json!({"type": "use_nomads"}));
+                        out.push(bare(KIND_USE_NOMADS));
                     }
                 }
                 BUILDER => {
                     if *data == 0 && self.players[actor].cows >= SPEC_COST[BUILDER as usize] {
-                        out.push(json!({"type": "use_builder"}));
+                        out.push(bare(KIND_USE_BUILDER));
                     }
                 }
                 RAIN_CEREMONY => {
@@ -977,7 +1045,7 @@ impl Game {
                         && self.water_placeable()
                         && (*data != 0 || self.players[actor].cows >= SPEC_COST[RAIN_CEREMONY as usize])
                     {
-                        out.push(json!({"type": "use_rain"}));
+                        out.push(bare(KIND_USE_RAIN));
                     }
                 }
                 SHAMAN => {
@@ -988,7 +1056,7 @@ impl Game {
                         && self.resource_placeable()
                         && (*data != 0 || self.players[actor].cows >= SPEC_COST[SHAMAN as usize])
                     {
-                        out.push(json!({"type": "use_shaman"}));
+                        out.push(bare(KIND_USE_SHAMAN));
                     }
                 }
                 _ => {}
@@ -1000,7 +1068,10 @@ impl Game {
             // Build monument direct placements
             let has_nomads = self.has_nomads(actor);
             for sq in self.get_spaces_for_monument(has_nomads, false) {
-                out.push(json!({"type": "build_monument", "square": sq}));
+                out.push(ActionSlots {
+                    square: sq as u16,
+                    ..bare(KIND_BUILD_MONUMENT)
+                });
             }
             // Raise monument: eligible targets
             let candidates: Vec<(usize, i16, i16)> = if self.has_god(actor, YEMOJA) {
@@ -1018,10 +1089,13 @@ impl Game {
             };
             for (_, sq, level) in candidates {
                 if self.can_select_raise_monument(actor, sq, level) {
-                    out.push(json!({"type": "raise_monument", "square": sq}));
+                    out.push(ActionSlots {
+                        square: sq as u16,
+                        ..bare(KIND_RAISE_MONUMENT)
+                    });
                 }
             }
-            out.push(json!({"type": "begin_place_craftsmen"}));
+            out.push(bare(KIND_BEGIN_PLACE_CRAFTSMEN));
         }
         // End turn (blocked by unplaced chosen/active Shaman/Rain)
         let mut can_end = true;
@@ -1034,25 +1108,28 @@ impl Game {
             }
         }
         if can_end {
-            out.push(json!({"type": "end_turn"}));
+            out.push(bare(KIND_END_TURN));
         }
         out
     }
 
-    fn legal_anyanwu(&self, actor: usize) -> Vec<Value> {
+    fn legal_anyanwu(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         for (sq, lvl) in &self.players[actor].monuments {
             if *lvl == 1 || *lvl == 2 {
-                out.push(json!({"type": "choose_anyanwu_monument", "square": sq}));
+                out.push(ActionSlots {
+                    square: *sq as u16,
+                    ..bare(KIND_CHOOSE_ANYANWU_MONUMENT)
+                });
             }
         }
         if out.is_empty() {
-            out.push(json!({"type": "finish_anyanwu"}));
+            out.push(bare(KIND_FINISH_ANYANWU));
         }
         out
     }
 
-    fn legal_place_craftsman_options(&self, actor: usize) -> Vec<Value> {
+    fn legal_place_craftsman_options(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         for tile in CRAFTSMEN_TILES {
             if !self.can_show_craftsman_tile(actor, tile) {
@@ -1073,7 +1150,12 @@ impl Game {
                     self.allowed_placements_pri(actor, tile, range, rot)
                 };
                 for sq in valid {
-                    out.push(json!({"type": "place_craftsman", "tile": tile, "square": sq, "rotation": rot}));
+                    out.push(ActionSlots {
+                        tile: tile as u16,
+                        square: sq as u16,
+                        rotation: rot as u16,
+                        ..bare(KIND_PLACE_CRAFTSMAN)
+                    });
                 }
             }
         }
@@ -1082,9 +1164,9 @@ impl Game {
 
     /// Search-only action list: identical legality, but samples the huge
     /// place_craftsmen placement space down to `limit` candidates.
-    pub(crate) fn search_actions(&self, limit: usize) -> Vec<Value> {
+    pub(crate) fn search_action_slots(&self, limit: usize) -> Vec<ActionSlots> {
         if !matches!(self.pending, Pending::PlaceCraftsmen) {
-            return self.legal_actions();
+            return self.legal_action_slots();
         }
         if self.over || self.phase == PHASE_GAME_OVER {
             return Vec::new();
@@ -1096,7 +1178,7 @@ impl Game {
         self.search_place_craftsmen(actor, limit.max(1))
     }
 
-    fn search_place_craftsmen(&self, actor: usize, limit: usize) -> Vec<Value> {
+    fn search_place_craftsmen(&self, actor: usize, limit: usize) -> Vec<ActionSlots> {
         let has_confirm = !self.players[actor].craftsmen.is_empty();
         let slots = limit.saturating_sub(usize::from(has_confirm)).max(1);
         let mut buckets: Vec<(i8, i8, Vec<usize>)> = Vec::new();
@@ -1148,40 +1230,49 @@ impl Game {
             }
             for i in 0..q {
                 let sq = valid[(i * valid.len()) / q];
-                out.push(json!({"type": "place_craftsman", "tile": tile, "square": sq, "rotation": rot}));
+                out.push(ActionSlots {
+                    tile: *tile as u16,
+                    square: sq as u16,
+                    rotation: *rot as u16,
+                    ..bare(KIND_PLACE_CRAFTSMAN)
+                });
             }
         }
         if has_confirm {
-            out.push(json!({"type": "confirm_placements"}));
+            out.push(bare(KIND_CONFIRM_PLACEMENTS));
         }
-        out.push(json!({"type": "cancel_place_craftsmen"}));
+        out.push(bare(KIND_CANCEL_PLACE_CRAFTSMEN));
         out
     }
 
-    fn legal_place_craftsmen(&self, actor: usize) -> Vec<Value> {
+    fn legal_place_craftsmen(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = self.legal_place_craftsman_options(actor);
         if !self.players[actor].craftsmen.is_empty() {
-            out.push(json!({"type": "confirm_placements"}));
+            out.push(bare(KIND_CONFIRM_PLACEMENTS));
         }
-        out.push(json!({"type": "cancel_place_craftsmen"}));
+        out.push(bare(KIND_CANCEL_PLACE_CRAFTSMEN));
         out
     }
 
-    fn legal_set_prices(&self, actor: usize) -> Vec<Value> {
+    fn legal_set_prices(&self, actor: usize) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         for tile in CRAFTSMEN_TILES {
             if !self.tile_owned(actor, tile) {
                 continue;
             }
             for price in self.allowed_price_values(actor, tile) {
-                out.push(json!({"type": "set_price", "tile": tile, "price": price}));
+                out.push(ActionSlots {
+                    tile: tile as u16,
+                    amount: price as u16,
+                    ..bare(KIND_SET_PRICE)
+                });
             }
         }
-        out.push(json!({"type": "confirm_prices"}));
+        out.push(bare(KIND_CONFIRM_PRICES));
         out
     }
 
-    fn legal_raise(&self, actor: usize, raise: &RaiseCtx) -> Vec<Value> {
+    fn legal_raise(&self, actor: usize, raise: &RaiseCtx) -> Vec<ActionSlots> {
         let mut out = Vec::new();
         match raise.step {
             OfferStep::Start | OfferStep::BetweenGoods => {
@@ -1189,11 +1280,11 @@ impl Game {
                     let cost = self.actual_craftsman_cost(actor, opt.owner, opt.tile, raise);
                     let uses = self.ekwensu_choices(actor, opt.owner, cost, opt.hubs);
                     for use_amt in uses {
-                        out.push(json!({
-                            "type": "choose_offering_craftsman",
-                            "primary_sq": opt.primary_sq,
-                            "ekwensu_use": use_amt,
-                        }));
+                        out.push(ActionSlots {
+                            square: opt.primary_sq as u16,
+                            extra: use_amt as u16,
+                            ..bare(KIND_CHOOSE_OFFERING_CRAFTSMAN)
+                        });
                     }
                 }
             }
@@ -1202,11 +1293,11 @@ impl Game {
                     let cost = self.actual_craftsman_cost(actor, opt.owner, opt.tile, raise);
                     let uses = self.ekwensu_choices(actor, opt.owner, cost, opt.hubs);
                     for use_amt in uses {
-                        out.push(json!({
-                            "type": "choose_offering_craftsman",
-                            "primary_sq": opt.primary_sq,
-                            "ekwensu_use": use_amt,
-                        }));
+                        out.push(ActionSlots {
+                            square: opt.primary_sq as u16,
+                            extra: use_amt as u16,
+                            ..bare(KIND_CHOOSE_OFFERING_CRAFTSMAN)
+                        });
                     }
                 }
             }
@@ -1220,18 +1311,24 @@ impl Game {
                         })
                     });
                 if power_applies && !raise.ignore_aje {
-                    out.push(json!({"type": "skip_secondary_resource"}));
+                    out.push(bare(KIND_SKIP_SECONDARY_RESOURCE));
                     if !res_options.is_empty() {
-                        out.push(json!({"type": "ignore_aje_shaluga"}));
+                        out.push(bare(KIND_IGNORE_AJE_SHALUGA));
                     }
                 }
                 for sq in res_options {
-                    out.push(json!({"type": "choose_offering_resource", "square": sq}));
+                    out.push(ActionSlots {
+                        square: sq as u16,
+                        ..bare(KIND_CHOOSE_OFFERING_RESOURCE)
+                    });
                 }
             }
             OfferStep::PrimaryResource => {
                 for sq in self.resource_options_for_offering(actor, raise) {
-                    out.push(json!({"type": "choose_offering_resource", "square": sq}));
+                    out.push(ActionSlots {
+                        square: sq as u16,
+                        ..bare(KIND_CHOOSE_OFFERING_RESOURCE)
+                    });
                 }
             }
             OfferStep::MoreMonuments => {
@@ -1246,60 +1343,58 @@ impl Game {
                 };
                 for (_, sq, level) in candidates {
                     if self.can_select_raise_monument(actor, sq, level) {
-                        out.push(json!({"type": "raise_monument", "square": sq}));
+                        out.push(ActionSlots {
+                            square: sq as u16,
+                            ..bare(KIND_RAISE_MONUMENT)
+                        });
                     }
                 }
-                out.push(json!({"type": "finish_raise"}));
+                out.push(bare(KIND_FINISH_RAISE));
             }
         }
-        out.push(json!({"type": "cancel_raise"}));
+        out.push(bare(KIND_CANCEL_RAISE));
         out
     }
 
-    pub(crate) fn apply_legal_pub(&mut self, action: &Value) {
-        self.apply_legal(action);
+    pub(crate) fn apply_legal_pub(&mut self, action: &ActionSlots) {
+        self.apply_legal_slots(action);
     }
 
-    fn apply_legal(&mut self, action: &Value) {
-        let kind = action.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    fn apply_legal_slots(&mut self, action: &ActionSlots) {
         let actor = self.current_actor().unwrap_or(0);
-        match kind {
-            "first_monument" => {
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
-                self.apply_first_monument(actor, sq);
+        match action.kind {
+            KIND_FIRST_MONUMENT => {
+                self.apply_first_monument(actor, action.square as usize);
             }
-            "bid" => {
-                let amount = action["amount"].as_i64().unwrap_or(0) as i32;
-                self.apply_bid(actor, amount, false);
+            KIND_BID => {
+                self.apply_bid(actor, action.amount as i32, false);
             }
-            "bid_aja" => {
-                let amount = action["amount"].as_i64().unwrap_or(0) as i32;
-                self.apply_bid(actor, amount, true);
+            KIND_BID_AJA => {
+                self.apply_bid(actor, action.amount as i32, true);
             }
-            "choose_god" => {
-                let god = action["god"].as_i64().unwrap_or(-1) as i16;
-                self.apply_choose_god(actor, god);
+            KIND_CHOOSE_GOD => {
+                self.apply_choose_god(actor, action.god as i16);
             }
-            "choose_spec" => {
-                let spec = action["spec"].as_i64().unwrap_or(-1) as i8;
-                self.apply_choose_spec(actor, spec);
+            KIND_CHOOSE_SPEC => {
+                self.apply_choose_spec(actor, action.spec as i8);
             }
-            "use_herd" => {
-                let amount = action["amount"].as_i64().unwrap_or(0) as i32;
-                self.apply_use_herd(actor, amount);
+            KIND_USE_HERD => {
+                self.apply_use_herd(actor, action.amount as i32);
             }
-            "use_nomads" => self.apply_activate_specialist(actor, NOMADS),
-            "use_builder" => self.apply_activate_specialist(actor, BUILDER),
-            "use_rain" => self.apply_use_rain(actor),
-            "use_shaman" => self.apply_use_shaman(actor),
-            "choose_shaman_resource" => {
+            KIND_USE_NOMADS => self.apply_activate_specialist(actor, NOMADS),
+            KIND_USE_BUILDER => self.apply_activate_specialist(actor, BUILDER),
+            KIND_USE_RAIN => self.apply_use_rain(actor),
+            KIND_USE_SHAMAN => self.apply_use_shaman(actor),
+            KIND_CHOOSE_SHAMAN_RESOURCE => {
                 if let Pending::ChooseShamanResource { counter } = self.pending {
-                    let res = action["resource"].as_i64().unwrap_or(-1) as i8;
-                    self.pending = Pending::PlaceShamanResource { resource: res, counter };
+                    self.pending = Pending::PlaceShamanResource {
+                        resource: action.resource as i8,
+                        counter,
+                    };
                 }
             }
-            "place_resource" => {
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
+            KIND_PLACE_RESOURCE => {
+                let sq = action.square as usize;
                 if let Pending::PlaceShamanResource { resource, counter } = self.pending {
                     self.add_resource_core(sq, resource, 0);
                     self.push_hist(
@@ -1311,9 +1406,9 @@ impl Game {
                     self.pending = Pending::None;
                 }
             }
-            "place_water" => {
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
-                let rot = action["rotation"].as_i64().unwrap_or(0) as i8;
+            KIND_PLACE_WATER => {
+                let sq = action.square as usize;
+                let rot = action.rotation as i8;
                 let counter = match self.pending {
                     Pending::PlaceWater { counter } => counter,
                     _ => 0,
@@ -1327,11 +1422,10 @@ impl Game {
                 self.flags.actions_taken.push(ACT_BUILD_WATER);
                 self.pending = Pending::None;
             }
-            "build_monument" => {
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
-                self.apply_build_monument(actor, sq);
+            KIND_BUILD_MONUMENT => {
+                self.apply_build_monument(actor, action.square as usize);
             }
-            "finish_build_monument" => {
+            KIND_FINISH_BUILD_MONUMENT => {
                 if let Pending::BuildMonument { placed, from_oya, .. } = std::mem::replace(&mut self.pending, Pending::None) {
                     self.push_hist(
                         "build_monument",
@@ -1340,8 +1434,8 @@ impl Game {
                     );
                 }
             }
-            "raise_monument" => {
-                let sq = action["square"].as_i64().unwrap_or(-1) as i16;
+            KIND_RAISE_MONUMENT => {
+                let sq = action.square as i16;
                 let in_more = matches!(&self.pending, Pending::Raise(c) if c.step == OfferStep::MoreMonuments);
                 if !(in_more && self.raise_snapshot.is_some()) {
                     let snap = Rc::new(self.clone());
@@ -1359,7 +1453,7 @@ impl Game {
                 });
                 self.flags.ekwensu_cows_used = 0;
             }
-            "cancel_raise" => {
+            KIND_CANCEL_RAISE => {
                 if let Some(snap) = self.raise_snapshot.take() {
                     let step = self.action_step;
                     *self = (*snap).clone();
@@ -1368,12 +1462,10 @@ impl Game {
                     self.pending = Pending::None;
                 }
             }
-            "choose_offering_craftsman" => {
-                let sq = action["primary_sq"].as_i64().unwrap_or(-1) as i16;
-                let use_amt = action["ekwensu_use"].as_i64().unwrap_or(0) as i32;
-                self.apply_choose_offering_craftsman(actor, sq, use_amt);
+            KIND_CHOOSE_OFFERING_CRAFTSMAN => {
+                self.apply_choose_offering_craftsman(actor, action.square as i16, action.extra as i32);
             }
-            "skip_secondary_resource" => {
+            KIND_SKIP_SECONDARY_RESOURCE => {
                 if let Pending::Raise(ctx) = &mut self.pending {
                     if let Some(sec) = &mut ctx.cur_secondary {
                         sec.resources.clear();
@@ -1382,16 +1474,15 @@ impl Game {
                     ctx.selected_resources.clear();
                 }
             }
-            "ignore_aje_shaluga" => {
+            KIND_IGNORE_AJE_SHALUGA => {
                 if let Pending::Raise(ctx) = &mut self.pending {
                     ctx.ignore_aje = true;
                 }
             }
-            "choose_offering_resource" => {
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
-                self.apply_choose_offering_resource(actor, sq);
+            KIND_CHOOSE_OFFERING_RESOURCE => {
+                self.apply_choose_offering_resource(actor, action.square as usize);
             }
-            "finish_raise" => {
+            KIND_FINISH_RAISE => {
                 self.raise_snapshot = None;
                 if self.has_god(actor, OYA) {
                     let spaces = self.get_spaces_for_monument(self.has_nomads(actor), false);
@@ -1408,8 +1499,8 @@ impl Game {
                     self.pending = Pending::None;
                 }
             }
-            "choose_anyanwu_monument" => {
-                let sq = action["square"].as_i64().unwrap_or(-1) as i16;
+            KIND_CHOOSE_ANYANWU_MONUMENT => {
+                let sq = action.square as i16;
                 for p in self.players.iter_mut() {
                     if let Some(m) = p.monuments.iter_mut().find(|(s, _)| *s == sq) {
                         m.1 = 3;
@@ -1419,15 +1510,15 @@ impl Game {
                 self.push_hist("choose_anyanwu_monument", actor as i8, json!({"monument": sq}));
                 self.pending = Pending::None;
             }
-            "finish_anyanwu" => {
+            KIND_FINISH_ANYANWU => {
                 self.pending = Pending::None;
             }
-            "begin_place_craftsmen" => {
+            KIND_BEGIN_PLACE_CRAFTSMEN => {
                 let snap = Rc::new(self.clone());
                 self.place_snapshot = Some(snap);
                 self.pending = Pending::PlaceCraftsmen;
             }
-            "cancel_place_craftsmen" => {
+            KIND_CANCEL_PLACE_CRAFTSMEN => {
                 if let Some(snap) = self.place_snapshot.take() {
                     let step = self.action_step;
                     *self = (*snap).clone();
@@ -1438,13 +1529,15 @@ impl Game {
                     self.pending = Pending::None;
                 }
             }
-            "place_craftsman" => {
-                let tile = action["tile"].as_i64().unwrap_or(-1) as i8;
-                let sq = action["square"].as_u64().unwrap_or(0) as usize;
-                let rot = action["rotation"].as_i64().unwrap_or(0) as i8;
-                self.apply_place_craftsman(actor, tile, sq, rot);
+            KIND_PLACE_CRAFTSMAN => {
+                self.apply_place_craftsman(
+                    actor,
+                    action.tile as i8,
+                    action.square as usize,
+                    action.rotation as i8,
+                );
             }
-            "confirm_placements" => {
+            KIND_CONFIRM_PLACEMENTS => {
                 self.place_snapshot = None;
                 if !self.flags.actions_taken.contains(&ACT_BUILD_CRAFTSMEN) {
                     self.flags.actions_taken.push(ACT_BUILD_CRAFTSMEN);
@@ -1454,15 +1547,15 @@ impl Game {
                     staged: self.players[actor].craftsmen_prices,
                 };
             }
-            "set_price" => {
-                let tile = action["tile"].as_i64().unwrap_or(-1) as i8;
-                let price = action["price"].as_i64().unwrap_or(1) as i16;
+            KIND_SET_PRICE => {
+                let tile = action.tile as i8;
+                let price = action.amount as i16;
                 let slot = Self::price_slot(tile);
                 if let Pending::SetPrices { staged, .. } = &mut self.pending {
                     staged[slot] = price;
                 }
             }
-            "confirm_prices" => {
+            KIND_CONFIRM_PRICES => {
                 let (reason, staged) = match std::mem::replace(&mut self.pending, Pending::None) {
                     Pending::SetPrices { reason, staged } => (reason, staged),
                     _ => (PriceReason::StartOfTurn, self.players[actor].craftsmen_prices),
@@ -1472,7 +1565,7 @@ impl Game {
                 self.push_hist("set_prices", actor as i8, json!({"prices": prices}));
                 let _ = reason;
             }
-            "end_turn" => {
+            KIND_END_TURN => {
                 self.end_build_turn();
             }
             _ => {}

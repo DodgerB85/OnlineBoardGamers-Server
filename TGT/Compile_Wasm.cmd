@@ -9,6 +9,7 @@ wasm-pack build --target web --release --no-opt --no-pack -d out --no-default-fe
 if not exist "..\static\TGT\ai" mkdir "..\static\TGT\ai"
 copy /y "out\tgt_engine.js" "..\static\TGT\ai\tgt_policy.mjs" >nul || goto :fail
 copy /y "out\tgt_engine_bg.wasm" "..\static\TGT\ai\tgt_policy_bg.wasm" >nul || goto :fail
+if exist "weights\best.bin" copy /y "weights\best.bin" "..\static\TGT\ai\tgt_weights.bin" >nul || goto :fail
 rmdir /s /q out
 echo Built TGT\static\TGT\ai\
 exit /b 0

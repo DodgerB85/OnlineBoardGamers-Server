@@ -172,12 +172,25 @@ impl Game {
             return true;
         }
         let tsui = self.has_god(actor, TSUI_GOAB);
-        let mut count = 0usize;
-        for (primary_sq, hubs) in self.possible_craftsmen_to_raise(actor, zone, range, raise) {
-            let data = self.get_craftsman_data_from_any_sq_strict(primary_sq as usize);
-            if data.0 < 0 {
-                continue;
+        if !tsui {
+            let allowed = self.allowed_sqs_for_mon_raise(actor, raise);
+            let mut candidates = 0usize;
+            for player in &self.players {
+                for &(_, tile, _) in &player.craftsmen {
+                    if tile >= 0
+                        && (tile as usize) < RES_TILE_TO_SQ.len()
+                        && allowed.contains(&RES_TILE_TO_SQ[tile as usize])
+                    {
+                        candidates += 1;
+                    }
+                }
             }
+            if candidates < needed {
+                return false;
+            }
+        }
+        let mut count = 0usize;
+        self.scan_possible_craftsmen_to_raise(actor, zone, range, raise, |data, hubs| {
             let mut available = self.undepleted_resources(actor, &data, range, &[]);
             if data.1 == BLACKSMITH_TILE {
                 if available.len() == 1 {
@@ -193,17 +206,14 @@ impl Game {
             let has_res = !available.is_empty()
                 || (self.has_god(actor, AJE_SHALUGA_OLD) && is_sec_craftsman(data.1));
             if !has_res {
-                continue;
+                return false;
             }
             let cost = self.get_price_for_craftsman(data.3, data.1, actor, true);
             if self.can_afford_craftsman(actor, cost, hubs, &data, raise) {
                 count += if tsui { available.len() } else { 1 };
-                if count >= needed {
-                    return true;
-                }
             }
-        }
-        false
+            count >= needed
+        })
     }
 
     pub fn current_actor(&self) -> Option<usize> {
