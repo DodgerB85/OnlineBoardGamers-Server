@@ -117,7 +117,7 @@ for game in allActiveGames:
         current_game_usernames = [
             name
             for name in game.presenter().getArrayOfIsCurrentPlayers()
-            if name not in ["SHADOW", "FcmAI"] and not name.startswith("LBRAI")
+            if name not in ["SHADOW", "FcmAI"] and not name.startswith(("LBRAI", "PPFAI"))
         ]
 
         for username in current_game_usernames:

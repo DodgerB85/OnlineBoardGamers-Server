@@ -61,6 +61,23 @@ fn gifts_transfer_remains_available_with_every_gift_slot_filled() {
 }
 
 #[test]
+fn the_observation_shows_who_a_gift_goes_to() {
+    let mut state = start(3, 203);
+    let p = state.current_player();
+    give_tableau(&mut state, p, 70);
+    state.gifts[p as usize] = [true; 3];
+    state.apply(Action::Ability { card: 70, ability: Ability::Gifts }).unwrap();
+    let seen = |to: u8| {
+        let mut s = state.clone();
+        s.apply(Action::Player(to)).unwrap();
+        let mut obs = vec![0.0; rl::OBSERVATION_SIZE];
+        s.observe(p, &mut obs);
+        obs
+    };
+    assert_ne!(seen((p + 1) % 3), seen((p + 2) % 3));
+}
+
+#[test]
 fn badal_can_raise_the_gifts_transfer_limit() {
     let mut state = State::new(Config {
         players: 2,
@@ -375,12 +392,14 @@ fn european_arms_cannot_raise_an_effective_rank_three_campaign() {
 }
 
 #[test]
-fn a_turn_can_end_before_two_standard_actions() {
+fn a_turn_takes_two_actions_then_ends_by_itself() {
+    // E1.1: at least two actions; no early end while a paid action is possible.
     let mut state = start(2, 215);
     let p = state.current_player();
-    assert_eq!(state.paid_actions, 0);
-    assert!(state.legal_actions().contains(&Action::Done));
-    state.apply(Action::Done).unwrap();
+    assert!(!state.legal_actions().contains(&Action::Done));
+    give_hand(&mut state, p, 44);
+    state.paid_actions = 1;
+    state.apply(Action::Discard { card: 44 }).unwrap();
     assert_ne!(state.current_player(), p);
 }
 

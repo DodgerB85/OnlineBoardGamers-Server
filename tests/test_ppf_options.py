@@ -25,8 +25,8 @@ class PPFOptionRulesTests(SimpleTestCase):
         self.assertEqual(canonical_optional_rules(["wazirs", "badal"]), ["badal", "wazirs"])
 
     def test_lobby_badges_match_the_canonical_modules(self):
-        badges = SR_getPPFstartingOptionsHTML(["khyberKnives", "wazirs", "badal", 110])
-        for label in ["Khyber Knives", "Nation Building", "Badal", "Learning Game"]:
+        badges = SR_getPPFstartingOptionsHTML(["khyberKnives", "wazirs", "badal", "openHands", 110])
+        for label in ["Khyber Knives", "Nation Building", "Badal", "Open hands", "Learning Game"]:
             self.assertIn(label, badges)
         self.assertNotIn("Wazirs only", badges)
         self.assertEqual(SR_getPPFstartingOptionsHTML([]), "")

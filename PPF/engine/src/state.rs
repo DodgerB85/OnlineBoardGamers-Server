@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 5;
+pub const RULES_VERSION: u32 = 7;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -37,6 +37,8 @@ pub struct Config {
     pub wazirs: bool,
     #[serde(default)]
     pub badal: bool,
+    #[serde(default)]
+    pub open_hands: bool,
 }
 
 impl Default for Config {
@@ -48,6 +50,7 @@ impl Default for Config {
             khyber_knives: false,
             wazirs: false,
             badal: false,
+            open_hands: false,
         }
     }
 }
@@ -278,6 +281,7 @@ pub struct State {
     pub topples_left: u8,
     pub nation_building: bool,
     pub khyber_knives: bool,
+    pub open_hands: bool,
     pub wazirs_enabled: bool,
     pub vp: [u16; PLAYERS_MAX],
     expansion: Expansion,
@@ -346,6 +350,7 @@ impl State {
             topples_left: TOPPLE_CARDS,
             nation_building: config.nation_building || config.khyber_knives,
             khyber_knives: config.khyber_knives,
+            open_hands: config.open_hands,
             wazirs_enabled: config.wazirs || config.khyber_knives,
             vp: [0; PLAYERS_MAX],
             expansion: Expansion::new(config.khyber_knives),
@@ -477,6 +482,25 @@ impl State {
 
     pub fn current_player(&self) -> u8 {
         self.order[self.turn as usize]
+    }
+
+    /// Seats still choosing a starting loyalty; the choice is simultaneous.
+    pub fn loyalty_choosers(&self) -> Vec<u8> {
+        if self.decision.kind != DecisionKind::SetupLoyalty {
+            return Vec::new();
+        }
+        (0..self.players)
+            .filter(|&p| !self.starting_loyalty[p as usize])
+            .collect()
+    }
+
+    /// Let `seat` take the open setup decision if it has yet to choose.
+    pub fn take_loyalty_choice(&mut self, seat: u8) -> bool {
+        let open = self.loyalty_choosers().contains(&seat);
+        if open {
+            self.decision.player = seat;
+        }
+        open
     }
 
     fn loyalty_choice_number(&self, player: u8, empire: Empire) -> u8 {
@@ -1002,7 +1026,7 @@ impl State {
     }
 
     fn setup_actions(&self) -> Vec<Action> {
-        let (a, b) = self.loyalty_options(self.setup_done);
+        let (a, b) = self.loyalty_options(self.decision.player);
         vec![Action::Loyalty(a), Action::Loyalty(b)]
     }
 
@@ -1010,6 +1034,7 @@ impl State {
         let p = self.current_player();
         let mut out = Vec::new();
         let can_take_paid = self.paid_actions < 2;
+        let mut free_abilities = 0;
         if can_take_paid {
             for (row, col, id) in self.market_cards() {
                 if self.blocked[id as usize]
@@ -1067,6 +1092,7 @@ impl State {
                 }
                 if self.ability_available(p, id, ability) {
                     out.push(Action::Ability { card: id, ability });
+                    free_abilities += usize::from(free);
                 }
             }
         }
@@ -1077,8 +1103,13 @@ impl State {
                 }
             }
         }
+        // E1.1: a turn takes two actions; ending early is a skip of the free
+        // regime actions left, or allowed when no paid action is possible.
+        let paid_left = can_take_paid && out.len() > free_abilities;
         out.extend(self.expansion_turn_actions());
-        out.push(Action::Done);
+        if !paid_left {
+            out.push(Action::Done);
+        }
         out
     }
 
@@ -1719,11 +1750,26 @@ impl State {
     /// `apply` without the legality re-check, for search and self-play that
     /// pick from `legal_actions()`. Untrusted input must go through `apply`.
     pub fn apply_legal(&mut self, action: Action) {
+        self.apply_held(action);
+        // Done is a skip, never a step: a turn with nothing left ends by itself.
+        while self.turn_is_spent() {
+            self.end_turn();
+        }
+    }
+
+    /// `apply_legal` without ending a spent turn, so a preview can show the
+    /// last action before the turn's end draws new cards.
+    pub fn apply_held(&mut self, action: Action) {
         debug_assert!(!self.over && self.legal_actions().contains(&action));
         self.events.clear();
         if !self.apply_optional_expansion(action) {
             self.apply_unchecked(action);
         }
+    }
+
+    /// Nothing is left of the current turn but its automatic end.
+    pub fn turn_is_spent(&self) -> bool {
+        !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done]
     }
 
     fn apply_unchecked(&mut self, action: Action) {
@@ -1812,7 +1858,7 @@ impl State {
         let Action::Loyalty(empire) = action else {
             return;
         };
-        let p = self.setup_done;
+        let p = self.decision.player;
         self.loyalty[p as usize] = empire;
         self.starting_loyalty[p as usize] = true;
         self.seat_number[p as usize] = self.loyalty_card_number(p);
@@ -1825,7 +1871,7 @@ impl State {
             self.update_favor();
             self.set_decision(self.current_player(), DecisionKind::Turn);
         } else {
-            self.set_decision(self.setup_done, DecisionKind::SetupLoyalty);
+            self.set_decision(self.loyalty_choosers()[0], DecisionKind::SetupLoyalty);
         }
     }
 
@@ -4284,6 +4330,14 @@ impl State {
     pub fn view(&self, viewer: Option<u8>) -> serde_json::Value {
         use serde_json::{Value, json};
 
+        // Every seat still choosing a loyalty sees its own choice as the open decision.
+        if let Some(seat) = viewer.filter(|&v| v != self.decision.player) {
+            let mut own = self.clone();
+            if own.take_loyalty_choice(seat) {
+                return own.view(viewer);
+            }
+        }
+
         let card_value = |id: u8| -> Value {
             if is_topple(id) {
                 return json!({
@@ -4317,14 +4371,14 @@ impl State {
         let players: Vec<Value> = (0..self.players)
             .map(|p| {
                 let p = p as usize;
-                let hands = if viewer.is_none() || viewer == Some(p as u8) {
+                let hands = if viewer.is_none() || viewer == Some(p as u8) || self.open_hands {
                     json!(self.hands[p].iter().map(|&id| card_value(id)).collect::<Vec<_>>())
                 } else {
                     json!(self.hands[p].len())
                 };
                 let loyalty_visible = self.setup_done == self.players
                     || viewer.is_none()
-                    || (viewer == Some(p as u8) && p < self.setup_done as usize);
+                    || (viewer == Some(p as u8) && self.starting_loyalty[p]);
                 json!({
                     "loyalty": loyalty_visible.then(|| crate::cards::EMPIRE_NAMES[self.loyalty[p] as usize]),
                     "rupees": self.rupees[p],
@@ -4690,6 +4744,7 @@ impl State {
             },
             "context": context,
             "options": options,
+            "loyaltyChoosers": self.loyalty_choosers(),
             "events": self.events,
         })
     }
@@ -4758,6 +4813,7 @@ mod tests {
             khyber_knives: false,
             wazirs: false,
             badal,
+            open_hands: false,
         })
         .unwrap();
         while state.decision.kind == DecisionKind::SetupLoyalty {
@@ -4812,6 +4868,32 @@ mod tests {
     }
 
     #[test]
+    fn loyalty_is_chosen_simultaneously_and_revealed_together() {
+        let mut state = State::new(Config {
+            players: 3,
+            seed: 5,
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(state.loyalty_choosers(), vec![0, 1, 2]);
+        for seat in [2, 0] {
+            assert!(state.take_loyalty_choice(seat));
+            let pick = state.legal_actions()[0];
+            state.apply(pick).unwrap();
+            assert!(!state.take_loyalty_choice(seat));
+        }
+        assert_eq!(state.loyalty_choosers(), vec![1]);
+        assert_eq!(state.decision.player, 1);
+        assert!(state.view(Some(0))["players"][0]["loyalty"].is_string());
+        assert!(state.view(Some(1))["players"][0]["loyalty"].is_null());
+        assert!(state.view(Some(0))["options"].as_array().unwrap().is_empty());
+        let pick = state.legal_actions()[0];
+        state.apply(pick).unwrap();
+        assert_eq!(state.decision.kind, DecisionKind::Turn);
+        assert!(state.view(Some(1))["players"][2]["loyalty"].is_string());
+    }
+
+    #[test]
     fn setup_shows_each_loyalty_orientations_seating_number_to_the_chooser() {
         let state = State::new(Config {
             players: 3,
@@ -4822,7 +4904,8 @@ mod tests {
         let chooser = state.decision.player;
         let other = (chooser + 1) % state.players;
         let numbers = state.view(Some(chooser))["context"]["seatNumbers"].clone();
-        assert!(state.view(Some(other))["context"].is_null());
+        assert_eq!(state.view(Some(other))["decision"]["player"], other);
+        assert!(state.view(Some(other))["context"]["seatNumbers"].is_object());
         for action in state.legal_actions() {
             let Action::Loyalty(empire) = action else {
                 unreachable!()
@@ -5186,6 +5269,7 @@ mod tests {
         state.topples_left = 1;
         state.market[0][0] = Some(topple);
         state.place[topple as usize] = Place::Market(0, 0);
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert!(state.over);
         assert_eq!(state.end_reason, Some(EndReason::FinalTopple));
@@ -5199,6 +5283,7 @@ mod tests {
         for id in [0u8, 2, 4, 6] {
             give_tableau(&mut state, p, id);
         }
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert_eq!(state.decision.kind, DecisionKind::CleanupDiscard);
         assert_eq!(state.legal_actions().len(), 4);
@@ -5526,6 +5611,14 @@ mod tests {
             }
         }
         serde_json::to_string(&view).unwrap();
+    }
+
+    #[test]
+    fn open_hands_show_other_seats_hands() {
+        let mut state = start(3, 59);
+        assert!(state.view(Some(0))["players"][1]["hand"].is_number());
+        state.open_hands = true;
+        assert!(state.view(Some(0))["players"][1]["hand"].is_array());
     }
 
     #[test]
@@ -6040,6 +6133,7 @@ mod tests {
         state.market[0][0] = Some(patriot);
         state.place[patriot as usize] = Place::Market(0, 0);
         state.market_rupees[0][0] = 2;
+        state.paid_actions = 2; // E1.1: a turn ends only after its two actions
         state.apply(Action::Done).unwrap();
         assert!(state.discard.contains(&patriot));
         assert_ne!(state.market[0][0], Some(patriot));

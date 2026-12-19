@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::action::{Action, DecisionKind};
-use crate::cards::{card, is_topple};
+use crate::cards::{card, expansion_asset, is_topple};
 use crate::state::{Config, RULES_VERSION, State};
 
 /// Seat number that exists in no game: hides every hand and option.
@@ -30,7 +30,7 @@ fn opening(config_json: &str) -> Result<State, Value> {
 }
 
 fn apply(state: &mut State, seat: u8, action: Action) -> Result<(), Value> {
-    if seat != state.decision.player {
+    if seat != state.decision.player && !state.take_loyalty_choice(seat) {
         return Err(json!({"error": "notYourTurn"}));
     }
     state
@@ -45,7 +45,7 @@ fn transition(state: &mut State, seat: u8, action: Action) -> Result<(bool, bool
     let next = state.decision;
     let handoff = next.player != seat;
     let revealed = state.deck.len() != deck
-        || (kind == DecisionKind::SetupLoyalty && next.kind != kind)
+        || kind == DecisionKind::SetupLoyalty
         || (handoff
             && matches!(
                 next.kind,
@@ -89,6 +89,22 @@ fn passive(state: &State) -> Option<Action> {
         .copied()
 }
 
+/// Every seat whose decision is open, with the choice it makes if departed.
+fn actors(state: &State) -> Value {
+    if state.over {
+        return json!([]);
+    }
+    let seats = state.loyalty_choosers();
+    if seats.is_empty() {
+        return json!([[state.decision.player, passive(state)]]);
+    }
+    json!(seats.into_iter().map(|seat| {
+        let mut own = state.clone();
+        own.take_loyalty_choice(seat);
+        json!([seat, passive(&own)])
+    }).collect::<Vec<_>>())
+}
+
 /// Replay `log` and describe the result for `viewer` (negative = spectator).
 /// Returns `{view, actor, over, winner, deck, passive}` or `{error, at?}`.
 #[pyfunction]
@@ -108,6 +124,7 @@ fn position(state: &State, viewer: i32) -> Value {
     json!({
         "view": state.view(Some(seat)),
         "actor": state.decision.player,
+        "actors": actors(state),
         "over": state.over,
         "winner": state.winner,
         "deck": state.deck.len(),
@@ -130,6 +147,9 @@ fn choice_batch(
     if json!(actions) != submitted {
         return Err(json!({"error": "invalidActionShape"}));
     }
+    if let Ok(own) = u8::try_from(seat) {
+        state.take_loyalty_choice(own);
+    }
     let actor = state.decision.player;
     if seat != -2 && seat != i32::from(actor) {
         return Err(json!({"error": "notYourTurn"}));
@@ -138,16 +158,34 @@ fn choice_batch(
     let mut entries = Vec::new();
     let mut revealed = false;
     let mut boundary = false;
+    let mut before = state.clone();
     for action in actions {
         if boundary {
             return Err(json!({"error": "batchBoundary"}));
         }
+        before = state.clone();
         let (hidden_reveal, handoff) = transition(&mut state, actor, action)?;
         entries.push((actor, action));
         revealed = hidden_reveal;
         boundary = revealed || state.over || handoff;
     }
     if preview && boundary {
+        // A plain handoff reveals nothing: show the result, minus its options.
+        if !revealed && !state.over {
+            let mut shown = position(&state, i32::from(actor));
+            shown["view"]["options"] = json!([]);
+            return Ok(json!({"commitRequired": true, "view": shown["view"]}));
+        }
+        // The action that ends a turn is shown before the turn's end reveals cards.
+        if let Some(&(_, last)) = entries.last() {
+            let deck = before.deck.len();
+            before.apply_held(last);
+            if before.turn_is_spent() && before.deck.len() == deck {
+                let mut held = position(&before, i32::from(actor));
+                held["view"]["options"] = json!([]);
+                return Ok(json!({"commitRequired": true, "view": held["view"]}));
+            }
+        }
         return Ok(json!({"commitRequired": true}));
     }
     let mut result = position(&state, i32::from(actor));
@@ -178,10 +216,15 @@ enum Entry {
     },
 }
 
-fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) -> Value {
+/// Art lookup keys, matching the card view's `number` / `expansionAsset`.
+fn card_face(id: u8) -> Value {
+    json!({"number": expansion_asset(id).map(|a| a + 93).unwrap_or(id + 1), "expansionAsset": expansion_asset(id)})
+}
+
+/// `actor` is the logged seat: in the simultaneous loyalty pick it is not `decision.player`.
+fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Option<u64>) -> Value {
     use DecisionKind::*;
     let kind = state.decision.kind;
-    let actor = state.decision.player;
     // Private choices never appear in the history index. The position at each
     // step exposes the proposal only to the parties allowed to see it then.
     let choice = match (kind, action) {
@@ -226,6 +269,7 @@ fn decision_row(state: &State, action: Action, viewer: u8, time: Option<u64>) ->
         "seat": actor, "time": time, "kind": kind, "choice": choice,
         "contextKind": state.decision_context_kind(),
         "card": card_id.map(|id| if is_topple(id) { "Topple" } else { card(id).name }),
+        "face": card_id.filter(|&id| !is_topple(id)).map(card_face),
     })
 }
 
@@ -273,7 +317,7 @@ fn timeline(
                 } else {
                     u8::try_from(viewer).unwrap_or(SPECTATOR)
                 };
-                let mut row = decision_row(&state, *action, pov, *time);
+                let mut row = decision_row(&state, *seat, *action, pov, *time);
                 apply(&mut state, *seat, *action)?;
                 row["events"] = json!(state.events);
                 if let Some(id) = state
@@ -282,6 +326,7 @@ fn timeline(
                     .find_map(|event| event.strip_prefix("play ")?.parse::<u8>().ok())
                 {
                     row["card"] = json!(card(id).name);
+                    row["face"] = card_face(id);
                 }
                 log.push((*seat, *action));
                 if state.over {
@@ -413,6 +458,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_loyalty_row_names_the_seat_that_picked() {
+        let config = r#"{"players":3,"seed":9}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries = Vec::new();
+        for seat in [2, 1] {
+            assert!(state.take_loyalty_choice(seat));
+            let action = state.legal_actions()[0];
+            apply(&mut state, seat, action).unwrap();
+            entries.push(Entry::Decision(seat, action, None));
+        }
+        let rows = timeline(config, &entries, -1, false, false).unwrap();
+        let seats: Vec<_> = rows["rows"].as_array().unwrap().iter().filter_map(|row| row["seat"].as_u64()).collect();
+        assert_eq!(&seats[seats.len() - 2..], [2, 1]);
+    }
+
+    #[test]
     fn departed_seats_pass_when_they_can_else_pick_a_legal_option() {
         let mut state = opening(r#"{"players":3,"seed":9}"#).unwrap();
         let mut picks = std::collections::BTreeSet::new();
@@ -466,24 +527,22 @@ mod tests {
         let deck = state.deck.len();
         let preview = choice_batch(config, &log, &json!([chosen]).to_string(), -2, true).unwrap();
         assert_eq!(preview["deck"], deck);
-        assert_eq!(
-            choice_batch(
-                config,
-                &log,
-                &json!([chosen, Action::Done]).to_string(),
-                -2,
-                true
-            ),
-            Ok(json!({"commitRequired": true}))
-        );
-        let commit = choice_batch(
-            config,
-            &log,
-            &json!([chosen, Action::Done]).to_string(),
-            -2,
-            false,
-        )
-        .unwrap();
+        // A turn takes two actions; finish it with legal ones (never Done).
+        let mut turn = vec![chosen];
+        let mut rest = state.clone();
+        apply(&mut rest, 1, chosen).unwrap();
+        while !rest.over && rest.decision.player == 1 {
+            let next = *rest.legal_actions().iter().find(|a| **a != Action::Done).unwrap();
+            apply(&mut rest, 1, next).unwrap();
+            turn.push(next);
+        }
+        let turn = json!(turn).to_string();
+        // The turn's last action shows, but not the cards its end draws.
+        let held = choice_batch(config, &log, &turn, -2, true).unwrap();
+        assert_eq!(held["commitRequired"], true);
+        assert_eq!(held["view"]["deck"], deck);
+        assert_eq!(held["view"]["options"], json!([]));
+        let commit = choice_batch(config, &log, &turn, -2, false).unwrap();
         assert!(commit["deck"].as_u64().unwrap() < deck as u64);
     }
 

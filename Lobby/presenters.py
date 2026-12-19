@@ -212,8 +212,8 @@ class GamePresenter:
         return rf.SO_TRAINING_GAME in get_starting_options(self.gameObj.startingOptions)
 
     def isSoloAiGame(self):
-        """A filled LBR game with one human and AI seats only."""
-        if self.gameObj.gameCode != "LBR" or self.gameObj.invitedPlayers.exists():
+        """A filled LBR or PPF game with one human and AI seats only."""
+        if self.gameObj.gameCode not in ("LBR", "PPF") or self.gameObj.invitedPlayers.exists():
             return False
         players = self.gameObj.players.all()
         return (
@@ -4099,7 +4099,7 @@ class PPFpresenter(GamePresenter):
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
-            gp.is_current = idx == 0
+            gp.is_current = True  # every seat picks its starting loyalty at once
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
 

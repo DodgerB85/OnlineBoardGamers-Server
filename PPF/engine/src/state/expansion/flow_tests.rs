@@ -54,6 +54,7 @@ fn cleanup_resolves_two_headlines_in_order_and_advances_exactly_one_turn() {
         s.market[row][0] = Some(id);
         s.place[id as usize] = Place::Market(row as u8, 0);
     }
+    s.paid_actions = 2; // E1.1: a turn ends only after its two actions
     s.apply(Action::Done).unwrap();
     assert_eq!(s.turn, (turn + 1) % 3);
     assert_eq!(s.regime, Mode::Military);
@@ -75,6 +76,7 @@ fn cleanup_confidence_failure_hands_off_then_resumes_once() {
     extract(&mut s, event);
     s.market[0][0] = Some(event);
     s.place[event as usize] = Place::Market(0, 0);
+    s.paid_actions = 2; // E1.1: a turn ends only after its two actions
     s.apply(Action::Done).unwrap();
     assert_eq!(s.decision.kind, DecisionKind::EventChoice);
     for _ in 0..3 {
@@ -102,7 +104,7 @@ fn consolidate_is_political_free_and_uses_effective_host_rank() {
     s.expansion.augments.push((44, expansion_id(24)));
     s.tribes[p as usize][0] = 1;
     s.regime = Mode::Political;
-    s.paid_actions = 2;
+    s.paid_actions = 1;
     s.rupees[p as usize] = 6;
     let wazir = WAZIR_FIRST;
     assert!(s.legal_actions().contains(&Action::Wazir {
@@ -115,7 +117,7 @@ fn consolidate_is_political_free_and_uses_effective_host_rank() {
     })
     .unwrap();
     s.apply(Action::Card(44)).unwrap();
-    assert_eq!(s.paid_actions, 2);
+    assert_eq!(s.paid_actions, 1);
     let rank = s.effective_rank(44);
     assert!(
         matches!(s.expansion.pending,ExpansionPending::ConsolidateCount{rank:available,..}if available==rank)
@@ -141,7 +143,7 @@ fn wazir_regime_change_is_political_even_when_target_regime_differs() {
     give_tableau(&mut s, p, 44);
     s.tribes[p as usize][5] = 1;
     s.regime = Mode::Political;
-    s.paid_actions = 2;
+    s.paid_actions = 1;
     s.rupees[p as usize] = 6;
     let wazir = WAZIR_FIRST + 1;
     s.apply(Action::Wazir {
@@ -151,7 +153,7 @@ fn wazir_regime_change_is_political_even_when_target_regime_differs() {
     .unwrap();
     s.apply(Action::Card(44)).unwrap();
     assert_eq!(s.regime, Mode::Economic);
-    assert_eq!(s.paid_actions, 2);
+    assert_eq!(s.paid_actions, 1);
     assert_eq!(s.rupees[p as usize], 0);
 }
 
@@ -432,6 +434,7 @@ fn failed_topple_breaks_supremacy_streak_but_discarded_topple_does_not() {
     extract(&mut s, id);
     s.market[0][0] = Some(id);
     s.place[id as usize] = Place::Market(0, 0);
+    s.paid_actions = 2; // E1.1: a turn ends only after its two actions
     s.apply(Action::Done).unwrap();
     assert_eq!(s.last_supremacy, Some(Empire::Britain));
 }
@@ -619,6 +622,7 @@ fn failed_and_discarded_final_topples_use_vp_before_military_or_money() {
             extract(&mut s, id);
             s.market[0][0] = Some(id);
             s.place[id as usize] = Place::Market(0, 0);
+            s.paid_actions = 2; // E1.1: a turn ends only after its two actions
             s.apply(Action::Done).unwrap();
         } else {
             s.resolve_topple();

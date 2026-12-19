@@ -100,6 +100,15 @@
   initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.pov = {{ pov }};
   initData.canSwitchSeats = {{ canSwitchSeats|yesno:"true,false" }};
+  initData.aiSeats = {{ aiSeats|script_json }};
+  initData.canPlayAi = {{ canPlayAi|yesno:"true,false" }};
+  initData.ai = {
+    glue: "{% static 'PPF/ai/ppf_ai.mjs' %}",
+    wasm: "{% static 'PPF/ai/ppf_ai_bg.wasm' %}",
+    weights: "{% static 'PPF/ai/best.bin' %}",
+    sims: 400,
+  };
+  initData.aiError = "{% translate 'The AI could not choose a move. Reload the page to try again.' %}";
   initData.selectedSeat = {{ selectedSeat|script_json }};
   initData.replayLast = {{ replayLast }};
   initData.turn = {{ turn }};

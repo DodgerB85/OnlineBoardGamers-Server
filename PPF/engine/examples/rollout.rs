@@ -22,6 +22,7 @@ fn main() {
             badal: flags & 2 != 0,
             wazirs: flags & 4 != 0,
             khyber_knives: flags & 8 != 0,
+            open_hands: false,
         })
         .unwrap();
         for step in 0.. {

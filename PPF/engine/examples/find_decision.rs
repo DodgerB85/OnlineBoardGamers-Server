@@ -36,6 +36,7 @@ fn main() {
             khyber_knives: flag("khyberKnives"),
             wazirs: flag("wazirs"),
             badal: flag("badal"),
+            open_hands: false,
         };
         let mut state = State::new(config).unwrap();
         let mut random = seed;

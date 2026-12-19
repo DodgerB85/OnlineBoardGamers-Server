@@ -18,13 +18,19 @@ COPY --from=lbr-engine /src/LBR/static/LBR/ai/best.bin /src/LBR/static/LBR/ai/lb
 
 # The PPF Django module, from PPF/engine with its pinned toolchain.
 FROM rust:1-alpine AS ppf-engine
-RUN apk add --no-cache musl-dev
+RUN apk add --no-cache musl-dev && cargo install wasm-pack --version 0.15.1 --locked
 WORKDIR /src/PPF
 COPY PPF/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY PPF/engine engine
 # musl needs -crt-static to emit a cdylib.
-RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh && \
+    sh engine/build_wasm.sh
+
+# The committed browser AI, laid out as in the repo. tools/build_ppf_engine.sh
+# exports this stage to refresh it.
+FROM scratch AS ppf-assets
+COPY --from=ppf-engine /src/PPF/static/PPF/ai/ /PPF/static/PPF/ai/
 
 # The JCS Django module, from JCS/engine with its pinned toolchain.
 FROM rust:1-alpine AS jcs-engine
@@ -81,6 +87,7 @@ COPY --chown=obg:obg . /app/
 COPY --from=lbr-assets --chown=obg:obg /LBR/ /app/LBR/
 COPY --from=lbr-engine --chown=obg:obg /src/LBR/lbr_rules.so /app/LBR/lbr_rules.so
 COPY --from=ppf-engine --chown=obg:obg /src/PPF/ppf_engine.so /app/PPF/ppf_engine.so
+COPY --from=ppf-assets --chown=obg:obg /PPF/ /app/PPF/
 COPY --from=jcs-engine --chown=obg:obg /src/JCS/jcs_engine.so /app/JCS/jcs_engine.so
 COPY --from=tgt-engine --chown=obg:obg /src/TGT/tgt_engine.so /app/TGT/tgt_engine.so
 COPY --from=tgt-wasm --chown=obg:obg /src/TGT/static/TGT/ai/ /app/TGT/static/TGT/ai/

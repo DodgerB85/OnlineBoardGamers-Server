@@ -33,6 +33,10 @@ pub struct Params {
     pub fpu_reduction: f32,
     /// Determinizations per decision; the simulations are split over them.
     pub worlds: u32,
+    /// A result `k` steps ahead counts `gamma^k` (rest to "nobody"), so the
+    /// leader wants to finish; a game that never ends scores 0 for all seats.
+    /// 1 turns it off. See README "Value discount".
+    pub gamma: f32,
 }
 
 impl Default for Params {
@@ -48,6 +52,7 @@ impl Default for Params {
             rollout_mix: 0.0,
             fpu_reduction: 0.10,
             worlds: 4,
+            gamma: 0.999,
         }
     }
 }
@@ -83,6 +88,7 @@ pub struct Search<'a> {
     nodes: Vec<Node>,
     pub rng: u64,
     pub rollout_mix: f32,
+    pub gamma: f32,
     path: Vec<u32>,
     slots: Vec<usize>,
     logits: Vec<f32>,
@@ -96,6 +102,7 @@ impl<'a> Search<'a> {
             nodes: Vec::new(),
             rng: seed | 1,
             rollout_mix: 0.0,
+            gamma: 1.0,
             path: Vec::new(),
             slots: Vec::new(),
             logits: Vec::new(),
@@ -235,17 +242,16 @@ impl<'a> Search<'a> {
 
     fn rollout(&mut self, s: &State) -> [f32; PLAYERS_MAX] {
         let mut r = s.clone();
-        for _ in 0..MAX_STEPS {
+        for k in 0..MAX_STEPS {
             if r.over {
-                break;
+                return discounted(r.outcome(), self.gamma, k);
             }
             let legal = r.legal_actions();
             assert!(!legal.is_empty(), "rollout dead end at {:?} (replay: selfplay play --seed)", r.decision);
             let i = (self.next_u64() % legal.len() as u64) as usize;
             r.apply_legal(legal[i]);
         }
-        assert!(r.over, "rollout passed MAX_STEPS at {:?}", r.decision);
-        r.outcome()
+        [0.0; PLAYERS_MAX]
     }
 
     fn add_noise(&mut self, params: &Params) {
@@ -323,19 +329,24 @@ pub fn choose(s: &State, visits: &[(Action, u32)], mut pick: Option<u64>, seen: 
     }
 }
 
-/// Play one self-play game; returns the recorded samples and the final state.
+/// Play one self-play game; returns the recorded samples, the final state and
+/// the number of steps played.
 /// Single-option decisions are applied without a search or a sample.
-pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) -> (Vec<Sample>, State) {
+pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) -> (Vec<Sample>, State, usize) {
     let mut search = Search::new(net, seed);
     search.rollout_mix = params.rollout_mix;
+    search.gamma = params.gamma;
     let mut s = State::new(config).expect("self-play config");
     let mut obs = vec![0f32; OBSERVATION_SIZE];
-    // (sample, mover, search value) until the outcome is known.
-    let mut pending: Vec<(Sample, u8, [f32; PLAYERS_MAX])> = Vec::new();
+    // (sample, mover, search value, step) until the outcome is known.
+    let mut pending: Vec<(Sample, u8, [f32; PLAYERS_MAX], usize)> = Vec::new();
     let mut searched = 0u32;
     let mut seen = HashSet::from([s.state_hash()]);
-    for _ in 0..MAX_STEPS {
+    let mut steps = 0;
+    while steps < MAX_STEPS {
+        steps += 1;
         if s.over {
+            steps -= 1;
             break;
         }
         let legal = s.legal_actions();
@@ -357,19 +368,20 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
                 players: s.players,
                 value: [0.0; PLAYERS_MAX],
             };
-            pending.push((sample, me, q));
+            pending.push((sample, me, q, steps));
         }
         let pick = (searched < params.sample_moves).then(|| search.next_u64());
         s.apply_legal(choose(&s, &visits, pick, &seen));
         seen.insert(s.state_hash());
         searched += 1;
     }
-    assert!(s.over, "self-play game passed MAX_STEPS");
-    let outcome = s.outcome();
+    // A game stopped at MAX_STEPS has no result: 0 for every seat ("nobody" takes it all).
+    let outcome = if s.over { s.outcome() } else { [0.0; PLAYERS_MAX] };
     let n = s.players as usize;
     let samples = pending
         .into_iter()
-        .map(|(mut sample, me, q)| {
+        .map(|(mut sample, me, q, at)| {
+            let outcome = discounted(outcome, params.gamma, steps - at);
             // Half outcome, half search estimate: the outcome alone is one
             // noisy label per game.
             for r in 0..n {
@@ -379,7 +391,14 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
             sample
         })
         .collect();
-    (samples, s)
+    (samples, s, steps)
+}
+
+/// `v` as seen `k` steps before it happens.
+fn discounted(mut v: [f32; PLAYERS_MAX], gamma: f32, k: usize) -> [f32; PLAYERS_MAX] {
+    let d = gamma.powi(k as i32);
+    v.iter_mut().for_each(|x| *x *= d);
+    v
 }
 
 /// Columnar sample file read by `train/az.py`:
@@ -431,14 +450,22 @@ mod tests {
     #[test]
     fn rollout_self_play_records_valid_samples() {
         let params = Params { full_sims: 8, fast_sims: 4, full_prob: 0.3, worlds: 2, ..Params::default() };
-        let config = Config { players: 3, seed: 5, nation_building: true, badal: false, wazirs: true, khyber_knives: false };
-        let (samples, end) = self_play(None, config, &params, 9);
+        let config = Config { players: 3, seed: 5, nation_building: true, badal: false, wazirs: true, khyber_knives: false, open_hands: false };
+        let (samples, end, _) = self_play(None, config, &params, 9);
         assert!(end.over && !samples.is_empty());
         for s in &samples {
             let total: f32 = s.policy.iter().map(|p| p.1).sum();
             assert!((total - 1.0).abs() < 1e-3);
-            assert!((s.value.iter().sum::<f32>() - 1.0).abs() < 1e-3);
+            assert!(s.value.iter().sum::<f32>() <= 1.0 + 1e-3);
         }
+    }
+
+    #[test]
+    fn a_later_win_is_worth_less() {
+        let win = [1.0, 0.0, 0.0, 0.0, 0.0];
+        assert_eq!(discounted(win, 0.999, 0), win);
+        assert!((discounted(win, 0.999, 1000)[0] - 0.999f32.powi(1000)).abs() < 1e-6);
+        assert_eq!(discounted(win, 1.0, 1000), win);
     }
 
     #[test]

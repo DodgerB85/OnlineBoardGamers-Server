@@ -43,10 +43,11 @@ Dev tool: [`tools/playtest/rust_game_fixture.py`](../tools/playtest/README.md) s
 
 ## Engine location, builds and releases
 
-Add each item only when the game needs it. PPF and JCS build only the native module
+Add each item only when the game needs it. PPF and JCS build the native module
 (`<GAME>/engine/build_native.sh`, a `ppf-engine` / `jcs-engine` stage in `Dockerfile.prod`): their
-browser draws the server's per-seat view and sends back one of its `options`,
-so they ship no Wasm.
+browser draws the server's per-seat view and sends back one of its `options`.
+JCS ships no Wasm. PPF ships Wasm only for its AI seats (`PPF/ai/README.md`):
+`tools/build_ppf_engine.sh` exports the `ppf-assets` stage into `PPF/static/PPF/ai/`.
 
 **Where the engine lives.** Two layouts:
 

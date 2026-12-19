@@ -141,10 +141,104 @@ pub fn action_index(a: Action) -> usize {
 }
 
 const DECISION_KINDS: usize = DecisionKind::DiscountResponse as usize + 1;
-const CARD_FEATURES: usize = 28;
-const SEAT_FEATURES: usize = 27;
+pub const CARD_FEATURES: usize = 50;
+pub const SEAT_FEATURES: usize = 36 + ATTRS;
+/// Printed attributes of one card, see `card_attrs`.
+const ATTRS: usize = 33;
 const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12;
+    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS + PENDING_FEATURES;
+
+/// Adds what is printed on card `id` to `out` (`ATTRS` long), so the net can
+/// share what it learns between cards alike: rank, mode, location, Patriot
+/// and Prize empire, action icons, card kind.
+fn card_attrs(id: u8, out: &mut [f32]) {
+    use crate::cards::{Slot, card, is_capability, is_headline, is_topple};
+    if is_topple(id) {
+        out[32] += 1.0;
+        return;
+    }
+    let c = card(id);
+    out[0] += c.rank as f32 / 3.0;
+    out[1 + c.mode as usize] += 1.0;
+    if (c.location as usize) < L {
+        out[5 + c.location as usize] += 1.0;
+    }
+    if let Some(e) = c.patriot {
+        out[11 + e as usize] += 1.0;
+    }
+    if let Some(e) = c.prize {
+        out[14 + e as usize] += 1.0;
+    }
+    for &slot in c.slots {
+        let i = match slot {
+            Slot::Assassinate => 0,
+            Slot::Travel => 1,
+            Slot::CounterEspionage => 2,
+            Slot::Bribe => 3,
+            Slot::Commerce => 4,
+            Slot::Gifts => 5,
+            Slot::Tax => 6,
+            Slot::Campaign => 7,
+            Slot::Garrison => 8,
+            Slot::Informants => 9,
+            Slot::Leveraged => 10,
+            Slot::Regime(_) => 11,
+        };
+        out[17 + i] += 1.0;
+    }
+    out[29] += f32::from(u8::from(is_headline(id)));
+    out[30] += f32::from(u8::from(is_capability(id)));
+    out[31] += f32::from(u8::from(id >= WAZIR_FIRST));
+}
+
+/// The open sub-step (`Pending`): which kind, its cards' printed attributes,
+/// seat, locations, empire and counts; without it the steps of one action look alike.
+const PENDING_KINDS: usize = 26;
+const PENDING_FEATURES: usize = PENDING_KINDS + 2 * ATTRS + P + 2 * L + 3 + 2;
+
+/// `(kind, cards, seat, locations, empire, counts)` of a pending sub-step.
+/// ponytail: cards by printed attributes, not identity; add a per-card flag
+/// if two alike cards on one tableau ever matter.
+type PendingView = (usize, [Option<u8>; 2], Option<u8>, [Option<u8>; 2], Option<Empire>, [u8; 2]);
+
+fn pending_view(p: &Pending) -> PendingView {
+    use Pending as X;
+    let n = None;
+    match *p {
+        X::None => (0, [n, n], n, [n, n], None, [0, 0]),
+        X::Roads { card, remaining } => (1, [Some(card), n], n, [n, n], None, [remaining, 0]),
+        X::Cleanup => (2, [n, n], n, [n, n], None, [0, 0]),
+        X::Travel { card, steps, dest, moved, .. } => (3, [Some(card), Some(dest)], n, [n, n], None, [steps, u8::from(moved)]),
+        X::Counter { card, left } => (4, [Some(card), n], n, [n, n], None, [left, 0]),
+        X::Bribe { card, owner } => (5, [Some(card), n], Some(owner), [n, n], None, [0, 0]),
+        X::Assassinate { card } => (6, [Some(card), n], n, [n, n], None, [0, 0]),
+        X::Commerce { card, left } => (7, [Some(card), n], n, [n, n], None, [left, 0]),
+        X::Tax { card, left, target } => {
+            (8, [Some(card), n], (target < PLAYERS_MAX as u8).then_some(target), [n, n], None, [left, 0])
+        }
+        X::CampaignMove { card, location } => (9, [Some(card), n], n, [Some(location), n], None, [0, 0]),
+        X::CampaignCount { card, location, dest } => (10, [Some(card), n], n, [Some(location), Some(dest)], None, [0, 0]),
+        X::CampaignAttack { card, location, defender, left } => {
+            (11, [Some(card), n], n, [Some(location), n], Some(defender), [left, 0])
+        }
+        X::Overthrow { card, location, defender, left, victim } => {
+            (12, [Some(card), n], Some(victim), [Some(location), n], Some(defender), [left, 0])
+        }
+        X::Purge { index, card } => (13, [card, n], n, [n, n], None, [index, 0]),
+        X::Ability { card, rank, .. } => (14, [Some(card), n], n, [n, n], None, [rank, 0]),
+        X::PlayPlace { card, stage } => (15, [Some(card), n], n, [n, n], None, [stage, 0]),
+        X::PlayRecycle { card, needed, count, .. } => (16, [Some(card), n], n, [n, n], None, [needed, count]),
+        X::CoupRecycle { card, owner, needed, count } => (17, [Some(card), n], Some(owner), [n, n], None, [needed, count]),
+        X::GiftRecycle { slot, needed } => (18, [n, n], n, [n, n], None, [needed, slot]),
+        X::Honeymoon { index, card } => (19, [card, n], n, [n, n], None, [index, 0]),
+        X::CampaignConsent { location } => (20, [n, n], n, [Some(location), n], None, [0, 0]),
+        X::Consent { location, owner } => (21, [n, n], Some(owner), [Some(location), n], None, [0, 0]),
+        X::HandSale { seller, price, card } => (22, [card, n], Some(seller), [n, n], None, [price, 0]),
+        X::Gift { rank, recipient } => (23, [n, n], recipient, [n, n], None, [rank, 0]),
+        X::CullDiscard { index, honeymoon } => (24, [n, n], n, [n, n], None, [index, u8::from(honeymoon)]),
+        X::PlayCost { card, target, offered, .. } => (25, [Some(card), n], Some(target), [n, n], None, [offered, 0]),
+    }
+}
 
 /// Length of `State::observe`'s output.
 pub const OBSERVATION_SIZE: usize = C * CARD_FEATURES + P * SEAT_FEATURES + GLOBAL_FEATURES;
@@ -156,6 +250,16 @@ impl State {
         let mut h = DefaultHasher::new();
         self.hash(&mut h);
         h.finish()
+    }
+
+    /// Where a stalled game stands, for the MAX_STEPS messages.
+    pub fn stall_report(&self) -> String {
+        let topples: Vec<_> = (0..CARD_COUNT).filter(|&c| crate::cards::is_topple(c)).map(|c| (c, self.place[c as usize])).collect();
+        format!(
+            "deck {} topples_left {} topples {topples:?} market {:?} market_rupees {:?} rupees {:?} vp {:?} standings {:?}",
+            self.deck.len(), self.topples_left, self.market, self.market_rupees, &self.rupees[..self.players as usize],
+            &self.vp[..self.players as usize], (0..self.players).map(|p| self.result_key(p)).collect::<Vec<_>>()
+        )
     }
 
     /// Final result per seat for training: 1 to the winner; with no single
@@ -176,8 +280,8 @@ impl State {
 
     /// The position as `viewer` sees it, seats rotated so `viewer` is seat 0.
     /// Holds only what `view(Some(viewer))` reveals: other hands appear as
-    /// counts, the deck as unseen cards. Pending sub-steps are not encoded:
-    /// the decision kind and the legal mask carry them.
+    /// counts, the deck as unseen cards. The open sub-step is in the globals
+    /// (`pending_view`).
     pub fn observe(&self, viewer: u8, out: &mut [f32]) {
         assert_eq!(out.len(), OBSERVATION_SIZE);
         out.fill(0.0);
@@ -192,7 +296,13 @@ impl State {
                 Place::Deck => f[0] = 1.0,
                 Place::Hand(p) if p != viewer => f[0] = 1.0,
                 Place::Discard => f[1] = 1.0,
-                Place::Market(..) => f[2] = 1.0,
+                Place::Market(row, col) => {
+                    f[2] = 1.0;
+                    f[44] = (row + 1) as f32 / 2.0;
+                    // Price is the column; 0 stays "not in market" (and "unknown" in pre-2026-12-16 data).
+                    f[28] = (col + 1) as f32 / 6.0;
+                    f[29] = self.market_rupees[row as usize][col as usize] as f32 / 5.0;
+                }
                 Place::Hand(_) => f[3] = 1.0,
                 Place::Tableau(p) => f[4 + rel(p)] = 1.0,
                 Place::Prize(p) => f[9 + rel(p)] = 1.0,
@@ -200,6 +310,10 @@ impl State {
             let s = &self.spies[id as usize];
             for p in 0..self.players {
                 f[19 + rel(p)] = s.count_of(p) as f32;
+                // The band decides which empire a spy gives influence in.
+                f[32 + rel(p)] = s.patriot[p as usize] as f32;
+                f[37 + rel(p)] = s.prize[p as usize] as f32;
+                f[45 + rel(p)] = s.center[p as usize] as f32;
             }
             f[24] = f32::from(u8::from(self.used_cards[id as usize]));
             f[25] = f32::from(u8::from(self.blocked[id as usize]));
@@ -209,6 +323,26 @@ impl State {
         for p in 0..self.players {
             for &id in &self.expansion.capabilities[p as usize] {
                 cards[id as usize * CARD_FEATURES + 14 + rel(p)] = 1.0;
+            }
+        }
+        // Wazirs: the host card counts its Wazirs; the Wazir card itself says hosted and used.
+        // shortcut: which Wazir sits on which host is left out, add it if Wazir play looks weak.
+        for w in 0..6 {
+            let wazir = (WAZIR_FIRST as usize + w) * CARD_FEATURES;
+            if let Some(host) = self.expansion.wazir_hosts[w] {
+                cards[host as usize * CARD_FEATURES + 30] += 1.0;
+                cards[wazir + 30] = 1.0;
+            }
+            cards[wazir + 31] = f32::from(u8::from(self.expansion.wazir_used[w]));
+        }
+
+        // Spies travel along all tableaus as one track: where each card sits in its tableau.
+        for p in 0..self.players as usize {
+            let t = &self.tableaus[p];
+            for (i, &id) in t.iter().enumerate() {
+                let f = &mut cards[id as usize * CARD_FEATURES..][..CARD_FEATURES];
+                f[42] = (i + 1) as f32 / 10.0;
+                f[43] = (t.len() - i) as f32 / 10.0;
             }
         }
 
@@ -243,6 +377,20 @@ impl State {
                 f[25] += f32::from(u8::from(self.favor[e] == Some(p))) * (e + 1) as f32 / 3.0;
             }
             f[26] = self.expansion.capabilities[i].len() as f32 / 5.0;
+            for &id in &self.tableaus[i] {
+                card_attrs(id, &mut f[36..]);
+            }
+            for e in 0..3 {
+                f[27 + e] = f32::from(u8::from(self.favor[e] == Some(p)));
+            }
+            if self.setup_done == self.players {
+                // Turns until this seat plays, counted from 1 so 0 stays "unknown".
+                let at = self.order[..n].iter().position(|&q| q == p).unwrap();
+                f[30] = ((at + n - self.turn as usize) % n + 1) as f32 / 5.0;
+            }
+            for q in 0..self.players {
+                f[31 + rel(q)] = self.expansion.prisoners[i][q as usize] as f32 / 5.0;
+            }
         }
 
         let mut g = global.iter_mut();
@@ -285,6 +433,52 @@ impl State {
             for col in 0..6 {
                 put(self.market_rupees[row][col] as f32 / 5.0);
             }
+        }
+        for e in 0..3 {
+            put(self.expansion.force_pools[e] as f32 / 10.0);
+        }
+        // What is printed on the card in each market slot, then on the viewer's hand.
+        let mut slots = [0.0; 13 * ATTRS];
+        for row in 0..2 {
+            for col in 0..6 {
+                if let Some(id) = self.market[row][col] {
+                    card_attrs(id, &mut slots[(row * 6 + col) * ATTRS..][..ATTRS]);
+                }
+            }
+        }
+        for &id in &self.hands[viewer as usize] {
+            card_attrs(id, &mut slots[12 * ATTRS..]);
+        }
+        for v in slots {
+            put(v);
+        }
+        let (kind, cards, seat, locs, empire, counts) = pending_view(&self.pending);
+        let mut v = [0.0; PENDING_FEATURES];
+        v[kind] = 1.0;
+        for (i, c) in cards.iter().enumerate() {
+            if let Some(c) = *c {
+                card_attrs(c, &mut v[PENDING_KINDS + i * ATTRS..][..ATTRS]);
+            }
+        }
+        let mut at = PENDING_KINDS + 2 * ATTRS;
+        if let Some(q) = seat {
+            v[at + rel(q)] = 1.0;
+        }
+        at += P;
+        for (i, l) in locs.iter().enumerate() {
+            if let Some(l) = *l {
+                v[at + i * L + l as usize] = 1.0;
+            }
+        }
+        at += 2 * L;
+        if let Some(e) = empire {
+            v[at + e as usize] = 1.0;
+        }
+        at += 3;
+        v[at] = counts[0] as f32 / 5.0;
+        v[at + 1] = counts[1] as f32 / 5.0;
+        for x in v {
+            put(x);
         }
         assert!(g.next().is_none(), "GLOBAL_FEATURES is out of date");
     }
@@ -357,7 +551,7 @@ impl Hash for State {
             leveraged_favor_queue, payment_queue, interrupt_resume, badal_give, last_supremacy,
             campaign_rank, campaign_intel, campaign_consent_asked, over, winner, end_reason,
             winning_empire, decision, pending, favor,
-            events: _,
+            events: _, open_hands: _,
         } = self;
         (players, rng, deck, discard, market, market_rupees, hands, tableaus).hash(h);
         (prizes, place, spies, loyalty, starting_loyalty, loyalty_card, seat_number).hash(h);
@@ -372,9 +566,10 @@ impl Hash for State {
     }
 }
 
-/// A game longer than this is a rules loop, not a game (random play averages
-/// ~470 steps).
-pub const MAX_STEPS: usize = 5000;
+/// A game longer than this is a loop or a stall, not a game: about 3x the
+/// median game (random play 466 steps, self-play search 513; the longest of
+/// 2000 random games was 1288).
+pub const MAX_STEPS: usize = 1500;
 
 /// Many games stepped together, split across threads. Finished games restart
 /// with the next seed, so every slot always holds a live game.
@@ -529,6 +724,7 @@ mod tests {
             badal: g / 4 & 2 != 0,
             wazirs: g / 4 & 4 != 0,
             khyber_knives: g / 4 & 8 != 0,
+            open_hands: false,
         })
     }
 
@@ -664,6 +860,7 @@ mod tests {
         assert!(env.step(&[usize::MAX; 6]).is_err());
     }
 }
+
 
 
 

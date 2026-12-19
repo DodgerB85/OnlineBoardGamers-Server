@@ -82,6 +82,12 @@
                     </div>
                     <div class="check-list">
                         <label class="check-label">
+                            <input type="checkbox" class="myCheckbox" id="aiGame" name="aiGame" value="1" onchange="togglePPFai()">
+                            <div>{% translate "Play against the Pax Pamir AI" %}<div class="form-help">{% translate "The AI plays every other seat. The game starts at once." %}</div></div>
+                        </label>
+                    </div>
+                    <div class="check-list">
+                        <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="nationBuilding" name="nationBuilding" value="1" onchange="validateOptions(this.id)">
                             <div>{% translate "Nation Building" %}<div class="form-help">{% translate "Score cumulative victory points. Favor cards are removed." %}</div></div>
                         </label>
@@ -96,6 +102,10 @@
                         <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="badal" name="badal" value="1">
                             <div>{% translate "Badal" %}</div>
+                        </label>
+                        <label class="check-label">
+                            <input type="checkbox" class="myCheckbox" id="openHands" name="openHands" value="1">
+                            <div>{% translate "Open hands" %}<div class="form-help">{% translate "Every player can see the cards in every other player's hand." %}</div></div>
                         </label>
                     </div>
                 </div>
@@ -121,6 +131,8 @@
     {% include "Lobby/kickoutOptions.html" %}
     global.player2normText = '{% translate "Leave blank to invite anybody" %}';
     global.player2practiceText = '{% translate "You can change the in-game name of the other players" %}';
+    global.player2aiText = '{% translate "Played by the Pax Pamir AI" %}';
+    global.aiNames = {{ aiNames|script_json }};
     {% if experienced %}
     global.experienced = true;
     {% else %}
@@ -153,6 +165,7 @@
     setupData.playerNumber = {{ playerNumber }};
     setupData.playerNames = {{ playerNames |script_json }};
     setupData.startingOptions = {{ startingOptions|script_json }};
+    setupData.aiGame = {{ aiGame|script_json }};
     initGameCreation(true, setupData);
     {% else %}
     initGameCreation(false);
