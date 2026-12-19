@@ -145,6 +145,7 @@ function save() {
   const gameData = exportSave(state, store.actions)
   const usernames = store.players.map((player) => player.username)
   const payload = { gameData, turn: store.turn, phase: store.phase }
+  if (IO.SUPER_USERS.includes(window.initData.name) && store.pov >= 0) payload.checkName = store.players[store.pov]?.username
   if (state.victory) {
     store.finishedGame = true
     store.victory = { winner: sideName(winnerSeatsOf(state)[0]) }
@@ -176,6 +177,7 @@ export function resolveMissingSeats() {
     turn: store.turn,
     phase: rf.PHASE_GAME_OVER,
     status: 'FINISHED',
+    checkName: store.players[store.pov]?.username,
     ...finishPayload(seatsLeft, store.players.map((player) => player.username)),
   })
 }

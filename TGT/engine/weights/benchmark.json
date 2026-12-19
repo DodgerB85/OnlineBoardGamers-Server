@@ -3,7 +3,8 @@
     "games_per_players": 120,
     "seed": 3000,
     "sims": 64,
-    "alpha": 0.85,
+    "alpha": 1.0,
+    "search": "pure network priors/values with root dead-end prior veto and floor",
     "priority_weights": "4:4,5:3,3:2,2:1",
     "weights": {
       "2": "best.bin",
@@ -12,100 +13,197 @@
       "5": "best_5p.bin"
     },
     "architectures": {
-      "best.bin": "TGTN v3",
+      "best.bin": "TGTN v4",
       "best_3p.bin": "TGTN v3",
       "best_4p.bin": "TGTN v4",
-      "best_5p.bin": "TGTN v3"
+      "best_5p.bin": "TGTN v4"
     },
     "hashes": {
-      "best.bin": "15a4eb489c22",
-      "best_3p.bin": "790a9cc7b7ba",
-      "best_4p.bin": "cad8fb671a60",
-      "best_5p.bin": "72afe4abca62"
-    }
+      "best.bin": "3fd04d061d8b",
+      "best_3p.bin": "d645cbea475e",
+      "best_4p.bin": "acd4a235379d",
+      "best_5p.bin": "569adbc0dba9"
+    },
+    "value_target_mode": "td-lambda",
+    "td_lambda": 0.7,
+    "select_metric": "value",
+    "pricing_branch": "unmasked; legacy checkpoints zeroed masked columns for function-preserving migration"
   },
   "heuristic": {
     "2": {
-      "win_rate": 79.2,
-      "mean_rank": 1.21,
-      "score_edge": 8.01
+      "win_rate": 69.2,
+      "mean_rank": 1.31,
+      "score_edge": 6.13
     },
     "3": {
-      "win_rate": 77.5,
-      "mean_rank": 1.33,
-      "score_edge": 11.5
+      "win_rate": 74.2,
+      "mean_rank": 1.32,
+      "score_edge": 10.84
     },
     "4": {
-      "win_rate": 85.0,
-      "mean_rank": 1.21,
-      "score_edge": 13.27
+      "win_rate": 87.5,
+      "mean_rank": 1.18,
+      "score_edge": 14.53
     },
     "5": {
-      "win_rate": 81.7,
-      "mean_rank": 1.29,
-      "score_edge": 15.12
+      "win_rate": 76.7,
+      "mean_rank": 1.4,
+      "score_edge": 15.17
     }
   },
   "priority_heuristic": {
-    "mean_win": 81.93,
-    "mean_rank": 1.258,
-    "mean_edge": 12.94
+    "mean_win": 79.77,
+    "mean_rank": 1.287,
+    "mean_edge": 13.14
   },
   "paired_promotion": {
-    "weights": "best_4p.bin (TGTN v4)",
     "sims": 64,
     "seeds": [
-      3000,
-      4000,
-      5000,
-      6000,
       7000,
       8000
     ],
-    "net_alpha": 0.85,
-    "net_games_per_seed": {
-      "3000": 100,
-      "4000": 100,
-      "5000": 100,
-      "6000": 100,
-      "7000": 200,
-      "8000": 200
+    "games_per_count_per_seed": 100,
+    "alpha": 1.0,
+    "errors": 0,
+    "gates": {
+      "2": {
+        "7000": {
+          "score_edge": 0.21
+        },
+        "8000": {
+          "score_edge": 0.57
+        },
+        "mean_edge": 0.39,
+        "promoted": true
+      },
+      "3": {
+        "7000": {
+          "score_edge": -0.34
+        },
+        "8000": {
+          "score_edge": -0.36
+        },
+        "mean_edge": -0.35,
+        "promoted": false
+      },
+      "4": {
+        "7000": {
+          "score_edge": 0.49
+        },
+        "8000": {
+          "score_edge": 0.86
+        },
+        "mean_edge": 0.68,
+        "promoted": true
+      },
+      "5": {
+        "7000": {
+          "score_edge": 0.63
+        },
+        "8000": {
+          "score_edge": 0.32
+        },
+        "mean_edge": 0.48,
+        "promoted": true
+      }
     },
-    "net_score_edge": {
-      "3000": 0.7,
-      "4000": -0.2,
-      "5000": 0.76,
-      "6000": 0.05,
-      "7000": 0.38,
-      "8000": 1.05
+    "note": "Fresh-seed gates under pure-network search with root dead-end prior veto; promoted counts had positive point-edge on both seeds. 3p rejected (negative both seeds)."
+  },
+  "value_first_retrain": {
+    "description": "All counts trained from clean 64-sim pure-search teacher shards with TD(lambda) next-state search-value targets (lambda 0.7) and value-validation checkpoint selection; full-weight and value-head-only candidates evaluated.",
+    "full_candidates_gated": {
+      "2": {
+        "7000": {
+          "score_edge": 0.21
+        },
+        "8000": {
+          "score_edge": 0.57
+        },
+        "mean_edge": 0.39,
+        "promoted": true
+      },
+      "3": {
+        "7000": {
+          "score_edge": -0.34
+        },
+        "8000": {
+          "score_edge": -0.36
+        },
+        "mean_edge": -0.35,
+        "promoted": false
+      },
+      "4": {
+        "7000": {
+          "score_edge": 0.49
+        },
+        "8000": {
+          "score_edge": 0.86
+        },
+        "mean_edge": 0.68,
+        "promoted": true
+      },
+      "5": {
+        "7000": {
+          "score_edge": 0.63
+        },
+        "8000": {
+          "score_edge": 0.32
+        },
+        "mean_edge": 0.48,
+        "promoted": true
+      }
     },
-    "fresh_confirmation_net_score_edge": {
-      "7000": 0.38,
-      "8000": 1.05
+    "value_only_candidates": "Improved value MSE/MAE and sign accuracy on validation subsets but were not promoted; terminal-outcome metrics and 64-sim paired gates remain the acceptance bar."
+  },
+  "post_promotion_trials": {
+    "seeds": [
+      9000,
+      10000
+    ],
+    "games_per_count_per_seed": 100,
+    "sims": 64,
+    "alpha": 1.0,
+    "rejected_all_counts_kept": true,
+    "trials": {
+      "3p_600_game_v4_tdlambda_0.9": {
+        "seeds": {
+          "9000": -0.75,
+          "10000": -0.93
+        }
+      },
+      "4p_600_game_v4_tdlambda_0.9": {
+        "seeds": {
+          "9000": 0.41,
+          "10000": -0.14
+        }
+      },
+      "4p_600_game_select_terminal": {
+        "seeds": {
+          "9000": 0.87,
+          "10000": -0.64
+        }
+      },
+      "4p_600_pure_plus_500_league_self_heur": {
+        "seeds": {
+          "9000": 0.12,
+          "10000": -0.29
+        },
+        "league_samples": 66825
+      },
+      "3p_600_game_v4_value_head_only": {
+        "seeds": {
+          "9000": -0.08,
+          "10000": -0.36
+        }
+      },
+      "4p_400_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "12000": 0.77,
+          "13000": -0.1
+        },
+        "samples": 104864
+      }
     },
-    "fresh_confirmation_net_mean_edge": 0.72,
-    "pure_alpha": 1.0,
-    "pure_games_per_seed": {
-      "3000": 60,
-      "4000": 60,
-      "5000": 60,
-      "6000": 60,
-      "7000": 100,
-      "8000": 100
-    },
-    "pure_score_edge": {
-      "3000": 0.68,
-      "4000": 0.69,
-      "5000": 0.52,
-      "6000": 2.04,
-      "7000": 1.23,
-      "8000": 1.71
-    },
-    "fresh_confirmation_pure_score_edge": {
-      "7000": 1.23,
-      "8000": 1.71
-    },
-    "fresh_confirmation_pure_mean_edge": 1.47,
-    "errors": 0
+    "note": "No trial cleared both fresh seeds; promoted weights unchanged. Live browser play uses 256 sims under the 600 ms budget (same-net 4p 256>64 by +0.84, 5p +1.99, seed 11000)."
   }
 }

@@ -84,6 +84,12 @@ function nextGame() {
 	window.location.href = window.initData.nextURL
 }
 
+function clickedLoggedInDiv() {
+	if (!IO.SUPER_USERS.includes(personal.name) || !store.players.length) return
+	store.pov = store.pov < 0 ? 0 : (store.pov + 1) % store.players.length
+	store.gameName = `${store.pov}  :  ${store.players[store.pov].name}`
+}
+
 function getKickoutTimerText() {
 	const seconds = Math.max(0, store.secondsToNextKickout)
 	return " " + String(Math.floor(seconds / 60)) + " : " + ("0" + String(Math.floor(seconds % 60))).slice(-2)
@@ -160,8 +166,8 @@ function getKickoutTimerText() {
 		</div>
 
 		<div id="topRight">
-			<div id="loggedInDiv" v-if="personal.name">
-				<span>{{ personal.name }}</span>
+			<div id="loggedInDiv" v-if="personal.name" @click="clickedLoggedInDiv()">
+				<span>{{ personal.name }}<template v-if="store.pov >= 0 && store.players[store.pov]"> ({{ store.players[store.pov].name }})</template></span>
 				<div id="WSstatus" :class="store.connected ? 'WSconnected' : 'WSdisconnected'"></div>
 				<br alt="" />
 				<template v-if="store.pov >= 0 && !store.practice && store.secondsToNextKickout > 0 && store.secondsToNextKickout <= 1200 && !store.isGameOver">

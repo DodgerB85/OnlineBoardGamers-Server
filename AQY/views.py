@@ -21,7 +21,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, latest_update_ok, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_fastSerializeGame,
     SF_updateFlexiTime,
@@ -185,28 +185,20 @@ def _processAQYturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
 
-        if "checkName" in jsonData:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                validated_actor_name(request, jsonData.get("checkName"), currentGame),
-                currentGame.kickoutDuration,
-            )
-        else:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                request.user.username,
-                currentGame.kickoutDuration,
-            )
+        actor_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
+        SF_updateFlexiTime(
+            currentGame,
+            currentGame.latestUpdate,
+            int(time.time()) * 1000,
+            actor_name,
+            currentGame.kickoutDuration,
+        )
 
         oldVer = currentGame.latestUpdate
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=actor_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
         currentGame.playerTradeData = ""
 
         if currentGame.phase == rfAQY.PHASE_ALL_RISE or currentGame.phase == rfAQY.PHASE_CITY_BUILDING:
@@ -701,7 +693,7 @@ def _processAQYturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
         acting_username = request.user.username
-        if not is_game_admin(request.user):
+        if not (is_game_admin(request.user) or is_super_user(request.user)):
             presenter.updateSingleMove(request.user.username, jsonData["moveData"])
         else:
             acting_username = jsonData["BKSN"]
@@ -709,7 +701,7 @@ def _processAQYturn(request):
 
         presenter.setCurrentPlayersFromArrInTurnOrder(presenter.getCurrentPlayersArrayAQY(), acting_username=acting_username, old_latest_update=currentGame.latestUpdate)
 
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             SF_updateFlexiTime(
                 currentGame,
                 currentGame.latestUpdate,
@@ -932,11 +924,14 @@ def _processAQYturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

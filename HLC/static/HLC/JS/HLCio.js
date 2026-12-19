@@ -18,11 +18,12 @@ var IO = {
 		try {
 			const response = await fetch("/HLC/processHLCturn/", {
 				method: "POST",
-				// None of this is used - the player actioning the API must be the one resigning
+				// A super user resigns as the seat they are viewing.
 				body: JSON.stringify({
 					gameID: global.gameID,
 					action: "resign",
 					user: player,
+					seat: global.pov,
 				}),
 				headers: { "X-CSRFToken": csrftoken },
 			})
@@ -169,6 +170,7 @@ var IO = {
 		var callData = {
 			action: "save", // USED
 			latestUpdate: global.latestUpdate, // USED
+			BKSN: global.pov >= 0 && model.players[global.pov] ? model.players[global.pov].originalName : global.name,
 			data: compressObjectToDB(model.export()), // USED
 			turn: turn, // USED
 			nextPlayer: nextPlayer, // USED > goes to currentPlayers
@@ -615,6 +617,7 @@ var IO = {
 				gameID: global.gameID,
 				kickedName: global.playerToKickName,
 				kickedSeat: M.players.map((item) => item.originalName).indexOf(global.playerToKickName),
+				seat: global.pov,
 				latestUpdate: global.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": csrftoken },
@@ -660,6 +663,7 @@ var IO = {
 			gameID: global.gameID,
 			kickedName: kickedName,
 			kickedSeat: model.players.map((item) => item.originalName).indexOf(kickedName),
+			seat: global.pov,
 			latestUpdate: global.latestUpdate,
 			status: "ACTIVE",
 		}

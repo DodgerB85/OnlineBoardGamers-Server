@@ -1008,6 +1008,7 @@ export async function kickout(kickedPlayerIndex) {
 		gameID: personal.gameID,
 		kickedName: kickedName,
 		kickedSeat: kickedPlayerIndex,
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 		supportsVoting: true,
 	}

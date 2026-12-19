@@ -30,12 +30,15 @@ except ImportError as exc:  # pragma: no cover
 PARAM_NAMES = np_train.PARAM_NAMES
 
 
-def transform_targets(data, target_temp: float, target_top_k: int, search_value_mix: float) -> None:
-    if search_value_mix > 0.0:
-        mix = float(search_value_mix)
-        data["value_targets"] = (
-            (1.0 - mix) * data["value_targets"] + mix * data["search_values"]
-        ).astype(np.float32)
+def transform_targets(
+    data,
+    target_temp: float,
+    target_top_k: int,
+    value_target_mode: str = "td-lambda",
+    search_value_mix: float = 0.25,
+    td_lambda: float = 0.9,
+) -> None:
+    np_train.apply_value_targets(data, value_target_mode, search_value_mix, td_lambda)
     if target_top_k <= 0 and target_temp == 1.0:
         return
     for weights in data["action_targets"]:
@@ -257,9 +260,7 @@ class TorchNet(torch.nn.Module):
             base_logits = base_logits + torch.where(
                 is_price_raw, torch.zeros_like(inter_logits), inter_logits
             )
-        price_x = x.clone()
-        price_x[:, np_train.PRICE_FEATURE_MASK_START:np_train.PRICE_FEATURE_MASK_END] = 0.0
-        zp = price_x @ self.price_w1.t() + self.price_b1
+        zp = x @ self.price_w1.t() + self.price_b1
         hp = F.relu(zp)
         price_rows = hp @ self.price_wp.t() + self.price_bp
         is_price = is_price_raw & action_mask
@@ -324,20 +325,52 @@ def compute_loss(net: TorchNet, batch, value_coef: float = 1.0):
 
 
 def evaluate(net: TorchNet, data, indices: np.ndarray, batch_size: int, device: str):
-    total = policy = value = 0.0
+    sums = {"total": 0.0, "policy": 0.0, "value": 0.0,
+            "value_mae": 0.0, "value_sign_acc": 0.0, "policy_top1": 0.0,
+            "terminal_mse": 0.0, "terminal_sign_acc": 0.0}
+    count = 0
     net.eval()
     with torch.no_grad():
         for start in range(0, len(indices), batch_size):
             part = indices[start:start + batch_size]
+            n_batch = max(1, len(part))
             batch = make_batch(data, part, device)
-            loss, pl, vl = compute_loss(net, batch)
-            n = len(part)
-            total += float(loss) * n
-            policy += float(pl) * n
-            value += float(vl) * n
+            logits, value = net.forward_actions(batch["x"], batch["idx"], batch["action_mask"])
+            action_mask = batch["action_mask"]
+            masked_logits = logits.masked_fill(~action_mask, -1e9)
+            log_probs = F.log_softmax(masked_logits, dim=1)
+            policy_loss = -(batch["weights"] * log_probs * action_mask).sum(dim=1).mean()
+            seat_mask = batch["seat_mask"]
+            seat_count = seat_mask.sum(dim=1, keepdim=True).clamp(min=1)
+            diff = (value - batch["targets"]) * seat_mask
+            value_loss = ((diff * diff).sum(dim=1, keepdim=True) / (seat_count * np_train.VALUE_OUT)).mean()
+            mae = diff.abs().sum() / seat_mask.sum().clamp(min=1)
+            sign_mask = seat_mask & (batch["targets"].abs() >= 0.05)
+            sign_acc = ((value * batch["targets"] > 0) & sign_mask).sum() / sign_mask.sum().clamp(min=1)
+            target_idx = batch["weights"].masked_fill(~action_mask, -1.0).argmax(dim=1)
+            top1 = (masked_logits.argmax(dim=1) == target_idx).float().mean()
+            if "terminal_value_targets" in data:
+                term_targets = torch.from_numpy(
+                    np.ascontiguousarray(data["terminal_value_targets"][part])
+                ).to(device)
+            else:
+                term_targets = batch["targets"]
+            term_diff = (value - term_targets) * seat_mask
+            term_mse = ((term_diff * term_diff).sum(dim=1, keepdim=True) / (seat_count * np_train.VALUE_OUT)).mean()
+            term_sign_mask = seat_mask & (term_targets.abs() >= 0.05)
+            term_sign = ((value * term_targets > 0) & term_sign_mask).sum() / term_sign_mask.sum().clamp(min=1)
+            sums["terminal_mse"] += float(term_mse) * n_batch
+            sums["terminal_sign_acc"] += float(term_sign) * n_batch
+            sums["total"] += float(policy_loss + value_loss) * n_batch
+            sums["policy"] += float(policy_loss) * n_batch
+            sums["value"] += float(value_loss) * n_batch
+            sums["value_mae"] += float(mae) * n_batch
+            sums["value_sign_acc"] += float(sign_acc) * n_batch
+            sums["policy_top1"] += float(top1) * n_batch
+            count += n_batch
     net.train()
-    n = max(1, len(indices))
-    return total / n, policy / n, value / n
+    count = max(1, count)
+    return {key: value / count for key, value in sums.items()}
 
 
 def check() -> None:
@@ -415,8 +448,13 @@ def main() -> None:
     parser.add_argument("--anchor", type=float, default=0.0)
     parser.add_argument("--target-temp", type=float, default=1.0)
     parser.add_argument("--target-top-k", type=int, default=0)
+    parser.add_argument("--value-target-mode", choices=["terminal", "search-blend", "td-lambda"], default="td-lambda",
+                        help="terminal, search-value blend, or next-state bootstrapped value targets")
+    parser.add_argument("--td-lambda", type=float, default=0.9, help="td-lambda return weight (1 = terminal Monte Carlo)")
     parser.add_argument("--search-value-mix", type=float, default=0.25,
-                        help="blend replay search_value into value targets")
+                        help="search_value blend for search-blend mode")
+    parser.add_argument("--select-metric", choices=["value", "terminal", "total", "policy"], default="value",
+                        help="validation metric used for early stopping")
     parser.add_argument("--device", default="auto", help="auto, cpu or cuda")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -466,7 +504,10 @@ def main() -> None:
     net = TorchNet.from_numpy(numpy_net).to(device)
 
     data = np_train.load_replay(args.replay, args.max_samples)
-    transform_targets(data, args.target_temp, args.target_top_k, args.search_value_mix)
+    transform_targets(
+        data, args.target_temp, args.target_top_k,
+        args.value_target_mode, args.search_value_mix, args.td_lambda,
+    )
     games = data["game_indices"]
     keep = np.ones(len(games), dtype=bool)
     if args.players.strip():
@@ -512,6 +553,7 @@ def main() -> None:
     optimizer = torch.optim.Adam([getattr(net, name) for name in train_names], lr=args.lr, betas=(0.9, 0.999), eps=1e-8)
     rng = np.random.default_rng(args.seed)
     best_val = None
+    best_metric = None
     best_state = None
     best_final = None
     stale = 0
@@ -546,15 +588,23 @@ def main() -> None:
             "loss_policy": round(avg[1], 4),
             "loss_value": round(avg[2], 4),
             **({
-                "val_loss": round(val[0], 4),
-                "val_policy": round(val[1], 4),
-                "val_value": round(val[2], 4),
+                "val_loss": round(val["total"], 4),
+                "val_policy": round(val["policy"], 4),
+                "val_value": round(val["value"], 4),
+                "val_value_mae": round(val["value_mae"], 4),
+                "val_value_sign_acc": round(val["value_sign_acc"], 4),
+                "val_terminal_mse": round(val["terminal_mse"], 4),
+                "val_terminal_sign_acc": round(val["terminal_sign_acc"], 4),
+                "val_policy_top1": round(val["policy_top1"], 4),
             } if val is not None else {}),
         }
         print(json.dumps(final), flush=True)
         if val is not None and args.patience > 0:
-            if best_val is None or val[0] < best_val - 1e-4:
-                best_val = val[0]
+            key = "terminal_mse" if args.select_metric == "terminal" else args.select_metric
+            metric = val[key]
+            if best_metric is None or metric < best_metric - 1e-4:
+                best_metric = metric
+                best_val = val
                 best_state = {name: getattr(net, name).detach().clone() for name in PARAM_NAMES}
                 best_final = final
                 stale = 0
@@ -562,7 +612,7 @@ def main() -> None:
                 stale += 1
                 if stale >= args.patience:
                     print(json.dumps({"early_stop": epoch + 1, "best_epoch": best_final["epoch"],
-                                      "best_val_loss": round(best_val, 4)}), flush=True)
+                                      "best_val_metric": round(best_metric, 4)}), flush=True)
                     break
     if best_state is not None:
         with torch.no_grad():

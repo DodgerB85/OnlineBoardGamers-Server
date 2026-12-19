@@ -47,7 +47,6 @@ export const usePersonalStore = defineStore("personal", () => {
 		if (this.pov < 0) return false
 		if (store.players[this.pov].displayName == rf.BOT_NAME) return false
 
-		if (IO.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
 
 		// Not simul, front of turn order

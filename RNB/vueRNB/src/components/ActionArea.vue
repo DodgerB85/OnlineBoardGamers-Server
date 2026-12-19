@@ -673,7 +673,7 @@ const getGameOverReason = computed(() => {
 		</template>
 
 		<!-- KICKOUT INFO -->
-		<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && store.gameflow.phase !== rf.PHASE_GAME_OVER && store.gameflow.phase < rf.PRE_PHASE_OFFSET && store.gameflow.turnOrder[0] !== personal.pov && (store.actionStack.length === 0 || store.stackControl.loadedPreMove)">
+		<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && store.gameflow.phase !== rf.PHASE_GAME_OVER && store.gameflow.phase < rf.PRE_PHASE_OFFSET && store.gameflow.turnOrder[0] !== personal.pov && (store.actionStack.length === 0 || store.stackControl.loadedPreMove)">
 			<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 				{{ $t("action.player") }}
 				<b>{{ controller.timedOutPlayerObj().name }}</b>

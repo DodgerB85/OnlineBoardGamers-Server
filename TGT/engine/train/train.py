@@ -33,8 +33,6 @@ POLICY_PARAMS = 715
 LEGACY_POLICY_PARAMS = 697
 PRICE_HIDDEN = 32
 PRICE_ROWS = 20
-PRICE_FEATURE_MASK_START = 133
-PRICE_FEATURE_MASK_END = 173
 PRICE_TILE_SLOT_START = 697
 PRICE_AMOUNT_SLOT_START = 711
 KIND_SET_PRICE_SLOT = 24
@@ -140,6 +138,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
     value_targets = np.empty((take, VALUE_OUT), dtype=np.float32)
     search_values = np.empty((take, VALUE_OUT), dtype=np.float32)
     game_indices = np.empty(take, dtype=np.int64)
+    actors_arr = np.empty(take, dtype=np.int64)
     players_arr = np.empty(take, dtype=np.int64)
     shard_arr = np.empty(take, dtype=np.int64)
     action_slots = []
@@ -152,7 +151,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
         data = Path(path_str).read_bytes()
         pos = HEADER_REPLAY.size
         for _ in range(count):
-            game_index, _, players, n_actions = RECORD_HEAD.unpack_from(data, pos)
+            game_index, actor, players, n_actions = RECORD_HEAD.unpack_from(data, pos)
             pos += RECORD_HEAD.size
             action_bytes = n_actions * ACTION_STRUCT.size
             if keep is None or (keep_pos < take and keep[keep_pos] == global_index):
@@ -170,6 +169,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
                 value_targets[out] = np.frombuffer(data, dtype="<f4", count=VALUE_OUT, offset=pos)
                 pos += VALUE_OUT * 4
                 game_indices[out] = game_index
+                actors_arr[out] = actor
                 players_arr[out] = players
                 shard_arr[out] = shard_idx
                 action_slots.append(idx)
@@ -186,11 +186,77 @@ def load_replay(paths: list[str], max_samples: int | None = None):
         "value_targets": value_targets,
         "search_values": search_values,
         "game_indices": game_indices,
+        "actors": actors_arr,
         "players": players_arr,
         "shards": shard_arr,
         "action_slots": action_slots,
         "action_targets": action_targets,
     }
+
+
+def apply_value_targets(
+    data,
+    mode: str = "td-lambda",
+    search_value_mix: float = 0.25,
+    td_lambda: float = 0.9,
+) -> None:
+    """Build value targets from terminal outcomes, search values and next states."""
+    terminal = data["value_targets"]
+    data["terminal_value_targets"] = terminal.copy()
+    if mode == "terminal":
+        return
+    if mode == "search-blend":
+        mix = float(search_value_mix)
+        if mix > 0.0:
+            data["value_targets"] = (
+                (1.0 - mix) * terminal + mix * data["search_values"]
+            ).astype(np.float32)
+        return
+    if mode != "td-lambda":
+        raise ValueError(f"unknown value target mode: {mode}")
+    lam = min(1.0, max(0.0, float(td_lambda)))
+    if lam <= 0.0:
+        return
+    n = len(terminal)
+    search = data["search_values"]
+    players_arr = data["players"]
+    actors_arr = data["actors"]
+    shards = data.get("shards", np.zeros(n, dtype=np.int64))
+    games = data["game_indices"]
+    out = terminal.copy()
+    width = terminal.shape[1]
+    groups = {}
+    for i in range(n):
+        groups.setdefault((int(shards[i]), int(games[i])), []).append(i)
+    for indices in groups.values():
+        if not indices:
+            continue
+        players = int(players_arr[indices[-1]])
+        if players <= 0:
+            continue
+
+        def to_abs(vec, actor):
+            arr = np.zeros(players, dtype=np.float32)
+            for offset in range(min(players, VALUE_OUT)):
+                arr[(actor + offset) % players] = vec[offset]
+            return arr
+
+        def to_rel(abs_vec, actor):
+            arr = np.zeros(width, dtype=np.float32)
+            for offset in range(min(players, width)):
+                arr[offset] = abs_vec[(actor + offset) % players]
+            return arr
+
+        last = indices[-1]
+        y = to_abs(terminal[last], int(actors_arr[last]))
+        out[last] = to_rel(y, int(actors_arr[last]))
+        for pos in range(len(indices) - 2, -1, -1):
+            t = indices[pos]
+            nxt = indices[pos + 1]
+            next_search = to_abs(search[nxt], int(actors_arr[nxt]))
+            y = (1.0 - lam) * next_search + lam * y
+            out[t] = to_rel(y, int(actors_arr[t]))
+    data["value_targets"] = out.astype(np.float32)
 
 
 def validation_mask(data, val_every: int) -> np.ndarray:
@@ -532,9 +598,7 @@ def forward_actions(net: Net, x: np.ndarray, idx: np.ndarray, action_mask: np.nd
         inter_idx = action_interaction_indices(idx)
         inter_logits = net.interactions[inter_idx].sum(axis=2)
         base_logits = base_logits + np.where(is_price_raw, 0.0, inter_logits)
-    price_x = x.copy()
-    price_x[:, PRICE_FEATURE_MASK_START:PRICE_FEATURE_MASK_END] = 0.0
-    zp = price_x @ net.price_w1.T + net.price_b1
+    zp = x @ net.price_w1.T + net.price_b1
     hp = np.maximum(zp, 0.0)
     price_outputs = hp @ net.price_wp.T + net.price_bp
     price_logits = np.zeros((bsz, n_actions), dtype=np.float32)
@@ -690,20 +754,22 @@ def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     # Pricing branch.
     d_price_hidden = d_price_outputs @ net.price_wp
     d_price_raw = d_price_hidden * (zp > 0)
-    price_x = x.copy()
-    price_x[:, PRICE_FEATURE_MASK_START:PRICE_FEATURE_MASK_END] = 0.0
     grads["price_wp"] = (d_price_outputs.T @ hp).astype(np.float32)
     grads["price_bp"] = d_price_outputs.sum(axis=0).astype(np.float32)
-    grads["price_w1"] = (d_price_raw.T @ price_x).astype(np.float32)
+    grads["price_w1"] = (d_price_raw.T @ x).astype(np.float32)
     grads["price_b1"] = d_price_raw.sum(axis=0).astype(np.float32)
     total = float(policy_loss + value_coef * value_loss)
     return total, float(policy_loss), float(value_loss), grads
 
 
 def evaluate(net: Net, data, indices, batch: int):
-    total = p = v = 0.0
+    sums = {"total": 0.0, "policy": 0.0, "value": 0.0,
+            "value_mae": 0.0, "value_sign_acc": 0.0, "policy_top1": 0.0,
+            "terminal_mse": 0.0, "terminal_sign_acc": 0.0}
+    count = 0
     for start in range(0, len(indices), batch):
         part = indices[start:start + batch]
+        n_batch = max(1, len(part))
         x, targets, seat_mask, idx, weights, action_mask = make_batch(data, part)
         logits, value, _ = forward_actions(net, x, idx, action_mask)
         masked_logits = np.where(action_mask, logits, -1e9)
@@ -714,11 +780,31 @@ def evaluate(net: Net, data, indices, batch: int):
         seat_count = np.maximum(seat_mask.sum(axis=1, keepdims=True), 1)
         diff = (value - targets) * seat_mask
         value_loss = float(((diff * diff).sum(axis=1, keepdims=True) / (seat_count * VALUE_OUT)).mean())
-        total += policy_loss + value_loss
-        p += policy_loss
-        v += value_loss
-    n = max(1, (len(indices) + batch - 1) // batch)
-    return total / n, p / n, v / n
+        mae = float((np.abs(diff).sum() / np.maximum(seat_mask.sum(), 1)))
+        sign_mask = seat_mask & (np.abs(targets) >= 0.05)
+        sign_acc = float((((value * targets) > 0) & sign_mask).sum() / max(1, sign_mask.sum()))
+        target_idx = np.where(action_mask, weights, -1.0).argmax(axis=1)
+        top1 = float((masked_logits.argmax(axis=1) == target_idx).mean())
+        term_targets = (
+            data["terminal_value_targets"][part]
+            if "terminal_value_targets" in data
+            else targets
+        )
+        term_diff = (value - term_targets) * seat_mask
+        term_mse = float(((term_diff * term_diff).sum(axis=1, keepdims=True) / (seat_count * VALUE_OUT)).mean())
+        term_mask_sign = seat_mask & (np.abs(term_targets) >= 0.05)
+        term_sign = float((((value * term_targets) > 0) & term_mask_sign).sum() / max(1, term_mask_sign.sum()))
+        sums["terminal_mse"] += term_mse * n_batch
+        sums["terminal_sign_acc"] += term_sign * n_batch
+        sums["total"] += (policy_loss + value_loss) * n_batch
+        sums["policy"] += policy_loss * n_batch
+        sums["value"] += value_loss * n_batch
+        sums["value_mae"] += mae * n_batch
+        sums["value_sign_acc"] += sign_acc * n_batch
+        sums["policy_top1"] += top1 * n_batch
+        count += n_batch
+    count = max(1, count)
+    return {key: value / count for key, value in sums.items()}
 
 
 def check():
@@ -785,6 +871,50 @@ def check():
     total4, _, _, _ = loss_and_grads(net4, data, np.arange(n))
     assert np.isfinite(total4) and total4 < first4
     assert np.any(net4.interactions != 0)
+    td_data = {
+        "value_targets": np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32),
+        "search_values": np.array([[0.0, 0.0], [0.8, -0.4]], dtype=np.float32),
+        "players": np.array([2, 2], dtype=np.int64),
+        "actors": np.array([0, 1], dtype=np.int64),
+        "shards": np.array([0, 0], dtype=np.int64),
+        "game_indices": np.array([7, 7], dtype=np.int64),
+    }
+    apply_value_targets(td_data, "td-lambda", 0.0, 0.5)
+    assert np.allclose(td_data["value_targets"][0], [0.5 * (-0.4) + 0.5 * 1.0, 0.5 * 0.8], atol=1e-6), td_data["value_targets"]
+    assert np.allclose(td_data["value_targets"][1], [0.0, 1.0], atol=1e-6)
+    td_data2 = {
+        "value_targets": np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32),
+        "search_values": np.array([[0.0, 0.0], [0.8, -0.4]], dtype=np.float32),
+        "players": np.array([2, 2], dtype=np.int64),
+        "actors": np.array([0, 1], dtype=np.int64),
+        "shards": np.array([0, 0], dtype=np.int64),
+        "game_indices": np.array([7, 7], dtype=np.int64),
+    }
+    apply_value_targets(td_data2, "td-lambda", 0.0, 0.7)
+    assert np.allclose(td_data2["value_targets"][0], [0.58, 0.24], atol=1e-6), td_data2["value_targets"]
+    assert np.allclose(td_data2["value_targets"][1], [0.0, 1.0], atol=1e-6)
+    shard_data = {
+        "value_targets": np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32),
+        "search_values": np.array([[0.0, 0.0], [0.8, -0.4]], dtype=np.float32),
+        "players": np.array([2, 2], dtype=np.int64),
+        "actors": np.array([0, 0], dtype=np.int64),
+        "shards": np.array([0, 1], dtype=np.int64),
+        "game_indices": np.array([7, 7], dtype=np.int64),
+    }
+    apply_value_targets(shard_data, "td-lambda", 0.0, 1.0)
+    assert np.allclose(shard_data["value_targets"], [[1.0, 0.0], [0.0, 1.0]], atol=1e-6)
+    three_data = {
+        "value_targets": np.array([[1.0, 0.0, -1.0], [0.0, -1.0, 1.0], [-1.0, 1.0, 0.0]], dtype=np.float32),
+        "search_values": np.array([[0.0, 0.0, 0.0], [0.2, -0.4, 0.6], [0.3, 0.1, -0.2]], dtype=np.float32),
+        "players": np.array([3, 3, 3], dtype=np.int64),
+        "actors": np.array([0, 1, 2], dtype=np.int64),
+        "shards": np.array([0, 0, 0], dtype=np.int64),
+        "game_indices": np.array([9, 9, 9], dtype=np.int64),
+    }
+    apply_value_targets(three_data, "td-lambda", 0.0, 0.5)
+    assert np.allclose(three_data["value_targets"][2], [-1.0, 1.0, 0.0], atol=1e-6), three_data["value_targets"]
+    assert np.allclose(three_data["value_targets"][1], [-0.1, -0.35, 0.55], atol=1e-6), three_data["value_targets"]
+    assert np.allclose(three_data["value_targets"][0], [0.575, 0.05, -0.375], atol=1e-6), three_data["value_targets"]
     path = Path("tgt_train_check_v4.tmp")
     net4.save(path)
     loaded4 = Net.load(str(path))
@@ -807,7 +937,12 @@ def main():
     parser.add_argument("--arch", choices=["v3", "v4"], default="v4", help="network architecture for new/fresh models")
     parser.add_argument("--policy-hidden", type=int, default=0, help="separate policy branch width (0 = legacy direct head)")
     parser.add_argument("--value-hidden", type=int, default=0, help="separate value branch width (0 = legacy direct head)")
-    parser.add_argument("--search-value-mix", type=float, default=0.25, help="blend replay search_value into value targets")
+    parser.add_argument("--value-target-mode", choices=["terminal", "search-blend", "td-lambda"], default="td-lambda",
+                        help="value target construction: terminal, search-value blend or next-state bootstrap")
+    parser.add_argument("--td-lambda", type=float, default=0.9, help="td-lambda return weight (1 = terminal Monte Carlo)")
+    parser.add_argument("--search-value-mix", type=float, default=0.25, help="search_value blend for search-blend mode")
+    parser.add_argument("--select-metric", choices=["value", "terminal", "total", "policy"], default="value",
+                        help="validation metric used for early stopping")
     parser.add_argument("--val-every", type=int, default=10, help="hold out games where game_index %% val_every == 0")
     parser.add_argument("--patience", type=int, default=2, help="early stop without val improvement; 0 disables")
     parser.add_argument("--max-samples", type=int, default=None)
@@ -839,11 +974,7 @@ def main():
             v4=(args.arch == "v4"),
         )
     data = load_replay(args.replay, args.max_samples)
-    if args.search_value_mix > 0.0:
-        mix = float(args.search_value_mix)
-        data["value_targets"] = (
-            (1.0 - mix) * data["value_targets"] + mix * data["search_values"]
-        ).astype(np.float32)
+    apply_value_targets(data, args.value_target_mode, args.search_value_mix, args.td_lambda)
     if args.target_top_k > 0 or args.target_temp != 1.0:
         for weights in data["action_targets"]:
             if args.target_top_k > 0 and len(weights) > args.target_top_k:
@@ -892,6 +1023,7 @@ def main():
     best_state = None
     best_final = None
     stale = 0
+    best_metric = None
     param_names = PARAM_NAMES
     for epoch in range(args.epochs):
         order = rng.permutation(train_idx)
@@ -923,19 +1055,31 @@ def main():
             "loss": round(avg[0], 4),
             "loss_policy": round(avg[1], 4),
             "loss_value": round(avg[2], 4),
-            **({"val_loss": round(val[0], 4), "val_policy": round(val[1], 4), "val_value": round(val[2], 4)} if val else {}),
+            **({
+                "val_loss": round(val["total"], 4),
+                "val_policy": round(val["policy"], 4),
+                "val_value": round(val["value"], 4),
+                "val_value_mae": round(val["value_mae"], 4),
+                "val_value_sign_acc": round(val["value_sign_acc"], 4),
+                "val_terminal_mse": round(val["terminal_mse"], 4),
+                "val_terminal_sign_acc": round(val["terminal_sign_acc"], 4),
+                "val_policy_top1": round(val["policy_top1"], 4),
+            } if val else {}),
         }
         print(json.dumps(final), flush=True)
         if val is not None and args.patience > 0:
-            if best_val is None or val[0] < best_val - 1e-4:
-                best_val = val[0]
+            key = "terminal_mse" if args.select_metric == "terminal" else args.select_metric
+            metric = val[key]
+            if best_metric is None or metric < best_metric - 1e-4:
+                best_metric = metric
+                best_val = val
                 best_state = {name: getattr(net, name).copy() for name in param_names}
                 best_final = final
                 stale = 0
             else:
                 stale += 1
                 if stale >= args.patience:
-                    print(json.dumps({"early_stop": epoch + 1, "best_epoch": best_final["epoch"], "best_val_loss": round(best_val, 4)}), flush=True)
+                    print(json.dumps({"early_stop": epoch + 1, "best_epoch": best_final["epoch"], "best_val_metric": round(best_metric, 4)}), flush=True)
                     break
     if best_state is not None:
         for name, value in best_state.items():

@@ -143,7 +143,7 @@ fn random_playouts_finish_for_all_player_counts() {
 }
 
 #[test]
-fn forced_build_filter_blocks_passing_while_a_free_build_exists() {
+fn forced_build_state_keeps_end_turn_and_build_in_search_root() {
     use crate::action_codec::{KIND_BUILD_MONUMENT, KIND_END_TURN};
     let mut g = base_game(2);
     g.phase = PHASE_BUILD;
@@ -153,16 +153,13 @@ fn forced_build_filter_blocks_passing_while_a_free_build_exists() {
     g.new_turn_order = vec![-1, -1];
     g.pending = Pending::None;
     g.flags = TurnFlags::default();
-    let mut options = g.legal_action_slots();
+    let options = g.legal_action_slots();
     assert!(options.iter().any(|o| o.kind == KIND_BUILD_MONUMENT));
     assert!(options.iter().any(|o| o.kind == KIND_END_TURN));
-    crate::ai::filter_forced_build(&g, 0, &mut options);
-    assert!(!options.iter().any(|o| o.kind == KIND_END_TURN));
-    assert!(options.iter().any(|o| o.kind == KIND_BUILD_MONUMENT));
-    g.flags.actions_taken.push(ACT_BUILD_MON);
-    let mut used = g.legal_action_slots();
-    crate::ai::filter_forced_build(&g, 0, &mut used);
-    assert!(used.iter().any(|o| o.kind == KIND_END_TURN));
+    let (_, root) = crate::search::search_slots(&g, 0, 8, 7).unwrap();
+    assert_eq!(root.len(), options.len());
+    assert!(root.iter().any(|(o, _, _)| o.kind == KIND_END_TURN));
+    assert!(root.iter().any(|(o, _, _)| o.kind == KIND_BUILD_MONUMENT));
 }
 
 #[test]
@@ -191,10 +188,10 @@ fn pending_craftsmen_search_drops_noop_confirm() {
     g.pending = Pending::PlaceCraftsmen;
     let legal = g.legal_action_slots();
     assert!(legal.iter().any(|o| o.kind == crate::action_codec::KIND_CONFIRM_PLACEMENTS));
-    let filtered = crate::ai::filter_ai_actions(&g, 0, legal);
-    assert!(!filtered.iter().any(|o| o.kind == crate::action_codec::KIND_CONFIRM_PLACEMENTS));
-    let searched = crate::search::search(&g, 0, 8, 11).unwrap();
-    assert_ne!(searched.action["type"], "confirm_placements");
+    let (chosen, root) = crate::search::search_slots(&g, 0, 8, 11).unwrap();
+    assert_eq!(root.len(), legal.len());
+    assert!(root.iter().any(|(o, _, _)| o.kind == crate::action_codec::KIND_CONFIRM_PLACEMENTS));
+    assert_ne!(chosen.kind, crate::action_codec::KIND_CONFIRM_PLACEMENTS);
 }
 
 #[test]
@@ -223,7 +220,7 @@ fn search_returns_legal_action_and_reports_root_visits() {
 }
 
 #[test]
-fn price_options_keep_real_choices_and_converge_without_noop_loop() {
+fn pricing_search_keeps_legal_choices_and_converges_without_noop_loop() {
     use crate::action_codec::{KIND_CONFIRM_PRICES, KIND_SET_PRICE};
     let mut g = base_game(2);
     g.players = vec![blank_player(0), blank_player(1)];
@@ -239,34 +236,30 @@ fn price_options_keep_real_choices_and_converge_without_noop_loop() {
         staged: g.players[0].craftsmen_prices,
         adjusted: [false; 8],
     };
-    let options = crate::ai::filter_ai_actions(&g, 0, g.legal_action_slots());
-    assert_eq!(options[0].kind, KIND_CONFIRM_PRICES);
+    let options = g.legal_action_slots();
+    assert!(options.iter().any(|o| o.kind == KIND_CONFIRM_PRICES));
     assert!(options
         .iter()
         .any(|o| o.kind == KIND_SET_PRICE && o.amount == 2));
     assert!(options
         .iter()
         .any(|o| o.kind == KIND_SET_PRICE && o.amount == 3));
-    assert!(!options
-        .iter()
-        .any(|o| o.kind == KIND_SET_PRICE && o.amount == 1));
-
     let three = options
         .iter()
         .copied()
         .find(|o| o.kind == KIND_SET_PRICE && o.amount == 3)
         .unwrap();
     g.apply_slots(&three).unwrap();
-    let after = crate::ai::filter_ai_actions(&g, 0, g.legal_action_slots());
+    let after = g.legal_action_slots();
     assert!(after.iter().all(|o| o.kind != KIND_SET_PRICE));
     assert!(after.iter().any(|o| o.kind == KIND_CONFIRM_PRICES));
 
     let mut applied = 0;
     while matches!(g.pending, Pending::SetPrices { .. }) {
-        let action = crate::search::search(&g, 0, 4, 7).unwrap().action;
-        let slots = crate::action_codec::encode_action_slots(&action).unwrap();
-        assert!(g.legal_action_slots().contains(&slots));
-        g.apply_slots(&slots).unwrap();
+        let (action, root) = crate::search::search_slots(&g, 0, 16, 7).unwrap();
+        assert_eq!(root.len(), g.legal_action_slots().len());
+        assert!(g.legal_action_slots().contains(&action));
+        g.apply_slots(&action).unwrap();
         applied += 1;
         assert!(applied <= 4, "pricing did not converge");
     }
@@ -830,6 +823,23 @@ fn replay_round_trip_and_terminal_targets() {
 }
 
 #[test]
+fn pure_net_search_uses_net_leaf_values_without_heuristic_blend() {
+    use crate::action_codec::POLICY_PARAM_COUNT;
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let g = base_game(2);
+    let actor = g.current_actor().unwrap();
+    let mut net = Net::new_v4(N_FEATURES, 16, 8, 12, 10, POLICY_PARAM_COUNT, 37);
+    net.wv.fill(0.0);
+    net.bv.fill(0.0);
+    let out = crate::search::search_full(&g, actor, 8, 13, Some(&net), 1.0).unwrap();
+    assert!(g.legal_actions().contains(&out.action.to_value()));
+    for offset in 0..g.players.len().min(5) {
+        assert!(out.root_value[offset].abs() < 1e-6, "{:?}", out.root_value);
+    }
+}
+
+#[test]
 fn search_with_network_and_alpha_returns_legal_actions() {
     use crate::action_codec::POLICY_PARAM_COUNT;
     use crate::features::N_FEATURES;
@@ -1030,6 +1040,36 @@ fn search_time_budget_runs_at_least_one_simulation_and_returns_legal() {
     .unwrap();
     assert!(g.legal_actions().contains(&out.action.to_value()));
     assert!(out.root.iter().map(|(_, visits, _)| *visits).sum::<u32>() >= 1);
+}
+
+#[test]
+fn pricing_branch_uses_full_features_without_global_mask() {
+    use crate::action_codec::{KIND_SET_PRICE, POLICY_PARAM_COUNT};
+    use crate::features::N_FEATURES;
+    use crate::nn::Net;
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    g.players[0].craftsmen_prices[0] = 1;
+    g.pending = Pending::SetPrices {
+        reason: PriceReason::StartOfTurn,
+        staged: g.players[0].craftsmen_prices,
+        adjusted: [false; 8],
+    };
+    let actions = g.legal_action_slots();
+    assert!(actions.iter().any(|a| a.kind == KIND_SET_PRICE));
+    let net = Net::new_v4(N_FEATURES, 16, 8, 12, 10, POLICY_PARAM_COUNT, 31);
+    let mut features = vec![0.1f32; N_FEATURES];
+    let mut scratch = net.scratch();
+    let a = net.action_logits_into(&features, &actions, &mut scratch);
+    features[150] += 1.0;
+    let b = net.action_logits_into(&features, &actions, &mut scratch);
+    assert!(a.iter().zip(b.iter()).any(|(x, y)| (x - y).abs() > 1e-6));
 }
 
 #[test]

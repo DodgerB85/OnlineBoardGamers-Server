@@ -232,8 +232,8 @@ export async function initGame() {
 	if (window.initData.rewindPanelType) store.viewSettings.rewindPanelType = window.initData.rewindPanelType
 	store.viewSettings.rewindHostPossible = window.initData.rewindHostPossible
 	if (window.initData.rewindHostHTML) store.viewSettings.rewindHostHTML = window.initData.rewindHostHTML
-	// Set up Involved Player data
-	if (personal.pov >= 0) {
+	// Set up Involved Player data (super users also need kickout state before choosing a seat)
+	if (personal.pov >= 0 || rf.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 		if (window.initData.preferedColor > -1) personal.preferredColour = window.initData.preferedColor
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
@@ -276,12 +276,12 @@ export async function initGame() {
 		store.statsExcludeVotesData = typeof window.initData.statsExcludeVotesData === "string" ? JSON.parse(window.initData.statsExcludeVotesData) : window.initData.statsExcludeVotesData || {}
 		personal.votedToDelete = store.deleteVotesData[personal.name] || false
 		personal.votedToExclude = store.statsExcludeVotesData[personal.name] || false
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 		// Set up and save new game if there's no data
-		if (gameData === "") {
+		if (gameData === "" && personal.pov >= 0) {
 			setupNewGame()
 
 			personal.haltPlay = true
