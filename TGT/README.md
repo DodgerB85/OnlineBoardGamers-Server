@@ -19,12 +19,12 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   - `actions.rs` legal actions and transitions for every TGZ action
   - `view.rs` per-viewer JSON view and decision/options payload
   - `ai.rs` deterministic heuristic evaluator/fallback bot
-  - `search.rs` multi-player PUCT MCTS (search v2): all legal root actions (no cap), progressive widening without permanent caps, iterative deepening, 128-bit state hash/TT, leaf cache, persistent subtree session, stall guard, pricing decision step and optional net blending via `alpha`
+  - `search.rs` multi-player PUCT MCTS: all legal root actions (no cap), progressive widening without permanent caps, iterative deepening, 128-bit state hash/TT, leaf cache, persistent subtree session, stall guard, real pricing MCTS (stops after confirm), root floor `0.02` with no prior jitter, board-aware root/pricing/raise priors with fast kind priors internally, optional Dirichlet root noise for self-play, wall-clock time budget and optional net blending via `alpha`
   - `features.rs` versioned 655-float state encoder from the acting seat's viewpoint
-  - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder
-  - `nn.rs` pure-Rust branched MLP (`655 -> 192 -> 96` torso, separate `128` policy branch -> 715 factorised logits, separate `128` value branch -> 5 values, plus a `655 -> 32 -> 20` pricing branch, 283,844 params) and `TGTN` v3 format with legacy v1/v2 loading
-  - `replay.rs` `TGTR` binary replay shard reader/writer (features, root visit targets, search value, centered terminal value targets)
-  - `train/train.py` pure-numpy trainer/export/check; `train/train_torch.py` PyTorch/CUDA trainer for v3 branches with per-batch collation and exact v2->v3 warm-start; `train/iterate.py` self-play -> train -> fixed-seed priority gates loop
+  - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder plus v4 interaction-table indices
+  - `nn.rs` pure-Rust v4 MLP (`655 -> 192 -> 96` policy torso + `128` policy branch -> 715 factorised logits plus 9 policy interaction-table sums, independent `655 -> 192 -> 96 -> 128` value torso/branch -> 5 values, plus `655 -> 32 -> 20` pricing branch, 449,012 params), `TGTN` v4 format with exact v3->v4 warm-start and legacy v1/v2/v3 loading
+  - `replay.rs` `TGTR` binary replay shard reader/writer (features, all legal root visit targets including forced decisions, search value, centered terminal value targets)
+  - `train/train.py` pure-numpy trainer/export/check; `train/train_torch.py` PyTorch/CUDA trainer for v4 (and legacy v3) with per-batch collation, interaction/value-torso gradients and exact v3->v4 warm-start; `train/iterate.py` self-play -> train -> multi-seed priority and pure-net gates loop
   - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference CLI (`--features cli`)
   - `wasm.rs` browser Wasm policy bindings (`TgtPolicy`: `search_action` one shared tree, `plan`, `search_split`, `combine`, `load_weights`; persistent `SearchSession` across decisions)
   - `python.rs` PyO3 bindings: `new_game`, `run`, `batch`, `replay`, `ai_action`, `ai_search`, `ai_turn`
@@ -44,7 +44,8 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   vueTGZ's client-side preview/highlight model, while the Rust engine stays
   authoritative: every submitted batch is replayed/validated server-side before
   saving. `ai.js` / `ai.worker.js` load the Wasm policy and optional trained
-  `tgt_weights.bin` into a single shared-tree worker, then submit `aiMove`. The
+  `tgt_weights.bin` into a single shared-tree worker, run each move with the
+  `timeMs=600` budget, then submit `aiMove`. The
   page logs `[TGT AI] players=... weights=... version=... alpha=... sims=...
   aiSeats=...` with a SHA-256 prefix of the selected checkpoint. If weights are
   absent or rejected, the policy automatically falls back to the heuristic path.
@@ -96,36 +97,39 @@ features are 655 floats, actions map to 31 kinds and 715 factorised policy
 parameters (697 legacy slots + 18 pricing-only slots), and pricing options also
 use a dedicated 32-hidden / 20-row policy branch inside the network.
 
-Search v2 CLI examples:
+Search and training CLI examples:
 
 ```sh
-cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- gen --out $env:TEMP\teacher.bin --games 220 --players 4 --sims 64 --seed 1500 --threads 16 --net TGT/engine/weights/best_4p.bin --alpha 0.85
-.venv\Scripts\python.exe TGT/engine/train/train_torch.py --replay $env:TEMP\teacher.bin --init TGT/engine/weights/best_4p.bin --expand-init --policy-hidden 128 --value-hidden 128 --out $env:TEMP\cand.bin --epochs 7 --batch 256 --lr 0.0008 --search-value-mix 0.25 --anchor 0.05 --device auto
-.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 60 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand.bin --alpha 0.85 --net-b TGT/engine/weights/best_4p.bin --alpha-b 0.85
+cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- gen --out $env:TEMP\teacher.bin --games 220 --players 4 --sims 64 --seed 1500 --threads 16 --net TGT/engine/weights/best_4p.bin --alpha 0.85 --root-dirichlet 0
+.venv\Scripts\python.exe TGT/engine/train/train_torch.py --replay $env:TEMP\teacher.bin --init TGT/engine/weights/best_4p.bin --expand-init --arch v4 --policy-hidden 128 --value-hidden 128 --out $env:TEMP\cand.bin --epochs 8 --batch 256 --lr 0.0005 --search-value-mix 0.25 --anchor 0.1 --device auto
+.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 100 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand.bin --alpha 0.85 --net-b TGT/engine/weights/best_4p.bin --alpha-b 0.85
+.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 60 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand.bin --alpha 1.0 --net-b TGT/engine/weights/best_4p.bin --alpha-b 1.0
 ```
 
-`gen` records every legal root action with its visit probability, features,
-search value and final terminal value target. `train_torch.py` blends
-`search_value` into value targets (`--search-value-mix`, default 0.25) and trains
-the separate policy/value branches on GPU. `iterate.py --trainer torch` runs the
-AlphaZero-style loop with an annealing alpha schedule (`0.5,0.75,0.9,1.0`) and
-priority-weighted paired gates (4p > 5p > 3p > 2p, guard counts 4 and 5). Only
-candidates with paired wins are promoted. The final v3 lineup (`best.bin` shared
-2p, `best_3p.bin`, `best_4p.bin`, `best_5p.bin`) was promoted on paired gates at
-64 sims over seeds 3000 and 4000 (all positive, 0 errors); its seed-3000
-heuristic gate at 64 sims/120 games per count was 2p 76.7%/+8.36, 3p 79.2%/+11.47,
-4p 85.8%/+11.75, 5p 80.8%/+15.11 (priority mean 82.07% wins / +12.36 edge).
-See `TGT/engine/weights/benchmark.json` and `AI_TRAINING.md` for full results.
+`gen` records every legal root action (including forced single-option decisions)
+with its visit probability, features, search value and final terminal value
+target; Dirichlet root noise is available as an option but defaults off for
+64-sim teacher data. `train_torch.py` blends `search_value` into value targets
+(`--search-value-mix`, default 0.25) and trains TGTN v4's independent policy/value
+torsos and policy interaction tables on GPU. `iterate.py --trainer torch` runs
+the AlphaZero-style loop with an annealing alpha schedule (`0.5,0.75,0.9,1.0`)
+and multi-seed priority-weighted paired gates plus a pure-network gate
+(4p > 5p > 3p > 2p, guards all 2p-5p). Only candidates with paired wins are
+promoted. The current lineup keeps the v3 `best.bin`/`best_3p.bin`/`best_5p.bin`
+and promotes a v4 `best_4p.bin` (net alpha-0.85 fresh-seed mean `+0.72`, pure-net
+mean `+1.47`, 0 errors). Seed-3000 120-game heuristic benchmark: 2p 79.2%/+8.01,
+3p 77.5%/+11.50, 4p 85.0%/+13.27 (v4, +1.52 edge over v3), 5p 81.7%/+15.12
+(priority mean 81.93% wins / +12.94 edge). See
+`TGT/engine/weights/benchmark.json` and `AI_TRAINING.md` for full results.
 
 Local 16-thread throughput (after compact actions, shared geometry caches, bitmask
 visited sets and persistent O(1) history pushes):
 
 - uniform-legal `rollout` (512 games, 2p/4p mixed): ~820 games/sec (~223k actions/sec)
 - heuristic-vs-heuristic `ladder` self-play: ~294 games/sec 2p, ~184 games/sec 4p
-- `gen --sims 64` (priority-weighted 4p/4p/4p/4p/5p/5p/5p/3p/3p/2p mix): ~4.2 games/sec, ~810 replay samples/sec; 4p-only / 5p-only 64-sim teacher shards ~3.4 / ~2.75 games/sec
-- 3p-only 64-sim teacher shard: ~4.2 games/sec (~730 samples/sec)
-- `ladder` candidate search:64 vs heuristic (seed 3000, 120 games/count): 2p 9.5 games/sec, 3p 9.8, 4p 9.5, 5p 8.5 (16 threads)
-- paired net-vs-net search:64 gates (both sides search): 2p ~5.9 games/sec, 3p ~4.7, 4p ~3.6, 5p ~2.6
+- `gen --sims 64` with clean teacher data: 4p ~4.0 games/sec (~1015 samples/sec), 5p ~3.15 (~900), 3p ~4.3 (~810), 2p ~5.2 (~765), 16 threads
+- `ladder` candidate search:64 vs heuristic (16 threads): 2p ~12 games/sec, 3p ~9.5, 4p ~9-12, 5p ~11-12
+- paired net-vs-net search:64 gates (both sides search, 16 threads): 2p ~6-7 games/sec, 3p ~4.5-6.5, 4p ~3-4.4, 5p ~2.8-3.0
 
 Remaining rollout time is dominated by legal-move generation (raise feasibility and
 range/hub geometry); the geometry caches are what lifted heuristic self-play from
@@ -136,17 +140,18 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
 - Temporary test app; old TGZ saved games are not imported.
 - No chat, notes, votes, kickout/flexi-time, rewind, stats or notifications; the
   copied UI keeps those visual controls, but the unsupported endpoints are stubbed.
-- AI is PUCT MCTS search v2 (64 simulations per decision in one shared browser
-  Wasm tree with a persistent session). The default checkpoint line-up uses
-  `TGT/engine/weights/best.bin` for 2p/fallback and optional per-count overrides
-  `best_3p.bin`, `best_4p.bin`, `best_5p.bin`; all current files are branched
-  TGTN v3 networks used at `AI_ALPHA = 0.85`. Search keeps every legal action
-  available with no candidate cap, uses progressive widening and iterative
-  deepening, a transposition table/leaf cache and subtree reuse; pricing keeps
-  its dedicated network branch blended with the price-aware heuristic, and an
-  engine/stall guard avoids no-op loops. Locally, run `TGT\Compile_Wasm.cmd`
-  before playing against bots so `TGT/static/TGT/ai/` is rebuilt with the
-  current Wasm and weights.
+- AI is PUCT MCTS (64 simulations per decision in one shared browser Wasm tree
+  with a persistent session and a 600 ms wall-clock budget). The default
+  checkpoint line-up uses `TGT/engine/weights/best.bin` for 2p/fallback and
+  optional per-count overrides `best_3p.bin`, `best_4p.bin`, `best_5p.bin`;
+  TGTN v1-v4 files all load (the engine and trainers write v4 by default). `AI_ALPHA = 0.85`
+  blends the network with the heuristic; a pure-network gate is run for every
+  candidate. Search keeps every legal action available with no candidate cap,
+  uses progressive widening and iterative deepening, a transposition table/leaf
+  cache and subtree reuse; pricing uses the same MCTS over all legal pricing
+  actions and stops descending after confirm, and an engine/stall guard avoids
+  no-op loops. Locally, run `TGT\Compile_Wasm.cmd` before playing against bots
+  so `TGT/static/TGT/ai/` is rebuilt with the current Wasm and weights.
 - `WATERTOLL` god id 99 is not selectable by any create-page setup option and is not
   implemented.
 - Finished legacy TGZ saves are not imported into TGT. They store compressed legacy
