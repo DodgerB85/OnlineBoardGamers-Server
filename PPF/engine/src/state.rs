@@ -1750,15 +1750,26 @@ impl State {
     /// `apply` without the legality re-check, for search and self-play that
     /// pick from `legal_actions()`. Untrusted input must go through `apply`.
     pub fn apply_legal(&mut self, action: Action) {
+        self.apply_held(action);
+        // Done is a skip, never a step: a turn with nothing left ends by itself.
+        while self.turn_is_spent() {
+            self.end_turn();
+        }
+    }
+
+    /// `apply_legal` without ending a spent turn, so a preview can show the
+    /// last action before the turn's end draws new cards.
+    pub fn apply_held(&mut self, action: Action) {
         debug_assert!(!self.over && self.legal_actions().contains(&action));
         self.events.clear();
         if !self.apply_optional_expansion(action) {
             self.apply_unchecked(action);
         }
-        // Done is a skip, never a step: a turn with nothing left ends by itself.
-        while !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done] {
-            self.end_turn();
-        }
+    }
+
+    /// Nothing is left of the current turn but its automatic end.
+    pub fn turn_is_spent(&self) -> bool {
+        !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done]
     }
 
     fn apply_unchecked(&mut self, action: Action) {

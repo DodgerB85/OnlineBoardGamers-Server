@@ -158,16 +158,34 @@ fn choice_batch(
     let mut entries = Vec::new();
     let mut revealed = false;
     let mut boundary = false;
+    let mut before = state.clone();
     for action in actions {
         if boundary {
             return Err(json!({"error": "batchBoundary"}));
         }
+        before = state.clone();
         let (hidden_reveal, handoff) = transition(&mut state, actor, action)?;
         entries.push((actor, action));
         revealed = hidden_reveal;
         boundary = revealed || state.over || handoff;
     }
     if preview && boundary {
+        // A plain handoff reveals nothing: show the result, minus its options.
+        if !revealed && !state.over {
+            let mut shown = position(&state, i32::from(actor));
+            shown["view"]["options"] = json!([]);
+            return Ok(json!({"commitRequired": true, "view": shown["view"]}));
+        }
+        // The action that ends a turn is shown before the turn's end reveals cards.
+        if let Some(&(_, last)) = entries.last() {
+            let deck = before.deck.len();
+            before.apply_held(last);
+            if before.turn_is_spent() && before.deck.len() == deck {
+                let mut held = position(&before, i32::from(actor));
+                held["view"]["options"] = json!([]);
+                return Ok(json!({"commitRequired": true, "view": held["view"]}));
+            }
+        }
         return Ok(json!({"commitRequired": true}));
     }
     let mut result = position(&state, i32::from(actor));
@@ -512,10 +530,11 @@ mod tests {
             turn.push(next);
         }
         let turn = json!(turn).to_string();
-        assert_eq!(
-            choice_batch(config, &log, &turn, -2, true),
-            Ok(json!({"commitRequired": true}))
-        );
+        // The turn's last action shows, but not the cards its end draws.
+        let held = choice_batch(config, &log, &turn, -2, true).unwrap();
+        assert_eq!(held["commitRequired"], true);
+        assert_eq!(held["view"]["deck"], deck);
+        assert_eq!(held["view"]["options"], json!([]));
         let commit = choice_batch(config, &log, &turn, -2, false).unwrap();
         assert!(commit["deck"].as_u64().unwrap() < deck as u64);
     }

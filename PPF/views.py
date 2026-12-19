@@ -302,7 +302,8 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat, ai_se
         batch = rules_engine.batch(state, actions, seat, preview)
         if preview:
             if batch.get("commitRequired"):
-                return JsonResponse({"commitRequired": True})
+                held = {"gameData": json.dumps(batch["view"], separators=(",", ":"))} if "view" in batch else {}
+                return JsonResponse({"commitRequired": True, **held})
             return JsonResponse({"gameData": json.dumps(batch["view"], separators=(",", ":"))})
 
         log = [*state["log"], *batch["entries"]]

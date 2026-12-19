@@ -240,7 +240,10 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.game.gameData, Game.objects.get(pk=self.game.pk).gameData)
         turn = self.finish_turn(actor, [buy])
         self.assertEqual(self.submit([buy, "done"], action="preview").status_code, 400)  # Done needs two actions
-        self.assertEqual(self.submit(turn, action="preview").json(), {"commitRequired": True})
+        held = self.submit(turn, action="preview").json()
+        self.assertTrue(held["commitRequired"])
+        # The turn's last action shows; the cards its end draws do not.
+        self.assertEqual(json.loads(held["gameData"])["deck"], initial["deck"])
         self.assertEqual(self.submit([*turn, "done"]).status_code, 400)
         modified_buy = {"purchase": {**buy["purchase"], "extra": 1}}
         self.assertEqual(self.submit([modified_buy], action="preview").status_code, 400)
@@ -270,7 +273,7 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.submit(self.finish_turn(seller, [buy], keep_hand=True)).status_code, 200)
         sale = len(rules_engine.load(Game.objects.get(pk=self.game.pk).gameData)["log"])
         self.login_seat(buyer)
-        self.assertEqual(self.submit([{"purchasePlayer": seller}], action="preview").json(), {"commitRequired": True})
+        self.assertTrue(self.submit([{"purchasePlayer": seller}], action="preview").json()["commitRequired"])
         self.assertEqual(self.submit([{"purchasePlayer": seller}, {"card": card}]).status_code, 400)
         self.assertEqual(self.submit([{"purchasePlayer": seller}]).status_code, 200)
         self.login_seat(seller)
@@ -310,7 +313,7 @@ class PPFTurnTests(TestCase):
         self.game.save(update_fields=["gameData", "startingOptions"])
         self.login_seat(0)
         event = [{"purchase": {"row": 0, "col": 1}}, "yes"]
-        self.assertEqual(self.submit(event, action="preview").json(), {"commitRequired": True})
+        self.assertTrue(self.submit(event, action="preview").json()["commitRequired"])
         self.assertEqual(self.submit([*event, {"discard": {"card": 130}}]).status_code, 400)
         response = self.submit(event)
         self.assertEqual(response.status_code, 200)

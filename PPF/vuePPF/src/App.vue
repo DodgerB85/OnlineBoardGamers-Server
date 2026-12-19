@@ -461,7 +461,8 @@ async function previewActions(actions, actionID, endingTurn = false) {
 			const mustConfirm = !!data.commitRequired || actions.length === 64;
 			pendingChoiceLabel.value = mustConfirm ? describeOption(actions.at(-1), view.value, playerName, cards.value) : "";
 			draft.value = payload;
-			if (!data.commitRequired) view.value = JSON.parse(data.gameData);
+			// At a turn's end the server shows the last action before its cards are drawn.
+			if (data.gameData) view.value = JSON.parse(data.gameData);
 			shouldCommit = mustConfirm && endingTurn;
 		}
 	} catch (failure) {
