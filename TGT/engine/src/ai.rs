@@ -39,9 +39,6 @@ impl Game {
         if actor != seat {
             return Err("notYourTurn".into());
         }
-        if let Some(action) = price_plan_slots(self, actor) {
-            return Ok(action);
-        }
         if let Some(action) = raise_plan_slots(self, actor) {
             return Ok(action);
         }
@@ -152,6 +149,7 @@ impl Game {
                     + p.craftsmen.len() as f64 * 0.4,
             );
         }
+        self.add_price_value(&progress, &mut base);
         let mut out = Vec::with_capacity(n);
         let opp_count = n.saturating_sub(1).max(1) as f64;
         for seat in 0..n {
@@ -172,6 +170,91 @@ impl Game {
             out.push(val);
         }
         out
+    }
+
+    /// Soft market model for craftsman prices. Prices are strategic: a price
+    /// above the market deters buyers (useful when opponents threaten to finish),
+    /// a low price attracts uses (useful when the owner needs income or is
+    /// offering a secondary good), and Anansi ignores the posted price. Search
+    /// sees this term at every leaf, including tentative staged prices.
+    fn add_price_value(&self, progress: &[f64], base: &mut [f64]) {
+        let n = self.players.len();
+        let mut prices = vec![[1i16; 8]; n];
+        let mut counts = vec![[0u8; 8]; n];
+        let staged = match &self.pending {
+            Pending::SetPrices { staged, .. } => self.current_actor().map(|a| (a, *staged)),
+            _ => None,
+        };
+        for seat in 0..n {
+            for slot in 0..8 {
+                prices[seat][slot] = self.players[seat].craftsmen_prices[slot].max(1);
+            }
+            if let Some((actor, values)) = staged {
+                if actor == seat {
+                    for slot in 0..8 {
+                        prices[seat][slot] = values[slot].max(1);
+                    }
+                }
+            }
+            for (_, tile, _) in &self.players[seat].craftsmen {
+                if *tile >= 0 && (*tile as usize) < CRAFTSMEN_TILES.len() {
+                    let slot = if *tile == BLACKSMITH_TILE { 7 } else { *tile as usize };
+                    if slot < 8 {
+                        counts[seat][slot] = counts[seat][slot].saturating_add(1);
+                    }
+                }
+            }
+        }
+        let mut entries = 0usize;
+        let mut price_sum = 0.0f64;
+        for seat in 0..n {
+            for slot in 0..8 {
+                if counts[seat][slot] > 0 {
+                    entries += 1;
+                    price_sum += prices[seat][slot] as f64;
+                }
+            }
+        }
+        let mut bonus = vec![0.0f64; n];
+        let turn_pressure = (self.turn as f64 / 10.0).clamp(0.0, 1.0);
+        for owner in 0..n {
+            for slot in 0..8 {
+                if counts[owner][slot] == 0 {
+                    continue;
+                }
+                let tile = CRAFTSMEN_TILES[slot];
+                let price = prices[owner][slot] as f64;
+                let reference = if entries > 1 {
+                    (price_sum - price) / (entries - 1) as f64
+                } else {
+                    2.0
+                };
+                let elasticity = if is_sec_craftsman(tile) { 0.55 } else { 0.25 };
+                let copies = 1.0 + 0.15 * counts[owner][slot].saturating_sub(1) as f64;
+                let comp_price = (-elasticity * (price - reference).clamp(-2.0, 2.0)).exp();
+                let comp_one = (-elasticity * (1.0 - reference).clamp(-2.0, 2.0)).exp();
+                for buyer in 0..n {
+                    if buyer == owner || self.has_god(buyer, ANANSI) {
+                        continue;
+                    }
+                    let prog = progress[buyer].clamp(0.0, 1.3);
+                    let threat = (prog * 0.85 + turn_pressure * 0.25).min(1.2).powi(2);
+                    let need = 0.6 + 0.4 * prog.min(1.0);
+                    let same_owned = if counts[buyer][slot] > 0 { 0.2 } else { 1.0 };
+                    let cows = self.players[buyer].cows.max(0) as f64;
+                    let afford = 1.0 / (1.0 + 0.4 * (price - 1.0) * (10.0 / (cows + 5.0)));
+                    let demand = 0.45 * copies * need * same_owned;
+                    let used = demand * comp_price * afford;
+                    let used_at_one = demand * comp_one;
+                    let prevented = (used_at_one - used).max(0.0);
+                    bonus[owner] += used * price * 1.8 + prevented * 5.0 * threat;
+                    bonus[buyer] -= used * price * 1.2;
+                }
+            }
+        }
+        for seat in 0..n {
+            base[seat] += bonus[seat];
+        }
     }
 
     fn pending_bonus(&self) -> f64 {
@@ -255,6 +338,9 @@ pub(crate) fn filter_ai_actions(
     actor: usize,
     options: Vec<ActionSlots>,
 ) -> Vec<ActionSlots> {
+    if matches!(game.pending, Pending::SetPrices { .. }) {
+        return price_options(game, actor, options);
+    }
     let mut options = options;
     filter_forced_build(game, actor, &mut options);
     if matches!(game.pending, Pending::PlaceCraftsmen) && !placed_new_craftsman(game, actor) {
@@ -356,26 +442,78 @@ pub(crate) fn raise_plan_slots(game: &Game, actor: usize) -> Option<ActionSlots>
     Some(bare_action(KIND_CANCEL_RAISE))
 }
 
-/// Deterministic price plan: raise every owned craftsman to 3, then confirm.
-/// One action per aiMove call, so there is never a no-op set_price loop.
-pub(crate) fn price_plan_slots(game: &Game, actor: usize) -> Option<ActionSlots> {
+fn price_slot_index(tile: i8) -> usize {
+    if tile == BLACKSMITH_TILE { 7 } else { tile as usize }
+}
+
+/// Legal price choices that actually change a not-yet-adjusted tile in this
+/// pricing session, plus confirm (which keeps the current/default price).
+/// A tile can be repriced once per SetPrices pending, so the AI cannot loop
+/// set_price on the same craftsman and always reaches confirm.
+pub(crate) fn price_options(
+    game: &Game,
+    actor: usize,
+    options: Vec<ActionSlots>,
+) -> Vec<ActionSlots> {
     let Pending::SetPrices { staged, .. } = &game.pending else {
-        return None;
+        return options;
     };
-    for tile in CRAFTSMEN_TILES {
-        if !game.tile_owned(actor, tile) {
-            continue;
-        }
-        let slot = if tile == BLACKSMITH_TILE { 7usize } else { tile as usize };
-        if staged[slot] < 3 {
-            return Some(ActionSlots {
-                tile: tile as u16,
-                amount: 3,
-                ..bare_action(KIND_SET_PRICE)
-            });
+    let committed = &game.players[actor].craftsmen_prices;
+    let mut confirm: Option<ActionSlots> = None;
+    let mut prices = Vec::new();
+    for option in options {
+        match option.kind {
+            KIND_CONFIRM_PRICES => confirm = Some(option),
+            KIND_SET_PRICE => {
+                let slot = price_slot_index(option.tile as i8);
+                if slot >= 8 || staged[slot] != committed[slot] {
+                    continue;
+                }
+                if option.amount as i16 == staged[slot] {
+                    continue;
+                }
+                prices.push(option);
+            }
+            _ => {}
         }
     }
-    Some(bare_action(KIND_CONFIRM_PRICES))
+    let mut out = Vec::with_capacity(prices.len() + 1);
+    out.push(confirm.unwrap_or_else(|| bare_action(KIND_CONFIRM_PRICES)));
+    out.extend(prices);
+    out
+}
+
+/// Score every pricing choice by the price-aware position evaluator. Confirm
+/// is first, so ties keep the posted price. Pricing is resolved on this
+/// evaluator instead of PUCT/net priors: the shipped net was trained while
+/// prices were forced, and search visits are too noisy for small price edges.
+/// shortcut: pricing bypasses the net policy, upgrade after pricing self-play
+/// data is trained into the net.
+pub(crate) fn price_choice_scores(
+    game: &Game,
+    actor: usize,
+    options: &[ActionSlots],
+) -> Vec<(ActionSlots, f64)> {
+    options
+        .iter()
+        .map(|option| {
+            let mut next = game.clone();
+            next.apply_slots_for_ai(option);
+            (*option, next.evaluate_for(actor) + action_bias(option))
+        })
+        .collect()
+}
+
+pub(crate) fn best_price_action(game: &Game, actor: usize) -> Option<ActionSlots> {
+    let options = price_options(game, actor, game.legal_action_slots());
+    let scored = price_choice_scores(game, actor, &options);
+    let mut best: Option<(ActionSlots, f64)> = None;
+    for (option, score) in scored {
+        if best.as_ref().is_none_or(|(_, best_score)| score > *best_score + 1e-12) {
+            best = Some((option, score));
+        }
+    }
+    best.map(|(option, _)| option)
 }
 
 #[inline]
@@ -460,7 +598,6 @@ pub(crate) fn action_bias(opt: &ActionSlots) -> f64 {
     match opt.kind {
         KIND_CANCEL_RAISE | KIND_CANCEL_PLACE_CRAFTSMEN => -1000.0,
         KIND_IGNORE_AJE_SHALUGA => 0.5,
-        KIND_CONFIRM_PRICES => 12.0,
         KIND_FINISH_RAISE => 10.0,
         KIND_CONFIRM_PLACEMENTS => 3.0,
         KIND_FINISH_BUILD_MONUMENT => 2.0,

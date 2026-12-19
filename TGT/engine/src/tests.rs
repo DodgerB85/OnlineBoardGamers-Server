@@ -30,6 +30,15 @@ fn blank_player(colour: i8) -> Player {
 }
 
 #[test]
+fn base_god_vr_table_matches_rules() {
+    let g = base_game(2);
+    // Anansi ("pay only 1 cattle per good bought") is VR 5.
+    assert_eq!(crate::data::GODS_VR[ANANSI as usize], 5);
+    assert_eq!(&crate::data::GODS_VR[..12], &[4, 4, 2, 4, 4, 7, 5, 3, 5, 2, 5, -2]);
+    assert_eq!(g.god_vr[ANANSI as usize], 5);
+}
+
+#[test]
 fn vr_applies_god_specialist_and_candidate_rules() {
     let mut g = base_game(3);
     g.players = vec![blank_player(0), blank_player(1), blank_player(2)];
@@ -214,7 +223,8 @@ fn search_returns_legal_action_and_reports_root_visits() {
 }
 
 #[test]
-fn price_plan_raises_prices_without_noop_loop() {
+fn price_options_keep_real_choices_and_converge_without_noop_loop() {
+    use crate::action_codec::{KIND_CONFIRM_PRICES, KIND_SET_PRICE};
     let mut g = base_game(2);
     g.players = vec![blank_player(0), blank_player(1)];
     g.phase = PHASE_BUILD;
@@ -228,20 +238,172 @@ fn price_plan_raises_prices_without_noop_loop() {
         reason: PriceReason::StartOfTurn,
         staged: g.players[0].craftsmen_prices,
     };
-    let first = crate::ai::price_plan_slots(&g, 0).expect("price action");
-    assert!(g.legal_action_slots().contains(&first));
-    let searched = crate::search::search(&g, 0, 4, 7).unwrap();
-    assert_eq!(searched.action, first.to_value());
+    let options = crate::ai::filter_ai_actions(&g, 0, g.legal_action_slots());
+    assert_eq!(options[0].kind, KIND_CONFIRM_PRICES);
+    assert!(options
+        .iter()
+        .any(|o| o.kind == KIND_SET_PRICE && o.amount == 2));
+    assert!(options
+        .iter()
+        .any(|o| o.kind == KIND_SET_PRICE && o.amount == 3));
+    assert!(!options
+        .iter()
+        .any(|o| o.kind == KIND_SET_PRICE && o.amount == 1));
+
+    let three = options
+        .iter()
+        .copied()
+        .find(|o| o.kind == KIND_SET_PRICE && o.amount == 3)
+        .unwrap();
+    g.apply_slots(&three).unwrap();
+    let after = crate::ai::filter_ai_actions(&g, 0, g.legal_action_slots());
+    assert!(after.iter().all(|o| o.kind != KIND_SET_PRICE));
+    assert!(after.iter().any(|o| o.kind == KIND_CONFIRM_PRICES));
+
     let mut applied = 0;
     while matches!(g.pending, Pending::SetPrices { .. }) {
-        let action = crate::ai::price_plan_slots(&g, 0).expect("price action");
-        assert!(g.legal_action_slots().contains(&action));
-        g.apply_slots(&action).unwrap();
+        let action = crate::search::search(&g, 0, 4, 7).unwrap().action;
+        let slots = crate::action_codec::encode_action_slots(&action).unwrap();
+        assert!(g.legal_action_slots().contains(&slots));
+        g.apply_slots(&slots).unwrap();
         applied += 1;
-        assert!(applied <= 8, "price plan did not converge");
+        assert!(applied <= 4, "pricing did not converge");
     }
     assert_eq!(g.players[0].craftsmen_prices[0], 3);
-    assert_eq!(applied, 2);
+}
+
+#[test]
+fn price_value_prefers_low_prices_early_and_high_prices_late() {
+    let mut early = base_game(2);
+    early.players = vec![blank_player(0), blank_player(1)];
+    early.phase = PHASE_BUILD;
+    early.turn = 1;
+    early.turn_order = vec![0, 1];
+    early.full_turn_order = vec![0, 1];
+    early.new_turn_order = vec![-1, -1];
+    early.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    early.players[0].craftsmen_prices[0] = 2;
+    early.players[1].cows = 8;
+    let mut p1 = early.clone();
+    p1.players[0].craftsmen_prices[0] = 1;
+    let mut p2 = early.clone();
+    p2.players[0].craftsmen_prices[0] = 2;
+    let mut p3 = early.clone();
+    p3.players[0].craftsmen_prices[0] = 3;
+    let v1 = p1.evaluate_for(0);
+    let v2 = p2.evaluate_for(0);
+    let v3 = p3.evaluate_for(0);
+    assert!(v2 > v1 && v2 > v3, "early prices: {v1} {v2} {v3}");
+
+    let mut late = early.clone();
+    late.turn = 9;
+    late.players[1].monuments.push((10, 4));
+    late.players[1].cows = 20;
+    let mut l1 = late.clone();
+    l1.players[0].craftsmen_prices[0] = 1;
+    let mut l2 = late.clone();
+    l2.players[0].craftsmen_prices[0] = 2;
+    let mut l3 = late.clone();
+    l3.players[0].craftsmen_prices[0] = 3;
+    let lv1 = l1.evaluate_for(0);
+    let lv2 = l2.evaluate_for(0);
+    let lv3 = l3.evaluate_for(0);
+    assert!(lv3 > lv1 && lv3 > lv2, "late prices: {lv1} {lv2} {lv3}");
+}
+
+#[test]
+fn price_search_and_heuristic_pick_contextual_price() {
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    g.players[0].craftsmen_prices[0] = 1;
+    g.players[1].cows = 8;
+    g.pending = Pending::SetPrices {
+        reason: PriceReason::StartOfTurn,
+        staged: g.players[0].craftsmen_prices,
+    };
+    let chose_price = |action: &serde_json::Value| {
+        action
+            .get("price")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0) as i32
+    };
+    let early_heur = g.ai_choose_slots(0).unwrap().to_value();
+    let early_search = crate::search::search(&g, 0, 16, 7).unwrap().action;
+    assert_eq!(chose_price(&early_heur), 2, "{early_heur}");
+    assert_eq!(chose_price(&early_search), 2, "{early_search}");
+
+    let mut secondary = g.clone();
+    secondary.players[0].craftsmen.clear();
+    secondary.players[0].craftsmen_prices = [0; 8];
+    secondary
+        .players[0]
+        .craftsmen
+        .push((0, SCULPTOR_TILE, 0));
+    secondary.players[0].craftsmen_prices[SCULPTOR_TILE as usize] = 1;
+    secondary.pending = Pending::SetPrices {
+        reason: PriceReason::StartOfTurn,
+        staged: secondary.players[0].craftsmen_prices,
+    };
+    let secondary_action = crate::search::search(&secondary, 0, 16, 7).unwrap().action;
+    assert_eq!(secondary_action["type"], "confirm_prices", "{secondary_action}");
+    let sec_opts = secondary
+        .ai_choose_slots(0)
+        .unwrap()
+        .to_value();
+    assert_eq!(chose_price(&sec_opts), 0, "{sec_opts}");
+
+    let mut late = g.clone();
+    late.turn = 9;
+    late.players[1].monuments.push((10, 4));
+    late.players[1].cows = 20;
+    late.pending = Pending::SetPrices {
+        reason: PriceReason::StartOfTurn,
+        staged: late.players[0].craftsmen_prices,
+    };
+    let late_heur = late.ai_choose_slots(0).unwrap().to_value();
+    let late_search = crate::search::search(&late, 0, 16, 7).unwrap().action;
+    assert_eq!(chose_price(&late_heur), 3, "{late_heur}");
+    assert_eq!(chose_price(&late_search), 3, "{late_search}");
+}
+
+#[test]
+fn pricing_multi_tile_converges_to_confirm() {
+    let mut g = base_game(2);
+    g.players = vec![blank_player(0), blank_player(1)];
+    g.phase = PHASE_BUILD;
+    g.turn = 1;
+    g.turn_order = vec![0, 1];
+    g.full_turn_order = vec![0, 1];
+    g.new_turn_order = vec![-1, -1];
+    g.players[0].craftsmen.push((0, WOOD_CARVER_TILE, 0));
+    g.players[0].craftsmen.push((20, SCULPTOR_TILE, 0));
+    g.players[0].craftsmen_prices[WOOD_CARVER_TILE as usize] = 1;
+    g.players[0].craftsmen_prices[SCULPTOR_TILE as usize] = 1;
+    g.players[1].cows = 8;
+    g.pending = Pending::SetPrices {
+        reason: PriceReason::AfterCraftsmen,
+        staged: g.players[0].craftsmen_prices,
+    };
+    let mut steps = 0;
+    while matches!(g.pending, Pending::SetPrices { .. }) {
+        let action = crate::search::search(&g, 0, 16, 9).unwrap().action;
+        let slots = crate::action_codec::encode_action_slots(&action).unwrap();
+        assert!(g.legal_action_slots().contains(&slots));
+        g.apply_slots(&slots).unwrap();
+        steps += 1;
+        assert!(steps <= 4, "multi-tile pricing did not converge");
+    }
+    assert!(steps >= 1);
+    for tile in [WOOD_CARVER_TILE, SCULPTOR_TILE] {
+        let price = g.players[0].craftsmen_prices[tile as usize];
+        assert!((1..=3).contains(&price), "price {price} for tile {tile}");
+    }
 }
 
 #[test]

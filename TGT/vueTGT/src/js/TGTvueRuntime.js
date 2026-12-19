@@ -59,16 +59,39 @@ export async function runAiIfNeeded() {
 	aiRunning = true
 	try {
 		const data = await postJson("/TGT/data/4/", { gameID: personal.gameID, latestUpdate: latest })
+		if (data.syncError) {
+			await TGTengine.refreshPosition()
+			scheduleAi()
+			return
+		}
 		if (!data.state) return
 		if (document.hidden || latest !== personal.latestUpdate) return
+		// Use the actor from the fetched server state; the local store can lag
+		// behind after a chained or concurrent move.
+		const stateActor = data.actor ?? actor
+		if (stateActor == null || !TGTengine.getAiSeats().includes(stateActor)) {
+			await TGTengine.refreshPosition()
+			return
+		}
 		aiPolicy ||= createAiPolicy(window.initData.aiPolicy)
-		const move = await aiPolicy.decide(data.state, actor)
-		if (aiClosed || document.hidden || latest !== personal.latestUpdate || !isAiTurn()) return
+		const move = await aiPolicy.decide(data.state, stateActor)
+		if (aiClosed || document.hidden || latest !== personal.latestUpdate) return
 		const result = await TGTengine.commitActions([move], "aiMove")
 		if (result.ok) {
 			controller.startPlayerTurn()
 		}
 	} catch (error) {
+		if (String(error?.message || error) === "notYourTurn") {
+			// State/actor changed under us; resync from the server and retry.
+			failedAiVersion = null
+			try {
+				await TGTengine.refreshPosition()
+				scheduleAi()
+			} catch {
+				// The periodic poll will retry.
+			}
+			return
+		}
 		if (!aiClosed && latest === personal.latestUpdate) {
 			failedAiVersion = latest
 			store.gameMessages.errorText = window.initData?.aiError || "The AI move failed."
