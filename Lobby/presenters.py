@@ -381,9 +381,9 @@ class GamePresenter:
         voter_gp = self.getGamePlayer(voter)
         target_gp = self.getGamePlayer(target)
 
-        if not voter_gp or not target_gp:
-            # A stale tab can name a player who is no longer here. Record nothing
-            # and stop the view from proceeding with a kick it cannot validate.
+        if not voter_gp or not target_gp or voter_gp.pk == target_gp.pk:
+            # A stale tab can name a player who is no longer here (or itself).
+            # Record nothing and stop the view from proceeding with a kick it cannot validate.
             return {
                 "voteCast": True,
                 "threshold": threshold,

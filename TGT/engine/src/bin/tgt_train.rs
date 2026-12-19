@@ -49,6 +49,120 @@ impl Agent {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+enum PoolSpec {
+    SelfNet { alpha: Option<f64> },
+    Heuristic,
+    Net { path: String, alpha: Option<f64> },
+}
+
+fn parse_pool(text: &str) -> Result<Vec<PoolSpec>, String> {
+    let mut entries = Vec::new();
+    for raw in text.split(',') {
+        let item = raw.trim();
+        if item.is_empty() {
+            return Err(format!("empty entry in pool '{text}'"));
+        }
+        if item == "heur" || item == "heuristic" {
+            entries.push(PoolSpec::Heuristic);
+            continue;
+        }
+        let (name, alpha) = match item.rsplit_once('=') {
+            Some((name, value)) => {
+                let alpha: f64 = value
+                    .parse()
+                    .map_err(|_| format!("invalid pool alpha: {item}"))?;
+                if !alpha.is_finite() || !(0.0..=1.0).contains(&alpha) {
+                    return Err(format!("pool alpha out of range: {item}"));
+                }
+                (name, Some(alpha))
+            }
+            None => (item, None),
+        };
+        if name == "self" {
+            entries.push(PoolSpec::SelfNet { alpha });
+        } else if name.is_empty() {
+            return Err(format!("invalid pool entry: {item}"));
+        } else {
+            entries.push(PoolSpec::Net {
+                path: name.to_string(),
+                alpha,
+            });
+        }
+    }
+    if entries.is_empty() {
+        return Err("pool must not be empty".into());
+    }
+    Ok(entries)
+}
+
+#[derive(Clone, Copy, Debug)]
+enum PoolChoice {
+    Learner,
+    Heuristic,
+    External(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct PoolEntry {
+    choice: PoolChoice,
+    alpha: f64,
+}
+
+fn is_learner_seat(seat: usize, players: usize, rotation: usize, learner_seats: usize) -> bool {
+    (seat + players - rotation % players) % players < learner_seats
+}
+
+struct League {
+    entries: Vec<PoolEntry>,
+    nets: Vec<Net>,
+    learner_seats: usize,
+}
+
+impl League {
+    fn from_args(
+        args: &[String],
+        learner_net: Option<&Net>,
+        learner_alpha: f64,
+    ) -> Result<Option<Self>, String> {
+        let Some(text) = flag_value(args, "--pool") else {
+            return Ok(None);
+        };
+        if learner_net.is_none() {
+            return Err("--pool requires --net for learner seats".into());
+        }
+        let specs = parse_pool(text)?;
+        let learner_seats = parse_arg_u64(args, "--learner-seats", 0)? as usize;
+        let mut nets = Vec::new();
+        let mut entries = Vec::with_capacity(specs.len());
+        for spec in specs {
+            match spec {
+                PoolSpec::Heuristic => entries.push(PoolEntry {
+                    choice: PoolChoice::Heuristic,
+                    alpha: 0.0,
+                }),
+                PoolSpec::SelfNet { alpha } => entries.push(PoolEntry {
+                    choice: PoolChoice::Learner,
+                    alpha: alpha.unwrap_or(learner_alpha),
+                }),
+                PoolSpec::Net { path, alpha } => {
+                    let index = nets.len();
+                    nets.push(Net::load(&PathBuf::from(&path))?);
+                    entries.push(PoolEntry {
+                        choice: PoolChoice::External(index),
+                        alpha: alpha.unwrap_or(1.0),
+                    });
+                }
+            }
+        }
+        Ok(Some(League {
+            entries,
+            nets,
+            learner_seats,
+        }))
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Outcome {
     seed: u64,
@@ -504,6 +618,7 @@ fn generate_game(
     temp_actions: usize,
     root_noise_alpha: f64,
     root_noise_mix: f64,
+    league: Option<&League>,
 ) -> Result<Vec<ReplaySample>, String> {
     let mut game = Game::new(Config {
         players,
@@ -514,7 +629,41 @@ fn generate_game(
     })?;
     let mut samples: Vec<ReplaySample> = Vec::new();
     let mut actions = 0usize;
-    let mut session = search::SearchSession::new();
+    let player_count = players as usize;
+    let seat_entries: Vec<Option<PoolEntry>> = match league {
+        None => vec![None; player_count],
+        Some(league) => {
+            let learner_seats = if league.learner_seats == 0 {
+                (player_count / 2).max(1)
+            } else {
+                league.learner_seats.min(player_count)
+            };
+            let rotation = game_index as usize % player_count;
+            (0..player_count)
+                .map(|seat| {
+                    let is_learner =
+                        is_learner_seat(seat, player_count, rotation, learner_seats);
+                    if is_learner {
+                        None
+                    } else {
+                        let mut rng = Rng::new(
+                            seed ^ (game_index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                                ^ (seat as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
+                        );
+                        Some(league.entries[rng.range(league.entries.len())])
+                    }
+                })
+                .collect()
+        }
+    };
+    let mut shared_session = search::SearchSession::new();
+    let mut seat_sessions: Vec<search::SearchSession> = if league.is_some() {
+        (0..player_count)
+            .map(|_| search::SearchSession::new())
+            .collect()
+    } else {
+        Vec::new()
+    };
     while !game.over {
         if actions >= MAX_ACTIONS {
             return Err(format!(
@@ -528,42 +677,69 @@ fn generate_game(
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (actions as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
             ^ (game_index as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        let out = search::search_full_session_noisy(
-            &mut session,
-            &game,
-            actor,
-            sims,
-            move_seed,
-            net,
-            alpha,
-            None,
-            root_noise_alpha,
-            root_noise_mix,
-        )?;
-        let chosen = if temperature > 0.0 && actions < temp_actions {
-            let mut sample_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
-            search::sample_root_action(&out.root, &mut sample_rng, temperature).unwrap_or(out.action)
-        } else {
-            out.action
+        let opponent = seat_entries[actor];
+        let action = match opponent {
+            Some(entry) if matches!(entry.choice, PoolChoice::Heuristic) => {
+                game.ai_choose_slots(actor)?
+            }
+            _ => {
+                let (seat_net, seat_alpha) = match opponent {
+                    None => (net, alpha),
+                    Some(entry) => match entry.choice {
+                        PoolChoice::Heuristic => unreachable!(),
+                        PoolChoice::Learner => (net, entry.alpha),
+                        PoolChoice::External(index) => {
+                            (league.map(|league| &league.nets[index]), entry.alpha)
+                        }
+                    },
+                };
+                let session = if league.is_some() {
+                    &mut seat_sessions[actor]
+                } else {
+                    &mut shared_session
+                };
+                let out = search::search_full_session_noisy(
+                    session,
+                    &game,
+                    actor,
+                    sims,
+                    move_seed,
+                    seat_net,
+                    seat_alpha,
+                    None,
+                    if opponent.is_none() { root_noise_alpha } else { 0.0 },
+                    root_noise_mix,
+                )?;
+                let chosen = if opponent.is_none() && temperature > 0.0 && actions < temp_actions {
+                    let mut sample_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
+                    search::sample_root_action(&out.root, &mut sample_rng, temperature)
+                        .unwrap_or(out.action)
+                } else {
+                    out.action
+                };
+                if opponent.is_none() {
+                    let total_visits: u32 = out.root.iter().map(|(_, visits, _)| *visits).sum();
+                    if total_visits > 0 {
+                        samples.push(ReplaySample {
+                            game_index,
+                            actor: actor as u8,
+                            players,
+                            actions: out.root.iter().map(|(action, _, _)| *action).collect(),
+                            policy_target: out
+                                .root
+                                .iter()
+                                .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
+                                .collect(),
+                            features: features::encode_features(&game, actor),
+                            search_value: out.root_value,
+                            value_target: [0.0; 5],
+                        });
+                    }
+                }
+                chosen
+            }
         };
-        let total_visits: u32 = out.root.iter().map(|(_, visits, _)| *visits).sum();
-        if total_visits > 0 {
-            samples.push(ReplaySample {
-                game_index,
-                actor: actor as u8,
-                players,
-                actions: out.root.iter().map(|(action, _, _)| *action).collect(),
-                policy_target: out
-                    .root
-                    .iter()
-                    .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
-                    .collect(),
-                features: features::encode_features(&game, actor),
-                search_value: out.root_value,
-                value_target: [0.0; 5],
-            });
-        }
-        game.apply_slots_for_ai(&chosen);
+        game.apply_slots_for_ai(&action);
         actions += 1;
     }
     let absolute = replay::terminal_value_target(&game);
@@ -589,6 +765,7 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
     let threads = parse_arg_u64(args, "--threads", default_threads as u64)? as usize;
     let net = load_net_opt(args)?;
     let alpha = parse_arg_f64(args, "--alpha", if net.is_some() { 1.0 } else { 0.0 })?;
+    let league = League::from_args(args, net.as_ref(), alpha)?;
     let temperature = parse_arg_f64(args, "--temp", 1.0)?;
     let temp_actions = parse_arg_u64(args, "--temp-actions", 24)? as usize;
     // Off by default: at 64-sim teacher budgets Dirichlet root noise added
@@ -607,6 +784,7 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
             let next_game = &next_game;
             let writer = &writer;
             let net = net.as_ref();
+            let league = league.as_ref();
             let player_counts = player_slice;
             handles.push(scope.spawn(move || {
                 let mut local_errors: Vec<String> = Vec::new();
@@ -630,6 +808,7 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
                         temp_actions,
                         root_noise_alpha,
                         root_noise_mix,
+                        league,
                     ) {
                         Ok(samples) => {
                             let mut writer = writer.lock().unwrap();
@@ -1014,7 +1193,41 @@ fn cmd_smoke() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|search:N] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]"
+    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|search:N] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pool_specs_parse_and_learner_seats_rotate() {
+        assert_eq!(
+            parse_pool("self, heur, runs/best.bin=0.4").unwrap(),
+            vec![
+                PoolSpec::SelfNet { alpha: None },
+                PoolSpec::Heuristic,
+                PoolSpec::Net {
+                    path: "runs/best.bin".to_string(),
+                    alpha: Some(0.4)
+                },
+            ]
+        );
+        assert!(parse_pool("self=1.5").is_err());
+        assert!(parse_pool("self,").is_err());
+        for rotation in 0..4 {
+            let learners: Vec<usize> = (0..4)
+                .filter(|&seat| is_learner_seat(seat, 4, rotation, 2))
+                .collect();
+            assert_eq!(learners.len(), 2, "rotation {rotation}: {learners:?}");
+        }
+        assert_eq!(
+            (0..4)
+                .filter(|&seat| is_learner_seat(seat, 4, 1, 2))
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+    }
 }
 
 fn main() {

@@ -42,9 +42,6 @@ export const usePersonalStore = defineStore("personal", () => {
 
 		if (this.pov < 0) return false
 
-		// SUPER_USERS (e.g., BotKickStarter) can always play, even for bots
-		if (IO.SUPER_USERS.includes(this.name)) return true
-
 		if (store.players[this.pov].displayName == rf.BOT_NAME) return false
 
 		if (this.trainingGame) return true

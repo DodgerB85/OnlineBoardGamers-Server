@@ -85,7 +85,7 @@ def main() -> None:
     parser.add_argument("--seeds", default="", help="optional comma-separated seeds (averaged; overrides --seed)")
     parser.add_argument("--sims", type=int, default=64)
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1)
-    parser.add_argument("--alpha", type=float, default=0.85)
+    parser.add_argument("--alpha", type=float, default=1.0)
     parser.add_argument(
         "--priority-weights",
         default="4:4,5:3,3:2,2:1",

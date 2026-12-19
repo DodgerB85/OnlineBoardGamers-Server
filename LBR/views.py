@@ -26,7 +26,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, resolve_kickout_voter
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
@@ -226,6 +226,7 @@ def _processLBRturn(request):
     if currentGame.players.filter(player=request.user, is_ai=True).exists():
         return JsonResponse({"error": gettext("This seat is played by the AI")}, status=403)
 
+    voter, voter_gp = request.user, None
     if action == "move":
         return perform_move(request, currentGame, jsonData, presenter, selected_seat)
     if action == "finish":
@@ -243,7 +244,6 @@ def _processLBRturn(request):
         if currentGame.gameStatus != "ACTIVE":
             return JsonResponse({"error": gettext("The game is not active.")}, status=403)
         latest_update = str(jsonData.get("latestUpdate", 0))
-        participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
@@ -252,7 +252,8 @@ def _processLBRturn(request):
         # A legacy row can be current while already kicked; allow that so the
         # kickout can repair the game instead of refusing forever.
         legacy_kicked_current = target_gp.is_current and target_gp.is_kicked
-        if not participant or target_gp.player == request.user:
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
         if not (target_is_current or legacy_kicked_current) or presenter.kickoutRequired() != 2:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
@@ -271,7 +272,7 @@ def _processLBRturn(request):
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Invalid final standings.")}, status=400)
 
-    return apply_departure(request, currentGame, presenter, target_gp, action, final_position)
+    return apply_departure(request, currentGame, presenter, target_gp, action, final_position, voter, voter_gp, selected_seat)
 
 
 def state_actor(state):
@@ -571,9 +572,9 @@ def commit_state(
 
 
 @transaction.atomic
-def apply_departure(request, currentGame, presenter, target_gp, action, final_position):
+def apply_departure(request, currentGame, presenter, target_gp, action, final_position, voter=None, voter_gp=None, selected_seat=None):
     if action == "kickout":
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter or request.user, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
@@ -589,7 +590,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         # so a legacy row can still claim the turn; clear it explicitly.
         target_gp.is_current = False
         target_gp.save(update_fields=["is_current"])
-        event.update(a="kick", b=presenter.seatPosition(request.user.username))
+        event.update(a="kick", b=voter_gp.seat_order if voter_gp else presenter.seatPosition(request.user.username))
 
     if final_position is None:
         append_history_event(currentGame, event)
@@ -606,6 +607,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             entry.setdefault("ts", elapsed)
             entry.setdefault("turn", seat_turn)
         winner_seats = final_position["standings"]["winners"]
+        actor_name = voter_gp.player.username if voter_gp and voter_gp.player else request.user.username
         save_lbr_state(
             currentGame,
             presenter,
@@ -614,8 +616,8 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             phase=PHASE_GAME_OVER,
             next_player_usernames=[],
             next_player_seats=[],
-            acting_username=request.user.username,
-            check_name=request.user.username,
+            acting_username=actor_name,
+            check_name=actor_name,
             status="FINISHED",
             winner=[],
             winner_seats=winner_seats,
@@ -624,7 +626,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             request=request,
         )
 
-    return move_response(request, currentGame, presenter)
+    return move_response(request, currentGame, presenter, selected_seat)
 
 
 def prepare_departure_finish(game, departing_player):

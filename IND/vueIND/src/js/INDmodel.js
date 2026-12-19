@@ -65,7 +65,7 @@ export async function initGame() {
 	personal.pov = window.initData.pov
 
 	// Set up Involved Player data
-	if (window.initData.pov >= 0) {
+	if (window.initData.pov >= 0 || IO.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 		personal.pov = window.initData.pov
 		personal.votedToDelete = store.deleteVotesData[personal.name]
@@ -106,13 +106,13 @@ export async function initGame() {
 			}
 		} // End setting up kickout data
 
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 		if (window.initData.chatNotification) store.topMenuViews.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 		if (window.initData.startingOptions.includes(102)) personal.trainingGame = true
 
 		// Set up and save new game
-		if (window.initData.gameData === "") {
+		if (window.initData.gameData === "" && personal.pov >= 0) {
 			const COLOURS = funcs.shuffle([rf.BLUE, rf.GREEN, rf.ORANGE, rf.PURPLE, rf.YELLOW])
 			store.players.splice(0)
 			for (let i = 0; i < window.initData.playerNames.length; i++) {

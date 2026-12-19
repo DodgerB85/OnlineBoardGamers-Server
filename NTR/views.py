@@ -149,7 +149,8 @@ def _processNTRturn(request):
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
 
-        _missingPlayer = User.objects.get(username=request.user.username)
+        _resign_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
+        _missingPlayer = User.objects.filter(username=_resign_name).first() or request.user
         presenter.addMissingPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
         newVer = (int(db_latest_update) % 1000) + 1
@@ -195,7 +196,7 @@ def performSaveGame(request, currentGame, jsonData, presenter):
     newVer = (int(db_latest_update) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=check_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
 
     # SAVE BEFORE NOTIFICATIONS
     currentGame.save()

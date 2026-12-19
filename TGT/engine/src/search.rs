@@ -473,68 +473,56 @@ fn compute_priors(
     if options.len() == 1 {
         return vec![1.0];
     }
-    let use_nn = ctx.use_net();
-    let use_heur = !use_nn || ctx.alpha < 1.0;
-    let use_full_heur = matches!(game.pending, Pending::SetPrices { .. } | Pending::Raise(_));
-    let (heur, veto) = if is_root || use_full_heur {
-        let failed: &[ActionSlots] = if is_root { &ctx.failed_actions } else { &[] };
-        let root = root_prior_distribution(
-            game,
-            actor,
-            options,
-            ctx.stalled && is_root,
-            failed,
-        );
-        (root.probs, root.veto)
-    } else {
-        let probs = static_priors(options);
-        let veto = options
-            .iter()
-            .map(|option| action_bias(option) <= -50.0)
-            .collect();
-        (probs, veto)
-    };
-    let mut values = if use_nn {
-        let nn = ctx.net_priors(game, actor, options);
-        if use_heur {
-            let alpha = ctx.alpha;
-            nn.into_iter()
-                .zip(heur)
-                .enumerate()
-                .map(|(index, (net_p, heur_p))| {
-                    let mut blended = heur_p * (1.0 - alpha) + net_p * alpha;
-                    if veto[index] {
-                        // Keep legal but heavily disfavor no-ops, cancels and
-                        // dead-end openings even when the raw net is untrained.
-                        blended *= 1e-4;
-                    }
-                    blended
-                })
-                .collect()
-        } else {
-            nn
+    if ctx.use_net() {
+        let mut values = ctx.net_priors(game, actor, options);
+        let total: f64 = values.iter().sum::<f64>().max(1e-9);
+        for prior in &mut values {
+            *prior /= total;
         }
-    } else {
-        heur.into_iter()
-            .enumerate()
-            .map(|(index, value)| if veto[index] { value * 1e-4 } else { value })
-            .collect()
-    };
-    let _ = &rng;
+        if is_root {
+            let veto = root_veto_flags(
+                game,
+                actor,
+                options,
+                ctx.stalled,
+                &ctx.failed_actions,
+            );
+            mix_root_dirichlet(&mut values, ctx.root_noise_alpha, ctx.root_noise_mix, rng);
+            apply_root_veto_and_floor(&mut values, &veto);
+        }
+        return values;
+    }
+    let failed: &[ActionSlots] = if is_root { &ctx.failed_actions } else { &[] };
+    let root = root_prior_distribution(
+        game,
+        actor,
+        options,
+        ctx.stalled && is_root,
+        failed,
+    );
+    let mut values = root.probs;
     let total: f64 = values.iter().sum::<f64>().max(1e-9);
     for prior in &mut values {
         *prior /= total;
     }
     if is_root {
         mix_root_dirichlet(&mut values, ctx.root_noise_alpha, ctx.root_noise_mix, rng);
-        blend_root_prior_floor(&mut values);
-        for (index, value) in values.iter_mut().enumerate() {
-            if veto.get(index).copied().unwrap_or(false) {
-                *value *= 1e-3;
-            }
-        }
+        apply_root_veto_and_floor(&mut values, &root.veto);
     }
     values
+}
+
+fn apply_root_veto_and_floor(priors: &mut [f64], veto: &[bool]) {
+    for (index, prior) in priors.iter_mut().enumerate() {
+        if veto.get(index).copied().unwrap_or(false) {
+            *prior *= 1e-3;
+        }
+    }
+    let total: f64 = priors.iter().sum::<f64>().max(1e-9);
+    for prior in priors.iter_mut() {
+        *prior /= total;
+    }
+    blend_root_prior_floor(priors);
 }
 
 fn next_unit(rng: &mut Rng) -> f64 {
@@ -603,6 +591,160 @@ fn is_progress_action(option: &ActionSlots) -> bool {
     !option.is_cancel() && !is_pass_action(option)
 }
 
+fn classify_root_option(
+    game: &Game,
+    actor: usize,
+    option: &ActionSlots,
+    stalled: bool,
+    failed: &[ActionSlots],
+    need_score: bool,
+) -> (bool, f64) {
+    let bias = action_bias(option);
+    let mut is_veto = bias <= -50.0;
+    let need_next = need_score
+        || option.kind == KIND_RAISE_MONUMENT
+        || option.kind == KIND_BEGIN_PLACE_CRAFTSMEN
+        || matches!(game.pending, Pending::Raise(_));
+    let next = if need_next {
+        let mut next = game.clone();
+        next.apply_slots_for_ai(option);
+        Some(next)
+    } else {
+        None
+    };
+    let mut score = 0.0;
+    if option.kind == KIND_RAISE_MONUMENT {
+        let next = next.as_ref().expect("raise option needs next state");
+        match next.simulate_raise_completion(actor) {
+            Some(done) => {
+                if need_score {
+                    score = done.evaluate_for(actor);
+                }
+            }
+            None => {
+                is_veto = true;
+                if need_score {
+                    score = next.evaluate_for(actor) - 500.0;
+                }
+            }
+        }
+    } else if option.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
+        let next = next.as_ref().expect("placement option needs next state");
+        let has_placement = next
+            .legal_action_slots()
+            .iter()
+            .any(|candidate| candidate.kind == KIND_PLACE_CRAFTSMAN);
+        if has_placement {
+            if need_score {
+                score = next.evaluate_for(actor);
+            }
+        } else {
+            is_veto = true;
+            if need_score {
+                score = next.evaluate_for(actor) - 500.0;
+            }
+        }
+    } else if matches!(game.pending, Pending::Raise(_))
+        && next
+            .as_ref()
+            .expect("pending raise needs next state")
+            .simulate_raise_completion(actor)
+            .is_none()
+    {
+        is_veto = true;
+        if need_score {
+            score = next
+                .as_ref()
+                .expect("pending raise needs next state")
+                .evaluate_for(actor)
+                - 500.0;
+        }
+    } else if need_score {
+        score = next
+            .as_ref()
+            .expect("heuristic score needs next state")
+            .evaluate_for(actor);
+    }
+    if option.kind == KIND_CONFIRM_PLACEMENTS
+        && matches!(game.pending, Pending::PlaceCraftsmen)
+        && !placed_new_craftsman(game, actor)
+    {
+        is_veto = true;
+        if need_score {
+            score -= 500.0;
+        }
+    }
+    if option.kind == KIND_END_TURN
+        && game.phase == crate::data::PHASE_BUILD
+        && matches!(game.pending, Pending::None)
+        && !game.flags.actions_taken.contains(&crate::data::ACT_BUILD_MON)
+        && game
+            .legal_action_slots()
+            .iter()
+            .any(|candidate| candidate.kind == KIND_BUILD_MONUMENT)
+    {
+        // Passing up a free monument is legal but strictly worse; keep it
+        // in the tree with a veto prior so search does not waste visits.
+        is_veto = true;
+        if need_score {
+            score -= 500.0;
+        }
+    }
+    let unchanged_price = option.kind == KIND_SET_PRICE
+        && match &game.pending {
+            Pending::SetPrices { staged, .. } => {
+                let tile = option.tile as i8;
+                let slot = if tile == crate::data::BLACKSMITH_TILE {
+                    7
+                } else {
+                    tile as usize
+                };
+                slot < 8 && staged[slot] == option.amount as i16
+            }
+            _ => false,
+        };
+    if unchanged_price {
+        // Re-posting the staged price stays legal but is a no-op.
+        is_veto = true;
+        if need_score {
+            score -= 500.0;
+        }
+    }
+    if stalled && is_pass_action(option) {
+        // Break a no-progress pass cycle; every legal action stays in the
+        // tree, but further passing gets a tiny prior until someone acts.
+        is_veto = true;
+        if need_score {
+            score -= 500.0;
+        }
+    }
+    if failed.iter().any(|action| action == option) {
+        // This action already returned us to the same structural state
+        // without progress; still legal, but not worth repeating blindly.
+        is_veto = true;
+        if need_score {
+            score -= 500.0;
+        }
+    }
+    if need_score {
+        score += bias;
+    }
+    (is_veto, score)
+}
+
+fn root_veto_flags(
+    game: &Game,
+    actor: usize,
+    options: &[ActionSlots],
+    stalled: bool,
+    failed: &[ActionSlots],
+) -> Vec<bool> {
+    options
+        .iter()
+        .map(|option| classify_root_option(game, actor, option, stalled, failed, false).0)
+        .collect()
+}
+
 fn root_prior_distribution(
     game: &Game,
     actor: usize,
@@ -613,89 +755,9 @@ fn root_prior_distribution(
     let mut scores = Vec::with_capacity(options.len());
     let mut veto = Vec::with_capacity(options.len());
     for option in options {
-        let mut next = game.clone();
-        next.apply_slots_for_ai(option);
-        let mut is_veto = action_bias(option) <= -50.0;
-        let mut score = if option.kind == KIND_RAISE_MONUMENT {
-            match next.simulate_raise_completion(actor) {
-                Some(done) => done.evaluate_for(actor),
-                None => {
-                    is_veto = true;
-                    next.evaluate_for(actor) - 500.0
-                }
-            }
-        } else if option.kind == KIND_BEGIN_PLACE_CRAFTSMEN {
-            let has_placement = next
-                .legal_action_slots()
-                .iter()
-                .any(|candidate| candidate.kind == KIND_PLACE_CRAFTSMAN);
-            if has_placement {
-                next.evaluate_for(actor)
-            } else {
-                is_veto = true;
-                next.evaluate_for(actor) - 500.0
-            }
-        } else if matches!(game.pending, Pending::Raise(_))
-            && next.simulate_raise_completion(actor).is_none()
-        {
-            is_veto = true;
-            next.evaluate_for(actor) - 500.0
-        } else {
-            next.evaluate_for(actor)
-        };
-        if option.kind == KIND_CONFIRM_PLACEMENTS
-            && matches!(game.pending, Pending::PlaceCraftsmen)
-            && !placed_new_craftsman(game, actor)
-        {
-            is_veto = true;
-            score -= 500.0;
-        }
-        if option.kind == KIND_END_TURN
-            && game.phase == crate::data::PHASE_BUILD
-            && matches!(game.pending, Pending::None)
-            && !game.flags.actions_taken.contains(&crate::data::ACT_BUILD_MON)
-            && game
-                .legal_action_slots()
-                .iter()
-                .any(|candidate| candidate.kind == KIND_BUILD_MONUMENT)
-        {
-            // Passing up a free monument is legal but strictly worse; keep it
-            // in the tree with a veto prior so search does not waste visits.
-            is_veto = true;
-            score -= 500.0;
-        }
-        let unchanged_price = option.kind == KIND_SET_PRICE
-            && match &game.pending {
-                Pending::SetPrices { staged, .. } => {
-                    let tile = option.tile as i8;
-                    let slot = if tile == crate::data::BLACKSMITH_TILE {
-                        7
-                    } else {
-                        tile as usize
-                    };
-                    slot < 8 && staged[slot] == option.amount as i16
-                }
-                _ => false,
-            };
-        if unchanged_price {
-            // Re-posting the staged price stays legal but is a no-op.
-            is_veto = true;
-            score -= 500.0;
-        }
-        if stalled && is_pass_action(option) {
-            // Break a no-progress pass cycle; every legal action stays in the
-            // tree, but further passing gets a tiny prior until someone acts.
-            is_veto = true;
-            score -= 500.0;
-        }
-        if failed.iter().any(|action| action == option) {
-            // This action already returned us to the same structural state
-            // without progress; still legal, but not worth repeating blindly.
-            is_veto = true;
-            score -= 500.0;
-        }
+        let (is_veto, score) = classify_root_option(game, actor, option, stalled, failed, true);
         veto.push(is_veto);
-        scores.push(score + action_bias(option));
+        scores.push(score);
     }
     let max_score = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let temperature = if matches!(game.pending, Pending::SetPrices { .. }) {
@@ -712,22 +774,6 @@ fn root_prior_distribution(
         probs: weights.into_iter().map(|weight| weight / total).collect(),
         veto,
     }
-}
-
-fn static_priors(options: &[ActionSlots]) -> Vec<f64> {
-    let weights: Vec<f64> = options
-        .iter()
-        .map(|option| {
-            let bias = action_bias(option);
-            if bias <= -50.0 {
-                0.0001
-            } else {
-                (bias / 6.0).exp().clamp(0.05, 50.0)
-            }
-        })
-        .collect();
-    let total: f64 = weights.iter().sum::<f64>().max(1e-9);
-    weights.into_iter().map(|weight| weight / total).collect()
 }
 
 /// Mix a small uniform component into normalised root priors so every legal
@@ -991,6 +1037,7 @@ fn search_impl(
                 .map(|(idx, _)| idx)
         };
         if let Some(idx) = pick(true, true)
+            .or_else(|| pick(false, true))
             .or_else(|| if ctx.failed_actions.is_empty() { None } else { pick(false, false) })
         {
             chosen_idx = idx;
@@ -1165,12 +1212,7 @@ fn leaf_values(game: &Game, ctx: &mut SearchContext) -> Vec<f64> {
     }
     let n = game.players.len();
     let actor = game.current_actor().unwrap_or(0);
-    let alpha = ctx.alpha;
-    let mut out = if alpha < 1.0 {
-        utility_vec(game)
-    } else {
-        vec![0.0; n]
-    };
+    let mut out = vec![0.0; n];
     let Some(net) = ctx.net else {
         return utility_vec(game);
     };
@@ -1181,8 +1223,7 @@ fn leaf_values(game: &Game, ctx: &mut SearchContext) -> Vec<f64> {
     let value = net.value_only_into(&ctx.features, scratch).0;
     for offset in 0..n.min(5) {
         let seat = (actor + offset) % n;
-        let net_util = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
-        out[seat] = out[seat] * (1.0 - alpha) + net_util * alpha;
+        out[seat] = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
     }
     out
 }
@@ -1245,6 +1286,16 @@ mod unit_tests {
         let small = depth_schedule(16);
         assert_eq!(small.iter().map(|(_, sims)| *sims as u32).sum::<u32>(), 16);
         assert_eq!(small.last().unwrap().0, 16);
+    }
+
+    #[test]
+    fn root_floor_applies_after_veto_and_guarantees_every_action_prior() {
+        let mut priors = vec![1.0, 0.0, 0.0, 0.0];
+        let veto = [true, false, false, false];
+        apply_root_veto_and_floor(&mut priors, &veto);
+        assert!((priors.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        let floor = ROOT_PRIOR_FLOOR / priors.len() as f64;
+        assert!(priors.iter().all(|p| *p + 1e-12 >= floor), "{priors:?}");
     }
 
     #[test]

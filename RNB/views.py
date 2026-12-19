@@ -29,7 +29,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_site_admin, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_site_admin, is_super_user, resolve_kickout_voter, validated_actor_name
 
 # from django.urls import reverse
 # from django.db.models import Q
@@ -638,7 +638,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         # First, ALWAYS add the conflict preset move
@@ -917,7 +917,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         conflictPresetMove = PdecompressData(jsonData["conflictPresetData"])
@@ -958,7 +958,7 @@ def _processRNBturn(request):
             currentGame.transactionID = ""
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         gameDataB64 = jsonData["gameDataB64"]
@@ -1087,7 +1087,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         presenter.cancelPreMovesForPlayer(nameToUse, jsonData["startingTurn"], jsonData["startingPhase"])
@@ -1274,15 +1274,13 @@ def _processRNBturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        # A super-user (BotKickStarter) votes as the seat it is currently POV-ing
-        voter = request.user
-        if is_game_admin(request.user):
-            pov_name = jsonData.get("BKSN", request.user.username)
-            voter = currentGame.players.filter(player__username=pov_name).first() or request.user
         kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
@@ -1515,7 +1513,7 @@ def _rnb_same_team(currentGame, player_a, player_b):
 
 def _handle_rnb_propose_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     proposer_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1591,7 +1589,7 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
         return JsonResponse({"syncError": True}, safe=False)
 
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     acceptor_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1699,7 +1697,7 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
 
 def _handle_rnb_reject_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     rejector_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1728,7 +1726,7 @@ def _handle_rnb_reject_trade(request, currentGame, presenter, raw_data, trade_da
 
 def _handle_rnb_cancel_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     canceller_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1851,7 +1849,7 @@ def performSaveGame(request, currentGame, jsonData):
     currentGame.turn = jsonData["turn"]
     currentGame.phase = jsonData["phase"]
 
-    check_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
+    check_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
     SF_updateFlexiTime(
         currentGame,
         db_latest_update,
@@ -1863,7 +1861,7 @@ def performSaveGame(request, currentGame, jsonData):
     newVer = (int(db_latest_update) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
+    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=check_name, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
     presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
 
     # SAVE BEFORE NOTIFICATIONS

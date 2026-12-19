@@ -18,21 +18,23 @@ Short version:
 - The network file format is `TGTN` v4: independent policy and value torsos
   (`192 -> 96` each), wider separate policy (`128`) and value (`128`) branches,
   factorised `(kind, field)` + `(tile, rotation)` policy interaction tables,
-  and the dedicated pricing branch (`32 -> 20`). Legacy v1/v2/v3 files still
-  load; v3 warm-starts v4 with an exact identity forward pass.
+  and an unmasked dedicated pricing branch (`655 -> 32 -> 20`). Legacy v1/v2/v3
+  files still load; v3 warm-starts v4 with an exact identity forward pass. When
+  a network is loaded, search uses pure network priors and leaf values; the
+  hand evaluator is only the no-weights fallback.
 - Training uses 64-simulation teacher self-play visits as policy targets over
-  all legal actions (including forced single-option decisions), blends
-  terminal outcomes with bootstrapped search values for the value head,
-  anneals the heuristic blend through the loop (`alpha` schedule ending at
-  `1.0`), trains on GPU with PyTorch, and only promotes checkpoints that clear
-  multi-seed paired gates (priority-weighted net and pure-network) without
+  all legal actions (including forced single-option decisions), trains value
+  targets with next-state search bootstrapping (`td-lambda`, 0.9 default matching
+  LBR; promoted candidates used explicit `--td-lambda 0.7`) and
+  selects checkpoints on value validation loss, trains on GPU with PyTorch,
+  and only promotes checkpoints that clear multi-seed paired gates without
   regressing any player count.
 
 ## 1. Runtime path in a real game
 
 1. Django stores a game as `{config, log}` and uses `TGT/tgt_engine.pyd` to
    validate every submitted action and compute views. `views.py` emits
-   `aiPolicy` with `sims=64`, `alpha=0.85`, `timeMs=600`, the selected weights
+   `aiPolicy` with `sims=256`, `alpha=1.0`, `timeMs=600`, the selected weights
    URL and its SHA-256 version prefix.
 2. When the current seat is an AI seat, `TGT/vueTGT/src/js/TGTvueRuntime.js`
    fetches the saved state (`/TGT/data/4/`) and calls `createAiPolicy` from
@@ -101,7 +103,7 @@ implement matching forward/backward passes.
       value torso (independent weights)
    -> 192 ReLU -> 96 ReLU -> 128 ReLU value branch
          -> 5 tanh value outputs, actor-relative in [-1, 1]
-655 features (board/global counts masked)
+655 features
    -> 32 ReLU -> 20 factorised pricing rows (confirm / set_price kind, tile, price)
 ```
 
@@ -124,6 +126,9 @@ implement matching forward/backward passes.
   rejected rather than misread.
 - `--expand-init` widens torso/branch shapes while preserving the old function
   on leading rows/columns; v4 checkpoints keep their widths when fine-tuned.
+- The pricing branch previously zeroed feature indices 133..173 in its input;
+  checkpoints migrated to the unmasked branch zero those `price_w1` columns to
+  preserve their exact old function until retraining populates them.
 - Value outputs are actor-relative (offset 0 = current actor, next seats in
   seat order), masked for inactive seats in training.
 
@@ -143,15 +148,27 @@ Search is full-information multi-player PUCT. Each tree node keeps the complete
   `max(8, 4 * sqrt(visits+1))`, capped only by the size of the complete legal
   list. More legal actions unlock as visits grow; nothing is permanently
   dropped. Root nodes activate all legal children immediately.
-- Root priors use the board-aware heuristic evaluator for each action
-  (simulate, `evaluate_for`, `action_bias`) blended with network priors by
-  `alpha`, a uniform root floor (`ROOT_PRIOR_FLOOR = 0.02`) and no random prior
-  jitter. Vetoed no-op/cancel/dead-end actions keep a tiny legal prior rather
-  than being removed. Pending pricing and raise nodes also use board-aware
-  heuristic priors internally; other internal nodes use fast action-kind priors
-  (`static_priors`). Full board-aware evaluation of every action at every
-  internal node was benchmarked and rejected: it roughly doubled search cost
-  and lowered fixed-seed score edge across 2p-5p.
+- When a network is loaded, every node uses pure network policy priors and leaf
+  values. At the root, the board-aware heuristic is still consulted only to flag
+  obvious no-progress/dead-end actions (cancel, impossible raise, free-build
+  pass, unchanged price, already-failed actions); vetoed actions are
+  renormalized before the uniform floor (`ROOT_PRIOR_FLOOR = 0.02`) is blended,
+  so every legal root action keeps at least its floor share. In pure-net mode
+  only those veto flags are computed (no heuristic board scores or state clones
+  for ordinary actions); heuristic root scores are built only for the
+  no-weights fallback. Optional self-play
+  Dirichlet noise is mixed before veto/floor; there is no random prior jitter.
+  This veto is a soft prior guard, not an action filter, and removing it caused
+  a large fixed-seed strength loss (2p score edge dropped from about +6.5 to
+  +0.1 in the 120-game benchmark).
+- Without network weights, search falls back to the board-aware heuristic
+  evaluator at every node (`root_prior_distribution`, `evaluate_for`,
+  `action_bias`); there is no board-blind `static_priors` path. The fallback
+  applies dead-end score penalties plus the floor, never an action filter.
+  Dead pre-prior caps, quota placement sampling, hard filters and legacy
+  pricing bypasses have been removed from the engine/search path (legacy
+  heuristic scoring still applies large dead-end penalties to every legal
+  action).
 
 ### Tree/search mechanics
 
@@ -177,10 +194,11 @@ Search is full-information multi-player PUCT. Each tree node keeps the complete
   acting seat's value component. Unvisited children use the parent's current Q
   (first-play urgency) instead of a fixed optimistic 0.5. Root action is the
   highest-visit action (ties by Q then prior).
-- Leaf value: terminal states use final ranks in `[0, 1]`; non-terminal leaves
-  blend heuristic `evaluate_all` mapped through `tanh` with network value
-  (`0.5 + 0.5 * tanh`) by `alpha`. Cycle actions (e.g. cancelling back to an
-  ancestor) get actor value 0 for that edge.
+- Leaf value: terminal states use final ranks in `[0, 1]`; with a loaded
+  network, non-terminal leaves use pure network value (`0.5 + 0.5 * tanh`).
+  Without a network they use the heuristic `evaluate_all` mapped through
+  `tanh`. Cycle actions (e.g. cancelling back to an ancestor) get actor value 0
+  for that edge.
 - Single legal action: the engine fast-paths to that action without a search
   loop, but still evaluates the resulting leaf to record the bootstrapped
   `root_value` and returns visit weight `sims.max(1)` so replay includes forced
@@ -193,10 +211,11 @@ there is no separate probability/made-up-visit bypass. In a search rooted at
 `SetPrices`, simulations evaluate pricing outcomes and stop descending into
 non-pricing descendants after `confirm_prices` at depth > 0, comparing the
 completed position directly instead of spending the budget on noisy turn
-rollout. Priors come from the dedicated pricing network branch blended with the
-price-aware heuristic (which includes staged prices and no-op penalties); the
-engine enforces that each tile is repriced at most once per session, so
-multi-tile pricing converges to confirm without a legal-but-no-progress loop.
+rollout. Priors come from the dedicated pricing network branch (or the
+price-aware heuristic in the no-weights fallback), and the root veto flags
+unchanged staged-price no-ops. The engine enforces that each tile is repriced
+at most once per session, so multi-tile pricing converges to confirm without a
+legal-but-no-progress loop.
 
 ### Time budget
 
@@ -207,18 +226,39 @@ and stops further deepening when exceeded; at least one simulation always runs
 (fast-path decisions return immediately). The persistent session, TT and leaf
 cache stay intact for the next move. Native `gen`/gates call the unbounded path.
 
+Live browser play uses `gameplay.AI_SIMS = 256` simulations per decision (the
+same persistent worker/tree and 600 ms deadline). Same-checkpoint ladder tests
+(seed 11000, 100 games) showed 256 beating 64 by `+0.84` edge at 4p and `+1.99`
+at 5p, and 512 beating 256 by `+0.65` at 4p; 256 is the default balance
+(Node Wasm on this machine: ~20-125 ms cold for 4p states, 512 ~110-180 ms).
+The 600 ms deadline remains the hard cap on slower hardware or large 5p action
+sets. Native `gen`/gates use 64 simulations, so the benchmark/gates below
+remain directly comparable.
+
 ### Alpha and self-play root noise
 
-`alpha` is the network blend weight for priors and leaf values: `0.0` pure
-heuristic, `0.85` current browser/gate default, `1.0` pure network. `iterate.py`
-supports an annealing schedule (`--alpha-schedule 0.5,0.75,0.9,1.0` by default)
-and promotion gates run both the deployment blend and a pure-network gate.
+Loaded networks always use pure network priors/values (`alpha > 0` enables the
+network path; `alpha = 0` selects the heuristic fallback). Browser deployment,
+self-play and gates run at `alpha = 1.0`; the pure-network gate is the
+deployment gate. `alpha` remains a compatibility flag for diagnostics and
+legacy CLI calls.
 
 `gen` accepts `--root-dirichlet` (Dirichlet alpha) and `--root-dirichlet-mix`
 to mix root noise into root priors during self-play; browser/gate searches use
 no root noise. Teacher generation defaults to **off** (`--root-dirichlet 0`)
 because at a 64-simulation small-data budget the noise measurably lowered
 paired strength; the option remains for exploration experiments.
+
+`gen --pool` enables an LBR-style opponent league. Pool entries are `self`
+(learner network), `heur` (hand heuristic), or a checkpoint path, each with an
+optional `=alpha` (for example `--pool self,heur,runs/old.bin=0.5`). In league
+mode `--learner-seats N` seats are controlled by `--net` (default `players // 2`,
+min 1, rotated between games); other seats are filled deterministically from
+the pool per game/seat, and **only learner plies are recorded** (non-learner
+`self`/checkpoint seats use argmax search, heuristic seats choose directly).
+League mode uses one persistent search session per seat so leaf caches never
+mix networks. `iterate.py --pool ... --learner-seats N` passes both flags to
+`gen`; default remains pure self-play.
 
 ### Stall guard
 
@@ -272,10 +312,14 @@ headers/strides and accept the full legal action lists (no 128-action cap).
   subset). `--target-top-k` remains available only as an experiment flag and is
   off by default.
 - **Value:** MSE on the five actor-relative outputs (masked to active seats).
-  Target = `(1 - mix) * terminal_value_target + mix * search_value`, with
-  `--search-value-mix` default `0.25` (`0.0` reproduces terminal-only v1).
-  This trains the value head on real outcomes plus search bootstrapping rather
-  than only terminal labels.
+  Default `--value-target-mode td-lambda` builds a bootstrapped target from the
+  next recorded state's actor-relative search value converted across the actor
+  rotation: `(1 - lambda) * terminal + lambda * next_search_value` with
+  `--td-lambda 0.9`; final decisions use the terminal target. `terminal` and
+  `search-blend` (`--search-value-mix`) modes remain for ablation. Validation
+  reports value MSE, value MAE, value sign accuracy, terminal-outcome MSE/sign
+  accuracy and policy top-1; checkpoint selection supports `value`, `terminal`,
+  `total` and `policy` (default `value`).
 - Total loss = policy cross-entropy + value MSE (weight 1.0). Optional
   `--pricing-head-only`, `--value-head-only`, `--freeze-torso` (freezes both
   torsos and their biases), `--anchor`, `--target-temp` remain for diagnostics.
@@ -306,7 +350,8 @@ split and warm-start/expansion logic as `train.py`. Improvements:
   specialists; validation masks are stratified by game/player/shard.
 - `--check` verifies NumPy/PyTorch v4 forward parity, loss/gradient finiteness
   and TGTN v3/v4 load/save round-trips (and `train.py --check` verifies NumPy
-  overfit and v3/v4 save/load with interaction optimization).
+  overfit, TD-lambda actor rotation and v3/v4 save/load with interaction
+  optimization).
 
 GPU setup on this machine: PyTorch 2.11.0+cu128 in `.venv`, RTX 5050 Laptop
 GPU working (`--device auto` picks CUDA). Install on another machine:
@@ -323,65 +368,96 @@ GPU working (`--device auto` picks CUDA). Install on another machine:
 1. Generate replay shards with the current champion at `--sims` (default 64)
    and temperature sampling early. Teacher generation defaults to no Dirichlet
    root noise (`--root-dirichlet 0`), measured better for 64-sim training.
-2. Train a candidate (warm-start from `best.bin` with `--arch v4` and exact
-   `--expand-init`; `--trainer torch` uses GPU and v4 networks; `--init-best`
-   can seed a new run from an existing checkpoint).
+2. Train a candidate (warm-start from the deployed checkpoint with `--arch v4`
+   and exact `--expand-init`; `--trainer torch` uses GPU and v4 networks;
+   `--init-best` can seed a new run from an existing checkpoint). Value targets
+   default to `--value-target-mode td-lambda --td-lambda 0.9` and checkpoint
+   selection defaults to `--select-metric value`, with value MSE/MAE/sign
+   accuracy and policy top-1 logged per epoch.
 3. Gate on multiple fixed seeds, paired seats and all player counts:
    - heuristic gate vs the heuristic bot, averaged over the gate seeds;
-   - net-vs-net paired gate at deployment settings (`--gate-sims 64`,
-     `--gate-games 100` per count per seed, default seeds `3000,4000`) against
-     the previous champion, with priority weights `4:4,5:3,3:2,2:1`;
+   - net-vs-net paired gate at pure-network deployment settings
+     (`--gate-sims 64`, `--gate-games 100` per count per seed, default seeds
+     `3000,4000`) against the previous champion, with priority weights
+     `4:4,5:3,3:2,2:1`;
    - pure-network paired gate at `alpha=1.0` (`--pure-gate-games 60` per count
-     per seed) so the heuristic blend is not masking a weaker policy/value.
+     per seed) as an explicit pure-net check.
 4. Promote only when the priority-weighted net edge clears `--min-gain`
    (default `+0.5`), the pure-network edge clears `--min-pure-gain` (default
    `0.0`), and every `--guard-players` count (default `2,3,4,5`) has
    non-negative score edge both combined and on every seed. Per-count
-   specialists are gated against the previous champion for that count; when a
-   new v4 checkpoint passes, extra held-out seeds are used before replacing
-   `best_<N>p.bin`.
+   specialists are gated against the previous champion for that count; promote
+   only after positive fresh held-out confirmation seeds.
 
 A non-promoted candidate stays only as `itXXXX.bin`; old champions are replaced
 only by paired wins. `iterate.py` logs the config (sims, gate seeds/games,
 alpha, pure alpha, trainer, arch, branch widths, search-value mix) and gates to
 `log.jsonl` / `best.json`.
 
-### Final promoted lineup
+### Current promoted lineup
 
-The engine and trainers now speak `TGTN` v4, and the production line-up is
-mixed-version (older v3 files keep loading unchanged):
+The engine and trainers speak pure-network `TGTN` v4; the deployed files are
+almost all v4 with the rejected 3p count kept on v3:
 
-| file | arch | role / origin | promotion evidence |
+| file | arch | role / origin | fresh-seed paired gate (sims 64, alpha 1.0, seeds 7000, 8000, 100 games per seed) |
 |---|---|---|---|
-| `weights/best.bin` | v3 | shared / 2p champion from the previous v3 run | unchanged; loads in v4 engine |
-| `weights/best_3p.bin` | v3 | 3p specialist from the previous v3 run | unchanged; v4 candidates did not clear gates |
-| `weights/best_4p.bin` | v4 | 4p specialist: warm-start from the previous v3 `best_4p.bin`, trained on the existing 220-game 4p teacher shard + 220 fresh current-search clean (no root noise) teacher games, `--arch v4 --expand-init --lr 0.0005 --anchor 0.1 --search-value-mix 0.25`, early-stop epoch 6 | net alpha 0.85: seeds 3000 `+0.70`, 4000 `-0.20`, 5000 `+0.76`, 6000 `+0.05`, fresh confirmation 7000 `+0.38`, 8000 `+1.05` (mean `+0.72` on the two fresh 200-game confirmation gates); pure alpha 1.0: seeds 3000 `+0.68`, 4000 `+0.69`, 5000 `+0.52`, 6000 `+2.04`, fresh 7000 `+1.23`, 8000 `+1.71` (all positive; fresh mean `+1.47`); 0 errors |
-| `weights/best_5p.bin` | v3 | 5p specialist from the previous v3 run | unchanged; v4 candidate did not clear net gate |
+| `weights/best.bin` | v4 | shared / 2p: warm-start from previous v3 `best.bin` upgraded to v4, trained on 260 clean pure-search 64-sim teacher games (260 games / 53,850 samples), `td-lambda 0.7`, `--anchor 0.1`, `--lr 0.0005`, value-selected epoch 2 | 2p `+0.21`, `+0.57` (mean `+0.39`); promoted |
+| `weights/best_3p.bin` | v3 | unchanged v3 specialist with pricing-branch masked columns zeroed for the unmasked runtime | candidate `-0.34`, `-0.36` (mean `-0.35`); rejected, old checkpoint kept |
+| `weights/best_4p.bin` | v4 | 4p: warm-start from previous v4 `best_4p.bin`, trained on 260 clean pure-search 64-sim teacher games (75,753 samples), `td-lambda 0.7`, value-selected epoch 1 | 4p `+0.49`, `+0.86` (mean `+0.68`); promoted |
+| `weights/best_5p.bin` | v4 | 5p: warm-start from previous v3 `best_5p.bin` upgraded to v4, trained on 220 clean pure-search 64-sim teacher games (220 games / 78,706 samples), `td-lambda 0.7`, value-selected epoch 2 | 5p `+0.63`, `+0.32` (mean `+0.48`); promoted |
 
-The v4 4p run used the combined old+new teacher data because training on only
-one 64-sim shard overfit its deterministic visit targets; Dirichlet root noise
-was off for teacher generation after measured regressions at this budget. The
-fresh confirmation seeds (7000, 8000) were not part of the initial tuning set.
-Non-promoted v4 candidates remain in the temporary training runs only.
+All four candidates were trained with the same pure-net, no-Dirichlet teacher
+pipeline (`--temp 1.0 --temp-actions 24 --root-dirichlet 0`, `--arch v4
+--expand-init`, `--value-target-mode td-lambda --td-lambda 0.7 --select-metric
+value`). The full-weight candidates were gated against the previous deployed
+weights under the final pure-network search with root dead-end prior veto; all
+gates had 0 errors. The 3p candidate was rejected on both fresh seeds. A
+separate value-head-only pass (`--value-head-only`) improved validation value
+MSE/MAE and sign accuracy (for example 3p MSE `0.0136 -> 0.0121`, sign
+accuracy `0.8276 -> 0.8456`) but its paired gates were negative, so value-only
+checkpoints were not promoted. Validation now also logs terminal-outcome MSE
+and sign accuracy independently of the bootstrap target.
 
-Final seed-3000 heuristic benchmark (`--sims 64 --alpha 0.85`, 120 games per
-count, the fixed-seed benchmark in `TGT/engine/weights/benchmark.json`):
+Post-promotion retrain trials (fresh seeds 9000/10000 unless noted; 100 games
+per count/seed, 64 sims, alpha 1.0) also failed both-seed promotion: a 600-game
+3p candidate scored `-0.75`/`-0.93`; a 3p value-head-only candidate on the
+same shard `-0.08`/`-0.36`; a 600-game 4p candidate `+0.41`/`-0.14`;
+the same 4p data selected on terminal-outcome validation `+0.87`/`-0.64`; and
+a mixed 4p candidate trained on the 600-game pure shard plus a 500-game
+`self,heur` league shard (`--pool self,heur --learner-seats 2`, learner
+plies only) `+0.12`/`-0.29`; and a 400-game 128-sim teacher candidate
+(`104,864` samples, value-selected epoch 1) `+0.77`/`-0.10` on seeds
+12000/13000. All were rejected and the promoted lineup below was kept. The
+league generator itself completed 500 games with 0 errors and is available for
+future iterations via `gen --pool` or `iterate.py --pool self,heur
+--learner-seats 2`.
+
+Final seed-3000 heuristic benchmark (`--sims 64 --alpha 1.0`, 120 games per
+count, pure-network search; `TGT/engine/weights/benchmark.json`):
 
 | players | weights | win rate | mean rank | score edge |
 |---:|---|---:|---:|---:|
-| 2 | `best.bin` | 79.2% | 1.21 | +8.01 |
-| 3 | `best_3p.bin` | 77.5% | 1.33 | +11.50 |
-| 4 | `best_4p.bin` (v4) | 85.0% | 1.21 | +13.27 |
-| 5 | `best_5p.bin` | 81.7% | 1.29 | +15.12 |
+| 2 | `best.bin` (v4) | 69.2% | 1.31 | +6.13 |
+| 3 | `best_3p.bin` (v3) | 74.2% | 1.32 | +10.84 |
+| 4 | `best_4p.bin` (v4) | 87.5% | 1.18 | +14.53 |
+| 5 | `best_5p.bin` (v4) | 76.7% | 1.40 | +15.17 |
 
-Priority-weighted heuristic summary: **81.93% wins, mean rank 1.258, mean edge
-+12.94** (weights 4:4,5:3,3:2,2:1). The v4 4p checkpoint improved the 4p
-heuristic score edge by `+1.52` over the previous v3 4p benchmark (`+13.27` vs
-`+11.75`) in the same seed-3000 120-game format; the other counts score within
-noise of the old search benchmark. Weight file hashes (first 12 hex chars of
-SHA-256; shown on the browser console as `version=`):
-`best.bin 15a4eb489c22`, `best_3p.bin 790a9cc7b7ba`,
-`best_4p.bin cad8fb671a60`, `best_5p.bin 72afe4abca62`.
+Priority-weighted summary: **79.77% wins, mean rank 1.287, mean edge +13.14**
+(weights 4:4,5:3,3:2,2:1). Compared with the pre-pure benchmark (`+12.89`
+priority edge, `81.52%` wins), the pure-network v4 lineup improves the
+priority-weighted score edge by `+0.25` and the 4p edge by `+1.26` (`+14.53`
+vs `+13.27`), while 2p/3p fall back to pure-net scores (`+6.13`/`+10.84`).
+Weight file hashes (first 12 hex chars of SHA-256): `best.bin
+3fd04d061d8b`, `best_3p.bin d645cbea475e`, `best_4p.bin acd4a235379d`,
+`best_5p.bin 569adbc0dba9`.
+
+Important search finding: the root soft heuristic veto (cancel, uncompletable
+raise, free-build pass, unchanged price, already-failed action) is required for
+strength even with pure network priors/values. Removing it dropped the 120-game
+pure-net benchmark from roughly `+6.5/+10.8/+14.1/+16.1` to
+`+0.1/+8.7/+11.0/+12.1` edge on 2p/3p/4p/5p. The veto only down-weights the
+heuristic prior before renormalisation and the root floor; every legal action
+stays in the tree with at least its floor share.
 
 ## 8. File map and commands
 
@@ -407,7 +483,7 @@ SHA-256; shown on the browser console as `version=`):
 Useful commands:
 
 ```powershell
-# Rust tests (34 tests: search caps/time budget/reuse/stall/hash, pricing, rules, v1-v4 nn)
+# Rust tests (37 tests: search caps/time budget/reuse/stall/hash, pricing, rules, v1-v4 nn)
 cargo test --manifest-path TGT\engine\Cargo.toml
 
 # Rebuild native server binding, Wasm assets and Vite bundle
@@ -420,15 +496,15 @@ node tools\build_vue.mjs
 .venv\Scripts\python.exe TGT\engine\train\train_torch.py --check
 
 # Generate a 64-sim teacher shard and train a v4 specialist (example 4p)
-.\TGT\engine\target\release\tgt_train.exe gen --out $env:TEMP\4p.bin --games 220 --players 4 --sims 64 --seed 1500 --threads 16 --net TGT\engine\weights\best_4p.bin --alpha 0.85 --temp 1.0 --temp-actions 24 --root-dirichlet 0
-.venv\Scripts\python.exe TGT\engine\train\train_torch.py --replay $env:TEMP\4p.bin --init TGT\engine\weights\best_4p.bin --expand-init --arch v4 --policy-hidden 128 --value-hidden 128 --out $env:TEMP\cand_4p.bin --epochs 8 --batch 256 --lr 0.0005 --seed 201 --val-every 10 --patience 2 --search-value-mix 0.25 --anchor 0.1 --device auto
+.\TGT\engine\target\release\tgt_train.exe gen --out $env:TEMP\4p.bin --games 220 --players 4 --sims 64 --seed 1500 --threads 16 --net TGT\engine\weights\best_4p.bin --alpha 1.0 --temp 1.0 --temp-actions 24 --root-dirichlet 0
+.venv\Scripts\python.exe TGT\engine\train\train_torch.py --replay $env:TEMP\4p.bin --init TGT\engine\weights\best_4p.bin --expand-init --arch v4 --policy-hidden 128 --value-hidden 128 --out $env:TEMP\cand_4p.bin --epochs 10 --batch 256 --lr 0.0005 --seed 301 --val-every 10 --patience 3 --value-target-mode td-lambda --td-lambda 0.7 --select-metric value --anchor 0.1 --device auto
 
 # Paired gates at deployment simulations (both sides same search; multi-seed + pure net)
-.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 100 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand_4p.bin --alpha 0.85 --net-b TGT\engine\weights\best_4p.bin --alpha-b 0.85
+.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 100 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand_4p.bin --alpha 1.0 --net-b TGT\engine\weights\best_4p.bin --alpha-b 1.0
 .\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 60 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand_4p.bin --alpha 1.0 --net-b TGT\engine\weights\best_4p.bin --alpha-b 1.0
 
 # Priority benchmark (single net) or per-count heuristic ladders
-.venv\Scripts\python.exe TGT\engine\train\benchmark.py --net TGT\engine\weights\best.bin --players 2,3,4,5 --games 120 --sims 64 --seeds 3000,4000 --alpha 0.85 --threads 16
+.venv\Scripts\python.exe TGT\engine\train\benchmark.py --net TGT\engine\weights\best.bin --players 2,3,4,5 --games 120 --sims 64 --seeds 3000,4000 --alpha 1.0 --threads 16
 ```
 
 Key invariants:

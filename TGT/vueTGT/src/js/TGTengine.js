@@ -291,7 +291,7 @@ export async function refreshPosition() {
 	const response = await fetch("/TGT/data/1/", {
 		method: "POST",
 		headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
-		body: JSON.stringify({ gameID: personal.gameID }),
+		body: JSON.stringify({ gameID: personal.gameID, seat: personal.pov }),
 	})
 	const data = await response.json()
 	if (!response.ok) throw new Error(data.error || "Could not load the position.")
@@ -317,7 +317,7 @@ export async function commitActions(actions, actionType = "move") {
 	const store = useModelStore()
 	submitting = true
 	try {
-		const payload = { action: actionType, gameID: personal.gameID, latestUpdate: personal.latestUpdate, rulesVersion: window.initData?.rulesVersion ?? 1, actionID: randomActionID() }
+		const payload = { action: actionType, gameID: personal.gameID, seat: personal.pov, latestUpdate: personal.latestUpdate, rulesVersion: window.initData?.rulesVersion ?? 1, actionID: randomActionID() }
 		if (actionType === "aiMove") payload.move = actions[0]
 		else payload.actions = actions
 		const response = await fetch("/TGT/processTGTturn/", {

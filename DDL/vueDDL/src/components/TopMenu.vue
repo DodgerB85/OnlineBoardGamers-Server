@@ -97,6 +97,12 @@ function resignGame() {
 	window.location.reload()
 }
 
+function clickedLoggedInDiv() {
+	if (!rf.SUPER_USERS.includes(personal.name) || !store.players.length) return
+	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % store.players.length
+	store.gameName = `${personal.pov}  :  ${store.players[personal.pov].name}`
+}
+
 function getKickoutTimerText() {
 	if (personal.secondsToNextKickout < 0) personal.secondsToNextKickout = 0
 	let minsToGo = String(Math.floor(personal.secondsToNextKickout / 60))
@@ -190,8 +196,8 @@ function getKickoutTimerText() {
 		</div>
 
 		<div id="topRight">
-			<div id="loggedInDiv" v-if="personal.name">
-				<span v-if="personal.pov >= 0">{{ personal.name }}</span>
+			<div id="loggedInDiv" v-if="personal.name" @click="clickedLoggedInDiv()">
+				<span v-if="personal.pov >= 0">{{ personal.name }} ({{ store.players[personal.pov]?.name }})</span>
 				<span v-else>{{ $t("topMenu.spectator") }}</span>
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />

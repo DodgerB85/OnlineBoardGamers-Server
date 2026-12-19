@@ -209,7 +209,7 @@ function currentKickoutTarget() {
 	return controller.currentPlayerObj().name
 }
 function myKickoutVote() {
-	return store.kickoutVotesData[personal.name]
+	return personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false
 }
 function winnerDisplayName() {
 	const winner = model.getWinnerPlayer()
@@ -276,7 +276,7 @@ function updateSoloKickoutCountdown() {
 	}
 }
 watch(
-	() => store.kickoutVotesData[personal.name],
+	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
 		updateSoloKickoutCountdown()
 		if (soloKickoutCountdown.value !== "") {
@@ -493,7 +493,7 @@ onUnmounted(() => {
 		</div>
 	</template>
 
-	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 		<div v-if="personal.kickoutRequired === 1" id="kickoutDiv">
 			{{ $t('actionArea.kickoutStandardUsed', { name: controller.currentPlayerObj().name }) }}
 			<br />

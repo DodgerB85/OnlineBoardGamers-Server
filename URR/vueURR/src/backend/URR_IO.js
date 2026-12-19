@@ -92,6 +92,7 @@ export async function saveGame(saveRewind = true) {
 		allIsCurrentPlayerSeats: allIsCurrentPlayerSeats,
 		allRemainingPlayerSeats: allRemainingPlayerSeats,
 	}
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov]?.name
 
 	console.log("Saving data....")
 
@@ -379,6 +380,7 @@ export async function kickout() {
 				gameID: personal.gameID,
 				kickedName: kickedPlayerObj.name,
 				kickedSeat: kickedPlayerIndex,
+				seat: personal.pov,
 				latestUpdate: personal.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },

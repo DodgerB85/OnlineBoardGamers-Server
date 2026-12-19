@@ -118,18 +118,23 @@ def main():
     parser.add_argument("--temp-actions", type=int, default=24, help="early decisions sampled at --temp")
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--lr", type=float, default=2e-3)
-    parser.add_argument("--alpha-schedule", default="0.5,0.75,0.9,1.0",
-                        help="self-play/search network blend schedule; raise to 1.0 as value+search improve")
+    parser.add_argument("--alpha-schedule", default="1.0",
+                        help="network blend flag passed to search (loaded networks use pure net values/priors)")
     parser.add_argument("--trainer", choices=["numpy", "torch"], default="numpy",
                         help="training backend; torch uses GPU and separate policy/value branches")
     parser.add_argument("--policy-hidden", type=int, default=None,
                         help="separate policy branch width (torch default 128)")
     parser.add_argument("--value-hidden", type=int, default=None,
                         help="separate value branch width (torch default 128)")
+    parser.add_argument("--value-target-mode", choices=["terminal", "search-blend", "td-lambda"], default="td-lambda",
+                        help="value target construction for training")
+    parser.add_argument("--td-lambda", type=float, default=0.9, help="td-lambda return weight (1 = terminal Monte Carlo)")
+    parser.add_argument("--select-metric", choices=["value", "terminal", "total", "policy"], default="value",
+                        help="validation metric used for checkpoint selection")
     parser.add_argument("--search-value-mix", type=float, default=0.25,
-                        help="blend replay search_value into value targets")
+                        help="search_value blend for search-blend mode")
     parser.add_argument("--torch-device", default="auto", help="auto, cpu or cuda for the torch trainer")
-    parser.add_argument("--gate-alpha", type=float, default=0.85, help="net blend used by both gate and browser")
+    parser.add_argument("--gate-alpha", type=float, default=1.0, help="net blend used by both gate and browser")
     parser.add_argument("--gate-games", type=int, default=100)
     parser.add_argument("--gate-sims", type=int, default=64)
     parser.add_argument("--gate-seeds", default="3000,4000", help="comma-separated fixed gate seeds (averaged for promotion)")
@@ -141,6 +146,10 @@ def main():
     parser.add_argument("--root-dirichlet", type=float, default=0.0,
                         help="Dirichlet alpha for self-play root noise (0 disables; 64-sim teacher data trains better clean)")
     parser.add_argument("--root-dirichlet-mix", type=float, default=0.25, help="Dirichlet noise fraction mixed into root priors")
+    parser.add_argument("--pool", default="",
+                        help="opponent league for gen (e.g. self,heur or self,heur,path=0.5); empty = pure self-play")
+    parser.add_argument("--learner-seats", type=int, default=0,
+                        help="learner seats per game when --pool is set (0 = players//2, min 1)")
     parser.add_argument("--start-iter", type=int, default=0)
     parser.add_argument("--init-best", default="", help="optional checkpoint copied to RUN/best.bin before iteration 0")
     parser.add_argument("--binary", default=str(DEFAULT_BIN))
@@ -181,6 +190,8 @@ def main():
         ]
         if use_net:
             gen_cmd += ["--net", str(best)]
+        if args.pool:
+            gen_cmd += ["--pool", args.pool, "--learner-seats", str(args.learner_seats)]
         gen_started = time.time()
         run(gen_cmd)
         gen_seconds = time.time() - gen_started
@@ -195,6 +206,9 @@ def main():
             "--batch", str(args.batch), "--lr", str(args.lr),
             "--seed", str(iteration + 1), "--patience", str(args.patience),
             "--search-value-mix", str(args.search_value_mix),
+            "--value-target-mode", args.value_target_mode,
+            "--td-lambda", str(args.td_lambda),
+            "--select-metric", args.select_metric,
         ]
         if args.train_samples > 0:
             train_cmd += ["--max-samples", str(args.train_samples)]
@@ -338,6 +352,9 @@ def main():
             "policy_hidden": args.policy_hidden,
             "value_hidden": args.value_hidden,
             "search_value_mix": args.search_value_mix,
+            "value_target_mode": args.value_target_mode,
+            "td_lambda": args.td_lambda,
+            "select_metric": args.select_metric,
         }
         if promote:
             shutil.copy2(candidate, best)
@@ -351,6 +368,9 @@ def main():
             "pure_gate_alpha": args.pure_gate_alpha,
             "gate_seeds": gate_seeds,
             "arch": args.arch,
+            "value_target_mode": args.value_target_mode,
+            "td_lambda": args.td_lambda,
+            "select_metric": args.select_metric,
             "seconds": round(time.time() - started, 1),
             "gen_seconds": round(gen_seconds, 1),
             "train_seconds": round(train_seconds, 1),
