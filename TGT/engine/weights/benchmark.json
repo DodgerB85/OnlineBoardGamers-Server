@@ -1,63 +1,70 @@
 {
   "config": {
-    "games_per_players": 300,
+    "games_per_players": 120,
     "seed": 3000,
-    "sims": 16,
+    "sims": 64,
     "alpha": 0.85,
-    "priority_weights": "4:4,5:3,3:2,2:1"
+    "priority_weights": "4:4,5:3,3:2,2:1",
+    "weights": {
+      "2": "best.bin",
+      "3": "best_3p.bin",
+      "4": "best_4p.bin",
+      "5": "best_5p.bin"
+    }
   },
   "heuristic": {
     "2": {
-      "win_rate": 69.0,
-      "mean_rank": 1.31,
-      "score_edge": 9.07
+      "win_rate": 76.7,
+      "mean_rank": 1.23,
+      "score_edge": 8.36
     },
     "3": {
-      "win_rate": 57.3,
-      "mean_rank": 1.65,
-      "score_edge": 8.78
+      "win_rate": 79.2,
+      "mean_rank": 1.28,
+      "score_edge": 11.47
     },
     "4": {
-      "win_rate": 81.3,
-      "mean_rank": 1.3,
-      "score_edge": 12.75
+      "win_rate": 85.8,
+      "mean_rank": 1.2,
+      "score_edge": 11.75
     },
     "5": {
-      "win_rate": 75.7,
-      "mean_rank": 1.45,
-      "score_edge": 13.49
+      "win_rate": 80.8,
+      "mean_rank": 1.3,
+      "score_edge": 15.11
     }
   },
   "priority_heuristic": {
-    "mean_win": 73.59,
-    "mean_rank": 1.42,
-    "mean_edge": 11.81
+    "mean_win": 82.07,
+    "mean_rank": 1.25,
+    "mean_edge": 12.36
   },
-  "net_b": {
-    "2": {
-      "win_rate": 58.9,
-      "mean_rank": 1.41,
-      "score_edge": 2.64
+  "paired_promotion": {
+    "sims": 64,
+    "games_per_count_per_seed": 60,
+    "seeds": [
+      3000,
+      4000
+    ],
+    "score_edge": {
+      "2": {
+        "3000": 0.42,
+        "4000": 0.5
+      },
+      "3": {
+        "3000": 1.97,
+        "4000": 0.41
+      },
+      "4": {
+        "3000": 2.47,
+        "4000": 1.48
+      },
+      "5": {
+        "3000": 0.31,
+        "4000": 0.64
+      }
     },
-    "3": {
-      "win_rate": 26.3,
-      "mean_rank": 2.13,
-      "score_edge": -0.5
-    },
-    "4": {
-      "win_rate": 23.7,
-      "mean_rank": 2.53,
-      "score_edge": 0.76
-    },
-    "5": {
-      "win_rate": 22.7,
-      "mean_rank": 2.86,
-      "score_edge": 1.97
-    }
-  },
-  "priority_net_b": {
-    "mean_win": 27.44,
-    "mean_rank": 2.44,
-    "mean_edge": 1.06
+    "priority_mean_edge": 1.22,
+    "errors": 0
   }
 }

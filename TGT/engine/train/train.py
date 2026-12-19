@@ -2,9 +2,10 @@
 """Train the TGT policy/value MLP on Rust replay files (pure numpy).
 
 Weight file layout matches TGT/engine/src/nn.rs:
-  magic b"TGTN", version, feature_version, n_features, hidden1, hidden2,
-  policy_params, value_outputs (all u32 LE), then float32 arrays:
-  w1[h1*nfeat], b1[h1], w2[h2*h1], b2[h2], wp[P*h2], bp[P], wv[5*h2], bv[5].
+  magic b"TGTN", version (v2 direct heads or v3 separate policy/value hidden
+  branches), feature_version, n_features, hidden1, hidden2, policy_params,
+  value_outputs (all u32 LE), plus policy_hidden/value_hidden for v3, then
+  float32 arrays for torso, policy branch/head, value branch/head and pricing.
 
 Replay layout matches TGT/engine/src/replay.rs.
 """
@@ -19,7 +20,8 @@ from pathlib import Path
 import numpy as np
 
 NET_MAGIC = b"TGTN"
-NET_VERSION = 2
+NET_VERSION = 3
+V2_NET_VERSION = 2
 LEGACY_NET_VERSION = 1
 REPLAY_MAGIC = b"TGTR"
 VALUE_OUT = 5
@@ -37,12 +39,15 @@ KIND_SET_PRICE_SLOT = 24
 KIND_CONFIRM_PRICES_SLOT = 13
 DEFAULT_H1 = 192
 DEFAULT_H2 = 96
+DEFAULT_POLICY_HIDDEN = 128
+DEFAULT_VALUE_HIDDEN = 128
 
 RECORD_HEAD = struct.Struct("<IBBH")
 ACTION_STRUCT = struct.Struct("<9Hf")
 U32 = struct.Struct("<I")
 HEADER_REPLAY = struct.Struct("<4s5I")
 HEADER_NET = struct.Struct("<4s7I")
+HEADER_NET_V3 = struct.Struct("<4s9I")
 
 
 def _validate_replay(path: Path, data: bytes) -> int:
@@ -61,7 +66,7 @@ def _validate_replay(path: Path, data: bytes) -> int:
         if pos + RECORD_HEAD.size > n:
             raise SystemExit(f"{path}: truncated replay record")
         _, _, _, n_actions = RECORD_HEAD.unpack_from(data, pos)
-        if n_actions == 0 or n_actions > 128:
+        if n_actions == 0:
             raise SystemExit(f"{path}: bad action count {n_actions}")
         pos += RECORD_HEAD.size + n_actions * ACTION_STRUCT.size + record_tail
         if pos > n:
@@ -88,6 +93,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
         keep = np.floor((np.arange(take, dtype=np.int64) + 0.5) * total / take).astype(np.int64)
     features = np.empty((take, N_FEATURES), dtype=np.float32)
     value_targets = np.empty((take, VALUE_OUT), dtype=np.float32)
+    search_values = np.empty((take, VALUE_OUT), dtype=np.float32)
     game_indices = np.empty(take, dtype=np.int64)
     players_arr = np.empty(take, dtype=np.int64)
     shard_arr = np.empty(take, dtype=np.int64)
@@ -113,7 +119,9 @@ def load_replay(paths: list[str], max_samples: int | None = None):
                     idx[a] = vals[:9]
                     weights[a] = vals[9]
                 features[out] = np.frombuffer(data, dtype="<f4", count=N_FEATURES, offset=pos)
-                pos += N_FEATURES * 4 + VALUE_OUT * 4
+                pos += N_FEATURES * 4
+                search_values[out] = np.frombuffer(data, dtype="<f4", count=VALUE_OUT, offset=pos)
+                pos += VALUE_OUT * 4
                 value_targets[out] = np.frombuffer(data, dtype="<f4", count=VALUE_OUT, offset=pos)
                 pos += VALUE_OUT * 4
                 game_indices[out] = game_index
@@ -131,6 +139,7 @@ def load_replay(paths: list[str], max_samples: int | None = None):
     return {
         "features": features,
         "value_targets": value_targets,
+        "search_values": search_values,
         "game_indices": game_indices,
         "players": players_arr,
         "shards": shard_arr,
@@ -155,22 +164,46 @@ def validation_mask(data, val_every: int) -> np.ndarray:
 
 
 class Net:
-    def __init__(self, h1: int = DEFAULT_H1, h2: int = DEFAULT_H2, seed: int = 1):
+    def __init__(
+        self,
+        h1: int = DEFAULT_H1,
+        h2: int = DEFAULT_H2,
+        seed: int = 1,
+        policy_hidden: int = 0,
+        value_hidden: int = 0,
+    ):
         rng = np.random.default_rng(seed)
         self.h1 = h1
         self.h2 = h2
+        self.policy_hidden = policy_hidden
+        self.value_hidden = value_hidden
+        policy_input = policy_hidden if policy_hidden > 0 else h2
+        value_input = value_hidden if value_hidden > 0 else h2
         self.w1 = (rng.standard_normal((h1, N_FEATURES)) * np.sqrt(2.0 / N_FEATURES)).astype(np.float32)
         self.b1 = np.zeros(h1, dtype=np.float32)
         self.w2 = (rng.standard_normal((h2, h1)) * np.sqrt(2.0 / h1)).astype(np.float32)
         self.b2 = np.zeros(h2, dtype=np.float32)
-        self.wp = (rng.standard_normal((POLICY_PARAMS, h2)) * 0.05).astype(np.float32)
+        self.pol_w1 = (
+            (rng.standard_normal((policy_hidden, h2)) * np.sqrt(2.0 / h2)).astype(np.float32)
+            if policy_hidden > 0 else np.zeros((0, h2), dtype=np.float32)
+        )
+        self.pol_b1 = np.zeros(policy_hidden, dtype=np.float32)
+        self.wp = (rng.standard_normal((POLICY_PARAMS, policy_input)) * 0.05).astype(np.float32)
         self.bp = np.zeros(POLICY_PARAMS, dtype=np.float32)
-        self.wv = (rng.standard_normal((VALUE_OUT, h2)) * np.sqrt(1.0 / h2)).astype(np.float32)
+        self.val_w1 = (
+            (rng.standard_normal((value_hidden, h2)) * np.sqrt(2.0 / h2)).astype(np.float32)
+            if value_hidden > 0 else np.zeros((0, h2), dtype=np.float32)
+        )
+        self.val_b1 = np.zeros(value_hidden, dtype=np.float32)
+        self.wv = (rng.standard_normal((VALUE_OUT, value_input)) * np.sqrt(1.0 / value_input)).astype(np.float32)
         self.bv = np.zeros(VALUE_OUT, dtype=np.float32)
         self.price_w1 = (rng.standard_normal((PRICE_HIDDEN, N_FEATURES)) * np.sqrt(2.0 / N_FEATURES)).astype(np.float32)
         self.price_b1 = np.zeros(PRICE_HIDDEN, dtype=np.float32)
         self.price_wp = (rng.standard_normal((PRICE_ROWS, PRICE_HIDDEN)) * 0.05).astype(np.float32)
         self.price_bp = np.zeros(PRICE_ROWS, dtype=np.float32)
+
+    def is_branched(self) -> bool:
+        return self.policy_hidden > 0 or self.value_hidden > 0
 
     @classmethod
     def load(cls, path: str) -> "Net":
@@ -178,33 +211,58 @@ class Net:
         if len(data) < HEADER_NET.size:
             raise SystemExit(f"{path}: truncated network")
         magic, version, feat_ver, n_feat, h1, h2, p, v = HEADER_NET.unpack_from(data, 0)
-        if magic != NET_MAGIC or version not in (NET_VERSION, LEGACY_NET_VERSION):
+        if magic != NET_MAGIC or version not in (NET_VERSION, V2_NET_VERSION, LEGACY_NET_VERSION):
             raise SystemExit(f"{path}: not a TGT network")
         if (feat_ver, n_feat, v) != (FEATURE_VERSION, N_FEATURES, VALUE_OUT):
             raise SystemExit(f"{path}: network shape/version mismatch")
+        if version == NET_VERSION:
+            if len(data) < HEADER_NET_V3.size:
+                raise SystemExit(f"{path}: truncated v3 network")
+            words = HEADER_NET_V3.unpack_from(data, 0)
+            policy_hidden, value_hidden = words[8], words[9]
+            header_size = HEADER_NET_V3.size
+        else:
+            policy_hidden, value_hidden = 0, 0
+            header_size = HEADER_NET.size
         if p != POLICY_PARAMS and not (version == LEGACY_NET_VERSION and p == LEGACY_POLICY_PARAMS):
             raise SystemExit(f"{path}: network policy size mismatch")
-        floats = np.frombuffer(data, dtype="<f4", offset=HEADER_NET.size).astype(np.float32)
-        expected = h1 * n_feat + h1 + h2 * h1 + h2 + p * h2 + p + v * h2 + v
-        if version == NET_VERSION:
+        policy_input = policy_hidden if policy_hidden > 0 else h2
+        value_input = value_hidden if value_hidden > 0 else h2
+        floats = np.frombuffer(data, dtype="<f4", offset=header_size).astype(np.float32)
+        expected = (
+            h1 * n_feat + h1 + h2 * h1 + h2
+            + (policy_hidden * h2 + policy_hidden if policy_hidden > 0 else 0)
+            + p * policy_input + p
+            + (value_hidden * h2 + value_hidden if value_hidden > 0 else 0)
+            + v * value_input + v
+        )
+        if version >= V2_NET_VERSION:
             expected += PRICE_HIDDEN * n_feat + PRICE_HIDDEN + PRICE_ROWS * PRICE_HIDDEN + PRICE_ROWS
         if floats.size != expected:
             raise SystemExit(f"{path}: network float count {floats.size} != {expected}")
-        net = cls(h1, h2)
         at = 0
-        for name, shape in [
-            ("w1", (h1, n_feat)), ("b1", (h1,)),
-            ("w2", (h2, h1)), ("b2", (h2,)),
-        ]:
-            size = int(np.prod(shape))
-            setattr(net, name, floats[at:at + size].reshape(shape).copy())
-            at += size
-        wp = floats[at:at + p * h2].reshape(p, h2).copy()
-        at += p * h2
-        bp = floats[at:at + p].copy()
-        at += p
+        def take(n: int) -> np.ndarray:
+            nonlocal at
+            arr = floats[at:at + n].copy()
+            at += n
+            return arr
+        net = cls.__new__(cls)
+        net.h1, net.h2 = h1, h2
+        net.policy_hidden, net.value_hidden = policy_hidden, value_hidden
+        net.w1 = take(h1 * n_feat).reshape(h1, n_feat)
+        net.b1 = take(h1)
+        net.w2 = take(h2 * h1).reshape(h2, h1)
+        net.b2 = take(h2)
+        if policy_hidden > 0:
+            net.pol_w1 = take(policy_hidden * h2).reshape(policy_hidden, h2)
+            net.pol_b1 = take(policy_hidden)
+        else:
+            net.pol_w1 = np.zeros((0, h2), dtype=np.float32)
+            net.pol_b1 = np.zeros(0, dtype=np.float32)
+        wp = take(p * policy_input).reshape(p, policy_input)
+        bp = take(p)
         if p != POLICY_PARAMS:
-            padded_wp = np.zeros((POLICY_PARAMS, h2), dtype=np.float32)
+            padded_wp = np.zeros((POLICY_PARAMS, policy_input), dtype=np.float32)
             padded_wp[:p] = wp
             wp = padded_wp
             padded_bp = np.zeros(POLICY_PARAMS, dtype=np.float32)
@@ -212,20 +270,19 @@ class Net:
             bp = padded_bp
         net.wp = wp
         net.bp = bp
-        for name, shape in [
-            ("wv", (v, h2)), ("bv", (v,)),
-        ]:
-            size = int(np.prod(shape))
-            setattr(net, name, floats[at:at + size].reshape(shape).copy())
-            at += size
-        if version == NET_VERSION:
-            for name, shape in [
-                ("price_w1", (PRICE_HIDDEN, n_feat)), ("price_b1", (PRICE_HIDDEN,)),
-                ("price_wp", (PRICE_ROWS, PRICE_HIDDEN)), ("price_bp", (PRICE_ROWS,)),
-            ]:
-                size = int(np.prod(shape))
-                setattr(net, name, floats[at:at + size].reshape(shape).copy())
-                at += size
+        if value_hidden > 0:
+            net.val_w1 = take(value_hidden * h2).reshape(value_hidden, h2)
+            net.val_b1 = take(value_hidden)
+        else:
+            net.val_w1 = np.zeros((0, h2), dtype=np.float32)
+            net.val_b1 = np.zeros(0, dtype=np.float32)
+        net.wv = take(v * value_input).reshape(v, value_input)
+        net.bv = take(v)
+        if version >= V2_NET_VERSION:
+            net.price_w1 = take(PRICE_HIDDEN * n_feat).reshape(PRICE_HIDDEN, n_feat)
+            net.price_b1 = take(PRICE_HIDDEN)
+            net.price_wp = take(PRICE_ROWS * PRICE_HIDDEN).reshape(PRICE_ROWS, PRICE_HIDDEN)
+            net.price_bp = take(PRICE_ROWS)
         else:
             rows = min(PRICE_HIDDEN, h1)
             net.price_w1 = np.zeros((PRICE_HIDDEN, n_feat), dtype=np.float32)
@@ -238,25 +295,56 @@ class Net:
 
     def save(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        header = HEADER_NET.pack(
-            NET_MAGIC, NET_VERSION, FEATURE_VERSION, N_FEATURES,
-            self.h1, self.h2, POLICY_PARAMS, VALUE_OUT,
-        )
-        with open(path, "wb") as handle:
-            handle.write(header)
-            for arr in (
+        version = NET_VERSION if self.is_branched() else V2_NET_VERSION
+        if version == NET_VERSION:
+            header = HEADER_NET_V3.pack(
+                NET_MAGIC, version, FEATURE_VERSION, N_FEATURES,
+                self.h1, self.h2, POLICY_PARAMS, VALUE_OUT,
+                self.policy_hidden, self.value_hidden,
+            )
+            arrays = (
+                self.w1, self.b1, self.w2, self.b2,
+                self.pol_w1, self.pol_b1, self.wp, self.bp,
+                self.val_w1, self.val_b1, self.wv, self.bv,
+                self.price_w1, self.price_b1, self.price_wp, self.price_bp,
+            )
+        else:
+            header = HEADER_NET.pack(
+                NET_MAGIC, version, FEATURE_VERSION, N_FEATURES,
+                self.h1, self.h2, POLICY_PARAMS, VALUE_OUT,
+            )
+            arrays = (
                 self.w1, self.b1, self.w2, self.b2, self.wp, self.bp, self.wv, self.bv,
                 self.price_w1, self.price_b1, self.price_wp, self.price_bp,
-            ):
+            )
+        with open(path, "wb") as handle:
+            handle.write(header)
+            for arr in arrays:
                 handle.write(np.ascontiguousarray(arr, dtype="<f4").tobytes())
 
-    def forward(self, x: np.ndarray):
+    def forward_full(self, x: np.ndarray):
         z1 = x @ self.w1.T + self.b1
         h1 = np.maximum(z1, 0.0)
         z2 = h1 @ self.w2.T + self.b2
         h2 = np.maximum(z2, 0.0)
-        policy = h2 @ self.wp.T + self.bp
-        value = np.tanh(h2 @ self.wv.T + self.bv)
+        if self.policy_hidden > 0:
+            zpol = h2 @ self.pol_w1.T + self.pol_b1
+            hpol = np.maximum(zpol, 0.0)
+            policy = hpol @ self.wp.T + self.bp
+        else:
+            zpol = hpol = None
+            policy = h2 @ self.wp.T + self.bp
+        if self.value_hidden > 0:
+            zval = h2 @ self.val_w1.T + self.val_b1
+            hval = np.maximum(zval, 0.0)
+            value = np.tanh(hval @ self.wv.T + self.bv)
+        else:
+            zval = hval = None
+            value = np.tanh(h2 @ self.wv.T + self.bv)
+        return z1, h1, z2, h2, zpol, hpol, zval, hval, policy, value
+
+    def forward(self, x: np.ndarray):
+        z1, h1, z2, h2, _, _, _, _, policy, value = self.forward_full(x)
         return z1, h1, z2, h2, policy, value
 
 
@@ -266,8 +354,11 @@ class Adam:
         self.t = 0
         self.m = {}
         self.v = {}
-        for name in ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv",
-                     "price_w1", "price_b1", "price_wp", "price_bp"):
+        for name in (
+            "w1", "b1", "w2", "b2", "pol_w1", "pol_b1", "wp", "bp",
+            "val_w1", "val_b1", "wv", "bv",
+            "price_w1", "price_b1", "price_wp", "price_bp",
+        ):
             param = getattr(net, name)
             self.m[name] = np.zeros_like(param)
             self.v[name] = np.zeros_like(param)
@@ -310,7 +401,7 @@ def make_batch(data, indices):
 
 
 def forward_actions(net: Net, x: np.ndarray, idx: np.ndarray, action_mask: np.ndarray):
-    z1, h1, z2, h2, policy, value = net.forward(x)
+    z1, h1, z2, h2, zpol, hpol, zval, hval, policy, value = net.forward_full(x)
     bsz, n_actions, _ = idx.shape
     base_logits = policy[np.arange(bsz)[:, None, None], idx].sum(axis=2)
     price_x = x.copy()
@@ -339,7 +430,10 @@ def forward_actions(net: Net, x: np.ndarray, idx: np.ndarray, action_mask: np.nd
         )
         price_logits[:, a] = vals
     logits = np.where(is_price, price_logits, base_logits)
-    details = (z1, h1, z2, h2, policy, zp, hp, price_outputs, is_set, is_confirm, is_price)
+    details = (
+        z1, h1, z2, h2, zpol, hpol, zval, hval, policy,
+        zp, hp, price_outputs, is_set, is_confirm, is_price,
+    )
     return logits, value, details
 
 
@@ -347,7 +441,10 @@ def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     x, targets, seat_mask, idx, weights, action_mask = make_batch(data, indices)
     bsz = len(indices)
     logits, value, details = forward_actions(net, x, idx, action_mask)
-    z1, h1, z2, h2, policy, zp, hp, price_outputs, is_set, is_confirm, is_price = details
+    (
+        z1, h1, z2, h2, zpol, hpol, zval, hval, policy,
+        zp, hp, price_outputs, is_set, is_confirm, is_price,
+    ) = details
     masked_logits = np.where(action_mask, logits, -1e9)
     max_logit = masked_logits.max(axis=1, keepdims=True)
     exp_logits = np.exp(masked_logits - max_logit) * action_mask
@@ -390,11 +487,35 @@ def loss_and_grads(net: Net, data, indices, value_coef: float = 1.0):
     d_raw = d_value * (1.0 - value * value)
 
     grads = {}
-    grads["wp"] = (d_policy.T @ h2).astype(np.float32)
-    grads["bp"] = d_policy.sum(axis=0).astype(np.float32)
-    dh2 = d_policy @ net.wp + d_raw @ net.wv
-    grads["wv"] = (d_raw.T @ h2).astype(np.float32)
-    grads["bv"] = d_raw.sum(axis=0).astype(np.float32)
+    if net.policy_hidden > 0:
+        grads["wp"] = (d_policy.T @ hpol).astype(np.float32)
+        grads["bp"] = d_policy.sum(axis=0).astype(np.float32)
+        dhpol = d_policy @ net.wp
+        dzpol = dhpol * (zpol > 0)
+        grads["pol_w1"] = (dzpol.T @ h2).astype(np.float32)
+        grads["pol_b1"] = dzpol.sum(axis=0).astype(np.float32)
+        dh2_policy = dzpol @ net.pol_w1
+    else:
+        grads["wp"] = (d_policy.T @ h2).astype(np.float32)
+        grads["bp"] = d_policy.sum(axis=0).astype(np.float32)
+        grads["pol_w1"] = np.zeros_like(net.pol_w1)
+        grads["pol_b1"] = np.zeros_like(net.pol_b1)
+        dh2_policy = d_policy @ net.wp
+    if net.value_hidden > 0:
+        grads["wv"] = (d_raw.T @ hval).astype(np.float32)
+        grads["bv"] = d_raw.sum(axis=0).astype(np.float32)
+        dhval = d_raw @ net.wv
+        dzval = dhval * (zval > 0)
+        grads["val_w1"] = (dzval.T @ h2).astype(np.float32)
+        grads["val_b1"] = dzval.sum(axis=0).astype(np.float32)
+        dh2_value = dzval @ net.val_w1
+    else:
+        grads["wv"] = (d_raw.T @ h2).astype(np.float32)
+        grads["bv"] = d_raw.sum(axis=0).astype(np.float32)
+        grads["val_w1"] = np.zeros_like(net.val_w1)
+        grads["val_b1"] = np.zeros_like(net.val_b1)
+        dh2_value = d_raw @ net.wv
+    dh2 = dh2_policy + dh2_value
     dz2 = dh2 * (z2 > 0)
     grads["w2"] = (dz2.T @ h1).astype(np.float32)
     grads["b2"] = dz2.sum(axis=0).astype(np.float32)
@@ -472,7 +593,23 @@ def check():
     a, b = net.forward(x), loaded.forward(x)
     assert all(np.allclose(p, q, atol=1e-6) for p, q in zip(a, b))
     path.unlink()
-    print(json.dumps({"check": "ok", "first_loss": round(first, 4), "final_loss": round(total, 4), "policy": round(pl, 4), "value": round(vl, 4)}))
+    net3 = Net(16, 8, seed=5, policy_hidden=12, value_hidden=6)
+    opt3 = Adam(net3, 0.05)
+    first3 = None
+    for _ in range(8):
+        total3, _, _, grads3 = loss_and_grads(net3, data, np.arange(n))
+        if first3 is None:
+            first3 = total3
+        opt3.step(net3, grads3)
+    total3, _, _, _ = loss_and_grads(net3, data, np.arange(n))
+    assert np.isfinite(total3) and total3 < first3
+    path = Path("tgt_train_check_v3.tmp")
+    net3.save(path)
+    loaded3 = Net.load(str(path))
+    a3, b3 = net3.forward(x), loaded3.forward(x)
+    assert all(np.allclose(p, q, atol=1e-6) for p, q in zip(a3, b3))
+    path.unlink()
+    print(json.dumps({"check": "ok", "first_loss": round(first, 4), "final_loss": round(total, 4), "policy": round(pl, 4), "value": round(vl, 4), "v3_loss": round(total3, 4)}))
 
 
 def main():
@@ -485,9 +622,13 @@ def main():
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--hidden1", type=int, default=DEFAULT_H1)
     parser.add_argument("--hidden2", type=int, default=DEFAULT_H2)
+    parser.add_argument("--policy-hidden", type=int, default=0, help="separate policy branch width (0 = legacy direct head)")
+    parser.add_argument("--value-hidden", type=int, default=0, help="separate value branch width (0 = legacy direct head)")
+    parser.add_argument("--search-value-mix", type=float, default=0.25, help="blend replay search_value into value targets")
     parser.add_argument("--val-every", type=int, default=10, help="hold out games where game_index %% val_every == 0")
     parser.add_argument("--patience", type=int, default=2, help="early stop without val improvement; 0 disables")
     parser.add_argument("--max-samples", type=int, default=None)
+    parser.add_argument("--players", default="", help="optional comma-separated player counts to keep (e.g. 4)")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--pricing-head-only", action="store_true", help="train only the dedicated pricing branch")
     parser.add_argument("--value-head-only", action="store_true", help="train only the value output head")
@@ -502,8 +643,16 @@ def main():
         return
     if not args.replay or not args.out:
         parser.error("--replay and --out are required unless --check")
-    net = Net.load(args.init) if args.init else Net(args.hidden1, args.hidden2, args.seed)
+    net = Net.load(args.init) if args.init else Net(
+        args.hidden1, args.hidden2, args.seed,
+        policy_hidden=args.policy_hidden, value_hidden=args.value_hidden,
+    )
     data = load_replay(args.replay, args.max_samples)
+    if args.search_value_mix > 0.0:
+        mix = float(args.search_value_mix)
+        data["value_targets"] = (
+            (1.0 - mix) * data["value_targets"] + mix * data["search_values"]
+        ).astype(np.float32)
     if args.target_top_k > 0 or args.target_temp != 1.0:
         for weights in data["action_targets"]:
             if args.target_top_k > 0 and len(weights) > args.target_top_k:
@@ -517,36 +666,52 @@ def main():
             if total > 0:
                 weights /= total
     games = data["game_indices"]
+    keep = np.ones(len(games), dtype=bool)
+    if args.players.strip():
+        allowed = [int(v) for v in args.players.split(",") if v.strip()]
+        keep &= np.isin(data["players"], allowed)
     if args.val_every > 0 and len(np.unique(games)) > 2:
         val_mask = validation_mask(data, args.val_every)
-        train_idx = np.flatnonzero(~val_mask)
-        val_idx = np.flatnonzero(val_mask)
+        train_idx = np.flatnonzero(keep & ~val_mask)
+        val_idx = np.flatnonzero(keep & val_mask)
     else:
-        train_idx = np.arange(len(games))
+        train_idx = np.flatnonzero(keep)
         val_idx = np.array([], dtype=np.int64)
+    if len(train_idx) == 0:
+        raise SystemExit("no training samples matched the filters")
     rng = np.random.default_rng(args.seed)
     opt = Adam(net, args.lr)
     anchor_base = None
     if args.anchor > 0.0:
         anchor_base = {
             name: getattr(net, name).copy()
-            for name in ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv",
-                         "price_w1", "price_b1", "price_wp", "price_bp")
+            for name in (
+                "w1", "b1", "w2", "b2", "pol_w1", "pol_b1", "wp", "bp",
+                "val_w1", "val_b1", "wv", "bv",
+                "price_w1", "price_b1", "price_wp", "price_bp",
+            )
         }
     print(json.dumps({
         "samples": int(len(games)),
-        "games": int(len(np.unique(games))),
+        "kept": int(len(train_idx) + len(val_idx)),
+        "games": int(len(np.unique(games[keep]))),
         "train": int(len(train_idx)),
         "val": int(len(val_idx)),
         "hidden1": net.h1,
         "hidden2": net.h2,
+        "policy_hidden": net.policy_hidden,
+        "value_hidden": net.value_hidden,
     }), flush=True)
     final = None
     best_val = None
     best_state = None
     best_final = None
     stale = 0
-    param_names = ("w1", "b1", "w2", "b2", "wp", "bp", "wv", "bv")
+    param_names = (
+        "w1", "b1", "w2", "b2", "pol_w1", "pol_b1", "wp", "bp",
+        "val_w1", "val_b1", "wv", "bv",
+        "price_w1", "price_b1", "price_wp", "price_bp",
+    )
     for epoch in range(args.epochs):
         order = rng.permutation(train_idx)
         sums = [0.0, 0.0, 0.0]
@@ -560,7 +725,7 @@ def main():
             if args.pricing_head_only:
                 grads = {name: grad for name, grad in grads.items() if name.startswith("price_")}
             if args.value_head_only:
-                grads = {name: grad for name, grad in grads.items() if name in ("wv", "bv")}
+                grads = {name: grad for name, grad in grads.items() if name in ("val_w1", "val_b1", "wv", "bv")}
             if anchor_base is not None:
                 for name in list(grads):
                     grads[name] = grads[name] + args.anchor * (getattr(net, name) - anchor_base[name])
@@ -597,7 +762,8 @@ def main():
     out = Path(args.out)
     net.save(out)
     print(json.dumps({"saved": str(out), "params": int(sum(arr.size for arr in (
-        net.w1, net.b1, net.w2, net.b2, net.wp, net.bp, net.wv, net.bv,
+        net.w1, net.b1, net.w2, net.b2, net.pol_w1, net.pol_b1, net.wp, net.bp,
+        net.val_w1, net.val_b1, net.wv, net.bv,
         net.price_w1, net.price_b1, net.price_wp, net.price_bp,
     ))), "final": final}), flush=True)
 

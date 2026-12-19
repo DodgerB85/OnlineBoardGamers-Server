@@ -117,6 +117,7 @@ fn choose_action(
     actions_so_far: usize,
     net: Option<&Net>,
     alpha: f64,
+    session: &mut search::SearchSession,
 ) -> Result<ActionSlots, String> {
     match agent {
         Agent::Heuristic => game.ai_choose_slots(actor),
@@ -125,7 +126,7 @@ fn choose_action(
                 .wrapping_mul(0x9E37_79B9_7F4A_7C15)
                 ^ (actions_so_far as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
                 ^ actor as u64;
-            let out = search::search_full(game, actor, sims, move_seed, net, alpha)?;
+            let out = search::search_full_session(session, game, actor, sims, move_seed, net, alpha)?;
             Ok(out.action)
         }
     }
@@ -151,6 +152,8 @@ fn play_game(
         version: None,
     })?;
     let mut actions = 0usize;
+    let mut session_a = search::SearchSession::new();
+    let mut session_b = search::SearchSession::new();
     while !game.over {
         if actions >= MAX_ACTIONS {
             return Err(format!(
@@ -167,7 +170,8 @@ fn play_game(
         } else {
             (opponent, net_b, alpha_b)
         };
-        let action = choose_action(&game, actor, agent, seed, actions, net, alpha)?;
+        let session = if actor == candidate_seat { &mut session_a } else { &mut session_b };
+        let action = choose_action(&game, actor, agent, seed, actions, net, alpha, session)?;
         if verify {
             if !game.legal_action_slots().iter().any(|option| *option == action) {
                 return Err(format!(
@@ -508,6 +512,7 @@ fn generate_game(
     })?;
     let mut samples: Vec<ReplaySample> = Vec::new();
     let mut actions = 0usize;
+    let mut session = search::SearchSession::new();
     while !game.over {
         if actions >= MAX_ACTIONS {
             return Err(format!(
@@ -521,7 +526,7 @@ fn generate_game(
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (actions as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
             ^ (game_index as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        let out = search::search_full(&game, actor, sims, move_seed, net, alpha)?;
+        let out = search::search_full_session(&mut session, &game, actor, sims, move_seed, net, alpha)?;
         let chosen = if temperature > 0.0 && actions < temp_actions {
             let mut sample_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
             search::sample_root_action(&out.root, &mut sample_rng, temperature).unwrap_or(out.action)

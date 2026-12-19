@@ -135,7 +135,11 @@ def create_tgt_game(request):
             playerOrderSeed=random.randint(1000, 32767),
         )
         new_game.save()
-        for idx, player in enumerate(all_players):
+        # Match TGZ: random seat order from the saved seed so the starting
+        # player is not always the game creator.
+        seat_players = list(all_players)
+        random.Random(new_game.playerOrderSeed).shuffle(seat_players)
+        for idx, player in enumerate(seat_players):
             GamePlayer.objects.create(
                 game=new_game,
                 player=player,
