@@ -248,6 +248,7 @@ class TGTServerTests(TestCase):
         )
         self.assertEqual(state_response.status_code, 200)
         state_json = state_response.json()["state"]
+        self.assertEqual(state_response.json().get("actor"), 1)
         self.assertEqual(len(json.loads(state_json)["log"]), 1)
         move = rules_engine.ai_search(state_json, 1, 4, 3)["action"]
         ai_response = self.client.post(

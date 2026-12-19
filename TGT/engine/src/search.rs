@@ -3,7 +3,8 @@
 // heuristic from ai.rs. Each seat backs up its own utility component.
 use crate::action_codec::*;
 use crate::ai::{
-    action_bias, filter_ai_actions, filter_forced_build, price_plan_slots, raise_plan_slots,
+    action_bias, best_price_action, filter_ai_actions, filter_forced_build, price_choice_scores,
+    price_options, raise_plan_slots,
 };
 use crate::features;
 use crate::model::*;
@@ -205,6 +206,43 @@ impl Node {
     }
 }
 
+fn price_search(game: &Game, actor: usize, sims: u32) -> Result<SearchOutput, String> {
+    let options = price_options(game, actor, game.legal_action_slots());
+    let scored = price_choice_scores(game, actor, &options);
+    let mut best_index = 0usize;
+    let mut best_score = f64::NEG_INFINITY;
+    for (index, (_, score)) in scored.iter().enumerate() {
+        if *score > best_score + 1e-12 {
+            best_score = *score;
+            best_index = index;
+        }
+    }
+    let action = scored
+        .get(best_index)
+        .map(|(option, _)| *option)
+        .ok_or_else(|| "no legal actions".to_string())?;
+    let total = sims.max(1);
+    let count = scored.len() as u32;
+    let floor = u32::from(count > 1 && total > count);
+    let chosen_visits = total - floor * count.saturating_sub(1);
+    let root = scored
+        .into_iter()
+        .enumerate()
+        .map(|(index, (option, _))| {
+            if index == best_index {
+                (option, chosen_visits, 1.0)
+            } else {
+                (option, floor, 0.0)
+            }
+        })
+        .collect();
+    Ok(SearchOutput {
+        action,
+        root,
+        root_value: [0.0; 5],
+    })
+}
+
 fn search_impl(
     game: &Game,
     seat: usize,
@@ -219,6 +257,9 @@ fn search_impl(
     }
     if game.over {
         return Err("game is over".into());
+    }
+    if matches!(game.pending, Pending::SetPrices { .. }) {
+        return price_search(game, actor, sims);
     }
     let mut rng = Rng::new(seed);
     let mut ctx = SearchContext::new(net, alpha);
@@ -473,8 +514,10 @@ fn select_options(
     limit: usize,
     is_root: bool,
 ) -> Vec<ActionSlots> {
-    if let Some(action) = price_plan_slots(game, actor) {
-        return vec![action];
+    if matches!(game.pending, Pending::SetPrices { .. }) {
+        return best_price_action(game, actor)
+            .into_iter()
+            .collect();
     }
     if let Some(action) = raise_plan_slots(game, actor) {
         return vec![action];

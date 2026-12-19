@@ -117,7 +117,7 @@ pub const GODS_WITH_COWS: [i16; 4] = [QAMATA, EKWENSU, OVIA, AJA];
 pub const WATERTOLL_COW_TOLL: i32 = 2;
 
 pub const GODS_VR: [i16; 31] = [
-    4, 4, 2, 4, 4, 7, 5, 3, 7, 2, 5, -2,
+    4, 4, 2, 4, 4, 7, 5, 3, 5, 2, 5, -2,
     5, 3, 4, 2, 6, 0, 3, 4, 6, 2, 7, 4,
     -4, 4, 4, 2, 4, 2, 6,
 ];

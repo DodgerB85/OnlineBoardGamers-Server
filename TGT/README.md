@@ -1,4 +1,4 @@
-# TGT (TGZ Two)
+﻿# TGT (TGZ Two)
 
 Temporary, unlinked test app for The Great Zimbabwe using a Rust rules engine.
 It is not registered in the lobby, stats, tournaments, reminders or sweeper.
@@ -13,7 +13,7 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
 
 ## Architecture
 
-- `TGT/engine` — in-repo Rust crate (same shape as PPF/JCS):
+- `TGT/engine` â€” in-repo Rust crate (same shape as PPF/JCS):
   - `model.rs` state, setup, VR/score/revenue/endgame helpers, config+log saved state
   - `mapfns.rs` map geometry, ranges, hubs, craftsman placement legality
   - `actions.rs` legal actions and transitions for every TGZ action
@@ -131,7 +131,7 @@ Every run directory keeps `data/it*.bin`, candidate checkpoints, `best.bin`,
 `best.json` and `log.jsonl`. For a 2-player/4-player long run, use
 `--players 2,4`; add 3/5-player counts as throughput allows. To train a strong
 LBR-style agent: scale `--games` and `--iters` substantially (millions of
-decisions), raise `--sims` as the net improves (32 → 64 → 128), keep the gate
+decisions), raise `--sims` as the net improves (32 â†’ 64 â†’ 128), keep the gate
 fixed-seed and independent, and retrain from scratch if `FEATURE_VERSION`, the
 action schema or the net shape changes. Legacy finished TGZ games are not used for
 bootstrap training (see Known limits); generate TGT replays with `gen` in canonical
@@ -167,13 +167,16 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
   to 4 browser Wasm workers). It blends a trained MLP policy/value net at
   `AI_ALPHA = 0.85` (weights from `TGT/engine/weights/best.bin` are built into the
   static AI assets) and falls back to heuristic priors/values when no weights are
-  present. Heuristic search
-  ranks root candidates by heuristic priors (top 12 searched), uses deterministic
-  plans for price setting and multi-step raises, and filters uncompletable
-  raise/build openings so the bot cannot cancel-loop. On fixed-seed local
-  benchmarks (16 sims per worker, vs the heuristic bot) the heuristic search won
-  27/40 2-player games (avg score 33.0 vs 22.2), 13/32 4-player games (27.3 vs
-  24.2) and 7/20 5-player games (24.6 vs 22.4); full games completed for 2-5
+  present. Heuristic search ranks root candidates by heuristic priors (top 12
+  searched), uses a deterministic planner for multi-step raises, prices
+  craftsmen by evaluating the legal 1/2/3 price options with a market/endgame
+  heuristic (cheap prices to attract buyers, higher prices to block when
+  opponents threaten to finish, with secondary goods more elastic), and filters
+  uncompletable raise/build openings so the bot cannot cancel-loop. On
+  fixed-seed local benchmarks (16 sims per worker, vs the heuristic bot) the
+  heuristic search won 27/40 2-player games (avg score 33.0 vs 22.2), 13/32
+  4-player games (27.3 vs 24.2) and 7/20 5-player games (24.6 vs 22.4); full
+  games completed for 2-5
   players across seeds 42, 5, 9 and 11. Locally, run `TGT\Compile_Wasm.cmd`
   before playing against bots so `TGT/static/TGT/ai/` exists.
 - `WATERTOLL` god id 99 is not selectable by any create-page setup option and is not

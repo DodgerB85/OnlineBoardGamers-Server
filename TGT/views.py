@@ -249,11 +249,13 @@ def TGTdata(request, dataType=1):
             return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
         if str(jsonData.get("latestUpdate")) != str(game.latestUpdate):
             return JsonResponse({"syncError": True})
+        actor = rules_engine.run(game.gameData, -1).get("actor")
         # Sent as raw JSON text so 64-bit seeds survive JavaScript's number parsing.
         return JsonResponse(
             {
                 "latestUpdate": game.latestUpdate,
                 "rulesVersion": rules_engine.RULES_VERSION,
+                "actor": actor,
                 "state": game.gameData,
             }
         )
