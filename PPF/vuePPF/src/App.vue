@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import aiWorkerSource from "./ai.worker.js?raw";
 import GameCard from "./components/GameCard.vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
@@ -380,6 +381,46 @@ async function submitTurn(payload) {
 	if (resend && draft.value && !refreshNeeded.value) commitDraft();
 }
 
+// AI seats are played by the browser of a human in the game: fetch the saved
+// game, search in a worker, submit the choice. One try per position version.
+let aiWorker;
+let aiTried = null;
+function searchAi(job) {
+	// A Blob worker runs on the page's origin, also when the dev server serves the source.
+	aiWorker ||= new Worker(URL.createObjectURL(new Blob([aiWorkerSource], { type: "text/javascript" })), { type: "module" });
+	return new Promise((resolve, reject) => {
+		aiWorker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.move));
+		const absolute = (path) => new URL(path, location.href).href;
+		aiWorker.postMessage({ ...job, glue: absolute(job.glue), wasm: absolute(job.wasm), weights: absolute(job.weights) });
+	});
+}
+
+async function playAi() {
+	if (!init.canPlayAi || !init.aiSeats?.length || gameOver.value || replay.value || document.hidden) return;
+	if (!init.aiSeats.includes(actor.value) && kind.value !== "setupLoyalty") return;
+	const version = latestUpdate.value;
+	if (aiTried === version) return;
+	aiTried = version;
+	try {
+		const position = await post("turn", { action: "aiPosition", latestUpdate: version });
+		if (position.syncError) return;
+		check(position);
+		const move = await searchAi({ ...init.ai, config: position.config, log: position.log, seat: position.seat, seed: Date.now() });
+		if (version !== latestUpdate.value) return;
+		const data = await post("turn", {
+			action: "aiMove", latestUpdate: version, rulesVersion: rulesVersion.value,
+			actionID: `ai-${version}-${position.seat}`, move,
+		});
+		if (data.syncError) return poll();
+		check(data);
+		applyPosition(data);
+	} catch (failure) {
+		console.error("PPF AI failed", failure);
+		error.value = init.aiError;
+	}
+}
+watch(latestUpdate, playAi);
+
 function commitDraft(payload = draft.value) {
 	if (!payload || disabled.value) return;
 	pendingMove.value = payload;
@@ -539,6 +580,8 @@ onMounted(() => {
 	}, 1000);
 	}
 	window.addEventListener("keydown", replayKey);
+	document.addEventListener("visibilitychange", playAi);
+	playAi();
 });
 onBeforeUnmount(() => {
 	menuObserver?.disconnect();
@@ -546,6 +589,8 @@ onBeforeUnmount(() => {
 	clearInterval(clockTimer);
 	clearTimeout(zoomTimer);
 	window.removeEventListener("keydown", replayKey);
+	document.removeEventListener("visibilitychange", playAi);
+	aiWorker?.terminate();
 });
 </script>
 

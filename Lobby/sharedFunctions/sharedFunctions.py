@@ -219,7 +219,7 @@ def SF_serializeGame(game, user, player_context):
     # 5. Shadow/Delete Logic
     is_training_game = any(name in all_usernames for name in rf.SHADOW_USERNAMES) or game.maxPlayers == 1
     is_solo_ai_game = (
-        game_code == "LBR"
+        game_code in ("LBR", "PPF")
         and not invited_usernames
         and len(all_game_players) == game.maxPlayers
         and any(gp.is_ai for gp in all_game_players)

@@ -67,6 +67,7 @@ from django.views.i18n import set_language as django_set_language
 from user_visit.models import UserVisit
 
 import LBR.LBRconstants as rfLBR
+import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import ROW.ROWconstants as rfROW
@@ -2784,7 +2785,7 @@ def createLBRminiTournament(request):
 def createPPFpage(request, gameID=0):
     experienced = SF_hasRequiredExperience(request, "PPF", Game)
     if request.method != "POST" and gameID == 0:
-        return render(request, "Lobby/createPPF.html", {"experienced": experienced})
+        return render(request, "Lobby/createPPF.html", {"experienced": experienced, "aiNames": rfPPF.AI_USERNAMES[1:]})
     elif request.method != "POST" and gameID != 0:
         try:
             currentGame = Game.objects.get(id=gameID, gameCode="PPF")
@@ -2794,7 +2795,8 @@ def createPPFpage(request, gameID=0):
             currentGame.players.filter(player__isnull=False).exclude(player=request.user)
             .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
         )
-        playerNames = [gp.player.username for gp in opponents]
+        playerNames = ["" if gp.is_ai else gp.player.username for gp in opponents]
+        aiGame = bool(opponents) and all(gp.is_ai for gp in opponents)
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
 
@@ -2812,6 +2814,8 @@ def createPPFpage(request, gameID=0):
                 "kickoutDuration": currentGame.kickoutDuration,
                 "startingOptions": loadedStartingOptions,
                 "experienced": experienced,
+                "aiGame": aiGame,
+                "aiNames": rfPPF.AI_USERNAMES[1:],
             },
         )
 

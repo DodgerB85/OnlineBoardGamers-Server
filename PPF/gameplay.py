@@ -39,6 +39,10 @@ def ensure_state(game):
     return state
 
 
+def ai_seats(game):
+    return {gp.seat_order for gp in game.players.all() if gp.is_ai}
+
+
 def departed_seats(game):
     return {gp.seat_order for gp in game.players.all() if gp.is_missing or gp.is_kicked}
 

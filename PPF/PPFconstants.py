@@ -5,6 +5,10 @@ PHASE_GAME_OVER = 1
 
 MAIN_PHASES = [PHASE_TURN]
 
+# One User per possible AI seat (a GamePlayer row is unique per game and
+# player). The seat itself is identified by GamePlayer.is_ai, never by name.
+AI_USERNAMES = ["PPFAI", "PPFAI2", "PPFAI3", "PPFAI4", "PPFAI5"]
+
 MIN_PLAYERS = 2
 MAX_PLAYERS = 5
 

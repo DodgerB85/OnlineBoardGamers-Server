@@ -83,6 +83,7 @@ for gameCode in GAME_CODES:
         & ~Q(players__player__username="SHADOW")
         & ~Q(players__player__username="FcmAI")
         & ~Q(players__player__username__startswith="LBRAI")
+        & ~Q(players__player__username__startswith="PPFAI")
     )
 
     allGames = Game.objects.filter(query).all()

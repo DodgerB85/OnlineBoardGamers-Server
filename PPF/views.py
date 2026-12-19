@@ -96,6 +96,8 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "canSwitchSeats": is_game_admin(request.user),
             "selectedSeat": selected_seat,
             "replayLast": len(rules_engine.timeline(state)),
+            "aiSeats": sorted(gameplay.ai_seats(currentGame)),
+            "canPlayAi": request.user.is_authenticated and can_play_ai(request.user, currentGame),
             "startingOptionsHTML": SR_getPPFstartingOptionsHTML(gameplay.starting_options(currentGame)),
         }
     )
@@ -184,6 +186,8 @@ def _processPPFturn(request):
     action = jsonData.get("action")
     if action in ("move", "preview"):
         return perform_move(request, currentGame, jsonData, presenter, selected_seat)
+    if action in ("aiPosition", "aiMove"):
+        return perform_ai(request, currentGame, jsonData, presenter)
     if currentGame.gameStatus != "ACTIVE":
         return JsonResponse({"error": gettext("The game is not active.")}, status=403)
     if action == "loadRewind":
@@ -202,7 +206,7 @@ def _processPPFturn(request):
         participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
-        if target_gp is None or target_gp.player is None:
+        if target_gp is None or target_gp.player is None or target_gp.is_ai:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
         if not participant or target_gp.player == request.user:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
@@ -220,7 +224,45 @@ def _processPPFturn(request):
     return apply_departure(request, currentGame, presenter, target_gp, action, selected_seat)
 
 
-def perform_move(request, currentGame, jsonData, presenter, selected_seat):
+def can_play_ai(user, game):
+    """A human in the game, or an admin, runs its AI seats from the browser."""
+    if game.gameStatus != "ACTIVE":
+        return False
+    seated = game.players.filter(player=user, is_ai=False, is_missing=False, is_kicked=False).exists()
+    return seated or is_game_admin(user)
+
+
+def ai_actor(game, state):
+    """The AI seat that must choose now, if any."""
+    ai = gameplay.ai_seats(game)
+    return next((seat for seat in gameplay.actor_seats(rules_engine.run(state, -1)) if seat in ai), None)
+
+
+def perform_ai(request, currentGame, jsonData, presenter):
+    """aiPosition: the saved game for the browser search; aiMove: apply its choice."""
+    if not can_play_ai(request.user, currentGame):
+        return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
+    if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
+        return JsonResponse({"syncError": True})
+    state = gameplay.ensure_state(currentGame)
+    seat = ai_actor(currentGame, state)
+    if seat is None:
+        return JsonResponse({"syncError": True})
+    if jsonData["action"] == "aiPosition":
+        # shortcut: the browser gets the full record (deck order included); the
+        # search re-deals what the AI seat cannot see, but a curious player could
+        # read it. Send a per-seat projection when the engine can rebuild from one.
+        return JsonResponse(
+            # The seed exceeds 2**53, so the config stays a string JavaScript never parses.
+            {"config": json.dumps(state["config"]), "log": state["log"], "seat": seat}, headers={"Cache-Control": "no-store"}
+        )
+    move = jsonData.get("move")
+    if move is None:
+        return JsonResponse({"error": gettext("An AI move is required.")}, status=400)
+    return perform_move(request, currentGame, {**jsonData, "action": "move", "actions": [move]}, presenter, None, ai_seat=seat)
+
+
+def perform_move(request, currentGame, jsonData, presenter, selected_seat, ai_seat=None):
     actions = jsonData.get("actions")
     action_id = jsonData.get("actionID")
     version = str(jsonData.get("latestUpdate"))
@@ -247,7 +289,7 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
     if jsonData.get("rulesVersion") != rules_engine.RULES_VERSION:
         return JsonResponse({"error": gettext("This game needs a reload."), "reload": True}, status=409)
 
-    seat = selected_seat
+    seat = selected_seat if ai_seat is None else ai_seat
     if seat is None:
         if gameplay.is_training(currentGame) and request.user.id == currentGame.creator_id:
             seat = -2
@@ -279,7 +321,7 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat):
         or (gameplay.is_training(currentGame) and batch["actor"] != batch["entries"][0][0])
     )
     new_state["receipt"] = receipt
-    return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed)
+    return commit_state(request, currentGame, presenter, state, new_state, result, selected_seat, revealed, acting_seat=ai_seat)
 
 
 def finish_order(result, present_seats):
@@ -297,7 +339,7 @@ def finish_order(result, present_seats):
 
 
 @transaction.atomic
-def commit_state(request, currentGame, presenter, old_state, new_state, result, selected_seat, revealed=False, event=None):
+def commit_state(request, currentGame, presenter, old_state, new_state, result, selected_seat, revealed=False, event=None, acting_seat=None):
     now = int(time.time())
     entries = [*rules_engine.timeline(old_state)]
     if event:
@@ -314,6 +356,8 @@ def commit_state(request, currentGame, presenter, old_state, new_state, result, 
     acting_username = request.user.username
     if selected_seat is not None and not event and not gameplay.is_training(currentGame):
         acting_username = presenter.getSeatNameMap().get(selected_seat, acting_username)
+    if acting_seat is not None:
+        acting_username = presenter.getSeatNameMap().get(acting_seat, acting_username)
     save_ppf_state(
         currentGame,
         presenter,

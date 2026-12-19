@@ -44,6 +44,10 @@ function initGameCreation(fillData, setupData = {}) {
 			}
 		}
 		for (const rule of PPF_OPTIONAL_RULES) document.getElementById(rule).checked = startingOptions.includes(rule)
+		if (setupData.aiGame) {
+			document.getElementById("aiGame").checked = true
+			togglePPFai()
+		}
 	}
 	updatePPFExpansions()
 }
@@ -64,4 +68,34 @@ function validateOptions(change) {
 
 function selectPlayers() {
 	showSeats()
+	syncAiSeats()
+}
+
+// An AI game puts the AI in every seat but the creator's; it stays off while
+// another game type is checked.
+function togglePPFai() {
+	var checked = document.getElementById("aiGame").checked
+	;["trainingGame", "privateGame", "learningGame", "experiencedGame"].forEach(function (option) {
+		if (checked) removeOption(option)
+		else addOption(option)
+	})
+	selectPlayers()
+}
+
+function syncAiSeats() {
+	var maxPlayers = parseInt(document.getElementById("playerNumber").value)
+	var aiGame = document.getElementById("aiGame").checked
+	var aiNames = global.aiNames || []
+	document.getElementById("aiGame").disabled = ["trainingGame", "learningGame", "experiencedGame"].some(function (id) {
+		return document.getElementById(id).checked
+	})
+	if (aiGame) document.getElementById("player2help").innerHTML = global.player2aiText
+	for (var seat = 2; seat <= 5; seat++) {
+		var input = document.getElementById("player" + seat)
+		if (!input) continue
+		if (aiGame && seat <= maxPlayers) input.value = aiNames[seat - 2]
+		else if (aiNames.indexOf(input.value) !== -1) input.value = ""
+		input.disabled = aiGame
+		input.style.opacity = aiGame ? 0.5 : 1
+	}
 }

@@ -57,3 +57,54 @@ impl Game {
         Ok(self.state.view_json(self.viewer))
     }
 }
+
+/// The trained net and its search, for AI seats played in the browser.
+#[wasm_bindgen]
+pub struct Ai {
+    net: crate::net::Net,
+}
+
+#[wasm_bindgen]
+impl Ai {
+    /// `weights`: a `selfplay` weights file (`gen_NNNN.bin`).
+    #[wasm_bindgen(constructor)]
+    pub fn new(weights: &[u8]) -> Result<Ai, JsValue> {
+        let net = crate::net::Net::from_bytes(weights).map_err(|e| JsValue::from_str(&e))?;
+        Ok(Ai { net })
+    }
+
+    /// The action `seat` plays in the saved game (`config` plus its log of
+    /// `[seat, action]`), searched with `sims` simulations. The search samples
+    /// what `seat` cannot see, so the AI plays from its own information.
+    pub fn choose(&self, config_json: &str, log_json: &str, seat: u8, sims: u32, seed: u64) -> Result<String, JsValue> {
+        use crate::az::{Params, Search, choose};
+        let err = |e: String| JsValue::from_str(&e);
+        let config: Config = serde_json::from_str(config_json).map_err(|e| err(format!("config: {e}")))?;
+        let log: Vec<(u8, Action)> = serde_json::from_str(log_json).map_err(|e| err(format!("log: {e}")))?;
+        let mut state = State::new(config).map_err(|e| err(e.to_string()))?;
+        let mut seen = std::collections::HashSet::from([state.state_hash()]);
+        for (who, action) in log {
+            if who != state.decision.player {
+                state.take_loyalty_choice(who);
+            }
+            state.apply(action).map_err(|e| err(format!("log: {e}")))?;
+            seen.insert(state.state_hash());
+        }
+        if seat != state.decision.player && !state.take_loyalty_choice(seat) {
+            return Err(err("notYourTurn".into()));
+        }
+        let legal = state.legal_actions();
+        let action = if legal.len() == 1 {
+            legal[0]
+        } else {
+            // The strength measured in training evals: 30% rollout blend, as trained.
+            let params = Params { full_sims: sims, ..Params::default() };
+            let mut search = Search::new(Some(&self.net), seed);
+            search.rollout_mix = 0.3;
+            search.gamma = params.gamma;
+            let (visits, _) = search.decide(&state, sims, &params, false);
+            choose(&state, &visits, None, &seen)
+        };
+        serde_json::to_string(&action).map_err(|e| err(e.to_string()))
+    }
+}
