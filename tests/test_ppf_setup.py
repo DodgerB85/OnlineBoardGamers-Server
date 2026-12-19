@@ -22,6 +22,14 @@ def base_post(**overrides):
     return data
 
 
+def cheapest_buy(view, mode=None):
+    """The cheapest purchase (leftmost column) that does not topple the regime."""
+    cards = [(action, view["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"])
+             for action in view["options"] if isinstance(action, dict) and "purchase" in action]
+    buys = [action for action, card in cards if not card["topple"] and mode in (None, card.get("mode"))]
+    return min(buys, key=lambda action: action["purchase"]["col"])
+
+
 class PPFTurnTests(TestCase):
     def setUp(self):
         for target in ("django_q.tasks.async_task", "django_q.tasks.schedule"):
@@ -152,6 +160,23 @@ class PPFTurnTests(TestCase):
             query,
         )
 
+    def finish_turn(self, seat, actions, keep_hand=False):
+        """`actions` plus legal choices until the turn passes on (a turn takes two actions)."""
+        state = rules_engine.load(Game.objects.get(pk=self.game.pk).gameData)
+        actions = list(actions)
+        while True:
+            replayed = {**state, "log": [*state["log"], *([seat, action] for action in actions)]}
+            if rules_engine.run(replayed, -1)["actor"] != seat:
+                return actions
+            options = [o for o in rules_engine.run(replayed, seat)["view"]["options"] if o != "done"]
+            if keep_hand:
+                options = [o for o in options if not (isinstance(o, dict) and {"play", "discard"} & o.keys())]
+            plays = [o for o in options if isinstance(o, dict) and "play" in o]
+            actions.append((plays or options)[0])
+
+    def view_for(self, seat):
+        return rules_engine.run(rules_engine.load(Game.objects.get(pk=self.game.pk).gameData), seat)["view"]
+
     def finish_setup(self):
         for seat in range(2):
             self.login_seat(seat)
@@ -209,36 +234,41 @@ class PPFTurnTests(TestCase):
         actor = initial["actor"]
         state = rules_engine.load(self.game.gameData)
         options = rules_engine.run(state, actor)["view"]["options"]
-        buy = next(action for action in options if isinstance(action, dict) and "purchase" in action
-                   and not initial["view"]["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        buy = cheapest_buy({**initial["view"], "options": options})
         preview = self.submit([buy], action="preview").json()
         self.assertEqual(len(json.loads(preview["gameData"])["players"][actor]["hand"]), 1)
         self.assertEqual(self.game.gameData, Game.objects.get(pk=self.game.pk).gameData)
-        self.assertEqual(self.submit([buy, "done"], action="preview").json(), {"commitRequired": True})
-        self.assertEqual(self.submit([buy, "done", "done"]).status_code, 400)
+        turn = self.finish_turn(actor, [buy])
+        self.assertEqual(self.submit([buy, "done"], action="preview").status_code, 400)  # Done needs two actions
+        self.assertEqual(self.submit(turn, action="preview").json(), {"commitRequired": True})
+        self.assertEqual(self.submit([*turn, "done"]).status_code, 400)
         modified_buy = {"purchase": {**buy["purchase"], "extra": 1}}
         self.assertEqual(self.submit([modified_buy], action="preview").status_code, 400)
 
         self.game.refresh_from_db()
         version = self.game.latestUpdate
-        response = self.submit([buy, "done"], actionID="same-move")
+        response = self.submit(turn, actionID="same-move")
         self.assertEqual(response.status_code, 200)
         next_view = json.loads(response.json()["gameData"])
         self.assertLess(next_view["deck"], initial["deck"])
-        self.assertEqual(self.submit([buy, "done"], actionID="same-move", latestUpdate=version).json(), response.json())
+        self.assertEqual(self.submit(turn, actionID="same-move", latestUpdate=version).json(), response.json())
         self.assertEqual(self.submit([buy], latestUpdate=version).json(), {"syncError": True})
-        self.assertEqual(len(self.data(4).json()["history"]), 5)
+        self.assertEqual(len(self.data(4).json()["history"]), 3 + len(turn))
 
     def test_private_hand_sale_handoff_and_replay_are_viewer_scoped(self):
         seller = self.finish_setup()
         buyer = 1 - seller
-        self.game.refresh_from_db()
-        state = rules_engine.load(self.game.gameData)
-        view = rules_engine.run(state, seller)["view"]
-        buy = next(action for action in view["options"] if isinstance(action, dict) and "purchase" in action
-                   and not view["market"][action["purchase"]["row"]][action["purchase"]["col"]]["card"]["topple"])
+        # A hand holds one card plus the seat's intelligence ranks: the seller
+        # plays an intelligence card first, so a later turn can keep two.
+        for seat, mode in ((seller, "intelligence"), (buyer, None)):
+            self.login_seat(seat)
+            self.assertEqual(self.submit(self.finish_turn(seat, [cheapest_buy(self.view_for(seat), mode)])).status_code, 200)
+        self.login_seat(seller)
+        view = self.view_for(seller)
+        buy = cheapest_buy(view)
         card = view["market"][buy["purchase"]["row"]][buy["purchase"]["col"]]["card"]["id"]
-        self.assertEqual(self.submit([buy, "done"]).status_code, 200)
+        self.assertEqual(self.submit(self.finish_turn(seller, [buy], keep_hand=True)).status_code, 200)
+        sale = len(rules_engine.load(Game.objects.get(pk=self.game.pk).gameData)["log"])
         self.login_seat(buyer)
         self.assertEqual(self.submit([{"purchasePlayer": seller}], action="preview").json(), {"commitRequired": True})
         self.assertEqual(self.submit([{"purchasePlayer": seller}, {"card": card}]).status_code, 400)
@@ -247,7 +277,7 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.submit([{"card": card}]).status_code, 200)
         self.login_seat(buyer)
         self.assertIsNone(json.loads(self.data().json()["gameData"])["context"])
-        self.assertIsNone(json.loads(self.replay(6).context["gameData"])["context"])
+        self.assertIsNone(json.loads(self.replay(sale + 2).context["gameData"])["context"])
         self.assertEqual(self.submit([{"amount": 0}]).status_code, 400)
         self.login_seat(seller)
         price = [{"amount": 0}]
@@ -255,7 +285,7 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.submit(price).status_code, 200)
         for username, knows_offer in [(self.names[seller], True), (self.names[buyer], True), ("outsider", False)]:
             self.client.force_login(User.objects.get(username=username))
-            for response in [self.data(3, latestUpdate="0"), self.replay(7)]:
+            for response in [self.data(3, latestUpdate="0"), self.replay(sale + 3)]:
                 view = json.loads(response.json()["gameData"] if response.headers["Content-Type"] == "application/json"
                                   else response.context["gameData"])
                 self.assertEqual(view["context"]["card"] if view["context"] else None, card if knows_offer else None)
@@ -269,7 +299,7 @@ class PPFTurnTests(TestCase):
         self.assertEqual(self.submit(["yes"]).status_code, 200)
         view = rules_engine.run(rules_engine.load(Game.objects.get(pk=self.game.pk).gameData), buyer)["view"]
         self.assertEqual(view["players"][buyer]["hand"][0]["id"], card)
-        self.assertEqual(view["players"][seller]["hand"], 0)
+        self.assertEqual(view["players"][seller]["hand"], 1)  # the second card bought that turn
 
     def test_confidence_failure_hands_off_private_discard_and_resumes_buyer(self):
         # A legal expansion timeline: seat 1 holds two cards; seat 0 can buy
@@ -279,9 +309,9 @@ class PPFTurnTests(TestCase):
         self.game.startingOptions = json.dumps(["nationBuilding", "badal", "khyberKnives"])
         self.game.save(update_fields=["gameData", "startingOptions"])
         self.login_seat(0)
-        event = [{"purchase": {"row": 0, "col": 2}}, "yes"]
+        event = [{"purchase": {"row": 0, "col": 1}}, "yes"]
         self.assertEqual(self.submit(event, action="preview").json(), {"commitRequired": True})
-        self.assertEqual(self.submit([*event, {"discard": {"card": 66}}]).status_code, 400)
+        self.assertEqual(self.submit([*event, {"discard": {"card": 130}}]).status_code, 400)
         response = self.submit(event)
         self.assertEqual(response.status_code, 200)
         view = json.loads(response.json()["gameData"])
@@ -296,7 +326,7 @@ class PPFTurnTests(TestCase):
         private = json.loads(reloaded.context["gameData"])
         self.assertEqual(len(private["players"][1]["hand"]), 2)
         self.assertEqual(len(private["options"]), 2)
-        self.assertEqual(self.submit([{"discard": {"card": 66}}]).status_code, 200)
+        self.assertEqual(self.submit([{"discard": {"card": 130}}]).status_code, 200)
         self.assertEqual(self.view()["view"]["decision"], {"kind": "turn", "player": 0})
         self.login_seat(0)
         history = self.data(4).json()["history"]
