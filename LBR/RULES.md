@@ -183,22 +183,25 @@ action; the active seat resumes control after a decision made by another seat.
 The server commits a swap before revealing its draw. Rewind cannot cross a
 committed draw.
 
-## AI seats
+## AI seats and pass-only bots
 
-Seats 2 to 4 can be created as AI seats (`GamePlayer.is_ai`); seat 1 is always
-the creator's. A mixed game is a normal game: the AI seats take their turns
-through the same save path as a human, and `activeSeat`/`pending.seat` in
-`gameData` is the AI's `seat_order`.
+Seats 2 to 4 can be created as AI seats (`GamePlayer.is_ai`) at game creation;
+seat 1 is always the creator's. The clever AI is never added to a seat later.
+A mixed game is a normal game: AI seats take their turns through the same save
+path as a human, and `activeSeat`/`pending.seat` in `gameData` is the AI's
+`seat_order`.
 
-A seat that is kicked out or resigns is **taken over by the AI in place** if
-at least two human players remain. Otherwise the game ends with the remaining
-human as the winner, or without a winner if nobody remains. During a takeover the
-`GamePlayer` keeps its `seat_order` and `player`, the blob is not reset, and the
-former human sees the game as a spectator (`pov = -9`) and can no longer save.
-The player can inspect the AI's subsequent moves in the history like any other
-seat.
+A seat that is kicked out or resigns is replaced by a **pass-only bot** if at
+least two human players remain. Otherwise the game ends with the remaining
+human as the winner, or without a winner if nobody remains. The departed seat
+keeps its `seat_order` and `player` row, stays `is_missing`/`is_kicked` (never
+becomes `is_ai`), and on each of its turns passes or takes the default pending
+choice (keep the first treasure, order the first conflict, support 0, decline
+a monument). The blob is not reset, and the former human sees the game as a
+spectator (`pov = -9`) and can no longer save. The player can inspect the
+bot's subsequent passes in the history like any other seat.
 
-AI seats wait for an eligible player to open the live game. Web Workers run
-the Rust policy in the browser with the current bot's hand and submit one
+Clever AI seats wait for an eligible player to open the live game. Web Workers
+run the Rust policy in the browser with the current bot's hand and submit one
 proposed action at a time. Django checks the game version and actor, then uses
 the native Rust engine to apply the action. [LBR AI setup](ai/README.md)

@@ -507,8 +507,11 @@ class LBRTurnTests(TestCase):
                 game.refresh_from_db()
                 actor.refresh_from_db()
                 self.assertEqual(game.gameStatus, "ACTIVE")
-                self.assertTrue(actor.is_ai and actor.is_missing)
+                self.assertFalse(actor.is_ai)
+                self.assertTrue(actor.is_missing)
                 self.assertEqual(actor.is_kicked, action == "kickout")
+                self.assertEqual(json.loads(response.json()["aiSeats"]), [])
+                self.assertEqual(response.json()["missingPlayers"], [actor.player.username])
                 history = json.loads(game.gameData)["history"]
                 self.assertEqual(history[-1]["a"], "leave" if action == "resign" else "kick")
 
@@ -518,6 +521,26 @@ class LBRTurnTests(TestCase):
                 )
                 opening = replay.json()["positions"][0]
                 self.assertEqual(sum(opening["players"][actor.seat_order]["hand"].values()), 0)
+
+                # The departed seat is now a pass-only bot, not a clever AI seat.
+                game.refresh_from_db()
+                passive = self.client.post(
+                    turn_url,
+                    {
+                        "action": "aiMove",
+                        "gameID": game.id,
+                        "latestUpdate": game.latestUpdate,
+                        "rulesVersion": rules_engine.RULES_VERSION,
+                        "actionID": f"passive-{action}",
+                        "move": {"type": "pass"},
+                    },
+                    content_type="application/json",
+                )
+                self.assertEqual(passive.status_code, 200)
+                game.refresh_from_db()
+                actor.refresh_from_db()
+                self.assertFalse(actor.is_ai)
+                self.assertEqual(json.loads(game.gameData)["actionsUsed"], 1)
 
     def test_finishing_marks_the_winner_and_final_positions(self):
         self.game.players.update(is_current=False)
@@ -609,7 +632,7 @@ class LBRTurnTests(TestCase):
         target_gp = self.game.players.get(player__username=target)
         self.assertTrue(target_gp.is_missing)
         self.assertTrue(target_gp.is_kicked)
-        self.assertTrue(target_gp.is_ai)
+        self.assertFalse(target_gp.is_ai)
         self.assertEqual(self.game.rewindData, "")
         self.assertEqual(self.game.gameStatus, "FINISHED")
         self.assertTrue(self.game.players.get(player__username=voter).winner)
@@ -661,6 +684,25 @@ class LBRTurnTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_passive_action_answers_pending_decisions(self):
+        self.assertEqual(gameplay.passive_action({"pending": None}), {"type": "pass"})
+        self.assertEqual(
+            gameplay.passive_action({"pending": {"kind": "treasure", "keepOptions": [7, 8]}}),
+            {"type": "treasure", "keep": 7},
+        )
+        self.assertEqual(
+            gameplay.passive_action({"pending": {"kind": "warOrder"}, "war": {"conflicts": [{"colour": "G"}]}}),
+            {"type": "warOrder", "colour": "G"},
+        )
+        self.assertEqual(
+            gameplay.passive_action({"pending": {"kind": "warSupport"}}),
+            {"type": "support", "count": 0},
+        )
+        self.assertEqual(
+            gameplay.passive_action({"pending": {"kind": "monument"}}),
+            {"type": "monument", "build": None},
+        )
 
     def test_poll_reports_a_finished_game(self):
         self.game.players.update(is_current=False)

@@ -291,7 +291,7 @@ class LBRAITakeoverTests(TestCase):
         self.game.refresh_from_db()
         self.seat_names = list(self.game.players.order_by("seat_order").values_list("player__username", flat=True))
 
-    def test_resign_hands_the_seat_to_the_ai_in_place(self):
+    def test_resign_marks_the_seat_missing_without_adding_the_ai(self):
         self.game.players.update(is_current=False)
         self.game.players.filter(player=self.other).update(is_current=True)
         self.game.save()
@@ -308,9 +308,11 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         gp = self.game.players.get(player=self.other)
-        self.assertTrue(gp.is_ai)
+        self.assertFalse(gp.is_ai)
         self.assertTrue(gp.is_missing)
         self.assertEqual(gp.seat_order, seat_order)
+        self.assertEqual(json.loads(response.json()["aiSeats"]), [])
+        self.assertEqual(response.json()["missingPlayers"], [self.other.username])
         state = json.loads(self.game.gameData)
         self.assertEqual(len(state["history"]), len(old_history) + 2)
         self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
@@ -537,7 +539,23 @@ class LBRBrowserAITests(TestCase):
         response = self.submit({"type": "pass"})
         self.assertEqual(response.status_code, 200)
         self.human.refresh_from_db()
-        self.assertTrue(self.human.is_ai)
+        self.assertFalse(self.human.is_ai)
+
+    def test_departed_seat_only_accepts_the_passive_action(self):
+        self.human.is_missing = True
+        self.human.save(update_fields=["is_missing"])
+        state = self.set_actor(self.human.seat_order)
+        version = self.game.latestUpdate
+        refused = self.submit({"type": "swap", "tiles": {"R": 1, "B": 0, "G": 0, "K": 0}})
+        self.assertEqual(refused.status_code, 400)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.latestUpdate, version)
+        self.assertEqual(json.loads(self.game.gameData), state)
+        self.assertFalse(self.game.players.get(pk=self.human.pk).is_ai)
+
+        accepted = self.submit({"type": "pass"})
+        self.assertEqual(accepted.status_code, 200)
+        self.assertFalse(self.game.players.get(pk=self.human.pk).is_ai)
 
     def test_human_move_handing_off_to_ai_does_not_schedule_a_notification(self):
         self.set_actor(self.human.seat_order)

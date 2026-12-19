@@ -13,7 +13,7 @@ test("BG Stats shares tied ranks, skips actual bots and leaves departed players 
 	const store = useModelStore();
 	store.gameID = 42;
 	store.latestUpdate = "1796490000000";
-	store.aiSeats = [0, 3];
+	store.aiSeats = [0];
 	store.playerNames = ["LBRAI2", "alice", "bob", "carol"];
 	store.missingPlayers = ["carol"];
 	store.game = { standings: { rows: [

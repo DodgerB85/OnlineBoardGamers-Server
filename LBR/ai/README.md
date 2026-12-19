@@ -1,5 +1,9 @@
 # AI seats in Land Between Rivers
 
+The trained policy only plays AI seats created at game creation (`GamePlayer.is_ai`).
+A kicked or resigned seat is a separate pass-only bot: the browser submits its
+default pass action without loading this policy, and Django verifies it.
+
 AI seats play when a human participant or game admin has the live game visible
 in a browser. The creator can also run an all-AI game. Leaving the game closes
 its search workers. If nobody eligible has the game open, the turn waits.
