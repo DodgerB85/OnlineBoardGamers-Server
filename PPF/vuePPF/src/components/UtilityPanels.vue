@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { historyLabel, seatColours } from "../labels.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
 import { t } from "../protocol.js";
+import { cardArt } from "../art.js";
 
 const props = defineProps({
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
@@ -10,7 +11,7 @@ const props = defineProps({
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
 });
-const emit = defineEmits(["close", "notes", "step", "preview"]);
+const emit = defineEmits(["close", "notes", "step", "preview", "peek"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
 const bugDraft = ref("");
@@ -114,7 +115,10 @@ async function submit(kind, value) {
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
 					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event) }}</a>
-					<div v-if="historyDetail(event)">{{ historyDetail(event) }}</div>
+					<div v-if="historyDetail(event)" class="historyCard" @mouseenter="event.face && emit('peek', { ...event.face, name: event.card })" @mouseleave="event.face && emit('peek', null)">
+						<img v-if="event.face" :src="cardArt(event.face)" alt="" loading="lazy" decoding="async" />
+						<span>{{ historyDetail(event) }}</span>
+					</div>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
 					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
 				</li>
@@ -191,6 +195,8 @@ ol { padding: 0; margin: 0; list-style: none; }
 .log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 .replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; }
 .replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
+.historyCard { display: flex; align-items: center; gap: 6px; }
+.historyCard img { height: 40px; border-radius: 3px; }
 .system a { color: #d4eafd; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoices { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }
