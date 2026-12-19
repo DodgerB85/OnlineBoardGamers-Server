@@ -83,7 +83,16 @@ test("the score breakdown orders final totals and shows gold allocations", () =>
 
 test("equal totals put the larger gold allocation first", () => {
 	const rows = scoreBreakdown({ score: { R: 1, B: 0, G: 0, K: 0 }, treasures: 2 });
-	assert.deepEqual(rows.map(({ colour, treasures }) => [colour, treasures]), [["K", 0], ["B", 1], ["G", 1], ["R", 0]]);
+	assert.deepEqual(rows.map(({ colour, treasures }) => [colour, treasures]), [["B", 0], ["G", 1], ["K", 1], ["R", 0]]);
+});
+
+test("gold and needed colours follow the engine tie order", () => {
+	const player = { score: { R: 5, B: 9, G: 6, K: 5 }, treasures: 3 };
+	assert.deepEqual(neededColours(player), ["R", "K"]);
+	assert.deepEqual(
+		scoreBreakdown(player).map(({ colour, total }) => [colour, total]),
+		[["R", 6], ["K", 6], ["G", 7], ["B", 9]],
+	);
 });
 
 test("gold cannot put a higher total in the lowest column", () => {

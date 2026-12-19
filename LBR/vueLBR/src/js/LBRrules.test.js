@@ -328,6 +328,20 @@ test("scores after treasures use the lowest colour", () => {
 	assert.deepEqual(standings.winners, [0]);
 });
 
+test("standings compare each sphere from lowest up and share exact ties", () => {
+	const s = blank(3);
+	s.players[0].score = { R: 4, B: 4, G: 4, K: 4 };
+	s.players[0].treasures = 2; // 4/4/5/5
+	s.players[1].score = { R: 4, B: 4, G: 5, K: 5 }; // 4/4/5/5
+	s.players[2].score = { R: 4, B: 5, G: 5, K: 5 }; // 4/5/5/5
+	let standings = computeStandings(s);
+	assert.deepEqual(standings.winners, [2]);
+	assert.deepEqual(standings.rows.map((row) => row.seat), [2, 0, 1]);
+	s.players[2].score = { R: 4, B: 4, G: 5, K: 5 };
+	standings = computeStandings(s);
+	assert.deepEqual(standings.winners, [0, 1, 2]);
+});
+
 function mulberry32(seed) {
 	let a = seed >>> 0;
 	return () => {

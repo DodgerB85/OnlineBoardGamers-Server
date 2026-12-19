@@ -49,7 +49,7 @@ class LBRAISeatCreationTests(TestCase):
             {("creator", False), ("LBRAI2", True), ("LBRAI3", True)},
         )
 
-    def test_finished_standings_use_the_treasure_tiebreak(self):
+    def test_finished_standings_compare_spheres_from_lowest_up(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")
         creator = game.players.get(player=self.creator)
@@ -94,7 +94,7 @@ class LBRAISeatCreationTests(TestCase):
             [2],
         )
 
-        # A game saved by the old joint-winner path is recomputed on view.
+        # A game saved by the old tiebreak path is recomputed on view.
         standings["winners"] = [0, 1, 2]
         game.gameData = json.dumps(finished, separators=(",", ":"))
         game.save(update_fields=["gameData"])
@@ -143,7 +143,7 @@ class LBRAISeatCreationTests(TestCase):
         game.refresh_from_db()
         self.assertEqual(game.gameStatus, "FINISHED")
         standings = json.loads(game.gameData)["standings"]
-        self.assertEqual(standings["winners"], [creator.seat_order])
+        self.assertEqual(standings["winners"], [seats[1]])
         row = next(row for row in standings["rows"] if row["seat"] == creator.seat_order)
         self.assertEqual(row["score"], 5)
         self.assertEqual(row["treasures"], 3)
@@ -157,6 +157,52 @@ class LBRAISeatCreationTests(TestCase):
             if call.args and call.args[0] == "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame"
         ]
         self.assertEqual(end_game_calls, [])
+
+    def test_finished_standings_share_victory_when_all_four_spheres_match(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        state = json.loads(game.gameData)
+        values = [
+            {"R": 4, "B": 5, "G": 6, "K": 7},
+            {"R": 7, "B": 4, "G": 5, "K": 6},
+            {"R": 3, "B": 9, "G": 9, "K": 9},
+        ]
+        for seat, score in enumerate(values):
+            state["players"][seat]["score"] = score
+            state["players"][seat]["treasures"] = 0
+        state["treasures"] = [False] * 176
+        state["treasures"][0] = True
+        state["treasures"][1] = True
+        state["activeSeat"] = creator.seat_order
+        state["pending"] = None
+        state["actionsUsed"] = 0
+        game.players.update(is_current=False)
+        game.players.filter(seat_order=creator.seat_order).update(is_current=True)
+        game.gameData = json.dumps(state, separators=(",", ":"))
+        game.save(update_fields=["gameData"])
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "move",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "rulesVersion": rules_engine.RULES_VERSION,
+                "actionID": "joint-victory",
+                "actions": [{"type": "endTurn"}],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        standings = json.loads(game.gameData)["standings"]
+        self.assertEqual(standings["winners"], [0, 1])
+        self.assertEqual(
+            set(game.players.filter(winner=True).values_list("seat_order", flat=True)),
+            {0, 1},
+        )
 
     def test_last_human_finish_marks_the_survivor_winner(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
