@@ -21,8 +21,8 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   - `ai.rs` deterministic heuristic evaluator/fallback bot
   - `search.rs` deterministic multi-player PUCT search used by the browser policy; optional net policy/value blending via `alpha`
   - `features.rs` versioned 655-float state encoder from the acting seat's viewpoint
-  - `action_codec.rs` factorised 31-kind / 697-parameter action slot encoder
-  - `nn.rs` pure-Rust MLP policy/value net (`655 -> 192 -> 96 -> 697 + 5` values, 212,574 params) and `TGTN` weight format
+  - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder
+  - `nn.rs` pure-Rust MLP policy/value net (`655 -> 192 -> 96 -> 697 + 5` values plus a `655 -> 32 -> 20` pricing branch, 235,972 params) and `TGTN` v2 weight format
   - `replay.rs` `TGTR` binary replay shard reader/writer (features, root visit targets, search value, centered terminal value targets)
   - `train/train.py` pure-numpy trainer/export/check; `train/iterate.py` self-play -> train -> fixed-seed ladder loop; only numpy is required
   - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference CLI (`--features cli`)
@@ -90,7 +90,9 @@ threads; it reports win rate, mean rank, score edge with a 95% interval, and gam
 `--net`/`--alpha` apply to the candidate (`--a`) and `--net-b`/`--alpha-b` apply to the
 opponent (`--b`) for net-vs-previous-best gates.
 `features.rs` and `action_codec.rs` are versioned contracts for replay/NN training:
-features are 655 floats, actions map to 31 kinds and 697 factorised policy parameters.
+features are 655 floats, actions map to 31 kinds and 715 factorised policy
+parameters (697 legacy slots + 18 pricing-only slots), and pricing options also
+use a dedicated 32-hidden / 20-row policy branch inside the network.
 
 End-to-end self-play -> train -> gate (pure numpy, `.venv` only needs `numpy`):
 
@@ -113,16 +115,21 @@ format/trainer, and `infer` prints Rust forward-pass values/logits for parity ch
 
 For a long run use the loop harness, which accumulates replay shards, warms from
 `best.bin`, ramps net blending (`--alpha-schedule 0,0.35,0.7,0.85`) and only promotes
-a candidate when a fixed-seed, paired `search:N` net-vs-previous-best gate beats
-`best.bin` by `--min-gain` mean score edge. The gate and browser use the same
-`--gate-alpha` (default 0.85) net blend; keeping a 15% heuristic floor in priors and
-leaf values avoids early pure-net pass loops while the value head is still weak
+a candidate when a fixed-seed, paired `search:N` net-vs-previous-best gate clears
+`--min-gain`. Promotion is priority-weighted by player count
+(`--gate-weights 4:4,5:3,3:2,2:1` by default, 4p most important); use
+`--gen-players 4,4,4,4,5,5,5,3,3,2` to weight self-play generation similarly.
+`train_torch.py` is an optional PyTorch/CUDA trainer exporting the same `TGTN` v2
+file. The gate and browser use the same `--gate-alpha` (default 0.85) net blend;
+keeping a 15% heuristic floor in priors and leaf values avoids early pure-net
+pass loops while the value head is still weak
 (raise toward 1.0 later once self-play at that blend stays stable). It also logs a
 heuristic-bot gate for absolute progress (`gate`/`net_gate` in `log.jsonl`):
 
 ```sh
 ..\..\.venv\Scripts\python.exe train\iterate.py --run runs\az1 --iters 8 \
   --games 1000 --sims 32 --players 2,3,4,5 --threads 16 --epochs 6 \
+  --gen-players 4,4,4,4,5,5,5,3,3,2 \
   --train-samples 300000 --window-shards 8 --temp 1.0 --temp-actions 24 \
   --gate-games 100
 ```
@@ -166,12 +173,15 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
 - AI is heuristic-guided PUCT search (64 simulations per decision, split across up
   to 4 browser Wasm workers). It blends a trained MLP policy/value net at
   `AI_ALPHA = 0.85` (weights from `TGT/engine/weights/best.bin` are built into the
-  static AI assets) and falls back to heuristic priors/values when no weights are
+  static AI assets; optional `weights/best_<N>p.bin` checkpoints are selected
+  per player count — currently `best_3p.bin` is the previous champion) and
+  falls back to heuristic priors/values when no weights are
   present. Heuristic search ranks root candidates by heuristic priors (top 12
-  searched), uses a deterministic planner for multi-step raises, prices
-  craftsmen by evaluating the legal 1/2/3 price options with a market/endgame
-  heuristic (cheap prices to attract buyers, higher prices to block when
-  opponents threaten to finish, with secondary goods more elastic), and filters
+  searched), uses a deterministic planner for multi-step raises, scores legal
+  1/2/3 craftsman prices with a dedicated net pricing branch blended with a
+  market/endgame price heuristic (cheap prices to attract buyers, higher prices
+  to block when opponents threaten to finish, with secondary goods more
+  elastic; the heuristic is used alone when no weights are loaded), and filters
   uncompletable raise/build openings so the bot cannot cancel-loop. On
   fixed-seed local benchmarks (16 sims per worker, vs the heuristic bot) the
   heuristic search won 27/40 2-player games (avg score 33.0 vs 22.2), 13/32
