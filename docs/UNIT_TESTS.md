@@ -74,10 +74,11 @@ Build the native binding with `LBR/engine/lbr-web/build_native.sh`, or
 `LBR/Compile_Engine.cmd` on Windows (it writes `LBR/lbr_rules.pyd`). The rules
 are the donor engine's tests (`cd LBR/engine && cargo test --lib`). The
 JSON/binding adapter tests are in `LBR/engine/lbr-web` (`cargo test`); together
-they cover the rulebook cases, draws, replay and the per-seat projection.
+they cover the rulebook cases, leaderless groups in placement and scoring,
+draws, replay and the per-seat projection.
 
 Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
-same rules through the browser facade, plus hand selection, raw-colour score
+same rules through the browser facade, plus hand selection, final-score
 ordering with gold allocations, taken-gold and removed-leader history highlights,
 history naming, pending-decision board targets, server replay, live updates,
 kickout history, and BG Stats export.
