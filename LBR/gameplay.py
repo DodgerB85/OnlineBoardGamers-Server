@@ -44,6 +44,23 @@ def project_history_rounds(history, num_seats):
             entry["turn"] = round_number(entry["turn"], num_seats)
 
 
+def passive_action(state):
+    """The one action a departed seat's pass-only bot may take."""
+    pending = state.get("pending")
+    if not isinstance(pending, dict):
+        return {"type": "pass"}
+    kind = pending.get("kind")
+    if kind == "treasure":
+        return {"type": "treasure", "keep": pending["keepOptions"][0]}
+    if kind == "warOrder":
+        return {"type": "warOrder", "colour": state["war"]["conflicts"][0]["colour"]}
+    if kind in ("warSupport", "revoltSupport"):
+        return {"type": "support", "count": 0}
+    if kind == "monument":
+        return {"type": "monument", "build": None}
+    return {"type": "pass"}
+
+
 def shadow_display_names(game):
     """Take the practice-game labels the creator typed out of their notes."""
     if not game.players.filter(player__username__in=rf.SHADOW_PLAYER_NAMES).exists():

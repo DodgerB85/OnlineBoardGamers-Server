@@ -3,7 +3,7 @@ import test from "node:test";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
-import { historyName } from "./LBRmodel.js";
+import { historyName, isAiSeat, isMissing, seatName } from "./LBRmodel.js";
 import { legalCells } from "./LBRcontroller.js";
 
 test("history names real AI seats as bots but keeps a departed human's name", () => {
@@ -17,6 +17,12 @@ test("history names real AI seats as bots but keeps a departed human's name", ()
 	assert.equal(historyName(0), "LBR AI 2");
 	assert.equal(historyName(1), "Alice");
 	assert.equal(historyName(2), "bob");
+	assert.equal(seatName(0), "LBR AI 2");
+	assert.equal(seatName(1), "Alice");
+	assert.equal(seatName(2), "LBR Bot");
+	assert.equal(isAiSeat(0), true);
+	assert.equal(isAiSeat(2), false);
+	assert.equal(isMissing(2), true);
 });
 
 test("pending decisions expose their board targets", () => {

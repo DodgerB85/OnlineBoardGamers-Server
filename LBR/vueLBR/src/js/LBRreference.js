@@ -51,8 +51,10 @@ export const START_TILES = { R: 57, B: 36, G: 30, K: 30 };
 // Seat colours for turn-order chips and names.
 export const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
 
-// Display name for a seat the AI has taken over.
+// Display names: real AI seats play the trained policy; a departed seat is
+// replaced by the pass-only bot.
 export const BOT_NAME = "LBR AI";
+export const PASS_BOT_NAME = "LBR Bot";
 
 // Board layouts from the donor engine. Row 0 is the top; x = river, t =
 // starting temple + treasure. Every board keeps the 16-column storage stride;

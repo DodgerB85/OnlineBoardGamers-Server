@@ -25,6 +25,7 @@ import * as IO from "./backend/LBR_IO.js";
 import * as WS from "./backend/LBRwebsocket.js";
 import * as replay from "./js/LBRreplay.js";
 import { createAiPolicy } from "./js/LBRai.js";
+import { defaultAiAction } from "./js/LBRaiActions.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
@@ -100,17 +101,25 @@ const statusBanner = computed(() => {
 
 let aiPolicy = null;
 let aiRunning = false;
+let passiveRunning = false;
 let aiClosed = false;
 let failedAiVersion;
+let failedPassiveVersion;
 const aiToAct = computed(() => {
 	if (!store.game || !store.canPlayAi || store.finishedGame || store.game.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
 		return false;
 	}
 	return store.aiSeats.includes(model.actorSeat());
 });
+const passiveToAct = computed(() => {
+	if (!store.game || !store.canPlayAi || store.finishedGame || store.game.gameOver || store.viewSettings.saving || store.replayIndex >= 0 || window.initData.spoilerFree) {
+		return false;
+	}
+	return model.isMissing(model.actorSeat());
+});
 
 async function playAi() {
-	if (aiClosed || aiRunning || !aiToAct.value || document.hidden) return;
+	if (aiClosed || aiRunning || passiveRunning || !aiToAct.value || document.hidden) return;
 	const latestUpdate = store.latestUpdate;
 	if (latestUpdate === failedAiVersion) return;
 	aiRunning = true;
@@ -135,14 +144,34 @@ async function playAi() {
 	}
 }
 
+async function playPassive() {
+	if (aiClosed || aiRunning || passiveRunning || !passiveToAct.value || document.hidden) return;
+	const latestUpdate = store.latestUpdate;
+	if (latestUpdate === failedPassiveVersion) return;
+	passiveRunning = true;
+	try {
+		await IO.submitAiMove(defaultAiAction(store.game), latestUpdate);
+	} catch (error) {
+		if (!aiClosed && store.latestUpdate === latestUpdate) {
+			failedPassiveVersion = latestUpdate;
+			console.error("LBR pass bot move failed", error);
+			store.gameMessages.errorText = window.initData.aiError;
+		}
+	} finally {
+		passiveRunning = false;
+		if (store.latestUpdate !== latestUpdate) continueLiveGame();
+	}
+}
+
 let legacyFinishVersion;
 async function continueLiveGame() {
 	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
 	if (await controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
+	else if (passiveToAct.value) await playPassive();
 	else playAi();
 }
 
-watch([aiToAct, () => store.latestUpdate], continueLiveGame);
+watch([aiToAct, passiveToAct, () => store.latestUpdate], continueLiveGame);
 watch(() => store.replayIndex, (index) => {
 	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
 });
