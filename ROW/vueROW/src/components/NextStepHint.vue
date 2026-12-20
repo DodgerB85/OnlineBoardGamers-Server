@@ -82,6 +82,22 @@ const onUsableBuilding = computed(() => {
 	}
 	return false
 })
+const wrapperActionLive = computed(() =>
+	store.game
+		? store.actions.some((action) => action === ActionType.SINGLE_AUXILIARY_ACTION || action === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION)
+		: false,
+)
+/** A printed building region click is currently focusing a live action. */
+const focusedBuilding = computed(() => {
+	const focus = store.focusedBuildingAction
+	const game = store.game
+	if (!focus || !game) return null
+	const current = game.getTrail().currentLocation(game.currentPlayer)
+	if (focus.location !== current && focus.location !== game.currentPlayerState().getLastActivatedLocation()) return null
+	return focusedActions.value.includes(focus.action) ? focus : null
+})
+/** Stopped on a usable building: use it, or take the single auxiliary action instead. */
+const showBuildingWrapperHint = computed(() => onUsableBuilding.value && wrapperActionLive.value && !focusedBuilding.value)
 const drawDiscard = computed(() => {
 	store.version
 	return store.game ? store.game.getDrawDiscardState?.() ?? null : null
@@ -102,6 +118,7 @@ const instruction = computed(() => {
 	if (store.viewSettings.showReplay || store.viewSettings.showResignConfirm) return { text: "", note: "" }
 	if (armedMove.value) return { text: t("row.actionArea.moveAtMost", { limit: armedMove.value.limit }), note: "" }
 	if (drawDiscard.value) return { text: drawDiscardLabel.value, note: t("row.actionArea.permanentDrawWarning") }
+	if (showBuildingWrapperHint.value) return { text: t("row.actionArea.auxiliaryWrapperBuildingHint"), note: "" }
 
 	const focused = focusedActions.value
 	const unfocused = unfocusedActions.value
@@ -118,10 +135,7 @@ const instruction = computed(() => {
 	const focusedCards = focused.filter((action) => CARD_ACTION.test(action))
 	if (focusedCards.length) return { text: focusedCards.length === 1 ? describe(focusedCards[0]) : t("row.actionArea.cardActionsHint"), note: "" }
 	if (auxiliaryWrapperActive.value) {
-		return {
-			text: t(onUsableBuilding.value ? "row.actionArea.auxiliaryWrapperBuildingHint" : "row.actionArea.auxiliaryWrapperHint"),
-			note: t("row.actionArea.clickHighlighted"),
-		}
+		return { text: t(onUsableBuilding.value ? "row.actionArea.auxiliaryWrapperBuildingHint" : "row.actionArea.auxiliaryWrapperHint"), note: "" }
 	}
 
 	const stack = game.getActionStack?.()

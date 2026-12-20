@@ -111,12 +111,70 @@ it("asks for the building tile action before its target after a hire", async () 
 	game.state.actionStack = new ActionStack([game.activateLocation(loc)])
 	store.focusedBuildingAction = { location: loc.name, action: ActionType.HIRE_WORKER }
 	store.touch()
+	i18n.global.locale.value = "en"
+	let html = await render(pinia)
+	expect(html).toContain("Click a highlighted worker in the job market.")
 	const rng = new JavaRandom(1)
 	game.perform(game.currentPlayer, { type: ActionType.DISCARD_1_GUERNSEY }, rng)
 	game.perform(game.currentPlayer, { type: ActionType.HIRE_WORKER, row: 0, worker: "COWBOY" }, rng)
 	store.clearAction()
 	store.touch()
+	html = await render(pinia)
+	expect(html).toContain("Click the Hire a worker (-$2) action on the building tile")
+})
+
+it("points to using the building or an auxiliary action after moving onto any neutral building", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	for (const name of ["A", "B", "C", "D", "E", "F", "G"]) {
+		const loc = [...game.getTrail().locations.values()].find((location) => location.building?.name === name)
+		game.getTrail().movePlayer(game.currentPlayer, loc.name)
+		game.state.actionStack = new ActionStack([game.activateLocation(loc)])
+		store.focusedBuildingAction = null
+		store.touch()
+		const html = await render(pinia)
+		expect(html, name).toContain("Use your current building, OR choose an auxiliary action on your player board")
+		expect(html, name).not.toContain("Click the draw pile")
+	}
+})
+
+it("points to a single auxiliary action at an opponent's building", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	store.setGame(game)
+	const loc = [...game.getTrail().locations.values()].find((location) => location.building?.name === "A")
+	loc.building = { name: "1a", player: "Two" }
+	game.getTrail().movePlayer(game.currentPlayer, loc.name)
+	game.state.actionStack = new ActionStack([game.activateLocation(loc)])
+	store.touch()
 	i18n.global.locale.value = "en"
 	const html = await render(pinia)
-	expect(html).toContain("Click the Hire a worker (-$2) action on the building tile first")
+	expect(html).toContain("Choose an auxiliary action on your player board")
+	expect(html).not.toContain("Use your current building")
 })
