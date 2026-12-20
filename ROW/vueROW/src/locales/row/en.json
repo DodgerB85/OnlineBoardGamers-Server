@@ -706,7 +706,8 @@
       "kickout": "Kicked out",
       "rewind": "Rewound the game to this point",
       "admin": "Admin",
-      "adminEdit": "Admin altered the game state:"
+      "adminEdit": "Admin altered the game state:",
+      "resetWholeTurn": "Reset whole turn"
     },
     "map": {
       "removeHazard": "Remove hazard",

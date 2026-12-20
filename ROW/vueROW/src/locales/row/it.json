@@ -709,7 +709,8 @@
       "endTurn": "Termina turno",
       "skip": "Salta",
       "resign": "Abbandonare",
-      "adminEdit": "L'admin ha modificato lo stato della partita:"
+      "adminEdit": "L'admin ha modificato lo stato della partita:",
+      "resetWholeTurn": "Reimposta l'intero turno"
     },
     "map": {
       "removeHazard": "Rimuovi pericolo",

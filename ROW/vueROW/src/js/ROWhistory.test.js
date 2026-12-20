@@ -2,10 +2,11 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import i18n from "../i18n"
 import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex } from "./ROWmodel"
-import { historyActionTokens, locationLabel, historyName } from "./ROWview"
+import { historyActionTokens, historyDeltaTokens, locationLabel, historyName, foresightArtId } from "./ROWview"
 import { compactAction, compactHistoryActionParams, expandHistoryAction } from "./ROWfuncs"
-import { actionTargets } from "./ROWhistory"
-import { ActionType } from "./ROWcore"
+import { actionTargets, groupTurns, undoneIndexes } from "./ROWhistory"
+import { ActionType, JavaRandom, defaultOptions } from "./ROWcore"
+import { Game } from "./ROWengine"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
@@ -124,4 +125,46 @@ it("collects the city a delivery history row points at", () => {
 	const city = rf.CITY_VALUES[0]
 	const targets = actionTargets(entryFor({ type: ActionType.DELIVER_TO_CITY, city, certificates: 2 }))
 	expect(targets.cities).toEqual([city])
+})
+
+it("groups history into turns and splits out system events", () => {
+	const gain = rf.actionCode(ActionType.GAIN_2_DOLLARS)
+	const groups = groupTurns([[gain, 0, 0], [gain, 0, 0], [rf.HIST_END_TURN, 0, 0], [rf.HIST_UNDO, 1, 0], [gain, 1, 0], [rf.HIST_SKIP, 1, 0], [gain, 1, 0], [rf.HIST_END_TURN, 1, 0], [gain, 0, 0]])
+	expect(groups.map((g) => [!!g.system, g.indexes])).toEqual([[false, [0, 1, 2]], [true, [3]], [false, [4, 5, 6, 7]], [false, [8]]])
+})
+
+it("records the actor's dollar and certificate change only when non-zero", () => {
+	const store = setup()
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	store.setGame(game)
+	const ps = game.playerState("One")
+	const gain = rf.actionCode(ActionType.GAIN_2_DOLLARS)
+	addHistory(gain, 0, 0, null, false, [ps.balance, ps.tempCertificates])
+	ps.balance += 3
+	addHistory(gain, 0, 0, null, false, [ps.balance - 3, ps.tempCertificates])
+	expect(store.history[0]).toHaveLength(3)
+	expect(store.history[1][3]).toBeNull()
+	expect(store.history[1][4]).toEqual([3, 0])
+	expect(historyDeltaTokens([-2, 1]).map((t) => t.text ?? "img")).toEqual(["−2$", "img", "+1"])
+	expect(historyDeltaTokens(undefined)).toEqual([])
+})
+
+it("shows the chosen Kansas City tile, and survives the history round trip", () => {
+	setup()
+	const tokenSrc = (action) => historyActionTokens(action).map((token) => token.img ?? token.text)
+	const worker = { type: ActionType.CHOOSE_FORESIGHT_1, choice: 1, worker: "ENGINEER" }
+	const roundTrip = expandHistoryAction(rf.actionCode(worker.type), compactHistoryActionParams(worker))
+	expect(roundTrip.worker).toBe("ENGINEER")
+	expect(tokenSrc(roundTrip)[0]).toMatch(/engineer/i)
+	const teepee = { type: ActionType.CHOOSE_FORESIGHT_2, choice: 0, locationArt: foresightArtId({ teepee: "GREEN" }) }
+	expect(tokenSrc(teepee)[0]).toMatch(/teepee/i)
+	// Rows saved before the tile was recorded keep the column-choice fallback.
+	expect(tokenSrc({ type: ActionType.CHOOSE_FORESIGHT_3, choice: 1 })).toEqual(["/static/ROW/images/row/icons/auxiliary.png", "2"])
+})
+
+it("matches each undo to the newest step it cancels, like the replay", () => {
+	const gain = rf.actionCode(ActionType.GAIN_1_DOLLAR)
+	const history = [[gain, 0, 0], [gain, 0, 0], [rf.HIST_UNDO, 0, 0], [rf.HIST_UNDO, 0, 0], [gain, 0, 0], [rf.HIST_END_TURN, 0, 0]]
+	expect([...undoneIndexes(history)].sort()).toEqual([0, 1, 2, 3])
+	expect(groupTurns(history, undoneIndexes(history)).map((g) => g.indexes)).toEqual([[4, 5]])
 })

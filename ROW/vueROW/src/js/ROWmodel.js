@@ -95,12 +95,13 @@ export function playerNameByIndex(index) {
 }
 
 /**
- * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params].
+ * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params, [dDollars, dCertificates]?].
+ * The optional last element is the actor's non-zero change versus `before` ([balance, temp + permanent certificates]); public even for hidden actions.
  * Oldest first. `eventCode` is `rf.HIST_*` or `rf.actionCode(ActionType)`;
  * params[0] is the action's mask/value payload (or null when only follow-ups
  * exist), and later entries are full compact follow-up actions.
  */
-export function addHistory(event, playerIndex, timeOffset = 0, params = null, hidden = false) {
+export function addHistory(event, playerIndex, timeOffset = 0, params = null, hidden = false, before = null) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	let time = Math.round(Date.now() / 1000 - personal.gameCreationTimestamp + timeOffset)
@@ -108,7 +109,11 @@ export function addHistory(event, playerIndex, timeOffset = 0, params = null, hi
 	time = Math.max(0, time)
 	const stored = params == null ? null : JSON.parse(JSON.stringify(params))
 	const index = store.history.length
-	store.history.push(hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored])
+	const entry = hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored]
+	const ps = before && playerNameByIndex(playerIndex) ? playerState(playerNameByIndex(playerIndex)) : null
+	const delta = ps ? [ps.balance - before[0], ps.tempCertificates + ps.permanentCertificates() - before[1]] : null
+	if (delta?.some(Boolean)) entry.push(...(entry.length === 3 ? [null] : []), delta)
+	store.history.push(entry)
 	if (hidden && stored != null) {
 		const name = playerNameByIndex(playerIndex)
 		if (name) (store.hiddenHistory[name] ??= []).push([index, stored])
