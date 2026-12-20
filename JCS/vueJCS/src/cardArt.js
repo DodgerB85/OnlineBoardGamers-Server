@@ -102,7 +102,7 @@ export const tokenBack = (name) => TOKENS[name]?.[1];
 // Ship tokens printed upside down on the sheet: rotate 180 degrees.
 export const upsideDown = new Set([1, 3, 5, 7, 9, 11, 13, 15, 17, 20].map((i) => `ship-${i}`));
 
-// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour, FirmCharter.vue and the Balance track), negative VP (printed on the board). Family portrait n is 0..17; the VP marker is the +20 side.
+// Hard pieces. No art by design: orange unrest/fatigue cubes (#b2511d), firm cubes (player colour, FirmCharter.vue and the Balance track), negative VP (printed on the board). Family portrait n is 0..17; the VP marker art is the +20 side (the plain side is drawn as a disc).
 export const familyPiece = (seat, n) => u(`pieces/family/${colour(seat)}-${String(n + 1).padStart(2, "0")}`);
 export const vpMarker = (seat) => u(`pieces/vp/${colour(seat)}`);
 export const pawn = (name) => u(`pieces/pawns/${name}`); // red: Standing/Balance/Debt, black: turn and votes, silver: phase
