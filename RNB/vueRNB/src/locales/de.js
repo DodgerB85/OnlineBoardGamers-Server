@@ -637,7 +637,7 @@ export default {
 		addExhibitionHome: "Ausstellungsheim hinzufügen",
 		chooseExhibitionHome: "Ein Feld wählen",
 		exhibitionHomeHelp: "Setze ein Ziel für Ausstellungskarawanen in Solospielen mit aktivierter Kunst.",
-		verificationInfo: "Informationen zur Kartenprüfung findest du {here}",
+		verificationInfo: "Für Karten-Hilfe & Informationen zur Kartenprüfung siehe {here}",
 		here: "hier",
 		voidLabel: "Leere",
 		hexesLabel: "Felder",

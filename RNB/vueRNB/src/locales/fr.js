@@ -637,7 +637,7 @@ export default {
 		addExhibitionHome: "Ajouter un domicile d'exposition",
 		chooseExhibitionHome: "Choisissez une case",
 		exhibitionHomeHelp: "Placez une destination pour les caravanes d'exposition en jeu solo avec l'art activé.",
-		verificationInfo: "Pour les informations de vérification de carte, voir {here}",
+		verificationInfo: "Pour l'aide et les informations de vérification de carte, voir {here}",
 		here: "ici",
 		voidLabel: "Vides",
 		hexesLabel: "cases",
