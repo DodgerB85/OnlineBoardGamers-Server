@@ -28,7 +28,8 @@ it("offers the current building next to the auxiliary action on the player board
 	store.focusedBuildingAction = { location: location.name, action: ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION }
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
-	expect(html).toMatch(/<div class="nextStep"[^>]*>[\s\S]*?Use your current building, OR choose an auxiliary action on your player board[\s\S]*?Click the highlighted item on the board or your player board\.[\s\S]*?<\/div>/)
+	expect(html).toMatch(/<div class="nextStep"[^>]*>[\s\S]*?Use your current building, OR choose an auxiliary action on your player board[\s\S]*?<\/div>/)
+	expect(html).not.toContain("Click the highlighted item on the board or your player board")
 	expect(html.match(/Use your current building, OR choose an auxiliary action on your player board/g)).toHaveLength(1)
 })
 

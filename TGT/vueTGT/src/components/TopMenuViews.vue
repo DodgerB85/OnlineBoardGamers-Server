@@ -157,6 +157,7 @@ function playerMarkerSrc(name) {
 }
 
 const reserveFilter = ref("all")
+const showFlexiTimes = Array.isArray(window.initData?.KickoutFlexiDataArray) && window.initData.KickoutFlexiDataArray.length > 0
 
 function getMissinggods() {
 	let all = [...store.availablegods]
@@ -172,7 +173,7 @@ function getMissinggods() {
 }
 
 function getFlexiTimeString(playerName) {
-	let KickoutFlexiDataArray = window.initData.KickoutFlexiDataArray
+	let KickoutFlexiDataArray = Array.isArray(window.initData?.KickoutFlexiDataArray) ? window.initData.KickoutFlexiDataArray : []
 	let secondsIn24Hours = 24 * 60 * 60
 	let playerSeconds = 0
 
@@ -496,7 +497,7 @@ function localCastVote(topic) {
 
 			</template>
 
-			<div v-if="!personal.finishedGame" id="timesDiv">
+			<div v-if="!personal.finishedGame && showFlexiTimes" id="timesDiv">
 				{{ $t("topMenuViews.flexiTimes") }}
 				<span v-for="(player, idx) in store.players" :key="idx">{{ player.name }}: {{
 					getFlexiTimeString(player.name)
