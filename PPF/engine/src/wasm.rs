@@ -93,6 +93,8 @@ impl Ai {
         if seat != state.decision.player && !state.take_loyalty_choice(seat) {
             return Err(err("notYourTurn".into()));
         }
+        // The log may hold human gifts; the AI's own choices follow the AI rules.
+        state.ai_rules = true;
         let legal = state.legal_actions();
         let action = if legal.len() == 1 {
             legal[0]

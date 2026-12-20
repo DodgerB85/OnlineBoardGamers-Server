@@ -551,7 +551,7 @@ impl Hash for State {
             leveraged_favor_queue, payment_queue, interrupt_resume, badal_give, last_supremacy,
             campaign_rank, campaign_intel, campaign_consent_asked, over, winner, end_reason,
             winning_empire, decision, pending, favor,
-            events: _, open_hands: _,
+            events: _, open_hands: _, ai_rules: _,
         } = self;
         (players, rng, deck, discard, market, market_rupees, hands, tableaus).hash(h);
         (prizes, place, spies, loyalty, starting_loyalty, loyalty_card, seat_number).hash(h);
@@ -599,7 +599,7 @@ impl VecEnv {
         config.validate()?;
         let configs: Vec<Config> =
             (0..count as u64).map(|i| Config { seed: config.seed + i, ..config }).collect();
-        let games = configs.iter().map(|&c| State::new(c)).collect::<Result<_, _>>()?;
+        let games = configs.iter().map(|&c| State::new_ai(c)).collect::<Result<_, _>>()?;
         let threads = if threads == 0 {
             std::thread::available_parallelism().map_or(1, |n| n.get())
         } else {
@@ -703,7 +703,7 @@ impl VecEnv {
         for (i, r) in results.iter().enumerate() {
             if r.done {
                 self.configs[i] = Config { seed: self.next_seed, ..self.config };
-                self.games[i] = State::new(self.configs[i]).unwrap();
+                self.games[i] = State::new_ai(self.configs[i]).unwrap();
                 self.logs[i].clear();
                 self.next_seed += 1;
             }

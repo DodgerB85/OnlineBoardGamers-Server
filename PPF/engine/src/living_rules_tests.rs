@@ -392,11 +392,11 @@ fn european_arms_cannot_raise_an_effective_rank_three_campaign() {
 }
 
 #[test]
-fn a_turn_takes_two_actions_then_ends_by_itself() {
-    // E1.1: at least two actions; no early end while a paid action is possible.
+fn a_turn_may_pass_early_and_ends_by_itself_after_two_actions() {
+    // Q1 (RULES_CLARIFICATIONS.md): passing with fewer than two actions is allowed.
     let mut state = start(2, 215);
     let p = state.current_player();
-    assert!(!state.legal_actions().contains(&Action::Done));
+    assert!(state.legal_actions().contains(&Action::Done));
     give_hand(&mut state, p, 44);
     state.paid_actions = 1;
     state.apply(Action::Discard { card: 44 }).unwrap();
@@ -414,4 +414,20 @@ fn loyalty_change_discards_the_augments_of_a_departing_patriot() {
     assert!(state.expansion.augments.is_empty());
     assert_eq!(state.place[142], Place::Discard);
     assert!(state.discard.contains(&142));
+}
+
+#[test]
+fn the_ai_never_gives_rupees_away_but_players_may() {
+    // E10.4 transfers only pay off through deals, which bots cannot make.
+    let mut state = start(2, 215);
+    let p = state.current_player();
+    give_tableau(&mut state, p, 54); // a Gifts card
+    state.rupees[p as usize] = 1; // too little for any gift cube
+    let gift = Action::Ability { card: 54, ability: Ability::Gifts };
+    assert!(state.legal_actions().contains(&gift));
+    let mut human = state.clone();
+    human.apply(gift).unwrap();
+    assert!(human.legal_actions().iter().any(|a| matches!(a, Action::Player(_))));
+    state.ai_rules = true;
+    assert!(!state.legal_actions().contains(&gift));
 }

@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 7;
+pub const RULES_VERSION: u32 = 8;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -282,6 +282,8 @@ pub struct State {
     pub nation_building: bool,
     pub khyber_knives: bool,
     pub open_hands: bool,
+    /// AI play only: bots cannot make deals, so they never give rupees away (E10.4).
+    pub ai_rules: bool,
     pub wazirs_enabled: bool,
     pub vp: [u16; PLAYERS_MAX],
     expansion: Expansion,
@@ -351,6 +353,7 @@ impl State {
             nation_building: config.nation_building || config.khyber_knives,
             khyber_knives: config.khyber_knives,
             open_hands: config.open_hands,
+            ai_rules: false,
             wazirs_enabled: config.wazirs || config.khyber_knives,
             vp: [0; PLAYERS_MAX],
             expansion: Expansion::new(config.khyber_knives),
@@ -1034,7 +1037,6 @@ impl State {
         let p = self.current_player();
         let mut out = Vec::new();
         let can_take_paid = self.paid_actions < 2;
-        let mut free_abilities = 0;
         if can_take_paid {
             for (row, col, id) in self.market_cards() {
                 if self.blocked[id as usize]
@@ -1092,7 +1094,6 @@ impl State {
                 }
                 if self.ability_available(p, id, ability) {
                     out.push(Action::Ability { card: id, ability });
-                    free_abilities += usize::from(free);
                 }
             }
         }
@@ -1103,13 +1104,9 @@ impl State {
                 }
             }
         }
-        // E1.1: a turn takes two actions; ending early is a skip of the free
-        // regime actions left, or allowed when no paid action is possible.
-        let paid_left = can_take_paid && out.len() > free_abilities;
+        // Q1 (RULES_CLARIFICATIONS.md): a player may pass with fewer than two actions.
         out.extend(self.expansion_turn_actions());
-        if !paid_left {
-            out.push(Action::Done);
-        }
+        out.push(Action::Done);
         out
     }
 
@@ -1148,7 +1145,7 @@ impl State {
             }
             Ability::Commerce => self.market_rupees.iter().flatten().any(|&r| r > 0),
             Ability::Gifts => {
-                (self.players > 1 && self.rupees[p as usize] > 0)
+                (self.players > 1 && self.rupees[p as usize] > 0 && !self.ai_rules)
                     || (self.cube_capacity(p) > 0
                         && (0..3).any(|g| {
                             !self.gifts[p as usize][g] && self.can_pay_rightmost(p, GIFTS[g])
@@ -1488,7 +1485,7 @@ impl State {
             })
             .map(|g| Action::Slot(g as u8))
             .collect();
-        if self.rupees[p as usize] > 0 {
+        if self.rupees[p as usize] > 0 && !self.ai_rules {
             out.extend((0..self.players).filter(|&q| q != p).map(Action::Player));
         }
         out
@@ -1768,6 +1765,11 @@ impl State {
     }
 
     /// Nothing is left of the current turn but its automatic end.
+    /// A game played by the AI (search, self-play, the browser AI): see `ai_rules`.
+    pub fn new_ai(config: Config) -> Result<State, Illegal> {
+        State::new(config).map(|state| State { ai_rules: true, ..state })
+    }
+
     pub fn turn_is_spent(&self) -> bool {
         !self.over && self.decision.kind == DecisionKind::Turn && self.legal_actions() == [Action::Done]
     }
