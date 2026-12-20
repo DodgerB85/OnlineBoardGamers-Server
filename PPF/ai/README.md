@@ -15,6 +15,11 @@ The browser fetches the saved game (`aiPosition`), searches, and submits
 under the game mutex, then applies the move through the Rust rules engine like
 any other. A stale submission is ignored and the page reloads the position.
 
+The AI never gives rupees to another player (the Gifts rupee transfer, E10.4):
+it cannot make deals, so a transfer only ever funds a rival. Gift cubes are
+unaffected, and so are human players. The engine flag is `State::ai_rules`,
+set for search, self-play, evaluation and the browser AI.
+
 Known limits:
 - `aiPosition` sends the full record, deck order included, to the browser
   playing the AI. The search only uses what the AI seat can see, but a curious

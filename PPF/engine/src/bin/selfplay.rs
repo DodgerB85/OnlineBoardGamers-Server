@@ -92,7 +92,7 @@ fn main() {
 fn trace(net: &Net, players: u8, sims: u32, params: &Params, seed: u64) {
     let config = config(players, seed);
     println!("{config:?}");
-    let mut s = State::new(config).expect("trace config");
+    let mut s = State::new_ai(config).expect("trace config");
     let mut search = Search::new(Some(net), seed);
     search.rollout_mix = params.rollout_mix;
     search.gamma = params.gamma;
@@ -262,7 +262,7 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs
                     // Same as play: a failing game is reported and skipped (its setup scores 0 for it).
                     // A game reaching MAX_STEPS is a stall (nobody drives it to an end): skipped too, listed apart.
                     let game = || {
-                    let mut s = State::new(config(players, game_seed)).expect("eval config");
+                    let mut s = State::new_ai(config(players, game_seed)).expect("eval config");
                     let mut searches: Vec<Search> = (0..players)
                         .map(|p| {
                             let mut x = Search::new(if p == seat { Some(net) } else { other }, game_seed + 31 * p as u64 + g as u64);

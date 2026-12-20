@@ -336,7 +336,7 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
     let mut search = Search::new(net, seed);
     search.rollout_mix = params.rollout_mix;
     search.gamma = params.gamma;
-    let mut s = State::new(config).expect("self-play config");
+    let mut s = State::new_ai(config).expect("self-play config");
     let mut obs = vec![0f32; OBSERVATION_SIZE];
     // (sample, mover, search value, step) until the outcome is known.
     let mut pending: Vec<(Sample, u8, [f32; PLAYERS_MAX], usize)> = Vec::new();
