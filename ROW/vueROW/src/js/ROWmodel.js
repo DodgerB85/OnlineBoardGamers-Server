@@ -63,9 +63,15 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-/** Replay payload as compact action tuples, without repeating the action code. `from` is recorded for trail moves so the history can show the departure. */
-export function actionHistoryParams(action, followups = [], from = null) {
-	const first = compactHistoryActionParams(from ? { ...action, from } : action)
+/** Replay payload as compact action tuples, without repeating the action code. `from` and
+ * the compact artwork ids are recorded for history so the row keeps its original tiles. */
+export function actionHistoryParams(action, followups = [], from = null, art = {}) {
+	const recorded = { ...action }
+	if (from) recorded.from = from
+	for (const [key, value] of Object.entries(art ?? {})) {
+		if (value !== undefined) recorded[key] = value
+	}
+	const first = compactHistoryActionParams(recorded)
 	const params = first == null ? [] : [first]
 	if (followups.length) {
 		if (params.length === 0) params.push(null)
@@ -377,6 +383,8 @@ export function initGame() {
 	personal.transactionID = String(initData.transactionID ?? "")
 	personal.chatNotification = Boolean(initData.chatNotification)
 	personal.zoom = Number(initData.myZoomLevel ?? DEFAULT_ZOOM)
+	const rawPreferredColour = Number(initData.preferredROWoptions?.[0] ?? -1)
+	personal.preferredColour = Number.isInteger(rawPreferredColour) && rawPreferredColour >= 0 && rawPreferredColour < COLOURS.length ? rawPreferredColour : -1
 	store.viewSettings.showTrailArrows = Number(initData.preferredROWoptions?.[1]) === 1
 	store.turn = Number(initData.turn ?? 1)
 

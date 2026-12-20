@@ -79,6 +79,14 @@ function cancel() {
 	personal.kickoutRequired = 0
 	confirming.value = false
 }
+async function keepInGame() {
+	submitting.value = true
+	try {
+		await controller.passKickout()
+	} finally {
+		submitting.value = false
+	}
+}
 async function vote() {
 	if (!canKickoutNow.value && !isLastVote.value) {
 		submitting.value = true
@@ -125,6 +133,7 @@ onUnmounted(() => clearInterval(timer))
 			<div>{{ t('kickout.standardTimeUsed', { player: target }) }}</div>
 			<div :class="{ kickoutTimerBlink: flexiSeconds < 60 }">{{ t('kickout.flexTime', { time: duration(flexiSeconds) }) }}</div>
 			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
+			<button class="actionsLineButton ko" :disabled="submitting" @click="keepInGame">{{ t('kickout.keepInGame', { name: target }) }}</button>
 		</template>
 		<template v-else>
 			<div>{{ t('kickout.timedOut', { player: target }) }}</div>
@@ -138,6 +147,7 @@ onUnmounted(() => clearInterval(timer))
 				<button v-else class="actionsLineButton ko" :disabled="submitting" @click="vote">{{ t('kickout.voteToKick', { player: target }) }}</button>
 			</template>
 			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
+			<button class="actionsLineButton ko" :disabled="submitting" @click="keepInGame">{{ t('kickout.keepInGame', { name: target }) }}</button>
 		</template>
 	</div>
 </template>

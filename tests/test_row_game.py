@@ -5,7 +5,7 @@ import time
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from Lobby.models import Game, GamePlayer, Tournament, User
@@ -122,14 +122,25 @@ class ROWGameFlowTests(TestCase):
     def test_mini_tournament_dispatch_creates_row_game(self):
         admin = User.objects.create_user(username="admin")
         other = User.objects.create_user(username="other")
-        self.assertContains(self.client.get(reverse("createROWminiTournament")), 'id="playersPerGameMT"')
+        page = self.client.get(reverse("createROWminiTournament"))
+        self.assertContains(page, 'id="playersPerGameMT"')
+        self.assertContains(page, 'id="edition"')
+        self.assertContains(page, 'id="mode"')
+        self.assertContains(page, reverse("createROWminiTournament"))
+        self.assertNotContains(page, 'id="playerNumber"')
+        self.assertNotContains(page, 'id="rowAI"')
         with patch("django_q.tasks.async_task"), patch("django_q.tasks.schedule"):
             response = self.client.post(reverse("createROWminiTournament"), {
                 "tournamentName": "ROW Cup", "tournamentDescription": "", "tournamentFormat": "RR",
                 "playersPerGameMT": 2, "totalPlayersMT": 6, "invtedPlayersListMT": "[]",
+                "edition": "SECOND", "simmental": "1", "mode": "STRATEGIC",
             })
             self.assertEqual(response.status_code, 302)
             tournament = Tournament.objects.get(gameCode="ROW")
+            self.assertCountEqual(
+                json.loads(tournament.startingOptions),
+                [rfROW.SO_SECOND_EDITION, rfROW.SO_SIMMENTAL, rfROW.SO_MODE_STRATEGIC],
+            )
             tournament.startingPlayers.add(other)
             request = RequestFactory().get("/")
             request.user = admin
@@ -138,6 +149,16 @@ class ROWGameFlowTests(TestCase):
         self.assertEqual(game.gameCode, "ROW")
         self.assertEqual(game.gameStatus, "ACTIVE")
         self.assertEqual(game.players.count(), 2)
+
+    def test_mini_tournament_rejects_illegal_player_count(self):
+        with patch("django_q.tasks.async_task"):
+            response = self.client.post(reverse("createROWminiTournament"), {
+                "tournamentName": "Too Big", "tournamentDescription": "", "tournamentFormat": "RR",
+                "playersPerGameMT": 5, "totalPlayersMT": 10, "invtedPlayersListMT": "[]",
+            })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("createROWminiTournament"))
+        self.assertFalse(Tournament.objects.filter(gameCode="ROW").exists())
 
     @patch("django_q.tasks.async_task")
     def test_points_tournament_receives_row_final_positions(self, async_task):
@@ -347,11 +368,10 @@ class ROWGameFlowTests(TestCase):
         self.assertFalse(game.players.get(player=self.creator).is_current)
         self.assertTrue(game.players.get(player__username="SHADOW").is_current)
 
-    def test_rewind_history_names_the_player_who_had_the_hidden_information(self):
+    def test_rewind_history_names_the_clicking_account(self):
         game = self._create_training_game()
-        shadow_seat = game.players.get(player__username="SHADOW").seat_order
-        # The current seat before the rewind is the player who may have seen
-        # hidden information, even when another participant clicks Rewind.
+        creator_gp = game.players.get(player=self.creator)
+        # The current seat was another player, but the history row names the clicker.
         state = [
             0,
             [],
@@ -365,9 +385,56 @@ class ROWGameFlowTests(TestCase):
         game.save(update_fields=["gameData", "rewindData"])
         response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
         self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        restored = decode_row_game(body["gameData"])
+        [entry] = restored[rfROW.EXPORT_HISTORY]
+        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, creator_gp.seat_order])
+        self.assertIn("secondsToNextKickout", body)
+        self.assertIn("kickoutRequired", body)
+        self.assertIn("KickoutFlexiDataArray", body)
+
+    def test_rewind_history_shows_admin_for_superuser_without_a_seat(self):
+        game = self._create_training_game()
+        admin = User.objects.create_user(username="BotKickStarter", password="pw")
+        self.client.force_login(admin)
+        game.rewindData = json.dumps([[row_payload(["OLDER"]), {}, {}]])
+        game.save(update_fields=["rewindData"])
+        response = self._post_turn({"action": "loadRewind", "gameID": game.id, "latestUpdate": game.latestUpdate})
+        self.assertEqual(response.status_code, 200, response.content)
         restored = decode_row_game(response.json()["gameData"])
         [entry] = restored[rfROW.EXPORT_HISTORY]
-        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, shadow_seat])
+        self.assertEqual(entry[:2], [rfROW.HIST_REWIND, -1])
+
+    def test_pass_kickout_resets_the_standard_clock(self):
+        game, _other = self._active_two_player_game(kickout_duration=100)
+        old_update = str(int(time.time() * 1000) - 25 * 60 * 60 * 1000)
+        game.latestUpdate = old_update
+        game.save(update_fields=["latestUpdate"])
+        response = self._post_turn({"action": "passKickout", "gameID": game.id, "latestUpdate": old_update})
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(body["kickoutRequired"], 0)
+        self.assertGreater(body["secondsToNextKickout"], 0)
+        self.assertIn("KickoutFlexiDataArray", body)
+        game.refresh_from_db()
+        self.assertNotEqual(game.latestUpdate, old_update)
+
+    @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
+    def test_lobby_wiring_includes_row(self):
+        from Lobby.sharedFunctions.sharedFunctions import SF_getRequiredExp
+        from Lobby.views import GAME_BOX_IMAGES
+
+        self.assertEqual(SF_getRequiredExp("ROW"), 2)
+        self.assertEqual(GAME_BOX_IMAGES["ROW"], "ROW/images/row/box.jpg")
+        self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createROWpage"))
+        self.assertContains(self.client.get(reverse("newMiniTournaments")), reverse("createROWminiTournament"))
+
+    def test_anonymous_show_page_has_the_default_colour_preference(self):
+        game = self._create_training_game()
+        self.client.logout()
+        response = self.client.get(reverse("ROW:showROWgame", args=[game.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "initData.preferredROWoptions = [-1];")
 
     def test_game_start_save_is_the_first_rewind_point(self):
         game = self._create_training_game()
@@ -637,6 +704,35 @@ class ROWGameFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("creator", json.loads(response.json()["votesData"]))
+
+    @patch("django_q.tasks.async_task")
+    def test_finished_save_prefers_seat_payload_and_maps_legacy_names(self, async_task):
+        game, other = self._active_two_player_game()
+        creator_gp = GamePlayer.objects.get(game=game, player=self.creator)
+        other_gp = GamePlayer.objects.get(game=game, player=other)
+        response = self._post_turn(
+            {
+                "action": "saveGame",
+                "gameID": game.id,
+                "latestUpdate": game.latestUpdate,
+                "gameData": row_payload(),
+                "turn": 1,
+                "phase": 2,
+                "status": "FINISHED",
+                "allIsCurrentPlayers": [self.creator.username],
+                "allRemainingPlayersInTurnOrder": [self.creator.username, other.username],
+                "winnerUsername": [self.creator.username],
+                "winnerSeat": other_gp.seat_order,
+                "winnerSeats": [other_gp.seat_order],
+                "finalPositions": [[self.creator.username], [other.username]],
+                "finalPositionsSeats": [[other_gp.seat_order], [creator_gp.seat_order]],
+                "tournamentData": [[other.username], [self.creator.username, 0]],
+                "saveRewind": False,
+            }
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(GamePlayer.objects.get(game=game, player=other).winner)
+        self.assertFalse(GamePlayer.objects.get(game=game, player=self.creator).winner)
 
     @patch("django_q.tasks.async_task")
     def test_end_game_maps_seat_positions_and_puts_missing_players_last(self, async_task):

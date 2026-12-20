@@ -459,6 +459,12 @@ function clickStation(i) {
 	}
 }
 
+function clickStationGroup(st) {
+	if (!stationClickable(st.i)) return
+	clickStation(st.i)
+	inspectArtwork("station", st, true)
+}
+
 function hireActionFor(row, worker) {
 	if (!game.value || !actable.value) return null
 	const jm = g().getJobMarket()
@@ -1267,13 +1273,13 @@ function leaveTarget(t) {
 					class="stationGroup previewSource"
 					:class="{ selectable: stationClickable(st.i) }"
 					:tabindex="stationClickable(st.i) ? 0 : undefined"
-					role="button"
+					:role="stationClickable(st.i) ? 'button' : undefined"
 					:aria-label="t('row.actions.buttons.UPGRADE_STATION')"
 					@mouseenter="inspectArtwork('station', st)"
 					@mouseleave="leavePreview"
-					@click="clickStation(st.i); inspectArtwork('station', st, true)"
-					@keydown.enter.prevent="clickStation(st.i)"
-					@keydown.space.prevent="clickStation(st.i)"
+					@click="clickStationGroup(st)"
+					@keydown.enter.prevent="clickStationGroup(st)"
+					@keydown.space.prevent="clickStationGroup(st)"
 				>
 					<rect class="station" :x="st.pos.x" :y="st.pos.y" width="33" height="33" rx="6" ry="6" />
 					<circle v-for="(d, i) in st.discs" :key="i" :class="'disc ' + d.color" :cx="d.cx" :cy="d.cy" r="11" />
@@ -1288,7 +1294,7 @@ function leaveTarget(t) {
 					class="workerGroup"
 					:class="{ hireable: w.hireable }"
 					:tabindex="w.hireable ? 0 : undefined"
-					role="button"
+					:role="w.hireable ? 'button' : undefined"
 					:aria-label="view.humanizeAction(ActionType.HIRE_WORKER)"
 					@click="clickWorker(w.row, w.worker)"
 					@keydown.enter.prevent="clickWorker(w.row, w.worker)"
@@ -1639,16 +1645,17 @@ function leaveTarget(t) {
 	fill: rgb(0, 0, 0, 0.1);
 	stroke: #ffffff;
 	stroke-width: 2;
-	cursor: pointer;
+	cursor: default;
 }
+.stationGroup.selectable .station { cursor: pointer; }
 .stationGroup:hover .station { stroke: black; }
 .stationGroup.selectable .station { stroke: #ffd400; stroke-width: 4; }
 .stationGroup.selectable:hover .station { stroke: #90ee90; stroke-width: 6; }
 .stationGroup:focus-visible .station { stroke: #177daf; stroke-width: 6; }
 
 .foresight { cursor: pointer; }
-.workerGroup { cursor: default; }
-.workerGroup.hireable { cursor: pointer; }
+.workerGroup { cursor: default; pointer-events: none; }
+.workerGroup.hireable { cursor: pointer; pointer-events: all; }
 .hireOutline { fill: transparent; stroke: none; pointer-events: none; }
 .workerGroup.hireable .hireOutline { stroke: #ffd400; stroke-width: 4; }
 .workerGroup.hireable:hover .hireOutline { stroke: #90ee90; stroke-width: 6; }

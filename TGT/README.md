@@ -19,14 +19,14 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   - `actions.rs` legal actions and transitions for every TGZ action
   - `view.rs` per-viewer JSON view and decision/options payload
   - `ai.rs` deterministic heuristic evaluator/fallback bot
-  - `search.rs` multi-player PUCT MCTS: all legal root actions (no cap), progressive widening without permanent caps, iterative deepening, 128-bit state hash/TT, leaf cache, persistent subtree session, stall guard, real pricing MCTS (stops after confirm), root floor `0.02` with no prior jitter, optional Dirichlet root noise for self-play, wall-clock time budget; loaded networks use pure network priors/values at every node, with the board-aware heuristic only as the no-weights fallback
-  - `features.rs` versioned 655-float state encoder from the acting seat's viewpoint
-  - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder plus v4 interaction-table indices
-  - `nn.rs` pure-Rust v4 MLP (`655 -> 192 -> 96` policy torso + `128` policy branch -> 715 factorised logits plus 9 policy interaction-table sums, independent `655 -> 192 -> 96 -> 128` value torso/branch -> 5 values, plus unmasked `655 -> 32 -> 20` pricing branch, 449,012 params), `TGTN` v4 format with exact v3->v4 warm-start and legacy v1/v2/v3 loading
-  - `replay.rs` `TGTR` binary replay shard reader/writer (features, all legal root visit targets including forced decisions, search value, centered terminal value targets)
-  - `train/train.py` pure-numpy trainer/export/check; `train/train_torch.py` PyTorch/CUDA trainer for v4 (and legacy v3) with per-batch collation, interaction/value-torso gradients, exact v3->v4 warm-start and TD(lambda) value targets; `train/iterate.py` self-play -> train -> multi-seed priority and pure-net gates loop
-  - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference CLI (`--features cli`), with LBR-style `gen --pool` opponent league/learner-seat data recording
-  - `wasm.rs` browser Wasm policy bindings (`TgtPolicy`: `search_action` one shared tree, `plan`, `search_split`, `combine`, `load_weights`; persistent `SearchSession` across decisions)
+  - `search.rs` simple BOB-style PUCT: one fresh tree per decision over all legal actions, network priors/leaf values, heuristic fallback only without weights, optional Dirichlet root noise and time budget; one guaranteed horizon line completes pending decisions and crosses `end_turn` so live sims always look one full turn ahead; single-choice decisions return directly without calling the net or running simulations; callers use a BOB-style seen-state guard to avoid cancel loops
+  - `features.rs` legacy 655-float v1 encoder; `features_v2.rs` v2 encoder = legacy globals/seat blocks + exact pending/bid extras + packed per-square board tokens (28 features per non-OOB square)
+  - `action_codec.rs` factorised 31-kind / 715-parameter action slot encoder
+  - `graph_net.rs` + `nn.rs`: pure-Rust `TGTN` network; v5 graph net (shared value/policy torso, per-square encoder + neighbour message passing, pooled mean/max/global -> shared torso 128, factorised 715 logits + low-rank kind/tile square-token term, 5 terminal-value outputs), plus legacy v1-v4 MLP loading
+  - `replay.rs` `TGTR` v2 binary replay (variable-length v2 observations, full legal root visit targets, simple terminal rank targets; v1 files still readable)
+  - `train/az.py` BOB-style PyTorch self-play loop for v5 (generation -> sliding window -> AdamW training -> export; optional seed-replay pretrain, `--check` Rust/PyTorch parity); legacy `train.py`/`train_torch.py`/`iterate.py` remain for v1-v4 checkpoints
+  - `src/bin/tgt_train.rs` headless rollout/self-play/ladder/inference/horizon CLI (`--features cli`), with `gen --pool` opponent league and skip-forced-action recording
+  - `wasm.rs` browser Wasm policy bindings (`TgtPolicy`: `search_action`, `load_weights`; fresh simple search per request with seen-state guard)
   - `python.rs` PyO3 bindings: `new_game`, `run`, `batch`, `replay`, `ai_action`, `ai_search`, `ai_turn`
 - Saved game (`Game.gameData`) is `{config, log, receipt?}`. Config holds players,
   seed, startingOptions and optional custom mapTiles; log holds the canonical actions.
@@ -46,10 +46,8 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   saving. `ai.js` / `ai.worker.js` load the Wasm policy and optional trained
   `tgt_weights.bin` into a single shared-tree worker, run each move with the
   `timeMs=600` budget, then submit `aiMove`. With `AI_SIMS = 512` the browser
-  tree stays fast (~75-220 ms cold on local 2p-5p fixtures) while the 600 ms
-  budget caps slower devices; same-net ladder checks showed 256 sims beating 64
-  at 4p and 5p and 512 beating 256 at 4p; a 1024-vs-512 screening was mixed at
-  4p and noisy-positive at 5p, so 512 was kept. The page logs `[TGT AI] players=... weights=... version=...
+  tree stays fast (legacy v4 ~75-220 ms cold on local 2p-5p fixtures; v5 graph
+  4p ~330 ms in Node Wasm) while the 600 ms budget caps slower devices. The page logs `[TGT AI] players=... weights=... version=...
   alpha=... sims=... aiSeats=...` with a SHA-256 prefix of the selected
   checkpoint. If weights are absent or rejected, the policy automatically falls
   back to the heuristic path.
@@ -96,43 +94,46 @@ trusted engine actions (`apply_for_ai`, no legality re-check unless `--verify`) 
 threads; it reports win rate, mean rank, score edge with a 95% interval, and games/sec.
 `--net`/`--alpha` apply to the candidate (`--a`) and `--net-b`/`--alpha-b` apply to the
 opponent (`--b`) for net-vs-previous-best gates.
-`features.rs` and `action_codec.rs` are versioned contracts for replay/NN training:
-features are 655 floats, actions map to 31 kinds and 715 factorised policy
-parameters (697 legacy slots + 18 pricing-only slots), and pricing options also
-use a dedicated 32-hidden / 20-row policy branch inside the network.
+`features.rs` is the legacy 655-float v1 observation; `features_v2.rs` is the
+current graph observation (legacy summary + exact pending/bid details + packed
+28-float per-square tokens). `action_codec.rs` maps actions to 31 kinds and 715
+factorised policy parameters. Legacy TGTN v1-v4 MLPs still load; TGTN v5 is the
+BOB-style graph net with a shared value/policy torso and spatial square-token
+policy term.
 
-Search and training CLI examples:
+Search and training CLI examples (BOB-style v5 loop):
 
 ```sh
-cargo run --manifest-path TGT/engine/Cargo.toml --release --features cli --bin tgt_train -- gen --out $env:TEMP\teacher.bin --games 220 --players 4 --sims 64 --seed 1500 --threads 16 --net TGT/engine/weights/best_4p.bin --alpha 1.0 --root-dirichlet 0
-.venv\Scripts\python.exe TGT/engine/train/train_torch.py --replay $env:TEMP\teacher.bin --init TGT/engine/weights/best_4p.bin --expand-init --arch v4 --policy-hidden 128 --value-hidden 128 --out $env:TEMP\cand.bin --epochs 10 --batch 256 --lr 0.0005 --value-target-mode td-lambda --td-lambda 0.7 --select-metric value --anchor 0.1 --device auto
-.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 100 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand.bin --alpha 1.0 --net-b TGT/engine/weights/best_4p.bin --alpha-b 1.0
-.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 60 --seed 3000 --threads 16 --a search:64 --b search:64 --net $env:TEMP\cand.bin --alpha 1.0 --net-b TGT/engine/weights/best_4p.bin --alpha-b 1.0
+.\TGT\engine\target\release\tgt_train.exe gen --out $env:TEMP\seed.bin --games 400 --players 4 --sims 128 --seed 5300 --threads 20 --net TGT/engine/weights/best_4p.bin --alpha 1.0
+.venv\Scripts\python.exe TGT/engine/train/az.py --run $env:TEMP\v5_4p --seed-replay $env:TEMP\seed.bin --gens 1 --players 4 --full-sims 64 --fast-sims 16 --full-prob 0.25 --sample-moves 60 --root-dirichlet 0.3 --root-dirichlet-mix 0.25 --device auto
+.\TGT\engine\target\release\tgt_train.exe ladder --players 4 --games 400 --seed 14000 --threads 20 --a search:64 --b search:64 --net $env:TEMP\v5_4p\weights\gen_0001.bin --alpha 1.0 --net-b TGT/engine/weights/best_4p.bin --alpha-b 1.0
 ```
 
-`gen` records every legal root action (including forced single-option decisions)
-with its visit probability, features, search value and final terminal value
-target; Dirichlet root noise is available as an option but defaults off for
-64-sim teacher data. `train_torch.py` trains TGTN v4's independent policy/value
-torsos and policy interaction tables on GPU, builds value targets with next-state
-`td-lambda` bootstrapping (`--td-lambda 0.9` default matching LBR; promoted
-candidates used explicit 0.7; terminal/search-blend modes remain
-for ablation), selects checkpoints by value-validation loss, and logs value
-MSE/MAE/sign accuracy plus policy top-1. `iterate.py --trainer torch` runs the
-AlphaZero-style loop with pure-network search and multi-seed priority-weighted
-paired gates plus a pure-network gate (4p > 5p > 3p > 2p, guards all 2p-5p).
-Only candidates with paired wins are promoted. The current lineup uses v4
+`gen` records every legal root action on full searches (single-choice decisions
+are applied directly and skipped for network calls and training), with visit
+probability, v2 features, search value and simple final-rank value target.
+`train/az.py` is the BOB-style loop: generation with full/fast simulation
+randomisation and early-move sampling, sliding sample window, AdamW training
+(policy cross-entropy + terminal-rank value MSE, shared torso), export to TGTN
+v5, and optional ladder evaluation; `--check` verifies Rust/PyTorch parity.
+Legacy `train_torch.py`/`iterate.py` remain for v1-v4 checkpoints (TD-lambda
+value targets, independent value torso). `tgt_train horizon` verifies live sims
+reach at least one full turn ahead. Only candidates positive on both fresh-seed
+gates are promoted. The current lineup uses v4
 checkpoints for 2p (`best.bin`), 4p (`best_4p.bin`) and 5p (`best_5p.bin`), and
 the retained v3 `best_3p.bin` (candidate rejected on fresh gates). Initial
 fresh-seed 64-sim gates (`7000,8000`, alpha 1.0, 100 games/seed) were 2p
 `+0.21/+0.57`, 3p `-0.34/-0.36`, 4p `+0.49/+0.86`, 5p `+0.63/+0.32`; all 0
 errors. The 4p checkpoint was then replaced by a 1,600-game, 128-sim teacher
 retrain that cleared larger fresh gates on seeds `14000,15000` (400
-games/seed, 64 sims): `+0.19`/`+0.27` (mean `+0.23`, 0 errors). Seed-3000
-120-game pure-net heuristic benchmark: 2p 69.2%/+6.13, 3p 74.2%/+10.84,
-4p 85.8%/+14.61, 5p 76.7%/+15.17 (priority mean 79.09% wins / +13.18 edge).
-The root dead-end prior veto must stay even with pure network search; removing
-it collapses 2p/3p strength. See `TGT/engine/weights/benchmark.json` and
+games/seed, 64 sims): `+0.19`/`+0.27` (mean `+0.23`, 0 errors). These
+checkpoints were trained under the previous complex search; after simplifying
+to BOB-style PUCT (current code), the seed-3000 120-game heuristic benchmark is:
+2p 25.0%/-5.81, 3p 41.7%/+5.61, 4p 79.2%/+11.88, 5p 59.2%/+10.44 (priority
+mean 60.28% wins / +8.43 edge). The first TGTN v5 4p graph-net pilot (400-game
+clean teacher data, shared torso, terminal rank target) was rejected on fresh
+gates (`-1.62/-1.97`), so deployed weights remain the legacy v4/v3 checkpoints
+until v5 clears gates. See `TGT/engine/weights/benchmark.json` and
 `AI_TRAINING.md` for full results.
 
 Local 16-thread throughput (after compact actions, shared geometry caches, bitmask
@@ -153,20 +154,18 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
 - Temporary test app; old TGZ saved games are not imported.
 - No chat, notes, votes, kickout/flexi-time, rewind, stats or notifications; the
   copied UI keeps those visual controls, but the unsupported endpoints are stubbed.
-- AI is PUCT MCTS (512 simulations per decision in one shared browser Wasm tree
-  with a persistent session and a 600 ms wall-clock budget). The default
-  checkpoint line-up uses `TGT/engine/weights/best.bin` for 2p/fallback and
-  optional per-count overrides `best_3p.bin`, `best_4p.bin`, `best_5p.bin`;
-  TGTN v1-v4 files all load (the engine and trainers write v4 by default).
+- AI is simple BOB-style PUCT MCTS (512 simulations per decision in a browser
+  Wasm worker with a 600 ms wall-clock budget). Single-choice decisions never
+  call the net or run simulations; one guaranteed horizon line makes every
+  decision search at least one full turn ahead; a seen-state guard skips
+  repeated-state moves. The deployed checkpoint line-up uses v4
+  `best.bin`/`best_4p.bin`/`best_5p.bin` and retained v3 `best_3p.bin`; TGTN
+  v5 graph-net files are supported alongside legacy v1-v4 (both observations).
   Loaded networks use pure network priors and leaf values (`AI_ALPHA = 1.0`);
-  the hand evaluator is only the no-weights fallback and the root soft veto for
-  no-progress/dead-end candidates (floor still applies to every legal action).
-  Search keeps every legal
-  action available with no candidate cap, uses progressive widening and
-  iterative deepening, a transposition table/leaf cache and subtree reuse;
-  pricing uses the same MCTS over all legal pricing actions and stops
-  descending after confirm, and an engine/stall guard avoids no-op loops. Locally, run `TGT\Compile_Wasm.cmd` before playing against bots
-  so `TGT/static/TGT/ai/` is rebuilt with the current Wasm and weights.
+  the hand evaluator is the no-weights fallback (and one horizon completion
+  line). All legal actions stay available with no candidate cap. Locally, run
+  `TGT\Compile_Wasm.cmd` before playing against bots so
+  `TGT/static/TGT/ai/` is rebuilt with the current Wasm and weights.
 - `WATERTOLL` god id 99 is not selectable by any create-page setup option and is not
   implemented.
 - Finished legacy TGZ saves are not imported into TGT. They store compressed legacy

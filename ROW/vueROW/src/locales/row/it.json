@@ -696,6 +696,8 @@
       "bgStatsQr": "Codice QR"
     },
     "history": {
+      "startOfGame": "Start of game",
+      "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "kickout": "Espulso",

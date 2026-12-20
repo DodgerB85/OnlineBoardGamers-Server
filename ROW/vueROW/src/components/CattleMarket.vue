@@ -2,7 +2,7 @@
 /**
  * Cattle market, ported from the boardgamefiesta GWT cattle-market.component
  * (GPL-3.0, Tom Wetjens): market cards as artwork, click-to-buy (a lone card
- * instantly; a pair by clicking two of one value), plus a draw-stack placeholder.
+ * instantly; a pair by clicking two of one value), plus a draw-stack card back.
  */
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"

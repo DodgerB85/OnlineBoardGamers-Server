@@ -3,12 +3,13 @@
  * Mirrors the role of FCMcontroller / RNBcontroller.
  */
 import * as model from "./ROWmodel"
+import * as view from "./ROWview"
 import i18n from "../i18n"
 import { deserializeGame, finalPositionsFor, importROWmodel, serializeGame } from "./ROWfuncs"
 import { normalizeChat } from "./ROWchat"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { decompress, loadChat, loadFinalReveal, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout } from "../backend/ROW_IO"
+import { decompress, loadChat, loadFinalReveal, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout, passKickout as passKickoutRequest } from "../backend/ROW_IO"
 import { broadcastGameUpdate } from "../backend/ROWwebsocket"
 import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
 import * as rf from "./ROWreference"
@@ -103,6 +104,11 @@ export function submit(action) {
 	}
 	const before = captureUndo()
 	const from = action.steps?.length ? g.getTrail().currentLocation(g.currentPlayer) : null
+	const to = action.steps?.length ? action.steps[action.steps.length - 1] : null
+	const art = {}
+	if (from) art.fromArt = view.trailArtId(from)
+	if (to) art.toArt = view.trailArtId(to)
+	else if (action.location && !action.building) art.locationArt = view.trailArtId(action.location)
 	// Collect simple no-choice gains without making the player click again. Keep
 	// them in the same history entry as the action that triggered them, so one
 	// undo undoes both.
@@ -128,7 +134,7 @@ export function submit(action) {
 		rf.actionCode(action.type),
 		model.playerIndexByName(g.currentPlayer),
 		0,
-		model.actionHistoryParams(action, followups, from),
+		model.actionHistoryParams(action, followups, from, art),
 		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
 	)
 	if (followups.length) {
@@ -334,6 +340,16 @@ export function resetWholeTurn() {
 	store.touch()
 }
 
+function applyKickoutResponse(data) {
+	const personal = usePersonalStore()
+	if (data?.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+	if (data?.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+	if (Array.isArray(data?.KickoutFlexiDataArray)) {
+		personal.kickoutFlexiData = data.KickoutFlexiDataArray
+		if (typeof window !== "undefined" && window.initData) window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+	}
+}
+
 /** Load the previous saved position from the server and save it back. */
 export async function rewind() {
 	const store = useModelStore()
@@ -376,6 +392,7 @@ export async function rewind() {
 		personal.latestUpdate = Number(data.latestUpdate ?? personal.latestUpdate)
 		window.initData.latestUpdate = data.latestUpdate
 		store.missingPlayers = data.missingPlayers ?? []
+		applyKickoutResponse(data)
 		store.undoSnapshot = null
 
 		// Advance any passive seats before handing the turn back to the server.
@@ -411,12 +428,7 @@ export async function rewind() {
 		}
 		personal.latestUpdate = Number(result.latestUpdate)
 		window.initData.latestUpdate = result.latestUpdate
-		personal.secondsToNextKickout = result.secondsToNextKickout
-		personal.kickoutRequired = Number(result.kickoutRequired ?? 0)
-		if (Array.isArray(result.KickoutFlexiDataArray)) {
-			personal.kickoutFlexiData = result.KickoutFlexiDataArray
-			window.initData.KickoutFlexiDataArray = result.KickoutFlexiDataArray
-		}
+		applyKickoutResponse(result)
 		broadcastGameUpdate()
 		store.touch()
 	} catch (error) {
@@ -467,6 +479,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 		? finalGroups.map((group, index) => (index === 0 ? [...group] : [...group, g.getScore(group[0])]))
 		: undefined
 	const seatNames = Array.isArray(window.initData?.playerNames) ? window.initData.playerNames : g.state.players.map((p) => p.name)
+	const finalPositionsSeats = ended ? finalPositionsFor(finalPositionGroups, seatNames) : undefined
 	const order = g.state.playerOrder.length > 0 ? g.state.playerOrder : g.state.players.map((p) => p.name)
 	const current = g.currentPlayer
 	const rotated = model.turnQueue(order, current).filter((p) => p === current || !store.missingPlayers.includes(p))
@@ -499,7 +512,10 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			gameStart,
 			actor: actingName,
 			winner: ended ? finalGroups[0] : undefined,
-			finalPositions: ended ? finalPositionsFor(finalPositionGroups, seatNames) : undefined,
+			winnerSeat: ended && finalPositionsSeats?.[0]?.length === 1 ? finalPositionsSeats[0][0] : undefined,
+			winnerSeats: ended ? finalPositionsSeats?.[0] : undefined,
+			finalPositions: ended ? finalPositionGroups : undefined,
+			finalPositionsSeats,
 			tournamentData,
 			allIsCurrentPlayerSeats: [seatNames.indexOf(current)].filter((index) => index >= 0),
 			allRemainingPlayerSeats: rotated.map((name) => seatNames.indexOf(name)).filter((index) => index >= 0),
@@ -665,6 +681,29 @@ export async function resignGame() {
 	} catch (error) {
 		console.error("Error resigning:", error)
 		store.gameMessages.errorText = i18n.global.t("error.resigning")
+	}
+}
+
+export async function passKickout() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.gameID < 0) return
+	try {
+		const result = await passKickoutRequest(personal.gameID, personal.latestUpdate)
+		if (result.syncError) {
+			store.gameMessages.errorText = i18n.global.t("error.olderVersion")
+			await reloadFromServer()
+			return
+		}
+		if (result.finishedGame) personal.finishedGame = true
+		personal.latestUpdate = Number(result.latestUpdate)
+		if (window.initData) window.initData.latestUpdate = result.latestUpdate
+		applyKickoutResponse(result)
+		personal.kickoutRequired = 0
+		store.kickoutVotesData = {}
+		broadcastGameUpdate()
+	} catch (error) {
+		store.gameMessages.errorText = error?.message || i18n.global.t("error.kickingOut")
 	}
 }
 

@@ -346,6 +346,9 @@ export const ACTION_PARAM_KEYS = [
 	"stationMaster",
 	"upTo",
 	"from",
+	"fromArt",
+	"toArt",
+	"locationArt",
 ]
 export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 
@@ -384,6 +387,15 @@ export const BUILDING_VALUES = [
 	...Array.from({ length: 13 }, (_, index) => [`${index + 1}a`, `${index + 1}b`]).flat(),
 ]
 export const MEDIUM_TOWN_TILE_VALUES = MEDIUM_TOWN_TILES
+export const TRAIL_ART_NEUTRAL_VALUES = ["A", "B", "C", "D", "E", "F", "G"]
+export const TRAIL_ART_HAZARD_VALUES = Object.values(HazardType).flatMap((type) => [Hand.GREEN, Hand.BLACK].map((hand) => [type, hand]))
+export const TRAIL_ART_TEEPEE_VALUES = [Teepee.BLUE, Teepee.GREEN]
+export const TRAIL_ART_BUILDING_VALUES = BUILDING_VALUES.slice(7)
+export const TRAIL_ART_COLOUR_VALUES = ["RED", "BLUE", "YELLOW", "GREEN", "WHITE"]
+export const TRAIL_ART_NEUTRAL_BASE = 1
+export const TRAIL_ART_HAZARD_BASE = TRAIL_ART_NEUTRAL_BASE + TRAIL_ART_NEUTRAL_VALUES.length
+export const TRAIL_ART_TEEPEE_BASE = TRAIL_ART_HAZARD_BASE + TRAIL_ART_HAZARD_VALUES.length
+export const TRAIL_ART_BUILDING_BASE = TRAIL_ART_TEEPEE_BASE + TRAIL_ART_TEEPEE_VALUES.length
 export const STATION_MASTER_VALUES = [
 	...new Set([
 		...STATION_MASTERS_ORIGINAL,

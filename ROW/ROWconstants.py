@@ -1,9 +1,6 @@
-# Generic placeholder constants for the ROW scaffold.
-#
-# These are intentionally minimal - replace / extend them with the real
-# Ranchers of the Old West phases and starting options as you build the game. They are kept
-# in their own module so the shared code (presenters / sharedRefs) can import
-# them the same way the other games do.
+# Ranchers of the Old West phases and starting options shared with Django.
+# Kept in their own module so presenters / sharedRefs can import them the
+# same way the other games do.
 
 # --- Phases ---
 PHASE_SETUP = 0

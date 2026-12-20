@@ -56,7 +56,6 @@ export default {
 		zoomOut: "Zoom out",
 		fitMap: "🔍Map",
 		fitMapTitle: "Map fills the available space",
-		trailArrows: "Trail arrows",
 	},
 	panels: {
 		bugReport: "Bug Report",
@@ -124,6 +123,7 @@ export default {
 		standardTimeUsed: "Player {player} has used all the standard kickout time.",
 		flexTime: "Remaining flex-time: {time}",
 		notNow: "Not now - allow more time",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "Player {player} has timed out.",
 		votes: "Votes: {votes}/{threshold} ({voters})",
 		none: "none",

@@ -243,6 +243,7 @@ pub struct Game {
     pub players: Vec<Player>,
     pub map_tiles: Vec<i16>,
     pub coords: Vec<i8>,
+    pub base_coords: Rc<Vec<i8>>,
     pub added_resources: Vec<(i16, i8)>,
     pub added_water: Vec<(i16, i8)>,
     pub depleted_resources: Vec<i16>,
@@ -445,6 +446,7 @@ impl Game {
             return Err("invalid map tiles".into());
         }
         let coords = init_coords(&map_tiles);
+        let base_coords = Rc::new(coords.clone());
 
         let mut remaining_items: Vec<i16> = vec![3, 3, 3, 3, 3, 3, 3, 6, 4, 3, 3, 8];
         if available_gods.contains(&OGUN) {
@@ -458,6 +460,7 @@ impl Game {
             players,
             map_tiles,
             coords,
+            base_coords,
             added_resources: Vec::new(),
             added_water: Vec::new(),
             depleted_resources: Vec::new(),
