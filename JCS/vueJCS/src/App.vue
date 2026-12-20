@@ -101,8 +101,10 @@ const actor = computed(() => view.value?.decision.seat ?? null);
 const myTurn = computed(() => !gameOver.value && !replay.value && !!view.value?.options.length);
 const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value)));
 const kind = computed(() => view.value?.decision.kind);
-const playerName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
-const title = computed(() => decisionTitle(kind.value, view.value, playerName));
+const playerName = (seat) => (seat === view.value?.crown ? t("The Crown") : init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`);
+// the Player Button holder answers some of the Crown's decisions
+const forCrown = computed(() => view.value?.decision.proxy != null);
+const title = computed(() => decisionTitle(kind.value, view.value, playerName) + (forCrown.value ? t(" (for the Crown)") : ""));
 const label = (option) => describeOption(option, playerName, kind.value, view.value);
 // Options with a board/card target are clicked there; the rest stay buttons. A target with several options asks which.
 const targets = computed(() => {

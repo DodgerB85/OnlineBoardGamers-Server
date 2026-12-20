@@ -16,6 +16,7 @@ from django.utils.html import escape
 from django.utils.translation import gettext
 
 import FCM.FCMconstants as rfFCM
+import JCS.JCSconstants as rfJCS
 import Lobby.sharedFunctions.constants as rf
 import RNB.RNBconstants as rfRNB
 from Lobby.sharedFunctions.availability import get_starting_options, record_player_availability_for_turn_change
@@ -4230,6 +4231,8 @@ class JCSpresenter(GamePresenter):
 
         winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsernames)
         self.markWinnerNames(winner_usernames)
+        # 2 players: the Crown's seat has no player; when the Crown wins, the players place from 2nd
+        crown_won = self.gameObj.maxPlayers == 2 and winnerSeats == [rfJCS.CROWN_SEAT]
 
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
@@ -4238,17 +4241,18 @@ class JCSpresenter(GamePresenter):
         convertedFinalPositions = []
         for pos, seatPos in enumerate(_finalPositions):
             username = seatNames[seatPos]
-            if not winner_usernames:
+            place = pos + 1 if crown_won else pos
+            if not winner_usernames and not crown_won:
                 posText = "Draw"
             elif username in winner_usernames:
                 posText = "Joint 1st - Congratulations!" if len(winner_usernames) > 1 else "1st - Congratulations!"
-            elif pos == 1:
+            elif place == 1:
                 posText = "2nd"
-            elif pos == 2:
+            elif place == 2:
                 posText = "3rd"
-            elif pos == 3:
+            elif place == 3:
                 posText = "4th"
-            elif pos == 4:
+            elif place == 4:
                 posText = "5th"
             else:
                 posText = "Last"

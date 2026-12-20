@@ -1010,7 +1010,7 @@ mod tests {
     use super::*;
 
     fn madras_turn() -> State {
-        let mut s = State::new(Config { players: 4, scenario: Scenario::S1710, seed: 3 }).unwrap();
+        let mut s = State::new(Config { players: 4, scenario: Scenario::S1710, seed: 3, ..Config::default() }).unwrap();
         for r in s.regions.iter_mut() {
             r.ctrl = None;
         }

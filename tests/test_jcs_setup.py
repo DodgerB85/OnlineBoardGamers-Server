@@ -163,3 +163,13 @@ class JCSFinalScoreTests(TestCase):
         self.assertEqual(sorted(s for s, kind, _ in view["score_log"] if kind == "play"), [0, 1, 2])
         self.assertTrue({kind for _, kind, _ in view["score_log"]} <= {
             "play", "firms", "prison", "power", "shares", "workshops", "failure"})
+
+
+class JCSCrownSetupTests(TestCase):
+    def test_two_player_game_adds_the_crown_with_the_chosen_difficulty(self):
+        state = rules_engine.new_state(2, "1710", "hard")
+        view = rules_engine.run(state, 0)["view"]
+        self.assertEqual(state["config"]["difficulty"], "hard")
+        self.assertEqual(len(view["players"]), 3)
+        self.assertEqual(view["crown"], 2)
+        self.assertEqual(view["cubes"], [2, 2, 8])

@@ -2,8 +2,10 @@ use crate::action::{Action, Cand, Decision, Ent, FamAct, Kind, Office, Piece, Un
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 1;
+pub const RULES_VERSION: u32 = 2;
 pub const FAMILY: u32 = 18;
+/// The Crown has the family members of two players.
+pub const CROWN_FAMILY: u32 = 36;
 pub const SHIPYARDS: usize = 22;
 pub const WORKSHOPS: usize = 20;
 pub const LUXURIES: usize = 16;
@@ -41,9 +43,24 @@ pub enum Scenario {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
+    /// Human players. With 2, the Crown takes a third seat.
     pub players: u8,
     pub scenario: Scenario,
     pub seed: u64,
+    /// Crown difficulty (2-player games only).
+    #[serde(default)]
+    pub difficulty: Difficulty,
+}
+
+/// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+    Expert,
 }
 
 impl Default for Config {
@@ -52,14 +69,15 @@ impl Default for Config {
             players: 4,
             scenario: Scenario::S1710,
             seed: 1,
+            difficulty: Difficulty::Normal,
         }
     }
 }
 
 impl Config {
     pub fn validate(&self) -> R {
-        if !(3..=6).contains(&self.players) {
-            return Err(Illegal("players must be 3..=6"));
+        if !(2..=6).contains(&self.players) {
+            return Err(Illegal("players must be 2..=6"));
         }
         Ok(())
     }
@@ -202,9 +220,22 @@ pub struct Strat {
     pub revealed: bool,
 }
 
+/// 2-player setup-card draft: each player draws 3, keeps 2 and gives 1 to the Crown, twice.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Draft {
+    /// Undrawn setup cards (indexes into `data().setup`), top card last.
+    pub pool: Vec<usize>,
+    /// The 3 cards the deciding player drew (hidden from the others in views).
+    pub drawn: Vec<usize>,
+    /// Cards handed out so far, in the order they will be resolved: (seat, card).
+    pub dealt: Vec<(u8, usize)>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Phase {
+    /// 2-player setup-card draft.
+    Setup,
     TurnStart,
     Vote,
     LondonAttrition,
@@ -317,6 +348,21 @@ pub struct State {
     pub failed_pending: bool,
     pub deregulated: bool,
     pub players: Vec<Player>,
+    /// Seats in clockwise order around the table (0, 1, 2, … except with the Crown).
+    pub ring: Vec<u8>,
+    /// The Crown's seat in a 2-player game.
+    pub crown: Option<u8>,
+    /// Crown promise cubes held by each seat (12 in all).
+    pub cubes: Vec<u8>,
+    /// Player Button holder (2-player games).
+    pub button: Option<u8>,
+    /// Crown AI deck, top card last; `ai_face` is the faceup card.
+    pub ai_deck: Vec<u8>,
+    pub ai_face: Option<u8>,
+    /// Crown climate, a CLIMATES index.
+    pub climate: u8,
+    /// 2-player setup-card draft in progress.
+    pub draft: Option<Draft>,
     pub offices: [OfficeS; Office::COUNT],
     pub treasury: [u32; Office::COUNT],
     pub balance: i32,
@@ -461,7 +507,23 @@ impl State {
 
     /// Seats clockwise starting at `from`.
     pub fn clockwise(&self, from: u8) -> Vec<u8> {
-        (0..self.n()).map(|k| (from + k) % self.n()).collect()
+        (0..self.n()).map(|k| self.cw(from, k)).collect()
+    }
+
+    /// The seat `k` places clockwise of `from`.
+    pub fn cw(&self, from: u8, k: u8) -> u8 {
+        let n = self.n() as usize;
+        self.ring[(self.ring_pos(from) + k as usize) % n]
+    }
+
+    /// How many places clockwise `to` sits from `from`.
+    pub fn cw_gap(&self, from: u8, to: u8) -> u8 {
+        let n = self.n() as usize;
+        ((self.ring_pos(to) + n - self.ring_pos(from)) % n) as u8
+    }
+
+    fn ring_pos(&self, seat: u8) -> usize {
+        self.ring.iter().position(|&s| s == seat).expect("seat on the ring")
     }
 
     pub fn holder(&self, o: Office) -> Option<u8> {
@@ -520,7 +582,11 @@ impl State {
     }
 
     pub fn supply(&self, s: u8) -> u32 {
-        FAMILY.saturating_sub(self.pieces_out(s))
+        self.family_size(s).saturating_sub(self.pieces_out(s))
+    }
+
+    pub fn family_size(&self, s: u8) -> u32 {
+        if self.crown == Some(s) { CROWN_FAMILY } else { FAMILY }
     }
 
     /// Company shares of a player: Court pieces plus the Chairman slot.
@@ -768,6 +834,12 @@ impl State {
         self.decision = Decision {
             seat: Some(seat),
             kind,
+            proxy: None,
         };
+    }
+
+    /// The family the current decision is for: the decider, or the Crown it answers for.
+    pub fn actor(&self) -> u8 {
+        self.decision.proxy.or(self.decision.seat).expect("a decision")
     }
 }
