@@ -124,8 +124,13 @@ const marks = computed(() => {
 	v.offices.forEach((o, i) => {
 		const g = OFFICES[i];
 		if (o.holder != null) family(o.holder, g.seat[0], g.seat[1], 90, g.name);
-		if (o.fatigue) square(g.seat[0] + 76, g.seat[1], 48, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
-		if (g.treasury && v.treasury[i]) add(g.treasury[0], g.treasury[1], 0, `${g.name} · ${t("treasury")}: ${v.treasury[i]}`, { text: `£${v.treasury[i]}` });
+		// Fatigue sits just above the holder's oval: below it there is no room before the Balance track.
+		if (o.fatigue) square(g.seat[0], g.seat[1] - 62, 44, FATIGUE_COLOUR, `${g.name} · ${t("fatigue")}: ${o.fatigue}`, o.fatigue);
+		if (g.treasury && v.treasury[i]) {
+			const title = `${g.name} · ${t("treasury")}: ${v.treasury[i]}`;
+			add(g.treasury[0], g.treasury[1], 110, title, { href: tokenBack("coin1") }); // the coin's plain heart side, so only our amount shows
+			add(g.treasury[0], g.treasury[1], 0, title, { text: `£${v.treasury[i]}` });
+		}
 	});
 	vacantOffices(v).forEach(([i, k]) => {
 		add(...slot(VACANT_OFFICES, k, 120), 110, `${OFFICES[i].name} · ${t("vacant")}`, { href: officeCard(i) });
@@ -173,7 +178,7 @@ const marks = computed(() => {
 	ARMIES.forEach((g, a) => {
 		const army = v.armies[a];
 		const rows = { active: [], exhausted: [] };
-		if (army.commander != null) rows.active.push({ seat: army.commander, title: t("commander") });
+		if (army.commander != null) family(army.commander, ...g.commander, 90, `${g.name} · ${t("commander")}`);
 		army.officers.forEach(([seat, spent]) => rows[spent ? "exhausted" : "active"].push({ seat, title: t("officer") }));
 		const regs = (n, row) => n && rows[row].push({ href: token("regiment"), count: n, title: t("regiments") });
 		regs(army.regiments, "active");
@@ -206,8 +211,11 @@ const marks = computed(() => {
 
 	// Tracks.
 	v.players.forEach((p, seat) => {
-		const [x, y] = p.vp < 0 ? VP_NEGATIVE[clamp(-p.vp - 1, 0, 2)] : VP[clamp(p.vp, 0, 20)];
-		add(x + (seat - 2.5) * 12, y + (seat % 2 ? 12 : -12), 56, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, { href: vpMarker(seat) });
+		// Above 20 the marker flips to its +20 side and goes round the track again.
+		const overTwenty = p.vp > 20;
+		const [x, y] = p.vp < 0 ? VP_NEGATIVE[clamp(-p.vp - 1, 0, 2)] : VP[overTwenty ? Math.min(p.vp - 20, 20) : p.vp];
+		const marker = overTwenty ? { href: vpMarker(seat) } : { fill: seatColours[seat], disc: true };
+		add(x + (seat - 2.5) * 12, y + (seat % 2 ? 12 : -12), 56, `${props.playerName(seat)} · ${t("Victory points")}: ${p.vp}`, marker);
 	});
 	const pawnAt = (name, [x, y], title) => add(x, y, 70, title, { href: pawn(name) });
 	pawnAt("red", BALANCE[clamp(v.balance, 0, 40)], `${t("Balance")}: ${v.balance}`);
@@ -285,6 +293,7 @@ const hits = computed(() => {
 					<template v-else>
 						<image v-if="m.href" :href="m.href" :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" preserveAspectRatio="xMidYMid meet"
 							:transform="m.rot ? `rotate(${m.rot} ${m.x} ${m.y})` : undefined" />
+						<circle v-else-if="m.disc" :cx="m.x" :cy="m.y" :r="m.s / 2 - 3" :fill="m.fill" class="vpDisc" />
 						<rect v-else :x="m.x - m.s / 2" :y="m.y - m.s / 2" :width="m.s" :height="m.s" :fill="m.fill" class="cube" />
 						<text v-if="m.count > 1" :x="m.x + m.s / 2" :y="m.y + m.s / 2" class="num">×{{ m.count }}</text>
 					</template>
@@ -330,6 +339,7 @@ const hits = computed(() => {
 .china rect { fill: #9db8c0; fill-opacity: .28; stroke: #5f8794; stroke-width: 5; }
 .china text { fill: #4a6f7d; font: bold 30px Georgia, serif; letter-spacing: 6px; text-anchor: middle; text-transform: uppercase; }
 .cube { stroke: #fff; stroke-width: 4; }
+.vpDisc { stroke: #222; stroke-width: 5; }
 .num { fill: #fff; font: bold 34px Arial, sans-serif; text-anchor: end; paint-order: stroke; stroke: #000c; stroke-width: 8px; pointer-events: none; }
 .num.big { font-size: 44px; text-anchor: middle; dominant-baseline: central; }
 .hit { fill: #fff; fill-opacity: 0; stroke: none; pointer-events: none; }
