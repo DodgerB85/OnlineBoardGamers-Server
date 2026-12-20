@@ -137,6 +137,17 @@ describe("hidden-information checkpoints", () => {
 		expect(game.getActionStack().hasImmediate()).toBe(false)
 	})
 
+	it("records the chosen Kansas City tile, which leaves the board", () => {
+		const choices = game.getForesights().choices(0)
+		const choice = choices.findIndex((tile) => tile && game.foresightTileSelectable(tile))
+		const tile = choices[choice]
+		arm(ActionType.CHOOSE_FORESIGHT_1)
+		expect(controller.submit({ type: ActionType.CHOOSE_FORESIGHT_1, choice })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.CHOOSE_FORESIGHT_1), store.history.at(-1)[3][0])
+		if ("worker" in tile) expect(restored.worker).toBe(tile.worker)
+		else expect(restored.locationArt).toBeGreaterThan(0)
+	})
+
 	it("records the departure location and artwork ids of a trail move", () => {
 		game.getTrail().movePlayer(game.currentPlayer, "E")
 		const move = game.possibleMoves(game.currentPlayer)[0]

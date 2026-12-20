@@ -707,7 +707,8 @@
       "endTurn": "Zug beenden",
       "skip": "Überspringen",
       "resign": "Aufgeben",
-      "adminEdit": "Admin hat den Spielstand geändert:"
+      "adminEdit": "Admin hat den Spielstand geändert:",
+      "resetWholeTurn": "Gesamten Zug zurücksetzen"
     },
     "map": {
       "removeHazard": "Gefahr entfernen",

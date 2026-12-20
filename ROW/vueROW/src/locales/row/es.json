@@ -707,7 +707,8 @@
       "endTurn": "Terminar turno",
       "skip": "Saltar",
       "resign": "Rendirse",
-      "adminEdit": "El admin modificó el estado de la partida:"
+      "adminEdit": "El admin modificó el estado de la partida:",
+      "resetWholeTurn": "Reiniciar todo el turno"
     },
     "map": {
       "removeHazard": "Retirar peligro",
