@@ -541,6 +541,7 @@
       "CARD_NOT_IN_HAND": "Tu n'as pas cette carte en main.",
       "NO_CARDS_TO_REMOVE": "Vous n'avez pas assez de cartes en main à retirer.",
       "NO_DISC_AVAILABLE": "Vous n'avez aucun disque à placer.",
+      "NO_SPACE_FOR_CERTIFICATE": "Pas de place pour un certificat",
       "CATTLE_CARDS_NOT_IN_HAND": "Tu n'as pas ces cartes de bétail en main.",
       "CATTLE_CARD_NOT_AVAILABLE": "Cette carte de bétail n'est pas disponible.",
       "CITY_VALUE_MUST_BE_LESS_THEN_OR_EQUAL_TO_SPACES_THAT_ENGINE_MOVED_BACKWARDS": "Tu dois choisir une ville dont la valeur est inférieure ou égale au nombre de cases dont tu as reculé ta locomotive.",
@@ -694,7 +695,7 @@
       "bgStatsQr": "Code QR"
     },
     "history": {
-      "startOfGame": "Start of game",
+      "welcome": "Welcome to Ranchers of the Old West",
       "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",

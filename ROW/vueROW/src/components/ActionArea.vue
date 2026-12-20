@@ -5,7 +5,6 @@ import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
-import { playerBuildingInfo } from "../js/ROWdata"
 import { AI_NAME } from "../js/automa/index"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -14,7 +13,7 @@ import EndedDialog from "./EndedDialog.vue"
 import PermanentActionDialog from "./PermanentActionDialog.vue"
 import TurnNudge from "./utils/TurnNudge.vue"
 
-const { ActionType, Hand, Status } = rf
+const { ActionType } = rf
 const { t } = useI18n()
 const store = useModelStore()
 const personal = usePersonalStore()
@@ -55,7 +54,6 @@ const gameNearlyOver = computed(() => {
 	const jm = store.game?.getJobMarket?.()
 	return !!jm && (jm.isClosed() || jm.currentRowIndex >= jm.rows.length - 2)
 })
-const isBidding = computed(() => store.game?.state?.status === Status.BIDDING)
 const automaThinking = computed(() => store.game?.currentPlayer === AI_NAME)
 /** Draw-up-to / discard-as-many flow counters (null when not in that flow). */
 const drawDiscard = computed(() => {
@@ -63,36 +61,6 @@ const drawDiscard = computed(() => {
 	return store.game ? store.game.getDrawDiscardState?.() ?? null : null
 })
 const discardsPending = computed(() => (drawDiscard.value?.discardsNeeded ?? 0) > 0)
-
-// --- Buildings ---
-const buildingActions = computed(() => focusedActions.value.filter((a) => a === ActionType.PLACE_BUILDING || a === ActionType.PLACE_CHEAP_BUILDING || a === ActionType.PLACE_BUILDING_FOR_FREE))
-// Display only: a building is listed when it fits at least one spot the player may
-// build on. The choice itself is made in the chooser that opens on the map.
-const buildingOptions = computed(() => {
-	if (buildingActions.value.length === 0) return null
-	const game = g()
-	const ps = game.currentPlayerState()
-	const action = buildingActions.value[0]
-	const locations = [...game.getTrail().locations.values()].filter((l) => l.kind === "BUILDING" && (!l.building || l.building.player === ps.player))
-	return ps.buildings.filter((b) => locations.some((l) => map.canPlaceBuilding(game, ps.player, l, b, action)))
-})
-
-const HAND_LABEL = {
-	[Hand.NONE]: "row.buildingInfo.handNone",
-	[Hand.GREEN]: "row.buildingInfo.handGreen",
-	[Hand.BLACK]: "row.buildingInfo.handBlack",
-	[Hand.BOTH]: "row.buildingInfo.handBoth",
-}
-
-function buildingImageFor(building) {
-	const color = view.displayColour(g().state.players.find((p) => p.name === g().currentPlayer))
-	return view.buildingImage(g().edition, building, color)
-}
-function buildingLabel(building) {
-	const info = playerBuildingInfo(building, g().edition)
-	if (!info) return building
-	return t("row.buildingInfo.label", { building, craftsmen: info.craftsmen, hand: t(HAND_LABEL[info.hand]), points: info.points })
-}
 
 /** A non-skippable action that must be finished before End Turn can work. */
 const pendingAction = computed(() => {
@@ -144,14 +112,6 @@ const pendingActionLabel = computed(() => {
 			<button class="actionsLineButton" @click="confirmResign">{{ t('app.confirmResignation') }}</button>
 		</div>
 		<template v-else>
-		<template v-if="!isBidding">
-		<div v-if="buildingOptions && buildingOptions.length" class="group">
-			<div class="supply">
-				<img v-for="b in buildingOptions" :key="b" class="buildingTile display" :src="buildingImageFor(b)" :alt="b" :title="buildingLabel(b)" draggable="false" />
-			</div>
-		</div>
-		</template>
-
 		<div class="group">
 			<button v-if="canCancelFocus" class="actionsLineButton" @click="cancelFocus">{{ t('panels.cancel') }}</button>
 			<span v-if="canResign" class="resignSlot">
@@ -181,10 +141,4 @@ const pendingActionLabel = computed(() => {
 .mustActHint { display: inline-flex; align-items: center; padding: 4px 8px; color: #5a1a00; font-size: 12px; font-weight: bold; }
 .label { font-weight: bold; font-size: 12px; margin-bottom: 3px; }
 .note { font-size: 12px; }
-.supply { display: flex; flex-wrap: wrap; gap: 3px; }
-.buildingTile { width: 44px; height: 52px; border: 2px solid #ffffff; border-radius: 4px; cursor: pointer; background: #fff; }
-.buildingTile:hover { border-color: black; }
-/* Twice the size, display only: the building is picked in the chooser on the map. */
-.buildingTile.display { width: 88px; height: 104px; cursor: default; }
-.buildingTile.display:hover { border-color: #ffffff; }
 </style>

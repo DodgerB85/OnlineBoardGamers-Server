@@ -72,6 +72,8 @@ const playerCount = computed(() => game.value?.state.players.length ?? 2)
 const edition = computed(() => game.value?.edition ?? "FIRST")
 const SECOND = computed(() => edition.value === "SECOND")
 const rttn = computed(() => !!game.value?.isRailsToTheNorth())
+/** Direct station upgrade: clicking an eligible player-board disc pays and places it in one step. */
+const stationUpgradeOffer = computed(() => (actable.value && game.value ? map.stationUpgradeByDisc(game.value, store.actions) : null))
 
 // Worker tiles: the reference draws count-1 tiles (the last one is the "free" worker).
 const cowboys = computed(() => Math.max(0, (ps.value?.getNumberOfCowboys() ?? 0) - 1))
@@ -99,6 +101,14 @@ function discUnlockAction(d) {
 	if (!d.black && store.actions.includes(ActionType.UNLOCK_WHITE)) return ActionType.UNLOCK_WHITE
 	if (store.actions.includes(ActionType.UNLOCK_BLACK_OR_WHITE)) return ActionType.UNLOCK_BLACK_OR_WHITE
 	return null
+}
+
+function stationUpgradeDisc(d) {
+	return map.stationUpgradeDiscAction(game.value, stationUpgradeOffer.value, d)
+}
+
+function discSelectable(d) {
+	return !!(discUnlockAction(d) || stationUpgradeDisc(d))
 }
 
 function unlocked(u, atLeast = 1) {
@@ -264,6 +274,11 @@ function onWorker(kind) {
 }
 
 function unlock(d) {
+	const upgrade = stationUpgradeDisc(d)
+	if (upgrade) {
+		controller.perform({ type: upgrade.type }, { type: upgrade.unlock, unlock: d.u })
+		return
+	}
 	const type = discUnlockAction(d)
 	if (!type) return
 	controller.perform({ type, unlock: d.u })
@@ -609,12 +624,12 @@ function selectCard(card) {
 				v-for="(d, i) in DISCS"
 				:key="'d' + i"
 				class="disc"
-				:class="[`${d.u}_todo_${d.nth}`, unlocked(d.u, d.nth) ? 'unlocked' : '', discUnlockAction(d) ? 'selectable' : 'disabled']"
+				:class="[`${d.u}_todo_${d.nth}`, unlocked(d.u, d.nth) ? 'unlocked' : '', discSelectable(d) ? 'selectable' : 'disabled']"
 				:cx="d.cx"
 				:cy="d.cy"
 				r="25"
-				:tabindex="discUnlockAction(d) ? 0 : undefined"
-				:role="discUnlockAction(d) ? 'button' : undefined"
+				:tabindex="discSelectable(d) ? 0 : undefined"
+				:role="discSelectable(d) ? 'button' : undefined"
 				:aria-label="unlockableLabel(d.u, d.nth)"
 				@click="unlock(d)"
 				@keydown.enter.prevent="unlock(d)"
@@ -672,13 +687,13 @@ function selectCard(card) {
 			<circle
 				v-if="!unlocked(RTTN_DISC.u, 2)"
 				class="disc rttnDisc"
-				:class="[discUnlockAction(RTTN_DISC) ? 'selectable' : 'disabled']"
+				:class="[discSelectable(RTTN_DISC) ? 'selectable' : 'disabled']"
 				:style="{ fill: color }"
 				:cx="RTTN_DISC.cx"
 				:cy="RTTN_DISC.cy"
 				r="44"
-				:tabindex="discUnlockAction(RTTN_DISC) ? 0 : undefined"
-				:role="discUnlockAction(RTTN_DISC) ? 'button' : undefined"
+				:tabindex="discSelectable(RTTN_DISC) ? 0 : undefined"
+				:role="discSelectable(RTTN_DISC) ? 'button' : undefined"
 				:aria-label="unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth)"
 				@click="unlock(RTTN_DISC)"
 				@keydown.enter.prevent="unlock(RTTN_DISC)"

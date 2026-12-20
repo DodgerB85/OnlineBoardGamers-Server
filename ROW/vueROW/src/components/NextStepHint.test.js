@@ -47,6 +47,33 @@ it("walks the station upgrade from the disc to the optional station master", asy
 	expect(await render(setup(master))).toContain("Optional: Click a worker on your player board")
 })
 
+it("offers the station-upgrade disc on the player board instead of the station click", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions(),
+		new JavaRandom(0),
+	)
+	personal.name = game.currentPlayer
+	personal.pov = 0
+	personal.trainingGame = false
+	game.getRailroadTrack().players[game.currentPlayer] = "4.5"
+	game.currentPlayerState().balance = 10
+	game.state.actionStack = new ActionStack([], [PossibleAction.optionalAction(ActionType.UPGRADE_STATION)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await render(pinia)
+	expect(html).toContain("Optional: Place a white disc from your player board on to the station")
+	expect(html).not.toContain("Click the highlighted item")
+	expect(store.canSkip).toBe(true)
+})
+
 it("explains a single card step from a building", async () => {
 	const stack = new ActionStack([], [])
 	stack.addActions([PossibleAction.optionalAction(ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_DOLLARS)])

@@ -30,6 +30,25 @@ it("counts the buildings in a player's own supply on their board", async () => {
 	expect(html).not.toMatch(/<title>AUX_/)
 })
 
+it("lets a player-board disc complete a station upgrade without clicking the station", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	const player = game.currentPlayer
+	game.getRailroadTrack().players[player] = "4.5"
+	game.currentPlayerState().balance = 10
+	game.state.actionStack = new ActionStack([], [PossibleAction.optionalAction(ActionType.UPGRADE_STATION)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(PlayerTable, { playerName: player }).use(pinia).use(i18n))
+	// The white-only station accepts its next white disc straight from the board, not a black disc.
+	expect(html).toMatch(/class="CERT_LIMIT_4_todo_1[^"]*selectable[^"]*"/)
+	expect(html).toMatch(/class="CERT_LIMIT_6_todo_1[^"]*disabled[^"]*"/)
+})
+
 it("shows card backs for a hand that arrived as public placeholders", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ActionType, CattleType, Game, JavaRandom, defaultOptions } from "./ROWindex";
+import { ActionType, CattleType, Game, JavaRandom, Unlockable, defaultOptions } from "./ROWindex";
 import { neutralBuildingAction, playerBuildingAction } from "./ROWdata";
-import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, cattlePrice, cheapestMovePerDestination, focusedActions, routeStepFees, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
+import { activeBuildingActions, armedTrailMove, buildingActionRegions, buildingBonusActions, buildingInteraction, canAffordAction, canPlaceBuilding, cardActionsFor, cattlePrice, certificateGainBlocked, cheapestMovePerDestination, focusedActions, routeStepFees, singleAuxiliaryOnly, trailMoveTargets, trailRoute, unfocusedBuildingActions } from "./ROWmap";
 
 function players(n) {
     const colors = ["RED", "BLUE", "YELLOW", "GREEN"];
@@ -267,6 +267,31 @@ describe("printed building action regions", () => {
         const layoutActions = [...local.getPossibleActions()];
         return buildingActionRegions(name, { x: 0, y: 0, w: 376, h: 376 }, { mode: "activate", layoutActions, options: options ?? layoutActions }, game);
     }
+    it("blocks pure certificate gains only while the next certificate space is covered", () => {
+        const { game, ps } = setup();
+        ps.tempCertificates = ps.getTempCertificateLimit();
+        expect(certificateGainBlocked(game, ActionType.GAIN_1_CERTIFICATE)).toBe(true);
+        expect(certificateGainBlocked(game, ActionType.GAIN_2_CERTIFICATES)).toBe(true);
+        expect(certificateGainBlocked(game, ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)).toBe(true);
+        // Actions that still pay dollars are not pure certificate gains.
+        expect(certificateGainBlocked(game, ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL)).toBe(false);
+        expect(certificateGainBlocked(game, ActionType.MOVE_ENGINE_FORWARD)).toBe(false);
+        ps.unlocked[Unlockable.CERT_LIMIT_4] = 1;
+        expect(certificateGainBlocked(game, ActionType.GAIN_1_CERTIFICATE)).toBe(false);
+    });
+    it("marks the neutral building C certificate panel blocked only when the track is full", () => {
+        const game = Game.start(players(2), defaultOptions(), new JavaRandom(0));
+        const ps = game.currentPlayerState();
+        const local = neutralBuildingAction("C", 3);
+        const layoutActions = [...local.getPossibleActions()];
+        const regionsForC = () => buildingActionRegions("C", { x: 0, y: 0, w: 376, h: 376 }, { mode: "activate", layoutActions, options: layoutActions }, game);
+        expect(regionsForC().find((region) => region.actions.includes(ActionType.GAIN_1_CERTIFICATE)).blocked).toBe(false);
+        ps.tempCertificates = ps.getTempCertificateLimit();
+        const blocked = regionsForC();
+        expect(blocked.find((region) => region.actions.includes(ActionType.GAIN_1_CERTIFICATE)).blocked).toBe(true);
+        expect(blocked.find((region) => region.actions.includes(ActionType.TAKE_OBJECTIVE_CARD)).blocked).toBe(false);
+        expect(blocked.find((region) => region.actions.includes(ActionType.MOVE_ENGINE_FORWARD)).blocked).toBe(false);
+    });
     it("follows unequal columns and shallow diagonals", () => {
         expect(regions("B")[0].points).toBe("32,176 155,176 155,344 32,344");
         expect(regions("D")[0].points).toBe("32,176 214,176 214,222 32,303");

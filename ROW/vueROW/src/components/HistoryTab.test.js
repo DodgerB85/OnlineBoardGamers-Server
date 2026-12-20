@@ -29,7 +29,11 @@ it("shows visual history rows with player, time, action and symbols", async () =
 	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
 
 	expect(html).toContain("Oldest first")
-	expect(html).toContain("Start of game")
+	expect(html).toContain("Welcome to Ranchers of the Old West")
+	expect(html).toContain("historyWelcomePlayer")
+	expect(html).toContain(">One<")
+	expect(html).toContain(">Two<")
+	expect(store.history).toHaveLength(3)
 	// A turn is one row; END_TURN is no longer its own bar.
 	expect(html).not.toContain("End turn")
 	expect(html).toContain("Move your cattleman")
@@ -47,9 +51,9 @@ it("shows visual history rows with player, time, action and symbols", async () =
 	expect(html).not.toContain("steps")
 	expect(html).toMatch(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)
 	// Newest first by default.
-	expect(html.indexOf("historySegment")).toBeLessThan(html.indexOf("Start of game"))
-	// The synthetic start bar is the oldest item.
-	expect(html.indexOf("Move your cattleman")).toBeLessThan(html.indexOf("Start of game"))
+	expect(html.indexOf("historySegment")).toBeLessThan(html.indexOf("Welcome to Ranchers of the Old West"))
+	// The synthetic welcome bar is the oldest item and is not stored in history.
+	expect(html.indexOf("Move your cattleman")).toBeLessThan(html.indexOf("Welcome to Ranchers of the Old West"))
 })
 
 it("adds a final-scores separator card to a finished game's history", async () => {
@@ -67,10 +71,11 @@ it("adds a final-scores separator card to a finished game's history", async () =
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
 
-	expect(html).toContain("Start of game")
+	expect(html).toContain("Welcome to Ranchers of the Old West")
 	expect(html).toContain("Final scores")
 	expect(html).toContain("historyBoundary")
 	expect(html.match(/historyChip/g)).toHaveLength(2)
+	expect(html.match(/class="historyWelcomePlayer"/g)).toHaveLength(2)
 })
 
 it("groups a player's turn into one row and keeps system events separate", async () => {

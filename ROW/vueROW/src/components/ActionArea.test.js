@@ -6,7 +6,7 @@ import ActionArea from "./ActionArea.vue"
 import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, defaultOptions } from "../js/ROWindex"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Worker, defaultOptions } from "../js/ROWindex"
 
 /** A two-player game whose current player just activated a neutral building. */
 function activatedBuilding(name) {
@@ -119,6 +119,31 @@ it("shows the resign confirmation inline instead of in a modal", async () => {
 	expect(html).toContain("Confirm Resignation")
 	expect(html).toContain("/static/ROW/images/resign.webp")
 	expect(html).not.toContain("Reset Whole Turn")
+})
+
+it("shows available building art inside the green next-step panel under the hint", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "One"
+	personal.pov = 0
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	const ps = game.currentPlayerState()
+	ps.buildings = ["1a"]
+	ps.workers[Worker.CRAFTSMAN] = 1
+	ps.balance = 10
+	game.state.actionStack = ActionStack.initial([PossibleAction.mandatory(ActionType.PLACE_BUILDING)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(ActionArea).use(pinia).use(i18n))
+
+	expect(html).toContain("Place building")
+	expect(html).toContain("nextStepBuilding")
+	expect(html).toContain("/static/ROW/images/row/buildings/1a_red.jpg")
+	expect(html.indexOf("Place building")).toBeLessThan(html.indexOf("nextStepBuilding"))
+	expect(html).not.toContain('class="supply"')
+	expect(html).not.toContain('class="buildingTile display"')
 })
 
 it("hides Resign in practice and automa games", async () => {

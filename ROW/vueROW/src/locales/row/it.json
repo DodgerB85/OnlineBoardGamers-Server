@@ -522,6 +522,7 @@
       "CARD_NOT_IN_HAND": "Non hai questa carta in mano.",
       "NO_CARDS_TO_REMOVE": "Non hai abbastanza carte in mano da rimuovere.",
       "NO_DISC_AVAILABLE": "Non hai un disco disponibile da piazzare.",
+      "NO_SPACE_FOR_CERTIFICATE": "Nessuno spazio per il certificato",
       "CATTLE_CARDS_NOT_IN_HAND": "Non hai queste mucche in mano.",
       "CATTLE_CARD_NOT_AVAILABLE": "Questa mucca non è disponibile.",
       "CITY_VALUE_MUST_BE_LESS_THEN_OR_EQUAL_TO_SPACES_THAT_ENGINE_MOVED_BACKWARDS": "Devi scegliere una città il cui valore sia inferiore o uguale al numero di passi con cui hai spostato indietro il tuo treno.",
@@ -696,7 +697,7 @@
       "bgStatsQr": "Codice QR"
     },
     "history": {
-      "startOfGame": "Start of game",
+      "welcome": "Welcome to Ranchers of the Old West",
       "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",

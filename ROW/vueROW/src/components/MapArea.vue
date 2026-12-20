@@ -314,6 +314,12 @@ function clickLocation(name) {
 
 function choose(c) {
 	if (!actable.value || c.enabled === false) return
+	if (c.blocked) {
+		store.gameMessages.successPos = null
+		store.gameMessages.errorText = t("row.errors.NO_SPACE_FOR_CERTIFICATE")
+		chooser.value = null
+		return
+	}
 	c.run()
 	chooser.value = null
 }
@@ -431,10 +437,10 @@ function stationClickable(i) {
 	const station = rt.stations[i]
 	if (!station) return false
 	const canPay = ps.balance >= station.cost
-	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player)) return canPay
+	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player)) return canPay && !directStationUpgrade.value
 	// Only the station town that just received the branchlet offers its upgrade. Keep it
 	// clickable even when unaffordable so the engine reports why instead of a dead spot.
-	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(ps.lastPlacedBranchlet) === i) return true
+	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(ps.lastPlacedBranchlet) === i) return !directStationUpgrade.value
 	if (acts.includes(ActionType.DOWNGRADE_STATION) && station.upgradedBy.includes(player))
 		return ps.pendingStationUpgrade !== i
 	return acts.includes(ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE) && parseFloat(rt.currentSpace(player)) > parseFloat(station.space) && canPay
@@ -715,6 +721,8 @@ const focusedLiveActions = computed(() => {
 	if (!game.value) return []
 	return map.focusedActions(g(), store.actions, store.focusedBuildingAction)
 })
+/** A station upgrade that can be completed by clicking a player-board disc instead of the station. */
+const directStationUpgrade = computed(() => (game.value && actable.value ? map.stationUpgradeByDisc(g(), focusedLiveActions.value) : null))
 const reachableSpaces = computed(() => {
 	const out = new Set()
 	if (!game.value) return out
@@ -825,7 +833,17 @@ const buildingBonuses = computed(() => buildingTiles.value.flatMap((tile) => {
 	const crop = bonusCropFor(tile.name)
 	const actions = actable.value ? map.buildingBonusActions(tile.name, g(), store.actions) : []
 	if (!crop || !actions.length) return []
-	return [{ name: tile.name, x: crop.x, y: crop.y, w: crop.w, h: crop.h, actions, affordable: actions.some((action) => map.canAffordAction(g(), action)), mode: "activate" }]
+	return [{
+		name: tile.name,
+		x: crop.x,
+		y: crop.y,
+		w: crop.w,
+		h: crop.h,
+		actions,
+		affordable: actions.some((action) => map.canAffordAction(g(), action)),
+		blocked: actions.every((action) => map.certificateGainBlocked(g(), action)),
+		mode: "activate",
+	}]
 }))
 
 // Inspect the original scene, including the pieces currently covering its artwork.
@@ -1020,7 +1038,14 @@ const hoveredBuilding = computed(() => {
 	const regions = actable.value && focusableInter ? map.buildingActionRegions(building, r, focusableInter, g()).map((region) => ({ ...region, name, mode: focusableInter.mode })) : []
 	const bonusActions = actable.value && focusableInter ? map.buildingBonusActions(name, g(), store.actions) : []
 	const bonusCrop = bonusActions.length ? bonusCropFor(name) : null
-	const bonus = bonusCrop ? { name, ...bonusCrop, actions: bonusActions, affordable: bonusActions.some((action) => map.canAffordAction(g(), action)), mode: "activate" } : null
+	const bonus = bonusCrop ? {
+		name,
+		...bonusCrop,
+		actions: bonusActions,
+		affordable: bonusActions.some((action) => map.canAffordAction(g(), action)),
+		blocked: bonusActions.every((action) => map.certificateGainBlocked(g(), action)),
+		mode: "activate",
+	} : null
 	// Single auxiliary action badge for this building, if applicable.
 	const singleAux = singleAuxDestinations.value.has(name) ? { x: r.x + r.w - 18, y: r.y + 1 } : null
 	// Route step numbers that fall on this building (e.g. "#2 ($2)").
@@ -1057,6 +1082,11 @@ const visibleBuildingBonuses = computed(() => {
 
 function runHotspot(opt, name, mode) {
 	if (!actable.value) return
+	if (map.certificateGainBlocked(g(), opt)) {
+		store.gameMessages.successPos = null
+		store.gameMessages.errorText = t("row.errors.NO_SPACE_FOR_CERTIFICATE")
+		return
+	}
 	if (mode === "activate") store.focusedBuildingAction = { location: name, action: opt }
 	if (mode === "adjacent") {
 		controller.perform({ type: ActionType.USE_ADJACENT_BUILDING, location: name })
@@ -1093,6 +1123,11 @@ function runHotspot(opt, name, mode) {
 
 function clickBuildingRegion(region, mode = region.mode, event = null) {
 	if (!region.affordable) return
+	if (region.blocked) {
+		store.gameMessages.successPos = null
+		store.gameMessages.errorText = t("row.errors.NO_SPACE_FOR_CERTIFICATE")
+		return
+	}
 	// The cattle market is run from the panel below the board; no map chooser needed.
 	if (region.actions.some((a) => a === ActionType.BUY_CATTLE || a === ActionType.DRAW_2_CATTLE_CARDS)) {
 		store.gameMessages.successText = t("row.cattleMarket.seeBelowBoard")
@@ -1112,6 +1147,7 @@ function clickBuildingRegion(region, mode = region.mode, event = null) {
 		cands: region.actions.map((action) => ({
 			label: view.humanizeAction(action),
 			enabled: map.canAffordAction(g(), action),
+			blocked: map.certificateGainBlocked(g(), action),
 			run: () => runHotspot(action, region.name, mode),
 		})),
 	}
@@ -1422,7 +1458,7 @@ function leaveTarget(t) {
 					v-for="(region, index) in activeBuildingRegions"
 					:key="'building-region-' + region.name + '-' + index"
 					class="hotspot originalHotspot"
-					:class="{ disabled: !region.affordable }"
+					:class="{ disabled: !region.affordable, blocked: region.blocked }"
 					:points="region.points"
 					tabindex="0"
 					role="button"
@@ -1439,7 +1475,7 @@ function leaveTarget(t) {
 					v-for="bonus in visibleBuildingBonuses"
 					:key="'bonus-' + bonus.name"
 					class="hotspot"
-					:class="{ disabled: !bonus.affordable }"
+					:class="{ disabled: !bonus.affordable, blocked: bonus.blocked }"
 					:x="bonus.x"
 					:y="bonus.y"
 					:width="bonus.w"
@@ -1528,7 +1564,7 @@ function leaveTarget(t) {
 							<rect
 								v-if="hoveredBuilding.bonus"
 								class="hotspot"
-								:class="{ disabled: !hoveredBuilding.bonus.affordable }"
+								:class="{ disabled: !hoveredBuilding.bonus.affordable, blocked: hoveredBuilding.bonus.blocked }"
 								:x="hoveredBuilding.bonus.x"
 								:y="hoveredBuilding.bonus.y"
 								:width="hoveredBuilding.bonus.w"
@@ -1545,7 +1581,7 @@ function leaveTarget(t) {
 								v-for="(region, index) in hoveredBuilding.regions"
 								:key="index"
 								class="hotspot"
-								:class="{ disabled: !region.affordable }"
+								:class="{ disabled: !region.affordable, blocked: region.blocked }"
 								:points="region.points"
 								tabindex="0"
 								role="button"
@@ -1575,7 +1611,7 @@ function leaveTarget(t) {
 		>
 			<template v-for="(c, i) in chooser.cands" :key="i">
 				<img v-if="c.img" class="cand" :class="c.enabled === false ? 'disabled' : 'enabled'" :src="c.img" :title="c.label" :alt="c.label" draggable="false" :role="c.enabled === false ? undefined : 'button'" :tabindex="c.enabled === false ? undefined : 0" :aria-disabled="c.enabled === false ? 'true' : undefined" @click="choose(c)" @keydown.enter.prevent="choose(c)" @keydown.space.prevent="choose(c)" />
-				<button v-else class="actionsLineButton" :disabled="c.enabled === false" @click="choose(c)">{{ c.label }}</button>
+				<button v-else class="actionsLineButton" :class="{ blocked: c.blocked }" :disabled="c.enabled === false" @click="choose(c)">{{ c.label }}</button>
 			</template>
 			<button class="actionsLineButton cancel" @click="chooser = null">{{ t('panels.cancel') }}</button>
 		</div>
@@ -1763,6 +1799,10 @@ function leaveTarget(t) {
 /* No dollars or no card to discard: orange, no hover state, click ignored. */
 .hotspot.disabled { fill: rgb(255, 165, 0, 0.4); stroke: orange; cursor: default; }
 .hotspot.disabled:hover { fill: rgb(255, 165, 0, 0.4); stroke: orange; }
+/* No room on the certificate track: red, still clickable to explain why. */
+.hotspot.blocked { fill: rgb(255, 0, 0, 0.35); stroke: #dc0000; }
+.hotspot.blocked:hover { fill: rgb(255, 0, 0, 0.45); stroke: #dc0000; }
+.hotspot.blocked:focus-visible { fill: rgb(255, 0, 0, 0.35); stroke: #177daf; stroke-width: 3; }
 
 .chooser {
 	position: absolute;
@@ -1815,6 +1855,8 @@ function leaveTarget(t) {
 .chooser .cand.enabled { border-color: #ffd400; }
 .chooser .cand.enabled:hover { border-color: #90ee90; }
 .chooser .cand.disabled { opacity: 0.55; cursor: default; }
+.chooser .actionsLineButton.blocked { border-color: #dc0000; background: #ffe8e8; color: #b00000; }
+.chooser .actionsLineButton.blocked:hover { background: #ffd6d6; }
 .chooser .cand:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .chooser.tiled .cancel { width: 100%; text-align: center; }
 

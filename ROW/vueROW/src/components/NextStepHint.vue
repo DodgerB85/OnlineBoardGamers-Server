@@ -1,9 +1,9 @@
 <script setup>
 /**
  * Green "what to click next" instruction bar. This is the single place for
- * action instructions: action-strip boxes only hold controls and the
- * available-building art. Prompts for a mandatory or granted step, an armed
- * trail move, draw/discard counters, or the currently focused action.
+ * action instructions and available-building art. Prompts for a mandatory or
+ * granted step, an armed trail move, draw/discard counters, or the currently
+ * focused action.
  */
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
@@ -11,15 +11,22 @@ import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
+import { playerBuildingInfo } from "../js/ROWdata"
 import { useModelStore } from "../stores/ROWstore.js"
 
-const { ActionType } = rf
+const { ActionType, Hand } = rf
 const { t } = useI18n()
 const store = useModelStore()
 
 const HIRE_ACTIONS = new Set([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2, ActionType.HIRE_WORKER_MINUS_1, ActionType.HIRE_WORKER_MINUS_2])
 const BUILDING_ACTIONS = new Set([ActionType.PLACE_BUILDING, ActionType.PLACE_CHEAP_BUILDING, ActionType.PLACE_BUILDING_FOR_FREE])
 const CARD_ACTION = /^(DISCARD_|REMOVE_CARD$|PLAY_OBJECTIVE_CARD$|UPGRADE_SIMMENTAL$)/
+const HAND_LABEL = {
+	[Hand.NONE]: "row.buildingInfo.handNone",
+	[Hand.GREEN]: "row.buildingInfo.handGreen",
+	[Hand.BLACK]: "row.buildingInfo.handBlack",
+	[Hand.BOTH]: "row.buildingInfo.handBoth",
+}
 
 function describe(action) {
 	const game = store.game
@@ -64,6 +71,29 @@ function describe(action) {
 }
 
 const focusedActions = computed(() => (store.game ? map.focusedActions(store.game, store.actions, store.focusedBuildingAction) : []))
+/** Optional station upgrade that can be completed straight from a player-board disc. */
+const stationUpgradeOffer = computed(() => (store.game ? map.stationUpgradeByDisc(store.game, focusedActions.value) : null))
+const buildingActions = computed(() => (store.game ? focusedActions.value.filter((a) => BUILDING_ACTIONS.has(a)) : []))
+// Display only: a building is listed when it fits at least one spot the player may
+// build on. The choice itself is made in the chooser that opens on the map.
+const buildingOptions = computed(() => {
+	if (buildingActions.value.length === 0) return []
+	const game = store.game
+	const ps = game.currentPlayerState()
+	const action = buildingActions.value[0]
+	const locations = [...game.getTrail().locations.values()].filter((l) => l.kind === "BUILDING" && (!l.building || l.building.player === ps.player))
+	return ps.buildings.filter((b) => locations.some((l) => map.canPlaceBuilding(game, ps.player, l, b, action)))
+})
+function buildingImageFor(building) {
+	const game = store.game
+	const color = view.displayColour(game.state.players.find((p) => p.name === game.currentPlayer))
+	return view.buildingImage(game.edition, building, color)
+}
+function buildingLabel(building) {
+	const info = playerBuildingInfo(building, store.game.edition)
+	if (!info) return building
+	return t("row.buildingInfo.label", { building, craftsmen: info.craftsmen, hand: t(HAND_LABEL[info.hand]), points: info.points })
+}
 const unfocusedActions = computed(() => (store.game ? map.unfocusedBuildingActions(store.game, store.actions, store.focusedBuildingAction) : []))
 const armedMove = computed(() => (store.game ? map.armedTrailMove(store.game, focusedActions.value, store.selectedAction) : null))
 const canMove = computed(() => focusedActions.value.includes(ActionType.MOVE) && store.moveStepsLeft > 0)
@@ -119,6 +149,10 @@ const instruction = computed(() => {
 	if (armedMove.value) return { text: t("row.actionArea.moveAtMost", { limit: armedMove.value.limit }), note: "" }
 	if (drawDiscard.value) return { text: drawDiscardLabel.value, note: t("row.actionArea.permanentDrawWarning") }
 	if (showBuildingWrapperHint.value) return { text: t("row.actionArea.auxiliaryWrapperBuildingHint"), note: "" }
+	if (stationUpgradeOffer.value) {
+		const hint = t(stationUpgradeOffer.value.unlock === ActionType.UNLOCK_WHITE ? "row.actionArea.placeWhiteDisc" : "row.actionArea.placeBlackOrWhiteDisc")
+		return { text: t("row.actionArea.optionalHint", { hint }), note: "" }
+	}
 
 	const focused = focusedActions.value
 	const unfocused = unfocusedActions.value
@@ -163,9 +197,11 @@ const note = computed(() => instruction.value.note)
 
 <template>
 	<div v-if="hint" class="nextStep" role="status">
-		<span class="nextStepArrow" aria-hidden="true">➜</span>
-		{{ hint }}
+		<div class="nextStepText"><span class="nextStepArrow" aria-hidden="true">➜</span>{{ hint }}</div>
 		<div v-if="note" class="nextStepNote">{{ note }}</div>
+		<div v-if="buildingOptions.length" class="nextStepBuildings">
+			<img v-for="b in buildingOptions" :key="b" class="nextStepBuilding" :src="buildingImageFor(b)" :alt="b" :title="buildingLabel(b)" draggable="false" />
+		</div>
 	</div>
 </template>
 
@@ -174,6 +210,9 @@ const note = computed(() => instruction.value.note)
 	width: fit-content;
 	max-width: min(900px, calc(100vw - 20px));
 	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	padding: 7px 14px;
 	border: 2px solid #2e7d32;
 	border-radius: 6px;
@@ -191,5 +230,22 @@ const note = computed(() => instruction.value.note)
 	margin-top: 2px;
 	font-size: 14px;
 	font-weight: 600;
+}
+.nextStepBuildings {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+	margin-top: 8px;
+}
+.nextStepBuilding {
+	display: block;
+	width: 88px;
+	height: 104px;
+	object-fit: contain;
+	border: 2px solid #ffffff;
+	border-radius: 4px;
+	background: #ffffff;
+	cursor: default;
 }
 </style>
