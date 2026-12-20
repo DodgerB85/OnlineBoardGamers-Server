@@ -429,7 +429,7 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.PLACE_BRANCHLET) {
-		push(historyText("●", "historyBranchlet"), historyLoc(action.town, action.townArt))
+		push(historyText("●", "historyBranchlet"), historyLoc(action.town))
 		return done()
 	}
 	if ([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2, ActionType.HIRE_WORKER_MINUS_1, ActionType.HIRE_WORKER_MINUS_2].includes(type)) {
