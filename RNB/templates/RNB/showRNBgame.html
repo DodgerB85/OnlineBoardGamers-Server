@@ -404,7 +404,7 @@
   initData.gameDataB64  = '{{ gameDataB64 | escapejs }}';
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
-  initData.startingOptions = {{startingOptions}};
+  initData.startingOptions = {{ startingOptions|script_json }};
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.teamNumbers = {{ teamNumbers |script_json }};
