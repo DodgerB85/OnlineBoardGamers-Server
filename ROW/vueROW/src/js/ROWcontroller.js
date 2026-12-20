@@ -103,12 +103,20 @@ export function submit(action) {
 		return false
 	}
 	const before = captureUndo()
+	const own = g.playerState(g.currentPlayer)
+	const wealth = [own.balance, own.tempCertificates + own.permanentCertificates()]
 	const from = action.steps?.length ? g.getTrail().currentLocation(g.currentPlayer) : null
 	const to = action.steps?.length ? action.steps[action.steps.length - 1] : null
 	const art = {}
 	if (from) art.fromArt = view.trailArtId(from)
 	if (to) art.toArt = view.trailArtId(to)
 	else if (action.location && !action.building) art.locationArt = view.trailArtId(action.location)
+	if (action.type.startsWith("CHOOSE_FORESIGHT")) {
+		// Record the chosen Kansas City tile: it leaves the board, so history cannot look it up later.
+		const tile = g.getForesights().choices(Number(action.type.slice(-1)) - 1)[action.choice]
+		if (tile && "worker" in tile) art.worker = tile.worker
+		else if (tile) art.locationArt = view.foresightArtId(tile)
+	}
 	// Collect simple no-choice gains without making the player click again. Keep
 	// them in the same history entry as the action that triggered them, so one
 	// undo undoes both.
@@ -136,6 +144,7 @@ export function submit(action) {
 		0,
 		model.actionHistoryParams(action, followups, from, art),
 		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
+		wealth,
 	)
 	if (followups.length) {
 		const messages = followups

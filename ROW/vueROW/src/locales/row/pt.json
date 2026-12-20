@@ -707,7 +707,8 @@
       "endTurn": "Encerrar turno",
       "skip": "Pular",
       "resign": "Desistir",
-      "adminEdit": "O admin alterou o estado do jogo:"
+      "adminEdit": "O admin alterou o estado do jogo:",
+      "resetWholeTurn": "Repor todo o turno"
     },
     "map": {
       "removeHazard": "Remover perigo",

@@ -707,7 +707,8 @@
       "endTurn": "Beurt beëindigen",
       "skip": "Overslaan",
       "resign": "Opgeven",
-      "adminEdit": "Admin heeft de spelstatus gewijzigd:"
+      "adminEdit": "Admin heeft de spelstatus gewijzigd:",
+      "resetWholeTurn": "Hele beurt resetten"
     },
     "map": {
       "removeHazard": "Gevaar verwijderen",

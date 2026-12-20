@@ -707,7 +707,8 @@
       "endTurn": "Terminer le tour",
       "skip": "Passer",
       "resign": "Abandonner",
-      "adminEdit": "L'admin a modifié l'état de la partie :"
+      "adminEdit": "L'admin a modifié l'état de la partie :",
+      "resetWholeTurn": "Réinitialiser tout le tour"
     },
     "map": {
       "removeHazard": "Retirer un danger",

@@ -52,3 +52,37 @@ export function highlightHistoryEntry(historyIndex) {
 	const hasTarget = targets.locations.length + targets.cities.length + targets.towns.length + targets.stations.length + targets.spaces.length + targets.tos.length > 0
 	if (!hasTarget && playerName) store.historyHighlights.playerName = playerName
 }
+
+/**
+ * Group history indexes into turns: one player's actions up to and including their END_TURN (SKIP is a mid-turn step).
+ * System events (undo, resign, ...) are their own `{ system: true }` groups and close an open turn.
+ */
+export function groupTurns(history, hide = new Set()) {
+	const groups = []
+	let open = null
+	history.forEach((entry, index) => {
+		if (hide.has(index)) return
+		const [event, player] = entry
+		if (!rf.actionTypeByCode(event) && event !== rf.HIST_END_TURN && event !== rf.HIST_SKIP) {
+			open = null
+			groups.push({ system: true, player, indexes: [index] })
+			return
+		}
+		if (!open || open.player !== player) groups.push((open = { player, indexes: [] }))
+		open.indexes.push(index)
+		if (event === rf.HIST_END_TURN) open = null
+	})
+	return groups
+}
+
+/** Indexes an UNDO cancelled, plus the UNDO rows themselves: mirrors the replay's frame stack. */
+export function undoneIndexes(history) {
+	const steps = []
+	const gone = new Set()
+	history.forEach(([event], index) => {
+		if (event !== rf.HIST_UNDO) return void steps.push(index)
+		gone.add(index)
+		if (steps.length) gone.add(steps.pop())
+	})
+	return gone
+}
