@@ -83,7 +83,7 @@ const labelled = (name) => ({ title: name, "aria-label": name });
 const groups = (seat) => {
 	const f = props.view.firms[seat];
 	return [
-		[t("Offices"), heldOffices(seat).map((ix) => ({ key: `o${ix}`, target: `office:${ix}`, name: OFFICES[ix].name, art: officeCard(ix) }))],
+		[t("Offices"), heldOffices(seat).map((ix) => ({ key: `o${ix}`, target: `office:${ix}`, name: OFFICES[ix].name, art: officeCard(ix), fatigue: props.view.offices[ix].fatigue }))],
 		[t("London cards"), [
 			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: cardName(t("London card"), c.id), art: londonCard(c.id), played: c.played })),
 			...Array.from({ length: hiddenBlackmail(seat) }, (_, n) => ({ key: `blk${n}`, attrs: labelled(t("Blackmail")), art: back("blackmail") })),
@@ -138,7 +138,8 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				<div class="cards" :class="{ fan: g.fan }">
 					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="c.attrs ?? hit(c.target, c.name)"
 						:tabindex="g.fan ? 0 : undefined" @mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
-						<img :src="c.art" alt="" /><b v-if="c.badge != null" class="badge" :title="t('Firm value')">{{ c.badge }}</b>
+						<img :src="c.art" alt="" />
+						<span v-if="c.fatigue" class="fatigue" role="img" v-bind="labelled(`${t('fatigue')}: ${c.fatigue}`)"><i v-for="n in c.fatigue" :key="n"></i></span>
 					</div>
 				</div>
 			</div>
@@ -155,7 +156,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 .supplyCards { display: flex; flex-wrap: wrap; gap: 6px; }
 .deck { position: relative; width: 52px; }
 .deck img, .miniCard img { display: block; width: 100%; border-radius: 4px; }
-.deck b, .badge { position: absolute; right: 2px; bottom: 2px; min-width: 18px; padding: 0 4px; font-size: 12px; line-height: 17px; text-align: center; color: #fff; background: #252219cc; border-radius: 9px; }
+.deck b { position: absolute; right: 2px; bottom: 2px; min-width: 18px; padding: 0 4px; font-size: 12px; line-height: 17px; text-align: center; color: #fff; background: #252219cc; border-radius: 9px; }
 .playerCard { padding: 6px 8px 8px; border: 2px solid var(--seat); background: #edf5fc; border-radius: 4px; min-width: 0; }
 .playerCard.current { box-shadow: 0 0 0 3px #16649a; }
 .playerCard.gone { opacity: .55; }
@@ -178,6 +179,9 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
 .miniCard { position: relative; width: 72px; border-radius: 4px; }
 .miniCard.played { opacity: .6; }
+/* Fatigue cubes on an office card, in the lower left of its portrait (the top half), clear of the card's text. */
+.fatigue { position: absolute; left: 4px; bottom: calc(50% + 3px); display: flex; flex-wrap: wrap; gap: 2px; }
+.fatigue i { width: 10px; height: 10px; background: #b2511d; border: 1px solid #fff; }
 /* Promises: an overlapping fan that opens over the board on hover or focus; each card stays inspectable. */
 .fan { position: relative; display: block; height: 48px; }
 .fan:hover, .fan:focus-within { z-index: 6; }

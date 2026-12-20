@@ -59,15 +59,15 @@ export const ORDERS = [
 // action.rs: enum Office { Chairman 0, Trade 1, Shipping 2, Military 3, President(0..2) 4..6 (Bombay, Madras, Bengal),
 // GovernorGeneral 7, China 8, Governor(region) 9..16 }, COUNT = 17.
 // State: offices[i] { in_play, holder, fatigue }, treasury[i]. box = printed office box [x, y, w, h];
-// seat = where the holder's family piece sits; treasury = printed coin-stack icon; writers = quill-hand icon (presidencies;
+// seat = where the holder's family piece sits (the office's oval on the red ribbon, else as noted below); treasury = printed coin-stack icon; writers = quill-hand icon (presidencies;
 // State: writers[0..2] by presidency). Governors have no printed box: seat is the region's governor point. China has no box:
 // its seat is the "China (if opened)" ribbon bubble. GovernorGeneral shares the Trade box (caption "Governor General").
-const presidencyBox = (x, coin, quill) => ({ box: [x, 1960, 555, 236], seat: [x + 277, 2005], treasury: [coin, 2069], writers: [quill, 2069] });
+const presidencyBox = (x, coin, quill) => ({ box: [x, 1960, 555, 236], seat: [x + 72, 2240], treasury: [coin, 2069], writers: [quill, 2069] });
 export const OFFICES = [
-	{ name: "Chairman", box: [800, 1880, 497, 314], seat: [1050, 1990], treasury: null },
-	{ name: "Director of Trade", box: [1365, 1960, 382, 170], seat: [1555, 2005], treasury: [1544, 2069] },
-	{ name: "Manager of Shipping", box: [1813, 1960, 381, 236], seat: [2003, 2005], treasury: [1989, 2069] },
-	{ name: "Military Affairs", box: [2258, 1960, 370, 236], seat: [2443, 2005], treasury: [2425, 2051] },
+	{ name: "Chairman", box: [800, 1880, 497, 314], seat: [870, 2240], treasury: null },
+	{ name: "Director of Trade", box: [1365, 1960, 382, 170], seat: [1438, 2240], treasury: [1544, 2069] },
+	{ name: "Manager of Shipping", box: [1813, 1960, 381, 236], seat: [1886, 2240], treasury: [1989, 2069] },
+	{ name: "Military Affairs", box: [2258, 1960, 370, 236], seat: [2332, 2240], treasury: [2425, 2051] },
 	{ name: "President of Bombay", ...presidencyBox(2708, 2868, 3077) },
 	{ name: "President of Madras", ...presidencyBox(3328, 3450, 3705) },
 	{ name: "President of Bengal", ...presidencyBox(3950, 4087, 4323) },
@@ -100,7 +100,7 @@ export const ZONES = [
 const row = (x0, y, dx, n) => Array.from({ length: n }, (_, i) => [Math.round(x0 + i * dx), y]);
 const col = (x, y0, dy, n) => Array.from({ length: n }, (_, i) => [x, Math.round(y0 + i * dy)]);
 
-// state.players[i].vp: top row 0..20 (index = vp, clamp >20 to 20); the printed -1,-2,-3 diamonds are vpNegative[-vp - 1].
+// state.players[i].vp: top row 0..20 (index = vp; above 20 the +20 side shows at vp - 20); the printed -1,-2,-3 diamonds are vpNegative[-vp - 1].
 export const VP = row(112, 111, 101.4, 21);
 export const VP_NEGATIVE = [[113, 213], [113, 315], [113, 416]];
 // state.balance (Company Balance, spaces 0..40 along the bottom edge; clamp to 0..40).
@@ -131,13 +131,13 @@ export const COURT = [800, 1735, 497, 190]; // members below the "Court of Direc
 export const PENSIONERS = [1367, 1328, 246, 567];
 export const VACANT_OFFICES = [1630, 1390, 553, 500]; // card area below the "Vacant Offices" title
 
-// state.armies[0..2] (Bombay, Madras, Bengal = data.rs PRES_NAMES) boxes; the band splits active (above) and exhausted (below).
+// state.armies[0..2] (Bombay, Madras, Bengal = data.rs PRES_NAMES) boxes; the band splits active (above) and exhausted (below); commander = the band's oval.
 // state.ally_active[0..6] = Nizam, Arcot, Jagat Seths, Awadh, Orissa, Rajput Prince, Sikhs (board.json local_alliances);
 // allies print in the small hexagon at allyBox. Armies on the map use REGIONS[..].army.
 export const ARMIES = [
-	{ name: "Bombay", box: [2260, 65, 530, 565], band: [2260, 305, 530, 90], active: [2290, 110, 470, 185], exhausted: [2290, 405, 470, 190], allyBox: [2700, 580] },
-	{ name: "Madras", box: [2260, 695, 530, 565], band: [2260, 935, 530, 90], active: [2290, 740, 470, 185], exhausted: [2290, 1035, 470, 190], allyBox: [2730, 1180] },
-	{ name: "Bengal", box: [2260, 1325, 530, 565], band: [2260, 1565, 530, 90], active: [2290, 1370, 470, 185], exhausted: [2290, 1665, 470, 190], allyBox: [2710, 1810] },
+	{ name: "Bombay", box: [2260, 65, 530, 565], band: [2260, 305, 530, 90], commander: [2331, 346], active: [2290, 110, 470, 185], exhausted: [2290, 405, 470, 190], allyBox: [2700, 580] },
+	{ name: "Madras", box: [2260, 695, 530, 565], band: [2260, 935, 530, 90], commander: [2331, 976], active: [2290, 740, 470, 185], exhausted: [2290, 1035, 470, 190], allyBox: [2730, 1180] },
+	{ name: "Bengal", box: [2260, 1325, 530, 565], band: [2260, 1565, 530, 90], commander: [2331, 1606], active: [2290, 1370, 470, 185], exhausted: [2290, 1665, 470, 190], allyBox: [2710, 1810] },
 ];
 
 // Phase ribbon (state.phase, camelCase of Phase: turnStart, vote, londonAttrition, retire, prestige, family, newShares,
