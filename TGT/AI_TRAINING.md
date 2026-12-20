@@ -175,28 +175,52 @@ Legacy v1 replay files remain readable by the Rust reader.
 ## 7. Gates and current lineup
 
 Only candidates that beat the incumbent on both fresh-seed paired gates are
-promoted. Current deployed weights (unchanged while v5 4p pilot is gated):
+promoted. Current deployed weights:
 
 | file | arch | origin | last accepted gate (64 sims, alpha 1.0) |
 |---|---|---|---|
 | `weights/best.bin` | v4 | 2p/shared, 260 games 64-sim teacher | seeds 7000/8000, 100g: `+0.21`, `+0.57`; promoted |
 | `weights/best_3p.bin` | v3 | retained legacy v3 specialist | candidate `-0.34`, `-0.36`; rejected |
-| `weights/best_4p.bin` | v4 | deep 1600-game 128-sim teacher | seeds 14000/15000, 400g: `+0.19`, `+0.27`; promoted |
+| `weights/best_4p.bin` | v5 | clean 1200-game v2 teacher (400+800, 128 sims), 3 pretrain passes, D24 R1 shared torso; then 3 BOB-style self-play gens (teacher+selfplay window 500k, 200 games/gen, 128/32 sims), gen2 selected | seeds 24000/25000, 400g: `+0.80`, `+1.06`; promoted (1 unfinished stall at seed 24099) |
 | `weights/best_5p.bin` | v4 | 220-game 64-sim teacher | seeds 7000/8000, 100g: `+0.63`, `+0.32`; promoted |
 
 Current hashes (SHA-256 prefix): `3fd04d061d8b`, `d645cbea475e`,
-`962bfc777d20`, `569adbc0dba9`. The first v5 4p pilot (clean 400-game v2
+`44019a18b07e`, `569adbc0dba9`. The first v5 4p pilot (clean 400-game v2
 teacher data, 117,411 samples, graph net D24 R1 shared torso, 2 pretrain passes,
 terminal-rank value target) was gated against deployed v4 on fresh seeds
 20000/21000 (100 games/seed, 64 sims): `-1.62` and `-1.97` (one unfinished
-stall); rejected, no weights changed. Under the simplified search the current
-legacy v4/v3 weights score lower on the seed-3000 heuristic benchmark
-(2p `-5.81`, 3p `+5.61`, 4p `+11.88`, 5p `+10.44`; priority mean 60.28% wins /
-`+8.43` edge) because they were trained for the previous complex search; v5
-needs longer self-play training before promotion. See `weights/benchmark.json`
-for exact rows, gates and rejected trials. Fresh-seed gates are the promotion
-criterion; losses/validation metrics are tracked in trainer logs but never
-promote by themselves.
+stall); rejected. Scaling the clean teacher set to 400+800 games (365,695
+samples, 3 passes on 328,646 train / 37,049 validation) flipped the same seed
+pair to positive: seeds 20000/21000, 400 games/seed, 64 sims -> `+0.57` and
+`+0.30` (1 unfinished stall, seed 21001 seat 3); promoted to `best_4p.bin`
+(hash `8e079296fe97`). An experimental un-divided per-seat value MSE retrain
+(run8) had slightly worse held-out metrics (policy 0.8732, value 0.0691, top1
+87.9%) and was not promoted.
+
+The BOB-style self-play loop then ran 3 generations from that promoted
+checkpoint with the two teacher shards kept in a 500k sliding window (200 games
+and 128 sims vs 32 fast sims at 25% full per generation, root Dirichlet 0.3/mix
+0.25, ~15k training samples and 30 steps per generation). Fixed seed-3000
+120-game heuristic benchmark: gen1 48.3% / `+8.23`, gen2 51.7% / `+9.29`, gen3
+45.0% / `+7.84` (starting run7 34.2% / `+7.17`). Gen2 screened positively on
+seeds 22000/23000 (100g: `+1.28`, `+1.60`; 2 unfinished stalls) and cleared
+fresh acceptance gates on seeds 24000/25000 (400g: `+0.80`, `+1.06`; 1
+unfinished stall at seed 24099), so gen2 (`44019a18b07e`) is now promoted.
+An experimental run8 value-loss experiment is noted in `benchmark.json`.
+
+Under the simplified search the seed-3000 120-game heuristic benchmark is now
+2p `-5.81`, 3p `+5.61`, 4p `+9.29` (51.7% wins, rank 1.76), 5p `+10.44`;
+priority mean 49.28% wins / rank 1.852 / `+7.39` edge. Self-play is improving
+the 4p model from a weak start, but it still scores below legacy v4 against the
+heuristic, and held-out diagnostics show the main gap remains value calibration:
+policy CE 0.8531 vs target entropy 0.7886 (top-1 88.7%; 99.8% on low-entropy
+positions), while value MSE is 0.3417, sign accuracy 71.9%, regression slope
+0.40 (predictions compressed toward zero; targets +/-1 predict about +/-0.42).
+Self-play validation value barely moved (~0.068 logged / raw ~0.34), so future
+generations should use more games/reuse or adjust the window/mixture. See
+`weights/benchmark.json` for exact rows, gates and rejected trials. Fresh-seed
+gates are the promotion criterion; losses/validation metrics are tracked in
+trainer logs but never promote by themselves.
 
 ## 8. File map and commands
 

@@ -545,7 +545,7 @@ def evaluate_refs(model: GraphNet, refs, device: torch.device, batch_size: int =
             pl = -(batch["targets"] * logp.masked_fill(~amask, 0.0)).sum(dim=1)
             seat_mask = (torch.arange(VALUE_OUT, device=device)[None, :] < batch["players"][:, None]).float()
             diff = (value - batch["values"]) * seat_mask
-            vl = (diff * diff).sum(dim=1) / seat_mask.sum(dim=1).clamp_min(1.0)
+            vl = (diff * diff).sum(dim=1) / (seat_mask.sum(dim=1).clamp_min(1.0) * VALUE_OUT)
             top1 = (masked.argmax(dim=1) == batch["targets"].argmax(dim=1)).float()
             sign_mask = seat_mask.bool() & (batch["values"].abs() >= 0.05)
             sign_ok = ((value * batch["values"]) > 0) & sign_mask
@@ -578,7 +578,7 @@ def train_step(model: GraphNet, optimizer, batch):
     policy_loss = -(batch["targets"] * logp.masked_fill(~amask, 0.0)).sum(dim=1).mean()
     seat_mask = (torch.arange(VALUE_OUT, device=value.device)[None, :] < batch["players"][:, None]).float()
     diff = (value - batch["values"]) * seat_mask
-    value_loss = (diff * diff).sum() / seat_mask.sum().clamp_min(1.0)
+    value_loss = (diff * diff).sum() / (seat_mask.sum().clamp_min(1.0) * VALUE_OUT)
     loss = policy_loss + value_loss
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
