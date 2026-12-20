@@ -30,9 +30,10 @@ it("shows visual history rows with player, time, action and symbols", async () =
 
 	expect(html).toContain("Oldest first")
 	expect(html).toContain("Start of game")
-	expect(html).toContain("End turn")
+	// A turn is one row; END_TURN is no longer its own bar.
+	expect(html).not.toContain("End turn")
 	expect(html).toContain("Move your cattleman")
-	expect(html).toContain("historyTurn")
+	expect(html.match(/historySegment/g)).toHaveLength(2)
 	// Movement shows the departure building, the player's disc, an arrow and the destination.
 	const fromBuilding = game.getTrail().getLocation("E").building.name.toLowerCase()
 	const toBuilding = game.getTrail().getLocation("F").building.name.toLowerCase()
@@ -46,7 +47,7 @@ it("shows visual history rows with player, time, action and symbols", async () =
 	expect(html).not.toContain("steps")
 	expect(html).toMatch(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)
 	// Newest first by default.
-	expect(html.indexOf("End turn")).toBeLessThan(html.indexOf("Move your cattleman"))
+	expect(html.indexOf("historySegment")).toBeLessThan(html.indexOf("Start of game"))
 	// The synthetic start bar is the oldest item.
 	expect(html.indexOf("Move your cattleman")).toBeLessThan(html.indexOf("Start of game"))
 })
@@ -69,4 +70,50 @@ it("adds a final-scores separator card to a finished game's history", async () =
 	expect(html).toContain("Start of game")
 	expect(html).toContain("Final scores")
 	expect(html).toContain("historyBoundary")
+	expect(html.match(/historyChip/g)).toHaveLength(2)
+})
+
+it("groups a player's turn into one row and keeps system events separate", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	store.setGame(Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0)))
+	store.viewSettings.showHistory = true
+	store.history.splice(0, store.history.length,
+		[rf.actionCode(ActionType.GAIN_2_DOLLARS), 0, 1, null, [2, 0]],
+		[rf.actionCode(ActionType.GAIN_2_DOLLARS), 0, 1],
+		[rf.HIST_END_TURN, 0, 1],
+		[rf.HIST_RESET_WHOLE_TURN, 1, 1],
+	)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html.match(/historySegment/g)).toHaveLength(2)
+	expect(html).toContain("Reset whole turn")
+	expect(html).toContain("+2$")
+})
+
+it("hides undone actions and shows who kicked whom", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	store.setGame(Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0)))
+	store.viewSettings.showHistory = true
+	store.history.splice(0, store.history.length,
+		[rf.actionCode(ActionType.GAIN_2_DOLLARS), 0, 1],
+		[rf.actionCode(ActionType.GAIN_1_DOLLAR), 0, 1],
+		[rf.HIST_UNDO, 0, 1],
+		[rf.HIST_END_TURN, 0, 1],
+		[rf.HIST_KICKOUT, 1, 1, [0]],
+	)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html.match(/historySegment/g)).toHaveLength(1)
+	expect(html).not.toContain("Undo")
+	expect(html).toMatch(/historyPlayer[^>]*>One<.*historyChip[^>]*>Two</s)
 })

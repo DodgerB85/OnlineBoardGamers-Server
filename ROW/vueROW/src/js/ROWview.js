@@ -10,6 +10,8 @@ import i18n from "../i18n"
 import { ActionType, Status } from "./ROWcore"
 import { ADMIN_FIELDS } from "./ROWadmin"
 import { useModelStore } from "../stores/ROWstore"
+import { CITY_POSITIONS, RTTN_CITY_SPOTS, TRAIL_SPOTS } from "./ROWmap"
+import { cityStrip } from "./ROWdata"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import {
 	BOT_NAME,
@@ -164,6 +166,7 @@ const HISTORY_LABELS = {
 	KICKOUT: "row.history.kickout",
 	REWIND: "row.history.rewind",
 	ADMIN_EDIT: "row.history.adminEdit",
+	RESET_WHOLE_TURN: "row.history.resetWholeTurn",
 }
 
 // Label sets taken from the reference Angular `gwt`/`gwt2` locale. Object 2
@@ -243,6 +246,16 @@ export function trailArtId(name) {
 	return 0
 }
 
+/** Artwork id for a hazard or teepee Kansas City tile (0 = none). */
+export function foresightArtId(tile) {
+	if (tile?.hazard) {
+		const index = TRAIL_ART_HAZARD_VALUES.findIndex(([type, hand]) => type === tile.hazard.type && hand === tile.hazard.hand)
+		return index >= 0 ? TRAIL_ART_HAZARD_BASE + index : 0
+	}
+	const index = TRAIL_ART_TEEPEE_VALUES.indexOf(tile?.teepee)
+	return index >= 0 ? TRAIL_ART_TEEPEE_BASE + index : 0
+}
+
 /** Resolve a compact trail-spot artwork id to its image path. */
 export function trailArtImage(artId) {
 	const art = Number(artId)
@@ -276,10 +289,20 @@ function trailLocationImage(name) {
 	return trailArtImage(trailArtId(name))
 }
 
+/** Board crop for a city, Kansas City or the start space, which have no artwork of their own. */
+function historyPlace(name) {
+	const game = useModelStore().game
+	if (!game) return null
+	const rttnSpot = game.isRailsToTheNorth() && RTTN_CITY_SPOTS[name]
+	if (rttnSpot) return { crop: { href: editionImage(game.edition, "rttn.jpg"), width: 800, height: 250, rect: rttnSpot.rect }, title: locationLabel(name) }
+	const rect = TRAIL_SPOTS[name] ?? CITY_POSITIONS[cityStrip(game.edition, false).indexOf(name)]?.rect
+	return rect ? { crop: { href: boardImage(game.edition), width: 800, height: 800, rect }, title: locationLabel(name) } : null
+}
+
 const historyLoc = (name, artId) => {
 	if (!name) return null
 	const img = artId !== undefined && artId !== null ? trailArtImage(artId) : trailLocationImage(name)
-	return img ? { img, cls: "historyLocationImg" } : historyText(locationLabel(name), "historyLoc")
+	return img ? { img, cls: "historyLocationImg" } : historyPlace(name) ?? historyText(locationLabel(name), "historyLoc")
 }
 const historyCount = (value) => historyText(value ?? 0, "historyCount")
 const historyCard = (card) => {
@@ -289,6 +312,18 @@ const historyCard = (card) => {
 const historyWorker = (worker) => (worker ? { img: workerImage(worker), cls: "historyWorkerImg" } : null)
 const historyMoney = (amount) => [historyImage("icon-dollar"), historyCount(amount)]
 const historyCertificate = (amount) => (amount > 0 ? [historyImage("icon-certificate"), historyCount(amount)] : [])
+
+/** +$N / -$N and certificate tokens for a stored [dDollars, dCertificates] history delta. */
+export function historyDeltaTokens(delta) {
+	const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`)
+	const cls = (n) => (n > 0 ? "historyGain" : "historyLoss")
+	const [dollars, certificates] = Array.isArray(delta) ? delta : []
+	return [
+		dollars && historyText(`${signed(dollars)}$`, cls(dollars)),
+		certificates && historyImage("icon-certificate"),
+		certificates && historyText(signed(certificates), cls(certificates)),
+	].filter(Boolean)
+}
 
 /** Tokens parsed from the action name for the "discard X to gain Y" family. */
 function rewardTokens(type) {
@@ -334,7 +369,7 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.EXTRAORDINARY_DELIVERY) {
-		push(historyImage("icon-locomotive"), historyArrow(), historyText(action.to, "historyCount"))
+		push(historyImage("icon-locomotive"), historyArrow(), historyText(action.to, "historySpace"))
 		return done()
 	}
 	if (type === ActionType.DISCARD_CARD || type === ActionType.REMOVE_CARD) {
@@ -397,14 +432,14 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type.startsWith("MOVE_ENGINE") || type.startsWith("PAY_1_DOLLAR") || type.startsWith("PAY_2_DOLLARS")) {
-		push(historyImage("icon-locomotive"), historyArrow(type.includes("BACKWARDS") ? "←" : "→"), historyText(action.to, "historyCount"))
+		push(historyImage("icon-locomotive"), historyArrow(type.includes("BACKWARDS") ? "←" : "→"), historyText(action.to, "historySpace"))
 		push(...rewardTokens(type))
 		return done()
 	}
 	if ([ActionType.UPGRADE_STATION, ActionType.DOWNGRADE_STATION, ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE, ActionType.UPGRADE_STATION_TOWN].includes(type)) {
 		const station = useModelStore().state?.railroadTrack?.stations?.[action.station]
 		push(historyImage("icon-locomotive"), historyArrow(type === ActionType.DOWNGRADE_STATION ? "↓" : "↑"))
-		if (station?.space) push(historyText(station.space, "historyCount"))
+		if (station?.space) push(historyText(station.space, "historySpace"))
 		return done()
 	}
 	if (type === ActionType.APPOINT_STATION_MASTER) {
@@ -417,7 +452,9 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type.startsWith("CHOOSE_FORESIGHT")) {
-		push(historyImage("icon-auxiliary"), historyCount((action.choice ?? 0) + 1))
+		const tile = action.worker ? historyWorker(action.worker) : action.locationArt ? { img: trailArtImage(action.locationArt), cls: "historyWorkerImg" } : null
+		// Rows saved before the tile was recorded only know the column choice.
+		push(...(tile ? [tile] : [historyImage("icon-auxiliary"), historyCount((action.choice ?? 0) + 1)]))
 		return done()
 	}
 	if (type === ActionType.UNLOCK_WHITE || type === ActionType.UNLOCK_BLACK_OR_WHITE) {
