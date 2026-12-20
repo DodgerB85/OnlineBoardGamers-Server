@@ -4,7 +4,7 @@
     "seed": 3000,
     "sims": 64,
     "alpha": 1.0,
-    "search": "pure network priors/values with root dead-end prior veto and floor",
+    "search": "simple BOB-style PUCT with isolated horizon probe, seen-state guard and single-choice skip",
     "priority_weights": "4:4,5:3,3:2,2:1",
     "weights": {
       "2": "best.bin",
@@ -28,34 +28,36 @@
     "td_lambda": 0.9,
     "select_metric": "value",
     "pricing_branch": "unmasked; legacy checkpoints zeroed masked columns for function-preserving migration",
-    "td_lambda_note": "initial 2p/4p/5p lineup trained at 0.7; current default and deep 4p retrain use 0.9"
+    "td_lambda_note": "initial 2p/4p/5p lineup trained at 0.7; current default and deep 4p retrain use 0.9",
+    "feature_versions": "v5 graph net uses v2 packed obs; deployed v1-v4 MLPs use v1 obs",
+    "v5_architecture": "TGTN v5 graph net: shared torso, per-square tokens + neighbour message passing, spatial kind/tile square term"
   },
   "heuristic": {
     "2": {
-      "win_rate": 69.2,
-      "mean_rank": 1.31,
-      "score_edge": 6.13
+      "win_rate": 25.0,
+      "mean_rank": 1.75,
+      "score_edge": -5.81
     },
     "3": {
-      "win_rate": 74.2,
-      "mean_rank": 1.32,
-      "score_edge": 10.84
+      "win_rate": 41.7,
+      "mean_rank": 1.91,
+      "score_edge": 5.61
     },
     "4": {
-      "win_rate": 85.8,
-      "mean_rank": 1.19,
-      "score_edge": 14.61
+      "win_rate": 79.2,
+      "mean_rank": 1.41,
+      "score_edge": 11.88
     },
     "5": {
-      "win_rate": 76.7,
-      "mean_rank": 1.4,
-      "score_edge": 15.17
+      "win_rate": 59.2,
+      "mean_rank": 1.97,
+      "score_edge": 10.44
     }
   },
   "priority_heuristic": {
-    "mean_win": 79.09,
-    "mean_rank": 1.291,
-    "mean_edge": 13.18
+    "mean_win": 60.28,
+    "mean_rank": 1.712,
+    "mean_edge": 8.43
   },
   "paired_promotion": {
     "sims": 64,
@@ -236,9 +238,21 @@
         "best_epoch": 3,
         "promoted": false,
         "note": "First deep 128-sim 5p round; mixed gates, incumbent kept."
+      },
+      "v5_4p_pilot_clean400_2pass": {
+        "seeds": {
+          "20000": -1.62,
+          "21000": -1.97
+        },
+        "games_per_seed": 100,
+        "samples": 117411,
+        "errors": 1,
+        "arch": "TGTN v5 graph net D24 R1 shared torso, terminal rank target, 2 pretrain passes",
+        "promoted": false,
+        "note": "First v5 4p pilot against deployed v4 under simplified search; rejected on both seeds."
       }
     },
-    "note": "Earlier trials did not clear both fresh seeds. The 4p 1600-game 128-sim candidate cleared both seeds 14000/15000 at 400 games/seed (+0.19/+0.27) and replaced best_4p.bin. Live browser play uses 512 sims under the 600 ms budget (cold Wasm 2p-5p: 512 ~75-220 ms; same-net 256>64 +0.84 at 4p/+1.99 at 5p, 512>256 +0.65 at 4p, seed 11000).",
+    "note": "Earlier v4/v3 promotion trials used the previous complex search. v5 4p pilot rejected; deployed weights unchanged while v5 retraining continues.",
     "earlier_trials_all_rejected": true
   },
   "deep_4p_promotion": {
@@ -345,5 +359,6 @@
       }
     },
     "decision": "Keep AI_SIMS=512 globally: 4p mixed, 5p positive on both seeds but noisy (100 games/seed, CI95 ~ +/-1.0)."
-  }
+  },
+  "search_regression_note": "Seed-3000 120-game heuristic benchmark rerun after simplifying search to BOB-style PUCT. Deployed v4/v3 checkpoints were trained under the previous complex search and are weaker under the simplified search; v5 retraining is in progress."
 }

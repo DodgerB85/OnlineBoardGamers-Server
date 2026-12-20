@@ -10,7 +10,7 @@
 //!   value_target [f32; 5]
 //! Value vectors are actor-relative (seat offset 0 = actor); centered in [-1, 1].
 use crate::action_codec::{ActionSlots, POLICY_PARAM_COUNT};
-use crate::features::{FEATURE_VERSION, N_FEATURES};
+use crate::features::{FEATURE_VERSION as LEGACY_FEATURE_VERSION, N_FEATURES as LEGACY_N_FEATURES};
 use crate::model::Game;
 use serde_json::Value;
 use std::fs::File;
@@ -18,7 +18,8 @@ use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 
 pub const REPLAY_MAGIC: [u8; 4] = *b"TGTR";
-pub const REPLAY_VERSION: u32 = 1;
+pub const REPLAY_VERSION: u32 = 2;
+pub const LEGACY_REPLAY_VERSION: u32 = 1;
 pub const VALUE_OUT: usize = 5;
 
 #[derive(Clone, Debug)]
@@ -46,8 +47,8 @@ fn write_f32<W: Write>(w: &mut W, v: f32) -> std::io::Result<()> {
 pub fn write_replay_header<W: Write>(w: &mut W) -> std::io::Result<()> {
     w.write_all(&REPLAY_MAGIC)?;
     write_u32(w, REPLAY_VERSION)?;
-    write_u32(w, FEATURE_VERSION)?;
-    write_u32(w, N_FEATURES as u32)?;
+    write_u32(w, crate::features_v2::FEATURE_VERSION)?;
+    write_u32(w, 0)?; // variable-length v2 feature blocks
     write_u32(w, POLICY_PARAM_COUNT as u32)?;
     write_u32(w, VALUE_OUT as u32)
 }
@@ -62,6 +63,7 @@ pub fn write_sample<W: Write>(w: &mut W, sample: &ReplaySample) -> std::io::Resu
         }
         write_f32(w, *weight)?;
     }
+    write_u32(w, sample.features.len() as u32)?;
     for value in &sample.features {
         write_f32(w, *value)?;
     }
@@ -92,6 +94,8 @@ fn read_f32<R: Read>(r: &mut R) -> std::io::Result<f32> {
 
 pub struct ReplayReader<R: Read> {
     reader: R,
+    variable_features: bool,
+    feature_count: usize,
 }
 
 impl<R: Read> ReplayReader<R> {
@@ -108,21 +112,39 @@ impl<R: Read> ReplayReader<R> {
         let n_features = read_u32(&mut reader).map_err(|e| e.to_string())?;
         let policy_params = read_u32(&mut reader).map_err(|e| e.to_string())?;
         let value_out = read_u32(&mut reader).map_err(|e| e.to_string())?;
-        if version != REPLAY_VERSION {
+        let variable_features;
+        let feature_count;
+        if version == REPLAY_VERSION {
+            if feature_version != crate::features_v2::FEATURE_VERSION {
+                return Err(format!(
+                    "replay feature version {feature_version} != {}",
+                    crate::features_v2::FEATURE_VERSION
+                ));
+            }
+            variable_features = true;
+            feature_count = 0;
+        } else if version == LEGACY_REPLAY_VERSION {
+            if feature_version != LEGACY_FEATURE_VERSION
+                || n_features as usize != LEGACY_N_FEATURES
+            {
+                return Err("legacy replay header shape mismatch".into());
+            }
+            variable_features = false;
+            feature_count = n_features as usize;
+        } else {
             return Err(format!("unsupported replay version {version}"));
         }
-        if feature_version != FEATURE_VERSION {
-            return Err(format!(
-                "replay feature version {feature_version} != {FEATURE_VERSION}"
-            ));
-        }
-        if n_features as usize != N_FEATURES || policy_params as usize != POLICY_PARAM_COUNT {
+        if policy_params as usize != POLICY_PARAM_COUNT {
             return Err("replay header shape mismatch".into());
         }
         if value_out as usize != VALUE_OUT {
             return Err("replay value output count mismatch".into());
         }
-        Ok(ReplayReader { reader })
+        Ok(ReplayReader {
+            reader,
+            variable_features,
+            feature_count,
+        })
     }
 
     pub fn read_sample(&mut self) -> Result<Option<ReplaySample>, String> {
@@ -193,8 +215,16 @@ impl<R: Read> ReplayReader<R> {
             actions.push(action);
             policy_target.push(read_f32(&mut self.reader).map_err(|e| e.to_string())?);
         }
-        let mut features = Vec::with_capacity(N_FEATURES);
-        for _ in 0..N_FEATURES {
+        let count = if self.variable_features {
+            read_u32(&mut self.reader).map_err(|e| e.to_string())? as usize
+        } else {
+            self.feature_count
+        };
+        if count > crate::features_v2::MAX_FEATURES {
+            return Err(format!("invalid replay feature count {count}"));
+        }
+        let mut features = Vec::with_capacity(count);
+        for _ in 0..count {
             features.push(read_f32(&mut self.reader).map_err(|e| e.to_string())?);
         }
         let mut search_value = [0.0f32; VALUE_OUT];
@@ -285,16 +315,13 @@ pub fn terminal_value_target(game: &Game) -> Vec<f32> {
             .collect();
         rows.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     }
-    let mean = rows.iter().map(|(over, _)| *over as f32).sum::<f32>() / n as f32;
     let mut out = vec![0.0f32; n];
-    for (rank, (over, seat)) in rows.iter().enumerate() {
-        let rank_centered = if n <= 1 {
+    for (rank, (_over, seat)) in rows.iter().enumerate() {
+        out[*seat] = if n <= 1 {
             0.0
         } else {
             1.0 - 2.0 * rank as f32 / (n - 1) as f32
         };
-        let margin = ((*over as f32 - mean) / 6.0).tanh();
-        out[*seat] = (0.5 * rank_centered + 0.5 * margin).clamp(-1.0, 1.0);
     }
     out
 }

@@ -54,7 +54,7 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 				? compactSetupRecipe(store.replayInitial, store.setupSeed, store.setupPlayers)
 				: compactSerializedState(store.replayInitial)
 			: null
-	const payload = [rf.EXPORT_VERSION, compactSerializedState(serialized, { forGameOver, hidden: true }), store.history.slice(), store.turn, null, Object.keys(displayNames).length ? displayNames : null]
+	const payload = [rf.EXPORT_VERSION, compactSerializedState(serialized, { forGameOver, hidden: !forGameOver }), store.history.slice(), store.turn, null, Object.keys(displayNames).length ? displayNames : null]
 	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
 	const hiddenData = {
 		// A viewer without the hidden payload sees public null placeholders. Omit those

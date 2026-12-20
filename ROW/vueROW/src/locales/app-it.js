@@ -57,7 +57,6 @@ export default {
 		zoomOut: "Riduci",
 		fitMap: "🔍Mappa",
 		fitMapTitle: "La mappa occupa lo spazio disponibile",
-		trailArrows: "Frecce del sentiero",
 	},
 	panels: {
 		bugReport: "Segnalazione bug",
@@ -125,6 +124,7 @@ export default {
 		standardTimeUsed: "Il giocatore {player} ha esaurito tutto il tempo standard di espulsione.",
 		flexTime: "Tempo flessibile rimanente: {time}",
 		notNow: "Non ora - concedi più tempo",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "Il giocatore {player} ha superato il tempo.",
 		votes: "Voti: {votes}/{threshold} ({voters})",
 		none: "nessuno",

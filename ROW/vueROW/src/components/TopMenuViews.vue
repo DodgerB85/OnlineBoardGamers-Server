@@ -35,11 +35,22 @@ watch(openPanel, (name) => {
 })
 const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && !store.game?.isEnded())
 
+function restoreFocus() {
+	const target = previousFocus
+	previousFocus = null
+	nextTick(() => {
+		if (target?.isConnected) target.focus({ preventScroll: true })
+	})
+}
+
 function closePanels() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	nextTick(() => {
-		if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
-	})
+	restoreFocus()
+}
+
+function closePanel(key) {
+	store.viewSettings[key] = false
+	restoreFocus()
 }
 
 function doRewind() {
@@ -206,7 +217,7 @@ async function castVoteFor(topic) {
 				<textarea v-model="bugReport" rows="6" cols="80"></textarea>
 				<div>
 					<button class="actionsLineButton" :disabled="submittingBug" @click="submitBugReport">{{ t('panels.submit') }}</button>
-					<button class="actionsLineButton" @click="store.viewSettings.showBug = false">{{ t('panels.cancel') }}</button>
+					<button class="actionsLineButton" @click="closePanel('showBug')">{{ t('panels.cancel') }}</button>
 				</div>
 			</div>
 		</transition>
@@ -217,7 +228,7 @@ async function castVoteFor(topic) {
 				<div>
 					<button class="actionsLineButton" :disabled="savingNotes" @click="saveNotesWithFeedback">{{ t('panels.save') }}</button>
 					<button class="actionsLineButton" :disabled="savingNotes" @click="clearNotes">{{ t('panels.clear') }}</button>
-					<button class="actionsLineButton" @click="store.viewSettings.showNotes = false">{{ t('panels.close') }}</button>
+					<button class="actionsLineButton" @click="closePanel('showNotes')">{{ t('panels.close') }}</button>
 				</div>
 			</div>
 		</transition>

@@ -693,6 +693,8 @@
       "bgStatsQr": "QR code"
     },
     "history": {
+      "startOfGame": "Start of game",
+      "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "empty": "No actions yet",

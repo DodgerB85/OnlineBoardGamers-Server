@@ -3,7 +3,8 @@
  */
 import { defineStore } from "pinia"
 import { ref } from "vue"
-import { SUPER_USERS } from "../js/ROWreference"
+import { COLOURS, SUPER_USERS } from "../js/ROWreference"
+import { useModelStore } from "./ROWstore.js"
 
 export const usePersonalStore = defineStore("personal", () => {
 	const WSstatus = ref("WSconnecting")
@@ -16,8 +17,8 @@ export const usePersonalStore = defineStore("personal", () => {
 	const pov = ref(-99) // -99 not logged in, -9 not involved, -1 admin, 0+ seat
 	const secondsToNextKickout = ref(99999)
 	const notes = ref("")
-	const yourTurnAudioType = ref(0)
 	const haltPlay = ref(false)
+	const preferredColour = ref(-1)
 	const kickoutRequired = ref(0)
 	/** Per-player flexi seconds used: [[username, seconds], ...] from the server. */
 	const kickoutFlexiData = ref([])
@@ -39,6 +40,21 @@ export const usePersonalStore = defineStore("personal", () => {
 		return name.value === currentPlayer
 	}
 
+	/** Swap the viewer's own seat colour with their preferred colour. */
+	function getCorrectedColour(colour) {
+		if (!colour || preferredColour.value < 0 || pov.value < 0) return colour
+		const store = useModelStore()
+		const ownColour = store.state?.players?.[pov.value]?.color
+		const preferred = COLOURS[preferredColour.value]
+		if (!ownColour || !preferred) return colour
+		const raw = String(colour).toUpperCase()
+		const own = String(ownColour).toUpperCase()
+		const pref = String(preferred).toUpperCase()
+		if (raw === own) return pref.toLowerCase()
+		if (raw === pref) return own.toLowerCase()
+		return String(colour).toLowerCase()
+	}
+
 	return {
 		WSstatus,
 		gameID,
@@ -50,7 +66,6 @@ export const usePersonalStore = defineStore("personal", () => {
 		pov,
 		secondsToNextKickout,
 		notes,
-		yourTurnAudioType,
 		haltPlay,
 		kickoutRequired,
 		kickoutFlexiData,
@@ -60,6 +75,8 @@ export const usePersonalStore = defineStore("personal", () => {
 		automaGame,
 		votedToDelete,
 		votedToExclude,
+		preferredColour,
 		canPlay,
+		getCorrectedColour,
 	}
 })

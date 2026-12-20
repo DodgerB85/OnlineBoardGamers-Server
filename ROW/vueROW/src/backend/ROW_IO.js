@@ -68,8 +68,10 @@ export async function saveGame(payload) {
 		gameStart: payload.gameStart ?? false,
 		checkName: payload.actor,
 		winnerUsername: payload.winner,
+		winnerSeat: payload.winnerSeat,
+		winnerSeats: payload.winnerSeats ?? payload.finalPositionsSeats?.[0] ?? payload.finalPositions?.[0],
 		finalPositions: payload.finalPositions,
-		winnerSeats: payload.finalPositions?.[0],
+		finalPositionsSeats: payload.finalPositionsSeats,
 		tournamentData: payload.tournamentData,
 	}
 	const response = await post("/ROW/processROWturn/", body)
@@ -148,6 +150,15 @@ export async function resign(gameID, latestUpdate, seat = null) {
 	if (Number.isInteger(seat) && seat >= 0) body.seat = seat
 	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) throw new Error("Network response was not ok")
+	return response.json()
+}
+
+export async function passKickout(gameID, latestUpdate) {
+	const response = await post("/ROW/processROWturn/", { action: "passKickout", gameID, latestUpdate })
+	if (!response.ok) {
+		const errorBody = await response.json().catch(() => ({}))
+		throw new Error(errorBody.error || "Network response was not ok")
+	}
 	return response.json()
 }
 

@@ -308,6 +308,12 @@
             <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %} {% translate "UR: 1830 BC" %}</td>
             <td>2</td>
           </tr>
+          {% if "ROW" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %} {% translate "Ranchers of the Old West" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
           {% if "LBR" not in hidden_game_codes %}
           <tr>
             <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %} {% translate "Land Between Rivers" %}</td>
@@ -523,6 +529,11 @@
       <p>
         <b>UR: 1830 BC:</b> {% translate "You can resign during your own settlement turn." %}
       </p>
+      {% if "ROW" not in hidden_game_codes %}
+      <p>
+        <b>Ranchers of the Old West:</b> {% translate "You can resign from the action bar during your own turn." %}
+      </p>
+      {% endif %}
       {% if "LBR" not in hidden_game_codes %}
       <p>
         <b>Land Between Rivers:</b> {% translate "You can resign during your own turn." %}

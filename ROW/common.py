@@ -27,6 +27,33 @@ if TYPE_CHECKING:
 from . import ROWconstants as rfROW
 
 
+def row_starting_options(post):
+    """Map ROW create-page fields to the stored starting-option codes."""
+    options = []
+    edition = post.get("edition", "FIRST")
+    if edition == "SECOND":
+        options.append(rfROW.SO_SECOND_EDITION)
+        if post.get("simmental"):
+            options.append(rfROW.SO_SIMMENTAL)
+    elif edition == "FIRST_RTTN":
+        options.append(rfROW.SO_RTTN)
+    if post.get("mode") == "STRATEGIC":
+        options.append(rfROW.SO_MODE_STRATEGIC)
+    if post.get("buildings") == "BEGINNER":
+        options.append(rfROW.SO_BUILDINGS_BEGINNER)
+    if post.get("playerOrder") == "BIDDING":
+        options.append(rfROW.SO_PLAYER_ORDER_BIDDING)
+    if post.get("variant") == "BALANCED":
+        options.append(rfROW.SO_VARIANT_BALANCED)
+    if post.get("stationMasterPromos"):
+        options.append(rfROW.SO_STATION_MASTER_PROMOS)
+    if edition != "SECOND" and post.get("building11"):
+        options.append(rfROW.SO_BUILDING_11)
+    if edition != "SECOND" and post.get("building13"):
+        options.append(rfROW.SO_BUILDING_13)
+    return options
+
+
 @login_required()
 def create_row_game(
     request,
@@ -138,28 +165,7 @@ def create_row_game(
 
         # ROW-specific options. Rails to the North is a first-edition expansion,
         # so the edition dropdown is the only way to pick it.
-        edition = request.POST.get("edition", "FIRST")
-        if edition == "SECOND":
-            starting_options.append(rfROW.SO_SECOND_EDITION)
-            # Java's GWT2Provider is the only one that reads the simmental flag.
-            if request.POST.get("simmental"):
-                starting_options.append(rfROW.SO_SIMMENTAL)
-        elif edition == "FIRST_RTTN":
-            starting_options.append(rfROW.SO_RTTN)
-        if request.POST.get("mode") == "STRATEGIC":
-            starting_options.append(rfROW.SO_MODE_STRATEGIC)
-        if request.POST.get("buildings") == "BEGINNER":
-            starting_options.append(rfROW.SO_BUILDINGS_BEGINNER)
-        if request.POST.get("playerOrder") == "BIDDING":
-            starting_options.append(rfROW.SO_PLAYER_ORDER_BIDDING)
-        if request.POST.get("variant") == "BALANCED":
-            starting_options.append(rfROW.SO_VARIANT_BALANCED)
-        if request.POST.get("stationMasterPromos"):
-            starting_options.append(rfROW.SO_STATION_MASTER_PROMOS)
-        if edition != "SECOND" and request.POST.get("building11"):
-            starting_options.append(rfROW.SO_BUILDING_11)
-        if edition != "SECOND" and request.POST.get("building13"):
-            starting_options.append(rfROW.SO_BUILDING_13)
+        starting_options.extend(row_starting_options(request.POST))
 
         all_players.append(request.user)
 

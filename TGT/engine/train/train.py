@@ -97,6 +97,8 @@ def _validate_replay(path: Path, data: bytes) -> int:
     if len(data) < HEADER_REPLAY.size:
         raise SystemExit(f"{path}: truncated replay")
     magic, version, feat_ver, n_feat, n_params, n_val = HEADER_REPLAY.unpack_from(data, 0)
+    if magic == REPLAY_MAGIC and version == 2:
+        raise SystemExit(f"{path}: replay v2 observations require train/az.py (TGTN v5 graph net)")
     if magic != REPLAY_MAGIC or version != 1:
         raise SystemExit(f"{path}: not a TGT replay file")
     if feat_ver != FEATURE_VERSION or n_feat != N_FEATURES or n_params != POLICY_PARAMS or n_val != VALUE_OUT:

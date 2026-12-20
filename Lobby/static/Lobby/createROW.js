@@ -44,6 +44,13 @@ function validateOptions(change) {
 }
 
 function initGameCreation(rematch) {
+	if (global.MT_Creation) {
+		global.invitedPlayersArr = []
+		autocomplete(document.getElementById("playerToInviteMT"))
+		document.getElementById("invitePlayerMTbutton").addEventListener("click", invitePlayerMT)
+		toggleEditionOptions()
+		return
+	}
 	document.getElementById("experiencedGame").disabled = !global.experienced
 	for (let seat = 2; seat <= 4; seat++) autocomplete(document.getElementById("player" + seat))
 
