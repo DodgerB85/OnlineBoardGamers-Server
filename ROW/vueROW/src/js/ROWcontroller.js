@@ -4,6 +4,7 @@
  */
 import * as model from "./ROWmodel"
 import * as view from "./ROWview"
+import { certificateGainBlocked } from "./ROWmap"
 import i18n from "../i18n"
 import { deserializeGame, finalPositionsFor, importROWmodel, serializeGame } from "./ROWfuncs"
 import { normalizeChat } from "./ROWchat"
@@ -84,7 +85,7 @@ function captureUndo() {
 	return g ? JSON.parse(JSON.stringify(serializeGame(g, model.getRng()))) : null
 }
 
-export function submit(action) {
+export function submit(action, followup = null) {
 	const store = useModelStore()
 	const g = store.getGame()
 	store.gameMessages.errorText = ""
@@ -92,6 +93,10 @@ export function submit(action) {
 	permanentActionConfirmed = false
 	if (!canAct()) {
 		store.gameMessages.errorText = i18n.global.t("error.notYourTurn")
+		return false
+	}
+	if (g.possibleActions().has(action.type) && certificateGainBlocked(g, action.type)) {
+		store.gameMessages.errorText = i18n.global.t("row.errors.NO_SPACE_FOR_CERTIFICATE")
 		return false
 	}
 	if (!g.getDrawDiscardState?.()) store.permanentDrawFlowConfirmed = false
@@ -121,8 +126,16 @@ export function submit(action) {
 	// them in the same history entry as the action that triggered them, so one
 	// undo undoes both.
 	const followups = []
+	let performed = false
 	try {
 		g.perform(g.currentPlayer, action, model.getRng())
+		performed = true
+		// A chosen follow-up (e.g. the station-upgrade disc) shares this action's
+		// history entry, undo step and rollback.
+		if (followup) {
+			g.perform(g.currentPlayer, followup, model.getRng())
+			followups.push(followup)
+		}
 		for (let guard = 0; guard < 20; guard++) {
 			const next = autoCollectAction(g)
 			if (!next) break
@@ -131,6 +144,10 @@ export function submit(action) {
 			followups.push(gain)
 		}
 	} catch (err) {
+		if (performed) {
+			model.restoreRng(before)
+			store.setGame(deserializeGame(before))
+		}
 		store.gameMessages.errorText = errorText(err)
 		return false
 	}
@@ -239,8 +256,8 @@ export function undo() {
 	store.touch()
 }
 
-export function perform(action) {
-	return submit(action)
+export function perform(action, followup = null) {
+	return submit(action, followup)
 }
 
 /**

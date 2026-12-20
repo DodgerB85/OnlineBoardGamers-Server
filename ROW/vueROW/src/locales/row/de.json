@@ -541,6 +541,7 @@
       "CARD_NOT_IN_HAND": "Diese Karte hast du nicht auf der Hand.",
       "NO_CARDS_TO_REMOVE": "Du hast nicht genügend Karten auf der Hand, um sie zu entfernen.",
       "NO_DISC_AVAILABLE": "Du hast keine Scheibe zum Einsetzen.",
+      "NO_SPACE_FOR_CERTIFICATE": "Kein Platz f?r Zertifikat",
       "CATTLE_CARDS_NOT_IN_HAND": "Diese Rinderkarten hast du nicht auf der Hand.",
       "CATTLE_CARD_NOT_AVAILABLE": "Diese Rinderkarte ist nicht verfügbar.",
       "CITY_VALUE_MUST_BE_LESS_THEN_OR_EQUAL_TO_SPACES_THAT_ENGINE_MOVED_BACKWARDS": "Du musst eine Stadt wählen, deren Wert kleiner oder gleich der Anzahl der Felder ist, um die du deine Lokomotive rückwärts bewegt hast.",
@@ -694,7 +695,7 @@
       "bgStatsQr": "QR-Code"
     },
     "history": {
-      "startOfGame": "Start of game",
+      "welcome": "Welcome to Ranchers of the Old West",
       "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",

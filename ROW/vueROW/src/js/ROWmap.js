@@ -11,7 +11,7 @@
  * component.
  */
 import { ActionType } from "./ROWreference"
-import { CattleType, handFee, isCattleCard, isObjectiveCard } from "./ROWcore"
+import { CattleType, DiscColor, UNLOCKABLE_INFO, Unlockable, handFee, isCattleCard, isObjectiveCard } from "./ROWcore"
 import { JOB_MARKET_COST, CATTLE_COSTS, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
 
 /** Trail location rectangles, keyed by engine location name. */
@@ -524,6 +524,26 @@ export function canAffordAction(g, action) {
 	return true
 }
 
+/** Pure certificate-gain actions that do nothing while the next space is covered by a disc. */
+const CERTIFICATE_GAIN_ACTIONS = new Set([
+	ActionType.GAIN_1_CERTIFICATE,
+	ActionType.GAIN_2_CERTIFICATES,
+	ActionType.MAX_CERTIFICATES,
+	ActionType.GAIN_1_CERTIFICATE_PER_BELL,
+	ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE,
+	ActionType.DISCARD_1_JERSEY_TO_GAIN_2_CERTIFICATES,
+	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE,
+	ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES,
+	ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_CERTIFICATES,
+])
+
+/** True when a certificate-only action cannot advance the marker past the current certificate limit. */
+export function certificateGainBlocked(g, action) {
+	if (!CERTIFICATE_GAIN_ACTIONS.has(action)) return false
+	const ps = g.currentPlayerState()
+	return ps.tempCertificates >= ps.getTempCertificateLimit()
+}
+
 /** Cheapest worker left on the job market for a hire action, including its cost modifier. */
 function cheapestHire(g, action) {
 	const jm = g.getJobMarket()
@@ -738,6 +758,55 @@ export function focusedActions(game, liveActions, focus) {
 	return liveActions.filter((a) => !waiting.has(a))
 }
 
+/**
+ * A station upgrade whose station is already known (the current turnout or the
+ * station town just branched onto). Returns the direct-disc offer so the UI can
+ * skip the pointless station click: clicking the player-board disc pays and
+ * places it in one step. Unaffordable or downgrade-only upgrades return null
+ * and keep the map station click as the fallback.
+ */
+export function stationUpgradeByDisc(game, liveActions) {
+	const ps = game.currentPlayerState()
+	const rt = game.getRailroadTrack()
+	let action = null
+	let stationIndex = -1
+	if (liveActions.includes(ActionType.UPGRADE_STATION)) {
+		action = ActionType.UPGRADE_STATION
+		stationIndex = rt.stations.findIndex((s) => s.space === rt.currentSpace(game.currentPlayer))
+	} else if (liveActions.includes(ActionType.UPGRADE_STATION_TOWN)) {
+		action = ActionType.UPGRADE_STATION_TOWN
+		const index = rt.stationForTown(ps.lastPlacedBranchlet)
+		stationIndex = typeof index === "number" ? index : -1
+	}
+	if (stationIndex < 0) return null
+	const station = rt.stations[stationIndex]
+	if (!station || station.upgradedBy.includes(game.currentPlayer) || ps.balance < station.cost) return null
+	const balance = ps.balance - station.cost
+	const rttn = game.isRailsToTheNorth()
+	const canUnlock = (u) => {
+		const info = UNLOCKABLE_INFO[u]
+		return !!info && (ps.unlocked[u] ?? 0) < info.count && balance >= info.cost && (u !== Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET || rttn)
+	}
+	const canRemove = (colors) => Object.values(Unlockable).some((u) => colors.includes(UNLOCKABLE_INFO[u].discColor) && canUnlock(u))
+	let unlock = null
+	if (canRemove(station.discColors)) unlock = station.discColors.includes(DiscColor.BLACK) ? ActionType.UNLOCK_BLACK_OR_WHITE : ActionType.UNLOCK_WHITE
+	else if (canRemove([DiscColor.BLACK])) unlock = ActionType.UNLOCK_BLACK_OR_WHITE
+	if (!unlock) return null
+	return { action, station, unlock }
+}
+
+/** The one-click upgrade/unlock pair for a player-board disc, or null when that disc is not eligible. */
+export function stationUpgradeDiscAction(game, offer, disc) {
+	if (!offer || !disc) return null
+	const ps = game.currentPlayerState()
+	const info = UNLOCKABLE_INFO[disc.u]
+	if (!info || (ps.unlocked[disc.u] ?? 0) !== disc.nth - 1) return null
+	if (ps.balance - offer.station.cost < info.cost) return null
+	if (offer.unlock === ActionType.UNLOCK_WHITE && info.discColor !== DiscColor.WHITE) return null
+	if (disc.u === Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET && !game.isRailsToTheNorth()) return null
+	return { type: offer.action, unlock: offer.unlock }
+}
+
 /** Printed action regions used by both the trail and its enlarged building preview. */
 export function buildingActionRegions(name, rect, inter, game) {
 	if (!inter) return []
@@ -816,5 +885,9 @@ export function buildingActionRegions(name, rect, inter, game) {
 			actions: slots.map((slot) => allActions[slot]).filter((action) => actions.includes(action)),
 		}))
 		.filter((region) => region.actions.length)
-		.map((region) => ({ ...region, affordable: region.actions.some((a) => canAffordAction(game, a)) }))
+		.map((region) => ({
+			...region,
+			affordable: region.actions.some((a) => canAffordAction(game, a)),
+			blocked: region.actions.every((a) => certificateGainBlocked(game, a)),
+		}))
 }
