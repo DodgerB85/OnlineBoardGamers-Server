@@ -129,8 +129,8 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 					<span v-for="s in stats(seat)" :key="s.key" class="stat" role="img" :title="s.name" :aria-label="`${s.name}: ${s.n}`"><img :src="s.icon" alt="" />{{ s.n }}</span>
 					<span v-for="m in titles(seat)" :key="m.key" class="stat title" :title="m.name"><img :src="m.icon" alt="" />{{ m.name }}</span>
 					<span v-if="player.marker" class="stat marker" :title="`${t('Family action')}: ${readable(player.marker)}`">{{ readable(player.marker) }}</span>
-					<span v-if="view.crown != null" class="stat cubes" :title="t('Crown promise cubes')">{{ view.cubes[seat] }} ■</span>
-					<span v-if="view.crown === seat" class="stat climate" :title="t('Crown climate')">{{ t(readable(CLIMATES[view.climate])) }}</span>
+					<span v-if="view.crown != null" class="stat cubes" :title="t('Crown promise cubes')">{{ view.cubes[seat] }}<span class="cube"></span></span>
+					<span v-if="view.crown === seat" class="stat climate">{{ t("Crown Climate") }}: {{ t(readable(CLIMATES[view.climate])) }}</span>
 				</div>
 			</header>
 			<div v-for="g in groups(seat)" :key="g.name" class="group">
@@ -172,6 +172,7 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .tag.win { background: #145826; color: #fff; }
 .tag.button { background: #8a5a12; color: #fff; }
 .stat.cubes { color: #a3191f; }
+.cube { display: inline-block; width: 0.72em; height: 0.72em; background: #a3191f; border: 1px solid #000; }
 .stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
 .stat { display: inline-flex; gap: 3px; align-items: center; font-weight: bold; }
 .stat img { width: 18px; height: 18px; object-fit: contain; }
