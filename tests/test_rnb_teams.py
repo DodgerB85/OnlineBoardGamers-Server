@@ -152,6 +152,21 @@ class RNBTeamCreationTests(TestCase):
         self.assertFalse(game.statsExcludedGame)
         self.assertTrue(all(gp.teamNumber is None for gp in game.players.all()))
 
+    def test_team_game_show_page_renders_starting_options_as_valid_js(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        for user, team in ((self.p2, 0), (self.p3, 1), (self.p4, 1)):
+            GamePlayer.objects.create(game=game, player=user, teamNumber=team, seat_order=game.players.count())
+        presenter = RNBpresenter(game)
+        with patch.object(RNBpresenter, "_sendStartGameNotification"):
+            presenter.startGame(SimpleNamespace(user=self.creator))
+        self.client.force_login(self.creator)
+        response = self.client.get(reverse("RNB:showRNBgame", kwargs={"game_id": game.id}))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('initData.startingOptions = [10,"rnbteam:0:teamp2","rnbteam:1:teamp3","rnbteam:1:teamp4"];', html)
+        self.assertNotIn("&#x27;", html.split("var initData = {};")[1])
+
     def test_invited_players_keep_their_assigned_team_when_they_join(self):
         self._create_team_game()
         game = Game.objects.get(gameCode="RNB")
