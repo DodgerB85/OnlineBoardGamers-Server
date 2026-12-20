@@ -117,6 +117,8 @@
     var global = {};
     {% include "Lobby/kickoutOptions.html" %}
     global.player2normText = '{% translate "Leave blank to invite anybody" %}';
+    // 2 players means a game with the Crown; a learning game is a plain 3-player game
+    global.learningPlayers = "3";
     global.player2practiceText = '{% translate "You can change the in-game name of the other players" %}';
     {% if experienced %}
     global.experienced = true;

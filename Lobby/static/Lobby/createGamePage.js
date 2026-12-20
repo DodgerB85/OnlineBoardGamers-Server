@@ -64,6 +64,24 @@ function showSeats() {
 	}
 }
 
+// A learning game is a teacher and a learner: 2 players, or the game's smallest count.
+// A page can override it with global.learningPlayers.
+function learningPlayers() {
+	if (global.learningPlayers) return global.learningPlayers
+	var counts = Array.from(document.getElementById("playerNumber").options, function (option) { return option.value })
+	return counts.indexOf("2") !== -1 ? "2" : counts[0]
+}
+
+// Fixes the player count to `count` (null unlocks it). A disabled select is not
+// submitted, so the other options are disabled instead of the select.
+function lockPlayerNumber(count) {
+	var select = document.getElementById("playerNumber")
+	if (count !== null) select.value = count
+	Array.from(select.options).forEach(function (option) {
+		option.disabled = count !== null && option.value !== count
+	})
+}
+
 // The practice / learning / experienced checkboxes behave the same on every
 // create page. `followers` are the extra option ids that only belong to a
 // normal game - they are disabled with a practice game and restored after.
@@ -89,10 +107,9 @@ function validateGameType(change, followers) {
 		if (checked) {
 			removeOption("trainingGame")
 			removeOption("experiencedGame")
-			document.getElementById("playerNumber").value = 2
-			document.getElementById("playerNumber").disabled = true
+			lockPlayerNumber(learningPlayers())
 		} else {
-			document.getElementById("playerNumber").disabled = false
+			lockPlayerNumber(null)
 			addOption("trainingGame")
 			if (global.experienced) addOption("experiencedGame")
 		}
