@@ -239,7 +239,7 @@ class PPFTurnTests(TestCase):
         self.assertEqual(len(json.loads(preview["gameData"])["players"][actor]["hand"]), 1)
         self.assertEqual(self.game.gameData, Game.objects.get(pk=self.game.pk).gameData)
         turn = self.finish_turn(actor, [buy])
-        self.assertEqual(self.submit([buy, "done"], action="preview").status_code, 400)  # Done needs two actions
+        self.assertTrue(self.submit([buy, "done"], action="preview").json()["commitRequired"])  # passing early is allowed (Q1)
         held = self.submit(turn, action="preview").json()
         self.assertTrue(held["commitRequired"])
         # The turn's last action shows; the cards its end draws do not.
