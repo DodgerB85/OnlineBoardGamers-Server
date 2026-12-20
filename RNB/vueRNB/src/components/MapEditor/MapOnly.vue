@@ -58,10 +58,31 @@ const hexesForDisplay = computed(() =>
 		mineData: hex.mineData,
 		fullRoadPath: hex.fullRoadPath,
 		fullPowerLinePath: hex.fullPowerLinePath,
+		powerLinePoints: hex.powerLinePoints,
 		fullTrainTrackPath: hex.fullTrainTrackPath,
 		fullTrainTrackPathOffset: hex.fullTrainTrackPathOffset,
 	}))
 )
+
+// Pylons are collected across all hexes and drawn once after every hex layer
+const powerPylons = computed(() => {
+	const pylons = new Map()
+	const angle = store.hexStyle === rf.FLAT ? Math.PI / 6 : 0
+	const cos = Math.cos(angle)
+	const sin = Math.sin(angle)
+	for (const hex of hexesForDisplay.value) {
+		if (!hex.powerLinePoints?.length) continue
+		for (const p of hex.powerLinePoints) {
+			const x = p[0] * store.RATIO
+			const y = p[1] * store.RATIO
+			const sx = hex.rawXY[0] + x * cos - y * sin
+			const sy = hex.rawXY[1] + x * sin + y * cos
+			const key = `${sx.toFixed(1)},${sy.toFixed(1)}`
+			if (!pylons.has(key)) pylons.set(key, { x: sx, y: sy })
+		}
+	}
+	return [...pylons.values()]
+})
 
 function getResGfxPos(resGfx, flag) {
 	// 0 = x, 1 = y, 2 = xCenter, 3 = yCenter, 4 = cent [x,y]
@@ -350,6 +371,21 @@ const playerFilledSVG = `<svg version="1.1" id="Layer_1" xmlns="http://www.w3.or
 					</g>
 				</g>
 				<!-- END OF INDIVIDUAL HEX-->
+
+				<!-- POWER LINE PYLONS - after every hex line so shared-edge squares stay visible (unpowered red) -->
+				<g>
+					<rect
+						class="noClick"
+						v-for="(p, i) in powerPylons"
+						:key="'pylon' + i"
+						:x="p.x - Math.max(14, 34 * store.RATIO) / 2"
+						:y="p.y - Math.max(14, 34 * store.RATIO) / 2"
+						:width="Math.max(14, 34 * store.RATIO)"
+						:height="Math.max(14, 34 * store.RATIO)"
+						fill="#E74C3C"
+						stroke="#1C2526"
+						:stroke-width="Math.max(2, 4 * store.RATIO)" />
+				</g>
 
 				<!-- HEX PIECES TO Highlight UNDER TRANSPORTERS -->
 				<g v-for="(entry, idx) in store.context.hexPiecesToHighlightUnderTransporters" :key="idx" :transform="`translate(${model.getHexByID(entry[0]).rawXY[0]} , ${model.getHexByID(entry[0]).rawXY[1]})`">
