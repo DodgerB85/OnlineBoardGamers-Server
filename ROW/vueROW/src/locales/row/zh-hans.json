@@ -541,6 +541,7 @@
       "CARD_NOT_IN_HAND": "你手上没有这张卡。",
       "NO_CARDS_TO_REMOVE": "你手牌中没有足够的牌可移除。",
       "NO_DISC_AVAILABLE": "你没有可放置的圆片。",
+      "NO_SPACE_FOR_CERTIFICATE": "????????",
       "CATTLE_CARDS_NOT_IN_HAND": "你手上没有这些牛只卡。",
       "CATTLE_CARD_NOT_AVAILABLE": "这张牛只卡不可用。",
       "CITY_VALUE_MUST_BE_LESS_THEN_OR_EQUAL_TO_SPACES_THAT_ENGINE_MOVED_BACKWARDS": "你必须选择一座价值小于或等于你火车头向后移动格数的城市。",
@@ -694,7 +695,7 @@
       "bgStatsQr": "二维码"
     },
     "history": {
-      "startOfGame": "Start of game",
+      "welcome": "Welcome to Ranchers of the Old West",
       "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",

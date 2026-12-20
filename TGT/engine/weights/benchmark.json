@@ -299,7 +299,81 @@
           "score_edge": 9.29
         },
         "note": "Self-play gen2 best of gen1-3 on fixed benchmark (+8.23/+9.29/+7.84 edge vs run7 +7.17). Acceptance 400g gates both positive despite small sample/1 stall; promoted over run7. Value head calibration remains the main gap."
-      }
+      },
+      "v5_4p_selfplay_scaled_run10": {
+        "generations": 3,
+        "games_per_gen": 400,
+        "reuse": 2.0,
+        "window": 300000,
+        "init_weights": "gen2 44019a18b07e",
+        "seed3000_120g": {
+          "gen1": {
+            "win_rate": 54.2,
+            "mean_rank": 1.77,
+            "score_edge": 8.44
+          },
+          "gen2": {
+            "win_rate": 49.2,
+            "mean_rank": 1.88,
+            "score_edge": 6.6
+          },
+          "gen3": {
+            "win_rate": 36.7,
+            "mean_rank": 2.12,
+            "score_edge": 4.09
+          }
+        },
+        "seed2000_30g": {
+          "gen1": 7.29,
+          "gen2": 7.79,
+          "gen3": 2.31
+        },
+        "val": {
+          "gen1": {
+            "policy": 0.8775,
+            "value": 0.0685,
+            "sign_acc": 0.7202
+          },
+          "gen2": {
+            "policy": 0.8969,
+            "value": 0.066,
+            "sign_acc": 0.7239
+          },
+          "gen3": {
+            "policy": 0.9436,
+            "value": 0.069,
+            "sign_acc": 0.7204
+          }
+        },
+        "promoted": false,
+        "note": "Larger self-play updates (117-129 steps/gen, fresh AdamW lr 1e-3, selfplay share growing in 300k window) degraded policy and did not beat live gen2; gen1 best of run but below gen2 on fixed seed-3000 edge (+8.44 vs +9.29) and seed-2000 (+7.29 vs +8.18). No promotion."
+      },
+      "v5_4p_search_value_mix_0.25_blocked": {
+        "search_value_mix": 0.25,
+        "seeds": {
+          "26000": -0.05,
+          "27000": -0.74
+        },
+        "games_per_seed": 400,
+        "errors": 2,
+        "seed3000_120g": {
+          "win_rate": 68.3,
+          "mean_rank": 1.5,
+          "score_edge": 11.73
+        },
+        "seed2000_30g": {
+          "score_edge": 9.93
+        },
+        "val": {
+          "policy": 0.8526,
+          "value": 0.0682,
+          "top1": 0.8943,
+          "sign_acc": 0.7233
+        },
+        "promoted": false,
+        "note": "Teacher retrain with search_value_mix 0.25 markedly improved heuristic benchmark (68.3% / +11.73) but lost both fresh paired gates to live gen2 on seeds 26000/27000 (400g: -0.05, 398 finished -0.74, 2 unfinished stalls seeds 27067/27055). Gate rule keeps gen2; non-transitivity against heuristic noted."
+      },
+      "note": "Earlier v4/v3 promotion trials used the previous complex search. v5 4p teacher run7 and self-play gen2 (44019a18b07e) cleared fresh gates and replaced v4 best_4p.bin; run10 scaled selfplay and run11 search-value-mix teacher candidates both failed gates/benchmarks and were rejected. 2p/3p/5p remain legacy v4/v3 while self-play training continues."
     },
     "note": "Earlier v4/v3 promotion trials used the previous complex search. v5 4p teacher run7 and then self-play gen2 cleared fresh gates and replaced v4 best_4p.bin; 2p/3p/5p remain legacy v4/v3 while self-play training continues.",
     "earlier_trials_all_rejected": true

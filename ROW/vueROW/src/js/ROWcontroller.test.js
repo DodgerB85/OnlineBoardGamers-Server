@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Worker, defaultOptions } from "./ROWindex"
+import { ActionStack, ActionType, Game, JavaRandom, PossibleAction, Unlockable, Worker, defaultOptions } from "./ROWindex"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import * as controller from "./ROWcontroller"
 import * as rf from "./ROWreference"
 import { loadFinalReveal, loadRewind, saveGame, updateDataFromLoadRewind } from "../backend/ROW_IO"
-import { expandHistoryAction, exportROWmodel } from "./ROWfuncs"
+import { expandAction, expandHistoryAction, exportROWmodel } from "./ROWfuncs"
+import i18n from "../i18n"
 
 vi.mock("../backend/ROW_IO", async (importOriginal) => {
 	const actual = await importOriginal()
@@ -211,5 +212,57 @@ describe("hidden-information checkpoints", () => {
 		expect(payload.finalPositionsSeats.flat().sort()).toEqual([0, 1])
 		expect(payload.finalPositions.flat().sort()).toEqual(["One", "Two"])
 		expect(payload.winnerSeats).toEqual(payload.finalPositionsSeats[0])
+	})
+
+	it("performs a station upgrade and its chosen player-board disc as one step", () => {
+		const player = game.currentPlayer
+		const ps = game.currentPlayerState()
+		ps.balance = 10
+		game.getRailroadTrack().players[player] = "4.5"
+		game.state.actionStack = new ActionStack([], [PossibleAction.optionalAction(ActionType.UPGRADE_STATION)])
+		const station = game.getRailroadTrack().stations[0]
+
+		expect(controller.perform({ type: ActionType.UPGRADE_STATION }, { type: ActionType.UNLOCK_WHITE, unlock: Unlockable.CERT_LIMIT_4 })).toBe(true)
+
+		expect(station.upgradedBy).toContain(player)
+		expect(ps.unlocked[Unlockable.CERT_LIMIT_4]).toBe(1)
+		expect(ps.balance).toBe(10 - station.cost)
+		expect(store.history).toHaveLength(1)
+		const [, , , params] = store.history[0]
+		expect(params[0]).toBe(null)
+		expect(expandAction(params[1])).toEqual({ type: ActionType.UNLOCK_WHITE, unlock: Unlockable.CERT_LIMIT_4 })
+	})
+
+	it("rolls the station upgrade back when the chosen disc is rejected", () => {
+		const player = game.currentPlayer
+		game.currentPlayerState().balance = 10
+		game.getRailroadTrack().players[player] = "4.5"
+		game.state.actionStack = new ActionStack([], [PossibleAction.optionalAction(ActionType.UPGRADE_STATION)])
+
+		// CERT_LIMIT_6 is a black disc; UNLOCK_WHITE refuses it after the station was paid.
+		expect(controller.perform({ type: ActionType.UPGRADE_STATION }, { type: ActionType.UNLOCK_WHITE, unlock: Unlockable.CERT_LIMIT_6 })).toBe(false)
+
+		expect(store.game.getRailroadTrack().stations[0].upgradedBy).not.toContain(player)
+		expect(store.game.currentPlayerState().balance).toBe(10)
+		expect(store.game.getRailroadTrack().players[player]).toBe("4.5")
+		expect(store.actions).toContain(ActionType.UPGRADE_STATION)
+		expect(store.history).toHaveLength(0)
+	})
+
+	it("refuses a certificate gain when the next certificate space is blocked", () => {
+		i18n.global.locale.value = "en"
+		const ps = game.currentPlayerState()
+		ps.tempCertificates = ps.getTempCertificateLimit()
+		game.state.actionStack = ActionStack.initial([PossibleAction.optionalAction(ActionType.GAIN_1_CERTIFICATE)])
+
+		expect(controller.perform({ type: ActionType.GAIN_1_CERTIFICATE })).toBe(false)
+		expect(store.gameMessages.errorText).toBe("No Space For Certificate")
+		expect(ps.tempCertificates).toBe(ps.getTempCertificateLimit())
+		expect(store.actions).toContain(ActionType.GAIN_1_CERTIFICATE)
+		expect(store.history).toHaveLength(0)
+
+		ps.tempCertificates = 2
+		expect(controller.perform({ type: ActionType.GAIN_1_CERTIFICATE })).toBe(true)
+		expect(ps.tempCertificates).toBe(3)
 	})
 })

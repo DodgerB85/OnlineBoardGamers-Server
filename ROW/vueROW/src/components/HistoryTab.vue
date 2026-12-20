@@ -30,19 +30,26 @@ const rows = computed(() => {
 	store.version
 	let time = Number(personal.gameCreationTimestamp) || 0
 	const out = []
-	const startTime = formatTimestamp(time)
-	const startLabel = t("row.history.startOfGame")
+	const welcomeLabel = t("row.history.welcome")
+	const welcomePlayers = (store.state?.players ?? []).map((player) => ({
+		name: player.name,
+		label: view.displayName(player.name),
+		style: chipStyle(view.displayColour(player)),
+	}))
+	const welcomeNames = welcomePlayers.map((player) => player.label).join(", ")
 	out.push({
 		isBoundary: true,
+		isWelcome: true,
 		historyIndex: -1,
 		playerLabel: "",
 		playerStyle: {},
-		label: startLabel,
+		label: welcomeLabel,
+		players: welcomePlayers,
 		tokens: [],
-		title: `${startLabel} — ${startTime}`,
-		aria: `${startLabel}${startTime ? `, ${startTime}` : ""}`,
-		timestamp: startTime,
-		shortTime: startTime ? `${startTime.slice(0, 5)} ${startTime.slice(11, 16)}` : "",
+		title: welcomeNames ? `${welcomeLabel}: ${welcomeNames}` : welcomeLabel,
+		aria: welcomeNames ? `${welcomeLabel}: ${welcomeNames}` : welcomeLabel,
+		timestamp: "",
+		shortTime: "",
 	})
 	const items = []
 	for (let index = 0; index < store.history.length; index++) {
@@ -210,10 +217,18 @@ onBeforeUnmount(() => {
 			</p>
 			<div class="historyList" role="list">
 				<template v-for="(h, i) in orderedRows" :key="i">
-					<div v-if="h.isBoundary" class="historyTurn historyBoundary" :aria-label="h.aria" :title="h.title">
-						<span class="historyTurnLabel">{{ h.label }}</span>
-						<span v-if="h.tokens.length" class="historyScores"><HistoryTokens :tokens="h.tokens" /></span>
-						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+					<div v-if="h.isBoundary" class="historyTurn historyBoundary" :class="{ historyWelcome: h.isWelcome }" :aria-label="h.aria" :title="h.title">
+						<template v-if="h.isWelcome">
+							<span class="historyWelcomeTitle">{{ h.label }}</span>
+							<span class="historyWelcomePlayers">
+								<span v-for="player in h.players" :key="player.name" class="historyWelcomePlayer" :style="player.style">{{ player.label }}</span>
+							</span>
+						</template>
+						<template v-else>
+							<span class="historyTurnLabel">{{ h.label }}</span>
+							<span v-if="h.tokens.length" class="historyScores"><HistoryTokens :tokens="h.tokens" /></span>
+							<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+						</template>
 					</div>
 					<div v-else-if="h.isSystem" class="historyEntry" :class="{ currentReplay: isCurrent(...h.indexes), selectableReplay: true }" role="button" tabindex="0" :aria-current="isCurrent(...h.indexes) ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
@@ -294,6 +309,10 @@ onBeforeUnmount(() => {
 	background: #eaf5ff;
 }
 .historyTurn { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border-radius: 3px; background: #202020; color: #fff; }
+.historyWelcome { flex-direction: column; justify-content: center; gap: 4px; padding: 6px; }
+.historyWelcomeTitle { font-size: 14px; font-weight: bold; }
+.historyWelcomePlayers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.historyWelcomePlayer { padding: 0 6px; border: 1px solid #fff; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 20px; }
 .historyTurnLabel { flex: 1; text-align: center; font-size: 14px; font-weight: bold; }
 .historyTurn .historyTime { color: #cfcfcf; }
 .historyScores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

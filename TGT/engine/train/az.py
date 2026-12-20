@@ -310,6 +310,65 @@ def export_graph(model: GraphNet, path: Path):
     os.replace(tmp, path)
 
 
+def import_graph(model: GraphNet, path: Path):
+    data = Path(path).read_bytes()
+    if len(data) < 44 or data[:4] != b"TGTN":
+        raise SystemExit(f"{path}: not a TGTN weight file")
+    fields = struct.unpack_from("<10I", data, 4)
+    version, feat_ver, globals_n, cells_n, dim, rounds, torso, params, values, spatial_k = fields
+    if (version, feat_ver, globals_n, cells_n, params, values) != (
+        GRAPH_VERSION, GRAPH_FEATURE_VERSION, GLOBAL_FEATURES, CELL_FEATURES,
+        POLICY_PARAM_COUNT, VALUE_OUT,
+    ):
+        raise SystemExit(f"{path}: graph header mismatch {fields}")
+    if (dim, rounds, torso, spatial_k) != (
+        model.dim, model.rounds, model.torso_hidden, model.spatial_k,
+    ):
+        raise SystemExit(f"{path}: graph shape mismatch {fields}")
+    at = 44
+
+    def take(shape):
+        nonlocal at
+        count = 1
+        for size in shape:
+            count *= size
+        if at + count * 4 > len(data):
+            raise SystemExit(f"{path}: truncated graph weights")
+        arr = np.frombuffer(data, dtype="<f4", count=count, offset=at).reshape(shape).copy()
+        at += count * 4
+        return torch.from_numpy(arr)
+
+    d, r, h, k = dim, rounds, torso, spatial_k
+    with torch.no_grad():
+        model.cell.weight.copy_(take((d, CELL_FEATURES)))
+        model.cell.bias.copy_(take((d,)))
+        model.pos.copy_(take((MAX_CELLS, d)))
+        model.glob.weight.copy_(take((d, GLOBAL_FEATURES)))
+        model.glob.bias.copy_(take((d,)))
+        if r:
+            w1 = take((r, d, 2 * d))
+            b1 = take((r, d))
+            w2 = take((r, d, d))
+            b2 = take((r, d))
+            for i, mod in enumerate(model.rounds_mod):
+                mod["w1"].weight.copy_(w1[i])
+                mod["w1"].bias.copy_(b1[i])
+                mod["w2"].weight.copy_(w2[i])
+                mod["w2"].bias.copy_(b2[i])
+        model.torso.weight.copy_(take((h, 3 * d)))
+        model.torso.bias.copy_(take((h,)))
+        model.value.weight.copy_(take((VALUE_OUT, h)))
+        model.value.bias.copy_(take((VALUE_OUT,)))
+        model.policy.weight.copy_(take((POLICY_PARAM_COUNT, h)))
+        model.policy.bias.copy_(take((POLICY_PARAM_COUNT,)))
+        model.sq.weight.copy_(take((k, d)))
+        model.sq.bias.copy_(take((k,)))
+        model.q_kind.copy_(take((31, k)))
+        model.q_tile.copy_(take((14, k)))
+    if at != len(data):
+        raise SystemExit(f"{path}: trailing graph weight bytes")
+
+
 def collate(chunks: list[dict], batch_size: int, device: torch.device):
     weights = np.array([c["n"] for c in chunks], dtype=np.float64)
     probs = weights / weights.sum()
@@ -426,9 +485,10 @@ class ReplayShard:
             self.raw, dtype="<f4", count=nc * CELL_FEATURES, offset=fa + GLOBAL_FEATURES * 4
         ).reshape(nc, CELL_FEATURES)
         feat_count = GLOBAL_FEATURES + nc * CELL_FEATURES
-        value_at = fa + feat_count * 4 + VALUE_OUT * 4
-        values = np.frombuffer(self.raw, dtype="<f4", count=VALUE_OUT, offset=value_at)
-        return globals_arr, cells, actions, targets, values, int(self.players[i])
+        search_at = fa + feat_count * 4
+        search = np.frombuffer(self.raw, dtype="<f4", count=VALUE_OUT, offset=search_at)
+        values = np.frombuffer(self.raw, dtype="<f4", count=VALUE_OUT, offset=search_at + VALUE_OUT * 4)
+        return globals_arr, cells, actions, targets, search, values, int(self.players[i])
 
     def close(self):
         try:
@@ -485,7 +545,7 @@ class Window:
         return refs
 
 
-def collate_refs(refs, device: torch.device):
+def collate_refs(refs, device: torch.device, value_mix: float = 0.0):
     bsz = len(refs)
     samples = [shard.read(i) for shard, i in refs]
     max_t = max(len(s[1]) for s in samples)
@@ -497,8 +557,9 @@ def collate_refs(refs, device: torch.device):
     act_mask = np.zeros((bsz, max_a), dtype=bool)
     targets_arr = np.zeros((bsz, max_a), dtype=np.float32)
     players_arr = np.empty(bsz, dtype=np.int64)
+    terminal_arr = np.empty((bsz, VALUE_OUT), dtype=np.float32)
     values_arr = np.empty((bsz, VALUE_OUT), dtype=np.float32)
-    for row, (g, cells, actions, targets, values, players) in enumerate(samples):
+    for row, (g, cells, actions, targets, search, values, players) in enumerate(samples):
         globals_arr[row] = g
         nc = len(cells)
         cells_arr[row, :nc] = cells
@@ -511,7 +572,11 @@ def collate_refs(refs, device: torch.device):
             t = t / total
         targets_arr[row, :na] = t.astype(np.float32)
         act_mask[row, :na] = True
-        values_arr[row] = values
+        terminal_arr[row] = values
+        if value_mix > 0.0:
+            values_arr[row] = (1.0 - value_mix) * values + value_mix * search
+        else:
+            values_arr[row] = values
         players_arr[row] = players
     to = lambda a, dtype=None: torch.as_tensor(np.asarray(a), device=device, dtype=dtype)
     return {
@@ -523,6 +588,7 @@ def collate_refs(refs, device: torch.device):
         "targets": to(targets_arr, torch.float32),
         "players": to(players_arr, torch.long),
         "values": to(values_arr, torch.float32),
+        "terminal_values": to(terminal_arr, torch.float32),
     }
 
 
@@ -544,11 +610,12 @@ def evaluate_refs(model: GraphNet, refs, device: torch.device, batch_size: int =
             logp = F.log_softmax(masked, dim=1)
             pl = -(batch["targets"] * logp.masked_fill(~amask, 0.0)).sum(dim=1)
             seat_mask = (torch.arange(VALUE_OUT, device=device)[None, :] < batch["players"][:, None]).float()
-            diff = (value - batch["values"]) * seat_mask
+            terminal = batch["terminal_values"]
+            diff = (value - terminal) * seat_mask
             vl = (diff * diff).sum(dim=1) / (seat_mask.sum(dim=1).clamp_min(1.0) * VALUE_OUT)
             top1 = (masked.argmax(dim=1) == batch["targets"].argmax(dim=1)).float()
-            sign_mask = seat_mask.bool() & (batch["values"].abs() >= 0.05)
-            sign_ok = ((value * batch["values"]) > 0) & sign_mask
+            sign_mask = seat_mask.bool() & (terminal.abs() >= 0.05)
+            sign_ok = ((value * terminal) > 0) & sign_mask
             bsz = len(chunk)
             totals["policy"] += float(pl.mean().item()) * bsz
             totals["value"] += float(vl.mean().item()) * bsz
@@ -618,6 +685,12 @@ def check(device: torch.device):
             train_step(model, opt, batch)
         weights = tmpdir / "w.bin"
         export_graph(model, weights)
+        loaded = GraphNet().to(device)
+        import_graph(loaded, weights)
+        assert all(
+            torch.allclose(a.detach().cpu(), b.detach().cpu())
+            for a, b in zip(model.state_dict().values(), loaded.state_dict().values())
+        )
         out = run_cmd([DEFAULT_BIN, "infer", "--net", weights, "--replay", replay, "--index", "0"])
         rust = json.loads(out.strip().splitlines()[-1])
         model.eval()
@@ -686,6 +759,9 @@ def main():
                     help="hold out games where game_index %% N == 0 for validation; <=1 disables")
     ap.add_argument("--val-max-samples", type=int, default=8192)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--search-value-mix", type=float, default=0.0,
+                    help="blend root search value into the terminal-rank target")
+    ap.add_argument("--init-weights", help="start a fresh run from a TGTN v5 weight file")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
@@ -710,6 +786,15 @@ def main():
     window = Window(args.window)
     val_entries = []
     shards = []
+    if args.init_weights:
+        if args.resume:
+            raise SystemExit("--init-weights cannot be combined with --resume")
+        if list(weights_dir.glob("gen_*.bin")) or list(data_dir.glob("gen_*.bin")):
+            raise SystemExit("--init-weights needs a fresh run directory")
+        import_graph(model, Path(args.init_weights))
+        export_graph(model, weights_dir / "gen_0000.bin")
+        torch.save(model.state_dict(), run / "model.pt")
+        print(f"init: {args.init_weights} -> gen_0000.bin", flush=True)
     if args.resume:
         model_path = run / "model.pt"
         if model_path.exists():
@@ -735,7 +820,7 @@ def main():
         flush=True,
     )
 
-    if args.seed_replay and window.n and not args.resume:
+    if args.seed_replay and window.n and not args.resume and not args.init_weights:
         steps_per_pass = max(1, window.n // args.batch)
         total_steps = max(1, int(round(steps_per_pass * args.pretrain_passes)))
         optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -752,7 +837,7 @@ def main():
         totals = np.zeros(2)
         pass_index = 0
         for step in range(total_steps):
-            batch = collate_refs(window.sample_refs(args.batch, rng), device)
+            batch = collate_refs(window.sample_refs(args.batch, rng), device, args.search_value_mix)
             pl, vl = train_step(model, optimizer, batch)
             totals += [pl, vl]
             if scheduler is not None:
@@ -806,7 +891,7 @@ def main():
             "--temp", "1.0", "--temp-actions", str(args.sample_moves),
             "--root-dirichlet", str(args.root_dirichlet),
             "--root-dirichlet-mix", str(args.root_dirichlet_mix),
-            "--seed", str(100 + gen), "--threads", str(args.threads),
+            "--seed", str(args.seed * 1000 + gen), "--threads", str(args.threads),
         ]
         if prev.exists():
             gen_cmd += ["--net", prev, "--alpha", "1.0"]
@@ -827,7 +912,7 @@ def main():
         t1 = time.time()
         model.train()
         for _ in range(steps):
-            batch = collate_refs(window.sample_refs(args.batch, rng), device)
+            batch = collate_refs(window.sample_refs(args.batch, rng), device, args.search_value_mix)
             pl, vl = train_step(model, optimizer, batch)
             totals += [pl, vl]
         train_seconds = time.time() - t1

@@ -33,6 +33,25 @@ it("keeps building action hotspots on their printed action panels", async () => 
 	expect(html).toContain('class="hotspot" x="420" y="742" width="33" height="22"')
 })
 
+it("highlights the neutral building C certificate action red when the track is full", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0))
+	const location = game.getTrail().getLocation("C")
+	location.building = { name: "C", player: null }
+	game.getTrail().movePlayer(game.currentPlayer, location.name)
+	game.currentPlayerState().tempCertificates = game.currentPlayerState().getTempCertificateLimit()
+	game.state.actionStack = new ActionStack([game.activateLocation(location)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const classes = [...html.matchAll(/<polygon[^>]*class="([^"]*)"[^>]*>/g)].map((match) => match[1])
+	expect(classes.filter((cls) => cls.includes("originalHotspot"))).toHaveLength(3)
+	expect(classes.filter((cls) => cls.includes("blocked"))).toHaveLength(1)
+})
+
 it("puts player pieces on the building artwork with a contrast halo", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
@@ -112,6 +131,34 @@ it("lights only the station town just branched onto, even before paying", async 
 	// Station 10 sits at x=59, station 11 at x=456. The unaffordable upgrade stays
 	// clickable so clicking it reports the missing dollars instead of doing nothing.
 	expect(selectable).toEqual(["59"])
+})
+
+it("skips the map station click when a player-board disc can pay for the station town upgrade", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions("SECOND", { railsToTheNorth: true }),
+		new JavaRandom(0),
+	)
+	const player = game.currentPlayer
+	const rt = game.getRailroadTrack()
+	game.currentPlayerState().balance = 20
+	rt.branchlets.MEM = [player]
+	rt.cities.COLUMBIA = [player]
+	rt.cities.MEMPHIS = [player]
+	game.state.actionStack = new ActionStack([PossibleAction.mandatory(ActionType.PLACE_BRANCHLET)])
+	game.perform(player, { type: ActionType.PLACE_BRANCHLET, town: "40" }, new JavaRandom(0))
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	const selectable = [...html.matchAll(/class="selectable stationGroup previewSource"[^>]*>\s*<rect class="station" x="([^"]+)"/g)].map((m) => m[1])
+	expect(selectable).toEqual([])
 })
 
 it("keeps a branchlet big-town crest clickable when the hand value is too low", async () => {

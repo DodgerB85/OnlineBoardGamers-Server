@@ -160,9 +160,15 @@ Legacy v1 replay files remain readable by the Rust reader.
   batch 512) trains on random batches from the window. Loss = policy CE over
   legal actions + value MSE on active seats against the simple terminal target.
 - `--seed-replay` pretrains the fresh graph net on v2 teacher shards (e.g.
-  generated with the incumbent legacy net) before generation. `--val-every-games N`
-  holds out games with `game_index % N == 0` and logs validation policy CE,
-  top-1 agreement, value MSE and value sign accuracy.
+  generated with the incumbent legacy net) before generation; with
+  `--init-weights FILE` a fresh run instead starts from an exported TGTN v5
+  checkpoint file (writing `gen_0000.bin`/`model.pt` and skipping pretraining).
+  `--resume` continues a run from its saved `model.pt`, data and weights.
+  `--search-value-mix F` optionally blends root search value into the
+  terminal-rank value target during training (evaluation always reports
+  terminal MSE/sign).
+  `--val-every-games N` holds out games with `game_index % N == 0` and logs
+  validation policy CE, top-1 agreement, value MSE and value sign accuracy.
 - Weights export to TGTN v5; optional ladder eval (`--eval-every`) logs score
   edge vs heuristic. `--check` trains a few steps, exports, and compares Rust
   `tgt_train infer` action logits/values against PyTorch.
@@ -216,8 +222,13 @@ heuristic, and held-out diagnostics show the main gap remains value calibration:
 policy CE 0.8531 vs target entropy 0.7886 (top-1 88.7%; 99.8% on low-entropy
 positions), while value MSE is 0.3417, sign accuracy 71.9%, regression slope
 0.40 (predictions compressed toward zero; targets +/-1 predict about +/-0.42).
-Self-play validation value barely moved (~0.068 logged / raw ~0.34), so future
-generations should use more games/reuse or adjust the window/mixture. See
+Self-play validation value barely moved (~0.068 logged / raw ~0.34). A follow-up
+scaled self-play round (3 gens x 400 games, reuse 2.0, 300k window, ~117-129
+steps/gen) degraded policy and never beat live gen2 (seed-3000 edge +8.44 /
++6.60 / +4.09). A teacher retrain with `--search-value-mix 0.25` reached
+68.3% / +11.73 against the heuristic but lost both fresh paired gates to gen2
+(seeds 26000/27000: `-0.05` with 400 finished, `-0.74` with 398 finished and 2
+stalls). Both were rejected, so gen2 remains live. See
 `weights/benchmark.json` for exact rows, gates and rejected trials. Fresh-seed
 gates are the promotion criterion; losses/validation metrics are tracked in
 trainer logs but never promote by themselves.
