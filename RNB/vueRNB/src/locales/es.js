@@ -637,7 +637,7 @@ export default {
 		addExhibitionHome: "Añadir Hogar de Exposición",
 		chooseExhibitionHome: "Elige una casilla",
 		exhibitionHomeHelp: "Coloca un destino para caravanas de exposición en partidas en solitario con Arte habilitado.",
-		verificationInfo: "Para información sobre la verificación de mapas, consulta {here}",
+		verificationInfo: "Para ayuda e información sobre la verificación de mapas, consulta {here}",
 		here: "aquí",
 		voidLabel: "Casillas",
 		hexesLabel: "vacías",

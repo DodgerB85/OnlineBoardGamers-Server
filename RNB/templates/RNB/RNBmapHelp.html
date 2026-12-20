@@ -20,7 +20,6 @@
       <p>
         {% blocktranslate trimmed %}
           When you create a map in the Map Editor, it starts out as an <b>unverified</b> map.
-          .
         {% endblocktranslate %}
       </p>
       <p>
@@ -43,6 +42,14 @@
       </p>
       <p>
         {% blocktranslate trimmed %}
+          Use <b>Add Home Marker</b> (the house button with a <b>+</b>) to set where players can start.
+          Click the button, then click a highlighted tile area to place a home marker.
+          Add one for each player. If you place any home markers, you must place at least as many as the player count.
+          If you place none, players choose their own home tile when they play.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
           Only the map creator (or the admin) can replace or update an unverified map.
           Once a map is verified, only the admin can modify it to protect the official map collection.
         {% endblocktranslate %}
@@ -57,9 +64,420 @@
         {% blocktranslate trimmed %}
           Use <b>Add Exhibition Home</b> to place a grey home marker on a land tile.
           It gives exhibition caravans a destination in solo games with Art enabled.
-          Use <b>Remove Home Marker</b> to remove it.
+          Use <b>Remove Home Marker</b> to remove a home marker or exhibition home.
         {% endblocktranslate %}
       </p>
+    </div>
+  </div>
+  <div class="card section" id="mapEditorControls">
+    <h2>{% translate "Map Editor Controls" %}</h2>
+    <p>{% translate "The picture on the left shows the control as it appears in the Map Editor; the text on the right explains what it does." %}</p>
+    <div class="help-table-scroll">
+      <table class="map-editor-help-table">
+        <thead>
+          <tr>
+            <th>{% translate "Control" %}</th>
+            <th>{% translate "What it does" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="me-group-row">
+            <th colspan="2">{% translate "Tiles and view" %}</th>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <img class="me-hex-pic" src="{% static 'RNB/images/hexes/hex_00.jpg' %}" alt="">
+                <span class="me-icon-col">
+                  <img class="me-rot-icon" src="{% static 'RNB/images/rot_anticlockwise.svg' %}" alt="">
+                  <img class="me-rot-icon" src="{% static 'RNB/images/rot_clockwise.svg' %}" alt="">
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Tile palette</b> - click a terrain hex at the top to choose the tile to add.
+                Rotatable tiles have arrow buttons on the palette to turn them first.
+                The chosen tile is shown in the <b>Selected Hex</b> box, where its arrows rotate it and the <b>×</b> cancels placement.
+                Click a highlighted space on the map to place the tile; clicking an existing tile while placing replaces that tile.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <img class="me-rot-icon" src="{% static 'RNB/images/rot_anticlockwise.svg' %}" alt="">
+                <span class="me-btn-mock me-bin-mock" aria-hidden="true">
+                  <svg viewBox="0 0 32 32"><path d="M12 4V0h8v4h6v3H6V4h6zm2-2.5h4V4h-4V1.5z" fill="currentColor"/><path d="M8 10l3 22h10l3-22H8z" fill="currentColor"/></svg>
+                </span>
+                <img class="me-rot-icon" src="{% static 'RNB/images/rot_clockwise.svg' %}" alt="">
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Rotate / delete a placed tile</b> - when no tool is active, each placed tile shows rotate anticlockwise, delete (bin) and rotate clockwise buttons.
+                Rotating turns the whole tile, including its rivers and edges.
+                Clicking the bin removes the tile from the map.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <svg viewBox="0 0 32 24"><ellipse cx="16" cy="12" rx="12" ry="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="12" r="3" fill="currentColor"/><path d="M4 4l24 16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Show / hide hex icons</b> - the eye button shows or hides the rotate and delete buttons on placed tiles, so you can view the map cleanly.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <svg class="me-shape-icon" viewBox="0 0 86 44" aria-hidden="true">
+                  <polygon points="22,3 36,11 36,29 22,37 8,29 8,11" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <polygon points="60,9 74,9 82,20 74,31 60,31 52,20" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <polygon points="45,18 51,18 48,23" fill="currentColor"/>
+                  <polygon points="41,18 35,18 38,13" fill="currentColor" transform="rotate(180 38 16)"/>
+                </svg>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Hex style</b> - switches the whole map between pointy-top and flat-top hex orientation.
+                The icon shows the current style; click it to change it.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">🔍+</span>
+                <span class="me-btn-mock" aria-hidden="true">🔍-</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Zoom in / zoom out</b> - makes the map bigger or smaller in the editor.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-person" aria-hidden="true"></span>
+                <span class="me-person me-person-on" aria-hidden="true"></span>
+                <span class="me-person" aria-hidden="true"></span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Player count</b> - click a player silhouette to set the map for 1 to 6 players.
+                The map must have at least as many hexes as the player count multiplied by 3.
+                The solo custom turn limit is available only when 1 player is selected.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <svg viewBox="0 0 32 32"><path d="M12 4V0h8v4h6v3H6V4h6zm2-2.5h4V4h-4V1.5z" fill="currentColor"/><path d="M8 10l3 22h10l3-22H8z" fill="currentColor"/><g fill="white"><path d="M12.5 12l1.5 16h-1.5l-1-16z"/><rect x="15" y="12" width="2" height="16"/><path d="M19.5 12l-1.5 16h1.5l1-16z"/></g></svg>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Clear Map (bin)</b> - removes all tiles and map setup from the editor immediately (there is no undo).
+                Save the map first if you want to keep it.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+
+          <tr class="me-group-row">
+            <th colspan="2">{% translate "Homes" %}</th>
+          </tr>
+          <tr class="me-home-row">
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <img src="{% static 'RNB/images/hometiles/homegreen.jpg' %}" alt="">
+                  <span class="me-plus">+</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Add Home Marker (house with +)</b> - places a player starting home.
+                Click the button, then click a highlighted tile area. Repeat for each home you want.
+                If you place any home markers, you must place at least as many as the player count before the map can be saved.
+                If you place none, players choose any valid home tile when they play.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <img src="{% static 'RNB/images/hometiles/homegrey.jpg' %}" alt="">
+                  <span>Add Exhibition Home</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Add Exhibition Home</b> - places a grey exhibition home marker.
+                Click the button, then click a highlighted land tile.
+                In solo games with Art enabled, exhibition caravans have this tile as their destination.
+                This is not a player starting home.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <img src="{% static 'RNB/images/hometiles/homegreen.jpg' %}" alt="">
+                  <span class="me-minus">−</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Remove Home Marker (house with -)</b> - click the button, then click an existing home marker or exhibition home to remove it.
+                The button is disabled when there are no home markers.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+
+          <tr class="me-group-row">
+            <th colspan="2">{% translate "Scenario elements (pre-placed on the map)" %}</th>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><line x1="7" y1="2" x2="7" y2="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><line x1="17" y1="2" x2="17" y2="22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="4" y1="18" x2="20" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <span class="me-plus">+</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Add Train Tracks (rail icon +)</b> - click a tile area, then click adjacent tile areas to draw a continuous rail line.
+                Each click continues from the last area; click the button again to finish.
+                Tracks follow the same bank on river edges and cannot cross city moats.
+                Click the button again when you are done.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <img class="me-res-icon" src="{% static 'RNB/images/resources/res_boards.jpg' %}" alt="">
+                <span class="me-btn-mock" aria-hidden="true">Add Good</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Good selector + Add Good</b> - choose a good from the dropdown, click <b>Add Good</b>, then click a tile area to place a pre-placed good.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <img class="me-res-icon" src="{% static 'RNB/images/buildings/bldg_sawmill.jpg' %}" alt="">
+                <span class="me-btn-mock" aria-hidden="true">Add Building</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Building selector + Add Building</b> - choose a building from the dropdown, click <b>Add Building</b>, then click a tile area to place a pre-placed building.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <img class="me-res-icon" src="{% static 'RNB/images/transporters/transport_donkey_red.png' %}" alt="">
+                <span class="me-mock-stack">
+                  <span class="me-mini-control">Player 1</span>
+                  <span class="me-btn-mock" aria-hidden="true">Add Transporter</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Player / Transporter selectors + Add Transporter</b> - choose which player owns the pre-placed transporter and choose its type, click <b>Add Transporter</b>, then click a tile area to place it.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">Bridge</span>
+                <svg class="me-line-icon" viewBox="0 0 70 30" aria-hidden="true"><path d="M8 22 Q35 2 62 22" fill="none" stroke="#1C2526" stroke-width="7" stroke-linecap="round"/></svg>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Bridge</b> - click the button to highlight every available bridge crossing, then click a highlighted crossing to add a pre-built bridge.
+                Click the button again to stop.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">Road</span>
+                <svg class="me-line-icon" viewBox="0 0 70 30" aria-hidden="true"><path d="M4 15H66" stroke="#1C2526" stroke-width="12" stroke-linecap="round"/><path d="M4 15H66" stroke="#F5F5F5" stroke-width="3" stroke-dasharray="7 5"/></svg>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Road</b> - click a tile area, then click a second connected tile area to draw a pre-built road.
+                The tool stays active so you can keep adding road segments; click the button again to finish.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">Power Line</span>
+                <svg class="me-line-icon" viewBox="0 0 76 30" aria-hidden="true"><path d="M4 15H72" stroke="#1C2526" stroke-width="8" stroke-linecap="round"/><path d="M4 15H72" stroke="#E74C3C" stroke-width="4" stroke-linecap="round"/><rect x="1" y="11" width="8" height="8" fill="#E74C3C" stroke="#1C2526" stroke-width="2"/><rect x="67" y="11" width="8" height="8" fill="#E74C3C" stroke="#1C2526" stroke-width="2"/></svg>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Power Line</b> - works like Road: click a tile area, then a second connected tile area to draw a pre-built power line.
+                They are shown as a red cable with red square pylons while unpowered.
+                Power lines can be built on land, sea and polders; in play they need a bridge to cross a river.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+
+          <tr class="me-group-row">
+            <th colspan="2">{% translate "Loading, saving and map options" %}</th>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-mock-stack">
+                  <span class="me-mock-field">Select a map…</span>
+                  <span class="me-load-mock" aria-hidden="true">Load</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Select a map to load + Load</b> - choose an existing map and click <b>Load</b> to open it in the editor, replacing the current editor contents.
+                You can load your own unverified maps; the admin can load any map.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-mock-stack">
+                  <span class="me-mock-field">Map Name</span>
+                  <span class="me-mock-field">Map Description</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Map Name / Map Description</b> - both are required before saving.
+                They are shown in the map list. Include the designer credit in the description and add "FINAL" to the end of the name when the map is ready for verification.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">
+                  <img src="{% static 'RNB/images/saveMap.png' %}" alt="">
+                  <span>Save</span>
+                </span>
+                <span class="me-btn-mock" aria-hidden="true">
+                  <img src="{% static 'RNB/images/saveMapReplace.png' %}" alt="">
+                  <span>Replace</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Save Map / Replace Map</b> - <b>Save Map</b> saves the map as a new unverified map.
+                <b>Replace Map</b> appears when you have loaded a map you are allowed to update and overwrites that map.
+                If a validation rule fails, the reason is shown instead of the buttons (see Map Validation Rules below).
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-delete-mock" aria-hidden="true">×</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Delete Map (red ×)</b> - deletes the loaded map after asking for confirmation.
+                It is shown only for maps you are allowed to delete (your own unverified maps, or any map for the admin).
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-mock-check" aria-hidden="true"></span>
+                <span>Verified Map</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Verified Map (admin only)</b> - ticks the loaded map as verified.
+                Normal users do not see this checkbox; verification is done manually by the admin.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-btn-mock" aria-hidden="true">Add Custom Map Rules</span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Add Custom Map Rules</b> - expands a panel of optional rule checkboxes:
+                start with 2 Donkeys (the 3rd arrives at Wonder brick 27), start with one extra Stone,
+                start with one extra Board, game ends at 28 neutral Wonder bricks, start with only 1 Donkey,
+                and a solo custom turn limit (1-99 turns with -/+; 1-player maps only).
+              {% endblocktranslate %}
+            </td>
+          </tr>
+          <tr>
+            <td class="me-pic">
+              <div class="me-control-pic">
+                <span class="me-mock-stack">
+                  <span class="me-btn-mock" aria-hidden="true">Recommended modules</span>
+                  <span class="me-btn-mock" aria-hidden="true">Jumpstart piles</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% blocktranslate trimmed %}
+                <b>Recommended modules / Jumpstart piles</b> - under the map panel, tick modules you recommend for scenario games.
+                If the Jumpstart module is ticked, add one pile per player: pick a good, then click a pile to add it (click a good on the pile to remove it).
+                Pile 1 picks its home tile first.
+              {% endblocktranslate %}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
   <div class="card section">
@@ -74,6 +492,7 @@
           {% translate "All hexes on the map must be connected (no isolated hex groups) - use the void hexes to create map breaks." %}
         </li>
         <li>{% translate "All river connections between hexes must be properly matched." %}</li>
+        <li>{% translate "If home markers are placed, there must be at least one per player." %}</li>
         <li>{% translate "The map must have a name and description." %}</li>
       </ul>
     </div>
@@ -92,7 +511,7 @@
           and remove the 'FINAL' from the title.
           <br />
           <br />
-          There are no paritcular 'rules' as to how a map must 'be'. Any map that looks playable can get verified!
+          There are no particular 'rules' as to how a map must 'be'. Any map that looks playable can get verified!
         {% endblocktranslate %}
       </p>
     </div>

@@ -637,7 +637,7 @@ export default {
 		addExhibitionHome: "添加展览之家",
 		chooseExhibitionHome: "选择一个板块",
 		exhibitionHomeHelp: "在启用艺术的单人游戏中，为展览商队放置一个目的地。",
-		verificationInfo: "地图验证信息请参见{here}",
+		verificationInfo: "地图帮助与验证信息请参见{here}",
 		here: "这里",
 		voidLabel: "空白",
 		hexesLabel: "格",
