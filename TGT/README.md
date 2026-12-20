@@ -47,7 +47,7 @@ It is not registered in the lobby, stats, tournaments, reminders or sweeper.
   `tgt_weights.bin` into a single shared-tree worker, run each move with the
   `timeMs=600` budget, then submit `aiMove`. With `AI_SIMS = 512` the browser
   tree stays fast (legacy v4 ~75-220 ms cold on local 2p-5p fixtures; v5 graph
-  4p ~330 ms in Node Wasm) while the 600 ms budget caps slower devices. The page logs `[TGT AI] players=... weights=... version=...
+  4p ~330-450 ms in Node Wasm) while the 600 ms budget caps slower devices. The page logs `[TGT AI] players=... weights=... version=...
   alpha=... sims=... aiSeats=...` with a SHA-256 prefix of the selected
   checkpoint. If weights are absent or rejected, the policy automatically falls
   back to the heuristic path.
@@ -120,21 +120,30 @@ Legacy `train_torch.py`/`iterate.py` remain for v1-v4 checkpoints (TD-lambda
 value targets, independent value torso). `tgt_train horizon` verifies live sims
 reach at least one full turn ahead. Only candidates positive on both fresh-seed
 gates are promoted. The current lineup uses v4
-checkpoints for 2p (`best.bin`), 4p (`best_4p.bin`) and 5p (`best_5p.bin`), and
-the retained v3 `best_3p.bin` (candidate rejected on fresh gates). Initial
-fresh-seed 64-sim gates (`7000,8000`, alpha 1.0, 100 games/seed) were 2p
-`+0.21/+0.57`, 3p `-0.34/-0.36`, 4p `+0.49/+0.86`, 5p `+0.63/+0.32`; all 0
-errors. The 4p checkpoint was then replaced by a 1,600-game, 128-sim teacher
-retrain that cleared larger fresh gates on seeds `14000,15000` (400
-games/seed, 64 sims): `+0.19`/`+0.27` (mean `+0.23`, 0 errors). These
-checkpoints were trained under the previous complex search; after simplifying
-to BOB-style PUCT (current code), the seed-3000 120-game heuristic benchmark is:
-2p 25.0%/-5.81, 3p 41.7%/+5.61, 4p 79.2%/+11.88, 5p 59.2%/+10.44 (priority
-mean 60.28% wins / +8.43 edge). The first TGTN v5 4p graph-net pilot (400-game
-clean teacher data, shared torso, terminal rank target) was rejected on fresh
-gates (`-1.62/-1.97`), so deployed weights remain the legacy v4/v3 checkpoints
-until v5 clears gates. See `TGT/engine/weights/benchmark.json` and
-`AI_TRAINING.md` for full results.
+checkpoints for 2p (`best.bin`) and 5p (`best_5p.bin`), the retained v3
+`best_3p.bin` (candidate rejected on fresh gates), and the promoted TGTN v5
+graph-net `best_4p.bin` (hash `44019a18b07e`). Initial fresh-seed 64-sim gates
+(`7000,8000`, alpha 1.0, 100 games/seed) were 2p `+0.21/+0.57`, 3p
+`-0.34/-0.36`, 4p `+0.49/+0.86`, 5p `+0.63/+0.32`; all 0 errors. The legacy 4p
+checkpoint was later replaced by a 1,600-game, 128-sim teacher retrain that
+cleared larger fresh gates on seeds `14000,15000` (400 games/seed, 64 sims):
+`+0.19`/`+0.27` (0 errors). After simplifying to BOB-style PUCT, the first v5
+4p pilot (400 clean teacher games) was rejected (`-1.62/-1.97`), but scaling to
+1,200 clean teacher games (365,695 samples, 3 pretrain passes, shared torso,
+terminal rank target) cleared both 400-game gates against v4: seeds
+20000/21000 -> `+0.57`/`+0.30` (1 unfinished stall at seed 21001), so v5 was
+deployed for 4p. Three BOB-style self-play generations then ran from that
+checkpoint with the teacher shards kept in a 500k window (200 games/gen, 128/32
+sims, 25% full); gen2 scored 51.7%/+9.29 on the seed-3000 heuristic benchmark
+and cleared fresh acceptance gates on seeds 24000/25000 (400 games/seed, 64
+sims): `+0.80`/`+1.06` (1 unfinished stall), replacing the 4p weights with hash
+`44019a18b07e`. Seed-3000 120-game heuristic benchmark: 2p 25.0%/-5.81, 3p
+41.7%/+5.61, 4p 51.7%/+9.29, 5p 59.2%/+10.44 (priority mean 49.28% wins /
+rank 1.852 / +7.39 edge). The v5 4p model is improving but still scores below
+legacy v4 against the heuristic; held-out diagnostics point to value
+calibration as the main gap, and further self-play generations should increase
+games/reuse or adjust the window/mixture. See
+`TGT/engine/weights/benchmark.json` and `AI_TRAINING.md` for full results.
 
 Local 16-thread throughput (after compact actions, shared geometry caches, bitmask
 visited sets and persistent O(1) history pushes):
@@ -159,8 +168,9 @@ range/hub geometry); the geometry caches are what lifted heuristic self-play fro
   call the net or run simulations; one guaranteed horizon line makes every
   decision search at least one full turn ahead; a seen-state guard skips
   repeated-state moves. The deployed checkpoint line-up uses v4
-  `best.bin`/`best_4p.bin`/`best_5p.bin` and retained v3 `best_3p.bin`; TGTN
-  v5 graph-net files are supported alongside legacy v1-v4 (both observations).
+  `best.bin`/`best_5p.bin`, promoted v5 graph-net `best_4p.bin`, and retained
+  v3 `best_3p.bin`; TGTN v5 graph-net files are supported alongside legacy
+  v1-v4 (both observations).
   Loaded networks use pure network priors and leaf values (`AI_ALPHA = 1.0`);
   the hand evaluator is the no-weights fallback (and one horizon completion
   line). All legal actions stay available with no candidate cap. Locally, run
