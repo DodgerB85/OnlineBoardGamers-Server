@@ -22,7 +22,23 @@ let previousFocus = null
 const rows = computed(() => {
 	store.version
 	let time = Number(personal.gameCreationTimestamp) || 0
-	return store.history.map((entry, index) => {
+	const out = []
+	const startTime = formatTimestamp(time)
+	const startLabel = t("row.history.startOfGame")
+	out.push({
+		isBoundary: true,
+		historyIndex: -1,
+		playerLabel: "",
+		playerStyle: {},
+		label: startLabel,
+		tokens: [],
+		title: `${startLabel} — ${startTime}`,
+		aria: `${startLabel}${startTime ? `, ${startTime}` : ""}`,
+		timestamp: startTime,
+		shortTime: startTime ? `${startTime.slice(0, 5)} ${startTime.slice(11, 16)}` : "",
+	})
+	for (let index = 0; index < store.history.length; index++) {
+		const entry = store.history[index]
 		const [event, playerIndex, delta, publicParams] = entry
 		time += Number(delta) || 0
 		const playerName = model.playerNameByIndex(playerIndex)
@@ -55,7 +71,7 @@ const rows = computed(() => {
 		else if (action?.location) detail = view.locationLabel(action.location)
 		else if (action?.city) detail = view.locationLabel(action.city)
 		else if (action?.town) detail = view.locationLabel(action.town)
-		return {
+		out.push({
 			isTurnBreak: event === rf.HIST_END_TURN,
 			historyIndex: index,
 			playerLabel,
@@ -69,8 +85,27 @@ const rows = computed(() => {
 			aria: `${playerLabel}: ${label}${detail ? `, ${detail}` : ""}${timestamp ? `, ${timestamp}` : ""}`,
 			timestamp,
 			shortTime: timestamp ? `${timestamp.slice(0, 5)} ${timestamp.slice(11, 16)}` : "",
-		}
-	})
+		})
+	}
+	if (store.game?.isEnded()) {
+		const finalTime = formatTimestamp(time)
+		const ranking = store.game.ranking?.() ?? []
+		const scores = ranking.map((name) => `${view.historyName(name)} ${store.game.getScore(name)}`).join(", ")
+		const finalLabel = t("row.history.finalScores")
+		out.push({
+			isBoundary: true,
+			historyIndex: -1,
+			playerLabel: "",
+			playerStyle: {},
+			label: finalLabel,
+			tokens: [],
+			title: scores ? `${finalLabel}: ${scores} — ${finalTime}` : `${finalLabel} — ${finalTime}`,
+			aria: scores ? `${finalLabel}: ${scores}` : finalLabel,
+			timestamp: finalTime,
+			shortTime: finalTime ? `${finalTime.slice(0, 5)} ${finalTime.slice(11, 16)}` : "",
+		})
+	}
+	return out
 })
 // Stored oldest first; show newest first by default like the sibling history tabs.
 const orderedRows = computed(() => {
@@ -141,7 +176,11 @@ onBeforeUnmount(() => {
 			</p>
 			<div class="historyList" role="list">
 				<template v-for="(h, i) in orderedRows" :key="i">
-					<div v-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
+					<div v-if="h.isBoundary" class="historyTurn historyBoundary" :aria-label="h.aria" :title="h.title">
+						<span class="historyTurnLabel">{{ h.label }}</span>
+						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+					</div>
+					<div v-else-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyTurnLabel">{{ h.label }}</span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>

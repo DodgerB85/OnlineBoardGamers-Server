@@ -239,5 +239,4 @@ h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 
 dl { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #eee9df; } dd { margin: 0; font-weight: bold; } .muted { color: #8a8172; }
 .exportActions { justify-content: center; padding: 4px 0 0; }
 .bgStatsQr { flex-basis: 100%; } :deep(.bgStatsQr svg) { display: block; width: 220px; max-width: 100%; height: auto; margin: 0 auto; }
-@media (max-width: 600px) { .resultsHeader, .resultsBody { padding: 14px; } h2 { font-size: 26px; } .resultButton { padding: 8px 10px; } }
 </style>

@@ -551,15 +551,15 @@ function selectCard(card) {
 			<!-- workers (count-1 like the original; the last one is on deck) -->
 			<g v-for="i in cowboys" :key="'c' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('COWBOY')" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'cowboy') }" :tabindex="workerEligible(i - 1, 'cowboy') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('cowboy')" @keydown.enter.prevent="onWorker('cowboy')" @keydown.space.prevent="onWorker('cowboy')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'cowboy') }" :tabindex="workerEligible(i - 1, 'cowboy') ? 0 : undefined" :role="workerEligible(i - 1, 'cowboy') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('cowboy')" @keydown.enter.prevent="onWorker('cowboy')" @keydown.space.prevent="onWorker('cowboy')" />
 			</g>
 			<g v-for="i in craftsmen" :key="'k' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('CRAFTSMAN')" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'craftsman') }" :tabindex="workerEligible(i - 1, 'craftsman') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('craftsman')" @keydown.enter.prevent="onWorker('craftsman')" @keydown.space.prevent="onWorker('craftsman')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'craftsman') }" :tabindex="workerEligible(i - 1, 'craftsman') ? 0 : undefined" :role="workerEligible(i - 1, 'craftsman') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('craftsman')" @keydown.enter.prevent="onWorker('craftsman')" @keydown.space.prevent="onWorker('craftsman')" />
 			</g>
 			<g v-for="i in engineers" :key="'e' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('ENGINEER')" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'engineer') }" :tabindex="workerEligible(i - 1, 'engineer') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('engineer')" @keydown.enter.prevent="onWorker('engineer')" @keydown.space.prevent="onWorker('engineer')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'engineer') }" :tabindex="workerEligible(i - 1, 'engineer') ? 0 : undefined" :role="workerEligible(i - 1, 'engineer') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('engineer')" @keydown.enter.prevent="onWorker('engineer')" @keydown.space.prevent="onWorker('engineer')" />
 			</g>
 
 			<!-- temporary certificates -->
@@ -577,7 +577,7 @@ function selectCard(card) {
 					:cy="row.cy"
 					:r="AUX_CIRCLE_R"
 					:tabindex="auxActionAvailable(row.single) ? 0 : undefined"
-					role="button"
+					:role="auxActionAvailable(row.single) ? 'button' : undefined"
 					:aria-label="view.humanizeAction(row.single)"
 					@click="activateAuxiliaryAction(row.single)"
 					@keydown.enter.prevent="activateAuxiliaryAction(row.single)"
@@ -592,7 +592,7 @@ function selectCard(card) {
 					:cy="row.cy"
 					:r="AUX_CIRCLE_R"
 					:tabindex="auxActionAvailable(row.double) ? 0 : undefined"
-					role="button"
+					:role="auxActionAvailable(row.double) ? 'button' : undefined"
 					:aria-label="view.humanizeAction(row.double)"
 					@mouseenter="hoveredAuxRow = auxActionAvailable(row.double) ? row.id : null"
 					@mouseleave="hoveredAuxRow = null"
@@ -614,7 +614,7 @@ function selectCard(card) {
 				:cy="d.cy"
 				r="25"
 				:tabindex="discUnlockAction(d) ? 0 : undefined"
-				role="button"
+				:role="discUnlockAction(d) ? 'button' : undefined"
 				:aria-label="unlockableLabel(d.u, d.nth)"
 				@click="unlock(d)"
 				@keydown.enter.prevent="unlock(d)"
@@ -638,7 +638,7 @@ function selectCard(card) {
 				cy="110"
 				r="48"
 				:tabindex="branchletSingleAvailable ? 0 : undefined"
-				role="button"
+				:role="branchletSingleAvailable ? 'button' : undefined"
 				:aria-label="view.humanizeAction(branchletAction)"
 				@click="openBranchletAux(false)"
 				@keydown.enter.prevent="openBranchletAux(false)"
@@ -653,7 +653,7 @@ function selectCard(card) {
 				cy="110"
 				r="48"
 				:tabindex="branchletDoubleAvailable ? 0 : undefined"
-				role="button"
+				:role="branchletDoubleAvailable ? 'button' : undefined"
 				:aria-label="view.humanizeAction(branchletAction)"
 				@click="openBranchletAux(true)"
 				@keydown.enter.prevent="openBranchletAux(true)"
@@ -678,7 +678,7 @@ function selectCard(card) {
 				:cy="RTTN_DISC.cy"
 				r="44"
 				:tabindex="discUnlockAction(RTTN_DISC) ? 0 : undefined"
-				role="button"
+				:role="discUnlockAction(RTTN_DISC) ? 'button' : undefined"
 				:aria-label="unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth)"
 				@click="unlock(RTTN_DISC)"
 				@keydown.enter.prevent="unlock(RTTN_DISC)"
@@ -846,6 +846,7 @@ function selectCard(card) {
 .action.selectable.linked { stroke: #90ee90; stroke-width: 6; }
 .action.selectable:focus-visible { stroke: #177daf; stroke-width: 6; }
 .action.disabled { stroke: none; }
+.action:not(.selectable), .disc:not(.selectable), .worker:not(.selectable) { pointer-events: none; }
 
 .disc {
 	fill: #b58b6f; /* replaced by color per disc variant below */

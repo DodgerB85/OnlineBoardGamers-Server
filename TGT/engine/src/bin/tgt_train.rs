@@ -6,7 +6,7 @@
 //!   cargo run --release --features cli --bin tgt_train -- ladder --players 2,4 --games 40
 //!   cargo run --release --features cli --bin tgt_train -- gen --out data/train.bin --games 100 --sims 16
 //!   cargo run --release --features cli --bin tgt_train -- rollout --games 1000 --players 2,4
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -16,12 +16,14 @@ use std::time::Instant;
 
 use tgt_engine::action_codec::{encode_action_slots, ActionSlots, ACTION_KINDS, POLICY_PARAM_COUNT};
 use tgt_engine::features;
+use tgt_engine::features_v2;
 use tgt_engine::model::{Config, Game, Rng};
 use tgt_engine::nn::Net;
 use tgt_engine::replay::{self, ReplaySample, ReplayWriter};
 use tgt_engine::search;
 
 const MAX_ACTIONS: usize = 2000;
+const MAX_GEN_ACTIONS: usize = 1000;
 
 #[derive(Clone, Copy, Debug)]
 enum Agent {
@@ -232,6 +234,7 @@ fn choose_action(
     net: Option<&Net>,
     alpha: f64,
     session: &mut search::SearchSession,
+    seen: &HashSet<tgt_engine::state_hash::StateKey>,
 ) -> Result<ActionSlots, String> {
     match agent {
         Agent::Heuristic => game.ai_choose_slots(actor),
@@ -241,7 +244,7 @@ fn choose_action(
                 ^ (actions_so_far as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
                 ^ actor as u64;
             let out = search::search_full_session(session, game, actor, sims, move_seed, net, alpha)?;
-            Ok(out.action)
+            Ok(search::pick_non_cycling(game, &out.root, seen, out.action))
         }
     }
 }
@@ -268,6 +271,10 @@ fn play_game(
     let mut actions = 0usize;
     let mut session_a = search::SearchSession::new();
     let mut session_b = search::SearchSession::new();
+    let mut seen_states: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
+    seen_states.insert(game.state_key());
+    let mut last_progress = game.progress_key();
+    let mut no_progress = 0usize;
     while !game.over {
         if actions >= MAX_ACTIONS {
             return Err(format!(
@@ -285,7 +292,23 @@ fn play_game(
             (opponent, net_b, alpha_b)
         };
         let session = if actor == candidate_seat { &mut session_a } else { &mut session_b };
-        let action = choose_action(&game, actor, agent, seed, actions, net, alpha, session)?;
+        let mut action = if no_progress > 80 {
+            game.ai_choose_slots(actor)?
+        } else {
+            choose_action(&game, actor, agent, seed, actions, net, alpha, session, &seen_states)?
+        };
+        let mut next = game.clone();
+        next.apply_slots_for_ai(&action);
+        if seen_states.contains(&next.state_key()) {
+            let options = game.legal_action_slots();
+            if let Some(alt) = options.iter().find(|option| {
+                let mut probe = game.clone();
+                probe.apply_slots_for_ai(option);
+                !seen_states.contains(&probe.state_key())
+            }) {
+                action = *alt;
+            }
+        }
         if verify {
             if !game.legal_action_slots().iter().any(|option| *option == action) {
                 return Err(format!(
@@ -307,6 +330,13 @@ fn play_game(
             }
         }
         game.apply_slots_for_ai(&action);
+        seen_states.insert(game.state_key());
+        if game.progress_key() != last_progress {
+            last_progress = game.progress_key();
+            no_progress = 0;
+        } else {
+            no_progress += 1;
+        }
         actions += 1;
     }
     let scores: Vec<i32> = (0..players as usize).map(|s| game.get_score(s)).collect();
@@ -612,6 +642,8 @@ fn generate_game(
     seed: u64,
     game_index: u32,
     sims: u32,
+    fast_sims: u32,
+    full_prob: f64,
     net: Option<&Net>,
     alpha: f64,
     temperature: f64,
@@ -629,6 +661,10 @@ fn generate_game(
     })?;
     let mut samples: Vec<ReplaySample> = Vec::new();
     let mut actions = 0usize;
+    let mut seen_states: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
+    seen_states.insert(game.state_key());
+    let mut last_progress = game.progress_key();
+    let mut no_progress = 0usize;
     let player_count = players as usize;
     let seat_entries: Vec<Option<PoolEntry>> = match league {
         None => vec![None; player_count],
@@ -664,7 +700,12 @@ fn generate_game(
     } else {
         Vec::new()
     };
+    let mut stalled = false;
     while !game.over {
+        if actions >= MAX_GEN_ACTIONS {
+            stalled = true;
+            break;
+        }
         if actions >= MAX_ACTIONS {
             return Err(format!(
                 "unfinished after {MAX_ACTIONS} actions: players={players} seed={seed} actor={:?} pending={:?}",
@@ -672,7 +713,35 @@ fn generate_game(
                 game.pending
             ));
         }
+        // Single-choice decisions are applied directly and never call the net
+        // or enter training data.
+        let legal = game.legal_action_slots();
+        if legal.len() == 1 {
+            game.apply_slots_for_ai(&legal[0]);
+            seen_states.insert(game.state_key());
+            if game.progress_key() != last_progress {
+                last_progress = game.progress_key();
+                no_progress = 0;
+            } else {
+                no_progress += 1;
+            }
+            actions += 1;
+            continue;
+        }
         let actor = game.current_actor().ok_or("no current actor")?;
+        if no_progress > 80 {
+            let action = game.ai_choose_slots(actor)?;
+            game.apply_slots_for_ai(&action);
+            seen_states.insert(game.state_key());
+            if game.progress_key() != last_progress {
+                last_progress = game.progress_key();
+                no_progress = 0;
+            } else {
+                no_progress += 1;
+            }
+            actions += 1;
+            continue;
+        }
         let move_seed = seed
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (actions as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
@@ -693,33 +762,51 @@ fn generate_game(
                         }
                     },
                 };
+                let mut decision_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
+                let unit = (decision_rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64;
+                let full = fast_sims == 0 || unit < full_prob;
+                let move_sims = if full { sims } else { fast_sims };
                 let session = if league.is_some() {
                     &mut seat_sessions[actor]
                 } else {
                     &mut shared_session
                 };
+                let noise_alpha = if opponent.is_none() && full {
+                    root_noise_alpha
+                } else {
+                    0.0
+                };
                 let out = search::search_full_session_noisy(
                     session,
                     &game,
                     actor,
-                    sims,
+                    move_sims,
                     move_seed,
                     seat_net,
                     seat_alpha,
                     None,
-                    if opponent.is_none() { root_noise_alpha } else { 0.0 },
+                    noise_alpha,
                     root_noise_mix,
                 )?;
-                let chosen = if opponent.is_none() && temperature > 0.0 && actions < temp_actions {
-                    let mut sample_rng = Rng::new(move_seed ^ 0x9E37_79B9_7F4A_7C15);
-                    search::sample_root_action(&out.root, &mut sample_rng, temperature)
+                let mut chosen = if opponent.is_none() && temperature > 0.0 && actions < temp_actions {
+                    search::sample_root_action(&out.root, &mut decision_rng, temperature)
                         .unwrap_or(out.action)
                 } else {
                     out.action
                 };
-                if opponent.is_none() {
+                let mut cycled = false;
+                let mut next = game.clone();
+                next.apply_slots_for_ai(&chosen);
+                if seen_states.contains(&next.state_key()) {
+                    let alternative = search::pick_non_cycling(&game, &out.root, &seen_states, chosen);
+                    if alternative != chosen {
+                        chosen = alternative;
+                        cycled = true;
+                    }
+                }
+                if opponent.is_none() && full && !cycled {
                     let total_visits: u32 = out.root.iter().map(|(_, visits, _)| *visits).sum();
-                    if total_visits > 0 {
+                    if total_visits > 0 && out.root.len() > 1 {
                         samples.push(ReplaySample {
                             game_index,
                             actor: actor as u8,
@@ -730,7 +817,7 @@ fn generate_game(
                                 .iter()
                                 .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
                                 .collect(),
-                            features: features::encode_features(&game, actor),
+                            features: features_v2::encode_features(&game, actor),
                             search_value: out.root_value,
                             value_target: [0.0; 5],
                         });
@@ -740,12 +827,27 @@ fn generate_game(
             }
         };
         game.apply_slots_for_ai(&action);
+        seen_states.insert(game.state_key());
+        if game.progress_key() != last_progress {
+            last_progress = game.progress_key();
+            no_progress = 0;
+        } else {
+            no_progress += 1;
+        }
         actions += 1;
     }
-    let absolute = replay::terminal_value_target(&game);
-    for sample in &mut samples {
-        sample.value_target =
-            replay::relative_values(sample.actor as usize, players as usize, &absolute);
+    if stalled {
+        let zero = vec![0.0f32; players as usize];
+        for sample in &mut samples {
+            sample.value_target =
+                replay::relative_values(sample.actor as usize, players as usize, &zero);
+        }
+    } else {
+        let absolute = replay::terminal_value_target(&game);
+        for sample in &mut samples {
+            sample.value_target =
+                replay::relative_values(sample.actor as usize, players as usize, &absolute);
+        }
     }
     Ok(samples)
 }
@@ -758,6 +860,8 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
     let player_slice = player_counts.as_slice();
     let games = parse_arg_u64(args, "--games", 100)? as usize;
     let sims = parse_arg_u64(args, "--sims", 16)? as u32;
+    let fast_sims = parse_arg_u64(args, "--fast-sims", 0)? as u32;
+    let full_prob = parse_arg_f64(args, "--full-prob", 1.0)?;
     let seed = parse_arg_u64(args, "--seed", 1)?;
     let default_threads = thread::available_parallelism()
         .map(|value| value.get())
@@ -786,6 +890,8 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
             let net = net.as_ref();
             let league = league.as_ref();
             let player_counts = player_slice;
+            let fast_sims = fast_sims;
+            let full_prob = full_prob;
             handles.push(scope.spawn(move || {
                 let mut local_errors: Vec<String> = Vec::new();
                 let mut local_finished = 0usize;
@@ -802,6 +908,8 @@ fn cmd_gen(args: &[String]) -> Result<(), String> {
                         game_seed,
                         game_index,
                         sims,
+                        fast_sims,
+                        full_prob,
                         net,
                         alpha,
                         temperature,
@@ -1102,12 +1210,9 @@ fn cmd_infer(args: &[String]) -> Result<(), String> {
         }
     }
     let sample = sample.ok_or_else(|| "no sample".to_string())?;
-    let (policy, value) = net.forward(&sample.features);
-    let action_logits: Vec<f32> = sample
-        .actions
-        .iter()
-        .map(|action| net.action_logit(&policy, action))
-        .collect();
+    let mut scratch = net.scratch();
+    let value = net.value_only_into(&sample.features, &mut scratch);
+    let action_logits = net.action_logits_into(&sample.features, &sample.actions, &mut scratch);
     println!(
         "{{\"value\": [{}], \"action_logits\": [{}]}}",
         value.0.iter().map(|v| format!("{v:.8}")).collect::<Vec<_>>().join(", "),
@@ -1130,6 +1235,13 @@ fn check_position_encoders(game: &Game) -> Result<(), String> {
         || vector.iter().any(|value| !value.is_finite() || value.abs() > 1.0)
     {
         return Err("feature vector check failed".into());
+    }
+    let vector2 = features_v2::encode_features(game, actor);
+    if vector2.len() <= features_v2::GLOBAL_FEATURES
+        || (vector2.len() - features_v2::GLOBAL_FEATURES) % features_v2::CELL_FEATURES != 0
+        || vector2.iter().any(|value| !value.is_finite() || value.abs() > 1.0)
+    {
+        return Err("v2 feature vector check failed".into());
     }
     for action in game.legal_action_slots() {
         let json_value = action.to_value();
@@ -1192,8 +1304,85 @@ fn cmd_smoke() -> Result<(), String> {
     Ok(())
 }
 
+
+fn cmd_horizon(args: &[String]) -> Result<(), String> {
+    let players = parse_arg_u8(args, "--players", 4)?;
+    let games = parse_arg_u64(args, "--games", 8)? as usize;
+    let actions_target = parse_arg_u64(args, "--actions", 80)? as usize;
+    let sims = parse_arg_u64(args, "--sims", 512)? as u32;
+    let seed = parse_arg_u64(args, "--seed", 1)?;
+    let net = load_net_opt(args)?;
+    let alpha = parse_arg_f64(args, "--alpha", if net.is_some() { 1.0 } else { 0.0 })?;
+    let mut tested = 0usize;
+    let mut reached = 0usize;
+    let mut depth_sum = 0u64;
+    let mut max_depth = 0u32;
+    let mut elapsed_total = 0.0f64;
+    for index in 0..games {
+        let game_seed = seed.wrapping_mul(1_000_003).wrapping_add(index as u64);
+        let mut game = Game::new(Config {
+            players,
+            seed: game_seed,
+            starting_options: Vec::new(),
+            map_tiles: None,
+            version: None,
+        })?;
+        let mut actions = 0usize;
+        while !game.over && actions < actions_target {
+            let actor = game.current_actor().ok_or("no current actor")?;
+            let legal = game.legal_action_slots();
+            if legal.len() == 1 {
+                game.apply_slots_for_ai(&legal[0]);
+            } else {
+                let choice = game.ai_choose_slots(actor)?;
+                game.apply_slots_for_ai(&choice);
+            }
+            actions += 1;
+        }
+        if game.over {
+            continue;
+        }
+        let Some(actor) = game.current_actor() else {
+            continue;
+        };
+        if game.legal_action_slots().len() <= 1 {
+            continue;
+        }
+        let mut session = search::SearchSession::new();
+        let started = Instant::now();
+        let out = search::search_full_session(
+            &mut session,
+            &game,
+            actor,
+            sims,
+            game_seed ^ 0x9E37_79B9_7F4A_7C15,
+            net.as_ref(),
+            alpha,
+        )?;
+        elapsed_total += started.elapsed().as_secs_f64() * 1000.0;
+        tested += 1;
+        reached += usize::from(out.reached_end_turn);
+        depth_sum += out.max_depth as u64;
+        max_depth = max_depth.max(out.max_depth);
+    }
+    if tested == 0 {
+        return Err("no positions tested".into());
+    }
+    println!(
+        "{{\"players\": {}, \"positions\": {}, \"sims\": {}, \"avg_depth\": {:.2}, \"max_depth\": {}, \"reached_end_turn\": {:.3}, \"avg_ms\": {:.1}}}",
+        players,
+        tested,
+        sims,
+        depth_sum as f64 / tested as f64,
+        max_depth,
+        reached as f64 / tested as f64,
+        elapsed_total / tested as f64
+    );
+    Ok(())
+}
+
 fn usage() -> &'static str {
-    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|search:N] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]"
+    "usage:\n  tgt_train smoke\n  tgt_train duel [--players N] [--seed S] [--a heuristic|search:N] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train ladder [--players 2,4] [--games N] [--seed S] [--threads N] [--a ...] [--b ...] [--net W] [--alpha F] [--net-b W] [--alpha-b F] [--verify]\n  tgt_train gen --out FILE [--games N] [--players 2,4,5] [--sims N] [--fast-sims N] [--full-prob F] [--seed S] [--threads N] [--net W] [--alpha F] [--temp F] [--temp-actions N] [--pool self,heur,PATH[=alpha],...] [--learner-seats N]\n  tgt_train horizon [--players N] [--games N] [--actions N] [--sims N] [--seed S] [--net W] [--alpha F]\n  tgt_train rollout [--games N] [--players 2,4] [--threads N]\n  tgt_train infer --net W --replay FILE [--index N]"
 }
 
 #[cfg(test)]
@@ -1242,6 +1431,7 @@ fn main() {
         "duel" => cmd_duel(rest),
         "ladder" => cmd_ladder(rest),
         "gen" => cmd_gen(rest),
+        "horizon" => cmd_horizon(rest),
         "rollout" => cmd_rollout(rest),
         "infer" => cmd_infer(rest),
         "-h" | "--help" | "help" => {

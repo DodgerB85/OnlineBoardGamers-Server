@@ -54,8 +54,8 @@
     <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
-      <script type="module" src="http://localhost:3060/static/@vite/client"></script>
-      <script type="module" src="http://localhost:3060/static/main.js"></script>
+      <script type="module" data-cfasync="false" src="http://localhost:3060/static/@vite/client"></script>
+      <script type="module" data-cfasync="false" src="http://localhost:3060/static/main.js"></script>
     {% else %}
       {# Manifest-hashed URLs: a changed bundle gets a new URL instead of a stale cached main.js. #}
       {# Keep Cloudflare Rocket Loader off the module script: it preloads it as a classic script. #}
@@ -92,7 +92,7 @@
     initData.pov = {{ pov }};
     initData.turn = {{ turn }};
     initData.finishedGame = {{ finishedGame|lower }};
-    initData.transactionID = "{{ transactionID }}";
+    initData.transactionID = "{{ transactionID|escapejs }}";
     initData.edition = "{{ edition }}";
     initData.railsToTheNorth = {{ railsToTheNorth|lower }};
     initData.simmental = {{ simmental|lower }};
@@ -104,6 +104,7 @@
     initData.building11 = {{ building11|lower }};
     initData.building13 = {{ building13|lower }};
     initData.difficulty = "{{ difficulty }}";
+    initData.preferredROWoptions = {{ preferredROWoptions|default:"[-1]"|script_json }};
 
     {% if spoilerFree %}
     initData.spoilerFree = true;
@@ -111,11 +112,10 @@
     {% endif %}
 
     {% if user.is_authenticated %}
-    initData.preferredROWoptions = {{ preferredROWoptions|script_json }};
     initData.name = '{{ name|escapejs }}';
-    initData.chatData = "{{ chatData }}";
+    initData.chatData = "{{ chatData|escapejs }}";
     initData.latestUpdate = {{ latestUpdateLiteral }};
-    initData.nextURL = '{{ nextURL|safe }}';
+    initData.nextURL = '{{ nextURL|escapejs }}';
     initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
     initData.chatNotification = {{ chatNotification|lower }};
     {% endif %}
@@ -128,7 +128,6 @@
     initData.kickoutRequired = {{ kickoutRequired }};
     {% endif %}
     initData.notes = '{{ notes|escapejs }}';
-    initData.yourTurnAudioType = {{ yourTurnAudioType }};
     {% endif %}
   </script>
 </html>

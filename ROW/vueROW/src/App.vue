@@ -178,7 +178,6 @@ body {
 #wholeMiddleArea {
 	flex: 1 0 auto;
 	width: 100%;
-	min-width: 1050px;
 	min-height: 500px;
 	text-align: center;
 	box-sizing: border-box;
@@ -192,7 +191,6 @@ body {
 
 #mainAreaLessHistory {
 	min-height: 100px;
-	min-width: 1050px;
 }
 
 #rowBoard {

@@ -82,6 +82,8 @@ def SF_getRequiredExp(gameCode):
         return 2
     if gameCode == "RNB":
         return 2
+    if gameCode == "ROW":
+        return 2
     return 2
 
 

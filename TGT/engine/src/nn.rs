@@ -12,6 +12,7 @@ use crate::action_codec::{
     POLICY_INTERACTION_PARAMS, POLICY_PARAM_COUNT,
 };
 use crate::features::{FEATURE_VERSION, N_FEATURES};
+use crate::graph_net::{GraphNet, GraphScratch, GRAPH_VERSION};
 use std::fs;
 use std::path::Path;
 
@@ -25,6 +26,7 @@ pub const PRICE_HIDDEN: usize = 32;
 pub const PRICE_ROWS: usize = 2 + N_PRICE_TILE_SLOTS + N_PRICE_AMOUNT_SLOTS;
 #[derive(Clone, Debug)]
 pub struct Net {
+    pub graph: Option<Box<GraphNet>>,
     pub features: usize,
     pub hidden1: usize,
     pub hidden2: usize,
@@ -63,6 +65,7 @@ pub struct NetScratch {
     pub value_hidden_act: Vec<f32>,
     pub policy: Vec<f32>,
     pub price_hidden: Vec<f32>,
+    pub graph: Option<Box<GraphScratch>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -101,6 +104,7 @@ impl Net {
         let policy_input = if policy_hidden > 0 { policy_hidden } else { hidden2 };
         let value_input = if value_hidden > 0 { value_hidden } else { hidden2 };
         Net {
+            graph: None,
             features,
             hidden1,
             hidden2,
@@ -178,6 +182,9 @@ impl Net {
     }
 
     pub fn parameter_count(&self) -> usize {
+        if let Some(graph) = &self.graph {
+            return graph.parameter_count();
+        }
         self.w1.len()
             + self.b1.len()
             + self.w2.len()
@@ -202,6 +209,19 @@ impl Net {
     }
 
     pub fn scratch(&self) -> NetScratch {
+        if let Some(graph) = &self.graph {
+            return NetScratch {
+                hidden1: Vec::new(),
+                hidden2: Vec::new(),
+                val_hidden1: Vec::new(),
+                val_hidden2: Vec::new(),
+                policy_hidden_act: Vec::new(),
+                value_hidden_act: Vec::new(),
+                policy: vec![0.0; self.policy_params],
+                price_hidden: Vec::new(),
+                graph: Some(Box::new(GraphScratch::new(graph))),
+            };
+        }
         let v4 = self.is_v4();
         NetScratch {
             hidden1: vec![0.0; self.hidden1],
@@ -212,7 +232,16 @@ impl Net {
             value_hidden_act: vec![0.0; self.value_hidden],
             policy: vec![0.0; self.policy_params],
             price_hidden: vec![0.0; PRICE_HIDDEN],
+            graph: None,
         }
+    }
+
+    pub fn is_graph(&self) -> bool {
+        self.graph.is_some()
+    }
+
+    pub fn feature_version(&self) -> u32 {
+        if self.graph.is_some() { 2 } else { FEATURE_VERSION }
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -297,6 +326,9 @@ impl Net {
     }
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
+        if let Some(graph) = &self.graph {
+            return graph.to_bytes();
+        }
         self.validate()?;
         let version = if self.is_v4() {
             NET_VERSION
@@ -365,6 +397,40 @@ impl Net {
             return Err("not a TGT network file".into());
         }
         let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        if version == GRAPH_VERSION {
+            let graph = GraphNet::from_bytes(bytes)?;
+            let policy_params = graph.policy_params;
+            return Ok(Net {
+                graph: Some(Box::new(graph)),
+                features: 0,
+                hidden1: 0,
+                hidden2: 0,
+                policy_params,
+                policy_hidden: 0,
+                value_hidden: 0,
+                w1: Vec::new(),
+                b1: Vec::new(),
+                w2: Vec::new(),
+                b2: Vec::new(),
+                pol_w1: Vec::new(),
+                pol_b1: Vec::new(),
+                wp: Vec::new(),
+                bp: Vec::new(),
+                val_w1: Vec::new(),
+                val_b1: Vec::new(),
+                wv: Vec::new(),
+                bv: Vec::new(),
+                price_w1: Vec::new(),
+                price_b1: Vec::new(),
+                price_wp: Vec::new(),
+                price_bp: Vec::new(),
+                interactions: Vec::new(),
+                val_torso_w1: Vec::new(),
+                val_torso_b1: Vec::new(),
+                val_torso_w2: Vec::new(),
+                val_torso_b2: Vec::new(),
+            });
+        }
         if version != NET_VERSION
             && version != V3_NET_VERSION
             && version != V2_NET_VERSION
@@ -532,6 +598,7 @@ impl Net {
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
         };
         let net = Net {
+            graph: None,
             features,
             hidden1,
             hidden2,
@@ -700,6 +767,14 @@ impl Net {
     /// vector (tanh, actor-relative) and fills `scratch.policy` with the
     /// factorised policy parameter logits.
     pub fn forward_into(&self, features: &[f32], scratch: &mut NetScratch) -> ValueOut {
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            let raw = graph
+                .forward_into(features, gs, &mut scratch.policy)
+                .unwrap_or([0.0; NET_VALUE_OUT]);
+            return ValueOut(raw);
+        }
         self.hidden_layers(features, scratch);
         self.policy_layer(scratch);
         if self.is_v4() {
@@ -712,6 +787,12 @@ impl Net {
 
     /// Value-only forward pass (skips policy branch matrices).
     pub fn value_only_into(&self, features: &[f32], scratch: &mut NetScratch) -> ValueOut {
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            let raw = graph.value_only_into(features, gs).unwrap_or([0.0; NET_VALUE_OUT]);
+            return ValueOut(raw);
+        }
         self.value_torso_layers(features, scratch);
         if self.is_v4() {
             self.value_from_hidden2(&scratch.val_hidden2, &mut scratch.value_hidden_act)
@@ -752,6 +833,13 @@ impl Net {
         actions: &[ActionSlots],
         scratch: &mut NetScratch,
     ) -> Vec<f32> {
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            return graph
+                .action_logits_into(features, actions, gs, &mut scratch.policy)
+                .unwrap_or_else(|_| vec![0.0; actions.len()]);
+        }
         self.hidden_layers(features, scratch);
         self.policy_layer(scratch);
         let pricing = actions

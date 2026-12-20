@@ -11,7 +11,19 @@ import { ActionType, Status } from "./ROWcore"
 import { ADMIN_FIELDS } from "./ROWadmin"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
-import { BOT_NAME, COLOURS, CATTLE_CARD_VALUE } from "./ROWreference"
+import {
+	BOT_NAME,
+	CATTLE_CARD_VALUE,
+	TRAIL_ART_BUILDING_BASE,
+	TRAIL_ART_BUILDING_VALUES,
+	TRAIL_ART_COLOUR_VALUES,
+	TRAIL_ART_HAZARD_BASE,
+	TRAIL_ART_HAZARD_VALUES,
+	TRAIL_ART_NEUTRAL_BASE,
+	TRAIL_ART_NEUTRAL_VALUES,
+	TRAIL_ART_TEEPEE_BASE,
+	TRAIL_ART_TEEPEE_VALUES,
+} from "./ROWreference"
 
 export function displayName(name) {
 	if (useModelStore().missingPlayers.includes(name)) return BOT_NAME
@@ -29,15 +41,7 @@ export function historyName(name) {
 export function displayColour(player) {
 	const colour = player?.color
 	if (!colour) return "red"
-	const raw = globalThis.window?.initData?.preferredROWoptions?.[0]
-	const index = raw === "" || raw == null ? -1 : Number(raw)
-	const preferred = Number.isInteger(index) && index >= 0 ? COLOURS[index] : COLOURS.includes(raw) ? raw : null
-	const ownColour = useModelStore().state?.players.find(p => p.name === usePersonalStore().name)?.color
-	if (ownColour && preferred) {
-		if (colour === ownColour) return preferred.toLowerCase()
-		if (colour === preferred) return ownColour.toLowerCase()
-	}
-	return colour.toLowerCase()
+	return String(usePersonalStore().getCorrectedColour(colour)).toLowerCase()
 }
 
 const STATIC_BASE = "/static/ROW/"
@@ -201,32 +205,80 @@ const historyText = (text, cls = "historyText") => (text == null ? null : { text
 const historyArrow = (arrow = "→") => historyText(arrow, "historyArrow")
 const historyDisc = (colour) => ({ disc: true, colour })
 
-/** Artwork for a trail spot: building tile, hazard, teepee or neutral building. */
-// shortcut: reads the current trail tile, so later building/hazard changes alter old rows; snapshot the art in history if exact replay visuals matter.
-function trailLocationImage(name) {
-	const state = useModelStore().state
-	const edition = useModelStore().game?.edition ?? "FIRST"
+/** Compact trail-spot artwork id captured in history (0 = no artwork). */
+export function trailArtId(name) {
+	if (!name) return 0
+	const store = useModelStore()
+	const state = store.state
 	const loc = state?.trail?.locations?.get?.(name)
 	if (loc?.building?.name) {
 		if (loc.building.player) {
-			const owner = (state?.players ?? []).find((player) => player.name === loc.building.player)
-			return buildingImage(edition, loc.building.name, owner ? displayColour(owner) : "red")
+			const owner = (state.players ?? []).find((player) => player.name === loc.building.player)
+			const buildingIndex = TRAIL_ART_BUILDING_VALUES.indexOf(loc.building.name)
+			const colourIndex = TRAIL_ART_COLOUR_VALUES.indexOf(String(owner?.color ?? "").toUpperCase())
+			if (buildingIndex >= 0 && colourIndex >= 0) {
+				return TRAIL_ART_BUILDING_BASE + buildingIndex * TRAIL_ART_COLOUR_VALUES.length + colourIndex
+			}
+		} else {
+			const neutralIndex = TRAIL_ART_NEUTRAL_VALUES.indexOf(String(loc.building.name).toUpperCase())
+			if (neutralIndex >= 0) return TRAIL_ART_NEUTRAL_BASE + neutralIndex
 		}
-		return editionImage("FIRST", `${loc.building.name.toLowerCase()}.jpg`)
 	}
-	if (loc?.hazard) return hazardImage(loc.hazard.type, loc.hazard.hand)
-	if (loc?.teepee) return teepeeImage(loc.teepee)
-	const label = String(name ?? "")
-	if (/^[A-G]$/.test(label)) return editionImage("FIRST", `${label.toLowerCase()}.jpg`)
+	if (loc?.hazard) {
+		const hazardIndex = TRAIL_ART_HAZARD_VALUES.findIndex(([type, hand]) => type === loc.hazard.type && hand === loc.hazard.hand)
+		if (hazardIndex >= 0) return TRAIL_ART_HAZARD_BASE + hazardIndex
+	}
+	if (loc?.teepee) {
+		const teepeeIndex = TRAIL_ART_TEEPEE_VALUES.indexOf(loc.teepee)
+		if (teepeeIndex >= 0) return TRAIL_ART_TEEPEE_BASE + teepeeIndex
+	}
+	const label = String(name)
+	if (/^[A-G]$/.test(label)) return TRAIL_ART_NEUTRAL_BASE + TRAIL_ART_NEUTRAL_VALUES.indexOf(label)
 	const hazard = label.match(/^(FLOOD|DROUGHT|ROCKFALL)-\d+$/)
-	if (hazard) return hazardImage(hazard[1], "GREEN")
-	if (/^TEEPEE--?\d+$/.test(label)) return teepeeImage("BLUE")
+	if (hazard) {
+		const hazardIndex = TRAIL_ART_HAZARD_VALUES.findIndex(([type, hand]) => type === hazard[1] && hand === "GREEN")
+		if (hazardIndex >= 0) return TRAIL_ART_HAZARD_BASE + hazardIndex
+	}
+	if (/^TEEPEE--?\d+$/.test(label)) return TRAIL_ART_TEEPEE_BASE
+	return 0
+}
+
+/** Resolve a compact trail-spot artwork id to its image path. */
+export function trailArtImage(artId) {
+	const art = Number(artId)
+	if (!Number.isInteger(art) || art <= 0) return ""
+	const edition = useModelStore().game?.edition ?? "FIRST"
+	if (art >= TRAIL_ART_BUILDING_BASE) {
+		const index = art - TRAIL_ART_BUILDING_BASE
+		const building = TRAIL_ART_BUILDING_VALUES[Math.floor(index / TRAIL_ART_COLOUR_VALUES.length)]
+		const colour = TRAIL_ART_COLOUR_VALUES[index % TRAIL_ART_COLOUR_VALUES.length]
+		if (!building || !colour) return ""
+		const corrected = usePersonalStore().getCorrectedColour(colour)
+		return buildingImage(edition, building, corrected)
+	}
+	if (art >= TRAIL_ART_TEEPEE_BASE) {
+		const colour = TRAIL_ART_TEEPEE_VALUES[art - TRAIL_ART_TEEPEE_BASE]
+		return colour ? teepeeImage(colour) : ""
+	}
+	if (art >= TRAIL_ART_HAZARD_BASE) {
+		const pair = TRAIL_ART_HAZARD_VALUES[art - TRAIL_ART_HAZARD_BASE]
+		return pair ? hazardImage(pair[0], pair[1]) : ""
+	}
+	if (art >= TRAIL_ART_NEUTRAL_BASE) {
+		const neutral = TRAIL_ART_NEUTRAL_VALUES[art - TRAIL_ART_NEUTRAL_BASE]
+		return neutral ? editionImage("FIRST", `${neutral.toLowerCase()}.jpg`) : ""
+	}
 	return ""
 }
 
-const historyLoc = (name) => {
+/** Legacy artwork lookup for history rows saved before art ids were captured. */
+function trailLocationImage(name) {
+	return trailArtImage(trailArtId(name))
+}
+
+const historyLoc = (name, artId) => {
 	if (!name) return null
-	const img = trailLocationImage(name)
+	const img = artId !== undefined && artId !== null ? trailArtImage(artId) : trailLocationImage(name)
 	return img ? { img, cls: "historyLocationImg" } : historyText(locationLabel(name), "historyLoc")
 }
 const historyCount = (value) => historyText(value ?? 0, "historyCount")
@@ -262,7 +314,7 @@ export function historyActionTokens(action, colour = "red") {
 
 	if (action.steps?.length) {
 		const to = action.steps[action.steps.length - 1]
-		push(action.from && historyLoc(action.from), historyDisc(colour), historyArrow(), historyLoc(to))
+		push(action.from && historyLoc(action.from, action.fromArt), historyDisc(colour), historyArrow(), historyLoc(to, action.toArt))
 		return done()
 	}
 
@@ -323,27 +375,25 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.PLACE_BUILDING || type === ActionType.PLACE_CHEAP_BUILDING || type === ActionType.PLACE_BUILDING_FOR_FREE) {
-		const site = historyLoc(action.location)
-		if (site?.img) {
-			push(site)
+		if (action.building) {
+			push({ img: buildingImage(edition, action.building, colour), cls: "historyTileImg" })
 		} else {
-			if (action.building) push({ img: buildingImage(edition, action.building, colour), cls: "historyTileImg" })
-			push(site)
+			push(historyLoc(action.location, action.locationArt))
 		}
 		return done()
 	}
 	if ([ActionType.REMOVE_HAZARD, ActionType.REMOVE_HAZARD_FOR_2_DOLLARS, ActionType.REMOVE_HAZARD_FOR_5_DOLLARS, ActionType.REMOVE_HAZARD_FOR_FREE].includes(type)) {
 		const cost = type === ActionType.REMOVE_HAZARD_FOR_2_DOLLARS ? 2 : type === ActionType.REMOVE_HAZARD_FOR_5_DOLLARS ? 5 : 0
-		push(historyLoc(action.location) ?? historyImage("icon-danger"))
+		push(historyLoc(action.location, action.locationArt) ?? historyImage("icon-danger"))
 		if (cost) push(...historyMoney(cost))
 		return done()
 	}
 	if (type === ActionType.TRADE_WITH_TRIBES) {
-		push(historyLoc(action.location) ?? { img: teepeeImage("BLUE"), cls: "historyWorkerImg" })
+		push(historyLoc(action.location, action.locationArt) ?? { img: teepeeImage("BLUE"), cls: "historyWorkerImg" })
 		return done()
 	}
 	if (type === ActionType.USE_ADJACENT_BUILDING) {
-		push(historyLoc(action.location) ?? historyImage("icon-building"))
+		push(historyLoc(action.location, action.locationArt) ?? historyImage("icon-building"))
 		return done()
 	}
 	if (type.startsWith("MOVE_ENGINE") || type.startsWith("PAY_1_DOLLAR") || type.startsWith("PAY_2_DOLLARS")) {
@@ -379,7 +429,7 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.PLACE_BRANCHLET) {
-		push(historyText("●", "historyBranchlet"), historyLoc(action.town))
+		push(historyText("●", "historyBranchlet"), historyLoc(action.town, action.townArt))
 		return done()
 	}
 	if ([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2, ActionType.HIRE_WORKER_MINUS_1, ActionType.HIRE_WORKER_MINUS_2].includes(type)) {

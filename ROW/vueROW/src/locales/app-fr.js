@@ -57,7 +57,6 @@ export default {
 		zoomOut: "Zoom arrière",
 		fitMap: "🔍Carte",
 		fitMapTitle: "La carte occupe l'espace disponible",
-		trailArrows: "Flèches du sentier",
 	},
 	panels: {
 		bugReport: "Rapport de bug",
@@ -125,6 +124,7 @@ export default {
 		standardTimeUsed: "Le joueur {player} a utilisé tout le temps d'exclusion standard.",
 		flexTime: "Temps flexible restant : {time}",
 		notNow: "Pas maintenant - accorder plus de temps",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "Le joueur {player} a dépassé le temps.",
 		votes: "Votes : {votes}/{threshold} ({voters})",
 		none: "aucun",

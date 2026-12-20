@@ -5,6 +5,7 @@
     {% compress js %}
         <script src="{% static 'Lobby/createGamePage.js' %}"></script>
         <script src="{% static 'Lobby/createROW.js' %}"></script>
+        {% if MT_Creation %}<script src="{% static 'Lobby/miniTournament.js' %}"></script>{% endif %}
     {% endcompress %}
 {% endblock %}
 {% block body %}
@@ -13,8 +14,12 @@
 
     <div class="page">
         <div class="page-header">
-            <h1 class="page-title">{% translate "Ranchers of the Old West" %}</h1>
-            <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
+            <h1 class="page-title">{% translate "Ranchers of the Old West" %}{% if MT_Creation %} — {% translate "Mini Tournament" %}{% endif %}</h1>
+            {% if MT_Creation %}
+                <a class="button button-ghost button-sm" href="{% url 'newMiniTournaments' %}">&#8592; {% translate "Mini Tournaments" %}</a>
+            {% else %}
+                <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
+            {% endif %}
         </div>
 
         {% include "Lobby/messages.html" %}
@@ -23,10 +28,13 @@
             <span style="font-size:14px">{% translate "New to Ranchers of the Old West? For Rules, How to Play, and Game Guide, please see " %}<a href="{% url 'ROW:ROWhelp' %}" target="_blank" rel="noopener">{% translate "Help" %}</a>.</span>
         </div>
 
-        <form id="gameCreationForm" autocomplete="off" action="{% url 'ROW:createROWgame' %}" method="post">
+        <form id="gameCreationForm" autocomplete="off" action="{% if MT_Creation %}{% url 'createROWminiTournament' %}{% else %}{% url 'ROW:createROWgame' %}{% endif %}" method="post">
             {% csrf_token %}
 
             <div class="setup-cards-grid">
+                {% if MT_Creation %}
+                    {% include "Lobby/createMiniTournamentCards.html" with allowTwoPlayers=True %}
+                {% else %}
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Setup Options" %}</h2></div>
                     <div class="form-row">
@@ -79,6 +87,7 @@
 
                 {% translate "Play all seats on the same device." as practiceHelp %}
                 {% include "Lobby/createCommonOptions.html" %}
+                {% endif %}
 
                 <div class="card">
                     <div class="card-header"><h2 class="card-title">{% translate "Game Options" %}</h2></div>
@@ -148,6 +157,7 @@
                                 <div class="opt-help">{% translate "Adds the building 13 promo tiles" %}</div>
                             </div>
                         </label>
+                        {% if not MT_Creation %}
                         <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="rowAI" name="rowAI" value="1" onchange="toggleRowAI();">
                             <div>
@@ -155,7 +165,9 @@
                                 <div class="opt-help">{% translate "Solo game against the Garth automa. Forces a 2-player game and excludes it from stats." %}</div>
                             </div>
                         </label>
+                        {% endif %}
                     </div>
+                    {% if not MT_Creation %}
                     <div class="form-row" id="rowAIDifficultyRow" style="display:none">
                         <label class="form-label" for="difficulty">{% translate "Garth difficulty" %}</label>
                         <select name="difficulty" id="difficulty">
@@ -165,11 +177,12 @@
                             <option value="VERY_HARD">{% translate "Garth (very hard)" %}</option>
                         </select>
                     </div>
+                    {% endif %}
                 </div>
             </div>
 
             <div style="text-align:center;margin-top:8px">
-                <input type="submit" class="button button-primary createNewGameButton" value="{% translate "Create Ranchers of the Old West Game" %}">
+                <input type="submit" class="button button-primary createNewGameButton" value="{% if MT_Creation %}{% translate "Create Ranchers of the Old West Mini Tournament" %}{% else %}{% translate "Create Ranchers of the Old West Game" %}{% endif %}">
             </div>
         </form>
     </div>
@@ -178,8 +191,10 @@
     {% translate "Creating Ranchers of the Old West Game..." as creatingText %}
     var global = {
         experienced: {{ experienced|yesno:"true,false" }},
-        creatingText: "{{ creatingText|escapejs }}"
+        creatingText: "{{ creatingText|escapejs }}",
+        MT_Creation: {% if MT_Creation %}true{% else %}false{% endif %}
     };
+    {% if MT_Creation %}global.invitedPlayersArr = [];{% endif %}
     {% include "Lobby/kickoutOptions.html" %}
     document.addEventListener("DOMContentLoaded", function () {
         initGameCreation({{ rematchOptions|default:"null"|script_json }});
