@@ -637,7 +637,7 @@ export default {
 		addExhibitionHome: "Aggiungi Casa Espositiva",
 		chooseExhibitionHome: "Scegli una tessera",
 		exhibitionHomeHelp: "Posiziona una destinazione per le carovane espositive nelle partite solitarie con Arte abilitato.",
-		verificationInfo: "Per informazioni sulla verifica della mappa vedi {here}",
+		verificationInfo: "Per la guida e le informazioni sulla verifica della mappa vedi {here}",
 		here: "qui",
 		voidLabel: "Caselle",
 		hexesLabel: "vuote",
