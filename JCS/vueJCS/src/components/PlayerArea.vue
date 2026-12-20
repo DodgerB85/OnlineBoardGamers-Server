@@ -179,8 +179,8 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
 .miniCard { position: relative; width: 72px; border-radius: 4px; }
 .miniCard.played { opacity: .6; }
-/* Fatigue cubes on an office card, as on the physical card. */
-.fatigue { position: absolute; left: 4px; bottom: 4px; display: flex; flex-wrap: wrap; gap: 2px; }
+/* Fatigue cubes on an office card, in the lower left of its portrait (the top half), clear of the card's text. */
+.fatigue { position: absolute; left: 4px; bottom: calc(50% + 3px); display: flex; flex-wrap: wrap; gap: 2px; }
 .fatigue i { width: 10px; height: 10px; background: #b2511d; border: 1px solid #fff; }
 /* Promises: an overlapping fan that opens over the board on hover or focus; each card stays inspectable. */
 .fan { position: relative; display: block; height: 48px; }
