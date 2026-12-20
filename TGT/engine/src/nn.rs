@@ -1,37 +1,39 @@
 ﻿//! Policy/value MLP for TGT, with a hand-rolled forward pass and binary weight
 //! file shared by native training/self-play and browser Wasm.
 //!
-//! TGTN v2 files contain a shared torso followed by direct policy/value heads
-//! plus a dedicated pricing branch. TGTN v3 adds optional wider, separate
-//! policy and value hidden branches after the shared torso; legacy v1/v2 files
-//! keep loading unchanged.
+//! TGTN v2: shared torso + direct policy/value heads + pricing branch.
+//! TGTN v3: adds wider separate policy/value hidden branches after the torso.
+//! TGTN v4: independent policy and value torsos plus factorised (kind, field)
+//! policy interaction tables (kept zero for warm-start compatibility with v3).
+//! Legacy v1/v2/v3 files keep loading unchanged.
 use crate::action_codec::{
-    ActionSlots, KIND_CONFIRM_PRICES, KIND_SET_PRICE, LEGACY_POLICY_PARAM_COUNT,
-    N_PRICE_AMOUNT_SLOTS, N_PRICE_TILE_SLOTS, POLICY_PARAM_COUNT,
+    ActionSlots, KIND_CONFIRM_PRICES, KIND_SET_PRICE,
+    LEGACY_POLICY_PARAM_COUNT, N_PRICE_AMOUNT_SLOTS, N_PRICE_TILE_SLOTS,
+    POLICY_INTERACTION_PARAMS, POLICY_PARAM_COUNT,
 };
 use crate::features::{FEATURE_VERSION, N_FEATURES};
+use crate::graph_net::{GraphNet, GraphScratch, GRAPH_VERSION};
 use std::fs;
 use std::path::Path;
 
 pub const NET_MAGIC: [u8; 4] = *b"TGTN";
-pub const NET_VERSION: u32 = 3;
+pub const NET_VERSION: u32 = 4;
+pub const V3_NET_VERSION: u32 = 3;
 pub const V2_NET_VERSION: u32 = 2;
 pub const LEGACY_NET_VERSION: u32 = 1;
 pub const NET_VALUE_OUT: usize = 5;
 pub const PRICE_HIDDEN: usize = 32;
 pub const PRICE_ROWS: usize = 2 + N_PRICE_TILE_SLOTS + N_PRICE_AMOUNT_SLOTS;
-const PRICE_FEATURE_MASK_START: usize = 133;
-const PRICE_FEATURE_MASK_END: usize = 173;
-
 #[derive(Clone, Debug)]
 pub struct Net {
+    pub graph: Option<Box<GraphNet>>,
     pub features: usize,
     pub hidden1: usize,
     pub hidden2: usize,
     pub policy_params: usize,
     pub policy_hidden: usize, // 0 = direct head from hidden2 (v1/v2)
     pub value_hidden: usize,  // 0 = direct head from hidden2 (v1/v2)
-    pub w1: Vec<f32>, // [hidden1][features]
+    pub w1: Vec<f32>, // policy/shared torso [hidden1][features]
     pub b1: Vec<f32>,
     pub w2: Vec<f32>, // [hidden2][hidden1]
     pub b2: Vec<f32>,
@@ -47,15 +49,23 @@ pub struct Net {
     pub price_b1: Vec<f32>,
     pub price_wp: Vec<f32>, // [PRICE_ROWS][PRICE_HIDDEN]
     pub price_bp: Vec<f32>,
+    pub interactions: Vec<f32>, // v4 scalar pair tables; empty in v1-v3
+    pub val_torso_w1: Vec<f32>, // v4 independent value torso
+    pub val_torso_b1: Vec<f32>,
+    pub val_torso_w2: Vec<f32>,
+    pub val_torso_b2: Vec<f32>,
 }
 
 pub struct NetScratch {
     pub hidden1: Vec<f32>,
     pub hidden2: Vec<f32>,
+    pub val_hidden1: Vec<f32>,
+    pub val_hidden2: Vec<f32>,
     pub policy_hidden_act: Vec<f32>,
     pub value_hidden_act: Vec<f32>,
     pub policy: Vec<f32>,
     pub price_hidden: Vec<f32>,
+    pub graph: Option<Box<GraphScratch>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +104,7 @@ impl Net {
         let policy_input = if policy_hidden > 0 { policy_hidden } else { hidden2 };
         let value_input = if value_hidden > 0 { value_hidden } else { hidden2 };
         Net {
+            graph: None,
             features,
             hidden1,
             hidden2,
@@ -124,26 +135,56 @@ impl Net {
             price_b1: vec![0.0; PRICE_HIDDEN],
             price_wp: scale(PRICE_ROWS * PRICE_HIDDEN, &mut rng),
             price_bp: vec![0.0; PRICE_ROWS],
+            interactions: Vec::new(),
+            val_torso_w1: Vec::new(),
+            val_torso_b1: Vec::new(),
+            val_torso_w2: Vec::new(),
+            val_torso_b2: Vec::new(),
         }
     }
 
-    pub fn default_shape(seed: u64) -> Self {
-        Net::new_branched(
-            N_FEATURES,
-            192,
-            96,
-            128,
-            128,
-            POLICY_PARAM_COUNT,
+    pub fn new_v4(
+        features: usize,
+        hidden1: usize,
+        hidden2: usize,
+        policy_hidden: usize,
+        value_hidden: usize,
+        policy_params: usize,
+        seed: u64,
+    ) -> Self {
+        let mut net = Net::new_branched(
+            features,
+            hidden1,
+            hidden2,
+            policy_hidden,
+            value_hidden,
+            policy_params,
             seed,
-        )
+        );
+        net.interactions = vec![0.0; POLICY_INTERACTION_PARAMS];
+        net.val_torso_w1 = net.w1.clone();
+        net.val_torso_b1 = net.b1.clone();
+        net.val_torso_w2 = net.w2.clone();
+        net.val_torso_b2 = net.b2.clone();
+        net
+    }
+
+    pub fn default_shape(seed: u64) -> Self {
+        Net::new_v4(N_FEATURES, 192, 96, 128, 128, POLICY_PARAM_COUNT, seed)
     }
 
     pub fn is_branched(&self) -> bool {
         self.policy_hidden > 0 || self.value_hidden > 0
     }
 
+    pub fn is_v4(&self) -> bool {
+        !self.interactions.is_empty() || !self.val_torso_w1.is_empty()
+    }
+
     pub fn parameter_count(&self) -> usize {
+        if let Some(graph) = &self.graph {
+            return graph.parameter_count();
+        }
         self.w1.len()
             + self.b1.len()
             + self.w2.len()
@@ -160,17 +201,47 @@ impl Net {
             + self.price_b1.len()
             + self.price_wp.len()
             + self.price_bp.len()
+            + self.interactions.len()
+            + self.val_torso_w1.len()
+            + self.val_torso_b1.len()
+            + self.val_torso_w2.len()
+            + self.val_torso_b2.len()
     }
 
     pub fn scratch(&self) -> NetScratch {
+        if let Some(graph) = &self.graph {
+            return NetScratch {
+                hidden1: Vec::new(),
+                hidden2: Vec::new(),
+                val_hidden1: Vec::new(),
+                val_hidden2: Vec::new(),
+                policy_hidden_act: Vec::new(),
+                value_hidden_act: Vec::new(),
+                policy: vec![0.0; self.policy_params],
+                price_hidden: Vec::new(),
+                graph: Some(Box::new(GraphScratch::new(graph))),
+            };
+        }
+        let v4 = self.is_v4();
         NetScratch {
             hidden1: vec![0.0; self.hidden1],
             hidden2: vec![0.0; self.hidden2],
+            val_hidden1: if v4 { vec![0.0; self.hidden1] } else { Vec::new() },
+            val_hidden2: if v4 { vec![0.0; self.hidden2] } else { Vec::new() },
             policy_hidden_act: vec![0.0; self.policy_hidden],
             value_hidden_act: vec![0.0; self.value_hidden],
             policy: vec![0.0; self.policy_params],
             price_hidden: vec![0.0; PRICE_HIDDEN],
+            graph: None,
         }
+    }
+
+    pub fn is_graph(&self) -> bool {
+        self.graph.is_some()
+    }
+
+    pub fn feature_version(&self) -> u32 {
+        if self.graph.is_some() { 2 } else { FEATURE_VERSION }
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -199,6 +270,28 @@ impl Net {
         } else {
             self.hidden2
         };
+        let has_interactions = !self.interactions.is_empty();
+        let has_value_trunk = !self.val_torso_w1.is_empty()
+            || !self.val_torso_b1.is_empty()
+            || !self.val_torso_w2.is_empty()
+            || !self.val_torso_b2.is_empty();
+        if has_interactions != has_value_trunk {
+            return Err("network v4 interaction/value-trunk fields must be present together".into());
+        }
+        if has_interactions && self.interactions.len() != POLICY_INTERACTION_PARAMS {
+            return Err("network interaction table shape mismatch".into());
+        }
+        let value_trunk_ok = if has_value_trunk {
+            self.val_torso_w1.len() == self.hidden1 * self.features
+                && self.val_torso_b1.len() == self.hidden1
+                && self.val_torso_w2.len() == self.hidden2 * self.hidden1
+                && self.val_torso_b2.len() == self.hidden2
+        } else {
+            self.val_torso_w1.is_empty()
+                && self.val_torso_b1.is_empty()
+                && self.val_torso_w2.is_empty()
+                && self.val_torso_b2.is_empty()
+        };
         let valid = self.w1.len() == self.hidden1 * self.features
             && self.b1.len() == self.hidden1
             && self.w2.len() == self.hidden2 * self.hidden1
@@ -224,7 +317,8 @@ impl Net {
             && self.price_w1.len() == PRICE_HIDDEN * self.features
             && self.price_b1.len() == PRICE_HIDDEN
             && self.price_wp.len() == PRICE_ROWS * PRICE_HIDDEN
-            && self.price_bp.len() == PRICE_ROWS;
+            && self.price_bp.len() == PRICE_ROWS
+            && value_trunk_ok;
         if !valid {
             return Err("network weight shapes are inconsistent".into());
         }
@@ -232,13 +326,18 @@ impl Net {
     }
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
+        if let Some(graph) = &self.graph {
+            return graph.to_bytes();
+        }
         self.validate()?;
-        let version = if self.is_branched() {
+        let version = if self.is_v4() {
             NET_VERSION
+        } else if self.is_branched() {
+            V3_NET_VERSION
         } else {
             V2_NET_VERSION
         };
-        let header_words = if version == NET_VERSION { 9 } else { 7 };
+        let header_words = if version >= V3_NET_VERSION { 9 } else { 7 };
         let count = header_words + self.parameter_count();
         let mut out = Vec::with_capacity(4 + count * 4);
         out.extend_from_slice(&NET_MAGIC);
@@ -251,7 +350,7 @@ impl Net {
             self.policy_params as u32,
             NET_VALUE_OUT as u32,
         ];
-        if version == NET_VERSION {
+        if version >= V3_NET_VERSION {
             header.push(self.policy_hidden as u32);
             header.push(self.value_hidden as u32);
         }
@@ -267,13 +366,13 @@ impl Net {
         write_slice(&self.b1, &mut out);
         write_slice(&self.w2, &mut out);
         write_slice(&self.b2, &mut out);
-        if version == NET_VERSION {
+        if self.policy_hidden > 0 {
             write_slice(&self.pol_w1, &mut out);
             write_slice(&self.pol_b1, &mut out);
         }
         write_slice(&self.wp, &mut out);
         write_slice(&self.bp, &mut out);
-        if version == NET_VERSION {
+        if self.value_hidden > 0 {
             write_slice(&self.val_w1, &mut out);
             write_slice(&self.val_b1, &mut out);
         }
@@ -283,6 +382,13 @@ impl Net {
         write_slice(&self.price_b1, &mut out);
         write_slice(&self.price_wp, &mut out);
         write_slice(&self.price_bp, &mut out);
+        if version == NET_VERSION {
+            write_slice(&self.interactions, &mut out);
+            write_slice(&self.val_torso_w1, &mut out);
+            write_slice(&self.val_torso_b1, &mut out);
+            write_slice(&self.val_torso_w2, &mut out);
+            write_slice(&self.val_torso_b2, &mut out);
+        }
         Ok(out)
     }
 
@@ -291,10 +397,48 @@ impl Net {
             return Err("not a TGT network file".into());
         }
         let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
-        if version != NET_VERSION && version != V2_NET_VERSION && version != LEGACY_NET_VERSION {
+        if version == GRAPH_VERSION {
+            let graph = GraphNet::from_bytes(bytes)?;
+            let policy_params = graph.policy_params;
+            return Ok(Net {
+                graph: Some(Box::new(graph)),
+                features: 0,
+                hidden1: 0,
+                hidden2: 0,
+                policy_params,
+                policy_hidden: 0,
+                value_hidden: 0,
+                w1: Vec::new(),
+                b1: Vec::new(),
+                w2: Vec::new(),
+                b2: Vec::new(),
+                pol_w1: Vec::new(),
+                pol_b1: Vec::new(),
+                wp: Vec::new(),
+                bp: Vec::new(),
+                val_w1: Vec::new(),
+                val_b1: Vec::new(),
+                wv: Vec::new(),
+                bv: Vec::new(),
+                price_w1: Vec::new(),
+                price_b1: Vec::new(),
+                price_wp: Vec::new(),
+                price_bp: Vec::new(),
+                interactions: Vec::new(),
+                val_torso_w1: Vec::new(),
+                val_torso_b1: Vec::new(),
+                val_torso_w2: Vec::new(),
+                val_torso_b2: Vec::new(),
+            });
+        }
+        if version != NET_VERSION
+            && version != V3_NET_VERSION
+            && version != V2_NET_VERSION
+            && version != LEGACY_NET_VERSION
+        {
             return Err(format!("unsupported network version {version}"));
         }
-        let header_words = if version == NET_VERSION { 9 } else { 7 };
+        let header_words = if version >= V3_NET_VERSION { 9 } else { 7 };
         let header_bytes = 4 + header_words * 4;
         if bytes.len() < header_bytes {
             return Err("truncated network file".into());
@@ -326,24 +470,13 @@ impl Net {
                 file_policy_params, POLICY_PARAM_COUNT
             ));
         }
-        let (policy_hidden, value_hidden) = if version == NET_VERSION {
+        let (policy_hidden, value_hidden) = if version >= V3_NET_VERSION {
             (words[7] as usize, words[8] as usize)
         } else {
             (0, 0)
         };
-        if (version != NET_VERSION) && (policy_hidden != 0 || value_hidden != 0) {
-            return Err("legacy network has branch widths".into());
-        }
-        let policy_input = if policy_hidden > 0 {
-            policy_hidden
-        } else {
-            hidden2
-        };
-        let value_input = if value_hidden > 0 {
-            value_hidden
-        } else {
-            hidden2
-        };
+        let policy_input = if policy_hidden > 0 { policy_hidden } else { hidden2 };
+        let value_input = if value_hidden > 0 { value_hidden } else { hidden2 };
         let tail = bytes.len() - header_bytes;
         if tail % 4 != 0 {
             return Err("truncated network file".into());
@@ -371,11 +504,19 @@ impl Net {
             + PRICE_HIDDEN
             + PRICE_ROWS * PRICE_HIDDEN
             + PRICE_ROWS;
-        let expected = if version >= V2_NET_VERSION {
+        let v4_expected = POLICY_INTERACTION_PARAMS
+            + hidden1 * features
+            + hidden1
+            + hidden2 * hidden1
+            + hidden2;
+        let mut expected = if version >= V2_NET_VERSION {
             base_expected + price_expected
         } else {
             base_expected
         };
+        if version == NET_VERSION {
+            expected += v4_expected;
+        }
         if count_f32 != expected {
             return Err(format!(
                 "network size mismatch: {} floats, expected {}",
@@ -404,11 +545,7 @@ impl Net {
         let mut wp = take(file_policy_params * policy_input);
         let mut bp = take(file_policy_params);
         if file_policy_params != POLICY_PARAM_COUNT {
-            let legacy_policy_input = if policy_hidden > 0 {
-                policy_hidden
-            } else {
-                hidden2
-            };
+            let legacy_policy_input = if policy_hidden > 0 { policy_hidden } else { hidden2 };
             let mut padded_wp = vec![0.0f32; POLICY_PARAM_COUNT * legacy_policy_input];
             padded_wp[..wp.len()].copy_from_slice(&wp);
             wp = padded_wp;
@@ -443,7 +580,25 @@ impl Net {
                 vec![0.0f32; PRICE_ROWS],
             )
         };
+        let (
+            interactions,
+            val_torso_w1,
+            val_torso_b1,
+            val_torso_w2,
+            val_torso_b2,
+        ) = if version == NET_VERSION {
+            (
+                take(POLICY_INTERACTION_PARAMS),
+                take(hidden1 * features),
+                take(hidden1),
+                take(hidden2 * hidden1),
+                take(hidden2),
+            )
+        } else {
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
+        };
         let net = Net {
+            graph: None,
             features,
             hidden1,
             hidden2,
@@ -466,6 +621,11 @@ impl Net {
             price_b1,
             price_wp,
             price_bp,
+            interactions,
+            val_torso_w1,
+            val_torso_b1,
+            val_torso_w2,
+            val_torso_b2,
         };
         net.validate()?;
         Ok(net)
@@ -541,28 +701,39 @@ impl Net {
         );
     }
 
-    fn value_from_input(&self, input: &[f32]) -> ValueOut {
+    fn value_torso_layers(&self, features: &[f32], scratch: &mut NetScratch) {
+        if self.is_v4() {
+            Self::dense_layer(
+                features,
+                &self.val_torso_w1,
+                &self.val_torso_b1,
+                &mut scratch.val_hidden1,
+                true,
+            );
+            Self::dense_layer(
+                &scratch.val_hidden1,
+                &self.val_torso_w2,
+                &self.val_torso_b2,
+                &mut scratch.val_hidden2,
+                true,
+            );
+        } else {
+            self.hidden_layers(features, scratch);
+        }
+    }
+
+    fn value_from_hidden2(&self, hidden2: &[f32], value_hidden_act: &mut [f32]) -> ValueOut {
         let mut raw = [0.0f32; NET_VALUE_OUT];
-        Self::dense_layer(input, &self.wv, &self.bv, &mut raw, false);
+        if self.value_hidden > 0 {
+            Self::dense_layer(hidden2, &self.val_w1, &self.val_b1, value_hidden_act, true);
+            Self::dense_layer(value_hidden_act, &self.wv, &self.bv, &mut raw, false);
+        } else {
+            Self::dense_layer(hidden2, &self.wv, &self.bv, &mut raw, false);
+        }
         for value in &mut raw {
             *value = value.tanh();
         }
         ValueOut(raw)
-    }
-
-    fn value_from_scratch(&self, scratch: &mut NetScratch) -> ValueOut {
-        if self.value_hidden > 0 {
-            Self::dense_layer(
-                &scratch.hidden2,
-                &self.val_w1,
-                &self.val_b1,
-                &mut scratch.value_hidden_act,
-                true,
-            );
-            self.value_from_input(&scratch.value_hidden_act)
-        } else {
-            self.value_from_input(&scratch.hidden2)
-        }
     }
 
     fn policy_layer(&self, scratch: &mut NetScratch) {
@@ -596,15 +767,38 @@ impl Net {
     /// vector (tanh, actor-relative) and fills `scratch.policy` with the
     /// factorised policy parameter logits.
     pub fn forward_into(&self, features: &[f32], scratch: &mut NetScratch) -> ValueOut {
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            let raw = graph
+                .forward_into(features, gs, &mut scratch.policy)
+                .unwrap_or([0.0; NET_VALUE_OUT]);
+            return ValueOut(raw);
+        }
         self.hidden_layers(features, scratch);
         self.policy_layer(scratch);
-        self.value_from_scratch(scratch)
+        if self.is_v4() {
+            self.value_torso_layers(features, scratch);
+            self.value_from_hidden2(&scratch.val_hidden2, &mut scratch.value_hidden_act)
+        } else {
+            self.value_from_hidden2(&scratch.hidden2, &mut scratch.value_hidden_act)
+        }
     }
 
     /// Value-only forward pass (skips policy branch matrices).
     pub fn value_only_into(&self, features: &[f32], scratch: &mut NetScratch) -> ValueOut {
-        self.hidden_layers(features, scratch);
-        self.value_from_scratch(scratch)
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            let raw = graph.value_only_into(features, gs).unwrap_or([0.0; NET_VALUE_OUT]);
+            return ValueOut(raw);
+        }
+        self.value_torso_layers(features, scratch);
+        if self.is_v4() {
+            self.value_from_hidden2(&scratch.val_hidden2, &mut scratch.value_hidden_act)
+        } else {
+            self.value_from_hidden2(&scratch.hidden2, &mut scratch.value_hidden_act)
+        }
     }
 
     fn price_row_logit(&self, row: usize, hidden: &[f32]) -> f32 {
@@ -639,16 +833,21 @@ impl Net {
         actions: &[ActionSlots],
         scratch: &mut NetScratch,
     ) -> Vec<f32> {
+        if let Some(graph) = &self.graph {
+            let graph: &GraphNet = graph;
+            let gs = scratch.graph.as_mut().expect("graph scratch");
+            return graph
+                .action_logits_into(features, actions, gs, &mut scratch.policy)
+                .unwrap_or_else(|_| vec![0.0; actions.len()]);
+        }
         self.hidden_layers(features, scratch);
         self.policy_layer(scratch);
         let pricing = actions
             .iter()
             .any(|a| a.kind == KIND_SET_PRICE || a.kind == KIND_CONFIRM_PRICES);
         if pricing {
-            let mut price_features = features.to_vec();
-            price_features[PRICE_FEATURE_MASK_START..PRICE_FEATURE_MASK_END].fill(0.0);
             Self::dense_layer(
-                &price_features,
+                features,
                 &self.price_w1,
                 &self.price_b1,
                 &mut scratch.price_hidden,
@@ -685,6 +884,11 @@ impl Net {
                         0.0
                     };
                 }
+                if !self.interactions.is_empty() {
+                    for index in action.interaction_indices() {
+                        logit += self.interactions.get(index).copied().unwrap_or(0.0);
+                    }
+                }
                 logit
             })
             .collect()
@@ -698,11 +902,20 @@ impl Net {
 
     /// Sum the factorised policy logits for one action.
     pub fn action_logit(&self, policy: &[f32], action: &ActionSlots) -> f32 {
-        action
+        let mut logit: f32 = action
             .flat_indices()
             .iter()
             .map(|index| policy.get(*index).copied().unwrap_or(0.0))
-            .sum()
+            .sum();
+        if !self.interactions.is_empty()
+            && action.kind != KIND_SET_PRICE
+            && action.kind != KIND_CONFIRM_PRICES
+        {
+            for index in action.interaction_indices() {
+                logit += self.interactions.get(index).copied().unwrap_or(0.0);
+            }
+        }
+        logit
     }
 }
 

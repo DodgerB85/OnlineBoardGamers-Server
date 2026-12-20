@@ -13,7 +13,7 @@
   "operatingSystem": "All",
   "browserRequirements": "Requires JavaScript",
   "inLanguage": ["en", "zh-Hans"],
-  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}.",
+  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "ROW" not in hidden_game_codes %}, Ranchers of the Old West{% endif %}{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}.",
   "featureList": [
     "Asynchronous turn-based play",
     "Automated rules enforcement",
@@ -100,7 +100,13 @@
       "name": "Roads & Boats",
       "url": "https://www.onlineboardgamers.com/RNB/help/",
       "description": "Roads & Boats — a logistics and transportation strategy game by Splotter Spellen."
-    }{% if "LBR" not in hidden_game_codes %},
+    }{% if "ROW" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "Ranchers of the Old West",
+      "url": "https://www.onlineboardgamers.com/ROW/help/",
+      "description": "Ranchers of the Old West - a cattle-driving strategy game by Alexander Pfister."
+    }{% endif %}{% if "LBR" not in hidden_game_codes %},
     {
       "@type": "WebApplication",
       "name": "Land Between Rivers",
@@ -121,6 +127,7 @@
           <p class="hero-sub">{% translate "Turn-based, rules-enforced, live updates. With friends or solo." %}</p>
           <p class="hero-games">
             {% translate "Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Antiquity, UR: 1830 BC, Indonesia, Bus, Cannes, Web, Roads & Boats and Keyflower." %}
+            {% if "ROW" not in hidden_game_codes %}{% translate "Also Ranchers of the Old West." %}{% endif %}
             {% if "LBR" not in hidden_game_codes %}{% translate "Also Land Between Rivers." %}{% endif %}
           </p>
           <div class="hero-actions">

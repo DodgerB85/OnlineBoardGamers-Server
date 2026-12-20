@@ -1,5 +1,5 @@
 <script setup>
-/** History panel: compact visual rows, one per action, with the full text on hover. */
+/** History panel: one compact row per player turn, an icon segment per action, full text on hover. */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as model from "../js/ROWmodel"
@@ -8,8 +8,9 @@ import * as rf from "../js/ROWreference"
 import { expandAction, expandHistoryAction } from "../js/ROWfuncs"
 import { formatTimestamp } from "../js/ROWchat"
 import * as replay from "../js/ROWreplay"
-import { highlightHistoryEntry } from "../js/ROWhistory"
+import { groupTurns, highlightHistoryEntry, undoneIndexes } from "../js/ROWhistory"
 import { useModelStore } from "../stores/ROWstore.js"
+import HistoryTokens from "./HistoryTokens.vue"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 
 const { t } = useI18n()
@@ -19,18 +20,41 @@ const historyPanel = ref(null)
 const oldestFirst = ref(false)
 let previousFocus = null
 
+const chipStyle = (colour) => ({ backgroundColor: colour, color: colour === "yellow" || colour === "white" ? "black" : "white" })
+const seatColour = (name) => {
+	const player = (store.state?.players ?? []).find((p) => p.name === name)
+	return player ? view.displayColour(player) : "red"
+}
+
 const rows = computed(() => {
 	store.version
 	let time = Number(personal.gameCreationTimestamp) || 0
-	return store.history.map((entry, index) => {
-		const [event, playerIndex, delta, publicParams] = entry
+	const out = []
+	const startTime = formatTimestamp(time)
+	const startLabel = t("row.history.startOfGame")
+	out.push({
+		isBoundary: true,
+		historyIndex: -1,
+		playerLabel: "",
+		playerStyle: {},
+		label: startLabel,
+		tokens: [],
+		title: `${startLabel} — ${startTime}`,
+		aria: `${startLabel}${startTime ? `, ${startTime}` : ""}`,
+		timestamp: startTime,
+		shortTime: startTime ? `${startTime.slice(0, 5)} ${startTime.slice(11, 16)}` : "",
+	})
+	const items = []
+	for (let index = 0; index < store.history.length; index++) {
+		const entry = store.history[index]
+		const [event, playerIndex, delta, publicParams, gain] = entry
 		time += Number(delta) || 0
 		const playerName = model.playerNameByIndex(playerIndex)
 		const hidden = playerName ? store.hiddenHistory?.[playerName]?.find(([i]) => i === index) : null
 		const params = hidden ? hidden[1] : publicParams
-		const player = (store.state?.players ?? []).find((p) => p.name === playerName)
-		const colour = player ? view.displayColour(player) : "red"
-		const playerLabel = playerIndex === -1 ? t("row.history.admin") : view.historyName(playerName) || t("row.history.unknownPlayer")
+		const colour = seatColour(playerName)
+		let playerLabel = playerIndex === -1 ? t("row.history.admin") : view.historyName(playerName) || t("row.history.unknownPlayer")
+		let playerStyle = chipStyle(colour)
 		const eventName = rf.historyEventName(event)
 		const actionType = rf.actionTypeByCode(event)
 		const action = actionType ? expandHistoryAction(event, params?.[0]) : null
@@ -40,12 +64,22 @@ const rows = computed(() => {
 					.map((payload) => payload && expandAction(payload))
 					.filter(Boolean)
 			: []
-		const tokens = action
-			? [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour))]
-			: []
-		if (!actionType) {
-			const icon = event === rf.HIST_ADMIN_EDIT ? "icon-notebook" : event === rf.HIST_KICKOUT || event === rf.HIST_RESIGN ? "icon-danger" : "icon-rewind"
-			tokens.push({ img: view.getImage(icon), cls: "historyImg" }, { text: view.humanizeAction(eventName), cls: "historyActionLabel" })
+		const tokens = action ? view.historyActionTokens(action, colour) : []
+		// Auto follow-up actions are nested after the main action's tokens.
+		const nested = followups.map((followup) => view.historyActionTokens(followup, colour)).filter((list) => list.length)
+		const deltaTokens = view.historyDeltaTokens(gain)
+		// A turn of nothing but END_TURN (e.g. after an undo) still needs a clickable mark.
+		if (event === rf.HIST_END_TURN) tokens.push({ text: "⏭", cls: "historyArrow" })
+		else if (!actionType) {
+			const icon = event === rf.HIST_SKIP ? "icon-stop" : event === rf.HIST_ADMIN_EDIT ? "icon-notebook" : event === rf.HIST_KICKOUT || event === rf.HIST_RESIGN ? "icon-danger" : "icon-rewind"
+			tokens.push({ img: view.getImage(icon), cls: "historyImg" })
+			const kicker = event === rf.HIST_KICKOUT && params?.[0] >= 0 ? model.playerNameByIndex(params[0]) : null
+			if (kicker) {
+				// Kicker chip first, then ⚠ → the player who was kicked out.
+				tokens.push({ text: "→", cls: "historyArrow" }, { chip: playerLabel, style: playerStyle })
+				playerLabel = view.historyName(kicker)
+				playerStyle = chipStyle(seatColour(kicker))
+			} else if (event !== rf.HIST_SKIP) tokens.push({ text: view.humanizeAction(eventName), cls: "historyActionLabel" })
 		}
 		const timestamp = formatTimestamp(time)
 		const label = view.humanizeAction(eventName)
@@ -55,29 +89,64 @@ const rows = computed(() => {
 		else if (action?.location) detail = view.locationLabel(action.location)
 		else if (action?.city) detail = view.locationLabel(action.city)
 		else if (action?.town) detail = view.locationLabel(action.town)
-		return {
-			isTurnBreak: event === rf.HIST_END_TURN,
+		items.push({
 			historyIndex: index,
 			playerLabel,
-			playerStyle: {
-				backgroundColor: colour,
-				color: colour === "yellow" || colour === "white" ? "black" : "white",
-			},
+			playerStyle,
 			label,
 			tokens: tokens.filter(Boolean),
+			nested,
+			deltaTokens,
+			isEndTurn: event === rf.HIST_END_TURN,
 			title: detail ? `${label}: ${detail}` : `${label} — ${timestamp}`,
 			aria: `${playerLabel}: ${label}${detail ? `, ${detail}` : ""}${timestamp ? `, ${timestamp}` : ""}`,
 			timestamp,
 			shortTime: timestamp ? `${timestamp.slice(0, 5)} ${timestamp.slice(11, 16)}` : "",
+		})
+	}
+	for (const group of groupTurns(store.history, undoneIndexes(store.history))) {
+		const members = group.indexes.map((i) => items[i])
+		const last = members[members.length - 1]
+		if (group.system) {
+			out.push({ ...last, isSystem: true, indexes: group.indexes })
+			continue
 		}
-	})
+		out.push({
+			isTurn: true,
+			indexes: group.indexes,
+			playerLabel: members[0].playerLabel,
+			playerStyle: members[0].playerStyle,
+			segments: members.filter((m) => !m.isEndTurn || members.length === 1),
+			timestamp: last.timestamp,
+			shortTime: last.shortTime,
+		})
+	}
+	if (store.game?.isEnded()) {
+		const finalTime = formatTimestamp(time)
+		const ranking = store.game.ranking?.() ?? []
+		const scores = ranking.map((name) => `${view.historyName(name)} ${store.game.getScore(name)}`).join(", ")
+		const finalLabel = t("row.history.finalScores")
+		out.push({
+			isBoundary: true,
+			historyIndex: -1,
+			playerLabel: "",
+			playerStyle: {},
+			label: finalLabel,
+			tokens: ranking.flatMap((name) => [{ chip: view.historyName(name), style: chipStyle(seatColour(name)) }, { text: store.game.getScore(name), cls: "historyCount" }]),
+			title: scores ? `${finalLabel}: ${scores} — ${finalTime}` : `${finalLabel} — ${finalTime}`,
+			aria: scores ? `${finalLabel}: ${scores}` : finalLabel,
+			timestamp: finalTime,
+			shortTime: finalTime ? `${finalTime.slice(0, 5)} ${finalTime.slice(11, 16)}` : "",
+		})
+	}
+	return out
 })
 // Stored oldest first; show newest first by default like the sibling history tabs.
 const orderedRows = computed(() => {
-	const ordered = oldestFirst.value ? rows.value : [...rows.value].reverse()
-	const currentHistory = store.viewSettings.showReplay ? replay.currentFrameHistoryIndex() : -1
-	return ordered.map((row) => ({ ...row, current: store.viewSettings.showReplay && row.historyIndex === currentHistory }))
+	return oldestFirst.value ? rows.value : [...rows.value].reverse()
 })
+const currentHistory = computed(() => (store.viewSettings.showReplay ? replay.currentFrameHistoryIndex() : -1))
+const isCurrent = (...indexes) => indexes.includes(currentHistory.value)
 
 function seek(row) {
 	if (store.viewSettings.showReplay) replay.goToReplayStep(replay.frameIndexForHistory(row.historyIndex))
@@ -141,20 +210,38 @@ onBeforeUnmount(() => {
 			</p>
 			<div class="historyList" role="list">
 				<template v-for="(h, i) in orderedRows" :key="i">
-					<div v-if="h.isTurnBreak" class="historyTurn" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
-						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
+					<div v-if="h.isBoundary" class="historyTurn historyBoundary" :aria-label="h.aria" :title="h.title">
 						<span class="historyTurnLabel">{{ h.label }}</span>
+						<span v-if="h.tokens.length" class="historyScores"><HistoryTokens :tokens="h.tokens" /></span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
 					</div>
-					<div v-else class="historyEntry" :class="{ currentReplay: h.current, selectableReplay: true }" role="button" tabindex="0" :aria-current="h.current ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
+					<div v-else-if="h.isSystem" class="historyEntry" :class="{ currentReplay: isCurrent(...h.indexes), selectableReplay: true }" role="button" tabindex="0" :aria-current="isCurrent(...h.indexes) ? 'step' : undefined" :aria-label="h.aria" :title="h.title" @click="seek(h)" @keydown.enter.prevent="seek(h)" @keydown.space.prevent="seek(h)">
+						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
+						<span class="historyParts"><HistoryTokens :tokens="h.tokens" /></span>
+						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+					</div>
+					<div v-else class="historyEntry" :class="{ currentReplay: isCurrent(...h.indexes) }">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyParts">
-							<template v-for="(part, j) in h.tokens" :key="j">
-								<img v-if="part.img" :class="part.cls" :src="part.img" alt="" />
-								<span v-else-if="part.disc" class="historyDisc" :style="{ backgroundColor: part.colour }"></span>
-								<span v-else :class="part.cls">{{ part.text }}</span>
-							</template>
-							<span v-if="h.tokens.length === 0" class="historyActionLabel">{{ h.label }}</span>
+							<span
+								v-for="seg in h.segments"
+								:key="seg.historyIndex"
+								class="historySegment selectableReplay"
+								:class="{ currentReplay: isCurrent(seg.historyIndex) }"
+								role="button"
+								tabindex="0"
+								:aria-current="isCurrent(seg.historyIndex) ? 'step' : undefined"
+								:aria-label="seg.aria"
+								:title="seg.title"
+								@click="seek(seg)"
+								@keydown.enter.prevent="seek(seg)"
+								@keydown.space.prevent="seek(seg)"
+							>
+								<HistoryTokens :tokens="seg.tokens" />
+								<span v-if="seg.tokens.length === 0 && seg.nested.length === 0" class="historyActionLabel">{{ seg.label }}</span>
+								<span v-for="(list, k) in seg.nested" :key="k" class="historyNested"><HistoryTokens :tokens="list" /></span>
+								<HistoryTokens :tokens="seg.deltaTokens" />
+							</span>
 						</span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
 					</div>
@@ -200,25 +287,17 @@ onBeforeUnmount(() => {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	min-height: 40px;
+	min-height: 32px;
 	padding: 2px 6px;
 	border: 1px solid #4d6f8b;
 	border-radius: 3px;
 	background: #eaf5ff;
 }
-.historyTurn {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 28px;
-	padding: 2px 6px;
-	border-radius: 3px;
-	background: #202020;
-	color: #fff;
-}
-.historyTurn .historyPlayer { border-color: #fff; }
+.historyTurn { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border-radius: 3px; background: #202020; color: #fff; }
 .historyTurnLabel { flex: 1; text-align: center; font-size: 14px; font-weight: bold; }
 .historyTurn .historyTime { color: #cfcfcf; }
+.historyScores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.historyTurn .historyPlayer { border-color: #fff; }
 .historyPlayer {
 	max-width: 130px;
 	overflow: hidden;
@@ -231,38 +310,11 @@ onBeforeUnmount(() => {
 	font-weight: bold;
 	line-height: 20px;
 }
-.historyParts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.historyParts { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 0; flex: 1; min-width: 0; }
+.historySegment { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-left: 1px solid #9cb6cc; }
+.historySegment:first-child { border-left: 0; }
+.historyNested { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding-left: 4px; border-left: 2px dotted #4d6f8b; opacity: 0.85; }
 .historyTime { margin-left: auto; font-size: 12px; color: #444; white-space: nowrap; }
-.historyImg { height: 26px; width: auto; max-width: 42px; object-fit: contain; vertical-align: middle; }
-.historyCardImg { height: 44px; width: auto; border: 1px solid #555; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyTileImg { height: 38px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyWorkerImg { height: 36px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyLocationImg { height: 40px; width: auto; max-width: 62px; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyDisc {
-	width: 26px;
-	height: 26px;
-	flex: none;
-	border: 2px solid #222;
-	border-radius: 50%;
-	box-sizing: border-box;
-	box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55);
-}
-.historyText { font-size: 14px; line-height: 1; }
-.historyCount { font-size: 16px; font-weight: bold; }
-.historyArrow { font-size: 22px; font-weight: bold; color: #333; }
-.historyCross { font-size: 18px; font-weight: bold; color: #a31515; }
-.historyBranchlet { font-size: 22px; line-height: 1; color: #2e7d32; }
-.historyActionLabel { font-size: 14px; font-weight: bold; }
-.historyLoc {
-	padding: 0 6px;
-	border: 1px solid #5b7f9c;
-	border-radius: 3px;
-	background: #fff;
-	font-size: 13px;
-	font-weight: bold;
-	line-height: 21px;
-	white-space: nowrap;
-}
 .empty { color: #666; padding: 6px; text-align: center; }
 .replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; }
 .replayHint .actionsLineButton { padding: 3px 8px; font-size: 13px; }

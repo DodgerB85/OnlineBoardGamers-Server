@@ -25,7 +25,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, latest_update_ok, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_fastSerializeGame,
     SF_updateFlexiTime,
@@ -398,29 +398,21 @@ def _processTGZturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
 
-        if "checkName" in jsonData:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                validated_actor_name(request, jsonData.get("checkName"), currentGame),
-                currentGame.kickoutDuration,
-            )
-        else:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                request.user.username,
-                currentGame.kickoutDuration,
-            )
+        actor_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
+        SF_updateFlexiTime(
+            currentGame,
+            currentGame.latestUpdate,
+            int(time.time()) * 1000,
+            actor_name,
+            currentGame.kickoutDuration,
+        )
 
         oldVer = currentGame.latestUpdate
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         newLatestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.latestUpdate = newLatestUpdate
 
-        set_current_players(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, next_player_seats=jsonData.get("nextPlayerSeats"))
+        set_current_players(jsonData["nextPlayer"], acting_username=actor_name, old_latest_update=oldVer, next_player_seats=jsonData.get("nextPlayerSeats"))
 
         # SAVE BEFORE NOTIFICATIONS
         currentGame.save()
@@ -515,7 +507,7 @@ def _processTGZturn(request):
     elif action == "resign":
         # Always do this
         usernameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             usernameToUse = jsonData["BKSN"]
         _missingPlayer = User.objects.get(username=usernameToUse)
 
@@ -631,11 +623,14 @@ def _processTGZturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

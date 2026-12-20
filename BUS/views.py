@@ -25,7 +25,7 @@ from Lobby.gameViewHelpers import (
 # from django.utils import translation
 # fore change comment
 from Lobby.models import Game, Profile, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, latest_update_ok, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_fastSerializeGame,
     SF_updateFlexiTime,
@@ -299,29 +299,21 @@ def _processBUSturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
 
-        if "checkName" in jsonData:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                validated_actor_name(request, jsonData.get("checkName"), currentGame),
-                currentGame.kickoutDuration,
-            )
-        else:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                request.user.username,
-                currentGame.kickoutDuration,
-            )
+        actor_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
+        SF_updateFlexiTime(
+            currentGame,
+            currentGame.latestUpdate,
+            int(time.time()) * 1000,
+            actor_name,
+            currentGame.kickoutDuration,
+        )
 
         oldVer = currentGame.latestUpdate
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
         # Set current players via presenter
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=actor_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
 
         # SAVE BEFORE NOTIFICATIONS
         currentGame.save()
@@ -525,6 +517,9 @@ def _processBUSturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
         target_user = target_gp.player
         target_username = target_user.username
         target_on_turn = not live_current_usernames or target_username in live_current_usernames
@@ -534,7 +529,7 @@ def _processBUSturn(request):
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

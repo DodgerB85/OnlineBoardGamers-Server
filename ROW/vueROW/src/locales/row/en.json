@@ -621,8 +621,8 @@
       "engineHint": "Move your engine — click a highlighted track space.",
       "bonusStationMasterHint": "Click New York City, then pick a bonus station master tile.",
       "clickHighlighted": "Click the highlighted item on the board or your player board.",
-      "selectTileAction": "Click the {action} action on the building tile first",
-      "selectBuildingAction": "Click a building action on the building tile first",
+      "selectTileAction": "Click the {action} action on the building tile",
+      "selectBuildingAction": "Click a building action on the building tile",
       "otherActions": "Other actions",
       "auxiliaryWrapperHint": "Choose an auxiliary action on your player board",
       "auxiliaryWrapperBuildingHint": "Use your current building, OR choose an auxiliary action on your player board",
@@ -693,6 +693,8 @@
       "bgStatsQr": "QR code"
     },
     "history": {
+      "startOfGame": "Start of game",
+      "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "empty": "No actions yet",
@@ -704,7 +706,8 @@
       "kickout": "Kicked out",
       "rewind": "Rewound the game to this point",
       "admin": "Admin",
-      "adminEdit": "Admin altered the game state:"
+      "adminEdit": "Admin altered the game state:",
+      "resetWholeTurn": "Reset whole turn"
     },
     "map": {
       "removeHazard": "Remove hazard",

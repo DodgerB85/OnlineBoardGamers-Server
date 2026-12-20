@@ -57,7 +57,6 @@ export default {
 		zoomOut: "Uitzoomen",
 		fitMap: "🔍Kaart",
 		fitMapTitle: "Kaart vult de beschikbare ruimte",
-		trailArrows: "Pijlen op het pad",
 	},
 	panels: {
 		bugReport: "Bugrapport",
@@ -125,6 +124,7 @@ export default {
 		standardTimeUsed: "Speler {player} heeft alle standaard verwijderingstijd gebruikt.",
 		flexTime: "Resterende flex-tijd: {time}",
 		notNow: "Niet nu - meer tijd geven",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "Speler {player} is buiten tijd.",
 		votes: "Stemmen: {votes}/{threshold} ({voters})",
 		none: "geen",

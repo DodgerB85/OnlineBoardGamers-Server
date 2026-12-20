@@ -1,10 +1,11 @@
 ﻿#!/usr/bin/env python3
-"""PyTorch/GPU trainer for TGT replay files (TGTN v2 and v3).
+"""PyTorch/GPU trainer for TGT replay files (TGTN v4 and legacy v3/v2).
 
 Drop-in alternative to train.py for larger models or faster experiments.
 Replay parsing and weight-file format stay identical to train.py; models are
-exported to TGTN v3 (shared torso + separate policy/value hidden branches +
-pricing branch) or legacy v2 and remain readable by the Rust/Wasm runtime.
+exported to TGTN v4 (independent policy/value torsos, separate branches,
+policy interaction tables and pricing branch) or legacy v3/v2 and remain
+readable by the Rust/Wasm runtime.
 """
 from __future__ import annotations
 
@@ -26,20 +27,18 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise SystemExit("train_torch.py needs PyTorch: pip install torch --index-url https://download.pytorch.org/whl/cu128") from exc
 
-PARAM_NAMES = (
-    "w1", "b1", "w2", "b2",
-    "pol_w1", "pol_b1", "wp", "bp",
-    "val_w1", "val_b1", "wv", "bv",
-    "price_w1", "price_b1", "price_wp", "price_bp",
-)
+PARAM_NAMES = np_train.PARAM_NAMES
 
 
-def transform_targets(data, target_temp: float, target_top_k: int, search_value_mix: float) -> None:
-    if search_value_mix > 0.0:
-        mix = float(search_value_mix)
-        data["value_targets"] = (
-            (1.0 - mix) * data["value_targets"] + mix * data["search_values"]
-        ).astype(np.float32)
+def transform_targets(
+    data,
+    target_temp: float,
+    target_top_k: int,
+    value_target_mode: str = "td-lambda",
+    search_value_mix: float = 0.25,
+    td_lambda: float = 0.9,
+) -> None:
+    np_train.apply_value_targets(data, value_target_mode, search_value_mix, td_lambda)
     if target_top_k <= 0 and target_temp == 1.0:
         return
     for weights in data["action_targets"]:
@@ -70,6 +69,12 @@ def expand_numpy_net(
     value_hidden_new: int,
     seed: int,
 ) -> np_train.Net:
+    if old.is_v4():
+        if (h1_new, h2_new, policy_hidden_new, value_hidden_new) == (
+            old.h1, old.h2, old.policy_hidden, old.value_hidden
+        ):
+            return old
+        raise SystemExit("v4 checkpoint resizing is not supported; keep v4 widths or start from v3")
     if h1_new < old.h1 or h2_new < old.h2:
         raise SystemExit("expanded hidden sizes must be >= the checkpoint sizes")
     if old.policy_hidden > 0 and policy_hidden_new < old.policy_hidden:
@@ -167,14 +172,18 @@ class TorchNet(torch.nn.Module):
         seed: int = 1,
         policy_hidden: int = 0,
         value_hidden: int = 0,
+        v4: bool = False,
     ):
         super().__init__()
         if numpy_net is None:
-            numpy_net = np_train.Net(h1, h2, seed, policy_hidden=policy_hidden, value_hidden=value_hidden)
+            numpy_net = np_train.Net(
+                h1, h2, seed, policy_hidden=policy_hidden, value_hidden=value_hidden, v4=v4
+            )
         self.h1 = numpy_net.h1
         self.h2 = numpy_net.h2
         self.policy_hidden = numpy_net.policy_hidden
         self.value_hidden = numpy_net.value_hidden
+        self.is_v4 = bool(numpy_net.is_v4())
         for name in PARAM_NAMES:
             arr = np.ascontiguousarray(getattr(numpy_net, name), dtype=np.float32)
             self.register_parameter(name, torch.nn.Parameter(torch.from_numpy(arr.copy())))
@@ -188,6 +197,7 @@ class TorchNet(torch.nn.Module):
             self.h1, self.h2,
             policy_hidden=self.policy_hidden,
             value_hidden=self.value_hidden,
+            v4=bool(self.interactions.numel() > 0 or self.val_torso_w1.numel() > 0),
         )
         for name in PARAM_NAMES:
             param = getattr(self, name)
@@ -205,23 +215,55 @@ class TorchNet(torch.nn.Module):
             policy = hpol @ self.wp.t() + self.bp
         else:
             policy = h2 @ self.wp.t() + self.bp
+        if self.is_v4:
+            vz1 = x @ self.val_torso_w1.t() + self.val_torso_b1
+            vh1 = F.relu(vz1)
+            vz2 = vh1 @ self.val_torso_w2.t() + self.val_torso_b2
+            vh2 = F.relu(vz2)
+            value_torso = vh2
+        else:
+            value_torso = h2
         if self.value_hidden > 0:
-            zval = h2 @ self.val_w1.t() + self.val_b1
+            zval = value_torso @ self.val_w1.t() + self.val_b1
             hval = F.relu(zval)
             value = torch.tanh(hval @ self.wv.t() + self.bv)
         else:
-            value = torch.tanh(h2 @ self.wv.t() + self.bv)
+            value = torch.tanh(value_torso @ self.wv.t() + self.bv)
         bsz, n_actions, _ = idx.shape
         flat_idx = idx.reshape(bsz, n_actions * 9)
         base_logits = torch.gather(policy, 1, flat_idx).reshape(bsz, n_actions, 9).sum(dim=2)
-        price_x = x.clone()
-        price_x[:, np_train.PRICE_FEATURE_MASK_START:np_train.PRICE_FEATURE_MASK_END] = 0.0
-        zp = price_x @ self.price_w1.t() + self.price_b1
-        hp = F.relu(zp)
-        price_rows = hp @ self.price_wp.t() + self.price_bp
         is_set = idx[:, :, 0] == np_train.KIND_SET_PRICE_SLOT
         is_confirm = idx[:, :, 0] == np_train.KIND_CONFIRM_PRICES_SLOT
-        is_price = (is_set | is_confirm) & action_mask
+        is_price_raw = is_set | is_confirm
+        if self.is_v4:
+            kind = torch.clamp(idx[:, :, 0], 0, 30)
+            tile = torch.clamp(idx[:, :, 1] - np_train.TILE_OFFSET, 0, 13)
+            rotation = torch.clamp(idx[:, :, 2] - np_train.ROTATION_OFFSET, 0, 2)
+            square = torch.clamp(idx[:, :, 3] - np_train.SQUARE_OFFSET, 0, 324)
+            god = torch.clamp(idx[:, :, 4] - np_train.GOD_OFFSET, 0, 31)
+            spec = torch.clamp(idx[:, :, 5] - np_train.SPEC_OFFSET, 0, 5)
+            resource = torch.clamp(idx[:, :, 6] - np_train.RESOURCE_OFFSET, 0, 13)
+            amount = torch.clamp(idx[:, :, 7] - np_train.AMOUNT_OFFSET, 0, 255)
+            extra = torch.clamp(idx[:, :, 8] - np_train.EXTRA_OFFSET, 0, 15)
+            inter_ids = torch.stack([
+                np_train.INTERACTION_KIND_TILE + kind * 14 + tile,
+                np_train.INTERACTION_KIND_ROTATION + kind * 3 + rotation,
+                np_train.INTERACTION_KIND_SQUARE + kind * 325 + square,
+                np_train.INTERACTION_KIND_GOD + kind * 32 + god,
+                np_train.INTERACTION_KIND_SPEC + kind * 6 + spec,
+                np_train.INTERACTION_KIND_RESOURCE + kind * 14 + resource,
+                np_train.INTERACTION_KIND_AMOUNT + kind * 256 + amount,
+                np_train.INTERACTION_KIND_EXTRA + kind * 16 + extra,
+                np_train.INTERACTION_TILE_ROTATION + tile * 3 + rotation,
+            ], dim=2)
+            inter_logits = self.interactions[inter_ids].sum(dim=2)
+            base_logits = base_logits + torch.where(
+                is_price_raw, torch.zeros_like(inter_logits), inter_logits
+            )
+        zp = x @ self.price_w1.t() + self.price_b1
+        hp = F.relu(zp)
+        price_rows = hp @ self.price_wp.t() + self.price_bp
+        is_price = is_price_raw & action_mask
         zeros = torch.zeros_like(idx[:, :, 0])
         ones = torch.ones_like(idx[:, :, 0])
         kind_row = torch.where(is_set, ones, zeros)
@@ -283,20 +325,52 @@ def compute_loss(net: TorchNet, batch, value_coef: float = 1.0):
 
 
 def evaluate(net: TorchNet, data, indices: np.ndarray, batch_size: int, device: str):
-    total = policy = value = 0.0
+    sums = {"total": 0.0, "policy": 0.0, "value": 0.0,
+            "value_mae": 0.0, "value_sign_acc": 0.0, "policy_top1": 0.0,
+            "terminal_mse": 0.0, "terminal_sign_acc": 0.0}
+    count = 0
     net.eval()
     with torch.no_grad():
         for start in range(0, len(indices), batch_size):
             part = indices[start:start + batch_size]
+            n_batch = max(1, len(part))
             batch = make_batch(data, part, device)
-            loss, pl, vl = compute_loss(net, batch)
-            n = len(part)
-            total += float(loss) * n
-            policy += float(pl) * n
-            value += float(vl) * n
+            logits, value = net.forward_actions(batch["x"], batch["idx"], batch["action_mask"])
+            action_mask = batch["action_mask"]
+            masked_logits = logits.masked_fill(~action_mask, -1e9)
+            log_probs = F.log_softmax(masked_logits, dim=1)
+            policy_loss = -(batch["weights"] * log_probs * action_mask).sum(dim=1).mean()
+            seat_mask = batch["seat_mask"]
+            seat_count = seat_mask.sum(dim=1, keepdim=True).clamp(min=1)
+            diff = (value - batch["targets"]) * seat_mask
+            value_loss = ((diff * diff).sum(dim=1, keepdim=True) / (seat_count * np_train.VALUE_OUT)).mean()
+            mae = diff.abs().sum() / seat_mask.sum().clamp(min=1)
+            sign_mask = seat_mask & (batch["targets"].abs() >= 0.05)
+            sign_acc = ((value * batch["targets"] > 0) & sign_mask).sum() / sign_mask.sum().clamp(min=1)
+            target_idx = batch["weights"].masked_fill(~action_mask, -1.0).argmax(dim=1)
+            top1 = (masked_logits.argmax(dim=1) == target_idx).float().mean()
+            if "terminal_value_targets" in data:
+                term_targets = torch.from_numpy(
+                    np.ascontiguousarray(data["terminal_value_targets"][part])
+                ).to(device)
+            else:
+                term_targets = batch["targets"]
+            term_diff = (value - term_targets) * seat_mask
+            term_mse = ((term_diff * term_diff).sum(dim=1, keepdim=True) / (seat_count * np_train.VALUE_OUT)).mean()
+            term_sign_mask = seat_mask & (term_targets.abs() >= 0.05)
+            term_sign = ((value * term_targets > 0) & term_sign_mask).sum() / term_sign_mask.sum().clamp(min=1)
+            sums["terminal_mse"] += float(term_mse) * n_batch
+            sums["terminal_sign_acc"] += float(term_sign) * n_batch
+            sums["total"] += float(policy_loss + value_loss) * n_batch
+            sums["policy"] += float(policy_loss) * n_batch
+            sums["value"] += float(value_loss) * n_batch
+            sums["value_mae"] += float(mae) * n_batch
+            sums["value_sign_acc"] += float(sign_acc) * n_batch
+            sums["policy_top1"] += float(top1) * n_batch
+            count += n_batch
     net.train()
-    n = max(1, len(indices))
-    return total / n, policy / n, value / n
+    count = max(1, count)
+    return {key: value / count for key, value in sums.items()}
 
 
 def check() -> None:
@@ -317,8 +391,10 @@ def check() -> None:
         "action_slots": [slots[i].copy() for i in range(n)],
         "action_targets": [weights[i].copy() for i in range(n)],
     }
-    for policy_hidden, value_hidden in [(0, 0), (12, 6)]:
-        numpy_net = np_train.Net(8, 4, seed=3, policy_hidden=policy_hidden, value_hidden=value_hidden)
+    for policy_hidden, value_hidden, v4 in [(0, 0, False), (12, 6, False), (12, 6, True)]:
+        numpy_net = np_train.Net(8, 4, seed=3, policy_hidden=policy_hidden, value_hidden=value_hidden, v4=v4)
+        if v4:
+            numpy_net.interactions = (rng.standard_normal(np_train.POLICY_INTERACTIONS) * 0.05).astype(np.float32)
         numpy_net.price_w1 = (rng.standard_normal((np_train.PRICE_HIDDEN, np_train.N_FEATURES)) * 0.05).astype(np.float32)
         numpy_net.price_b1 = rng.standard_normal(np_train.PRICE_HIDDEN).astype(np.float32) * 0.1
         numpy_net.price_wp = rng.standard_normal((np_train.PRICE_ROWS, np_train.PRICE_HIDDEN)).astype(np.float32) * 0.1
@@ -329,12 +405,12 @@ def check() -> None:
         old_batch = np_train.make_batch(data, ids)
         logits_np, value_np, _ = np_train.forward_actions(numpy_net, old_batch[0], old_batch[3], old_batch[5])
         logits_t, value_t = torch_net.forward_actions(batch["x"], batch["idx"], batch["action_mask"])
-        assert np.allclose(logits_np, logits_t.detach().numpy(), atol=1e-5), (policy_hidden, value_hidden)
+        assert np.allclose(logits_np, logits_t.detach().numpy(), atol=1e-5), (policy_hidden, value_hidden, v4)
         assert np.allclose(value_np, value_t.detach().numpy(), atol=1e-5)
         loss, pl, vl = compute_loss(torch_net, batch)
         loss.backward()
         assert torch.isfinite(loss)
-        path = Path(f"tgt_torch_check_{policy_hidden}_{value_hidden}.tmp")
+        path = Path(f"tgt_torch_check_{policy_hidden}_{value_hidden}_{int(v4)}.tmp")
         torch_net.to_numpy().save(path)
         loaded = np_train.Net.load(str(path))
         for name in PARAM_NAMES:
@@ -354,6 +430,8 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--hidden1", type=int, default=None)
     parser.add_argument("--hidden2", type=int, default=None)
+    parser.add_argument("--arch", choices=["v3", "v4"], default="v4",
+                        help="v4 adds policy interactions and an independent value torso; v3 is legacy branched")
     parser.add_argument("--policy-hidden", type=int, default=None,
                         help="separate policy branch width (default 128 for fresh models; keep init width when loading)")
     parser.add_argument("--value-hidden", type=int, default=None,
@@ -370,8 +448,13 @@ def main() -> None:
     parser.add_argument("--anchor", type=float, default=0.0)
     parser.add_argument("--target-temp", type=float, default=1.0)
     parser.add_argument("--target-top-k", type=int, default=0)
+    parser.add_argument("--value-target-mode", choices=["terminal", "search-blend", "td-lambda"], default="td-lambda",
+                        help="terminal, search-value blend, or next-state bootstrapped value targets")
+    parser.add_argument("--td-lambda", type=float, default=0.9, help="td-lambda return weight (1 = terminal Monte Carlo)")
     parser.add_argument("--search-value-mix", type=float, default=0.25,
-                        help="blend replay search_value into value targets")
+                        help="search_value blend for search-blend mode")
+    parser.add_argument("--select-metric", choices=["value", "terminal", "total", "policy"], default="value",
+                        help="validation metric used for early stopping")
     parser.add_argument("--device", default="auto", help="auto, cpu or cuda")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -392,24 +475,39 @@ def main() -> None:
         numpy_net = np_train.Net.load(args.init)
         want_h1 = args.hidden1 or numpy_net.h1
         want_h2 = args.hidden2 or numpy_net.h2
-        want_ph = args.policy_hidden if args.policy_hidden is not None else numpy_net.policy_hidden
-        want_vh = args.value_hidden if args.value_hidden is not None else numpy_net.value_hidden
+        default_ph = np_train.DEFAULT_POLICY_HIDDEN if args.arch == "v4" else 0
+        default_vh = np_train.DEFAULT_VALUE_HIDDEN if args.arch == "v4" else 0
+        want_ph = args.policy_hidden if args.policy_hidden is not None else (
+            numpy_net.policy_hidden if numpy_net.policy_hidden > 0 else default_ph
+        )
+        want_vh = args.value_hidden if args.value_hidden is not None else (
+            numpy_net.value_hidden if numpy_net.value_hidden > 0 else default_vh
+        )
         if (want_h1, want_h2, want_ph, want_vh) != (
             numpy_net.h1, numpy_net.h2, numpy_net.policy_hidden, numpy_net.value_hidden
         ):
             if not args.expand_init:
                 raise SystemExit("--init shape differs; pass --expand-init to widen it")
             numpy_net = expand_numpy_net(numpy_net, want_h1, want_h2, want_ph, want_vh, args.seed)
+        if args.arch == "v4" and not numpy_net.is_v4():
+            numpy_net = np_train.upgrade_to_v4(numpy_net)
+        elif args.arch == "v3" and numpy_net.is_v4():
+            raise SystemExit("--arch v3 cannot load a v4 checkpoint")
     else:
         h1 = args.hidden1 or np_train.DEFAULT_H1
         h2 = args.hidden2 or np_train.DEFAULT_H2
         ph = args.policy_hidden if args.policy_hidden is not None else np_train.DEFAULT_POLICY_HIDDEN
         vh = args.value_hidden if args.value_hidden is not None else np_train.DEFAULT_VALUE_HIDDEN
-        numpy_net = np_train.Net(h1, h2, args.seed, policy_hidden=ph, value_hidden=vh)
+        numpy_net = np_train.Net(
+            h1, h2, args.seed, policy_hidden=ph, value_hidden=vh, v4=(args.arch == "v4")
+        )
     net = TorchNet.from_numpy(numpy_net).to(device)
 
     data = np_train.load_replay(args.replay, args.max_samples)
-    transform_targets(data, args.target_temp, args.target_top_k, args.search_value_mix)
+    transform_targets(
+        data, args.target_temp, args.target_top_k,
+        args.value_target_mode, args.search_value_mix, args.td_lambda,
+    )
     games = data["game_indices"]
     keep = np.ones(len(games), dtype=bool)
     if args.players.strip():
@@ -430,15 +528,22 @@ def main() -> None:
         "train": int(len(train_idx)), "val": int(len(val_idx)),
         "hidden1": net.h1, "hidden2": net.h2,
         "policy_hidden": net.policy_hidden, "value_hidden": net.value_hidden,
+        "arch": "v4" if net.is_v4 else "v3",
     }), flush=True)
 
     train_names = list(PARAM_NAMES)
     if args.freeze_torso:
-        train_names = [name for name in train_names if name not in ("w1", "b1", "w2", "b2")]
+        train_names = [
+            name for name in train_names
+            if name not in ("w1", "b1", "w2", "b2", "val_torso_w1", "val_torso_b1", "val_torso_w2", "val_torso_b2")
+        ]
     if args.pricing_head_only:
         train_names = [name for name in train_names if name.startswith("price_")]
     if args.value_head_only:
-        train_names = [name for name in train_names if name in ("val_w1", "val_b1", "wv", "bv")]
+        train_names = [
+            name for name in train_names
+            if name in ("val_w1", "val_b1", "wv", "bv", "val_torso_w1", "val_torso_b1", "val_torso_w2", "val_torso_b2")
+        ]
     anchor_base = {}
     for name in PARAM_NAMES:
         param = getattr(net, name)
@@ -448,6 +553,7 @@ def main() -> None:
     optimizer = torch.optim.Adam([getattr(net, name) for name in train_names], lr=args.lr, betas=(0.9, 0.999), eps=1e-8)
     rng = np.random.default_rng(args.seed)
     best_val = None
+    best_metric = None
     best_state = None
     best_final = None
     stale = 0
@@ -482,15 +588,23 @@ def main() -> None:
             "loss_policy": round(avg[1], 4),
             "loss_value": round(avg[2], 4),
             **({
-                "val_loss": round(val[0], 4),
-                "val_policy": round(val[1], 4),
-                "val_value": round(val[2], 4),
+                "val_loss": round(val["total"], 4),
+                "val_policy": round(val["policy"], 4),
+                "val_value": round(val["value"], 4),
+                "val_value_mae": round(val["value_mae"], 4),
+                "val_value_sign_acc": round(val["value_sign_acc"], 4),
+                "val_terminal_mse": round(val["terminal_mse"], 4),
+                "val_terminal_sign_acc": round(val["terminal_sign_acc"], 4),
+                "val_policy_top1": round(val["policy_top1"], 4),
             } if val is not None else {}),
         }
         print(json.dumps(final), flush=True)
         if val is not None and args.patience > 0:
-            if best_val is None or val[0] < best_val - 1e-4:
-                best_val = val[0]
+            key = "terminal_mse" if args.select_metric == "terminal" else args.select_metric
+            metric = val[key]
+            if best_metric is None or metric < best_metric - 1e-4:
+                best_metric = metric
+                best_val = val
                 best_state = {name: getattr(net, name).detach().clone() for name in PARAM_NAMES}
                 best_final = final
                 stale = 0
@@ -498,7 +612,7 @@ def main() -> None:
                 stale += 1
                 if stale >= args.patience:
                     print(json.dumps({"early_stop": epoch + 1, "best_epoch": best_final["epoch"],
-                                      "best_val_loss": round(best_val, 4)}), flush=True)
+                                      "best_val_metric": round(best_metric, 4)}), flush=True)
                     break
     if best_state is not None:
         with torch.no_grad():

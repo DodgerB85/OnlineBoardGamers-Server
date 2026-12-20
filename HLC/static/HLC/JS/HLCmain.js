@@ -14,7 +14,8 @@ function appendNudgeButton() {
 
 function getMyKickoutVote() {
 	if (global.kickoutVotesData == undefined) return undefined
-	return global.kickoutVotesData[global.name]
+	var voter = global.pov >= 0 && M && M.players[global.pov] ? M.players[global.pov].originalName : global.name
+	return global.kickoutVotesData[voter]
 }
 
 function hasSoloKickoutRight(targetName) {
@@ -85,6 +86,7 @@ function updateSoloKickoutCountdown() {
 
 function buildKickoutActions() {
 	var playerToKickName = global.playerToKickName
+	if (global.pov >= 0 && M.players[global.pov] && M.players[global.pov].originalName === playerToKickName) return
 	$("#actions").empty()
 	if (global.kickoutRequired === 1) {
 		$("#actions").html(interpolate(gettext("Player <b>%(playerToKickName)s</b> has used all the standard kickout time."), { playerToKickName: playerToKickName }, true))
@@ -449,7 +451,6 @@ function init() {
 
 	$("#loggedInDiv").click(function () {
 		if (SUPER_USERS.includes(global.name)) {
-			global.superuser = true
 			var wasSpectator = global.pov == undefined || global.pov < 0
 			if (wasSpectator) global.pov = 0
 			else global.pov = (global.pov + 1) % M.players.length
@@ -459,6 +460,7 @@ function init() {
 
 			V.render()
 			C.startActions()
+			if (global.kickoutRequired > 0) buildKickoutActions()
 			$("#actions").prepend("P: " + String(global.pov) + " N: " + M.players[global.pov].name)
 
 			// First move from spectator to a seat: refresh, then repair.

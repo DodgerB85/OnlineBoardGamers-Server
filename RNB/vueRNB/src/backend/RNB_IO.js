@@ -1796,7 +1796,8 @@ export async function kickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			store.viewSettings.showLoader = false
 			store.gameMessages.successText = t("io.kickoutVoteRecorded")
 			return data

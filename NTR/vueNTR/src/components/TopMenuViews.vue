@@ -74,7 +74,7 @@ function playerStyle(name) {
 // Seated players of a live two-player game may resign; the server marks the seat missing and the other client records the win.
 async function resign() {
 	confirmingResign.value = true
-	const result = await IO.resign(store.gameID, store.latestUpdate)
+	const result = await IO.resign(store.gameID, store.latestUpdate, store.players[store.pov]?.username)
 	confirmingResign.value = false
 	if (result?.syncError) {
 		store.gameMessages.errorText = t("resign.sync")

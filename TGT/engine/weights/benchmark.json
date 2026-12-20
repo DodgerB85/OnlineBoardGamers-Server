@@ -3,68 +3,465 @@
     "games_per_players": 120,
     "seed": 3000,
     "sims": 64,
-    "alpha": 0.85,
+    "alpha": 1.0,
+    "search": "simple BOB-style PUCT with isolated horizon probe, seen-state guard and single-choice skip",
     "priority_weights": "4:4,5:3,3:2,2:1",
     "weights": {
       "2": "best.bin",
       "3": "best_3p.bin",
       "4": "best_4p.bin",
       "5": "best_5p.bin"
-    }
+    },
+    "architectures": {
+      "best.bin": "TGTN v4",
+      "best_3p.bin": "TGTN v3",
+      "best_4p.bin": "TGTN v5 graph net D24 R1 (shared torso, neighbour message passing, spatial policy term)",
+      "best_5p.bin": "TGTN v4"
+    },
+    "hashes": {
+      "best.bin": "3fd04d061d8b",
+      "best_3p.bin": "d645cbea475e",
+      "best_4p.bin": "44019a18b07e",
+      "best_5p.bin": "569adbc0dba9"
+    },
+    "value_target_mode": "legacy v1-v4: td-lambda; v5: terminal rank 1 - 2*rank/(n-1)",
+    "td_lambda": 0.9,
+    "select_metric": "value",
+    "pricing_branch": "unmasked; legacy checkpoints zeroed masked columns for function-preserving migration",
+    "td_lambda_note": "initial 2p/4p/5p lineup trained at 0.7; current default and deep 4p retrain use 0.9",
+    "feature_versions": "v5 graph net uses v2 packed obs; deployed v1-v4 MLPs use v1 obs",
+    "v5_architecture": "TGTN v5 graph net: shared torso, per-square tokens + neighbour message passing, spatial kind/tile square term"
   },
   "heuristic": {
     "2": {
-      "win_rate": 76.7,
-      "mean_rank": 1.23,
-      "score_edge": 8.36
+      "win_rate": 25.0,
+      "mean_rank": 1.75,
+      "score_edge": -5.81
     },
     "3": {
-      "win_rate": 79.2,
-      "mean_rank": 1.28,
-      "score_edge": 11.47
+      "win_rate": 41.7,
+      "mean_rank": 1.91,
+      "score_edge": 5.61
     },
     "4": {
-      "win_rate": 85.8,
-      "mean_rank": 1.2,
-      "score_edge": 11.75
+      "win_rate": 51.7,
+      "mean_rank": 1.76,
+      "score_edge": 9.29
     },
     "5": {
-      "win_rate": 80.8,
-      "mean_rank": 1.3,
-      "score_edge": 15.11
+      "win_rate": 59.2,
+      "mean_rank": 1.97,
+      "score_edge": 10.44
     }
   },
   "priority_heuristic": {
-    "mean_win": 82.07,
-    "mean_rank": 1.25,
-    "mean_edge": 12.36
+    "mean_win": 49.28,
+    "mean_rank": 1.852,
+    "mean_edge": 7.39
   },
   "paired_promotion": {
     "sims": 64,
-    "games_per_count_per_seed": 60,
     "seeds": [
-      3000,
-      4000
+      7000,
+      8000
     ],
-    "score_edge": {
+    "games_per_count_per_seed": 100,
+    "alpha": 1.0,
+    "errors": 0,
+    "gates": {
       "2": {
-        "3000": 0.42,
-        "4000": 0.5
+        "7000": {
+          "score_edge": 0.21
+        },
+        "8000": {
+          "score_edge": 0.57
+        },
+        "mean_edge": 0.39,
+        "promoted": true
       },
       "3": {
-        "3000": 1.97,
-        "4000": 0.41
+        "7000": {
+          "score_edge": -0.34
+        },
+        "8000": {
+          "score_edge": -0.36
+        },
+        "mean_edge": -0.35,
+        "promoted": false
       },
       "4": {
-        "3000": 2.47,
-        "4000": 1.48
+        "7000": {
+          "score_edge": 0.49
+        },
+        "8000": {
+          "score_edge": 0.86
+        },
+        "mean_edge": 0.68,
+        "promoted": true
       },
       "5": {
-        "3000": 0.31,
-        "4000": 0.64
+        "7000": {
+          "score_edge": 0.63
+        },
+        "8000": {
+          "score_edge": 0.32
+        },
+        "mean_edge": 0.48,
+        "promoted": true
       }
     },
-    "priority_mean_edge": 1.22,
-    "errors": 0
+    "note": "Initial-lineup fresh-seed gates under pure-network search with root dead-end prior veto; promoted counts had positive point-edge on both seeds. The 4p checkpoint was later replaced by the 1600-game deep retrain below; 3p rejected (negative both seeds)."
+  },
+  "value_first_retrain": {
+    "description": "All counts trained from clean 64-sim pure-search teacher shards with TD(lambda) next-state search-value targets (lambda 0.7) and value-validation checkpoint selection; full-weight and value-head-only candidates evaluated.",
+    "full_candidates_gated": {
+      "2": {
+        "7000": {
+          "score_edge": 0.21
+        },
+        "8000": {
+          "score_edge": 0.57
+        },
+        "mean_edge": 0.39,
+        "promoted": true
+      },
+      "3": {
+        "7000": {
+          "score_edge": -0.34
+        },
+        "8000": {
+          "score_edge": -0.36
+        },
+        "mean_edge": -0.35,
+        "promoted": false
+      },
+      "4": {
+        "7000": {
+          "score_edge": 0.49
+        },
+        "8000": {
+          "score_edge": 0.86
+        },
+        "mean_edge": 0.68,
+        "promoted": true
+      },
+      "5": {
+        "7000": {
+          "score_edge": 0.63
+        },
+        "8000": {
+          "score_edge": 0.32
+        },
+        "mean_edge": 0.48,
+        "promoted": true
+      }
+    },
+    "value_only_candidates": "Improved value MSE/MAE and sign accuracy on validation subsets but were not promoted; terminal-outcome metrics and 64-sim paired gates remain the acceptance bar."
+  },
+  "post_promotion_trials": {
+    "seeds": [
+      9000,
+      10000
+    ],
+    "games_per_count_per_seed": 100,
+    "sims": 64,
+    "alpha": 1.0,
+    "trials": {
+      "3p_600_game_v4_tdlambda_0.9": {
+        "seeds": {
+          "9000": -0.75,
+          "10000": -0.93
+        }
+      },
+      "4p_600_game_v4_tdlambda_0.9": {
+        "seeds": {
+          "9000": 0.41,
+          "10000": -0.14
+        }
+      },
+      "4p_600_game_select_terminal": {
+        "seeds": {
+          "9000": 0.87,
+          "10000": -0.64
+        }
+      },
+      "4p_600_pure_plus_500_league_self_heur": {
+        "seeds": {
+          "9000": 0.12,
+          "10000": -0.29
+        },
+        "league_samples": 66825
+      },
+      "3p_600_game_v4_value_head_only": {
+        "seeds": {
+          "9000": -0.08,
+          "10000": -0.36
+        }
+      },
+      "4p_400_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "12000": 0.77,
+          "13000": -0.1
+        },
+        "samples": 104864
+      },
+      "4p_1600_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "14000": 0.19,
+          "15000": 0.27
+        },
+        "games_per_seed": 400,
+        "samples": 421865,
+        "promoted": true,
+        "new_hash": "962bfc777d20"
+      },
+      "4p_round2_1600_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "16000": -0.21,
+          "17000": -0.18
+        },
+        "games_per_seed": 400,
+        "samples": 380505,
+        "seed": 451,
+        "best_epoch": 2,
+        "promoted": false,
+        "note": "Second 128-sim round from promoted 4p champion; both fresh gates negative, incumbent kept."
+      },
+      "5p_round2_1600_game_128sim_v4_tdlambda_0.9": {
+        "seeds": {
+          "16000": 0.05,
+          "17000": -0.33
+        },
+        "games_per_seed": 400,
+        "samples": 443712,
+        "seed": 551,
+        "best_epoch": 3,
+        "promoted": false,
+        "note": "First deep 128-sim 5p round; mixed gates, incumbent kept."
+      },
+      "v5_4p_pilot_clean400_2pass": {
+        "seeds": {
+          "20000": -1.62,
+          "21000": -1.97
+        },
+        "games_per_seed": 100,
+        "samples": 117411,
+        "errors": 1,
+        "arch": "TGTN v5 graph net D24 R1 shared torso, terminal rank target, 2 pretrain passes",
+        "promoted": false,
+        "note": "First v5 4p pilot against deployed v4 under simplified search; rejected on both seeds."
+      },
+      "v5_4p_clean1200_3pass": {
+        "seeds": {
+          "20000": 0.57,
+          "21000": 0.3
+        },
+        "games_per_seed": 400,
+        "sims": 64,
+        "alpha": 1.0,
+        "errors": 1,
+        "samples": 365695,
+        "train_samples": 328646,
+        "val_samples": 37049,
+        "arch": "TGTN v5 graph net D24 R1 shared torso, terminal rank target, 3 pretrain passes",
+        "new_hash": "8e079296fe97",
+        "promoted": true,
+        "note": "Clean 1200-game (400+800) 128-sim v4 teacher data under simplified search. Both 400-game fresh gates positive (+0.57, +0.30); one unfinished stall error at seed 21001 seat 3. Promoted 4p to v5; seed-3000 120g heuristic benchmark 34.2% win, rank 2.12, edge +7.17."
+      },
+      "v5_4p_clean1200_value_mse_full": {
+        "seeds": {},
+        "samples": 365695,
+        "arch": "TGTN v5 graph net D24 R1, value MSE un-divided by VALUE_OUT",
+        "promoted": false,
+        "note": "Experimental value-loss weighting (mean active-seat MSE) on same clean 1200 data: held-out policy 0.8732 / value 0.0691 / top1 87.9% / sign 72.4%, slightly worse than run7 (0.8531 / 0.0683 / 88.7% / 71.9%); 30g heuristic ladder +7.51 vs run7 +7.18. Not gated; run7 kept."
+      },
+      "v5_4p_selfplay_gen2": {
+        "screened_seeds": {
+          "22000": 1.28,
+          "23000": 1.6
+        },
+        "screen_games_per_seed": 100,
+        "screen_errors": 2,
+        "seeds": {
+          "24000": 0.8,
+          "25000": 1.06
+        },
+        "games_per_seed": 400,
+        "sims": 64,
+        "alpha": 1.0,
+        "errors": 1,
+        "arch": "TGTN v5 graph net D24 R1, 3 self-play generations from promoted run7; teacher+selfplay sliding window 500k, 200 games/gen, 128/32 sims, 25% full, root Dirichlet .3/.25",
+        "new_hash": "44019a18b07e",
+        "promoted": true,
+        "seed3000_benchmark": {
+          "win_rate": 51.7,
+          "mean_rank": 1.76,
+          "score_edge": 9.29
+        },
+        "note": "Self-play gen2 best of gen1-3 on fixed benchmark (+8.23/+9.29/+7.84 edge vs run7 +7.17). Acceptance 400g gates both positive despite small sample/1 stall; promoted over run7. Value head calibration remains the main gap."
+      }
+    },
+    "note": "Earlier v4/v3 promotion trials used the previous complex search. v5 4p teacher run7 and then self-play gen2 cleared fresh gates and replaced v4 best_4p.bin; 2p/3p/5p remain legacy v4/v3 while self-play training continues.",
+    "earlier_trials_all_rejected": true
+  },
+  "deep_4p_promotion": {
+    "promoted": true,
+    "file": "best_4p.bin",
+    "arch": "TGTN v4",
+    "previous_hash": "acd4a235379d",
+    "new_hash": "962bfc777d20",
+    "teacher": {
+      "games": 1600,
+      "players": 4,
+      "sims": 128,
+      "seed": 2400,
+      "samples": 421865,
+      "alpha": 1.0,
+      "temp": 1.0,
+      "temp_actions": 24,
+      "root_dirichlet": 0.0,
+      "errors": 0
+    },
+    "training": {
+      "init": "acd4a235379d",
+      "expand_init": true,
+      "arch": "v4",
+      "policy_hidden": 128,
+      "value_hidden": 128,
+      "epochs": 10,
+      "patience": 3,
+      "best_epoch": 1,
+      "batch": 256,
+      "lr": 0.0005,
+      "anchor": 0.1,
+      "seed": 431,
+      "value_target_mode": "td-lambda",
+      "td_lambda": 0.9,
+      "select_metric": "value",
+      "val_value_mse": 0.0048,
+      "val_value_sign_acc": 0.8867,
+      "val_terminal_mse": 0.0552,
+      "val_terminal_sign_acc": 0.7285,
+      "val_policy_top1": 0.8625
+    },
+    "gates": {
+      "sims": 64,
+      "alpha": 1.0,
+      "games_per_seed": 400,
+      "seeds": {
+        "14000": {
+          "score_edge": 0.19,
+          "ci95": 0.47,
+          "win_rate": 33.5,
+          "mean_rank": 2.14
+        },
+        "15000": {
+          "score_edge": 0.27,
+          "ci95": 0.48,
+          "win_rate": 39.0,
+          "mean_rank": 2.08
+        }
+      },
+      "mean_edge": 0.23,
+      "errors": 0,
+      "promoted": true
+    },
+    "benchmark": {
+      "seed": 3000,
+      "games": 120,
+      "sims": 64,
+      "alpha": 1.0,
+      "win_rate": 85.8,
+      "mean_rank": 1.19,
+      "score_edge": 14.61
+    }
+  },
+  "search_budget_screen": {
+    "a_sims": 1024,
+    "b_sims": 512,
+    "alpha": 1.0,
+    "games_per_seed": 100,
+    "seeds": [
+      18000,
+      19000
+    ],
+    "results": {
+      "4p": {
+        "18000": {
+          "score_edge": 0.6,
+          "ci95": 1.03
+        },
+        "19000": {
+          "score_edge": -0.44,
+          "ci95": 0.95
+        }
+      },
+      "5p": {
+        "18000": {
+          "score_edge": 0.67,
+          "ci95": 1.08
+        },
+        "19000": {
+          "score_edge": 1.26,
+          "ci95": 1.09
+        }
+      }
+    },
+    "decision": "Keep AI_SIMS=512 globally: 4p mixed, 5p positive on both seeds but noisy (100 games/seed, CI95 ~ +/-1.0)."
+  },
+  "search_regression_note": "BOB-style PUCT with promoted v5 4p self-play gen2. Seed-3000 120g heuristic benchmark: 4p 51.7% win / +9.29 edge (legacy v4 under simplified search 79.2% / +11.88; old complex-search v4 85.8% / +14.61). Value calibration (slope ~0.40, sign ~72%) is still the main gap; continue self-play with more games/reuse per generation.",
+  "v5_4p_gap_diagnostics": {
+    "validation_split": "clean800 games with game_index % 10 == 0, 4096 sampled positions",
+    "policy": {
+      "ce": 0.8531,
+      "target_entropy": 0.7886,
+      "excess_nats": 0.0645,
+      "top1": 0.887,
+      "top1_low_entropy": 0.998,
+      "top1_high_entropy": 0.716
+    },
+    "value": {
+      "mse": 0.3417,
+      "mae": 0.4744,
+      "pred_std": 0.4808,
+      "target_std": 0.7454,
+      "regression_slope": 0.401,
+      "corr": 0.621,
+      "sign_accuracy": 0.7188
+    },
+    "conclusion": "Policy head closely imitates the teacher; value predictions are strongly compressed toward zero (targets +/-1 predict about +/-0.42), so search leaf values are the main remaining weakness.",
+    "selfplay": {
+      "generations": 3,
+      "games_per_gen": 200,
+      "seed3000_120g": {
+        "gen1": {
+          "win_rate": 48.3,
+          "mean_rank": 1.83,
+          "score_edge": 8.23
+        },
+        "gen2": {
+          "win_rate": 51.7,
+          "mean_rank": 1.76,
+          "score_edge": 9.29
+        },
+        "gen3": {
+          "win_rate": 45.0,
+          "mean_rank": 1.92,
+          "score_edge": 7.84
+        },
+        "incumbent_run7": {
+          "win_rate": 34.2,
+          "mean_rank": 2.12,
+          "score_edge": 7.17
+        }
+      },
+      "val_logged_gen2": {
+        "policy": 0.8739,
+        "value": 0.068,
+        "top1": 0.9014,
+        "sign_acc": 0.7267
+      },
+      "note": "Only 30 steps/gen on a teacher-dominated window; value calibration barely moved. Gen2 selected and promoted after both 400g gates positive."
+    }
   }
 }

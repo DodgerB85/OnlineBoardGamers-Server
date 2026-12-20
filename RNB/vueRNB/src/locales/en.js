@@ -646,7 +646,7 @@ export default {
 		addExhibitionHome: "Add Exhibition Home",
 		chooseExhibitionHome: "Choose a tile",
 		exhibitionHomeHelp: "Place a destination for exhibition caravans in solo games with Art enabled.",
-		verificationInfo: "For map verification info see {here}",
+		verificationInfo: "For map Help & verification info see {here}",
 		here: "Here",
 		voidLabel: "Void",
 		hexesLabel: "hexes",

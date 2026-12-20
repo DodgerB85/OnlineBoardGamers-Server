@@ -57,7 +57,6 @@ export default {
 		zoomOut: "缩小",
 		fitMap: "🔍地图",
 		fitMapTitle: "地图填满可用空间",
-		trailArrows: "路线方向箭头",
 	},
 	panels: {
 		bugReport: "错误报告",
@@ -125,6 +124,7 @@ export default {
 		standardTimeUsed: "玩家 {player} 已用完所有标准踢出时间。",
 		flexTime: "剩余弹性时间：{time}",
 		notNow: "暂不 - 给予更多时间",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "玩家 {player} 已超时。",
 		votes: "票数：{votes}/{threshold}（{voters}）",
 		none: "无",

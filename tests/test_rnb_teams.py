@@ -152,6 +152,62 @@ class RNBTeamCreationTests(TestCase):
         self.assertFalse(game.statsExcludedGame)
         self.assertTrue(all(gp.teamNumber is None for gp in game.players.all()))
 
+    def test_team_game_show_page_renders_starting_options_as_valid_js(self):
+        self._create_team_game()
+        game = Game.objects.get(gameCode="RNB")
+        for user, team in ((self.p2, 0), (self.p3, 1), (self.p4, 1)):
+            GamePlayer.objects.create(game=game, player=user, teamNumber=team, seat_order=game.players.count())
+        presenter = RNBpresenter(game)
+        with patch.object(RNBpresenter, "_sendStartGameNotification"):
+            presenter.startGame(SimpleNamespace(user=self.creator))
+        self.client.force_login(self.creator)
+        response = self.client.get(reverse("RNB:showRNBgame", kwargs={"game_id": game.id}))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('initData.startingOptions = [10,"rnbteam:0:teamp2","rnbteam:1:teamp3","rnbteam:1:teamp4"];', html)
+        self.assertNotIn("&#x27;", html.split("var initData = {};")[1])
+
+    def test_open_slot_team_game_show_page_renders_numeric_options(self):
+        starting_map = [[0, q, 50] for q in range(16)] + [{"UK": -1}]
+        response = self.client.post(
+            self.url,
+            {
+                "playerNumber": 4,
+                "useTeams": "10",
+                "useElectricity": "0",
+                "useManagement": "1",
+                "useArt": "2",
+                "useTrade": "3",
+                "useFundamentalResearch": "4",
+                "useBombs": "6",
+                "gameName": "Friends",
+                "mapData": json.dumps(starting_map),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        game = Game.objects.get(gameCode="RNB")
+        self.assertEqual(json.loads(game.startingOptions), [10, 0, 1, 2, 3, 4, 6])
+        join_url = reverse("joinGame", kwargs={"gameType": "RNB"})
+        for user in (self.p2, self.p3, self.p4):
+            self.client.force_login(user)
+            self.client.post(join_url, json.dumps({"gameID": game.id}), content_type="application/json")
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "WAITING")
+        gps = {gp.player.username: gp for gp in game.players.select_related("player")}
+        setup_post = {f"team_{gps[username].id}": team for username, team in (("teamcreator", 0), ("teamp2", 0), ("teamp3", 1), ("teamp4", 1))}
+        self.client.force_login(self.creator)
+        with patch.object(RNBpresenter, "_sendStartGameNotification"):
+            setup_response = self.client.post(reverse("RNB:RNBteamSetup", kwargs={"game_id": game.id}), setup_post)
+        self.assertEqual(setup_response.status_code, 302)
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "ACTIVE")
+        show_response = self.client.get(reverse("RNB:showRNBgame", kwargs={"game_id": game.id}))
+        self.assertEqual(show_response.status_code, 200)
+        html = show_response.content.decode()
+        self.assertIn("initData.startingOptions = [10,0,1,2,3,4,6];", html)
+        self.assertIn("initData.teamNumbers = [0,0,1,1];", html)
+        self.assertNotIn("&#x27;", html.split("var initData = {};")[1].split("</script>", 1)[0])
+
     def test_invited_players_keep_their_assigned_team_when_they_join(self):
         self._create_team_game()
         game = Game.objects.get(gameCode="RNB")

@@ -7,6 +7,7 @@ import * as rf from "../js/ROWreference"
 import * as model from "../js/ROWmodel"
 import * as view from "../js/ROWview"
 import { expandAction, expandHistoryAction } from "../js/ROWfuncs"
+import HistoryTokens from "./HistoryTokens.vue"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
 
@@ -38,11 +39,8 @@ const currentActionItem = computed(() => {
 	const action = actionType ? expandHistoryAction(event, params[0]) : null
 	if (!action) return { playerLabel, playerStyle, text: view.humanizeAction(eventName) }
 	const followups = params.slice(1).map((payload) => payload && expandAction(payload)).filter(Boolean)
-	const text = [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour))]
-		.map((part) => part.text || "")
-		.filter(Boolean)
-		.join(" ")
-	return { playerLabel, playerStyle, text: text || view.humanizeAction(eventName) }
+	const tokens = [...view.historyActionTokens(action, colour), ...followups.flatMap((followup) => view.historyActionTokens(followup, colour)), ...view.historyDeltaTokens(entry[4])]
+	return { playerLabel, playerStyle, tokens, text: tokens.length ? "" : view.humanizeAction(eventName) }
 })
 
 onMounted(() => window.addEventListener("keydown", replayKey))
@@ -134,7 +132,7 @@ function copyToClipboard() {
 		<div v-if="currentActionItem" class="replayActionLine">
 			<div class="replaySummary">
 				<span class="historyPlayer" :style="currentActionItem.playerStyle">{{ currentActionItem.playerLabel }}</span>
-				<span class="replayActionText">{{ currentActionItem.text }}</span>
+				<span class="replayActionText"><HistoryTokens v-if="currentActionItem.tokens" :tokens="currentActionItem.tokens" />{{ currentActionItem.text }}</span>
 			</div>
 		</div>
 	</div>
@@ -156,5 +154,4 @@ function copyToClipboard() {
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }
 .popup { position: fixed; z-index: 10000; background-color: #f7f7f7; padding: 10px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); opacity: 0; transition: opacity 0.3s; }
-@media (max-width: 1050px) { .actionsLineButton, #replayArea input { min-height: 44px; box-sizing: border-box; } }
 </style>

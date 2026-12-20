@@ -39,7 +39,6 @@ export const usePersonalStore = defineStore("personal", () => {
 		if (store.viewSettings.showReplay) return false
 		if (store.gameflow.phase === rf.PHASE_GAME_OVER) return false
 		if (this.pov < 0 || store.players[this.pov]?.isMissing) return false
-		if (rf.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
 		return this.pov === store.gameflow.turnOrder[0]
 	}

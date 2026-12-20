@@ -125,7 +125,7 @@ export async function initGame() {
 	store.kickoutVoteThreshold = window.initData.kickoutVoteThreshold
 
 	// Set up logged in player, but not involved
-	if (window.initData.pov === -9 || window.initData.pov >= 0) {
+	if (window.initData.pov === -9 || window.initData.pov === -1 || window.initData.pov >= 0) {
 		personal.name = window.initData.name
 		store.chatData = funcs.decompressChatData(window.initData.chatData)
 		personal.latestUpdate = window.initData.latestUpdate
@@ -150,7 +150,7 @@ export async function initGame() {
 
 	personal.pov = window.initData.pov
 	// Set up Involved Player data
-	if (personal.pov >= 0) {
+	if (personal.pov >= 0 || IO.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
@@ -186,13 +186,13 @@ export async function initGame() {
 			}
 		} // END kickout settings
 
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 
 		// Set up and save new game
-		if (window.initData.gameData === "") {
+		if (window.initData.gameData === "" && personal.pov >= 0) {
 			/************************* SETUP GAME *************************/
 			// Home tiles don't change
 			const HOME_TILES = funcs.shuffle(rf.ALL_TILES.filter((tile) => tile.season === rf.SEASON_HOME_TILE))

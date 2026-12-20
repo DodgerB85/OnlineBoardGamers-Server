@@ -99,12 +99,41 @@ class ROWHiddenDataTests(TestCase):
         self.assertEqual(self._show_hidden(self.bob), {"common": "", "opening": "", "players": {"bob": "B"}})
         self.assertEqual(self._show_hidden(self.other), {"common": "", "opening": "", "players": {}})
 
-    def test_current_player_gets_common_and_opening_moves_to_finished_viewers(self):
+    def test_finished_game_projects_all_hidden_state_to_every_viewer(self):
         self.game.gameStatus = "FINISHED"
         self.game.save(update_fields=["gameStatus"])
         self.gp_alice.hiddenData = None
         self.gp_alice.save(update_fields=["hiddenData"])
-        self.assertEqual(self._show_hidden(self.other), {"common": "", "opening": "OPENING", "players": {}})
+        expected = {"common": "COMMON", "opening": "OPENING", "players": {"bob": "B"}}
+        self.assertEqual(self._show_hidden(self.other), expected)
+        self.client.logout()
+        response = self.client.get(reverse("ROW:showROWgame", args=[self.game.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.context["hiddenData"]), expected)
+
+    @patch("django_q.tasks.async_task")
+    def test_server_end_keeps_finished_seat_hidden_blobs_public(self, _async_task):
+        from django.test import RequestFactory
+
+        request = RequestFactory().get("/")
+        request.user = self.alice
+        presenter = self.game.presenter()
+        presenter.endGame(
+            request,
+            ["bob"],
+            [[1], [0]],
+            [],
+            self.game.id,
+            winnerSeats=[1],
+            finalPositionsSeats=[[1], [0]],
+        )
+        self.gp_bob.refresh_from_db()
+        self.assertIsNone(self.gp_bob.hiddenData)
+        expected = {"common": "COMMON", "opening": "OPENING", "players": {"alice": "A", "bob": "B"}}
+        self.client.logout()
+        response = self.client.get(reverse("ROW:showROWgame", args=[self.game.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.context["hiddenData"]), expected)
 
     def test_practice_game_hidden_is_only_for_its_creator(self):
         game = Game.objects.create(

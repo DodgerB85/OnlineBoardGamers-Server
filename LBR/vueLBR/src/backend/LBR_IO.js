@@ -353,6 +353,7 @@ export async function kickout(target, targetSeat) {
 		latestUpdate,
 		kickedName: target,
 		kickedSeat: targetSeat,
+		...seatBody(),
 	});
 	if (!data) return null;
 	if (data.syncError) {
@@ -361,6 +362,8 @@ export async function kickout(target, targetSeat) {
 		return null;
 	}
 	if (data.voteCast) {
+		store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {};
+		if (data.threshold) store.kickoutVoteThreshold = data.threshold;
 		store.gameMessages.successText = i18n.global.t("error.kickoutVoteSaved");
 		return data;
 	}

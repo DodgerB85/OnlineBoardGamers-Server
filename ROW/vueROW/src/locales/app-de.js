@@ -57,7 +57,6 @@ export default {
 		zoomOut: "Verkleinern",
 		fitMap: "🔍Karte",
 		fitMapTitle: "Karte füllt den verfügbaren Platz",
-		trailArrows: "Pfeile für die Wegrichtung",
 	},
 	panels: {
 		bugReport: "Fehlerbericht",
@@ -125,6 +124,7 @@ export default {
 		standardTimeUsed: "Spieler {player} hat die gesamte reguläre Kickout-Zeit verbraucht.",
 		flexTime: "Verbleibende Flex-Zeit: {time}",
 		notNow: "Jetzt nicht – mehr Zeit gewähren",
+		keepInGame: "Keep {name} in the game",
 		timedOut: "Spieler {player} hat die Zeit überschritten.",
 		votes: "Stimmen: {votes}/{threshold} ({voters})",
 		none: "keine",

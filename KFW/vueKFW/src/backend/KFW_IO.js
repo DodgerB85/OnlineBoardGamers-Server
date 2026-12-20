@@ -1019,6 +1019,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 

@@ -119,6 +119,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getLBRstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
     SR_getTournamentTypeDisplay,
     SR_getWEBstartingOptionsHTML,
@@ -3784,6 +3785,7 @@ GAME_BOX_IMAGES = {
     "RNB": "RNB/images/RNBbox.jpg",
     "URR": "URR/images/ur-box.jpg",
     "LBR": "LBR/images/map.jpg",
+    "ROW": "ROW/images/row/box.jpg",
 }
 
 
@@ -5715,6 +5717,8 @@ def MiniTournament(request, Mini_Tournament_id):
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
     elif Mini_Tournament.gameCode == "LBR":
         startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "ROW":
+        startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
 
     pointsValues = {}
     if Mini_Tournament.tournamentType == "PT":
@@ -6196,7 +6200,7 @@ def createMiniTournamentWithStandardOptions(request, game_code="URR"):
     if request.method != "POST":
         return render(
             request,
-            "Lobby/createROWminiTournament.html" if is_row else "Lobby/createURR.html",
+            "Lobby/createROW.html" if is_row else "Lobby/createURR.html",
             {
                 "experienced": False,
                 "MT_Creation": True,
@@ -6213,6 +6217,10 @@ def createMiniTournamentWithStandardOptions(request, game_code="URR"):
         return HttpResponseRedirect(reverse(create_url))
 
     startingOptions = []
+    if is_row:
+        from ROW.common import row_starting_options
+
+        startingOptions = row_starting_options(request.POST)
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
 
     with transaction.atomic():
@@ -6705,6 +6713,8 @@ def MainTournament(request, Main_Tournament_id):
             startingOptionsHTML = "(No Starting Options)"
     elif currentTournament.gameCode == "TGZ":
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "ROW":
+        startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
 
     pointsValues = {}
     if currentTournament.tournamentType == "PT":

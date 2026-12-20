@@ -21,10 +21,11 @@ export const DEBUG_VERTEX_USERS = ["Ross"]
 export const APP_ONLY_USERS = ["Ross"]
 
 // MAP EDITOR VAR
-export const ACT_MAP_EDITOR_ADD_HOME_MARKER = 901
-export const ACT_MAP_EDITOR_REMOVE_HOME_MARKER = 902
-export const ACT_MAP_EDITOR_EDIT_TRAIN_TRACKS = 903
-export const ACT_MAP_EDITOR_ADD_EXHIBITION_HOME = 904
+// Must not collide with ACT_ADMIN_* (900-903) or clicks run the wrong tool
+export const ACT_MAP_EDITOR_ADD_HOME_MARKER = 910
+export const ACT_MAP_EDITOR_REMOVE_HOME_MARKER = 911
+export const ACT_MAP_EDITOR_EDIT_TRAIN_TRACKS = 912
+export const ACT_MAP_EDITOR_ADD_EXHIBITION_HOME = 913
 
 // EXTERNAL VARS
 // Starting options

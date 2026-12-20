@@ -5,11 +5,12 @@ import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import * as controller from "./ROWcontroller"
 import * as rf from "./ROWreference"
-import { saveGame } from "../backend/ROW_IO"
+import { loadFinalReveal, loadRewind, saveGame, updateDataFromLoadRewind } from "../backend/ROW_IO"
+import { expandHistoryAction, exportROWmodel } from "./ROWfuncs"
 
 vi.mock("../backend/ROW_IO", async (importOriginal) => {
 	const actual = await importOriginal()
-	return { ...actual, saveGame: vi.fn() }
+	return { ...actual, saveGame: vi.fn(), loadFinalReveal: vi.fn(), loadRewind: vi.fn(), updateDataFromLoadRewind: vi.fn() }
 })
 vi.mock("../backend/ROWwebsocket", async (importOriginal) => {
 	const actual = await importOriginal()
@@ -136,14 +137,30 @@ describe("hidden-information checkpoints", () => {
 		expect(game.getActionStack().hasImmediate()).toBe(false)
 	})
 
-	it("records the departure location of a trail move", () => {
+	it("records the chosen Kansas City tile, which leaves the board", () => {
+		const choices = game.getForesights().choices(0)
+		const choice = choices.findIndex((tile) => tile && game.foresightTileSelectable(tile))
+		const tile = choices[choice]
+		arm(ActionType.CHOOSE_FORESIGHT_1)
+		expect(controller.submit({ type: ActionType.CHOOSE_FORESIGHT_1, choice })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.CHOOSE_FORESIGHT_1), store.history.at(-1)[3][0])
+		if ("worker" in tile) expect(restored.worker).toBe(tile.worker)
+		else expect(restored.locationArt).toBeGreaterThan(0)
+	})
+
+	it("records the departure location and artwork ids of a trail move", () => {
 		game.getTrail().movePlayer(game.currentPlayer, "E")
 		const move = game.possibleMoves(game.currentPlayer)[0]
 		arm(ActionType.MOVE)
 		expect(controller.submit({ type: ActionType.MOVE, steps: move.steps })).toBe(true)
-		const [mask, , from] = store.history.at(-1)[3][0]
-		expect(mask & rf.ACTION_PARAM_BIT.from).toBeTruthy()
-		expect(from).toBe(rf.TRAIL_LOCATION_VALUES.indexOf("E"))
+		const payload = store.history.at(-1)[3][0]
+		expect(payload[0] & rf.ACTION_PARAM_BIT.from).toBeTruthy()
+		expect(payload[0] & rf.ACTION_PARAM_BIT.fromArt).toBeTruthy()
+		expect(payload[0] & rf.ACTION_PARAM_BIT.toArt).toBeTruthy()
+		const restored = expandHistoryAction(rf.actionCode(ActionType.MOVE), payload)
+		expect(restored.from).toBe("E")
+		expect(restored.fromArt).toBeGreaterThan(0)
+		expect(restored.toArt).toBeGreaterThan(0)
 	})
 
 	it("resets the kickout state and flexi bank from the save response", async () => {
@@ -160,5 +177,39 @@ describe("hidden-information checkpoints", () => {
 		expect(personal.kickoutRequired).toBe(0)
 		expect(personal.secondsToNextKickout).toBe(3600)
 		expect(personal.kickoutFlexiData).toEqual([["One", 3600]])
+	})
+
+	it("applies kickout state from both rewind responses", async () => {
+		const saved = exportROWmodel(game, new JavaRandom(1))
+		vi.mocked(loadRewind).mockResolvedValue({
+			gameData: saved.gameData,
+			hiddenData: JSON.stringify(saved.hiddenData),
+			latestUpdate: "2",
+			missingPlayers: [],
+			secondsToNextKickout: 3600,
+			kickoutRequired: 1,
+			KickoutFlexiDataArray: [["One", 100]],
+		})
+		vi.mocked(updateDataFromLoadRewind).mockResolvedValue({
+			latestUpdate: "3",
+			secondsToNextKickout: 7200,
+			kickoutRequired: 0,
+			KickoutFlexiDataArray: [["One", 200]],
+		})
+		await controller.rewind()
+		expect(personal.latestUpdate).toBe(3)
+		expect(personal.kickoutRequired).toBe(0)
+		expect(personal.secondsToNextKickout).toBe(7200)
+		expect(personal.kickoutFlexiData).toEqual([["One", 200]])
+	})
+
+	it("sends seat arrays and legacy name groups on the finished save", async () => {
+		game.end()
+		vi.mocked(loadFinalReveal).mockResolvedValue({ hiddenData: "{}" })
+		expect(await controller.persistTurn()).toBe(true)
+		const payload = vi.mocked(saveGame).mock.calls.at(-1)[0]
+		expect(payload.finalPositionsSeats.flat().sort()).toEqual([0, 1])
+		expect(payload.finalPositions.flat().sort()).toEqual(["One", "Two"])
+		expect(payload.winnerSeats).toEqual(payload.finalPositionsSeats[0])
 	})
 })

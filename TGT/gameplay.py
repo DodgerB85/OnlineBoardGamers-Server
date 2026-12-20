@@ -3,13 +3,15 @@
 import json
 import secrets
 
+from Lobby.sharedFunctions.permissions import is_super_user
 from TGT import rules_engine
 
 SO_TRAINING_GAME = 102
-AI_SIMS = 64
-# Live browser/gate network blend; iterate.py anneals self-play toward 1.0
-# behind paired gates as the value head improves.
-AI_ALPHA = 0.85
+AI_SIMS = 512
+AI_TIME_MS = 600
+# Loaded networks search with pure network priors and values (heuristic only
+# when no network is available).
+AI_ALPHA = 1.0
 
 
 def starting_options(game):
@@ -55,10 +57,12 @@ def ensure_state(game):
     return game.gameData
 
 
-def viewer_for_user(game, user):
+def viewer_for_user(game, user, selected_seat=None):
     """The seat whose view and options this user sees (negative is spectator)."""
     if not getattr(user, "is_authenticated", False):
         return -1
+    if is_super_user(user) and isinstance(selected_seat, int) and not isinstance(selected_seat, bool) and 0 <= selected_seat < game.maxPlayers:
+        return selected_seat
     if is_training(game) and user.id == game.creator_id:
         engine = rules_engine.run(ensure_state(game), -1)
         actor = engine.get("actor")
@@ -126,12 +130,12 @@ def can_play_ai(game, user):
         return False
     if game.players.filter(player=user, is_missing=False, is_kicked=False).exists():
         return True
-    return user.id == game.creator_id or getattr(user, "is_superuser", False)
+    return user.id == game.creator_id or getattr(user, "is_superuser", False) or is_super_user(user)
 
 
-def position_data(game, user):
+def position_data(game, user, selected_seat=None):
     ensure_state(game)
-    viewer = viewer_for_user(game, user)
+    viewer = viewer_for_user(game, user, selected_seat)
     result = rules_engine.run(game.gameData, viewer)
     view = result["view"]
     return {

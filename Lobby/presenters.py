@@ -381,9 +381,9 @@ class GamePresenter:
         voter_gp = self.getGamePlayer(voter)
         target_gp = self.getGamePlayer(target)
 
-        if not voter_gp or not target_gp:
-            # A stale tab can name a player who is no longer here. Record nothing
-            # and stop the view from proceeding with a kick it cannot validate.
+        if not voter_gp or not target_gp or voter_gp.pk == target_gp.pk:
+            # A stale tab can name a player who is no longer here (or itself).
+            # Record nothing and stop the view from proceeding with a kick it cannot validate.
             return {
                 "voteCast": True,
                 "threshold": threshold,
@@ -2206,10 +2206,46 @@ class ROWpresenter(GamePresenter):
             playerListToNotify = [gp.player.username for gp in game_players if gp.player and gp.player.username not in (request.user.username, "RowAI")]
             self._sendStartGameNotification(request, playerListToNotify)
 
-    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None):
+    def _rowSeatPositionGroups(self, positions, names):
+        if not isinstance(positions, (list, tuple)) or not positions:
+            return []
+        groups = positions if isinstance(positions[0], (list, tuple)) else [positions]
+        out = []
+        for group in groups:
+            if not isinstance(group, (list, tuple)):
+                group = [group]
+            converted = []
+            for item in group:
+                if isinstance(item, int) and not isinstance(item, bool):
+                    if 0 <= item < len(names):
+                        converted.append(item)
+                elif isinstance(item, str) and item in names:
+                    converted.append(names.index(item))
+            if converted:
+                out.append(converted)
+        return out
+
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None):
         from django_q.tasks import async_task
 
         from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
+
+        # Snapshot hidden seat blobs before the standard cleanup clears them: a
+        # server-ended game (resign/kickout) still needs the final cards visible.
+        try:
+            server_data = json.loads(self.gameObj.serverData) if self.gameObj.serverData else {}
+        except (TypeError, ValueError):
+            server_data = {}
+        if not isinstance(server_data, dict):
+            server_data = {}
+        finished_players = {
+            gp.player.username: gp.hiddenData
+            for gp in self.gameObj.players.select_related("player").all()
+            if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
+        }
+        if finished_players:
+            server_data["finished"] = {"players": finished_players}
+            self.gameObj.serverData = json.dumps(server_data, separators=(",", ":"))
 
         self.clearGeneralDataOnGameEndWithoutSave()
 
@@ -2217,11 +2253,15 @@ class ROWpresenter(GamePresenter):
         # credited to the RowBot placeholder, and missing players rank last.
         names = self.getAllPlayersOrderedySeatInArray(True)
         missing = set(self.getMissingPlayersNamesArray())
-        positions = _finalPositions or []
-        if positions and not isinstance(positions[0], (list, tuple)):
-            positions = [positions]
+        positions = self._rowSeatPositionGroups(
+            finalPositionsSeats if finalPositionsSeats is not None else _finalPositions,
+            names,
+        )
 
-        seat_winners = winnerSeats if isinstance(winnerSeats, (list, tuple)) and winnerSeats else (positions[0] if positions else None)
+        raw_winners = winnerSeats if winnerSeats is not None else (positions[0] if positions else None)
+        if isinstance(raw_winners, int) and not isinstance(raw_winners, bool):
+            raw_winners = [raw_winners]
+        seat_winners = raw_winners if isinstance(raw_winners, (list, tuple)) and raw_winners else (positions[0] if positions else None)
         winnerNamesArray = self.winnerNamesForSeats(seat_winners, _winnerUsername)
         winnerNamesArray = [username for username in winnerNamesArray if username and username not in missing]
         self.markWinnerNames(winnerNamesArray)
@@ -2240,24 +2280,24 @@ class ROWpresenter(GamePresenter):
             for seatPos, username in group_entries:
                 placed_seats.add(seatPos)
                 if group_index == 0:
-                    text = "Joint 1st - Congratulations!" if len(group_entries) > 1 else "1st - Congratulations!"
+                    text = gettext("Joint 1st - Congratulations!") if len(group_entries) > 1 else gettext("1st - Congratulations!")
                 elif group_index == 1:
-                    text = "Joint 2nd" if len(group_entries) > 1 else "2nd"
+                    text = gettext("Joint 2nd") if len(group_entries) > 1 else gettext("2nd")
                 elif group_index == 2:
-                    text = "Joint 3rd" if len(group_entries) > 1 else "3rd"
+                    text = gettext("Joint 3rd") if len(group_entries) > 1 else gettext("3rd")
                 elif group_index == 3:
-                    text = "Joint 4th" if len(group_entries) > 1 else "4th"
+                    text = gettext("Joint 4th") if len(group_entries) > 1 else gettext("4th")
                 elif group_index == 4:
-                    text = "Joint 5th" if len(group_entries) > 1 else "5th"
+                    text = gettext("Joint 5th") if len(group_entries) > 1 else gettext("5th")
                 elif group_index == 5:
-                    text = "Joint 6th" if len(group_entries) > 1 else "6th"
+                    text = gettext("Joint 6th") if len(group_entries) > 1 else gettext("6th")
                 else:
-                    text = "Last"
+                    text = gettext("Last")
                 finalResults.append([username, text, group_index])
 
         for seatPos, username in enumerate(names):
             if seatPos not in placed_seats:
-                finalResults.append([username, "Last", len(positions)])
+                finalResults.append([username, gettext("Last"), len(positions)])
 
         if not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
             async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "ROW", finalResults, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)

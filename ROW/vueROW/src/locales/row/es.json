@@ -621,8 +621,8 @@
       "engineHint": "Mueve tu locomotora — haz clic en una casilla de vía resaltada.",
       "bonusStationMasterHint": "Haz clic en Nueva York y elige una loseta de jefe de estación de bonificación.",
       "clickHighlighted": "Haz clic en el elemento resaltado del tablero o de tu tablero de jugador.",
-      "selectTileAction": "Haz clic primero en la acción {action} en la loseta del edificio",
-      "selectBuildingAction": "Haz clic primero en una acción en la loseta del edificio",
+      "selectTileAction": "Haz clic en la acci?n {action} en la loseta del edificio",
+      "selectBuildingAction": "Haz clic en una acci?n en la loseta del edificio",
       "otherActions": "Otras acciones",
       "auxiliaryWrapperHint": "Elige una acción auxiliar en tu tablero de jugador",
       "auxiliaryWrapperBuildingHint": "Usa tu edificio actual, O elige una acción auxiliar en tu tablero de jugador",
@@ -694,6 +694,8 @@
       "bgStatsQr": "Código QR"
     },
     "history": {
+      "startOfGame": "Start of game",
+      "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "kickout": "Expulsado",
@@ -705,7 +707,8 @@
       "endTurn": "Terminar turno",
       "skip": "Saltar",
       "resign": "Rendirse",
-      "adminEdit": "El admin modificó el estado de la partida:"
+      "adminEdit": "El admin modificó el estado de la partida:",
+      "resetWholeTurn": "Reiniciar todo el turno"
     },
     "map": {
       "removeHazard": "Retirar peligro",

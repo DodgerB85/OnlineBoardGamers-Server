@@ -58,6 +58,16 @@ Run `npm test` from `AQY/vueAQY/`. It uses Node's built-in test runner (no extra
 
 Run `npm test` from `KFW/vueKFW/`. The Vitest suite covers the Farmers expansion: field regions and the union of fields across grass edges (roads block, boat tiles never join another boat tile), placing animals, the purple marker's animal/wheat declaration, breeding (including the mixed-field rule of boat 5a), and spending wheat for a move.
 
+## ROW frontend tests
+
+Run `npm test` from `ROW/vueROW/` (Vitest). The suites cover the engine, setup
+parity, actions, rulebook/audit fixes, map helpers, automa, replay fixtures,
+compact export/import round-trips, finished-game full-state exports, hidden
+state and final reveal, history art ids and replay, colour preferences,
+chat, kickout/timer handling, BG Stats export, top-menu panels and keyboard
+semantics. Backend ROW coverage is in
+`manage.py test tests.test_row_game tests.test_row_hidden tests.test_row_rewind`.
+
 ## RNB frontend tests
 
 Run `npm test` from `RNB/vueRNB/`. It runs both suites:

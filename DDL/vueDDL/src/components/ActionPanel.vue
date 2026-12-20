@@ -437,8 +437,8 @@ function openTradeModal() {
 							<button class="actionsLineButton" @click="respond(trade.id, false)">{{ $t("common.decline") }}</button>
 						</div>
 					</div>
-					<button v-if="personal.kickoutRequired > 0 && current && current.displayName !== rf.BOT_NAME && store.gameflow.phase !== rf.PHASE_GAME_OVER" class="actionsLineButton" @click="skipMissing">{{ $t("action.skipTimedOut") }}</button>
-					<button v-if="personal.kickoutRequired > 0 && current && current.displayName !== rf.BOT_NAME && store.gameflow.phase !== rf.PHASE_GAME_OVER" class="actionsLineButton" @click="IO.kickout()">{{ $t("action.voteKickout", { player: current ? current.displayName : $t("action.playerFallback") }) }}</button>
+					<button v-if="personal.pov >= 0 && personal.kickoutRequired > 0 && current && current.displayName !== rf.BOT_NAME && store.gameflow.phase !== rf.PHASE_GAME_OVER" class="actionsLineButton" @click="skipMissing">{{ $t("action.skipTimedOut") }}</button>
+					<button v-if="personal.pov >= 0 && personal.kickoutRequired > 0 && current && current.displayName !== rf.BOT_NAME && store.gameflow.phase !== rf.PHASE_GAME_OVER" class="actionsLineButton" @click="IO.kickout()">{{ $t("action.voteKickout", { player: current ? current.displayName : $t("action.playerFallback") }) }}</button>
 				</div>
 			</template>
 		</template>

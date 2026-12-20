@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 
 from Lobby.gameViewHelpers import process_game_with_mutex
 from Lobby.models import Game
+from Lobby.sharedFunctions.permissions import is_super_user
 
 from . import gameplay, rules_engine
 
@@ -88,6 +89,7 @@ def showTGTgame(request, game_id):
         "glue": static("TGT/ai/tgt_policy.mjs"),
         "wasm": static("TGT/ai/tgt_policy_bg.wasm"),
         "sims": gameplay.AI_SIMS,
+        "timeMs": gameplay.AI_TIME_MS,
     }
     weights_info = _ai_weights_info(game.maxPlayers)
     if weights_info:
@@ -196,14 +198,20 @@ def _processTGTturn(request):
             )
         seat = actor
     else:
-        seat = gameplay.acting_seat(game, request.user)
+        selected_seat = jsonData.get("seat")
+        # super users act as the seat they are viewing
+        if is_super_user(request.user) and isinstance(selected_seat, int) and not isinstance(selected_seat, bool):
+            gp = game.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
+            seat = gp.seat_order if gp else None
+        else:
+            seat = gameplay.acting_seat(game, request.user)
         if seat is None:
             return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     version = str(jsonData.get("latestUpdate"))
     receipt = [request.user.id, seat, action_id, version, actions]
     if not preview and saved.get("receipt") == receipt:
-        return JsonResponse(gameplay.position_data(game, request.user))
+        return JsonResponse(gameplay.position_data(game, request.user, jsonData.get("seat")))
 
     if version != str(game.latestUpdate):
         return JsonResponse({"syncError": True})
@@ -250,7 +258,7 @@ def _processTGTturn(request):
         new_ver = (int(old_ver) % 1000) + 1
         game.latestUpdate = str((int(time.time()) * 1000) + new_ver)
         game.save()
-    return JsonResponse(gameplay.position_data(game, request.user))
+    return JsonResponse(gameplay.position_data(game, request.user, jsonData.get("seat")))
 
 
 @login_required
@@ -277,9 +285,9 @@ def TGTdata(request, dataType=1):
                     "rulesVersion": rules_engine.RULES_VERSION,
                 }
             )
-        return JsonResponse({"latest": False, **gameplay.position_data(game, request.user)})
+        return JsonResponse({"latest": False, **gameplay.position_data(game, request.user, jsonData.get("seat"))})
     if dataType == 1:
-        return JsonResponse(gameplay.position_data(game, request.user))
+        return JsonResponse(gameplay.position_data(game, request.user, jsonData.get("seat")))
     if dataType == 4:
         if not gameplay.can_play_ai(game, request.user):
             return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)

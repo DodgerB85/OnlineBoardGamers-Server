@@ -116,7 +116,7 @@ async function poll() {
 	if (store.topMenuViews.showReplay || store.topMenuViews.generatingReplay) return
 	if (TGTengine.currentDraft().length > 0) return
 	try {
-		const data = await postJson("/TGT/data/3/", { gameID: personal.gameID, latestUpdate: personal.latestUpdate })
+		const data = await postJson("/TGT/data/3/", { gameID: personal.gameID, seat: personal.pov, latestUpdate: personal.latestUpdate })
 		if (data.latest === false && data.view) {
 			TGTengine.applyPosition(data)
 			controller.startPlayerTurn()

@@ -37,6 +37,18 @@ describe("compact export", () => {
 		expect(restored.history).toEqual(store.history)
 	})
 
+	it("keeps every seat's cards in the game-over export for public reload", () => {
+		const { game, rng } = richGame()
+		useModelStore().game = game
+		const exported = exportROWmodel(game, rng, true)
+		const restored = importROWmodel(exported.gameData, null, { finished: true })
+		for (const ps of Object.values(restored.playerStates)) {
+			expect(ps.hand.some((card) => card !== null)).toBe(true)
+		}
+		const ended = deserializeGame(restored)
+		expect(ended.ranking().map((name) => ended.getScore(name))).toEqual(game.ranking().map((name) => game.getScore(name)))
+	})
+
 	it("round-trips a full in-progress model through gzip+base64", () => {
 		const { game, rng } = richGame()
 		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))

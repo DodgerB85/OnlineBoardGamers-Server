@@ -19,7 +19,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -173,7 +173,6 @@ def _processURRturn(request):
         return JsonResponse({"latestUpdate": currentGame.latestUpdate, "missingPlayers": presenter.getMissingPlayersNamesArray()}, safe=False)
 
     elif jsonData["action"] == "kickout":
-        participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
         # Seat index is the stable identity; the name is a stale-tab fallback.
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
@@ -182,7 +181,8 @@ def _processURRturn(request):
         # A legacy row can be current while already kicked; allow that so the
         # kickout can repair the game instead of refusing forever.
         legacy_kicked_current = target_gp.is_current and target_gp.is_kicked
-        if not participant or target_gp.player == request.user:
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
         if not (target_is_current or legacy_kicked_current) or presenter.kickoutRequired() != 2:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
@@ -191,7 +191,7 @@ def _processURRturn(request):
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
 
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

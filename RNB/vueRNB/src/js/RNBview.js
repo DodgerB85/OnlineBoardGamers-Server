@@ -1363,7 +1363,7 @@ export function getCornerTrianglePoints(center, width, height, corner = 0, trian
 export function kickoutFlexiTimerTicker() {
 	const personal = usePersonalStore()
 
-	if (personal.finishedGame || personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200 || personal.canPlay()) {
+	if (personal.finishedGame || personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200) {
 		clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
 		return
 	}

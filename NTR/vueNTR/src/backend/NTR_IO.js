@@ -179,14 +179,12 @@ export async function loadRewind(gameID, latestUpdate) {
   })
 }
 
-export async function resign(gameID, latestUpdate) {
+export async function resign(gameID, latestUpdate, checkName) {
+  const payload = { action: 'resign', gameID, latestUpdate }
+  if (checkName) payload.checkName = checkName
   return fetchWithAuth(`${API_BASE}processNTRturn/`, {
     method: 'POST',
-    body: JSON.stringify({
-      action: 'resign',
-      gameID,
-      latestUpdate,
-    }),
+    body: JSON.stringify(payload),
   })
 }
 

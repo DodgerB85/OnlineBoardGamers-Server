@@ -77,7 +77,6 @@ export const usePersonalStore = defineStore("personal", () => {
 
 		if (this.pov < 0) return false
 		if (store.stackControl.previewingPhase) return false
-		if (rf.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
 		// If you are playing a pre-phase, you can play
 		if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return true

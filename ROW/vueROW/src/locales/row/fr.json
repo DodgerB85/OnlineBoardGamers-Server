@@ -621,8 +621,8 @@
       "engineHint": "Déplace ta locomotive — clique sur une case de voie surlignée.",
       "bonusStationMasterHint": "Clique sur New York, puis choisis une tuile de chef de gare bonus.",
       "clickHighlighted": "Clique sur l'élément surligné du plateau ou de ton plateau de joueur.",
-      "selectTileAction": "Clique d'abord sur l'action {action} sur la tuile de bâtiment",
-      "selectBuildingAction": "Clique d'abord sur une action sur la tuile de bâtiment",
+      "selectTileAction": "Clique sur l'action {action} sur la tuile de b?timent",
+      "selectBuildingAction": "Clique sur une action sur la tuile de b?timent",
       "otherActions": "Autres actions",
       "auxiliaryWrapperHint": "Choisissez une action auxiliaire sur votre plateau de joueur",
       "auxiliaryWrapperBuildingHint": "Utilisez votre bâtiment actuel, OU choisissez une action auxiliaire sur votre plateau de joueur",
@@ -694,6 +694,8 @@
       "bgStatsQr": "Code QR"
     },
     "history": {
+      "startOfGame": "Start of game",
+      "finalScores": "Final scores",
       "oldestFirst": "Oldest first",
       "newestFirst": "Newest first",
       "kickout": "Exclu",
@@ -705,7 +707,8 @@
       "endTurn": "Terminer le tour",
       "skip": "Passer",
       "resign": "Abandonner",
-      "adminEdit": "L'admin a modifié l'état de la partie :"
+      "adminEdit": "L'admin a modifié l'état de la partie :",
+      "resetWholeTurn": "Réinitialiser tout le tour"
     },
     "map": {
       "removeHazard": "Retirer un danger",

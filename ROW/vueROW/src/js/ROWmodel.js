@@ -63,9 +63,15 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-/** Replay payload as compact action tuples, without repeating the action code. `from` is recorded for trail moves so the history can show the departure. */
-export function actionHistoryParams(action, followups = [], from = null) {
-	const first = compactHistoryActionParams(from ? { ...action, from } : action)
+/** Replay payload as compact action tuples, without repeating the action code. `from` and
+ * the compact artwork ids are recorded for history so the row keeps its original tiles. */
+export function actionHistoryParams(action, followups = [], from = null, art = {}) {
+	const recorded = { ...action }
+	if (from) recorded.from = from
+	for (const [key, value] of Object.entries(art ?? {})) {
+		if (value !== undefined) recorded[key] = value
+	}
+	const first = compactHistoryActionParams(recorded)
 	const params = first == null ? [] : [first]
 	if (followups.length) {
 		if (params.length === 0) params.push(null)
@@ -89,12 +95,13 @@ export function playerNameByIndex(index) {
 }
 
 /**
- * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params].
+ * Compact history row: [eventCode, playerIndex, secondsSincePreviousEntry, params, [dDollars, dCertificates]?].
+ * The optional last element is the actor's non-zero change versus `before` ([balance, temp + permanent certificates]); public even for hidden actions.
  * Oldest first. `eventCode` is `rf.HIST_*` or `rf.actionCode(ActionType)`;
  * params[0] is the action's mask/value payload (or null when only follow-ups
  * exist), and later entries are full compact follow-up actions.
  */
-export function addHistory(event, playerIndex, timeOffset = 0, params = null, hidden = false) {
+export function addHistory(event, playerIndex, timeOffset = 0, params = null, hidden = false, before = null) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	let time = Math.round(Date.now() / 1000 - personal.gameCreationTimestamp + timeOffset)
@@ -102,7 +109,11 @@ export function addHistory(event, playerIndex, timeOffset = 0, params = null, hi
 	time = Math.max(0, time)
 	const stored = params == null ? null : JSON.parse(JSON.stringify(params))
 	const index = store.history.length
-	store.history.push(hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored])
+	const entry = hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored]
+	const ps = before && playerNameByIndex(playerIndex) ? playerState(playerNameByIndex(playerIndex)) : null
+	const delta = ps ? [ps.balance - before[0], ps.tempCertificates + ps.permanentCertificates() - before[1]] : null
+	if (delta?.some(Boolean)) entry.push(...(entry.length === 3 ? [null] : []), delta)
+	store.history.push(entry)
 	if (hidden && stored != null) {
 		const name = playerNameByIndex(playerIndex)
 		if (name) (store.hiddenHistory[name] ??= []).push([index, stored])
@@ -377,6 +388,8 @@ export function initGame() {
 	personal.transactionID = String(initData.transactionID ?? "")
 	personal.chatNotification = Boolean(initData.chatNotification)
 	personal.zoom = Number(initData.myZoomLevel ?? DEFAULT_ZOOM)
+	const rawPreferredColour = Number(initData.preferredROWoptions?.[0] ?? -1)
+	personal.preferredColour = Number.isInteger(rawPreferredColour) && rawPreferredColour >= 0 && rawPreferredColour < COLOURS.length ? rawPreferredColour : -1
 	store.viewSettings.showTrailArrows = Number(initData.preferredROWoptions?.[1]) === 1
 	store.turn = Number(initData.turn ?? 1)
 
