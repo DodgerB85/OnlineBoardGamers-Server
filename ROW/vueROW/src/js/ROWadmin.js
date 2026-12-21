@@ -109,6 +109,14 @@ export const ADMIN_FIELDS = [
 	...DISC_FIELDS,
 ]
 
+export const ADMIN_FIELD_VALUES = ADMIN_FIELDS.map((field) => field.key)
+export const compactAdminChanges = (changes) =>
+	(changes ?? []).map(({ field, from, to }) => [ADMIN_FIELD_VALUES.indexOf(field), from, to])
+export const expandAdminChanges = (changes) =>
+	!Array.isArray(changes) || !Array.isArray(changes[0])
+		? (changes ?? [])
+		: changes.map(([index, from, to]) => ({ field: ADMIN_FIELD_VALUES[index], from, to })).filter((change) => change.field)
+
 /** Build absolute from/to edits for every changed input, skipping no-ops. */
 export function adminChangesFor(ps, values) {
 	const changes = []
@@ -127,7 +135,7 @@ export function adminChangesFor(ps, values) {
 /** Apply a recorded edit. Unknown fields are ignored so old histories still load. */
 export function applyAdminChanges(game, player, changes) {
 	const ps = game.playerState(player)
-	for (const change of changes ?? []) {
+	for (const change of expandAdminChanges(changes)) {
 		const field = ADMIN_FIELDS.find((f) => f.key === change.field)
 		if (field && Number.isFinite(change.to)) field.set(ps, change.to)
 	}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { Game, JavaRandom, Unlockable, defaultOptions } from "./ROWindex"
-import { ADMIN_FIELDS, DISC_FIELDS, adminChangesFor, applyAdminChanges } from "./ROWadmin"
+import { ADMIN_FIELDS, DISC_FIELDS, adminChangesFor, applyAdminChanges, compactAdminChanges, expandAdminChanges } from "./ROWadmin"
 
 const players = [
 	{ name: "Alice", color: "RED", type: "HUMAN" },
@@ -55,5 +55,17 @@ describe("ROW admin edits", () => {
 
 		applyAdminChanges(game, player, [{ field: field.key, from: 0, to: 99 }])
 		expect(ps.unlocked[Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]).toBe(field.count)
+	})
+
+	it("stores admin changes as compact field-index tuples and still applies them", () => {
+		const game = newGame()
+		const player = game.currentPlayer
+		const ps = game.playerState(player)
+		const changes = [{ field: "balance", from: ps.balance, to: 20 }]
+		const compact = compactAdminChanges(changes)
+		expect(compact).toEqual([[ADMIN_FIELDS.findIndex((field) => field.key === "balance"), ps.balance, 20]])
+		expect(expandAdminChanges(compact)).toEqual(changes)
+		applyAdminChanges(game, player, compact)
+		expect(ps.balance).toBe(20)
 	})
 })

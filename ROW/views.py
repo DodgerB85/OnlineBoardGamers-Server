@@ -338,10 +338,6 @@ def append_row_history(game_data, event_type, player_index, created, params=None
         if isinstance(entry, list) and len(entry) > 2 and isinstance(entry[2], (int, float))
     )
     delta = max(0, int(time.time()) - base - used)
-    while len(history) >= rfROW.HISTORY_LIMIT:
-        dropped = history.pop(0)
-        if history:
-            history[0][2] += dropped[2]
     entry = [event_type, player_index if player_index is not None else -1, delta]
     if params is not None:
         entry.append(params)
@@ -476,8 +472,6 @@ def _processROWturn(request):
 
         history_data = append_row_history(currentGame.gameData, rfROW.HIST_RESIGN, player.seat_order, currentGame.created)
         was_current = player.is_current
-        player.hiddenData = None
-        player.save(update_fields=["hiddenData"])
         presenter.addMissingPlayer(player.player)
         presenter.checkForHostChange(player.player)
         currentGame.gameData = history_data
@@ -583,8 +577,6 @@ def _processROWturn(request):
             [kicker_seat],
         )
         was_current = target_gp.pk in live_current_ids
-        target_gp.hiddenData = None
-        target_gp.save(update_fields=["hiddenData"])
         _missingPlayer = target_gp.player
         presenter.addMissingPlayer(_missingPlayer)
         presenter.addKickedPlayer(_missingPlayer)

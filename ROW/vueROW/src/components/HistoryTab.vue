@@ -18,7 +18,10 @@ const store = useModelStore()
 const personal = usePersonalStore()
 const historyPanel = ref(null)
 const oldestFirst = ref(false)
+const showRaw = computed(() => rf.DEBUG_USERS.includes(personal.name) && !store.viewSettings.showReplay)
 let previousFocus = null
+
+const rawEntry = (entry) => JSON.stringify(entry)
 
 const chipStyle = (colour) => ({ backgroundColor: colour, color: colour === "yellow" || colour === "white" ? "black" : "white" })
 const seatColour = (name) => {
@@ -109,13 +112,15 @@ const rows = computed(() => {
 			aria: `${playerLabel}: ${label}${detail ? `, ${detail}` : ""}${timestamp ? `, ${timestamp}` : ""}`,
 			timestamp,
 			shortTime: timestamp ? `${timestamp.slice(0, 5)} ${timestamp.slice(11, 16)}` : "",
+			raw: rawEntry(entry),
 		})
 	}
 	for (const group of groupTurns(store.history, undoneIndexes(store.history))) {
 		const members = group.indexes.map((i) => items[i])
 		const last = members[members.length - 1]
+		const rawLines = members.map((member) => member.raw).filter(Boolean)
 		if (group.system) {
-			out.push({ ...last, isSystem: true, indexes: group.indexes })
+			out.push({ ...last, isSystem: true, indexes: group.indexes, rawLines })
 			continue
 		}
 		out.push({
@@ -126,6 +131,7 @@ const rows = computed(() => {
 			segments: members.filter((m) => !m.isEndTurn || members.length === 1),
 			timestamp: last.timestamp,
 			shortTime: last.shortTime,
+			rawLines,
 		})
 	}
 	if (store.game?.isEnded()) {
@@ -234,6 +240,7 @@ onBeforeUnmount(() => {
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
 						<span class="historyParts"><HistoryTokens :tokens="h.tokens" /></span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+						<div v-if="showRaw" class="entry3Div"><div v-for="(raw, k) in h.rawLines" :key="k">{{ raw }}</div></div>
 					</div>
 					<div v-else class="historyEntry" :class="{ currentReplay: isCurrent(...h.indexes) }">
 						<span class="historyPlayer" :style="h.playerStyle">{{ h.playerLabel }}</span>
@@ -253,12 +260,13 @@ onBeforeUnmount(() => {
 								@keydown.space.prevent="seek(seg)"
 							>
 								<HistoryTokens :tokens="seg.tokens" />
-								<span v-if="seg.tokens.length === 0 && seg.nested.length === 0" class="historyActionLabel">{{ seg.label }}</span>
+								<span v-if="seg.tokens.length === 0 && seg.nested.length === 0 && seg.deltaTokens.length === 0" class="historyActionLabel">{{ seg.label }}</span>
 								<span v-for="(list, k) in seg.nested" :key="k" class="historyNested"><HistoryTokens :tokens="list" /></span>
 								<HistoryTokens :tokens="seg.deltaTokens" />
 							</span>
 						</span>
 						<span class="historyTime" :title="h.timestamp">{{ h.shortTime }}</span>
+						<div v-if="showRaw" class="entry3Div"><div v-for="(raw, k) in h.rawLines" :key="k">{{ raw }}</div></div>
 					</div>
 				</template>
 				<div v-if="store.history.length === 0" class="empty">{{ t("row.history.empty") }}</div>
@@ -300,6 +308,7 @@ onBeforeUnmount(() => {
 .historyList { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; text-align: left; }
 .historyEntry {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 	min-height: 32px;
@@ -333,6 +342,7 @@ onBeforeUnmount(() => {
 .historySegment { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-left: 1px solid #9cb6cc; }
 .historySegment:first-child { border-left: 0; }
 .historyNested { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding-left: 4px; border-left: 2px dotted #4d6f8b; opacity: 0.85; }
+.entry3Div { flex-basis: 100%; width: 100%; margin-top: 2px; font-family: monospace; font-size: 11px; line-height: 1.25; color: #333; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .historyTime { margin-left: auto; font-size: 12px; color: #444; white-space: nowrap; }
 .empty { color: #666; padding: 6px; text-align: center; }
 .replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; }
