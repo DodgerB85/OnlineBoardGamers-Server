@@ -32,14 +32,19 @@ Cards and gaps:
   just earned (President order bonus, Governor Administer, Governor General, China), never loot.
   Coalition votes: against only, for a seat that has not voted for (it is then locked to against), and it must consent.
 - Emergency mergers: the partner's own expenses are paid first; shareholder consent uses the normal firm consent flow.
-- The Crown AI, solo and 2-player modes, the draft variant (out of scope).
+- 2-player games add the Crown as seat 2 (setup draft, cubes, Player Button, AI deck, climate). The Crown
+  answers fixed-answer decisions itself; its other choices go to the Player Button holder (`Decision.proxy`).
+  Not yet: the Crown Handbook steps (it never invests, hires or plays its own turn), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
-blackmail, plus random playouts for all scenarios and 3-6 players that check component limits,
+blackmail, plus random playouts for all scenarios and 2-6 players that check component limits,
 illegal-action immutability and determinism. Clippy is clean; the wasm32 check passes.
 
 ## Rule interpretations
+- Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
+  choice between players. An empty AI deck reshuffles every card except the faceup one. "Fitted Ships" counts
+  ships out of the Shipyard. Expert gives the Crown 3 unused setup extras before the draft (shortcut).
 - Empty Court: the "former Chairman" who must fill the Chairman slot is the Chairman marker holder, or the
   Prime Minister if no one has held it yet (the rules do not cover this case).
 - Prize-space policy targets: none. A Power consequence moves a Power marker and prizes have none, so every

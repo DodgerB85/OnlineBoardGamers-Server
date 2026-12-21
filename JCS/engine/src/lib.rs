@@ -1,6 +1,7 @@
 #![allow(clippy::collapsible_if, clippy::needless_range_loop)]
 mod action;
 mod blackmail;
+mod crown;
 mod data;
 mod engine;
 mod events;

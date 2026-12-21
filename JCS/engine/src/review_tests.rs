@@ -10,6 +10,7 @@ fn game() -> State {
         players: 4,
         scenario: Scenario::S1710,
         seed: 3,
+        ..Config::default()
     })
     .unwrap();
     for r in s.regions.iter_mut() {
@@ -96,6 +97,7 @@ fn setup_prize_is_named_by_its_vp() {
             players: 4,
             scenario: Scenario::S1813,
             seed,
+            ..Config::default()
         })
         .unwrap();
         assert!(s.prizes[0].is_empty());
@@ -395,7 +397,8 @@ fn oversight_appointing_your_own_officer_needs_consent() {
             s.decision,
             Decision {
                 seat: Some(1),
-                kind: Kind::OversightConsent
+                kind: Kind::OversightConsent,
+                proxy: None,
             }
         );
         let s = s
@@ -437,7 +440,8 @@ fn officeholders_bonus_promise_takes_the_bonus_after_the_office_acts() {
             s.decision,
             Decision {
                 seat: Some(2),
-                kind: Kind::BonusPromise
+                kind: Kind::BonusPromise,
+                proxy: None,
             }
         );
         let s = s.apply(2, &Action::Yes).unwrap();
@@ -462,7 +466,8 @@ fn london_promise_lets_the_holder_pick_in_the_guarantors_slot() {
         s.decision,
         Decision {
             seat: Some(2),
-            kind: Kind::LondonPromise
+            kind: Kind::LondonPromise,
+            proxy: None,
         }
     );
     let s = s.apply(2, &Action::Yes).unwrap();
@@ -470,7 +475,8 @@ fn london_promise_lets_the_holder_pick_in_the_guarantors_slot() {
         s.decision,
         Decision {
             seat: Some(2),
-            kind: Kind::Prestige
+            kind: Kind::Prestige,
+            proxy: None,
         }
     );
     assert_eq!(s.promises[0][1], 0, "the promise is spent");
@@ -617,7 +623,8 @@ fn out_of_pieces_the_owner_picks_the_prize_box() {
         s.decision,
         Decision {
             seat: Some(0),
-            kind: Kind::TakePiece
+            kind: Kind::TakePiece,
+            proxy: None,
         }
     );
     assert_eq!(

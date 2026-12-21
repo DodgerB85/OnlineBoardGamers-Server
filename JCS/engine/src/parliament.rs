@@ -245,7 +245,7 @@ impl State {
 
     pub(crate) fn do_tax_collectors(&mut self, a: Action) {
         if a == Action::Yes {
-            if self.decision.seat == Some(self.pm) {
+            if self.actor() == self.pm {
                 self.vote.window_extra = true;
             } else {
                 self.ctx.k = 1;
@@ -368,7 +368,7 @@ impl State {
                         return true;
                     }
                     if self.ctx.i < n as usize {
-                        let seat = (self.pm + self.ctx.i as u8) % n;
+                        let seat = self.cw(self.pm, self.ctx.i as u8);
                         self.decide(seat, Kind::Vote);
                         return true;
                     }
@@ -412,7 +412,7 @@ impl State {
     }
 
     pub(crate) fn legal_vote(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let mut v = vec![Action::Done];
         let price = self.vote_price();
         let cash = self.players[s as usize].cash / price;
@@ -451,7 +451,7 @@ impl State {
     }
 
     pub(crate) fn do_vote(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let (dir, votes) = match a {
             Action::Cast { dir, cash } => {
                 let price = self.vote_price();
@@ -518,9 +518,9 @@ impl State {
                 return;
             }
         }
-        let n = self.n();
-        self.opp_leader = (0..n)
-            .map(|k| (self.pm + k) % n)
+        self.opp_leader = self
+            .clockwise(self.pm)
+            .into_iter()
             .find(|&s| self.vote.against[s as usize] == max);
     }
 
@@ -702,7 +702,7 @@ impl State {
             0 => {
                 // ctx.n: seat cursor, ctx.k: 0 target tax, 1 window tax
                 while self.ctx.n < n as u32 {
-                    let s = (self.pm + self.ctx.n as u8) % n as u8;
+                    let s = self.cw(self.pm, self.ctx.n as u8);
                     if self.ctx.k == 0 {
                         let items = self.tax_items(s, tok);
                         let pay = (items.len() as u32).min(self.players[s as usize].cash);
@@ -769,7 +769,7 @@ impl State {
     }
 
     pub(crate) fn legal_tax_pay(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let items = if self.ctx.k == 2 {
             let (_, tok, _) = DIAL[self.vote.policy.unwrap()];
             self.tax_items(s, tok)
@@ -782,7 +782,7 @@ impl State {
     }
 
     pub(crate) fn do_tax_pay(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         if let Action::Return(it) = a {
             self.take_back(s, it);
             if self.ctx.k == 2 {
@@ -990,6 +990,7 @@ impl State {
         self.decision = Decision {
             seat: Some(seat),
             kind: Kind::Vote,
+            proxy: None,
         };
         self.do_vote(Action::Cast {
             dir: Dir::For,
@@ -1007,6 +1008,7 @@ mod tests {
             players: 4,
             scenario: Scenario::S1710,
             seed: 3,
+            ..Config::default()
         })
         .unwrap()
     }
@@ -1046,6 +1048,7 @@ mod tests {
         s.decision = Decision {
             seat: Some(2),
             kind: Kind::Vote,
+            proxy: None,
         };
         let w = Action::UseVoter(Dir::Against, VoteItem::Ent(Ent::Workshop(0)));
         assert!(s.legal_vote().contains(&w));
@@ -1102,7 +1105,8 @@ mod tests {
             s.decision,
             Decision {
                 seat: Some(1),
-                kind: Kind::TaxCollectors
+                kind: Kind::TaxCollectors,
+                proxy: None,
             }
         );
         let s = s.apply(1, &Action::Yes).unwrap();
@@ -1161,7 +1165,8 @@ mod tests {
                 s.decision,
                 Decision {
                     seat: Some(2),
-                    kind: Kind::CoalitionConsent
+                    kind: Kind::CoalitionConsent,
+                    proxy: None,
                 }
             );
             let s = s

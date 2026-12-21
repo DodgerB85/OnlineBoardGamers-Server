@@ -6,7 +6,7 @@ import {
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
-import { readable, seatColours, targetName } from "../labels.js";
+import { CLIMATES, readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
@@ -123,11 +123,14 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 					<span v-if="you === seat" class="tag you">{{ t("You") }}</span>
 					<span v-if="view.decision.seat === seat && !finished" class="tag acting">{{ t("To decide") }}</span>
 					<span v-if="view.winner === seat" class="tag win">{{ t("Winner") }}</span>
+					<span v-if="view.button === seat" class="tag button" :title="t('Decides for the Crown when it must choose')">{{ t("Player Button") }}</span>
 				</div>
 				<div class="stats">
 					<span v-for="s in stats(seat)" :key="s.key" class="stat" role="img" :title="s.name" :aria-label="`${s.name}: ${s.n}`"><img :src="s.icon" alt="" />{{ s.n }}</span>
 					<span v-for="m in titles(seat)" :key="m.key" class="stat title" :title="m.name"><img :src="m.icon" alt="" />{{ m.name }}</span>
 					<span v-if="player.marker" class="stat marker" :title="`${t('Family action')}: ${readable(player.marker)}`">{{ readable(player.marker) }}</span>
+					<span v-if="view.crown != null" class="stat cubes" :title="t('Crown promise cubes')">{{ view.cubes[seat] }}<span class="cube"></span></span>
+					<span v-if="view.crown === seat" class="stat climate">{{ t("Crown Climate") }}: {{ t(readable(CLIMATES[view.climate])) }}</span>
 				</div>
 			</header>
 			<div v-for="g in groups(seat)" :key="g.name" class="group">
@@ -168,6 +171,9 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .tag.you { background: #1a2f42; color: #fff; }
 .tag.acting { background: #16649a; color: #fff; }
 .tag.win { background: #145826; color: #fff; }
+.tag.button { background: #8a5a12; color: #fff; }
+.stat.cubes { color: #a3191f; }
+.cube { display: inline-block; width: 0.72em; height: 0.72em; background: #a3191f; border: 1px solid #000; }
 .stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
 .stat { display: inline-flex; gap: 3px; align-items: center; font-weight: bold; }
 .stat img { width: 18px; height: 18px; object-fit: contain; }

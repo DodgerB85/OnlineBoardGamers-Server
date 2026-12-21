@@ -90,7 +90,7 @@ impl State {
                 let man = data().card_ix("man_on_the_inside") as u8;
                 let n = self.n();
                 while self.bm_cancel < n {
-                    let o = (self.pm + self.bm_cancel) % n;
+                    let o = self.cw(self.pm, self.bm_cancel);
                     if o != player && card != man && self.card_loc[man as usize] == CardLoc::Hand(o)
                     {
                         self.decide(o, Kind::BlackmailCancel);
@@ -108,7 +108,7 @@ impl State {
                 self.bm_cursor = 0;
                 return false;
             }
-            let s = (self.pm + self.bm_cursor) % n;
+            let s = self.cw(self.pm, self.bm_cursor);
             if self.playable(s, w).is_empty() {
                 self.bm_cursor += 1;
                 continue;
@@ -119,7 +119,7 @@ impl State {
     }
 
     pub(crate) fn legal_blackmail_window(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let mut v = vec![Action::Done];
         match self.bm_card {
             None => v.extend(
@@ -196,7 +196,7 @@ impl State {
     }
 
     pub(crate) fn do_blackmail_window(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         match a {
             Action::Play(c) => {
                 if Self::needs_target(&data().london[c as usize].id) {
@@ -229,7 +229,7 @@ impl State {
     }
 
     pub(crate) fn do_blackmail_cancel(&mut self, a: Action) {
-        let o = self.decision.seat.unwrap();
+        let o = self.actor();
         if a == Action::Yes {
             let (card, _, _) = self.bm_attempt.take().unwrap();
             let man = data().card_ix("man_on_the_inside");
@@ -238,7 +238,7 @@ impl State {
             self.card_loc[man] = CardLoc::Played(o);
             self.bm_card = None;
         } else {
-            self.bm_cancel = (o + self.n() - self.pm) % self.n() + 1;
+            self.bm_cancel = self.cw_gap(self.pm, o) + 1;
         }
     }
 
@@ -478,6 +478,7 @@ mod tests {
             players: 4,
             scenario: Scenario::S1710,
             seed: 5,
+            ..Config::default()
         })
         .unwrap()
     }

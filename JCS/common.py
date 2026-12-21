@@ -32,7 +32,7 @@ def create_jcs_game(request):
 
     max_players = int(request.POST.get("playerNumber", "3"))
     if not rfJCS.MIN_PLAYERS <= max_players <= rfJCS.MAX_PLAYERS:
-        messages.error(request, gettext("This game is for 3 to 6 players"))
+        messages.error(request, gettext("This game is for 2 to 6 players"))
         return HttpResponseRedirect(reverse("createJCSpage"))
 
     created_time = SR_getTimeNow()
@@ -40,6 +40,11 @@ def create_jcs_game(request):
     if scenario not in rfJCS.SCENARIOS:
         return JsonResponse({"error": gettext("Unknown scenario")}, status=400)
     starting_options = [scenario]
+    if max_players == 2:
+        difficulty = request.POST.get("difficulty", rfJCS.DEFAULT_DIFFICULTY)
+        if difficulty not in rfJCS.DIFFICULTIES:
+            return JsonResponse({"error": gettext("Unknown difficulty")}, status=400)
+        starting_options.append(difficulty)
     game_status = "AVAILABLE"
     stats_exclude = False
     shadow_name_notes = ""

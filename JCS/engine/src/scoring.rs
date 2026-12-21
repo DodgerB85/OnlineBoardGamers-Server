@@ -28,7 +28,7 @@ impl State {
     }
 
     pub(crate) fn legal_upkeep_pay(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let mut slots = self.upkeep_owed(s);
         slots.dedup();
         let mut v = vec![];
@@ -42,7 +42,7 @@ impl State {
     }
 
     pub(crate) fn do_upkeep_pay(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         match a {
             Action::Select(slot) => {
                 self.players[s as usize].cash -= PRIZES[slot as usize].1;
@@ -167,6 +167,7 @@ impl State {
                     self.decision = Decision {
                         seat: None,
                         kind: Kind::Over,
+                        proxy: None,
                     };
                     return true;
                 }
@@ -326,7 +327,7 @@ impl State {
     }
 
     fn pm_distance(&self, s: u8) -> u8 {
-        (s + self.n() - self.pm) % self.n()
+        self.cw_gap(self.pm, s)
     }
 }
 
@@ -351,6 +352,7 @@ mod tests {
             players: 4,
             scenario: Scenario::S1710,
             seed: 2,
+            ..Config::default()
         })
         .unwrap();
         s.turn = 2;
@@ -412,7 +414,8 @@ mod tests {
             s.decision,
             Decision {
                 seat: Some(0),
-                kind: Kind::UpkeepPay
+                kind: Kind::UpkeepPay,
+                proxy: None,
             }
         );
         assert_eq!(

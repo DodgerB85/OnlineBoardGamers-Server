@@ -119,12 +119,12 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
-covers rulebook worked examples, every scenario with 3-6 players, component
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft and difficulty, component
 limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
 links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
-scenario, engine-applied moves, off-turn binding transfers, wrong-seat and stale
+scenario, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
 rejection, spectator projections, the departed-seat pass and replay.
 
 ## URR frontend checks
