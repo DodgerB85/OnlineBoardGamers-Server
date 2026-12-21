@@ -505,13 +505,13 @@ class TGTServerTests(TestCase):
         result = rules_engine.run(game.gameData, -1)
         self.assertEqual(result["actor"], 0)
 
-    def test_ai_weights_prefer_player_count_override(self):
+    def test_ai_weights_require_player_count_checkpoint(self):
         per_count = "TGT/ai/tgt_weights_3p.bin"
         with patch.object(tgt_views.finders, "find", side_effect=lambda path: path == per_count):
             self.assertEqual(tgt_views._ai_weights_path(3), per_count)
-        default = "TGT/ai/tgt_weights.bin"
-        with patch.object(tgt_views.finders, "find", side_effect=lambda path: path == default):
-            self.assertEqual(tgt_views._ai_weights_path(3), default)
+        shared = "TGT/ai/tgt_weights.bin"
+        with patch.object(tgt_views.finders, "find", side_effect=lambda path: path == shared):
+            self.assertIsNone(tgt_views._ai_weights_path(3))
         with patch.object(tgt_views.finders, "find", return_value=None):
             self.assertIsNone(tgt_views._ai_weights_path(4))
 

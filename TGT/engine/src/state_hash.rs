@@ -419,6 +419,49 @@ impl Game {
         hash_game(&mut h, self, 0);
         h.key()
     }
+
+    /// Board/craftsmen/monument progress only (no turn counters, cows, history
+    /// or transient bids). Used by the emergency stall breaker.
+    pub fn board_key(&self) -> StateKey {
+        let mut h = Hash128::new();
+        h.usize(1, self.players.len());
+        for player in &self.players {
+            h.usize(1, player.monuments.len());
+            for (sq, level) in &player.monuments {
+                h.i16(1, *sq);
+                h.i16(1, *level);
+            }
+            h.usize(1, player.craftsmen.len());
+            for (sq, tile, rot) in &player.craftsmen {
+                h.i16(1, *sq);
+                h.i8(1, *tile);
+                h.i8(1, *rot);
+            }
+            for price in player.craftsmen_prices {
+                h.i16(1, price);
+            }
+        }
+        h.usize(1, self.coords.len());
+        for value in &self.coords {
+            h.i8(1, *value);
+        }
+        h.usize(1, self.added_resources.len());
+        for (sq, resource) in &self.added_resources {
+            h.i16(1, *sq);
+            h.i8(1, *resource);
+        }
+        h.usize(1, self.added_water.len());
+        for (sq, rot) in &self.added_water {
+            h.i16(1, *sq);
+            h.i8(1, *rot);
+        }
+        h.usize(1, self.remaining_items.len());
+        for item in &self.remaining_items {
+            h.i16(1, *item);
+        }
+        h.bool(1, self.over);
+        h.key()
+    }
 }
 
 fn hash_progress_state(h: &mut Hash128, game: &Game) {

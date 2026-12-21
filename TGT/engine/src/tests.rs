@@ -755,7 +755,7 @@ fn sample_root_action_uses_visits_and_temperature() {
 #[test]
 fn replay_round_trip_and_terminal_targets() {
     use crate::action_codec::ActionSlots;
-    use crate::features::{encode_features, N_FEATURES};
+    use crate::features_v3::encode_features;
     use crate::replay::{
         open_reader, relative_values, terminal_value_target, write_replay_header,
         write_sample, ReplayReader, ReplaySample, VALUE_OUT,
@@ -787,7 +787,7 @@ fn replay_round_trip_and_terminal_targets() {
     assert_eq!(read.players, 2);
     assert_eq!(read.actions, vec![slots, price_slots]);
     assert_eq!(read.policy_target, vec![0.75, 0.25]);
-    assert_eq!(read.features.len(), N_FEATURES);
+    assert_eq!(read.features, sample.features);
     assert_eq!(read.search_value, sample.search_value);
     assert_eq!(read.value_target, sample.value_target);
     assert!(reader.read_sample().unwrap().is_none());
@@ -951,15 +951,83 @@ fn search_root_exposes_every_legal_action_without_caps() {
 }
 
 #[test]
-fn search_session_uses_fresh_simple_tree() {
+fn features_v3_exposes_monument_sites_and_distances() {
+    use crate::data::OOB_SQ;
+    use crate::features_v3::{self, CELL_FEATURES, GLOBAL_FEATURES};
+    let mut game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let first_site = game.get_spaces_for_monument(game.has_nomads(actor), false)[0];
+    game.players[actor].monuments.push((first_site as i16, 1));
+    let spaces = game.get_spaces_for_monument(game.has_nomads(actor), false);
+    let feats = features_v3::encode_features(&game, actor);
+    let mut cells = 0usize;
+    for (sq, base) in game.base_coords.iter().enumerate() {
+        if *base == OOB_SQ {
+            continue;
+        }
+        let off = GLOBAL_FEATURES + cells * CELL_FEATURES;
+        assert_eq!(
+            feats[off + 31] > 0.5,
+            spaces.contains(&sq),
+            "new-monument flag mismatch at square {sq}"
+        );
+        if sq == first_site {
+            assert_eq!(feats[off + 32], 0.0, "own-monument distance at monument");
+            assert_eq!(feats[off + 33], 0.0, "any-monument distance at monument");
+        }
+        cells += 1;
+    }
+    assert_eq!(feats.len(), GLOBAL_FEATURES + cells * CELL_FEATURES);
+    let actor_count_feature = feats[GLOBAL_FEATURES - 5];
+    let expected = (spaces.len() as f32 / 64.0).clamp(0.0, 1.0);
+    assert_eq!(actor_count_feature, expected);
+}
+
+#[test]
+fn stall_escape_avoids_seen_board_states() {
+    let game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let mut seen = std::collections::HashSet::new();
+    seen.insert(game.board_key());
+    let action = crate::search::choose_stall_escape(&game, actor, &seen)
+        .expect("a progress-making legal action should exist");
+    let mut next = game.clone();
+    next.apply_slots_for_ai(&action);
+    assert!(!seen.contains(&next.board_key()));
+}
+
+
+#[test]
+fn search_session_reuses_and_resets_tree() {
     let game = base_game(2);
     let actor = game.current_actor().unwrap();
     let mut session = crate::search::SearchSession::new();
     let first = crate::search::search_full_session(&mut session, &game, actor, 8, 11, None, 0.0).unwrap();
     assert!(game.legal_action_slots().contains(&first.action));
     assert_eq!(first.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
-    let second = crate::search::search_full_session(&mut session, &game, actor, 8, 12, None, 0.0).unwrap();
-    assert_eq!(second.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
+    let nodes_before = session.node_count();
+    assert!(nodes_before > 1);
+    let mut next = game.clone();
+    next.apply_slots_for_ai(&first.action);
+    let next_actor = next.current_actor().unwrap();
+    assert!(session.advance(&first.action, next.state_key()));
+    let reused = crate::search::search_full_session(
+        &mut session,
+        &next,
+        next_actor,
+        8,
+        12,
+        None,
+        0.0,
+    )
+    .unwrap();
+    assert!(
+        reused.root.iter().map(|(_, visits, _)| *visits).sum::<u32>() > 8,
+        "re-rooted tree should retain earlier visits"
+    );
+    assert!(session.node_count() >= nodes_before);
+    let stale = crate::search::search_full_session(&mut session, &game, actor, 8, 13, None, 0.0).unwrap();
+    assert_eq!(stale.root.iter().map(|(_, visits, _)| *visits).sum::<u32>(), 8);
 }
 
 #[test]
@@ -1072,35 +1140,45 @@ fn nn_v4_interactions_and_value_trunk_round_trip() {
 
 
 #[test]
-fn features_v2_and_graph_net_round_trip() {
+fn features_v3_and_graph_net_round_trip() {
     use crate::action_codec::POLICY_PARAM_COUNT;
-    use crate::features_v2::{self, CELL_FEATURES, GLOBAL_FEATURES};
+    use crate::features_v3::{self, CELL_FEATURES, GLOBAL_FEATURES};
     use crate::graph_net::GraphNet;
     use crate::nn::Net;
     for players in 2..=5u8 {
         let game = base_game(players);
         let actor = game.current_actor().unwrap();
-        let features = features_v2::encode_features(&game, actor);
+        let features = features_v3::encode_features(&game, actor);
         assert!(features.len() > GLOBAL_FEATURES);
         assert_eq!((features.len() - GLOBAL_FEATURES) % CELL_FEATURES, 0);
         assert!(features.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
-        let again = features_v2::encode_features(&game, actor);
+        let again = features_v3::encode_features(&game, actor);
         assert_eq!(features, again);
     }
-    let game = base_game(4);
+    let mut game = base_game(4);
     let actor = game.current_actor().unwrap();
-    let features = features_v2::encode_features(&game, actor);
+    let before = features_v3::encode_features(&game, actor);
+    for (i, player) in game.players.iter_mut().enumerate() {
+        player.colour = ((player.colour + 1 + i as i8) % 5).max(0);
+    }
+    assert_eq!(
+        before,
+        features_v3::encode_features(&game, actor),
+        "random player colour must not change v3 observations"
+    );
+    let features = before;
     let graph = GraphNet::new_random(41);
     let bytes = graph.to_bytes().unwrap();
     let loaded = Net::from_bytes(&bytes).unwrap();
     assert!(loaded.is_graph());
-    assert_eq!(loaded.feature_version(), 2);
+    assert!(loaded.is_softmax_value());
+    assert_eq!(loaded.feature_version(), 3);
     let mut scratch_a = loaded.scratch();
     let mut scratch_b = loaded.scratch();
     let value_a = loaded.value_only_into(&features, &mut scratch_a);
     let value_b = loaded.value_only_into(&features, &mut scratch_b);
     assert_eq!(value_a.0, value_b.0);
-    assert!(value_a.0.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    assert!(value_a.0.iter().all(|v| v.is_finite()));
     let actions = game.legal_action_slots();
     let logits = loaded.action_logits_into(&features, &actions, &mut scratch_a);
     assert_eq!(logits.len(), actions.len());
@@ -1114,6 +1192,48 @@ fn features_v2_and_graph_net_round_trip() {
     );
     assert!(graph.parameter_count() > 0);
     let _ = POLICY_PARAM_COUNT;
+}
+
+
+#[test]
+fn features_v3_records_bid_history_and_pending_snapshots() {
+    use crate::features_v3;
+    use crate::model::HistoryRow;
+    use std::rc::Rc;
+    let game = base_game(2);
+    let actor = game.current_actor().unwrap();
+    let base = features_v3::encode_features(&game, actor);
+    let mut three_bids = game.clone();
+    three_bids.bids_this_round = vec![3, 9, 15];
+    assert_ne!(base, features_v3::encode_features(&three_bids, actor));
+    let mut bid_history = game.clone();
+    bid_history.history.push(HistoryRow {
+        kind: "new_turn".into(),
+        seat: -1,
+        data: serde_json::json!({}),
+        step: 0,
+    });
+    bid_history.history.push(HistoryRow {
+        kind: "bid".into(),
+        seat: 0,
+        data: serde_json::json!({"amount": 4}),
+        step: 1,
+    });
+    assert_ne!(base, features_v3::encode_features(&bid_history, actor));
+    let mut raise_history = bid_history.clone();
+    raise_history.history.push(HistoryRow {
+        kind: "raise_monument".into(),
+        seat: 0,
+        data: serde_json::json!({"monument": 12}),
+        step: 2,
+    });
+    assert_ne!(
+        features_v3::encode_features(&bid_history, actor),
+        features_v3::encode_features(&raise_history, actor)
+    );
+    let mut snapshot = game.clone();
+    snapshot.raise_snapshot = Some(Rc::new(game.clone()));
+    assert_ne!(base, features_v3::encode_features(&snapshot, actor));
 }
 
 

@@ -12,7 +12,9 @@ use crate::action_codec::{
     POLICY_INTERACTION_PARAMS, POLICY_PARAM_COUNT,
 };
 use crate::features::{FEATURE_VERSION, N_FEATURES};
-use crate::graph_net::{GraphNet, GraphScratch, GRAPH_VERSION};
+use crate::graph_net::{
+    GraphNet, GraphScratch, GRAPH_FEATURE_VERSION, GRAPH_VERSION, LEGACY_GRAPH_VERSION,
+};
 use std::fs;
 use std::path::Path;
 
@@ -241,7 +243,16 @@ impl Net {
     }
 
     pub fn feature_version(&self) -> u32 {
-        if self.graph.is_some() { 2 } else { FEATURE_VERSION }
+        match &self.graph {
+            Some(graph) => graph.feature_version,
+            None => FEATURE_VERSION,
+        }
+    }
+
+    pub fn is_softmax_value(&self) -> bool {
+        self.graph
+            .as_ref()
+            .is_some_and(|graph| graph.feature_version == GRAPH_FEATURE_VERSION)
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -397,7 +408,7 @@ impl Net {
             return Err("not a TGT network file".into());
         }
         let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
-        if version == GRAPH_VERSION {
+        if version == GRAPH_VERSION || version == LEGACY_GRAPH_VERSION {
             let graph = GraphNet::from_bytes(bytes)?;
             let policy_params = graph.policy_params;
             return Ok(Net {

@@ -531,6 +531,7 @@ export async function persistTurn(gameStart = false, midTurn = false) {
 			turn: store.turn,
 			phase: ended ? PHASE_GAME_OVER : PHASE_MAIN,
 			status: ended ? "FINISHED" : "ACTIVE",
+			finalReveal: ended,
 			allIsCurrentPlayers: [current],
 			allRemainingPlayersInTurnOrder: rotated,
 			saveRewind: true,
