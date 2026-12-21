@@ -315,6 +315,7 @@ export default {
 		makeBombProof: "Rendre à l'épreuve des bombes",
 		bridgeCityMoat: "Pont sur les douves de la ville",
 		bridgeBothCityMoats: "Pont sur les deux douves de la ville",
+		bridgeBothCityMoatsAndRoad: "Pont sur les deux douves et construction de la route",
 		standard: "Standard",
 		specIron: "Spéc. (fer)",
 		specGold: "Spéc. (or)",
@@ -631,6 +632,7 @@ export default {
 			"108": "Renforcer",
 			"109": "Route et pont",
 			"110": "Double pont",
+			"111": "Double pont et route",
 		},
 	},
 	mapEditor: {
