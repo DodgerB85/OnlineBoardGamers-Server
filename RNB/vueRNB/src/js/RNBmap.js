@@ -1480,6 +1480,7 @@ export function addDoubleBridgeRoadToMap(cityHexID, bridgeArr) {
 
 // Builds both centre bridges of a city-city edge (2 stone) once stoneNeeded stone is
 // reachable, and records them. Returns false, changing nothing, if it can't.
+// stoneNeeded only gates the check; 2 stone are deducted here and the caller deducts the rest.
 function buildDoubleBridge(cityHexID, bridgeArr, stoneNeeded) {
 	const store = useModelStore()
 	const transporterID = store.context.selectedTransporterIDforTM
