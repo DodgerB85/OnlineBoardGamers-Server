@@ -7,19 +7,7 @@ var global = {}
 
 
 
-document.addEventListener("DOMContentLoaded", function () {
-	//var forcerefresh;
-
-	// Update all times to local
-
-	// Use buttons to toggle between views
-	if (!global.joinGameLink) {
-		document.querySelector("#available").addEventListener("click", () => show_gamesList("available"))
-		document.querySelector("#current").addEventListener("click", () => show_gamesList("current"))
-		document.querySelector("#waiting").addEventListener("click", () => show_gamesList("waiting"))
-		document.querySelector("#invitations").addEventListener("click", () => show_gamesList("invitations"))
-		document.querySelector("#finished").addEventListener("click", () => show_gamesList("finished"))
-	}
+function bindLobbyHandlers() {
 	// Add click to Join Game
 	var _gameID
 	var joinGameDivs = document.querySelectorAll(".availableLink")
@@ -382,6 +370,20 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 	}
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+	// Tabs are re-rendered by auto refresh, so delegate clicks to the stable container
+	if (!global.joinGameLink) {
+		const lobbyTabs = document.getElementById("lobbyTabs")
+		if (lobbyTabs) {
+			lobbyTabs.onclick = function (event) {
+				const tab = event.target.closest(".tablinks")
+				if (tab) show_gamesList(tab.id)
+			}
+		}
+	}
+	bindLobbyHandlers()
 
 	// Add click to stop emails 1 hr button
 	/*if (!global.joinGameLink) {
@@ -500,43 +502,37 @@ document.addEventListener("DOMContentLoaded", function () {
 }*/
 
 async function checkLobbyUpdates() {
-	let csrftoken = getCookie("csrftoken")
-
 	try {
-		const response = await fetch("/dataCheck/", {
-			method: "POST",
-			headers: {
-				"X-CSRFToken": csrftoken,
-				"Content-Type": "application/json", // Important: Specify content type
-				"If-None-Match": global.etag, // Send the ETag
-			},
-			body: JSON.stringify({
-				myMoveCount: global.myMoveCount,
-				availableCount: global.availableCount,
-				invitationsCount: global.invitationsCount,
-			}),
+		const response = await fetch("/lobbyFragment/", {
+			headers: { Accept: "application/json" },
+			cache: "no-store",
 		})
-
+		if (handleExpiredSession(response)) return
 		if (!response.ok) {
-			if (response.status === 304) {
-				// Not Modified - No need to reload
-				return
-			} else {
-				throw new Error("Network response was not ok")
-			}
+			if (response.status === 304) return
+			throw new Error("Network response was not ok")
 		}
 
 		const data = await response.json()
-		console.log(global.listType)
-		if (data.latest === false) {
-			// Use global.listType to preserve the currently showing list
-			if (global.listType === "current") window.location.href = "/index/current/"
-			else if (global.listType === "waiting") window.location.href = "/index/waiting/"
-			else if (global.listType === "available") window.location.href = "/index/available/"
-			else if (global.listType === "invitations") window.location.href = "/index/invitations/"
-			else if (global.listType === "finished") window.location.href = "/index/finished/"
-			else location.reload()
-		}
+		if (data.fingerprint === global.lobbyFingerprint) return
+
+		global.lobbyFingerprint = data.fingerprint
+		global.availableCount = data.counts.available
+		global.currentCount = data.counts.current
+		global.waitingCount = data.counts.waiting
+		global.invitationsCount = data.counts.invitations
+		global.finishedCount = data.counts.finished
+		global.myMoveCount = data.myMoveCount
+		global.myMoveGamesData = data.myMoveGamesData
+		document.title = data.title
+
+		document.getElementById("lobbyTabs").innerHTML = data.tabs
+		document.getElementById("lobbyPanels").innerHTML = data.panels
+		// Preserve the currently showing list; no navigation, so scroll position stays put
+		show_gamesList(global.listType)
+		bindLobbyHandlers()
+		if (typeof convertGameTimesToLocal === "function") convertGameTimesToLocal()
+		if (typeof addGameRowDividers === "function") addGameRowDividers()
 	} catch (error) {
 		console.error("Error fetching data:", error)
 	}

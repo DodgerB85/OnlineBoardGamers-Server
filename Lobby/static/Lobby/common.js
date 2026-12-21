@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", function () {
+function convertGameTimesToLocal() {
 	// Update all times to local
 	var timeSpans = document.getElementsByClassName("timeToConvertSpan")
 	if (!timeSpans.length) return
@@ -15,7 +15,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
 		timeSpans[i].innerHTML = localDateTime + "<br/>"
 	}
-})
+}
+document.addEventListener("DOMContentLoaded", convertGameTimesToLocal)
 
 // Game-row decorative separators for game rows.
 // Shared here so every page that renders `.row09` game rows (lobby,
