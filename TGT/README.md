@@ -63,7 +63,10 @@ cd TGT\vueTGT && npm install && npm run build
 
 Linux: `sh TGT/engine/build_native.sh` and `sh TGT/engine/build_wasm.sh`.
 The Wasm policy assets in `TGT/static/TGT/ai/` are generated and gitignored; the
-containers build them automatically (`tgt-wasm` stage). The Wasm build requires
+production image builds them automatically (`Dockerfile.prod`, `tgt-wasm`
+stage). The development image uses the checkout mounted at `/app` and does not
+build Wasm; run `sh TGT/engine/build_wasm.sh` (or `TGT\Compile_Wasm.cmd` on
+Windows) in the checkout before using AI seats. The Wasm build requires
 `TGT/engine/weights/best_2p.bin`, `best_3p.bin`, `best_4p.bin` and
 `best_5p.bin`, copying each to `TGT/static/TGT/ai/tgt_weights_<N>p.bin`; there
 is no shared fallback weight file. A missing count checkpoint means that count
