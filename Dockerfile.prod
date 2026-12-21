@@ -7,7 +7,10 @@ COPY LBR/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY LBR/engine engine
 # musl needs -crt-static to emit a cdylib.
-RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/lbr-web/build_native.sh && \
+# sharing=locked: other builds share this cache (Dockerfile and Dockerfile.prod),
+# and cargo's download lock lives outside the cache folder.
+RUN --mount=type=cache,id=lbr-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    RUSTFLAGS="-C target-feature=-crt-static" sh engine/lbr-web/build_native.sh && \
     sh engine/lbr-web/build_wasm.sh
 
 # The committed browser assets, laid out as in the repo. tools/build_lbr_engine.sh
@@ -24,7 +27,9 @@ COPY PPF/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY PPF/engine engine
 # musl needs -crt-static to emit a cdylib.
-RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh && \
+RUN --mount=type=cache,id=ppf-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/PPF/engine/target \
+    RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh && \
     sh engine/build_wasm.sh
 
 # The committed browser AI, laid out as in the repo. tools/build_ppf_engine.sh
@@ -40,7 +45,9 @@ COPY JCS/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY JCS/engine engine
 # musl needs -crt-static to emit a cdylib.
-RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+RUN --mount=type=cache,id=jcs-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/JCS/engine/target \
+    RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
 # The TGT Django module, from TGT/engine with its pinned toolchain.
 FROM rust:1-alpine AS tgt-engine
@@ -50,7 +57,9 @@ COPY TGT/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY TGT/engine engine
 # musl needs -crt-static to emit a cdylib.
-RUN RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+RUN --mount=type=cache,id=tgt-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/TGT/engine/target \
+    RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
 # The TGT browser AI policy Wasm, from TGT/engine with its pinned toolchain.
 FROM rust:1-alpine AS tgt-wasm
@@ -59,7 +68,27 @@ WORKDIR /src/TGT
 COPY TGT/engine/rust-toolchain.toml engine/
 RUN cd engine && rustup toolchain install
 COPY TGT/engine engine
-RUN sh engine/build_wasm.sh
+# Own target cache: tgt-engine builds in parallel with different RUSTFLAGS.
+RUN --mount=type=cache,id=tgt-wasm-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=tgt-wasm-target,target=/src/TGT/engine/target \
+    sh engine/build_wasm.sh
+
+# The Vue build's input: the repo without Python and Django templates, which no
+# Vite build reads. A backend-only edit then leaves the vue-build cache valid.
+FROM alpine AS vue-src
+COPY . /src
+RUN find /src -name '*.py' -delete && rm -rf /src/templates /src/*/templates
+
+# Compile every Vue client from source; the *vuedist output is gitignored, so the
+# image is the only place it exists. Same Node as the dev Vite containers.
+FROM node:26.12.1-alpine AS vue-build
+WORKDIR /src
+COPY --from=vue-src /src /src
+RUN --mount=type=cache,target=/root/.npm \
+    node tools/build_vue.mjs --ci && \
+    mkdir /out && \
+    tar -cf /tmp/vuedist.tar */static/*/*vuedist && \
+    tar -xf /tmp/vuedist.tar -C /out
 
 FROM python:3.13-alpine
 
@@ -91,13 +120,7 @@ COPY --from=ppf-assets --chown=obg:obg /PPF/ /app/PPF/
 COPY --from=jcs-engine --chown=obg:obg /src/JCS/jcs_engine.so /app/JCS/jcs_engine.so
 COPY --from=tgt-engine --chown=obg:obg /src/TGT/tgt_engine.so /app/TGT/tgt_engine.so
 COPY --from=tgt-wasm --chown=obg:obg /src/TGT/static/TGT/ai/ /app/TGT/static/TGT/ai/
-
-# Compile every Vue client from source; the *vuedist output is gitignored, so the
-# image is the only place it exists. Node is removed again below.
-RUN apk add --no-cache --virtual vue-deps nodejs npm && \
-    node tools/build_vue.mjs --ci && \
-    rm -rf /root/.npm /app/*/vue*/node_modules && \
-    apk del vue-deps
+COPY --from=vue-build --chown=obg:obg /out/ /app/
 
 # Runtime-generated files (stats JSON, emailCounter.txt) live in one persistent
 # volume. The symlinks below keep the legacy relative paths the code already uses.
