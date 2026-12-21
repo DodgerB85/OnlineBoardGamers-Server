@@ -32,7 +32,7 @@ Known limits:
 
 `PPF/static/PPF/ai/`: `ppf_ai.mjs` and `ppf_ai_bg.wasm` come from
 `tools/build_ppf_engine.sh` (Docker, pinned toolchain; never build them by hand).
-`best.bin` is a net from `PPF/engine/train` (currently generation 1700 of the
+`best.bin` is a net from `PPF/engine/train` (currently generation 1750 of the
 transformer run). To ship a new net, copy its `weights/gen_N.bin` over `best.bin`.
 
 Speed in Node, one core, mid-game: about 1 ms a simulation at any player
