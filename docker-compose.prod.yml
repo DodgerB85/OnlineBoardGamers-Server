@@ -40,7 +40,9 @@ services:
 
   # One-shot: migrations and static collection before the app starts.
   init:
-    build: *app-build
+    image: onlineboardgamers-app-prod
+    # Built by obs: never pull it from a registry.
+    pull_policy: never
     command: ["sh", "docker/prod/init.sh"]
     # Runs as root only for this one-shot: it can chown the volumes created by
     # older root-run images before the app containers start as UID 1000.
@@ -61,6 +63,8 @@ services:
 
   obs:
     build: *app-build
+    # One image for init, obs and worker; the other two reuse this tag.
+    image: onlineboardgamers-app-prod
     working_dir: /app
     env_file:
       - .env
@@ -77,7 +81,9 @@ services:
     logging: *default-logging
 
   worker:
-    build: *app-build
+    image: onlineboardgamers-app-prod
+    # Built by obs: never pull it from a registry.
+    pull_policy: never
     command: ["python", "manage.py", "qcluster"]
     working_dir: /app
     env_file:

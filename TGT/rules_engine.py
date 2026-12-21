@@ -8,8 +8,12 @@ import json
 
 try:
     from . import tgt_engine as _native
-except ImportError:  # pragma: no cover - deployment/build mistake
-    _native = None
+except ImportError:
+    try:
+        # The dev container bind-mounts the checkout over /app.
+        import tgt_engine as _native
+    except ImportError:  # pragma: no cover - deployment/build mistake
+        _native = None
 
 RULES_VERSION = _native.rules_version() if _native else 1
 
