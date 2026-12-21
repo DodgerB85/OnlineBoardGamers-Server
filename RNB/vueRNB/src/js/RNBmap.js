@@ -1081,6 +1081,11 @@ export function clickedBridgeOption(entry) {
 		addDoubleBridgeToMap(hexID, entry[1])
 		return
 	}
+	// CITY: Double Bridge & Road - both moat bridges, then the road between the cities
+	if (store.context.action === rf.ACT_BUILD_DOUBLE_BRIDGE_ROAD_SELECT) {
+		addDoubleBridgeRoadToMap(hexID, entry[1])
+		return
+	}
 	// Add a bridge
 	if (store.context.action === rf.ACT_TM_BUILD_SELECT_BRIDGE_ROAD_WALL_BUILDING_RES_PICKUP_DROP) {
 		addBridgeToMap(hexID, entry[1], true)
@@ -1193,8 +1198,8 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 // FROM the city out to a neighbouring hex (mirror of getEligibleCityNeighbourBridges).
 // River-neighbour sides return one option per bank (bankIdx 0/1); other sides one
 // option with bankIdx -1. Sea neighbours are never offered. On a city-city edge
-// this picks the first unbuilt bridge: this city's centre bridge first, else the
-// neighbouring city's centre bridge.
+// it is offered only when exactly one centre bridge is built, and builds the other:
+// the road needs both bridges, and Double Bridge covers the edge with none.
 export function getEligibleCityExitBridges(cityHexID) {
 	const store = useModelStore()
 	const cityHex = model.getHexByID(cityHexID)
@@ -1214,7 +1219,8 @@ export function getEligibleCityExitBridges(cityHexID) {
 			const neighbourBridgeArr = neighbourHex.cornerNodeIds[neighbourSide]
 			const ownBuilt = util.includesArray(cityHex.builtBridges, ownBridgeArr)
 			const neighbourBuilt = util.includesArray(neighbourHex.builtBridges, neighbourBridgeArr)
-			if (ownBuilt && neighbourBuilt) continue
+			// none built: Double Bridge instead; both built: plain Road instead
+			if (ownBuilt === neighbourBuilt) continue
 			const bridgeHexID = ownBuilt ? neighbourHexID : cityHexID
 			const bridgeSide = ownBuilt ? neighbourSide : citySide
 			const bridgeArr = ownBuilt ? [...neighbourBridgeArr] : [...ownBridgeArr]
@@ -1371,8 +1377,8 @@ export function getOtherCityBridge(cityHexID, bridgeArr) {
 
 // CITY: build a bridge across a city moat plus the road into the city, for 2 stone.
 // A bank bridge (25%/75%) roads to the aligned bank of a neighbouring river; the
-// centre bridge roads to the neighbouring side node. On a city-city edge this
-// builds ONLY the selected city's bridge (the caller picks first unbuilt).
+// centre bridge roads to the neighbouring side node. On a city-city edge the other
+// city's bridge must already be built (see getEligibleCityExitBridges).
 export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 	const store = useModelStore()
 	const transporterID = store.context.selectedTransporterIDforTM
@@ -1455,6 +1461,26 @@ export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 // CITY: build both cities' centre moat bridges together on a city-city edge
 // (2 stone, no road). The road itself can then be built as usual (1 stone).
 export function addDoubleBridgeToMap(cityHexID, bridgeArr) {
+	if (!buildDoubleBridge(cityHexID, bridgeArr, 2)) return
+	highlight.updateAllHighlightsForTransporterMode()
+	context.createUndoPoint()
+}
+
+// CITY: Double Bridge & Road - both centre moat bridges plus the road between the
+// two cities, for 3 stone. Recorded as the usual bridge and road stack actions.
+export function addDoubleBridgeRoadToMap(cityHexID, bridgeArr) {
+	const store = useModelStore()
+	const transporterHexID = model.getTransporterByID(store.context.selectedTransporterIDforTM).location[1]
+	const otherCityBridge = getOtherCityBridge(cityHexID, bridgeArr)
+	if (!buildDoubleBridge(cityHexID, bridgeArr, 3)) return
+	// A city's land is a single bucket (0); the road runs from the transporter's city
+	const otherHexID = transporterHexID === cityHexID ? otherCityBridge.cityHexID : cityHexID
+	addRoadToMap([transporterHexID, 0], [otherHexID, 0], true)
+}
+
+// Builds both centre bridges of a city-city edge (2 stone) once stoneNeeded stone is
+// reachable, and records them. Returns false, changing nothing, if it can't.
+function buildDoubleBridge(cityHexID, bridgeArr, stoneNeeded) {
 	const store = useModelStore()
 	const transporterID = store.context.selectedTransporterIDforTM
 	const transporterObj = model.getTransporterByID(transporterID)
@@ -1462,14 +1488,14 @@ export function addDoubleBridgeToMap(cityHexID, bridgeArr) {
 	const otherCityBridge = getOtherCityBridge(cityHexID, bridgeArr)
 	if (!otherCityBridge) {
 		rf.doAdminAlrt("addDoubleBridgeToMap: not a city-city centre bridge")
-		return
+		return false
 	}
 	const otherCityHex = model.getHexByID(otherCityBridge.cityHexID)
-	if (![cityHexID, otherCityBridge.cityHexID].includes(transporterObj.location[1])) return
-	if (util.includesArray(cityHex.builtBridges, bridgeArr) || util.includesArray(otherCityHex.builtBridges, otherCityBridge.bridgeArr)) return
-	// Need 2 stone (one bridge for each city)
-	let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], true)
-	if (errorFlag !== 0) return
+	if (![cityHexID, otherCityBridge.cityHexID].includes(transporterObj.location[1])) return false
+	if (util.includesArray(cityHex.builtBridges, bridgeArr) || util.includesArray(otherCityHex.builtBridges, otherCityBridge.bridgeArr)) return false
+	let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, Array(stoneNeeded).fill(rf.RES_STONE), true)
+	if (errorFlag !== 0) return false
+	// Deduct 2 stone (one bridge for each city)
 	model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], false)
 
 	const bridges = [
@@ -1489,10 +1515,7 @@ export function addDoubleBridgeToMap(cityHexID, bridgeArr) {
 			playerIndex: controller.currentPlayerIndex(),
 		})
 	}
-
-	// Reset the context
-	highlight.updateAllHighlightsForTransporterMode()
-	context.createUndoPoint()
+	return true
 }
 
 export function clickedBombOption(buildingID) {
@@ -1580,6 +1603,17 @@ export function addBridgeToMap(hexID, bridgeArr, deductResources) {
 export function addBridgeToMap_core(hexID, transporterID, bridgeArr, deductResources) {
 	const store = useModelStore()
 	const hex = model.getHexByID(hexID)
+	// CITY: games from before Dec 2026 hold a bank bridge on a city-city side (the
+	// neighbouring moat counted as a river). That side's bridge is now the centre one.
+	if (hex.hexTerrainID === rf.CITY) {
+		const side = citySideOfBridge(hex, bridgeArr)
+		const isBankBridge = side !== -1 && !util.arraysEqual(hex.cornerNodeIds[side], bridgeArr)
+		if (isBankBridge && hex.hexLookup[side] !== -1 && model.getHexByID(hex.hexLookup[side]).hexTerrainID === rf.CITY) {
+			bridgeArr = [...hex.cornerNodeIds[side]]
+			// Old games could hold both bank bridges on that side: keep one centre bridge
+			if (util.includesArray(hex.builtBridges, bridgeArr)) return
+		}
+	}
 	// First make sure you can deduct the resources. This flag can be set false for map creation / debug
 	if (deductResources) {
 		let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE], false)
