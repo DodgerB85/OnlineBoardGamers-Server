@@ -7,13 +7,13 @@
 use crate::action_codec::{
     ActionSlots, N_ACTION_KINDS, N_TILE_SLOTS, POLICY_PARAM_COUNT,
 };
-use crate::features_v2::{
-    BOARD_SIDE_OFFSET, CELL_FEATURES, GLOBAL_FEATURES, MAX_CELLS,
-};
+use crate::features_v3::MAX_CELLS;
 use crate::nn::NET_VALUE_OUT;
 
-pub const GRAPH_VERSION: u32 = 5;
-pub const GRAPH_FEATURE_VERSION: u32 = 2;
+pub const GRAPH_VERSION: u32 = 6;
+pub const LEGACY_GRAPH_VERSION: u32 = 5;
+pub const GRAPH_FEATURE_VERSION: u32 = 3;
+pub const LEGACY_GRAPH_FEATURE_VERSION: u32 = 2;
 pub const GRAPH_MAX_CELLS: usize = MAX_CELLS;
 pub const GRAPH_DIM: usize = 24;
 pub const GRAPH_ROUNDS: usize = 1;
@@ -23,6 +23,8 @@ const GRID_SIDE: usize = 18;
 
 #[derive(Clone, Debug)]
 pub struct GraphNet {
+    pub version: u32,
+    pub feature_version: u32,
     pub global_features: usize,
     pub cell_features: usize,
     pub dim: usize,
@@ -114,18 +116,22 @@ impl GraphNet {
         let r = GRAPH_ROUNDS;
         let h = GRAPH_TORSO;
         let k = GRAPH_SPATIAL_K;
+        let global_features = crate::features_v3::GLOBAL_FEATURES;
+        let cell_features = crate::features_v3::CELL_FEATURES;
         GraphNet {
-            global_features: GLOBAL_FEATURES,
-            cell_features: CELL_FEATURES,
+            version: GRAPH_VERSION,
+            feature_version: GRAPH_FEATURE_VERSION,
+            global_features,
+            cell_features,
             dim: d,
             rounds: r,
             torso: h,
             policy_params: POLICY_PARAM_COUNT,
             spatial_k: k,
-            cell_w: scale(d * CELL_FEATURES, &mut rng),
+            cell_w: scale(d * cell_features, &mut rng),
             cell_b: vec![0.0; d],
             pos: scale(GRAPH_MAX_CELLS * d, &mut rng),
-            glob_w: scale(d * GLOBAL_FEATURES, &mut rng),
+            glob_w: scale(d * global_features, &mut rng),
             glob_b: vec![0.0; d],
             round_w1: scale(r * d * 2 * d, &mut rng),
             round_b1: vec![0.0; r * d],
@@ -171,8 +177,8 @@ impl GraphNet {
         let mut out = Vec::with_capacity(4 + Self::header_words() * 4 + self.parameter_count() * 4);
         out.extend_from_slice(&crate::nn::NET_MAGIC[..]);
         let header = [
-            GRAPH_VERSION,
-            GRAPH_FEATURE_VERSION,
+            self.version,
+            self.feature_version,
             self.global_features as u32,
             self.cell_features as u32,
             self.dim as u32,
@@ -222,9 +228,8 @@ impl GraphNet {
         let word = |i: usize| -> usize {
             u32::from_le_bytes(bytes[4 + i * 4..8 + i * 4].try_into().unwrap()) as usize
         };
-        if word(0) as u32 != GRAPH_VERSION {
-            return Err(format!("not a graph network version: {}", word(0)));
-        }
+        let version = word(0) as u32;
+        let feature_version = word(1) as u32;
         let global_features = word(2);
         let cell_features = word(3);
         let dim = word(4);
@@ -233,9 +238,18 @@ impl GraphNet {
         let policy_params = word(7);
         let value_out = word(8);
         let spatial_k = word(9);
-        if word(1) as u32 != GRAPH_FEATURE_VERSION
-            || global_features != GLOBAL_FEATURES
-            || cell_features != CELL_FEATURES
+        let shape_ok = match (version, feature_version) {
+            (LEGACY_GRAPH_VERSION, LEGACY_GRAPH_FEATURE_VERSION) => {
+                global_features == crate::features_v2::GLOBAL_FEATURES
+                    && cell_features == crate::features_v2::CELL_FEATURES
+            }
+            (GRAPH_VERSION, GRAPH_FEATURE_VERSION) => {
+                global_features == crate::features_v3::GLOBAL_FEATURES
+                    && cell_features == crate::features_v3::CELL_FEATURES
+            }
+            _ => false,
+        };
+        if !shape_ok
             || value_out != NET_VALUE_OUT
             || policy_params != POLICY_PARAM_COUNT
             || dim == 0
@@ -281,6 +295,8 @@ impl GraphNet {
             v
         };
         let net = GraphNet {
+            version,
+            feature_version,
             global_features,
             cell_features,
             dim,
@@ -312,6 +328,10 @@ impl GraphNet {
         Ok(net)
     }
 
+    pub fn is_softmax_value(&self) -> bool {
+        self.version == GRAPH_VERSION && self.feature_version == GRAPH_FEATURE_VERSION
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         let d = self.dim;
         let r = self.rounds;
@@ -334,8 +354,18 @@ impl GraphNet {
             + k
             + N_ACTION_KINDS * k
             + N_TILE_SLOTS * k;
-        if self.global_features != GLOBAL_FEATURES
-            || self.cell_features != CELL_FEATURES
+        let shape_ok = match (self.version, self.feature_version) {
+            (LEGACY_GRAPH_VERSION, LEGACY_GRAPH_FEATURE_VERSION) => {
+                self.global_features == crate::features_v2::GLOBAL_FEATURES
+                    && self.cell_features == crate::features_v2::CELL_FEATURES
+            }
+            (GRAPH_VERSION, GRAPH_FEATURE_VERSION) => {
+                self.global_features == crate::features_v3::GLOBAL_FEATURES
+                    && self.cell_features == crate::features_v3::CELL_FEATURES
+            }
+            _ => false,
+        };
+        if !shape_ok
             || self.policy_params != POLICY_PARAM_COUNT
             || d == 0
             || h == 0
@@ -359,7 +389,12 @@ impl GraphNet {
         if ncells > GRAPH_MAX_CELLS {
             return Err("graph observation has too many cells".into());
         }
-        let sw = ((features[BOARD_SIDE_OFFSET] * 18.0).round() as isize).clamp(1, 18) as usize;
+        let board_offset = if self.feature_version == GRAPH_FEATURE_VERSION {
+            crate::features_v3::BOARD_SIDE_OFFSET
+        } else {
+            crate::features_v2::BOARD_SIDE_OFFSET
+        };
+        let sw = ((features[board_offset] * 18.0).round() as isize).clamp(1, 18) as usize;
         sc.sw = sw;
         sc.ncells = ncells;
         sc.grid.fill(-1);
@@ -489,7 +524,8 @@ impl GraphNet {
         let mut raw = [0.0f32; NET_VALUE_OUT];
         for o in 0..NET_VALUE_OUT {
             let row = &self.value_w[o * self.torso..(o + 1) * self.torso];
-            raw[o] = (self.value_b[o] + dot(row, &sc.z)).tanh();
+            let value = self.value_b[o] + dot(row, &sc.z);
+            raw[o] = if self.is_softmax_value() { value } else { value.tanh() };
         }
         Ok(raw)
     }

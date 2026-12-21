@@ -56,53 +56,58 @@ export function exportROWmodel(game, rng, forGameOver = false, { allPlayers = fa
 			: null
 	const payload = [rf.EXPORT_VERSION, compactSerializedState(serialized, { forGameOver, hidden: !forGameOver }), store.history.slice(), store.turn, null, Object.keys(displayNames).length ? displayNames : null]
 	while (payload.length > 0 && payload[payload.length - 1] == null) payload.pop()
-	const hiddenData = {
+	const hiddenData = {}
+	// A finished export is fully revealed in gameData; only the opening stays
+	// hidden so replay can rebuild lazily without duplicating final cards.
+	if (forGameOver) {
+		hiddenData.playerName = actingPlayer
+	} else {
 		// A viewer without the hidden payload sees public null placeholders. Omit those
 		// blobs instead of overwriting the server's real hidden state with nulls.
-		common: commonHiddenLoaded(serialized) ? compress(compactCommonHidden(serialized, { forGameOver })) : null,
-		playerName: actingPlayer,
-		player: playerHiddenLoaded(serialized, actingPlayer)
+		hiddenData.common = commonHiddenLoaded(serialized) ? compress(compactCommonHidden(serialized, { forGameOver })) : null
+		hiddenData.playerName = actingPlayer
+		hiddenData.player = playerHiddenLoaded(serialized, actingPlayer)
 			? compress(
 					compactPlayerHidden(serialized, actingPlayer, {
-						turn: turn && !forGameOver,
+						turn,
 						hiddenHistory: store.hiddenHistory[actingPlayer],
 					}),
 				)
-			: null,
+			: null
+		if (allPlayers) {
+			hiddenData.players = Object.fromEntries(
+				serialized.players
+					.map((player) => [
+						player.name,
+						playerHiddenLoaded(serialized, player.name)
+							? compactPlayerHidden(serialized, player.name, {
+									turn: turn && player.name === serialized.currentPlayer,
+									hiddenHistory: store.hiddenHistory[player.name],
+								})
+							: null,
+					])
+					.filter(([, blob]) => blob != null)
+					.map(([name, blob]) => [name, compress(blob)]),
+			)
+		} else if (alsoPlayers.length) {
+			const names = new Set([actingPlayer, ...alsoPlayers])
+			hiddenData.players = Object.fromEntries(
+				[...names]
+					.map((name) => [
+						name,
+						playerHiddenLoaded(serialized, name)
+							? compactPlayerHidden(serialized, name, {
+									turn: turn && name === serialized.currentPlayer,
+									hiddenHistory: store.hiddenHistory[name],
+								})
+							: null,
+					])
+					.filter(([, blob]) => blob != null)
+					.map(([name, blob]) => [name, compress(blob)]),
+			)
+		}
 	}
 	if (opening) hiddenData.opening = compress(opening)
-	if (allPlayers) {
-		hiddenData.players = Object.fromEntries(
-			serialized.players
-				.map((player) => [
-					player.name,
-					playerHiddenLoaded(serialized, player.name)
-						? compactPlayerHidden(serialized, player.name, {
-								turn: turn && player.name === serialized.currentPlayer && !forGameOver,
-								hiddenHistory: store.hiddenHistory[player.name],
-							})
-						: null,
-				])
-				.filter(([, blob]) => blob != null)
-				.map(([name, blob]) => [name, compress(blob)]),
-		)
-	} else if (alsoPlayers.length) {
-		const names = new Set([actingPlayer, ...alsoPlayers])
-		hiddenData.players = Object.fromEntries(
-			[...names]
-				.map((name) => [
-					name,
-					playerHiddenLoaded(serialized, name)
-						? compactPlayerHidden(serialized, name, {
-								turn: turn && name === serialized.currentPlayer && !forGameOver,
-								hiddenHistory: store.hiddenHistory[name],
-							})
-						: null,
-				])
-				.filter(([, blob]) => blob != null)
-				.map(([name, blob]) => [name, compress(blob)]),
-		)
-	}
 	return { gameData: compress(payload), hiddenData }
 }
 

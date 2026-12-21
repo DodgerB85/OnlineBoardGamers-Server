@@ -4,60 +4,62 @@
     "seed": 3000,
     "sims": 64,
     "alpha": 1.0,
-    "search": "simple BOB-style PUCT with isolated horizon probe, seen-state guard and single-choice skip",
+    "search": "persistent tree reuse + real counted horizon simulation + exact-state cycle breaker + emergency board-repeat fallback; all legal actions",
     "priority_weights": "4:4,5:3,3:2,2:1",
     "weights": {
-      "2": "best.bin",
+      "2": "best_2p.bin",
       "3": "best_3p.bin",
       "4": "best_4p.bin",
       "5": "best_5p.bin"
     },
     "architectures": {
-      "best.bin": "TGTN v4",
       "best_3p.bin": "TGTN v3",
       "best_4p.bin": "TGTN v5 graph net D24 R1 (shared torso, neighbour message passing, spatial policy term)",
-      "best_5p.bin": "TGTN v4"
+      "best_5p.bin": "TGTN v4",
+      "best_2p.bin": "TGTN v4"
     },
     "hashes": {
-      "best.bin": "3fd04d061d8b",
       "best_3p.bin": "d645cbea475e",
       "best_4p.bin": "44019a18b07e",
-      "best_5p.bin": "569adbc0dba9"
+      "best_5p.bin": "569adbc0dba9",
+      "best_2p.bin": "3fd04d061d8b"
     },
-    "value_target_mode": "legacy v1-v4: td-lambda; v5: terminal rank 1 - 2*rank/(n-1)",
+    "value_target_mode": "legacy v1-v4: td-lambda; deployed v5: terminal rank 1-2*rank/(n-1) tanh MSE; v6: softmax distribution over active seats from rank utilities",
     "td_lambda": 0.9,
     "select_metric": "value",
     "pricing_branch": "unmasked; legacy checkpoints zeroed masked columns for function-preserving migration",
     "td_lambda_note": "initial 2p/4p/5p lineup trained at 0.7; current default and deep 4p retrain use 0.9",
-    "feature_versions": "v5 graph net uses v2 packed obs; deployed v1-v4 MLPs use v1 obs",
-    "v5_architecture": "TGTN v5 graph net: shared torso, per-square tokens + neighbour message passing, spatial kind/tile square term"
+    "feature_versions": "v6 graph net uses v3 observation (630-float summary without colour + 34-float cells + bid/history/snapshot/geometry extras); deployed v5 uses frozen v2; legacy v1-v4 MLPs use v1",
+    "v5_architecture": "TGTN v5 graph net: shared torso, per-square tokens + neighbour message passing, spatial kind/tile square term",
+    "v6_architecture": "TGTN v6 graph net: D24 R1 shared torso, v3 obs (with legal new-monument sites and range distances), spatial policy term, masked-softmax value over active seats (raw 5 logits; CE over softmax(rank utilities))",
+    "per_count_checkpoints": "required: best_2p.bin, best_3p.bin, best_4p.bin, best_5p.bin; no shared fallback"
   },
   "heuristic": {
     "2": {
-      "win_rate": 25.0,
-      "mean_rank": 1.75,
-      "score_edge": -5.81
+      "win_rate": 23.3,
+      "mean_rank": 1.77,
+      "score_edge": -6.91
     },
     "3": {
-      "win_rate": 41.7,
-      "mean_rank": 1.91,
-      "score_edge": 5.61
+      "win_rate": 46.7,
+      "mean_rank": 1.84,
+      "score_edge": 4.09
     },
     "4": {
-      "win_rate": 51.7,
-      "mean_rank": 1.76,
-      "score_edge": 9.29
+      "win_rate": 55.0,
+      "mean_rank": 1.78,
+      "score_edge": 8.73
     },
     "5": {
-      "win_rate": 59.2,
-      "mean_rank": 1.97,
-      "score_edge": 10.44
+      "win_rate": 57.5,
+      "mean_rank": 2.02,
+      "score_edge": 9.93
     }
   },
   "priority_heuristic": {
-    "mean_win": 49.28,
-    "mean_rank": 1.852,
-    "mean_edge": 7.39
+    "mean_win": 50.92,
+    "mean_rank": 1.863,
+    "mean_edge": 6.6
   },
   "paired_promotion": {
     "sims": 64,
@@ -483,7 +485,7 @@
     },
     "decision": "Keep AI_SIMS=512 globally: 4p mixed, 5p positive on both seeds but noisy (100 games/seed, CI95 ~ +/-1.0)."
   },
-  "search_regression_note": "BOB-style PUCT with promoted v5 4p self-play gen2. Seed-3000 120g heuristic benchmark: 4p 51.7% win / +9.29 edge (legacy v4 under simplified search 79.2% / +11.88; old complex-search v4 85.8% / +14.61). Value calibration (slope ~0.40, sign ~72%) is still the main gap; continue self-play with more games/reuse per generation.",
+  "search_regression_note": "Seed-3000 120-game heuristic benchmark rerun after persistent tree reuse, real horizon sim, exact-state cycle breaker and geometry observations. All 480 games finished with 0 errors; priority mean 50.92% wins / rank 1.863 / +6.60 edge.",
   "v5_4p_gap_diagnostics": {
     "validation_split": "clean800 games with game_index % 10 == 0, 4096 sampled positions",
     "policy": {
@@ -537,5 +539,6 @@
       },
       "note": "Only 30 steps/gen on a teacher-dominated window; value calibration barely moved. Gen2 selected and promoted after both 400g gates positive."
     }
-  }
+  },
+  "note_v6": "Engine supports v3 obs + TGTN v6 softmax value concurrently with deployed v1-v5 checkpoints; no v6 checkpoint has been trained/promoted yet."
 }

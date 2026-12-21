@@ -209,6 +209,10 @@ describe("hidden-information checkpoints", () => {
 		vi.mocked(loadFinalReveal).mockResolvedValue({ hiddenData: "{}" })
 		expect(await controller.persistTurn()).toBe(true)
 		const payload = vi.mocked(saveGame).mock.calls.at(-1)[0]
+		expect(payload.finalReveal).toBe(true)
+		expect(payload.hiddenData.common).toBeUndefined()
+		expect(payload.hiddenData.player).toBeUndefined()
+		expect(payload.hiddenData.players).toBeUndefined()
 		expect(payload.finalPositionsSeats.flat().sort()).toEqual([0, 1])
 		expect(payload.finalPositions.flat().sort()).toEqual(["One", "Two"])
 		expect(payload.winnerSeats).toEqual(payload.finalPositionsSeats[0])

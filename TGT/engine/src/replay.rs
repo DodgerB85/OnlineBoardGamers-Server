@@ -47,8 +47,8 @@ fn write_f32<W: Write>(w: &mut W, v: f32) -> std::io::Result<()> {
 pub fn write_replay_header<W: Write>(w: &mut W) -> std::io::Result<()> {
     w.write_all(&REPLAY_MAGIC)?;
     write_u32(w, REPLAY_VERSION)?;
-    write_u32(w, crate::features_v2::FEATURE_VERSION)?;
-    write_u32(w, 0)?; // variable-length v2 feature blocks
+    write_u32(w, crate::features_v3::FEATURE_VERSION)?;
+    write_u32(w, 0)?; // variable-length feature blocks
     write_u32(w, POLICY_PARAM_COUNT as u32)?;
     write_u32(w, VALUE_OUT as u32)
 }
@@ -115,10 +115,11 @@ impl<R: Read> ReplayReader<R> {
         let variable_features;
         let feature_count;
         if version == REPLAY_VERSION {
-            if feature_version != crate::features_v2::FEATURE_VERSION {
+            if feature_version != crate::features_v2::FEATURE_VERSION
+                && feature_version != crate::features_v3::FEATURE_VERSION
+            {
                 return Err(format!(
-                    "replay feature version {feature_version} != {}",
-                    crate::features_v2::FEATURE_VERSION
+                    "replay feature version {feature_version} is not v2 or v3"
                 ));
             }
             variable_features = true;
@@ -220,7 +221,7 @@ impl<R: Read> ReplayReader<R> {
         } else {
             self.feature_count
         };
-        if count > crate::features_v2::MAX_FEATURES {
+        if count > crate::features_v3::MAX_FEATURES {
             return Err(format!("invalid replay feature count {count}"));
         }
         let mut features = Vec::with_capacity(count);
