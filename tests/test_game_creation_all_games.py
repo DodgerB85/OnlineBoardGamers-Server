@@ -9,7 +9,6 @@ from Lobby.models import Game, User
 # ``extra`` holds POST fields that game's create function indexes directly.
 GAMES = [
     {"code": "FCM", "url": "FCM:createFCMgame", "page": "createFCMpage", "extra": {"mapData": ""}},
-    {"code": "ROW", "url": "ROW:createROWgame", "page": "createROWpage", "extra": {}},
     {"code": "RNB", "url": "RNB:createRNBgame", "page": "createRNBpage", "extra": {}},
     {"code": "HLC", "url": "HLC:createHLCgame", "page": "createHLCpage", "extra": {}},
     {"code": "TGZ", "url": "TGZ:createTGZgame", "page": "createTGZpage", "extra": {}},
@@ -17,6 +16,7 @@ GAMES = [
     {"code": "AQY", "url": "AQY:createAQYgame", "page": "createAQYpage", "extra": {}},
     {"code": "URR", "url": "URR:createURRgame", "page": "createURRpage", "extra": {}},
     {"code": "BUS", "url": "BUS:createBUSgame", "page": "createBUSpage", "extra": {}},
+    {"code": "ROW", "url": "ROW:createROWgame", "page": "createROWpage", "extra": {}},
     {"code": "CNS", "url": "CNS:createCNSgame", "page": "createCNSpage", "extra": {}},
     {"code": "WEB", "url": "WEB:createWEBgame", "page": "createWEBpage", "extra": {}},
     {"code": "KFW", "url": "KFW:createKFWgame", "page": "createKFWpage", "extra": {"hiddenInfoLevel": "1"}},

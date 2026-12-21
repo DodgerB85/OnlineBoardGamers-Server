@@ -238,7 +238,7 @@ async function castVoteFor(topic) {
 				<div class="chatBox">
 					<h2>{{ t('panels.chatTitle') }}</h2>
 					<p v-if="chatErrorText" class="chatErrorText" role="alert">{{ chatErrorText }}</p>
-					<div><textarea v-model="chatMessage" rows="6" maxlength="5000"></textarea></div>
+					<div><textarea v-model="chatMessage" rows="6" maxlength="2000"></textarea></div>
 					<div>
 						<button class="actionsLineButton" :disabled="sendingChat || !chatMessage.trim()" @click="sendChat">{{ sendingChat ? t('actionArea.turnNudge.sending') : t('panels.send') }}</button>
 					</div>

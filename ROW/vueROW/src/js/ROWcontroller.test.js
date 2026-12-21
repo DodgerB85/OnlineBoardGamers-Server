@@ -6,7 +6,7 @@ import { usePersonalStore } from "../stores/ROWpersonal"
 import * as controller from "./ROWcontroller"
 import * as rf from "./ROWreference"
 import { loadFinalReveal, loadRewind, saveGame, updateDataFromLoadRewind } from "../backend/ROW_IO"
-import { expandAction, expandHistoryAction, exportROWmodel } from "./ROWfuncs"
+import { compactHistoryActionParams, expandAction, expandHistoryAction, exportROWmodel } from "./ROWfuncs"
 import i18n from "../i18n"
 
 vi.mock("../backend/ROW_IO", async (importOriginal) => {
@@ -144,9 +144,28 @@ describe("hidden-information checkpoints", () => {
 		const tile = choices[choice]
 		arm(ActionType.CHOOSE_FORESIGHT_1)
 		expect(controller.submit({ type: ActionType.CHOOSE_FORESIGHT_1, choice })).toBe(true)
-		const restored = expandHistoryAction(rf.actionCode(ActionType.CHOOSE_FORESIGHT_1), store.history.at(-1)[3][0])
+		const payload = store.history.at(-1)[3][0]
+		expect(payload[0] & rf.ACTION_PARAM_BIT.choice).toBeTruthy()
+		expect(JSON.stringify(store.history.at(-1))).not.toContain("CHOOSE_FORESIGHT")
+		const restored = expandHistoryAction(rf.actionCode(ActionType.CHOOSE_FORESIGHT_1), payload)
+		expect(restored.choice).toBe(choice)
 		if ("worker" in tile) expect(restored.worker).toBe(tile.worker)
 		else expect(restored.locationArt).toBeGreaterThan(0)
+	})
+
+	it("compacts engine destinations, draw up-to flags and foresight choices", () => {
+		const move = { type: ActionType.MOVE_ENGINE_1_FORWARD, to: "4.5" }
+		const moveParams = compactHistoryActionParams(move)
+		expect(moveParams).toEqual([rf.ACTION_PARAM_BIT.to, 4.5])
+		expect(expandHistoryAction(rf.actionCode(move.type), moveParams)).toEqual(move)
+		const draw = { type: ActionType.DRAW_2_CARDS, upTo: true }
+		const drawParams = compactHistoryActionParams(draw)
+		expect(drawParams).toEqual([rf.ACTION_PARAM_BIT.upTo, 1])
+		expect(expandHistoryAction(rf.actionCode(draw.type), drawParams)).toEqual(draw)
+		const foresight = { type: ActionType.CHOOSE_FORESIGHT_2, choice: 1, worker: "COWBOY" }
+		const foresightParams = compactHistoryActionParams(foresight)
+		expect(foresightParams).toEqual([rf.ACTION_PARAM_BIT.choice | rf.ACTION_PARAM_BIT.worker, rf.WORKER_VALUES.indexOf("COWBOY"), 1])
+		expect(expandHistoryAction(rf.actionCode(foresight.type), foresightParams)).toEqual(foresight)
 	})
 
 	it("records the departure location and artwork ids of a trail move", () => {

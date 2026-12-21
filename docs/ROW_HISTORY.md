@@ -5,15 +5,17 @@ Paths are under `ROW/vueROW/src` unless they start with `ROW/`.
 
 ## Storage
 
-- Entry: `[eventCode, playerIndex, secondsSincePrevious, params?, [dDollars, dCertificates]?]` (`js/ROWmodel.js` `addHistory`).
-  - The optional 5th element is the actor's non-zero change in dollars and certificates (temporary + permanent) across that action and its auto follow-ups. The controller passes the pre-action values as `before`. Hidden actions keep it too (money is public); old entries have none. `params` is `null` when only the delta exists. The server (`append_row_history`, 1000-cap, `ROWreplay.js`) only reads indexes 0-3 and copies entries whole, so the extra element is safe.
+- Entry: `[eventCode, playerIndex, secondsSincePrevious, params?, [dDollars, dCertificates, newCertTotal?]?]` (`js/ROWmodel.js` `addHistory`).
+  - The optional 5th element is the actor's non-zero change in dollars and certificates (temporary + permanent) across that action and its auto follow-ups; when certificates changed, the third number is the new certificate total after the action. The controller passes the pre-action values as `before`. Hidden actions keep it too (money/certificates are public); old entries have none. `params` is `null` when only the delta exists. The server (`append_row_history`, `ROWreplay.js`) only reads indexes 0-3 and copies entries whole, so the extra element is safe.
   - `playerIndex` is -1 for admin.
-  - `params[0]` is the compact action (`js/ROWserialize.js:665`). `params[1..]` are auto-run follow-up actions.
+  - `params[0]` is the compact action (`js/ROWserialize.js:665`). `params[1..]` are auto-run follow-up actions. Action params use the `ACTION_PARAM_KEYS` bitmask and value tables (including `choice`, with engine destinations stored numerically and `upTo` as 0/1).
+  - `ADMIN_EDIT` params are compact `[fieldIndex, from, to]` tuples (`compactAdminChanges` in `ROWadmin.js`); object-shaped rows still load.
+  - On load, older fallback/object-shaped rows are re-compacted in memory and saved in the compact numeric form (`normalizeHistoryEntry` / `normalizeHistoryParams` in `ROWfuncs.js`).
 - Event codes:
   - 0-7 are system events: END_TURN, SKIP, UNDO, RESIGN, KICKOUT, REWIND, ADMIN_EDIT and RESET_WHOLE_TURN.
   - Actions are `16 + ActionType index` (`js/ROWreference.js:268-310`). Reordering the `ActionType` enum changes every saved code, and only an `EXPORT_VERSION` bump protects saved games.
 - Hidden actions (`HIDDEN_HISTORY_ACTIONS`, such as card discards and objectives) keep only `[code, player, time]` (plus `null` and the delta) in public history. Their params live in the player's hidden blob and are merged back at game end (`ROWmodel.js:307`).
-- History is persisted in the `EXPORT_HISTORY` slot of `gameData` and capped at 1000 entries. When an entry is dropped, its time delta is folded into the next entry. The client (`ROWmodel.js:111`) and the server (`ROW/views.py:322`) cap the same way.
+- History is persisted in the `EXPORT_HISTORY` slot of `gameData` and capped at 5000 entries. The client trims to the cap and folds each dropped entry's time delta into the next entry, adjusting hidden-history indexes; the server appends rows without trimming so it never shifts indexes stored in hidden blobs.
 - The server appends RESIGN (`views.py:455`), KICKOUT (`:528`) and REWIND (`:608`) through `append_row_history`. That function returns the data unchanged if it cannot decode it (`views.py:303`), so such a row can be lost silently.
 
 ## Messages
@@ -36,7 +38,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 | Station upgrade and downgrade | | locomotive ↑/↓ space |
 | DISCARD/REMOVE_CARD and hidden actions | | card back ✕ until game end |
 | Cattle and objective discards | | card → reward. The reward is parsed by regex from the enum name (`ROWview.js:238`). |
-| UPGRADE_SIMMENTAL, UNLOCK_*, MAX_CERTIFICATES | | icon ↑. The same glyph means three different things. |
+| UNLOCK_WHITE, UNLOCK_BLACK_OR_WHITE | | auxiliary icon, ↑ and the unlocked disc’s label |
 | TAKE/ADD/PLAY_OBJECTIVE | | card, with ✓ for PLAY. The score is not shown. |
 | PLACE_BUILDING* | | site image. The cost is not shown. |
 | REMOVE_HAZARD* | | location. A cost appears only for the 2$ and 5$ variants. |
@@ -52,7 +54,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 
 - `groupTurns` (`js/ROWhistory.js`) groups entries into turns: one player's entries up to and including END_TURN; SKIP is a mid-turn step and stays inside the row. System events (UNDO, RESET_WHOLE_TURN, ADMIN_EDIT, RESIGN, KICKOUT, REWIND) are their own compact rows and close an open turn.
 - One row per turn: player chip, then one inline segment per action (thin divider between), then the `DD/MM HH:MM` time of the last entry. Each segment is its own button: click seeks in replay mode and otherwise highlights its targets (`js/ROWhistory.js`); it carries `currentReplay` and keyboard access. Auto follow-ups are nested after the main action behind a dotted left border.
-- Segments end with `+3$` / `−2$` and certificate-icon `±N` tokens from `entry[4]` (`historyDeltaTokens`).
+- Segments end with `+3$` / `−2$` and certificate-icon `+X (new total)` / `−X (new total)` tokens from `entry[4]` (`historyDeltaTokens`).
 - Position numbers (engine and station spaces) use the `historySpace` box style so they do not read as quantities.
 - Start-of-game and final-scores boundary rows remain; the final row shows each player's chip and score.
 - Cities, Kansas City and the start space have no artwork, so they show a crop of the board (`historyPlace` in `ROWview.js`); towns still fall back to a text box.
@@ -60,6 +62,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 - The newest/oldest toggle reverses rows (turns).
 - `ReplayArea.vue` renders the same tokens through `HistoryTokens.vue` instead of a text join.
 - The panel is a 500px overlay at z-index 9999. All rows are rendered and recomputed on every `store.version` change.
+- Debug users (`DEBUG_USERS`, including admin) see the raw stored history entry arrays as compact JSON under each history row, except during replay, mirroring RNB.
 
 ## Why it was inadequate (original review; status in brackets)
 

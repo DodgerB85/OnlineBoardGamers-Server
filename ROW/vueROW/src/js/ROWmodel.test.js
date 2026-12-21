@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { useModelStore } from "../stores/ROWstore"
-import { alignToCurrentPlayers, initFromGameData } from "./ROWmodel"
+import { alignToCurrentPlayers, initFromGameData, mergeHiddenHistory, restoreHistoryFrom } from "./ROWmodel"
 import { Game, JavaRandom, defaultOptions, serializeGame } from "./ROWindex"
+import * as rf from "./ROWreference"
 
 vi.mock("./ROWcontroller", () => ({}))
 vi.mock("../backend/ROWwebsocket", () => ({ startWebSocket: vi.fn(), setOnMessage: vi.fn(), setOnOpen: vi.fn() }))
@@ -19,6 +20,28 @@ describe("opening save", () => {
 		expect(initFromGameData({}, players, options)).toBe(true)
 		const saved = JSON.parse(JSON.stringify(serializeGame(useModelStore().game, new JavaRandom(1))))
 		expect(initFromGameData(saved, players, options)).toBe(false)
+	})
+})
+
+describe("history restore", () => {
+	it("normalizes legacy hidden history params on restore", () => {
+		const store = useModelStore()
+		const oldParams = [[-1, { type: "DISCARD_CARD", card: { type: "JERSEY", points: 0, value: 1 } }]]
+		restoreHistoryFrom({
+			history: [[rf.actionCode("DISCARD_CARD"), 0, 1]],
+			hiddenHistory: { One: [[0, oldParams]] },
+		})
+		expect(store.hiddenHistory.One[0][1][0][0]).toBe(rf.ACTION_PARAM_BIT.card)
+		expect(JSON.stringify(store.hiddenHistory.One)).not.toContain("JERSEY")
+	})
+
+	it("normalizes hidden params when merging into history at game end", () => {
+		const store = useModelStore()
+		store.history.splice(0, store.history.length, [rf.actionCode("DISCARD_CARD"), 0, 1])
+		store.hiddenHistory.One = [[0, [[-1, { type: "DISCARD_CARD", card: { type: "JERSEY", points: 0, value: 1 } }]]]]
+		mergeHiddenHistory()
+		expect(store.history[0][3][0][0]).toBe(rf.ACTION_PARAM_BIT.card)
+		expect(JSON.stringify(store.history)).not.toContain("JERSEY")
 	})
 })
 

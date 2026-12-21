@@ -5,7 +5,7 @@
 import i18n from "../i18n"
 import { JavaRandom, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
-import { compactAction, compactHistoryActionParams, deserializeGame, expandHistoryAction, exportROWmodel, importROWmodel, serializeGame } from "./ROWfuncs"
+import { compactAction, compactHistoryActionParams, deserializeGame, expandHistoryAction, exportROWmodel, importROWmodel, normalizeHistoryEntry, normalizeHistoryParams, serializeGame } from "./ROWfuncs"
 import { applyPlayerHidden, expandGameState, expandSetupRecipe } from "./ROWserialize"
 import { normalizeChat } from "./ROWchat"
 import { decompress } from "../backend/ROW_IO"
@@ -111,15 +111,19 @@ export function addHistory(event, playerIndex, timeOffset = 0, params = null, hi
 	const index = store.history.length
 	const entry = hidden || stored == null ? [event, playerIndex, time] : [event, playerIndex, time, stored]
 	const ps = before && playerNameByIndex(playerIndex) ? playerState(playerNameByIndex(playerIndex)) : null
-	const delta = ps ? [ps.balance - before[0], ps.tempCertificates + ps.permanentCertificates() - before[1]] : null
-	if (delta?.some(Boolean)) entry.push(...(entry.length === 3 ? [null] : []), delta)
+	const certTotal = ps ? ps.tempCertificates + ps.permanentCertificates() : 0
+	const delta = ps ? [ps.balance - before[0], certTotal - before[1]] : null
+	if (delta?.some(Boolean)) {
+		if (delta[1]) delta.push(certTotal)
+		entry.push(...(entry.length === 3 ? [null] : []), delta)
+	}
 	store.history.push(entry)
 	if (hidden && stored != null) {
 		const name = playerNameByIndex(playerIndex)
 		if (name) (store.hiddenHistory[name] ??= []).push([index, stored])
 	}
-	// shortcut: history is capped at 1000 entries, upgrade to a replay base snapshot if games grow longer.
-	if (store.history.length > rf.HISTORY_LIMIT) {
+	// shortcut: history is capped at HISTORY_LIMIT entries, upgrade to a replay base snapshot if games grow longer.
+	while (store.history.length > rf.HISTORY_LIMIT) {
 		const dropped = store.history.shift()
 		store.history[0][2] += dropped[2]
 		for (const list of Object.values(store.hiddenHistory)) {
@@ -311,7 +315,13 @@ export function restoreHistoryFrom(payload) {
 		for (const [name, rows] of Object.entries(payload.hiddenHistory)) if (Array.isArray(rows)) store.hiddenHistory[name] = rows.map((row) => [Number(row[0]), row[1]])
 	}
 	if (!payload || !Array.isArray(payload.history)) return
-	store.history.splice(0, store.history.length, ...payload.history)
+	store.history.splice(0, store.history.length, ...payload.history.map(normalizeHistoryEntry))
+	for (const rows of Object.values(store.hiddenHistory)) {
+		for (const row of rows) {
+			const event = store.history[row[0]]?.[0]
+			if (event !== undefined && row[1] != null) row[1] = normalizeHistoryParams(event, row[1])
+		}
+	}
 }
 
 /** Put every hidden history row into the public log; only at game end. */
@@ -319,7 +329,8 @@ export function mergeHiddenHistory() {
 	const store = useModelStore()
 	for (const entries of Object.values(store.hiddenHistory)) {
 		for (const [index, params] of entries) {
-			if (store.history[index]) store.history[index][3] = params
+			const entry = store.history[index]
+			if (entry) entry[3] = normalizeHistoryParams(entry[0], params)
 		}
 	}
 	for (const key of Object.keys(store.hiddenHistory)) delete store.hiddenHistory[key]
@@ -417,6 +428,18 @@ export function initGame() {
 	store.setupPlayers = players.map((player) => ({ ...player }))
 
 	let gameData = initData.gameData
+	if (personal.name === "admin" && typeof gameData === "string" && gameData.trim() && gameData.trim() !== "{}") {
+		try {
+			const complete = decompress(gameData)
+			if (Array.isArray(complete) && Array.isArray(complete[rf.EXPORT_HISTORY])) {
+				complete[rf.EXPORT_HISTORY] = complete[rf.EXPORT_HISTORY].map(normalizeHistoryEntry)
+			}
+			console.log("HIST:", JSON.stringify(complete?.[rf.EXPORT_HISTORY] ?? []))
+			console.log("COMPLETE:", JSON.stringify(complete))
+		} catch {
+			/* corrupt payloads are reported by importROWmodel */
+		}
+	}
 	if (typeof gameData === "string") gameData = importROWmodel(gameData, initData.hiddenData, { finished: Boolean(initData.finishedGame) })
 
 	setRng(new JavaRandom(Number(initData.gameID ?? Date.now())))
