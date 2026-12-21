@@ -426,8 +426,21 @@ class ROWGameFlowTests(TestCase):
 
         self.assertEqual(SF_getRequiredExp("ROW"), 2)
         self.assertEqual(GAME_BOX_IMAGES["ROW"], "ROW/images/row/box.jpg")
-        self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createROWpage"))
+        new_games = self.client.get(reverse("newGamesPage"))
+        self.assertContains(new_games, reverse("createROWpage"))
+        html = new_games.content.decode()
+        self.assertLess(html.index(reverse("createBUSpage")), html.index(reverse("createROWpage")))
+        self.assertLess(html.index(reverse("createROWpage")), html.index(reverse("createCNSpage")))
         self.assertContains(self.client.get(reverse("newMiniTournaments")), reverse("createROWminiTournament"))
+        lobby = self.client.get(reverse("index"))
+        self.assertContains(lobby, f'href="{reverse("createROWpage")}"')
+        self.assertContains(lobby, "Click here to Play!")
+        self.assertNotContains(lobby, "newGameCountdown")
+        self.client.logout()
+        landing = self.client.get(reverse("index"))
+        self.assertContains(landing, reverse("createROWpage"))
+        self.assertContains(landing, reverse("ROW:ROWhelp"))
+        self.assertContains(landing, "carousel_ROW.webp")
 
     def test_anonymous_show_page_has_the_default_colour_preference(self):
         game = self._create_training_game()
