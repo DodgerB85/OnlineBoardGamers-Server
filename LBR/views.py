@@ -643,7 +643,8 @@ def prepare_departure_finish(game, departing_player):
         finished,
         game,
         extra_departed={departing_player.seat_order},
-        winner_seats=remaining,
+        # A surviving human wins outright; with only AI seats live, rank by score.
+        winner_seats=remaining or None,
     )
     return finished
 

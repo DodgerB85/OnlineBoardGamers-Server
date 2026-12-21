@@ -390,14 +390,20 @@ def apply_departure(request, currentGame, presenter, target_gp, action, selected
     state = gameplay.ensure_state(currentGame)
     departed = gameplay.departed_seats(currentGame) | {target_gp.seat_order}
     remaining = list(
-        currentGame.players.filter(player__isnull=False).exclude(seat_order__in=departed).values_list("seat_order", flat=True)
+        currentGame.players.filter(player__isnull=False, is_ai=False)
+        .exclude(seat_order__in=departed).values_list("seat_order", flat=True)
     )
     event = {"kind": action, "seat": target_gp.seat_order, "time": int(time.time())}
     new_state = dict(state)
     new_state.pop("receipt", None)
     if len(remaining) <= 1:
-        winner = remaining[0] if remaining else None
-        result = {**rules_engine.run(new_state, -1), "over": True, "winner": winner}
+        probe = rules_engine.run(new_state, -1)
+        if remaining:
+            winner = remaining[0]
+        else:
+            present = [gp.seat_order for gp in currentGame.players.all() if gp.seat_order not in departed]
+            winner = gameplay.standings_winner(gameplay.final_standings(probe["view"]["standings"], present))
+        result = {**probe, "over": True, "winner": winner}
         event.update(finished=True, winner=winner)
     else:
         try:
