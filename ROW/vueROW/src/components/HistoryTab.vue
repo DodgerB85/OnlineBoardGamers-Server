@@ -18,7 +18,7 @@ const store = useModelStore()
 const personal = usePersonalStore()
 const historyPanel = ref(null)
 const oldestFirst = ref(false)
-const showRaw = computed(() => rf.DEBUG_USERS.includes(personal.name) && !store.viewSettings.showReplay)
+const showRaw = computed(() => personal.name === "admin" && !store.viewSettings.showReplay)
 let previousFocus = null
 
 const rawEntry = (entry) => JSON.stringify(entry)
