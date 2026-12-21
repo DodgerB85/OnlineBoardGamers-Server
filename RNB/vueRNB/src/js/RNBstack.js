@@ -2109,6 +2109,9 @@ export function verifySingleStackAction(stackActionData) {
 		// The bridge must be a valid, unbuilt city bridge
 		if (!util.includesArray(cityHex.bridges, bridgeArr)) return 2
 		if (util.includesArray(cityHex.builtBridges, bridgeArr)) return 3
+		// CITY: on a city-city edge the road also needs the other city's bridge
+		const otherCityBridge = map.getOtherCityBridge(cityHexID, bridgeArr)
+		if (otherCityBridge && !util.includesArray(model.getHexByID(otherCityBridge.cityHexID).builtBridges, otherCityBridge.bridgeArr)) return 4
 		// Must have 2 stone (bridge + road)
 		let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], true)
 		if (errorFlag > 0) return errorFlag + 10
