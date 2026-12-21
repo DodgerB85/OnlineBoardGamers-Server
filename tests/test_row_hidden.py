@@ -112,6 +112,52 @@ class ROWHiddenDataTests(TestCase):
         self.assertEqual(json.loads(response.context["hiddenData"]), expected)
 
     @patch("django_q.tasks.async_task")
+    def test_finished_final_reveal_drops_hidden_blobs_and_keeps_opening(self, _async_task):
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse("ROW:processROWturn"),
+            data=json.dumps(
+                {
+                    "action": "saveGame",
+                    "gameID": self.game.id,
+                    "latestUpdate": self.game.latestUpdate,
+                    "gameData": row_payload(),
+                    "hiddenData": {"playerName": "alice", "opening": "NEW_OPENING"},
+                    "turn": 1,
+                    "phase": 2,
+                    "status": "FINISHED",
+                    "finalReveal": True,
+                    "allIsCurrentPlayers": ["alice"],
+                    "allRemainingPlayersInTurnOrder": ["alice", "bob"],
+                    "allIsCurrentPlayerSeats": [0],
+                    "allRemainingPlayerSeats": [0, 1],
+                    "winnerUsername": ["alice"],
+                    "winnerSeats": [0],
+                    "finalPositions": [["alice"], ["bob"]],
+                    "finalPositionsSeats": [[0], [1]],
+                    "tournamentData": [["alice"], ["bob", 0]],
+                    "saveRewind": False,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.game.refresh_from_db()
+        self.gp_alice.refresh_from_db()
+        self.gp_bob.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "FINISHED")
+        self.assertEqual(json.loads(self.game.serverData), {"opening": "NEW_OPENING"})
+        self.assertIsNone(self.gp_alice.hiddenData)
+        self.assertIsNone(self.gp_bob.hiddenData)
+        self.client.logout()
+        response = self.client.get(reverse("ROW:showROWgame", args=[self.game.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            json.loads(response.context["hiddenData"]),
+            {"common": "", "opening": "NEW_OPENING", "players": {}},
+        )
+
+    @patch("django_q.tasks.async_task")
     def test_server_end_keeps_finished_seat_hidden_blobs_public(self, _async_task):
         from django.test import RequestFactory
 

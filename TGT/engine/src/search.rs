@@ -1,16 +1,22 @@
-//! Simple BOB-style PUCT search.
+//! Simple BOB-style PUCT search with a reusable tree.
 //!
-//! One PUCT tree per decision over all legal actions (no progressive widening,
-//! no transposition table, no root veto/floor, no pricing-only shortcut).
-//! Network priors and leaf values come from TGTN v5 (v2 observation) or legacy
-//! TGTN v1-v4 (v1 observation); without a network it falls back to uniform
-//! priors and the hand evaluator. Single-legal-action decisions return directly
-//! without calling the network or running simulations.
-use crate::action_codec::{ActionSlots, KIND_END_TURN};
+//! One PUCT tree per game, re-rooted to the searched child after each move
+//! (reset when the state or net does not match). All legal actions stay in
+//! the tree. Network priors and leaf values come from TGTN v6 (v3 observation),
+//! v5 (v2 observation) or legacy v1-v4/v1; without a network it falls back to
+//! heuristic priors and values. Single-legal-action decisions return directly
+//! without calling the network or running simulations. One real horizon line
+//! is included in the simulation budget and backed up through the tree.
+use crate::action_codec::{
+    ActionSlots, KIND_BID, KIND_BID_AJA, KIND_CANCEL_PLACE_CRAFTSMEN, KIND_CANCEL_RAISE,
+    KIND_CONFIRM_PLACEMENTS, KIND_CONFIRM_PRICES, KIND_END_TURN, KIND_FINISH_ANYANWU,
+    KIND_FINISH_BUILD_MONUMENT, KIND_FINISH_RAISE,
+};
 use crate::state_hash::StateKey;
 use std::collections::HashSet;
 use crate::features;
 use crate::features_v2;
+use crate::features_v3;
 use crate::model::*;
 use crate::nn::{softmax, Net, NetScratch};
 use serde_json::{json, Value};
@@ -57,8 +63,12 @@ pub struct SearchOutput {
     pub reached_end_turn: bool,
 }
 
-/// Kept as a lightweight compatibility shell; every decision uses a fresh tree.
-pub struct SearchSession;
+/// Persistent PUCT tree reused across moves (BOB/LBR style).
+pub struct SearchSession {
+    nodes: Vec<Node>,
+    root: usize,
+    root_key: Option<StateKey>,
+}
 
 impl Default for SearchSession {
     fn default() -> Self {
@@ -68,9 +78,47 @@ impl Default for SearchSession {
 
 impl SearchSession {
     pub fn new() -> Self {
-        SearchSession
+        SearchSession {
+            nodes: Vec::new(),
+            root: 0,
+            root_key: None,
+        }
     }
-    pub fn reset(&mut self) {}
+
+    pub fn reset(&mut self) {
+        self.nodes.clear();
+        self.root = 0;
+        self.root_key = None;
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Re-root to the searched child after `action` is applied. The next
+    /// search only reuses the tree when `next_state_key` matches.
+    pub fn advance(&mut self, action: &ActionSlots, next_state_key: StateKey) -> bool {
+        if self.nodes.is_empty() || self.root >= self.nodes.len() {
+            self.reset();
+            return false;
+        }
+        let node = &self.nodes[self.root];
+        if !node.expanded {
+            self.reset();
+            return false;
+        }
+        let first = node.first_child as usize;
+        let count = node.child_count as usize;
+        for child in first..first.saturating_add(count) {
+            if self.nodes[child].action == *action {
+                self.root = child;
+                self.root_key = Some(next_state_key);
+                return true;
+            }
+        }
+        self.reset();
+        false
+    }
 }
 
 struct Context<'a> {
@@ -86,11 +134,10 @@ impl<'a> Context<'a> {
     fn reuse(&mut self, game: &Game, actor: usize, out: &mut Vec<f32>) {
         out.clear();
         if let Some(net) = self.net {
-            if net.is_graph() {
-                let v = features_v2::encode_features(game, actor);
-                out.extend_from_slice(&v);
-            } else {
-                features::encode_features_into(game, actor, out);
+            match net.feature_version() {
+                3 => out.extend_from_slice(&features_v3::encode_features(game, actor)),
+                2 => out.extend_from_slice(&features_v2::encode_features(game, actor)),
+                _ => features::encode_features_into(game, actor, out),
             }
         }
     }
@@ -239,9 +286,18 @@ fn leaf_values(state: &Game, ctx: &mut Context) -> [f64; 5] {
     };
     let value = net.value_only_into(&feats, scratch).0;
     let mut out = [0.5; 5];
-    for offset in 0..n.min(5) {
-        let seat = (actor + offset) % n;
-        out[seat] = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
+    if net.is_softmax_value() {
+        let active = n.min(5);
+        let probs = softmax(&value[..active]);
+        for offset in 0..active {
+            let seat = (actor + offset) % n;
+            out[seat] = probs[offset].clamp(0.0, 1.0);
+        }
+    } else {
+        for offset in 0..n.min(5) {
+            let seat = (actor + offset) % n;
+            out[seat] = (0.5 + 0.5 * value[offset].clamp(-1.0, 1.0)) as f64;
+        }
     }
     out
 }
@@ -350,6 +406,7 @@ fn select_child(nodes: &[Node], index: usize, mover: usize) -> usize {
 }
 
 fn search_impl(
+    session: &mut SearchSession,
     game: &Game,
     seat: usize,
     sims: u32,
@@ -387,46 +444,83 @@ fn search_impl(
         root_noise_mix: noise_mix,
         rng: Rng::new(seed | 1),
     };
-    let mut nodes: Vec<Node> = Vec::new();
-    nodes.push(Node::new(ActionSlots::empty(), actor, 1.0));
-    let root_actions = actions;
-    // Keep the exact legal action order for root reporting while the tree
-    // stores the same actions as children.
-    expand_node(&mut nodes, 0, game, actor, true, &mut ctx);
+    let state_key = game.state_key();
+    let fresh_tree = session.nodes.is_empty()
+        || session.root_key != Some(state_key)
+        || session.root >= session.nodes.len()
+        || session.nodes.len() >= MAX_TREE_NODES;
+    if fresh_tree {
+        session.reset();
+        session.nodes.push(Node::new(ActionSlots::empty(), actor, 1.0));
+        session.root = 0;
+        session.root_key = Some(state_key);
+    }
+    let root = session.root;
+    let reused = !fresh_tree;
+    let nodes = &mut session.nodes;
+    if !nodes[root].expanded {
+        expand_node(nodes, root, game, actor, true, &mut ctx);
+    } else if reused && noise_alpha > 0.0 && noise_mix > 0.0 && nodes[root].child_count > 1 {
+        let first = nodes[root].first_child as usize;
+        let count = nodes[root].child_count as usize;
+        let mut priors: Vec<f64> = (first..first + count)
+            .map(|i| nodes[i].prior)
+            .collect();
+        mix_root_dirichlet(&mut priors, noise_alpha, noise_mix, &mut ctx.rng);
+        for (i, prior) in (first..first + count).zip(priors) {
+            nodes[i].prior = prior;
+        }
+    }
     let deadline = time_budget_ms
         .filter(|ms| ms.is_finite() && *ms >= 0.0)
         .map(|ms| clock_ms() + ms);
     let mut path: Vec<usize> = Vec::new();
-    let mut executed = 0u32;
     let mut max_depth = 0u32;
     let mut reached_end_turn = false;
     let total_sims = sims.max(1);
-    // One guaranteed horizon probe: complete the current pending chain with the
-    // heuristic policy, take end_turn as soon as legal, and evaluate the
-    // next-turn position with the network. It is not backed into the tree, so
-    // it guarantees full-turn lookahead without biasing early PUCT visits.
+    // One real horizon simulation: follow the heuristic completion policy to
+    // end_turn, expand and back up every node on that path, and evaluate the
+    // next-turn leaf. It is counted in the simulation budget.
     {
         let mut state = game.clone();
-        let mut depth = 0u32;
+        path.clear();
+        path.push(root);
+        let mut node = root;
         let mut sim_end_turn = false;
+        let mut depth = 0u32;
         for _ in 0..128 {
             if state.over {
                 break;
             }
             let leaf_actor = state.current_actor().unwrap_or(actor);
-            let actions = state.legal_action_slots();
-            if actions.is_empty() {
+            let legal = state.legal_action_slots();
+            if legal.is_empty() {
                 break;
             }
-            let choice = if let Some(end) = actions.iter().find(|a| a.kind == KIND_END_TURN) {
+            let choice = if let Some(end) = legal.iter().find(|a| a.kind == KIND_END_TURN) {
                 *end
             } else {
-                state.ai_choose_slots(leaf_actor).unwrap_or(actions[0])
+                state.ai_choose_slots(leaf_actor).unwrap_or(legal[0])
             };
             if choice.kind == KIND_END_TURN {
                 sim_end_turn = true;
             }
+            if !nodes[node].expanded {
+                if nodes.len() >= MAX_TREE_NODES {
+                    break;
+                }
+                expand_node(nodes, node, &state, leaf_actor, false, &mut ctx);
+            }
+            let first = nodes[node].first_child as usize;
+            let count = nodes[node].child_count as usize;
+            let Some(child) = (first..first.saturating_add(count))
+                .find(|&i| nodes[i].action == choice)
+            else {
+                break;
+            };
+            path.push(child);
             state.apply_slots_for_ai(&choice);
+            node = child;
             depth += 1;
             if sim_end_turn || state.over {
                 break;
@@ -434,13 +528,23 @@ fn search_impl(
         }
         max_depth = max_depth.max(depth);
         reached_end_turn |= sim_end_turn;
-        let _ = if state.over {
+        let values = if state.over {
             terminal_utility(&state)
         } else {
             leaf_values(&state, &mut ctx)
         };
+        for &idx in &path {
+            let n = &mut nodes[idx];
+            n.visits += 1;
+            for seat_idx in 0..5 {
+                n.value_sum[seat_idx] += values[seat_idx];
+            }
+        }
     }
-    for _ in 0..total_sims {
+
+    let mut executed = 1u32;
+    let remaining = total_sims.saturating_sub(executed);
+    for _ in 0..remaining {
         if let Some(deadline) = deadline {
             if executed > 0 && clock_ms() >= deadline {
                 break;
@@ -448,8 +552,8 @@ fn search_impl(
         }
         let mut state = game.clone();
         path.clear();
-        path.push(0usize);
-        let mut node = 0usize;
+        path.push(root);
+        let mut node = root;
         let mut sim_end_turn = false;
         loop {
             if state.over {
@@ -457,14 +561,14 @@ fn search_impl(
             }
             if !nodes[node].expanded {
                 let leaf_actor = state.current_actor().unwrap_or(actor);
-                expand_node(&mut nodes, node, &state, leaf_actor, false, &mut ctx);
+                expand_node(nodes, node, &state, leaf_actor, false, &mut ctx);
                 break;
             }
             if nodes[node].child_count == 0 {
                 break;
             }
             let mover = state.current_actor().unwrap_or(actor);
-            let child = select_child(&nodes, node, mover);
+            let child = select_child(nodes, node, mover);
             let action = nodes[child].action;
             if action.kind == KIND_END_TURN {
                 sim_end_turn = true;
@@ -475,7 +579,7 @@ fn search_impl(
             if state.over || !nodes[node].expanded {
                 if !state.over && !nodes[node].expanded {
                     let leaf_actor = state.current_actor().unwrap_or(actor);
-                    expand_node(&mut nodes, node, &state, leaf_actor, false, &mut ctx);
+                    expand_node(nodes, node, &state, leaf_actor, false, &mut ctx);
                 }
                 break;
             }
@@ -499,14 +603,13 @@ fn search_impl(
         }
         executed += 1;
     }
-    let root = &nodes[0];
-    let first = root.first_child as usize;
-    let count = root.child_count as usize;
+    let root_node = &nodes[root];
+    let first = root_node.first_child as usize;
+    let count = root_node.child_count as usize;
     let mut best = first;
     let mut best_visits = 0u32;
     let mut best_q = f64::NEG_INFINITY;
     let mut root_stats = Vec::with_capacity(count);
-    let mut root_actions_iter = root_actions.into_iter();
     for offset in 0..count {
         let child = &nodes[first + offset];
         let q = if child.visits > 0 {
@@ -514,8 +617,7 @@ fn search_impl(
         } else {
             0.5
         };
-        let action = root_actions_iter.next().unwrap_or(child.action);
-        root_stats.push((action, child.visits, q));
+        root_stats.push((child.action, child.visits, q));
         if child.visits > best_visits || (child.visits == best_visits && q > best_q) {
             best = first + offset;
             best_visits = child.visits;
@@ -523,10 +625,10 @@ fn search_impl(
         }
     }
     let n = game.players.len().min(5);
-    if root.visits > 0 {
+    if root_node.visits > 0 {
         for offset in 0..n {
             let seat_idx = (actor + offset) % game.players.len();
-            let avg = root.value_sum[seat_idx] / root.visits as f64;
+            let avg = root_node.value_sum[seat_idx] / root_node.visits as f64;
             root_value[offset] = (2.0 * avg - 1.0).clamp(-1.0, 1.0) as f32;
         }
     }
@@ -540,9 +642,8 @@ fn search_impl(
 }
 
 
-/// BOB-style seen-state guard: pick the most-visited root action whose result
-/// is not already in `seen`; the search tree itself still contains every legal
-/// action. Returns `fallback` if every root action repeats a seen state.
+/// Exact-state cycle breaker: if the searched/sampled action returns exactly
+/// to an already seen state, pick the best root action whose result is new.
 pub fn pick_non_cycling(
     game: &Game,
     root: &[(ActionSlots, u32, f64)],
@@ -550,9 +651,7 @@ pub fn pick_non_cycling(
     fallback: ActionSlots,
 ) -> ActionSlots {
     let mut candidates: Vec<&(ActionSlots, u32, f64)> = root.iter().collect();
-    candidates.sort_by(|a, b| {
-        b.1.cmp(&a.1).then_with(|| b.2.total_cmp(&a.2))
-    });
+    candidates.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.2.total_cmp(&a.2)));
     for (action, _, _) in candidates {
         let mut next = game.clone();
         next.apply_slots_for_ai(action);
@@ -561,6 +660,135 @@ pub fn pick_non_cycling(
         }
     }
     fallback
+}
+
+pub fn search_slots(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+) -> Result<(ActionSlots, Vec<(ActionSlots, u32, f64)>), String> {
+    let mut session = SearchSession::new();
+    search_impl(&mut session, game, seat, sims, seed, None, 0.0, None, None)
+        .map(|out| (out.action, out.root))
+}
+
+pub fn search_full(
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
+    let mut session = SearchSession::new();
+    search_impl(&mut session, game, seat, sims, seed, net, alpha, None, None)
+}
+
+pub fn search_full_session(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+) -> Result<SearchOutput, String> {
+    search_impl(session, game, seat, sims, seed, net, alpha, None, None)
+}
+
+pub fn search_full_session_timed(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+    time_budget_ms: Option<f64>,
+) -> Result<SearchOutput, String> {
+    search_impl(session, game, seat, sims, seed, net, alpha, time_budget_ms, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn search_full_session_noisy(
+    session: &mut SearchSession,
+    game: &Game,
+    seat: usize,
+    sims: u32,
+    seed: u64,
+    net: Option<&Net>,
+    alpha: f64,
+    time_budget_ms: Option<f64>,
+    root_noise_alpha: f64,
+    root_noise_mix: f64,
+) -> Result<SearchOutput, String> {
+    let noise = if root_noise_alpha > 0.0 && root_noise_mix > 0.0 {
+        Some((root_noise_alpha, root_noise_mix))
+    } else {
+        None
+    };
+    search_impl(session, game, seat, sims, seed, net, alpha, time_budget_ms, noise)
+}
+
+/// Emergency stall breaker: after many repeated board states, choose a legal
+/// action whose resulting board key has not been seen. Normal play never uses it.
+pub const STALL_LIMIT: usize = 80;
+
+pub fn choose_stall_escape(
+    game: &Game,
+    actor: usize,
+    seen_boards: &HashSet<StateKey>,
+) -> Option<ActionSlots> {
+    if let Ok(heuristic) = game.ai_choose_slots(actor) {
+        let mut probe = game.clone();
+        probe.apply_slots_for_ai(&heuristic);
+        if !seen_boards.contains(&probe.board_key()) {
+            return Some(heuristic);
+        }
+    }
+    let legal = game.legal_action_slots();
+    if legal
+        .iter()
+        .all(|action| matches!(action.kind, KIND_BID | KIND_BID_AJA))
+    {
+        if let Some(pass) = legal
+            .iter()
+            .find(|action| matches!(action.kind, KIND_BID | KIND_BID_AJA) && action.amount == 0)
+        {
+            return Some(*pass);
+        }
+    }
+    for &action in &legal {
+        let mut probe = game.clone();
+        probe.apply_slots_for_ai(&action);
+        if !seen_boards.contains(&probe.board_key()) {
+            return Some(action);
+        }
+    }
+    if let Some(pass) = legal
+        .iter()
+        .find(|action| matches!(action.kind, KIND_BID | KIND_BID_AJA) && action.amount == 0)
+    {
+        return Some(*pass);
+    }
+    // Closed cycle: finish/confirm the current pending action if possible,
+    // otherwise exit it or end the turn deterministically.
+    for kind in [
+        KIND_CONFIRM_PLACEMENTS,
+        KIND_CONFIRM_PRICES,
+        KIND_FINISH_RAISE,
+        KIND_FINISH_ANYANWU,
+        KIND_FINISH_BUILD_MONUMENT,
+        KIND_CANCEL_RAISE,
+        KIND_CANCEL_PLACE_CRAFTSMEN,
+        KIND_END_TURN,
+    ] {
+        if let Some(action) = legal.iter().find(|action| action.kind == kind) {
+            return Some(*action);
+        }
+    }
+    None
 }
 
 /// Sample a root action from visit counts with the given temperature.
@@ -601,73 +829,6 @@ pub fn sample_root_action(
         target -= weight;
     }
     root.last().map(|(action, _, _)| *action)
-}
-
-pub fn search_slots(
-    game: &Game,
-    seat: usize,
-    sims: u32,
-    seed: u64,
-) -> Result<(ActionSlots, Vec<(ActionSlots, u32, f64)>), String> {
-    search_impl(game, seat, sims, seed, None, 0.0, None, None)
-        .map(|out| (out.action, out.root))
-}
-
-pub fn search_full(
-    game: &Game,
-    seat: usize,
-    sims: u32,
-    seed: u64,
-    net: Option<&Net>,
-    alpha: f64,
-) -> Result<SearchOutput, String> {
-    search_impl(game, seat, sims, seed, net, alpha, None, None)
-}
-
-pub fn search_full_session(
-    _session: &mut SearchSession,
-    game: &Game,
-    seat: usize,
-    sims: u32,
-    seed: u64,
-    net: Option<&Net>,
-    alpha: f64,
-) -> Result<SearchOutput, String> {
-    search_impl(game, seat, sims, seed, net, alpha, None, None)
-}
-
-pub fn search_full_session_timed(
-    _session: &mut SearchSession,
-    game: &Game,
-    seat: usize,
-    sims: u32,
-    seed: u64,
-    net: Option<&Net>,
-    alpha: f64,
-    time_budget_ms: Option<f64>,
-) -> Result<SearchOutput, String> {
-    search_impl(game, seat, sims, seed, net, alpha, time_budget_ms, None)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn search_full_session_noisy(
-    _session: &mut SearchSession,
-    game: &Game,
-    seat: usize,
-    sims: u32,
-    seed: u64,
-    net: Option<&Net>,
-    alpha: f64,
-    time_budget_ms: Option<f64>,
-    root_noise_alpha: f64,
-    root_noise_mix: f64,
-) -> Result<SearchOutput, String> {
-    let noise = if root_noise_alpha > 0.0 && root_noise_mix > 0.0 {
-        Some((root_noise_alpha, root_noise_mix))
-    } else {
-        None
-    };
-    search_impl(game, seat, sims, seed, net, alpha, time_budget_ms, noise)
 }
 
 pub fn search(game: &Game, seat: usize, sims: u32, seed: u64) -> Result<SearchResult, String> {

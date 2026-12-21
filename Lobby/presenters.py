@@ -2226,7 +2226,7 @@ class ROWpresenter(GamePresenter):
                 out.append(converted)
         return out
 
-    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None):
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None, finalReveal=False):
         from django_q.tasks import async_task
 
         from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
@@ -2239,14 +2239,21 @@ class ROWpresenter(GamePresenter):
             server_data = {}
         if not isinstance(server_data, dict):
             server_data = {}
-        finished_players = {
-            gp.player.username: gp.hiddenData
-            for gp in self.gameObj.players.select_related("player").all()
-            if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
-        }
-        if finished_players:
-            server_data["finished"] = {"players": finished_players}
-            self.gameObj.serverData = json.dumps(server_data, separators=(",", ":"))
+        if finalReveal:
+            # The finished client export already contains every revealed card,
+            # so common and per-seat blobs would only duplicate gameData.
+            server_data.pop("common", None)
+            server_data.pop("finished", None)
+            self.gameObj.serverData = json.dumps(server_data, separators=(",", ":")) if server_data else ""
+        else:
+            finished_players = {
+                gp.player.username: gp.hiddenData
+                for gp in self.gameObj.players.select_related("player").all()
+                if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
+            }
+            if finished_players:
+                server_data["finished"] = {"players": finished_players}
+                self.gameObj.serverData = json.dumps(server_data, separators=(",", ":"))
 
         self.clearGeneralDataOnGameEndWithoutSave()
 

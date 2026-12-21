@@ -16,6 +16,7 @@ const GLOBAL_SUPPLY: usize = 13;
 const GLOBAL_MAP_TILES: usize = 18;
 const GLOBAL_BOARD: usize = 18 + 4;
 const SEAT_FEATURES: usize = 89;
+pub const SEAT_FEATURES_V3: usize = SEAT_FEATURES - 5; // no random colour one-hot
 const PENDING_KINDS: usize = 16;
 const PENDING_SCALARS: usize = 21;
 
@@ -24,6 +25,7 @@ pub const N_FEATURES: usize =
         + MAX_SEATS * SEAT_FEATURES
         + PENDING_KINDS
         + PENDING_SCALARS;
+pub const N_FEATURES_V3: usize = N_FEATURES - MAX_SEATS * 5;
 
 #[inline]
 fn sc(value: f32, scale: f32) -> f32 {
@@ -78,15 +80,17 @@ fn seat_index(game: &Game, actor: usize, offset: usize) -> Option<usize> {
     }
 }
 
-fn push_seat(out: &mut Vec<f32>, game: &Game, actor: usize, seat: usize) {
+fn push_seat(out: &mut Vec<f32>, game: &Game, actor: usize, seat: usize, include_colour: bool) {
     let p = &game.players[seat];
     out.push(1.0);
-    let colour = if (0..5).contains(&p.colour) {
-        Some(p.colour as usize)
-    } else {
-        None
-    };
-    push_one_hot(out, 5, colour);
+    if include_colour {
+        let colour = if (0..5).contains(&p.colour) {
+            Some(p.colour as usize)
+        } else {
+            None
+        };
+        push_one_hot(out, 5, colour);
+    }
     let turn_pos = game.turn_order.iter().position(|s| *s == seat);
     let full_pos = game.full_turn_order.iter().position(|s| *s == seat);
     out.push(turn_pos.map(|v| v as f32).unwrap_or(-1.0) / 4.0);
@@ -155,8 +159,8 @@ fn push_seat(out: &mut Vec<f32>, game: &Game, actor: usize, seat: usize) {
     out.extend_from_slice(&tech_values);
 }
 
-fn push_inactive_seat(out: &mut Vec<f32>) {
-    out.extend(std::iter::repeat_n(0.0, SEAT_FEATURES));
+fn push_inactive_seat(out: &mut Vec<f32>, width: usize) {
+    out.extend(std::iter::repeat_n(0.0, width));
 }
 
 /// Encode `game` for the player at `actor` into a fresh vector.
@@ -168,6 +172,21 @@ pub fn encode_features(game: &Game, actor: usize) -> Vec<f32> {
 
 /// Encode `game` for the player at `actor`, replacing `out`.
 pub fn encode_features_into(game: &Game, actor: usize, out: &mut Vec<f32>) {
+    encode_features_impl(game, actor, out, true);
+}
+
+/// v3 summary prefix: same as v1 but without the random colour one-hot.
+pub fn encode_features_v3(game: &Game, actor: usize) -> Vec<f32> {
+    let mut out = Vec::with_capacity(N_FEATURES_V3);
+    encode_features_v3_into(game, actor, &mut out);
+    out
+}
+
+pub fn encode_features_v3_into(game: &Game, actor: usize, out: &mut Vec<f32>) {
+    encode_features_impl(game, actor, out, false);
+}
+
+fn encode_features_impl(game: &Game, actor: usize, out: &mut Vec<f32>, include_colour: bool) {
     out.clear();
     let n = game.players.len();
     out.push(sc(n as f32, 5.0));
@@ -256,10 +275,11 @@ pub fn encode_features_into(game: &Game, actor: usize, out: &mut Vec<f32>) {
     out.push(sc(game.depleted_resources.len() as f32, 32.0));
 
     // Per-seat blocks relative to the actor.
+    let seat_width = if include_colour { SEAT_FEATURES } else { SEAT_FEATURES_V3 };
     for offset in 0..MAX_SEATS {
         match seat_index(game, actor, offset) {
-            Some(seat) => push_seat(out, game, actor, seat),
-            None => push_inactive_seat(out),
+            Some(seat) => push_seat(out, game, actor, seat, include_colour),
+            None => push_inactive_seat(out, seat_width),
         }
     }
 
@@ -332,5 +352,5 @@ pub fn encode_features_into(game: &Game, actor: usize, out: &mut Vec<f32>) {
     }
     out.push(sc(counter, 1.0));
 
-    debug_assert_eq!(out.len(), N_FEATURES);
+    debug_assert_eq!(out.len(), if include_colour { N_FEATURES } else { N_FEATURES_V3 });
 }

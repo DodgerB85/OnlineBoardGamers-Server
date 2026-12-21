@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""BOB-style self-play loop for TGTN v5 (graph net, simple terminal value).
+"""BOB-style self-play loop for TGTN v6 (graph net, softmax value distribution).
 
 Each generation:
   1. `tgt_train gen` plays self-play games with the current weights (clean
      Dirichlet noise and early-move sampling; single-choice decisions are
      skipped by the engine and never enter replay).
-  2. The new v2-observation samples are added to a sliding sample window.
-  3. A fresh AdamW optimizer trains on random batches from the window
-     (shared-torso graph net; policy CE over legal actions + terminal-value MSE).
-  4. Weights are exported to TGTN v5 and an optional ladder evaluation is logged.
+  2. The new v3-observation samples are added to a sliding sample window.
+  3. AdamW (optimizer state kept across generations and saved in model.pt)
+     trains on random batches from the window (shared-torso graph net; policy
+     CE over legal actions + masked-softmax value CE).
+  4. Weights are exported to TGTN v6, per-generation timing/throughput
+     profiling is logged, and an optional ladder evaluation is logged.
 """
 from __future__ import annotations
 
@@ -34,9 +36,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BIN = ROOT / "target" / "release" / ("tgt_train.exe" if os.name == "nt" else "tgt_train")
 TRAIN_PY = Path(__file__).resolve().parent / "az.py"
 
-GLOBAL_FEATURES = 784
-BOARD_SIDE_OFFSET = 655
-CELL_FEATURES = 28
+GLOBAL_FEATURES = 809
+BOARD_SIDE_OFFSET = 630
+CELL_FEATURES = 34
 MAX_CELLS = 324
 POLICY_PARAM_COUNT = 715
 VALUE_OUT = 5
@@ -45,11 +47,13 @@ PRICE_TILE_OFFSET = 697
 TILE_OFFSET = 31
 SQUARE_OFFSET = 48
 SQUARE_NONE = 324
-GRAPH_VERSION = 5
-GRAPH_FEATURE_VERSION = 2
+GRAPH_VERSION = 6
+GRAPH_FEATURE_VERSION = 3
 LINE_RE = re.compile(
     r"players=(\d+).*?win_rate=([\d.]+)%.*?mean_rank=([\d.]+).*?score_edge=([+-][\d.]+)"
 )
+RATE_RE = re.compile(r"elapsed=([\d.]+)s games/sec=([\d.]+) samples/sec=([\d.]+)")
+LADDER_RATE_RE = re.compile(r"elapsed=([\d.]+)s games/sec=([\d.]+)")
 
 
 def load_replay(path: Path) -> dict:
@@ -60,7 +64,7 @@ def load_replay(path: Path) -> dict:
             raise SystemExit(f"{path}: truncated replay")
         magic, version, feat_ver, n_features, policy_params, value_out = struct.unpack_from("<4s5I", raw, 0)
         if magic != b"TGTR" or version != 2 or feat_ver != GRAPH_FEATURE_VERSION:
-            raise SystemExit(f"{path}: expected TGTR v2 / feature v2, got {magic!r} v{version} fv{feat_ver}")
+            raise SystemExit(f"{path}: expected TGTR v2 / feature v3, got {magic!r} v{version} fv{feat_ver}")
         if policy_params != POLICY_PARAM_COUNT or value_out != VALUE_OUT:
             raise SystemExit(f"{path}: replay shape mismatch")
         action_dtype = np.dtype([("idx", "<u2", (9,)), ("target", "<f4")])
@@ -81,7 +85,7 @@ def load_replay(path: Path) -> dict:
             at += feature_count * 4
             at += VALUE_OUT * 4 * 2
             if feature_count < GLOBAL_FEATURES or (feature_count - GLOBAL_FEATURES) % CELL_FEATURES != 0:
-                raise SystemExit(f"{path}: bad v2 feature length {feature_count}")
+                raise SystemExit(f"{path}: bad v3 feature length {feature_count}")
             if n_actions <= 1:
                 continue
             n_cells = (feature_count - GLOBAL_FEATURES) // CELL_FEATURES
@@ -232,7 +236,7 @@ class GraphNet(nn.Module):
         max_h = h_masked.max(dim=1).values
         max_h = torch.where(any_tok, max_h, torch.zeros_like(max_h))
         z = torch.relu(self.torso(torch.cat([mean_h, max_h, glob], dim=-1)))
-        value = torch.tanh(self.value(z))
+        value = self.value(z)  # raw logits; masked softmax gives seat probabilities
         pvec = self.policy(z)
         sq_emb = self.sq(h)  # [B,T,K]
 
@@ -308,6 +312,24 @@ def export_graph(model: GraphNet, path: Path):
             a = arr.detach().cpu().contiguous().numpy().astype("<f4")
             f.write(a.tobytes())
     os.replace(tmp, path)
+
+
+def save_checkpoint(path: Path, model: GraphNet, optimizer, gen: int):
+    state = {"model": model.state_dict(), "gen": gen}
+    if optimizer is not None:
+        state["optimizer"] = optimizer.state_dict()
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(state, tmp)
+    os.replace(tmp, path)
+
+
+def load_checkpoint(path: Path, model: GraphNet, device: torch.device):
+    loaded = torch.load(path, map_location=device, weights_only=False)
+    if isinstance(loaded, dict) and "model" in loaded:
+        model.load_state_dict(loaded["model"])
+        return loaded.get("optimizer")
+    model.load_state_dict(loaded)
+    return None
 
 
 def import_graph(model: GraphNet, path: Path):
@@ -406,6 +428,7 @@ def collate(chunks: list[dict], batch_size: int, device: torch.device):
         players_arr[row] = c["players"][i]
         values_arr[row] = c["values"][i]
     to = lambda a, dtype=None: torch.as_tensor(np.asarray(a), device=device, dtype=dtype)
+    targets = value_target_probs(values_arr, players_arr)
     return {
         "globals": to(globals_arr, torch.float32),
         "cells": to(cells_arr, torch.float32),
@@ -415,6 +438,9 @@ def collate(chunks: list[dict], batch_size: int, device: torch.device):
         "targets": to(targets_arr, torch.float32),
         "players": to(players_arr, torch.long),
         "values": to(values_arr, torch.float32),
+        "terminal_values": to(values_arr, torch.float32),
+        "value_target": to(targets, torch.float32),
+        "terminal_target": to(targets, torch.float32),
     }
 
 
@@ -435,7 +461,7 @@ class ReplayShard:
         magic, version, feat_ver, n_features, policy_params, value_out = struct.unpack_from("<4s5I", raw, 0)
         if magic != b"TGTR" or version != 2 or feat_ver != GRAPH_FEATURE_VERSION:
             raw.close(); self.file.close()
-            raise SystemExit(f"{self.path}: expected TGTR v2 / feature v2, got {magic!r} v{version} fv{feat_ver}")
+            raise SystemExit(f"{self.path}: expected TGTR v2 / feature v3, got {magic!r} v{version} fv{feat_ver}")
         if policy_params != POLICY_PARAM_COUNT or value_out != VALUE_OUT:
             raw.close(); self.file.close()
             raise SystemExit(f"{self.path}: replay shape mismatch")
@@ -455,7 +481,7 @@ class ReplayShard:
             fa = at
             at += fc * 4 + VALUE_OUT * 4 * 2
             if fc < GLOBAL_FEATURES or (fc - GLOBAL_FEATURES) % CELL_FEATURES != 0:
-                raise SystemExit(f"{self.path}: bad v2 feature length {fc}")
+                raise SystemExit(f"{self.path}: bad v3 feature length {fc}")
             if na <= 1:
                 continue
             game_idx.append(int(gi))
@@ -545,6 +571,19 @@ class Window:
         return refs
 
 
+def value_target_probs(values: np.ndarray, players: np.ndarray) -> np.ndarray:
+    out = np.zeros_like(values, dtype=np.float32)
+    for row in range(len(values)):
+        n = int(players[row])
+        if n <= 0:
+            continue
+        logits = values[row, :n].astype(np.float64)
+        logits = logits - logits.max()
+        exp = np.exp(logits)
+        out[row, :n] = (exp / exp.sum()).astype(np.float32)
+    return out
+
+
 def collate_refs(refs, device: torch.device, value_mix: float = 0.0):
     bsz = len(refs)
     samples = [shard.read(i) for shard, i in refs]
@@ -589,6 +628,8 @@ def collate_refs(refs, device: torch.device, value_mix: float = 0.0):
         "players": to(players_arr, torch.long),
         "values": to(values_arr, torch.float32),
         "terminal_values": to(terminal_arr, torch.float32),
+        "value_target": to(value_target_probs(values_arr, players_arr), torch.float32),
+        "terminal_target": to(value_target_probs(terminal_arr, players_arr), torch.float32),
     }
 
 
@@ -609,13 +650,16 @@ def evaluate_refs(model: GraphNet, refs, device: torch.device, batch_size: int =
             masked = logits.masked_fill(~amask, -1e30)
             logp = F.log_softmax(masked, dim=1)
             pl = -(batch["targets"] * logp.masked_fill(~amask, 0.0)).sum(dim=1)
-            seat_mask = (torch.arange(VALUE_OUT, device=device)[None, :] < batch["players"][:, None]).float()
+            seat_bool = torch.arange(VALUE_OUT, device=device)[None, :] < batch["players"][:, None]
+            vlogp = F.log_softmax(value.masked_fill(~seat_bool, -1e30), dim=1)
+            target = batch["terminal_target"]
+            vl = -(target * vlogp.masked_fill(~seat_bool, 0.0)).sum(dim=1)
+            probs = vlogp.exp()
             terminal = batch["terminal_values"]
-            diff = (value - terminal) * seat_mask
-            vl = (diff * diff).sum(dim=1) / (seat_mask.sum(dim=1).clamp_min(1.0) * VALUE_OUT)
             top1 = (masked.argmax(dim=1) == batch["targets"].argmax(dim=1)).float()
-            sign_mask = seat_mask.bool() & (terminal.abs() >= 0.05)
-            sign_ok = ((value * terminal) > 0) & sign_mask
+            n_float = batch["players"].clamp_min(1).float()[:, None]
+            sign_mask = seat_bool & (terminal.abs() >= 0.05)
+            sign_ok = (((probs - 1.0 / n_float) * terminal) > 0) & sign_mask
             bsz = len(chunk)
             totals["policy"] += float(pl.mean().item()) * bsz
             totals["value"] += float(vl.mean().item()) * bsz
@@ -643,9 +687,9 @@ def train_step(model: GraphNet, optimizer, batch):
     masked = logits.masked_fill(~amask, -1e30)
     logp = F.log_softmax(masked, dim=1)
     policy_loss = -(batch["targets"] * logp.masked_fill(~amask, 0.0)).sum(dim=1).mean()
-    seat_mask = (torch.arange(VALUE_OUT, device=value.device)[None, :] < batch["players"][:, None]).float()
-    diff = (value - batch["values"]) * seat_mask
-    value_loss = (diff * diff).sum() / (seat_mask.sum().clamp_min(1.0) * VALUE_OUT)
+    seat_bool = torch.arange(VALUE_OUT, device=value.device)[None, :] < batch["players"][:, None]
+    vlogp = F.log_softmax(value.masked_fill(~seat_bool, -1e30), dim=1)
+    value_loss = -(batch["value_target"] * vlogp.masked_fill(~seat_bool, 0.0)).sum(dim=1).mean()
     loss = policy_loss + value_loss
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
@@ -683,6 +727,9 @@ def check(device: torch.device):
         for _ in range(4):
             batch = collate([chunk], min(32, chunk["n"]), device)
             train_step(model, opt, batch)
+        opt_reloaded = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        opt_reloaded.load_state_dict(opt.state_dict())
+        assert opt_reloaded.state_dict()["state"], "optimizer state was not persisted"
         weights = tmpdir / "w.bin"
         export_graph(model, weights)
         loaded = GraphNet().to(device)
@@ -761,7 +808,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--search-value-mix", type=float, default=0.0,
                     help="blend root search value into the terminal-rank target")
-    ap.add_argument("--init-weights", help="start a fresh run from a TGTN v5 weight file")
+    ap.add_argument("--init-weights", help="start a fresh run from a TGTN v6 weight file")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
@@ -781,6 +828,8 @@ def main():
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     model = GraphNet().to(device)
+    optimizer = None
+    resume_optimizer = None
     log_path = run / "log.jsonl"
     start_gen = 1
     window = Window(args.window)
@@ -793,12 +842,12 @@ def main():
             raise SystemExit("--init-weights needs a fresh run directory")
         import_graph(model, Path(args.init_weights))
         export_graph(model, weights_dir / "gen_0000.bin")
-        torch.save(model.state_dict(), run / "model.pt")
+        save_checkpoint(run / "model.pt", model, None, 0)
         print(f"init: {args.init_weights} -> gen_0000.bin", flush=True)
     if args.resume:
         model_path = run / "model.pt"
         if model_path.exists():
-            model.load_state_dict(torch.load(model_path, map_location=device, weights_only=True))
+            resume_optimizer = load_checkpoint(model_path, model, device)
         for path in sorted(data_dir.glob("gen_*.bin")):
             shard = ReplayShard(path)
             shards.append(shard)
@@ -836,15 +885,20 @@ def main():
         best_metric = float("inf")
         totals = np.zeros(2)
         pass_index = 0
+        pretrain_start = time.time()
+        pass_start = time.time()
+        pass_steps = 0
         for step in range(total_steps):
             batch = collate_refs(window.sample_refs(args.batch, rng), device, args.search_value_mix)
             pl, vl = train_step(model, optimizer, batch)
             totals += [pl, vl]
+            pass_steps += 1
             if scheduler is not None:
                 scheduler.step()
             done = step + 1
             if done % steps_per_pass == 0 or done == total_steps:
                 pass_index += 1
+                pass_seconds = time.time() - pass_start
                 metrics = evaluate_refs(model, val_refs, device, args.batch) if val_refs else None
                 entry = {
                     "gen": 0,
@@ -852,11 +906,16 @@ def main():
                     "pass": pass_index,
                     "step": done,
                     "steps": total_steps,
-                    "loss_policy": round(float(totals[0] / steps_per_pass), 4),
-                    "loss_value": round(float(totals[1] / steps_per_pass), 4),
+                    "loss_policy": round(float(totals[0] / max(pass_steps, 1)), 4),
+                    "loss_value": round(float(totals[1] / max(pass_steps, 1)), 4),
                     "lr": round(float(optimizer.param_groups[0]["lr"]), 6),
+                    "pass_seconds": round(pass_seconds, 2),
+                    "steps_per_sec": round(pass_steps / max(pass_seconds, 1e-9), 3),
+                    "ms_per_step": round(1000.0 * pass_seconds / max(pass_steps, 1), 2),
                 }
                 totals[:] = 0.0
+                pass_steps = 0
+                pass_start = time.time()
                 if metrics is not None:
                     entry.update({
                         "val_policy": metrics["policy"],
@@ -871,16 +930,35 @@ def main():
                 with open(log_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(entry) + "\n")
                 print(json.dumps(entry), flush=True)
+        pretrain_seconds = time.time() - pretrain_start
         if best_state is not None:
             model.load_state_dict(best_state)
+        for group in optimizer.param_groups:
+            group["lr"] = args.lr
         export_graph(model, weights_dir / "gen_0000.bin")
-        torch.save(model.state_dict(), run / "model.pt")
+        save_checkpoint(run / "model.pt", model, optimizer, 0)
         print(
-            json.dumps({"gen": 0, "pretrain_done": True, "steps": total_steps, "best_val": round(best_metric, 4) if best_state is not None else None}),
+            json.dumps({
+                "gen": 0,
+                "pretrain_done": True,
+                "steps": total_steps,
+                "best_val": round(best_metric, 4) if best_state is not None else None,
+                "pretrain_seconds": round(pretrain_seconds, 2),
+                "pretrain_minutes": round(pretrain_seconds / 60.0, 3),
+                "steps_per_sec": round(total_steps / max(pretrain_seconds, 1e-9), 3),
+            }),
             flush=True,
         )
 
+    if optimizer is None:
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+        if resume_optimizer is not None:
+            optimizer.load_state_dict(resume_optimizer)
+    for group in optimizer.param_groups:
+        group["lr"] = args.lr
+
     for gen in range(start_gen, start_gen + args.gens):
+        iteration_start = time.time()
         prev = weights_dir / f"gen_{gen - 1:04d}.bin"
         data_path = data_dir / f"gen_{gen:04d}.bin"
         gen_cmd = [
@@ -896,8 +974,9 @@ def main():
         if prev.exists():
             gen_cmd += ["--net", prev, "--alpha", "1.0"]
         t0 = time.time()
-        run_cmd(gen_cmd)
+        gen_out = run_cmd(gen_cmd)
         gen_seconds = time.time() - t0
+        gen_rate = RATE_RE.search(gen_out)
         shard = ReplayShard(data_path)
         shards.append(shard)
         train_idx, val_idx = split_shard(shard, args.val_every_games)
@@ -906,21 +985,28 @@ def main():
             val_entries.append((shard, val_idx))
         if len(train_idx) == 0:
             raise SystemExit("no training samples after generation")
-        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
         steps = max(1, int(round(len(train_idx) * args.reuse / args.batch)))
         totals = np.zeros(2)
+        data_seconds = 0.0
+        step_seconds = 0.0
         t1 = time.time()
         model.train()
         for _ in range(steps):
+            ts = time.time()
             batch = collate_refs(window.sample_refs(args.batch, rng), device, args.search_value_mix)
+            data_seconds += time.time() - ts
+            ts = time.time()
             pl, vl = train_step(model, optimizer, batch)
+            step_seconds += time.time() - ts
             totals += [pl, vl]
         train_seconds = time.time() - t1
+        val_start = time.time()
         val_refs = make_val_refs(val_entries, args.seed, args.val_max_samples)
         metrics = evaluate_refs(model, val_refs, device, args.batch) if val_refs else None
+        val_seconds = time.time() - val_start
         new_weights = weights_dir / f"gen_{gen:04d}.bin"
         export_graph(model, new_weights)
-        torch.save(model.state_dict(), run / "model.pt")
+        save_checkpoint(run / "model.pt", model, optimizer, gen)
         entry = {
             "gen": gen,
             "samples": int(len(train_idx)),
@@ -929,12 +1015,33 @@ def main():
             "steps": steps,
             "loss_policy": round(float(totals[0] / steps), 4),
             "loss_value": round(float(totals[1] / steps), 4),
-            "gen_seconds": round(gen_seconds, 1),
-            "train_seconds": round(train_seconds, 1),
+            "gen_seconds": round(gen_seconds, 2),
+            "gen_minutes": round(gen_seconds / 60.0, 3),
+            "train_seconds": round(train_seconds, 2),
+            "train_minutes": round(train_seconds / 60.0, 3),
+            "val_seconds": round(val_seconds, 2),
+            "steps_per_sec": round(steps / max(train_seconds, 1e-9), 3),
+            "ms_per_train_step": round(1000.0 * train_seconds / steps, 2),
+            "data_ms_per_batch": round(1000.0 * data_seconds / steps, 2),
+            "compute_ms_per_batch": round(1000.0 * step_seconds / steps, 2),
+            "gen_games_per_sec": round(
+                float(gen_rate.group(2)) if gen_rate else args.games / max(gen_seconds, 1e-9), 3
+            ),
+            "gen_samples_per_sec": round(
+                float(gen_rate.group(3)) if gen_rate else len(train_idx) / max(gen_seconds, 1e-9), 3
+            ),
         }
+        optimizer_step = optimizer.state.get(next(iter(model.parameters())), {}).get("step")
+        if optimizer_step is not None:
+            try:
+                entry["optimizer_step"] = float(optimizer_step)
+            except (TypeError, ValueError):
+                pass
         if metrics is not None:
             entry.update({"val_policy": metrics["policy"], "val_value": metrics["value"], "val_top1": metrics["top1"], "val_sign_acc": metrics["sign_acc"]})
+        eval_seconds = 0.0
         if args.eval_every > 0 and gen % args.eval_every == 0:
+            te = time.time()
             ev = run_cmd([
                 DEFAULT_BIN, "ladder", "--players", args.players.split(",")[0],
                 "--games", str(args.eval_games), "--seed", str(2000 + gen),
@@ -942,15 +1049,27 @@ def main():
                 "--a", f"search:{args.full_sims}", "--b", "heuristic",
                 "--net", new_weights, "--alpha", "1.0",
             ])
+            eval_seconds = time.time() - te
             m = LINE_RE.search(ev)
             if m:
                 entry["eval_win_rate"] = float(m.group(2))
                 entry["eval_mean_rank"] = float(m.group(3))
                 entry["eval_score_edge"] = float(m.group(4))
+            rate = LADDER_RATE_RE.search(ev)
+            if rate:
+                entry["eval_games_per_sec"] = round(float(rate.group(2)), 3)
+            entry["eval_games_per_sec_wall"] = round(args.eval_games / max(eval_seconds, 1e-9), 3)
+        total_seconds = time.time() - iteration_start
+        entry.update({
+            "eval_seconds": round(eval_seconds, 2),
+            "eval_minutes": round(eval_seconds / 60.0, 3),
+            "total_seconds": round(total_seconds, 2),
+            "iteration_minutes": round(total_seconds / 60.0, 3),
+            "games_per_sec_iteration": round(args.games / max(total_seconds, 1e-9), 3),
+        })
         with open(log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
         print(json.dumps(entry), flush=True)
-
 
 if __name__ == "__main__":
     main()

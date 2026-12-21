@@ -40,11 +40,7 @@ def _settings_debug():
 
 def _ai_weights_path(players):
     per_count = f"TGT/ai/tgt_weights_{players}p.bin"
-    if finders.find(per_count):
-        return per_count
-    if finders.find("TGT/ai/tgt_weights.bin"):
-        return "TGT/ai/tgt_weights.bin"
-    return None
+    return per_count if finders.find(per_count) else None
 
 
 def _ai_weights_version(path):

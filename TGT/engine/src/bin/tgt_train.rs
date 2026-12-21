@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use tgt_engine::action_codec::{encode_action_slots, ActionSlots, ACTION_KINDS, POLICY_PARAM_COUNT};
 use tgt_engine::features;
-use tgt_engine::features_v2;
+use tgt_engine::features_v3;
 use tgt_engine::model::{Config, Game, Rng};
 use tgt_engine::nn::Net;
 use tgt_engine::replay::{self, ReplaySample, ReplayWriter};
@@ -225,6 +225,12 @@ fn load_net_opt(args: &[String]) -> Result<Option<Net>, String> {
     load_net_flag(args, "--net")
 }
 
+fn advance_session(session: &mut search::SearchSession, game: &Game, action: &ActionSlots) {
+    let mut next = game.clone();
+    next.apply_slots_for_ai(action);
+    session.advance(action, next.state_key());
+}
+
 fn choose_action(
     game: &Game,
     actor: usize,
@@ -234,7 +240,7 @@ fn choose_action(
     net: Option<&Net>,
     alpha: f64,
     session: &mut search::SearchSession,
-    seen: &HashSet<tgt_engine::state_hash::StateKey>,
+    seen_states: &HashSet<tgt_engine::state_hash::StateKey>,
 ) -> Result<ActionSlots, String> {
     match agent {
         Agent::Heuristic => game.ai_choose_slots(actor),
@@ -244,7 +250,7 @@ fn choose_action(
                 ^ (actions_so_far as u64).wrapping_mul(0xD1B5_4A32_D192_ED03)
                 ^ actor as u64;
             let out = search::search_full_session(session, game, actor, sims, move_seed, net, alpha)?;
-            Ok(search::pick_non_cycling(game, &out.root, seen, out.action))
+            Ok(search::pick_non_cycling(game, &out.root, seen_states, out.action))
         }
     }
 }
@@ -271,9 +277,11 @@ fn play_game(
     let mut actions = 0usize;
     let mut session_a = search::SearchSession::new();
     let mut session_b = search::SearchSession::new();
+    let mut seen_boards: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
+    seen_boards.insert(game.board_key());
+    let mut last_board = game.board_key();
     let mut seen_states: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
     seen_states.insert(game.state_key());
-    let mut last_progress = game.progress_key();
     let mut no_progress = 0usize;
     while !game.over {
         if actions >= MAX_ACTIONS {
@@ -292,16 +300,16 @@ fn play_game(
             (opponent, net_b, alpha_b)
         };
         let session = if actor == candidate_seat { &mut session_a } else { &mut session_b };
-        let mut action = if no_progress > 80 {
-            game.ai_choose_slots(actor)?
+        let mut action = if no_progress > search::STALL_LIMIT {
+            search::choose_stall_escape(&game, actor, &seen_boards)
+                .unwrap_or(game.ai_choose_slots(actor)?)
         } else {
             choose_action(&game, actor, agent, seed, actions, net, alpha, session, &seen_states)?
         };
         let mut next = game.clone();
         next.apply_slots_for_ai(&action);
         if seen_states.contains(&next.state_key()) {
-            let options = game.legal_action_slots();
-            if let Some(alt) = options.iter().find(|option| {
+            if let Some(alt) = game.legal_action_slots().iter().find(|option| {
                 let mut probe = game.clone();
                 probe.apply_slots_for_ai(option);
                 !seen_states.contains(&probe.state_key())
@@ -329,14 +337,17 @@ fn play_game(
                 return Err(format!("action slot round-trip failed at action {actions}"));
             }
         }
+        advance_session(session, &game, &action);
         game.apply_slots_for_ai(&action);
         seen_states.insert(game.state_key());
-        if game.progress_key() != last_progress {
-            last_progress = game.progress_key();
-            no_progress = 0;
-        } else {
+        let progress = game.board_key();
+        if progress == last_board {
             no_progress += 1;
+        } else {
+            last_board = progress;
+            no_progress = 0;
         }
+        seen_boards.insert(progress);
         actions += 1;
     }
     let scores: Vec<i32> = (0..players as usize).map(|s| game.get_score(s)).collect();
@@ -661,9 +672,11 @@ fn generate_game(
     })?;
     let mut samples: Vec<ReplaySample> = Vec::new();
     let mut actions = 0usize;
+    let mut seen_boards: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
+    seen_boards.insert(game.board_key());
+    let mut last_board = game.board_key();
     let mut seen_states: HashSet<tgt_engine::state_hash::StateKey> = HashSet::new();
     seen_states.insert(game.state_key());
-    let mut last_progress = game.progress_key();
     let mut no_progress = 0usize;
     let player_count = players as usize;
     let seat_entries: Vec<Option<PoolEntry>> = match league {
@@ -717,28 +730,41 @@ fn generate_game(
         // or enter training data.
         let legal = game.legal_action_slots();
         if legal.len() == 1 {
-            game.apply_slots_for_ai(&legal[0]);
-            seen_states.insert(game.state_key());
-            if game.progress_key() != last_progress {
-                last_progress = game.progress_key();
-                no_progress = 0;
+            let actor = game.current_actor().ok_or("no current actor")?;
+            let action = legal[0];
+            let session = if league.is_some() {
+                &mut seat_sessions[actor]
             } else {
+                &mut shared_session
+            };
+            advance_session(session, &game, &action);
+            game.apply_slots_for_ai(&action);
+            seen_states.insert(game.state_key());
+            let progress = game.board_key();
+            if progress == last_board {
                 no_progress += 1;
+            } else {
+                last_board = progress;
+                no_progress = 0;
             }
+            seen_boards.insert(progress);
             actions += 1;
             continue;
         }
         let actor = game.current_actor().ok_or("no current actor")?;
-        if no_progress > 80 {
-            let action = game.ai_choose_slots(actor)?;
+        if no_progress > search::STALL_LIMIT {
+            let action = search::choose_stall_escape(&game, actor, &seen_boards)
+                .unwrap_or(game.ai_choose_slots(actor)?);
             game.apply_slots_for_ai(&action);
             seen_states.insert(game.state_key());
-            if game.progress_key() != last_progress {
-                last_progress = game.progress_key();
-                no_progress = 0;
-            } else {
+            let progress = game.board_key();
+            if progress == last_board {
                 no_progress += 1;
+            } else {
+                last_board = progress;
+                no_progress = 0;
             }
+            seen_boards.insert(progress);
             actions += 1;
             continue;
         }
@@ -798,7 +824,8 @@ fn generate_game(
                 let mut next = game.clone();
                 next.apply_slots_for_ai(&chosen);
                 if seen_states.contains(&next.state_key()) {
-                    let alternative = search::pick_non_cycling(&game, &out.root, &seen_states, chosen);
+                    let alternative =
+                        search::pick_non_cycling(&game, &out.root, &seen_states, chosen);
                     if alternative != chosen {
                         chosen = alternative;
                         cycled = true;
@@ -817,23 +844,26 @@ fn generate_game(
                                 .iter()
                                 .map(|(_, visits, _)| *visits as f32 / total_visits as f32)
                                 .collect(),
-                            features: features_v2::encode_features(&game, actor),
+                            features: features_v3::encode_features(&game, actor),
                             search_value: out.root_value,
                             value_target: [0.0; 5],
                         });
                     }
                 }
+                advance_session(session, &game, &chosen);
                 chosen
             }
         };
         game.apply_slots_for_ai(&action);
         seen_states.insert(game.state_key());
-        if game.progress_key() != last_progress {
-            last_progress = game.progress_key();
-            no_progress = 0;
-        } else {
+        let progress = game.board_key();
+        if progress == last_board {
             no_progress += 1;
+        } else {
+            last_board = progress;
+            no_progress = 0;
         }
+        seen_boards.insert(progress);
         actions += 1;
     }
     if stalled {
@@ -1236,12 +1266,12 @@ fn check_position_encoders(game: &Game) -> Result<(), String> {
     {
         return Err("feature vector check failed".into());
     }
-    let vector2 = features_v2::encode_features(game, actor);
-    if vector2.len() <= features_v2::GLOBAL_FEATURES
-        || (vector2.len() - features_v2::GLOBAL_FEATURES) % features_v2::CELL_FEATURES != 0
-        || vector2.iter().any(|value| !value.is_finite() || value.abs() > 1.0)
+    let vector3 = features_v3::encode_features(game, actor);
+    if vector3.len() <= features_v3::GLOBAL_FEATURES
+        || (vector3.len() - features_v3::GLOBAL_FEATURES) % features_v3::CELL_FEATURES != 0
+        || vector3.iter().any(|value| !value.is_finite() || value.abs() > 1.0)
     {
-        return Err("v2 feature vector check failed".into());
+        return Err("v3 feature vector check failed".into());
     }
     for action in game.legal_action_slots() {
         let json_value = action.to_value();

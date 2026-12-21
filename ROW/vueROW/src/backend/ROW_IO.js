@@ -59,6 +59,7 @@ export async function saveGame(payload) {
 		turn: payload.turn,
 		phase: payload.phase,
 		status: payload.status,
+		finalReveal: payload.finalReveal ?? false,
 		allIsCurrentPlayers: payload.allIsCurrentPlayers,
 		allRemainingPlayersInTurnOrder: payload.allRemainingPlayersInTurnOrder,
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,

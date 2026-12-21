@@ -789,6 +789,7 @@ def performSaveROWGame(request, currentGame, jsonData):
             jsonData["gameID"],
             winnerSeats=winner_seats,
             finalPositionsSeats=jsonData.get("finalPositionsSeats"),
+            finalReveal=bool(jsonData.get("finalReveal")),
         )
     elif not mid_turn_save:
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []

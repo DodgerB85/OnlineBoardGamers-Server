@@ -4,6 +4,7 @@ pub mod ai;
 pub mod data;
 pub mod features;
 pub mod features_v2;
+pub mod features_v3;
 pub mod graph_net;
 pub mod helpers;
 pub mod mapfns;

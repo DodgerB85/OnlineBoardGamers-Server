@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, serializeGame } from "./ROWindex"
+import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, expandSetupRecipe, serializeGame } from "./ROWindex"
 import { compactHistoryActionParams, exportROWmodel, importROWmodel } from "./ROWfuncs"
+import { buildReplayFrames } from "./ROWreplay"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { applyFinalReveal } from "./ROWmodel"
@@ -30,6 +31,10 @@ describe("compact export", () => {
 		store.history = [[rf.HIST_END_TURN, 0, 3]]
 		store.replayInitial = JSON.parse(JSON.stringify(serializeGame(game, rng)))
 		const exported = exportROWmodel(game, rng, true, { allPlayers: true })
+		expect(exported.hiddenData.common).toBeUndefined()
+		expect(exported.hiddenData.player).toBeUndefined()
+		expect(exported.hiddenData.players).toBeUndefined()
+		expect(typeof exported.hiddenData.opening).toBe("string")
 		const restored = importROWmodel(exported.gameData, exported.hiddenData, { finished: true })
 		expect(restored.finished).toBe(true)
 		expect(restored.replayInitial).toBeNull()
@@ -41,12 +46,66 @@ describe("compact export", () => {
 		const { game, rng } = richGame()
 		useModelStore().game = game
 		const exported = exportROWmodel(game, rng, true)
+		expect(exported.hiddenData.common).toBeUndefined()
+		expect(exported.hiddenData.player).toBeUndefined()
+		expect(exported.hiddenData.players).toBeUndefined()
 		const restored = importROWmodel(exported.gameData, null, { finished: true })
 		for (const ps of Object.values(restored.playerStates)) {
 			expect(ps.hand.some((card) => card !== null)).toBe(true)
 		}
 		const ended = deserializeGame(restored)
 		expect(ended.ranking().map((name) => ended.getScore(name))).toEqual(game.ranking().map((name) => game.getScore(name)))
+	})
+
+	it("still loads a legacy finished export that carries hidden blobs", () => {
+		const { game, rng } = richGame()
+		useModelStore().game = game
+		const exported = exportROWmodel(game, rng, true)
+		const legacyHidden = exportROWmodel(game, rng, false, { allPlayers: true }).hiddenData
+		expect(typeof legacyHidden.common).toBe("string")
+		expect(Object.keys(legacyHidden.players).length).toBeGreaterThan(0)
+		const restored = importROWmodel(exported.gameData, legacyHidden, { finished: true })
+		const ended = deserializeGame(restored)
+		expect(ended.ranking().map((name) => ended.getScore(name))).toEqual(game.ranking().map((name) => game.getScore(name)))
+		for (const ps of Object.values(restored.playerStates)) {
+			expect(ps.hand.some((card) => card !== null)).toBe(true)
+		}
+	})
+
+	it("rebuilds replay from a finished game's opening without hidden blobs", () => {
+		const seed = 9
+		const rng = new JavaRandom(seed)
+		const game = Game.start(PLAYERS.map((player) => ({ ...player })), defaultOptions(), rng)
+		const opening = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		const player = game.currentPlayer
+		const move = { type: ActionType.MOVE, steps: game.possibleMoves(player)[0].steps }
+		const history = [[rf.actionCode(move.type), opening.playerOrder.indexOf(player), 0, [compactHistoryActionParams(move)]]]
+		game.perform(player, move, rng)
+		const final = JSON.parse(JSON.stringify(serializeGame(game, rng)))
+		game.end()
+		const store = useModelStore()
+		store.game = game
+		store.turn = 1
+		store.history = history
+		store.replayInitial = opening
+		store.setupSeed = seed
+		store.setupPlayers = PLAYERS.map((player) => ({ ...player }))
+		const exported = exportROWmodel(game, rng, true, { allPlayers: true })
+		expect(exported.hiddenData.common).toBeUndefined()
+		expect(exported.hiddenData.player).toBeUndefined()
+		expect(exported.hiddenData.players).toBeUndefined()
+		expect(typeof exported.hiddenData.opening).toBe("string")
+		const restored = importROWmodel(exported.gameData, exported.hiddenData, { finished: true })
+		expect(restored.finished).toBe(true)
+		expect(restored.history).toEqual(history)
+		expect(Array.isArray(restored.replayOpening)).toBe(true)
+		expect(restored.replayOpening[0]).toBe(rf.SETUP_RECIPE)
+		const replayInitial = expandSetupRecipe(restored.replayOpening, restored)
+		const frames = buildReplayFrames(replayInitial, restored.history)
+		expect(frames).toHaveLength(2)
+		expect(frames[1].trail).toEqual(final.trail)
+		const ended = deserializeGame(restored)
+		expect(ended.getScore(game.currentPlayer)).toBe(game.getScore(game.currentPlayer))
 	})
 
 	it("round-trips a full in-progress model through gzip+base64", () => {
