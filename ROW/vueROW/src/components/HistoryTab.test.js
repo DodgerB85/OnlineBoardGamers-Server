@@ -77,6 +77,10 @@ it("shows raw history entries under each entry for debug users", async () => {
 	expect(html).toContain(JSON.stringify(action))
 	expect(html).toContain(JSON.stringify(endTurn))
 	expect(html).not.toContain("0: ")
+
+	personal.name = "mihai_dev"
+	const otherDebugUserHtml = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+	expect(otherDebugUserHtml).not.toContain('class="entry3Div"')
 })
 
 it("shows certificate gains as the amount added and the new total", async () => {
