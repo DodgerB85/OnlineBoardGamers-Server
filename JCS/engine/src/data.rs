@@ -223,6 +223,41 @@ pub struct MiniCard {
     pub contents: Vec<serde_json::Value>,
 }
 
+/// AI card fields as transcribed in bridge_cards.json.
+#[derive(Deserialize)]
+struct AiCardJ {
+    ai_number: u8,
+    climate_chart_title: String,
+    climate_chart: Vec<ClimateRowJ>,
+    back_arrow_between_1_2: String,
+    back_arrow_between_2_3: String,
+    /// The finger's direction read against this card's own back.
+    direction: String,
+}
+
+#[derive(Deserialize)]
+struct ClimateRowJ {
+    range: String,
+    climate: String,
+}
+
+/// Crown climates in the handbook's column order.
+pub const CLIMATES: [&str; 5] = ["bull", "stag", "lion", "bear", "peacock"];
+
+/// A Crown AI card. Its arrows and finger point at the back of the top card of the facedown deck,
+/// whose back reads (top to bottom) Presidency, arrow, Presidency, arrow, Presidency.
+#[derive(Clone, Debug)]
+pub struct AiCard {
+    pub number: u8,
+    /// Back arrows between Presidency bands 1-2 and 2-3: true is clockwise.
+    pub back_clockwise: [bool; 2],
+    /// Which back arrow the finger points at (0 or 1).
+    pub finger: usize,
+    pub climate_title: String,
+    /// Climate chart rows: (lowest value, Deregulation-only row, CLIMATES index).
+    pub climate_rows: Vec<(u32, bool, u8)>,
+}
+
 pub struct Data {
     pub regions: Vec<RegionDef>,
     pub orders: Vec<OrderDef>,
@@ -235,6 +270,8 @@ pub struct Data {
     pub failures: Vec<BridgeCard>,
     pub offices: Vec<BridgeCard>,
     pub setup: Vec<SetupCard>,
+    /// Crown AI deck, card 1 first.
+    pub ai_cards: Vec<AiCard>,
     /// order index sorted by region north-to-south: NORTH rank
     pub north_rank: Vec<u8>,
 }
@@ -324,6 +361,14 @@ fn load() -> Data {
             contents: c.contents.clone(),
         })
         .collect();
+    let raw: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../data/bridge_cards.json")).expect("bridge_cards.json");
+    let mut ai_cards: Vec<AiCard> = raw
+        .into_iter()
+        .filter(|c| c["subkind"] == "ai_card")
+        .map(|c| ai_card(serde_json::from_value(c).expect("AI card")))
+        .collect();
+    ai_cards.sort_by_key(|c| c.number);
     Data {
         regions,
         orders,
@@ -335,7 +380,46 @@ fn load() -> Data {
         failures,
         offices,
         setup,
+        ai_cards,
         north_rank,
+    }
+}
+
+fn ai_card(j: AiCardJ) -> AiCard {
+    let back_clockwise = [
+        j.back_arrow_between_1_2 == "clockwise",
+        j.back_arrow_between_2_3 == "clockwise",
+    ];
+    // The two back arrows always differ, so the transcribed direction names the finger's arrow.
+    let finger = back_clockwise
+        .iter()
+        .position(|&cw| cw == (j.direction == "clockwise"))
+        .expect("AI card finger");
+    let climate_rows = j
+        .climate_chart
+        .iter()
+        .map(|row| {
+            // "£4 or £6", "0-1", "9+": a row starts at its first number
+            let digits: String = row
+                .range
+                .chars()
+                .skip_while(|c| !c.is_ascii_digit())
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            let climate = CLIMATES.iter().position(|&c| c == row.climate).expect("climate");
+            (
+                digits.parse().expect("climate row number"),
+                row.range.contains("Deregulation"),
+                climate as u8,
+            )
+        })
+        .collect();
+    AiCard {
+        number: j.ai_number,
+        back_clockwise,
+        finger,
+        climate_title: j.climate_chart_title,
+        climate_rows,
     }
 }
 

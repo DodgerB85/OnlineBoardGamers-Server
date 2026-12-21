@@ -1,11 +1,12 @@
 // JCS create page. Shared plumbing lives in createGamePage.js.
 
 const JCS_SCENARIOS = ["1710", "1758", "1813", "long1710"]
+const JCS_DIFFICULTIES = ["easy", "normal", "hard", "expert"]
 
 function initGameCreation(fillData, setupData = {}) {
 	if (global.experienced) document.getElementById("experiencedGame").disabled = false
 
-	showSeats()
+	selectPlayers()
 
 	if (fillData) {
 		document.getElementById("name").value = setupData.gameName
@@ -14,7 +15,7 @@ function initGameCreation(fillData, setupData = {}) {
 		if (document.getElementById("pace").value == "") document.getElementById("pace").selectedIndex = "2"
 		validateOptions("pace")
 		document.getElementById("playerNumber").value = setupData.playerNumber
-		showSeats()
+		selectPlayers()
 
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
@@ -32,6 +33,7 @@ function initGameCreation(fillData, setupData = {}) {
 			}
 		}
 		document.getElementById("scenario").value = JCS_SCENARIOS.find((s) => startingOptions.includes(s)) || JCS_SCENARIOS[0]
+		document.getElementById("difficulty").value = JCS_DIFFICULTIES.find((d) => startingOptions.includes(d)) || "normal"
 	}
 }
 
@@ -49,4 +51,6 @@ function validateOptions(change) {
 
 function selectPlayers() {
 	showSeats()
+	// the Crown's difficulty only matters with 2 players
+	document.getElementById("difficultyRow").style.display = document.getElementById("playerNumber").value == "2" ? "" : "none"
 }

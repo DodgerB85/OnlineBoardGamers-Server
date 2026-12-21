@@ -831,6 +831,7 @@ impl State {
         self.decision = Decision {
             seat: Some(h),
             kind: Kind::Shipping,
+            proxy: None,
         };
         if self.treasury[2] > 2 && !self.legal_shipping().is_empty() {
             return true;

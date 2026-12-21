@@ -771,6 +771,7 @@ mod tests {
             players: 4,
             scenario: Scenario::S1710,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         for r in s.regions.iter_mut() {

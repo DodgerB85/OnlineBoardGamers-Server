@@ -96,7 +96,7 @@ impl State {
             if self.ctx.k as usize >= n {
                 return self.go(Phase::FirmStrategy);
             }
-            let seat = (self.pm + self.ctx.i as u8) % self.n();
+            let seat = self.cw(self.pm, self.ctx.i as u8);
             if self.legal_firms_act(seat).len() <= 1 {
                 self.ctx.k += 1;
                 self.ctx.i += 1;
@@ -186,7 +186,7 @@ impl State {
     }
 
     pub(crate) fn do_firms_act(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         if a == Action::Done {
             self.ctx.k += 1;
             self.ctx.i += 1;
@@ -421,7 +421,7 @@ impl State {
     pub(crate) fn ph_firm_strategy(&mut self) -> bool {
         let n = self.n() as usize;
         while self.ctx.i < n {
-            let seat = (self.pm + self.ctx.i as u8) % self.n();
+            let seat = self.cw(self.pm, self.ctx.i as u8);
             let has = self.manager_of(seat).is_some_and(|f| f.strategy.is_none());
             if has {
                 if self.manager_of(seat).unwrap().ships.is_empty() {
@@ -442,7 +442,7 @@ impl State {
     }
 
     pub(crate) fn legal_firm_strategy(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let f = self.manager_of(s).unwrap();
         let mut v = vec![Action::Strategy {
             zone: None,
@@ -460,7 +460,7 @@ impl State {
     }
 
     pub(crate) fn do_firm_strategy(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         if let Action::Strategy { zone, cash } = a {
             self.firms[s as usize].as_mut().unwrap().strategy = Some(Strat {
                 zone,
@@ -557,7 +557,7 @@ impl State {
     }
 
     pub(crate) fn legal_firm_fill(&self) -> Vec<Action> {
-        let m = self.decision.seat.unwrap();
+        let m = self.actor();
         let p = self.pres_in_progress();
         let mut v = vec![Action::Done];
         v.extend(self.firm_fill_options(m, p).into_iter().map(Action::Fill));
@@ -565,7 +565,7 @@ impl State {
     }
 
     pub(crate) fn do_firm_fill(&mut self, a: Action) {
-        let m = self.decision.seat.unwrap();
+        let m = self.actor();
         let Action::Fill(o) = a else {
             self.ctx.cur = 1;
             return;
@@ -649,7 +649,7 @@ impl State {
                 1 => {
                     let n = self.n();
                     while self.ctx.seat < n {
-                        let s = (m + self.ctx.seat) % n;
+                        let s = self.cw(m, self.ctx.seat);
                         if !self.sources(s).is_empty()
                             && (self.can_take_piece(s) || self.firm_full(m))
                         {
@@ -740,7 +740,7 @@ impl State {
     }
 
     pub(crate) fn legal_firm_emergency(&self) -> Vec<Action> {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         let m = self.ctx.list[self.ctx.i] as u8;
         let mut v = vec![Action::Done];
         v.extend(
@@ -752,7 +752,7 @@ impl State {
     }
 
     pub(crate) fn do_firm_emergency(&mut self, a: Action) {
-        let s = self.decision.seat.unwrap();
+        let s = self.actor();
         match a {
             Action::Invest { manager, with } => {
                 self.invest(s, manager, with);
@@ -844,7 +844,7 @@ impl State {
     }
 
     pub(crate) fn legal_firm_pay_from(&self) -> Vec<Action> {
-        let m = self.decision.seat.unwrap();
+        let m = self.actor();
         let need = self.firm_expenses(m);
         let f = self.manager_of(m).unwrap();
         (need.saturating_sub(f.india)..=need.min(f.london))
@@ -853,7 +853,7 @@ impl State {
     }
 
     pub(crate) fn do_firm_pay_from(&mut self, a: Action) {
-        let m = self.decision.seat.unwrap();
+        let m = self.actor();
         let Action::Amount(london) = a else { return };
         let need = self.firm_expenses(m);
         let f = self.firms[m as usize].as_mut().unwrap();
@@ -867,7 +867,7 @@ impl State {
     }
 
     pub(crate) fn do_firm_dividend(&mut self, a: Action) {
-        let m = self.decision.seat.unwrap();
+        let m = self.actor();
         if a == Action::Dividend {
             let shares = self.firms[m as usize].as_ref().unwrap().shares.clone();
             let cost = shares.len() as u32 + 1;
@@ -896,6 +896,7 @@ mod tests {
             players: 3,
             scenario: Scenario::S1813,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         let (green, pink, blue) = (0u8, 1u8, 2u8);
@@ -951,6 +952,7 @@ mod tests {
             players: 3,
             scenario: Scenario::S1813,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         s.firms = vec![None; 3];
@@ -997,6 +999,7 @@ mod tests {
             players: 3,
             scenario: Scenario::S1813,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         s.firms = vec![Some(firm_of(vec![0, 1])), Some(firm_of(vec![1, 2])), None];
@@ -1015,6 +1018,7 @@ mod tests {
             players: 3,
             scenario: Scenario::S1813,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         let mut poor = firm_of(vec![0]);
@@ -1042,6 +1046,7 @@ mod tests {
             players: 3,
             scenario: Scenario::S1813,
             seed: 1,
+            ..Config::default()
         })
         .unwrap();
         let mut a = firm_of(vec![0, 0, 0, 0, 0, 0, 0, 1]);

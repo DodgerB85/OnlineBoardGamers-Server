@@ -1,6 +1,6 @@
 //! Setup (rulebook "Setup"): scenario card, setup cards dealt per player count.
 
-use crate::action::{Decision, Kind, Office};
+use crate::action::{Action, Decision, Kind, Office};
 use crate::data::*;
 use crate::state::*;
 use serde_json::Value;
@@ -141,7 +141,9 @@ fn plan(s: Scenario) -> Plan {
 impl State {
     pub fn new(config: Config) -> Result<State, Illegal> {
         config.validate()?;
-        let n = config.players as usize;
+        // the Crown takes the third seat in a 2-player game
+        let crown = (config.players == 2).then_some(2);
+        let n = config.players as usize + crown.is_some() as usize;
         let d = data();
         let p = plan(config.scenario);
         let (first, last) = config.scenario.turns();
@@ -165,11 +167,20 @@ impl State {
             decision: Decision {
                 seat: None,
                 kind: Kind::Over,
+                proxy: None,
             },
             ending: None,
             failed_pending: false,
             deregulated: config.scenario == Scenario::S1813,
             players: vec![Player::default(); n],
+            ring: (0..n as u8).collect(),
+            crown,
+            cubes: vec![0; n],
+            button: None,
+            ai_deck: vec![],
+            ai_face: None,
+            climate: 0,
+            draft: None,
             offices: [OfficeS {
                 in_play: false,
                 holder: None,
@@ -340,10 +351,20 @@ impl State {
             .collect();
         s.shuffle(&mut laws);
         s.law_deck = laws;
-        s.deal_setup_cards();
-        s.build_london_display();
-        s.begin_turn();
+        if s.crown.is_some() {
+            s.divide_cubes();
+            s.start_draft();
+            s.advance();
+        } else {
+            s.deal_setup_cards();
+            s.begin_play();
+        }
         Ok(s)
+    }
+
+    fn begin_play(&mut self) {
+        self.build_london_display();
+        self.begin_turn();
     }
 
     fn build_london_display(&mut self) {
@@ -374,12 +395,13 @@ impl State {
         Some(i)
     }
 
-    fn deal_setup_cards(&mut self) {
-        let d = data();
+    /// The scenario's setup cards, shuffled, with the extra cards a 5-6 player game adds;
+    /// and the extra cards left unused, also shuffled.
+    fn shuffled_setup_cards(&mut self) -> (Vec<usize>, Vec<usize>) {
         let tag = self.config.scenario.tag();
         let mut main: Vec<usize> = vec![];
         let mut extra: Vec<usize> = vec![];
-        for (i, c) in d.setup.iter().enumerate() {
+        for (i, c) in data().setup.iter().enumerate() {
             if c.scenario == tag {
                 if c.extra { extra.push(i) } else { main.push(i) }
             }
@@ -390,13 +412,85 @@ impl State {
             6 => 6,
             _ => 0,
         };
-        main.extend(extra.into_iter().take(more));
+        let unused = extra.split_off(more);
+        main.extend(extra);
         self.shuffle(&mut main);
+        (main, unused)
+    }
+
+    fn deal_setup_cards(&mut self) {
+        let (main, _) = self.shuffled_setup_cards();
+        let n = self.n() as usize;
+        let dealt: Vec<(u8, usize)> = main
+            .into_iter()
+            .enumerate()
+            .map(|(k, card)| ((k % n) as u8, card))
+            .collect();
+        self.apply_setup_cards(&dealt);
+    }
+
+    // ------------------------------------------------------------ 2-player draft
+
+    /// Rulebook "Finishing Setup with Two Players": each player draws 3 setup cards, keeps 2
+    /// and gives 1 to the Crown, twice.
+    fn start_draft(&mut self) {
+        let (pool, mut unused) = self.shuffled_setup_cards();
+        let mut dealt = vec![];
+        // Expert: the Crown also takes 3 extra setup cards
+        // (shortcut: the rulebook doesn't say which; the scenario's unused extras are my reading)
+        if self.config.difficulty == Difficulty::Expert {
+            let crown = self.crown.unwrap();
+            dealt.extend(unused.drain(..3).map(|card| (crown, card)));
+        }
+        self.draft = Some(Draft {
+            pool,
+            drawn: vec![],
+            dealt,
+        });
+        self.phase = Phase::Setup;
+    }
+
+    pub(crate) fn ph_setup(&mut self) -> bool {
+        let draft = self.draft.as_mut().unwrap();
+        if draft.pool.is_empty() {
+            let dealt = self.draft.take().unwrap().dealt;
+            self.apply_setup_cards(&dealt);
+            self.crown_begin_play();
+            // begin_turn runs the game on to its first decision
+            self.begin_play();
+            return true;
+        }
+        // seats 0 and 1 draw in turn: 12 cards make 2 rounds of 3 each
+        let seat = (draft.dealt.iter().filter(|d| Some(d.0) != self.crown).count() / 2 % 2) as u8;
+        let at = draft.pool.len() - 3;
+        draft.drawn = draft.pool.split_off(at);
+        self.decide(seat, Kind::SetupDraft);
+        true
+    }
+
+    pub(crate) fn legal_setup_draft(&self) -> Vec<Action> {
+        let draft = self.draft.as_ref().unwrap();
+        draft.drawn.iter().map(|&c| Action::Card(c as u8)).collect()
+    }
+
+    /// The card given to the Crown; the other two are kept.
+    pub(crate) fn do_setup_draft(&mut self, a: Action) {
+        let Action::Card(given) = a else { return };
+        let seat = self.actor();
+        let crown = self.crown.unwrap();
+        let draft = self.draft.as_mut().unwrap();
+        for card in std::mem::take(&mut draft.drawn) {
+            let to = if card == given as usize { crown } else { seat };
+            draft.dealt.push((to, card));
+        }
+    }
+
+    /// Resolve the dealt setup cards in order.
+    fn apply_setup_cards(&mut self, dealt: &[(u8, usize)]) {
+        let d = data();
         let mut blackmail: Vec<u8> = (0..10).collect();
         self.shuffle(&mut blackmail);
-        let n = self.n() as usize;
-        for (k, &ci) in main.iter().enumerate() {
-            let seat = (k % n) as u8;
+        for &(seat, ci) in dealt {
             let contents = d.setup[ci].contents.clone();
             // The Chairman's piece in the Chairman slot is itself a Company share.
             let chair = d.setup[ci].name == "Chairman";

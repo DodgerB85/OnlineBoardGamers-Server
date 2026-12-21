@@ -5,6 +5,8 @@ import mini from "../../engine/data/mini_cards.json" with { type: "json" };
 
 // Sampled from the printed family pieces (assets/pieces/family), in art.js seatColourNames order.
 export const seatColours = ["#90d8e8", "#d8d8d8", "#a8d890", "#f8b0b8", "#c0b0e0", "#f8e088"];
+// Crown climates, engine data.rs CLIMATES order.
+export const CLIMATES = ["bull", "stag", "lion", "bear", "peacock"];
 
 // Action fields that hold a seat number.
 const SEAT_FIELDS = new Set(["from", "to", "guarantor", "owner", "seat"]);
@@ -34,7 +36,7 @@ const TITLES = {
 	governRegion: "Governor General: choose a region", chinaTrade: "Trade in China?", boardOfControl: "Board of Control", militaryOversight: "Military Oversight",
 	oversightAppoint: "Military Oversight: appoint", bonusPromise: "Claim the officeholder bonus?", oversightConsent: "Agree to the appointment?",
 	royalProtection: "The Company cannot pay its expenses: discard Royal Protection to avoid the loans?", dividends: "Dividends", upkeepPay: "Pay upkeep", blackmailWindow: "Play a blackmail card?",
-	blackmailCancel: "Cancel the blackmail?", over: "Game over",
+	blackmailCancel: "Cancel the blackmail?", setupDraft: "Choose the setup card to give the Crown", over: "Game over",
 };
 export const decisionTitle = (kind, view, who = String) => (kind ? (contextTitle(kind, view, who) ?? t(TITLES[kind] ?? readable(kind))) : "");
 
@@ -46,6 +48,7 @@ const ORDERS = board.regions.flatMap((r) => r.orders.map((o) => `${r.name} ${o.i
 const ALLY_DATA = board.tokens.local_alliances;
 const ALLIES = ALLY_DATA.map((a) => a.name);
 const SHIPS = mini.filter((c) => c.kind === "shipyard").map((c) => c.name);
+const SETUP_CARDS = mini.filter((c) => c.kind === "setup").map((c) => c.name); // engine data().setup order
 const cards = (kinds) => bridge.filter((c) => kinds.includes(c.kind));
 const LONDON_CARDS = cards(["blackmail", "spouse", "prestige"]).sort((a, b) => a.card_no - b.card_no);
 const LONDON = LONDON_CARDS.map((c) => c.name);
@@ -223,7 +226,7 @@ const ACTIONS = {
 	army: (v, who, kind) => f(kind === "warOfficers" ? "Lose a regiment from the %s army" : kind === "boardOfControl" ? "Dismiss the Commander of the %s army" : "%s army", PRESIDENCIES[v]),
 	law: (v) => LAWS[v],
 	select: (v, who, kind) => (kind === "fillOrder" ? seatOrCompany(who, v) : kind === "upkeepPay" ? f("Pay £%s upkeep on the £%s prize", UPKEEP[v], PRIZES[v]) : LAWS[v]),
-	card: (v) => f("Ship %s", SHIPS[v]),
+	card: (v, who, kind) => (kind === "setupDraft" ? f("Give %s to the Crown", SETUP_CARDS[v]) : f("Ship %s", SHIPS[v])),
 	policy: (v, who, kind, view) => {
 		const stop = view?.vote ? dialStop(v, view) : null;
 		return f(v ? "Turn the dial counter-clockwise%s" : "Turn the dial clockwise%s", stop == null ? "" : t(" to ") + policyName(stop));
@@ -576,6 +579,7 @@ const HINTS = {
 	taxCollectorsConsent: "A player wants a window tax added to this policy: every player pays £1 per window icon on their prizes and enterprises, or loses the piece. {Y}: the policy taxes windows too. {N}: the policy stays as printed.",
 	londonPromise: "A guarantor promised you the London card they would take. {Y}: you spend the promise and the card is yours. {N}: they take it.",
 	bonusPromise: "You hold an officeholder's-bonus promise on the bonus just paid. {Y}: you collect the money from them and the promise is spent. {N}: they keep it and you keep the promise.",
+	setupDraft: "You drew 3 setup cards: keep 2 and give the third to the Crown. Choose the card to give away.",
 	blackmailCancel: "Your Man on the Inside can stop this blackmail card. {Y}: the card is spent and the blackmail has no effect. {N}: it takes effect.",
 	firmPayFrom: "The firm's expenses are paid from its London and India treasuries. Choose how much comes from London; the rest comes from India.",
 	chinaTrade: "Roll one die per ship in China (a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £4 per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.",

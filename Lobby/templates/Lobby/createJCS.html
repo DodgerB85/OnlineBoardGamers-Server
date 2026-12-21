@@ -47,6 +47,7 @@
                     <div class="form-row">
                         <label class="form-label" for="playerNumber">{% translate "Number of players" %}</label>
                         <select name="playerNumber" id="playerNumber" onchange="selectPlayers();">
+                            <option value="2">{% translate "2 (with the Crown)" %}</option>
                             <option value="3">3</option>
                             <option value="4" selected="selected">4</option>
                             <option value="5">5</option>
@@ -85,6 +86,16 @@
                         <div class="field"><div class="autocomplete">
                             <input type="text" id="player6" name="player6" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:15px;font-family:inherit">
                         </div></div>
+                    </div>
+                    <div class="form-row" id="difficultyRow" style="display:none">
+                        <label class="form-label" for="difficulty">{% translate "Crown difficulty" %}</label>
+                        <select name="difficulty" id="difficulty">
+                            <option value="easy">{% translate "Easy" %}</option>
+                            <option value="normal" selected="selected">{% translate "Normal" %}</option>
+                            <option value="hard">{% translate "Hard" %}</option>
+                            <option value="expert">{% translate "Expert" %}</option>
+                        </select>
+                        <div class="form-help" style="padding-left:0">{% translate "With 2 players, the Crown plays a third family." %}</div>
                     </div>
                     <div class="form-row">
                         <label class="form-label" for="scenario">{% translate "Scenario" %}</label>
