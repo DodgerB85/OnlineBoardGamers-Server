@@ -24,9 +24,10 @@ jobs:
           fetch-depth: 0
 
       - id: scope
-        name: Is the TGT stage of Dockerfile.prod affected?
+        name: Are the TGT stages of Dockerfile.prod affected?
         run: |
           if sh tools/changed_engine_stage.sh tgt-engine "${{ github.event.pull_request.base.sha }}" ||
+             sh tools/changed_engine_stage.sh tgt-tests "${{ github.event.pull_request.base.sha }}" ||
              sh tools/changed_engine_stage.sh tgt-wasm "${{ github.event.pull_request.base.sha }}"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -36,15 +37,13 @@ jobs:
       - uses: docker/setup-buildx-action@v3
         if: steps.scope.outputs.run == 'true'
 
-      - name: Build the engine
+      - name: Build and test the engine
         if: steps.scope.outputs.run == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile.prod
-          target: tgt-engine
-          load: true
-          tags: obg-tgt-engine:ci
+          target: tgt-tests
           cache-from: type=gha,scope=tgt-engine
           cache-to: type=gha,mode=max,scope=tgt-engine
 
@@ -55,11 +54,5 @@ jobs:
           context: .
           file: Dockerfile.prod
           target: tgt-wasm
-          load: true
-          tags: obg-tgt-wasm:ci
           cache-from: type=gha,scope=tgt-wasm
           cache-to: type=gha,mode=max,scope=tgt-wasm
-
-      - name: Engine tests
-        if: steps.scope.outputs.run == 'true'
-        run: docker run --rm -w /src/TGT/engine obg-tgt-engine:ci cargo test --release --locked

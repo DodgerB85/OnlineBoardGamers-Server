@@ -85,5 +85,21 @@ runner's CPU crash rustc on another. Each `<game>-engine.yml` also triggers on
 compile; `tools/changed_engine_stage.sh` skips the job when the pull request only
 touched another engine's stage.
 
+PPF, JCS and TGT run `cargo test --release --locked` in dedicated `*-tests`
+stages of `Dockerfile.prod`, sharing the crate and target caches with the engine
+build. These stages are CI-only; the production image does not run them. Build a
+single test stage locally with, for example:
+
+```sh
+docker build -f Dockerfile.prod --target jcs-tests .
+```
+
+The workflows check both the engine and test stages for changes (TGT also checks
+`tgt-wasm`). BuildKit cache mounts persist on the same builder, but the GitHub
+Actions cache exports build layers without those mounts. A fresh runner can
+reuse a complete cached stage; a stage that must run may still download and
+compile dependencies again. LBR uses separate target caches for the engine and
+its `lbr-web` adapter because they are separate Cargo projects.
+
 **After any engine change** run the engine, adapter, server and browser tests.
 Browser tests that hand-build a position can break on a legitimate rules change.

@@ -101,6 +101,13 @@ Everyday use:
 
 Everything runs in source-code mode: the game pages load their JS from the matching Vite container (ports 3000-3072), and `obs` serves Django on 8000. Vue edits hot-reload. After changing a game's `package.json` or `vite.config.js`, rebuild just that service, e.g. `docker compose up -d --build fcm`.
 
+`obs` builds the shared app image; `worker` reuses it. To start only the worker
+with an up-to-date image, run `docker compose build obs` before
+`docker compose up -d worker`. Adding `--build` to the worker command alone does
+not rebuild the app. Other services with their own `build`, such as `fcm`, still
+build independently. The development app image needs the checkout mounted at
+`/app`, as Compose does; it does not contain the code or `start.sh`.
+
 MySQL is published on 3307 if you want to connect a client.
 
 ## Tests
@@ -127,6 +134,19 @@ Production runs a prebuilt Docker image built by CI on `main`; deploys are a man
 To move an existing database, start only the database (`docker compose -f docker-compose.prod.yml up -d db`), import the dump, then start the full stack. Never run `setup_db_script.sh` in production; it creates the development users.
 
 Updates are `git pull` followed by `docker compose -f docker-compose.prod.yml up -d --build`. Follow logs with `docker compose -f docker-compose.prod.yml logs -f obs worker web`.
+
+`obs` builds the shared production image used by `init` and `worker`. Before
+starting either of those services on its own, build the image explicitly:
+
+```bash
+docker compose -f docker-compose.prod.yml build obs
+docker compose -f docker-compose.prod.yml up -d init
+```
+
+Use the same build command before starting only `worker`. Adding `--build` when
+starting only `init` or `worker` does not rebuild the app; they use the
+existing image, or fail if it is missing. Prefer the whole-stack update command
+above for deployments so migrations and the app stay in sync.
 
 The deploy image builds every Vue client from source (`node tools/build_vue.mjs --ci`). The `*vuedist` bundles are gitignored build output; never commit them. Locally run `node tools/build_vue.mjs` after changing Vue source.
 
