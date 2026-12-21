@@ -356,6 +356,8 @@ pub enum TaxItem {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
+    /// 2-player setup: the drawn setup card given to the Crown (Card).
+    SetupDraft,
     // turn start / vote
     DeregCall,
     Vote,
@@ -459,4 +461,7 @@ pub struct Decision {
     /// The seat that must answer (None when the game is over).
     pub seat: Option<u8>,
     pub kind: Kind,
+    /// The Crown, when the Player Button holder answers in its place.
+    #[serde(default)]
+    pub proxy: Option<u8>,
 }

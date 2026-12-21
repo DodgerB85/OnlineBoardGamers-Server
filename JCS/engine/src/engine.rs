@@ -42,6 +42,7 @@ impl State {
             BoardOfControl => self.legal_board_of_control(),
             MilitaryOversight => self.legal_military_oversight(),
             OversightAppoint => self.legal_oversight_appoint(),
+            SetupDraft => self.legal_setup_draft(),
             BonusPromise => vec![Action::Yes, Action::No],
             OversightConsent => vec![Action::Yes, Action::No],
             PresOrder => self.legal_pres_order(),
@@ -58,7 +59,7 @@ impl State {
             UpkeepPay => self.legal_upkeep_pay(),
             Dividends => self.legal_dividends(),
             DeregCall | TaxCollectors | TaxCollectorsConsent => vec![Action::Yes, Action::No],
-            FirmsAct => self.legal_firms_act(self.decision.seat.unwrap()),
+            FirmsAct => self.legal_firms_act(self.actor()),
             FirmConsent => self.legal_firm_consent(),
             FirmStrategy => self.legal_firm_strategy(),
             FirmFill => self.legal_firm_fill(),
@@ -134,7 +135,11 @@ impl State {
             return Err(Illegal("illegal action"));
         }
         s.log_mark = s.log.len();
+        let for_crown = s.decision.proxy.is_some();
         s.step(a);
+        if for_crown {
+            s.pass_button();
+        }
         s.advance();
         Ok(s)
     }
@@ -152,14 +157,15 @@ impl State {
         }
     }
 
-    fn step(&mut self, a: Action) {
+    pub(crate) fn step(&mut self, a: Action) {
         use Kind::*;
         match self.decision.kind {
+            SetupDraft => self.do_setup_draft(a),
             Retire => self.do_retire(a),
             Prestige => self.do_prestige(a),
             LondonPromise => self.do_london_promise(a),
             Compliance => {
-                let seat = self.decision.seat.unwrap();
+                let seat = self.actor();
                 self.comply(seat);
                 self.ctx.flag = false;
             }
@@ -256,6 +262,19 @@ impl State {
         // order is secret, the size is public (Becky Sharp, "can draw")
         for d in [&mut v.london_deck, &mut v.law_deck, &mut v.tile_stack] {
             d.fill(255);
+        }
+        v.ai_deck.fill(255);
+        // 2-player draft: a player sees only their own drawn and dealt setup cards
+        if let Some(draft) = v.draft.as_mut() {
+            draft.pool.fill(255);
+            if self.decision.seat != seat {
+                draft.drawn.fill(255);
+            }
+            for (owner, card) in draft.dealt.iter_mut() {
+                if Some(*owner) != seat {
+                    *card = 255;
+                }
+            }
         }
         // "Take my London card": its holder may peek at the display blackmail
         let peek = seat.is_some_and(|s| {

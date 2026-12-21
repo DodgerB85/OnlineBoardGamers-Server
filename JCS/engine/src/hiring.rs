@@ -205,7 +205,7 @@ impl State {
     }
 
     pub(crate) fn legal_hire_preference(&self) -> Vec<Action> {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         let o = self.ctx.office.unwrap();
         let mut v = vec![Action::Done];
         for c in self.pool(o) {
@@ -229,7 +229,7 @@ impl State {
     }
 
     pub(crate) fn do_hire(&mut self, a: Action) {
-        let hirer = self.decision.seat.unwrap();
+        let hirer = self.actor();
         let o = self.ctx.office.unwrap();
         let Action::Hire { from } = a else { return };
         if o != Office::Chairman && from.owner == hirer {
@@ -248,7 +248,7 @@ impl State {
     pub(crate) fn do_hire_preference(&mut self, a: Action) {
         let o = self.ctx.office.unwrap();
         if let Action::PlayHiringPreference { from } = a {
-            let seat = self.decision.seat.unwrap();
+            let seat = self.actor();
             let c = data().card_ix("hiring_preference");
             self.card_loc[c] = CardLoc::Played(seat);
             self.hire(o, from);
@@ -441,7 +441,7 @@ impl State {
     }
 
     pub(crate) fn do_chairman_support(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         if let Action::Seat(c) = a {
             self.ctx.amounts[c as usize] += 1;
             self.ctx.cur += 1;

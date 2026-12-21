@@ -31,7 +31,9 @@ def ensure_state(game):
         return rules_engine.load(game.gameData)
 
     options = starting_options(game)
-    state = rules_engine.new_state(game.maxPlayers, next((s for s in rfJCS.SCENARIOS if s in options), rfJCS.SCENARIOS[0]))
+    scenario = next((s for s in rfJCS.SCENARIOS if s in options), rfJCS.SCENARIOS[0])
+    difficulty = next((d for d in rfJCS.DIFFICULTIES if d in options), rfJCS.DEFAULT_DIFFICULTY)
+    state = rules_engine.new_state(game.maxPlayers, scenario, difficulty)
     game.gameData = json.dumps(state, separators=(",", ":"))
     game.turn = 1
     game.phase = rfJCS.PHASE_TURN

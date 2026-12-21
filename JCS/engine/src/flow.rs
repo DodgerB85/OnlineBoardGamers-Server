@@ -147,13 +147,26 @@ impl State {
 
     // ------------------------------------------------------------ dispatch
 
-    /// Run automatic steps until a decision is needed or the game is over.
+    /// Run automatic steps until a player's decision is needed or the game is over.
     pub(crate) fn advance(&mut self) {
+        for _ in 0..100_000 {
+            self.run_to_decision();
+            let crown_to_answer = self.crown.is_some() && self.decision.seat == self.crown;
+            if !crown_to_answer || !self.crown_decides() {
+                return;
+            }
+        }
+        panic!("the Crown kept answering at {:?} {:?}", self.phase, self.decision);
+    }
+
+    /// Run automatic steps until a decision is needed or the game is over.
+    fn run_to_decision(&mut self) {
         let mut guard = 0;
         loop {
             guard += 1;
             assert!(guard < 100_000, "engine loop at {:?}", self.phase);
             let waiting = match self.phase {
+                Phase::Setup => self.ph_setup(),
                 Phase::TurnStart => self.ph_turn_start(),
                 Phase::Vote => self.ph_vote(),
                 Phase::LondonAttrition => self.ph_attrition(),
@@ -324,7 +337,7 @@ impl State {
     }
 
     pub(crate) fn legal_retire(&self) -> Vec<Action> {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         let mut v = vec![Action::Done];
         let d = &self.discount_left[seat as usize];
         let letters_possible = !self.letters_active[seat as usize]
@@ -376,7 +389,7 @@ impl State {
     }
 
     pub(crate) fn do_retire(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         match a {
             Action::Done => self.ctx.i += 1,
             Action::Retire {
@@ -426,8 +439,7 @@ impl State {
         let order = self.clockwise(self.chair_seat());
         while self.ctx.i < order.len() {
             let seat = order[self.ctx.i];
-            self.decision.seat = Some(seat);
-            self.decision.kind = Kind::Retire;
+            self.decide(seat, Kind::Retire);
             if self.legal_retire().len() > 1 {
                 return true;
             }
@@ -499,7 +511,7 @@ impl State {
     }
 
     pub(crate) fn legal_prestige(&self) -> Vec<Action> {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         let mut v = vec![];
         for &c in &self.display {
             if self.can_hold_card(seat, c) {
@@ -583,7 +595,7 @@ impl State {
     }
 
     pub(crate) fn do_prestige(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         match a {
             Action::TakeCard(c) => {
                 self.display.retain(|&x| x != c);
@@ -666,7 +678,7 @@ impl State {
     }
 
     pub(crate) fn legal_family_pick(&self) -> Vec<Action> {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         let acts = [
             FamAct::Writer,
             FamAct::Officer,
@@ -688,7 +700,7 @@ impl State {
 
     /// Writer box choices.
     pub(crate) fn legal_family_buy(&self) -> Vec<Action> {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         if !self.can_take_piece(seat) {
             return vec![];
         }
@@ -769,7 +781,7 @@ impl State {
     }
 
     pub(crate) fn do_family_pick(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         match a {
             Action::Family(act) => {
                 let p = &mut self.players[seat as usize];
@@ -810,7 +822,7 @@ impl State {
     }
 
     pub(crate) fn do_family_buy(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         match a {
             Action::Writer { presidency } => {
                 if self.take_piece(seat) {
@@ -834,7 +846,7 @@ impl State {
     }
 
     pub(crate) fn do_family_extra(&mut self, a: Action) {
-        let seat = self.decision.seat.unwrap();
+        let seat = self.actor();
         if a == Action::Yes {
             let act = self.can_act_extra().unwrap();
             self.ctx.cards = vec![match act {
