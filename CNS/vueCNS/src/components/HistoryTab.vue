@@ -12,12 +12,6 @@ function historyToggle() {
   setTimeout(function () {
     if (document.getElementById("historyMainDiv").classList.contains('reverseHistory')) document.getElementById("historyMainDiv").classList.remove('reverseHistory')
     else document.getElementById("historyMainDiv").classList.add('reverseHistory')
-
-    var el = document.getElementById("history")
-    var cs = getComputedStyle(el)
-    var b = document.getElementById("footer").getBoundingClientRect().top
-    var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-    el.style["max-height"] = String(parseInt(b - a)) + "px"
   }, 400);
 }
 </script>
@@ -70,11 +64,13 @@ function historyToggle() {
 }
 
 #history {
-  position: absolute;
+  position: fixed;
   padding-top: 5px;
   left: 2px;
-  top: 60px;
+  top: var(--game-panel-top, 60px);
   width: 450px;
+  max-height: calc(100vh - var(--game-panel-top, 60px));
+  box-sizing: border-box;
   z-index: 9999;
   border: 2px solid black;
   background-color: #d4eafd;

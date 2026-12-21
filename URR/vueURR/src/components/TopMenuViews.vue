@@ -204,10 +204,10 @@ function localCastVote(topic) {
 #wholeChat {
 	position: fixed;
 	left: 2px;
-	top: calc(var(--urr-menu-height, 60px) + 2px);
+	top: var(--game-panel-top, 60px);
 	width: 450px;
 	max-width: calc(100vw - 4px);
-	max-height: calc(100vh - var(--urr-menu-height, 60px) - 4px);
+	max-height: calc(100vh - var(--game-panel-top, 60px));
 	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;

@@ -344,10 +344,10 @@ async function castVoteFor(topic) {
 .chatPanel {
 	position: fixed;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	z-index: 9999;
 	width: min(450px, calc(100vw - 4px));
-	max-height: calc(100vh - 60px);
+	max-height: calc(100vh - var(--game-panel-top, 60px));
 	overflow-y: auto;
 	box-sizing: border-box;
 	margin: 0;

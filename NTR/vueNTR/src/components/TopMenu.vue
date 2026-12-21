@@ -40,24 +40,12 @@ function toggleNotes() {
 	store.viewSettings.showNotes = !store.viewSettings.showNotes
 }
 
-// A fixed panel stops at the footer, so it never covers it.
-function fitToFooter(id) {
-	setTimeout(function () {
-		var el = document.getElementById(id)
-		var cs = getComputedStyle(el)
-		var b = document.getElementById("footer").getBoundingClientRect().top
-		var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-		el.style["max-height"] = String(Math.max(0, Math.min(b, window.innerHeight) - a)) + "px"
-	}, 50)
-}
-
 function toggleChat() {
 	store.viewSettings.showHistory = false
 	if (store.viewSettings.showChat) store.viewSettings.showChat = false
 	else {
 		store.viewSettings.showChat = true
 		IO.loadChat(store.gameID)
-		fitToFooter("wholeChat")
 	}
 }
 
@@ -66,7 +54,6 @@ function toggleHistory() {
 	if (store.viewSettings.showHistory) store.viewSettings.showHistory = false
 	else {
 		store.viewSettings.showHistory = true
-		fitToFooter("history")
 	}
 }
 
