@@ -329,7 +329,8 @@ def apply_departure(request, currentGame, presenter, target_gp, action, selected
     state = gameplay.ensure_state(currentGame)
     departed = gameplay.departed_seats(currentGame) | {target_gp.seat_order}
     remaining = list(
-        currentGame.players.filter(player__isnull=False).exclude(seat_order__in=departed).values_list("seat_order", flat=True)
+        currentGame.players.filter(player__isnull=False, is_ai=False)
+        .exclude(seat_order__in=departed).values_list("seat_order", flat=True)
     )
     event = {"kind": action, "seat": target_gp.seat_order, "time": int(time.time())}
     new_state = dict(state)

@@ -193,7 +193,8 @@ path as a human, and `activeSeat`/`pending.seat` in `gameData` is the AI's
 
 A seat that is kicked out or resigns is replaced by a **pass-only bot** if at
 least two human players remain. Otherwise the game ends with the remaining
-human as the winner, or without a winner if nobody remains. The departed seat
+human as the winner, or with the best-ranked remaining AI seat(s) if no human
+is left. The departed seat
 keeps its `seat_order` and `player` row, stays `is_missing`/`is_kicked` (never
 becomes `is_ai`), and on each of its turns passes or takes the default pending
 choice (keep the first treasure, order the first conflict, support 0, decline
