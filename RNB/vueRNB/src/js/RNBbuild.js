@@ -76,6 +76,10 @@ export function setEligibleItemsToBuild(playerIndex, transporterID) {
 	if (stoneOnHex >= 2 && cityDoubleBridges.length > 0) {
 		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)
 	}
+	// CITY: Double Bridge & Road - both bridges plus the road between the cities (3 stone).
+	if (stoneOnHex >= 3 && cityDoubleBridges.length > 0) {
+		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD)
+	}
 
 	// Is wall build/demolish possible
 	if (stoneOnHex >= 1 || boardsOnHex >= 2) {
