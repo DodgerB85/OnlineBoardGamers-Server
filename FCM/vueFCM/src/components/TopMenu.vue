@@ -135,9 +135,6 @@ function toggleChat() {
 	if (store.viewSettings.showChat) store.viewSettings.showChat = false
 	else {
 		store.viewSettings.showChat = true
-		setTimeout(function () {
-			view.fitHeightToFooter(document.getElementById("wholeChat"))
-		}, 50)
 	}
 }
 
@@ -151,7 +148,6 @@ function toggleHistory() {
 	} else {
 		store.viewSettings.showHistory = true
 		setTimeout(function () {
-			view.fitHeightToFooter(document.getElementById("history"))
 			var offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)

@@ -64,8 +64,8 @@ Run `npm test` from `ROW/vueROW/` (Vitest). The suites cover the engine, setup
 parity, actions, rulebook/audit fixes, map helpers, automa, replay fixtures,
 compact export/import round-trips, finished-game full-state exports, hidden
 state and final reveal, history art ids and replay, colour preferences,
-chat, kickout/timer handling, BG Stats export, top-menu panels and keyboard
-semantics. Backend ROW coverage is in
+chat, kickout/timer handling, BG Stats export, top-menu panels, shared
+panel-top offset and keyboard semantics. Backend ROW coverage is in
 `manage.py test tests.test_row_game tests.test_row_hidden tests.test_row_rewind`.
 
 ## RNB frontend tests

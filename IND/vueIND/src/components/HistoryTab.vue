@@ -12,12 +12,6 @@ function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
 		else document.getElementById("historyMainDiv").classList.add("reverseHistory")
-
-		var el = document.getElementById("history")
-		var cs = getComputedStyle(el)
-		var b = document.getElementById("footer").getBoundingClientRect().top
-		var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-		el.style["max-height"] = String(parseInt(b - a)) + "px"
 	}, 400)
 }
 </script>
@@ -28,11 +22,12 @@ function historyToggle() {
 			id="history"
 			v-if="store.topMenuViews.showHistory"
 			:style="{
-				position: store.historyOnly ? 'inline-block' : 'absolute',
+				position: store.historyOnly ? 'inline-block' : 'fixed',
 				paddingTop: '5px',
 				left: '2px',
-				top: store.historyOnly ? '0px' : '60px',
+				top: store.historyOnly ? '0px' : 'var(--game-panel-top, 60px)',
 				width: store.historyOnly ? '1000px' : '450px',
+				maxHeight: store.historyOnly ? 'none' : 'calc(100vh - var(--game-panel-top, 60px))',
 			}">
 			<!-- TOGGLE DIV-->
 			<div id="historyToggleDiv">
@@ -78,6 +73,7 @@ function historyToggle() {
 }
 
 #history {
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

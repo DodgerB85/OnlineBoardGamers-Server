@@ -12,7 +12,6 @@ import HistoryEntry from "./HistoryEntry.vue"
 
 
 import { useModelStore } from "../stores/FCMstore.js"
-import * as view from "../js/FCMview"
 const store = useModelStore()
 
 function findReplayPosition() {
@@ -23,8 +22,6 @@ function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
 		else document.getElementById("historyMainDiv").classList.add("reverseHistory")
-
-		view.fitHeightToFooter(document.getElementById("history"))
 	}, 400)
 }
 </script>
@@ -86,11 +83,13 @@ function historyToggle() {
 }
 
 #history {
-	position: absolute;
+	position: fixed;
 	padding-top: 5px;
 	left: 2px;
-	top: 120px;
+	top: var(--game-panel-top, 120px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 120px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

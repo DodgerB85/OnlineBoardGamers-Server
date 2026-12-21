@@ -156,6 +156,7 @@ async function submit(kind, value) {
 
 <style scoped>
 .utility { position: fixed; top: var(--menu-height, 60px); z-index: 4; margin: 0; border: 2px solid black; background: #d4eafd; max-height: calc(100dvh - var(--menu-height, 60px)); overflow: auto; }
+#wholeChat, #history { top: var(--game-panel-top, 60px); max-height: calc(100dvh - var(--game-panel-top, 60px)); }
 .side { left: 0; width: min(450px, 100vw); padding: 0 8px 8px; }
 .centred { left: 50%; transform: translateX(-50%); width: min(800px, 100vw); text-align: center; padding-bottom: 8px; background: lightblue; }
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 8px; border-bottom: 1px solid #adc2d0; background: inherit; position: sticky; top: 0; }
