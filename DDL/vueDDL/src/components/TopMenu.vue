@@ -76,10 +76,10 @@ function loadRewind() {
 	}, 300)
 }
 
-function resignGame() {
+async function resignGame() {
 	if (!personal.canResign()) return
 	if (!window.confirm(t("topMenu.resignConfirm"))) return
-	IO.resign()
+	await IO.resign()
 	window.location.reload()
 }
 
