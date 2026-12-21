@@ -14,7 +14,7 @@ const personal = usePersonalStore()
 
 import i18n from "../i18n"
 
-import { onMounted, onUnmounted, ref } from "vue"
+import { ref } from "vue"
 
 const chatMessage = ref("")
 const sendingChat = ref(false)
@@ -84,15 +84,6 @@ function playerMarkerSrc(name) {
 	return index < 0 ? "" : view.getImage("bus" + personal.getCorrectedColour(store.players[index].colour))
 }
 
-function updateHistoryHeight() {
-	const el = document.getElementById("history")
-	if (!el) return
-	const cs = getComputedStyle(el)
-	const footerTop = document.getElementById("footer").getBoundingClientRect().top
-	const historyTop = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-	el.style["max-height"] = String(Math.max(0, parseInt(footerTop - historyTop))) + "px"
-}
-
 function findReplayPosition() {
 	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
 }
@@ -102,16 +93,8 @@ function historyToggle() {
 		const mainDiv = document.getElementById("historyMainDiv")
 		if (mainDiv.classList.contains("reverseHistory")) mainDiv.classList.remove("reverseHistory")
 		else mainDiv.classList.add("reverseHistory")
-		updateHistoryHeight()
 	}, 400)
 }
-
-function resizeHistory() {
-	if (store.topMenuViews.showHistory) updateHistoryHeight()
-}
-
-onMounted(() => window.addEventListener("resize", resizeHistory))
-onUnmounted(() => window.removeEventListener("resize", resizeHistory))
 
 async function sendChatMessage() {
 	const message = chatMessage.value.trim()
@@ -332,10 +315,12 @@ function localCastVote(topic) {
 
 #wholeChat {
 	/*display: none;*/
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;
@@ -457,11 +442,13 @@ function localCastVote(topic) {
 }
 
 #history {
-	position: absolute;
+	position: fixed;
 	padding-top: 5px;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

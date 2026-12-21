@@ -40,11 +40,17 @@ function close() {
 
 <style scoped>
 #history {
+	position: fixed;
+	z-index: 9999;
+	left: 50%;
+	transform: translateX(-50%);
+	top: var(--game-panel-top, 60px);
+	width: min(800px, calc(100vw - 4px));
+	box-sizing: border-box;
 	border: 2px solid black;
 	background-color: white;
-	margin: 4px auto;
-	max-width: 800px;
-	max-height: 500px;
+	margin: 0;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
 	overflow-y: auto;
 	text-align: left;
 }

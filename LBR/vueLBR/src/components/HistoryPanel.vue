@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
@@ -98,32 +98,13 @@ function playerColor(seat) {
 	return model.seatColour(seat);
 }
 
-// Fill the viewport down to the footer, like FCM's history tab, instead of
-// shrinking to the length of the current rows.
-function fitHeight() {
-	const el = panel.value;
-	if (!el) return;
-	const top = el.getBoundingClientRect().top;
-	const footer = document.getElementById("footer");
-	const bottom = footer ? Math.min(window.innerHeight, footer.getBoundingClientRect().top) : window.innerHeight;
-	el.style.height = `${Math.max(220, bottom - top - 8)}px`;
-}
-
 function close() {
 	store.viewSettings.showHistory = false;
 	store.viewSettings.historyHover = null;
 	store.viewSettings.historySelected = null;
 }
 
-onMounted(() => {
-	fitHeight();
-	window.addEventListener("resize", fitHeight);
-	window.addEventListener("scroll", fitHeight, { passive: true });
-});
-
 onBeforeUnmount(() => {
-	window.removeEventListener("resize", fitHeight);
-	window.removeEventListener("scroll", fitHeight);
 	store.viewSettings.historyHover = null;
 	store.viewSettings.historySelected = null;
 });
@@ -185,12 +166,12 @@ onBeforeUnmount(() => {
 #history {
 	position: fixed;
 	left: 2px;
-	top: var(--lbr-menu-height, 60px);
+	top: var(--game-panel-top, 60px);
 	margin: 0;
 	width: 450px;
 	max-width: calc(100vw - 4px);
-	height: calc(100vh - var(--lbr-menu-height, 60px));
-	max-height: calc(100vh - var(--lbr-menu-height, 60px));
+	height: calc(100vh - var(--game-panel-top, 60px));
+	max-height: calc(100vh - var(--game-panel-top, 60px));
 	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
