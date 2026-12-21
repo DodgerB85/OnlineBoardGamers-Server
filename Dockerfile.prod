@@ -116,9 +116,6 @@ FROM python:3.13-alpine
 # libgcc: the LBR, PPF, JCS and TGT rules modules link libgcc_s.
 RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl libgcc
 
-# Build-only libraries for mysqlclient.
-RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
-
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=OnlineBoardGamers.settings
@@ -126,7 +123,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r requirements.txt \
+# Build-only libraries for mysqlclient, removed in the same layer so they stay
+# out of the image.
+RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev \
+    && pip install --no-cache-dir -r requirements.txt \
     && apk del build-deps
 
 RUN adduser -D -u 1000 obg
