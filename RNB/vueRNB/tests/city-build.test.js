@@ -728,6 +728,14 @@ test("Road & Bridge on city-city is not offered, and fails verify, while neither
 		playerIndex: 0,
 	}
 	assert.equal(stack.verifySingleStackAction(roadBridgeAction), 4, "verify needs the other city's bridge")
+
+	// A bank bridge is not a city-city bridge; verify rejects it rather than letting it slip past getOtherCityBridge
+	const bankBridgeAction = {
+		action: rf.STACK_BUILD_ROAD_BRIDGE,
+		historyEntry: [rf.STACK_BUILD_ROAD_BRIDGE, 0, 0, [3, map.cityBankNodesForSide(store.mapData.hexData[0], 2)[0]], [...stack.compressLocation([rf.LOCATION_BUCKET, 0, 0])], [...stack.compressLocation([rf.LOCATION_BUCKET, 1, 0])]],
+		playerIndex: 0,
+	}
+	assert.equal(stack.verifySingleStackAction(bankBridgeAction), 4, "verify rejects a bank bridge on a city-city edge")
 })
 
 test("Road & Bridge after the own bridge builds the neighbouring city bridge plus road", { skip: skip }, () => {
