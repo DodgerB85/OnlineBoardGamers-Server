@@ -195,16 +195,16 @@ body {
 	min-height: 500px;
 	text-align: center;
 	box-sizing: border-box;
-	transition: background-color 1s ease-in-out, padding-left 0.2s ease-in-out;
+	transition: background-color 1s ease-in-out;
 }
 
 #boardContainer {
-	margin: 0 auto;
-	transition: all 0.2s ease-in-out;
+	margin: 0 auto 0 0;
+	transition: margin-left 0.2s ease-in-out;
 }
 
 #boardContainer.slideRight {
-	margin: 0 auto 0 505px;
+	margin-left: 505px;
 }
 
 #mainAreaLessHistory {
