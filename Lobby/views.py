@@ -2,6 +2,7 @@ import base64
 import contextlib
 import datetime
 import gzip
+import hashlib
 import json
 import logging
 import re
@@ -61,7 +62,7 @@ from django.utils.http import (
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext  # , get_language
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import View
 from django.views.i18n import set_language as django_set_language
 from user_visit.models import UserVisit
@@ -1386,12 +1387,8 @@ def indexListType(request, listType):
     return redirect("index")
 
 
-def index(request):
-    if not request.user.is_authenticated:
-        return render(request, "Lobby/index.html")
-
+def _lobby_context(request, user):
     # start_time = time.time()
-    user = request.user
     user_id = user.id
     hidden_codes = hidden_game_codes(user)
     # show_timestamps = user.username in ["admin", "DodgerB"]
@@ -1404,8 +1401,6 @@ def index(request):
     #        print(
     #            f"[TIMING] {label}: {time.time() - start_time:.4f}s | DB Hits: {len(connection.queries)}"
     #        )
-
-    list_type = request.session.pop("listType", "current")
 
     # --- Step 1: Optimized Blacklist (2 Queries total) ---
     # Cache blacklist data per user for 5 minutes
@@ -1631,32 +1626,99 @@ def index(request):
 
     # print_timestamp("Final prep complete")
 
-    return render(
-        request,
-        "Lobby/lobby.html",
+    return {
+        "availableGamesList": available_games,
+        "currentGamesList": current_games,
+        "waitingGamesList": waiting_games,
+        "invitaionsGamesList": invitations_games,
+        "finishedGamesList": finished_games,
+        "availableCount": len(available_games) + len(available_MT),
+        "currentCount": len(current_games),
+        "waitingCount": len(waiting_games),  # Add MT count if needed
+        "invitationsCount": len(invitations_games),
+        "finishedCount": len(finished_games),
+        "myMoveGames": len(my_move_games_data),
+        "availableTournaments": [code for code in available_tournaments if code not in hidden_codes],
+        "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
+        "currentChat": current_chat,
+        "currentTrade": current_trade,
+        "finishedChat": finished_chat,
+        "myMoveGamesData": my_move_games_data,
+        "available_MT": available_MT,
+        "current_MT": current_MT,
+        "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
+    }
+
+
+_LOBBY_FRAGMENT_KEYS = (
+    "availableGamesList",
+    "currentGamesList",
+    "waitingGamesList",
+    "invitaionsGamesList",
+    "finishedGamesList",
+    "available_MT",
+    "current_MT",
+    "availableCount",
+    "currentCount",
+    "waitingCount",
+    "invitationsCount",
+    "finishedCount",
+    "myMoveGames",
+    "myMoveGamesData",
+    "currentChat",
+    "currentTrade",
+    "finishedChat",
+    "waitingGameIsAvailableForOthers",
+)
+
+
+def _strip_volatile_lobby_values(value):
+    if isinstance(value, dict):
+        return {key: _strip_volatile_lobby_values(item) for key, item in value.items() if key != "latestUpdateElapsedTimeString"}
+    if isinstance(value, list):
+        return [_strip_volatile_lobby_values(item) for item in value]
+    return value
+
+
+def _lobby_fingerprint(context):
+    payload = {key: _strip_volatile_lobby_values(context[key]) for key in _LOBBY_FRAGMENT_KEYS}
+    blob = json.dumps(payload, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def index(request):
+    if not request.user.is_authenticated:
+        return render(request, "Lobby/index.html")
+
+    list_type = request.session.pop("listType", "current")
+    context = _lobby_context(request, request.user)
+    context["listType"] = list_type
+    context["lobbyFingerprint"] = _lobby_fingerprint(context)
+    return render(request, "Lobby/lobby.html", context)
+
+
+@login_required
+@require_GET
+def lobbyFragment(request):
+    context = _lobby_context(request, request.user)
+    my_move_games = context["myMoveGames"]
+    brand = gettext("Online Board Gamers")
+    return JsonResponse(
         {
-            "availableGamesList": available_games,
-            "currentGamesList": current_games,
-            "waitingGamesList": waiting_games,
-            "invitaionsGamesList": invitations_games,
-            "finishedGamesList": finished_games,
-            "availableCount": len(available_games) + len(available_MT),
-            "currentCount": len(current_games),
-            "waitingCount": len(waiting_games),  # Add MT count if needed
-            "invitationsCount": len(invitations_games),
-            "finishedCount": len(finished_games),
-            "listType": list_type,
-            "myMoveGames": len(my_move_games_data),
-            "availableTournaments": [code for code in available_tournaments if code not in hidden_codes],
-            "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
-            "currentChat": current_chat,
-            "currentTrade": current_trade,
-            "finishedChat": finished_chat,
-            "myMoveGamesData": my_move_games_data,
-            "available_MT": available_MT,
-            "current_MT": current_MT,
-            "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
-        },
+            "fingerprint": _lobby_fingerprint(context),
+            "title": f"({my_move_games}) {brand}" if my_move_games else brand,
+            "tabs": render_to_string("Lobby/lobby_tabs.html", context, request=request),
+            "panels": render_to_string("Lobby/lobby_panels.html", context, request=request),
+            "counts": {
+                "available": context["availableCount"],
+                "current": context["currentCount"],
+                "waiting": context["waitingCount"],
+                "invitations": context["invitationsCount"],
+                "finished": context["finishedCount"],
+            },
+            "myMoveCount": my_move_games,
+            "myMoveGamesData": context["myMoveGamesData"],
+        }
     )
 
 

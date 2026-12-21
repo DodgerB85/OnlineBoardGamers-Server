@@ -238,6 +238,7 @@ urlpatterns = [
     path("deleteWebhook/", views.deleteWebhook, name="deleteWebhook"),
     path("BGH_API/<str:options>/", views.BGH_API),
     path("dataCheck/", views.dataCheck),
+    path("lobbyFragment/", views.lobbyFragment, name="lobbyFragment"),
     path("setStopEmails/", views.setStopEmails),
     path("sendMTchatMessage/", views.sendMTchatMessage, name="sendMTchatMessage"),
     path("reloadMTchatData/", views.reloadMTchatData, name="reloadMTchatData"),
