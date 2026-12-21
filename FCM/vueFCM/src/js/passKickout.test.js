@@ -14,7 +14,7 @@ vi.mock("../backend/FCM_IO.js", async (importOriginal) => {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PAKO_FILE = path.join(__dirname, "..", "..", "..", "..", "Lobby", "static", "Lobby", "common", "pakoLib.js")
 
-let Bot, rf, useModelStore, usePersonalStore
+let Bot, rf, rules, useModelStore, usePersonalStore
 
 beforeAll(async () => {
 	if (!globalThis.pako) {
@@ -25,6 +25,7 @@ beforeAll(async () => {
 	globalThis.window = globalThis.window || {}
 	globalThis.window.performance = performance
 	rf = await import("./FCMreference.js")
+	rules = await import("./FCMrules.js")
 	;({ useModelStore } = await import("../stores/FCMstore.js"))
 	;({ usePersonalStore } = await import("../stores/FCMpersonal.js"))
 	Bot = await import("./FCMbot.js")
@@ -67,6 +68,31 @@ describe("passKickout default move generators", () => {
 
 		expect(store.players[0].employees).toEqual(before, "the generator must not mutate the store")
 		expect(move[0]).toEqual([rf.TRUCK_DRIVER, rf.CART_OPERATOR], "fires salary employees, never the temporary worker")
+	})
+
+	it("keeps every employee when First Trainer Used covers an unaffordable payday", () => {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, 0))
+		store.players[0].employees = [rf.RECRUITING_MANAGER, rf.TRAINER, rf.TRAINER]
+		store.players[0].beach = [rf.MANAGEMENT_TRAINEE, rf.MANAGEMENT_TRAINEE, rf.BRAND_MANAGER, rf.NEW_BUSINESS_DEVELOPER, rf.LUXURIES_MANAGER]
+		store.players[0].milestones = [rf.FIRST_TRAINER_USED]
+		expect(rules.salary(0)).toBeGreaterThan(0)
+
+		const move = Bot.generatePaydayDefaultMove(0)
+
+		expect(move).toEqual([[-5], []])
+		expect(store.players[0].employees).toEqual([rf.RECRUITING_MANAGER, rf.TRAINER, rf.TRAINER])
+	})
+
+	it("never fires employees who do not require a salary", () => {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, 0))
+		store.players[0].employees = [rf.BURGER_COOK, rf.TRAINER, rf.TRAINER]
+
+		const move = Bot.generatePaydayDefaultMove(0)
+
+		expect(move).toEqual([[rf.BURGER_COOK], []])
+		expect(store.players[0].employees).toEqual([rf.BURGER_COOK, rf.TRAINER, rf.TRAINER])
 	})
 
 	it("generateCleanupDefaultMove returns a flat token array without mutating resources", () => {
