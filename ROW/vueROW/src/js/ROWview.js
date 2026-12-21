@@ -59,6 +59,7 @@ export function getImage(image) {
 	if (image === "icon-info") return asset("images/icon-info.svg")
 	if (image === "icon-help") return asset("images/icon-help.svg")
 	if (image === "icon-rewind") return asset("images/icon-rewind.svg")
+	if (image === "ROWbox") return asset("images/row/box.jpg")
 	if (image === "icon-chat") return asset("images/icon-chat.svg")
 	if (image === "icon-stop") return asset("images/icon-stop.svg")
 	if (image === "icon-notebook") return asset("images/icon-notebook.svg")
