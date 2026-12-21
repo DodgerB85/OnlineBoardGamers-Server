@@ -213,6 +213,15 @@ def check(device):
           selfplay("eval", "--weights", tmp / "w.bin", "--games", 2, "--sims", 16))
 
 
+def widen(old, new):
+    """A checkpoint tensor fitted to `new`: observation features are only appended,
+    so an input layer that grew gets zero input columns and computes what it did."""
+    if old.shape == new.shape:
+        return old
+    assert old.dim() == 2 and old.shape[0] == new.shape[0] and old.shape[1] < new.shape[1], (old.shape, new.shape)
+    return torch.cat([old, old.new_zeros(old.shape[0], new.shape[1] - old.shape[1])], 1)
+
+
 def make_model(arch, obs_size, policy_size):
     if arch == "mlp":
         return Mlp(obs_size, policy_size)
@@ -301,8 +310,12 @@ def main():
             model = make_model(arch, s["obs_size"], s["policy_size"]).to(device)
             opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
             if ck:
-                model.load_state_dict(ck["model"])
+                model.load_state_dict({k: widen(v, model.state_dict()[k]) for k, v in ck["model"].items()})
                 if "opt" in ck:  # a model started from bakeoff.py weights has none
+                    params = list(model.parameters())
+                    for i, st in ck["opt"]["state"].items():
+                        for k in ("exp_avg", "exp_avg_sq"):
+                            st[k] = widen(st[k], params[i])
                     opt.load_state_dict(ck["opt"])
                 for g in opt.param_groups:  # --lr wins over the saved rate
                     g["lr"] = a.lr

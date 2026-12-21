@@ -145,8 +145,11 @@ pub const CARD_FEATURES: usize = 50;
 pub const SEAT_FEATURES: usize = 36 + ATTRS;
 /// Printed attributes of one card, see `card_attrs`.
 const ATTRS: usize = 33;
+/// Per location: ruler, each seat's ruling strength, viewer minus best rival;
+/// per connection: rulers of its ends, armies at its ends; per mode: units and supremacy.
+const MAP_FEATURES: usize = L * (2 * P + 1) + N * (P + 3) + 4 * 6;
 const GLOBAL_FEATURES: usize =
-    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS + PENDING_FEATURES;
+    3 * L + 3 * N + 4 + 1 + 1 + 3 + DECISION_KINDS + 4 + 4 + 1 + 1 + L + 1 + 1 + 12 + 3 + 12 * ATTRS + ATTRS + PENDING_FEATURES + MAP_FEATURES;
 
 /// Adds what is printed on card `id` to `out` (`ATTRS` long), so the net can
 /// share what it learns between cards alike: rank, mode, location, Patriot
@@ -480,6 +483,46 @@ impl State {
         for x in v {
             put(x);
         }
+        // Map facts the net found hard to derive (2026-12-21); zero until loyalties are public.
+        let mut m = [0.0; MAP_FEATURES];
+        if self.setup_done == self.players {
+            let strength = |p: u8, l: usize| {
+                self.tribes[p as usize][l] + self.armies[self.loyalty[p as usize] as usize][l]
+            };
+            let rulers: Vec<Option<u8>> = (0..L as u8).map(|l| self.ruler(l)).collect();
+            let mut at = 0;
+            for l in 0..L {
+                if let Some(r) = rulers[l] {
+                    m[at + rel(r)] = 1.0;
+                }
+                for p in 0..self.players {
+                    m[at + P + rel(p)] = strength(p, l) as f32 / 5.0;
+                }
+                let rival = (0..self.players).filter(|&p| p != viewer).map(|p| strength(p, l)).max().unwrap_or(0);
+                m[at + 2 * P] = (strength(viewer, l) as f32 - rival as f32) / 5.0;
+                at += 2 * P + 1;
+            }
+            for &(a, b) in &CONNECTION_ENDS {
+                for r in [rulers[a as usize], rulers[b as usize]].into_iter().flatten() {
+                    m[at + rel(r)] += 0.5;
+                }
+                for e in 0..3 {
+                    m[at + P + e] = (self.armies[e][a as usize] + self.armies[e][b as usize]) as f32 / 5.0;
+                }
+                at += P + 3;
+            }
+            for mode in [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic] {
+                let top = self.supremacy(mode);
+                for (e, empire) in [Empire::Britain, Empire::Russia, Empire::Afghan].into_iter().enumerate() {
+                    m[at + e] = self.empire_units(empire, mode) as f32 / 10.0;
+                    m[at + 3 + e] = f32::from(u8::from(top == Some(empire)));
+                }
+                at += 6;
+            }
+        }
+        for x in m {
+            put(x);
+        }
         assert!(g.next().is_none(), "GLOBAL_FEATURES is out of date");
     }
 
@@ -776,6 +819,38 @@ mod tests {
                 s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
             }
         }
+    }
+
+    #[test]
+    fn map_features_name_each_rulers_seat_relative_to_the_viewer() {
+        let mut obs = vec![0f32; OBSERVATION_SIZE];
+        let mut checked = 0;
+        for config in configs().take(16) {
+            let mut s = State::new(config).unwrap();
+            let mut x = config.seed;
+            while !s.over {
+                let legal = s.legal_actions();
+                s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
+                if s.over || s.setup_done != s.players {
+                    continue;
+                }
+                let viewer = s.decision.player;
+                s.observe(viewer, &mut obs);
+                let map = &obs[OBSERVATION_SIZE - MAP_FEATURES..];
+                for l in 0..L {
+                    let slots = &map[l * (2 * P + 1)..][..P];
+                    match s.ruler(l as u8) {
+                        Some(r) => {
+                            let rel = (r as usize + s.players as usize - viewer as usize) % s.players as usize;
+                            assert_eq!(slots[rel], 1.0);
+                            checked += 1;
+                        }
+                        None => assert!(slots.iter().all(|&v| v == 0.0)),
+                    }
+                }
+            }
+        }
+        assert!(checked > 100, "too few ruled regions seen: {checked}");
     }
 
     #[test]
