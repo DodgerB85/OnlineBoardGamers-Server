@@ -215,6 +215,7 @@ export const useModelStore = defineStore("store", () => {
 		justLobbied: [],
 		justOpened: [],
 		justFired: [],
+		firedFrom: [], // where each fired card was, so un-firing can put it back
 		justBinned: [],
 		headhunterActionsUsed: 0,
 		justHeadhunted: [],

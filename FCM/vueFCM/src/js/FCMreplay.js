@@ -834,7 +834,7 @@ export function replayMarketingCampaigns(historyIndex, playerIndex, param) {
 	// history payload with a bare loop index. Every campaign entry in the payload
 	// is an array, so a trailing number means "not the final pass".
 	const isFinalPass = !param || param.length === 0 || !Array.isArray(param[param.length - 1])
-	rules.doMarketingCampaigns(true, isFinalPass)
+	rules.doMarketingCampaigns(true, isFinalPass, param)
 }
 
 export function replayStartMarketingCampaign(historyIndex, playerIndex, param) {
