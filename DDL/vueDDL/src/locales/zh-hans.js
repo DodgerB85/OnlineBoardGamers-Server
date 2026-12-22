@@ -477,7 +477,6 @@ export default {
 		goodsUnavailable: "货物已不再可用。",
 		maxFourEnergy: "最多保留四个能量标记。",
 		discardToCapacity: "弃置货物，直到不超过货舱容量。",
-		notCollectTurn: "当前不是收集能量的回合。",
 	},
 	nudge: {
 		loadError: "无法加载回合提醒。",

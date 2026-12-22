@@ -136,6 +136,16 @@ describe("auction handoff", () => {
 		expect(store.gameflow.turnOrder).toEqual([0, 2, 1])
 		expect(IO.saveGame).toHaveBeenCalledTimes(1)
 	})
+
+	it("commits from the first remaining seat once seat 0 has left", async () => {
+		const store = auction()
+		store.gameflow.fullTurnOrder = [1, 2]
+		IO.getBids.mockResolvedValue({ ready: true, bids: { B: 1, C: 2 } })
+		usePersonalStore().pov = 1
+		await controller.pollAuction()
+		expect(store.gameflow.setup.auctionResolved).toBe(true)
+		expect(store.gameflow.turnOrder).toEqual([2, 1])
+	})
 })
 
 describe("undo inside the action turn", () => {

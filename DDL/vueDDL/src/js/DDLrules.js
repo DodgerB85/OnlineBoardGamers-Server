@@ -362,16 +362,20 @@ export function createInitialState({ playerNames, colours, seed = 1, auction = f
 }
 
 export function setupOrder(state) {
-	const order = state.gameflow.setup.auctionResolved && state.gameflow.setup.auctionOrder.length > 0 ? state.gameflow.setup.auctionOrder : state.gameflow.fullTurnOrder
-	return order
+	const setup = state.gameflow.setup
+	const order = setup.auctionResolved && setup.auctionOrder.length > 0 ? setup.auctionOrder : state.gameflow.fullTurnOrder
+	// A kicked player leaves fullTurnOrder but stays in the saved auction order.
+	return order.filter((idx) => state.gameflow.fullTurnOrder.includes(idx))
+}
+
+function everyoneDone(state, done) {
+	return setupOrder(state).every((idx) => done.includes(idx))
 }
 
 export function currentSetupPlayer(state) {
 	const setup = state.gameflow.setup
-	const done = setup.stage === rf.TURN_SETUP_PLANET || setup.gearDone.length >= state.players.length ? setup.planetDone : setup.gearDone
-	const order = setupOrder(state)
-	for (const idx of order) if (!done.includes(idx)) return idx
-	return -1
+	const done = setup.stage === rf.TURN_SETUP_PLANET || everyoneDone(state, setup.gearDone) ? setup.planetDone : setup.gearDone
+	return setupOrder(state).find((idx) => !done.includes(idx)) ?? -1
 }
 
 export function resolveAuction(state, bids, order) {
@@ -430,7 +434,7 @@ export function submitGear(state, playerIndex, gearKeys) {
 	const player = state.players[playerIndex]
 	for (let i = 0; i < rf.STARTING_GEAR; i++) player.gear[i] = gearKeys[i]
 	if (!state.gameflow.setup.gearDone.includes(playerIndex)) state.gameflow.setup.gearDone.push(playerIndex)
-	if (state.gameflow.setup.gearDone.length >= state.players.length) state.gameflow.setup.stage = rf.TURN_SETUP_PLANET
+	if (everyoneDone(state, state.gameflow.setup.gearDone)) state.gameflow.setup.stage = rf.TURN_SETUP_PLANET
 	return { ok: true }
 }
 
@@ -443,7 +447,7 @@ export function submitStartingPlanet(state, playerIndex, planetId) {
 	for (const player of state.players) if (player.ship.node === "P" + planetId) return { ok: false, message: t("errors.planetTaken") }
 	state.players[playerIndex].ship.node = "P" + planetId
 	if (!setup.planetDone.includes(playerIndex)) setup.planetDone.push(playerIndex)
-	if (setup.planetDone.length >= state.players.length) {
+	if (everyoneDone(state, setup.planetDone)) {
 		state.gameflow.phase = rf.PHASE_MAIN
 		state.gameflow.turn = 1
 		state.gameflow.actionTurn = 1
@@ -516,15 +520,16 @@ export function collectEnergy(state, playerIndex, colour) {
 	return { ok: true, produced: gains.reduce((a, b) => a + b, 0), gains, virtual: false }
 }
 
+// Virtual markers go first: they lapse at the end of the turn, real ones can be kept.
 export function spendEnergy(state, playerIndex, colour) {
 	const player = state.players[playerIndex]
+	if (player.virtual[colour] > 0) {
+		player.virtual[colour]--
+		return true
+	}
 	if (player.energy[colour] > 0) {
 		player.energy[colour]--
 		state.board.energyStock[colour]++
-		return true
-	}
-	if (player.virtual[colour] > 0) {
-		player.virtual[colour]--
 		return true
 	}
 	return false
@@ -642,8 +647,9 @@ export function usePathway(state, playerIndex) {
 	if (!entrance) return { ok: false, message: t("errors.noPathwayEntrance") }
 	const owner = state.players[entrance.owner]
 	if (!owner || !owner.pathways.placed) return { ok: false, message: t("errors.pathwayNotActive") }
-	if (!spendEnergy(state, playerIndex, rf.RED_ENERGY)) return { ok: false, message: t("errors.pathwayCost") }
 	const player = state.players[playerIndex]
+	if (cargoOverflow(player) > 0) return { ok: false, message: t("errors.discardBeforeMoving"), needsCargoDiscard: true }
+	if (!spendEnergy(state, playerIndex, rf.RED_ENERGY)) return { ok: false, message: t("errors.pathwayCost") }
 	player.ship.node = "P" + owner.pathways.out
 	state.gameflow.movement.remaining = 0
 	player.freeTradeTiles = []
@@ -924,8 +930,21 @@ export function finishActionTurn(state) {
 	return { ok: true }
 }
 
-export function skipCollectTurn(state) {
-	if (state.gameflow.turnType !== rf.TURN_CHOOSE) return { ok: false, message: t("errors.notCollectTurn") }
+// Ends a timed-out or kicked player's turn as it stands. A started action turn
+// still counts, since its cube is already on the turn track.
+export function skipTurn(state) {
+	const playerIndex = currentPlayerIndex(state)
+	const player = state.players[playerIndex]
+	player.virtual = makeEmptyEnergy()
+	player.freeTradeTiles = []
+	expireTradesForPlayer(state, playerIndex)
+	if (state.gameflow.turnType === rf.TURN_ACTION) {
+		state.gameflow.turn++
+		if (state.gameflow.turn > 24) {
+			endGame(state)
+			return { ok: true, gameOver: true }
+		}
+	}
 	advancePlayer(state)
 	return { ok: true }
 }
