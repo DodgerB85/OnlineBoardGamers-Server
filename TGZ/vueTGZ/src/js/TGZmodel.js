@@ -636,12 +636,19 @@ export function canSelectRaiseMonument(monument) {
 	for (let i = store.history.length - 1; i >= 0; i--) {
 		if (store.history[i][0] !== rf.HIST_RAISE_MON) break
 		if (store.history[i][3][0][0] === monument[0]) {
-			if (store.history[i][1] !== controller.currentPlayerIndex()) return true
+			// Raised by another player (Yemoja) doesn't block this player's raise, but the craftsmen check below still applies
+			if (store.history[i][1] !== controller.currentPlayerIndex()) break
 			return false
 		}
 	}
 
-	if ((!has_god(controller.currentPlayerObj(), rf.TIURAKH) && getValidCraftsmenToRaiseMonument([monument[0]], true).length < monument[1]) || (has_god(controller.currentPlayerObj(), rf.TIURAKH) && getValidCraftsmenToRaiseMonument([monument[0]], true).length < monument[1] - 1)) {
+	let requiredGoods = monument[1]
+	if (has_god(controller.currentPlayerObj(), rf.TIURAKH) && monument[1] >= 2) requiredGoods--
+	let validCraftsmen = getValidCraftsmenToRaiseMonument([monument[0]], true)
+	// Ritual goods must all be different types, unless the player adores Tsui-Goab
+	let goodsAvailable = new Set(validCraftsmen.map((sq) => store.coords[sq])).size
+	if (has_god(controller.currentPlayerObj(), rf.TSUI_GOAB)) goodsAvailable = validCraftsmen.length
+	if (goodsAvailable < requiredGoods) {
 		if (!store.context.monumentsToShowNotEnoughCraftsmen.includes(monument[0])) store.context.monumentsToShowNotEnoughCraftsmen.push(monument[0])
 		return false
 	}
