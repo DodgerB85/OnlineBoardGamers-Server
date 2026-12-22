@@ -265,7 +265,7 @@ async function initGame() {
 					god: [[rf.NO_god, 0]],
 					specialists: [],
 					techs: [],
-					maxVR: 20 + 0.1 * i,
+					maxVR: model.startingMaxVR(i, window.initData.playerNames.length),
 				})
 			}
 			// Now insert display names
