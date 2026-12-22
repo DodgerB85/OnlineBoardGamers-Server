@@ -13,6 +13,13 @@ import { useModelStore } from "../../stores/FCMstore.js"
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 
+function fireAtPayday(playerIndex, fireToken) {
+	const store = useModelStore()
+	if (!plyr.fireEmployee(playerIndex, fireToken)) return
+	store.availableEmployees[rf.decodeFiredEmployee(fireToken)]++
+	store.context.justFired.push(fireToken)
+}
+
 export async function makeAImove() {
 	const store = useModelStore()
 	context.resetContext()
@@ -612,8 +619,7 @@ export async function makeAImove() {
 				for (let i = 0; i < fireOptions.length; i++) {
 					let choice = fireOptions[i]
 					if (rf.REQUIRE_SALARY.includes(choice.employee) || choice.headhunted) {
-						plyr.fireEmployee(playerIndex, choice.fireToken)
-						store.context.justFired.push(choice.fireToken)
+						fireAtPayday(playerIndex, choice.fireToken)
 						break
 					}
 				}
@@ -621,8 +627,7 @@ export async function makeAImove() {
 				for (let i = 0; i < fireOptions.length; i++) {
 					let choice = fireOptions[i]
 					if ((rf.REQUIRE_SALARY.includes(choice.employee) || choice.headhunted) && !rf.MANAGERS.includes(choice.employee)) {
-						plyr.fireEmployee(playerIndex, choice.fireToken)
-						store.context.justFired.push(choice.fireToken)
+						fireAtPayday(playerIndex, choice.fireToken)
 						break
 					}
 				}
@@ -636,8 +641,7 @@ export async function makeAImove() {
 				for (let i = 0; i < fireOptions.length; i++) {
 					let choice = fireOptions[i]
 					if (rf.REQUIRE_SALARY.includes(choice.employee) || choice.headhunted) {
-						plyr.fireEmployee(playerIndex, choice.fireToken)
-						store.context.justFired.push(choice.fireToken)
+						fireAtPayday(playerIndex, choice.fireToken)
 						break
 					}
 				}
@@ -649,8 +653,7 @@ export async function makeAImove() {
 			if (rf.REQUIRE_SALARY.includes(employee)) {
 				const choice = rules.fireableEmployeeChoices(playerIndex).find((candidate) => candidate.employee === employee)
 				if (choice) {
-					plyr.fireEmployee(playerIndex, choice.fireToken)
-					store.context.justFired.push(choice.fireToken)
+					fireAtPayday(playerIndex, choice.fireToken)
 				}
 				if (rules.salary(playerIndex) <= playerObj.money) break
 			}
