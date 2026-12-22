@@ -13,10 +13,12 @@
  */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
+import fs from "node:fs"
 
 let controller, IO, mapMod, model, plyr, rf, rules, useModelStore
 
 beforeAll(async () => {
+	if (!globalThis.pako) (0, eval)(fs.readFileSync(new URL("../../../../Lobby/static/Lobby/common/pakoLib.js", import.meta.url), "utf8"))
 	globalThis.alert = () => {}
 	globalThis.window = globalThis.window || {}
 	globalThis.window.performance = performance
@@ -124,6 +126,26 @@ describe("starting restaurant rounds", () => {
 
 		expect(store.gameflow.turnOrder).toEqual([3, 1, 0])
 		expect(store.gameflow.fullTurnOrder).toEqual([0, 1, 2, 3])
+	})
+
+	it("selects first-turn order positions from the reversed setup order", async () => {
+		const store = useModelStore()
+		store.players.push(
+			makePlayer(0, { restaurants: [{ index: 1, rotation: 0, open: true }] }),
+			makePlayer(1, { restaurants: [{ index: 2, rotation: 0, open: true }] }),
+			makePlayer(2, { restaurants: [{ index: 3, rotation: 0, open: true }] }),
+			makePlayer(3, { restaurants: [{ index: 4, rotation: 0, open: true }] })
+		)
+		store.gameflow.phase = rf.PHASE_SETUP_RESTAURANT2
+		store.gameflow.fullTurnOrder = [0, 1, 2, 3]
+
+		await controller.endCurrentPhase()
+		expect(store.gameflow.phase).toBe(rf.PHASE_SETUP_RESERVE)
+		expect(store.gameflow.turnOrder).toEqual([3, 2, 1, 0])
+
+		await controller.endCurrentPhase()
+		expect(store.gameflow.phase).toBe(rf.PHASE_TURN_ORDER)
+		expect(store.gameflow.turnOrder).toEqual([3, 2, 1, 0])
 	})
 
 	it("goes to reserve cards once every player has placed", async () => {
