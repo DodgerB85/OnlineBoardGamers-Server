@@ -31,6 +31,7 @@ export default {
 		resignStillCompete: "Mesmo que aches que não consegues ganhar, ainda podes jogar por uma melhor pontuação final",
 		carryOnPlaying: "Continuar a jogar",
 		confirmResignation: "Confirmar desistência",
+		footerAttribution: "Great Western Trail é um jogo de tabuleiro de Alexander Pfister. ROW é uma adaptação de fãs não oficial e não comercial.",
 		footerCoding: "Programação Online Board Gamers por DodgerB & Mihai",
 		footerLicense: "Código original GPL-3.0 (Tom Wetjens / Board Game Fiesta). Portado para o Online Board Gamers.",
 		footerIcons: "Ícones do menu de",
