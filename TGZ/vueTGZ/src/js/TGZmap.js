@@ -877,12 +877,10 @@ export function getAllUndepletedResourceSquaresToHighlightWithoutWater(craftsman
 	const duplicateElements = toFindDuplicates(store.depletedResources)
 
 	// Get ALL resources in range
-	let allRes = getAllSquaresOfTypesWithinRangeOfZoneWithoutWater(getCraftsmanZoneFromData(craftsmanData), range, [rf.getPrimaryResourceSqs(craftsmanData[1])[0]])
-	// FIX OGUN
-	if (craftsmanData[1] === rf.BLACKSMITH_TILE) allRes = getAllSquaresOfTypesWithinRangeOfZoneWithoutWater(getCraftsmanZoneFromData(craftsmanData), range, [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ])
-	if (model.has_god(controller.currentPlayerObj(), rf.AGWU_NSI)) {
-		allRes = getAllSquaresOfTypesWithinRangeOfZoneWithoutWater(getCraftsmanZoneFromData(craftsmanData), range, [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ, rf.DIAMOND_SQ])
-	}
+	let resourceTypes = rf.getPrimaryResourceSqs(craftsmanData[1])
+	// Blacksmiths never take diamonds, even for Agwu Nsi
+	if (model.has_god(controller.currentPlayerObj(), rf.AGWU_NSI) && craftsmanData[1] !== rf.BLACKSMITH_TILE) resourceTypes = [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ, rf.DIAMOND_SQ]
+	let allRes = getAllSquaresOfTypesWithinRangeOfZoneWithoutWater(getCraftsmanZoneFromData(craftsmanData), range, resourceTypes)
 
 	for (let i = allRes.length - 1; i >= 0; i--) {
 		if (!model.has_god(controller.currentPlayerObj(), rf.ATETE) && store.depletedResources.includes(allRes[i])) allRes.splice(i, 1)

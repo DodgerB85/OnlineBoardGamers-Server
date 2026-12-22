@@ -56,5 +56,6 @@ describe("Agwu Nsi with a Blacksmith", () => {
 
 		expect(map.getAllUndepletedResourceSquaresToHighlight(blacksmith, 3, []).sort((a, b) => a - b)).toEqual([2, 3, 38])
 		expect(map.getAllUndepletedResourceSquaresToHighlight(blacksmith, 3, [rf.WOOD_SQ])).toEqual([38])
+		expect(map.getAllUndepletedResourceSquaresToHighlightWithoutWater(blacksmith, 3, []).sort((a, b) => a - b)).toEqual([2, 3, 38])
 	})
 })
