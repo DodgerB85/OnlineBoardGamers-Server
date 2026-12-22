@@ -606,67 +606,34 @@ export function getAllowedIndexesToPlacePriCraftsman(craftsman, range, rotation)
 	if (craftsman === rf.BLACKSMITH_TILE) allResourcesSquares = getAllSquaresOfSameType(rf.WOOD_SQ).concat(getAllSquaresOfSameType(rf.CLAY_SQ)).concat(getAllSquaresOfSameType(rf.IVORY_SQ))
 	let availableResourcesSquares = []
 	for (let i = 0; i < allResourcesSquares.length; i++) if (!takenResourcesSquares.includes(allResourcesSquares[i])) availableResourcesSquares.push(allResourcesSquares[i])
-	// Now find sqaures within range of available resources
-	let withinRangeSquares = []
-	if (craftsman !== rf.BLACKSMITH_TILE) withinRangeSquares = getAllSquaresWithinRangeOfZone(availableResourcesSquares, range, false)
-	else if (craftsman === rf.BLACKSMITH_TILE) {
-		let woodSqs = []
-		let claySqs = []
-		let ivorySqs = []
-		for (let i = 0; i < availableResourcesSquares.length; i++) {
-			if (store.coords[availableResourcesSquares[i]] === rf.WOOD_SQ) woodSqs.push(availableResourcesSquares[i])
-			else if (store.coords[availableResourcesSquares[i]] === rf.CLAY_SQ) claySqs.push(availableResourcesSquares[i])
-			else if (store.coords[availableResourcesSquares[i]] === rf.IVORY_SQ) ivorySqs.push(availableResourcesSquares[i])
-		}
-		//let withinRangeSquaresWOOD = getAllSquaresWithinRangeOfZone(getAllSquaresOfSameType(rf.WOOD_SQ), range, false)
-		//let withinRangeSquaresCLAY = getAllSquaresWithinRangeOfZone(getAllSquaresOfSameType(rf.CLAY_SQ), range, false)
-		//let withinRangeSquaresIVORY = getAllSquaresWithinRangeOfZone(getAllSquaresOfSameType(rf.IVORY_SQ), range, false)
-		let withinRangeSquaresWOOD = getAllSquaresWithinRangeOfZone(woodSqs, range, false)
-		let withinRangeSquaresCLAY = getAllSquaresWithinRangeOfZone(claySqs, range, false)
-		let withinRangeSquaresIVORY = getAllSquaresWithinRangeOfZone(ivorySqs, range, false)
-		for (let i = 0; i < withinRangeSquaresWOOD.length; i++) {
-			if (withinRangeSquaresCLAY.includes(withinRangeSquaresWOOD[i])) withinRangeSquares.push(withinRangeSquaresWOOD[i])
-			else if (withinRangeSquaresIVORY.includes(withinRangeSquaresWOOD[i])) withinRangeSquares.push(withinRangeSquaresWOOD[i])
-		}
-		for (let i = 0; i < withinRangeSquaresCLAY.length; i++) {
-			if (withinRangeSquaresWOOD.includes(withinRangeSquaresCLAY[i])) withinRangeSquares.push(withinRangeSquaresCLAY[i])
-			if (withinRangeSquaresIVORY.includes(withinRangeSquaresCLAY[i])) withinRangeSquares.push(withinRangeSquaresCLAY[i])
-		}
-		// Now uniq
-		withinRangeSquares = [...new Set(withinRangeSquares)]
+	// Squares within range of each needed resource type. A blacksmith needs two different types, each reached from any square of its tile
+	let rangeSquaresPerType = [getAllSquaresWithinRangeOfZone(availableResourcesSquares, range, false)]
+	let typesNeeded = 1
+	if (craftsman === rf.BLACKSMITH_TILE) {
+		rangeSquaresPerType = [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ].map((type) => {
+			let sqsOfType = availableResourcesSquares.filter((sq) => store.coords[sq] === type)
+			return getAllSquaresWithinRangeOfZone(sqsOfType, range, false)
+		})
+		typesNeeded = 2
 	}
-	// Now we have within range squares of free resource. Need to check empty
-	for (let i = withinRangeSquares.length - 1; i >= 0; i--) if (store.coords[withinRangeSquares[i]] !== rf.EMPTY_SQ) withinRangeSquares.splice(i, 1)
 
-	// Now all squares are empty, need to check it can fit, and that it doesn't go onto any forbidden squares
 	let Sw = getSw()
 
 	let tileWidth = 1
 	let tileheight = 1
 	if (rf.FOUR_SIZE_TILES.includes(craftsman) || rotation === 0) tileWidth = 2
 	if (rf.FOUR_SIZE_TILES.includes(craftsman) || rotation === 1) tileheight = 2
-	/*if (craftsman === rf.BLACKSMITH_TILE) {
-		tileWidth = 3
-		tileheight = 3
-	}*/
 	// So just check everything! This is because a within range square might not be at top left of tile
 	let validSquares = []
 	for (let i = 0; i < store.coords.length; i++) {
-		// Check every index to see if it can fit
-		if (spaceAvailable(i, tileWidth, tileheight, false)) {
-			// now there's space, make sure at least one square is in withinRangeSquares
-			let goodSqFound = false
-			for (let j = 0; j < tileWidth; j++) {
-				for (let k = 0; k < tileheight; k++) {
-					if (withinRangeSquares.includes(i + j + Sw * k)) {
-						goodSqFound = true
-						break
-					}
-				}
-				if (goodSqFound) break
-			}
-			if (goodSqFound) validSquares.push(i)
+		// spaceAvailable also checks every tile square is empty
+		if (!spaceAvailable(i, tileWidth, tileheight, false)) continue
+		let tileSquares = []
+		for (let j = 0; j < tileWidth; j++) {
+			for (let k = 0; k < tileheight; k++) tileSquares.push(i + j + Sw * k)
 		}
+		let typesInRange = rangeSquaresPerType.filter((rangeSquares) => tileSquares.some((sq) => rangeSquares.includes(sq))).length
+		if (typesInRange >= typesNeeded) validSquares.push(i)
 	}
 	return [validSquares, availableResourcesSquares, takenResourcesSquares]
 }
@@ -889,21 +856,12 @@ export function getAllUndepletedResourceSquaresToHighlight(craftsmanData, range,
 	const duplicateElements = toFindDuplicates(store.depletedResources)
 
 	// Get ALL resources in range
-	let allRes = getAllSquaresOfTypesWithinRangeOfZone(getCraftsmanZoneFromData(craftsmanData), range, [rf.getPrimaryResourceSqs(craftsmanData[1])[0]])
-
-	if (craftsmanData[1] === rf.BLACKSMITH_TILE) {
-		allRes = getAllSquaresOfTypesWithinRangeOfZone(getCraftsmanZoneFromData(craftsmanData), range, [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ])
-		// remove the used blacksmith res
-		if (excludeArr.length > 0) {
-			for (let i = allRes.length - 1; i >= 0; i--) {
-				if (excludeArr.includes(store.coords[allRes[i]])) allRes.splice(i, 1)
-			}
-		}
-	}
-
-	if (model.has_god(controller.currentPlayerObj(), rf.AGWU_NSI)) {
-		allRes = getAllSquaresOfTypesWithinRangeOfZone(getCraftsmanZoneFromData(craftsmanData), range, [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ, rf.DIAMOND_SQ])
-	}
+	let resourceTypes = rf.getPrimaryResourceSqs(craftsmanData[1])
+	// Blacksmiths never take diamonds, even for Agwu Nsi
+	if (model.has_god(controller.currentPlayerObj(), rf.AGWU_NSI) && craftsmanData[1] !== rf.BLACKSMITH_TILE) resourceTypes = [rf.WOOD_SQ, rf.CLAY_SQ, rf.IVORY_SQ, rf.DIAMOND_SQ]
+	let allRes = getAllSquaresOfTypesWithinRangeOfZone(getCraftsmanZoneFromData(craftsmanData), range, resourceTypes)
+	// A blacksmith's second resource must differ from its first, even for Agwu Nsi
+	allRes = allRes.filter((sq) => !excludeArr.includes(store.coords[sq]))
 
 	for (let i = allRes.length - 1; i >= 0; i--) {
 		if (!model.has_god(controller.currentPlayerObj(), rf.ATETE) && store.depletedResources.includes(allRes[i])) allRes.splice(i, 1)
