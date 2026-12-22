@@ -406,9 +406,11 @@ fn oversight_appointing_your_own_officer_needs_consent() {
             .unwrap();
         if consent {
             assert_eq!(s.armies[0].commander, Some(0));
+            assert!(s.phase != Phase::Operation || s.ctx.i > 3, "operations go on past Military Affairs");
         } else {
             assert_eq!(s.decision.kind, Kind::OversightAppoint);
             assert!(!s.legal_actions().contains(&Action::Seat(0)));
+            assert_eq!(s.ctx.i, 3, "still Military Affairs");
         }
     }
 }

@@ -35,7 +35,10 @@ Cards and gaps:
 - 2-player games add the Crown as seat 2 (setup draft, cubes, Player Button, AI deck, climate). The Crown
   decides by the Crown Handbook (`crown_policy.rs`); tied options, and decisions the handbook has no rule for,
   go to the Player Button holder (`Decision.proxy`, limited to `crown_tie`). Handbook sections done: London
-  Season, Family, Firms, Hiring. Not yet: the later handbook sections, favors, solo mode, the draft variant.
+  Season, Family, Firms, Hiring, Chairman, Director of Trade, Governor General, Manager of Shipping,
+  Military Affairs, Presidency operations (Governors, Commanders, Presidents), Superintendent of China,
+  Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
+  Privilege, Upkeep. Not yet: favors (the promise cube boxes), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -50,6 +53,32 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   display cards (shortcut). With one family action, the Crown takes its chart's first viable action and then
   always the extra action; the handbook's "treat that action as an extra action" swap is not modelled.
   The Crown backs itself in a Chairman election; with no viable chart action, the Button holder picks.
+  The Crown ignores spouse text (it keeps their VP and discounts) and has no opportunity marker. In the
+  firms round its turn is skipped, without counting as a pass, until every player has passed in a row;
+  then it acts, wherever it sits in the order.
+  The Crown Chairman flips the AI deck before acting, any other Chairman after acting. The Crown allocates
+  its budget and makes its Director of Trade and Military Affairs transfers directly, with no decisions to
+  answer. Where the Crown's equally ranked options pick out both players (a family member to hire, a writer
+  to place, a writer, officer or ship to transfer, a ship to fit, an officer to exhaust, a firm to invest
+  in, a ship or officer to lose to the War Against France, an office or Army for Board of Control or
+  Military Oversight), it selects the Button holder's, and the Button passes (rulebook "Player Button"), so
+  a run of such choices alternates; the holder picks among their own. A "majority of pieces" in an Army
+  counts officers and the Commander, not regiments. The Crown places all the ships of one Shipping turn in
+  the same sea zone. Crown Seek Debt never asks for more than 3 (shortcut). Crown Presidents run Governors
+  in region order, not order of formation (shortcut). A Crown President values a trade route as the best
+  orders its ships could fill, connected or not, and declares regions greedily, one at a time, the AI card's
+  region priority breaking ties (shortcut); among equally good orders, "most southerly" compares orders
+  within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
+  otherwise to the Company Balance. Bull, stag and lion Crown Commanders roll one Deploy a turn; bear and
+  peacock keep deploying while they can roll the required dice.
+  The Crown votes without a decision. On a law it votes first, everything at once (its treasury votes are
+  free and need no cash), and players may still play vote promises after it. On Deregulation it votes last
+  in every round and spends at most once. It never calls another voting round. Climate Shift happens in
+  every 2-player game, whoever is Prime Minister. "Choose randomly" (Old Ideas, an all-Crown impeachment)
+  uses the game's dice. In a Policy choice, a space's affected entities are those its target taxes or pays,
+  plus windows for a window tax. Royal Privilege covers the Crown's taxes, window taxes and upkeep from the
+  Company Balance, with emergency loans (as for Company expenses) when the Balance is short. The Crown
+  Governor General's lion zones and bear/peacock armies are tied: the Button holder picks.
 - Empty Court: the "former Chairman" who must fill the Chairman slot is the Chairman marker holder, or the
   Prime Minister if no one has held it yet (the rules do not cover this case).
 - Prize-space policy targets: none. A Power consequence moves a Power marker and prizes have none, so every

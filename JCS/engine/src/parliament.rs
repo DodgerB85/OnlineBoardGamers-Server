@@ -99,6 +99,9 @@ impl State {
                     self.ctx.j = 7;
                 }
                 7 => {
+                    if self.crown.is_some() {
+                        self.shift_climate();
+                    }
                     self.ctx.j = 6;
                     self.vote.support = data().laws[self.vote.law.unwrap() as usize]
                         .law_vote
@@ -200,7 +203,7 @@ impl State {
 
     /// Dial spaces reached turning clockwise and counter-clockwise to the first
     /// match for the law's icon (one entry if both directions meet the same space).
-    fn pick_policies(&self, l: u8) -> Vec<usize> {
+    pub(crate) fn pick_policies(&self, l: u8) -> Vec<usize> {
         let Some(icon) = data().laws[l as usize].policy_type.as_deref() else {
             return vec![];
         };
@@ -227,18 +230,22 @@ impl State {
             .collect()
     }
 
-    pub(crate) fn do_pick_policy(&mut self, a: Action) {
-        let l = self.vote.law.unwrap();
-        let p = self.pick_policies(l);
+    /// The dial space `Policy(direction)` picks: 0 clockwise, 1 counter-clockwise.
+    pub(crate) fn picked_policy(&self, direction: u8) -> Option<usize> {
+        let p = self.pick_policies(self.vote.law.unwrap());
         let cw = (0..DIAL.len())
             .map(|k| (self.dial + k + 1) % DIAL.len())
             .find(|i| p.contains(i));
+        if direction == 0 {
+            cw
+        } else {
+            p.iter().copied().find(|&i| Some(i) != cw)
+        }
+    }
+
+    pub(crate) fn do_pick_policy(&mut self, a: Action) {
         if let Action::Policy(d) = a {
-            self.vote.policy = if d == 0 {
-                cw
-            } else {
-                p.iter().copied().find(|&i| Some(i) != cw)
-            };
+            self.vote.policy = self.picked_policy(d);
         }
         self.ctx.j = 5;
     }
@@ -284,7 +291,7 @@ impl State {
 
     // ============================================================ voting
 
-    fn vote_price(&self) -> u32 {
+    pub(crate) fn vote_price(&self) -> u32 {
         if self.law_on("masses_demand_franchise") {
             2
         } else {
@@ -292,7 +299,7 @@ impl State {
         }
     }
 
-    fn item_votes(&self, e: Ent) -> u32 {
+    pub(crate) fn item_votes(&self, e: Ent) -> u32 {
         if self.vote_locked.contains(&e) {
             return 0;
         }
@@ -321,16 +328,16 @@ impl State {
 
     /// (owner, enterprise) a seat may vote with: its own (none under Lady Newcome) and those of a
     /// guarantor whose "Vote with my enterprises" promise it holds (void under Lady Newcome).
-    fn voting_items(&self, s: u8) -> Vec<(u8, Ent)> {
+    pub(crate) fn voting_items(&self, s: u8) -> Vec<(u8, Ent)> {
         let mut v = vec![];
         for g in 0..self.n() {
-            let own = g == s && !self.card_in_hand(s, "lady_newcome");
+            let own = g == s && !self.has_spouse(s, "lady_newcome");
             let promised = g != s
                 && self.vote.law.is_some()
                 // played after the law and policy are proposed, before any votes are cast
                 && (!self.vote.cast_any || self.vote.proxied.contains(&g))
                 && self.promises[g as usize][4] == s
-                && !self.card_in_hand(g, "lady_newcome");
+                && !self.has_spouse(g, "lady_newcome");
             if own || promised {
                 v.extend(self.ents(g).into_iter().map(|e| (g, e)));
             }
@@ -368,7 +375,11 @@ impl State {
                         return true;
                     }
                     if self.ctx.i < n as usize {
-                        let seat = self.cw(self.pm, self.ctx.i as u8);
+                        let seat = self.voter(self.ctx.i);
+                        if self.crown == Some(seat) {
+                            self.crown_vote();
+                            continue;
+                        }
                         self.decide(seat, Kind::Vote);
                         return true;
                     }
@@ -409,6 +420,18 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Voting order: clockwise from the Prime Minister; the Crown votes first on a law and last
+    /// on Deregulation (handbook "Parliament Meets", "Vote to Deregulate").
+    fn voter(&self, i: usize) -> u8 {
+        let mut order = self.clockwise(self.pm);
+        if let Some(crown) = self.crown {
+            order.retain(|&s| s != crown);
+            let at = if self.vote.law.is_some() { 0 } else { order.len() };
+            order.insert(at, crown);
+        }
+        order[i]
     }
 
     pub(crate) fn legal_vote(&self) -> Vec<Action> {
@@ -478,6 +501,10 @@ impl State {
                 return;
             }
         };
+        self.add_votes(s, dir, votes);
+    }
+
+    pub(crate) fn add_votes(&mut self, s: u8, dir: Dir, votes: u32) {
         self.vote.cast_in_round = true;
         self.vote.cast_any = true;
         match dir {
@@ -634,7 +661,7 @@ impl State {
     // ============================================================ policy
 
     /// Items of a taxable target a player owns.
-    fn tax_items(&self, s: u8, t: usize) -> Vec<TaxItem> {
+    pub(crate) fn tax_items(&self, s: u8, t: usize) -> Vec<TaxItem> {
         if t == TOK_SHARES {
             let court = self.court.iter().filter(|&&x| x == s).count();
             let mut v = vec![TaxItem::Share; court];
@@ -705,6 +732,9 @@ impl State {
                     let s = self.cw(self.pm, self.ctx.n as u8);
                     if self.ctx.k == 0 {
                         let items = self.tax_items(s, tok);
+                        if self.crown == Some(s) {
+                            self.royal_privilege(items.len() as u32);
+                        }
                         let pay = (items.len() as u32).min(self.players[s as usize].cash);
                         self.players[s as usize].cash -= pay;
                         let owed = items.len() - pay as usize;
@@ -727,6 +757,9 @@ impl State {
                     }
                     if self.ctx.k == 1 {
                         if (window && !self.law_on("window_tax_repeal")) || self.vote.window_extra {
+                            if self.crown == Some(s) {
+                                self.royal_privilege(self.windows_of(s));
+                            }
                             if self.players[s as usize].cash >= self.windows_of(s) {
                                 let w = self.windows_of(s);
                                 self.players[s as usize].cash -= w;
