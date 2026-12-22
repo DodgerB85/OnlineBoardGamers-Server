@@ -477,7 +477,6 @@ export default {
 		goodsUnavailable: "Le merci non sono più disponibili.",
 		maxFourEnergy: "Tieni al massimo quattro segnalini energia.",
 		discardToCapacity: "Scarta merci fino alla capacità di carico.",
-		notCollectTurn: "Non è un turno di raccolta energia.",
 	},
 	nudge: {
 		loadError: "Impossibile caricare i promemoria del turno.",

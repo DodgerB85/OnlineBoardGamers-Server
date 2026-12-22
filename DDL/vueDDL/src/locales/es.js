@@ -477,7 +477,6 @@ export default {
 		goodsUnavailable: "Las mercancías ya no están disponibles.",
 		maxFourEnergy: "Conserva como máximo cuatro marcadores de energía.",
 		discardToCapacity: "Descarta mercancías hasta tu capacidad de carga.",
-		notCollectTurn: "No es un turno de recoger energía.",
 	},
 	nudge: {
 		loadError: "No se pudieron cargar los recordatorios de turno.",
