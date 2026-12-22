@@ -123,6 +123,8 @@ export default {
 		kickOut: "永久踢出 {player}",
 		standardTimeUsed: "玩家 {player} 已用完所有标准踢出时间。",
 		flexTime: "剩余弹性时间：{time}",
+		forMoreInfo: "更多信息请参阅",
+		help: "帮助",
 		notNow: "暂不 - 给予更多时间",
 		keepInGame: "Keep {name} in the game",
 		timedOut: "玩家 {player} 已超时。",

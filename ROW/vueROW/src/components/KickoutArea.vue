@@ -11,6 +11,7 @@ import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
+import TurnNudge from "./utils/TurnNudge.vue"
 
 const { t } = useI18n()
 const store = useModelStore()
@@ -126,14 +127,14 @@ onUnmounted(() => clearInterval(timer))
 		<template v-if="confirming">
 			<div>{{ t('kickout.removeWarning', { player: target }) }}</div>
 			<div>{{ t('kickout.chatHint') }}</div>
+			<TurnNudge v-if="!store.viewSettings.showReplay && personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
 			<button class="actionsLineButton ko" :disabled="submitting" @click="confirmKickout">{{ t('kickout.kickOut', { player: target }) }}</button>
 			<button class="actionsLineButton ko" :disabled="submitting" @click="confirming = false">{{ t('app.back') }}</button>
 		</template>
 		<template v-else-if="personal.kickoutRequired === 1">
 			<div>{{ t('kickout.standardTimeUsed', { player: target }) }}</div>
 			<div :class="{ kickoutTimerBlink: flexiSeconds < 60 }">{{ t('kickout.flexTime', { time: duration(flexiSeconds) }) }}</div>
-			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
-			<button class="actionsLineButton ko" :disabled="submitting" @click="keepInGame">{{ t('kickout.keepInGame', { name: target }) }}</button>
+			<div>{{ t('kickout.forMoreInfo') }} <b><a href="/help/" target="_blank">{{ t('kickout.help') }}</a></b></div>
 		</template>
 		<template v-else>
 			<div>{{ t('kickout.timedOut', { player: target }) }}</div>
@@ -146,6 +147,7 @@ onUnmounted(() => clearInterval(timer))
 				<div v-if="myVote">{{ t('kickout.voted', { player: target, time: duration(soloRemaining) }) }}</div>
 				<button v-else class="actionsLineButton ko" :disabled="submitting" @click="vote">{{ t('kickout.voteToKick', { player: target }) }}</button>
 			</template>
+			<TurnNudge v-if="!store.viewSettings.showReplay && personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
 			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
 			<button class="actionsLineButton ko" :disabled="submitting" @click="keepInGame">{{ t('kickout.keepInGame', { name: target }) }}</button>
 		</template>

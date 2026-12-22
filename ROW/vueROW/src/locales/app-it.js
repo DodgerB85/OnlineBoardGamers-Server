@@ -123,6 +123,8 @@ export default {
 		kickOut: "Espelli definitivamente {player}",
 		standardTimeUsed: "Il giocatore {player} ha esaurito tutto il tempo standard di espulsione.",
 		flexTime: "Tempo flessibile rimanente: {time}",
+		forMoreInfo: "Per maggiori informazioni consulti",
+		help: "Aiuto",
 		notNow: "Non ora - concedi più tempo",
 		keepInGame: "Keep {name} in the game",
 		timedOut: "Il giocatore {player} ha superato il tempo.",
