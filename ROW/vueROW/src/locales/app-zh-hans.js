@@ -31,6 +31,7 @@ export default {
 		resignStillCompete: "即使你认为无法获胜，仍可以为更高的最终得分而战",
 		carryOnPlaying: "继续游戏",
 		confirmResignation: "确认认输",
+		footerAttribution: "Great Western Trail 是 Alexander Pfister 设计的桌游。ROW 是非官方、非商业的粉丝改编版。",
 		footerCoding: "Online Board Gamers 编程：DodgerB 与 Mihai",
 		footerLicense: "原始代码 GPL-3.0（Tom Wetjens / Board Game Fiesta）。已移植到 Online Board Gamers。",
 		footerIcons: "菜单图标来自",
