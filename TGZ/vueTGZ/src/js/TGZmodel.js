@@ -598,6 +598,11 @@ export function newTurn_core() {
 	store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 }
 
+// Seat 0 is the top of the starting VR stack. Same spacing as adjustMaxVR: bottom marker X.5, each one above 0.1 lower
+export function startingMaxVR(seat, playerCount) {
+	return Math.round((20.5 - 0.1 * (playerCount - 1 - seat)) * 10) / 10
+}
+
 export function adjustMaxVR(playerObj) {
 	const store = useModelStore()
 
