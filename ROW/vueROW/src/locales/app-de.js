@@ -123,6 +123,8 @@ export default {
 		kickOut: "{player} dauerhaft hinauswerfen",
 		standardTimeUsed: "Spieler {player} hat die gesamte reguläre Kickout-Zeit verbraucht.",
 		flexTime: "Verbleibende Flex-Zeit: {time}",
+		forMoreInfo: "Weitere Informationen finden Sie unter",
+		help: "Hilfe",
 		notNow: "Jetzt nicht – mehr Zeit gewähren",
 		keepInGame: "Keep {name} in the game",
 		timedOut: "Spieler {player} hat die Zeit überschritten.",
