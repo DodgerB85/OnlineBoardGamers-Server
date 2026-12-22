@@ -9,6 +9,7 @@ const { t } = useI18n()
 	<div id="footer">
 		<div class="content">
 			<img :src="view.getImage('ROWbox')" class="cover" :alt="t('app.title')" />
+			<p>{{ t('app.footerAttribution') }}</p>
 			<p>{{ t('app.footerLicense') }}</p>
 			<p>{{ t('app.footerCoding') }}</p>
 			<p>{{ t('app.footerIcons') }} <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a></p>
