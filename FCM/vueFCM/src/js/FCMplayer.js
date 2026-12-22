@@ -41,7 +41,9 @@ export function fireEmployee(playerIndex, fireToken) {
 		? pending.findIndex((entry) => entry.employee === employee)
 		: -1
 	if (rf.isHeadhuntedFireToken(fireToken) && pendingIndex === -1) return false
-	const finishFire = () => {
+	const finishFire = (place, index) => {
+		const [card] = playerObj[place].splice(index, 1)
+		store.context.firedFrom.push({ playerIndex, fireToken, place, index, card })
 		if (pendingIndex > -1) pending.splice(pendingIndex, 1)
 		return true
 	}
@@ -49,22 +51,19 @@ export function fireEmployee(playerIndex, fireToken) {
 	// 1. Check Beach
 	const beachIndex = playerObj.beach.indexOf(employee)
 	if (beachIndex > -1) {
-		playerObj.beach.splice(beachIndex, 1)
-		return finishFire()
+		return finishFire("beach", beachIndex)
 	}
 
 	// 2. Check Hierarchy/Employees
 	const empIndex = playerObj.employees.indexOf(employee)
 	if (empIndex > -1) {
-		playerObj.employees.splice(empIndex, 1)
-		return finishFire()
+		return finishFire("employees", empIndex)
 	}
 
 	// 3. Check Marketers
 	const marketerIndex = playerObj.marketers.findIndex((m) => m.marketer === employee)
 	if (marketerIndex > -1) {
-		playerObj.marketers.splice(marketerIndex, 1)
-		return finishFire()
+		return finishFire("marketers", marketerIndex)
 	}
 	return false
 }
@@ -72,7 +71,14 @@ export function fireEmployee(playerIndex, fireToken) {
 export function restoreFiredEmployee(playerIndex, fireToken) {
 	const store = useModelStore()
 	const employee = rf.decodeFiredEmployee(fireToken)
-	store.players[playerIndex].beach.push(employee)
+	const firedFrom = store.context.firedFrom
+	const latest = firedFrom.map((entry) => entry.playerIndex === playerIndex && entry.fireToken === fireToken).lastIndexOf(true)
+	if (latest === -1) store.players[playerIndex].beach.push(employee)
+	else {
+		// At work, on the beach or busy marketing: each affects the salary bill
+		const [{ place, index, card }] = firedFrom.splice(latest, 1)
+		store.players[playerIndex][place].splice(index, 0, card)
+	}
 	if (rf.isHeadhuntedFireToken(fireToken)) {
 		if (!Array.isArray(store.laborMarket.pendingHeadhuntSalaries[playerIndex])) store.laborMarket.pendingHeadhuntSalaries[playerIndex] = []
 		store.laborMarket.pendingHeadhuntSalaries[playerIndex].push({ employee, cost: rules.headhuntCost(employee) })
@@ -155,9 +161,11 @@ export function setEmployeeInIndex(playerIndex, emp, idx) {
 	if (rf.MANAGERS.includes(emp) && idx >= playerObj.ceoSlots) return false
 	const returnee = playerObj.employees[idx]
 	const employees = playerObj.employees
+	// Place the new employee first: removing blank slots below shifts the indexes
+	employees[idx] = emp
 	// Recover existing employee
-	if (employees[idx] !== rf.BLANK_EMPLOYEE_SPACE) {
-		playerObj.beach.push(employees[idx])
+	if (returnee !== rf.BLANK_EMPLOYEE_SPACE) {
+		playerObj.beach.push(returnee)
 		// Remove slots
 		if (rf.MANAGERS.includes(returnee)) {
 			const freeSlotsToRemove = rules.getSubSlotsForEmployee(returnee)
@@ -172,8 +180,6 @@ export function setEmployeeInIndex(playerIndex, emp, idx) {
 			}
 		}
 	}
-	// Add empployee
-	employees[idx] = emp
 	if (rf.MANAGERS.includes(emp)) pushManagerSubSlots(playerObj.employees, emp)
 	// Remove from beach
 	const beachIdx = playerObj.beach.indexOf(emp)
