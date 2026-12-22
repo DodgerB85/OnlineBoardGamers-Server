@@ -45,6 +45,7 @@ it("shows the timed-out player's remaining flexi bank, not the expired standard 
 
 	expect(html).toContain("Remaining flex-time: 22:59:00")
 	expect(html).not.toContain("0:00:00")
+	expect(html).toContain('href="/help/"')
 })
 
 it("offers a vote, not an immediate kickout, before the viewer has voted", async () => {

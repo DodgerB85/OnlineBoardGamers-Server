@@ -123,6 +123,8 @@ export default {
 		kickOut: "{player} permanent verwijderen",
 		standardTimeUsed: "Speler {player} heeft alle standaard verwijderingstijd gebruikt.",
 		flexTime: "Resterende flex-tijd: {time}",
+		forMoreInfo: "Voor meer informatie zie",
+		help: "Help",
 		notNow: "Niet nu - meer tijd geven",
 		keepInGame: "Keep {name} in the game",
 		timedOut: "Speler {player} is buiten tijd.",
