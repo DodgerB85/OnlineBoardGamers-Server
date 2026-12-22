@@ -32,6 +32,17 @@ describe("setup", () => {
 		expect(state.board.planets.every((p) => p.mine !== null)).toBe(true)
 		expect(state.board.consumerSlots.flat().filter((t) => t !== null)).toHaveLength(12)
 	})
+
+	it("finishes setup without a player kicked during it", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"], seed: 7 })
+		state.gameflow.fullTurnOrder = [0, 2]
+		expect(rules.submitGear(state, 0, ["cargo", "cargo", "cargo"]).ok).toBe(true)
+		expect(rules.submitGear(state, 2, ["cargo", "cargo", "cargo"]).ok).toBe(true)
+		expect(rules.submitStartingPlanet(state, 0, 8).ok).toBe(true)
+		expect(rules.submitStartingPlanet(state, 2, 9).ok).toBe(true)
+		expect(state.gameflow.phase).toBe(rf.PHASE_MAIN)
+		expect(state.gameflow.turnOrder).toEqual([0, 2])
+	})
 })
 
 describe("energy", () => {
@@ -123,6 +134,19 @@ describe("turn flow", () => {
 			rules.beginActionTurn(state, 0)
 			expect(state.gameflow.freeHighwaysLeft).toBe(expected)
 		}
+	})
+
+	it("skips a started action turn: the turn counts and its leftovers lapse", () => {
+		const state = game()
+		rules.chooseAction(state, 0)
+		state.players[0].virtual[rf.RED_ENERGY] = 2
+		state.gameflow.pendingExplore = { player: 0, planetId: 0 }
+		expect(rules.skipTurn(state).ok).toBe(true)
+		expect(state.gameflow.turn).toBe(2)
+		expect(state.players[0].virtual).toEqual([0, 0, 0])
+		expect(state.gameflow.turnType).toBe(rf.TURN_CHOOSE)
+		expect(state.gameflow.pendingExplore).toBe(null)
+		expect(rules.currentPlayerIndex(state)).toBe(1)
 	})
 })
 
@@ -279,6 +303,16 @@ describe("building and trading", () => {
 		expect(state.players[1].goods).toContain(0)
 	})
 
+	it("spends virtual energy before real energy", () => {
+		const state = game()
+		const player = state.players[0]
+		player.energy[rf.RED_ENERGY] = 1
+		player.virtual[rf.RED_ENERGY] = 1
+		expect(rules.spendEnergy(state, 0, rf.RED_ENERGY)).toBe(true)
+		expect(player.virtual[rf.RED_ENERGY]).toBe(0)
+		expect(player.energy[rf.RED_ENERGY]).toBe(1)
+	})
+
 	it("builds with virtual build energy", () => {
 		const state = game()
 		const player = state.players[0]
@@ -393,6 +427,16 @@ describe("pathways", () => {
 		expect(state.players[0].energy[rf.RED_ENERGY]).toBe(0)
 		expect(state.gameflow.pendingExplore).toEqual({ player: 0, planetId: 0 })
 		expect(rules.canUsePathway(state, 0)).toBe(false)
+	})
+
+	it("asks for a cargo discard before jumping", () => {
+		const state = game()
+		state.gameflow.turnType = rf.TURN_ACTION
+		rules.placePathways(state, 0, 8, 0)
+		state.players[0].energy[rf.RED_ENERGY] = 1
+		state.players[0].goods.push(0, 0)
+		expect(rules.usePathway(state, 0).needsCargoDiscard).toBe(true)
+		expect(state.players[0].ship.node).toBe("P8")
 	})
 })
 

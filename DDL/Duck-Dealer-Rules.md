@@ -245,6 +245,7 @@ These are the official answers to the rulebook's ambiguities from the [BGG rules
 - **Highway parts per turn.** The board is correct: 1 free part in turns 1–8, 2 in turns 9–16, 3 in turns 17–24. The rulebook's 1–6 / 7–12 / 13–24 is a misprint.
 - **Free highways.** The 1–3 highway parts from the action are free. Any additional highway part built in the same turn costs 1 building energy.
 - **Action with no energy.** A player may take an action turn with no energy, or with energy and spend none of it. He still places a cube on the turn track and receives his free highway parts.
+- **Virtual energy is spent first.** In the free action turn after a colour runs out, virtual markers are used before real ones; leftover virtual markers disappear and real ones may be kept (designer's answer, [BGG](https://boardgamegeek.com/thread/352168/article/2780648#2780648)).
 - **Four-energy limit.** The limit of 4 energy markers applies only at the end of an action turn. A player may stockpile more than 4 during collect energy turns.
 - **Consumer display.** All consumer tiles are face up in two separate columns. The top available tile of either column is the one that can be taken when exploring.
 - **Consumer build cost.** A consumer site costs only the one good printed on its yellow side, plus one yellow energy. It does not need a second, different good; only a spaceyard does.
