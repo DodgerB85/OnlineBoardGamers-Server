@@ -181,6 +181,7 @@ impl State {
             ai_face: None,
             climate: 0,
             draft: None,
+            crown_tie: vec![],
             offices: [OfficeS {
                 in_play: false,
                 holder: None,
