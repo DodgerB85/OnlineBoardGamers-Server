@@ -132,8 +132,6 @@ onUnmounted(() => clearInterval(timer))
 		<template v-else-if="personal.kickoutRequired === 1">
 			<div>{{ t('kickout.standardTimeUsed', { player: target }) }}</div>
 			<div :class="{ kickoutTimerBlink: flexiSeconds < 60 }">{{ t('kickout.flexTime', { time: duration(flexiSeconds) }) }}</div>
-			<button class="actionsLineButton ko" @click="cancel">{{ t('kickout.notNow') }}</button>
-			<button class="actionsLineButton ko" :disabled="submitting" @click="keepInGame">{{ t('kickout.keepInGame', { name: target }) }}</button>
 		</template>
 		<template v-else>
 			<div>{{ t('kickout.timedOut', { player: target }) }}</div>
