@@ -11,7 +11,6 @@ import { usePersonalStore } from "../stores/ROWpersonal.js"
 import NextStepHint from "./NextStepHint.vue"
 import EndedDialog from "./EndedDialog.vue"
 import PermanentActionDialog from "./PermanentActionDialog.vue"
-import TurnNudge from "./utils/TurnNudge.vue"
 
 const { ActionType } = rf
 const { t } = useI18n()
@@ -125,7 +124,6 @@ const pendingActionLabel = computed(() => {
 			<button v-if="store.canSkip && !discardsPending" class="actionsLineButton" :disabled="store.saving" @click="controller.skip()">{{ t('action.skip') }}</button>
 		</div>
 		</template>
-		<TurnNudge v-if="!store.viewSettings.showReplay && personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
 	</div>
 </template>
 
