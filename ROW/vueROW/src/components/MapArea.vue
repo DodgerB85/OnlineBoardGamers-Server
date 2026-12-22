@@ -428,22 +428,37 @@ function clickSpace(space) {
 	chooser.value = { x, y, cands: live.map((a) => ({ label: view.humanizeAction(a), run: () => controller.perform({ type: a, to: space }) })) }
 }
 
+function stationUpgradeAction(i) {
+	const acts = focusedLiveActions.value
+	const player = g().currentPlayer
+	const rt = g().getRailroadTrack()
+	const station = rt.stations[i]
+	if (!station) return null
+	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player)) return ActionType.UPGRADE_STATION
+	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(g().currentPlayerState().lastPlacedBranchlet) === i) return ActionType.UPGRADE_STATION_TOWN
+	// Same as the station town: an unaffordable upgrade stays clickable so the engine reports why.
+	if (acts.includes(ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE) && parseFloat(rt.currentSpace(player)) > parseFloat(station.space))
+		return ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE
+	return null
+}
+
 function stationClickable(i) {
 	if (!game.value || !actable.value) return false
-	const acts = focusedLiveActions.value
 	const player = g().currentPlayer
 	const ps = g().currentPlayerState()
 	const rt = g().getRailroadTrack()
 	const station = rt.stations[i]
 	if (!station) return false
-	const canPay = ps.balance >= station.cost
-	if (acts.includes(ActionType.UPGRADE_STATION) && station.space === rt.currentSpace(player)) return canPay && !directStationUpgrade.value
-	// Only the station town that just received the branchlet offers its upgrade. Keep it
-	// clickable even when unaffordable so the engine reports why instead of a dead spot.
-	if (acts.includes(ActionType.UPGRADE_STATION_TOWN) && rt.stationForTown(ps.lastPlacedBranchlet) === i) return !directStationUpgrade.value
-	if (acts.includes(ActionType.DOWNGRADE_STATION) && station.upgradedBy.includes(player))
+	const upgrade = stationUpgradeAction(i)
+	if (upgrade === ActionType.UPGRADE_STATION || upgrade === ActionType.UPGRADE_STATION_TOWN) return !directStationUpgrade.value
+	if (upgrade) return true
+	if (focusedLiveActions.value.includes(ActionType.DOWNGRADE_STATION) && station.upgradedBy.includes(player))
 		return ps.pendingStationUpgrade !== i
-	return acts.includes(ActionType.UPGRADE_ANY_STATION_BEHIND_ENGINE) && parseFloat(rt.currentSpace(player)) > parseFloat(station.space) && canPay
+	return false
+}
+
+function stationUnaffordable(i) {
+	return stationClickable(i) && !!stationUpgradeAction(i) && g().currentPlayerState().balance < g().getRailroadTrack().stations[i].cost
 }
 
 function clickStation(i) {
@@ -1307,7 +1322,7 @@ function leaveTarget(t) {
 					v-for="st in stations"
 					:key="'station' + st.i"
 					class="stationGroup previewSource"
-					:class="{ selectable: stationClickable(st.i) }"
+					:class="{ selectable: stationClickable(st.i), unaffordable: stationUnaffordable(st.i) }"
 					:tabindex="stationClickable(st.i) ? 0 : undefined"
 					:role="stationClickable(st.i) ? 'button' : undefined"
 					:aria-label="t('row.actions.buttons.UPGRADE_STATION')"
@@ -1687,7 +1702,10 @@ function leaveTarget(t) {
 .stationGroup:hover .station { stroke: black; }
 .stationGroup.selectable .station { stroke: #ffd400; stroke-width: 4; }
 .stationGroup.selectable:hover .station { stroke: #90ee90; stroke-width: 6; }
-.stationGroup:focus-visible .station { stroke: #177daf; stroke-width: 6; }
+.stationGroup.selectable.unaffordable .station { stroke: orange; stroke-width: 4; }
+.stationGroup.selectable.unaffordable:hover .station { stroke: orange; stroke-width: 6; }
+.stationGroup:focus-visible .station,
+.stationGroup.selectable.unaffordable:focus-visible .station { stroke: #177daf; stroke-width: 6; }
 
 .foresight { cursor: pointer; }
 .workerGroup { cursor: default; pointer-events: none; }
