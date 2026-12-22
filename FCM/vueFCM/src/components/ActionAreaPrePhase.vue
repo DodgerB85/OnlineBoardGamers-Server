@@ -29,6 +29,7 @@ const savedEmployees = ref([])
 const savedResources = ref([])
 const savedPreMoveData = ref(null)
 const savedJustFired = ref([])
+const savedFiredFrom = ref([])
 const savedPendingHeadhuntSalaries = ref([])
 
 function saveState() {
@@ -37,7 +38,12 @@ function saveState() {
 	savedResources.value = [...playerObj.value.resources]
 	savedPreMoveData.value = JSON.parse(JSON.stringify(store.context.preMoveData))
 	savedJustFired.value = [...store.context.justFired]
+	savedFiredFrom.value = store.context.firedFrom.map((entry) => ({ ...entry }))
 	savedPendingHeadhuntSalaries.value = [...(store.laborMarket.pendingHeadhuntSalaries[playerIndex.value] || [])].map((entry) => ({ ...entry }))
+}
+
+function restoreFiredFrom() {
+	store.context.firedFrom.splice(0, store.context.firedFrom.length, ...savedFiredFrom.value.map((entry) => ({ ...entry })))
 }
 saveState()
 
@@ -158,6 +164,7 @@ function cancel() {
 	playerObj.value.resources = [...savedResources.value]
 	store.context.preMoveData = JSON.parse(JSON.stringify(savedPreMoveData.value))
 	store.context.justFired.splice(0)
+	restoreFiredFrom()
 	store.laborMarket.pendingHeadhuntSalaries[playerIndex.value] = savedPendingHeadhuntSalaries.value.map((entry) => ({ ...entry }))
 	emit("close")
 }
@@ -167,6 +174,7 @@ function reset() {
 	playerObj.value.employees = [...savedEmployees.value]
 	playerObj.value.resources = [...savedResources.value]
 	store.context.justFired.splice(0)
+	restoreFiredFrom()
 	store.context.preMoveData[0] = [[], []]
 	store.laborMarket.pendingHeadhuntSalaries[playerIndex.value] = savedPendingHeadhuntSalaries.value.map((entry) => ({ ...entry }))
 	if (props.mode === "cleanup") {
@@ -178,6 +186,7 @@ function savePayday() {
 	playerObj.value.beach = [...savedBeach.value]
 	playerObj.value.employees = [...savedEmployees.value]
 	playerObj.value.resources = [...savedResources.value]
+	restoreFiredFrom()
 	autoDetermineFlag()
 	IO.savePreTurn(store.context.preMoveData)
 	emit("close")
@@ -186,6 +195,7 @@ function savePayday() {
 function savePaydayWithFood() {
 	playerObj.value.beach = [...savedBeach.value]
 	playerObj.value.employees = [...savedEmployees.value]
+	restoreFiredFrom()
 	// NB: do NOT restore resources. The food chosen here has already left the player's
 	// hand, and the payday apply step counts preMoveData[0][1] without removing it again.
 	if (store.context.preMoveData[0][0].length === 0) {
