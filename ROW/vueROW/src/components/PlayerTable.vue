@@ -526,7 +526,7 @@ function selectCard(card) {
 		</section>
 		<section v-if="showStack === 'buildings'" class="tray" :aria-label="t('row.buildingsDialog')" @keydown.esc.stop="showStack = null">
 			<header><span>{{ t('row.buildingsDialog') }} · {{ buildings.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
-			<div class="trayBuildings" :class="{ secondEdition: SECOND }"><img v-for="b in buildings" :key="b.name" class="buildingTile" :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
+			<div class="trayBuildings" :class="{ secondEdition: SECOND }"><figure v-for="b in buildings" :key="b.name" class="buildingTile"><img :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><figcaption>{{ b.name }}</figcaption></figure><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
 		</section>
 		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
@@ -784,10 +784,13 @@ function selectCard(card) {
 .trayClose { width: 30px; height: 30px; border: 0; border-radius: 3px; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
 .trayClose:hover { background: #0001; }
 .trayCards { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 10px; max-height: 280px; overflow-y: auto; }
-.buildingTile { flex: none; box-sizing: border-box; width: 88px; height: 88px; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 3px 3px 3px rgb(0, 0, 0, 0.45); background: #ffffff; object-fit: cover; cursor: zoom-in; }
-.trayBuildings { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 480px; max-width: 100%; margin: 0 auto; padding: 4px 8px 10px; }
+.buildingTile { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; width: 88px; }
+.buildingTile img { box-sizing: border-box; width: 88px; height: 88px; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 3px 3px 3px rgb(0, 0, 0, 0.45); background: #ffffff; object-fit: cover; cursor: zoom-in; }
+.buildingTile figcaption { font-size: 12px; font-weight: bold; line-height: 1; text-align: center; color: #332b20; }
+.trayBuildings { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; width: 480px; max-width: 100%; margin: 0 auto; padding: 4px 8px 10px; }
 .trayBuildings.secondEdition { box-sizing: border-box; width: 594px; }
-.secondEdition .buildingTile { width: min(88px, calc((100% - 50px) / 6)); height: auto; aspect-ratio: 1; }
+.secondEdition .buildingTile { width: min(88px, calc((100% - 50px) / 6)); }
+.secondEdition .buildingTile img { width: 100%; height: auto; aspect-ratio: 1; }
 
 /* The trays and the hand sit above a pinned zoom's dismiss layer, so tapping
    another card or tile switches the zoom instead of only closing it. */
