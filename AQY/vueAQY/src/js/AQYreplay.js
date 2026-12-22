@@ -419,7 +419,7 @@ function replayCityFountains(historyIndex, playerIndex, entry3) {
 	const store = useModelStore()
 
 	let newFountains = entry3[0]
-	store.famineLevel -= newFountains
+	store.famineLevel = Math.max(store.famineLevel - newFountains, 0)
 }
 
 function replayNewTurnOrder(historyIndex, playerIndex, entry3) {

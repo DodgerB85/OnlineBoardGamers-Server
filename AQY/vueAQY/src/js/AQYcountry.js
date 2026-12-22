@@ -642,8 +642,8 @@ export function collectCathedralFish(playerIndex) {
 
 	let player = store.players[playerIndex]
 	let fish = 0
-	// Must have the right saint
-	if (player.saint !== rf.SAINT_GIORGIO && player.saint !== rf.SAINT_MARIA) return
+	// Must have the right saint, on a grave-free cathedral
+	if (!model.hasWorkingSaint(playerIndex, rf.SAINT_GIORGIO)) return
 	for (let i = 0; i < store.players.length; i++) {
 		/*for (let j = 0; j < store.players[i].cities.length; j++) {
 			for (let k = 0; k < store.players[i].cities[j].buildings.length; k++) {

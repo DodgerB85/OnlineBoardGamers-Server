@@ -27,5 +27,7 @@ test("training games act as the current player", () => {
 test("a player gone before placing a city does not count for San Giorgio", () => {
 	assert.equal(countsForSanGiorgioWin(true, 0), false)
 	assert.equal(countsForSanGiorgioWin(true, 37), true)
+	// A coastal or map-edge city has a smaller ZoC but still counts
+	assert.equal(countsForSanGiorgioWin(true, 25), true)
 	assert.equal(countsForSanGiorgioWin(false, 30), true)
 })
