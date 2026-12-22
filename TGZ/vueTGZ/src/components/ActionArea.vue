@@ -420,6 +420,15 @@ function clickedSpecialistChoice(spec) {
 		store.context.actionError = t("actionArea.paySpecCost", { name: rf.SPEC_NAMES[spec] })
 		return
 	}
+	// A chosen specialist must be used this turn, so it can't be chosen once its tiles run out
+	if (spec === rf.SHAMAN && !model.resourceTilesLeft()) {
+		store.context.actionError = t("model.noMoreResources")
+		return
+	}
+	if (spec === rf.RAIN_CEREMONY && store.remainingItems[rf.WATER_TILE] <= 0) {
+		store.context.actionError = t("model.noMoreWater")
+		return
+	}
 
 	store.context.itemBeingAdded = spec
 }
