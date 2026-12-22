@@ -1367,10 +1367,9 @@ export function getRemainingRecruitingPoints(playerIndex) {
 	return getTotalRecruitingPoints(playerIndex) + temporaryWorkerRemainingActions(playerIndex, rf.RECRUITING_GIRL) - used
 }
 
-export function getTotalRecruitingPoints(playerIndex) {
+export function getTotalRecruitingPoints(playerIndex, employees = useModelStore().players[playerIndex].employees) {
 	const store = useModelStore()
 	const playerObj = store.players[playerIndex]
-	const employees = playerObj.employees
 
 	let base = 0
 
@@ -2423,6 +2422,17 @@ export function winner(returnIndexOnly) {
 	return winningPerson
 }
 
+// The employees a player put to work this turn, before any payday firing.
+// undefined when this turn has no restructuring entry.
+function employeesAtWorkThisTurn(playerIndex) {
+	const store = useModelStore()
+	for (let i = store.history.length - 1; i >= 0; i--) {
+		const [action, player, , param] = store.history[i]
+		if (action === rf.HIST_NEW_TURN) return undefined
+		if (action === rf.HIST_CHOOSE_STRUCTURE && player === playerIndex) return param[0]
+	}
+}
+
 export function baseSalary(playerIndex, applyFirstTrainDiscount = true) {
 	const store = useModelStore()
 	const playerObj = store.players[playerIndex]
@@ -2448,8 +2458,8 @@ export function baseSalary(playerIndex, applyFirstTrainDiscount = true) {
 		due -= unitarySalary
 	}
 
-	// Get the TOTAL recruits available
-	let totalRecruitingPoitns = getTotalRecruitingPoints(playerIndex)
+	// Get the TOTAL recruits available. A recruiter fired today still did their hiring.
+	let totalRecruitingPoitns = Math.max(getTotalRecruitingPoints(playerIndex), getTotalRecruitingPoints(playerIndex, employeesAtWorkThisTurn(playerIndex)))
 
 	// Now remove the USED recruits by searching the history
 	let recruitsUsed = 999
@@ -2919,12 +2929,32 @@ export function housesAffectedByMarketingCampaign(campaign) {
 // and the next doDinnerTime consumes + resets it. It is part of the saved state so
 // a page reload between payday and dinner cannot silently drop the bonus.
 
+// Firing a busy marketeer unlinks their radio campaign from the player, but the
+// campaign stays theirs. The free pizza radio never had an owner.
+function findPlayerWhoPlacedRadio(number) {
+	const store = useModelStore()
+	for (let i = store.history.length - 1; i >= 0; i--) {
+		const [action, playerIndex, , param] = store.history[i]
+		if (action === rf.HIST_START_MARKETING_CAMPAIGN && param[0] === number) return playerIndex
+		if (action === rf.HIST_PIZZA_BOMB && (param[1] ?? 1) === number) return -1
+	}
+	return -1
+}
+
+function isRadioDoubled(campaign, ownerIndex, replayLog) {
+	// Replays follow what was recorded, so finished games keep their result
+	if (ownerIndex === -1 && replayLog) return replayLog.filter((entry) => entry[0] === campaign.number && entry[2] === campaign.good).length > 1
+	const playerIndex = ownerIndex === -1 ? findPlayerWhoPlacedRadio(campaign.number) : ownerIndex
+	return playerIndex !== -1 && plyr.hasMilestone(playerIndex, rf.FIRST_RADIO_CAMPAIGN)
+}
+
 // PHASE_MARKETING_CAMPAIGNS -- fire off marketing campaigns
 // replayFinalPass: replay only. Live play repeats the whole phase once per Mass
 // Marketeer and only ticks campaign durations down on the last repeat. The replay
 // runs a single pass per recorded history entry, so the caller has to say whether
 // this entry was that last repeat (see replayMarketingCampaigns).
-export function doMarketingCampaigns(replayOnly, replayFinalPass) {
+// replayLog: replay only. The recorded [campaign, houses, good] entries.
+export function doMarketingCampaigns(replayOnly, replayFinalPass, replayLog) {
 	const store = useModelStore()
 	for (let i = 0; i < store.players.length; i++) {
 		plyr.recallMassMarketeers(i)
@@ -2971,7 +3001,7 @@ export function doMarketingCampaigns(replayOnly, replayFinalPass) {
 			let good2 = -1
 
 			// Milestone: Radio double marketing
-			if (player !== -1 && plyr.hasMilestone(playerIndex, rf.FIRST_RADIO_CAMPAIGN) && isRadio) {
+			if (isRadio && isRadioDoubled(campaign, playerIndex, replayLog)) {
 				good2 = campaign.good
 			}
 

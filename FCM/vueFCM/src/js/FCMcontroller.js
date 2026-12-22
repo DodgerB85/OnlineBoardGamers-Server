@@ -2157,10 +2157,7 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 			}
 
 			model.addHistory(rf.HIST_FIRE, [...store.context.justFired], currentPlayerIndex(), 0)
-			// re add firees to the reserve
-			store.context.justFired.forEach((returnee) => {
-				store.availableEmployees[rf.decodeFiredEmployee(returnee)]++
-			})
+			// Each card went back to the reserve when it was fired
 			store.context.justFired.splice(0)
 			model.addHistory(rf.HIST_SALARY_STRICT, [...histo], currentPlayerIndex(), 0)
 			rules.clearHeadhuntSalaries(playerIndex)
@@ -2376,11 +2373,12 @@ export async function endCurrentPhase() {
 
 		// A pass in round 1 starts round 2. Round 2 is played in turn order
 		// and cannot be passed; every unplaced player must place.
+		// fullTurnOrder still runs last to first here, as round 1 needs.
 		if (store.gameflow.phase === rf.PHASE_SETUP_RESTAURANT1) {
 			store.gameflow.phase = rf.PHASE_SETUP_RESTAURANT2
 		}
 		store.gameflow.turnOrder.length = 0
-		store.gameflow.fullTurnOrder.forEach((idx) => {
+		;[...store.gameflow.fullTurnOrder].reverse().forEach((idx) => {
 			if (store.players[idx].restaurants.length === 0 && store.players[idx].displayName !== rf.BOT_NAME) {
 				store.gameflow.turnOrder.push(idx)
 			}
@@ -2708,15 +2706,11 @@ export function startPlayerTurn(startingMidPhase) {
 		const idx = currentPlayerIndex()
 		if (rules.needFiringMarketers(idx) && !plyr.hasMilestone(idx, rf.FIRST_TRAINER_USED)) {
 			const playerObj = currentPlayerObj()
-store.context.justFired.push(
-				...playerObj.employees.filter((e) => rf.REQUIRE_SALARY.indexOf(e) > -1 && !rf.NON_FIREABLE_EMPLOYEES.includes(e)),
-				...playerObj.beach.filter((e) => rf.REQUIRE_SALARY.indexOf(e) > -1 && !rf.NON_FIREABLE_EMPLOYEES.includes(e))
-			)			
-			playerObj.employees = playerObj.employees.filter((e) => rf.REQUIRE_SALARY.indexOf(e) === -1 || rf.NON_FIREABLE_EMPLOYEES.includes(e))
-			playerObj.beach = playerObj.beach.filter((e) => rf.REQUIRE_SALARY.indexOf(e) === -1 || rf.NON_FIREABLE_EMPLOYEES.includes(e))
-
-			store.context.justFired.forEach((fired) => {
-				store.availableEmployees[fired]++
+			const mustFire = [...playerObj.employees, ...playerObj.beach].filter((e) => rf.REQUIRE_SALARY.includes(e) && !rf.NON_FIREABLE_EMPLOYEES.includes(e))
+			mustFire.forEach((employee) => {
+				plyr.fireEmployee(idx, employee)
+				store.availableEmployees[employee]++
+				store.context.justFired.push(employee)
 			})
 
 			// Compensating EVP hire if you have the recruiting girl milestone
