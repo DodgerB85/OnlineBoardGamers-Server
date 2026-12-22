@@ -2,6 +2,7 @@
 mod action;
 mod blackmail;
 mod crown;
+mod crown_policy;
 mod data;
 mod engine;
 mod events;

@@ -716,7 +716,7 @@ impl State {
         }
     }
 
-    fn vacant_offices(&self) -> usize {
+    pub(crate) fn vacant_offices(&self) -> usize {
         Office::all()
             .filter(|&o| self.in_play(o) && self.holder(o).is_none())
             .count()
@@ -884,6 +884,9 @@ impl State {
             let seat = order[self.ctx.i];
             match self.ctx.j {
                 0 => {
+                    if self.crown == Some(seat) {
+                        self.crown_free_writers(seat);
+                    }
                     if self.can_take_none(seat) {
                         self.players[seat as usize].marker = None;
                         self.ctx.i += 1;
