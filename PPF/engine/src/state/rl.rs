@@ -281,6 +281,28 @@ impl State {
         v
     }
 
+    /// What search and training aim for: 0.9 `outcome` + 0.1 finishing place, so
+    /// a seat that cannot win still fights for second. Place scores one point per
+    /// seat beaten, half per tie, scaled so the seats sum to 1 (as `outcome` does).
+    pub fn reward(&self) -> [f32; PLAYERS_MAX] {
+        let mut v = self.outcome();
+        let n = self.players;
+        let key = |p: u8| (self.winner == Some(p), self.result_key(p));
+        for p in 0..n {
+            let beaten: f32 = (0..n)
+                .filter(|&q| q != p)
+                .map(|q| match key(p).cmp(&key(q)) {
+                    std::cmp::Ordering::Greater => 1.0,
+                    std::cmp::Ordering::Equal => 0.5,
+                    std::cmp::Ordering::Less => 0.0,
+                })
+                .sum();
+            let pairs = f32::from(n) * f32::from(n - 1) / 2.0;
+            v[p as usize] = 0.9 * v[p as usize] + 0.1 * beaten / pairs;
+        }
+        v
+    }
+
     /// The position as `viewer` sees it, seats rotated so `viewer` is seat 0.
     /// Holds only what `view(Some(viewer))` reveals: other hands appear as
     /// counts, the deck as unseen cards. The open sub-step is in the globals
@@ -819,6 +841,25 @@ mod tests {
                 s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
             }
         }
+    }
+
+    #[test]
+    fn reward_ranks_the_losers_and_sums_to_one() {
+        let mut s = State::new(Config { players: 3, nation_building: true, ..Config::default() }).unwrap();
+        s.over = true;
+        s.rupees = [4; PLAYERS_MAX];
+        let close = |s: &State, want: [f32; 3]| {
+            let r = s.reward();
+            assert!(r.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6), "{r:?} != {want:?}");
+            assert!((r.iter().sum::<f32>() - 1.0).abs() < 1e-6);
+        };
+        s.vp = [5, 9, 7, 0, 0];
+        s.winner = Some(1);
+        close(&s, [0.0, 0.9 + 0.2 / 3.0, 0.1 / 3.0]);
+        // Two seats tie for first: no single winner, the win and the top places are split.
+        s.vp = [9, 9, 7, 0, 0];
+        s.winner = None;
+        close(&s, [0.5, 0.5, 0.0]);
     }
 
     #[test]

@@ -258,7 +258,8 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs
                         break;
                     }
                     let (setup, seat) = (g / players as u32, (g % players as u32) as u8);
-                    let game_seed = seed.wrapping_mul(7_919).wrapping_add(setup as u64);
+                    // Step 2: `State::new` sets the seed's low bit, so 2k and 2k+1 deal the same game.
+                    let game_seed = seed.wrapping_mul(7_919).wrapping_add(2 * setup as u64);
                     // Same as play: a failing game is reported and skipped (its setup scores 0 for it).
                     // A game reaching MAX_STEPS is a stall (nobody drives it to an end): skipped too, listed apart.
                     let game = || {

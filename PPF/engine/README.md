@@ -67,6 +67,21 @@ is kept on the training machine; its weights do not load into this engine
 (the value head shape check fails), so going back fully means reverting this
 change in git.
 
+### Finishing-place reward (since 2026-12-22, run `tf`)
+
+Why: with only a win counting, trailing seats were indifferent and mostly passed
+instead of blocking the leader.
+
+What: search and sample targets use `State::reward` = 0.9 x win + 0.1 x finishing
+place (seats beaten, ties half, scaled to sum 1). Evals still count wins only
+(`State::outcome`), so results stay comparable. With 2 players it equals the win.
+
+Watch: the eval share against the reference net must not drop. Revert: use
+`outcome` again in `src/az.rs`; weights and samples keep their format.
+
+Evals before this date dealt each game twice (about 25 different deals in 50
+setups), so their error ranges are too narrow.
+
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.
 Production builds the binding from source. Do not commit generated binaries.
