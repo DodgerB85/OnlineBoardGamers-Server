@@ -1,20 +1,36 @@
 //! The Crown: the automated third family of a 2-player game
 //! (rulebook "Playing with One or Two" and the Crown Handbook).
 
-use crate::action::{Action, Decision, Kind, Office};
+use crate::action::{Action, Decision, Office};
 use crate::data::*;
 use crate::state::*;
+
+/// Crown climates used by the handbook policies (CLIMATES indexes).
+pub const LION: u8 = 2;
+pub const BEAR: u8 = 3;
+pub const PEACOCK: u8 = 4;
 
 /// Promise cubes in the game.
 const CUBES: u8 = 12;
 
 impl State {
-    /// The Crown answers its own decision where the rules fix the answer; any other choice
-    /// goes to the Player Button holder, who answers in its place ("Clarifications for the
-    /// Crown": the player holding the Button may make a free choice between its options).
+    /// The Crown answers its own decision by the handbook (crown_policy.rs). When its options
+    /// are tied, or the handbook has no rule, the Player Button holder answers in its place
+    /// ("Clarifications for the Crown": the player holding the Button may make a free choice).
     /// Returns true when the Crown answered.
     pub(crate) fn crown_decides(&mut self) -> bool {
-        if let Some(answer) = self.crown_answer() {
+        let legal = self.legal_actions();
+        let mut choices = self.crown_choices(&legal);
+        choices.retain(|a| legal.contains(a));
+        if choices.is_empty() {
+            choices = legal;
+        }
+        if choices.len() == 1 {
+            let answer = choices.remove(0);
+            if matches!(answer, Action::Invest { .. }) {
+                // the Crown seeks one investment a turn (crown_firms_act)
+                self.ctx.tried.push((self.crown.unwrap(), answer.clone()));
+            }
             self.step(answer);
             return true;
         }
@@ -23,38 +39,8 @@ impl State {
             kind: self.decision.kind,
             proxy: self.crown,
         };
+        self.crown_tie = choices;
         false
-    }
-
-    fn crown_answer(&self) -> Option<Action> {
-        use Kind::*;
-        let legal = self.legal_actions();
-        if legal.len() == 1 {
-            return legal.into_iter().next();
-        }
-        let refuse = || legal.iter().find(|a| matches!(a, Action::No | Action::Done)).cloned();
-        match self.decision.kind {
-            // Handbook p.2: "If any card requires permission or consent from the Crown, they will
-            // not give it" and "If any card says the Crown 'may' do something, they will not."
-            HireConsent | HirePromise | DebtConsent | AllyApprove | OversightConsent
-            | TaxCollectors | TaxCollectorsConsent | CoalitionConsent | LondonPromise
-            | BonusPromise => refuse(),
-            // ...but they always consent to dissolving and merging firms (handbook p.3)
-            FirmConsent => match self.firm_prop {
-                Some((Action::Merge { .. } | Action::Dissolve { .. }, _)) => Some(Action::Yes),
-                _ => Some(Action::No),
-            },
-            // The Crown never creates a private firm (handbook p.3).
-            // shortcut: it also never invests; the handbook's investing rule comes with the Crown's Firms policy
-            FirmsAct => refuse(),
-            // Crown blackmail cards are kept facedown (handbook p.2)
-            BlackmailWindow | BlackmailCancel => refuse(),
-            // The Crown never calls the Vote to Deregulate unless it must (handbook p.2)
-            DeregCall => refuse(),
-            // Out of pieces: keep the piece already taken from the cheapest prize
-            TakePiece => Some(Action::FromPrize(self.pending_take[0].1)),
-            _ => None,
-        }
     }
 
     /// After the Button holder answers for the Crown, the Button passes to the other player.

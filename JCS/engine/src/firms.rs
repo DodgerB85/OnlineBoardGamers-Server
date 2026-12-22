@@ -11,7 +11,7 @@ const SHIP_COST: u32 = 3;
 const MAX_VALUE: u8 = 10;
 
 impl State {
-    fn manager_of(&self, s: u8) -> Option<&Firm> {
+    pub(crate) fn manager_of(&self, s: u8) -> Option<&Firm> {
         self.firms.get(s as usize).and_then(|f| f.as_ref())
     }
 
