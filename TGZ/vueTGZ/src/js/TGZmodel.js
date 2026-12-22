@@ -163,6 +163,11 @@ export function setupUseSingleSpec(spec) {
 		store.context.itemBeingAddedRotation = 1
 		store.context.indexesToHighlightClick = map.getSpacesForResource()
 	} else if (spec[0] === rf.SHAMAN) {
+		if (!resourceTilesLeft()) {
+			store.context.itemBeingAdded = -1
+			store.context.actionError = t("model.noMoreResources")
+			return
+		}
 		if (spec[1] === 0) {
 			spec[1] = rf.SPEC_COST[spec[0]]
 			controller.currentPlayerObj().cows -= rf.SPEC_COST[spec[0]]
@@ -171,13 +176,9 @@ export function setupUseSingleSpec(spec) {
 		if (store.remainingItems[rf.WOOD_TILE] !== 0) store.context.itemBeingAdded = rf.WOOD_TILE
 		else if (store.remainingItems[rf.CLAY_TILE] !== 0) store.context.itemBeingAdded = rf.CLAY_TILE
 		else if (store.remainingItems[rf.IVORY_TILE] !== 0) store.context.itemBeingAdded = rf.IVORY_TILE
-		else if (store.remainingItems[rf.DIAMOND_TILE] !== 0) store.context.itemBeingAdded = rf.DIAMOND_TILE
-		else {
-			store.context.itemBeingAdded = -1
-			store.context.actionError = t("model.noMoreResources")
-		}
+		else store.context.itemBeingAdded = rf.DIAMOND_TILE
 		store.context.action = rf.ACT_BUILD_RES
-		if (store.context.itemBeingAdded !== -1) store.context.indexesToHighlightClick = map.getSpacesForResource()
+		store.context.indexesToHighlightClick = map.getSpacesForResource()
 		if (has_god(controller.currentPlayerObj(), rf.ESHU)) store.context.range = 6
 
 		let data = map.getAllCraftsmanDataWithinRangeOfZoneAndOutOfRange([0], 18, rf.RES_TILE_TO_SQ[store.context.itemBeingAdded])
@@ -399,6 +400,11 @@ export function endAddingCraftsmen() {
 export function activateSpecialist_core(spec) {
 	spec[1] = rf.SPEC_COST[spec[0]]
 	controller.currentPlayerObj().cows -= rf.SPEC_COST[spec[0]]
+}
+
+export function resourceTilesLeft() {
+	const store = useModelStore()
+	return [rf.WOOD_TILE, rf.CLAY_TILE, rf.IVORY_TILE, rf.DIAMOND_TILE].some((tile) => store.remainingItems[tile] > 0)
 }
 
 export function hasNomads(player) {
