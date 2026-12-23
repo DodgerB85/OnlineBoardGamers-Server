@@ -29,7 +29,6 @@ export async function startReplay(step = 0) {
 	}
 	if (store.viewSettings.saving || store.viewSettings.generatingReplay || !isReplayable(store.game)) return false;
 	store.viewSettings.generatingReplay = true;
-	store.viewSettings.replayProgress = -1;
 	let data;
 	try {
 		data = await IO.loadReplay();
@@ -38,7 +37,6 @@ export async function startReplay(step = 0) {
 		return false;
 	} finally {
 		store.viewSettings.generatingReplay = false;
-		store.viewSettings.replayProgress = 0;
 	}
 	if (!data || !data.positions.length) return false;
 	store.liveGame = store.game;

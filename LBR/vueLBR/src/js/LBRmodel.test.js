@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatColour, seatName } from "./LBRmodel.js";
+import { actionPanelTitle, historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatColour, seatName } from "./LBRmodel.js";
 import { KICKOUT_SOLO_DELAY_MS, SEAT_COLOURS } from "./LBRreference.js";
 import { legalCells } from "./LBRcontroller.js";
 
@@ -84,4 +84,16 @@ test("pending decisions expose their board targets", () => {
 
 	store.game = { pending: { kind: "monument", offers: [{ at: 3, types: ["RG"] }, { at: 4, types: ["KB"] }] } };
 	assert.deepEqual([...legalCells()], [3, 4]);
+});
+
+test("the status banner title matches the action panel", () => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	personal.pov = 0;
+	store.playerNames = ["Ann", "Bob"];
+	store.game = { activeSeat: 0, pending: null, numSeats: 2, actionsUsed: 0, history: [] };
+	assert.equal(actionPanelTitle(), "Choose a tile or leader in your hand, or place a catastrophe.");
+	store.game = { activeSeat: 1, pending: { kind: "treasure", seat: 1, keepOptions: [1] }, numSeats: 2, actionsUsed: 0, history: [] };
+	assert.equal(actionPanelTitle(), "Waiting for Bob to keep a treasure.");
 });

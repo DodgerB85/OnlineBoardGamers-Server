@@ -2,6 +2,7 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor } from "./LBRrules.js";
+import { colourName, decisionInstructionKey } from "./LBRview.js";
 import { BOT_NAME, KICKOUT_SOLO_DELAY_MS, PASS_BOT_NAME, SEAT_COLOURS } from "./LBRreference.js";
 import i18n from "../i18n.js";
 
@@ -204,4 +205,31 @@ export function turnText() {
 		if (game.pending.kind === "monument") return t("status.monument", values);
 	}
 	return t("status.turn", { ...values, actions: 2 - game.actionsUsed });
+}
+
+// One-line title shared by the action panel and the status banner.
+export function actionPanelTitle() {
+	const store = useModelStore();
+	const game = store.game;
+	if (!game || game.gameOver || store.finishedGame) return "";
+	const t = i18n.global.t;
+	const pending = game.pending || null;
+	if (isMyTurn()) {
+		const offer = pending?.kind === "monument"
+			? (pending.offers || []).find((item) => item.at === store.viewSettings.pendingMonumentAt)
+			: null;
+		const key = decisionInstructionKey(pending, store.viewSettings.mode, !!offer);
+		if (["action.tileInstruction", "action.leaderInstruction", "action.monumentInstruction", "action.monumentTypeInstruction"].includes(key)) {
+			const colour = key.startsWith("action.monument") ? pending?.colour : store.viewSettings.selectedColour;
+			return t(key, { colour: colourName(colour) });
+		}
+		return t(key);
+	}
+	if (!pending) return turnText();
+	const name = seatName(pending.seat);
+	if (pending.kind === "treasure") return t("action.waitingTreasure", { name });
+	if (pending.kind === "warOrder") return t("action.waitingFirstConflict", { name });
+	if (pending.kind === "warSupport" || pending.kind === "revoltSupport") return t("action.waitingSupport", { name });
+	if (pending.kind === "monument") return t("action.waitingMonument", { name });
+	return turnText();
 }

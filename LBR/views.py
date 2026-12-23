@@ -997,9 +997,8 @@ def _LBRdata(request, dataType=1):
         actor = bot_actor(state, seats)
         if actor is None or not actor.is_ai or actor.is_missing or actor.is_kicked:
             return JsonResponse({"syncError": True})
-        # shortcut: the AI browser sees every hand and the bag for now; the
-        # policy's search and net need them. Upgrade to an AI-specific
-        # public-information projection when that lands.
+        # Accepted: LBR AI games are solo, so letting the browser policy see
+        # the real hands and bag (and cheating there) is fine. See docs/SECURITY.md.
         return JsonResponse({"position": state}, headers={"Cache-Control": "no-store"})
 
     gameplay.ensure_state(currentGame)
