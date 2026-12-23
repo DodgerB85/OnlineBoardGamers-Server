@@ -454,9 +454,48 @@ export const arrivalRound = (state, commanderId) => frenchArrivalRound(state.sce
 export { commandersOf, Side, MachineState, MAX_CORPS_UNITS, MAX_FRENCH_DETACHMENTS, Scenario, ActionType }
 
 // Names for the board: the printed number, with the historic name where the map has one.
-export const localeName = (id) => AUSTERLITZ.locale(id).name ?? `#${id}`
+// Two locales can share a printed name (Pratze Berg): keep the number beside it so no label is ambiguous.
+const nameCounts = {}
+for (const locale of AUSTERLITZ.allLocales) if (locale.name) nameCounts[locale.name] = (nameCounts[locale.name] ?? 0) + 1
+export const localeName = (id) => {
+  const locale = AUSTERLITZ.locale(id)
+  if (!locale.name) return `#${id}`
+  return nameCounts[locale.name] > 1 ? `${locale.name} (#${id})` : locale.name
+}
 export const approachName = (id) => {
   const approach = AUSTERLITZ.approach(id)
   const to = localeName(approach.neighbour)
   return `${localeName(approach.locale)} → ${to === localeName(approach.locale) ? '#' + approach.neighbour : to}` // two locales can share a name
+}
+
+/** Pieces the setup draft would place, in the board's viewing shape so the map can draw them live. */
+export function draftPieces(state, draft) {
+  if (!state || !draft?.corps) return []
+  const side = sideOfSetup(state)
+  const out = []
+  const add = (piece) => out.push(piece)
+  const unitOf = (id) => state.units.find((unit) => unit.id === id)
+  for (const commander of commandersOf(side)) {
+    const entry = draft.corps[commander.id]
+    if (!entry || entry.offMap) continue
+    const home = setupFacts(commander.id).home
+    if (home === undefined) continue
+    const approach = entry.approach === undefined ? undefined : entry.approach
+    add({ id: commander.id, kind: 'commander', side, locale: String(home), approach, commanderId: commander.id, type: 'Commander', strength: 0, mine: true })
+    for (const unitId of entry.unitIds ?? []) {
+      const unit = unitOf(unitId)
+      if (!unit) continue
+      const detached = draft.detached?.[unitId]
+      const position = detached ?? { locale: home, ...(approach === undefined ? {} : { approach }) }
+      const battery = draft.battery?.unitId === unitId
+      const where = battery && draft.battery.approach !== undefined ? { locale: position.locale, approach: draft.battery.approach } : position
+      const face = unit.face ?? {}
+      add({
+        id: unitId, kind: 'unit', side, locale: String(where.locale), approach: where.approach,
+        commanderId: commander.id, type: face.type ?? '?', strength: face.strength ?? 0, guard: face.guard === true,
+        fixed: battery, moved: false, seen: false, mine: true,
+      })
+    }
+  }
+  return out
 }

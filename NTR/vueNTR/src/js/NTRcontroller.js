@@ -2,7 +2,7 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
-import { attackerGroups, combatReport, CommandKind, emptySelection, errorText } from './NTRui'
+import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText } from './NTRui'
 import { t } from '../i18n'
 import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
@@ -12,20 +12,40 @@ export function clearSelection() {
   useModelStore().selection = emptySelection()
 }
 
+/** Keep the board covering its frame: no blank gaps and never smaller than fit. Mutates the view. */
+export function clampMapView(view) {
+  const rect = typeof document !== 'undefined' ? document.getElementById('mapArea')?.getBoundingClientRect?.() : null
+  const w = rect?.width ?? 0
+  const h = rect?.height ?? 0
+  view.scale = Math.max(1, Math.min(8, Number(view.scale) || 1))
+  if (!w || !h || view.scale <= 1) {
+    view.x = 0
+    view.y = 0
+    return view
+  }
+  view.x = Math.min(0, Math.max(w - w * view.scale, view.x))
+  view.y = Math.min(0, Math.max(h - h * view.scale, view.y))
+  return view
+}
+
 // Map zoom, shared by the header buttons and the wheel: scales about the given page point (default the map centre).
 export function zoomMap(factor, clientX, clientY) {
   const view = useModelStore().viewSettings.mapView
   const rect = document.getElementById('mapArea').getBoundingClientRect()
   const mx = clientX === undefined ? rect.width / 2 : clientX - rect.left
   const my = clientY === undefined ? rect.height / 2 : clientY - rect.top
-  const scale = Math.max(0.5, Math.min(8, view.scale * factor))
+  const scale = Math.max(1, Math.min(8, view.scale * factor))
   view.x = mx - (mx - view.x) * (scale / view.scale)
   view.y = my - (my - view.y) * (scale / view.scale)
   view.scale = scale
+  clampMapView(view)
 }
 
 export function fitMap() {
-  useModelStore().viewSettings.mapView = { x: 0, y: 0, scale: 1 }
+  const view = useModelStore().viewSettings.mapView
+  view.x = 0
+  view.y = 0
+  view.scale = 1
 }
 
 // The position changed: whatever was being chosen no longer applies.
@@ -33,6 +53,7 @@ function dropChoices() {
   const store = useModelStore()
   store.selection = emptySelection()
   store.draft = {}
+  store.inspected = []
 }
 
 const where = (position) => (position ? `${position.locale}/${position.approach ?? ''}` : 'off')
@@ -56,6 +77,48 @@ export function clickPiece(id, kind) {
     if (kind === 'unit' && attackerGroups(state, true).some((group) => group.unitIds.includes(id))) {
       const picked = store.draft.attackers ?? []
       store.draft = { ...store.draft, attackers: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  // Defense, counter-attack and loss choices can be made on the map as well as in the panel.
+  if (state.machineState === MachineState.DefenseResponse) {
+    const choices = defenseChoices(state)
+    if (kind === 'unit' && choices.unitIds.includes(id)) {
+      const picked = store.draft.defendUnits ?? []
+      store.draft = { ...store.draft, retreat: false, defendUnits: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    } else if (kind === 'commander' && choices.commanderIds.includes(id)) {
+      const picked = store.draft.defendCommanders ?? []
+      store.draft = { ...store.draft, retreat: false, defendCommanders: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.DefenseDeclaration) {
+    if (kind === 'unit' && defenseLeaderCandidates(state).includes(id)) {
+      const picked = store.draft.lead ?? []
+      store.draft = { ...store.draft, lead: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.CounterAttackDecision) {
+    if (kind === 'unit' && counterCandidates(state).includes(id)) {
+      const picked = store.draft.counter ?? []
+      if (picked.includes(id)) store.draft = { ...store.draft, counter: picked.filter((other) => other !== id) }
+      else if (picked.length < 2) store.draft = { ...store.draft, counter: [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.ResolvingAttack) {
+    const pending = state.attack?.pending?.[0]
+    if (!pending) return
+    if (kind === 'unit' && pending.unitIds?.includes(id)) {
+      if (pending.kind === 'OddLoss') store.draft = { ...store.draft, odd: id }
+      else if (pending.kind === 'Advance') {
+        const picked = store.draft.advance ?? []
+        store.draft = { ...store.draft, advance: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+      } else if (pending.kind === 'Regroup') {
+        const commanderId = piece.commanderId
+        if (commanderId) store.draft = { ...store.draft, keep: { ...(store.draft.keep ?? {}), [commanderId]: id } }
+      }
     }
     return
   }
@@ -103,7 +166,7 @@ const sideName = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
 export function act(payload) {
   const store = useModelStore()
   if (!store.myMove || store.viewSettings.showLoader) return false
-  const action = { ...payload, playerId: store.viewerId }
+  const action = { ...payload, playerId: store.viewerId, at: Date.now() }
   const before = store.engineState
   let result
   try {

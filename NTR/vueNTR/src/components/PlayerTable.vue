@@ -19,14 +19,15 @@ const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
 
 <template>
   <div id="playerTable" class="playerTable">
-    <div v-if="round" class="roundLine">{{ t('command.round', { number: round.number, total: round.total, label: round.label }) }}<span v-if="round.night"> · {{ t('command.night') }}</span></div>
-    <div class="playerRow" v-for="(player, idx) in store.players" :key="idx" :class="['player' + idx, sideOf(idx)]">
+    <div v-if="round && !store.isGameOver" class="roundLine">{{ t('command.round', { number: round.number, total: round.total, label: round.label }) }}<span v-if="round.night"> · {{ t('command.night') }}</span></div>
+    <div class="playerRow" v-for="(player, idx) in store.players" :key="idx" :class="['player' + idx, sideOf(idx), { acting: store.activeSeats.includes(idx) && !store.isGameOver }]">
       <div class="playerColor" :style="{ backgroundColor: view.getMoraleColor(sideOf(idx)) }"></div>
       <div class="playerInfo">
         <div class="playerName">
           {{ player.name || player.username }}
           <span v-if="store.viewerSeat === idx" class="youBadge">{{ t('player.you') }}</span>
           <span v-if="player.username === 'NtrBot'" class="missingBadge">{{ t('player.missing') }}</span>
+          <span v-if="store.activeSeats.includes(idx) && !store.isGameOver && store.viewerSeat !== idx" class="actingBadge">{{ t('player.acting') }}</span>
         </div>
         <div class="playerCorps">{{ t('map.' + sideOf(idx)) }}</div>
       </div>
@@ -77,7 +78,9 @@ const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
 .playerCorps { font-size: 0.75rem; color: #7f8c8d; }
 
 .youBadge { font-size: 0.65rem; background: #333; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
+.actingBadge { font-size: 0.65rem; background: #2e7d32; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
 .missingBadge { font-size: 0.65rem; background: #a40000; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
+.acting { box-shadow: inset 3px 0 0 #2e7d32; padding-left: 6px; }
 
 .playerMorale {
   text-align: right;

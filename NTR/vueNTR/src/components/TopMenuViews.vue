@@ -1,7 +1,6 @@
 <script setup>
 import * as view from "../js/NTRview"
 import * as IO from "../backend/NTR_IO"
-import { broadcastGameUpdate } from "../backend/NTRwebsocket"
 
 import { computed, ref } from "vue"
 import { t } from "../i18n"
@@ -14,7 +13,6 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const bugReportText = ref("")
 const submittingBug = ref(false)
-const confirmingResign = ref(false)
 const votingOpen = computed(() => !store.isGameOver && !store.practice && store.pov >= 0)
 const myName = computed(() => store.players[store.pov]?.name)
 const votedToExclude = computed(() => store.statsExcludeVotesData[myName.value] === true)
@@ -70,27 +68,6 @@ function playerStyle(name) {
 	const index = playerIndexByName(name)
 	if (index < 0) return {}
 	return { backgroundColor: sideColour(index), color: "white", padding: "0 4px", border: "1px solid black" }
-}
-
-// Seated players of a live game may resign; the server ends the game and the other player wins.
-async function resign() {
-	confirmingResign.value = true
-	try {
-		const result = await IO.resign(store.gameID, store.latestUpdate, store.players[store.pov]?.username)
-		if (result?.syncError) {
-			store.gameMessages.errorText = t("resign.sync")
-			return
-		}
-		if (!result) return
-		store.latestUpdate = result.latestUpdate
-		broadcastGameUpdate()
-		window.location.reload()
-	} catch (error) {
-		console.error("Error resigning:", error)
-		store.gameMessages.errorText = t("resign.failed")
-	} finally {
-		confirmingResign.value = false
-	}
 }
 </script>
 
@@ -176,22 +153,6 @@ async function resign() {
 		</div>
 	</div>
 	</transition>
-
-	<!-- RESIGN -->
-	<transition name="slidePanel">
-		<div id="resignPanel" v-if="store.viewSettings.showResignPanel && store.canResign" role="dialog" :aria-label="$t('resign.title')">
-			<b class="resignHeading">{{ $t("resign.title") }}</b>
-			<p>{{ $t("resign.question") }}</p>
-			<p>{{ $t("resign.carryOn") }}</p>
-			<p>{{ $t("resign.aim") }}</p>
-			<img class="resignImage" :src="view.getImage('resign')" :alt="$t('resign.title')" />
-			<div class="resignButtons">
-				<button class="actionsLineButton" @click="store.viewSettings.showResignPanel = false">{{ $t("resign.keepPlaying") }}</button>
-				<button class="actionsLineButton" :disabled="confirmingResign || store.viewSettings.showLoader" :title="$t('resign.resignGame')" @click="resign">{{ $t("resign.confirm") }}</button>
-			</div>
-		</div>
-	</transition>
-
 </template>
 
 <style scoped>
@@ -203,9 +164,17 @@ async function resign() {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
-#bugReport, #notesBox, #resignPanel {
+#bugReport, #notesBox {
+	position: fixed;
+	left: 2px;
+	top: var(--game-panel-top, 60px);
+	width: 450px;
+	max-width: calc(100vw - 4px);
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	overflow-y: auto;
+	box-sizing: border-box;
+	z-index: 9999;
 	text-align: center;
-	margin-bottom: 10px;
 	border: 2px solid black;
 	background-color: lightblue;
 }
@@ -265,16 +234,22 @@ async function resign() {
 .chatentry .header .bold { line-height: 1.2; }
 .chatentry .header .date { margin-left: auto; float: none; }
 #rewindPanel {
-	position: absolute;
+	position: fixed;
 	background-color: black;
 	border: 1px solid white;
-	padding: 5px;
+	padding: 10px 12px;
 	width: 400px;
-	top: var(--ntr-menu-height, 60px);
-	left: 650px;
-	font-size: 18px;
+	max-width: calc(100vw - 16px);
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 16px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	top: calc(var(--game-panel-top, 60px) + 8px);
+	left: 50%;
+	transform: translateX(-50%);
+	font-size: 16px;
 	z-index: 10000;
 	color: white;
+	text-align: left;
 }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease-in-out; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
@@ -282,11 +257,5 @@ async function resign() {
 .topMenuItem img { width: 38px; height: 38px; }
 .topMenuItem span { font-size: 16px; font-weight: bold; display: block; }
 .topMenuItem { border: 0; background: #303030; color: white; border-radius: 3px; }.topMenuItem:disabled { opacity: .5; cursor: default; }
-.resignHeading { font-size: 22px; }
-#resignPanel p { margin: 4px 0; }
-.resignImage { width: 200px; height: auto; margin: 10px; border: 2px solid black; }
-.resignButtons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.resignButtons .actionsLineButton { margin: 0; }
-.sideChip { display: inline-block; width: 16px; height: 16px; border: 1px solid black; vertical-align: middle; }
 </style>
 

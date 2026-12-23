@@ -5,7 +5,7 @@ import { waitOffMap } from './engine/reinforcements.js'
 import { BATTLE_FROM, BATTLE_INTO } from './engine/battles.js'
 import { AUSTERLITZ } from './engine/austerlitz.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
-import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, attackerGroups, attackCommand, CommandKind, combatReport, reportLines, routeLabel, detachmentLocales } from './NTRui.js'
+import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, attackerGroups, attackCommand, CommandKind, combatReport, reportLines, routeLabel, detachmentLocales, draftPieces, localeName, setupFacts } from './NTRui.js'
 
 function started(scenario = 'December2') {
   let state = createGame({ scenario, playerIds: ['0', '1'], seed: 7 })
@@ -185,4 +185,25 @@ it('says why leading units are refused', () => {
   expect(errorText('Guard infantry cannot be paired with other infantry', t)).toBe('err.leadersGuardPair')
   expect(errorText('A Corps Move attack cannot be led by artillery', t)).toBe('err.leadersCorpsArtillery')
   expect(errorText('Leading units are attacking pieces', t)).toBe('err.leaders')
+})
+
+it('shows the deployment draft on the map, including its stand', () => {
+  const state = createGame({ scenario: 'December2', playerIds: ['0', '1'], seed: 7 })
+  const draft = initialDraft(state)
+  const home = String(setupFacts('bagration').home)
+  const approach = setupFacts('bagration').approaches[0]
+  draft.corps.bagration.approach = approach
+  const pieces = draftPieces(state, draft)
+  const commander = pieces.find((piece) => piece.kind === 'commander' && piece.id === 'bagration')
+  expect(commander).toMatchObject({ locale: home, approach })
+  const unit = pieces.find((piece) => piece.kind === 'unit' && piece.commanderId === 'bagration')
+  expect(unit).toMatchObject({ locale: home, approach, mine: true })
+  expect(new Set(pieces.map((piece) => piece.id)).size).toBe(pieces.length)
+})
+
+it('names both locales called Pratze Berg so labels are never ambiguous', () => {
+  expect(localeName(106)).toBe('Pratze Berg (#106)')
+  expect(localeName(121)).toBe('Pratze Berg (#121)')
+  expect(localeName(49)).toBe('#49')
+  expect(localeName(133)).toBe('Sokolnitz')
 })

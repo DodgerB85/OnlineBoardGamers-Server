@@ -5,6 +5,8 @@ export const de = {
     cancel: 'Abbrechen',
   },
   history: {
+    welcome: 'Willkommen zu Napoleon\'s Triumph',
+    finalScore: 'Endstand',
     empty: 'Noch kein Verlauf',
     actions: {
       DeployArmy: 'hat die Armee aufgestellt',
@@ -27,6 +29,9 @@ export const de = {
       StayInReserve: 'bleibt in Reserve',
     },
     report: {
+    leadersLabel: 'Führende',
+    counterLabel: 'Gegenangriff',
+    lossesLabel: 'Verluste',
       leaders: 'Angriff angeführt von {units}',
       counter: 'Gegenangriff durch {units}',
       final: 'Endergebnis {result}: {side} gewinnt',
@@ -53,6 +58,7 @@ export const de = {
     stepAria: 'Wiedergabeschritt',
   },
   player: {
+    acting: 'Am Zug',
     you: ' (Du)',
     missing: ' (Abwesend)',
     kicked: ' (Rausgeworfen)',
@@ -71,6 +77,7 @@ export const de = {
     gameOver: 'Spielende',
   },
   map: {
+    legendBlock: 'Zugang blockieren',
     strength: 'Stärke {n}',
     moveHere: 'Hierher bewegen',
     blockHere: 'Diese Zugangslinie sperren',
@@ -107,6 +114,8 @@ export const de = {
     gameOver: 'Spielende',
   },
   victory: {
+    winnerBadge: 'Sieger',
+    resignation: 'Aufgabe',
     winner: '{name} gewinnt',
     Decisive: 'Entscheidender Sieg',
     Marginal: 'Knapper Sieg',
@@ -165,6 +174,9 @@ export const de = {
     other: 'Nicht erlaubt: {reason}',
   },
   setup: {
+    moving: 'Diese Einheit einem Korps zuordnen',
+    detached: 'Abgetrennt',
+    detachedCount: '{n} von {max} Einheiten abgetrennt',
     hint: 'Gib jedem Kommandeur ein Korps und wähle den Standort. Die Franzosen detachieren zudem Einheiten und benennen die feste Batterie.',
     reinforcement: 'kommt später',
     locale: 'Gebiet',
@@ -280,7 +292,7 @@ export const de = {
     timeToNextKickout: 'Zeit bis zum nächsten Rauswurf:',
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
-    fitMap: '🔍Karte',
+    fitMap: 'Einpassen',
     fitMapTitle: 'Karte füllt den Platz zwischen den Panels',
     kickoutImminent: 'Rauswurf droht!',
   },

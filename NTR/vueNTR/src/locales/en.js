@@ -5,6 +5,8 @@ export const en = {
     cancel: 'Cancel',
   },
   history: {
+    welcome: 'Welcome to Napoleon\'s Triumph',
+    finalScore: 'Final score',
     empty: 'No history yet',
     actions: {
       DeployArmy: 'deployed the army',
@@ -27,6 +29,9 @@ export const en = {
       StayInReserve: 'stayed in reserve',
     },
     report: {
+    leadersLabel: 'Leaders',
+    counterLabel: 'Counter-attack',
+    lossesLabel: 'losses',
       leaders: 'Attack led by {units}',
       counter: 'Counter-attack by {units}',
       final: 'Final result {result}: {side} wins',
@@ -53,6 +58,7 @@ export const en = {
     stepAria: 'Replay step',
   },
   player: {
+    acting: 'Acting',
     you: ' (You)',
     missing: ' (Missing)',
     kicked: ' (Kicked)',
@@ -71,6 +77,7 @@ export const en = {
     gameOver: 'Game Over',
   },
   map: {
+    legendBlock: 'Block approach',
     strength: 'Strength {n}',
     moveHere: 'Move here',
     blockHere: 'Block this approach',
@@ -107,6 +114,8 @@ export const en = {
     gameOver: 'Game Over',
   },
   victory: {
+    winnerBadge: 'Winner',
+    resignation: 'Resignation',
     winner: '{name} wins',
     Decisive: 'Decisive victory',
     Marginal: 'Marginal victory',
@@ -165,7 +174,10 @@ export const en = {
     other: 'Not allowed: {reason}',
   },
   setup: {
-    hint: 'Give each commander a corps and choose where it stands. The French also detach units and name the fixed battery.',
+    moving: 'Move this unit to a corps',
+    detached: 'Detached',
+    detachedCount: '{n} of {max} units detached',
+    hint: "Click a block to move it to another corps or detach it. The map shows the draft; set where each corps stands.",
     reinforcement: 'enters later',
     locale: 'locale',
     stand: 'Stands',
@@ -280,8 +292,8 @@ export const en = {
     timeToNextKickout: 'Time to next kickout:',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    fitMap: '🔍Map',
-    fitMapTitle: 'Map fills the space between the panels',
+    fitMap: 'Fit',
+    fitMapTitle: 'Show the whole board at fit',
     kickoutImminent: 'Kickout imminent!',
   },
   chat: {

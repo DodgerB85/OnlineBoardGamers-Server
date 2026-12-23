@@ -6,12 +6,13 @@ import { useModelStore } from '../stores/NTRstore'
 import * as controller from '../js/NTRcontroller'
 import { t } from '../i18n'
 import ActionPreview from './ActionPreview.vue'
-import { validActionTypes, visibleFace } from '../js/engine/index.js'
+import UnitBlock from './UnitBlock.vue'
+import { validActionTypes } from '../js/engine/index.js'
 import { commanderDefinition } from '../js/engine/pieces.js'
 import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import {
   ActionType, MachineState, approachName, attackCommand, attackerGroups, counterCandidates, defaultRetreat, defenseChoices, defenseLeaderCandidates,
-  faceGlyph, localeName, mayPress, previewAction, retreatFacts,
+  localeName, mayPress, previewAction, retreatFacts,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -25,9 +26,14 @@ const draft = computed(() => store.draft)
 const set = (patch) => (store.draft = { ...store.draft, ...patch })
 
 const unitById = (id) => state.value.units.find((unit) => unit.id === id)
-const glyph = (id) => {
+const faceOf = (id) => unitById(id)?.face ?? null
+const sideFor = (playerId) => (Number(playerId) === 0 ? 'allied' : 'french')
+const mySide = computed(() => sideFor(me.value))
+const unitDescription = (id) => {
   const unit = unitById(id)
-  return unit ? faceGlyph(visibleFace(state.value, unit, me.value)) : '?'
+  if (!unit?.face) return t('inspector.hidden')
+  const key = unit.face.guard ? 'GUARD_INFANTRY' : String(unit.face.type).toUpperCase()
+  return `${t('units.' + key)} ${unit.face.strength}`
 }
 const standing = (ids) => ids.filter(unitById) // a leader may have been eliminated in the combat
 const nameOf = (id) => commanderDefinition(id).name
@@ -107,10 +113,9 @@ const retreating = computed(() => mine.value && (machine.value === MachineState.
 const facts = computed(() => (retreating.value ? retreatFacts(state.value) : null))
 const plan = computed(() => draft.value.plan)
 watch(retreating, (on) => on && set({ plan: defaultRetreat(state.value) }), { immediate: true })
+const retreatPreview = computed(() => (plan.value ? prev(ActionType.Retreat, { losses: plan.value.losses, destinations: plan.value.destinations, kept: plan.value.kept }) : null))
 const walkers = computed(() => (facts.value ? facts.value.unitIds.filter((id) => unitById(id).face.type !== 'Artillery') : []))
 const owesLoss = (id) => facts.value.groups.some((group) => group.unitIds.includes(id))
-const groupOf = (group) => `${group.unitIds.map(glyph).join(' ')}: ${group.unitIds.reduce((sum, id) => sum + (plan.value.losses[id] ?? 0), 0)} / ${group.steps}`
-const retreatPreview = computed(() => (plan.value ? prev(ActionType.Retreat, { losses: plan.value.losses, destinations: plan.value.destinations, kept: plan.value.kept }) : null))
 const movingCorps = computed(() => {
   if (!plan.value) return []
   const byCorps = {}
@@ -142,21 +147,36 @@ function doRetreat() {
     <div v-if="attack" class="summary">
       <div>{{ t('attack.across', { side: sideName(attack.attackerId), approach: approachName(attack.attackApproach) }) }}</div>
       <div v-if="attack.guardAttack"><strong>{{ t('attack.guardAttack') }}</strong></div>
-      <div v-if="attack.defendingUnitIds.length">{{ t('attack.defenders') }}: {{ attack.defendingUnitIds.length }}<span v-if="standing(attack.defenseLeaderIds).length"> · {{ t('attack.defenseLeaders') }}: {{ standing(attack.defenseLeaderIds).map(glyph).join(' ') }}</span></div>
-      <div v-if="standing(attack.attackLeaderIds).length">{{ t('attack.attackLeaders') }}: {{ standing(attack.attackLeaderIds).map(glyph).join(' ') }}</div>
+      <div v-if="attack.defendingUnitIds.length" class="summaryUnits">
+        <span>{{ t('attack.defenders') }}: {{ attack.defendingUnitIds.length }}</span>
+        <template v-if="standing(attack.defenseLeaderIds).length">
+          <span>· {{ t('attack.defenseLeaders') }}:</span>
+          <UnitBlock v-for="id in standing(attack.defenseLeaderIds)" :key="'dl' + id" :face="faceOf(id)" :side="sideFor(unitById(id)?.playerId)" size="sm" />
+        </template>
+      </div>
+      <div v-if="standing(attack.attackLeaderIds).length" class="summaryUnits">
+        <span>{{ t('attack.attackLeaders') }}:</span>
+        <UnitBlock v-for="id in standing(attack.attackLeaderIds)" :key="'al' + id" :face="faceOf(id)" :side="sideFor(unitById(id)?.playerId)" size="sm" />
+      </div>
       <div v-if="attack.feint">{{ t('attack.feinted') }}</div>
     </div>
 
-    <p v-if="!mine" class="hint">{{ t('attack.waiting', { side: sideName(state.activePlayerIds[0]) }) }}</p>
+    <p v-if="!mine" class="hint waiting">{{ t('attack.waiting', { side: sideName(state.activePlayerIds[0]) }) }}</p>
 
     <!-- Defense response: defend with reserve pieces, or retreat -->
     <div v-else-if="machine === MachineState.DefenseResponse && !draft.retreat" class="step">
       <p class="hint">{{ t('attack.defendHint') }}</p>
-      <label v-for="id in choices.unitIds" :key="id" class="pick"><input type="checkbox" :checked="has('defendUnits', id)" @change="toggle('defendUnits', id)" /> {{ glyph(id) }}</label>
-      <label v-for="id in choices.commanderIds" :key="id" class="pick"><input type="checkbox" :checked="has('defendCommanders', id)" @change="toggle('defendCommanders', id)" /> {{ nameOf(id) }}</label>
+      <div class="unitChips">
+        <button v-for="id in choices.unitIds" :key="id" type="button" class="unitChip" :class="{ on: has('defendUnits', id) }" :aria-pressed="has('defendUnits', id)" :aria-label="unitDescription(id)" @click="toggle('defendUnits', id)">
+          <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+        </button>
+        <button v-for="id in choices.commanderIds" :key="id" type="button" class="commanderChip" :class="{ on: has('defendCommanders', id) }" :aria-pressed="has('defendCommanders', id)" @click="toggle('defendCommanders', id)">{{ nameOf(id) }}</button>
+      </div>
       <ActionPreview :preview="defendPreview" />
-      <button class="actionsLineButton" :disabled="!defendPreview?.ok" @click="act(ActionType.DeclareDefense, { unitIds: draft.defendUnits, commanderIds: draft.defendCommanders ?? [] })">{{ t('attack.defend') }}</button>
-      <button v-if="valid.includes(ActionType.Retreat)" class="actionsLineButton" @click="set({ retreat: true })">{{ t('attack.retreatInstead') }}</button>
+      <div class="buttonRow">
+        <button type="button" class="actionsLineButton" :disabled="!defendPreview?.ok" @click="act(ActionType.DeclareDefense, { unitIds: draft.defendUnits, commanderIds: draft.defendCommanders ?? [] })">{{ t('attack.defend') }}</button>
+        <button v-if="valid.includes(ActionType.Retreat)" type="button" class="actionsLineButton" @click="set({ retreat: true })">{{ t('attack.retreatInstead') }}</button>
+      </div>
     </div>
 
     <!-- Feint or press -->
@@ -167,75 +187,104 @@ function doRetreat() {
     <!-- Defense leaders -->
     <div v-else-if="machine === MachineState.DefenseDeclaration" class="step">
       <p class="hint">{{ t('attack.leadHint') }}</p>
-      <label v-for="id in leaderChoices" :key="id" class="pick"><input type="checkbox" :checked="has('lead', id)" @change="toggle('lead', id)" /> {{ glyph(id) }}</label>
+      <div class="unitChips">
+        <button v-for="id in leaderChoices" :key="id" type="button" class="unitChip" :class="{ on: has('lead', id) }" :aria-pressed="has('lead', id)" :aria-label="unitDescription(id)" @click="toggle('lead', id)">
+          <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+        </button>
+      </div>
       <ActionPreview :preview="leadPreview" />
-      <button class="actionsLineButton" :disabled="!leadPreview?.ok" @click="act(ActionType.LeadDefense, { leaderIds: draft.lead ?? [] })">{{ (draft.lead ?? []).length ? t('attack.lead') : t('attack.leadNone') }}</button>
+      <button type="button" class="actionsLineButton" :disabled="!leadPreview?.ok" @click="act(ActionType.LeadDefense, { leaderIds: draft.lead ?? [] })">{{ (draft.lead ?? []).length ? t('attack.lead') : t('attack.leadNone') }}</button>
     </div>
 
     <!-- Counter-attack -->
     <div v-else-if="machine === MachineState.CounterAttackDecision" class="step">
       <p class="hint">{{ t('attack.counterHint') }}</p>
-      <label v-for="id in counters" :key="id" class="pick"><input type="checkbox" :checked="has('counter', id)" :disabled="!has('counter', id) && draft.counter?.length >= 2" @change="toggle('counter', id)" /> {{ glyph(id) }}</label>
+      <div class="unitChips">
+        <button v-for="id in counters" :key="id" type="button" class="unitChip" :class="{ on: has('counter', id) }" :disabled="!has('counter', id) && (draft.counter?.length ?? 0) >= 2" :aria-pressed="has('counter', id)" :aria-label="unitDescription(id)" @click="toggle('counter', id)">
+          <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+        </button>
+      </div>
       <ActionPreview :preview="counterPreview" />
-      <button class="actionsLineButton" :disabled="counterPreview && !counterPreview.ok" @click="act(ActionType.CounterAttack, { unitIds: draft.counter ?? [] })">{{ (draft.counter ?? []).length ? t('attack.counter') : t('attack.counterNone') }}</button>
+      <button type="button" class="actionsLineButton" :disabled="counterPreview && !counterPreview.ok" @click="act(ActionType.CounterAttack, { unitIds: draft.counter ?? [] })">{{ (draft.counter ?? []).length ? t('attack.counter') : t('attack.counterNone') }}</button>
     </div>
 
     <!-- Losses, regroup, advance -->
     <div v-else-if="decision" class="step">
       <template v-if="decision.kind === 'OddLoss'">
         <p class="hint">{{ t('attack.oddLoss') }}</p>
-        <label v-for="id in decision.unitIds" :key="id" class="pick"><input type="radio" name="odd" :checked="draft.odd === id" @change="set({ odd: id })" /> {{ glyph(id) }}</label>
+        <div class="unitChips">
+          <button v-for="id in decision.unitIds" :key="id" type="button" class="unitChip" :class="{ on: draft.odd === id }" :aria-pressed="draft.odd === id" :aria-label="unitDescription(id)" @click="set({ odd: id })">
+            <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+          </button>
+        </div>
         <ActionPreview :preview="lossPreview" />
-        <button class="actionsLineButton" :disabled="!lossPreview?.ok" @click="act(ActionType.AssignLosses, { allocation: { [draft.odd]: 1 } })">{{ t('attack.assign') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!lossPreview?.ok" @click="act(ActionType.AssignLosses, { allocation: { [draft.odd]: 1 } })">{{ t('attack.assign') }}</button>
       </template>
       <template v-else-if="decision.kind === 'ExcessLosses'">
         <p class="hint">{{ t('attack.excessLoss', { amount: owed }) }} ({{ lossSum }} / {{ owed }})</p>
-        <label v-for="id in decision.unitIds" :key="id" class="pick">{{ glyph(id) }}
-          <input type="number" min="0" :max="unitById(id).face.strength" :value="losses[id] ?? 0" :aria-label="glyph(id)" @input="set({ losses: { ...losses, [id]: Math.max(0, Number($event.target.value) || 0) } })" />
-        </label>
+        <div v-for="id in decision.unitIds" :key="id" class="lossRow">
+          <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+          <span class="unitName">{{ unitDescription(id) }}</span>
+          <input type="number" min="0" :max="unitById(id).face.strength" :value="losses[id] ?? 0" :aria-label="t('attack.loss') + ' · ' + unitDescription(id)" @input="set({ losses: { ...losses, [id]: Math.max(0, Number($event.target.value) || 0) } })" />
+        </div>
         <ActionPreview :preview="lossPreview" />
-        <button class="actionsLineButton" :disabled="!lossPreview?.ok" @click="act(ActionType.AssignLosses, { allocation })">{{ t('attack.assign') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!lossPreview?.ok" @click="act(ActionType.AssignLosses, { allocation })">{{ t('attack.assign') }}</button>
       </template>
       <template v-else-if="decision.kind === 'Regroup'">
         <p class="hint">{{ t('attack.regroupHint') }}</p>
-        <label v-for="choice in keepChoices" :key="choice.commanderId" class="pick">{{ nameOf(choice.commanderId) }}
-          <select :value="keep[choice.commanderId]" @change="set({ keep: { ...keep, [choice.commanderId]: $event.target.value } })">
-            <option v-for="id in choice.unitIds" :key="id" :value="id">{{ glyph(id) }}</option>
-          </select>
-        </label>
+        <div v-for="choice in keepChoices" :key="choice.commanderId" class="keepRow">
+          <span class="unitName">{{ nameOf(choice.commanderId) }}</span>
+          <div class="unitChips">
+            <button v-for="id in choice.unitIds" :key="id" type="button" class="unitChip" :class="{ on: keep[choice.commanderId] === id }" :aria-pressed="keep[choice.commanderId] === id" :aria-label="unitDescription(id)" @click="set({ keep: { ...keep, [choice.commanderId]: id } })">
+              <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+            </button>
+          </div>
+        </div>
         <ActionPreview :preview="regroupPreview" />
-        <button class="actionsLineButton" :disabled="!regroupPreview?.ok" @click="act(ActionType.Regroup, { keep })">{{ t('attack.regroup') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!regroupPreview?.ok" @click="act(ActionType.Regroup, { keep })">{{ t('attack.regroup') }}</button>
       </template>
       <template v-else>
         <p class="hint">{{ t('attack.advanceHint') }}</p>
-        <label v-for="id in decision.unitIds" :key="id" class="pick"><input type="checkbox" :checked="has('advance', id)" @change="toggle('advance', id)" /> {{ glyph(id) }}</label>
-        <label v-for="id in advanceCommanders" :key="id" class="pick"><input type="checkbox" :checked="has('advanceCommanders', id)" @change="toggle('advanceCommanders', id)" /> {{ nameOf(id) }}</label>
+        <div class="unitChips">
+          <button v-for="id in decision.unitIds" :key="id" type="button" class="unitChip" :class="{ on: has('advance', id) }" :aria-pressed="has('advance', id)" :aria-label="unitDescription(id)" @click="toggle('advance', id)">
+            <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+          </button>
+          <button v-for="id in advanceCommanders" :key="id" type="button" class="commanderChip" :class="{ on: has('advanceCommanders', id) }" :aria-pressed="has('advanceCommanders', id)" @click="toggle('advanceCommanders', id)">{{ nameOf(id) }}</button>
+        </div>
         <ActionPreview :preview="advancePreview" />
-        <button class="actionsLineButton" :disabled="!advancePreview?.ok" @click="act(ActionType.Advance, { unitIds: draft.advance, commanderIds: draft.advanceCommanders ?? [] })">{{ t('attack.advance') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!advancePreview?.ok" @click="act(ActionType.Advance, { unitIds: draft.advance, commanderIds: draft.advanceCommanders ?? [] })">{{ t('attack.advance') }}</button>
       </template>
     </div>
 
     <!-- Retreat plan (before or after combat) -->
     <div v-if="retreating && plan" class="step">
       <p class="hint">{{ t('attack.retreatHint') }}</p>
-      <div v-for="(group, i) in facts.groups" :key="i" class="hint">{{ t('attack.owes') }} {{ groupOf(group) }}</div>
-      <div v-for="id in walkers" :key="id" class="pick">
-        {{ glyph(id) }}
-        <input v-if="owesLoss(id)" type="number" min="0" :max="unitById(id).face.strength" :value="plan.losses[id] ?? 0" :aria-label="t('attack.loss')" @input="setLoss(id, $event.target.value)" />
-        <select :value="plan.destinations[id] ?? ''" :aria-label="t('attack.destination')" @change="setDestination(id, $event.target.value)">
+      <div v-for="(group, i) in facts.groups" :key="i" class="lossRow">
+        <span class="unitName">{{ t('attack.owes') }}</span>
+        <UnitBlock v-for="id in group.unitIds" :key="id" :face="faceOf(id)" :side="mySide" size="sm" />
+        <span class="unitName">{{ group.unitIds.reduce((sum, id) => sum + (plan.losses[id] ?? 0), 0) }} / {{ group.steps }}</span>
+      </div>
+      <div v-for="id in walkers" :key="id" class="lossRow">
+        <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+        <input v-if="owesLoss(id)" type="number" min="0" :max="unitById(id).face.strength" :value="plan.losses[id] ?? 0" :aria-label="t('attack.loss') + ' · ' + unitDescription(id)" @input="setLoss(id, $event.target.value)" />
+        <select :value="plan.destinations[id] ?? ''" :aria-label="t('attack.destination') + ' · ' + unitDescription(id)" @change="setDestination(id, $event.target.value)">
           <option value="">{{ t('attack.lost') }}</option>
           <option v-for="room in facts.room" :key="room.locale" :value="room.locale">{{ localeName(room.locale) }} ({{ room.free }})</option>
         </select>
       </div>
-      <div v-for="[commanderId, ids] in movingCorps" :key="commanderId" class="pick">
-        {{ t('attack.keepWith', { name: nameOf(commanderId) }) }}
-        <select :value="plan.kept[commanderId]" @change="setKept(commanderId, $event.target.value)">
-          <option v-for="id in ids" :key="id" :value="id">{{ glyph(id) }}</option>
-        </select>
+      <div v-for="[commanderId, ids] in movingCorps" :key="commanderId" class="keepRow">
+        <span class="unitName">{{ t('attack.keepWith', { name: nameOf(commanderId) }) }}</span>
+        <div class="unitChips">
+          <button v-for="id in ids" :key="id" type="button" class="unitChip" :class="{ on: plan.kept[commanderId] === id }" :aria-pressed="plan.kept[commanderId] === id" :aria-label="unitDescription(id)" @click="setKept(commanderId, id)">
+            <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+          </button>
+        </div>
       </div>
       <ActionPreview :preview="retreatPreview" />
-      <button class="actionsLineButton" :disabled="!retreatPreview?.ok" @click="doRetreat">{{ t('attack.retreat') }}</button>
-      <button v-if="draft.retreat" class="actionsLineButton" @click="set({ retreat: false })">{{ t('common.cancel') }}</button>
+      <div class="buttonRow">
+        <button type="button" class="actionsLineButton" :disabled="!retreatPreview?.ok" @click="doRetreat">{{ t('attack.retreat') }}</button>
+        <button v-if="draft.retreat" type="button" class="actionsLineButton" @click="set({ retreat: false })">{{ t('common.cancel') }}</button>
+      </div>
     </div>
 
     <!-- Pieces picked on the map or here: feint, declare, occupy -->
@@ -243,60 +292,84 @@ function doRetreat() {
       <p v-if="machine === MachineState.AttackDeclaration" class="hint">{{ t('attack.declareHint') }}</p>
       <p v-else-if="machine === MachineState.Occupying" class="hint">{{ t('attack.occupyHint') }}</p>
       <div v-for="group in groups" :key="group.label">
-        <div class="hint">{{ t('attack.group.' + group.label) }}</div>
-        <label v-for="id in group.unitIds" :key="id" class="pick">
-          <input type="checkbox" :checked="has('attackers', id)" @change="toggle('attackers', id)" /> {{ glyph(id) }}
-          <label v-if="machine === MachineState.AttackDeclaration && has('attackers', id)" class="lead"><input type="checkbox" :checked="has('leaders', id)" :disabled="!has('leaders', id) && leaders.length >= 2" @change="toggle('leaders', id)" /> {{ t('attack.leads') }}</label>
-        </label>
+        <div class="hint groupLabel">{{ t('attack.group.' + group.label) }}</div>
+        <div class="unitChips">
+          <template v-for="id in group.unitIds" :key="id">
+            <button type="button" class="unitChip" :class="{ on: has('attackers', id) }" :aria-pressed="has('attackers', id)" :aria-label="unitDescription(id)" @click="toggle('attackers', id)">
+              <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+            </button>
+            <button v-if="machine === MachineState.AttackDeclaration && has('attackers', id)" type="button" class="leadPill" :class="{ on: has('leaders', id) }" :disabled="!has('leaders', id) && leaders.length >= 2" :aria-pressed="has('leaders', id)" @click="toggle('leaders', id)">{{ t('attack.leads') }}</button>
+          </template>
+        </div>
       </div>
-      <div v-if="command.options.length" class="kindSwitch" role="group" :aria-label="t('command.kind')">
-        <button v-for="kind in command.options" :key="kind" class="actionsLineButton" :class="{ on: command.chosen === kind }" :aria-pressed="command.chosen === kind" @click="set({ command: kind })">{{ t('command.' + kind) }}</button>
+      <div v-if="command.options.length" class="segmented" role="group" :aria-label="t('command.kind')">
+        <button v-for="kind in command.options" :key="kind" type="button" class="actionsLineButton" :class="{ on: command.chosen === kind }" :aria-pressed="command.chosen === kind" @click="set({ command: kind })">{{ t('command.' + kind) }}</button>
       </div>
       <p v-if="command.roadHalt" class="hint">{{ t('attack.roadHalt') }}</p>
 
       <template v-if="machine === MachineState.FeintDecision">
-        <label class="pick">{{ t('attack.feintEnd') }}
-          <select :value="draft.end ?? 'Reserve'" @change="set({ end: $event.target.value })">
-            <option value="Reserve">{{ t('setup.reserve') }}</option>
-            <option value="Approach">{{ t('attack.onApproach') }}</option>
-          </select>
-        </label>
+        <div class="fieldRow">
+          <span>{{ t('attack.feintEnd') }}</span>
+          <div class="segmented" role="group" :aria-label="t('attack.feintEnd')">
+            <button type="button" class="actionsLineButton" :class="{ on: (draft.end ?? 'Reserve') === 'Reserve' }" :aria-pressed="(draft.end ?? 'Reserve') === 'Reserve'" @click="set({ end: 'Reserve' })">{{ t('setup.reserve') }}</button>
+            <button type="button" class="actionsLineButton" :class="{ on: draft.end === 'Approach' }" :aria-pressed="draft.end === 'Approach'" @click="set({ end: 'Approach' })">{{ t('attack.onApproach') }}</button>
+          </div>
+        </div>
         <ActionPreview :preview="feintPreview" />
-        <button class="actionsLineButton" :disabled="!feintPreview?.ok" @click="act(ActionType.DeclareFeint, { orders, end: draft.end ?? 'Reserve' })">{{ t('attack.feint') }}</button>
-        <button class="actionsLineButton" :disabled="!valid.includes(ActionType.PressAttack) || !mayPress(state)" @click="act(ActionType.PressAttack)">{{ t('attack.press') }}</button>
+        <div class="buttonRow">
+          <button type="button" class="actionsLineButton" :disabled="!feintPreview?.ok" @click="act(ActionType.DeclareFeint, { orders, end: draft.end ?? 'Reserve' })">{{ t('attack.feint') }}</button>
+          <button type="button" class="actionsLineButton" :disabled="!valid.includes(ActionType.PressAttack) || !mayPress(state)" @click="act(ActionType.PressAttack)">{{ t('attack.press') }}</button>
+        </div>
       </template>
 
       <template v-else-if="machine === MachineState.AttackDeclaration">
-        <div v-if="wideApproach" class="kindSwitch" role="group" :aria-label="t('attack.width')">
-          <button class="actionsLineButton" :class="{ on: wide }" :aria-pressed="wide" @click="set({ wide: true })">{{ t('approach.wide') }}</button>
-          <button class="actionsLineButton" :class="{ on: !wide }" :aria-pressed="!wide" @click="set({ wide: false })">{{ t('approach.narrow') }}</button>
+        <div v-if="wideApproach" class="segmented" role="group" :aria-label="t('attack.width')">
+          <button type="button" class="actionsLineButton" :class="{ on: wide }" :aria-pressed="wide" @click="set({ wide: true })">{{ t('approach.wide') }}</button>
+          <button type="button" class="actionsLineButton" :class="{ on: !wide }" :aria-pressed="!wide" @click="set({ wide: false })">{{ t('approach.narrow') }}</button>
         </div>
-        <label v-if="needsTarget" class="pick">{{ t('attack.target') }}
-          <select :value="target" @change="set({ target: $event.target.value })"><option v-for="id in struck" :key="id" :value="id">{{ glyph(id) }}</option></select>
-        </label>
+        <div v-if="needsTarget" class="fieldRow">
+          <span>{{ t('attack.target') }}</span>
+          <div class="unitChips">
+            <button v-for="id in struck" :key="id" type="button" class="unitChip" :class="{ on: target === id }" :aria-pressed="target === id" :aria-label="unitDescription(id)" @click="set({ target: id })">
+              <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+            </button>
+          </div>
+        </div>
         <ActionPreview :preview="declarePreview" />
-        <button class="actionsLineButton" :disabled="!declarePreview?.ok" @click="act(ActionType.DeclareAttack, { orders, wide, leaderIds: leaders, ...(needsTarget ? { targetLeaderId: target } : {}) })">{{ t('attack.attack') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!declarePreview?.ok" @click="act(ActionType.DeclareAttack, { orders, wide, leaderIds: leaders, ...(needsTarget ? { targetLeaderId: target } : {}) })">{{ t('attack.attack') }}</button>
       </template>
 
       <template v-else>
-        <label class="pick"><input type="checkbox" :checked="draft.artilleryStays" @change="set({ artilleryStays: $event.target.checked })" /> {{ t('attack.artilleryStays') }}</label>
+        <button type="button" class="checkChip" :class="{ on: draft.artilleryStays === true }" :aria-pressed="draft.artilleryStays === true" @click="set({ artilleryStays: draft.artilleryStays !== true })">{{ t('attack.artilleryStays') }}</button>
         <ActionPreview :preview="occupyPreview" />
-        <button class="actionsLineButton" :disabled="!occupyPreview?.ok" @click="act(ActionType.Occupy, { orders, artilleryStays: draft.artilleryStays === true })">{{ t('attack.occupy') }}</button>
+        <button type="button" class="actionsLineButton" :disabled="!occupyPreview?.ok" @click="act(ActionType.Occupy, { orders, artilleryStays: draft.artilleryStays === true })">{{ t('attack.occupy') }}</button>
       </template>
     </div>
   </div>
 </template>
 
 <style scoped>
-.attackPanel { text-align: left; font-size: 0.85rem; }
-.summary { padding: 4px 6px; margin-bottom: 8px; background: #fbeeee; border-radius: 4px; }
-.hint { margin: 4px 0; color: #666; font-size: 0.8rem; }
-.pick { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
-.lead { margin-left: auto; font-size: 0.75rem; }
+.attackPanel { text-align: left; font-size: 14px; }
+.summary { padding: 5px 7px; margin-bottom: 8px; background: #fbeeee; border-radius: 4px; font-size: 13px; }
+.summaryUnits { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.hint { margin: 4px 0; color: #555; font-size: 13px; }
+.waiting { text-align: center; }
 .step { margin-top: 6px; }
-.kindSwitch { display: flex; gap: 4px; margin: 6px 0; }
-.kindSwitch button { flex: 1; margin: 0; }
-.kindSwitch button.on { background: lightblue; }
-input[type='number'] { width: 3.5em; }
-.actionsLineButton { margin: 4px 6px 0 0; }
+.unitChips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
+.unitChip, .commanderChip, .leadPill, .checkChip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 5px; min-height: 0; border: 1px solid #cfc3a6; border-radius: 4px; background: #fffdf4; cursor: pointer; font-size: 13px; }
+.unitChip.on, .commanderChip.on, .leadPill.on, .checkChip.on { border-color: #177daf; background: #e1edf5; box-shadow: inset 0 0 0 1px #177daf; }
+.leadPill { font-size: 12px; padding: 2px 5px; }
+.commanderChip { font-weight: bold; }
+.segmented { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.segmented button { flex: 1 1 auto; margin: 0; }
+.segmented button.on { background: #e1edf5; border-color: #177daf; box-shadow: inset 0 0 0 1px #177daf; }
+.fieldRow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0; }
+.groupLabel { font-weight: bold; color: #333; margin-top: 6px; }
+.buttonRow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.lossRow, .keepRow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0; }
+.unitName { font-size: 13px; }
+.lossRow input[type='number'] { width: 3.5em; font: inherit; padding: 2px 4px; border: 1px solid #998a67; border-radius: 3px; background: #fffdf4; }
+select { min-height: 30px; max-width: 100%; font: inherit; font-size: 13px; padding: 2px 22px 2px 6px; border: 1px solid #998a67; border-radius: 3px; background: #fffdf4; }
+.actionsLineButton { margin: 0; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 </style>

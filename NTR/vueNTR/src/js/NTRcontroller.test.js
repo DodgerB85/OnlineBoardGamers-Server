@@ -90,4 +90,21 @@ describe('NTR controller', () => {
     expect(store.actions.at(-1).playerId).toBe('0')
     expect(store.viewerId).toBe('1')
   })
+
+  it('keeps the map covering its frame and never smaller than fit', () => {
+    globalThis.document.getElementById = () => ({ getBoundingClientRect: () => ({ width: 500, height: 700 }) })
+    const view = { x: 50, y: -30, scale: 0.5 }
+    controller.clampMapView(view)
+    expect(view).toEqual({ x: 0, y: 0, scale: 1 })
+    view.scale = 2
+    view.x = -900
+    view.y = -900
+    controller.clampMapView(view)
+    expect(view).toEqual({ x: -500, y: -700, scale: 2 })
+    view.x = 20
+    view.y = 30
+    controller.clampMapView(view)
+    expect(view).toMatchObject({ x: 0, y: 0 })
+    delete globalThis.document.getElementById
+  })
 })
