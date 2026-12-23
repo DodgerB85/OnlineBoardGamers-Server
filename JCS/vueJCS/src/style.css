@@ -13,9 +13,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .actionsLineButton:active:not(:disabled) { background: darkgray; }
 #wholeMiddleArea { background: #d4eafd; transition: background-color 1s, padding-left .2s; }
 #wholeMiddleArea.waiting { background: #ccc; }
+#bugReport { width: min(800px, calc(100vw - 4px)); margin: 8px auto; box-sizing: border-box; text-align: center; border: 2px solid black; background: lightblue; }
+.slideBug-enter-active, .slideBug-leave-active { transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out; overflow: hidden; max-height: 2000px; }
+.slideBug-enter-from, .slideBug-leave-to { opacity: 0; max-height: 0; }
 .tableArea { width: 100%; margin: 0 auto; padding: 4px 8px; display: grid; gap: 4px; }
 @media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
-@media (prefers-reduced-motion: reduce) { #wholeMiddleArea { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #wholeMiddleArea { transition: none; } .slideBug-enter-active, .slideBug-leave-active { transition: none; } }
 .actionArea, .boardSection, .marketSection { padding: 3px 8px; border: 1px solid #abc2d2; background: #edf5fc; min-width: 0; }
 .decisionDetail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 14px; }
 .choiceList, .gameUtilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

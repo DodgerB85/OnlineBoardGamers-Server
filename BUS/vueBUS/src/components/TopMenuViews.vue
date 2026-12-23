@@ -139,9 +139,11 @@ function localCastVote(topic) {
 
 <template>
 	<!-- BUG REPORT -->
-	<div id="bugReport" v-if="store.topMenuViews.showBug">
-		<BugReportForm game-code="BUS" :game-id="personal.gameID" :get-game-data="() => funcs.exportBUSmodel(false)" @close="toggleBug" />
-	</div>
+	<transition name="slideBug">
+		<div id="bugReport" v-if="store.topMenuViews.showBug">
+			<BugReportForm game-code="BUS" :game-id="personal.gameID" :get-game-data="() => funcs.exportBUSmodel(false)" @close="toggleBug" />
+		</div>
+	</transition>
 
 	<!-- NOTES -->
 	<div id="notesBox" v-if="store.topMenuViews.showNotes">
@@ -255,6 +257,19 @@ function localCastVote(topic) {
 }
 
 .replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
+
+.slideBug-enter-active,
+.slideBug-leave-active {
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
+	overflow: hidden;
+	max-height: 2000px;
+}
+
+.slideBug-enter-from,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
 
 #bugReport,
 #notesBox {

@@ -30,18 +30,18 @@ def report_options(request):
         "heading": gettext("Report a bug or suggestion"),
         "intro": gettext("Help us improve the game. Your report will be tracked on GitHub and shared on Discord."),
         "kind": gettext("Report type"), "bug": gettext("Bug"), "suggestion": gettext("Suggestion"),
-        "title": gettext("Short title"), "description": gettext("Public description"),
+        "publicDescription": gettext("Public Description (Shown on Discord & GitHub)"),
         "hint": gettext("What happened, and what did you expect? For suggestions, describe the change and why it would help."),
         "images": gettext("Screenshots (optional)"),
-        "imageHint": gettext("Choose or paste up to 3 PNG, JPEG or WebP images, up to 5 MB and 16 megapixels each."),
-        "remove": gettext("Remove"), "private": gettext("Private details (optional, email only)"),
-        "privateHint": gettext("Private details and game diagnostics are sent only to the admin by email."),
+        "imagesHint": gettext("You can upload a screenshot to Discord."),
+        "private": gettext("Private details (optional, these will only be emailed to the admin)"),
         "mention": gettext("Mention me on Discord when this report is posted."),
-        "consent": gettext("My title, description and screenshots may be published on GitHub and Discord. I have removed private information and hidden game information from them."),
+        "consent": gettext("My description may be posted on GitHub and Discord for info/bug fixing."),
         "send": gettext("Send report"), "sending": gettext("Sending…"), "cancel": gettext("Close"),
         "success": gettext("Report received. Thank you!"), "reference": gettext("Report reference"),
         "error": gettext("The report could not be sent. Your draft has been kept; please try again."),
-        "imageError": gettext("Choose up to 3 PNG, JPEG or WebP screenshots, 5 MB or smaller each."),
+        "descriptionRequired": gettext("Enter a public description."),
+        "consentRequired": gettext("Tick the box confirming your description may be posted on GitHub and Discord."),
     }})
 
 
@@ -79,12 +79,14 @@ def create_report(request, game, extra_info):
     description = data.get("description", "").strip()
     private_details = data.get("privateDetails", "")
     kind = data.get("kind", "bug")
-    if not title or len(title) > 150 or "\n" in title or "\r" in title:
-        return JsonResponse({"error": gettext("Enter a title of up to 150 characters.")}, status=400)
     if not description or len(description) > 5000 or len(private_details) > 5000:
         return JsonResponse({"error": gettext("Enter a description. Each details field allows up to 5000 characters.")}, status=400)
+    if title and (len(title) > 150 or "\n" in title or "\r" in title):
+        return JsonResponse({"error": gettext("Enter a title of up to 150 characters.")}, status=400)
+    if not title:
+        title = " ".join(description.split())[:150]
     if kind not in ("bug", "suggestion") or data.get("publicConsent") != "true":
-        return JsonResponse({"error": gettext("Confirm that your title, description and screenshots may be published.")}, status=400)
+        return JsonResponse({"error": gettext("Confirm that your description may be posted on GitHub and Discord.")}, status=400)
     try:
         report_id = uuid.UUID(data.get("submissionID", ""))
     except ValueError:
@@ -123,6 +125,8 @@ def image_url(image):
 
 
 def publish_issue(report):
+    if settings.DEBUG:
+        return ""
     repo = settings.BUG_REPORT_GITHUB_REPO
     token = settings.BUG_REPORT_GITHUB_TOKEN
     if not repo and not token:
@@ -164,7 +168,7 @@ def deliver_report(report_id, email_body):
             raise RuntimeError("Bug report delivery is already running")
         report = BugReport.objects.select_related("reporter__profile").get(pk=report_id)
         failures = []
-        if not report.github_url:
+        if not settings.DEBUG and not report.github_url:
             try:
                 report.github_url = publish_issue(report)
                 report.save(update_fields=["github_url"])
@@ -189,7 +193,7 @@ def deliver_report(report_id, email_body):
                 failures.append(f"Email: {type(error).__name__}")
                 print(f"Bug report {report.id}: email delivery failed: {error}")
 
-        if not report.discord_sent:
+        if not settings.DEBUG and not report.discord_sent:
             discord_id = report.reporter.profile.discord_id if report.reporter and report.mention_reporter else None
             if not (discord_id and discord_id.isascii() and discord_id.isdigit()):
                 discord_id = None

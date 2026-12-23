@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
+import BugReportForm from "../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import BoardArea from "./components/BoardArea.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
 import PlayerArea from "./components/PlayerArea.vue";
@@ -630,7 +631,12 @@ onBeforeUnmount(() => {
 		:action="endTurnReady ? t('End your turn') : title" :is-my-turn="(myTurn || endTurnReady) && !practice" :is-game-over="gameOver" :is-replay="replay"
 		:player="endTurnReady || actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 	</GameStatusBanner>
-	<UtilityPanels :view="view" :game-id="init.gameID" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<transition name="slideBug">
+		<div id="bugReport" v-if="panel === 'bug'">
+			<BugReportForm game-code="JCS" :game-id="init.gameID" :get-game-data="() => JSON.stringify(view)" @close="panel = ''" />
+		</div>
+	</transition>
+	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"

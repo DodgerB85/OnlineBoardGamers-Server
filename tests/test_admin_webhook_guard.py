@@ -6,12 +6,13 @@ failures would otherwise post to the real admin Discord webhook, so the sender
 short-circuits when Django is pointed at a test database.
 """
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
-from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
+from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage, SN_sendWebhooks
 
 
 class AdminErrorWebhookTest(TestCase):
@@ -36,6 +37,17 @@ class AdminErrorWebhookTest(TestCase):
             SN_sendAdminErrorMessage("this must never reach discord")
 
         mock_post.assert_not_called()
+
+    @override_settings(DEBUG=True)
+    def test_does_not_post_while_debugging(self):
+        profile = SimpleNamespace(webhooks='[[1,"https://discord.com/api/webhooks/1/test",0]]', user=SimpleNamespace(username="user1"))
+        with patch("Lobby.sharedFunctions.sharedNotifications.requests.post") as mock_post, patch(
+            "Lobby.sharedFunctions.sharedNotifications.requests.Session.post"
+        ) as mock_session_post:
+            self.assertTrue(SN_sendAdminErrorMessage("debug webhook", webhook_url="https://discord.com/api/webhooks/1/test"))
+            SN_sendWebhooks(profile, "debug webhook", "url", "https://www.onlineboardgamers.com/")
+        mock_post.assert_not_called()
+        mock_session_post.assert_not_called()
 
     def test_does_not_post_from_the_map_sync_guard(self):
         # the real path that spammed: an FCM save whose board differs from the

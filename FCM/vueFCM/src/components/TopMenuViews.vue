@@ -691,13 +691,17 @@ const sortedCampaigns = computed(() => {
 
 .slideBug-enter-active,
 .slideBug-leave-active {
-	transition: all 0.2s ease-in-out;
-	height: 300px;
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
 	overflow: hidden;
+	max-height: 2000px;
 }
 
 .slideBug-enter-from,
-.slideBug-leave-to,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
+
 .slideNotes-enter-from,
 .slideNotes-leave-to {
 	opacity: 0;

@@ -5,6 +5,7 @@ import GameCard from "./components/GameCard.vue";
 import GameStatusBanner from "@common/GameStatusBanner.vue";
 import TopMenu from "./components/TopMenu.vue";
 import UtilityPanels from "./components/UtilityPanels.vue";
+import BugReportForm from "../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import BoardArea from "./components/BoardArea.vue";
 import MarketArea from "./components/MarketArea.vue";
 import PlayerArea from "./components/PlayerArea.vue";
@@ -779,7 +780,12 @@ onBeforeUnmount(() => {
 		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
 	</GameStatusBanner>
-	<UtilityPanels :game-id="init.gameID" :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<transition name="slideBug">
+		<div id="bugReport" v-if="panel === 'bug'">
+			<BugReportForm game-code="PPF" :game-id="init.gameID" :get-game-data="() => JSON.stringify(view)" @close="panel = ''" />
+		</div>
+	</transition>
+	<UtilityPanels :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="replay ? showStep($event) : startReplay($event)" @preview="previewHistory" @peek="peek = $event"
 		 :busy="disabled || !!draft" :practice="practice" :finished="gameOver" :game-name="init.gameName" :icon-base="init.iconBase"
 		:votes="votes" :locale="init.locale" :turn-error="error"

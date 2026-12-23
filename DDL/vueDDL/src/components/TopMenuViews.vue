@@ -113,9 +113,11 @@ function localCastVote(topic) {
 <template>
 	<TurnNudge v-if="personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame && store.gameflow.phase !== rf.PHASE_GAME_OVER" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
 	<!-- BUG REPORT -->
-	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<BugReportForm game-code="DDL" :game-id="personal.gameID" :get-game-data="() => model.exportGameData()" @close="toggleBug" />
-	</div>
+	<transition name="slideBug">
+		<div id="bugReport" v-if="store.viewSettings.showBug">
+			<BugReportForm game-code="DDL" :game-id="personal.gameID" :get-game-data="() => model.exportGameData()" @close="toggleBug" />
+		</div>
+	</transition>
 
 	<!-- NOTES -->
 	<div id="notesBox" v-if="store.viewSettings.showNotes">
@@ -182,6 +184,17 @@ function localCastVote(topic) {
 .actionsLineButton { margin: 10px; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; padding: 5px; cursor: pointer; }
 .actionsLineButton:hover { background-color: lightgrey; }
 .errorText { width: 100%; font-weight: bolder; text-align: center; background-color: lightgoldenrodyellow; color: darkred; }
+.slideBug-enter-active,
+.slideBug-leave-active {
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
+	overflow: hidden;
+	max-height: 2000px;
+}
+.slideBug-enter-from,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
 #bugReport, #notesBox, #info { text-align: center; margin-bottom: 10px; border: 2px solid black; background-color: lightblue; padding: 6px; }
 #bugReport { position: relative; z-index: 5001; }
 .playerAidImage { width: 100%; max-width: 700px; border: 1px solid #333; }

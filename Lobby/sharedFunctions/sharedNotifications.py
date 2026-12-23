@@ -16,6 +16,7 @@ from email.mime.text import MIMEText
 
 import requests
 from decouple import config
+from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
 from django.template.loader import render_to_string
 
@@ -1949,7 +1950,7 @@ def SN_sendEmail(emailTypeFlag, subject, message, toEmail):
 
 
 def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
-    if profile.webhooks == "" or profile.webhooks is None or profile.webhooks == "[]":
+    if settings.DEBUG or profile.webhooks == "" or profile.webhooks is None or profile.webhooks == "[]":
         return
 
     # THERE IS NOTHING TO STOP LOCAL COPIES OF LIVE DB SENDING OUT REAL WEBHOOKS.
@@ -2067,6 +2068,9 @@ def is_admin_message_noise(message):
 def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", webhook_url=None, mention_user_id=None):
     if is_admin_message_noise(message):
         print("Admin message silenced: " + message[:300])
+        return True
+
+    if settings.DEBUG:
         return True
 
     # Never reach Discord from the test suite. Several error paths call this on

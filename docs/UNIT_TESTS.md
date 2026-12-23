@@ -35,9 +35,10 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
-- `tests/test_bug_reports.py`: publication consent, private diagnostic snapshots,
-  image validation and metadata removal, duplicate submissions, queue rollback,
-  GitHub labels/recovery, Discord mentions and independent delivery failures.
+- `tests/test_bug_reports.py`: publication consent, merged public-description
+  title derivation, private diagnostic snapshots, image validation and metadata
+  removal, duplicate submissions, queue rollback, GitHub labels/recovery,
+  Discord mentions, independent delivery failures and DEBUG delivery guards.
 
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.
@@ -130,7 +131,7 @@ and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
 `RUSTFLAGS=-C target-feature=-crt-static`. `cd PPF/engine && cargo test` covers
 the public API through setup, living-rules actions, expansion decisions, revised Nation Building and deterministic expanded 2–5 player playthroughs with supply/privacy invariants. Run
 `npm --prefix PPF/vuePPF test` for option targets, defending-army highlights,
-context and placement labels, history lines, regional lead, replay helpers and utility-panel focus behavior.
+context and placement labels, history lines, regional lead, replay helpers, utility-panel focus behavior and the shared bug-report form validation.
 `manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
 batches, wrong-seat and stale rejection, spectator and per-seat projections, the
 departed-seat pass, hotseat previews, resign, kickout, rewind, replay, the market and money changes in history rows, and display preferences.

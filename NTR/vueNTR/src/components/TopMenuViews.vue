@@ -142,7 +142,13 @@ function playerStyle(name) {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
-#bugReport, #notesBox {
+#bugReport {
+	text-align: center;
+	margin-bottom: 10px;
+	border: 2px solid black;
+	background-color: lightblue;
+}
+#notesBox {
 	position: fixed;
 	left: 2px;
 	top: var(--game-panel-top, 60px);
