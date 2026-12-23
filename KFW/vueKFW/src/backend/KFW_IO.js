@@ -15,39 +15,6 @@ import { usePersonalStore } from "../stores/KFWpersonal.js"
 export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
 export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.viewSettings.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/KFW/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportKFWmodel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = i18n.global.t("io.bugSubmitted")
-			store.viewSettings.showLoader = false
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = i18n.global.t("io.bugError")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("io.bugError")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export async function getBoatMeeplesAndSkills(meeplesRequired, skillsRequired) {
 	const store = useModelStore()

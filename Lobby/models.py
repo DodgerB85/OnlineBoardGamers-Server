@@ -1,4 +1,5 @@
 import json
+import uuid
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -600,3 +601,25 @@ class GamePlayer(models.Model):
     class Meta:
         ordering = ["seat_order"]
         constraints = [models.UniqueConstraint(fields=["game", "player"], name="unique_game_player")]
+
+
+class BugReport(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    game_code = models.CharField(max_length=3)
+    game_id = models.PositiveBigIntegerField()
+    stage = models.CharField(max_length=10)
+    kind = models.CharField(max_length=10)
+    title = models.CharField(max_length=150)
+    description = models.TextField()
+    mention_reporter = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    github_url = models.URLField(blank=True)
+    email_sent = models.BooleanField(default=False)
+    discord_sent = models.BooleanField(default=False)
+
+
+class BugReportImage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(BugReport, on_delete=models.CASCADE, related_name="images")
+    data = models.BinaryField()

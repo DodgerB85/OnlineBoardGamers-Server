@@ -298,22 +298,6 @@ export async function saveNotes(notes) {
 	return postJson(`${API_BASE}saveNotesLBR/`, { gameID: store.gameID, notes });
 }
 
-export async function submitBug(description) {
-	const store = useModelStore();
-	const data = await postJson(`${API_BASE}bugEntry/`, {
-		gameID: store.gameID,
-		action: "bugentry",
-		description,
-		gameData: JSON.stringify(store.game || {}),
-	});
-	if (data?.bugEntrySuccess) {
-		store.gameMessages.successText = i18n.global.t("error.bugSent");
-		store.viewSettings.showBug = false;
-		return true;
-	}
-	store.gameMessages.errorText = i18n.global.t("error.bugFailed");
-	return false;
-}
 
 export async function loadReplay() {
 	const store = useModelStore();

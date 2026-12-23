@@ -78,29 +78,22 @@ var IO = {
 		}
 	},
 
-	bugEntry: function (desc, callback, context) {
+	bugEntry: async function (report, callback, context) {
 		showLoader()
-		if (global != undefined && global.name != undefined) {
-			var csrftoken = getCookie("csrftoken")
-			fetch("/HLC/bugEntry/", {
-				method: "POST",
-				body: JSON.stringify({
-					gameID: global.gameID,
-					action: "bugentry",
-					user: global.name,
-					description: desc,
-					gameData: compressObjectToDB(M.export()),
-				}),
-				headers: { "X-CSRFToken": csrftoken },
+		try {
+			report.set("gameID", global.gameID)
+			report.set("gameData", compressObjectToDB(M.export()))
+			const response = await fetch("/HLC/bugEntry/", {
+				method: "POST", body: report, headers: { "X-CSRFToken": getCookie("csrftoken") },
 			})
-				.then((response) => response.json())
-				.then((result) => {
-					hideLoader()
-					callback.call(context)
-				})
-				.catch((error) => {
-					console.log("Error:", error)
-				})
+			const result = await response.json()
+			if (!response.ok || !result.bugEntrySuccess) throw new Error(result.error || gettext("The report could not be sent. Please try again."))
+			callback.call(context, result)
+		} catch (error) {
+			console.error("Error sending report:", error)
+			alert(error.message)
+		} finally {
+			hideLoader()
 		}
 	},
 

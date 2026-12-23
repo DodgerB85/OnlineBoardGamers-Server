@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 /** Tabs and items that come off the TopMenu
  *  EG bug report, notes, chat, reserve
  *
@@ -27,8 +28,6 @@ import InfoPopup from "./utils/InfoPopup.vue"
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 const showExpandedMS = ref(false)
 const showExpandedEmployees = ref(false)
 const consentLevel = ref(0)
@@ -221,20 +220,6 @@ function submitRewindConsent() {
 	IO.submitRewindConsent(consentLevel.value)
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		submittingBug.value = false
-		return
-	}
-	const bugSubmitted = await IO.submitBug(bugReportText.value)
-	if (bugSubmitted) bugReportText.value = ""
-	submittingBug.value = false
-}
 
 function getRewindPanelLeft() {
 	return document.getElementById("menuButtonRewindPos").getBoundingClientRect().left + document.getElementById("menuButtonRewindPos").getBoundingClientRect().width / 2 - 200
@@ -284,52 +269,7 @@ const sortedCampaigns = computed(() => {
 	<!-- BUG REPORT -->
 	<transition name="slideBug">
 		<div id="bugReport" v-if="store.viewSettings.showBug">
-			<h1>{{ $t('topMenuViews.bugReportTitle') }}</h1>
-			<p>
-				{{ $t('topMenuViews.bugIntro') }}
-				<br />
-				{{ $t('topMenuViews.bugGameData') }}
-				<br />
-				<i18n-t keypath="topMenuViews.discordInvite" tag="span" scope="global">
-					<template #link><a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t('topMenuViews.here') }}</a></template>
-				</i18n-t>
-			</p>
-
-			<p><b>{{ $t('topMenuViews.luxuryManagersNote') }}</b></p>
-			<p><b>{{ $t('topMenuViews.roundaboutNote') }}</b></p>
-			<p><b>{{ $t('topMenuViews.newMSNote') }}</b></p>
-
-			<div v-if="store.startingOptions.coffee" id="coffeeBugDiv">
-				<b>{{ $t('topMenuViews.coffeeBugQuestion') }}</b>
-				<br />
-				<br />
-				<i18n-t keypath="topMenuViews.coffeeHelpFirst" tag="span" scope="global">
-					<template #link><a href="/FCM/coffeeHelp/" target="_blank">{{ $t('topMenuViews.coffeeHelpPage') }}</a></template>
-				</i18n-t>
-				<br />
-				<i18n-t keypath="topMenuViews.coffeeRulesFound" tag="span" scope="global">
-					<template #link><a href="/static/FCM/rules/FCM_Ketchup_rules.pdf" target="_blank">{{ $t('topMenuViews.hereLower') }}</a></template>
-				</i18n-t>
-				<br />
-				<br />
-				{{ $t('topMenuViews.coffeeCheckIntro') }}
-				<ul>
-					<li>{{ $t('topMenuViews.coffeeListPlayers') }}</li>
-					<li>{{ $t('topMenuViews.coffeeListRoute') }}</li>
-					<li>{{ $t('topMenuViews.coffeeListSkip') }}</li>
-				</ul>
-				{{ $t('topMenuViews.coffeeStillProblem') }}
-				<br />
-			</div>
-
-			<div><textarea cols="150" rows="10" name="bugContent" id="bugContent" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" id="submitBug" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t('topMenuViews.submittingBugReport') }}</span>
-					<span v-else>{{ $t('topMenuViews.submit') }}</span>
-				</button>
-				<button class="actionsLineButton" id="resetBug" @click="toggleBug">{{ $t('topMenuViews.cancel') }}</button>
-			</div>
+			<BugReportForm game-code="FCM" :game-id="personal.gameID" :get-game-data="() => funcs.exportFCMmodel(false, false)" @close="toggleBug" />
 		</div>
 	</transition>
 

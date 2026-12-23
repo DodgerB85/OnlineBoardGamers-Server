@@ -430,28 +430,6 @@ export async function checkForLatestData() {
 	}
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-	store.viewSettings.showLoader = true
-	try {
-		const response = await fetch("/DDL/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID, action: "bugentry", description: bugContent, gameData: model.exportGameData() }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = t("messages.bugSubmitted")
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = t("errors.webmaster")
-	} catch (error) {
-		console.error("Error submitting bug:", error)
-		store.gameMessages.errorText = t("errors.webmaster")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export async function loadRewind() {
 	const store = useModelStore()

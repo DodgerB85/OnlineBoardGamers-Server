@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as model from "../js/ROWmodel"
@@ -10,7 +11,7 @@ import { formatTimestamp, nextChatDelta, normalizeChat } from "../js/ROWchat"
 import CardView from "./CardView.vue"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
-import { castVote, decompress, saveNotes, sendChatMessage, submitBug } from "../backend/ROW_IO.js"
+import { castVote, decompress, saveNotes, sendChatMessage } from "../backend/ROW_IO.js"
 import { broadcastChatUpdate } from "../backend/ROWwebsocket.js"
 
 const { t } = useI18n()
@@ -20,10 +21,8 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const chatPanel = ref(null)
 const chatErrorText = ref("")
-const bugReport = ref("")
 const sendingChat = ref(false)
 const savingNotes = ref(false)
-const submittingBug = ref(false)
 const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showRewindPanel"]
 let previousFocus = null
 
@@ -161,24 +160,6 @@ async function clearNotes() {
 	await saveNotesWithFeedback()
 }
 
-async function submitBugReport() {
-	if (submittingBug.value) return
-	if (!bugReport.value.trim()) {
-		store.gameMessages.errorText = t("panels.bugRequired")
-		return
-	}
-	submittingBug.value = true
-	try {
-		const ok = await submitBug(personal.gameID, bugReport.value, model.serialize())
-		store.gameMessages.successPos = null
-		store.gameMessages.successText = ok ? t("feedback.bugSubmitted") : t("feedback.bugFailed")
-		if (ok) bugReport.value = ""
-	} catch {
-		store.gameMessages.errorText = t("error.submittingBug")
-	} finally {
-		submittingBug.value = false
-	}
-}
 
 // ---- votes (delete game / exclude from stats) ----
 function voteSummary(data) {
@@ -212,13 +193,7 @@ async function castVoteFor(topic) {
 	<div id="panels">
 		<transition name="slidePanel">
 			<div v-if="store.viewSettings.showBug" class="panel" role="region" :aria-label="t('panels.bugReport')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
-				<h3>{{ t('panels.bugReport') }}</h3>
-				<p>{{ t('panels.bugIntro') }}</p>
-				<textarea v-model="bugReport" rows="6" cols="80"></textarea>
-				<div>
-					<button class="actionsLineButton" :disabled="submittingBug" @click="submitBugReport">{{ t('panels.submit') }}</button>
-					<button class="actionsLineButton" @click="closePanel('showBug')">{{ t('panels.cancel') }}</button>
-				</div>
+				<BugReportForm game-code="ROW" :game-id="personal.gameID" :get-game-data="() => JSON.stringify(model.serialize())" @close="closePanel('showBug')" />
 			</div>
 		</transition>
 		<transition name="slidePanel">
