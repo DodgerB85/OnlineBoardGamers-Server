@@ -154,7 +154,7 @@ function getKickoutTimerText() {
 
 		<div id="topRight">
 			<div id="loggedInDiv" v-if="personal.name" @click="clickedLoggedInDiv()">
-				<span>{{ personal.name }}<template v-if="store.pov >= 0 && store.players[store.pov]"> ({{ store.players[store.pov].name }})</template></span>
+				<span class="viewerName"><span v-if="store.pov >= 0 && store.players[store.pov]" class="viewerChip" :style="{ backgroundColor: view.getMoraleColor(store.players[store.pov].side.toLowerCase()) }"></span>{{ personal.name }}<template v-if="store.pov >= 0 && store.players[store.pov] && store.players[store.pov].name !== personal.name"> ({{ store.players[store.pov].name }})</template></span>
 				<div id="WSstatus" :class="store.connected ? 'WSconnected' : 'WSdisconnected'"></div>
 				<br alt="" />
 				<template v-if="store.pov >= 0 && !store.practice && store.secondsToNextKickout > 0 && store.secondsToNextKickout <= 1200 && !store.isGameOver">
@@ -163,9 +163,9 @@ function getKickoutTimerText() {
 				<span v-else-if="!store.isGameOver && store.kickoutRequired > 0" class="kickoutTimerBlink">{{ $t("topMenu.kickoutImminent") }}</span>
 			</div>
 			<div id="zoomDiv" class="mapZoom">
-				<button @click="controller.fitMap" :title="$t('topMenu.fitMapTitle')">{{ $t("topMenu.fitMap") }}</button>
-				<button @click="controller.zoomMap(1.25)" :disabled="store.viewSettings.mapView.scale >= 8" :aria-label="$t('topMenu.zoomIn')">🔍+</button>
-				<button @click="controller.zoomMap(0.8)" :disabled="store.viewSettings.mapView.scale <= 0.5" :aria-label="$t('topMenu.zoomOut')">🔍−</button>
+				<button type="button" @click="controller.fitMap" :title="$t('topMenu.fitMapTitle')" :aria-label="$t('topMenu.fitMap')">{{ $t("topMenu.fitMap") }}</button>
+				<button type="button" @click="controller.zoomMap(1.25)" :disabled="store.viewSettings.mapView.scale >= 8" :aria-label="$t('topMenu.zoomIn')">+</button>
+				<button type="button" @click="controller.zoomMap(0.8)" :disabled="store.viewSettings.mapView.scale <= 1" :aria-label="$t('topMenu.zoomOut')">−</button>
 			</div>
 		</div>
 	</div>
@@ -242,6 +242,9 @@ function getKickoutTimerText() {
 .topMenuItem span { font-size: 16px; font-weight: bold; display: block; }
 
 #topRight { flex-shrink: 0; height: 100%; font-size: 16px; font-weight: 400; text-align: center; margin-right: 5px; }
+#loggedInDiv { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.viewerName { display: inline-flex; align-items: center; gap: 4px; }
+.viewerChip { width: 12px; height: 12px; border: 1px solid #fff; border-radius: 50%; display: inline-block; }
 #zoomDiv { display: flex; justify-content: flex-end; gap: 4px; margin-top: 3px; }#zoomDiv button { min-height: 25px; font: inherit; font-size: 16px; font-weight: 400; cursor: pointer; }#zoomDiv button:disabled { opacity: .4; cursor: default; }
 #topInfos { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .menuDivider { display: inline-block; width: 5px; height: 50px; background-color: darkgray; margin: 0px 10px 0px 10px; }
