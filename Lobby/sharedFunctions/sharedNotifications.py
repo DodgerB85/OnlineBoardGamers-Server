@@ -291,6 +291,25 @@ def getGameStrings(game):
             "tournmentOpenSubject": gettext("UR: 1830 BC - Tournament Open for Signup"),
             "MTinviteSubject": gettext("UR: 1830 BC - Mini Tournament Invitation Received"),
         }
+    elif game == "NTR":
+        return {
+            "boxName": gettext("Napoleon's Triumph"),
+            "finishedSubject": gettext("Your Napoleon's Triumph game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Napoleon's Triumph"),
+            "clickHereToPlayText": gettext("Click here to play Napoleon's Triumph"),
+            "bugReportSubject": gettext("NTR Bug Report"),
+            "inviteSubject": gettext("Napoleon's Triumph - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Napoleon's Triumph - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Napoleon's Triumph - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Napoleon's Triumph - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Napoleon's Triumph - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Napoleon's Triumph game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Napoleon's Triumph"),
+            "lessThan2hoursSubject": gettext("Napoleon's Triumph - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Napoleon's Triumph - Turn Expired"),
+            "tournmentOpenSubject": gettext("Napoleon's Triumph - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Napoleon's Triumph - Mini Tournament Invitation Received"),
+        }
     elif game == "ROW":
         return {
             "boxName": gettext("Ranchers of the Old West"),

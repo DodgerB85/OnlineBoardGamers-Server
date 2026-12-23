@@ -33,31 +33,36 @@
     <h2>{% translate "Playing the Game" %}</h2>
     <div class="help-qa">
       <h3>{% translate "Turns" %}</h3>
-      <p>{% translate "Each round is one Allied turn followed by one French turn. The game ends at Round 10 or as soon as one army is demoralized." %}</p>
+      <p>{% translate "Each round is one Allied turn followed by one French turn. The 2 December scenario lasts 10 rounds; the 1 December scenario lasts 21 rounds, one of them a night round. The game ends earlier if an army is demoralized." %}</p>
+      <p>{% translate "Commanders give corps commands: the Allies have five per turn, the French one per commander. Single detached units use independent commands: three for the Allies, four for the French." %}</p>
 
       <h3>{% translate "Unit Types" %}</h3>
       <ul>
-        <li><strong>{% translate "Commanders" %}</strong>: {% translate "Leadership pieces (Napoleon, Kutuzov, corps generals). They issue command points and activate units, and have no combat strength." %}</li>
-        <li><strong>{% translate "Infantry" %}</strong>: {% translate "Standard foot units, strength 1-3." %}</li>
-        <li><strong>{% translate "Guard Infantry" %}</strong>: {% translate "Elite units with high combat value. Destroying them causes severe morale loss." %}</li>
-        <li><strong>{% translate "Cavalry" %}</strong>: {% translate "High mobility. The first combat commitment incurs a one-time morale penalty." %}</li>
-        <li><strong>{% translate "Artillery" %}</strong>: {% translate "Operates on approaches between locales, not from locale centres." %}</li>
+        <li><strong>{% translate "Commanders" %}</strong>: {% translate "Each leads a corps of one to eight units and gives it commands. They have no combat strength." %}</li>
+        <li><strong>{% translate "Infantry" %}</strong>: {% translate "Strength 1-3. Loses 1 when leading an attack against defenders blocking the approach." %}</li>
+        <li><strong>{% translate "Guard Infantry" %}</strong>: {% translate "Strength-3 infantry. The first time it is committed costs its army 4 morale, and it can make a Guard Attack." %}</li>
+        <li><strong>{% translate "Cavalry" %}</strong>: {% translate "Moves by road into blocking positions and attacks by road as a feint. Only heavy (strength-3) cavalry costs 2 morale the first time it is committed." %}</li>
+        <li><strong>{% translate "Artillery" %}</strong>: {% translate "Can lead an attack only from the attack approach, never with a Corps Move. Its bombardment does not force a retreat. It is eliminated if it has to retreat." %}</li>
       </ul>
 
       <h3>{% translate "Hidden Units" %}</h3>
-      <p>{% translate "Units are hidden from the opponent until revealed by combat or reconnaissance. Unrevealed units stay hidden in the saved game data." %}</p>
+      <p>{% translate "The screen hides your opponent's units until they are revealed. Your browser does receive the whole position, so this secrecy relies on players not looking." %}</p>
 
       <h3>{% translate "Morale" %}</h3>
       <ul>
-        <li>{% translate "Both armies start with 12 morale." %}</li>
-        <li>{% translate "Morale drops from step losses, retreats, Guard destruction and the first Cavalry commitment." %}</li>
-        <li>{% translate "Morale reaching 0 ends the game immediately." %}</li>
+        <li>{% translate "The Allies start with 27 morale and the French with 23." %}</li>
+        <li>{% translate "The army that loses an attack loses 1 morale per strength point it lost; any army loses 1 per strength point lost in a retreat." %}</li>
+        <li>{% translate "The French gain 4 morale when their first reinforcement enters." %}</li>
+        <li>{% translate "In the night round each side regains half its losses, up to 4." %}</li>
+        <li>{% translate "A demoralized army (morale 0) loses at once. An artillery-led attack cannot deliver the final point." %}</li>
       </ul>
 
       <h3>{% translate "Victory" %}</h3>
       <ul>
-        <li><strong>{% translate "Decisive Victory" %}</strong>: {% translate "demoralize the enemy army (morale reaches 0)." %}</li>
-        <li><strong>{% translate "Marginal Victory" %}</strong>: {% translate "control starred objective locales at the end of Round 10. A locale needs a commander plus infantry or artillery to count." %}</li>
+        <li><strong>{% translate "Decisive Victory" %}</strong>: {% translate "demoralize the enemy army." %}</li>
+        <li><strong>{% translate "Marginal Victory" %}</strong>: {% translate "decided after the last round by objective stars. An objective is held by a corps with infantry or artillery that has a road path back to its own main-road entry." %}</li>
+        <li><strong>{% translate "No French reinforcements" %}</strong>: {% translate "the Allies win if they hold a blue objective and the French hold no green, red or black one; otherwise the French win." %}</li>
+        <li><strong>{% translate "French reinforcements entered" %}</strong>: {% translate "the French win if the Allies hold no blue objective and the French hold a green, a red and a black one; otherwise the Allies win." %}</li>
       </ul>
     </div>
   </div>
@@ -66,12 +71,10 @@
     <h2>{% translate "Game Options" %}</h2>
     <div class="help-qa">
       <ul>
-        <li><strong>{% translate "French Reinforcements" %}</strong>: {% translate "the French must capture 3 objective locales instead of defending." %}</li>
-        <li><strong>{% translate "Santon Fort" %}</strong>: {% translate "adds defensive bonuses to the Santon hill locale." %}</li>
-        <li><strong>{% translate "Team Play" %}</strong>: {% translate "4 or 8 players, each commanding specific corps." %}</li>
-        <li><strong>{% translate "Practice Game" %}</strong>: {% translate "you play against a bot; practice games are excluded from statistics." %}</li>
+        <li><strong>{% translate "Side" %}</strong>: {% translate "Random (default), the creator plays the Allies, or the creator plays the French." %}</li>
+        <li><strong>{% translate "Practice Game" %}</strong>: {% translate "you play both sides yourself; practice games are excluded from statistics." %}</li>
         <li><strong>{% translate "Learning Game" %}</strong>: {% translate "excluded from statistics, for new players." %}</li>
-        <li><strong>{% translate "Experienced Game" %}</strong>: {% translate "excluded from statistics, for veterans." %}</li>
+        <li><strong>{% translate "Experienced Game" %}</strong>: {% translate "only players with enough finished games may join." %}</li>
       </ul>
     </div>
   </div>
@@ -80,8 +83,8 @@
     <h2>{% translate "Scenarios" %}</h2>
     <div class="help-qa">
       <ul>
-        <li><strong>{% translate "1 December 1805 (Evening)" %}</strong>: {% translate "the allied army is concentrated on the Pratzen Heights with the French deployed before Austerlitz." %}</li>
-        <li><strong>{% translate "2 December 1805 (Morning)" %}</strong>: {% translate "the morning of the battle; the allies have begun their move south." %}</li>
+        <li><strong>{% translate "1 December 1805" %}</strong>: {% translate "starts at 7:00 AM. The Allies choose two corps to start on the map; the others enter as reinforcements." %}</li>
+        <li><strong>{% translate "2 December 1805" %}</strong>: {% translate "the historical day of battle; starts at 7:00 AM with every Allied corps on the map." %}</li>
       </ul>
     </div>
   </div>
@@ -90,9 +93,9 @@
     <h2>{% translate "Controls" %}</h2>
     <div class="help-qa">
       <ul>
-        <li>{% translate "Click a locale on the map to inspect it and select it as the target." %}</li>
-        <li>{% translate "Pick units, then use Move, Attack, Reveal or Pass Turn in the action panel." %}</li>
-        <li>{% translate "Mouse wheel and the +/- buttons zoom the map; drag to pan." %}</li>
+        <li>{% translate "Click pieces on the map to select them, then click a highlighted destination or approach." %}</li>
+        <li>{% translate "The action panel holds the command choices, Attach, End turn, Undo and Reset." %}</li>
+        <li>{% translate "Mouse wheel and the zoom buttons zoom the map; drag to pan." %}</li>
         <li>{% translate "With the replay open, the arrow keys step through the history." %}</li>
       </ul>
     </div>

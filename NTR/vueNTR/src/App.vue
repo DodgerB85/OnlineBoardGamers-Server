@@ -16,7 +16,7 @@ import TopMenuViews from "./components/TopMenuViews.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
 import FooterBar from "./components/FooterBar.vue"
-import DebugArea from "./components/DebugArea.vue"
+import KickoutArea from "./components/KickoutArea.vue"
 import MapArea from "./components/MapArea.vue"
 import ActionArea from "./components/ActionArea.vue"
 import PlayerTable from "./components/PlayerTable.vue"
@@ -34,20 +34,20 @@ import { usePersonalStore } from "./stores/NTRpersonal.js"
 const personal = usePersonalStore()
 
 import * as model from "./js/NTRmodel"
-import * as controller from "./js/NTRcontroller"
 import * as view from "./js/NTRview"
 import * as IO from "./backend/NTR_IO"
+import { socketOpen, startWebSocket } from "./backend/NTRwebsocket"
 import * as replay from "./js/NTRreplay"
 import { stepKey } from "./js/NTRui"
 
+store.displayNames = JSON.parse(window.initData.startingMap || "{}").displayNames ?? {}
+store.winnerSeats = window.initData.winnerSeats
+store.kickoutFlexiData = window.initData.KickoutFlexiDataArray
 model.initGame()
-controller.resolveMissingSeats()
 replay.initReplay()
 
-// Poll for other players' moves. The game has no websocket, so this is the
-// only way an opponent's save reaches this tab.
 const statusBanner = computed(() => {
-	const names = store.currentPlayers.join(", ")
+	const names = store.activeSeats.map((seat) => store.players[seat].name).join(", ")
 	const isGameOver = store.isGameOver
 	return {
 		labels: getStatusBannerLabels(window.initData.locale, { turn: store.turn }),
@@ -66,8 +66,10 @@ const waitingForTurn = computed(() => store.viewSettings.showReplay || (store.po
 let pollTimer = null
 let kickoutTimer = null
 onMounted(() => {
+  startWebSocket()
+  // Other players' moves arrive over the socket; poll only while it is down.
   pollTimer = setInterval(() => {
-    if (!document.hidden) IO.checkForLatestData().then(controller.resolveMissingSeats)
+    if (!document.hidden && !socketOpen()) IO.checkForLatestData()
   }, IO.POLL_INTERVAL_MS)
   if (!store.isGameOver) {
     kickoutTimer = setInterval(() => {
@@ -76,7 +78,9 @@ onMounted(() => {
         kickoutTimer = null
         return
       }
-      if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
+      store.secondsToNextKickout--
+      // The deadline passed while watching (live games allow 10 seconds more): ask the server whether a kickout is due.
+      if (store.secondsToNextKickout === -12 && store.pov >= 0 && !store.practice) IO.checkForLatestData()
     }, 1000)
   }
 })
@@ -87,7 +91,7 @@ onUnmounted(() => {
 
 /********************************* */
 
-if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal.name)) {
+if (!IO.SUPER_USERS.includes(personal.name)) {
   window.addEventListener("contextmenu", (e) => {
     e.preventDefault()
     e.stopPropagation()
@@ -116,6 +120,7 @@ document.addEventListener("keyup", function (event) {
 		<TopMenuViews />
 		<HistoryTab />
 		<div id="gameArea">
+			<KickoutArea />
 			<ReplayArea />
 			<div id="mainAreaLessHistory">
 				<ActionArea />
@@ -125,7 +130,6 @@ document.addEventListener("keyup", function (event) {
 					<InspectorPanel />
 				</div>
 			</div>
-			<DebugArea v-if="IO.DEBUG_USERS.includes(personal.name)" />
 		</div>
 	</div>
 	<FooterBar />
@@ -161,7 +165,8 @@ body {
 
 #mainAreaLessHistory {
 	/* the whole board (5100 x 6600) fits the window: its column is as wide as the board is at this height */
-	--map-height: max(640px, calc(100vh - 250px));
+	/* ... but no taller than leaves room for both side columns, on a phone's tall window */
+	--map-height: max(640px, min(100vh - 250px, (90vw - 620px) * 1.294));
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-start;

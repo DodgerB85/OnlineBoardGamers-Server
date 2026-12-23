@@ -2,29 +2,9 @@
 import * as model from '../js/NTRmodel'
 import { useModelStore } from '../stores/NTRstore'
 import { t } from '../i18n'
+import { broadcastChatUpdate, broadcastGameUpdate } from './NTRwebsocket'
 
-const SUPER_USERS = [
-  'admin', 'DodgerB', 'Burmer', 'Batch', 'Beezy', 'Benkyo', 'BigBad',
-  'Brent', 'BotKickStarter', 'mihai_dev', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
-  'F1087', 'Ftep', 'Gauss', 'Hohohale', 'Jasonbartfast', 'JoshuaAcosta',
-  'Jungy', 'Juni', 'Kawlos', 'Lemem', 'Melk0r', 'PhasingPlayer', 'RJ_E',
-  'Rastko', 'RedWater', 'SaintJason', 'Shoopuffman', 'Steveth', 'Strange8ractor',
-  'TDUBZ', 'burmer', 'craggybackhand', 'durendal', 'enavico', 'gdc', 'h',
-  'ha.steven', 'huddyrx', 'jmelliere', 'joshuastarr', 'kbbr', 'krieg90',
-  'looogic', 'massibull', 'michazhn', 'phil', 'siddhig', 'timmymayes',
-  'user1', 'vraid', 'waymost',
-]
-
-const DEBUG_USERS = [
-  'admin', 'DodgerB', 'Burmer', 'Batch', 'Beezy', 'Benkyo', 'BigBad',
-  'Brent', 'BotKickStarter', 'mihai_dev', 'Burmer', 'DodgerB', 'Dopple', 'Dycu',
-  'F1087', 'Ftep', 'Gauss', 'Hohohale', 'Jasonbartfast', 'JoshuaAcosta',
-  'Jungy', 'Juni', 'Kawlos', 'Lemem', 'Melk0r', 'PhasingPlayer', 'RJ_E',
-  'Rastko', 'RedWater', 'SaintJason', 'Shoopuffman', 'Steveth', 'Strange8ractor',
-  'TDUBZ',
-]
-
-export { SUPER_USERS, DEBUG_USERS }
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
 
 const API_BASE = '/NTR/'
 export const DELETE_VOTE_TOPIC = 'delete_game_votes'
@@ -45,11 +25,12 @@ async function fetchWithAuth(url, options = {}) {
   })
 
   if (!response.ok) {
-    if (response.status === 403) {
+    const errorData = await response.json().catch(() => ({}))
+    // A refusal explains itself; a bare 403 is a lost session.
+    if (response.status === 403 && !errorData.error) {
       window.location.href = '/login/'
       return
     }
-    const errorData = await response.json().catch(() => ({}))
     throw new Error(errorData.error || `HTTP error! status: ${response.status}`)
   }
 
@@ -69,6 +50,18 @@ function getCsrfToken() {
   }
   return ''
 }
+
+// Every game response carries these.
+function applyStatus(data) {
+  const store = useModelStore()
+  store.latestUpdate = data.latestUpdate
+  store.secondsToNextKickout = data.secondsToNextKickout
+  store.kickoutRequired = data.kickoutRequired
+  store.kickoutFlexiData = data.KickoutFlexiDataArray
+  store.winnerSeats = data.winnerSeats
+}
+
+const serverError = (error, key) => (error.message?.startsWith('HTTP') || error instanceof TypeError ? t(key) : error.message)
 
 // Saves are serialised: a second action handed in while the first request is in
 // flight would otherwise post the same latestUpdate and be rejected as stale.
@@ -102,19 +95,24 @@ async function doSaveGame({ status = 'ACTIVE', nextPlayer = [], nextPlayerSeats 
     })
     if (!data) return false
     if (data.syncError) {
-      store.gameMessages.errorText = 'Another player moved first - loading the latest position.'
+      store.gameMessages.errorText = t('io.movedFirst')
       store.gameMessages.successText = ''
       await checkForLatestData(true)
       return false
     }
-    store.latestUpdate = data.latestUpdate
-    if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout
+    // The game ended before this move arrived: show how.
+    if (data.alreadyFinished) {
+      await checkForLatestData(true)
+      return false
+    }
+    applyStatus(data)
+    broadcastGameUpdate()
     store.gameMessages.errorText = ''
     store.gameMessages.successText = ''
     return true
   } catch (error) {
     console.error('Error saving:', error)
-    store.gameMessages.errorText = 'Could not save the move. Please reload the game.'
+    store.gameMessages.errorText = serverError(error, 'io.saveError')
     store.gameMessages.successText = ''
     return false
   } finally {
@@ -138,14 +136,9 @@ export async function checkForLatestData(force = false) {
     store.connected = true
     if (!data) return
     if (data.gameDoesNotExist) return
-    if (data.latest === true) {
-      if (data.finishedGame) store.finishedGame = true
-      return
-    }
-
-    store.latestUpdate = data.latestUpdate
-    if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout
-    store.finishedGame = data.finishedGame || false
+    applyStatus(data)
+    store.finishedGame = data.finishedGame
+    if (data.latest) return
     importServerData(data.gameData, data.playerNames)
   } catch (error) {
     store.connected = false
@@ -158,6 +151,7 @@ export function importServerData(gameData, playerNames) {
   const store = useModelStore()
   if (playerNames) store.setPlayers(model.buildPlayers(playerNames))
   model.loadPosition(gameData)
+  store.currentPlayers = store.activeSeats.map((seat) => store.players[seat].username)
   store.finishedGame = store.finishedGame || store.engineState.machineState === 'EndOfGame'
 }
 
@@ -188,6 +182,32 @@ export async function resign(gameID, latestUpdate, checkName) {
   })
 }
 
+async function kickoutAction(payload) {
+  const store = useModelStore()
+  try {
+    const data = await fetchWithAuth(`${API_BASE}processNTRturn/`, {
+      method: 'POST',
+      body: JSON.stringify({ gameID: store.gameID, latestUpdate: store.latestUpdate, ...payload }),
+    })
+    if (!data) return
+    if (data.syncError) store.gameMessages.errorText = t('io.movedFirst')
+    await checkForLatestData(true)
+    broadcastGameUpdate()
+  } catch (error) {
+    console.error('Error in kickout:', error)
+    store.gameMessages.errorText = serverError(error, 'kickout.failed')
+  }
+}
+
+// Remove the timed-out player; in this two-player game that ends it.
+export function kickout(kickedSeat) {
+  const store = useModelStore()
+  return kickoutAction({ action: 'kickout', kickedSeat, kickedName: store.players[kickedSeat].username, seat: store.pov })
+}
+
+// Keep the timed-out player: the server restarts their clock.
+export const passKickout = () => kickoutAction({ action: 'passKickout' })
+
 // Chat
 export async function sendChatMessage(gameID, message) {
   const store = useModelStore()
@@ -199,6 +219,7 @@ export async function sendChatMessage(gameID, message) {
       body: JSON.stringify({ action: 'sendChatMessage', gameID, newEntry: [window.initData.name, Date.now(), message] }),
     })
     store.chatData = model.decodeChat(data.chatData)
+    broadcastChatUpdate()
     return true
   } catch (error) {
     console.error('Error sending chat:', error)
@@ -276,12 +297,17 @@ export async function rewindGame() {
       if (data.syncError) await checkForLatestData(true)
       return
     }
-    store.latestUpdate = data.latestUpdate
+    if (data.alreadyFinished) {
+      await checkForLatestData(true)
+      return
+    }
+    applyStatus(data)
     store.viewSettings.showRewindPanel = false
-    model.loadPosition(data.gameData)
+    importServerData(data.gameData)
+    broadcastGameUpdate()
   } catch (error) {
     console.error('Error rewinding:', error)
-    store.gameMessages.errorText = error.message
+    store.gameMessages.errorText = serverError(error, 'io.rewindError')
   } finally {
     store.viewSettings.showLoader = false
   }

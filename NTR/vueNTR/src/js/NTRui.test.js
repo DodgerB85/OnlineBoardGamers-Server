@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ActionType, applyAction, Game, MachineState, createGame, Side } from './engine/index.js'
-import { frenchTurn, infantry, cavalry } from './engine/harness.js'
+import { ActionType, applyAction, applyActionDetailed, Game, MachineState, createGame, Side } from './engine/index.js'
+import { alliedTurn, artillery, assault, defendWith, frenchTurn, guard, infantry, cavalry } from './engine/harness.js'
+import { waitOffMap } from './engine/reinforcements.js'
 import { BATTLE_FROM, BATTLE_INTO } from './engine/battles.js'
 import { AUSTERLITZ } from './engine/austerlitz.js'
 import { suggestedDeployment } from './engine/suggestedDeployment.js'
-import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, attackerGroups, attackCommand, CommandKind } from './NTRui.js'
+import { initialDraft, deploymentOf, moveTargets, threatTargets, previewAction, emptySelection, stepKey, errorText, defaultRetreat, attackerGroups, attackCommand, CommandKind, combatReport, reportLines, routeLabel, detachmentLocales } from './NTRui.js'
 
 function started(scenario = 'December2') {
   let state = createGame({ scenario, playerIds: ['0', '1'], seed: 7 })
@@ -70,4 +71,118 @@ describe('NTR ui derivations', () => {
     expect(command.orders).toBeDefined()
     expect(previewAction(game.state, { type: ActionType.Occupy, playerId: french, orders: command.orders }).ok).toBe(true)
   })
+})
+
+describe('what a preview may tell (rule 7)', () => {
+  const approach = AUSTERLITZ.approachBetween(BATTLE_FROM, BATTLE_INTO).id
+  const unitMove = (id) => [{ kind: CommandKind.Unit, unitIds: [id] }]
+
+  // The French attack units in reserve whose faces are given; the two cases differ only in what is hidden.
+  function pressed(attackFace, defenders, leaderIds, facing) {
+    const game = frenchTurn([
+      { id: 'F', side: Side.French, face: attackFace, locale: BATTLE_FROM, facing },
+      ...defenders.map((face, i) => ({ id: `A${i}`, side: Side.Allied, face, locale: BATTLE_INTO, commanderId: 'langeron' })),
+      { id: 'A-far', side: Side.Allied, face: infantry(2), locale: 20 },
+    ])
+    const [french, allied] = [game.playerOf(Side.French), game.playerOf(Side.Allied)]
+    game.act(ActionType.ThreatenAttack, french, { approach })
+    defendWith(game, allied, defenders.map((_, i) => `A${i}`))
+    game.act(ActionType.PressAttack, french)
+    game.act(ActionType.LeadDefense, allied, { leaderIds })
+    return { game, french, allied }
+  }
+
+  it('is the same whether ordinary infantry, the Guard or heavy cavalry is hidden', () => {
+    const previews = (hidden) => {
+      const bombard = pressed(artillery(), [hidden], [], BATTLE_INTO)
+      const storm = pressed(infantry(3), [infantry(2), hidden], ['A0'])
+      const declare = ({ game, french }) => previewAction(game.state, { type: ActionType.DeclareAttack, playerId: french, orders: unitMove('F'), wide: false, leaderIds: ['F'] })
+      return [declare(bombard), declare(storm)]
+    }
+    const plain = previews(infantry(2))
+    expect(plain.map((preview) => preview.ok)).toEqual([true, true])
+    expect(plain[1].initialResult).toBe(1)
+    expect(previews(guard())).toEqual(plain)
+    expect(previews(cavalry(3))).toEqual(plain)
+  })
+
+  it('does not show the defender the hidden attackers when a counter-attack is weighed', () => {
+    const preview = (hidden) => {
+      const game = frenchTurn([
+        { id: 'F', side: Side.French, face: infantry(2), locale: BATTLE_FROM, commanderId: 'st-hilaire' },
+        { id: 'F-hidden', side: Side.French, face: hidden, locale: BATTLE_FROM, commanderId: 'st-hilaire' },
+        ...[0, 1].map((i) => ({ id: `A${i}`, side: Side.Allied, face: i ? cavalry(3) : infantry(3), locale: BATTLE_INTO, commanderId: 'langeron' })),
+      ])
+      assault(game, {
+        attacker: Side.French, from: BATTLE_FROM, into: BATTLE_INTO, defenders: ['A0', 'A1'], defenseLeaders: ['A0'],
+        orders: [{ kind: CommandKind.Corps, commanderId: 'st-hilaire', unitIds: ['F', 'F-hidden'] }], leaders: ['F'],
+      })
+      return previewAction(game.state, { type: ActionType.CounterAttack, playerId: game.playerOf(Side.Allied), unitIds: ['A1'] })
+    }
+    const plain = preview(infantry(2))
+    expect(plain).toMatchObject({ ok: true, moraleDelta: [-2, 0], penalties: [{ kind: 'HeavyCavalryCommitted' }] })
+    expect(preview(guard())).toEqual(plain)
+    expect(preview(cavalry(3))).toEqual(plain)
+  })
+
+  it('leaves a bombardment on record for both players, with its leading gun', () => {
+    const { game, french } = pressed(artillery(), [infantry(2)], [], BATTLE_INTO)
+    const before = game.state
+    const result = applyActionDetailed(before, { type: ActionType.DeclareAttack, playerId: french, orders: unitMove('F'), wide: false, leaderIds: ['F'] })
+    const report = combatReport(before, result)
+    expect(report).toMatchObject({ leaders: [artillery()], finalResult: 1, attackerWon: true, losses: [{ seat: 0, face: infantry(2), steps: 1 }], morale: [-1, 0] })
+    const t = (key, params) => `${key}${params ? JSON.stringify(params) : ''}`
+    expect(reportLines(report, t)).toEqual([
+      'history.report.leaders{"units":"A1"}',
+      'history.report.final{"result":1,"side":"map.french"}',
+      'history.report.losses{"side":"map.allied","units":"I2 −1"}',
+      'history.report.morale{"side":"map.allied","change":-1}',
+    ])
+    expect(reportLines(undefined, t)).toEqual([])
+  })
+})
+
+describe('roads that lead to one place but differ in effect (rule 10)', () => {
+  const routesTo = (game, side, commanderId, locale) => {
+    const units = game.hydrated.corpsUnits(commanderId).map((unit) => unit.id)
+    const { targets } = moveTargets(game.state, game.playerOf(side), { ...emptySelection(), commanderId, units })
+    const { to, routes } = targets.get(`${locale}/`)
+    for (const { order } of routes) expect(() => applyAction(game.state, { type: ActionType.Move, playerId: game.playerOf(side), order, to })).not.toThrow()
+    return routes.map(({ order }) => routeLabel(order))
+  }
+
+  it('offers Dokhturov 119 by 105 or by 120, and a lone unit only one way', () => {
+    const corps = (ids) => alliedTurn(ids.map((id) => ({ id, side: Side.Allied, face: infantry(2), locale: 121, commanderId: 'dokhturov' })))
+    expect(routesTo(corps(['A1', 'A2']), Side.Allied, 'dokhturov', 119).toSorted()).toEqual(['#105 → #119', '#120 → #119'])
+    expect(routesTo(corps(['A1']), Side.Allied, 'dokhturov', 119)).toHaveLength(1)
+  })
+
+  it('offers each entry road of 89 and 140 to French reinforcements, who may march on', () => {
+    const game = frenchTurn([{ id: 'A-far', side: Side.Allied, face: infantry(1), locale: 20 }])
+    waitOffMap(game, 'bernadotte', [{ id: 'F-1', face: infantry(2) }])
+    expect(routesTo(game, Side.French, 'bernadotte', 89)).toEqual(['#89 (→ #79 Turaser Wald)', '#89 (→ #90)', '#89 (→ #100)'])
+    const at140 = routesTo(game, Side.French, 'bernadotte', 140)
+    expect(at140.length).toBeGreaterThan(1)
+    expect(new Set(at140).size).toBe(at140.length)
+  })
+})
+
+it('accepts a French detachment set up blocking an approach (rule 6, step 8)', () => {
+  let state = createGame({ scenario: 'December2', playerIds: ['0', '1'], seed: 7 })
+  state = applyAction(state, { type: ActionType.DeployArmy, playerId: '0', deployment: suggestedDeployment(new Game(state), Side.Allied) })
+  const draft = initialDraft(state)
+  const unitId = draft.corps.lannes.unitIds.find((id) => id !== draft.battery.unitId && !draft.detached[id])
+  const locale = detachmentLocales(state, '1', 'lannes').find((id) => !state.units.some((unit) => unit.position?.locale === id))
+  const approach = AUSTERLITZ.passableApproachesOf(locale)[0].id
+  draft.detached[unitId] = { locale, approach }
+  const action = { type: ActionType.DeployArmy, playerId: '1', deployment: deploymentOf(draft) }
+  expect(applyAction(state, action).units.find((unit) => unit.id === unitId).position).toEqual({ locale, approach })
+})
+
+it('says why leading units are refused', () => {
+  const t = (key) => key
+  expect(errorText('Too many attack leading units', t)).toBe('err.leadersTooMany')
+  expect(errorText('Guard infantry cannot be paired with other infantry', t)).toBe('err.leadersGuardPair')
+  expect(errorText('A Corps Move attack cannot be led by artillery', t)).toBe('err.leadersCorpsArtillery')
+  expect(errorText('Leading units are attacking pieces', t)).toBe('err.leaders')
 })

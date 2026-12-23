@@ -50,10 +50,13 @@ export function placeGroups(polygon, centre, sizes, obstacles = []) {
   const spots = []
   for (const i of order) {
     const size = sizes[i]
-    const candidates = []
-    for (let y = Math.min(...ys) - 150; y <= Math.max(...ys) + 150; y += 8) for (let x = Math.min(...xs) - 150; x <= Math.max(...xs) + 150; x += 8) candidates.push({ x, y, d: Math.hypot(x - centre.x, y - centre.y), in: wholly(x, y, size) })
-    candidates.sort((a, b) => a.in === b.in ? a.d - b.d : a.in ? -1 : 1)
-    const spot = candidates.find((c) => clear(c.x, c.y, size))
+    let spot = null
+    for (let y = Math.min(...ys) - 150; y <= Math.max(...ys) + 150; y += 8) for (let x = Math.min(...xs) - 150; x <= Math.max(...xs) + 150; x += 8) {
+      const d = Math.hypot(x - centre.x, y - centre.y)
+      if ((spot?.in && d >= spot.d) || !clear(x, y, size)) continue
+      const within = wholly(x, y, size)
+      if (!spot || (within === spot.in ? d < spot.d : within)) spot = { x, y, d, in: within }
+    }
     spots[i] = { x: spot.x, y: spot.y }
     boxes.push({ ...spots[i], w: size.w, h: size.h })
   }

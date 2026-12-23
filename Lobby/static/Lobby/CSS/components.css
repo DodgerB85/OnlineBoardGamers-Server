@@ -517,7 +517,7 @@ button {
 }
 
 
-.table td .startingOption {
+.table td .startingOption:not(.startingOptionText) {
     width: 40px;
     height: 40px;
     vertical-align: middle;
@@ -822,7 +822,7 @@ button {
     line-height: 0;
 }
 
-.mod-wrap .startingOption,
+.mod-wrap .startingOption:not(.startingOptionText),
 .mod-wrap > img {
     display: inline-block;
     vertical-align: middle;
@@ -1120,6 +1120,7 @@ button {
 .game-card-img.game-rnb { background-image: url("../../RNB/images/RNBbox.jpg"); }
 .game-card-img.game-kfw { background-image: url("../../KFW/images/KFWbox.jpg"); }
 .game-card-img.game-lbr { background-image: url("../../LBR/images/map.jpg"); }
+.game-card-img.game-ntr { background-image: url("../../NTR/images/box.jpg"); }
 
 .game-card-img img {
     /* Hide the visual image — background-image above paints it. Kept in the
