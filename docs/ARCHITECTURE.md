@@ -97,7 +97,7 @@ Three overlapping powers, each repeated per game in its `views.py`:
 
 It grants no `is_site_admin` page above.
 
-Client-side footnote: the super-user names live in one shared client list (`Lobby/static/Lobby/common/superUsers.js`, used by the standard Vue games), with NTR's legacy list in `NTR/vueNTR/src/backend/NTR_IO.js` and a local copy for HLC (`HLC/static/HLC/JS/HLCreference.js`). The list currently contains `BotKickStarter` and `mihai_dev`; it only unlocks client controls — server writes still require `Profile.is_game_admin`. HLC also exempts its `adminRepair` action from the standard write gate for those two usernames: the client reconciles bot seats in the game data with the server's missing flags, drops bots from the live queue, and the server persists the repaired model/queue.
+Client-side footnote: the super-user names live in one shared client list (`Lobby/static/Lobby/common/superUsers.js`, used by the standard Vue games), with a local copy for HLC (`HLC/static/HLC/JS/HLCreference.js`). The list currently contains `BotKickStarter` and `mihai_dev`; it only unlocks client controls — server writes still require `Profile.is_game_admin`. HLC also exempts its `adminRepair` action from the standard write gate for those two usernames: the client reconciles bot seats in the game data with the server's missing flags, drops bots from the live queue, and the server persists the repaired model/queue.
 
 ## Presenters
 

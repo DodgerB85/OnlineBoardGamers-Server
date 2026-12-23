@@ -21,15 +21,14 @@ const errorText = computed(() => store.gameMessages.errorText)
 </script>
 
 <template>
-  <div id="actionArea" class="actionArea" :class="{ disabled: store.legacySave }">
+  <div id="actionArea" class="actionArea">
     <div class="actionHeader">
       <h3>{{ store.isGameOver ? t('action.gameOver') : t(stepKey(state)) }}</h3>
     </div>
 
-    <div v-if="store.legacySave" class="notYourTurn">{{ t('action.legacySave') }}</div>
-
-    <div v-else-if="store.isGameOver" class="gameOver">
+    <div v-if="store.isGameOver" class="gameOver">
       <div v-if="winnerName" class="victoryText">{{ t('victory.winner', { name: winnerName }) }}</div>
+      <div v-if="state.victory">{{ t('victory.' + state.victory) }}</div>
     </div>
 
     <div v-else-if="store.viewSettings.showReplay" class="notYourTurn">{{ t('replay.readOnly') }}</div>
@@ -73,7 +72,6 @@ const errorText = computed(() => store.gameMessages.errorText)
   font-weight: 400;
   text-align: left;
 }
-.actionArea.disabled { opacity: 0.6; pointer-events: none; }
 .actionHeader { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #c4b894; }
 .actionHeader h3 { margin: 0; font-size: 17px; }
 .actionsLineButton { margin: 0; }

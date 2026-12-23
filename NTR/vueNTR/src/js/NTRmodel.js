@@ -63,17 +63,9 @@ export function loadPosition(gameData) {
   store.draft = {}
   store.undoStack = []
   store.replayState = null
-  store.legacySave = false
   const save = gameData ? importSave(gameData) : { engineState: openingState(store.scenario, store.gameID), actions: [] }
-  if (save) {
-    store.engineState = save.engineState
-    store.actions = save.actions
-  } else {
-    // A v1 placeholder save cannot be continued; show the opening position behind the message.
-    store.legacySave = true
-    store.engineState = openingState(store.scenario, store.gameID)
-    store.actions = []
-  }
+  store.engineState = save.engineState
+  store.actions = save.actions
   store.savedActions = store.actions.length
   store.gameData = gameData
   store.victory = store.engineState.victory ? { winner: winnerSeatsOf(store.engineState)[0] === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH } : null

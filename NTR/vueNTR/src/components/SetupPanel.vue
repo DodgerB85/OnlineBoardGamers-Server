@@ -47,6 +47,10 @@ function detach(unitId, value) {
   if (value === '') delete draft.value.detached[unitId]
   else draft.value.detached[unitId] = { locale: Number(value) }
 }
+function setDetachedApproach(unitId, value) {
+  const { locale } = draft.value.detached[unitId]
+  draft.value.detached[unitId] = value === '' ? { locale } : { locale, approach: Number(value) }
+}
 
 const detachChoices = (unitId) => detachmentLocales(state.value, store.viewerId, corpsOf(unitId))
 const isArtillery = (unit) => unit.face.type === 'Artillery'
@@ -103,8 +107,8 @@ const nameOf = (commanderId) => commanderDefinition(commanderId).name
     <table class="units">
       <thead>
         <tr>
-          <th>{{ t('setup.unit') }}</th><th>{{ t('setup.corps') }}</th>
-          <th v-if="french">{{ t('setup.detach') }} ({{ detachedCount }}/{{ MAX_FRENCH_DETACHMENTS }})</th>
+          <th>{{ t('setup.unit') }}</th>
+          <th>{{ t('setup.corps') }}<template v-if="french"> / {{ t('setup.detach') }} ({{ detachedCount }}/{{ MAX_FRENCH_DETACHMENTS }})</template></th>
           <th v-if="french">{{ t('setup.battery') }}</th>
         </tr>
       </thead>
@@ -115,11 +119,13 @@ const nameOf = (commanderId) => commanderDefinition(commanderId).name
             <select :value="corpsOf(unit.id)" :aria-label="t('setup.corps')" @change="assign(unit.id, $event.target.value)">
               <option v-for="commander in commanders" :key="commander.id" :value="commander.id">{{ nameOf(commander.id) }}</option>
             </select>
-          </td>
-          <td v-if="french">
-            <select v-if="!offMap(corpsOf(unit.id)) && !facts(corpsOf(unit.id)).reinforcement" :value="draft.detached[unit.id]?.locale ?? ''" :aria-label="t('setup.detach')" @change="detach(unit.id, $event.target.value)">
+            <select v-if="french && !offMap(corpsOf(unit.id)) && !facts(corpsOf(unit.id)).reinforcement" :value="draft.detached[unit.id]?.locale ?? ''" :aria-label="t('setup.detach')" @change="detach(unit.id, $event.target.value)">
               <option value="">{{ t('setup.withCorps') }}</option>
               <option v-for="locale in detachChoices(unit.id)" :key="locale" :value="locale">{{ localeName(locale) }}</option>
+            </select>
+            <select v-if="draft.detached[unit.id] && draft.battery?.unitId !== unit.id" :value="draft.detached[unit.id].approach ?? ''" :aria-label="t('setup.stand')" @change="setDetachedApproach(unit.id, $event.target.value)">
+              <option value="">{{ t('setup.reserve') }}</option>
+              <option v-for="approach in AUSTERLITZ.passableApproachesOf(draft.detached[unit.id].locale)" :key="approach.id" :value="approach.id">{{ approachName(approach.id) }}</option>
             </select>
           </td>
           <td v-if="french">
@@ -152,6 +158,7 @@ const nameOf = (commanderId) => commanderDefinition(commanderId).name
 .note { color: #555; }
 .units { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; }
 .units th:first-child { width: 3.5em; }
+.units th:nth-child(3) { width: 5em; }
 .units td select { width: 100%; min-width: 0; }
 .units th, .units td { overflow-wrap: anywhere; }
 .units th { text-align: left; font-weight: normal; color: #555; }

@@ -18,6 +18,7 @@ from django.utils.translation import gettext
 import FCM.FCMconstants as rfFCM
 import JCS.JCSconstants as rfJCS
 import Lobby.sharedFunctions.constants as rf
+import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
 from Lobby.sharedFunctions.availability import get_starting_options, record_player_availability_for_turn_change
 from Lobby.sharedFunctions.hotStreaks import record_hot_streak
@@ -3936,6 +3937,13 @@ class NTRpresenter(GamePresenter):
 
         random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
 
+        # Seat 0 commands the Allies, so the creator's chosen side is a seat.
+        startingOptions = get_starting_options(self.gameObj.startingOptions)
+        if rfNTR.SO_CREATOR_ALLIES in startingOptions:
+            game_players.sort(key=lambda gp: gp.player_id != self.gameObj.creator_id)
+        elif rfNTR.SO_CREATOR_FRENCH in startingOptions:
+            game_players.sort(key=lambda gp: gp.player_id == self.gameObj.creator_id)
+
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
@@ -3963,8 +3971,9 @@ class NTRpresenter(GamePresenter):
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
-        # _finalPositions is an array of seat indexes, winners first.
-        seatNames = self.getAllPlayersOrderedySeatInArray()
+        # _finalPositions is an array of seat indexes, winners first. A seat that
+        # resigned or was kicked is still credited under its real name.
+        seatNames = self.getAllPlayersOrderedySeatInArray(True)
         convertedFinalPositions = []
         for pos, seatPos in enumerate(_finalPositions):
             username = seatNames[seatPos]

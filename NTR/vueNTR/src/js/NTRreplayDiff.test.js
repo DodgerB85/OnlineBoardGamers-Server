@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest"
+import { ActionType, applyAction } from "./engine/index.js"
+import { TestGame } from "./engine/harness.js"
+import { AUSTERLITZ } from "./engine/austerlitz.js"
+import { approachLine, approachSpec } from "./NTRmap.js"
 import { diffPositions } from "./NTRsave.js"
 
 describe("NTR replay highlight diff", () => {
@@ -23,5 +27,22 @@ describe("NTR replay highlight diff", () => {
 		expect(diff.commanderIds).toEqual(["c1"])
 		expect(diff.locales).toEqual(expect.arrayContaining(["10", "13", "12"]))
 		expect(diff.approaches).toEqual(expect.arrayContaining(["a1", "a2"]))
+	})
+
+	it("names approaches the map can draw", () => {
+		const approach = AUSTERLITZ.approachBetween(106, 94).id
+		const at = (position) => ({ units: [{ id: "u1", playerId: "0", position }] })
+		const diff = diffPositions(at({ locale: 106 }), at({ locale: 106, approach }))
+		expect(diff.approaches).toEqual([approach])
+		expect(approachSpec(diff.approaches[0]).line).toEqual(approachLine(approach))
+	})
+
+	it("shows nothing of the end-of-turn shuffle", () => {
+		const game = new TestGame()
+		game.deployBoth()
+		const before = game.state
+		const after = applyAction(before, { type: ActionType.EndTurn, playerId: "p0" })
+		expect(after.units.some((unit, i) => JSON.stringify(unit.face) !== JSON.stringify(before.units[i].face))).toBe(true)
+		expect(diffPositions(before, after).unitIds).toEqual([])
 	})
 })

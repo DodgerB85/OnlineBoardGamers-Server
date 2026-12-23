@@ -30,9 +30,9 @@
 
 **Napoleon's Triumph** simulates the Battle of Austerlitz (December 1-2, 1805).  
 - **2 players** (Allied vs French), up to **8 players** with Team Play  
-- **10 rounds** maximum (Round 1-10), with Night round between Dec 1-2  
+- **10 rounds** in the 2 Dec scenario; **21 rounds** in 1 Dec (10 per day plus one Night round)  
 - **Decisive Victory:** Demoralize enemy army (morale reaches 0)  
-- **Marginal Victory:** Control objective locales after Round 10
+- **Marginal Victory:** Control objective locales after the last round
 
 ### Scenarios
 | Scenario | Date | Description |
@@ -81,20 +81,25 @@ Units grouped under a Commander. Corps Move activates all units in corps simulta
 - **Approach Sides:** Each approach has two sides (attacker/defender side)
 
 ### Key Locales
-- **Pratzen Heights** (Hill, Objective) - Central high ground
-- **Santon Hill** (Hill, Objective, Fort) - French left flank
-- **Austerlitz** (Town, Objective) - French right
-- **Telnitz/Sokolnitz** (Town) - Southern towns
+- **Pratze Berg** (Hill, black objective) - Central high ground
+- **Zuran Berg** (Hill, blue objective)
+- **Stare Vinohradi** (red objective)
+- **Santon** (Hill) - French left flank; not an objective
+- **Telnitz / Sokolnitz** - Southern towns; not objectives
+
+Austerlitz itself is not an objective.
 
 ---
 
 ## Approaches & Movement
 
 ### Approach Types
-| Type | Capacity | Terrain Examples |
-|------|----------|------------------|
-| **Wide** | 3 units/side | Clear, Rough, Wooded, Stream, Road |
-| **Narrow** | 1 unit/side | Clear, Rough, Wooded, Stream, River, Road |
+| Type | Width | Terrain Examples |
+|------|-------|------------------|
+| **Wide** | two pieces (up to 2 leading units) | Clear, Rough, Wooded, Stream, Road |
+| **Narrow** | one piece (1 leading unit) | Clear, Rough, Wooded, Stream, River, Road |
+
+The locale capacity limit covers the whole locale; approaches and the reserve have no sub-limits (rulebook section 4).
 
 ### Terrain Penalties (Obstruction)
 - **Infantry** leading an attack: -1 when the defenders block the defense approach
@@ -157,7 +162,7 @@ Units grouped under a Commander. Corps Move activates all units in corps simulta
 - If time < scenario start: eligible from Round 1
 - **Optional:** Player may delay entry (makes marginal victory easier if none enter)
 - **Double Move:** French reinforcements get **2 commands on entry turn** (2nd after 1st completes; need not be consecutive)
-- **French Fixed Battery:** Selected by French CinC at setup (Step 9); must be turned face-up and repositioned to block an approach in its set-up locale; may not move during game
+- **French Fixed Battery:** Selected by French CinC at setup (Step 9); is turned face-up; if it is in reserve it must be repositioned to block an approach in its set-up locale; may not move during game
 
 ### Allied Reinforcements (1 Dec scenario)
 - Enter on **red entry locales** from Round 1
@@ -221,7 +226,7 @@ Units grouped under a Commander. Corps Move activates all units in corps simulta
 - **Wide Approach:** 0, 1, or 2 units
 - **Narrow Approach:** 0 or 1 unit
 - Reserve units can pair only if same type & same corps
-- Strength-1 infantry/cavalry cannot lead
+- A unit **in reserve** with strength 1 cannot lead a defense (so reserve artillery may not); a strength-1 unit blocking the approach may
 - Leading units turned **face-up**
 
 ### Step 5: Attack Declaration (Attacker)
@@ -288,7 +293,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 |---------|--------|
 | **Artillery-led** | All pieces stay in place; defender doesn't retreat; attacker may make 2nd attack (non-artillery) same approach same turn with different units |
 | **Attacker wins (non-artillery)** | All defender pieces retreat; attacker moves all named pieces into defense reserve |
-| **Defender wins** | Attacker's blocking pieces withdraw to attack reserve (detached, except 1 per corps); defender may advance reserve pieces to block approach |
+| **Defender wins** | Attacker's blocking pieces withdraw to attack reserve; all attacking units are detached except 1 per corps; defender may advance reserve pieces to block approach |
 
 **Post-Attack:**
 - All face-up units turned face-down
@@ -300,7 +305,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 ## Retreats
 
 ### When
-- Defender loses attack and doesn't retreat before combat
+- Defender names no defending pieces (retreat before combat, same retreat losses) or loses the attack
 - All defender pieces in locale must retreat
 
 ### Retreat Losses (Defender only)
@@ -325,7 +330,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 ## Morale
 
 - **Starting Morale:** French 23, Allied 27 (printed on the rulebook morale display, p22)
-- **Morale Loss:** 1 per strength point lost in attack + retreat
+- **Morale Loss:** the army that loses an attack loses 1 per strength point it lost in it (the winner's combat losses cost no morale); any army loses 1 per strength point lost in a retreat
 - **Demoralization:** Next morale loss when at 1 → game ends (decisive victory)
   - *Exception:* Final demoralizing loss cannot come from artillery attack
 - **French Reinforcements:** +4 morale when first reinforcement enters
@@ -334,7 +339,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 ---
 
 ## Night Round
-- **Between Dec 1-2** (Round 5.5)
+- **Between Dec 1-2** (after the tenth round of 1 Dec)
 - **No attacks allowed**
 - **Morale recovery:** Half losses regained (round down), max +4
 
@@ -363,7 +368,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 ### Decisive Victory
 - Army demoralized (morale reaches 0) → immediate end
 
-### Marginal Victory (after Round 10)
+### Marginal Victory (after the last round)
 **Objective Control Requirements:**
 1. Occupied by corps with ≥1 infantry/artillery
 2. Road path to main [red] reinforcement entry locale (not enemy-occupied)
@@ -385,6 +390,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 - **Mutual Agreement:** Reduce initial morale by agreed amount
 
 ### The Santon (French Fixed Battery)
+*Optional rule 18, not implemented.*
 - Sets up in **reserve** on Santon Hill (setup step 9)
 - Can lead attack/defense **from reserve** across any of the 3 approaches
 - **Approach penalties apply** to attacks into the locale even when defending pieces are in reserve
@@ -428,10 +434,7 @@ Losses = (# attacker lead cav/inf) + (FR if FR > 0) - (1 per defender lead artil
 *The rulebook has no per-game detachment limit; only the French set-up allowance of six. Team Play (not implemented): shared team limit.
 
 ### Approach Capacity
-| Type | Capacity (per side) | Notes |
-|------|---------------------|-------|
-| Wide | 3 | PDF: "as wide as two pieces"; QR play aid: 3 |
-| Narrow | 1 | |
+No per-approach or reserve limit: only the locale capacity applies (rulebook section 4).
 
 ### Road Movement Distance
 | Road Type | Max Locales |
@@ -519,8 +522,7 @@ Page numbers are PDF pages of NT_Annotated_Rules_v1.4. Owner decisions are marke
 - End-of-turn shuffle skips a lone unit and identical faces; fixed battery always face-up: interpretation, p6, p5 (step 9).
 - Undo barrier: an action that reveals an enemy block cannot be taken back (owner): interpretation, rulebook silent (no undo in a physical game).
 - Scenarios Dec 2 and Dec 1 only; no Santon optional rule (p25), no morale auction (p24), no team play (p25-27), no agreed morale handicap (owner): omissions of optional rules.
-- Tournament seating fixes the army, no auction or choice: site ruling, not in the rulebook (p5, step 2).
-- First player chooses an army at full morale: interpretation of set-up step 2, p5.
+- Sides are a create-page option (Random by default, or the creator plays Allies or French), all at full morale: stands in for set-up step 2, p5.
 - Cavalry is shown only when its road move ends (designer ruling), not as it takes the first locale: interpretation, p13 vs Attack Example 1.
 - Obstructed approach never gives -1; it bars cavalry from leading/counter-attacking on both sides: matches rulebook, p13 (listed because RULES.md once said -1).
 - Approach penalties and infantry -1 only against defenders blocking the approach, once per attack, not with no leader: matches p16.

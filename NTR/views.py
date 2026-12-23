@@ -18,8 +18,8 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
     shared_save_zoom,
 )
-from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, validated_actor_name
+from Lobby.models import Game
+from Lobby.sharedFunctions.permissions import is_game_admin, is_super_user, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
@@ -28,6 +28,27 @@ if TYPE_CHECKING:
     from Lobby.presenters import NTRpresenter
 
 from . import NTRconstants as rfNTR
+
+
+def _winner_seats(game):
+    return list(game.players.filter(winner=True).order_by("seat_order").values_list("seat_order", flat=True))
+
+
+def _turn_status(game, presenter):
+    """The kickout and result fields every NTR response carries."""
+    return {
+        "latestUpdate": game.latestUpdate,
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        "kickoutRequired": presenter.kickoutRequired(),
+        "KickoutFlexiDataArray": [[gp.player.username, gp.flexiSecondsUsed] for gp in game.players.select_related("player") if gp.player and gp.flexiSecondsUsed],
+        "finishedGame": game.gameStatus == "FINISHED",
+        "winnerSeats": _winner_seats(game),
+    }
+
+
+def _bump_latest_update(game):
+    newVer = (int(game.latestUpdate) % 1000) + 1
+    game.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
 
 def index(request):
@@ -57,7 +78,6 @@ def showNTRgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     currentGame = result["game"]
     presenter = cast("NTRpresenter", currentGame.presenter())
-    user_gp = result["user_gp"]
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
@@ -77,6 +97,7 @@ def showNTRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(False, False)),
             "currentPlayers": currentPlayersArr,
             "startingMap": startingMap,
+            "winnerSeats": _winner_seats(currentGame),
         }
     )
 
@@ -96,19 +117,6 @@ def showNTRgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "allMyMoveData": presenter.getAllMyMoveDataForPlayer(request.user.username),
         }
     )
-
-    # NEW GAME
-    if not currentGame.gameData or currentGame.gameData == "":
-        displayNames = ""
-        if "SHADOW" in presenter.getAllPlayersOrderedySeatInArray():
-            displayNames = user_gp.notes if user_gp else ""
-            if user_gp:
-                user_gp.notes = ""
-                user_gp.save()
-                returnData["notes"] = ""
-            currentGame.save()
-
-        returnData["displayNames"] = displayNames
 
     return render(request, "NTR/showNTRgame.html", returnData)
 
@@ -132,36 +140,102 @@ def _processNTRturn(request):
 
     presenter = cast("NTRpresenter", currentGame.presenter())
 
-    if not can_act_in_game(request.user, currentGame):
+    # A player who resigned or was kicked out has left the game for good.
+    is_active_player = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
+    if not (is_active_player or is_game_admin(request.user) or is_super_user(request.user)):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
+
+    # A finished game is final: ignore late requests from stale tabs instead of
+    # letting them overwrite the stored result.
+    if currentGame.gameStatus == "FINISHED":
+        return JsonResponse({"alreadyFinished": True, **_turn_status(currentGame, presenter)})
+    if currentGame.gameStatus != "ACTIVE":
+        return JsonResponse({"error": gettext("The game is not active.")}, status=403)
 
     if jsonData["action"] == "saveGame":
         return performSaveGame(request, currentGame, jsonData, presenter)
 
-    elif jsonData["action"] == "resign":
+    elif jsonData["action"] in ("resign", "kickout", "passKickout"):
         db_latest_update = currentGame.latestUpdate
         latest_update = jsonData.get("latestUpdate", 0)
         if str(latest_update) != str(db_latest_update):
             message = (
-                f"SYNC ERROR IN: NTR resign - gameID: {currentGame.id} - User: {request.user.username} - JSON_LU: {latest_update} "
+                f"SYNC ERROR IN: NTR {jsonData['action']} - gameID: {currentGame.id} - User: {request.user.username} - JSON_LU: {latest_update} "
                 f"- DB_LU: {db_latest_update}"
             )
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
 
-        _resign_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
-        _missingPlayer = User.objects.filter(username=_resign_name).first() or request.user
-        presenter.addMissingPlayer(_missingPlayer)
-        presenter.checkForHostChange(_missingPlayer)
-        newVer = (int(db_latest_update) % 1000) + 1
-        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
-        currentGame.save()
-        return JsonResponse({"latestUpdate": currentGame.latestUpdate}, safe=False)
+        if jsonData["action"] == "resign":
+            return resign(request, currentGame, jsonData, presenter)
+        if jsonData["action"] == "kickout":
+            return kickout(request, currentGame, jsonData, presenter)
+        return passKickout(currentGame, presenter)
 
     elif jsonData["action"] == "loadRewind":
         return loadRewind(request, currentGame, jsonData, presenter)
 
     return HttpResponse(status=204)
+
+
+def resign(request, currentGame, jsonData, presenter):
+    if presenter.isTrainingGame():
+        return JsonResponse({"error": gettext("Players cannot leave a seat in a practice game.")}, status=403)
+
+    resign_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
+    leaver = currentGame.players.filter(player__username=resign_name, is_missing=False, is_kicked=False).select_related("player").first()
+    if leaver is None:
+        return JsonResponse({"error": gettext("Only an active player can resign.")}, status=403)
+
+    presenter.addMissingPlayer(leaver.player)
+    return _finish_after_departure(request, currentGame, presenter, leaver)
+
+
+def kickout(request, currentGame, jsonData, presenter):
+    # Seat index is the stable identity; the name is a stale-tab fallback.
+    target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
+    if target_gp is None or target_gp.player is None:
+        return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+    voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+    if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
+        return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
+    if not target_gp.is_current or target_gp.is_missing or target_gp.is_kicked or presenter.kickoutRequired() != 2:
+        return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
+
+    kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
+    if kickout_vote_result["voteCast"]:
+        return JsonResponse(kickout_vote_result, safe=False)
+
+    presenter.addMissingPlayer(target_gp.player)
+    presenter.addKickedPlayer(target_gp.player)
+    return _finish_after_departure(request, currentGame, presenter, target_gp)
+
+
+def passKickout(currentGame, presenter):
+    """Keep a timed-out player: their clock starts again."""
+    if presenter.kickoutRequired() == 0:
+        return JsonResponse({"error": gettext("This player has not timed out.")}, status=400)
+    presenter.clearKickoutVotes()
+    _bump_latest_update(currentGame)
+    currentGame.save()
+    return JsonResponse(_turn_status(currentGame, presenter))
+
+
+def _finish_after_departure(request, currentGame, presenter, leaver):
+    """The other side wins at once. endGame also drops the rewind points, so nobody can rewind past a kickout."""
+    presenter.checkForHostChange(leaver.player)
+    winner = currentGame.players.exclude(pk=leaver.pk).select_related("player").get()
+    currentGame.players.update(is_current=False)
+    currentGame.phase = rfNTR.PHASE_GAME_OVER
+    _bump_latest_update(currentGame)
+    presenter.endGame(
+        request,
+        [winner.player.username],
+        [winner.seat_order, leaver.seat_order],
+        currentGame.id,
+        winnerSeats=[winner.seat_order],
+    )
+    return JsonResponse(_turn_status(currentGame, presenter))
 
 
 def performSaveGame(request, currentGame, jsonData, presenter):
@@ -178,6 +252,25 @@ def performSaveGame(request, currentGame, jsonData, presenter):
         )
         SN_sendAdminErrorMessage(message)
         return JsonResponse({"syncError": True}, safe=False)
+
+    # Control passes back and forth inside a turn (attacks), and every hand-over is a
+    # save that names the next player, so is_current is always the seat that decides now.
+    may_save = (
+        currentGame.players.filter(player=request.user, is_current=True).exists()
+        or is_game_admin(request.user)
+        or is_super_user(request.user)
+        or (presenter.isTrainingGame() and currentGame.creator_id == request.user.id)
+    )
+    if not may_save:
+        return JsonResponse({"error": gettext("It is not your turn.")}, status=403)
+
+    # A rewind point is the position being left, with what the server needs to hand the turn back.
+    rewind_point = [
+        currentGame.gameData,
+        currentGame.turn,
+        currentGame.phase,
+        list(currentGame.players.filter(is_current=True).values_list("seat_order", flat=True)),
+    ]
 
     currentGame.gameData = jsonData["gameData"]
     currentGame.turn = jsonData["turn"]
@@ -231,30 +324,14 @@ def performSaveGame(request, currentGame, jsonData, presenter):
 
     # REWIND
     if jsonData["saveRewind"]:
-        currentRewindData = []
-        if currentGame.rewindData != "":
-            currentRewindData = json.loads(currentGame.rewindData)
-        if len(currentGame.rewindTempData) > 0:
-            if len(currentRewindData) == 0 or (currentRewindData[-1] != currentGame.rewindTempData and jsonData["gameData"] != currentGame.rewindTempData):
-                currentRewindData.append(json.loads(currentGame.rewindTempData))
-            currentGame.rewindTempData = ""
-        if not currentRewindData:
-            currentRewindData.append([jsonData["gameData"]])
-        else:
-            if currentRewindData[-1][0] != jsonData["gameData"]:
-                currentRewindData.append([jsonData["gameData"]])
-                while len(currentRewindData) > 20:
-                    currentRewindData.pop(0)
-        currentGame.rewindData = json.dumps(currentRewindData)
+        currentRewindData = json.loads(currentGame.rewindData) if currentGame.rewindData else []
+        currentRewindData.append(rewind_point)
+        currentGame.rewindData = json.dumps(currentRewindData[-20:])
 
     presenter.clearKickoutVotes()
     currentGame.save()
 
-    response_data = {
-        "latestUpdate": currentGame.latestUpdate,
-        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-    }
-    return JsonResponse(response_data, safe=False)
+    return JsonResponse(_turn_status(currentGame, presenter))
 
 
 def loadRewind(request, currentGame, jsonData, presenter):
@@ -283,32 +360,15 @@ def loadRewind(request, currentGame, jsonData, presenter):
             safe=False,
         )
 
-    loadDataArr = []
-    if len(currentRewindDataArray) > 0:
-        loadDataArr = currentRewindDataArray.pop()
-
-    while len(loadDataArr) > 0 and loadDataArr[0] == currentGame.gameData and len(currentRewindDataArray) > 0:
-        loadDataArr = currentRewindDataArray.pop()
-
-    currentGame.gameData = loadDataArr[0]
-    currentGame.rewindTempData = json.dumps(loadDataArr)
+    currentGame.gameData, currentGame.turn, currentGame.phase, seats = currentRewindDataArray.pop()
     currentGame.rewindData = json.dumps(currentRewindDataArray)
+    presenter.setCurrentPlayersFromArrInTurnOrder(presenter.namesForSeats(seats), current_player_seats=seats)
 
     presenter.clearKickoutVotes()
-
-    newVer = (int(currentGame.latestUpdate) % 1000) + 1
-    currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
-
+    _bump_latest_update(currentGame)
     currentGame.save()
 
-    return JsonResponse(
-        {
-            "gameData": loadDataArr[0],
-            "latestUpdate": currentGame.latestUpdate,
-            "missingPlayers": presenter.getMissingPlayersNamesArray(),
-        },
-        safe=False,
-    )
+    return JsonResponse({"gameData": currentGame.gameData, **_turn_status(currentGame, presenter)})
 
 
 def NTRdata(request, dataType=1):
@@ -337,30 +397,26 @@ def NTRdata(request, dataType=1):
                 user_gp.save()
         returnData = {
             "gameData": currentGame.gameData,
-            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-            "finishedGame": currentGame.gameStatus == "FINISHED",
-            "latestUpdate": currentGame.latestUpdate,
+            **_turn_status(currentGame, presenter),
             "playerNames": presenter.getAllPlayersOrderedySeatInArray(False, False),
         }
         return JsonResponse(returnData)
 
     elif dataType == 2:
+        # Only the player's flag: saving the game here could undo a move made meanwhile.
         presenter.removeChatNotification(request.user)
-        currentGame.save()
         return JsonResponse({"chatData": currentGame.chatData})
 
     elif dataType == 3:
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, **_turn_status(currentGame, presenter)}, safe=False)
         return JsonResponse(
             {
                 "latest": False,
                 "gameData": currentGame.gameData,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-                "latestUpdate": currentGame.latestUpdate,
-                "finishedGame": currentGame.gameStatus == "FINISHED",
+                **_turn_status(currentGame, presenter),
                 "playerNames": presenter.getAllPlayersOrderedySeatInArray(False, False),
             }
         )
@@ -421,7 +477,8 @@ def _sendChatMessage(request):
         currentGame.chatData = compressedChatData
         currentGame.presenter().addChatNotifications(currentGame.presenter().getAllPlayersOrderedySeatInArray(False, True))
         currentGame.presenter().removeChatNotification(request.user)
-        currentGame.save()
+        # Chat has its own mutex, so it must not write the rest of a game that may be moving.
+        currentGame.save(update_fields=["chatData"])
 
         return JsonResponse({"chatData": compressedChatData})
 

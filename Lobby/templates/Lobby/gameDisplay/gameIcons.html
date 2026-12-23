@@ -91,12 +91,7 @@
          width="50"
          title="Land Between Rivers Game">
 {% elif gameCode == 'NTR' %}
-    <img src="{% static "NTR/images/ntr_icon.png" %}"
-         class="gameIcon"
-         alt="NTR game"
-         height="50"
-         width="50"
-         title="NTR Game">
+    <img src="{% static 'NTR/images/ntr_icon.svg' %}" class="gameIcon" alt="{% translate "Napoleon's Triumph" %}" width="50" height="50" title="{% translate "Napoleon's Triumph" %}">
 {% elif gameCode == 'ROW' %}
     <img src="{% static 'ROW/images/row_icon.svg' %}" class="gameIcon" alt="{% translate "Ranchers of the Old West" %}" width="50" height="50" title="{% translate "Ranchers of the Old West" %}">
 {% elif gameCode == 'PPF' %}

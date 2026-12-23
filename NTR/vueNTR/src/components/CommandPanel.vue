@@ -7,7 +7,7 @@ import { t } from '../i18n'
 import { commanderDefinition } from '../js/engine/pieces.js'
 import {
   ActionType, CommandKind, MachineState, arrivalLabel, arrivalRound, attachOptions, approachName, commandsLeftOf, effectiveSelection, faceGlyph, guardCandidates,
-  errorText, orderOf, previewAction, roundInfo,
+  errorText, orderOf, previewAction, roundInfo, routeLabel,
 } from '../js/NTRui'
 import { validActionTypes } from '../js/engine/index.js'
 
@@ -33,6 +33,7 @@ const offMap = computed(() => {
   const units = state.value.units.filter((unit) => unit.playerId === me.value && !unit.position && !unit.commanderId)
   return { commanders, units }
 })
+const corpsUnits = (commanderId) => state.value.units.filter((unit) => unit.commanderId === commanderId)
 // The round label while a French reinforcement corps is still waiting; null once it may come on (and for corps with no arrival round)
 const arrives = (commanderId) => {
   try {
@@ -94,6 +95,11 @@ function endTurn() {
       </div>
       <p v-if="sel.units.length" class="hint legend">{{ t('command.legend') }}</p>
 
+      <div v-if="sel.route" class="routes" role="group" :aria-label="t('command.route')">
+        <div>{{ t('command.route') }}</div>
+        <button v-for="route in sel.route.routes" :key="routeLabel(route.order)" class="actionsLineButton" @click="controller.moveTo({ to: sel.route.to, order: route.order })">{{ routeLabel(route.order) }}</button>
+      </div>
+
       <div v-if="threatAction" class="threat">
         <div>{{ t('command.threatenAcross', { approach: approachName(threat) }) }}</div>
         <label v-if="guards.length">
@@ -117,9 +123,15 @@ function endTurn() {
 
       <div v-if="offMap.commanders.length || offMap.units.length" class="offMap">
         <div class="hint">{{ t('command.offMap') }}</div>
-        <button v-for="commander in offMap.commanders" :key="commander.id" class="actionsLineButton" :disabled="arrives(commander.id) !== null" @click="controller.clickPiece(commander.id, 'commander')">
-          {{ nameOf(commander.id) }}<span v-if="arrives(commander.id)"> ({{ t('command.arrives') }} {{ arrives(commander.id) }})</span>
-        </button>
+        <template v-for="commander in offMap.commanders" :key="commander.id">
+          <button class="actionsLineButton" :disabled="arrives(commander.id) !== null" @click="controller.clickPiece(commander.id, 'commander')">
+            {{ nameOf(commander.id) }}<span v-if="arrives(commander.id)"> ({{ t('command.arrives') }} {{ arrives(commander.id) }})</span>
+          </button>
+          <div v-if="sel.commanderId === commander.id" class="entering" role="group" :aria-label="t('command.entering')">
+            <div class="hint">{{ t('command.entering') }}</div>
+            <button v-for="unit in corpsUnits(commander.id)" :key="unit.id" class="actionsLineButton" :class="{ on: sel.units.includes(unit.id) }" :aria-pressed="sel.units.includes(unit.id)" @click="controller.clickPiece(unit.id, 'unit')">{{ faceGlyph(unit.face) }}</button>
+          </div>
+        </template>
         <button v-for="unit in offMap.units" :key="unit.id" class="actionsLineButton" @click="controller.clickPiece(unit.id, 'unit')">{{ faceGlyph(unit.face) }}</button>
       </div>
 
@@ -145,11 +157,11 @@ function endTurn() {
 .selected { margin: 4px 0; font-weight: bold; }
 .kindSwitch { display: flex; gap: 4px; margin: 6px 0; }
 .kindSwitch button { flex: 1; margin: 0; }
-.kindSwitch button.on { background: white; border-color: green; box-shadow: inset 0 0 0 2px green; }
+.kindSwitch button.on, .entering button.on { background: white; border-color: green; box-shadow: inset 0 0 0 2px green; }
 .threat { margin: 8px 0; padding: 6px; border: 1px solid #c0392b; border-radius: 4px; }
 .problem { margin: 4px 0; padding: 4px 6px; background: #fdecea; color: #c0392b; border-radius: 4px; }
 .cost { margin: 4px 0; color: #8e5400; }
-.attach, .offMap { margin: 8px 0; }
+.attach, .offMap, .routes { margin: 8px 0; }
 .turnButtons { display: flex; flex-wrap: wrap; align-items: center; }
 .actionsLineButton { margin: 4px 6px 0 0; }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; }
