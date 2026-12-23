@@ -40,6 +40,8 @@ export const useModelStore = defineStore('model', () => {
     showHistory: false,
     showRewindPanel: false,
     showResignPanel: false,
+    confirmingResign: false,
+    setupFocus: null,
     showReplay: false,
     isSendingChat: false,
     isSavingNotes: false,
@@ -94,8 +96,14 @@ export const useModelStore = defineStore('model', () => {
   const activeSeats = computed(() => (engineState.value ? handoffSeats(engineState.value) : []))
   const turn = computed(() => Math.max(1, engineState.value?.rounds.count ?? 1))
   const isGameOver = computed(() => finishedGame.value || engineState.value?.machineState === MachineState.EndOfGame)
-  // The server's phase column: the side that acts now
-  const phase = computed(() => (isGameOver.value ? rf.PHASE_GAME_OVER : activeSeats.value[0] === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN))
+  // The server's phase column: the side whose turn it is (not who must answer an attack inside that turn).
+  const phase = computed(() => {
+    if (isGameOver.value) return rf.PHASE_GAME_OVER
+    const state = engineState.value
+    const setup = state && [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(state.machineState)
+    const turnSeat = setup || state?.turnPlayerId === undefined ? activeSeats.value[0] : Number(state.turnPlayerId)
+    return turnSeat === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN
+  })
   const isAlliedTurn = computed(() => phase.value === rf.PHASE_ALLIED_TURN)
   const canResign = computed(() => pov.value >= 0 && !isGameOver.value && !practice.value)
   const myMove = computed(() => {
@@ -129,11 +137,14 @@ export const useModelStore = defineStore('model', () => {
     return { units: [...units, ...commanders], morale: { allied: state.players[0].morale, french: state.players[1].morale } }
   })
 
-  // One row per action applied, oldest first
+  // One row per action applied, oldest first. `raw` keeps the action for replay details; `report` is the combat record.
   const history = computed(() => actions.value.map((action) => ({
     player: players.value[Number(action.playerId)]?.name ?? '',
     action: action.type,
     side: sideOfSeat(Number(action.playerId)),
+    report: action.report,
+    at: action.at,
+    raw: action,
   })))
 
   // Practice games name their shadow seats: {username: alias}

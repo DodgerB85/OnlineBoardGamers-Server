@@ -2,7 +2,7 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
-import { attackerGroups, combatReport, CommandKind, emptySelection, errorText } from './NTRui'
+import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
 import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
@@ -12,20 +12,88 @@ export function clearSelection() {
   useModelStore().selection = emptySelection()
 }
 
+/** Keep the board covering its frame: no blank gaps and never smaller than fit. Mutates the view. */
+export function clampMapView(view) {
+  const rect = typeof document !== 'undefined' ? document.getElementById('mapArea')?.getBoundingClientRect?.() : null
+  const w = rect?.width ?? 0
+  const h = rect?.height ?? 0
+  view.scale = Math.max(1, Math.min(8, Number(view.scale) || 1))
+  if (!w || !h || view.scale <= 1) {
+    view.x = 0
+    view.y = 0
+    return view
+  }
+  view.x = Math.min(0, Math.max(w - w * view.scale, view.x))
+  view.y = Math.min(0, Math.max(h - h * view.scale, view.y))
+  return view
+}
+
 // Map zoom, shared by the header buttons and the wheel: scales about the given page point (default the map centre).
 export function zoomMap(factor, clientX, clientY) {
   const view = useModelStore().viewSettings.mapView
   const rect = document.getElementById('mapArea').getBoundingClientRect()
   const mx = clientX === undefined ? rect.width / 2 : clientX - rect.left
   const my = clientY === undefined ? rect.height / 2 : clientY - rect.top
-  const scale = Math.max(0.5, Math.min(8, view.scale * factor))
+  const scale = Math.max(1, Math.min(8, view.scale * factor))
   view.x = mx - (mx - view.x) * (scale / view.scale)
   view.y = my - (my - view.y) * (scale / view.scale)
   view.scale = scale
+  clampMapView(view)
 }
 
 export function fitMap() {
-  useModelStore().viewSettings.mapView = { x: 0, y: 0, scale: 1 }
+  const view = useModelStore().viewSettings.mapView
+  view.x = 0
+  view.y = 0
+  view.scale = 1
+}
+
+// The server's zoom endpoint stores one integer zoom per seat, with no pan or fractional scale,
+// so the viewer's own map view is kept in localStorage per game and viewer instead.
+let mapViewSaveTimer = null
+const mapViewStorageKey = () => {
+  const store = useModelStore()
+  const name = typeof window !== 'undefined' ? window.initData?.name ?? '' : ''
+  return `NTR.mapView:${store.gameID}:${store.pov}:${name}`
+}
+
+export function saveMapView() {
+  mapViewSaveTimer = null
+  if (typeof localStorage === 'undefined') return
+  const view = useModelStore().viewSettings.mapView
+  try {
+    localStorage.setItem(mapViewStorageKey(), JSON.stringify({ x: view.x, y: view.y, scale: view.scale }))
+  } catch {
+    // Storage blocked or full: the map still works, it just is not remembered.
+  }
+}
+
+export function scheduleMapViewSave(delay = 300) {
+  if (typeof localStorage === 'undefined') return
+  clearTimeout(mapViewSaveTimer)
+  mapViewSaveTimer = setTimeout(saveMapView, delay)
+}
+
+export function flushMapViewSave() {
+  if (mapViewSaveTimer === null) return
+  clearTimeout(mapViewSaveTimer)
+  saveMapView()
+}
+
+export function restoreMapView() {
+  if (typeof localStorage === 'undefined') return
+  let saved
+  try {
+    saved = JSON.parse(localStorage.getItem(mapViewStorageKey()) ?? 'null')
+  } catch {
+    return
+  }
+  if (!saved || typeof saved !== 'object') return
+  const view = { x: Number(saved.x), y: Number(saved.y), scale: Number(saved.scale) }
+  if (!Object.values(view).every(Number.isFinite)) return
+  const target = useModelStore().viewSettings.mapView
+  Object.assign(target, view)
+  clampMapView(target)
 }
 
 // The position changed: whatever was being chosen no longer applies.
@@ -33,6 +101,7 @@ function dropChoices() {
   const store = useModelStore()
   store.selection = emptySelection()
   store.draft = {}
+  store.inspected = []
 }
 
 const where = (position) => (position ? `${position.locale}/${position.approach ?? ''}` : 'off')
@@ -52,10 +121,56 @@ export function clickPiece(id, kind) {
   if (!store.myMove) return
   const piece = kind === 'commander' ? state.commanders.find((candidate) => candidate.id === id) : state.units.find((candidate) => candidate.id === id)
   if (!piece || piece.playerId !== store.viewerId) return
+  if (isRetreatPlanning(state, store.draft)) {
+    if (kind === 'unit') selectRetreatUnit(id)
+    return
+  }
   if (ATTACK_PICK_STATES.includes(state.machineState)) {
     if (kind === 'unit' && attackerGroups(state, true).some((group) => group.unitIds.includes(id))) {
       const picked = store.draft.attackers ?? []
       store.draft = { ...store.draft, attackers: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  // Defense, counter-attack and loss choices can be made on the map as well as in the panel.
+  if (state.machineState === MachineState.DefenseResponse) {
+    const choices = defenseChoices(state)
+    if (kind === 'unit' && choices.unitIds.includes(id)) {
+      const picked = store.draft.defendUnits ?? []
+      store.draft = { ...store.draft, retreat: false, defendUnits: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    } else if (kind === 'commander' && choices.commanderIds.includes(id)) {
+      const picked = store.draft.defendCommanders ?? []
+      store.draft = { ...store.draft, retreat: false, defendCommanders: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.DefenseDeclaration) {
+    if (kind === 'unit' && defenseLeaderCandidates(state).includes(id)) {
+      const picked = store.draft.lead ?? []
+      store.draft = { ...store.draft, lead: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.CounterAttackDecision) {
+    if (kind === 'unit' && counterCandidates(state).includes(id)) {
+      const picked = store.draft.counter ?? []
+      if (picked.includes(id)) store.draft = { ...store.draft, counter: picked.filter((other) => other !== id) }
+      else if (picked.length < 2) store.draft = { ...store.draft, counter: [...picked, id] }
+    }
+    return
+  }
+  if (state.machineState === MachineState.ResolvingAttack) {
+    const pending = state.attack?.pending?.[0]
+    if (!pending) return
+    if (kind === 'unit' && pending.unitIds?.includes(id)) {
+      if (pending.kind === 'OddLoss') store.draft = { ...store.draft, odd: id }
+      else if (pending.kind === 'Advance') {
+        const picked = store.draft.advance ?? []
+        store.draft = { ...store.draft, advance: picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id] }
+      } else if (pending.kind === 'Regroup') {
+        const commanderId = piece.commanderId
+        if (commanderId) store.draft = { ...store.draft, keep: { ...(store.draft.keep ?? {}), [commanderId]: id } }
+      }
     }
     return
   }
@@ -85,6 +200,36 @@ export function chooseThreat(approachId) {
   store.selection = { ...store.selection, route: null, threat: store.selection.threat === approachId ? null : approachId }
 }
 
+const isRetreatPlanning = (state, draft) =>
+  Boolean(state) && (state.machineState === MachineState.Retreating || (state.machineState === MachineState.DefenseResponse && draft.retreat === true))
+
+/** Pick the retreating unit whose destination the map clicks will set. */
+export function selectRetreatUnit(id) {
+  const store = useModelStore()
+  const state = store.engineState
+  if (!store.myMove || !isRetreatPlanning(state, store.draft)) return
+  if (!retreatFacts(state).walkers.includes(id)) return
+  store.draft = { ...store.draft, retreatUnit: id }
+}
+
+/** Send the selected retreating unit to a highlighted locale that still has room. */
+export function chooseRetreatDestination(localeId) {
+  const store = useModelStore()
+  const state = store.engineState
+  const unitId = store.draft.retreatUnit
+  if (!store.myMove || !unitId || !store.draft.plan || !isRetreatPlanning(state, store.draft)) return false
+  const locale = Number(localeId)
+  const plan = withRetreatDestination(store.draft.plan, unitId, locale, retreatFacts(state).room)
+  if (plan === store.draft.plan) return false
+  store.draft = { ...store.draft, plan }
+  return true
+}
+
+export function cancelRoute() {
+  const store = useModelStore()
+  if (store.selection.route) store.selection = { ...store.selection, route: null }
+}
+
 export function moveTo(target) {
   if (target.routes?.length > 1) {
     const store = useModelStore()
@@ -103,7 +248,7 @@ const sideName = (seat) => (seat === 0 ? rf.SIDE_ALLIED : rf.SIDE_FRENCH)
 export function act(payload) {
   const store = useModelStore()
   if (!store.myMove || store.viewSettings.showLoader) return false
-  const action = { ...payload, playerId: store.viewerId }
+  const action = { ...payload, playerId: store.viewerId, at: Date.now() }
   const before = store.engineState
   let result
   try {

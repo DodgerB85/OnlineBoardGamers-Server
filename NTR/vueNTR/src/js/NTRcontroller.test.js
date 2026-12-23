@@ -78,6 +78,8 @@ describe('NTR controller', () => {
     expect(controller.moveTo(target)).toBe(false)
     expect(store.selection.route).toEqual(target)
     expect(store.gameMessages.errorText).toBe('')
+    controller.cancelRoute()
+    expect(store.selection.route).toBeNull()
   })
 
   it('a practice game lets one user play both seats', async () => {
@@ -89,5 +91,37 @@ describe('NTR controller', () => {
     expect(store.myMove).toBe(true)
     expect(store.actions.at(-1).playerId).toBe('0')
     expect(store.viewerId).toBe('1')
+  })
+
+  it('saves and restores the viewer map view clamped to the frame', () => {
+    const store = start()
+    model.initGame()
+    globalThis.document.getElementById = () => ({ getBoundingClientRect: () => ({ width: 500, height: 700 }) })
+    const items = new Map()
+    globalThis.localStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) }
+    store.viewSettings.mapView = { x: -900, y: 50, scale: 2 }
+    controller.saveMapView()
+    store.viewSettings.mapView = { x: 0, y: 0, scale: 1 }
+    controller.restoreMapView()
+    expect(store.viewSettings.mapView).toEqual({ x: -500, y: 0, scale: 2 })
+    delete globalThis.localStorage
+    delete globalThis.document.getElementById
+  })
+
+  it('keeps the map covering its frame and never smaller than fit', () => {
+    globalThis.document.getElementById = () => ({ getBoundingClientRect: () => ({ width: 500, height: 700 }) })
+    const view = { x: 50, y: -30, scale: 0.5 }
+    controller.clampMapView(view)
+    expect(view).toEqual({ x: 0, y: 0, scale: 1 })
+    view.scale = 2
+    view.x = -900
+    view.y = -900
+    controller.clampMapView(view)
+    expect(view).toEqual({ x: -500, y: -700, scale: 2 })
+    view.x = 20
+    view.y = 30
+    controller.clampMapView(view)
+    expect(view).toMatchObject({ x: 0, y: 0 })
+    delete globalThis.document.getElementById
   })
 })

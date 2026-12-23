@@ -62,11 +62,18 @@ const statusBanner = computed(() => {
 
 // vueWEB's page colours: light blue normally, grey while watching a replay or waiting for another player's move.
 const waitingForTurn = computed(() => store.viewSettings.showReplay || (store.pov >= 0 && !store.practice && !store.isGameOver && !store.myMove))
+const hasUnsavedTurn = () => !store.isGameOver && !store.viewSettings.showReplay && store.actions.length > store.savedActions
+const warnUnsaved = (event) => {
+  if (!hasUnsavedTurn()) return
+  event.preventDefault()
+  event.returnValue = ''
+}
 
 let pollTimer = null
 let kickoutTimer = null
 onMounted(() => {
   startWebSocket()
+  window.addEventListener('beforeunload', warnUnsaved)
   // Other players' moves arrive over the socket; poll only while it is down.
   pollTimer = setInterval(() => {
     if (!document.hidden && !socketOpen()) IO.checkForLatestData()
@@ -87,6 +94,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
   if (kickoutTimer) clearInterval(kickoutTimer)
+  window.removeEventListener('beforeunload', warnUnsaved)
 })
 
 /********************************* */
@@ -164,22 +172,21 @@ body {
 .historyOpen #gameArea { margin-left: 462px; width: calc(100% - 462px); }
 
 #mainAreaLessHistory {
-	/* the whole board (5100 x 6600) fits the window: its column is as wide as the board is at this height */
-	/* ... but no taller than leaves room for both side columns, on a phone's tall window */
-	--map-height: max(640px, min(100vh - 250px, (90vw - 620px) * 1.294));
+	/* the whole board (5100 x 6600) fills the window height; the footer follows below */
+	--map-height: clamp(480px, calc(100vh - 104px), 1000px);
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: flex-start;
+	justify-content: center;
 	align-items: flex-start;
-	gap: 12px;
+	gap: 10px;
 	box-sizing: border-box;
 	margin: 0 auto;
-	padding: 12px 5%;
+	padding: 8px 12px 12px;
 }
 
 .mapColumn { flex: none; width: calc(var(--map-height) * 0.7727); }
 
-.sideColumn { flex: 1 1 260px; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+.sideColumn { flex: 0 1 290px; min-width: 230px; width: 290px; display: flex; flex-direction: column; gap: 10px; }
 
 #loaderOverlay {
 	position: fixed;
@@ -196,12 +203,12 @@ body {
 	font-size: 36px;
 }
 
-/* Panel controls keep URR's compact site look; .actionsLineButton follows WEB's action-button style. */
-:is(#app, dialog) button:not(.topMenuItem):not(.actionsLineButton) { box-sizing: border-box; min-height: 34px; padding: 5px 8px; border: 1px solid #998a67; border-radius: 3px; background: #fffdf4; color: #302f27; font-family: Arial, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.2; opacity: 1; cursor: pointer; }
-:is(#app, dialog) button:not(.topMenuItem):not(.actionsLineButton):hover:enabled { background: #f1e9d7; border-color: #756440; }
-:is(#app, dialog) button:not(.topMenuItem):not(.actionsLineButton):focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
-:is(#app, dialog) button:not(.topMenuItem):not(.actionsLineButton):is([aria-pressed=true], [aria-current], .current, .selected) { background: #e1edf5; border-color: #177daf; }
-:is(#app, dialog) button:not(.topMenuItem):not(.actionsLineButton):disabled { opacity: .45; cursor: default; }
+/* Panel controls keep URR's compact site look; :where() keeps the base rule below component-specific classes. */
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton)) { box-sizing: border-box; min-height: 34px; padding: 5px 8px; border: 1px solid #998a67; border-radius: 3px; background: #fffdf4; color: #302f27; font-family: Arial, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.2; opacity: 1; cursor: pointer; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):hover:enabled) { background: #f1e9d7; border-color: #756440; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):focus-visible) { outline: 2px solid #177daf; outline-offset: 2px; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):is([aria-pressed=true], [aria-current], .current, .selected)) { background: #e1edf5; border-color: #177daf; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):disabled) { opacity: .45; cursor: default; }
 
 .actionsLineButton {
 	margin: 10px;
