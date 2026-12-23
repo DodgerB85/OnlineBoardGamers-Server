@@ -2,6 +2,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
+use crate::crown::Favor;
 use crate::data::*;
 use crate::flow::{Chk, Roll};
 use crate::state::*;
@@ -559,6 +560,9 @@ impl State {
             self.orders[o].writer = Some((owner, p));
             // writers pay at the end (see company_fill_done)
             self.ctx.units.push(Unit::Officer(owner));
+            if Some(owner) == self.crown {
+                self.favor(self.president_seat(p).unwrap(), Favor::CrownWriter, 1);
+            }
         }
         self.balance += value as i32;
         self.ctx.cards.push(order);
@@ -653,6 +657,10 @@ impl State {
     pub(crate) fn do_ally_approve(&mut self, a: Action) {
         if a == Action::Yes {
             self.buy_ally(self.ctx.target);
+            let p = self.pres_in_progress();
+            if self.armies[p as usize].commander == self.crown {
+                self.favor(self.president_seat(p).unwrap(), Favor::CrownAlliance, 1);
+            }
         }
         self.ctx.j = 20;
     }
@@ -787,6 +795,8 @@ impl State {
 
     fn deploy_result(&mut self, p: u8, kind: Chk) {
         let (r, cmd) = (self.ctx.target, self.armies[p as usize].commander.unwrap());
+        let exhausted = &self.ctx.amounts;
+        let crown_officers = self.crown.is_some_and(|c| exhausted.contains(&(c as u32)));
         // 3. check for losses after every attempt, whatever its result
         self.deploy_losses(p);
         match kind {
@@ -797,6 +807,14 @@ impl State {
                 self.ctx.j = 1;
             }
             Chk::Success => {
+                // handbook p.11, before the region changes hands
+                match self.regions[r as usize].ctrl {
+                    None if crown_officers => self.favor(cmd, Favor::DeployCrownOfficers, 1),
+                    Some(q) if self.crown_presides(q) && self.crown_writers(q) > 0 => {
+                        self.favor(cmd, Favor::DeployCrownRegion, 1)
+                    }
+                    _ => {}
+                }
                 self.deploy_success(p, r, cmd);
                 self.ctx.j = 22;
             }
@@ -971,11 +989,16 @@ impl State {
     pub(crate) fn do_administer_choose(&mut self, a: Action) {
         let p = self.pres_in_progress();
         let r = self.ctx.target;
+        let governor = self.holder(Office::Governor(r)).unwrap();
+        let crown_presidency = self.crown_presides(p);
         match a {
             Action::BuildShip => {
                 if self.regions[r as usize].ship {
                     self.regions[r as usize].ship = false;
                     self.company_ships[p as usize] += 1;
+                    if crown_presidency {
+                        self.favor(governor, Favor::ShipToCrown, 1);
+                    }
                 } else {
                     self.regions[r as usize].ship = true;
                 }
@@ -983,12 +1006,18 @@ impl State {
             Action::Regiment => {
                 self.armies[p as usize].regiments += 1;
                 self.foundry_bonus();
+                if crown_presidency {
+                    self.governor_favor(governor, a, Favor::RegimentToCrown);
+                }
             }
             Action::Tax { to_company } => {
                 if to_company {
                     self.balance += 2;
                 } else {
                     self.treasury[Office::President(p).ix()] += 2;
+                    if crown_presidency {
+                        self.governor_favor(governor, a, Favor::MoneyToCrown);
+                    }
                 }
                 self.ctx.taxes += 1;
                 if self.ctx.taxes > 1 {
@@ -998,6 +1027,16 @@ impl State {
             _ => {}
         }
         self.ctx.j = 30;
+    }
+
+    /// Handbook p.10: a Governor's Tax and Regiment favors are made once per turn per Presidency.
+    fn governor_favor(&mut self, governor: u8, a: Action, favor: Favor) {
+        let made = self.ctx.tried.iter().any(|(_, x)| *x == a);
+        if made || Some(governor) == self.crown {
+            return;
+        }
+        self.ctx.tried.push((governor, a));
+        self.favor(governor, favor, 1);
     }
 }
 

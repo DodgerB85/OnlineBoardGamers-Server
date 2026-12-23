@@ -39,7 +39,9 @@ Cards and gaps:
   Military Affairs, Presidency operations (Governors, Commanders, Presidents), Superintendent of China,
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
-  family board. Not yet: the handbook's favors (the promise cube boxes), solo mode, the draft variant.
+  family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`). Not yet: the
+  favors players buy (changing a Crown decision, Crown consent, the handbook's trades), solo mode, the
+  draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -120,13 +122,23 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
   The manager chooses how much of the expenses come from the London treasury. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
-- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
+- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
+  would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
+  would take) is refused. A Chairman candidate needs a Court share when the support is counted.
 - Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through the
   favors on its family board, from the Firms phase to the end of Revenue. A gain is capped by the cubes the
   Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
   promise card a player removes may be any card they hold, their own or the other player's; it returns to
   its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
   for the Crown goes with it, and the Button then passes on from whoever answers.
+- Crown favors made by the engine: a blue box's cubes are credited when the act happens, capped by the
+  Crown's cubes; a dark red box is paid at once, with all the player has if short. A dark blue box ("always
+  applies, even if you have no choice") is a credit, not a duty: a player Military Affairs or President
+  still chooses freely. "If you are Chairman −1" costs a player Chairman one cube each turn, before acting.
+  Allocating counts once per treasury, the Balance's remainder included. Firm dividends count once per firm
+  each Revenue phase. A Governor's Tax or Regiment favor is made once per turn per Presidency, whichever
+  Governor makes it. A Deploy uses Crown officers when one is exhausted for the successful roll. The Crown is
+  elected by the player with a Court majority, or by the former Chairman's pick.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.

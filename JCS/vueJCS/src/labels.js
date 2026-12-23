@@ -735,8 +735,24 @@ export function rollText(roll, withDice = false, prev = null, card = null) {
 	return `${head}${faces}${t(RESULTS[result] ?? result)} (${t(RESULT_NOTE[result] ?? "")})`;
 }
 
-// An outcome the engine recorded with an action (law vote result, loot taken).
-export function noteText(note) {
+// Crown Handbook favors the engine makes by itself (2 players), by the engine's id.
+const FAVORS = {
+	privateFirm: "forming a private firm", electCrown: "electing the Crown Chairman", hireCrown: "hiring a Crown family member",
+	crownNepotism: "consenting to the Crown's nepotism", chairman: "being Chairman", moneyToCrown: "money for a Crown office",
+	envoyOrder: "an order opened for a Crown Presidency", evenPresidencies: "Presidencies left even in ships and writers",
+	shipToCrown: "a ship for the Crown", regimentToCrown: "a regiment for a Crown Presidency", fitCrownShip: "fitting a Crown ship",
+	crownCommander: "appointing the Crown Commander", crownAlliance: "consenting to the Crown's Local Alliance",
+	deployCrownOfficers: "a Deploy with Crown officers", deployCrownRegion: "a Deploy for a Crown Presidency",
+	crownWriter: "placing a Crown writer", firmDividends: "firm dividends paid to the Crown",
+};
+
+// An outcome the engine recorded with an action (law vote result, loot taken, a favor's cubes).
+export function noteText(note, playerName = (seat) => String(seat)) {
+	if (note.note === "favor") {
+		const why = t(FAVORS[note.favor] ?? readable(note.favor));
+		return note.cubes > 0 ? f("%s gains %s from the Crown for %s", playerName(note.seat), cubes(note.cubes), why)
+			: f("%s pays %s to the Crown for %s", playerName(note.seat), cubes(-note.cubes), why);
+	}
 	if (note.note === "law") return f(note.passed ? "Law passed: %s" : "Law failed: %s (discarded)", LAWS[note.law]);
 	if (note.note === "deregulation") return t(note.passed ? "Deregulation passed" : "Deregulation failed");
 	if (note.note === "storm") {

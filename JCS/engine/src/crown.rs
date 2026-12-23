@@ -4,6 +4,7 @@
 use crate::action::{Action, Decision, Kind, Office, Piece, Unit};
 use crate::data::*;
 use crate::state::*;
+use serde::Serialize;
 
 /// Crown climates used by the handbook policies (CLIMATES indexes).
 pub const BULL: u8 = 0;
@@ -14,6 +15,66 @@ pub const PEACOCK: u8 = 4;
 
 /// Promise cubes in the game.
 const CUBES: u8 = 12;
+
+/// A Crown Handbook favor the engine makes by itself: a blue box, where the Crown gives cubes to
+/// the player who helps it, or a dark red box, which a player must pay.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Favor {
+    /// p.3: forming a private firm (dark box).
+    PrivateFirm,
+    /// p.3: a player whose majority, or pick as former Chairman, elects the Crown Chairman.
+    ElectCrown,
+    /// p.3: hiring a Crown family member over a non-Crown one.
+    HireCrown,
+    /// p.3 [2P]: both players are candidates and consent to the Crown's Nepotism.
+    CrownNepotism,
+    /// p.4: being Chairman (dark box).
+    Chairman,
+    /// p.4 Chairman: £3/£4/£5 (by climate) allocated to a Crown office. p.7 Governor General:
+    /// money to a Crown office. p.10 Governor: Tax into a Crown Presidency (once per turn each).
+    MoneyToCrown,
+    /// p.6 Director of Trade: an order opened in a Crown Presidency's home region that has a
+    /// Crown writer.
+    EnvoyOrder,
+    /// p.6 Director of Trade: afterwards, no Presidency has 2 more ships or writers than another.
+    EvenPresidencies,
+    /// p.7, p.8, p.10: a ship into a Crown Presidency's sea zone, or China under a Crown
+    /// Superintendent (Manager of Shipping only).
+    ShipToCrown,
+    /// p.7, p.10: a regiment into a Crown Presidency's Army (a Governor: once per turn each).
+    RegimentToCrown,
+    /// p.8: fitting a Crown ship.
+    FitCrownShip,
+    /// p.9: Military Affairs appoints the Crown Commander (dark box).
+    CrownCommander,
+    /// p.11: the President consents to a Crown Commander's Local Alliance.
+    CrownAlliance,
+    /// p.11: a successful Deploy in a non-Company region using Crown officers.
+    DeployCrownOfficers,
+    /// p.11: a successful Deploy in a Company region of a Crown Presidency that has a Crown writer.
+    DeployCrownRegion,
+    /// p.13: a President places a Crown writer on an order (dark box).
+    CrownWriter,
+    /// p.14: firm dividends pay the Crown's shares at least as much as anyone else's.
+    FirmDividends,
+}
+
+impl Favor {
+    /// The printed cubes in each climate (bull, stag, lion, bear, peacock): gained when positive,
+    /// paid when negative; 0 where the box has no favor.
+    fn cubes(self) -> [i8; 5] {
+        use Favor::*;
+        match self {
+            PrivateFirm => [-3; 5],
+            Chairman => [-1; 5],
+            ElectCrown => [3; 5],
+            EnvoyOrder | EvenPresidencies | DeployCrownRegion => [1, 1, 1, 0, 0],
+            DeployCrownOfficers => [0, 0, 1, 1, 1],
+            _ => [1; 5],
+        }
+    }
+}
 
 impl State {
     /// The Crown answers its own decision by the handbook (crown_policy.rs). When its options
@@ -147,6 +208,32 @@ impl State {
             self.cubes[seat as usize] = per_player;
         }
         self.cubes[crown as usize] = CUBES - 2 * per_player;
+    }
+
+    /// `seat` makes an automatic favor `times` over: the cubes move at once, no question asked.
+    /// Short of cubes, the payer gives all it has: the Crown pays "less promise cubes than are
+    /// available" and a player pays a dark box "using as many as you have".
+    pub(crate) fn favor(&mut self, seat: u8, favor: Favor, times: u8) {
+        let Some(crown) = self.crown else { return };
+        let printed = favor.cubes()[self.climate as usize] * times as i8;
+        if seat == crown || printed == 0 {
+            return;
+        }
+        let (from, to) = if printed > 0 {
+            (crown, seat)
+        } else {
+            (seat, crown)
+        };
+        let moved = printed.unsigned_abs().min(self.cubes[from as usize]);
+        if moved == 0 {
+            return;
+        }
+        self.cubes[from as usize] -= moved;
+        self.cubes[to as usize] += moved;
+        let cubes = moved as i8 * printed.signum();
+        let note =
+            serde_json::json!({"note": "favor", "favor": favor, "seat": seat, "cubes": cubes});
+        self.note(note);
     }
 
     /// Rulebook "Setup" step 4 and "Before you Begin Play", once the setup cards are resolved.

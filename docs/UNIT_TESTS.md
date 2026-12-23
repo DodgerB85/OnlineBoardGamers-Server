@@ -141,7 +141,7 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
-covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions and promise cube trades, component
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions, promise cube trades and favors, component
 limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
