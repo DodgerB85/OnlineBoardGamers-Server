@@ -66,6 +66,9 @@ impl State {
             let s = self.ctx.i as u8;
             let owed = self.upkeep_owed(s);
             let total: u32 = owed.iter().map(|&slot| PRIZES[slot].1).sum();
+            if self.crown == Some(s) {
+                self.royal_privilege(total);
+            }
             if self.players[s as usize].cash >= total {
                 self.players[s as usize].cash -= total;
                 self.ctx.i += 1;

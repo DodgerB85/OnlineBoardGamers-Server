@@ -667,8 +667,10 @@ impl State {
             .sum()
     }
 
+    /// A spouse card whose text applies to `s`. The Crown ignores spouse text (handbook
+    /// "Prestige Cards"); it still gets their victory points and retirement discounts.
     pub fn has_spouse(&self, s: u8, id: &str) -> bool {
-        self.card_in_hand(s, id)
+        self.crown != Some(s) && self.card_in_hand(s, id)
     }
 
     pub fn strength(&self, r: u8) -> u32 {

@@ -287,13 +287,15 @@ fn hard_and_expert_strengthen_the_crown() {
 
 #[test]
 fn the_button_holder_answers_for_the_crown_and_passes_the_button() {
-    for seed in 0..20 {
+    // the handbook settles most Crown decisions: varied play reaches one of the rare open ones
+    for seed in 0..100 {
         let mut s = finish_draft(State::new(crown_cfg(Difficulty::Normal, seed)).unwrap());
-        for _ in 0..3000 {
+        for step in 0..3000 {
             if s.is_over() {
                 break;
             }
-            let a = s.legal_actions()[0].clone();
+            let legal = s.legal_actions();
+            let a = legal[(seed as usize + step) % legal.len()].clone();
             let seat = s.decision.seat.unwrap();
             if s.decision.proxy == Some(2) {
                 assert_eq!(Some(seat), s.button);

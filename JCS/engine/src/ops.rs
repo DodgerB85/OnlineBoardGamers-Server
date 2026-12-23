@@ -95,7 +95,7 @@ impl State {
                 return true;
             }
             if self.ctx.k == 2 {
-                if let Some(&s) = self.ctx.list.get(self.ctx.i) {
+                if let Some(&s) = self.ctx.list.first() {
                     self.decide(s as u8, Kind::OversightConsent);
                     return true;
                 }
@@ -228,8 +228,8 @@ impl State {
         others.sort();
         others.dedup();
         if s == self.pm && !others.is_empty() {
+            // the seats still to consent; ctx.i is the office being operated
             self.ctx.list = others;
-            self.ctx.i = 0;
             self.ctx.k = 2;
         } else {
             self.make_commander(army, s);
@@ -239,7 +239,7 @@ impl State {
 
     pub(crate) fn do_oversight_consent(&mut self, a: Action) {
         if a == Action::Yes {
-            self.ctx.i += 1;
+            self.ctx.list.remove(0);
         } else {
             self.ctx.flag = true;
             self.ctx.k = 1;
@@ -255,6 +255,10 @@ impl State {
         };
         match self.ctx.j {
             0 => {
+                // Handbook "Set Climate": a Crown Chairman flips a new AI card before acting
+                if self.crown == Some(ch) {
+                    self.flip_ai_card();
+                }
                 if self.debt >= DEBT_MAX {
                     self.ctx.j = 2;
                     return false;
@@ -292,8 +296,11 @@ impl State {
             }
             2 => {
                 let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
+                if self.balance > 0 && self.crown == Some(ch) {
+                    self.crown_allocate();
+                }
                 if self.balance <= 0 {
-                    self.op_done(Office::Chairman);
+                    self.chairman_done();
                     return false;
                 }
                 if self.ctx.n as usize >= offices.len() - 1 {
@@ -301,17 +308,25 @@ impl State {
                     let rest = self.balance as u32;
                     self.treasury[offices[5]] += rest;
                     self.balance = 0;
-                    self.op_done(Office::Chairman);
+                    self.chairman_done();
                     return false;
                 }
                 self.decide(ch, Kind::ChairmanAllocate);
                 true
             }
             _ => {
-                self.op_done(Office::Chairman);
+                self.chairman_done();
                 false
             }
         }
+    }
+
+    /// Handbook "Set Climate": after a player Chairman has acted, flip a new AI card.
+    fn chairman_done(&mut self) {
+        if self.crown.is_some() && self.chairman() != self.crown {
+            self.flip_ai_card();
+        }
+        self.op_done(Office::Chairman);
     }
 
     pub(crate) fn legal_chairman_debt(&self) -> Vec<Action> {
@@ -426,6 +441,9 @@ impl State {
                 true
             }
             2 => {
+                if self.crown == Some(h) {
+                    self.crown_envoy_transfers();
+                }
                 if self.ctx.k < 2 && !self.legal_envoy_moves().is_empty() {
                     self.decide(h, Kind::EnvoyMove);
                     return true;
@@ -453,7 +471,7 @@ impl State {
         false
     }
 
-    fn closed_orders_outside_company(&self) -> Vec<usize> {
+    pub(crate) fn closed_orders_outside_company(&self) -> Vec<usize> {
         (0..ORDERS)
             .filter(|&o| {
                 self.orders[o].closed
@@ -851,6 +869,7 @@ impl State {
             Action::BuyCompanyShip(z) => {
                 self.treasury[2] -= 5;
                 self.company_ships[z as usize] += 1;
+                self.ctx.k += 1; // Company ships bought this turn: the Crown's limit
                 self.shipbuilders_bonus();
             }
             Action::FitShip { owner, zone } => {
@@ -884,6 +903,9 @@ impl State {
         loop {
             match self.ctx.j {
                 0 => {
+                    if self.crown == Some(h) {
+                        self.crown_military_transfers();
+                    }
                     if self.ctx.k < 2 && !self.legal_military_moves().is_empty() {
                         self.decide(h, Kind::MilitaryMove);
                         return true;
@@ -891,6 +913,11 @@ impl State {
                     self.ctx.j = 1;
                 }
                 1 => {
+                    if self.crown == Some(h) {
+                        // handbook: player officers are assigned first, then the Crown's
+                        let crown = self.crown;
+                        self.training.sort_by_key(|&w| Some(w) == crown);
+                    }
                     if !self.training.is_empty() {
                         self.decide(h, Kind::MilitaryAssign);
                         return true;
