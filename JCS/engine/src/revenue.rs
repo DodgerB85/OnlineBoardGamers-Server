@@ -129,7 +129,7 @@ impl State {
         }
     }
 
-    fn take_loans(&mut self, exp: i32) {
+    pub(crate) fn take_loans(&mut self, exp: i32) {
         let mut loans = 0u32;
         let mut bal = self.balance;
         while bal < exp {

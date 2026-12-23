@@ -1,11 +1,13 @@
 //! The Crown: the automated third family of a 2-player game
 //! (rulebook "Playing with One or Two" and the Crown Handbook).
 
-use crate::action::{Action, Decision, Office};
+use crate::action::{Action, Decision, Kind, Office, Piece, Unit};
 use crate::data::*;
 use crate::state::*;
 
 /// Crown climates used by the handbook policies (CLIMATES indexes).
+pub const BULL: u8 = 0;
+pub const STAG: u8 = 1;
 pub const LION: u8 = 2;
 pub const BEAR: u8 = 3;
 pub const PEACOCK: u8 = 4;
@@ -22,14 +24,23 @@ impl State {
         let legal = self.legal_actions();
         let mut choices = self.crown_choices(&legal);
         choices.retain(|a| legal.contains(a));
+        let button_used = self.keep_button_holders(&mut choices);
         if choices.is_empty() {
             choices = legal;
         }
+        // the handbook's "choose randomly" uses the game's dice, not the Button holder
+        if choices.len() > 1 && matches!(self.decision.kind, Kind::OldIdeas | Kind::Impeach) {
+            let pick = (self.rand() % choices.len() as u64) as usize;
+            choices = vec![choices.swap_remove(pick)];
+        }
         if choices.len() == 1 {
             let answer = choices.remove(0);
-            if matches!(answer, Action::Invest { .. }) {
-                // the Crown seeks one investment a turn (crown_firms_act)
+            if matches!(answer, Action::Invest { .. } | Action::BuyAlly(_) | Action::Roll) {
+                // remembered for the phase: one investment, one alliance, and whether it deployed
                 self.ctx.tried.push((self.crown.unwrap(), answer.clone()));
+            }
+            if button_used {
+                self.pass_button();
             }
             self.step(answer);
             return true;
@@ -43,7 +54,81 @@ impl State {
         false
     }
 
-    /// After the Button holder answers for the Crown, the Button passes to the other player.
+    /// Handbook "Climate Shift", after the law is chosen: 6 dice against Company Standing.
+    /// Successes shift the climate right (toward peacock), failures left.
+    pub(crate) fn shift_climate(&mut self) {
+        let standing = self.standing as u32;
+        let successes = self.roll_check(6, "climate").successes;
+        let failures = 6 - successes;
+        // each shift happens "if able", so the climate stops at either end
+        let shifts = [
+            (successes >= standing, 1),
+            (successes > standing, 1),
+            (failures <= standing, -1),
+            (failures < standing, -1),
+        ];
+        for (shift, step) in shifts {
+            if shift {
+                let climate = self.climate as i32 + step;
+                self.climate = climate.clamp(BULL as i32, PEACOCK as i32) as u8;
+            }
+        }
+    }
+
+    /// Handbook "Royal Privilege": what the Crown cannot pay comes from the Company Balance,
+    /// with emergency loans if the Balance is short (this may cause Company failure).
+    pub(crate) fn royal_privilege(&mut self, cost: u32) {
+        let crown = self.crown.unwrap() as usize;
+        let short = cost.saturating_sub(self.players[crown].cash);
+        if short == 0 {
+            return;
+        }
+        if self.balance >= short as i32 {
+            self.balance -= short as i32;
+        } else {
+            self.take_loans(short as i32);
+        }
+        self.players[crown].cash += short;
+    }
+
+    /// Rulebook "Player Button": "each time the Crown must decide between the two players, they
+    /// will select the player holding the Player Button", who then passes it. When the Crown's
+    /// equally good `options` pick out both players, keeps the holder's and returns true.
+    pub(crate) fn keep_button_holders(&self, options: &mut Vec<Action>) -> bool {
+        let Some(holder) = self.button else { return false };
+        let picks = |a: &Action| self.option_player(a);
+        let holder_picked = options.iter().any(|a| picks(a) == Some(holder));
+        let other_picked = options.iter().any(|a| picks(a).is_some_and(|s| s != holder));
+        if !(holder_picked && other_picked) {
+            return false;
+        }
+        options.retain(|a| picks(a) == Some(holder));
+        true
+    }
+
+    /// The player (never the Crown) whose piece or position a Crown option picks out.
+    fn option_player(&self, a: &Action) -> Option<u8> {
+        use Kind::*;
+        let seat = match (self.decision.kind, a) {
+            (_, Action::FitShip { owner: s, .. } | Action::Place { owner: s, .. }) => *s,
+            (_, Action::Invest { manager: s, .. } | Action::Appoint { seat: s, .. }) => *s,
+            (_, Action::Hire { from }) => from.owner,
+            (_, Action::Exhaust(Unit::Officer(s))) => *s,
+            (_, Action::Move { piece: Piece::Writer(s) | Piece::Officer(s), .. }) => *s,
+            (_, Action::Move { piece: Piece::Ship(i), .. }) | (WarShips, Action::Card(i)) => {
+                self.sy_owner[*i as usize]?
+            }
+            (BoardOfControl, Action::Office(o)) => self.holder(*o)?,
+            (BoardOfControl | MilitaryOversight, Action::Army(p)) => {
+                self.armies[*p as usize].commander?
+            }
+            _ => return None,
+        };
+        (Some(seat) != self.crown && seat < self.n()).then_some(seat)
+    }
+
+    /// The Player Button passes to the other player: after the Crown selects its holder, or the
+    /// holder answers for the Crown.
     pub(crate) fn pass_button(&mut self) {
         let crown = self.crown.unwrap();
         let holder = self.button.unwrap();
