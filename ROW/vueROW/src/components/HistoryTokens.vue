@@ -18,9 +18,9 @@ defineProps({ tokens: { type: Array, required: true } })
 .historyChip { padding: 0 5px; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 20px; }
 .historyImg { height: 22px; width: auto; max-width: 36px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 1px #000); }
 .historyCardImg { height: 34px; width: auto; border: 1px solid #555; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyTileImg { height: 30px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyWorkerImg { height: 30px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
-.historyLocationImg { height: 32px; width: auto; max-width: 62px; border-radius: 2px; object-fit: contain; vertical-align: middle; }
+.historyTileImg { height: 45px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
+.historyWorkerImg { height: 45px; width: auto; border-radius: 2px; object-fit: contain; vertical-align: middle; }
+.historyLocationImg { height: 48px; width: auto; max-width: 93px; border-radius: 2px; object-fit: contain; vertical-align: middle; }
 .historyDisc {
 	width: 20px;
 	height: 20px;
@@ -46,6 +46,7 @@ defineProps({ tokens: { type: Array, required: true } })
 	line-height: 21px;
 	white-space: nowrap;
 }
+.historyUnlock { font-size: 13px; font-weight: bold; line-height: 1.2; text-align: left; }
 .historySpace { padding: 0 5px; border: 1px solid #777; border-radius: 3px; background: #f4efe0; font-size: 14px; font-weight: bold; line-height: 20px; }
 .historyGain { font-size: 14px; font-weight: bold; color: #1b6e20; }
 .historyLoss { font-size: 14px; font-weight: bold; color: #a31515; }

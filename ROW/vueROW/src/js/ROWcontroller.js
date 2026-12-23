@@ -16,7 +16,7 @@ import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
 import * as rf from "./ROWreference"
 import { HIDDEN_INFO_ACTIONS } from "./ROWcore"
 import { AI_NAME, playAutomaTurns } from "./automa/index"
-import { applyAdminChanges } from "./ROWadmin"
+import { applyAdminChanges, compactAdminChanges } from "./ROWadmin"
 
 export function isHiddenInfoAction(actionType) {
 	return HIDDEN_INFO_ACTIONS.has(actionType)
@@ -237,7 +237,7 @@ export function adminEdit(changes) {
 	store.focusedBuildingAction = null
 	store.clearMovePlan()
 	store.undoSnapshot = g.canUndo() ? before : null
-	model.addHistory(rf.HIST_ADMIN_EDIT, model.playerIndexByName(player), 0, changes)
+	model.addHistory(rf.HIST_ADMIN_EDIT, model.playerIndexByName(player), 0, compactAdminChanges(changes))
 	store.touch()
 	return true
 }

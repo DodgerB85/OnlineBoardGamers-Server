@@ -108,8 +108,9 @@ def final_standings(state, game, extra_departed=(), winner_seats=None):
 
     The engine sorts by the four colour scores after treasures from lowest to
     highest. The top live row wins, and every live row matching it on all four
-    shares the victory. A departure finish passes the remaining human seats
-    instead: the last human wins, and no human left means no winner.
+    shares the victory. A departure finish passes a surviving human seat
+    instead: the last human wins. With no human left, the best live (AI) seat(s)
+    win by score.
     """
     standings = rules_engine.standings(state)
     departed = set(extra_departed)
@@ -158,14 +159,15 @@ def projection(game, pov, user):
             None,
         )
         if over and over.get("r") == "lastPlayer":
-            # A last-player finish is won by the surviving human, not by score.
+            # A surviving human wins regardless of score; with no human left,
+            # rank the remaining AI seats by score.
             humans = list(
                 game.players.filter(
                     player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
                 ).values_list("seat_order", flat=True)
             )
             if len(humans) <= 1:
-                projected["standings"] = final_standings(state, game, winner_seats=humans)
+                projected["standings"] = final_standings(state, game, winner_seats=humans or None)
         else:
             projected["standings"] = final_standings(state, game)
     # Rust tracks seat turns for move processing. The table counts full rounds.

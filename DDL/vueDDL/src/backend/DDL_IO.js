@@ -244,12 +244,26 @@ export async function resign() {
 			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
 		})
 		if (!response.ok) throw new Error("Network response was not ok")
-		await response.json()
+		const data = await response.json()
+		if (data.missingPlayers && data.missingPlayers.length > 0) await dropMissingPlayers(data.missingPlayers)
 	} catch (error) {
 		console.error("Error resigning:", error)
 		store.gameMessages.errorText = t("errors.resigning")
 	}
 	store.viewSettings.showLoader = false
+}
+
+// Resigned and kicked seats leave both turn orders, then the next real player's
+// turn is saved. A missing current player's turn is closed first.
+async function dropMissingPlayers(missingNames) {
+	const store = useModelStore()
+	const missingIndices = missingNames.map((name) => store.players.findIndex((p) => p.name === name)).filter((idx) => idx >= 0)
+	if (store.gameflow.phase === rf.PHASE_MAIN && missingIndices.includes(controller.currentPlayerIndex())) rules.skipTurn(model.stateFromStore())
+	const filterTurnOrder = (arr) => arr.filter((idx) => !missingIndices.includes(idx))
+	store.gameflow.turnOrder = filterTurnOrder(store.gameflow.turnOrder)
+	store.gameflow.fullTurnOrder = filterTurnOrder(store.gameflow.fullTurnOrder)
+	for (const idx of missingIndices) store.players[idx].displayName = rf.BOT_NAME
+	await saveGame(true)
 }
 
 export async function kickout() {
@@ -288,19 +302,8 @@ export async function kickout() {
 		personal.secondsToNextKickout = data.secondsToNextKickout
 
 		if (data.missingPlayers && data.missingPlayers.length > 0) {
-			// A kicked player can be current; drop every missing seat from the
-			// turn orders, then persist the next real player's turn.
-			const missingIndices = []
-			for (const missingName of data.missingPlayers) {
-				const idx = store.players.findIndex((p) => p.name === missingName)
-				if (idx >= 0) missingIndices.push(idx)
-			}
-			const filterTurnOrder = (arr) => arr.filter((idx) => !missingIndices.includes(idx))
-			store.gameflow.turnOrder = filterTurnOrder(store.gameflow.turnOrder)
-			store.gameflow.fullTurnOrder = filterTurnOrder(store.gameflow.fullTurnOrder)
-			for (const idx of missingIndices) store.players[idx].displayName = rf.BOT_NAME
 			personal.kickoutRequired = 0
-			await saveGame(true)
+			await dropMissingPlayers(data.missingPlayers)
 		}
 
 		return data

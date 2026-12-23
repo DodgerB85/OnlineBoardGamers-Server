@@ -346,7 +346,7 @@ impl State {
             .filter(|&o| o != seat)
             .map(|o| self.spouse_discount(o))
             .sum();
-        let highgate = self.card_in_hand(seat, "lord_highgate");
+        let highgate = self.has_spouse(seat, "lord_highgate");
         let cap = self.dividend_cap(seat);
         let mut sources = vec![];
         if self.pensioners.contains(&seat) && !self.final_special_only {
@@ -507,7 +507,7 @@ impl State {
 
     pub(crate) fn can_hold_card(&self, seat: u8, c: u8) -> bool {
         // blackmail (or an opaque facedown card in a view) needs a spouse that allows it
-        (10..OPAQUE).contains(&c) || !self.card_in_hand(seat, "esther_summerson")
+        (10..OPAQUE).contains(&c) || !self.has_spouse(seat, "esther_summerson")
     }
 
     pub(crate) fn legal_prestige(&self) -> Vec<Action> {
@@ -519,7 +519,7 @@ impl State {
             }
             v.push(Action::DiscardCard(c));
         }
-        if self.card_in_hand(seat, "becky_sharp") && !self.london_deck.is_empty() {
+        if self.has_spouse(seat, "becky_sharp") && !self.london_deck.is_empty() {
             v.push(Action::TakeDeckTop);
         }
         v
@@ -530,7 +530,7 @@ impl State {
         let card = &data().london[c as usize];
         if card.kind == "spouse" {
             self.players[seat as usize].vp += card.vp.unwrap_or(0);
-            if card.id == "lady_glencora" {
+            if self.has_spouse(seat, "lady_glencora") {
                 self.players[seat as usize].no_marker = true;
                 self.players[seat as usize].marker = None;
             }
@@ -543,25 +543,25 @@ impl State {
 
     /// Does the player hold anything a spouse forbids?
     pub(crate) fn violates(&self, s: u8) -> bool {
-        (self.card_in_hand(s, "esther_summerson")
+        (self.has_spouse(s, "esther_summerson")
             && (0..10).any(
                 |c| matches!(self.card_loc[c], CardLoc::Hand(x) | CardLoc::Played(x) if x == s),
             ))
-            || (self.card_in_hand(s, "john_thorpe") && self.ws_owner.contains(&Some(s)))
-            || (self.card_in_hand(s, "violet_effingham") && self.sy_owner.contains(&Some(s)))
-            || (self.card_in_hand(s, "joseph_sedley") && self.shares_of(s) > 0)
+            || (self.has_spouse(s, "john_thorpe") && self.ws_owner.contains(&Some(s)))
+            || (self.has_spouse(s, "violet_effingham") && self.sy_owner.contains(&Some(s)))
+            || (self.has_spouse(s, "joseph_sedley") && self.shares_of(s) > 0)
     }
 
     /// Enforce spouse restrictions after the owner has had the chance to trade.
     pub(crate) fn comply(&mut self, s: u8) {
-        if self.card_in_hand(s, "esther_summerson") {
+        if self.has_spouse(s, "esther_summerson") {
             for c in 0..10 {
                 if matches!(self.card_loc[c], CardLoc::Hand(x) | CardLoc::Played(x) if x == s) {
                     self.card_loc[c] = CardLoc::Discard;
                 }
             }
         }
-        if self.card_in_hand(s, "john_thorpe") {
+        if self.has_spouse(s, "john_thorpe") {
             for i in 0..WORKSHOPS {
                 if self.ws_owner[i] == Some(s) {
                     self.ws_owner[i] = None;
@@ -569,7 +569,7 @@ impl State {
                 }
             }
         }
-        if self.card_in_hand(s, "violet_effingham") {
+        if self.has_spouse(s, "violet_effingham") {
             for i in 0..SHIPYARDS {
                 if self.sy_owner[i] == Some(s) {
                     // a ship fitted on a firm stays in play
@@ -577,7 +577,7 @@ impl State {
                 }
             }
         }
-        if self.card_in_hand(s, "joseph_sedley") {
+        if self.has_spouse(s, "joseph_sedley") {
             if self.chairman() == Some(s) {
                 self.vacate(Office::Chairman);
             }
@@ -630,15 +630,15 @@ impl State {
         let cash = self.players[seat as usize].cash;
         match act {
             FamAct::Writer => {
-                (extra || !self.card_in_hand(seat, "mr_rochester")) && self.can_take_piece(seat)
+                (extra || !self.has_spouse(seat, "mr_rochester")) && self.can_take_piece(seat)
             }
             FamAct::Officer => {
-                (extra || !self.card_in_hand(seat, "william_collins")) && self.can_take_piece(seat)
+                (extra || !self.has_spouse(seat, "william_collins")) && self.can_take_piece(seat)
             }
             FamAct::Luxury => cash >= 4 && self.lux_owner.contains(&None),
             FamAct::Shipyard => {
                 cash >= 2
-                    && !self.card_in_hand(seat, "violet_effingham")
+                    && !self.has_spouse(seat, "violet_effingham")
                     && (0..SHIPYARDS)
                         .any(|i| self.sy_owner[i].is_none() && self.ships[i].loc == ShipLoc::Yard)
             }
@@ -646,11 +646,11 @@ impl State {
                 cash >= self.workshop_cost(
                     extra,
                     self.players[seat as usize].marker == Some(FamAct::Workshop),
-                ) && !self.card_in_hand(seat, "john_thorpe")
+                ) && !self.has_spouse(seat, "john_thorpe")
                     && self.ws_owner.contains(&None)
             }
             FamAct::Share => {
-                !self.card_in_hand(seat, "joseph_sedley")
+                !self.has_spouse(seat, "joseph_sedley")
                     && self.can_take_piece(seat)
                     && (0..5)
                         .any(|i| self.exchange[i].is_none() && self.share_price(seat, i) <= cash)
@@ -716,7 +716,7 @@ impl State {
         }
     }
 
-    fn vacant_offices(&self) -> usize {
+    pub(crate) fn vacant_offices(&self) -> usize {
         Office::all()
             .filter(|&o| self.in_play(o) && self.holder(o).is_none())
             .count()
@@ -784,9 +784,11 @@ impl State {
         let seat = self.actor();
         match a {
             Action::Family(act) => {
+                // the Crown has no opportunity marker: one family action a turn (handbook, 2P)
+                let has_marker = self.crown != Some(seat) && !self.players[seat as usize].no_marker;
                 let p = &mut self.players[seat as usize];
-                let twice = p.marker == Some(act);
-                if !p.no_marker {
+                let twice = has_marker && p.marker == Some(act);
+                if has_marker {
                     p.marker = Some(act);
                 }
                 self.ctx.n = if twice { 2 } else { 1 };
@@ -884,6 +886,9 @@ impl State {
             let seat = order[self.ctx.i];
             match self.ctx.j {
                 0 => {
+                    if self.crown == Some(seat) {
+                        self.crown_free_writers(seat);
+                    }
                     if self.can_take_none(seat) {
                         self.players[seat as usize].marker = None;
                         self.ctx.i += 1;

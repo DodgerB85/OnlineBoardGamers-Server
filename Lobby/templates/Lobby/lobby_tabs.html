@@ -1,0 +1,45 @@
+{% load static i18n %}
+            <button class="tab tablinks" id="available" data-tab="available">
+                <span class="tab-label">{% translate "Available" %}</span>
+                <span class="tab-count">({{ availableCount }})</span>
+            </button>
+            <button class="tab tablinks" id="current" data-tab="current">
+                {% if currentChat %}
+                    <img class="tabChatIcon chat-ping"
+                         alt="{% translate "New chat" %}"
+                         width="18"
+                         height="18"
+                         src="{% static "Lobby/images/icon-chat-lobby.svg" %}"
+                         title="{% translate "New Chat Message" %}" />
+                {% endif %}
+                {% if currentTrade %}
+                    <img class="tabChatIcon chat-ping"
+                         alt="{% translate "Trade" %}"
+                         width="18"
+                         height="18"
+                         src="{% static "RNB/images/icon-trade.svg" %}"
+                         title="{% translate "Trade offer waiting - answer it in the wonder phase" %}" />
+                {% endif %}
+                <span class="tab-label">{% translate "Current" %}</span>
+                <span class="tab-count" id="currentCount">({{ currentCount }})</span>
+            </button>
+            <button class="tab tablinks" id="waiting" data-tab="waiting">
+                <span class="tab-label">{% translate "Waiting" %}</span>
+                <span class="tab-count">({{ waitingCount }})</span>
+            </button>
+            <button class="tab tablinks" id="invitations" data-tab="invitations">
+                <span class="tab-label">{% translate "Invitations" %}</span>
+                <span class="tab-count">({{ invitationsCount }})</span>
+            </button>
+            <button class="tab tablinks" id="finished" data-tab="finished">
+                {% if finishedChat %}
+                    <img class="tabChatIcon chat-ping"
+                         alt="{% translate "New chat" %}"
+                         width="18"
+                         height="18"
+                         src="{% static "Lobby/images/icon-chat-lobby.svg" %}"
+                         title="{% translate "New Chat Message" %}" />
+                {% endif %}
+                <span class="tab-label">{% translate "Finished" %}</span>
+                <span class="tab-count" id="finishedCount">({{ finishedCount }})</span>
+            </button>

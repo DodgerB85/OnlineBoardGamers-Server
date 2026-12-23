@@ -363,6 +363,9 @@ pub struct State {
     pub climate: u8,
     /// 2-player setup-card draft in progress.
     pub draft: Option<Draft>,
+    /// The Crown's tied options, one of which the Button holder picks (empty: any legal action).
+    #[serde(default)]
+    pub crown_tie: Vec<Action>,
     pub offices: [OfficeS; Office::COUNT],
     pub treasury: [u32; Office::COUNT],
     pub balance: i32,
@@ -664,8 +667,10 @@ impl State {
             .sum()
     }
 
+    /// A spouse card whose text applies to `s`. The Crown ignores spouse text (handbook
+    /// "Prestige Cards"); it still gets their victory points and retirement discounts.
     pub fn has_spouse(&self, s: u8, id: &str) -> bool {
-        self.card_in_hand(s, id)
+        self.crown != Some(s) && self.card_in_hand(s, id)
     }
 
     pub fn strength(&self, r: u8) -> u32 {
@@ -836,6 +841,7 @@ impl State {
             kind,
             proxy: None,
         };
+        self.crown_tie.clear();
     }
 
     /// The family the current decision is for: the decider, or the Crown it answers for.

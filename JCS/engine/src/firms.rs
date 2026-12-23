@@ -11,7 +11,7 @@ const SHIP_COST: u32 = 3;
 const MAX_VALUE: u8 = 10;
 
 impl State {
-    fn manager_of(&self, s: u8) -> Option<&Firm> {
+    pub(crate) fn manager_of(&self, s: u8) -> Option<&Firm> {
         self.firms.get(s as usize).and_then(|f| f.as_ref())
     }
 
@@ -96,7 +96,17 @@ impl State {
             if self.ctx.k as usize >= n {
                 return self.go(Phase::FirmStrategy);
             }
-            let seat = self.cw(self.pm, self.ctx.i as u8);
+            let mut seat = self.cw(self.pm, self.ctx.i as u8);
+            // handbook: the Crown acts once every player has finished (passed in a row), wherever
+            // it sits; until then its turn is skipped without counting as a pass
+            if let Some(crown) = self.crown {
+                if self.ctx.k as usize + 1 >= n {
+                    seat = crown;
+                } else if seat == crown {
+                    self.ctx.i += 1;
+                    continue;
+                }
+            }
             if self.legal_firms_act(seat).len() <= 1 {
                 self.ctx.k += 1;
                 self.ctx.i += 1;

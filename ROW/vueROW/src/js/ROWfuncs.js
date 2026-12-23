@@ -4,11 +4,13 @@
  */
 import { shuffle as coreShuffle } from "./ROWcore"
 import { applyCommonHidden, applyPlayerHidden, commonHiddenLoaded, compactCommonHidden, compactPlayerHidden, compactSerializedState, compactSetupRecipe, expandGameState, expandSetupRecipe, playerHiddenLoaded, serializeGame as serializeGameImpl, deserializeGame as deserializeGameImpl } from "./ROWserialize"
+import { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction } from "./ROWserialize"
+import { compactAdminChanges, expandAdminChanges } from "./ROWadmin"
 import * as rf from "./ROWreference"
 import { compress, decompress } from "../backend/ROW_IO"
 import { useModelStore } from "../stores/ROWstore"
 
-export { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction } from "./ROWserialize"
+export { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction }
 
 export function shuffle(array, rnd) {
 	return coreShuffle(array, rnd)
@@ -32,6 +34,31 @@ export function serializeGame(game, rng) {
 
 export function deserializeGame(obj) {
 	return deserializeGameImpl(obj)
+}
+
+/** Rewrite old/fallback history params into the current compact numeric form. */
+export function normalizeHistoryParams(event, params) {
+	if (!Array.isArray(params)) return params
+	if (event === rf.HIST_ADMIN_EDIT) return compactAdminChanges(expandAdminChanges(params))
+	if (!rf.actionTypeByCode(event)) return params
+	const out = params.slice()
+	if (out[0] != null) {
+		const action = expandHistoryAction(event, out[0])
+		if (action) out[0] = compactHistoryActionParams(action)
+	}
+	for (let index = 1; index < out.length; index++) {
+		if (out[index] == null) continue
+		const action = expandAction(out[index])
+		if (action) out[index] = compactAction(action)
+	}
+	return out
+}
+
+export function normalizeHistoryEntry(entry) {
+	if (!Array.isArray(entry)) return entry
+	const out = entry.slice()
+	if (out[3] != null) out[3] = normalizeHistoryParams(out[0], out[3])
+	return out
 }
 
 /**

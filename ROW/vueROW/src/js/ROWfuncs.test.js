@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { ActionStack, Game, ActionType, JavaRandom, PossibleAction, defaultOptions, deserializeGame, expandSetupRecipe, serializeGame } from "./ROWindex"
-import { compactHistoryActionParams, exportROWmodel, importROWmodel } from "./ROWfuncs"
+import { ActionStack, City, Game, ActionType, JavaRandom, PossibleAction, Unlockable, defaultOptions, deserializeGame, expandSetupRecipe, serializeGame } from "./ROWindex"
+import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
+import { compactAction, compactHistoryActionParams, expandAction, expandHistoryAction, exportROWmodel, importROWmodel, normalizeHistoryEntry } from "./ROWfuncs"
 import { buildReplayFrames } from "./ROWreplay"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
@@ -21,6 +22,65 @@ function richGame(seed = 11) {
 }
 
 beforeEach(() => setActivePinia(createPinia()))
+
+describe("compact action history", () => {
+	it("stores every supported action field without strings and expands it again", () => {
+		const action = {
+			type: ActionType.BUY_CATTLE,
+			steps: ["A", "B"],
+			to: "4.5",
+			city: City.KANSAS_CITY,
+			certificates: 2,
+			position: 1,
+			points: 3,
+			row: 4,
+			worker: "COWBOY",
+			cattleCards: [{ type: "JERSEY", points: 0, value: 1 }],
+			cowboys: 1,
+			dollars: 6,
+			card: { type: "DUTCH_BELT", points: 0, value: 2 },
+			objectiveCard: Object.values(OBJECTIVE_CARD_TYPES)[0],
+			cattleType: "JERSEY",
+			unlock: Unlockable.EXTRA_CARD,
+			station: 0,
+			location: "START",
+			building: "4a",
+			town: "43",
+			stationMaster: "TWELVE_DOLLARS",
+			upTo: true,
+			from: "A",
+			fromArt: 2,
+			toArt: 3,
+			locationArt: 4,
+			choice: 1,
+		}
+		const hasString = (value) => typeof value === "string" || (Array.isArray(value) && value.some(hasString))
+		const compact = compactAction(action)
+		expect(hasString(compact)).toBe(false)
+		expect(expandAction(compact)).toEqual(action)
+		const historyParams = [compactHistoryActionParams(action)]
+		expect(hasString(historyParams)).toBe(false)
+		expect(expandHistoryAction(rf.actionCode(action.type), historyParams[0])).toEqual(action)
+	})
+
+	it("normalizes legacy fallback entries to numeric compact form", () => {
+		const hasString = (value) => typeof value === "string" || (Array.isArray(value) && value.some(hasString))
+		const oldForesight = [rf.actionCode(ActionType.CHOOSE_FORESIGHT_1), 0, 1, [[-1, { type: "CHOOSE_FORESIGHT_1", choice: 1, worker: "ENGINEER" }]]]
+		const oldMove = [rf.actionCode(ActionType.MOVE_ENGINE_1_FORWARD), 0, 1, [[rf.ACTION_PARAM_BIT.to, "1"]]]
+		const oldDraw = [rf.actionCode(ActionType.DRAW_2_CARDS), 0, 1, [[rf.ACTION_PARAM_BIT.upTo, true]]]
+		const oldAdmin = [rf.HIST_ADMIN_EDIT, 0, 1, [{ field: "balance", from: 0, to: 20 }]]
+		for (const entry of [oldForesight, oldMove, oldDraw, oldAdmin]) {
+			const normalized = normalizeHistoryEntry(entry)
+			expect(hasString(normalized)).toBe(false)
+			expect(normalizeHistoryEntry(normalized)).toEqual(normalized)
+		}
+		const foresight = normalizeHistoryEntry(oldForesight)
+		expect(expandHistoryAction(oldForesight[0], foresight[3][0])).toEqual({ type: ActionType.CHOOSE_FORESIGHT_1, choice: 1, worker: "ENGINEER" })
+		expect(expandHistoryAction(oldMove[0], normalizeHistoryEntry(oldMove)[3][0])).toEqual({ type: ActionType.MOVE_ENGINE_1_FORWARD, to: "1" })
+		expect(expandHistoryAction(oldDraw[0], normalizeHistoryEntry(oldDraw)[3][0])).toEqual({ type: ActionType.DRAW_2_CARDS, upTo: true })
+		expect(normalizeHistoryEntry(oldAdmin)[3]).toEqual([[0, 0, 20]])
+	})
+})
 
 describe("compact export", () => {
 	it("keeps a finished game's opening compact until replay opens", () => {

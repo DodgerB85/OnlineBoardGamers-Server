@@ -35,6 +35,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp",
             "RNB:RNBmapHelp",
             "URR:URRhelp",
+            "ROW:ROWhelp",
             "LBR:LBRhelp",
             "about",
             "contact",
@@ -43,6 +44,8 @@ class StaticSitemap(Sitemap):
             "terms",
             "changelog",
         ]
+        if "ROW" in settings.GAMES_IN_DEV:
+            items.remove("ROW:ROWhelp")
         if "LBR" in settings.GAMES_IN_DEV:
             items.remove("LBR:LBRhelp")
         return items
@@ -76,6 +79,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp": 0.8,
             "RNB:RNBmapHelp": 0.6,
             "URR:URRhelp": 0.8,
+            "ROW:ROWhelp": 0.8,
             "LBR:LBRhelp": 0.8,
             "about": 0.7,
             "contact": 0.3,

@@ -31,7 +31,7 @@ async function resetDataForReplay() {
 		store.players[i].god = [[rf.NO_god, 0]]
 		store.players[i].specialists.splice(0)
 		store.players[i].techs.splice(0)
-		store.players[i].maxVR = 20 + 0.1 * i
+		store.players[i].maxVR = model.startingMaxVR(i, store.players.length)
 	}
 	store.addedResources.splice(0)
 	store.addedWater.splice(0)

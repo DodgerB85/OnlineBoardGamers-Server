@@ -274,7 +274,7 @@ export const HIST_RESIGN = 5
 export const HIST_KICKOUT = 6
 export const HIST_REWIND = 7
 export const HIST_ACTION_BASE = 16
-export const HISTORY_LIMIT = 1000
+export const HISTORY_LIMIT = 5000
 export const HISTORY_SYSTEM_NAMES = {
 	[HIST_END_TURN]: "END_TURN",
 	[HIST_SKIP]: "SKIP",
@@ -322,7 +322,7 @@ export function historyEventName(code) {
 	return HISTORY_SYSTEM_NAMES[code] ?? actionTypeByCode(code)
 }
 
-/** Fixed parameter order for compact history/action-stack actions. Append only. */
+/** Fixed parameter order for compact history/action-stack actions. Append only; the stored mask is a bitmask of these indexes (`1 << index`). */
 export const ACTION_PARAM_KEYS = [
 	"steps",
 	"to",
@@ -349,6 +349,7 @@ export const ACTION_PARAM_KEYS = [
 	"fromArt",
 	"toArt",
 	"locationArt",
+	"choice",
 ]
 export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 

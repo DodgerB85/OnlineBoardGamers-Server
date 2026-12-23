@@ -64,8 +64,8 @@ Run `npm test` from `ROW/vueROW/` (Vitest). The suites cover the engine, setup
 parity, actions, rulebook/audit fixes, map helpers, automa, replay fixtures,
 compact export/import round-trips, finished-game full-state exports, hidden
 state and final reveal, history art ids and replay, colour preferences,
-chat, kickout/timer handling, BG Stats export, top-menu panels and keyboard
-semantics. Backend ROW coverage is in
+chat, kickout/timer handling, BG Stats export, top-menu panels, shared
+panel-top offset and keyboard semantics. Backend ROW coverage is in
 `manage.py test tests.test_row_game tests.test_row_hidden tests.test_row_rewind`.
 
 ## RNB frontend tests
@@ -119,7 +119,7 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
-covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft and difficulty, component
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty and Crown Handbook decisions, component
 limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay

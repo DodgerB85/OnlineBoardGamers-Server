@@ -50,13 +50,6 @@ export function kickoutFlexiTimerTicker() {
 	personal.flexiSecondsToNextKickout = Math.max(0, personal.flexiSecondsToNextKickout - 1)
 }
 
-export function fitHeightToFooter(el) {
-	const cs = getComputedStyle(el)
-	const b = document.getElementById("footer").getBoundingClientRect().top
-	const a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-	el.style["max-height"] = String(parseInt(b - a)) + "px"
-}
-
 function phaseLabel(key) {
 	return t(key).replace(/^\s*\d+\s*[-?]\s*/, "")
 }

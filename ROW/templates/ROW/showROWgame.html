@@ -33,21 +33,134 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        font-size: 40px;
-        text-align: center;
+        width: min(92vw, 820px);
         padding: 0 16px;
         box-sizing: border-box;
+        text-align: center;
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: bold;
+        font-size: clamp(20px, 3.2vw, 34px);
+        color: #4a2a17;
       }
-      .loadingSpinner {
-        width: 32px;
-        height: 32px;
-        margin: 12px auto 0;
-        border: 4px solid #777;
-        border-top-color: #0a6c0a;
-        border-radius: 50%;
-        animation: loadingSpin 1s linear infinite;
+      #loadingScene {
+        margin-top: 18px;
       }
-      @keyframes loadingSpin { to { transform: rotate(360deg); } }
+      #loadingScene svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        filter: drop-shadow(0 8px 18px rgba(74, 42, 23, 0.28));
+      }
+      /* Cattle herding onto the cattle car */
+      .rowCowA, .rowCowB, .rowCowC {
+        animation: rowCowRun 4.2s linear infinite;
+      }
+      .rowCowBob {
+        animation: rowCowBob 0.34s ease-in-out infinite alternate;
+      }
+      .rowLeg {
+        transform-box: fill-box;
+        transform-origin: 50% 0%;
+        animation: rowLegSwing 0.34s ease-in-out infinite alternate;
+      }
+      .rowLegAlt {
+        animation-delay: -0.17s;
+      }
+      .rowCowDust {
+        transform-box: fill-box;
+        transform-origin: center;
+        opacity: 0;
+        animation: rowDust 0.55s ease-out infinite;
+      }
+      .rowCowDust.d2 {
+        animation-delay: -0.28s;
+      }
+      @keyframes rowCowRun {
+        0% { transform: translate(0, 0); opacity: 0; }
+        4% { opacity: 1; }
+        56% { transform: translate(200px, 0); opacity: 1; }
+        80% { transform: translate(330px, -28px) scale(0.8); opacity: 1; }
+        86% { transform: translate(340px, -28px) scale(0.75); opacity: 0; }
+        100% { transform: translate(340px, -28px) scale(0.75); opacity: 0; }
+      }
+      @keyframes rowCowBob {
+        from { transform: translateY(0); }
+        to { transform: translateY(-3px); }
+      }
+      @keyframes rowLegSwing {
+        from { transform: rotate(-17deg); }
+        to { transform: rotate(17deg); }
+      }
+      @keyframes rowDust {
+        0% { transform: translate(0, 0) scale(0.5); opacity: 0.55; }
+        100% { transform: translate(-16px, -9px) scale(1.8); opacity: 0; }
+      }
+      /* Cowboy on horseback */
+      .rowRider {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        animation: rowGallop 0.42s ease-in-out infinite alternate;
+      }
+      .rowHLeg {
+        transform-box: fill-box;
+        animation: rowLegSwing 0.42s ease-in-out infinite alternate;
+      }
+      .rowHLeg path {
+        fill: none;
+        stroke: #3a2318;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .rowHBackFar, .rowHBackNear {
+        transform-origin: 100% 0%;
+      }
+      .rowHFrontFar, .rowHFrontNear {
+        transform-origin: 0% 0%;
+      }
+      .rowHFrontFar, .rowHBackNear {
+        animation-delay: -0.21s;
+      }
+      .rowHFrontFar path, .rowHBackFar path {
+        stroke: #2a1810;
+      }
+      .rowLasso {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: rowSpin 0.8s linear infinite;
+      }
+      .rowDust {
+        transform-box: fill-box;
+        transform-origin: center;
+        opacity: 0;
+        animation: rowDust 0.55s ease-out infinite;
+      }
+      @keyframes rowGallop {
+        from { transform: translateY(0) rotate(-1.5deg); }
+        to { transform: translateY(-5px) rotate(1.5deg); }
+      }
+      @keyframes rowSpin {
+        to { transform: rotate(360deg); }
+      }
+      /* Locomotive steam */
+      .rowSteam {
+        transform-box: fill-box;
+        transform-origin: center;
+        opacity: 0;
+        animation: rowSteam 2.8s ease-out infinite;
+      }
+      .rowSteam.s2 { animation-delay: -0.7s; }
+      .rowSteam.s3 { animation-delay: -1.4s; }
+      .rowSteam.s4 { animation-delay: -2.1s; }
+      @keyframes rowSteam {
+        0% { transform: translate(0, 0) scale(0.35); opacity: 0; }
+        10% { opacity: 0.75; }
+        100% { transform: translate(42px, -76px) scale(2.5); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loadingScene * { animation: none !important; }
+        .rowCowB { transform: translate(110px, 0); }
+        .rowCowC { display: none; }
+      }
     </style>
     {% if bgStatsEnabled %}
     <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
@@ -62,13 +175,251 @@
       <link href="{% static 'ROW/ROWvuedist/main.css' %}" rel="stylesheet" />
       <script type="module" crossorigin="" data-cfasync="false" src="{% static 'ROW/ROWvuedist/main.js' %}"></script>
     {% endif %}
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
       <strong>Please enable Javascript to continue.</strong>
     </noscript>
     <div id="app">
-      <div id="loadingText">{% translate "Ranchers of the Old West is loading........" %}<div class="loadingSpinner"></div></div>
+      <div id="loadingText">
+        <div>{% translate "Ranchers of the Old West is loading........" %}</div>
+        <div id="loadingScene" aria-hidden="true">
+          <svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="rowSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3e6288"/>
+                <stop offset="0.55" stop-color="#e78a4e"/>
+                <stop offset="1" stop-color="#f7cf7d"/>
+              </linearGradient>
+              <linearGradient id="rowGround" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#cf9555"/>
+                <stop offset="1" stop-color="#9c6335"/>
+              </linearGradient>
+              <pattern id="rowTies" width="22" height="10" patternUnits="userSpaceOnUse">
+                <rect x="2" y="0" width="7" height="10" fill="#6e4b31"/>
+              </pattern>
+              <clipPath id="rowFrameClip">
+                <rect x="0" y="0" width="800" height="300" rx="18"/>
+              </clipPath>
+              <g id="rowWheel">
+                <circle r="13" fill="#241d18" stroke="#120d0a" stroke-width="2"/>
+                <path d="M-9 0H9M0 -9V9" stroke="#b89c7a" stroke-width="2"/>
+                <circle r="5" fill="#b89c7a" stroke="#120d0a" stroke-width="1.5"/>
+              </g>
+              <g id="rowDriver">
+                <circle r="20" fill="#241d18" stroke="#120d0a" stroke-width="2.5"/>
+                <path d="M-14 0H14M0 -14V14M-10 -10L10 10M-10 10L10 -10" stroke="#8d7b66" stroke-width="2"/>
+                <circle r="7" fill="#c7a264" stroke="#120d0a" stroke-width="1.5"/>
+                <path d="M-19 -6 A20 20 0 0 1 -6 -19 Z" fill="#b8442f"/>
+              </g>
+            </defs>
+
+            <g clip-path="url(#rowFrameClip)">
+              <!-- Sky -->
+              <rect width="800" height="300" fill="url(#rowSky)"/>
+              <circle cx="210" cy="142" r="58" fill="#ffe0a3" opacity="0.25"/>
+              <circle cx="210" cy="142" r="34" fill="#ffe6b0" opacity="0.92"/>
+              <g fill="#f6c895" opacity="0.7">
+                <ellipse cx="120" cy="58" rx="58" ry="9"/>
+                <ellipse cx="172" cy="67" rx="40" ry="7"/>
+                <ellipse cx="630" cy="52" rx="70" ry="9"/>
+                <ellipse cx="566" cy="63" rx="42" ry="6"/>
+              </g>
+              <path d="M596 82 q7 -7 14 0 q7 -7 14 0 M642 72 q6 -6 12 0 q6 -6 12 0" fill="none" stroke="#5c4028" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+
+              <!-- Mesas and cactus -->
+              <path d="M0 200 L0 172 L36 172 L54 184 L96 184 L112 160 L156 160 L170 176 L204 176 L218 200 Z" fill="#9a6244" opacity="0.65"/>
+              <path d="M540 200 L556 180 L604 180 L622 190 L690 190 L708 170 L756 170 L776 186 L800 186 L800 200 Z" fill="#9a6244" opacity="0.55"/>
+              <g fill="#5f6f3e" opacity="0.9">
+                <rect x="328" y="152" width="11" height="50" rx="5"/>
+                <rect x="312" y="168" width="8" height="18" rx="4"/>
+                <rect x="316" y="178" width="16" height="8" rx="4"/>
+                <rect x="352" y="160" width="8" height="22" rx="4"/>
+                <rect x="338" y="174" width="18" height="8" rx="4"/>
+              </g>
+
+              <!-- Ground -->
+              <rect y="200" width="800" height="100" fill="url(#rowGround)"/>
+              <path d="M0 216 Q120 208 240 216 T480 216 T800 212 L800 300 L0 300 Z" fill="#b57a44" opacity="0.5"/>
+              <g stroke="#7d5a2e" stroke-width="2" stroke-linecap="round" opacity="0.7">
+                <path d="M58 258 l-4 -10 M58 258 l2 -12 M58 258 l6 -9"/>
+                <path d="M286 276 l-4 -10 M286 276 l2 -12 M286 276 l6 -9"/>
+                <path d="M456 274 l-4 -10 M456 274 l2 -12 M456 274 l6 -9"/>
+                <path d="M724 270 l-4 -10 M724 270 l2 -12 M724 270 l6 -9"/>
+              </g>
+
+              <!-- Rail track -->
+              <rect x="340" y="248" width="460" height="10" fill="url(#rowTies)"/>
+              <rect x="340" y="252" width="460" height="4" fill="#3f2c1e"/>
+              <rect x="340" y="252" width="460" height="1" fill="#a08a70" opacity="0.6"/>
+
+              <!-- Cattle car -->
+              <g>
+                <use href="#rowWheel" transform="translate(472,239)"/>
+                <use href="#rowWheel" transform="translate(580,239)"/>
+                <rect x="448" y="220" width="156" height="6" fill="#3a2318"/>
+                <rect x="440" y="146" width="172" height="74" rx="2" fill="#8c3b2e" stroke="#5a2419" stroke-width="2"/>
+                <rect x="442" y="154" width="66" height="68" fill="#24130d"/>
+                <path d="M454 200 q8 -20 18 -2 q8 14 16 -6 l6 28 h-42 z" fill="#3a2013" opacity="0.9"/>
+                <rect x="508" y="154" width="24" height="68" fill="#a24a37" stroke="#5a2419" stroke-width="1.5"/>
+                <path d="M520 156 V220" stroke="#7c3527" stroke-width="1.5"/>
+                <path d="M550 150 V216 M568 150 V216 M586 150 V216 M602 150 V216" stroke="#6c2d22" stroke-width="2" opacity="0.7"/>
+                <text x="572" y="192" text-anchor="middle" fill="#f1d9b3" font-family="Georgia, serif" font-size="11" font-weight="bold" letter-spacing="1.5">CATTLE</text>
+                <path d="M430 148 Q440 130 462 130 L592 130 Q614 130 622 148 Z" fill="#5c2a20"/>
+                <path d="M446 137 Q520 131 604 137" fill="none" stroke="#7d3b2c" stroke-width="2" opacity="0.7"/>
+                <rect x="612" y="208" width="22" height="4" fill="#1c1512"/>
+              </g>
+
+              <!-- Locomotive -->
+              <g>
+                <use href="#rowDriver" transform="translate(706,233)"/>
+                <use href="#rowDriver" transform="translate(746,233)"/>
+                <use href="#rowWheel" transform="translate(660,240) scale(1.08)"/>
+                <rect x="632" y="214" width="152" height="7" fill="#1f2827"/>
+                <rect x="632" y="144" width="56" height="72" rx="2" fill="#2f3a38"/>
+                <rect x="626" y="136" width="68" height="9" rx="3" fill="#1f2827"/>
+                <rect x="641" y="153" width="15" height="17" rx="2" fill="#f6c66b"/>
+                <rect x="662" y="153" width="15" height="17" rx="2" fill="#f6c66b"/>
+                <path d="M648.5 153 V170 M669.5 153 V170" stroke="#1f2827" stroke-width="2"/>
+                <rect x="686" y="166" width="100" height="48" rx="20" fill="#2f3a38"/>
+                <rect x="694" y="172" width="82" height="7" rx="3.5" fill="#55625f" opacity="0.55"/>
+                <rect x="710" y="166" width="5" height="48" fill="#d9a441"/>
+                <rect x="750" y="166" width="5" height="48" fill="#d9a441"/>
+                <rect x="686" y="212" width="102" height="3" fill="#b8442f"/>
+                <path d="M694 166 Q698 148 708 148 Q718 148 722 166 Z" fill="#d9a441"/>
+                <rect x="734" y="128" width="16" height="40" fill="#1f2827"/>
+                <rect x="729" y="121" width="26" height="10" rx="4" fill="#1f2827"/>
+                <rect x="770" y="150" width="16" height="16" rx="2" fill="#1f2827"/>
+                <circle cx="781" cy="158" r="12" fill="#fff0b0" opacity="0.25"/>
+                <circle cx="781" cy="158" r="5.5" fill="#fff0b0"/>
+                <circle cx="785" cy="190" r="13" fill="#1f2827" stroke="#d9a441" stroke-width="2"/>
+                <path d="M706 240 H766" stroke="#c7a264" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="706" cy="240" r="4" fill="#c7a264" stroke="#120d0a" stroke-width="1.5"/>
+                <circle cx="746" cy="240" r="4" fill="#c7a264" stroke="#120d0a" stroke-width="1.5"/>
+                <polygon points="750,214 786,214 796,242 744,242" fill="#2f3a38" stroke="#1f2827" stroke-width="2"/>
+                <path d="M758 215 L752 241 M770 215 L766 241 M781 215 L780 241" stroke="#d9a441" stroke-width="2.5"/>
+                <g transform="translate(742,120)">
+                  <circle class="rowSteam" r="6.5" fill="#f4ead9"/>
+                  <circle class="rowSteam s2" r="6.5" fill="#f4ead9"/>
+                  <circle class="rowSteam s3" r="6.5" fill="#f4ead9"/>
+                  <circle class="rowSteam s4" r="6.5" fill="#f4ead9"/>
+                </g>
+              </g>
+
+              <!-- Loading ramp -->
+              <g stroke="#7a4e2b" stroke-width="3" stroke-linecap="round">
+                <path d="M396 249 V252 M428 241 V252"/>
+              </g>
+              <polygon points="338,250 470,220 476,228 350,260" fill="#bd8753" stroke="#7a4e2b" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M382 245 L388 254 M416 237 L422 246 M450 228 L456 237" stroke="#8c5f36" stroke-width="2" opacity="0.8"/>
+
+              <!-- Cowboy -->
+              <g transform="translate(62,250)">
+                <g class="rowDustGroup" fill="#d8b382">
+                  <circle class="rowDust" cx="-10" cy="-3" r="5"/>
+                  <circle class="rowDust" cx="-4" cy="-5" r="4" style="animation-delay:-0.27s"/>
+                </g>
+                <g class="rowRider">
+                  <path d="M-40,-70 C-54,-74 -66,-64 -68,-46 C-60,-54 -50,-56 -42,-56 Z" fill="#33200f"/>
+                  <g class="rowHLeg rowHBackFar"><path d="M-30,-46 L-44,-28 L-56,-10" stroke-width="6.5"/></g>
+                  <g class="rowHLeg rowHFrontFar"><path d="M12,-48 L28,-32 L44,-22" stroke-width="6.5"/></g>
+                  <path d="M-44,-60 C-46,-74 -32,-82 -12,-81 C4,-80 14,-72 22,-62 C28,-54 26,-45 18,-43 C4,-39 -18,-40 -32,-45 C-40,-48 -43,-53 -44,-60 Z" fill="#3a2318"/>
+                  <path d="M6,-70 L24,-104 L33,-109 L37,-103 L34,-97 L52,-91 L52,-85 L34,-85 L28,-74 L20,-58 Z" fill="#3a2318"/>
+                  <path d="M29,-108 L31,-119 L36,-107 Z" fill="#3a2318"/>
+                  <path d="M24,-104 Q10,-98 3,-74" fill="none" stroke="#2a1810" stroke-width="6" stroke-linecap="round"/>
+                  <g class="rowHLeg rowHBackNear"><path d="M-24,-46 L-36,-24 L-36,-2" stroke-width="7"/></g>
+                  <g class="rowHLeg rowHFrontNear"><path d="M17,-48 L34,-36 L50,-27" stroke-width="7"/></g>
+                  <path d="M-18,-78 Q-4,-84 8,-76 L6,-68 Q-6,-74 -16,-70 Z" fill="#a53a2a"/>
+                  <path d="M-6,-82 L4,-64 L2,-50" fill="none" stroke="#2b1a12" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M-13,-80 C-17,-92 -13,-104 -3,-108 C7,-106 11,-96 9,-82 Z" fill="#2b1a12"/>
+                  <path d="M-3,-105 Q3,-101 9,-104 L8,-99 Q2,-96 -4,-100 Z" fill="#b8442f"/>
+                  <circle cx="0" cy="-114" r="6.5" fill="#2b1a12"/>
+                  <path d="M-6,-117 Q-7,-129 0,-131 Q8,-132 10,-120 Z" fill="#22130c"/>
+                  <path d="M-17,-117 Q-1,-123 18,-116 Q-1,-112 -17,-117 Z" fill="#22130c"/>
+                  <path d="M3,-100 L20,-87" fill="none" stroke="#2b1a12" stroke-width="6" stroke-linecap="round"/>
+                  <path d="M20,-87 Q34,-84 50,-89" fill="none" stroke="#e8d3a8" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M-4,-101 L-16,-111 L-24,-126" fill="none" stroke="#2b1a12" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M-24,-126 Q-28,-131 -31,-135" fill="none" stroke="#e8d3a8" stroke-width="2" stroke-linecap="round"/>
+                  <g transform="rotate(-22 -35 -145)">
+                    <ellipse class="rowLasso" cx="-35" cy="-145" rx="20" ry="7" fill="none" stroke="#e8d3a8" stroke-width="2.2"/>
+                  </g>
+                </g>
+              </g>
+
+              <!-- Herd -->
+              <g transform="translate(140,250)" style="--coat:#8a5230; --leg:#6b3f24; --legFar:#4d2c18; --tail:#5a3620; --horn:#f0e2c4; --muzzle:#d9a07f;">
+                <g class="rowCowA">
+                  <g fill="#d8b382">
+                    <circle class="rowCowDust" cx="-42" cy="-3" r="4.5"/>
+                    <circle class="rowCowDust d2" cx="-34" cy="-5" r="3.5"/>
+                  </g>
+                  <g class="rowCowBob">
+                    <path d="M-29,-32 Q-39,-29 -37,-14" fill="none" stroke="var(--tail)" stroke-width="2.5" stroke-linecap="round"/>
+                    <g class="rowLeg rowLegBackFar"><rect x="-23" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <g class="rowLeg rowLegFrontFar rowLegAlt"><rect x="12" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <path d="M-31,-31 C-31,-42 -18,-45 -5,-42 C6,-39 17,-41 25,-38 L25,-19 C25,-13 19,-11 11,-12 C-2,-14 -16,-13 -25,-16 C-33,-18 -34,-25 -31,-31 Z" fill="var(--coat)"/>
+                    <g class="rowLeg rowLegBackNear rowLegAlt"><rect x="-16" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <g class="rowLeg rowLegFrontNear"><rect x="18" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <path d="M19,-38 C24,-45 34,-45 38,-39 L44,-34 C47,-31 45,-27 41,-27 L31,-26 C25,-25 20,-30 19,-38 Z" fill="var(--coat)"/>
+                    <path d="M30,-43 Q27,-51 34,-55 M37,-42 Q42,-50 50,-48" fill="none" stroke="var(--horn)" stroke-width="2.5" stroke-linecap="round"/>
+                    <ellipse cx="26" cy="-40" rx="4.5" ry="2.5" transform="rotate(-28 26 -40)" fill="var(--leg)"/>
+                    <circle cx="36" cy="-37" r="1.4" fill="#1c110b"/>
+                    <ellipse cx="44" cy="-30" rx="3.2" ry="2.6" fill="var(--muzzle)"/>
+                  </g>
+                </g>
+              </g>
+
+              <g transform="translate(140,250)" style="--coat:#2f2723; --leg:#241d1a; --legFar:#171311; --tail:#241d1a; --horn:#cfc3ae; --muzzle:#8c7a6d;">
+                <g class="rowCowB" style="animation-delay:-1.4s;">
+                  <g fill="#d8b382">
+                    <circle class="rowCowDust" cx="-42" cy="-3" r="4.5"/>
+                    <circle class="rowCowDust d2" cx="-34" cy="-5" r="3.5"/>
+                  </g>
+                  <g class="rowCowBob">
+                    <path d="M-29,-32 Q-39,-29 -37,-14" fill="none" stroke="var(--tail)" stroke-width="2.5" stroke-linecap="round"/>
+                    <g class="rowLeg rowLegBackFar"><rect x="-23" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <g class="rowLeg rowLegFrontFar rowLegAlt"><rect x="12" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <path d="M-31,-31 C-31,-42 -18,-45 -5,-42 C6,-39 17,-41 25,-38 L25,-19 C25,-13 19,-11 11,-12 C-2,-14 -16,-13 -25,-16 C-33,-18 -34,-25 -31,-31 Z" fill="var(--coat)"/>
+                    <g class="rowLeg rowLegBackNear rowLegAlt"><rect x="-16" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <g class="rowLeg rowLegFrontNear"><rect x="18" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <path d="M19,-38 C24,-45 34,-45 38,-39 L44,-34 C47,-31 45,-27 41,-27 L31,-26 C25,-25 20,-30 19,-38 Z" fill="var(--coat)"/>
+                    <path d="M30,-43 Q27,-51 34,-55 M37,-42 Q42,-50 50,-48" fill="none" stroke="var(--horn)" stroke-width="2.5" stroke-linecap="round"/>
+                    <ellipse cx="26" cy="-40" rx="4.5" ry="2.5" transform="rotate(-28 26 -40)" fill="var(--leg)"/>
+                    <circle cx="36" cy="-37" r="1.4" fill="#1c110b"/>
+                    <ellipse cx="44" cy="-30" rx="3.2" ry="2.6" fill="var(--muzzle)"/>
+                  </g>
+                </g>
+              </g>
+
+              <g transform="translate(140,250)" style="--coat:#a5522a; --leg:#7c3c1e; --legFar:#5c2b15; --tail:#7c3c1e; --horn:#efe1c4; --muzzle:#e6b79b; --face:#f1e4cf;">
+                <g class="rowCowC" style="animation-delay:-2.8s;">
+                  <g fill="#d8b382">
+                    <circle class="rowCowDust" cx="-42" cy="-3" r="4.5"/>
+                    <circle class="rowCowDust d2" cx="-34" cy="-5" r="3.5"/>
+                  </g>
+                  <g class="rowCowBob">
+                    <path d="M-29,-32 Q-39,-29 -37,-14" fill="none" stroke="var(--tail)" stroke-width="2.5" stroke-linecap="round"/>
+                    <g class="rowLeg rowLegBackFar"><rect x="-23" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <g class="rowLeg rowLegFrontFar rowLegAlt"><rect x="12" y="-19" width="5" height="19" rx="2" fill="var(--legFar)"/></g>
+                    <path d="M-31,-31 C-31,-42 -18,-45 -5,-42 C6,-39 17,-41 25,-38 L25,-19 C25,-13 19,-11 11,-12 C-2,-14 -16,-13 -25,-16 C-33,-18 -34,-25 -31,-31 Z" fill="var(--coat)"/>
+                    <g class="rowLeg rowLegBackNear rowLegAlt"><rect x="-16" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <g class="rowLeg rowLegFrontNear"><rect x="18" y="-19" width="5" height="19" rx="2" fill="var(--leg)"/></g>
+                    <path d="M19,-38 C24,-45 34,-45 38,-39 L44,-34 C47,-31 45,-27 41,-27 L31,-26 C25,-25 20,-30 19,-38 Z" fill="var(--coat)"/>
+                    <path d="M27,-42 C31,-45 36,-44 39,-39 L44,-34 C47,-31 45,-27 41,-27 L33,-26 C29,-27 27,-34 27,-42 Z" fill="var(--face, transparent)"/>
+                    <path d="M30,-43 Q27,-51 34,-55 M37,-42 Q42,-50 50,-48" fill="none" stroke="var(--horn)" stroke-width="2.5" stroke-linecap="round"/>
+                    <ellipse cx="26" cy="-40" rx="4.5" ry="2.5" transform="rotate(-28 26 -40)" fill="var(--leg)"/>
+                    <circle cx="36" cy="-37" r="1.4" fill="#1c110b"/>
+                    <ellipse cx="44" cy="-30" rx="3.2" ry="2.6" fill="var(--muzzle)"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+
+            <rect x="1.5" y="1.5" width="797" height="297" rx="16.5" fill="none" stroke="#7a4e2b" stroke-width="3"/>
+          </svg>
+        </div>
+      </div>
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>

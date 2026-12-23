@@ -233,6 +233,12 @@ struct AiCardJ {
     back_arrow_between_2_3: String,
     /// The finger's direction read against this card's own back.
     direction: String,
+    /// The black and white arrows' Presidencies read against this card's own back.
+    pick_first_presidency: String,
+    pick_second_presidency: String,
+    back_presidency_order_top_to_bottom: Vec<String>,
+    shaded_splay_position: String,
+    region_priority: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -256,6 +262,15 @@ pub struct AiCard {
     pub climate_title: String,
     /// Climate chart rows: (lowest value, Deregulation-only row, CLIMATES index).
     pub climate_rows: Vec<(u32, bool, u8)>,
+    /// Which back Presidency band (0-2) the black and the white arrow point at.
+    pub black: usize,
+    pub white: usize,
+    /// This card's back, top to bottom: Presidency indexes.
+    pub back: [u8; 3],
+    /// The shaded card of a splay: 0 left, 1 middle, 2 right.
+    pub splay: usize,
+    /// Region priority, left to right: region indexes.
+    pub regions: Vec<u8>,
 }
 
 pub struct Data {
@@ -366,7 +381,7 @@ fn load() -> Data {
     let mut ai_cards: Vec<AiCard> = raw
         .into_iter()
         .filter(|c| c["subkind"] == "ai_card")
-        .map(|c| ai_card(serde_json::from_value(c).expect("AI card")))
+        .map(|c| ai_card(serde_json::from_value(c).expect("AI card"), &regions))
         .collect();
     ai_cards.sort_by_key(|c| c.number);
     Data {
@@ -385,7 +400,14 @@ fn load() -> Data {
     }
 }
 
-fn ai_card(j: AiCardJ) -> AiCard {
+fn ai_card(j: AiCardJ, regions: &[RegionDef]) -> AiCard {
+    let presidency =
+        |name: &str| PRES_NAMES.iter().position(|&p| p == name).expect("Presidency") as u8;
+    let back = [0, 1, 2].map(|i| presidency(&j.back_presidency_order_top_to_bottom[i]));
+    let band = |name: &str| back.iter().position(|&p| p == presidency(name)).expect("arrow band");
+    let region = |name: &String| {
+        regions.iter().position(|r| r.name.eq_ignore_ascii_case(name)).expect("AI region") as u8
+    };
     let back_clockwise = [
         j.back_arrow_between_1_2 == "clockwise",
         j.back_arrow_between_2_3 == "clockwise",
@@ -420,6 +442,14 @@ fn ai_card(j: AiCardJ) -> AiCard {
         finger,
         climate_title: j.climate_chart_title,
         climate_rows,
+        black: band(&j.pick_first_presidency),
+        white: band(&j.pick_second_presidency),
+        back,
+        splay: ["left", "middle", "right"]
+            .iter()
+            .position(|&p| p == j.shaded_splay_position)
+            .expect("splay"),
+        regions: j.region_priority.iter().map(region).collect(),
     }
 }
 

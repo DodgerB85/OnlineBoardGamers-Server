@@ -10,7 +10,8 @@ const TRADE: u32 = 1000;
 const COMMANDER: u32 = 1001;
 /// Queue entry for the Company; any other value is a firm manager seat.
 const COMPANY: u32 = 0xFFFF;
-const TOKEN: u8 = 255;
+/// The Company token: an order filled with no writer.
+pub(crate) const TOKEN: u8 = 255;
 
 impl State {
     pub(crate) fn pres_treasury(&self, p: u8) -> u32 {
@@ -266,7 +267,7 @@ impl State {
 
     // ============================================================ Trade
 
-    fn home_ok(&self, p: u8) -> bool {
+    pub(crate) fn home_ok(&self, p: u8) -> bool {
         let region = PRES_REGION[p as usize];
         let hp = data().home_port(region).unwrap();
         !self.orders[hp].closed && self.order_empty_for_company(hp)
@@ -286,7 +287,7 @@ impl State {
     }
 
     /// Regions where orders could be filled, given the declared set.
-    fn reachable(&self, p: u8, declared: &[u32]) -> Vec<usize> {
+    pub(crate) fn reachable(&self, p: u8, declared: &[u32]) -> Vec<usize> {
         let home = PRES_REGION[p as usize];
         let hp = data().home_port(home).unwrap();
         let allowed = |r: u8| r == home || declared.contains(&(r as u32));
@@ -546,12 +547,7 @@ impl State {
             return;
         };
         let o = order as usize;
-        let value = data().orders[o].value;
-        let value = if self.orders[o].filled == 2 {
-            value / 2
-        } else {
-            value
-        };
+        let value = self.fill_value(o);
         if owner == TOKEN {
             self.orders[o].filled = 1;
         } else {
@@ -703,7 +699,7 @@ impl State {
         v
     }
 
-    fn active_dice(&self, p: u8) -> u32 {
+    pub(crate) fn active_dice(&self, p: u8) -> u32 {
         let a = &self.armies[p as usize];
         let off = a.officers.iter().filter(|o| !o.1).count() as u32;
         let ally: u32 = (0..7)

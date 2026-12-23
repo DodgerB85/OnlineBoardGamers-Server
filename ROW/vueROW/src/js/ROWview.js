@@ -7,8 +7,8 @@
  * working with Django serving static in both dev and prod.
  */
 import i18n from "../i18n"
-import { ActionType, Status } from "./ROWcore"
-import { ADMIN_FIELDS } from "./ROWadmin"
+import { ActionType, Status, unlockableLabel } from "./ROWcore"
+import { ADMIN_FIELDS, expandAdminChanges } from "./ROWadmin"
 import { useModelStore } from "../stores/ROWstore"
 import { CITY_POSITIONS, RTTN_CITY_SPOTS, TRAIL_SPOTS } from "./ROWmap"
 import { cityStrip } from "./ROWdata"
@@ -59,6 +59,7 @@ export function getImage(image) {
 	if (image === "icon-info") return asset("images/icon-info.svg")
 	if (image === "icon-help") return asset("images/icon-help.svg")
 	if (image === "icon-rewind") return asset("images/icon-rewind.svg")
+	if (image === "ROWbox") return asset("images/row/box.jpg")
 	if (image === "icon-chat") return asset("images/icon-chat.svg")
 	if (image === "icon-stop") return asset("images/icon-stop.svg")
 	if (image === "icon-notebook") return asset("images/icon-notebook.svg")
@@ -311,17 +312,17 @@ const historyCard = (card) => {
 }
 const historyWorker = (worker) => (worker ? { img: workerImage(worker), cls: "historyWorkerImg" } : null)
 const historyMoney = (amount) => [historyImage("icon-dollar"), historyCount(amount)]
-const historyCertificate = (amount) => (amount > 0 ? [historyImage("icon-certificate"), historyCount(amount)] : [])
 
-/** +$N / -$N and certificate tokens for a stored [dDollars, dCertificates] history delta. */
+/** +$N / -$N and certificate tokens for a stored [dDollars, dCertificates, certTotal?] history delta. */
 export function historyDeltaTokens(delta) {
 	const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`)
 	const cls = (n) => (n > 0 ? "historyGain" : "historyLoss")
-	const [dollars, certificates] = Array.isArray(delta) ? delta : []
+	const [dollars, certificates, certTotal] = Array.isArray(delta) ? delta : []
+	const certText = certificates && Number.isInteger(certTotal) ? `${signed(certificates)} (${certTotal})` : certificates ? signed(certificates) : null
 	return [
 		dollars && historyText(`${signed(dollars)}$`, cls(dollars)),
-		certificates && historyImage("icon-certificate"),
-		certificates && historyText(signed(certificates), cls(certificates)),
+		certificates ? historyImage("icon-certificate") : null,
+		certText ? historyText(certText, cls(certificates)) : null,
 	].filter(Boolean)
 }
 
@@ -329,9 +330,7 @@ export function historyDeltaTokens(delta) {
 function rewardTokens(type) {
 	const tokens = []
 	const dollars = type.match(/(\d+)_DOLLARS?(?:_|$)/)
-	const certificates = type.match(/(\d+)_CERTIFICATES?(?:_|$)/)
 	if (dollars) tokens.push(...historyMoney(dollars[1]))
-	if (certificates) tokens.push(...historyCertificate(certificates[1]))
 	if (type.includes("OBJECTIVE_CARD")) tokens.push(historyImage("icon-objectives"))
 	if (type.includes("MOVE_ENGINE")) tokens.push(historyImage("icon-locomotive"))
 	if (type.includes("AUXILIARY_ACTION")) tokens.push(historyImage("icon-auxiliary"))
@@ -365,7 +364,6 @@ export function historyActionTokens(action, colour = "red") {
 	}
 	if (type === ActionType.DELIVER_TO_CITY) {
 		push(historyImage("icon-locomotive"), historyArrow(), historyLoc(action.city))
-		push(...historyCertificate(action.certificates ?? 0))
 		return done()
 	}
 	if (type === ActionType.EXTRAORDINARY_DELIVERY) {
@@ -378,7 +376,7 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES) {
-		push(action.objectiveCard ? historyCard(action.objectiveCard) : historyImage("icon-objectives"), historyArrow(), ...historyCertificate(2))
+		push(action.objectiveCard ? historyCard(action.objectiveCard) : historyImage("icon-objectives"), historyArrow())
 		return done()
 	}
 	if (type === ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET) {
@@ -459,6 +457,7 @@ export function historyActionTokens(action, colour = "red") {
 	}
 	if (type === ActionType.UNLOCK_WHITE || type === ActionType.UNLOCK_BLACK_OR_WHITE) {
 		push(historyImage("icon-auxiliary"), historyText("↑", "historyArrow"))
+		if (action.unlock) push(historyText(unlockableLabel(action.unlock), "historyUnlock"))
 		return done()
 	}
 	if (type === ActionType.SINGLE_AUXILIARY_ACTION || type === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION) {
@@ -492,19 +491,17 @@ export function historyActionTokens(action, colour = "red") {
 		return done()
 	}
 	if (type === ActionType.GAIN_2_CERTIFICATES_AND_2_DOLLARS_PER_TEEPEE_PAIR) {
-		push({ img: teepeeImage("GREEN"), cls: "historyWorkerImg" }, historyArrow(), ...historyCertificate(2), ...historyMoney(2))
+		push({ img: teepeeImage("GREEN"), cls: "historyWorkerImg" }, historyArrow(), ...historyMoney(2))
 		return done()
 	}
 	if (type === ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL) {
-		push(...historyCertificate(1), ...historyMoney(1))
+		push(...historyMoney(1))
 		return done()
 	}
 	if (type === ActionType.GAIN_1_CERTIFICATE_PER_BELL) {
-		push(...historyCertificate(1))
 		return done()
 	}
 	if (type === ActionType.MAX_CERTIFICATES) {
-		push(historyImage("icon-certificate"), historyArrow("↑"))
 		return done()
 	}
 	if (type === ActionType.GAIN_EXCHANGE_TOKEN) {
@@ -535,7 +532,7 @@ export function historyActionTokens(action, colour = "red") {
 
 /** Describe one admin edit's field changes for the history panel. */
 export function describeAdminChanges(changes) {
-	return (changes ?? [])
+	return expandAdminChanges(changes)
 		.map((change) => {
 			const field = ADMIN_FIELDS.find((f) => f.key === change.field)
 			const label = field ? (field.label ?? i18n.global.t(field.labelKey)) : change.field

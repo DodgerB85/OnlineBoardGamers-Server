@@ -163,13 +163,6 @@ function toggleChat() {
 	if (store.topMenuViews.showChat) store.topMenuViews.showChat = false
 	else {
 		store.topMenuViews.showChat = true
-		setTimeout(function () {
-			var el = document.getElementById("wholeChat")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
-		}, 50)
 	}
 	WS.StartWebSocket().catch(() => {
 		console.log("WebSocket background task initialized.")
@@ -185,11 +178,6 @@ function toggleHistory() {
 	} else {
 		store.topMenuViews.showHistory = true
 		setTimeout(function () {
-			var el = document.getElementById("history")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
 			var offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)
