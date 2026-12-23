@@ -64,3 +64,8 @@
   <img src="{% static 'LBR/images/lbr_icon.png' %}" alt="{% translate 'Land Between Rivers' %}" title="{% translate 'Land Between Rivers' %}" class="statsIMG" width="36" height="36">
 </button>
 {% endif %}
+{% if "PPF" not in hidden_game_codes %}
+<button class="tab tablinks" id="PPF">
+  <img src="{% static 'PPF/images/ppf_icon.png' %}" alt="{% translate 'Pax Pamir' %}" title="{% translate 'Pax Pamir' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}

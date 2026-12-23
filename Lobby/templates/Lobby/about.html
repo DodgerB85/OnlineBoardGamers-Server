@@ -49,6 +49,9 @@
         {% if "LBR" not in hidden_game_codes %}
         <li><a href="{% url 'LBR:LBRhelp' %}">{% translate "Land Between Rivers" %}</a></li>
         {% endif %}
+        {% if "PPF" not in hidden_game_codes %}
+        <li><a href="{% url 'PPF:PPFhelp' %}">{% translate "Pax Pamir" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">

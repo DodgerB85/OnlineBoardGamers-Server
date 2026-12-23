@@ -28,49 +28,10 @@ document.addEventListener("DOMContentLoaded", function () {
 		trainingGameDeleteDivs[i].onclick = function (event) {
 			event.cancelBubble = true
 			event.stopPropagation()
-			let _gameID = 0
-
-			var URLstring
-			if (this.parentNode.parentNode.id.slice(0, 3) === "FCM") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "FCM"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "HLC") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "HLC"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "BUS") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "BUS"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "TGZ") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "TGZ"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "CNS") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "CNS"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "AQY") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "AQY"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "IND") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "IND"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "KFW") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "KFW"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "WEB") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "WEB"
-			}else if (this.parentNode.parentNode.id.slice(0, 3) === "RNB") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "RNB"
-			}else if (this.parentNode.parentNode.id.slice(0, 3) === "URR") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "URR"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "ROW") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "ROW"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "LBR") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "LBR"
-			}
+			const match = this.parentNode.parentNode.id.match(/^([A-Z]{2,3})gamesRow(\d+)$/)
+			if (!match) return
+			const URLstring = match[1]
+			const _gameID = parseInt(match[2])
 
 			let csrftoken = getCookie("csrftoken")
 			var action = "deleteTrgGame"
@@ -140,7 +101,7 @@ function show_playerStatsTab(game) {
 
 	if (["HLC", "BUS", "URR"].includes(game)) panel.querySelector(".players2").style.display = "none"
 	if (["CNS", "AQY", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players5").style.display = "none"
-	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players6").style.display = "none"
+	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW", "LBR", "PPF"].includes(game)) panel.querySelector(".players6").style.display = "none"
 
 	document.getElementById(game).classList.add("active")
 	panel.style.display = "block"

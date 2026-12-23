@@ -11,11 +11,13 @@ import PlayerArea from "./components/PlayerArea.vue";
 import ExpansionArea from "./components/ExpansionArea.vue";
 import BattleGroupChoice from "./components/BattleGroupChoice.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
+import TurnNudge from "./components/TurnNudge.vue";
 import { backURL, icons } from "./art.js";
-import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, endsTurn, empireName, empires, optionTarget, readable, seatColours } from "./labels.js";
-import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
-import { createReplay } from "./replay.js";
-import { historyLabel, historyTargets } from "./labels.js";
+import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, endsTurn, empireName, empires, historyLabel, historyName, historyTargets, optionTarget, playSlots, readable, seatColours } from "./labels.js";
+import { makeMove, readChat, replayURL, sendJSON, t, tf } from "./protocol.js";
+import { createReplay, previousOwnTurnStep } from "./replay.js";
+import { readableTextColour } from "@common/statusBannerLabels.js";
+import { broadcastChatUpdate, broadcastGameUpdate, startWebSocket, stopWebSocket } from "./backend/PPFwebsocket.js";
 import "./style.css";
 
 const init = window.initData;
@@ -56,9 +58,26 @@ const showLink = init.urls.show + (init.selectedSeat == null ? "" : "?seat=" + i
 const latestUpdate = ref(init.latestUpdate);
 const rulesVersion = ref(init.rulesVersion);
 const finished = ref(init.finishedGame);
-const missing = ref(init.missingPlayers);
-const kickoutRequired = ref(init.kickoutRequired ?? 0);
+const missing = ref(init.missingPlayers ?? []);
+const kickoutRequired = ref(Number(init.kickoutRequired) || 0);
 const seconds = ref(init.secondsToNextKickout ?? -1);
+const parseVotes = (value) => {
+	if (!value) return {};
+	if (typeof value !== "string") return value;
+	try {
+		return JSON.parse(value) || {};
+	} catch {
+		return {};
+	}
+};
+const flexiData = ref(init.KickoutFlexiDataArray ?? []);
+const kickoutVotes = ref(parseVotes(init.kickoutVotesData));
+const kickoutThreshold = ref(Math.max(1, Number(init.kickoutVoteThreshold) || 1));
+const FLEXI_BANK_SECONDS = 24 * 60 * 60;
+const KICKOUT_SOLO_DELAY_MS = 2 * 24 * 60 * 60 * 1000;
+const flexiRemaining = ref(-1);
+const nowMs = ref(Date.now());
+const resignConfirm = ref(false);
 const notes = ref(init.notes ?? "");
 const messages = ref([]);
 const chatNotification = ref(!!init.chatNotification);
@@ -69,7 +88,7 @@ const votes = ref({
 });
 const zoom = ref(Number(init.myZoomLevel) || 100);
 const panel = ref(replay.value ? "history" : "");
-const connection = ref("connecting");
+const connection = ref("offline");
 const busy = ref(false);
 const pendingMove = ref(null);
 const reloadRequired = ref(false);
@@ -78,10 +97,8 @@ const message = ref("");
 const error = ref("");
 const peek = ref(null);
 const choices = ref(null);
-const confirmation = ref("");
-const confirmedVersion = ref(null);
-const confirmedActor = ref(null);
-let pollTimer;
+const footerBox = ref(init.iconBase + "PPFbox.jpg");
+let fallbackTimer;
 let clockTimer;
 let menuObserver;
 let polling = false;
@@ -100,7 +117,7 @@ const practice = computed(() => participant.value && init.startingOptions.includ
 const gameOver = computed(() => finished.value || !!view.value?.over);
 const actor = computed(() => view.value?.decision.player);
 const myTurn = computed(() => !gameOver.value && !replay.value && !!view.value?.options.length);
-const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value && !pendingChoiceLabel.value)));
+const waiting = computed(() => replay.value || (!gameOver.value && participant.value && !practice.value && !myTurn.value && !pendingChoiceLabel.value));
 const kind = computed(() => view.value?.decision.kind);
 const title = computed(() => !pendingChoiceLabel.value ? decisionTitle(kind.value, view.value?.context)
 	: pendingEndsTurn.value ? t("End your turn?") : t("Confirm your choice"));
@@ -112,6 +129,54 @@ const offeredCard = computed(() => kind.value === "handSaleResponse" ? view.valu
 const BOT_NAME = "PaxBot"; // a resigned or kicked seat plays on under this name; history keeps the real one
 const realName = (seat) => init.playerNames[seat] ?? `${t("Seat")} ${seat + 1}`;
 const playerName = (seat) => missing.value.includes(realName(seat)) ? BOT_NAME : realName(seat);
+const departedSeats = computed(() => {
+	const seats = new Set();
+	for (const seat of missing.value) {
+		const index = init.playerNames.indexOf(seat);
+		if (index >= 0) seats.add(index);
+	}
+	return seats;
+});
+const historySeatName = (seat) => historyName(seat, init.playerNames, [...departedSeats.value]);
+const startLiveUpdates = () => {
+	if (init.spoilerFree || init.startingOptions?.includes(102) || !init.gameID) return;
+	startWebSocket({
+		gameID: init.gameID,
+		getLatest: () => latestUpdate.value,
+		onConnection: (state) => { connection.value = state; },
+		onNewer: () => poll(),
+		onChat: () => poll(),
+	});
+};
+const directRewind = computed(() => practice.value || !!init.aiSeats?.length);
+const kickoutTargetName = computed(() => actor.value == null ? "" : realName(actor.value));
+const myKickoutVote = computed(() => init.name ? kickoutVotes.value[init.name] ?? null : null);
+const ownVoteForTarget = computed(() => {
+	const vote = myKickoutVote.value;
+	return Array.isArray(vote) && vote[0] === kickoutTargetName.value ? vote : null;
+});
+const kickoutVotesForTarget = computed(() => Object.entries(kickoutVotes.value)
+	.filter(([, vote]) => Array.isArray(vote) && vote[0] === kickoutTargetName.value));
+const kickoutVoterNames = computed(() => kickoutVotesForTarget.value.map(([voter]) => voter).join(", "));
+const canKickNow = computed(() => kickoutThreshold.value <= 1 ||
+	(!!ownVoteForTarget.value && nowMs.value - Number(ownVoteForTarget.value[1] || 0) >= KICKOUT_SOLO_DELAY_MS));
+const kickoutVisible = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
+	!draft.value && kickoutRequired.value > 0 && actor.value != null && actor.value !== init.pov &&
+	!(init.aiSeats ?? []).includes(actor.value));
+function computeFlexiRemaining(seat) {
+	if (seat == null) return -1;
+	const used = (flexiData.value ?? []).find((entry) => Array.isArray(entry) && entry[0] === realName(seat))?.[1] ?? 0;
+	return Math.max(0, FLEXI_BANK_SECONDS - Number(used || 0) + Number(seconds.value || 0));
+}
+function refreshFlexiRemaining() {
+	const relevant = kickoutRequired.value === 1 && actor.value != null && !(init.aiSeats ?? []).includes(actor.value);
+	flexiRemaining.value = relevant ? computeFlexiRemaining(actor.value) : -1;
+}
+watch([kickoutRequired, actor, seconds, flexiData], refreshFlexiRemaining, { immediate: true });
+const formatDuration = (total) => {
+	const value = Math.max(0, Math.floor(Number(total) || 0));
+	return `${String(Math.floor(value / 3600)).padStart(2, "0")}:${String(Math.floor((value % 3600) / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+};
 const labelledOptions = computed(() => {
 	if (!myTurn.value || pendingChoiceLabel.value) return [];
 	return view.value.options.map((option, index) => ({
@@ -127,7 +192,7 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ option, target }) => (!target && !option.side) || kind.value === "setupLoyalty"));
+const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ option, target }) => !target && !option.side));
 const pickKey = ref(null);
 // "Light what you name": say so when every highlighted target is below the visible page
 const targetsBelow = ref(false);
@@ -151,8 +216,9 @@ const pickAll = computed(() => pickKey.value === "amounts" ? labelledOptions.val
 	: pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
 // A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
 // A bribed card has only its side left to choose, so its slots show at once.
-const pickSlots = computed(() => Object.fromEntries([...pickAll.value, ...labelledOptions.value.filter(({ option }) => option.side)]
-	.filter(({ option }) => option.play || option.side).map((entry) => [entry.option.play?.side ?? entry.option.side, entry])));
+const pickSlots = computed(() => playSlots(pickKey.value
+	? pickAll.value
+	: labelledOptions.value.filter(({ option }) => option.side)));
 const placing = computed(() => labelledOptions.value.some(({ option }) => option.side));
 watch([targets, placing], () => nextTick(checkFold));
 const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play && !option.battleGroup));
@@ -212,9 +278,6 @@ function optionIcons(option) {
 	return [icons["piece-" + piece], icons["faction-" + unit?.empire]].filter(Boolean);
 }
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
-const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
-	!draft.value && !myTurn.value && kickoutRequired.value === 2 && actor.value !== init.pov);
-const kickoutLabel = computed(() => init.kickoutVoteThreshold > 1 ? t("Vote to kick out") : t("Kick out"));
 const statusLabels = {
 	yourTurn: t("YOUR TURN"), gameOver: t("Game over"), replay: t("Replay"),
 	waitingNext: t("Waiting for the next turn"),
@@ -309,15 +372,11 @@ function stepReplay(amount) {
 	else showStep(state.step + amount);
 }
 
-function myLastReplayStep() {
+function myLastReplayTurn() {
 	const state = replayState.value;
 	if (!state || init.pov < 0) return null;
 	const seat = init.selectedSeat ?? init.pov;
-	let found = null;
-	for (const row of state.rows) {
-		if (row.seat === seat && row.step < state.step && (found === null || row.step > found)) found = row.step;
-	}
-	return found;
+	return previousOwnTurnStep(state.views, seat, state.step);
 }
 
 function toggleReplayHistory() {
@@ -373,7 +432,7 @@ function applyPosition(data) {
 		const keepLoyalty = changed && draft.value && kind.value === "setupLoyalty" && nextView.options.length;
 		if (keepLoyalty) draft.value = { ...draft.value, latestUpdate: data.latestUpdate };
 		else if (changed) {
-			confirmation.value = "";
+			resignConfirm.value = false;
 			discardDraft();
 		}
 		committedView.value = nextView;
@@ -384,8 +443,12 @@ function applyPosition(data) {
 		missing.value = data.missingPlayers ?? missing.value;
 	}
 	rulesVersion.value = data.rulesVersion ?? rulesVersion.value;
-	kickoutRequired.value = data.kickoutRequired ?? kickoutRequired.value;
+	kickoutRequired.value = Number(data.kickoutRequired ?? 0);
 	seconds.value = data.secondsToNextKickout ?? seconds.value;
+	if (data.KickoutFlexiDataArray !== undefined) flexiData.value = data.KickoutFlexiDataArray ?? [];
+	if (data.kickoutVotesData !== undefined) kickoutVotes.value = parseVotes(data.kickoutVotesData);
+	if (data.kickoutVoteThreshold !== undefined) kickoutThreshold.value = Math.max(1, Number(data.kickoutVoteThreshold) || 1);
+	refreshFlexiRemaining();
 }
 
 async function poll() {
@@ -397,7 +460,6 @@ async function poll() {
 		const data = await post("poll", { latestUpdate: latestUpdate.value });
 		check(data);
 		if (gameAtRequest !== gameRevision) return;
-		connection.value = "online";
 		if (data.gameDoesNotExist) {
 			error.value = t("This game has been deleted.");
 			reloadRequired.value = true;
@@ -413,7 +475,6 @@ async function poll() {
 			applyChat(data.chatData);
 		}
 	} catch (failure) {
-		connection.value = "offline";
 		console.error("Could not refresh PPF", failure);
 	} finally {
 		polling = false;
@@ -421,16 +482,17 @@ async function poll() {
 }
 
 async function submitTurn(payload) {
-	if (busy.value) return;
+	if (busy.value) return false;
 	busy.value = true;
 	gameRevision += 1;
 	error.value = "";
 	message.value = "";
 	let refresh = false;
 	let resend = false;
+	let success = false;
+	const previousVersion = latestUpdate.value;
 	try {
 		const data = await post("turn", payload);
-		connection.value = "online";
 		if (data.reload) reloadRequired.value = true;
 		if (data.syncError) {
 			pendingMove.value = null;
@@ -442,12 +504,16 @@ async function submitTurn(payload) {
 			refresh = true;
 		} else {
 			check(data);
+			success = true;
 			pendingMove.value = null;
 			discardDraft();
 			if (data.voteCast) {
 				message.value = t("Kickout vote recorded. Waiting for the other players.");
+				if (data.votesData !== undefined) kickoutVotes.value = parseVotes(data.votesData);
+				if (data.threshold !== undefined) kickoutThreshold.value = Math.max(1, Number(data.threshold) || 1);
 			} else {
 				applyPosition(data);
+				if (String(latestUpdate.value) !== String(previousVersion)) broadcastGameUpdate(init.gameID, latestUpdate.value);
 				if (payload.action === "loadRewind") panel.value = "";
 			}
 		}
@@ -461,6 +527,7 @@ async function submitTurn(payload) {
 	}
 	if (refresh) await poll();
 	if (resend && draft.value && !refreshNeeded.value) commitDraft();
+	return success;
 }
 
 // AI seats are played by the browser of a human in the game: fetch the saved
@@ -495,7 +562,9 @@ async function playAi() {
 		});
 		if (data.syncError) return poll();
 		check(data);
+		const previousVersion = latestUpdate.value;
 		applyPosition(data);
+		if (String(latestUpdate.value) !== String(previousVersion)) broadcastGameUpdate(init.gameID, latestUpdate.value);
 	} catch (failure) {
 		console.error("PPF AI failed", failure);
 		error.value = init.aiError;
@@ -558,18 +627,20 @@ async function previewActions(actions, actionID, endingTurn = false) {
 	if (refreshNeeded.value) poll();
 }
 
-function confirm(action) {
-	confirmation.value = action;
-	confirmedVersion.value = latestUpdate.value;
-	confirmedActor.value = actor.value;
+async function resignGame() {
+	if (disabled.value) return;
+	const saved = await submitTurn({ action: "resign", latestUpdate: latestUpdate.value });
+	if (saved) resignConfirm.value = false;
 }
 
-function performConfirmed() {
-	const action = confirmation.value;
-	confirmation.value = "";
-	if (disabled.value || confirmedVersion.value !== latestUpdate.value || confirmedActor.value !== actor.value) return;
-	const target = action === "kickout" ? { kickedSeat: actor.value, kickedName: playerName(actor.value) } : {};
-	submitTurn({ action, latestUpdate: latestUpdate.value, ...target });
+function kickout() {
+	if (disabled.value || actor.value == null) return;
+	submitTurn({
+		action: "kickout",
+		latestUpdate: latestUpdate.value,
+		kickedSeat: actor.value,
+		kickedName: realName(actor.value),
+	});
 }
 
 function rewind() {
@@ -578,6 +649,15 @@ function rewind() {
 }
 
 async function togglePanel(name) {
+	if (name === "rewind") {
+		if (directRewind.value) {
+			panel.value = "";
+			rewind();
+			return;
+		}
+		panel.value = panel.value === "rewind" ? "" : "rewind";
+		return;
+	}
 	panel.value = panel.value === name ? "" : name;
 	if (name === "replay") return startReplay();
 	if (panel.value === "history" && !replay.value) loadHistory();
@@ -606,6 +686,7 @@ async function utilityRequest(kind, value) {
 			const data = await post("chatSend", { action: "sendChatMessage", newEntry: [init.name, delta, value] });
 			check(data);
 			applyChat(data.chatData);
+			broadcastChatUpdate(init.gameID);
 			chatNotification.value = false;
 		} finally {
 			chatRevision += 1;
@@ -656,16 +737,20 @@ onMounted(() => {
 		menuObserver = new ResizeObserver(() => document.documentElement.style.setProperty("--menu-height", menu.offsetHeight + "px"));
 		menuObserver.observe(menu);
 	}
-	if (init.spoilerFree) startReplay(Math.max(0, (Number(init.replayStep) || 1) - 1), true);
-	else {
-	poll();
-	pollTimer = setInterval(poll, 5000);
-	if (!gameOver.value) {
-		clockTimer = setInterval(() => {
-			if (gameOver.value) { clearInterval(clockTimer); clockTimer = undefined; return; }
-			if (seconds.value > 0) seconds.value -= 1;
-		}, 1000);
-	}
+	if (init.spoilerFree) {
+		startReplay(Math.max(0, (Number(init.replayStep) || 1) - 1), true);
+	} else {
+		poll();
+		startLiveUpdates();
+		fallbackTimer = setInterval(poll, 30000);
+		if (!gameOver.value) {
+			clockTimer = setInterval(() => {
+				if (gameOver.value) { clearInterval(clockTimer); clockTimer = undefined; return; }
+				nowMs.value = Date.now();
+				if (seconds.value > 0) seconds.value -= 1;
+				if (kickoutRequired.value === 1 && flexiRemaining.value > 0) flexiRemaining.value -= 1;
+			}, 1000);
+		}
 	}
 	window.addEventListener("keydown", replayKey);
 	document.addEventListener("visibilitychange", playAi);
@@ -673,7 +758,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
 	menuObserver?.disconnect();
-	clearInterval(pollTimer);
+	stopWebSocket();
+	clearInterval(fallbackTimer);
 	clearInterval(clockTimer);
 	clearTimeout(zoomTimer);
 	clearTimeout(replayCopyTimer);
@@ -689,6 +775,8 @@ onBeforeUnmount(() => {
 		:finished="gameOver" :busy="disabled || !!draft" :has-notes="!!notes" :connection="connection"
 		:replay-url="replay ? '' : replayLink(0)" :replaying="replay" @seat="switchSeat"
 		:seconds="participant && !practice && !replay ? seconds : -1" :chat-notification="chatNotification" :zoom="zoom"
+		:flexi-seconds="participant && !practice && !replay ? flexiRemaining : -1"
+		:kickout-required="participant && !practice && !replay ? kickoutRequired : 0"
 		@panel="togglePanel" @zoom="setZoom" />
 	<GameStatusBanner :labels="statusLabels" :phase="view && !gameOver ? readable(view.regime) : ''"
 		:action="title" :is-my-turn="myTurn || !!pendingChoiceLabel" :is-game-over="gameOver" :is-replay="replay"
@@ -697,7 +785,7 @@ onBeforeUnmount(() => {
 	</GameStatusBanner>
 	<UtilityPanels :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="replay ? showStep($event) : startReplay($event)" @preview="previewHistory" @peek="peek = $event"
-		 :busy="disabled || !!draft" :practice="practice"
+		 :busy="disabled || !!draft" :practice="practice" :finished="gameOver" :game-name="init.gameName" :icon-base="init.iconBase"
 		:votes="votes" :locale="init.locale" :turn-error="error"
 		:request="utilityRequest" :rewind="rewind" @notes="notes = $event" @close="panel = ''" />
 
@@ -714,7 +802,7 @@ onBeforeUnmount(() => {
 			</div>
 			<nav v-if="replayState && !replayLoading" id="replayArea" :class="{ replayAtBottom }" :aria-label="t('Replay controls')">
 				<b>{{ t("Replay") }}</b>
-				<button v-if="init.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastReplayStep() === null" @click="showStep(myLastReplayStep())">{{ t("Back to my last move") }}</button>
+				<button v-if="init.pov >= 0" type="button" class="actionsLineButton" :disabled="myLastReplayTurn() === null" @click="showStep(myLastReplayTurn())">{{ t("Back to my last turn") }}</button>
 				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-99)">|&lt;</button>
 				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-9)">&lt;&lt;</button>
 				<button type="button" class="actionsLineButton" :disabled="replayState.step <= 0" @click="stepReplay(-1)">&lt;</button>
@@ -731,13 +819,27 @@ onBeforeUnmount(() => {
 				<span v-if="replayCopyMessage" class="replayCopyMessage" role="status">{{ replayCopyMessage }}</span>
 				<div v-if="currentReplayRow" class="replayActionLine">
 					<div class="replaySummary">
-						<span v-if="currentReplayRow.seat != null" class="replayPlayerName" :style="{ backgroundColor: seatColours[currentReplayRow.seat] }">{{ playerName(currentReplayRow.seat) }}</span>
-						<span>{{ historyLabel(currentReplayRow, view, realName) }}</span>
+						<span v-if="currentReplayRow.seat != null && currentReplayRow.seat >= 0 && currentReplayRow.seat < seatColours.length" class="replayPlayerName"
+							:style="{ backgroundColor: seatColours[currentReplayRow.seat], color: readableTextColour(seatColours[currentReplayRow.seat]) }">{{ historySeatName(currentReplayRow.seat) }}</span>
+						<span v-else-if="currentReplayRow.seat != null" class="replayPlayerName">{{ historySeatName(currentReplayRow.seat) }}</span>
+						<span>{{ historyLabel(currentReplayRow, view, historySeatName) }}</span>
 					</div>
 				</div>
 			</nav>			<template v-if="view">
-				<section v-if="myTurn || pendingChoiceLabel || canKick || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
+				<section v-if="resignConfirm || myTurn || pendingChoiceLabel || kickoutVisible || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
 					class="actionArea" :aria-label="t('Actions')">
+					<div v-if="resignConfirm" class="resignConfirm">
+						<p>{{ t("Are you sure you want to resign?") }}</p>
+						<p>{{ t("Resigning will unbalance the game for the remaining players.") }}</p>
+						<p>{{ t("Please carry on playing if that is at all possible.") }}</p>
+						<p>{{ t("Even if you think you can't win, you can still compete for a better score.") }}</p>
+						<img :src="backURL" class="resignImg" alt="" />
+						<div>
+							<button type="button" class="actionsLineButton" :disabled="disabled" @click="resignConfirm = false">{{ t("Carry on playing") }}</button>
+							<button type="button" class="actionsLineButton" :disabled="disabled" @click="resignGame">{{ t("Confirm Resignation") }}</button>
+						</div>
+					</div>
+					<template v-else>
 					<template v-if="myTurn || (replay && offeredCard)">
 						<h2>{{ title }}</h2>
 						<div v-if="view.context" class="decisionDetail">
@@ -773,16 +875,24 @@ onBeforeUnmount(() => {
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>
 					</div>
-					<div class="gameUtilities" v-if="participant && !practice && !replay && !draft && !gameOver">
-						<button v-if="myTurn && !confirmation" type="button" class="actionsLineButton" :disabled="disabled" @click="confirm('resign')">{{ t("Resign") }}</button>
-						<button v-if="canKick && !confirmation" type="button" class="actionsLineButton" :disabled="disabled" @click="confirm('kickout')">{{ kickoutLabel }} {{ playerName(actor) }}</button>
-						<template v-if="confirmation">
-							<span>{{ confirmation === "resign" ? t("Confirm resignation?") : kickoutLabel + ' ' + playerName(actor) + '?' }}</span>
-							<button type="button" class="actionsLineButton" :disabled="disabled" @click="performConfirmed">{{ t("Confirm") }}</button>
-							<button type="button" class="actionsLineButton" @click="confirmation = ''">{{ t("Cancel") }}</button>
-						</template>
-						<button type="button" class="actionsLineButton" :aria-expanded="panel === 'votes'" @click="togglePanel('votes')">{{ t("Votes") }}</button>
+					<div class="gameUtilities" v-if="participant && !practice && !replay && !draft && !gameOver && myTurn">
+						<button type="button" class="actionsLineButton" :disabled="disabled" @click="resignConfirm = true">{{ t("Resign") }}</button>
 					</div>
+					<div v-if="kickoutVisible" class="kickoutArea">
+						<template v-if="kickoutRequired === 1">
+							<p>{{ tf("{0} has used all their standard kickout time.", kickoutTargetName) }}</p>
+							<p v-if="flexiRemaining >= 0" :class="{ kickoutTimerBlink: flexiRemaining < 60 }">{{ t("Remaining flex-time:") }} {{ formatDuration(flexiRemaining) }}</p>
+						</template>
+						<template v-else>
+							<p>{{ tf("{0} has timed out.", kickoutTargetName) }}</p>
+							<p>{{ tf("Votes: {0}/{1}", kickoutVotesForTarget.length, kickoutThreshold) }}<template v-if="kickoutVoterNames"> · {{ kickoutVoterNames }}</template></p>
+							<button v-if="canKickNow" type="button" class="actionsLineButton" :disabled="disabled" @click="kickout">{{ t("Confirm kickout") }}</button>
+							<button v-else-if="!ownVoteForTarget" type="button" class="actionsLineButton" :disabled="disabled" @click="kickout">{{ t("Vote to kick out") }}</button>
+							<p v-else role="status">{{ tf("You voted to kick out {0}. Waiting for the other players.", kickoutTargetName) }}</p>
+						</template>
+					</div>
+					<TurnNudge v-if="participant && !practice && !replay && !gameOver" :game-id="init.gameID" :latest-update="latestUpdate" />
+					</template>
 				</section>
 				<GameOverPanel v-if="gameOver" :view="view" :player-name="realName" :missing="missing" :game-id="init.gameID" />
 				<div class="boardAndMarket">
@@ -808,9 +918,10 @@ onBeforeUnmount(() => {
 
 	<footer id="footer">
 		<div class="content">
-			<img :src="backURL" class="cover" alt="" />
+			<img :src="footerBox" class="cover" :alt="t('Pax Pamir box art')" @error="footerBox = backURL" />
 			<p>{{ t("Pax Pamir, first edition · Cole Wehrle · Sierra Madre Games") }}</p>
-			<p>{{ t("Online implementation by Online Board Gamers") }}<br />{{ t("Menu icons from") }} <a href="https://game-icons.net/">game-icons.net</a></p>
+			<p>{{ t("Online implementation by Online Board Gamers") }}</p>
+			<p>{{ t("Menu icons from") }} <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a></p>
 		</div>
 	</footer>
 </template>

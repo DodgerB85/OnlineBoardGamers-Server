@@ -48,7 +48,7 @@ from Lobby.sharedFunctions.sharedNotifications import (
     SN_send24HourTimedOutReminderEmail,
 )  # noqa: E402
 
-GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR", "ROW"]
+GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR", "ROW", "PPF"]
 
 start_calc_time = time.perf_counter()
 email_counter = 0

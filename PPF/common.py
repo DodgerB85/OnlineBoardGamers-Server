@@ -36,13 +36,26 @@ def create_ppf_game(request):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    max_players = int(request.POST.get("playerNumber", "3"))
+    try:
+        max_players = int(request.POST.get("playerNumber", "3"))
+    except (TypeError, ValueError):
+        max_players = 0
     if not rfPPF.MIN_PLAYERS <= max_players <= rfPPF.MAX_PLAYERS:
         messages.error(request, gettext("This game is for 2 to 5 players"))
         return HttpResponseRedirect(reverse("createPPFpage"))
 
     created_time = SR_getTimeNow()
     starting_options = rfPPF.canonical_optional_rules(request.POST)
+    try:
+        game_pace = int(request.POST.get("pace", 30))
+    except (TypeError, ValueError):
+        game_pace = 30
+    try:
+        kickout_duration = int(request.POST.get("kickoutDuration", 100))
+    except (TypeError, ValueError):
+        kickout_duration = 100
+    game_name = request.POST.get("gameName", "")
+    game_description = request.POST.get("gameDescription", "")
     game_status = "AVAILABLE"
     stats_exclude = False
     shadow_name_notes = ""
@@ -89,18 +102,18 @@ def create_ppf_game(request):
     with transaction.atomic():
         new_game = Game(
             gameCode="PPF",
-            gameName=request.POST["gameName"],
-            gameDescription=request.POST["gameDescription"],
+            gameName=game_name,
+            gameDescription=game_description,
             creator=request.user,
             host=request.user,
-            gamePace=request.POST["pace"],
+            gamePace=game_pace,
             turn=1,
             phase=rfPPF.PHASE_TURN,
             created=created_time,
             latestUpdate=created_time,
             maxPlayers=max_players,
             gameStatus=game_status,
-            kickoutDuration=request.POST["kickoutDuration"],
+            kickoutDuration=kickout_duration,
             zoomLevels=json.dumps([0] * max_players),
             statsExcludedGame=stats_exclude,
             startingOptions=json.dumps(starting_options),
