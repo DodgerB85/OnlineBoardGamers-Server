@@ -249,19 +249,41 @@ export function historyCells(entry) {
 	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
 }
 
+// One-line instruction key for every decision kind; the action strip and
+// tests share the mapping so no decision is left without guidance.
+export function decisionInstructionKey(pending, mode, monumentTypeChosen = false) {
+	if (pending) {
+		switch (pending.kind) {
+			case "treasure":
+				return "action.keepTreasureInstruction";
+			case "warOrder":
+				return "action.chooseFirstConflict";
+			case "warSupport":
+			case "revoltSupport":
+				return "action.supportInstruction";
+			case "monument":
+				return monumentTypeChosen ? "action.monumentTypeInstruction" : "action.monumentInstruction";
+		}
+	}
+	if (mode === "tile") return "action.tileInstruction";
+	if (mode === "leader") return "action.leaderInstruction";
+	if (mode === "swap") return "action.swapInstruction";
+	if (mode === "catastrophe") return "action.catastropheInstruction";
+	return "action.turnInstruction";
+}
+
 // Stored rows plus a synthetic welcome card; storage keeps only the real rows.
 export function historyRows(history, seatNames, welcomeTitle) {
 	const rows = [];
 	let fallbackTurn = 1;
 	for (let index = 0; index < history.length; index++) {
 		const entry = history[index];
-		if (entry.a !== "refresh" && entry.a !== "start") {
-			const parts = historyParts(entry, seatNames, false);
+		if (entry.a !== "start") {
 			rows.push({
 				index,
 				seat: entry.s,
-				parts,
-				title: parts.map((part) => part.text || "").join(" ").trim(),
+				parts: historyTokens(entry),
+				title: historyTitle(entry, seatNames),
 				cells: historyCells(entry),
 				// Older rows of this build used `t`, which collides with swap/monument
 				// payloads; keep only a numeric legacy value.
@@ -278,6 +300,85 @@ export function historyRows(history, seatNames, welcomeTitle) {
 		{ index: -1, welcome: true, seat: -1, parts: [], title: welcomeTitle, cells: [], time: null, turn: 0, boundary: false },
 		...rows,
 	];
+}
+
+// Compact art/count tokens for the history panel; the row title keeps the
+// full translated sentence and location for tooltips and screen readers.
+export function historyTokens(entry) {
+	const t = i18n.global.t;
+	const cell = (pos) => ({ cell: pos });
+	const conflict = entry.x === "war"
+		? { text: t("action.war") }
+		: entry.x === "revolt" ? { text: t("action.revolt") } : null;
+	const loserLeader = (colour) => (entry.l >= 0 ? [{ leader: { seat: entry.l, colour } }] : []);
+	const count = (n) => ({ text: `×${n ?? 0}` });
+	switch (entry.a) {
+		case "tile":
+			return [{ tile: entry.c }, cell(entry.p), ...(conflict ? [conflict] : [])];
+		case "leader":
+			return [{ leader: { seat: entry.s, colour: entry.c } }, cell(entry.p), ...(conflict ? [conflict] : [])];
+		case "withdraw":
+			return [{ leader: { seat: entry.s, colour: entry.c } }];
+		case "cat":
+			return [{ catastrophe: true }, cell(entry.p)];
+		case "swap": {
+			const parts = [];
+			for (const colour of ["R", "B", "G", "K"]) {
+				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push({ tile: colour });
+			}
+			return parts;
+		}
+		case "pass":
+			return [{ text: t("history.shortPass") }];
+		case "endTurn":
+			return [{ text: t("history.shortEndTurn") }];
+		case "support":
+			return [{ tile: entry.c || "R" }, count(entry.n)];
+		case "war":
+			return [{ tile: entry.c }, ...loserLeader(entry.c), count(entry.n)];
+		case "revolt": {
+			const colour = entry.c || "R";
+			return [{ tile: colour }, ...loserLeader(colour), count(entry.n)];
+		}
+		case "treasure": {
+			const parts = [{ treasure: true }];
+			if ((entry.n ?? 0) > 1) parts.push(count(entry.n));
+			if (entry.keep != null && entry.keep >= 0) parts.push(cell(entry.keep));
+			return parts;
+		}
+		case "monument": {
+			const parts = [{ monument: entry.t }];
+			if (entry.p != null && entry.p >= 0) parts.push(cell(entry.p));
+			return parts;
+		}
+		case "declineMonument":
+			return [{ text: t("history.shortDeclined") }];
+		case "warOrder":
+			return [{ text: t("history.shortOrder") }];
+		case "refresh":
+			return [{ text: t("history.shortRefresh") }];
+		case "kick":
+			return [{ text: t("history.shortKick") }];
+		case "leave":
+			return [{ text: t("history.shortLeave") }];
+		case "rewind":
+			return [{ text: entry.s >= 0 ? t("history.shortRewind") : t("history.shortRewindAdmin") }];
+		case "evict":
+			if (entry.c == null || entry.o == null) return [{ text: t("history.evictedUnknown") }];
+			return [{ leader: { seat: entry.o, colour: entry.c } }, ...(entry.p != null && entry.p >= 0 ? [cell(entry.p)] : [])];
+		case "over":
+			return [{ text: t("history.shortOver") }];
+		default:
+			return entry.a ? [{ text: entry.a }] : [];
+	}
+}
+
+export function historyTitle(entry, seatNames) {
+	return historyParts(entry, seatNames, true)
+		.map((part) => part.text || "")
+		.join(" ")
+		.replace(/\s+/g, " ")
+		.trim();
 }
 
 // Sort by the final totals, keeping the gold allocation visible.

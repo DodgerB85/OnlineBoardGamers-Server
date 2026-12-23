@@ -43,7 +43,11 @@ import { computed, ref, watch, onUnmounted } from "vue"
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	!personal.soloGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER
 		? buildBgStatsUrl()
 		: undefined
 )
@@ -854,6 +858,8 @@ const getGameOverReason = computed(() => {
 					<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 						{{ $t("action.bgStatsQr") }}
 					</button>
+					<br />
+					<a href="/profile/#bgStatsEnabled">{{ $t("action.bgStatsSettings") }}</a>
 					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('action.bgStats')" v-html="bgStatsQrSvg"></div>
 				</div>
 			</div>

@@ -25,8 +25,7 @@ export function initGame() {
 	personal.yourTurnAudioType = Number(data.yourTurnAudioType) || 0;
 	store.viewSettings.boardZoom = Number(data.myZoomLevel) > 0 ? Number(data.myZoomLevel) / 100 : 1;
 
-	const options = data.startingOptions || [];
-	personal.trainingGame = options.includes(102);
+	personal.trainingGame = !!data.trainingGame;
 	store.gameID = data.gameID || 0;
 	store.gameName = data.gameName || "";
 	store.playerNames = data.playerNames || [];
@@ -75,7 +74,7 @@ export function seatColour(seat) {
 	const personal = usePersonalStore();
 	const own = personal.pov;
 	const preferred = personal.preferredColour;
-	if (!personal.trainingGame && preferred >= 0 && preferred < SEAT_COLOURS.length && own >= 0) {
+	if (preferred >= 0 && preferred < SEAT_COLOURS.length && own >= 0) {
 		if (seat === own) return SEAT_COLOURS[preferred];
 		if (seat === preferred) return SEAT_COLOURS[own];
 	}

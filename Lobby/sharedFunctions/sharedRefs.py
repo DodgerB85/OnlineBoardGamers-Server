@@ -54,6 +54,7 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("PPF", gettext_lazy("Pax Pamir")),
     ("JCS", gettext_lazy("John Company")),
 ]
+SR_GAME_CODE_TITLES = dict(SR_GAMES_CODES_AND_NAMES_CHOICES)
 
 SR_WEBHOOK_CHOICES = {
     DISCORD: gettext_lazy("Discord"),
@@ -1185,6 +1186,15 @@ def SR_getLBRstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
         if option == rf.SO_EXPERIENCED_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+    if any(isinstance(option, str) and option.startswith("ai:") for option in startingOptionsArr):
+        label = escape(gettext("Play against the LBR AI"))
+        startingOptionsHTML += (
+            "<img class='startingOption' src='/static/LBR/images/startingOptions/so_lbrAI.svg' alt='"
+            + label
+            + "' title='"
+            + label
+            + "'>"
+        )
     return startingOptionsHTML
 
 

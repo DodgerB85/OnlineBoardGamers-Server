@@ -14,6 +14,26 @@ from Lobby.sharedFunctions.permissions import is_game_admin, is_super_user
 from Lobby.sharedFunctions.rateLimit import is_rate_limited
 
 
+def _bg_stats_human_seat(gp):
+    if not gp.player or gp.is_ai:
+        return False
+    username = gp.player.username
+    if username in rf.SHADOW_USERNAMES or username.startswith(("LBRAI", "PPFAI", "RowAI")):
+        return False
+    if username.endswith("Bot") or username == "TGT Bot":
+        return False
+    return True
+
+
+def bg_stats_enabled(game, presenter, profile):
+    if not profile or not profile.bgStatsEnabled:
+        return False
+    if presenter.isTrainingGame():
+        return False
+    humans = sum(1 for gp in game.players.all() if _bg_stats_human_seat(gp))
+    return humans > 1
+
+
 def build_show_game_data(
     request,
     game_id,
@@ -153,7 +173,7 @@ def build_show_game_data(
         "nextURL": nextURL,
         "chatNotification": chatNotification,
         # 1/0 rather than a bool: the templates drop this straight into JS.
-        "bgStatsEnabled": 1 if user_profile.bgStatsEnabled else 0,
+        "bgStatsEnabled": 1 if bg_stats_enabled(currentGame, presenter, user_profile) else 0,
     }
 
     if not involvedPlayer:

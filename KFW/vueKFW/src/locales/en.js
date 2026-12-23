@@ -209,6 +209,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		goldScore: "Gold Score",
 		itemSetScore: "Item set Score",
 		contractScore: "Contract Score",

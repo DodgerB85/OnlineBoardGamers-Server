@@ -4056,7 +4056,7 @@ class LBRpresenter(GamePresenter):
             gp.is_current = idx == 0
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
-
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
         self.gameObj.save()
 
         # The server owns the opening deal and the private bag order.

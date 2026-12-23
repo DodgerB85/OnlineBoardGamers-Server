@@ -1,16 +1,18 @@
 <script setup>
 import { computed, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, colourName, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { cellName, colourName, decisionInstructionKey, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
 import TurnNudge from "./utils/TurnNudge.vue";
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 
 const game = computed(() => store.game);
 const pending = computed(() => game.value?.pending || null);
@@ -43,6 +45,15 @@ const supportMax = computed(() => {
 const supportChoices = computed(() => Array.from({ length: supportMax.value + 1 }, (_, i) => i));
 const monumentAt = computed(() => store.viewSettings.pendingMonumentAt);
 const monumentOffer = computed(() => (pending.value?.offers || []).find((offer) => offer.at === monumentAt.value) || null);
+const instruction = computed(() => {
+	if (!myTurn.value) return "";
+	const key = decisionInstructionKey(pending.value, mode.value, !!monumentOffer.value);
+	if (["action.tileInstruction", "action.leaderInstruction", "action.monumentInstruction", "action.monumentTypeInstruction"].includes(key)) {
+		const colour = key.startsWith("action.monument") ? pending.value?.colour : selectedColour.value;
+		return t(key, { colour: colourName(colour) });
+	}
+	return t(key);
+});
 
 function sendSupport(count) {
 	controller.sendSupport(count);
@@ -89,9 +100,9 @@ function cancelResign() {
 		</div>
 
 		<div v-else class="action-controls">
+			<span v-if="instruction" class="decision-text decisionInstruction">{{ instruction }}</span>
 			<!-- Treasure decision -->
 			<template v-if="pending && pending.kind === 'treasure'">
-				<span class="decision-text">{{ $t("action.keepTreasureInstruction") }}</span>
 				<template v-if="myTurn">
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</template>
@@ -101,7 +112,7 @@ function cancelResign() {
 			<!-- Choose which conflict to resolve first -->
 			<template v-else-if="pending && pending.kind === 'warOrder'">
 				<div class="decision-row">
-					<span class="decision-title">{{ myTurn ? $t("action.chooseFirstConflict") : $t("action.waitingFirstConflict", { name: model.seatName(pending.seat) }) }}</span>
+					<span v-if="!myTurn" class="decision-title">{{ $t("action.waitingFirstConflict", { name: model.seatName(pending.seat) }) }}</span>
 					<button v-if="myTurn && canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
 				</div>
 			</template>
@@ -136,7 +147,6 @@ function cancelResign() {
 
 			<!-- Monument decision -->
 			<template v-else-if="pending && pending.kind === 'monument'">
-				<span class="decision-text">{{ monumentOffer ? $t("action.monumentTypeInstruction", { colour: colourName(pending.colour) }) : $t("action.monumentInstruction", { colour: colourName(pending.colour) }) }}</span>
 				<template v-if="myTurn">
 					<button
 						v-for="type in monumentOffer?.types || []"
@@ -271,6 +281,12 @@ function cancelResign() {
 	margin: 0 4px;
 }
 
+.decisionInstruction {
+	flex: 0 0 100%;
+	text-align: center;
+	margin: 0;
+}
+
 /* Decisions lay out across the whole bar so the bar is not a tall stack. */
 .decision-row {
 	display: flex;
@@ -356,13 +372,4 @@ function cancelResign() {
 	gap: 4px;
 }
 
-@media (max-width: 1000px) {
-	.action-bar {
-		flex-direction: column;
-		max-height: 45vh;
-	}
-	.action-controls {
-		justify-content: center;
-	}
-}
 </style>

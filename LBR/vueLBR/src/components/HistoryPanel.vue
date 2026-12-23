@@ -128,6 +128,7 @@ onBeforeUnmount(() => {
 					role="button"
 					tabindex="0"
 					:aria-current="row.current ? 'step' : null"
+					:aria-label="row.title"
 					:title="row.title"
 					@mouseenter="mark(row.cells)"
 					@mouseleave="mark(null)"
@@ -147,6 +148,7 @@ onBeforeUnmount(() => {
 					role="button"
 					tabindex="0"
 					:aria-current="row.current ? 'step' : null"
+					:aria-label="row.title"
 					:title="row.title"
 					@mouseenter="mark(row.cells)"
 					@mouseleave="mark(null)"
@@ -403,12 +405,5 @@ li.phaseHeading {
 .loadMore {
 	display: block;
 	margin: 8px auto 0;
-}
-@media (max-width: 1050px) {
-	.historyHeading button {
-		min-width: 44px;
-		min-height: 44px;
-		box-sizing: border-box;
-	}
 }
 </style>

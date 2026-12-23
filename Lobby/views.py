@@ -5043,17 +5043,30 @@ def create_game_copy(request):
         )
         new_game.save()
 
-        shadow_index = 0
-        for seat in range(max_players):
-            if seat == pov:
-                GamePlayer.objects.create(game=new_game, player=request.user, seat_order=seat, is_current=True)
-            else:
+        if source_game.gameCode == "LBR":
+            # LBR state and history are seat-indexed: keep every source seat's
+            # player, order and current flag so names and replay stay aligned.
+            for seat_gp in source_game.players.select_related("player").order_by("seat_order"):
                 GamePlayer.objects.create(
                     game=new_game,
-                    player=User.objects.get(username=shadow_names[shadow_index]),
-                    seat_order=seat,
+                    player=request.user if seat_gp.player_id == request.user.id else seat_gp.player,
+                    seat_order=seat_gp.seat_order,
+                    is_current=seat_gp.is_current,
+                    is_ai=seat_gp.is_ai,
+                    remainingTurnOrder=seat_gp.remainingTurnOrder,
                 )
-                shadow_index += 1
+        else:
+            shadow_index = 0
+            for seat in range(max_players):
+                if seat == pov:
+                    GamePlayer.objects.create(game=new_game, player=request.user, seat_order=seat, is_current=True)
+                else:
+                    GamePlayer.objects.create(
+                        game=new_game,
+                        player=User.objects.get(username=shadow_names[shadow_index]),
+                        seat_order=seat,
+                    )
+                    shadow_index += 1
 
         if source_game.gameCode != "LBR":
             new_game.rewindData = json.dumps([data])

@@ -87,6 +87,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		selectTileToGrid: "Select one of your tiles to add to the Grid",
 		clickTileToRotate: "Click tile to rotate",
 		reset: "Reset",

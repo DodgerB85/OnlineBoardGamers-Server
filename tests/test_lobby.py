@@ -85,6 +85,7 @@ class LobbyFragmentTests(TestCase):
         after = self.client.get(reverse("lobbyFragment")).json()
         self.assertNotEqual(after["fingerprint"], before)
         self.assertIn("Fragment test game", after["panels"])
+        self.assertIn('class="icon-stack-label">Food Chain Magnate</span>', after["panels"])
         self.assertEqual(after["counts"]["available"], 1)
         again = self.client.get(reverse("lobbyFragment")).json()
         self.assertEqual(again["fingerprint"], after["fingerprint"])

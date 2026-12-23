@@ -691,7 +691,8 @@
       "bgStats": "Post to BG Stats",
       "bgStatsCopy": "Copy link",
       "bgStatsCopied": "Link copied",
-      "bgStatsQr": "QR code"
+      "bgStatsQr": "QR code",
+      "bgStatsSettings": "BG Stats settings"
     },
     "history": {
       "welcome": "Welcome to Ranchers of the Old West",

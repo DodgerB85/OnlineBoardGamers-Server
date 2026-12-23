@@ -1,5 +1,5 @@
 <script setup>
-import { catastropheStyle, leaderStyle, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { cellName, catastropheStyle, leaderStyle, monumentStyle, tileStyle } from "../js/LBRview.js";
 
 defineProps({
 	parts: { type: Array, default: () => [] },
@@ -21,6 +21,7 @@ defineProps({
 			<span v-else-if="part.monument" class="inline-monument" :style="monumentStyle(part.monument, size)" aria-hidden="true"></span>
 			<span v-else-if="part.catastrophe" class="inline-catastrophe" :style="catastropheStyle(size)" aria-hidden="true"></span>
 			<span v-else-if="part.treasure" class="inline-treasure" aria-hidden="true"></span>
+			<span v-else-if="part.cell != null && part.cell >= 0" class="inline-cell">{{ cellName(part.cell) }}</span>
 		</template>
 	</span>
 </template>
@@ -34,6 +35,16 @@ defineProps({
 	vertical-align: -3px;
 	margin: 0 1px;
 	background-repeat: no-repeat;
+}
+.inline-cell {
+	display: inline-block;
+	padding: 0 3px;
+	font-size: 0.85em;
+	font-weight: bold;
+	line-height: 1.2;
+	border: 1px solid rgba(102, 57, 49, 0.5);
+	border-radius: 3px;
+	vertical-align: 1px;
 }
 .inline-treasure {
 	display: inline-block;

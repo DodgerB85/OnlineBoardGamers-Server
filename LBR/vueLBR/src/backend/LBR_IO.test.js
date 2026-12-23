@@ -66,3 +66,36 @@ test("loading a position demotes a replaced player and imports kickout state", a
 	await loadGame();
 	assert.equal(personal.pov, -1);
 });
+
+test("a seat switch can keep the live draft and a missing kickout state means zero", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	store.gameID = 7;
+	store.latestUpdate = 1;
+	personal.name = "alice";
+	personal.pov = 0;
+	store.kickoutRequired = 1;
+	store.viewSettings.mode = "tile";
+	store.viewSettings.selectedColour = "R";
+	store.pendingActions = [{ type: "pass" }];
+	store.undoStack = [{ old: true }];
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	t.mock.method(globalThis, "fetch", async () => ({
+		ok: true,
+		json: async () => ({ gameData: JSON.stringify({ activeSeat: 0 }), latestUpdate: 2 }),
+	}));
+
+	await loadGame({ preserveDraft: true });
+
+	assert.equal(store.viewSettings.mode, "tile");
+	assert.equal(store.viewSettings.selectedColour, "R");
+	assert.deepEqual(store.pendingActions, [{ type: "pass" }]);
+	assert.deepEqual(store.undoStack, [{ old: true }]);
+	assert.equal(store.kickoutRequired, 0);
+});

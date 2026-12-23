@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 
 from Lobby.gameViewHelpers import (
+    bg_stats_enabled,
     build_show_game_data,
     process_game_with_mutex,
     shared_bug_entry,
@@ -130,7 +131,7 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
             returnData.update(result["involved_data"])
         profile = result["user_profile"]
         seated = currentGame.players.filter(player=request.user).exists()
-        returnData["bgStatsEnabled"] = 1 if profile and profile.bgStatsEnabled and seated else 0
+        returnData["bgStatsEnabled"] = 1 if seated and bg_stats_enabled(currentGame, presenter, profile) else 0
     profile = result["user_profile"]
     try:
         preferred = json.loads((profile and profile.preferredPPFoptions) or "[0,0]")

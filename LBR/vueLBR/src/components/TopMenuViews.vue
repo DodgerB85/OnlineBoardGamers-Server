@@ -145,5 +145,4 @@ async function castVote(topic) {
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }
 .voteLine { font-size: 14px; }
-@media (max-width: 1050px) { .utilityHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>

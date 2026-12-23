@@ -44,7 +44,15 @@ const endReasonText = computed(() => {
 const assetBreakdown = (index) => t("actions.assetBreakdown", { money: game.value.players[index].money, land: game.value.players[index].score - game.value.players[index].money, score: game.value.players[index].score })
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
-const bgStatsUrl = computed(() => window.initData.bgStatsEnabled === 1 && game.value.gameflow.phase === rf.PHASE_GAME_OVER ? buildBgStatsUrl() : undefined)
+const bgStatsUrl = computed(() =>
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	!personal.soloGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	game.value.gameflow.phase === rf.PHASE_GAME_OVER
+		? buildBgStatsUrl()
+		: undefined
+)
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
 const bgStatsQrSvg = computed(() => (showBgStatsQr.value ? window.OBGQR.toSvg(bgStatsUrl.value) : ""))
@@ -552,6 +560,8 @@ watch(removeWaterwork, (id) => emit("changeRemoval", id), { immediate: true })
 				<br />
 				<button type="button" class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? $t("actions.bgStatsCopied") : $t("actions.bgStatsCopy") }}</button>
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ $t("actions.bgStatsQr") }}</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t("actions.bgStatsSettings") }}</a>
 				<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('actions.bgStats')" v-html="bgStatsQrSvg"></div>
 			</div>
 		</template>

@@ -17,7 +17,10 @@ const personal = usePersonalStore()
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER
 		? buildBgStatsUrl()
 		: undefined
 )
@@ -253,6 +256,8 @@ function openTradeModal() {
 				<br />
 				<button type="button" class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? $t("action.bgStatsCopied") : $t("action.bgStatsCopy") }}</button>
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ $t("action.bgStatsQr") }}</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t("action.bgStatsSettings") }}</a>
 				<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('action.bgStats')" v-html="bgStatsQrSvg"></div>
 			</div>
 		</div>

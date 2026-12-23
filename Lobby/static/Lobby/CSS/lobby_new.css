@@ -577,6 +577,28 @@
     margin-right: 6px;
 }
 
+/* Available rows show the board-game title under the icon. The icon is a
+   little smaller so the two-line caption keeps the row about the same height. */
+.icon-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+}
+.lobby-games-table .col-icon .icon-stack img {
+    width: 38px;
+    height: 38px;
+    margin-right: 0;
+}
+.icon-stack-label {
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.05;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--color-ink-soft);
+}
+
 /* corner ribbon on beta games */
 .table .row09 {
     position: relative;

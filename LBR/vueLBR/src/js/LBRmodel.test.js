@@ -3,8 +3,9 @@ import test from "node:test";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
-import { historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatName } from "./LBRmodel.js";
-import { KICKOUT_SOLO_DELAY_MS } from "./LBRreference.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
+import { historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatColour, seatName } from "./LBRmodel.js";
+import { KICKOUT_SOLO_DELAY_MS, SEAT_COLOURS } from "./LBRreference.js";
 import { legalCells } from "./LBRcontroller.js";
 
 test("history names real AI seats as bots but keeps a departed human's name", () => {
@@ -48,6 +49,21 @@ test("kickout votes require a majority or a two-day-old own vote", () => {
 
 	const lastVote = kickoutVoteState({ carol: [target, now] }, "alice", target, 2, now);
 	assert.equal(lastVote.isLastVote, true);
+});
+
+test("a colour preference swaps only the viewer's seat colour", () => {
+	setActivePinia(createPinia());
+	const personal = usePersonalStore();
+	personal.pov = 0;
+	personal.preferredColour = 2;
+	assert.equal(seatColour(0), SEAT_COLOURS[2]);
+	assert.equal(seatColour(2), SEAT_COLOURS[0]);
+	assert.equal(seatColour(1), SEAT_COLOURS[1]);
+	personal.preferredColour = -1;
+	assert.equal(seatColour(0), SEAT_COLOURS[0]);
+	personal.pov = -9;
+	personal.preferredColour = 2;
+	assert.equal(seatColour(0), SEAT_COLOURS[0]);
 });
 
 test("the flexi countdown starts from the 24h bank minus used and overtime", () => {

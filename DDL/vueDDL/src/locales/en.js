@@ -138,6 +138,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		title: "Action",
 		gameOver: "Game over",
 		winner: "Winner",

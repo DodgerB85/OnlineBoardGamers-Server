@@ -292,21 +292,4 @@ onUnmounted(() => {
 	text-align: center;
 }
 
-/* Two 250px rails stay beside the board down to 1300px; the board shrinks to
-   fit. Below that the rails move under it. */
-@media (max-width: 1300px) {
-	.game-area {
-		flex-wrap: wrap;
-	}
-	.center-column {
-		order: -1;
-		flex-basis: 100%;
-		min-height: 60vh;
-	}
-	.player-rail {
-		flex: 1 1 100%;
-		flex-direction: row;
-		overflow-x: auto;
-	}
-}
 </style>

@@ -123,5 +123,4 @@ async function send() {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
-@media (max-width: 1050px) { .chatHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>

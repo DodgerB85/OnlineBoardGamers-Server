@@ -1,7 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getImage, historyCells, historyParts, historyRows, neededColours, scoreBreakdown, toggleSwapPick } from "./LBRview.js";
+import {
+	decisionInstructionKey,
+	getImage,
+	historyCells,
+	historyParts,
+	historyRows,
+	historyTokens,
+	neededColours,
+	scoreBreakdown,
+	toggleSwapPick,
+} from "./LBRview.js";
+import en from "../locales/en.js";
 
 test("swap tiles are picked one at a time and only the clicked one goes back", () => {
 	assert.deepEqual(toggleSwapPick({}, 1, 0), { 0: true });
@@ -131,13 +142,43 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 	const history = [
 		{ s: -1, a: "start", n: 2, turn: 1 },
 		{ s: 0, a: "pass", turn: 1 },
+		{ s: -1, a: "refresh", turn: 1 },
 		{ s: 0, a: "endTurn", turn: 1 },
 		{ s: 1, a: "over", r: "treasures", turn: 2 },
 	];
 	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!");
-	assert.deepEqual(rows.map((row) => row.index), [-1, 1, 2, 3]);
+	assert.deepEqual(rows.map((row) => row.index), [-1, 1, 2, 3, 4]);
 	assert.equal(rows[0].welcome, true);
 	assert.equal(rows[1].boundary, false);
-	assert.equal(rows[2].boundary, true);
+	assert.equal(rows[2].boundary, false);
 	assert.equal(rows[3].boundary, true);
+	assert.equal(rows[4].boundary, true);
+});
+
+test("history tokens use art and counts instead of prose", () => {
+	const tile = historyTokens({ s: 0, a: "tile", c: "R", p: 5 });
+	assert.deepEqual(tile, [{ tile: "R" }, { cell: 5 }]);
+	const refresh = historyRows([{ s: -1, a: "refresh", turn: 1 }], ["Ann"], "Welcome!")[1];
+	assert.equal(refresh.parts[0].text, en.history.shortRefresh);
+	const war = historyTokens({ s: 0, a: "war", c: "G", l: 1, n: 3, cells: [1] });
+	assert.deepEqual(war, [{ tile: "G" }, { leader: { seat: 1, colour: "G" } }, { text: "×3" }]);
+});
+
+test("every decision kind has an instruction string", () => {
+	const decisionKeys = [
+		decisionInstructionKey({ kind: "treasure" }, "idle"),
+		decisionInstructionKey({ kind: "warOrder" }, "idle"),
+		decisionInstructionKey({ kind: "warSupport" }, "idle"),
+		decisionInstructionKey({ kind: "revoltSupport" }, "idle"),
+		decisionInstructionKey({ kind: "monument" }, "idle"),
+		decisionInstructionKey({ kind: "monument" }, "idle", true),
+		decisionInstructionKey(null, "tile"),
+		decisionInstructionKey(null, "leader"),
+		decisionInstructionKey(null, "swap"),
+		decisionInstructionKey(null, "catastrophe"),
+		decisionInstructionKey(null, "idle"),
+	];
+	for (const key of decisionKeys) {
+		assert.equal(typeof en.action[key.slice("action.".length)], "string", `${key} should have a locale string`);
+	}
 });

@@ -155,7 +155,8 @@ class Profile(models.Model):
     is_site_admin = models.BooleanField(default=False)
     is_game_admin = models.BooleanField(default=False)
     showAssistance = models.BooleanField(default=True)
-    # Opt-in "Post to BG Stats" button on the game end screen.
+    # "Post to BG Stats" button on the game end screen (on by default; set on
+    # profile creation so changing the default needs no migration).
     bgStatsEnabled = models.BooleanField(default=False)
 
     profileLanguage = models.CharField(max_length=10, choices=settings.LANGUAGES, default=settings.LANGUAGE_CODE)
@@ -171,7 +172,7 @@ class Profile(models.Model):
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
-        Profile.objects.create(user=instance)
+        Profile.objects.create(user=instance, bgStatsEnabled=True)
         instance.profile.save()
 
 

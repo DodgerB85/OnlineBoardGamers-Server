@@ -25,9 +25,14 @@ const reasonText = computed(() => props.view.endReason ? reasons[props.view.endR
 const scoreNote = computed(() => props.view.flags?.nationBuilding
 	? t("Ranked by victory points, then military stars, then rupees.")
 	: t("Ranked by influence with the winning empire, then military stars, then rupees."));
-const bgStatsUrl = computed(() => init.bgStatsEnabled === 1
-	? buildBgStatsUrl({ initData: init, view: props.view, missing: props.missing ?? [] })
-	: undefined);
+const bgStatsUrl = computed(() =>
+	init.bgStatsEnabled === 1 &&
+	!(init.startingOptions ?? []).includes(102) &&
+	(init.aiSeats ?? []).length < (init.playerNames ?? []).length - 1 &&
+	(init.playerNames ?? []).includes(init.name)
+		? buildBgStatsUrl({ initData: init, view: props.view, missing: props.missing ?? [] })
+		: undefined,
+);
 const showBgStatsQr = ref(false);
 const bgStatsQr = computed(() => (showBgStatsQr.value && bgStatsUrl.value ? globalThis.window?.OBGQR?.toSvg?.(bgStatsUrl.value) ?? "" : ""));
 </script>
@@ -67,6 +72,7 @@ const bgStatsQr = computed(() => (showBgStatsQr.value && bgStatsUrl.value ? glob
 		<div v-if="bgStatsUrl" class="bgStats">
 			<a :href="bgStatsUrl" target="_blank" rel="noopener" class="actionsLineButton">{{ t("Export to BG Stats") }}</a>
 			<button type="button" class="actionsLineButton" :aria-expanded="showBgStatsQr" @click="showBgStatsQr = !showBgStatsQr">{{ t("QR code") }}</button>
+			<a href="/profile/#bgStatsEnabled" class="actionsLineButton">{{ t("BG Stats settings") }}</a>
 			<div v-if="bgStatsQr" class="bgStatsQr" role="img" :aria-label="t('BG Stats QR code')" v-html="bgStatsQr"></div>
 		</div>
 		<p class="rematch"><a class="actionsLineButton" :href="'/createPPFpage/' + gameId + '/'">{{ t("Offer a rematch") }}</a></p>

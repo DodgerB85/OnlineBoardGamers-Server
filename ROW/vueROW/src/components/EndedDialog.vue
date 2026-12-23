@@ -69,7 +69,11 @@ const SCORE_ICONS = {
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && ended.value && (window.initData?.playerNames ?? []).includes(personal.name) ? buildBgStatsUrl() : undefined
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	!personal.automaGame &&
+	ended.value &&
+	(window.initData?.playerNames ?? []).includes(personal.name) ? buildBgStatsUrl() : undefined
 )
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
@@ -156,6 +160,7 @@ const STAT_ROWS = [
 					<a class="actionsLineButton" :href="bgStatsUrl" target="_blank" rel="noopener">{{ t('row.ended.bgStats') }}</a>
 					<button class="actionsLineButton" @click="copyBgStatsLink">{{ bgStatsCopied ? t('row.ended.bgStatsCopied') : t('row.ended.bgStatsCopy') }}</button>
 					<button class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">{{ t('row.ended.bgStatsQr') }}</button>
+					<a class="actionsLineButton" href="/profile/#bgStatsEnabled">{{ t('row.ended.bgStatsSettings') }}</a>
 					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="t('row.ended.bgStats')" v-html="bgStatsQrSvg"></div>
 				</div>
 			</div>

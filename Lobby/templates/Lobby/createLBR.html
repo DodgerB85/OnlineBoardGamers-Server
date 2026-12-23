@@ -31,7 +31,7 @@
         {% endif %}
             {% csrf_token %}
 
-            <div class="setup-cards-grid{% if MT_Creation %} setup-cards-grid-two{% endif %}">
+            <div class="setup-cards-grid">
                 {% if MT_Creation %}
                 {% include "Lobby/createMiniTournamentCards.html" with allowTwoPlayers=True %}
                 {% else %}
@@ -118,7 +118,7 @@
                         <label class="check-label">
                             <input type="checkbox" class="myCheckbox" id="aiGame" name="aiGame" value="1" onchange="toggleLBRai()">
                             <div>
-                                <div>{% translate "Play against the LBR AI" %}</div>
+                                <div style="display:flex;align-items:center;gap:6px"><img src="{% static 'LBR/images/startingOptions/so_lbrAI.svg' %}" alt="" width="28" height="28">{% translate "Play against the LBR AI" %}</div>
                                 <div class="opt-help">{% translate "You take seat 1 and the AI takes every other seat." %}</div>
                             </div>
                         </label>

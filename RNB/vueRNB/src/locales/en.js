@@ -124,6 +124,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		welcomeTitle: "Welcome to Roads & Boats!",
 		introSelectMap: "You can select a transporter directly on the map.",
 		introSelectZoom: "You can also select it by clicking on a tile, and then clicking on the transporter in the Zoom Tile.",

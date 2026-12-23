@@ -82,5 +82,4 @@ function clearNotes() {
 	color: #275d02;
 	font-size: 14px;
 }
-@media (max-width: 1050px) { .utilityHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>
