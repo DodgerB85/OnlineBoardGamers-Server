@@ -19,4 +19,7 @@ def game_is_hidden(user, game_code):
 
 
 def game_visibility_context(request):
-    return {"hidden_game_codes": hidden_game_codes(request.user)}
+    return {
+        "hidden_game_codes": hidden_game_codes(request.user),
+        "beta_game_codes": [code for code, stage in settings.GAME_STAGES.items() if stage == "BETA"],
+    }

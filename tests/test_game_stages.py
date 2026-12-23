@@ -55,6 +55,7 @@ class CreatePageStageTests(TestCase):
         lobby = self.client.get(reverse("index"))
         self.assertContains(lobby, "open PPF game")
         self.assertNotContains(lobby, "open NTR game")
+        self.assertContains(lobby, 'class="beta-ribbon"', count=1)
         counts = {"availableCount": 1, "invitationsCount": 0, "myMoveCount": 0}
         self.assertJSONEqual(self.client.post("/dataCheck/", counts, content_type="application/json").content, {"latest": True})
 
