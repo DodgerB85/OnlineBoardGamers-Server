@@ -74,7 +74,7 @@
       animation: lbrForegroundDrift 20s ease-in-out infinite alternate;
     }
     #loadingAnimation .lbrBoat { transform-box: fill-box; transform-origin: 50% 80%; animation: lbrBoatBob 2.8s ease-in-out infinite; }
-    #loadingAnimation .lbrBoatTravel { transform-box: view-box; animation: lbrBoatDrift 1.1s linear infinite; }
+    #loadingAnimation .lbrBoatTravel { transform-box: view-box; transform-origin: 242px 280px; animation: lbrBoatDrift 3.1s linear infinite; }
     #loadingAnimation .lbrSunlight { animation: lbrSunlight 7s ease-in-out infinite alternate; }
     #loadingAnimation .lbrReeds { transform-origin: 66% 100%; animation: lbrReedSway 3s ease-in-out infinite alternate; }
     #loadingAnimation .lbrGlint { fill: none; stroke: #f9e3b2; stroke-width: 1.2; stroke-linecap: round; opacity: 0; animation: lbrGlint 4s ease-in-out infinite; }
@@ -84,9 +84,13 @@
 
     @keyframes lbrBoatBob { 0%, 100% { transform: translateY(0) rotate(-.35deg); } 50% { transform: translateY(-2px) rotate(.35deg); } }
     @keyframes lbrBoatDrift {
-      0% { transform: translateX(-42%); }
-      /* Finish the crossing at 1s; hold offscreen for the remaining 0.1s. */
-      90.9091%, 100% { transform: translateX(82%); }
+      0% { transform: translate(-340px, 6px) scale(1.05); }
+      19.3548% { transform: translate(-140px, 5px) scale(1); }
+      38.7097% { transform: translate(60px, 1px) scale(.94); }
+      58.0645% { transform: translate(260px, -20px) scale(.82); }
+      77.4194% { transform: translate(460px, -62px) scale(.64); }
+      /* Follow the river into the distance for 3s, then hold offscreen for 0.1s. */
+      96.7742%, 100% { transform: translate(660px, -95px) scale(.48); }
     }
     @keyframes lbrSceneryDrift { from { transform: scale(1.025) translateX(-.15%); } to { transform: scale(1.025) translateX(.15%); } }
     @keyframes lbrForegroundDrift { from { transform: scale(1.025) translateX(.2%); } to { transform: scale(1.025) translateX(-.2%); } }
