@@ -58,28 +58,18 @@ function hasEnergy(player, colour, count = 1) {
 	return player.energy[colour] + player.virtual[colour] >= count
 }
 
-// A highway part or privilege already on the board can stand in for a spare cube.
-function takeCube(state, playerIndex) {
+function cubeError(state, playerIndex, sourceNode) {
+	if (state.players[playerIndex].cubes > 0) return null
+	if (!sourceNode || state.board.highways[sourceNode] !== playerIndex) {
+		return { ok: false, message: t("errors.chooseHighwayToReuse"), needsHighwayReuse: true }
+	}
+	return null
+}
+
+function takeCube(state, playerIndex, sourceNode) {
 	const player = state.players[playerIndex]
-	if (player.cubes > 0) {
-		player.cubes--
-		return true
-	}
-	const highwayNode = Object.keys(state.board.highways).find((node) => state.board.highways[node] === playerIndex)
-	if (highwayNode) {
-		delete state.board.highways[highwayNode]
-		return true
-	}
-	for (const planet of state.board.planets) {
-		for (const kind of Object.keys(planet.privileges)) {
-			if (planet.privileges[kind] === playerIndex) {
-				planet.privileges[kind] = -1
-				player.privileges--
-				return true
-			}
-		}
-	}
-	return false
+	if (player.cubes > 0) player.cubes--
+	else delete state.board.highways[sourceNode]
 }
 
 // Collect-energy pre-orders -------------------------------------------------
@@ -345,6 +335,7 @@ export function createInitialState({ playerNames, colours, seed = 1, auction = f
 				planetDone: [],
 				auctionBids: {},
 				auctionOrder: [],
+				auctionPositions: [],
 				tiebreakPlayers: [],
 				auctionResolved: !auction,
 			},
@@ -374,6 +365,9 @@ function everyoneDone(state, done) {
 
 export function currentSetupPlayer(state) {
 	const setup = state.gameflow.setup
+	if (setup.stage === rf.TURN_SETUP_POSITION) {
+		return setupOrder(state).find((idx) => !setup.auctionPositions.includes(idx)) ?? -1
+	}
 	const done = setup.stage === rf.TURN_SETUP_PLANET || everyoneDone(state, setup.gearDone) ? setup.planetDone : setup.gearDone
 	return setupOrder(state).find((idx) => !done.includes(idx)) ?? -1
 }
@@ -383,13 +377,25 @@ export function resolveAuction(state, bids, order) {
 	setup.auctionBids = { ...bids }
 	setup.auctionOrder = [...order]
 	setup.auctionResolved = true
-	setup.stage = rf.TURN_SETUP_GEAR
-	state.gameflow.fullTurnOrder = [...order]
+	setup.stage = rf.TURN_SETUP_POSITION
+	setup.auctionPositions = order.map(() => null)
 	state.gameflow.turnOrder = [...order]
 	for (let i = 0; i < state.players.length; i++) {
 		const byName = bids[state.players[i].name]
 		state.players[i].auctionBid = Number(byName !== undefined ? byName : bids[i] || 0)
 	}
+	return { ok: true }
+}
+
+export function chooseAuctionPosition(state, playerIndex, position) {
+	const setup = state.gameflow.setup
+	if (setup.stage !== rf.TURN_SETUP_POSITION) return { ok: false, message: t("errors.notChoosingPosition") }
+	if (currentSetupPlayer(state) !== playerIndex) return { ok: false, message: t("errors.notSetupTurn") }
+	if (!Number.isInteger(position) || position < 0 || position >= setup.auctionPositions.length || setup.auctionPositions[position] !== null) {
+		return { ok: false, message: t("errors.positionTaken") }
+	}
+	setup.auctionPositions[position] = playerIndex
+	advanceSetup(state)
 	return { ok: true }
 }
 
@@ -432,9 +438,15 @@ export function submitGear(state, playerIndex, gearKeys) {
 	if (!Array.isArray(gearKeys) || gearKeys.length !== rf.STARTING_GEAR) return { ok: false, message: t("errors.chooseThreeGear") }
 	for (const key of gearKeys) if (!rf.GEAR_BY_KEY[key]) return { ok: false, message: t("errors.unknownGear") }
 	const player = state.players[playerIndex]
-	for (let i = 0; i < rf.STARTING_GEAR; i++) player.gear[i] = gearKeys[i]
+	const needed = makeEmptyEnergy()
+	for (const key of gearKeys) {
+		const colour = rf.gearEnergyColour(key)
+		if (colour >= 0) needed[colour]++
+	}
+	if (needed.some((count, colour) => count > state.board.energyStock[colour])) return { ok: false, message: t("errors.crewOutOfStock") }
+	for (let i = 0; i < rf.STARTING_GEAR; i++) installGear(state, player, i, gearKeys[i])
 	if (!state.gameflow.setup.gearDone.includes(playerIndex)) state.gameflow.setup.gearDone.push(playerIndex)
-	if (everyoneDone(state, state.gameflow.setup.gearDone)) state.gameflow.setup.stage = rf.TURN_SETUP_PLANET
+	advanceSetup(state)
 	return { ok: true }
 }
 
@@ -447,16 +459,39 @@ export function submitStartingPlanet(state, playerIndex, planetId) {
 	for (const player of state.players) if (player.ship.node === "P" + planetId) return { ok: false, message: t("errors.planetTaken") }
 	state.players[playerIndex].ship.node = "P" + planetId
 	if (!setup.planetDone.includes(playerIndex)) setup.planetDone.push(playerIndex)
-	if (everyoneDone(state, setup.planetDone)) {
+	advanceSetup(state)
+	return { ok: true }
+}
+
+function advanceSetup(state) {
+	const setup = state.gameflow.setup
+	if (setup.stage === rf.TURN_SETUP_POSITION && currentSetupPlayer(state) < 0) {
+		setup.auctionOrder = setup.auctionPositions.filter((idx) => state.gameflow.fullTurnOrder.includes(idx))
+		state.gameflow.fullTurnOrder = [...setup.auctionOrder]
+		state.gameflow.turnOrder = [...setup.auctionOrder]
+		setup.stage = rf.TURN_SETUP_GEAR
+	}
+	if (setup.stage === rf.TURN_SETUP_GEAR && everyoneDone(state, setup.gearDone)) setup.stage = rf.TURN_SETUP_PLANET
+	if (setup.stage === rf.TURN_SETUP_PLANET && everyoneDone(state, setup.planetDone)) {
 		state.gameflow.phase = rf.PHASE_MAIN
 		state.gameflow.turn = 1
 		state.gameflow.actionTurn = 1
 		state.gameflow.turnType = rf.TURN_CHOOSE
 		state.gameflow.turnOrder = [...setupOrder(state)]
 		state.gameflow.fullTurnOrder = [...setupOrder(state)]
-		state.gameflow.setup.stage = "DONE"
+		setup.stage = "DONE"
 	}
-	return { ok: true }
+}
+
+export function advanceSetupAfterDeparture(state) {
+	if (state.gameflow.phase !== rf.PHASE_SETUP) return
+	const setup = state.gameflow.setup
+	if (setup.stage === rf.TURN_SETUP_POSITION) {
+		const active = state.gameflow.fullTurnOrder
+		setup.auctionPositions = setup.auctionPositions.filter((idx) => idx === null || active.includes(idx))
+		while (setup.auctionPositions.length > active.length) setup.auctionPositions.splice(setup.auctionPositions.lastIndexOf(null), 1)
+	}
+	advanceSetup(state)
 }
 
 // Turn flow ----------------------------------------------------------------
@@ -471,8 +506,11 @@ export function advancePlayer(state) {
 	state.gameflow.pendingExplore = null
 }
 
-export function beginActionTurn(state, playerIndex, free = false) {
+export function beginActionTurn(state, playerIndex, free = false, reuseHighwayNode = null) {
+	const error = cubeError(state, playerIndex, reuseHighwayNode)
+	if (error) return error
 	const player = state.players[playerIndex]
+	takeCube(state, playerIndex, reuseHighwayNode)
 	state.gameflow.turnType = rf.TURN_ACTION
 	state.gameflow.actionStage = rf.ACT_PLACE_HIGHWAYS
 	state.gameflow.freeActionTurn = free
@@ -481,24 +519,26 @@ export function beginActionTurn(state, playerIndex, free = false) {
 	state.gameflow.pendingExplore = null
 	player.freeTradeTiles = []
 
-	// Put a cube on the turn track. If the supply is out, take a highway cube
-	// (or a privilege) back off the board, as the rulebook allows.
-	if (takeCube(state, playerIndex)) state.board.turnCubes.push({ player: playerIndex, turn: state.gameflow.turn })
+	state.board.turnCubes.push({ player: playerIndex, turn: state.gameflow.turn })
 	return { ok: true, free }
 }
 
-export function chooseAction(state, playerIndex) {
+export function chooseAction(state, playerIndex, reuseHighwayNode = null) {
 	if (currentPlayerIndex(state) !== playerIndex) return { ok: false, message: t("errors.notYourTurn") }
 	if (state.gameflow.turnType !== rf.TURN_CHOOSE) return { ok: false, message: t("errors.alreadyChoseAction") }
-	return beginActionTurn(state, playerIndex)
+	return beginActionTurn(state, playerIndex, false, reuseHighwayNode)
 }
 
-export function collectEnergy(state, playerIndex, colour) {
+export function collectEnergy(state, playerIndex, colour, reuseHighwayNode = null) {
 	if (currentPlayerIndex(state) !== playerIndex) return { ok: false, message: t("errors.notYourTurn") }
 	if (state.gameflow.turnType !== rf.TURN_CHOOSE) return { ok: false, message: t("errors.mustTakeAction") }
 	if (![0, 1, 2].includes(colour)) return { ok: false, message: t("errors.invalidEnergyColour") }
 	const player = state.players[playerIndex]
 	const gains = energyGain(player, colour)
+	if (gains.some((gain, c) => gain > state.board.energyStock[c])) {
+		const error = cubeError(state, playerIndex, reuseHighwayNode)
+		if (error) return error
+	}
 	let virtual = false
 	for (let c = 0; c < 3; c++) {
 		for (let i = 0; i < gains[c]; i++) {
@@ -513,7 +553,7 @@ export function collectEnergy(state, playerIndex, colour) {
 	}
 	if (virtual) {
 		state.gameflow.freeActionTurn = true
-		beginActionTurn(state, playerIndex, true)
+		beginActionTurn(state, playerIndex, true, reuseHighwayNode)
 		return { ok: true, produced: gains.reduce((a, b) => a + b, 0), gains, virtual: true, message: t("energy.shortage") }
 	}
 	advancePlayer(state)
@@ -535,7 +575,7 @@ export function spendEnergy(state, playerIndex, colour) {
 	return false
 }
 
-export function placeHighway(state, playerIndex, segmentNode, free = false) {
+export function placeHighway(state, playerIndex, segmentNode, free = false, reuseHighwayNode = null) {
 	const blocked = actionTurnError(state, playerIndex)
 	if (blocked) return blocked
 	if (!map.isRoadNode(segmentNode)) return { ok: false, message: t("errors.highwayOnDot") }
@@ -548,7 +588,9 @@ export function placeHighway(state, playerIndex, segmentNode, free = false) {
 	} else if (!hasEnergy(player, rf.YELLOW_ENERGY)) {
 		return { ok: false, message: t("errors.highwayCost") }
 	}
-	if (!takeCube(state, playerIndex)) return { ok: false, message: t("errors.noHighwayParts") }
+	const error = cubeError(state, playerIndex, reuseHighwayNode)
+	if (error) return error
+	takeCube(state, playerIndex, reuseHighwayNode)
 	if (free) state.gameflow.freeHighwaysLeft--
 	else spendEnergy(state, playerIndex, rf.YELLOW_ENERGY)
 	state.board.highways[segmentNode] = playerIndex
@@ -698,9 +740,26 @@ export function siteCost(state, planetId) {
 
 function spaceyardRewardSlot(player, requestedSlot) {
 	const emptySlot = firstEmptyGearSlot(player)
-	if (emptySlot >= 0) return emptySlot
-	if (requestedSlot >= 0 && requestedSlot < player.gear.length) return requestedSlot
-	return -1
+	if (requestedSlot === -1) return emptySlot
+	if (!Number.isInteger(requestedSlot) || requestedSlot < 0 || requestedSlot >= player.gear.length) return -1
+	return player.gear[requestedSlot] || requestedSlot === emptySlot ? requestedSlot : -1
+}
+
+function crewStockError(state, player, slotIndex, gear, paymentColour, paysEnergy) {
+	const colour = rf.gearEnergyColour(gear)
+	if (colour < 0) return null
+	const returnedGear = rf.gearEnergyColour(player.gear[slotIndex]) === colour ? 1 : 0
+	const returnedEnergy = paysEnergy && paymentColour === colour && player.virtual[colour] === 0 && player.energy[colour] > 0 ? 1 : 0
+	if (state.board.energyStock[colour] + returnedGear + returnedEnergy <= 0) return { ok: false, message: t("errors.crewOutOfStock") }
+	return null
+}
+
+function installGear(state, player, slotIndex, gear) {
+	const oldColour = rf.gearEnergyColour(player.gear[slotIndex])
+	const newColour = rf.gearEnergyColour(gear)
+	if (oldColour >= 0) state.board.energyStock[oldColour]++
+	if (newColour >= 0) state.board.energyStock[newColour]--
+	player.gear[slotIndex] = gear
 }
 
 export function buildSite(state, playerIndex, randomGoodId, gearSlotIndex = -1) {
@@ -723,18 +782,20 @@ export function buildSite(state, playerIndex, randomGoodId, gearSlotIndex = -1) 
 	if (planetObj.site.kind === "spaceyard") {
 		rewardSlot = spaceyardRewardSlot(player, gearSlotIndex)
 		if (rewardSlot < 0) return { ok: false, message: t("errors.chooseShipSlot") }
+		const error = crewStockError(state, player, rewardSlot, cost.gear, rf.YELLOW_ENERGY, true)
+		if (error) return error
 	}
 	if (cost.random) removeGoods(player, [cost.printed, randomGoodId])
 	else removeGoods(player, [cost.printed])
 	spendEnergy(state, playerIndex, rf.YELLOW_ENERGY)
 	planetObj.site.built = true
-	if (planetObj.site.kind === "spaceyard") player.gear[rewardSlot] = cost.gear
+	if (planetObj.site.kind === "spaceyard") installGear(state, player, rewardSlot, cost.gear)
 	player.score += cost.points
 	state.gameflow.movement.remaining = 0
 	return { ok: true, points: cost.points, gear: cost.gear || null, gearSlotIndex: rewardSlot }
 }
 
-export function claimPrivilege(state, playerIndex, kind) {
+export function claimPrivilege(state, playerIndex, kind, source = null) {
 	const blocked = planetActionError(state, playerIndex)
 	if (blocked) return blocked
 	const player = state.players[playerIndex]
@@ -744,11 +805,18 @@ export function claimPrivilege(state, playerIndex, kind) {
 	if (kind === "site" && !planetObj.site) return { ok: false, message: t("errors.noSiteToClaim") }
 	if (kind === "factory" && !planetObj.factory) return { ok: false, message: t("errors.noFactoryToClaim") }
 	if (planetObj.privileges[kind] !== -1) return { ok: false, message: t("errors.privilegeAlready") }
-	if (player.privileges <= 0) return { ok: false, message: t("errors.noPrivileges") }
+	let sourcePlanet = null
+	if (player.privileges <= 0) {
+		sourcePlanet = source ? planetState(state, source.planetId) : null
+		if (!sourcePlanet || sourcePlanet.privileges[source.kind] !== playerIndex) return { ok: false, message: t("errors.choosePrivilegeToReuse"), needsPrivilegeReuse: true }
+	}
 	if (!hasEnergy(player, rf.YELLOW_ENERGY, 3)) return { ok: false, message: t("errors.privilegeCost") }
 	for (let i = 0; i < 3; i++) spendEnergy(state, playerIndex, rf.YELLOW_ENERGY)
+	if (sourcePlanet) {
+		sourcePlanet.privileges[source.kind] = -1
+		player.freeTradeTiles = player.freeTradeTiles.filter((key) => key !== freeTradeKey(source.planetId, source.kind))
+	} else player.privileges--
 	planetObj.privileges[kind] = playerIndex
-	player.privileges--
 	state.gameflow.movement.remaining = 0
 	return { ok: true }
 }
@@ -820,15 +888,18 @@ export function buyGear(state, playerIndex, slotIndex, randomGoodId) {
 	if (!planet) return { ok: false, message: t("errors.planetRequired") }
 	const planetObj = planetState(state, planet.id)
 	if (!planetObj.site || planetObj.site.kind !== "spaceyard" || !planetObj.site.built) return { ok: false, message: t("errors.noSpaceyard") }
-	if (slotIndex < 0 || slotIndex >= player.gear.length) return { ok: false, message: t("errors.chooseShipSlot") }
+	if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= player.gear.length) return { ok: false, message: t("errors.chooseShipSlot") }
 	const emptySlot = firstEmptyGearSlot(player)
-	if (emptySlot >= 0 && slotIndex !== emptySlot) return { ok: false, message: t("errors.gearSlotOrder") }
+	if (!player.gear[slotIndex] && slotIndex !== emptySlot) return { ok: false, message: t("errors.gearSlotOrder") }
 	const type = rf.SPACEYARD_TYPES[planetObj.site.tileId]
 	if (randomGoodId === type.cost[0]) return { ok: false, message: t("errors.secondGoodDifferent") }
 	if (!hasGoods(player, [type.cost[0], randomGoodId])) return { ok: false, message: t("errors.missingRequiredGoods") }
+	const paysEnergy = !player.freeTradeTiles.includes(freeTradeKey(planet.id, "site"))
+	const error = crewStockError(state, player, slotIndex, type.gear, rf.BLUE_ENERGY, paysEnergy)
+	if (error) return error
 	if (!payTradeEnergy(state, playerIndex, planet.id, "site")) return { ok: false, message: t("errors.tradeCost") }
 	removeGoods(player, [type.cost[0], randomGoodId])
-	player.gear[slotIndex] = type.gear
+	installGear(state, player, slotIndex, type.gear)
 	state.gameflow.movement.remaining = 0
 	return { ok: true, gear: type.gear, slotIndex }
 }

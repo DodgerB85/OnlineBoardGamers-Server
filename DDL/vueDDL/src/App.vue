@@ -111,7 +111,7 @@ const statusBanner = computed(() => {
 		<TopMenuViews />
 		<HistoryTab />
 		<ReplayArea v-if="store.viewSettings.showReplay" />
-		<div id="mainAreaLessHistory">
+		<div id="mainAreaLessHistory" :class="{ slideRight: store.viewSettings.showHistory }">
 			<PlayerTable />
 			<div class="gameArea">
 				<div class="boardRow">
@@ -157,7 +157,13 @@ body {
 #wholeMiddleArea.greyBackground { background-color: lightgray; }
 #mainAreaLessHistory {
 	min-height: 60px;
-	min-width: 620px;
+	transition: margin-left .2s, width .2s;
+}
+@media (min-width: 1150px) {
+	#mainAreaLessHistory.slideRight { margin-left: 370px; width: calc(100% - 370px); }
+}
+@media (prefers-reduced-motion: reduce) {
+	#mainAreaLessHistory { transition: none; }
 }
 .gameArea {
 	display: flex;

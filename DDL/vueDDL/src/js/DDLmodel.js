@@ -1,6 +1,6 @@
 /**
  * Model: serialisation, initial setup and the thin layer that applies rules
- * mutations to the Pinia store and records history snapshots.
+ * mutations to the Pinia store and records compact history actions.
  */
 
 import { useModelStore } from "../stores/DDLstore.js"
@@ -8,6 +8,10 @@ import { usePersonalStore } from "../stores/DDLpersonal.js"
 import * as rf from "./DDLreference.js"
 import * as funcs from "./DDLfuncs.js"
 import * as rules from "./DDLrules.js"
+import { applyHistoryEntry, removeMissingPlayers } from "./DDLhistory.js"
+export { advanceSetupTurn } from "./DDLhistory.js"
+
+const historyCaches = new WeakMap()
 
 export function initGame() {
 	const store = useModelStore()
@@ -98,6 +102,8 @@ export function applyState(state) {
 	store.replaceBoard(funcs.deepClone(state.board))
 	store.replaceGameflow(funcs.deepClone(state.gameflow))
 	store.history.splice(0, store.history.length, ...(state.history || []))
+	store.opening = funcs.deepClone(state.opening || stateFromStore())
+	historyCaches.delete(store)
 	store.resetContext()
 }
 
@@ -119,10 +125,14 @@ export function importGameData(input) {
 	const store = useModelStore()
 	const obj = funcs.decompressGameData(input)
 	if (!obj) return
+	if (store.gameflow.setup.stage !== obj.gameflow.setup.stage) usePersonalStore().auctionSubmitted = false
 	store.players.splice(0, store.players.length, ...(obj.players || []))
 	store.replaceBoard(obj.board || {})
 	store.replaceGameflow(obj.gameflow || {})
 	store.history.splice(0, store.history.length, ...(obj.history || []))
+	store.opening = obj.opening
+	historyCaches.delete(store)
+	usePersonalStore().redoStack.splice(0)
 	store.resetContext()
 }
 
@@ -133,6 +143,7 @@ export function exportObject() {
 		board: funcs.deepClone(store.board),
 		gameflow: funcs.deepClone(store.gameflow),
 		history: funcs.deepClone(store.history),
+		opening: funcs.deepClone(store.opening),
 	}
 }
 
@@ -152,12 +163,47 @@ export function snapshotState() {
 export function addHistory(event, playerIndex, params = []) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	store.history.push([event, playerIndex, snapshotState(), params])
+	if (store.history.length === 0) store.opening = snapshotState()
+	const lastTime = historyTimestamp(store.history.length - 1)
+	const delta = Math.max(0, Math.floor(Date.now() / 1000) - lastTime)
+	const entry = [event, playerIndex, delta]
+	if (params.length) entry.push(funcs.deepClone(params))
+	store.history.push(entry)
 	// A new action makes any undone step unreachable.
 	personal.redoStack.splice(0)
-	// A complete game is under 400 actions: 24 action turns plus collect turns,
-	// highways, moves, builds and trades.
-	if (store.history.length > 400) store.history.splice(0, store.history.length - 400)
+}
+
+export function historyTimestamp(index) {
+	const store = useModelStore()
+	let timestamp = Number(usePersonalStore().gameCreationTimestamp) || 0
+	for (let i = 0; i <= index; i++) timestamp += store.history[i][2]
+	return timestamp
+}
+
+// Reconstructed states stay in memory; saves contain one opening and actions.
+export function getHistoryState(index) {
+	const store = useModelStore()
+	if (index < 0) return store.opening
+	let cache = historyCaches.get(store)
+	if (!cache || cache.opening !== store.opening) {
+		cache = { opening: store.opening, entries: [], states: [] }
+		historyCaches.set(store, cache)
+	}
+	for (let i = 0; i <= index; i++) {
+		if (cache.entries[i] === store.history[i]) continue
+		cache.entries.splice(i)
+		cache.states.splice(i)
+		const state = funcs.deepClone(i === 0 ? store.opening : cache.states[i - 1])
+		if (i > 0) applyHistoryEntry(state, store.history[i])
+		cache.entries.push(store.history[i])
+		cache.states.push(state)
+	}
+	return cache.states[index]
+}
+
+export function dropMissingPlayers(missingIndices) {
+	removeMissingPlayers(stateFromStore(), missingIndices)
+	addHistory(rf.HIST_MISSING, -1, missingIndices)
 }
 
 export function rebuildTurnOrder() {
