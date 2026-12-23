@@ -577,6 +577,25 @@
     margin-right: 6px;
 }
 
+/* corner ribbon on beta games */
+.table .row09 {
+    position: relative;
+}
+.beta-ribbon {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    fill: var(--color-danger);
+}
+.beta-ribbon text {
+    fill: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-anchor: middle;
+}
+
 /* links in rows */
 .table a {
     color: var(--color-accent-strong);

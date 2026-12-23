@@ -3,7 +3,7 @@
 <tr class="row09 clickableGameRow {% if game.myMove %}myMove{% endif %} {% if game.pendingFinish %}pendingFinish{% endif %} {% if game.kickoutRequiredNum == 1 %}kickoutRequired1{% elif game.kickoutRequiredNum == 2 %}kickoutRequired2{% endif %}"
     id="{{ game.gameCode }}gamesRow{{ game.gameID }}"
     onclick="window.location.href='/{{ game.gameCode }}/{{ game.gameID }}/show/';">
-  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}</td>
+  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}{% include 'Lobby/gameDisplay/betaRibbon.html' with gameCode=game.gameCode %}</td>
   <td class="col-game" data-label="{% translate "Game Name" %}">
     {% if game.pendingFinish %}<span class="pending-finish-notice">{% translate "Game ended - Open to view results" %}</span>{% endif %}
     {% if game.chatNotification %}<img class="startingOption" alt="{% translate "Chat" %}" width="20" height="20" src="{% static "Lobby/images/icon-chat-lobby.svg" %}" title="{% translate "New Chat Message" %}">{% endif %}
