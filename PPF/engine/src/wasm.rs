@@ -76,7 +76,8 @@ impl Ai {
     /// The action `seat` plays in the saved game (`config` plus its log of
     /// `[seat, action]`), searched with `sims` simulations. The search samples
     /// what `seat` cannot see, so the AI plays from its own information.
-    pub fn choose(&self, config_json: &str, log_json: &str, seat: u8, sims: u32, seed: u64) -> Result<String, JsValue> {
+    /// `aggressive`: it also plays to pull the leader back (`az::AGGRESSIVE`).
+    pub fn choose(&self, config_json: &str, log_json: &str, seat: u8, sims: u32, seed: u64, aggressive: bool) -> Result<String, JsValue> {
         use crate::az::{Params, Search, choose};
         let err = |e: String| JsValue::from_str(&e);
         let config: Config = serde_json::from_str(config_json).map_err(|e| err(format!("config: {e}")))?;
@@ -104,6 +105,7 @@ impl Ai {
             let mut search = Search::new(Some(&self.net), seed);
             search.rollout_mix = 0.3;
             search.gamma = params.gamma;
+            search.standing_weight = if aggressive { crate::az::AGGRESSIVE } else { 0.0 };
             let (visits, _) = search.decide(&state, sims, &params, false);
             choose(&state, &visits, None, &seen)
         };
