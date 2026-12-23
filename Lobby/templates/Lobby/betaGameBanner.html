@@ -1,0 +1,6 @@
+{% load i18n %}
+{% if gameCode in beta_game_codes %}
+<div class="callout callout-alert" role="note">
+  {% translate "BETA release - Updates may break Games - Games will be deleted before launch" %}
+</div>
+{% endif %}

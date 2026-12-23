@@ -56,11 +56,21 @@ class CreatePageStageTests(TestCase):
         self.assertContains(lobby, "open PPF game")
         self.assertNotContains(lobby, "open NTR game")
         self.assertContains(lobby, 'class="beta-ribbon"', count=1)
+        self.assertContains(lobby, 'betaGame"', count=2)  # hidden square view and list row
+        self.assertContains(lobby, "betaGameConfirmDiv")
         counts = {"availableCount": 1, "invitationsCount": 0, "myMoveCount": 0}
         self.assertJSONEqual(self.client.post("/dataCheck/", counts, content_type="application/json").content, {"latest": True})
 
     def test_testers_see_alpha_games(self):
         self.assertContains(self.page("tester"), reverse("createNTRpage"))
+
+    def test_beta_create_pages_warn_games_are_deleted_before_launch(self):
+        User.objects.create_user(username="SHADOW", password="pw")
+        self.client.force_login(User.objects.create_user(username="player2", password="pw"))
+        for name in ("createPPFpage", "createJCSpage"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, "BETA release - Updates may break Games - Games will be deleted before launch", msg_prefix=name)
+        self.assertNotContains(self.client.get(reverse("createFCMpage")), "BETA release")
 
 
 class GameWebhookTests(TestCase):
