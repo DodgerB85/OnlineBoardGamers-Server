@@ -43,7 +43,6 @@ export const useModelStore = defineStore("model", () => {
 		showResignPanel: false,
 		showReplayPanel: false,
 		generatingReplay: false,
-		replayProgress: 0,
 		replayAtBottom: false,
 		mode: "idle",
 		selectedColour: null,

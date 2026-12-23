@@ -557,10 +557,6 @@ async function utilityRequest(kind, value) {
 		const data = await post("notes", { notes: value });
 		check(data);
 		return t("Notes saved.");
-	} else if (kind === "bug") {
-		const data = await post("bug", { action: "bugentry", description: value, gameData: JSON.stringify(view.value) });
-		check(data);
-		return t("Bug report sent.");
 	} else if (kind === "vote") {
 		const data = await post("vote", { action: "castVote", topic: value, choice: !votes.value[value][init.name] });
 		check(data);
@@ -634,7 +630,7 @@ onBeforeUnmount(() => {
 		:action="endTurnReady ? t('End your turn') : title" :is-my-turn="(myTurn || endTurnReady) && !practice" :is-game-over="gameOver" :is-replay="replay"
 		:player="endTurnReady || actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 	</GameStatusBanner>
-	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<UtilityPanels :view="view" :game-id="init.gameID" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="showStep" @preview="previewHistory"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"
@@ -696,7 +692,7 @@ onBeforeUnmount(() => {
 							</div>
 						</div>
 					</template>
-					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
+					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" :crown="view.crown" @give="choose($event, true)" />
 				<div v-if="draft" class="gameUtilities turnControls">
 						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
 						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>

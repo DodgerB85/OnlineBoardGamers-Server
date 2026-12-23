@@ -755,6 +755,7 @@
 
 /* ---- Learning game confirm dialog ---- */
 #learningGameConfirmDiv,
+#betaGameConfirmDiv,
 #joinWarningDiv {
     display: none;
     position: fixed;
@@ -864,6 +865,7 @@
     .colour-guide { font-size: 15px; }
     .colour-guide-title { font-size: 13px; }
     #learningGameConfirmDiv,
+    #betaGameConfirmDiv,
     #joinWarningDiv { font-size: 16px; }
     .learningGameConfirmButtons { font-size: 16px; }
 

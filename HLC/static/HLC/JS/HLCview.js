@@ -4291,15 +4291,23 @@ var View = function (model) {
 		closeHistory.call(this)
 		closeNotes.call(this)
 
-		$("#bugReport #submitBug")
-			.off()
-			.on("click", { view: this }, function (e) {
+		$("#bugReportForm")
+			.off("submit")
+			.on("submit", { view: this }, function (e) {
+				e.preventDefault()
 				var v = e.data.view
-				var desc = $("#bugContent").val()
-
-				if (desc != undefined && desc.length > 0) {
-					IO.bugEntry(desc, returnFromBugSubmit, v)
-				}
+				var form = this
+				var submitButton = form.querySelector("#submitBug")
+				if (!form.reportValidity() || submitButton.disabled) return
+				form.dataset.submissionId ||= crypto.randomUUID()
+				var report = new FormData(form)
+				report.set("submissionID", form.dataset.submissionId)
+				report.set("publicConsent", String(form.elements.publicConsent.checked))
+				report.set("mentionReporter", String(!!form.elements.mentionReporter?.checked))
+				// An untouched file input contributes an empty file; omit it.
+				if (!form.elements.screenshots.files.length) report.delete("screenshots")
+				submitButton.disabled = true
+				IO.bugEntry(report, returnFromBugSubmit, v).finally(() => { submitButton.disabled = false })
 			})
 
 		$("#bugReport #resetBug")
@@ -4313,9 +4321,11 @@ var View = function (model) {
 	}
 
 	function returnFromBugSubmit(data) {
-		$("#bugContent").val("")
+		var form = document.getElementById("bugReportForm")
+		form.reset()
+		delete form.dataset.submissionId
 		closeBugReport.call(this)
-		alert(gettext("Your bug report has been submitted"))
+		alert(gettext("Your bug report has been submitted") + "\n" + data.reportReference)
 	}
 
 	this.refreshChat = function () {

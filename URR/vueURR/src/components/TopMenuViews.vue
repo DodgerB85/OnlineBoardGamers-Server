@@ -1,4 +1,6 @@
 <script setup>
+import * as funcs from "../js/URRfuncs.js"
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import PlayerMarker from "./PlayerMarker.vue"
 import * as view from "../js/URRview"
 import * as rf from "../js/URRreference"
@@ -14,8 +16,6 @@ const personal = usePersonalStore()
 const { t } = useI18n()
 
 const chatMessage = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 
 function toggleBug() {
 	store.viewSettings.showNotes = false
@@ -41,18 +41,6 @@ function clearNotes() {
 	IO.saveNotes()
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = t("bug.required")
-		submittingBug.value = false
-		return
-	}
-	await IO.submitBug(bugReportText.value)
-	submittingBug.value = false
-}
 
 function getStatsExcludeVotes(returnPlayers = false) {
 	let votes = 0
@@ -93,20 +81,7 @@ function localCastVote(topic) {
 	<!-- BUG REPORT -->
 	<transition name="slidePanel">
 		<div id="bugReport" v-if="store.viewSettings.showBug">
-			<h1>{{ $t("bug.title") }}</h1>
-			<p>
-				{{ $t("bug.intro") }}
-				<br />
-				{{ $t("bug.data") }}
-			</p>
-			<div><textarea cols="150" rows="10" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t("bug.submitting") }}</span>
-					<span v-else>{{ $t("bug.submit") }}</span>
-				</button>
-				<button class="actionsLineButton" @click="toggleBug">{{ $t("common.cancel") }}</button>
-			</div>
+			<BugReportForm game-code="URR" :game-id="personal.gameID" :get-game-data="() => funcs.exportURRmodel()" @close="toggleBug" />
 		</div>
 	</transition>
 

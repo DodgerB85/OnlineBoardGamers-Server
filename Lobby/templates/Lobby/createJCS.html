@@ -16,6 +16,8 @@
 
         {% include "Lobby/messages.html" %}
 
+        {% include "Lobby/betaGameBanner.html" with gameCode="JCS" %}
+
         <form id="gameCreationForm" autocomplete="off" action="{% url 'JCS:createJCSgame' %}" method="post">
             {% csrf_token %}
 

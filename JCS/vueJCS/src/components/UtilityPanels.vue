@@ -1,10 +1,12 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import { computed, ref, watch } from "vue";
 import { autoText, historyLabel, noteText, rollText, seatColours } from "../labels.js";
 import Dice from "./Dice.vue";
 import { t } from "../protocol.js";
 
 const props = defineProps({
+	gameId: Number, view: Object,
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
 	events: Array, historyError: String, historyLoading: Boolean, replayStep: Number,
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
@@ -13,7 +15,6 @@ const props = defineProps({
 const emit = defineEmits(["close", "notes", "step", "preview"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
-const bugDraft = ref("");
 const status = ref("");
 const error = ref("");
 const saving = ref(false);
@@ -44,7 +45,6 @@ async function submit(kind, value) {
 		const message = await props.request(kind, value);
 		if (kind === "notes") emit("notes", value);
 		if (kind === "chat") chatDraft.value = "";
-		if (kind === "bug") bugDraft.value = "";
 		status.value = message ?? "";
 	} catch (failure) {
 		error.value = failure.message;
@@ -123,14 +123,7 @@ async function submit(kind, value) {
 		</section>
 
 		<section v-else-if="panel === 'bug'" id="bugReport" class="utility centred" :aria-label="t('Bug report')">
-			<div class="utilityHeading">
-				<h2>{{ t("Bug report") }}</h2><button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
-			</div>
-			<form @submit.prevent="submit('bug', bugDraft.trim())">
-				<textarea v-model="bugDraft" rows="6" maxlength="5000" :aria-label="t('Describe the bug')"></textarea>
-				<div><button type="submit" class="actionsLineButton" :disabled="saving || !bugDraft.trim()">{{ t("Send bug report") }}</button></div>
-			</form>
-			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
+			<BugReportForm game-code="JCS" :game-id="gameId" :get-game-data="() => JSON.stringify(view)" @close="emit('close')" />
 		</section>
 
 		<section v-else-if="panel === 'rewind'" class="utility centred" :aria-label="t('Game options')">

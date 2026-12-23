@@ -14,39 +14,6 @@ import { usePersonalStore } from "../stores/WEBpersonal.js"
 export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
 export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.viewSettings.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/WEB/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportWEBmodel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = t("io.bugSubmitted")
-			store.viewSettings.showLoader = false
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = t("io.bugError")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = t("io.bugError")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export async function simpleSave() {
 	const store = useModelStore()

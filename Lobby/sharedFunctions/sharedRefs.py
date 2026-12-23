@@ -51,7 +51,7 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("ROW", gettext_lazy("Ranchers of the Old West")),
     ("NTR", gettext_lazy("Napoleon's Triumph")),
     ("LBR", gettext_lazy("Land Between Rivers")),
-    ("PPF", gettext_lazy("Pax Pamir")),
+    ("PPF", gettext_lazy("Pax Pamir 1e")),
     ("JCS", gettext_lazy("John Company")),
 ]
 SR_GAME_CODE_TITLES = dict(SR_GAMES_CODES_AND_NAMES_CHOICES)

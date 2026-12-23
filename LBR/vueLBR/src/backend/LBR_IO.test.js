@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { gzipSync } from "node:zlib";
 
-import { absoluteChatTimes, decompressChat, loadGame, nextChatDelta } from "./LBR_IO.js";
+import { absoluteChatTimes, checkForLatestData, decompressChat, loadGame, nextChatDelta, submitActions } from "./LBR_IO.js";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 
@@ -98,4 +98,61 @@ test("a seat switch can keep the live draft and a missing kickout state means ze
 	assert.deepEqual(store.pendingActions, [{ type: "pass" }]);
 	assert.deepEqual(store.undoStack, [{ old: true }]);
 	assert.equal(store.kickoutRequired, 0);
+});
+
+test("a live update arriving during an in-flight save is fetched after the save", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	store.gameID = 7;
+	store.latestUpdate = "100";
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	let releaseSave;
+	const saveGate = new Promise((resolve) => { releaseSave = resolve; });
+	const urls = [];
+	t.mock.method(globalThis, "fetch", async (url) => {
+		urls.push(url);
+		if (urls.length === 1) {
+			await saveGate;
+			return { ok: true, json: async () => ({ gameData: JSON.stringify({ activeSeat: 0 }), latestUpdate: "101" }) };
+		}
+		return { ok: true, json: async () => ({ gameData: JSON.stringify({ activeSeat: 1 }), latestUpdate: "102" }) };
+	});
+
+	const saving = submitActions([{ type: "pass" }]);
+	assert.equal(store.viewSettings.saving, true);
+	await checkForLatestData();
+	assert.equal(urls.length, 1, "no fetch while the save is in flight");
+	releaseSave();
+	await saving;
+	for (let i = 0; i < 20 && store.latestUpdate !== "102"; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(urls.length, 2, "the deferred update is fetched once the save finishes");
+	assert.equal(store.latestUpdate, "102");
+	assert.equal(store.game.activeSeat, 1);
+});
+
+test("a rules-version reload error shows the server message", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	store.gameID = 7;
+	store.latestUpdate = "1";
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	t.mock.method(console, "error", () => {});
+	t.mock.method(globalThis, "fetch", async () => ({
+		ok: false,
+		status: 409,
+		json: async () => ({ error: "This game needs a reload.", reload: true }),
+	}));
+
+	await loadGame();
+	assert.equal(store.gameMessages.errorText, "This game needs a reload.");
 });

@@ -1498,11 +1498,7 @@ def SN_model_dump(obj):
     return rows
 
 
-# This is async
-def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
-    subject = getGameStrings(gameCode)["bugReportSubject"]
-    adminUser = User.objects.get(username="admin")
-
+def build_bug_report_email(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
     try:
         currentGame = Game.objects.get(id=gameID, gameCode=gameCode)
     except Game.DoesNotExist:
@@ -1537,6 +1533,15 @@ def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gam
             "sentAt": timezone.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         },
     )
+    return message
+
+
+# This is async
+def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
+    subject = getGameStrings(gameCode)["bugReportSubject"]
+    adminUser = User.objects.get(username="admin")
+    message = build_bug_report_email(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap)
+    the_url = f"https://www.OnlineBoardGamers.com/{gameCode}/{gameID}/show/"
     bug_message = (
         f"BUG REPORT for game {gameCode} (ID: {gameID}).\n"
         f"User: {reporterUsername}\n"
@@ -2059,7 +2064,7 @@ def is_admin_message_noise(message):
     return any(all(part in message for part in parts) for parts in ADMIN_MESSAGE_NOISE)
 
 
-def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", webhook_url=None):
+def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", webhook_url=None, mention_user_id=None):
     if is_admin_message_noise(message):
         print("Admin message silenced: " + message[:300])
         return True
@@ -2083,10 +2088,13 @@ def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", w
         if not webhook:
             return False
         webhook_url = f"https://discord.com/api/webhooks/{webhook}"
+    allowed_mentions = {"parse": []}
+    if mention_user_id and str(mention_user_id).isascii() and str(mention_user_id).isdigit():
+        allowed_mentions["users"] = [str(mention_user_id)]
     try:
         response = requests.post(
             webhook_url,
-            json={"content": message, "allowed_mentions": {"parse": []}},  # user text must not ping the channel
+            json={"content": message, "allowed_mentions": allowed_mentions},
             timeout=5,
         )
         return response.ok

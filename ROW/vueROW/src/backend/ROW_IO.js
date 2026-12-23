@@ -181,10 +181,3 @@ export async function kickout(gameID, kickedName, latestUpdate, kickedSeat, vote
 	}
 	return response.json()
 }
-
-export async function submitBug(gameID, description, gameData) {
-	const response = await post("/ROW/bugEntry/", { action: "bugentry", gameID, description, gameData: JSON.stringify(gameData) })
-	if (!response.ok) throw new Error("Network response was not ok")
-	const data = await response.json()
-	return !!data.bugEntrySuccess
-}

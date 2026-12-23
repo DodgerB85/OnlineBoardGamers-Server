@@ -3873,7 +3873,7 @@ GAME_BOX_IMAGES = {
     "WEB": "WEB/images/WEBbox.jpg",
     "RNB": "RNB/images/RNBbox.jpg",
     "URR": "URR/images/ur-box.jpg",
-    "LBR": "LBR/images/map.jpg",
+    "LBR": "LBR/images/box.jpg",
     "ROW": "ROW/images/row/box.jpg",
     "PPF": "PPF/images/PPFbox.jpg",
     "NTR": "NTR/images/box.jpg",

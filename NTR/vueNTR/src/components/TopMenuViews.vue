@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as view from "../js/NTRview"
 import * as IO from "../backend/NTR_IO"
 
@@ -13,6 +14,7 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const bugReportText = ref("")
 const submittingBug = ref(false)
+const confirmingResign = ref(false)
 const votingOpen = computed(() => !store.isGameOver && !store.practice && store.pov >= 0)
 const myName = computed(() => store.players[store.pov]?.name)
 const votedToExclude = computed(() => store.statsExcludeVotesData[myName.value] === true)
@@ -39,17 +41,6 @@ function clearNotes() {
 	IO.saveNotes(store.gameID, "")
 }
 
-async function submitBug() {
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = t("bug.required")
-		return
-	}
-	submittingBug.value = true
-	await IO.submitBugReport(store.gameID, bugReportText.value, store.gameData)
-	submittingBug.value = false
-}
 
 function votes(data) {
 	const names = Object.keys(data).filter((name) => data[name] === true)
@@ -75,20 +66,7 @@ function playerStyle(name) {
 	<!-- BUG REPORT -->
 	<transition name="slidePanel">
 		<div id="bugReport" v-if="store.viewSettings.showBug">
-			<h1>{{ $t("bug.title") }}</h1>
-			<p>
-				{{ $t("bug.intro") }}
-				<br />
-				{{ $t("bug.data") }}
-			</p>
-			<div><textarea cols="150" rows="10" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t("bug.submitting") }}</span>
-					<span v-else>{{ $t("bug.submit") }}</span>
-				</button>
-				<button class="actionsLineButton" @click="toggleBug">{{ $t("common.cancel") }}</button>
-			</div>
+			<BugReportForm game-code="NTR" :game-id="store.gameID" :get-game-data="() => store.gameData" @close="toggleBug" />
 		</div>
 	</transition>
 

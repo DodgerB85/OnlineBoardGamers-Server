@@ -15,6 +15,19 @@ from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 
 
 class AdminErrorWebhookTest(TestCase):
+    def test_only_the_explicit_reporter_can_be_pinged(self):
+        with patch.dict(connection.settings_dict, {"NAME": "mention-test"}), patch(
+            "Lobby.sharedFunctions.sharedNotifications.requests.post"
+        ) as post:
+            SN_sendAdminErrorMessage(
+                "BUG REPORT @everyone <@123456789012345678> <@999999999999999999>",
+                webhook_url="https://discord.com/api/webhooks/1/test",
+                mention_user_id="123456789012345678",
+            )
+        self.assertEqual(post.call_args.kwargs["json"]["allowed_mentions"], {
+            "parse": [], "users": ["123456789012345678"],
+        })
+
     def test_does_not_post_while_testing(self):
         db_name = str(connection.settings_dict.get("NAME", ""))
         self.assertTrue(db_name.startswith("test_") or "mode=memory" in db_name, "expected to be on a test database")

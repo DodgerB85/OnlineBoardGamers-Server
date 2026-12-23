@@ -89,9 +89,9 @@ const statusBanner = computed(() => {
 	const isGameOver = !!store.game?.gameOver || store.finishedGame;
 	const isReplay = store.replayIndex >= 0;
 	return {
-		labels: getStatusBannerLabels(window.initData.locale, {}),
+		labels: getStatusBannerLabels(window.initData.locale, { turn: store.game?.turnNumber }),
 		phase: "",
-		action: isGameOver || isReplay ? "" : model.turnText(),
+		action: isGameOver || isReplay ? "" : model.actionPanelTitle(),
 		isMyTurn: isMyTurn && !isReplay,
 		isReplay,
 		isGameOver: isGameOver && !isReplay,

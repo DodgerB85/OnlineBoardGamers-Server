@@ -548,8 +548,11 @@ function getFlexiKickoutTImerText() {
 function currentKickoutTarget() {
 	return controller.currentPlayerObj().name
 }
+function myVoterName() {
+	return store.players?.[personal.pov]?.name ?? personal.name
+}
 function myKickoutVote() {
-	return store.kickoutVotesData[personal.name]
+	return store.kickoutVotesData[myVoterName()]
 }
 function canKickoutNow() {
 	const target = currentKickoutTarget()
@@ -604,7 +607,7 @@ function updateSoloKickoutCountdown() {
 	}
 }
 watch(
-	() => store.kickoutVotesData[personal.name],
+	() => store.kickoutVotesData[myVoterName()],
 	() => {
 		updateSoloKickoutCountdown()
 		if (soloKickoutCountdown.value !== "") {

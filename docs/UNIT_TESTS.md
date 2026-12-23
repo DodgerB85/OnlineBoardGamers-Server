@@ -35,6 +35,10 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
+- `tests/test_bug_reports.py`: publication consent, private diagnostic snapshots,
+  image validation and metadata removal, duplicate submissions, queue rollback,
+  GitHub labels/recovery, Discord mentions and independent delivery failures.
+
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.
 - `PrintSuccessTestCase` (in `test_shared_functions.py` / `test_tourny_generator.py`) prints a `PASS:` line per test so progress is visible in long runs.
@@ -137,7 +141,7 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
-covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty and Crown Handbook decisions, component
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions and promise cube trades, component
 limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay

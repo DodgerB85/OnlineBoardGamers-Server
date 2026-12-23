@@ -155,6 +155,25 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 	assert.equal(rows[4].boundary, true);
 });
 
+test("server-appended history rows keep their timestamp and turn", () => {
+	const history = [
+		{ s: -1, a: "start", n: 2, turn: 1 },
+		{ s: 0, a: "pass", turn: 1 },
+		{ s: 0, a: "rewind", ts: 321, turn: 2 },
+		{ s: 1, a: "kick", b: 0, ts: 400, turn: 2 },
+	];
+	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!");
+	const rewind = rows.find((row) => row.index === 2);
+	const kick = rows.find((row) => row.index === 3);
+	assert.equal(rewind.time, 321);
+	assert.equal(rewind.turn, 2);
+	assert.equal(kick.seat, 1);
+	assert.equal(kick.time, 400);
+	assert.equal(kick.turn, 2);
+	const legacy = historyRows([{ s: 0, a: "pass", t: 12, turn: 1 }], ["Ann"], "")[0];
+	assert.equal(legacy.time, 12);
+});
+
 test("history tokens use art and counts instead of prose", () => {
 	const tile = historyTokens({ s: 0, a: "tile", c: "R", p: 5 });
 	assert.deepEqual(tile, [{ tile: "R" }, { cell: 5 }]);

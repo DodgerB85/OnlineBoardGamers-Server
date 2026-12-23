@@ -1,6 +1,6 @@
 {% load static i18n %}
 
-  <tr class="row09 gameRow {% if not game.involvedPlayer %}otherWaitingGame{% endif %} {% if game.learningGame %}learningGame{% endif %}"
+  <tr class="row09 gameRow {% if not game.involvedPlayer %}otherWaitingGame{% endif %} {% if game.learningGame %}learningGame{% endif %} {% if game.gameCode in beta_game_codes %}betaGame{% endif %}"
       id="{{ game.gameCode }}gamesRow{{ game.gameID }}">
     <td class="col-icon">
       <div class="icon-stack">
