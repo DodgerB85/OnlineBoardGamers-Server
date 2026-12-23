@@ -74,7 +74,7 @@
       animation: lbrForegroundDrift 20s ease-in-out infinite alternate;
     }
     #loadingAnimation .lbrBoat { transform-box: fill-box; transform-origin: 50% 80%; animation: lbrBoatBob 2.8s ease-in-out infinite; }
-    #loadingAnimation .lbrBoatTravel { animation: lbrBoatDrift 6s ease-in-out infinite alternate; }
+    #loadingAnimation .lbrBoatTravel { transform-box: view-box; animation: lbrBoatDrift 1.1s linear infinite; }
     #loadingAnimation .lbrSunlight { animation: lbrSunlight 7s ease-in-out infinite alternate; }
     #loadingAnimation .lbrReeds { transform-origin: 66% 100%; animation: lbrReedSway 3s ease-in-out infinite alternate; }
     #loadingAnimation .lbrGlint { fill: none; stroke: #f9e3b2; stroke-width: 1.2; stroke-linecap: round; opacity: 0; animation: lbrGlint 4s ease-in-out infinite; }
@@ -83,7 +83,11 @@
     #loadingAnimation .lbrGlint:nth-child(5n) { animation-delay: -.6s; }
 
     @keyframes lbrBoatBob { 0%, 100% { transform: translateY(0) rotate(-.35deg); } 50% { transform: translateY(-2px) rotate(.35deg); } }
-    @keyframes lbrBoatDrift { from { transform: translateX(-2%); } to { transform: translateX(5%); } }
+    @keyframes lbrBoatDrift {
+      0% { transform: translateX(-42%); }
+      /* Finish the crossing at 1s; hold offscreen for the remaining 0.1s. */
+      90.9091%, 100% { transform: translateX(82%); }
+    }
     @keyframes lbrSceneryDrift { from { transform: scale(1.025) translateX(-.15%); } to { transform: scale(1.025) translateX(.15%); } }
     @keyframes lbrForegroundDrift { from { transform: scale(1.025) translateX(.2%); } to { transform: scale(1.025) translateX(-.2%); } }
     @keyframes lbrSunlight { from { opacity: .4; } to { opacity: .85; } }
