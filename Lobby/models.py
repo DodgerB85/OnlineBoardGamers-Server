@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from decouple import config
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models.signals import post_save
@@ -15,11 +16,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 from Lobby.sharedFunctions.sharedRefs import (
+    DISCORD,
     SR_GAME_STATUS_CHOICES,
+    SR_GAMES_CODES_AND_NAMES_CHOICES,
     SR_TOURNAMENT_STATUS_CHOICES,
     SR_TOURNAMENT_TYPE_CHOICES,
     SR_getTimeNow,
     SR_getTournamentWinnerHTML,
+    SR_valid_webhook_url,
 )
 
 from .presenters import (
@@ -182,6 +186,21 @@ class changelog(models.Model):
 
     def __str__(self):
         return f"{self.timestamp}: {self.update}"
+
+
+def validate_discord_webhook(url):
+    if not SR_valid_webhook_url(DISCORD, url):
+        raise ValidationError(gettext_lazy("Enter a Discord webhook URL."))
+
+
+class GameWebhook(models.Model):
+    """Discord channel that receives a game's in-game bug reports."""
+
+    gameCode = models.CharField(max_length=3, choices=SR_GAMES_CODES_AND_NAMES_CHOICES, unique=True)
+    url = models.URLField(validators=[validate_discord_webhook])
+
+    def __str__(self):
+        return self.gameCode
 
 
 class Tournament(models.Model):
