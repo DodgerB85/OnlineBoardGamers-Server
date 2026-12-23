@@ -24,15 +24,13 @@ function goodsOf(player) {
 	return rf.GOODS.filter((g) => counts[g.id] > 0).map((g) => ({ ...g, count: counts[g.id] }))
 }
 
-function toggleGive(goodId) {
-	const idx = store.context.selectedGive.indexOf(goodId)
-	if (idx === -1) store.context.selectedGive.push(goodId)
-	else store.context.selectedGive.splice(idx, 1)
+function quantity(selection, goodId) {
+	return selection.filter((id) => id === goodId).length
 }
-function toggleReceive(goodId) {
-	const idx = store.context.selectedReceive.indexOf(goodId)
-	if (idx === -1) store.context.selectedReceive.push(goodId)
-	else store.context.selectedReceive.splice(idx, 1)
+function setQuantity(selection, goodId, value, available) {
+	const count = Math.max(0, Math.min(available, Math.floor(Number(value) || 0)))
+	const otherGoods = selection.filter((id) => id !== goodId)
+	selection.splice(0, selection.length, ...otherGoods, ...Array(count).fill(goodId))
 }
 function close() {
 	store.viewSettings.showTrade = false
@@ -61,18 +59,20 @@ async function propose() {
 			<div v-if="targetPlayer" class="tradeColumns">
 				<div class="tradeColumn">
 					<h3>{{ $t("trade.youGive") }}</h3>
-					<button v-for="g in goodsOf(me)" :key="g.id" class="goodButton" :class="{ selected: store.context.selectedGive.includes(g.id) }" @click="toggleGive(g.id)">
-						<img :src="funcs.goodImage(g.id)" />
+					<label v-for="g in goodsOf(me)" :key="g.id" class="goodButton" :class="{ selected: store.context.selectedGive.includes(g.id) }">
+						<img :src="funcs.goodImage(g.id)" alt="" />
 						<span>{{ $t("common.goodCount", { good: rf.goodName(g.id), count: g.count }) }}</span>
-					</button>
+						<input type="number" min="0" :max="g.count" :value="quantity(store.context.selectedGive, g.id)" :aria-label="$t('trade.quantity', { good: rf.goodName(g.id) })" @input="setQuantity(store.context.selectedGive, g.id, $event.target.value, g.count)" />
+					</label>
 					<div class="chosen">{{ $t("trade.selected", { goods: funcs.formatGoods(store.context.selectedGive) || $t("common.nothing") }) }}</div>
 				</div>
 				<div class="tradeColumn">
 					<h3>{{ $t("trade.youReceive") }}</h3>
-					<button v-for="g in goodsOf(targetPlayer)" :key="g.id" class="goodButton" :class="{ selected: store.context.selectedReceive.includes(g.id) }" @click="toggleReceive(g.id)">
-						<img :src="funcs.goodImage(g.id)" />
+					<label v-for="g in goodsOf(targetPlayer)" :key="g.id" class="goodButton" :class="{ selected: store.context.selectedReceive.includes(g.id) }">
+						<img :src="funcs.goodImage(g.id)" alt="" />
 						<span>{{ $t("common.goodCount", { good: rf.goodName(g.id), count: g.count }) }}</span>
-					</button>
+						<input type="number" min="0" :max="g.count" :value="quantity(store.context.selectedReceive, g.id)" :aria-label="$t('trade.quantity', { good: rf.goodName(g.id) })" @input="setQuantity(store.context.selectedReceive, g.id, $event.target.value, g.count)" />
+					</label>
 					<div class="chosen">{{ $t("trade.selected", { goods: funcs.formatGoods(store.context.selectedReceive) || $t("common.nothing") }) }}</div>
 				</div>
 			</div>
@@ -92,6 +92,7 @@ async function propose() {
 .tradeColumn h3 { margin: 2px 0 6px 0; }
 .goodButton { display: flex; align-items: center; gap: 6px; width: 100%; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; font-size: 11px; padding: 2px; margin-bottom: 3px; text-align: left; }
 .goodButton.selected { border-color: #126b2a; background: #dcffdc; }
+.goodButton input { width: 48px; margin-left: auto; }
 .goodButton img { width: 26px; height: 26px; object-fit: contain; }
 .chosen { font-size: 11px; color: #444; margin-top: 5px; min-height: 28px; }
 .buttons { margin-top: 10px; }

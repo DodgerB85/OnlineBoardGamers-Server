@@ -42,6 +42,7 @@ export const SO_AUCTION = 1
 // Turn states, local only (not saved in gameflow.phase)
 export const TURN_SETUP_AUCTION = "AUCTION"
 export const TURN_SETUP_TIEBREAK = "TIEBREAK"
+export const TURN_SETUP_POSITION = "SETUP_POSITION"
 export const TURN_SETUP_GEAR = "SETUP_GEAR"
 export const TURN_SETUP_PLANET = "SETUP_PLANET"
 export const TURN_CHOOSE = "CHOOSE"
@@ -71,6 +72,12 @@ export const HIST_TRADE_OFFER = 8
 export const HIST_END_TURN = 9
 export const HIST_GAME_END = 10
 export const HIST_AUCTION = 11
+export const HIST_MOVEMENT = 12
+export const HIST_EXPLORE = 13
+export const HIST_DISCARD = 14
+export const HIST_QUEUE = 15
+export const HIST_MISSING = 16
+export const HIST_REWIND = 17
 
 // Vote topics (mirror Lobby.sharedFunctions.constants)
 export const DELETE_VOTE_TOPIC = "delete_game_votes"

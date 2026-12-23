@@ -67,6 +67,7 @@ class DDLTests(TestCase):
         self.assertEqual(response.json(), {"ok": True})
         response = self.post_turn({"action": "getBids", "gameID": self.game.id, "round": 1, "tiedPlayers": []})
         self.assertFalse(response.json()["ready"])
+        self.assertEqual(response.json()["bids"], {})
         self.assertEqual(response.json()["missing"], ["ddl1", "ddl2"])
 
         for idx in (1, 2):
@@ -79,10 +80,116 @@ class DDLTests(TestCase):
         self.assertTrue(data["ready"])
         self.assertEqual(data["bids"], {"ddl0": 4, "ddl1": 3, "ddl2": 2})
 
+        self.assertTrue(self.post_turn(dict(body, bid=2)).json()["ok"])
+        self.assertFalse(self.post_turn(dict(body, bid=9)).json()["ok"])
+        self.assertEqual(self.game.players.get(player=self.users[2]).moveDataJSON["ddlBids"]["1"], 2)
+
     def test_non_tied_player_cannot_bid_in_tiebreak(self):
         self.client.force_login(self.users[0])
         response = self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 9, "round": 2, "tiedPlayers": ["ddl1", "ddl2"]})
         self.assertFalse(response.json()["ok"])
+
+    def test_tiebreak_bids_stay_sealed_until_all_required_players_submit(self):
+        tied_players = ["ddl0", "ddl1"]
+        for user in self.users:
+            self.client.force_login(user)
+            self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 4, "round": 1})
+        self.client.force_login(self.users[0])
+        response = self.post_turn({"action": "openTiebreak", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "tiedPlayers": tied_players})
+        self.assertTrue(response.json()["ok"])
+        self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 7, "round": 2, "tiedPlayers": tied_players})
+        self.client.force_login(self.users[1])
+        data = self.post_turn({"action": "getBids", "gameID": self.game.id, "round": 2, "tiedPlayers": ["ddl0"]}).json()
+        self.assertFalse(data["ready"])
+        self.assertEqual(data["bids"], {})
+        self.assertEqual(data["missing"], ["ddl1"])
+
+        self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 6, "round": 2, "tiedPlayers": tied_players})
+        data = self.post_turn({"action": "getBids", "gameID": self.game.id, "round": 2, "tiedPlayers": tied_players}).json()
+        self.assertTrue(data["ready"])
+        self.assertEqual(data["bids"], {"ddl0": 7, "ddl1": 6})
+
+        self.client.force_login(self.users[2])
+        response = self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 9, "round": 2, "tiedPlayers": ["ddl2"]})
+        self.assertFalse(response.json()["ok"])
+
+    def test_tiebreak_roster_requires_current_coordinator_and_completed_first_round(self):
+        payload = {"action": "openTiebreak", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "tiedPlayers": ["ddl0", "ddl1"]}
+        self.client.force_login(self.users[1])
+        self.assertEqual(self.post_turn(payload).status_code, 403)
+        self.client.force_login(self.users[0])
+        self.assertEqual(self.post_turn(payload).status_code, 400)
+        for user in self.users:
+            self.client.force_login(user)
+            self.post_turn({"action": "saveBid", "gameID": self.game.id, "bid": 4, "round": 1})
+        self.client.force_login(self.users[0])
+        self.assertTrue(self.post_turn(dict(payload, latestUpdate="0")).json()["syncError"])
+        for names in (["ddl0"], ["ddl0", "outsider"], ["ddl0", "ddl0"], ["ddl0", {}]):
+            with self.subTest(names=names):
+                self.assertEqual(self.post_turn(dict(payload, tiedPlayers=names)).status_code, 400)
+        self.assertTrue(self.post_turn(payload).json()["ok"])
+        self.assertTrue(self.post_turn(payload).json()["ok"])
+        self.assertEqual(self.post_turn(dict(payload, tiedPlayers=["ddl0", "ddl2"])).status_code, 400)
+
+    @patch("DDL.views.SN_sendAdminErrorMessage")
+    def test_rewind_update_rejects_stale_or_missing_version_without_mutation(self, send_admin_error):
+        self.client.force_login(self.users[0])
+        payload = {
+            "action": "updateDataFromLoadRewind",
+            "gameID": self.game.id,
+            "turn": 9,
+            "phase": rfDDL.PHASE_MAIN,
+            "gameData": "rewound-data",
+            "allIsCurrentPlayers": ["ddl1"],
+            "allRemainingPlayersInTurnOrder": ["ddl1", "ddl2", "ddl0"],
+        }
+        original_update = self.game.latestUpdate
+        for version in (None, "0"):
+            with self.subTest(version=version):
+                submitted = dict(payload)
+                if version is not None:
+                    submitted["latestUpdate"] = version
+                self.assertTrue(self.post_turn(submitted).json()["syncError"])
+                self.game.refresh_from_db()
+                self.assertEqual(self.game.gameData, "")
+                self.assertEqual(self.game.turn, 1)
+                self.assertEqual(self.game.phase, rfDDL.PHASE_SETUP)
+                self.assertEqual(self.game.latestUpdate, original_update)
+                self.assertEqual(list(self.game.players.filter(is_current=True).values_list("player__username", flat=True)), ["ddl0"])
+
+        data = self.post_turn(dict(payload, latestUpdate=original_update)).json()
+        self.assertNotIn("syncError", data)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameData, "rewound-data")
+        self.assertEqual(self.game.turn, 9)
+        self.assertEqual(self.game.phase, rfDDL.PHASE_MAIN)
+        self.assertEqual(list(self.game.players.filter(is_current=True).values_list("player__username", flat=True)), ["ddl1"])
+
+    def test_spectator_chat_uses_authenticated_sender(self):
+        spectator = User.objects.create_user(username="ddlwatcher", password="pw")
+        self.client.force_login(spectator)
+        response = self.client.post(
+            reverse("DDL:sendChatMessageDDL"),
+            data=json.dumps({"action": "sendChatMessage", "gameID": self.game.id, "newEntry": ["ddl0", 123, "x" * 2000]}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        chat = json.loads(gzip.decompress(base64.b64decode(self.game.chatData)))
+        self.assertEqual(chat, [["ddlwatcher", 123, "x" * 2000]])
+
+    def test_chat_rejects_malformed_and_oversized_entries_without_mutation(self):
+        self.client.force_login(self.users[0])
+        for entry in (None, "text", {}, [], ["ddl0", 123], ["ddl0", 123, 42], ["ddl0", 123, "x" * 2001]):
+            with self.subTest(entry=entry):
+                response = self.client.post(
+                    reverse("DDL:sendChatMessageDDL"),
+                    data=json.dumps({"action": "sendChatMessage", "gameID": self.game.id, "newEntry": entry}),
+                    content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.game.refresh_from_db()
+                self.assertEqual(self.game.chatData, "")
 
     def test_save_updates_current_player_and_rejects_stale_update(self):
         self.client.force_login(self.users[0])

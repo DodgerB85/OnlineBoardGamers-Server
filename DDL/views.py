@@ -143,6 +143,9 @@ def _processDDLturn(request):
     elif jsonData["action"] == "getBids":
         return getDDLBids(currentGame, jsonData)
 
+    elif jsonData["action"] == "openTiebreak":
+        return openDDLTiebreak(request, currentGame, jsonData)
+
     if jsonData["action"] == "saveGame":
         return performSaveDDLGame(request, currentGame, jsonData)
 
@@ -239,6 +242,11 @@ def _processDDLturn(request):
         )
 
     elif jsonData["action"] == "updateDataFromLoadRewind":
+        if str(latest_update) != str(currentGame.latestUpdate):
+            message = f"SYNC ERROR IN: DDL updateDataFromLoadRewind - gameID: {game_id} - User: {request.user.username} - JSON_LU: {latest_update} - DB_LU: {currentGame.latestUpdate}"
+            SN_sendAdminErrorMessage(message)
+            return JsonResponse({"syncError": True}, safe=False)
+
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
         presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
@@ -277,7 +285,7 @@ def saveDDLBid(request, currentGame, jsonData):
 
     round_number = 2 if int(jsonData.get("round", 1)) == 2 else 1
     if round_number == 2:
-        tied_players = jsonData.get("tiedPlayers") or []
+        tied_players = getDDLTiebreakPlayers(currentGame)
         if request.user.username not in tied_players:
             return JsonResponse({"ok": False, "error": gettext("You are not in this tie-break.")}, safe=False)
 
@@ -286,18 +294,62 @@ def saveDDLBid(request, currentGame, jsonData):
     bids = existing.get("ddlBids") if isinstance(existing.get("ddlBids"), dict) else {}
     if "ddlBid" in existing and existing.get("round") is not None:
         bids[str(existing["round"])] = int(existing["ddlBid"])
+    if str(round_number) in bids and bids[str(round_number)] != bid:
+        return JsonResponse({"ok": False, "error": gettext("Your bid has already been submitted.")}, safe=False)
     bids[str(round_number)] = bid
-    gp.moveDataJSON = {"ddlBids": bids}
+    gp.moveDataJSON = {**existing, "ddlBids": bids}
     gp.save(update_fields=["moveDataJSON"])
     return JsonResponse({"ok": True}, safe=False)
+
+
+def openDDLTiebreak(request, currentGame, jsonData):
+    if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
+        return JsonResponse({"ok": False, "syncError": True}, safe=False)
+    starting_options = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+    if currentGame.phase != rfDDL.PHASE_SETUP or rfDDL.SO_AUCTION not in starting_options:
+        return JsonResponse({"ok": False, "error": gettext("The setup phase is over.")}, status=400)
+
+    active_players = list(currentGame.players.select_related("player").filter(is_kicked=False, is_missing=False).order_by("seat_order"))
+    coordinator = active_players[0]
+    if coordinator.player != request.user or not coordinator.is_current:
+        return JsonResponse({"ok": False, "error": gettext("Only the current player can open the tie-break.")}, status=403)
+    tied_players = jsonData.get("tiedPlayers")
+    active_names = {gp.player.username for gp in active_players if gp.player}
+    if (
+        not isinstance(tied_players, list)
+        or len(tied_players) < 2
+        or any(not isinstance(name, str) or name not in active_names for name in tied_players)
+        or len(set(tied_players)) != len(tied_players)
+    ):
+        return JsonResponse({"ok": False, "error": gettext("Invalid tie-break players.")}, status=400)
+    if any(not isinstance(gp.moveDataJSON, dict) or "1" not in gp.moveDataJSON.get("ddlBids", {}) for gp in active_players):
+        return JsonResponse({"ok": False, "error": gettext("Waiting for the other players to bid.")}, status=400)
+
+    # Keep one immutable participant roster so a reader cannot narrow a sealed round.
+    roster_owner = currentGame.players.order_by("seat_order").first()
+    move_data = roster_owner.moveDataJSON or {}
+    existing_players = move_data.get("ddlTiebreakPlayers")
+    if existing_players and set(existing_players) != set(tied_players):
+        return JsonResponse({"ok": False, "error": gettext("The tie-break players are already set.")}, status=400)
+    roster_owner.moveDataJSON = {**move_data, "ddlTiebreakPlayers": tied_players}
+    roster_owner.save(update_fields=["moveDataJSON"])
+    return JsonResponse({"ok": True}, safe=False)
+
+
+def getDDLTiebreakPlayers(currentGame):
+    roster_owner = currentGame.players.order_by("seat_order").first()
+    move_data = roster_owner.moveDataJSON or {}
+    return move_data.get("ddlTiebreakPlayers", [])
 
 
 def getDDLBids(currentGame, jsonData):
     """Reveal bids only when every required player has submitted one."""
     round_number = 2 if int(jsonData.get("round", 1)) == 2 else 1
     active_gps = list(currentGame.players.select_related("player").filter(is_kicked=False, is_missing=False))
-    tied_players = jsonData.get("tiedPlayers") or []
+    tied_players = getDDLTiebreakPlayers(currentGame) if round_number == 2 else []
     if round_number == 2:
+        if not tied_players:
+            return JsonResponse({"ready": False, "bids": {}, "missing": []}, safe=False)
         required = [gp for gp in active_gps if gp.player and gp.player.username in tied_players]
     else:
         required = [gp for gp in active_gps if gp.player]
@@ -314,7 +366,7 @@ def getDDLBids(currentGame, jsonData):
             bids[gp.player.username] = int(value)
         else:
             missing.append(gp.player.username)
-    return JsonResponse({"ready": len(missing) == 0, "bids": bids, "missing": missing}, safe=False)
+    return JsonResponse({"ready": len(missing) == 0, "bids": bids if not missing else {}, "missing": missing}, safe=False)
 
 
 def performSaveDDLGame(request, currentGame, jsonData):
@@ -446,6 +498,15 @@ def _sendChatMessageDDL(request):
             currentGame = Game.objects.get(id=game_id, gameCode="DDL")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
+
+        if (
+            not isinstance(new_entry, list)
+            or len(new_entry) < 3
+            or not isinstance(new_entry[2], str)
+            or len(new_entry[2]) > 2000
+        ):
+            return JsonResponse({"error": gettext("Invalid chat entry")}, status=400)
+        new_entry[0] = request.user.username
 
         currentChatData = _decompressGenericChat(currentGame.chatData)
         currentChatData.insert(0, new_entry)

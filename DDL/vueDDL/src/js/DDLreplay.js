@@ -1,6 +1,5 @@
 /**
- * Replay: the history stores a full snapshot after every action, so stepping
- * through a replay is just applying the snapshot for that entry.
+ * Replay positions are reconstructed in memory from compact history actions.
  */
 
 import { useModelStore } from "../stores/DDLstore.js"
@@ -8,6 +7,7 @@ import { usePersonalStore } from "../stores/DDLpersonal.js"
 import * as model from "./DDLmodel.js"
 import * as IO from "../backend/DDL_IO.js"
 import * as controller from "./DDLcontroller.js"
+import { markRaw } from "vue"
 
 // The live position captured when replay started. Every replay close path
 // restores it before play continues.
@@ -16,13 +16,11 @@ let liveSnapshot = null
 export function buildReplayData() {
 	const store = useModelStore()
 	store.replayData.splice(0)
-	let lastSnapshot = null
-	for (const entry of store.history) {
-		if (entry?.[2]) lastSnapshot = entry[2]
-		store.replayData.push(lastSnapshot)
+	for (let index = 0; index < store.history.length; index++) {
+		store.replayData.push(markRaw(model.getHistoryState(index)))
 	}
 	liveSnapshot = model.snapshotState()
-	store.replayData.push(liveSnapshot)
+	store.replayData.push(markRaw(liveSnapshot))
 	store.replayStep = store.replayData.length - 1
 }
 
@@ -36,8 +34,16 @@ export function previousOwnReplayIndex() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (personal.pov < 0) return null
-	for (let index = store.replayStep - 1; index >= 0; index--) {
-		if (store.history[index]?.[1] === personal.pov) return index
+	let index = Math.min(store.replayStep - 1, store.history.length - 1)
+	const current = model.getHistoryState(Math.min(store.replayStep, store.history.length - 1))
+	const sameTurn = (snapshot, other) => snapshot.gameflow.turn === other.gameflow.turn && snapshot.gameflow.turnOrder[0] === other.gameflow.turnOrder[0]
+	// Leave the currently displayed turn before looking for a previous own turn.
+	while (index >= 0 && current?.gameflow.turnOrder[0] === personal.pov && sameTurn(model.getHistoryState(index), current)) index--
+	for (; index >= 0; index--) {
+		const snapshot = model.getHistoryState(index)
+		if (snapshot.gameflow.turnOrder[0] !== personal.pov) continue
+		while (index > 0 && sameTurn(model.getHistoryState(index - 1), snapshot)) index--
+		return index
 	}
 	return null
 }
@@ -108,14 +114,7 @@ export function highlightHistoryEntry(historyIndex) {
 		store.clearHistoryHelpers()
 		return
 	}
-	let before = null
-	for (let i = historyIndex - 1; i >= 0; i--) {
-		if (store.history[i]?.[2]) {
-			before = store.history[i][2]
-			break
-		}
-	}
-	highlightFromSnapshots(before, entry[2], entry[1] ?? -1)
+	highlightFromSnapshots(model.getHistoryState(historyIndex - 1), model.getHistoryState(historyIndex), entry[1] ?? -1)
 }
 
 export function applyStep(step) {
