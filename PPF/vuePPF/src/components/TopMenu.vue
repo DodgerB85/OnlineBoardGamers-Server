@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from "vue";
-import { rulesURL } from "../art.js";
 import { seatColours } from "../labels.js";
 import { t } from "../protocol.js";
 
@@ -8,6 +7,7 @@ const props = defineProps({
 	init: Object, panel: String, participant: Boolean, finished: Boolean, busy: Boolean,
 	actor: Number, order: Array, playerName: Function, phase: String, hasNotes: Boolean,
 	connection: String, zoom: Number, seconds: Number, chatNotification: Boolean, replayUrl: String, replaying: Boolean,
+	flexiSeconds: Number, kickoutRequired: Number,
 });
 const emit = defineEmits(["panel", "zoom", "seat"]);
 const menuItems = computed(() => [
@@ -25,6 +25,10 @@ const timer = computed(() => {
 	const seconds = Math.max(0, props.seconds);
 	return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 });
+const flexiTimer = computed(() => {
+	const seconds = Math.max(0, Math.floor(Number(props.flexiSeconds) || 0));
+	return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+});
 </script>
 
 <template>
@@ -35,7 +39,7 @@ const timer = computed(() => {
 			</a>
 			<template v-for="[key, label, art] in menuItems" :key="key">
 				<span v-if="key === 'rules' || key === 'rewind'" class="menuDivider" aria-hidden="true"></span>
-				<a v-if="key === 'rules'" :href="rulesURL" target="_blank" rel="noopener" class="topMenuItem">
+				<a v-if="key === 'rules'" :href="init.urls.help" target="_blank" rel="noopener" class="topMenuItem">
 					<img :src="icon(art)" alt="" /><span>{{ label }}</span>
 				</a>
 				<a v-else-if="key === 'next' && !busy" :href="init.nextURL" class="topMenuItem" :title="t('Next game')">
@@ -67,7 +71,9 @@ const timer = computed(() => {
 				<span class="viewerName" :title="init.name">{{ init.name }}</span>
 				<span id="WSstatus" :class="connection" role="img"
 					:aria-label="t(connection === 'online' ? 'Connected' : connection === 'offline' ? 'Connection lost' : 'Connecting')"></span>
-				<span v-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
+				<span v-if="kickoutRequired === 1 && flexiSeconds >= 0 && !finished" id="flexiKickoutTimerSpan"
+					:class="{ kickoutTimerBlink: flexiSeconds < 60 }" :title="t('Remaining flex-time')">{{ flexiTimer }}</span>
+				<span v-else-if="seconds >= 0 && seconds <= 1200 && !finished" :title="t('Time to next kickout')">{{ timer }}</span>
 			</div>
 			<div id="zoomDiv">
 				<a v-if="init.name" :href="init.urls.preferences" target="_blank" rel="noopener">{{ t("Preferences") }}</a>
@@ -115,12 +121,6 @@ const timer = computed(() => {
 #WSstatus { border: 2px solid white; border-radius: 100%; width: 15px; height: 15px; background: #f90; }
 #WSstatus.online { background: green; }
 #WSstatus.offline { background: darkred; }
-@media (max-width: 730px) {
-	#top { flex-wrap: wrap; height: auto; }
-	#menu { order: 2; width: 100%; flex-wrap: wrap; }
-	#topInfos, #topRight { min-height: 48px; }
-	.topMenuItem { min-width: 43px; padding: 0 4px; font-size: 13px; height: 44px; }
-	.topMenuItem img { width: 28px; height: 28px; }
-	.menuDivider { height: 42px; margin: 0 3px; }
-}
+.kickoutTimerBlink { animation: kickoutTimerBlink 1s step-end infinite; }
+@keyframes kickoutTimerBlink { 0%, 100% { color: red; } 50% { color: inherit; } }
 </style>

@@ -25,13 +25,64 @@ def is_training(game):
     return rf.SO_TRAINING_GAME in starting_options(game)
 
 
+def shadow_display_names(game):
+    """Take the practice-game labels the creator typed out of their notes."""
+    if not game.players.filter(player__username__in=rf.SHADOW_PLAYER_NAMES).exists():
+        return None
+    creator_gp = game.players.filter(player_id=game.creator_id).first()
+    if creator_gp is None or not creator_gp.notes:
+        return None
+    try:
+        labels = json.loads(creator_gp.notes)
+    except ValueError:
+        return None
+    if not isinstance(labels, list):
+        return None
+    names = {
+        username: str(labels[index])[:40]
+        for index, username in enumerate(rf.SHADOW_PLAYER_NAMES)
+        if index < len(labels) and labels[index]
+    }
+    creator_gp.notes = ""
+    creator_gp.save(update_fields=["notes"])
+    return names or None
+
+
+def display_names(game):
+    """The practice-game labels stored with the position (username -> label)."""
+    if not game.gameData:
+        return {}
+    try:
+        state = rules_engine.load(game.gameData)
+    except rules_engine.EngineError:
+        return {}
+    names = state.get("displayNames")
+    if not isinstance(names, dict):
+        return {}
+    return {
+        username: label
+        for username, label in names.items()
+        if isinstance(username, str) and isinstance(label, str)
+    }
+
+
 def ensure_state(game):
     """Return the private position, dealing it on the server the first time."""
     if game.gameData:
-        return rules_engine.load(game.gameData)
+        state = rules_engine.load(game.gameData)
+        if "displayNames" not in state:
+            names = shadow_display_names(game)
+            if names:
+                state["displayNames"] = names
+                game.gameData = json.dumps(state, separators=(",", ":"))
+                game.save(update_fields=["gameData"])
+        return state
 
     options = starting_options(game)
     state = rules_engine.new_state(game.maxPlayers, rfPPF.canonical_optional_rules(options))
+    names = shadow_display_names(game)
+    if names:
+        state["displayNames"] = names
     game.gameData = json.dumps(state, separators=(",", ":"))
     game.turn = 1
     game.phase = rfPPF.PHASE_TURN

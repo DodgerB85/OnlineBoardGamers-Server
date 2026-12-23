@@ -1,5 +1,4 @@
 import boardURL from "../../assets/board/board.webp?url";
-import rulesURL from "../../Pax_Pamir_Living_Rules_(1.2).pdf?url";
 import backURL from "../../assets/cards/backs/pax-pamir-logo.webp?url";
 
 // Printed base numbers overlap expansion numbers; expansionAsset selects its own art namespace.
@@ -31,5 +30,5 @@ export const icons = Object.fromEntries(Object.entries(iconURLs).map(([path, url
 const regimeURLs = Object.values(import.meta.glob("../../assets/cards/fronts/10[3-6].webp", { eager: true, import: "default", query: "?url" }));
 export const regimeCard = (mode) => regimeURLs[["military", "intelligence", "political", "economic"].indexOf(mode)];
 
-export { boardURL, rulesURL, backURL };
+export { boardURL, backURL };
 export const cardArt = (card) => card.expansionAsset ? expansionCardURLs.get(card.expansionAsset) : cardURLs.get(card.number);

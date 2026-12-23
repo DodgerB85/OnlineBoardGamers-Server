@@ -644,6 +644,7 @@ def DBO_deleteGame(request, game_type):
         "IND": Game,
         "KFW": Game,
         "WEB": Game,
+        "PPF": Game,
     }
 
     model = model_map.get(game_type)
@@ -1201,7 +1202,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "PPF"]
 
     hidden_codes = hidden_game_codes(request.user)
     visible_codes = [code for code in game_codes if code not in hidden_codes]
@@ -1252,6 +1253,7 @@ def stats(request):
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
         "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
         "LBR": {"name": "Land Between Rivers", "gameCode": "LBR"},
+        "PPF": {"name": "Pax Pamir", "gameCode": "PPF"},
     }
 
     game_stats = []
@@ -2456,7 +2458,15 @@ def profilePPF(request):
         profile.save(update_fields=["preferredPPFoptions"])
         messages.success(request, gettext("Your Pax Pamir preferences have been updated"))
         return redirect("profilePPF")
-    mapLayout, unitArt = json.loads(profile.preferredPPFoptions or "[0,0]")
+    try:
+        stored = json.loads(profile.preferredPPFoptions or "[0,0]")
+        if not isinstance(stored, list) or len(stored) != 2:
+            raise ValueError
+        mapLayout, unitArt = int(stored[0]), int(stored[1])
+        if mapLayout not in (0, 1) or unitArt not in (0, 1, 2):
+            raise ValueError
+    except (TypeError, ValueError):
+        mapLayout, unitArt = 0, 0
     return render(request, "Lobby/profilePPF.html", {"mapLayout": mapLayout, "unitArt": unitArt})
 
 
@@ -2869,7 +2879,13 @@ def createPPFpage(request, gameID=0):
             currentGame.players.filter(player__isnull=False).exclude(player=request.user)
             .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
         )
-        playerNames = ["" if gp.is_ai else gp.player.username for gp in opponents]
+        from PPF.gameplay import display_names
+
+        aliases = display_names(currentGame)
+        playerNames = [
+            "" if gp.is_ai else aliases.get(gp.player.username, gp.player.username)
+            for gp in opponents
+        ]
         aiGame = bool(opponents) and all(gp.is_ai for gp in opponents)
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
@@ -2889,6 +2905,7 @@ def createPPFpage(request, gameID=0):
                 "startingOptions": loadedStartingOptions,
                 "experienced": experienced,
                 "aiGame": aiGame,
+                "privateGame": currentGame.gameStatus == "PRIVATE",
                 "aiNames": rfPPF.AI_USERNAMES[1:],
             },
         )
@@ -3848,6 +3865,7 @@ GAME_BOX_IMAGES = {
     "URR": "URR/images/ur-box.jpg",
     "LBR": "LBR/images/map.jpg",
     "ROW": "ROW/images/row/box.jpg",
+    "PPF": "PPF/images/PPFbox.jpg",
 }
 
 
@@ -4953,6 +4971,10 @@ def create_game_copy(request):
         # ROW hidden blobs would have to be remapped onto the practice seats;
         # until that exists, do not create a copy with missing hands/decks.
         return JsonResponse({"error": gettext("ROW game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "PPF":
+        # PPF state is private and projected per seat; a copy cannot be remapped
+        # from the client's view without exposing every hand.
+        return JsonResponse({"error": gettext("PPF game copies are not available yet.")}, status=403)
 
     data = jsonData.get("data")
     if source_game.gameCode == "LBR":

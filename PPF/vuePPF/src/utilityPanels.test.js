@@ -10,7 +10,7 @@ let script = compileScript(descriptor, { id: "utility-panels-test" }).content;
 for (const [source, target] of [
 	["vue", import.meta.resolve("vue")],
 	["../labels.js", new URL("./labels.js", import.meta.url).href],
-	["../art.js", "data:text/javascript,export const cardArt = () => \"\";"],
+	["../art.js", "data:text/javascript,export const cardArt = () => \"\"; export const icons = {}; export const backURL = \"\";"],
 	["../protocol.js", new URL("./protocol.js", import.meta.url).href],
 	["@common/statusBannerLabels.js", new URL("../../../Lobby/static/Lobby/common/statusBannerLabels.js", import.meta.url).href],
 ]) script = script.replaceAll(JSON.stringify(source), JSON.stringify(target));
