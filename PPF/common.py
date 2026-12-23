@@ -74,6 +74,8 @@ def create_ppf_game(request):
     elif ai_game:
         game_status = "ACTIVE"
         stats_exclude = True
+        if rfPPF.AI_AGGRESSIVE in request.POST:
+            starting_options.append(rfPPF.AI_AGGRESSIVE)
         all_players = [request.user, *(get_ai_seat_user(seat) for seat in range(2, max_players + 1))]
     else:
         usernames = [request.POST.get(f"player{seat}", "") for seat in range(2, max_players + 1)]
