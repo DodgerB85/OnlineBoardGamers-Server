@@ -75,7 +75,7 @@ import ROW.ROWconstants as rfROW
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
-from Lobby.sharedFunctions.gameVisibility import game_is_hidden, hidden_game_codes
+from Lobby.sharedFunctions.gameVisibility import game_is_hidden, hidden_game_codes, lobby_hidden_game_codes
 from Lobby.sharedFunctions.loginThrottle import (
     LOGIN_ACCOUNT_FAILURE_KEY,
     LOGIN_FAILURE_KEY,
@@ -707,10 +707,12 @@ def about(request):
 @login_required
 def newGamesPage(request):
     hidden_codes = hidden_game_codes(request.user)
-    stages = {"released_codes": "RELEASED", "beta_codes": "BETA", "alpha_codes": "ALPHA"}
+    codes = {"RELEASED": [], "BETA": [], "ALPHA": []}
+    for code, stage in settings.GAME_STAGES.items():
+        if stage == "BETA" or code not in hidden_codes:
+            codes[stage].append(code)
     return render(request, "Lobby/newGames.html", {
-        name: [code for code, game_stage in settings.GAME_STAGES.items() if game_stage == stage and code not in hidden_codes]
-        for name, stage in stages.items()
+        "released_codes": codes["RELEASED"], "beta_codes": codes["BETA"], "alpha_codes": codes["ALPHA"],
     })
 
 
@@ -1397,7 +1399,7 @@ def indexListType(request, listType):
 def _lobby_context(request, user):
     # start_time = time.time()
     user_id = user.id
-    hidden_codes = hidden_game_codes(user)
+    hidden_codes = lobby_hidden_game_codes(user)
     # show_timestamps = user.username in ["admin", "DodgerB"]
     recent_cutoff = (timezone.now() - timedelta(days=15)).timestamp() * 1000
 
@@ -5088,7 +5090,7 @@ def dataCheck(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON data."}, status=400)
 
-    hidden_codes = hidden_game_codes(request.user)
+    hidden_codes = lobby_hidden_game_codes(request.user)
     # 1. Check Available Count First (Lightest Queries)
     available_count = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").exclude(gameCode__in=hidden_codes).count()
 

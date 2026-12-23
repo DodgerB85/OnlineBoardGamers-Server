@@ -1,4 +1,5 @@
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -7,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from Lobby.models import GameWebhook, User
+from Lobby.models import Game, GameWebhook, User
 from Lobby.sharedFunctions.sharedNotifications import SN_sendBugReportEmail
 from OnlineBoardGamers.settings import game_stage
 
@@ -40,6 +41,22 @@ class CreatePageStageTests(TestCase):
         released, beta = page.content.decode().split("Beta games")
         self.assertIn(reverse("createFCMpage"), released)
         self.assertIn(reverse("createPPFpage"), beta)
+
+    def test_beta_games_show_only_on_the_create_page_and_in_the_lobby(self):
+        self.assertNotContains(self.client.get(reverse("index")), "Pax Pamir")  # home page
+        self.assertContains(self.page("player"), reverse("createJCSpage"))
+        for name in ("newMiniTournaments", "lobbyHelp", "about", "stats"):
+            self.assertNotContains(self.client.get(reverse(name)), "Pax Pamir", msg_prefix=name)
+
+        host = User.objects.create_user(username="host", password="pw")
+        now = int(time.time() * 1000)
+        for code in ("PPF", "NTR"):
+            Game.objects.create(gameCode=code, gameName=f"open {code} game", creator=host, host=host, gameStatus="AVAILABLE", maxPlayers=2, created=now, latestUpdate=now)
+        lobby = self.client.get(reverse("index"))
+        self.assertContains(lobby, "open PPF game")
+        self.assertNotContains(lobby, "open NTR game")
+        counts = {"availableCount": 1, "invitationsCount": 0, "myMoveCount": 0}
+        self.assertJSONEqual(self.client.post("/dataCheck/", counts, content_type="application/json").content, {"latest": True})
 
     def test_testers_see_alpha_games(self):
         self.assertContains(self.page("tester"), reverse("createNTRpage"))

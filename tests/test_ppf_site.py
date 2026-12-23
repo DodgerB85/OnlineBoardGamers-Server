@@ -47,7 +47,8 @@ class PPFSiteVisibilityTests(TestCase):
         self.assertNotContains(landing, "Pax Pamir")
 
         self.client.force_login(self.outsider)
-        self.assertNotContains(self.client.get(reverse("newGamesPage")), reverse("createPPFpage"))
+        # A beta game is still listed in the create page's beta section.
+        self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createPPFpage"))
         self.assertNotContains(self.client.get(reverse("lobbyHelp")), reverse("PPF:PPFhelp"))
         self.assertNotContains(self.client.get(reverse("about")), "Pax Pamir")
         self.assertNotContains(self.client.get(reverse("index")), reverse("createPPFpage"))

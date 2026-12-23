@@ -9,6 +9,11 @@ def hidden_game_codes(user):
     return settings.GAMES_IN_DEV
 
 
+def lobby_hidden_game_codes(user):
+    """Beta games are hidden elsewhere, but players must find them in the lobby to join."""
+    return frozenset(code for code in hidden_game_codes(user) if settings.GAME_STAGES.get(code) != "BETA")
+
+
 def game_is_hidden(user, game_code):
     return game_code in hidden_game_codes(user)
 
