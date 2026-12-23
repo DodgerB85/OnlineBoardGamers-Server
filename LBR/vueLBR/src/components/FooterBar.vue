@@ -1,5 +1,7 @@
 <script setup>
-const cover = "/static/LBR/images/lbr_icon.png";
+import { getImage } from "../js/LBRview.js";
+
+const cover = getImage("lbr_icon");
 </script>
 
 <template>

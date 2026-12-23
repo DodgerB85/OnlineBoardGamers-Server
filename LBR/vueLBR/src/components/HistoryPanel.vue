@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { dynastyStyle, historyCells, historyParts } from "../js/LBRview.js";
+import { dynastyStyle, historyRows } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import HistoryLine from "./HistoryLine.vue";
@@ -18,40 +18,18 @@ const panel = ref(null);
 
 const labels = computed(() => store.playerNames.map((_, seat) => model.historyName(seat)));
 
-const HIDDEN_ROWS = new Set(["refresh"]);
-
 const rows = computed(() => {
 	if (!store.game) return [];
-	let fallbackTurn = 1;
-	const out = [];
-	for (let index = 0; index < store.game.history.length; index++) {
-		const entry = store.game.history[index];
-		const parts = historyParts(entry, labels.value, false);
-		out.push({
-			index,
-			seat: entry.s,
-			parts,
-			title: parts.map((part) => part.text || "").join(" ").trim(),
-			cells: historyCells(entry),
-			// Older rows of this build used `t`, which collides with swap/monument
-			// payloads; keep only a numeric legacy value.
-			time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
-			turn: entry.turn ?? fallbackTurn,
-			hidden: HIDDEN_ROWS.has(entry.a),
-		});
-		// Last resort for saves that cannot be replayed.
-		if (entry.a === "endTurn") fallbackTurn += 1;
-	}
-	return out.filter((row) => !row.hidden);
+	return historyRows(store.game.history, labels.value, t("history.welcome"));
 });
 
 const orderedRows = computed(() => {
 	const ordered = newestFirst.value ? [...rows.value].reverse() : rows.value;
 	let previousTurn = null;
 	return ordered.map((row) => {
-		const heading = row.turn !== previousTurn ? t("history.turnHeading", { turn: row.turn }) : "";
-		previousTurn = row.turn;
-		return { ...row, heading, current: store.replayIndex === row.index };
+		const heading = row.welcome ? "" : row.turn !== previousTurn ? t("history.turnHeading", { turn: row.turn }) : "";
+		if (!row.welcome) previousTurn = row.turn;
+		return { ...row, heading, current: row.index >= 0 && store.replayIndex === row.index };
 	});
 });
 
@@ -70,6 +48,7 @@ function mark(cells) {
 }
 
 function seek(row) {
+	if (row.index < 0) return;
 	if (replaying.value) replay.goToStep(row.index);
 	else store.viewSettings.historySelected = { index: row.index, cells: row.cells, seat: row.seat };
 }
@@ -131,7 +110,38 @@ onBeforeUnmount(() => {
 		<ol>
 			<template v-for="row in visibleRows" :key="row.index">
 				<li v-if="row.heading" class="phaseHeading">{{ row.heading }}</li>
+				<li v-if="row.welcome" class="log welcomeCard" :title="row.title">
+					<div class="welcomeTitle">{{ row.title }}</div>
+					<div class="welcomePlayers">
+						<span
+							v-for="(username, seat) in store.playerNames"
+							:key="seat"
+							class="historyPlayerName welcomePlayer"
+							:style="{ backgroundColor: playerColor(seat) }"
+						>{{ model.historyName(seat) }}</span>
+					</div>
+				</li>
 				<li
+					v-else-if="row.boundary"
+					class="log boundary"
+					:class="{ linked: row.cells.length > 0, selectable: true, current: row.current, selected: isSelectedRow(row) }"
+					role="button"
+					tabindex="0"
+					:aria-current="row.current ? 'step' : null"
+					:title="row.title"
+					@mouseenter="mark(row.cells)"
+					@mouseleave="mark(null)"
+					@click="seek(row)"
+					@keydown.enter.prevent="seek(row)"
+					@keydown.space.prevent="seek(row)"
+				>
+					<div class="historyRow boundaryRow">
+						<span class="line"><HistoryLine :parts="row.parts" /></span>
+						<span v-if="row.time != null" class="historyTime">{{ timeLabel(row.time) }}</span>
+					</div>
+				</li>
+				<li
+					v-else
 					class="log"
 					:class="{ system: row.seat < 0, linked: row.cells.length > 0, selectable: true, current: row.current, selected: isSelectedRow(row) }"
 					role="button"
@@ -342,6 +352,41 @@ li.current {
 li.system {
 	opacity: 0.7;
 	font-style: italic;
+}
+.welcomeCard {
+	display: block;
+	background: #000;
+	color: #fff;
+	text-align: center;
+	padding: 8px;
+}
+.welcomeTitle {
+	font-weight: bold;
+	font-size: 1.2em;
+	margin-bottom: 6px;
+}
+.welcomePlayers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+}
+.welcomePlayer {
+	line-height: 1.4;
+}
+li.boundary {
+	background: #000;
+	color: #fff;
+	border-color: #000;
+	justify-content: center;
+	text-align: center;
+	font-weight: bold;
+}
+.boundaryRow {
+	justify-content: center;
+}
+.boundary .historyTime {
+	font-weight: normal;
 }
 li.phaseHeading {
 	background: #303030;

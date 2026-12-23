@@ -6804,6 +6804,8 @@ def MainTournament(request, Main_Tournament_id):
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
     elif currentTournament.gameCode == "ROW":
         startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "LBR":
+        startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
 
     pointsValues = {}
     if currentTournament.tournamentType == "PT":

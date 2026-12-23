@@ -9,6 +9,7 @@ export const usePersonalStore = defineStore("personal", () => {
 	const preferredColour = ref(-1);
 	const gameCreationTimestamp = ref(0);
 	const yourTurnAudioType = ref(0);
+	const kickoutFlexiData = ref([]);
 	const votedToExclude = ref(false);
 	const votedToDelete = ref(false);
 
@@ -20,6 +21,7 @@ export const usePersonalStore = defineStore("personal", () => {
 		preferredColour,
 		gameCreationTimestamp,
 		yourTurnAudioType,
+		kickoutFlexiData,
 		votedToExclude,
 		votedToDelete,
 	};

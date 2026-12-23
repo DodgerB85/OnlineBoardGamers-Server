@@ -142,7 +142,7 @@ function show_playerStatsTab(listType) {
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "inline"
 			document.getElementById("players6").style.display = "inline"
-		} else if (global.game === "WEB" || global.game === "ROW") {
+		} else if (global.game === "WEB" || global.game === "ROW" || global.game === "LBR") {
 			if (global.players === "players5" || global.players === "players6") global.players = "allPlayers"
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "none"

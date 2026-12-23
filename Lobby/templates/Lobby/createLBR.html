@@ -31,7 +31,7 @@
         {% endif %}
             {% csrf_token %}
 
-            <div class="setup-cards-grid">
+            <div class="setup-cards-grid{% if MT_Creation %} setup-cards-grid-two{% endif %}">
                 {% if MT_Creation %}
                 {% include "Lobby/createMiniTournamentCards.html" with allowTwoPlayers=True %}
                 {% else %}

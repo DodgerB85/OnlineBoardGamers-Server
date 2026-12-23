@@ -110,11 +110,11 @@ async function castVote(topic) {
 }
 #bugReport {
 	position: fixed;
-	top: calc(var(--lbr-menu-height, 60px) + 4px);
+	top: calc(var(--game-panel-top, 60px) + 4px);
 	left: 50%;
 	transform: translateX(-50%);
 	width: min(900px, calc(100vw - 4px));
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
 	overflow-y: auto;
 	box-sizing: border-box;
 	z-index: 10000;
@@ -130,9 +130,9 @@ async function castVote(topic) {
 	padding: 5px;
 	width: 400px;
 	max-width: calc(100vw - 4px);
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
 	overflow-y: auto;
-	top: calc(var(--lbr-menu-height, 60px) + 4px);
+	top: calc(var(--game-panel-top, 60px) + 4px);
 	left: 10px;
 	font-size: 16px;
 	z-index: 10000;

@@ -7,6 +7,7 @@ import * as model from "../js/LBRmodel.js";
 import { cellName, colourName, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
+import TurnNudge from "./utils/TurnNudge.vue";
 
 const store = useModelStore();
 const personal = usePersonalStore();
@@ -146,7 +147,7 @@ function cancelResign() {
 						@click="build(monumentOffer.at, type)"
 					>
 						<span class="mini-monument" :style="monumentStyle(type, 24)"></span>
-						{{ monumentName(type) }} at {{ cellName(monumentOffer.at) }}
+						{{ $t("action.monumentAt", { monument: monumentName(type), cell: cellName(monumentOffer.at) }) }}
 					</button>
 					<button type="button" class="actionsLineButton" :disabled="saving" @click="decline">{{ $t("action.decline") }}</button>
 					<button v-if="canUndo" type="button" class="actionsLineButton" :disabled="saving" @click="controller.undoLastAction">{{ $t("action.undo") }}</button>
@@ -177,6 +178,11 @@ function cancelResign() {
 				</template>
 			</template>
 		</div>
+		<TurnNudge
+			v-if="store.gameID > 0 && personal.pov >= 0 && !personal.trainingGame && !store.finishedGame && store.replayIndex < 0 && !resignOpen"
+			:game-id="store.gameID"
+			:latest-update="store.latestUpdate"
+		/>
 	</div>
 </template>
 
@@ -241,6 +247,10 @@ function cancelResign() {
 	border: 2px solid black;
 }
 
+.action-bar :deep(.turnNudge) {
+	flex-basis: 100%;
+	text-align: center;
+}
 .action-controls {
 	display: flex;
 	flex-wrap: wrap;

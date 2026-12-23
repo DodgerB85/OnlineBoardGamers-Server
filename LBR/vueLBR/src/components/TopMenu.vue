@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed } from "vue";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -12,19 +12,6 @@ import { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js
 
 const store = useModelStore();
 const personal = usePersonalStore();
-const menuElement = ref(null);
-let menuObserver = null;
-
-onMounted(() => {
-	menuObserver = new ResizeObserver(() => {
-		document.documentElement.style.setProperty("--lbr-menu-height", `${menuElement.value.getBoundingClientRect().height}px`);
-	});
-	menuObserver.observe(menuElement.value);
-});
-onBeforeUnmount(() => {
-	menuObserver.disconnect();
-	document.documentElement.style.removeProperty("--lbr-menu-height");
-});
 
 const isLoggedIn = computed(() => !!personal.name);
 const isInvolved = computed(() => personal.pov >= 0);
@@ -140,7 +127,7 @@ const showKickoutTimer = computed(
 </script>
 
 <template>
-	<div id="top" ref="menuElement">
+	<div id="top">
 		<div id="menu">
 			<a href="/">
 				<span class="topMenuItem">

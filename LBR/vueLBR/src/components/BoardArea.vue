@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useModelStore } from "../stores/LBRstore.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, leaderSpriteIndex, monumentSpriteIndex, tileSpriteIndex, colourName } from "../js/LBRview.js";
+import { cellName, colourName, getImage, leaderSpriteIndex, monumentSpriteIndex, tileSpriteIndex } from "../js/LBRview.js";
 import { BOARD_WIDTH, CELLS, CELL_W, CODE_COLOUR, COLS, MAP_H, MAP_LEFT, MAP_TOP, MAP_W, PITCH, colOf, getMap, rowOf } from "../js/LBRreference.js";
 
 const store = useModelStore();
@@ -14,11 +14,11 @@ const { t } = useI18n();
 // The board is one SVG in map units, so artwork, pieces and hit targets scale together.
 const mapSrc = computed(() => {
 	const name = store.game?.map || "default";
-	return name === "default" ? "/static/LBR/images/map.jpg" : `/static/LBR/images/map-${name}.jpg`;
+	return getImage(name === "default" ? "map" : `map-${name}`);
 });
-const tileSheet = "/static/LBR/images/tiles.png";
-const leaderSheet = "/static/LBR/images/leaders.png";
-const monumentSheet = "/static/LBR/images/monuments.png";
+const tileSheet = getImage("tiles");
+const leaderSheet = getImage("leaders");
+const monumentSheet = getImage("monuments");
 
 // The map keeps its 950px size when there is room and shrinks to fit a narrow
 // page; zooming in past the fit overflows and scrolls as before.

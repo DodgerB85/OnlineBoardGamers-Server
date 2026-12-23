@@ -6,10 +6,11 @@ import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { broadcastGameUpdate, startWebSocket } from "./LBRwebsocket.js";
 
-test("live updates fetch newer versions, correct older ones and settle on equal ones", async (t) => {
+test("live updates wait for the socket, fetch newer versions, correct older ones and settle on equal ones", async (t) => {
 	setActivePinia(createPinia());
 	const store = useModelStore();
-	usePersonalStore().name = "alice";
+	const personal = usePersonalStore();
+	personal.name = "alice";
 	store.gameID = 42;
 	store.latestUpdate = "1792732000000";
 
@@ -30,7 +31,7 @@ test("live updates fetch newer versions, correct older ones and settle on equal 
 		static CLOSING = 2;
 		constructor(url) {
 			this.url = url;
-			this.readyState = 1;
+			this.readyState = 0;
 			socket = this;
 		}
 		send(message) {
@@ -45,12 +46,16 @@ test("live updates fetch newer versions, correct older ones and settle on equal 
 	});
 
 	assert.equal(store.connection, "offline", "the dot is red until the socket opens");
-	startWebSocket();
+	const connecting = startWebSocket();
 	assert.equal(socket.url, "wss://wss.s3.sitereview.io/ws/HomeLBRchannel42/");
-	socket.onopen();
-	assert.equal(store.connection, "online");
 	const notification = `NEWDATATS42${store.latestUpdate}`;
-	broadcastGameUpdate(store.latestUpdate);
+	const broadcast = broadcastGameUpdate(store.latestUpdate);
+	assert.deepEqual(sent, [], "a save waits for the socket instead of dropping its notice");
+	socket.readyState = 1;
+	socket.onopen();
+	await connecting;
+	await broadcast;
+	assert.equal(store.connection, "online");
 	assert.deepEqual(sent, [notification]);
 	const openFetches = fetches;
 
@@ -69,6 +74,11 @@ test("live updates fetch newer versions, correct older ones and settle on equal 
 	const beforeChat = fetches;
 	await socket.onmessage({ data: "NEWCHATTS42" });
 	assert.equal(fetches, beforeChat + 1, "a chat notice reloads the chat");
+
+	personal.name = "";
+	const beforeAnonymousChat = fetches;
+	await socket.onmessage({ data: "NEWCHATTS42" });
+	assert.equal(fetches, beforeAnonymousChat, "anonymous viewers do not load chat");
 
 	socket.onerror();
 	assert.equal(store.connection, "offline", "an error turns the dot red");
