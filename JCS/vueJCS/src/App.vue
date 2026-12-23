@@ -745,7 +745,7 @@ onBeforeUnmount(() => {
 	<footer id="footer">
 		<div class="content">
 			<img :src="init.iconBase + 'JCSbox.webp'" class="cover" alt="" />
-			<p>{{ t("John Company, second edition · Cole Wehrle · Wehrlegig Games") }}</p>
+			<p>{{ t("John Company: Second Edition is designed by Cole Wehrle and published by Wehrlegig Games, and is licensed under") }} <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></p>
 			<p>{{ t("Online implementation by Online Board Gamers") }}<br />{{ t("Menu icons from") }} <a href="https://game-icons.net/">game-icons.net</a></p>
 		</div>
 	</footer>
