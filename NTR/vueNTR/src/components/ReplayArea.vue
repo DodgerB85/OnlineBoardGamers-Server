@@ -1,13 +1,11 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
-import { usePersonalStore } from '../stores/NTRpersonal'
 import { t } from '../i18n'
 import * as replay from '../js/NTRreplay'
 import * as view from '../js/NTRview'
 
 const store = useModelStore()
-const personal = usePersonalStore()
 const copyMessage = ref('')
 const last = computed(() => store.actions.length)
 // replayIndex counts the actions applied: 0 is the opening position, `last` the live one.

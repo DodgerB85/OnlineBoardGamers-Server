@@ -1352,7 +1352,16 @@ def SR_getNTRstartingOptionsHTML(startingOptionsArr):
     if len(startingOptionsArr) == 0:
         return ""
     startingOptionsHTML = ""
+    textOptions = {
+        rfNTR.SO_SCENARIO_DEC_01: (gettext("Scenario"), gettext("1 December 1805 (Morning)")),
+        rfNTR.SO_SCENARIO_DEC_02: (gettext("Scenario"), gettext("2 December 1805 (Morning)")),
+        rfNTR.SO_CREATOR_ALLIES: (gettext("Sides"), gettext("Creator plays the Allies")),
+        rfNTR.SO_CREATOR_FRENCH: (gettext("Sides"), gettext("Creator plays the French")),
+    }
     for option in startingOptionsArr:
+        if option in textOptions:
+            title, text = textOptions[option]
+            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + title + "'>" + text + "</span>"
         if option == rfNTR.SO_FRENCH_REINFORCEMENTS:
             startingOptionsHTML += "<img class='startingOption' src='/static/NTR/images/so_frenchReinforcements.svg' title='" + gettext("French Reinforcements") + "'>"
         if option == rfNTR.SO_SANTON_FORT:

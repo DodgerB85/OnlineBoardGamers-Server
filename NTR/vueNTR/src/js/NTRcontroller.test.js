@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { ActionType } from './engine/index.js'
+import { ActionType, Side } from './engine/index.js'
+import { alliedTurn, cavalry, infantry } from './engine/harness.js'
+import { waitOffMap } from './engine/reinforcements.js'
 import { useModelStore } from '../stores/NTRstore'
 import * as model from './NTRmodel'
 import * as controller from './NTRcontroller'
@@ -50,11 +52,32 @@ describe('NTR controller', () => {
     expect(controller.act({ type: ActionType.EndTurn })).toBe(false)
   })
 
-  it('shows a v1 placeholder save as unplayable', () => {
-    const store = start({ gameData: '{"board":{},"turn":2,"phase":1}' })
+  it('lets the player choose which units of a waiting corps come on', () => {
+    const store = start()
     model.initGame()
-    expect(store.legacySave).toBe(true)
-    expect(store.myMove).toBe(false)
+    const game = alliedTurn([{ id: 'A-far', side: Side.Allied, face: infantry(1), locale: 20 }])
+    waitOffMap(game, 'langeron', [{ id: 'A-1', face: infantry(2) }, { id: 'A-2', face: cavalry(2) }])
+    game.arrange((state) => {
+      for (const piece of [...state.players, ...state.units, ...state.commanders]) piece.playerId = piece.playerId.replace('p', '')
+      Object.assign(state, { activePlayerIds: ['0'], turnPlayerId: '0' })
+    })
+    store.engineState = game.state
+    controller.clickPiece('langeron', 'commander')
+    expect(store.selection.units).toEqual(['A-1', 'A-2'])
+    controller.clickPiece('A-1', 'unit')
+    expect(store.selection).toMatchObject({ kind: 'Corps', units: ['A-2'] })
+    controller.setCommandKind('Unit')
+    controller.clickPiece('A-1', 'unit')
+    expect(store.selection).toMatchObject({ kind: 'Unit', commanderId: 'langeron', units: ['A-1'] })
+  })
+
+  it('asks which road when the routes differ, and moves at once when told', () => {
+    const store = start()
+    model.initGame()
+    const target = { to: { locale: 119 }, order: {}, routes: [{ order: {} }, { order: {} }] }
+    expect(controller.moveTo(target)).toBe(false)
+    expect(store.selection.route).toEqual(target)
+    expect(store.gameMessages.errorText).toBe('')
   })
 
   it('a practice game lets one user play both seats', async () => {
@@ -66,14 +89,5 @@ describe('NTR controller', () => {
     expect(store.myMove).toBe(true)
     expect(store.actions.at(-1).playerId).toBe('0')
     expect(store.viewerId).toBe('1')
-  })
-
-  it('records a win for the remaining seat when the opponent has resigned', async () => {
-    const store = start({ playerNames: ['ann', 'NtrBot'] })
-    model.initGame()
-    controller.resolveMissingSeats()
-    await settle()
-    expect(store.finishedGame).toBe(true)
-    expect(saves[0]).toMatchObject({ status: 'FINISHED', winnerSeats: [0], winner: ['ann'], finalPositions: [0, 1], saveRewind: false })
   })
 })

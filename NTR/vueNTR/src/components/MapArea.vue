@@ -29,6 +29,7 @@ const localeTargets = computed(() => Object.fromEntries([...moves.value.values()
 const blockTargets = computed(() => [...moves.value.values()].filter((target) => target.to.approach !== undefined))
 const hasSelection = computed(() => store.selection.commanderId || store.selection.units.length > 0)
 const threats = computed(() => (commanding.value && hasSelection.value && machine.value === MachineState.Commanding ? threatTargets(store.engineState, store.viewerId, store.selection) : []))
+const attackLine = computed(() => (store.engineState?.attack && !store.viewSettings.showReplay ? approachLine(store.engineState.attack.attackApproach) : null))
 const setupLocales = computed(() => {
   if (!live.value || ![MachineState.AlliedSetup, MachineState.FrenchSetup].includes(machine.value)) return []
   return commandersOf(sideOfSetup(store.engineState)).flatMap((commander) => setupFacts(commander.id).home ?? []).map(String)
@@ -152,13 +153,18 @@ function handleBackgroundClick() {
   if (!dragState.value.moved) controller.clearSelection()
 }
 
-function handleMouseDown(event) {
-  if (event.button !== 0 && event.button !== 1) return
+function handlePointerDown(event) {
+  if (!event.isPrimary || (event.button !== 0 && event.button !== 1)) return
+  // A finger on the whole board scrolls the page; zoomed in, it drags the board.
+  if (event.pointerType === 'touch' && panZoom.value.scale <= 1) {
+    dragState.value.moved = false
+    return
+  }
   dragState.value = { active: true, moved: false, startX: event.clientX, startY: event.clientY, startPanX: panZoom.value.x, startPanY: panZoom.value.y }
 }
 
-function handleMouseMove(event) {
-  if (!dragState.value.active) return
+function handlePointerMove(event) {
+  if (!dragState.value.active || !event.isPrimary) return
   const dx = event.clientX - dragState.value.startX
   const dy = event.clientY - dragState.value.startY
   if (Math.abs(dx) + Math.abs(dy) > 4) dragState.value.moved = true
@@ -166,7 +172,7 @@ function handleMouseMove(event) {
   panZoom.value.y = dragState.value.startPanY + dy
 }
 
-function handleMouseUp() {
+function handlePointerUp() {
   dragState.value.active = false
 }
 
@@ -178,14 +184,16 @@ function handleWheel(event) {
 onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
-  window.addEventListener('mousemove', handleMouseMove)
-  window.addEventListener('mouseup', handleMouseUp)
+  window.addEventListener('pointermove', handlePointerMove)
+  window.addEventListener('pointerup', handlePointerUp)
+  window.addEventListener('pointercancel', handlePointerUp)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', measure)
-  window.removeEventListener('mousemove', handleMouseMove)
-  window.removeEventListener('mouseup', handleMouseUp)
+  window.removeEventListener('pointermove', handlePointerMove)
+  window.removeEventListener('pointerup', handlePointerUp)
+  window.removeEventListener('pointercancel', handlePointerUp)
 })
 
 // Outlines stay a few screen pixels wide at any zoom: stroke widths are in board units, so CSS multiplies this by the pixels it wants.
@@ -197,8 +205,8 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
 </script>
 
 <template>
-  <div id="mapArea" ref="containerRef" class="mapContainer" @mousedown="handleMouseDown" @wheel="handleWheel">
-    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel }" :viewBox="`0 0 ${BOARD_SIZE.width} ${BOARD_SIZE.height}`" preserveAspectRatio="xMidYMin meet">
+  <div id="mapArea" ref="containerRef" class="mapContainer" @pointerdown="handlePointerDown" @wheel="handleWheel">
+    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel, touchAction: panZoom.scale > 1 ? 'pinch-zoom' : 'auto' }" :viewBox="`0 0 ${BOARD_SIZE.width} ${BOARD_SIZE.height}`" preserveAspectRatio="xMidYMin meet">
       <image :href="mapUrl" x="0" y="0" :width="BOARD_SIZE.width" :height="BOARD_SIZE.height" @click="handleBackgroundClick" />
 
       <!-- Locales: click targets over the printed map; outlined only where the engine accepts a destination -->
@@ -218,7 +226,7 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
         />
       </g>
 
-      <!-- Approaches: where a corps may block, and where an attack may be threatened -->
+      <!-- Approaches where a corps may block -->
       <g class="approaches">
         <g
           v-for="target in blockTargets"
@@ -228,15 +236,6 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
         >
           <line :x1="approachLine(target.to.approach)[0][0]" :y1="approachLine(target.to.approach)[0][1]" :x2="approachLine(target.to.approach)[1][0]" :y2="approachLine(target.to.approach)[1][1]" class="approachHit" />
           <line :x1="approachLine(target.to.approach)[0][0]" :y1="approachLine(target.to.approach)[0][1]" :x2="approachLine(target.to.approach)[1][0]" :y2="approachLine(target.to.approach)[1][1]" class="approachLine" />
-        </g>
-        <g
-          v-for="id in threats"
-          :key="'t' + id"
-          class="approachTarget threat" :class="{ chosen: store.selection.threat === id }" tabindex="0" role="button" :aria-label="t('map.threatHere') + ' ' + approachName(id)"
-          @click.stop="pickThreat(id)" @keydown.enter.prevent="pickThreat(id)" @keydown.space.prevent="pickThreat(id)"
-        >
-          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachHit" />
-          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachLine" />
         </g>
       </g>
 
@@ -263,6 +262,21 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
           <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(-90)`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
         </g>
       </g>
+
+      <line v-if="attackLine" class="attackLine" :x1="attackLine[0][0]" :y1="attackLine[0][1]" :x2="attackLine[1][0]" :y2="attackLine[1][1]" />
+
+      <!-- Threats lie over the blocks: a gun on the approach would cover the middle of the line -->
+      <g class="approaches">
+        <g
+          v-for="id in threats"
+          :key="'t' + id"
+          class="approachTarget threat" :class="{ chosen: store.selection.threat === id }" tabindex="0" role="button" :aria-label="t('map.threatHere') + ' ' + approachName(id)"
+          @click.stop="pickThreat(id)" @keydown.enter.prevent="pickThreat(id)" @keydown.space.prevent="pickThreat(id)"
+        >
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachHit" />
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachLine" />
+        </g>
+      </g>
     </svg>
 
   </div>
@@ -284,7 +298,6 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
   width: 100%;
   height: 100%;
   cursor: grab;
-  touch-action: none;
 }
 
 .mapSvg:active { cursor: grabbing; }
@@ -311,6 +324,7 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
 .approachTarget.block .approachLine { stroke: #0b4d27; stroke-width: calc(5 * var(--px)); stroke-dasharray: calc(14 * var(--px)) calc(6 * var(--px)); stroke-linecap: butt; }
 .approachTarget.threat .approachLine { stroke: #c0392b; stroke-dasharray: 0.1 calc(10 * var(--px)); stroke-width: calc(6 * var(--px)); }
 .approachTarget.threat.chosen .approachLine { stroke: #000; stroke-width: calc(3.5 * var(--px)); }
+.attackLine { stroke: #c0392b; stroke-width: calc(4 * var(--px)); stroke-linecap: round; pointer-events: none; }
 .approachTarget:focus .approachLine { stroke: #000; stroke-width: calc(3.5 * var(--px)); }
 .group { cursor: pointer; }
 .group:focus { outline: none; }

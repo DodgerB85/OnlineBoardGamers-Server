@@ -103,6 +103,8 @@ function show_playerStatsTab(game) {
 	if (["CNS", "AQY", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players5").style.display = "none"
 	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW", "LBR", "PPF"].includes(game)) panel.querySelector(".players6").style.display = "none"
 
+	if (game === "NTR") panel.querySelectorAll(".players3, .players4, .players5, .players6").forEach((row) => (row.style.display = "none"))
+
 	document.getElementById(game).classList.add("active")
 	panel.style.display = "block"
 }

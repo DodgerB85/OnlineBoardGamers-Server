@@ -22,6 +22,8 @@
 - [Ranchers of the Old West](https://www.onlineboardgamers.com/ROW/help/): Rules and gameplay help for Ranchers of the Old West.
 {% if "PPF" not in hidden_game_codes %}- [Pax Pamir](https://www.onlineboardgamers.com/PPF/help/): Rules and gameplay help for Pax Pamir.
 {% endif %}
+{% if "NTR" not in hidden_game_codes %}- [Napoleon's Triumph](https://www.onlineboardgamers.com/NTR/help/): Rules and gameplay help for Napoleon's Triumph.
+{% endif %}
 ## Site information
 
 - [All game help](https://www.onlineboardgamers.com/help/): Index of rules and help pages for every game.

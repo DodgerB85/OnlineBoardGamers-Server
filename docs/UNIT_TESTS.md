@@ -68,6 +68,10 @@ chat, kickout/timer handling, BG Stats export, top-menu panels, shared
 panel-top offset and keyboard semantics. Backend ROW coverage is in
 `manage.py test tests.test_row_game tests.test_row_hidden tests.test_row_rewind`.
 
+## NTR checks
+
+Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers). Backend NTR coverage is in `manage.py test tests.test_ntr_setup`.
+
 ## DDL checks
 
 Run `python manage.py test tests.test_ddl` for creation/join/start, tied results,

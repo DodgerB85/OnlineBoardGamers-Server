@@ -22,7 +22,6 @@ export const useModelStore = defineStore('model', () => {
   const currentPlayers = ref([])
   const scenario = ref('dec_01')
   const practice = ref(false) // one user plays both seats
-  const legacySave = ref(false) // a v1 placeholder save: cannot be continued
 
   // Engine position (plain JSON) and the actions applied from the opening state.
   // savedActions = how many of them the server already has; undoStack = states before each local action since the last barrier.
@@ -55,13 +54,14 @@ export const useModelStore = defineStore('model', () => {
   // Kickout data
   const secondsToNextKickout = ref(0)
   const kickoutRequired = ref(0)
+  const kickoutFlexiData = ref([]) // [[username, flexi seconds used], ...]
 
   // Votes
   const deleteVotesData = ref({})
   const statsExcludeVotesData = ref({})
 
   const chatData = ref([]) // [name, ms, text], newest first
-  const connected = ref(true) // the last poll reached the server
+  const connected = ref(true) // the live socket is open, or the last poll reached the server
   const notes = ref('')
 
   const replayIndex = ref(-1)
@@ -79,8 +79,13 @@ export const useModelStore = defineStore('model', () => {
   const inspected = ref([])
   // Choices being made in the panel (deployment, attack declaration, retreat...), dropped whenever the position changes.
   const draft = ref({})
-  // Set when a game ends: {winner: 'ALLIED'|'FRENCH'}
-  const victory = ref(null)
+  // When a game ends: {winner: 'ALLIED'|'FRENCH'}, from the position, or from the server when a player left it unfinished
+  const positionVictory = ref(null)
+  const winnerSeats = ref([])
+  const victory = computed({
+    get: () => positionVictory.value ?? (finishedGame.value && winnerSeats.value.length ? { winner: sideOfSeat(winnerSeats.value[0]) } : null),
+    set: (value) => (positionVictory.value = value),
+  })
   // Save/sync feedback shown to the player
   const gameMessages = reactive({ errorText: '', successText: '', chatErrorText: '', notesErrorText: '' })
 
@@ -92,9 +97,9 @@ export const useModelStore = defineStore('model', () => {
   // The server's phase column: the side that acts now
   const phase = computed(() => (isGameOver.value ? rf.PHASE_GAME_OVER : activeSeats.value[0] === 1 ? rf.PHASE_FRENCH_TURN : rf.PHASE_ALLIED_TURN))
   const isAlliedTurn = computed(() => phase.value === rf.PHASE_ALLIED_TURN)
-  const canResign = computed(() => pov.value >= 0 && !isGameOver.value && !practice.value && !legacySave.value)
+  const canResign = computed(() => pov.value >= 0 && !isGameOver.value && !practice.value)
   const myMove = computed(() => {
-    if (isGameOver.value || legacySave.value || viewSettings.value.showReplay || pov.value < 0 || !players.value[pov.value]) return false
+    if (isGameOver.value || viewSettings.value.showReplay || pov.value < 0 || !players.value[pov.value]) return false
     return practice.value || activeSeats.value.includes(pov.value)
   })
   // The seat "you" are: the acting seat in a practice game, else your own (negative for a spectator)
@@ -131,8 +136,10 @@ export const useModelStore = defineStore('model', () => {
     side: sideOfSeat(Number(action.playerId)),
   })))
 
+  // Practice games name their shadow seats: {username: alias}
+  const displayNames = ref({})
   function setPlayers(playerList) {
-    players.value = playerList
+    players.value = playerList.map((player) => ({ ...player, name: displayNames.value[player.username] || player.name }))
     playerNames.value = playerList.map(p => p.name || p.username)
   }
 
@@ -140,11 +147,11 @@ export const useModelStore = defineStore('model', () => {
     // State
     gameID, gameName, gameData, finishedGame,
     latestUpdate, pov, players, playerNames, currentPlayers,
-    scenario, practice, legacySave, engineState, actions, savedActions, undoStack, replayState,
-    viewSettings, secondsToNextKickout, kickoutRequired,
+    scenario, practice, engineState, actions, savedActions, undoStack, replayState,
+    viewSettings, secondsToNextKickout, kickoutRequired, kickoutFlexiData,
     deleteVotesData, statsExcludeVotesData, chatData, connected, notes, replayIndex,
     historyHighlights, clearHistoryHighlights,
-    selection, inspected, draft, victory, gameMessages,
+    selection, inspected, draft, victory, winnerSeats, displayNames, gameMessages,
     // Computed
     viewState, activeSeats, turn, phase, isAlliedTurn, isGameOver, canResign, myMove, viewerSeat, viewerId, board, history,
     // Actions

@@ -29,11 +29,12 @@ const glyph = (id) => {
   const unit = unitById(id)
   return unit ? faceGlyph(visibleFace(state.value, unit, me.value)) : '?'
 }
+const standing = (ids) => ids.filter(unitById) // a leader may have been eliminated in the combat
 const nameOf = (id) => commanderDefinition(id).name
 const sideName = (playerId) => (playerId === state.value.players[0].playerId ? t('map.allied') : t('map.french'))
-const toggle = (key, id, limit) => {
+const toggle = (key, id) => {
   const list = draft.value[key] ?? []
-  set({ [key]: list.includes(id) ? list.filter((other) => other !== id) : limit && list.length >= limit ? list : [...list, id] })
+  set({ [key]: list.includes(id) ? list.filter((other) => other !== id) : [...list, id] })
 }
 const has = (key, id) => (draft.value[key] ?? []).includes(id)
 
@@ -140,8 +141,9 @@ function doRetreat() {
   <div class="attackPanel">
     <div v-if="attack" class="summary">
       <div>{{ t('attack.across', { side: sideName(attack.attackerId), approach: approachName(attack.attackApproach) }) }}</div>
-      <div v-if="attack.defendingUnitIds.length">{{ t('attack.defenders') }}: {{ attack.defendingUnitIds.length }}<span v-if="attack.defenseLeaderIds.length"> · {{ t('attack.defenseLeaders') }}: {{ attack.defenseLeaderIds.map(glyph).join(' ') }}</span></div>
-      <div v-if="attack.attackLeaderIds.length">{{ t('attack.attackLeaders') }}: {{ attack.attackLeaderIds.map(glyph).join(' ') }}</div>
+      <div v-if="attack.guardAttack"><strong>{{ t('attack.guardAttack') }}</strong></div>
+      <div v-if="attack.defendingUnitIds.length">{{ t('attack.defenders') }}: {{ attack.defendingUnitIds.length }}<span v-if="standing(attack.defenseLeaderIds).length"> · {{ t('attack.defenseLeaders') }}: {{ standing(attack.defenseLeaderIds).map(glyph).join(' ') }}</span></div>
+      <div v-if="standing(attack.attackLeaderIds).length">{{ t('attack.attackLeaders') }}: {{ standing(attack.attackLeaderIds).map(glyph).join(' ') }}</div>
       <div v-if="attack.feint">{{ t('attack.feinted') }}</div>
     </div>
 
@@ -173,7 +175,7 @@ function doRetreat() {
     <!-- Counter-attack -->
     <div v-else-if="machine === MachineState.CounterAttackDecision" class="step">
       <p class="hint">{{ t('attack.counterHint') }}</p>
-      <label v-for="id in counters" :key="id" class="pick"><input type="checkbox" :checked="has('counter', id)" @change="toggle('counter', id, 2)" /> {{ glyph(id) }}</label>
+      <label v-for="id in counters" :key="id" class="pick"><input type="checkbox" :checked="has('counter', id)" :disabled="!has('counter', id) && draft.counter?.length >= 2" @change="toggle('counter', id)" /> {{ glyph(id) }}</label>
       <ActionPreview :preview="counterPreview" />
       <button class="actionsLineButton" :disabled="counterPreview && !counterPreview.ok" @click="act(ActionType.CounterAttack, { unitIds: draft.counter ?? [] })">{{ (draft.counter ?? []).length ? t('attack.counter') : t('attack.counterNone') }}</button>
     </div>
@@ -244,7 +246,7 @@ function doRetreat() {
         <div class="hint">{{ t('attack.group.' + group.label) }}</div>
         <label v-for="id in group.unitIds" :key="id" class="pick">
           <input type="checkbox" :checked="has('attackers', id)" @change="toggle('attackers', id)" /> {{ glyph(id) }}
-          <label v-if="machine === MachineState.AttackDeclaration && has('attackers', id)" class="lead"><input type="checkbox" :checked="has('leaders', id)" @change="toggle('leaders', id, 2)" /> {{ t('attack.leads') }}</label>
+          <label v-if="machine === MachineState.AttackDeclaration && has('attackers', id)" class="lead"><input type="checkbox" :checked="has('leaders', id)" :disabled="!has('leaders', id) && leaders.length >= 2" @change="toggle('leaders', id)" /> {{ t('attack.leads') }}</label>
         </label>
       </div>
       <div v-if="command.options.length" class="kindSwitch" role="group" :aria-label="t('command.kind')">

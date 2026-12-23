@@ -195,7 +195,7 @@
                     <div class="field">
                         <label class="radio-label">
                             <input type="radio" name="scenario" id="scenario1" value="1" checked>
-                            <span>{% translate "1 December 1805 (Evening)" %}</span>
+                            <span>{% translate "1 December 1805 (Morning)" %}</span>
                         </label>
                         <label class="radio-label">
                             <input type="radio" name="scenario" id="scenario2" value="2">
@@ -204,6 +204,26 @@
                     </div>
                     <div class="form-help">{% translate "The opening position for the first French and Allied turns" %}</div>
                 </div>
+
+                {% if not MT_Creation %}
+                <div class="form-row">
+                    <label class="form-label">{% translate "Sides" %}</label>
+                    <div class="field">
+                        <label class="radio-label">
+                            <input type="radio" name="sides" id="sidesRandom" value="" checked>
+                            <span>{% translate "Random" %}</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="sides" id="sidesAllies" value="20">
+                            <span>{% translate "Creator plays the Allies" %}</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="sides" id="sidesFrench" value="21">
+                            <span>{% translate "Creator plays the French" %}</span>
+                        </label>
+                    </div>
+                </div>
+                {% endif %}
 
             </div>
 

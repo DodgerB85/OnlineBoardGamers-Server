@@ -49,7 +49,7 @@ def create_ntr_game(
     max_players = 2
     game_status = "AVAILABLE"
     kickout_duration = 100
-    shadowNameNotes = ""
+    display_names = {}
     usernames_to_notify = []
     invited_usernames_objs = []
     stats_exclude = False
@@ -90,12 +90,17 @@ def create_ntr_game(
         scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
         starting_options.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
 
+        sides = request.POST.get("sides", "")
+        if sides in [str(option) for option in rfNTR.CREATOR_SIDE_OPTIONS]:
+            starting_options.append(int(sides))
+
         if is_training_game:
             starting_options.append(rf.SO_TRAINING_GAME)
             game_status = "ACTIVE"
             stats_exclude = True
             max_players = 2
-            shadow_users, shadowNameNotes = SF_setupTrainingGameShadows(request, max_players)
+            shadow_users, shadow_names = SF_setupTrainingGameShadows(request, max_players)
+            display_names = dict(zip(rf.SHADOW_PLAYER_NAMES, json.loads(shadow_names)))
             all_players.append(request.user)
             all_players.extend(shadow_users)
         else:
@@ -125,6 +130,8 @@ def create_ntr_game(
         {
             "scenario": rfNTR.SCENARIO_SLUGS[scenario_option],
             "version": 1,
+            # Practice aliases: {SHADOW username: chosen name}
+            "displayNames": display_names,
         }
     )
 
@@ -167,7 +174,6 @@ def create_ntr_game(
                 game=new_game,
                 player=player,
                 seat_order=idx,
-                notes=shadowNameNotes if player == request.user else "",
             )
 
         # Start pre-populated games

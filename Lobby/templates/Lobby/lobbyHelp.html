@@ -85,6 +85,12 @@
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %}
       {% translate "Ranchers of the Old West" %}</a>
     {% endif %}
+    {% if "NTR" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'NTR:NTRhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="NTR" %}
+      {% translate "Napoleon's Triumph" %}</a>
+    {% endif %}
     {% if "LBR" not in hidden_game_codes %}
     <a class="button button-sm help-pill-wide"
          href="{% url 'LBR:LBRhelp' %}">
@@ -320,6 +326,12 @@
             <td>2</td>
           </tr>
           {% endif %}
+          {% if "NTR" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="NTR" %} {% translate "Napoleon's Triumph" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
           {% if "LBR" not in hidden_game_codes %}
           <tr>
             <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %} {% translate "Land Between Rivers" %}</td>
@@ -544,6 +556,11 @@
       {% if "ROW" not in hidden_game_codes %}
       <p>
         <b>Ranchers of the Old West:</b> {% translate "You can resign from the action bar during your own turn." %}
+      </p>
+      {% endif %}
+      {% if "NTR" not in hidden_game_codes %}
+      <p>
+        <b>Napoleon's Triumph:</b> {% translate "You can resign at any time before the game ends, except in practice games." %}
       </p>
       {% endif %}
       {% if "LBR" not in hidden_game_codes %}

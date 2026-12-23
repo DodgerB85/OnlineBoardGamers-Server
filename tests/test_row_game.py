@@ -211,7 +211,7 @@ class ROWGameFlowTests(TestCase):
         profile.save(update_fields=["FCMtournamentTrophies"])
 
         rows = SF_getTournamentTrophies(profile)
-        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(rows), 11)  # header row + one per trophy game
         self.assertTrue(all(len(row) == 3 for row in rows))
         self.assertEqual(rows[0], [4, 3, 2])
         profile.refresh_from_db()
@@ -225,7 +225,7 @@ class ROWGameFlowTests(TestCase):
         SF_addTournamentTrophy(profile, "ROW", 0)
         profile.refresh_from_db()
         rows = json.loads(profile.FCMtournamentTrophies)
-        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(rows), 11)  # header row + one per trophy game
         self.assertEqual(rows[0], [0, 0, 0])
         self.assertEqual(rows[9], [1, 0, 0])
 
