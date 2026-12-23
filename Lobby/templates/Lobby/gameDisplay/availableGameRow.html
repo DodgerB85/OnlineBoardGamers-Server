@@ -2,7 +2,7 @@
 
   <tr class="row09 gameRow {% if not game.involvedPlayer %}otherWaitingGame{% endif %} {% if game.learningGame %}learningGame{% endif %}"
       id="{{ game.gameCode }}gamesRow{{ game.gameID }}">
-    <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}</td>
+    <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}{% include 'Lobby/gameDisplay/betaRibbon.html' with gameCode=game.gameCode %}</td>
     <td class="col-game" data-label="{% translate "Game Name" %}">
       <strong class="col-game-name">{{ game.gameName }}</strong>
       {% if game.gameDescription %}
