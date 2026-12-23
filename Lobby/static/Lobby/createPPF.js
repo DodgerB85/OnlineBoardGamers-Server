@@ -31,6 +31,7 @@ function initGameCreation(fillData, setupData = {}) {
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
 
+		document.getElementById("privateGame").checked = Boolean(setupData.privateGame)
 		var startingOptions = setupData.startingOptions
 		if (startingOptions.includes(102)) {
 			document.getElementById("trainingGame").checked = true
@@ -38,10 +39,8 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		if (startingOptions.includes(110)) document.getElementById("learningGame").checked = true
 		if (startingOptions.includes(120)) document.getElementById("experiencedGame").checked = true
-		if (!startingOptions.includes(102)) {
-			for (var i = 0; i < setupData.playerNames.length; i++) {
-				document.getElementById("player" + (i + 2)).value = setupData.playerNames[i]
-			}
+		for (var i = 0; i < setupData.playerNames.length; i++) {
+			document.getElementById("player" + (i + 2)).value = setupData.playerNames[i]
 		}
 		for (const rule of PPF_OPTIONAL_RULES) document.getElementById(rule).checked = startingOptions.includes(rule)
 		if (setupData.aiGame) {

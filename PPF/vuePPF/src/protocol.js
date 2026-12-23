@@ -1,4 +1,5 @@
 ﻿export const t = (message) => globalThis.gettext?.(message) ?? message;
+export const tf = (message, ...values) => t(message).replace(/\{(\d+)\}/g, (_, index) => values[index] ?? "");
 
 export function makeMove(gameID, latestUpdate, rulesVersion, actions, actionID) {
 	return { action: "move", gameID, latestUpdate, rulesVersion, actionID, actions };

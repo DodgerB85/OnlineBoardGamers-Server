@@ -1,0 +1,138 @@
+{% extends "Lobby/help_shell.html" %}
+{% load static %}
+{% load i18n %}
+{% block title %}{% translate "Pax Pamir Help" %} | Online Board Gamers{% endblock title %}
+{% block description %}
+  <meta name="description"
+        content="{% translate "Rules and gameplay help for Pax Pamir, the Great Game strategy board game by Cole Wehrle. Play online for free." %}">
+{% endblock description %}
+{% block page_title %}{% translate "Pax Pamir Help" %}{% endblock %}
+{% block content %}
+  <div class="card section" id="overview">
+    <h2>{% translate "Overview" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Pax Pamir is a strategy game for two to five players set in nineteenth-century Afghanistan during the Great Game.
+          You are an Afghan tribal leader whose loyalty can shift between the British, Russian and Afghan empires.
+          Build a tableau of cards, place tribes, spies, roads and armies, and compete for influence as the balance of
+          power changes.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          A turn has at least two actions: buy cards from the market, play cards to your tableau, place units, and use
+          special actions. The game ends when an empire achieves Supremacy after a Topple, or when the final Topple fails;
+          the player with the most influence in the supreme empire wins.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          On Online Board Gamers the rules are enforced by the game engine. You choose from the legal options shown for
+          your seat, and the server saves the position after each decision.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="rules">
+    <h2>{% translate "Rules" %}</h2>
+    <div class="help-qa">
+      <p>
+        <a class="linkOther"
+           href="https://github.com/DodgerB85/OnlineBoardGamers-Server/blob/main/PPF/Pax_Pamir_Living_Rules_%281.2%29.pdf"
+           target="_blank"
+           rel="noopener">{% translate "Pax Pamir Living Rules v1.2 (PDF)" %}</a>
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          The living rules include the base game and the optional Nation Building, Badal and Khyber Knives rules.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="setup">
+    <h2>{% translate "Setup and optional rules" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Choose two to five players, a pace and a kickout timer. You can also set the game to Learning or Experienced,
+          or make it a Private game. Practice games and games against the AI start immediately and are excluded from stats.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Nation Building" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Removes the Favor cards and replaces the single decisive Topple with a longer game: an empire must achieve
+          Supremacy twice in a row, or the game runs to the fourth Topple, and players score cumulative victory points.
+          It is recommended for two and three player games.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Badal" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Adds Badal tokens. When another player eliminates your cubes or tableau cards you may take a token, and you can
+          spend tokens to increase the rank of a special action by one.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Wazirs only" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Adds the six regional Wazir cards to the base game without the rest of the expansion.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Khyber Knives" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          The full expansion adds new cards, Headline and Capability cards, Wazir cards and extra empire cylinders.
+          On Online Board Gamers it requires Nation Building and includes the Wazirs automatically.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "Open hands" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Shows every player the cards in every other player's hand. Useful for learning games or open discussion.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="ai-practice">
+    <h2>{% translate "AI and practice games" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Tick "Play against the Pax Pamir AI" to fill every other seat with the AI. The game starts at once and is
+          excluded from stats. AI seats move while a human in the game has it open in a browser; if nobody has it open,
+          the AI waits.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          A Practice game is a hotseat game on one device where you play every seat. You can give each seat a display name
+          when creating the game, and those names are shown on the board and in the turn list. You cannot resign or kick
+          out a seat in a practice game.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          You can resign during your own turn in a normal game. Your map layout and unit art preferences can be changed
+          from your Profile.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="further-help">
+    <h2>{% translate "Further Help" %}</h2>
+    <p>
+      <b>{% translate "For any questions / comments / suggestions, please contact" %}</b>
+      <img id="contactEmailImg"
+           src="{% static 'Lobby/email.png' %}"
+           alt="{% translate "Email Address" %}"
+           width="400"
+           height="30" />
+    </p>
+  </div>
+{% endblock %}

@@ -114,7 +114,7 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 	<section class="boardSection" aria-labelledby="mapTitle">
 		<h2 id="mapTitle">{{ t("Map") }}</h2>
 		<div class="mapScroll" :class="{ zoomed: zoom > 100 }" @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointerleave="panEnd" @pointercancel="panEnd" @click.capture="preventPanClick">
-			<svg class="map" viewBox="0 0 1000 500" :style="{ width: zoom + '%' }" role="img" :aria-label="t('Pax Pamir map')">
+			<svg class="map" viewBox="0 0 1000 500" :style="{ width: zoom + '%' }" role="group" :aria-label="t('Pax Pamir map')">
 				<defs>
 					<clipPath id="factionWheelClip"><circle :cx="wheel.x" :cy="wheel.y" :r="wheel.r + 1" /></clipPath>
 				</defs>
