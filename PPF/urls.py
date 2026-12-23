@@ -6,6 +6,7 @@ app_name = "PPF"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("help/", views.helpPPF, name="PPFhelp"),
     path("<int:game_id>/show/", views.showPPFgame, name="showPPFgame"),
     path(
         "<int:game_id>/replay/<int:replayStep>/",

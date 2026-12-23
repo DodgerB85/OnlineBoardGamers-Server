@@ -11,10 +11,8 @@ Tau Boötis b–Inari, Tau Boötis b–Epsilon Reticuli b, Izanagi–Susanoo,
 Izanagi–Amaterasu, and Epsilon Reticuli b–Iota Draconis b replace incorrectly
 connected links. Junction branches now contain the actual printed cell counts.
 
-This correction deliberately does not migrate the previous graph's saved
-segment IDs, as requested. Old games and rewind/replay snapshots can therefore
-have changed segment meanings or reference removed segments. New games use the
-corrected graph. No backend data format changes are involved.
+DDL is in development. New games use the corrected graph; earlier development
+saves, including the previous snapshot-history format, are not supported.
 
 ## Map controls
 
@@ -38,6 +36,29 @@ choices show input/output goods, points and remaining supply. Other players and
 spectators retain a read-only board. Ship details and action controls share one
 column, leaving the board uncovered.
 
+## Saves, history and rewind
+
+Saves contain the current position, one opening position and compact history
+entries: `[eventCode, playerIndex, elapsedSeconds, optionalParameters]`.
+`DDLhistory.js` reconstructs each event through the same rules used by live
+play, retaining recorded random outcomes and trade identities. Reconstructed
+positions and replay caches stay in browser memory, never inside history rows.
+Missing-player changes are recorded; a rewind records its actor as a no-op event.
+
+Undo, Redo and Restart turn reconstruct the current action turn and save without
+adding a shared rewind point. Shared rewind restores the position before a
+saved decision. Both the rewind request and its completion check `latestUpdate`;
+a stale or failed completion shows an error without announcing success. Replay
+does not save and restores the captured live position when closed.
+
+Sealed auction bids are immutable after submission, with identical retries
+allowed. Bids are revealed only when every required player has submitted. The
+first active current seat registers the tie-break roster after the first round;
+the server stores that roster separately from public game data and ignores a
+reader's replacement roster. Auction ranking remains client-side. Authenticated
+spectators may chat, with the sender assigned by the server and a 2,000-character
+message limit.
+
 ## Player feedback round — 2026-11-17
 
 Each spaceyard chip shows its printed cost good plus NAV/BLD/MER/CGO in the gear's
@@ -54,10 +75,11 @@ and one build energy before it can be sold to, undo reaches only the current
 action turn, and energy is limited to 40 per colour.
 
 Undo, Redo and Restart turn act on the current action turn only. They restore
-the history snapshot of the previous or first entry of the turn and save without
-a rewind point, so a plan can be tried on the real board and dropped. Ending the
-turn commits it. The first entry of the turn — not the button that opened it — is
-the floor, so a free action turn from an energy shortage is covered too.
+the reconstructed position of the previous or first entry of the turn and save
+without a rewind point, so a plan can be tried on the real board and dropped.
+Ending the turn commits it. The first entry of the turn — not the button that
+opened it — is the floor, so a free action turn from an energy shortage is
+covered too.
 
 Collect-energy pre-orders store a list of colours per player in `gameData`. The
 player's own client takes one marker per collect turn while the page is open, at
@@ -114,6 +136,5 @@ The 71 frontend tests and 13 DDL backend tests passed. The production build
 and browser loading of its bundle, stylesheet and images also passed.
 Generated bundles are excluded from the source change.
 
-Not an exhaustive rulebook audit, verification of every historical save, or
-translation-quality review. The earlier map-ID compatibility limitation above
-still applies.
+Not an exhaustive rulebook audit, verification of historical saves, or
+translation-quality review. These dated checks describe the build tested then.

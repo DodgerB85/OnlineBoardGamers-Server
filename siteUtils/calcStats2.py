@@ -94,6 +94,7 @@ GAME_CODES = [
     "URR",
     "ROW",
     "LBR",
+    "PPF",
     "NTR",
 ]
 

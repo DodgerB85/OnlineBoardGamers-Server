@@ -72,6 +72,20 @@ panel-top offset and keyboard semantics. Backend ROW coverage is in
 
 Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers). Backend NTR coverage is in `manage.py test tests.test_ntr_setup`.
 
+## DDL checks
+
+Run `python manage.py test tests.test_ddl` for creation/join/start, tied results,
+turn permissions, stale saves and rewind completion, immutable sealed bids,
+coordinator-owned tie-break rosters, and validated chat from authenticated
+spectators with server-assigned senders.
+
+Focused Vitest runs from `DDL/vueDDL/`:
+
+- `npm test -- src/js/DDLhistory.test.js src/js/DDLreplay.test.js src/js/DDLcontroller.test.js`: compact opening-plus-event reconstruction, reload, undo/redo/reset boundaries, movement energy, separate exploration/discard steps, trade identities, long histories and replay exit/navigation.
+- `npm test -- src/backend/DDL_IO.test.js`: rewind versions and history ordering, stale/network failures, resignation results, failed saves and tie-break registration.
+- `npm test -- src/components/DDLcontrols.test.js src/components/MapArea.test.js`: action controls, quantities, resignation confirmation and map interaction.
+- `npm test -- src/js/DDLrules.test.js src/js/DDLmap.test.js`: setup, finite energy, movement, construction, trading, scoring and the printed road graph.
+
 ## RNB frontend tests
 
 Run `npm test` from `RNB/vueRNB/`. It runs both suites:

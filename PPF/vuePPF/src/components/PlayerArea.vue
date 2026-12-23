@@ -25,7 +25,7 @@ const favors = [
 <template>
 	<section class="courts" :aria-label="t('Player courts')">
 		<article v-for="seat in view.turnOrder" :key="seat" class="court" :style="{ '--seat': seatColours[seat] }">
-			<h2 :class="{ legal: targets?.has('player:' + seat), historyGlow: isGlow('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
+			<h2 :class="{ legal: targets?.has('player:' + seat), historyGlow: isGlow('player:' + seat) }" :role="targets?.has('player:' + seat) ? 'button' : null" :tabindex="targets?.has('player:' + seat) ? 0 : null" :aria-label="targets?.get('player:' + seat)?.[0].label" @click="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.enter.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)" @keydown.space.prevent="targets?.has('player:' + seat) && $emit('pick', 'player:' + seat)">
 				<span class="seatMarker" :style="{ backgroundColor: seatColours[seat] }" aria-hidden="true"></span>
 				{{ playerName(seat) }}
 			</h2>
@@ -161,7 +161,7 @@ button.chip, button.gift { background: none; font: inherit; padding: 1px 4px; cu
 .court h3 { margin: 8px 0 4px; font-size: 14px; }
 .augmented { position: relative; isolation: isolate; margin: calc(var(--n) * 22px) 0 0 calc(var(--n) * 22px); } /* room for the tucked corners */
 .augmented .host { position: relative; z-index: 1; }
-.augment { position: absolute; z-index: calc(-1 * var(--i)); left: calc(var(--i) * -22px); top: calc(var(--i) * -22px); width: 100%; padding: 0; border: 1px solid #74644e; border-radius: 5px; overflow: hidden; background: #f7f0dd; cursor: help; }
+.augment { position: absolute; z-index: calc(-1 * var(--i)); left: calc(var(--i) * -22px); top: calc(var(--i) * -22px); width: 100%; padding: 0; border: 1px solid #74644e; border-radius: 5px; overflow: hidden; background: #f7f0dd; cursor: pointer; }
 .augment img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
 .cardFan > .sideways { position: relative; width: 180px; height: 120px; } /* inactive capabilities lie sideways, J7.3.1 */
 .sideways > :deep(.cardWrap) { position: absolute; top: 0; left: 0; width: 120px; transform-origin: 0 0; transform: translateX(180px) rotate(90deg); }

@@ -148,6 +148,11 @@ function show_playerStatsTab(listType) {
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "none"
 			document.getElementById("players6").style.display = "none"
+		} else if (global.game === "PPF") {
+			if (global.players === "players6") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "inline"
+			document.getElementById("players5").style.display = "inline"
+			document.getElementById("players6").style.display = "none"
 		} else if (global.game === "NTR") {
 			if (global.players !== "players2") global.players = "allPlayers"
 			document.getElementById("players2").style.display = "inline"

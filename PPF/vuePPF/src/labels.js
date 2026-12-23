@@ -11,6 +11,48 @@ export function readable(word) {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// History names keep the real seat name for a departed player with the site's
+// (L) loser marker; the 255 seat is the server's admin/rewind pseudo-seat.
+export function historyName(seat, names, departed = []) {
+	if (seat == null) return "";
+	if (seat === 255 || seat < 0) return t("admin");
+	const name = names?.[seat] ?? `${t("Seat")} ${seat + 1}`;
+	return departed.includes(seat) ? `${name} (L)` : name;
+}
+
+// The end-of-tableau slots for the picked card (or bribed card side choices).
+export function playSlots(entries) {
+	return Object.fromEntries(entries
+		.filter(({ option }) => option?.play || option?.side)
+		.map((entry) => [entry.option.play?.side ?? entry.option.side, entry]));
+}
+
+const historyIconByKind = {
+	taxTake: "action-tax", taxAmount: "action-tax",
+	commerceTake: "action-commerce", bonusRupee: "action-commerce", paymentRow: "action-commerce",
+	giftSlot: "action-gifts", giftAmount: "action-gifts",
+	travelStart: "action-travel", travelStep: "action-travel", travelBand: "action-travel",
+	bribeTarget: "action-bribe", bribeSide: "action-bribe",
+	assassinTarget: "action-assassinate", assassinSpy: "action-assassinate",
+	counterTarget: "action-counter-espionage", counterSpy: "action-counter-espionage",
+	campaignLocation: "action-campaign", campaignMove: "action-campaign", campaignCount: "action-campaign",
+	campaignDefender: "action-campaign", campaignAttack: "action-campaign", overthrow: "action-campaign",
+	consolidate: "action-campaign", playRoads: "piece-road",
+};
+
+// Icon key for a history row's art; "back" is the card back for hidden discards.
+export function historyIcon(kind, choice) {
+	if (["discard", "cleanupDiscard", "cullDiscard", "purgeCard"].includes(kind)) return "back";
+	if (choice && typeof choice === "object") {
+		const source = choice.placeUnit ?? choice.recycle ?? choice.removeUnit;
+		if (source && typeof source === "object") {
+			const [piece] = Object.keys(source);
+			if (["army", "road", "tribe", "spy"].includes(piece)) return `piece-${piece}`;
+		}
+	}
+	return historyIconByKind[kind] ?? null;
+}
+
 export function decisionTitle(kind, context) {
 	const detail = ({
 		activation: t("Activate this Capability?"),

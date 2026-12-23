@@ -19,9 +19,11 @@
 - [Bus](https://www.onlineboardgamers.com/BUS/help/): Rules and gameplay help for Bus.
 - [Roads & Boats](https://www.onlineboardgamers.com/RNB/help/): Rules and gameplay help for Roads & Boats.
 - [UR: 1830 BC](https://www.onlineboardgamers.com/URR/help/): Rules and gameplay help for UR: 1830 BC.
-- [Ranchers of the Old West](https://www.onlineboardgamers.com/ROW/help/): Rules and gameplay help for Ranchers of the Old West.{% if "NTR" not in hidden_game_codes %}
-- [Napoleon's Triumph](https://www.onlineboardgamers.com/NTR/help/): Rules and gameplay help for Napoleon's Triumph.{% endif %}
-
+- [Ranchers of the Old West](https://www.onlineboardgamers.com/ROW/help/): Rules and gameplay help for Ranchers of the Old West.
+{% if "PPF" not in hidden_game_codes %}- [Pax Pamir](https://www.onlineboardgamers.com/PPF/help/): Rules and gameplay help for Pax Pamir.
+{% endif %}
+{% if "NTR" not in hidden_game_codes %}- [Napoleon's Triumph](https://www.onlineboardgamers.com/NTR/help/): Rules and gameplay help for Napoleon's Triumph.
+{% endif %}
 ## Site information
 
 - [All game help](https://www.onlineboardgamers.com/help/): Index of rules and help pages for every game.

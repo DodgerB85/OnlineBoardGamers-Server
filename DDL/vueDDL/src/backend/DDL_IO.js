@@ -114,6 +114,12 @@ async function performSave(saveRewind = true, options = {}) {
 			personal.haltPlay = false
 			return
 		}
+		if (data.errorMessage) {
+			store.gameMessages.errorText = data.errorMessage
+			store.viewSettings.showLoader = false
+			personal.haltPlay = false
+			return
+		}
 		personal.latestUpdate = data.latestUpdate
 		window.initData.latestUpdate = data.latestUpdate
 		personal.secondsToNextKickout = data.secondsToNextKickout
@@ -160,6 +166,23 @@ export async function getBids(round = 1, tiedPlayers = []) {
 	} catch (error) {
 		console.error("Error getting bids:", error)
 		return { ready: false }
+	}
+}
+
+export async function openAuctionTiebreak(tiedPlayers) {
+	const personal = usePersonalStore()
+	try {
+		const response = await fetch("/DDL/processDDLturn/", {
+			method: "POST",
+			body: JSON.stringify({ action: "openTiebreak", gameID: personal.gameID, latestUpdate: personal.latestUpdate, tiedPlayers }),
+			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+		})
+		const data = await response.json()
+		if (!response.ok && !data.error) throw new Error("Network response was not ok")
+		return data
+	} catch (error) {
+		console.error("Error opening tie-break:", error)
+		return { ok: false, error: t("errors.couldNotSaveBid") }
 	}
 }
 
@@ -246,11 +269,14 @@ export async function resign() {
 		if (!response.ok) throw new Error("Network response was not ok")
 		const data = await response.json()
 		if (data.missingPlayers && data.missingPlayers.length > 0) await dropMissingPlayers(data.missingPlayers)
+		return true
 	} catch (error) {
 		console.error("Error resigning:", error)
 		store.gameMessages.errorText = t("errors.resigning")
+		return false
+	} finally {
+		store.viewSettings.showLoader = false
 	}
-	store.viewSettings.showLoader = false
 }
 
 // Resigned and kicked seats leave both turn orders, then the next real player's
@@ -258,11 +284,7 @@ export async function resign() {
 async function dropMissingPlayers(missingNames) {
 	const store = useModelStore()
 	const missingIndices = missingNames.map((name) => store.players.findIndex((p) => p.name === name)).filter((idx) => idx >= 0)
-	if (store.gameflow.phase === rf.PHASE_MAIN && missingIndices.includes(controller.currentPlayerIndex())) rules.skipTurn(model.stateFromStore())
-	const filterTurnOrder = (arr) => arr.filter((idx) => !missingIndices.includes(idx))
-	store.gameflow.turnOrder = filterTurnOrder(store.gameflow.turnOrder)
-	store.gameflow.fullTurnOrder = filterTurnOrder(store.gameflow.fullTurnOrder)
-	for (const idx of missingIndices) store.players[idx].displayName = rf.BOT_NAME
+	model.dropMissingPlayers(missingIndices)
 	await saveGame(true)
 }
 
@@ -452,10 +474,11 @@ export async function loadRewind() {
 			return
 		}
 		model.importGameData(data.gameData)
+		model.addHistory(rf.HIST_REWIND, personal.pov)
 		personal.latestUpdate = data.latestUpdate
 		personal.kickoutRequired = 0
 		window.initData.latestUpdate = data.latestUpdate
-		await updateDataFromLoadRewind()
+		if (!(await updateDataFromLoadRewind())) return
 		store.gameMessages.successText = t("messages.rewindLoaded")
 	} catch (error) {
 		console.error("Error rewinding:", error)
@@ -475,12 +498,13 @@ async function updateDataFromLoadRewind() {
 			method: "POST",
 			body: JSON.stringify({
 				action: "updateDataFromLoadRewind",
+				latestUpdate: personal.latestUpdate,
 				turn: store.gameflow.turn,
 				allIsCurrentPlayers,
 				allRemainingPlayersInTurnOrder,
 				allIsCurrentPlayerSeats,
 				allRemainingPlayerSeats,
-						gameID: personal.gameID,
+				gameID: personal.gameID,
 				phase: store.gameflow.phase,
 				gameData: model.exportGameData(),
 			}),
@@ -488,12 +512,19 @@ async function updateDataFromLoadRewind() {
 		})
 		if (!response.ok) throw new Error("Network response was not ok")
 		const data = await response.json()
+		if (data.syncError) {
+			store.gameMessages.errorText = t("errors.staleVersion")
+			return false
+		}
 		personal.latestUpdate = data.latestUpdate
 		window.initData.latestUpdate = data.latestUpdate
 		personal.secondsToNextKickout = data.secondsToNextKickout
 		if (personal.liveWS) WS.broadcastGameUpdate()
 		controller.startPlayerTurn()
+		return true
 	} catch (error) {
 		console.error("Error updating after rewind:", error)
+		store.gameMessages.errorText = t("errors.rewind")
+		return false
 	}
 }

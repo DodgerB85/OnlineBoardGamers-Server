@@ -186,7 +186,7 @@ class GamePresenter:
             "DDL": "Ddl",
             "ROW": "Row",
             "LBR": "Lbr",
-            "PPF": "Ppf",
+            "PPF": "Pax",
             "JCS": "Jcs",
             "BOB": "Bob",
             "NTR": "Ntr",
@@ -4218,12 +4218,15 @@ class PPFpresenter(GamePresenter):
             ),
         )
 
+        first_place_names = set(winner_usernames) or {
+            names_by_seat[row["seat"]] for row in _finalPositions if row["place"] == 1
+        }
         finalPositionRows = [list(winner_usernames)] if winner_usernames else [
             [names_by_seat[row["seat"]] for row in _finalPositions if row["place"] == 1]
         ]
         for row in _finalPositions:
             username = names_by_seat[row["seat"]]
-            if username not in winner_usernames:
+            if username not in first_place_names:
                 finalPositionRows.append([username, row["points"]])
 
         if self.gameObj.relatedMainTournament:

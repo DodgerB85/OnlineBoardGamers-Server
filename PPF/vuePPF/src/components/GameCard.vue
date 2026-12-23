@@ -16,17 +16,24 @@ const label = computed(() => [
 
 <template>
 	<div class="cardWrap" @mouseenter="emit('peek', card)" @mouseleave="emit('peek', null)">
-		<button type="button" class="gameCard" :class="{ legal, historyGlow: glow }" @click="legal && emit('pick', card)"
-			@focus="emit('peek', card)" @blur="emit('peek', null)"
+		<component :is="legal ? 'button' : 'div'" class="gameCard" :class="{ legal, historyGlow: glow }"
+			:type="legal ? 'button' : undefined" :role="legal ? undefined : 'img'" :tabindex="legal ? undefined : -1"
+			@click="legal && emit('pick', card)" @focus="emit('peek', card)" @blur="emit('peek', null)"
 			:aria-label="label" :title="label">
 			<img :src="cardArt(card)" alt="" loading="lazy" decoding="async" />
-		</button>
+		</component>
 		<div v-if="spies" class="spies">
 			<div v-for="zone in ['patriot', 'center', 'prize']" :key="zone" class="spyZone" :class="zone">
-				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" @click="legal && emit('pick', card)"
-					:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
-					<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
-				</span>
+				<template v-for="(count, seat) in spies[zone]" :key="seat">
+					<button v-if="legal && count" type="button" class="spy" :aria-label="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`"
+						:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`" @click.stop="emit('pick', card)">
+						<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
+					</button>
+					<span v-else-if="count" class="spy" role="img" :aria-label="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`"
+						:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
+						<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
+					</span>
+				</template>
 			</div>
 		</div>
 		<span v-if="rupees" class="rupee onCard" :title="t('Rupees on card')">{{ rupees }}</span>
@@ -48,8 +55,8 @@ const label = computed(() => [
 .patriot { left: 30%; top: 5%; }
 .center { left: 62%; top: 29%; transform: translate(-50%, -50%); }
 .prize { right: 5%; top: 95%; }
-.spy { pointer-events: auto; }
-.legal ~ .spies .spy { cursor: pointer; } /* a spy click is a click on its card */
+.spy { pointer-events: auto; display: block; padding: 0; border: 0; background: none; font: inherit; color: inherit; line-height: 0; }
+button.spy { cursor: pointer; }
 .spy + .spy { margin-right: -12px; }
 .onCard { position: absolute; right: 3px; bottom: 3px; font-size: 22px; }
 .spy svg { display: block; width: 28px; height: 28px; filter: drop-shadow(0 1px 2px #000); }

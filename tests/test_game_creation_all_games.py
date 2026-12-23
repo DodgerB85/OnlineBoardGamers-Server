@@ -21,6 +21,7 @@ GAMES = [
     {"code": "WEB", "url": "WEB:createWEBgame", "page": "createWEBpage", "extra": {}},
     {"code": "KFW", "url": "KFW:createKFWgame", "page": "createKFWpage", "extra": {"hiddenInfoLevel": "1"}},
     {"code": "LBR", "url": "LBR:createLBRgame", "page": "createLBRpage", "extra": {}},
+    {"code": "PPF", "url": "PPF:createPPFgame", "page": "createPPFpage", "extra": {}},
     {"code": "NTR", "url": "NTR:createNTRgame", "page": "createNTRpage", "extra": {"scenario": "2"}},
 ]
 
@@ -62,6 +63,7 @@ CREATE_PAGE_FIELDS = {
     "createNTRpage": {"seats": [2, 3, 4, 5, 6, 7, 8], "seat_rows": [3, 4, 5, 6, 7, 8], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="scenario1"', 'id="scenario2"']},
     "createLBRpage": {"seats": [2, 3, 4], "seat_rows": [3, 4], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="aiGame"', 'id="boardPreview"']},
     "createJCSpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="scenario"', '<option value="long1710">']},
+    "createPPFpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="aiGame"', 'id="nationBuilding"', 'id="wazirs"', 'id="khyberKnives"', 'id="badal"', 'id="openHands"']},
 }
 
 
