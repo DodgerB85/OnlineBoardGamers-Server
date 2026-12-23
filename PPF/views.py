@@ -600,13 +600,14 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
         if gp is not None:
             seat = gp.seat_order
     rewound = {
-        "config": state["config"],
+        **state,
         "log": state["log"][:length],
         "timeline": [
             *rules_engine.timeline(state),
             {"kind": "rewind", "seat": seat, "time": int(time.time()), "to": length},
         ],
     }
+    rewound.pop("receipt", None)
     try:
         result = rules_engine.run(rewound, -1)
     except rules_engine.EngineError:

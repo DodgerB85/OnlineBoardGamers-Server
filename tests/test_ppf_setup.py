@@ -734,3 +734,5 @@ class PPFTrainingTests(TestCase):
         self.assertEqual(rewind.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(rules_engine.load(self.game.gameData)["log"], [])
+        self.assertEqual(gameplay.display_names(self.game), state["displayNames"])
+        self.assertNotIn("receipt", rules_engine.load(self.game.gameData))

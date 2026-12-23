@@ -742,9 +742,7 @@ onMounted(() => {
 	} else {
 		poll();
 		startLiveUpdates();
-		fallbackTimer = setInterval(() => {
-			if (connection.value !== "online") poll();
-		}, 30000);
+		fallbackTimer = setInterval(poll, 30000);
 		if (!gameOver.value) {
 			clockTimer = setInterval(() => {
 				if (gameOver.value) { clearInterval(clockTimer); clockTimer = undefined; return; }
