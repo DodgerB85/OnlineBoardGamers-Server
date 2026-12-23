@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { empireName, historyIcon, historyLabel, readable, seatColours } from "../labels.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
@@ -6,6 +7,7 @@ import { icons, cardArt, backURL } from "../art.js";
 import { t, tf } from "../protocol.js";
 
 const props = defineProps({
+	gameId: Number,
 	view: { type: Object, default: null },
 	panel: String, notes: String, name: String, messages: Array, playerNames: { type: Array, default: () => [] },
 	events: { type: Array, default: () => [] }, historyError: String, historyLoading: Boolean, replayStep: Number,
@@ -16,7 +18,6 @@ const props = defineProps({
 const emit = defineEmits(["close", "notes", "step", "preview", "peek"]);
 const notesDraft = ref(props.notes);
 const chatDraft = ref("");
-const bugDraft = ref("");
 const status = ref("");
 const error = ref("");
 const saving = ref(false);
@@ -172,7 +173,6 @@ async function submit(kind, value) {
 		const message = await props.request(kind, value);
 		if (kind === "notes") emit("notes", value);
 		if (kind === "chat") chatDraft.value = "";
-		if (kind === "bug") bugDraft.value = "";
 		status.value = message ?? "";
 	} catch (failure) {
 		error.value = failure.message;
@@ -301,14 +301,7 @@ async function submit(kind, value) {
 		</section>
 
 		<section v-else-if="panel === 'bug'" ref="utility" id="bugReport" class="utility centred" :aria-label="t('Bug report')" @keydown.esc.stop="emit('close')">
-			<div class="utilityHeading">
-				<h2>{{ t("Bug report") }}</h2><button type="button" class="utilityClose" @click="emit('close')" :aria-label="t('Close')">×</button>
-			</div>
-			<form @submit.prevent="submit('bug', bugDraft.trim())">
-				<textarea v-model="bugDraft" rows="6" maxlength="5000" :aria-label="t('Describe the bug')"></textarea>
-				<div><button type="submit" class="actionsLineButton" :disabled="saving || !bugDraft.trim()">{{ t("Send bug report") }}</button></div>
-			</form>
-			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
+			<BugReportForm game-code="PPF" :game-id="gameId" :get-game-data="() => JSON.stringify(view)" @close="emit('close')" />
 		</section>
 
 		<section v-else-if="panel === 'rewind'" ref="utility" id="rewindPanel" class="utility rewindPanel" role="dialog" :aria-label="t('Rewind')" @keydown.esc.stop="emit('close')">

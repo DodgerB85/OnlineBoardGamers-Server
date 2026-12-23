@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as IO from "../backend/KFW_IO"
 import * as view from "../js/KFWview"
 import * as rf from "../js/KFWreference"
@@ -17,8 +18,6 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 const polygonRef = ref(null)
 
 function getFlexiTimeString(playerName) {
@@ -120,19 +119,6 @@ function loadRewind() {
 	}, 500)
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		submittingBug.value = false
-		return
-	}
-	await IO.submitBug(bugReportText.value)
-	submittingBug.value = false
-}
 
 function getUnusedSeasonTiles(season) {
 	if (season < store.gameflow.season) return []
@@ -178,26 +164,7 @@ function hidePopup() {
 	<!-- BUG REPORT -->
 	<transition name="slideBug">
 		<div id="bugReport" v-if="store.viewSettings.showBug">
-			<h1>{{ $t("topMenuViews.bugReport") }}</h1>
-			
-			<p>
-				{{ $t("topMenuViews.bugIntro") }}
-				<br />
-				{{ $t("topMenuViews.bugData") }}
-				<br />
-				<i18n-t keypath="topMenuViews.discordReport" tag="span" scope="global">
-					<template #link><a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t("topMenuViews.here") }}</a></template>
-				</i18n-t>
-			</p>
-
-			<div><textarea cols="150" rows="10" name="bugContent" id="bugContent" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" id="submitBug" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t("topMenuViews.submittingBug") }}</span>
-					<span v-else>{{ $t("topMenuViews.submit") }}</span>
-				</button>
-				<button class="actionsLineButton" id="resetBug" @click="toggleBug">{{ $t("common.cancel") }}</button>
-			</div>
+			<BugReportForm game-code="KFW" :game-id="personal.gameID" :get-game-data="() => funcs.exportKFWmodel(true)" @close="toggleBug" />
 		</div>
 	</transition>
 

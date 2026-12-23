@@ -696,10 +696,6 @@ async function utilityRequest(kind, value) {
 		const data = await post("notes", { notes: value });
 		check(data);
 		return t("Notes saved.");
-	} else if (kind === "bug") {
-		const data = await post("bug", { action: "bugentry", description: value, gameData: JSON.stringify(view.value) });
-		check(data);
-		return t("Bug report sent.");
 	} else if (kind === "vote") {
 		const data = await post("vote", { action: "castVote", topic: value, choice: !votes.value[value][init.name] });
 		check(data);
@@ -783,7 +779,7 @@ onBeforeUnmount(() => {
 		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
 	</GameStatusBanner>
-	<UtilityPanels :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<UtilityPanels :game-id="init.gameID" :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="replay ? showStep($event) : startReplay($event)" @preview="previewHistory" @peek="peek = $event"
 		 :busy="disabled || !!draft" :practice="practice" :finished="gameOver" :game-name="init.gameName" :icon-base="init.iconBase"
 		:votes="votes" :locale="init.locale" :turn-error="error"

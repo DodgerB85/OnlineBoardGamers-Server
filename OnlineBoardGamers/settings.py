@@ -26,6 +26,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 LOCAL_USER = config("LOCAL_USER", default=False, cast=bool)
 LOCAL_USER_SQLITE3 = config("LOCAL_USER_SQLITE3", default=False, cast=bool)
 SHOW_IN_DEV_GAME_TO = frozenset(config("SHOW_IN_DEV_GAME_TO", default="", cast=Csv()))
+BUG_REPORT_GITHUB_REPO = config("BUG_REPORT_GITHUB_REPO", default="")
+BUG_REPORT_GITHUB_TOKEN = config("BUG_REPORT_GITHUB_TOKEN", default="")
 
 # The test runner turns DEBUG off, which would make the hashed static storage
 # below demand a collected staticfiles.json. Tests render pages without it.

@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils.translation import gettext
 
 import Lobby.sharedFunctions.constants as rf
+from Lobby.bugReports import create_report
 from Lobby.models import Game, Profile
 from Lobby.sharedFunctions.db_mutex import db_mutex
 from Lobby.sharedFunctions.permissions import is_game_admin, is_super_user
@@ -328,14 +329,20 @@ def shared_bug_entry(request, game_code, extra_info_fn=None):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    jsonData = json.loads(request.body)
-    gameID = jsonData["gameID"]
-
     if is_rate_limited(f"bugEntry:{request.user.id}", 5, 600):
         return JsonResponse({"error": gettext("Too many bug reports. Please try again later.")}, status=429)
 
+    is_form = request.content_type == "multipart/form-data"
+    try:
+        jsonData = request.POST if is_form else json.loads(request.body)
+        if not isinstance(jsonData, dict):
+            raise ValueError("Report must be an object")
+        gameID = int(jsonData["gameID"])
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": gettext("Invalid bug report.")}, status=400)
+
     description = jsonData.get("description", "")
-    if len(description) > 5000:
+    if not isinstance(description, str) or len(description) > 5000:
         return JsonResponse({"error": gettext("Bug description is too long.")}, status=400)
 
     try:
@@ -344,6 +351,9 @@ def shared_bug_entry(request, game_code, extra_info_fn=None):
         raise Http404(gettext("Game does not exist")) from None
 
     extra_info = extra_info_fn(currentGame) if extra_info_fn else ""
+
+    if is_form:
+        return create_report(request, currentGame, extra_info)
 
     async_task("Lobby.sharedFunctions.sharedNotifications.SN_sendBugReportEmail",
         request.user.username,

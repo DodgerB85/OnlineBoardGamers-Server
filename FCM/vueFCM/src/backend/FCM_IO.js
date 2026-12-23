@@ -1392,45 +1392,6 @@ export async function copyGameToNewPracticeGame() {
 	return response.json()
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-	store.viewSettings.showGameLoader = true
-
-	let csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/FCM/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportFCMmodel(false, false),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = i18n.global.t("FCM_IO.bugReportSubmitted")
-			store.viewSettings.showBug = false
-			store.viewSettings.showGameLoader = false
-			return true
-		} else {
-			store.gameMessages.errorText = i18n.global.t("FCM_IO.bugErrorHtml")
-			store.viewSettings.showGameLoader = false
-			return false
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("FCM_IO.bugErrorHtml")
-		store.viewSettings.showGameLoader = false
-		return false
-	}
-}
 
 export async function sendChatMessage(newEntry) {
 	const store = useModelStore()
