@@ -102,6 +102,7 @@ export const ALLY_ARMY = [1, 1, 2, 2, 2, 0, 0]; // data.rs local_alliances: army
 // The presidency whose operation is running (engine: Operation step 4..6 is Bombay, Madras, Bengal).
 const operating = (view) => (view?.phase === "operation" && view.ctx.i >= 4 && view.ctx.i <= 6 ? PRESIDENCIES[view.ctx.i - 4] : null);
 const dice = (n) => (n === 1 ? t("1 die") : f("%s dice", n));
+const cubes = (n) => (n === 1 ? t("1 promise cube") : f("%s promise cubes", n));
 
 // The latest passed law that grants an extra family action (only that one counts), and what the action is.
 const EXTRA = [["buy a workshop", "buy a workshop for £5"], ["enlist an officer", "enlist an officer (no cost)"], ["seek a share", "buy a Company share"],
@@ -205,6 +206,15 @@ const AMOUNT = {
 
 function seatOrCompany(who, n) { return n === 255 ? t("the Company") : who(n); }
 
+// A favor on the Crown's family board: v.cubes promise cubes gained when positive, paid when negative.
+function crownTrade(v, who) {
+	const [kind, item] = entry(v.trade), price = cubes(Math.abs(v.cubes));
+	if (kind === "take") return f("Take %s from the Crown for %s", ent(item), price);
+	if (kind === "cash") return f("Give £3 to the Crown for %s", price);
+	if (kind === "removePromise") return f("Remove %s's promise (%s) from the game for %s", who(item.guarantor), PROMISES[item.kind], price);
+	return f("Give %s to the Crown for %s", ent(item), price);
+}
+
 // One entry per action; v is its payload, who names a seat, kind is the decision being answered.
 const ACTIONS = {
 	giveCash: (v, who) => f("Give £%s to %s", v.amount, who(v.to)),
@@ -213,6 +223,9 @@ const ACTIONS = {
 	giveShare: (v, who) => f("Give a Company share to %s", who(v.to)),
 	callPromise: (v, who) => f("Call in %s's promise (%s)", who(v.guarantor), PROMISES[v.kind]),
 	givePromise: (v, who) => f("Give %s a promise from %s (%s)", who(v.to), who(v.guarantor), PROMISES[v.kind]),
+	giveCubes: (v, who) => f("Give %s to %s", cubes(v.amount), who(v.to)),
+	giveButton: (v, who) => f("Give the Player Button to %s", who(v.to)),
+	crownTrade,
 	seat: (v, who, kind, view) => ({
 		chairmanSupport: () => f("Support %s for Chairman", who(v)), chairmanPick: () => f("Elect %s Chairman", who(v)),
 		mergeDrop: () => f("Remove %s's share from the firm", who(v)),

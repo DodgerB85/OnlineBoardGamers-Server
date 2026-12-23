@@ -301,7 +301,8 @@ impl State {
         if self.ending.is_some() {
             return Err(Illegal("game over"));
         }
-        let ok_seat = |s: u8| s < self.n();
+        // the Crown trades only through the favors on its family board (CrownTrade)
+        let ok_seat = |s: u8| s < self.n() && Some(s) != self.crown;
         match *a {
             Action::GiveCash { from, to, amount } => {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
@@ -360,7 +361,38 @@ impl State {
                 if self.promises[guarantor as usize][kind as usize] != from {
                     return Err(Illegal("promise not held by the giver"));
                 }
+                if self.removed_promises.contains(&(guarantor, kind)) {
+                    return Err(Illegal("promise removed from the game"));
+                }
                 self.promises[guarantor as usize][kind as usize] = to;
+            }
+            Action::GiveCubes { from, to, amount } => {
+                if self.crown.is_none() || !ok_seat(from) || !ok_seat(to) || from == to {
+                    return Err(Illegal("bad seat"));
+                }
+                if amount == 0 || self.cubes[from as usize] < amount {
+                    return Err(Illegal("not enough promise cubes"));
+                }
+                self.cubes[from as usize] -= amount;
+                self.cubes[to as usize] += amount;
+            }
+            Action::GiveButton { from, to } => {
+                if self.button != Some(from) || !ok_seat(to) || from == to {
+                    return Err(Illegal(
+                        "only its holder may give the Player Button to the other player",
+                    ));
+                }
+                self.button = Some(to);
+                // a choice waiting for the holder to make for the Crown goes with the Button
+                if self.decision.proxy.is_some() {
+                    self.decision.seat = Some(to);
+                }
+            }
+            Action::CrownTrade { seat, trade, cubes } => {
+                if self.trade_cubes(seat, trade) != Some(cubes) {
+                    return Err(Illegal("that Crown favor is not available for those cubes"));
+                }
+                self.crown_trade(seat, trade, cubes)?;
             }
             _ => return Err(Illegal("not a transfer")),
         }
@@ -386,23 +418,15 @@ impl State {
         if !self.ents(from).contains(&item) {
             return Err(Illegal("giver does not own it"));
         }
+        if let Some(why) = self.barred_from(to, item) {
+            return Err(Illegal(why));
+        }
         if self.has_spouse(from, "lady_newcome") {
             self.vote_locked.push(item);
         }
-        let barred = |id: &str| self.has_spouse(to, id);
         match item {
-            Ent::Shipyard(i) => {
-                if barred("violet_effingham") {
-                    return Err(Illegal("Violet Effingham may not own shipyards"));
-                }
-                self.sy_owner[i as usize] = Some(to);
-            }
-            Ent::Workshop(i) => {
-                if barred("john_thorpe") {
-                    return Err(Illegal("John Thorpe may not own workshops"));
-                }
-                self.ws_owner[i as usize] = Some(to);
-            }
+            Ent::Shipyard(i) => self.sy_owner[i as usize] = Some(to),
+            Ent::Workshop(i) => self.ws_owner[i as usize] = Some(to),
             Ent::Luxury(i) => {
                 // victory points travel with the luxury
                 self.lux_owner[i as usize] = Some(to);
@@ -414,20 +438,115 @@ impl State {
         Ok(())
     }
 
-    /// Transfers one seat could make now (cash amounts: 1 and everything; any amount is accepted).
+    /// The spouse card that bars `seat` from owning `item`, if any.
+    fn barred_from(&self, seat: u8, item: Ent) -> Option<&'static str> {
+        match item {
+            Ent::Shipyard(_) if self.has_spouse(seat, "violet_effingham") => {
+                Some("Violet Effingham may not own shipyards")
+            }
+            Ent::Workshop(_) if self.has_spouse(seat, "john_thorpe") => {
+                Some("John Thorpe may not own workshops")
+            }
+            _ => None,
+        }
+    }
+
+    // ============================================================ Crown family board
+
+    /// The promise cubes a favor on the Crown's family board moves now: gained when positive (the
+    /// printed number, or all the Crown has left), paid when negative (always in full). None:
+    /// `seat` cannot make it now. The board: "anytime between the start of the Firms phase and
+    /// the end of the Revenue phase".
+    pub(crate) fn trade_cubes(&self, seat: u8, trade: Trade) -> Option<i8> {
+        let crown = self.crown?;
+        let open = matches!(
+            self.phase,
+            Phase::Firms
+                | Phase::FirmStrategy
+                | Phase::Hiring
+                | Phase::Operation
+                | Phase::Bonuses
+                | Phase::Revenue
+        );
+        if !open || seat == crown || seat >= self.n() {
+            return None;
+        }
+        let gain = |printed: u8| Some(printed.min(self.cubes[crown as usize]) as i8);
+        match trade {
+            Trade::Give(item) if self.ents(seat).contains(&item) => gain(self.board_cubes(item).0),
+            Trade::Take(item)
+                if self.ents(crown).contains(&item) && self.barred_from(seat, item).is_none() =>
+            {
+                let cost = self.board_cubes(item).1?;
+                (self.cubes[seat as usize] >= cost).then_some(-(cost as i8))
+            }
+            Trade::Cash if self.players[seat as usize].cash >= 3 => gain(2),
+            Trade::RemovePromise { guarantor, kind }
+                if self.config.difficulty == Difficulty::Easy
+                    && guarantor < self.n()
+                    && kind < 5
+                    && self.promises[guarantor as usize][kind as usize] == seat
+                    && !self.removed_promises.contains(&(guarantor, kind)) =>
+            {
+                gain(self.turn.div_ceil(2))
+            }
+            _ => None,
+        }
+    }
+
+    /// The board's cubes for giving the Crown `item`, and for taking it (None: not printed).
+    fn board_cubes(&self, item: Ent) -> (u8, Option<u8>) {
+        match item {
+            Ent::Shipyard(i) if self.ships[i as usize].loc == ShipLoc::Yard => (2, Some(4)),
+            Ent::Shipyard(_) => (3, Some(5)),
+            Ent::Workshop(i) if self.ws_invested[i as usize] => (1, Some(3)),
+            Ent::Workshop(_) => (4, Some(6)),
+            Ent::Luxury(_) => (5, Some(7)),
+            Ent::Prestige(_) => (4, None),
+        }
+    }
+
+    /// Make a family board favor at the price `trade_cubes` gave.
+    fn crown_trade(&mut self, seat: u8, trade: Trade, cubes: i8) -> R {
+        let crown = self.crown.unwrap();
+        match trade {
+            Trade::Give(item) => self.give_enterprise(seat, crown, item)?,
+            Trade::Take(item) => self.give_enterprise(crown, seat, item)?,
+            Trade::Cash => {
+                self.players[seat as usize].cash -= 3;
+                self.players[crown as usize].cash += 3;
+            }
+            Trade::RemovePromise { guarantor, kind } => {
+                self.promises[guarantor as usize][kind as usize] = guarantor;
+                self.removed_promises.push((guarantor, kind));
+            }
+        }
+        let (from, to) = if cubes > 0 {
+            (crown, seat)
+        } else {
+            (seat, crown)
+        };
+        self.cubes[from as usize] -= cubes.unsigned_abs();
+        self.cubes[to as usize] += cubes.unsigned_abs();
+        Ok(())
+    }
+
+    /// Transfers one seat could make now (cash and cube amounts: 1 and everything; any amount is
+    /// accepted).
     pub fn legal_transfers(&self, seat: u8) -> Vec<Action> {
         let mut v = vec![];
-        if self.ending.is_some() {
+        if self.ending.is_some() || Some(seat) == self.crown {
             return v;
         }
         let cash = self.players[seat as usize].cash;
+        let cubes = self.cubes[seat as usize];
         for g in (0..self.n()).filter(|&g| g != seat && self.promises[g as usize][2] == seat) {
             v.push(Action::CallPromise {
                 guarantor: g,
                 kind: 2,
             });
         }
-        for to in (0..self.n()).filter(|&t| t != seat) {
+        for to in (0..self.n()).filter(|&t| t != seat && Some(t) != self.crown) {
             for amount in [1, cash].into_iter().filter(|&a| a > 0 && a <= cash) {
                 v.push(Action::GiveCash {
                     from: seat,
@@ -454,7 +573,8 @@ impl State {
             }
             for g in 0..self.n() {
                 for kind in 0..5u8 {
-                    if self.promises[g as usize][kind as usize] == seat {
+                    let removed = self.removed_promises.contains(&(g, kind));
+                    if self.promises[g as usize][kind as usize] == seat && !removed {
                         v.push(Action::GivePromise {
                             from: seat,
                             to,
@@ -462,6 +582,34 @@ impl State {
                             kind,
                         });
                     }
+                }
+            }
+            for amount in [1, cubes].into_iter().filter(|&a| a > 0 && a <= cubes) {
+                v.push(Action::GiveCubes {
+                    from: seat,
+                    to,
+                    amount,
+                });
+            }
+            if self.button == Some(seat) {
+                v.push(Action::GiveButton { from: seat, to });
+            }
+        }
+        if let Some(crown) = self.crown {
+            let mut trades: Vec<Trade> = self.ents(seat).into_iter().map(Trade::Give).collect();
+            trades.extend(self.ents(crown).into_iter().map(Trade::Take));
+            trades.push(Trade::Cash);
+            for (g, row) in self.promises.iter().enumerate() {
+                for kind in (0..5).filter(|&k| row[k] == seat) {
+                    trades.push(Trade::RemovePromise {
+                        guarantor: g as u8,
+                        kind: kind as u8,
+                    });
+                }
+            }
+            for trade in trades {
+                if let Some(cubes) = self.trade_cubes(seat, trade) {
+                    v.push(Action::CrownTrade { seat, trade, cubes });
                 }
             }
         }
@@ -548,6 +696,160 @@ mod tests {
         assert_eq!(s.card_loc[0], CardLoc::Hand(2));
         assert_ne!(s.view(Some(3)).card_loc[0], CardLoc::Hand(2));
         assert_eq!(s.view(Some(2)).card_loc[0], CardLoc::Hand(2));
+    }
+
+    /// A 2-player game in the Firms phase, after the setup draft.
+    fn crown_game(difficulty: Difficulty) -> State {
+        let config = Config {
+            players: 2,
+            scenario: Scenario::S1710,
+            seed: 5,
+            difficulty,
+        };
+        let mut s = State::new(config).unwrap();
+        while s.phase == Phase::Setup {
+            let a = s.legal_actions()[0].clone();
+            s = s.apply(s.decision.seat.unwrap(), &a).unwrap();
+        }
+        s.phase = Phase::Firms;
+        s
+    }
+
+    #[test]
+    fn crown_trades_pay_the_family_boards_cubes_from_firms_to_revenue() {
+        let mut s = crown_game(Difficulty::Normal);
+        let yard = (0..SHIPYARDS)
+            .find(|&i| s.ships[i].loc == ShipLoc::Yard)
+            .unwrap();
+        s.sy_owner[yard] = Some(0);
+        let give = Trade::Give(Ent::Shipyard(yard as u8));
+        let take = Trade::Take(Ent::Shipyard(yard as u8));
+        let favor = |trade, cubes| Action::CrownTrade {
+            seat: 0,
+            trade,
+            cubes,
+        };
+        assert_eq!((s.cubes[0], s.cubes[2]), (4, 4));
+        assert_eq!(
+            s.trade_cubes(0, give),
+            Some(2),
+            "an unfitted shipyard earns 2"
+        );
+        assert!(s.transfer(&favor(give, 3)).is_err(), "the price must match");
+        s.transfer(&favor(give, 2)).unwrap();
+        assert_eq!((s.sy_owner[yard], s.cubes[0], s.cubes[2]), (Some(2), 6, 2));
+        s.transfer(&favor(take, -4)).unwrap();
+        assert_eq!((s.sy_owner[yard], s.cubes[0], s.cubes[2]), (Some(0), 2, 6));
+        assert_eq!(
+            s.trade_cubes(0, take),
+            None,
+            "it is not the Crown's any more"
+        );
+        s.cubes = vec![10, 1, 1];
+        assert_eq!(
+            s.trade_cubes(0, Trade::Cash),
+            Some(1),
+            "only what the Crown has left"
+        );
+        s.phase = Phase::Parliament;
+        assert_eq!(
+            s.trade_cubes(0, give),
+            None,
+            "the board's favors close after Revenue"
+        );
+        assert!(
+            !s.legal_transfers(0)
+                .iter()
+                .any(|a| matches!(a, Action::CrownTrade { .. }))
+        );
+    }
+
+    #[test]
+    fn plain_transfers_never_reach_the_crown() {
+        let mut s = crown_game(Difficulty::Normal);
+        s.players[0].cash = 5;
+        assert!(
+            s.transfer(&Action::GiveCash {
+                from: 0,
+                to: 2,
+                amount: 1
+            })
+            .is_err()
+        );
+        assert!(s.legal_transfers(0).iter().all(|a| !matches!(
+            a,
+            Action::GiveCash { to: 2, .. } | Action::GiveEnterprise { to: 2, .. }
+        )));
+        assert!(s.legal_transfers(2).is_empty(), "the Crown gives nothing");
+    }
+
+    #[test]
+    fn cubes_and_the_button_change_hands_between_the_players() {
+        let mut s = crown_game(Difficulty::Normal);
+        s.transfer(&Action::GiveCubes {
+            from: 0,
+            to: 1,
+            amount: 3,
+        })
+        .unwrap();
+        assert_eq!(s.cubes, vec![1, 7, 4]);
+        assert!(
+            s.transfer(&Action::GiveCubes {
+                from: 0,
+                to: 2,
+                amount: 1
+            })
+            .is_err()
+        );
+        let (holder, other) = (s.button.unwrap(), 1 - s.button.unwrap());
+        // the holder was about to choose for the Crown: the other player chooses instead
+        s.decision = Decision {
+            seat: Some(holder),
+            kind: Kind::Shipping,
+            proxy: s.crown,
+        };
+        assert!(
+            s.transfer(&Action::GiveButton {
+                from: other,
+                to: holder
+            })
+            .is_err()
+        );
+        s.transfer(&Action::GiveButton {
+            from: holder,
+            to: other,
+        })
+        .unwrap();
+        assert_eq!((s.button, s.decision.seat), (Some(other), Some(other)));
+    }
+
+    #[test]
+    fn on_easy_a_promise_card_leaves_the_game_for_half_the_turn_in_cubes() {
+        let mut s = crown_game(Difficulty::Easy);
+        s.turn = 3;
+        let remove = Trade::RemovePromise {
+            guarantor: 0,
+            kind: 1,
+        };
+        s.transfer(&Action::CrownTrade {
+            seat: 0,
+            trade: remove,
+            cubes: 2,
+        })
+        .unwrap();
+        assert_eq!((s.cubes[0], s.promises[0][1]), (6, 0));
+        assert_eq!(s.trade_cubes(0, remove), None, "once");
+        assert!(
+            s.transfer(&Action::GivePromise {
+                from: 0,
+                to: 1,
+                guarantor: 0,
+                kind: 1
+            })
+            .is_err()
+        );
+        let normal = crown_game(Difficulty::Normal);
+        assert_eq!(normal.trade_cubes(0, remove), None, "Easy only");
     }
 
     #[test]

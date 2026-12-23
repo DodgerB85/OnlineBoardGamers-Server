@@ -42,7 +42,10 @@ fn giver(state: &State, action: &Action) -> Option<u8> {
         | Action::GiveEnterprise { from, .. }
         | Action::GiveBlackmail { from, .. }
         | Action::GiveShare { from, .. }
-        | Action::GivePromise { from, .. } => Some(from),
+        | Action::GivePromise { from, .. }
+        | Action::GiveCubes { from, .. }
+        | Action::GiveButton { from, .. }
+        | Action::CrownTrade { seat: from, .. } => Some(from),
         _ => state.decision.seat,
     }
 }

@@ -38,7 +38,8 @@ Cards and gaps:
   Season, Family, Firms, Hiring, Chairman, Director of Trade, Governor General, Manager of Shipping,
   Military Affairs, Presidency operations (Governors, Commanders, Presidents), Superintendent of China,
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
-  Privilege, Upkeep. Not yet: favors (the promise cube boxes), solo mode, the draft variant.
+  Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
+  family board. Not yet: the handbook's favors (the promise cube boxes), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -120,6 +121,12 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
   The manager chooses how much of the expenses come from the London treasury. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
+- Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through the
+  favors on its family board, from the Firms phase to the end of Revenue. A gain is capped by the cubes the
+  Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
+  promise card a player removes may be any card they hold, their own or the other player's; it returns to
+  its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
+  for the Crown goes with it, and the Button then passes on from whoever answers.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.

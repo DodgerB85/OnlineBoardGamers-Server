@@ -238,6 +238,7 @@ impl State {
             tile_stack: vec![],
             tile_discard: vec![],
             promises: (0..n as u8).map(|g| [g; 5]).collect(),
+            removed_promises: vec![],
             firms: vec![None; n],
             traded: [false; 3],
             governed: false,
