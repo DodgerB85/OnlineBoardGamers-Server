@@ -109,6 +109,7 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
+    returnData["trainingGame"] = gameplay.can_view_practice_hands(currentGame, request.user)
     returnData.update(
         {
             "spoilerFree": spoilerFree,
@@ -196,7 +197,6 @@ def can_play_ai(user, game, seats):
     human_seats = [seat for seat in seats if seat.player_id and not (seat.is_ai or seat.is_kicked or seat.is_missing)]
     return (
         any(seat.player_id == user.id for seat in human_seats)
-        or is_game_admin(user)
         or is_super_user(user)
         or (not human_seats and user.id == game.creator_id)
     )
@@ -248,7 +248,13 @@ def _processLBRturn(request):
     if action == "aiMove":
         return perform_ai_move(request, currentGame, jsonData, presenter)
 
-    if not (can_act_in_game(request.user, currentGame) or is_super_user(request.user)):
+    if gameplay.is_training(currentGame) and request.user.id != currentGame.creator_id:
+        return JsonResponse({"error": gettext("Only the owner can act in a practice game.")}, status=403)
+
+    active_player = currentGame.players.filter(
+        player=request.user, is_missing=False, is_kicked=False,
+    ).exists()
+    if not (active_player or is_super_user(request.user)):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
     if currentGame.players.filter(player=request.user, is_ai=True).exists():
@@ -259,8 +265,10 @@ def _processLBRturn(request):
         return perform_move(request, currentGame, jsonData, presenter, selected_seat)
     if action == "finish":
         return perform_last_player_finish(request, currentGame, jsonData, presenter)
+    if action == "passKickout":
+        return perform_pass_kickout(request, currentGame, jsonData, presenter, selected_seat)
     if action == "resign":
-        if selected_seat is not None and (is_game_admin(request.user) or is_super_user(request.user)):
+        if selected_seat is not None and is_super_user(request.user):
             target_gp = currentGame.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
         else:
             target_gp = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).first()
@@ -280,7 +288,13 @@ def _processLBRturn(request):
         # A legacy row can be current while already kicked; allow that so the
         # kickout can repair the game instead of refusing forever.
         legacy_kicked_current = target_gp.is_current and target_gp.is_kicked
-        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if is_super_user(request.user):
+            voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        else:
+            voter_gp = currentGame.players.filter(
+                player=request.user, is_missing=False, is_kicked=False,
+            ).first()
+            voter = voter_gp if voter_gp is not None else request.user
         if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
         if not (target_is_current or legacy_kicked_current) or presenter.kickoutRequired() != 2:
@@ -405,12 +419,13 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat=None):
         return JsonResponse({"error": gettext("Invalid move.")}, status=400)
 
     state = gameplay.ensure_state(currentGame)
-    if gameplay.is_training(currentGame) and (
-        request.user.id == currentGame.creator_id or is_game_admin(request.user) or is_super_user(request.user)
-    ):
+    is_training = gameplay.is_training(currentGame)
+    if is_training:
+        if request.user.id != currentGame.creator_id:
+            return JsonResponse({"error": gettext("Only the owner can act in a practice game.")}, status=403)
         # Practice games are hotseat: the creator acts for the current seat.
         seat = state_actor(state)
-    elif selected_seat is not None and (is_game_admin(request.user) or is_super_user(request.user)):
+    elif selected_seat is not None and is_super_user(request.user):
         seat = selected_seat
     else:
         seat = currentGame.players.filter(
@@ -445,10 +460,17 @@ def perform_move(request, currentGame, jsonData, presenter, selected_seat=None):
     except rules_engine.EngineError as error:
         return JsonResponse({"error": move_error_text(str(error)), "reload": True}, status=400)
 
-    return commit_state(request, currentGame, presenter, state, new_state, action_id, request.user.username, selected_seat=selected_seat)
+    acting_username = request.user.username
+    if not is_training and selected_seat is not None and is_super_user(request.user):
+        seat_gp = currentGame.players.filter(seat_order=seat).select_related("player").first()
+        if seat_gp and seat_gp.player:
+            acting_username = seat_gp.player.username
+    return commit_state(request, currentGame, presenter, state, new_state, action_id, acting_username, selected_seat=selected_seat)
 
 
 def perform_ai_move(request, currentGame, jsonData, presenter):
+    if gameplay.is_training(currentGame) and request.user.id != currentGame.creator_id:
+        return JsonResponse({"error": gettext("Only the owner can act in a practice game.")}, status=403)
     seats = list(currentGame.players.select_related("player").order_by("seat_order"))
     if not can_play_ai(request.user, currentGame, seats):
         return JsonResponse({"error": gettext("You cannot run the AI in this game.")}, status=403)
@@ -496,6 +518,39 @@ def perform_ai_move(request, currentGame, jsonData, presenter):
         action_id,
         actor.player.username,
         track_availability=False,
+        selected_seat=selected_seat,
+    )
+
+
+def perform_pass_kickout(request, currentGame, jsonData, presenter, selected_seat=None):
+    if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
+        return JsonResponse({"syncError": True})
+    if currentGame.gameStatus != "ACTIVE":
+        return JsonResponse({"error": gettext("The game is not active.")}, status=400)
+    if presenter.kickoutRequired() != 2:
+        return JsonResponse({"error": gettext("This player has not timed out.")}, status=400)
+    state = gameplay.ensure_state(currentGame)
+    seat = state_actor(state)
+    actor_gp = currentGame.players.filter(
+        seat_order=seat, is_ai=False, is_missing=False, is_kicked=False,
+    ).select_related("player").first()
+    if actor_gp is None or actor_gp.player is None:
+        return JsonResponse({"error": gettext("This player has not timed out.")}, status=400)
+    if actor_gp.player_id == request.user.id and not is_super_user(request.user):
+        return JsonResponse({"error": gettext("Only another player can keep this turn.")}, status=403)
+    new_state = state
+    try:
+        for _ in range(16):
+            if new_state.get("gameOver") or state_actor(new_state) != seat:
+                break
+            new_state = rules_engine.apply_actions(new_state, seat, [gameplay.passive_action(new_state)])
+    except rules_engine.EngineError:
+        return JsonResponse({"error": gettext("Could not pass this turn.")}, status=400)
+    action_id = jsonData.get("actionID")
+    if not isinstance(action_id, str) or not action_id:
+        action_id = f"pass-kickout-{currentGame.id}-{time.time_ns()}"
+    return commit_state(
+        request, currentGame, presenter, state, new_state, action_id, actor_gp.player.username,
         selected_seat=selected_seat,
     )
 
@@ -573,8 +628,10 @@ def commit_state(
         new_state.get("turnNumber", old_turn),
     )
     drew_tiles = old_state["bag"] != new_state["bag"]
-    if drew_tiles:
+    is_training = gameplay.is_training(currentGame)
+    if drew_tiles and not is_training:
         # A draw reveals information that restoring a position cannot undo.
+        # Practice games are fully open, so they may still rewind past it.
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
 
@@ -592,7 +649,7 @@ def commit_state(
         winner=winner_names,
         winner_seats=winner_seats,
         final_positions=final_positions,
-        save_rewind=not finished and not drew_tiles,
+        save_rewind=not finished and (not drew_tiles or is_training),
         rewind_point=old_data,
         request=request,
         track_availability=track_availability,
@@ -622,10 +679,59 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         event.update(a="kick", b=voter_gp.seat_order if voter_gp else presenter.seatPosition(request.user.username))
 
     if final_position is None:
-        append_history_event(currentGame, event)
-        newVer = (int(currentGame.latestUpdate) % 1000) + 1
-        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
-        currentGame.save()
+        state = gameplay.ensure_state(currentGame)
+        old_turn = state.get("turnNumber", 1)
+        elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
+        event.setdefault("ts", elapsed)
+        event.setdefault("turn", old_turn)
+        history = list(state.get("history", []))
+        history.append(event)
+        state = {**state, "history": history}
+        start_index = len(history) - 1
+        steps = 0
+        while not state.get("gameOver") and state_actor(state) == target_gp.seat_order and steps < 16:
+            try:
+                state = rules_engine.apply_actions(state, target_gp.seat_order, [gameplay.passive_action(state)])
+            except rules_engine.EngineError:
+                break
+            steps += 1
+        finished = bool(state.get("gameOver"))
+        if finished:
+            standings = gameplay.final_standings(state, currentGame)
+            state["standings"] = standings
+            winner_seats = standings.get("winners", [])
+            winner_names = presenter.namesForSeats(winner_seats)
+            final_positions = [row["seat"] for row in standings.get("rows", [])]
+            next_seats, next_players = [], []
+        else:
+            winner_seats, winner_names, final_positions = [], [], []
+            next_seats = [state_actor(state)]
+            next_players = presenter.namesForSeats(next_seats)
+        game_data = json.dumps(state, separators=(",", ":"))
+        game_data = stamp_new_history_entries(
+            game_data, start_index, currentGame.created, old_turn, state.get("turnNumber", old_turn),
+        )
+        # A departed seat cannot be brought back by rewinding past the departure.
+        currentGame.rewindData = ""
+        currentGame.rewindTempData = ""
+        actor_name = missing_player.username
+        save_lbr_state(
+            currentGame,
+            presenter,
+            game_data=game_data,
+            turn=gameplay.round_number(state["turnNumber"], state["numSeats"]),
+            phase=PHASE_GAME_OVER if finished else PHASE_TURN,
+            next_player_usernames=next_players,
+            next_player_seats=next_seats,
+            acting_username=actor_name,
+            check_name=actor_name,
+            status="FINISHED" if finished else "ACTIVE",
+            winner=winner_names,
+            winner_seats=winner_seats,
+            final_positions=final_positions,
+            save_rewind=False,
+            request=request,
+        )
     else:
         elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
         event.setdefault("ts", elapsed)
@@ -636,7 +742,11 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             entry.setdefault("ts", elapsed)
             entry.setdefault("turn", seat_turn)
         winner_seats = final_position["standings"]["winners"]
-        actor_name = voter_gp.player.username if voter_gp and voter_gp.player else request.user.username
+        actor_name = (
+            voter_gp.player.username if voter_gp and voter_gp.player
+            else target_gp.player.username if target_gp.player
+            else request.user.username
+        )
         save_lbr_state(
             currentGame,
             presenter,
@@ -812,7 +922,7 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
 
     rewound = rules_engine.load(loadDataArr[0])
     rules_engine.require_version(rewound)
-    if rewound["bag"] != current_state["bag"]:
+    if rewound["bag"] != current_state["bag"] and not gameplay.is_training(currentGame):
         return JsonResponse({"errorMessage": gettext("You cannot rewind past a draw.")})
     rewound.pop("lastActionID", None)
     currentGame.gameData = json.dumps(rewound, separators=(",", ":"))

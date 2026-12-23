@@ -94,12 +94,14 @@ async function toggleRewind() {
 // SUPER_USERS may view any seat; clicking the name cycles it. Everyone else
 // keeps the seat the server gave them.
 async function clickedLoggedIn() {
-	if (!personal.isAdmin && !SUPER_USERS.includes(personal.name)) return;
+	if (!SUPER_USERS.includes(personal.name)) return;
 	const seatCount = store.playerNames.length;
 	if (!seatCount) return;
-	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % seatCount;
+	const wasObserver = personal.pov < 0;
+	personal.pov = wasObserver ? 0 : (personal.pov + 1) % seatCount;
 	store.gameName = `${personal.pov}  :  ${model.seatName(personal.pov)}`;
-	await IO.loadGame();
+	if (wasObserver) await IO.loadGame();
+	else await IO.loadGame({ preserveDraft: true });
 }
 
 const currentZoom = computed(() => store.viewSettings.boardZoom);

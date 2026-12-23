@@ -184,6 +184,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		stats: "Stats",
 		normal: "Normal",
 		view: "View",

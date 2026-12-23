@@ -178,6 +178,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		currentTurnOrder: "Current new turn order:",
 		noTurnOrderBids: "No turn order bids",
 		selectEraCard: "Select an Era card and then place a city",

@@ -28,7 +28,10 @@ const confirmTournamentReplacement = ref(false)
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER
 		? buildBgStatsUrl()
 		: undefined
 )
@@ -1054,6 +1057,8 @@ function failedToJustPlaceCraftsmanFlag() {
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 					{{ $t("actionArea.bgStatsQr") }}
 				</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t("actionArea.bgStatsSettings") }}</a>
 				<div
 					v-if="showBgStatsQr"
 					class="bgStatsQr"

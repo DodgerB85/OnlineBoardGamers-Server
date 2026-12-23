@@ -31,7 +31,10 @@ const isValidBid = ref(true)
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER ? buildBgStatsUrl() : undefined
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER ? buildBgStatsUrl() : undefined
 )
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
@@ -857,6 +860,8 @@ function selectC0() {
 					<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 						{{ $t('actionArea.bgStatsQr') }}
 					</button>
+					<br />
+					<a href="/profile/#bgStatsEnabled">{{ $t('actionArea.bgStatsSettings') }}</a>
 					<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('actionArea.bgStats')" v-html="bgStatsQrSvg"></div>
 				</div>
 			</div>

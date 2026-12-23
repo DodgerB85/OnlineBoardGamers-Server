@@ -131,6 +131,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		gameEnd1: "Game ends immediately once all Time Stones have been used",
 		gameEnd2: "All building spots used",
 		gameEnd3: "Only one player has actions remaining",

@@ -82,6 +82,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		allCigarsUsed: "All Cigars Used",
 		allTilesUsed: "All Tiles Used",
 		onePlayerRemaining: "One Player Remaining",
