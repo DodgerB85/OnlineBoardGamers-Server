@@ -42,9 +42,11 @@ async function castVote(topic) {
 
 <template>
 	<!-- BUG REPORT -->
-	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<BugReportForm game-code="LBR" :game-id="store.gameID" :get-game-data="() => JSON.stringify(store.game || {})" @close="store.viewSettings.showBug = false" />
-	</div>
+	<transition name="slideBug">
+		<div id="bugReport" v-if="store.viewSettings.showBug">
+			<BugReportForm game-code="LBR" :game-id="store.gameID" :get-game-data="() => JSON.stringify(store.game || {})" @close="store.viewSettings.showBug = false" />
+		</div>
+	</transition>
 
 	<!-- REWIND -->
 	<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel">
@@ -78,16 +80,21 @@ async function castVote(topic) {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
+.slideBug-enter-active,
+.slideBug-leave-active {
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
+	overflow: hidden;
+	max-height: 2000px;
+}
+.slideBug-enter-from,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
 #bugReport {
-	position: fixed;
-	top: calc(var(--game-panel-top, 60px) + 4px);
-	left: 50%;
-	transform: translateX(-50%);
 	width: min(900px, calc(100vw - 4px));
-	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
-	overflow-y: auto;
+	margin: 0 auto 10px;
 	box-sizing: border-box;
-	z-index: 10000;
 	text-align: center;
 	border: 2px solid black;
 	background-color: lightblue;

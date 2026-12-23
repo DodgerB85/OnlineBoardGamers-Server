@@ -1,12 +1,10 @@
 <script setup>
-import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import { computed, ref, watch } from "vue";
 import { autoText, historyLabel, noteText, rollText, seatColours } from "../labels.js";
 import Dice from "./Dice.vue";
 import { t } from "../protocol.js";
 
 const props = defineProps({
-	gameId: Number, view: Object,
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
 	events: Array, historyError: String, historyLoading: Boolean, replayStep: Number,
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
@@ -120,10 +118,6 @@ async function submit(kind, value) {
 				</div>
 			</form>
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
-		</section>
-
-		<section v-else-if="panel === 'bug'" id="bugReport" class="utility centred" :aria-label="t('Bug report')">
-			<BugReportForm game-code="JCS" :game-id="gameId" :get-game-data="() => JSON.stringify(view)" @close="emit('close')" />
 		</section>
 
 		<section v-else-if="panel === 'rewind'" class="utility centred" :aria-label="t('Game options')">
