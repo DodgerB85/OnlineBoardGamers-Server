@@ -149,15 +149,6 @@
                 <span class="new-game-teaser-text">{% translate "Click here to Play!" %}</span>
             </a>
         </div>
-        {% if "PPF" not in hidden_game_codes %}
-        <!-- Pax Pamir launch link -->
-        <div class="new-game-teaser">
-            <a class="new-game-teaser-box" href="{% url 'createPPFpage' %}" aria-label="{% translate 'Click here to Play! Pax Pamir' %}">
-                <img src="{% static 'PPF/images/PPFbox.jpg' %}" alt="" />
-                <span class="new-game-teaser-text">{% translate "Click here to Play!" %}</span>
-            </a>
-        </div>
-        {% endif %}
         <div class="tabs" id="lobbyTabs">
             {% include "Lobby/lobby_tabs.html" %}
         </div>

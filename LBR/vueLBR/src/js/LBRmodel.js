@@ -2,7 +2,7 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor } from "./LBRrules.js";
-import { BOT_NAME, PASS_BOT_NAME, SEAT_COLOURS, SEAT_MARKS } from "./LBRreference.js";
+import { BOT_NAME, KICKOUT_SOLO_DELAY_MS, PASS_BOT_NAME, SEAT_COLOURS } from "./LBRreference.js";
 import i18n from "../i18n.js";
 
 const AI_LABELS = {
@@ -45,8 +45,10 @@ export function initGame() {
 	store.secondsToNextKickout = data.secondsToNextKickout || 0;
 	store.kickoutRequired = data.kickoutRequired || 0;
 	store.kickoutVoteThreshold = data.kickoutVoteThreshold || 0;
+	personal.kickoutFlexiData = Array.isArray(data.KickoutFlexiDataArray) ? data.KickoutFlexiDataArray : [];
 	store.chatNotification = !!data.chatNotification;
 	const readVotes = (value) => (typeof value === "string" ? JSON.parse(value || "{}") : value || {});
+	store.kickoutVotesData = readVotes(data.kickoutVotesData);
 	store.statsExcludeVotesData = readVotes(data.statsExcludeVotesData);
 	store.deleteVotesData = readVotes(data.deleteVotesData);
 	personal.votedToExclude = !!store.statsExcludeVotesData[personal.name];
@@ -96,13 +98,14 @@ export function seatName(seat) {
 	return store.displayNames[username] || username;
 }
 
-// History keeps a departed human's real name but shows a real AI seat as the bot.
+// History and final scores keep a departed human's real name, marked as the loser.
 export function historyName(seat) {
 	const store = useModelStore();
 	const username = store.playerNames[seat];
 	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
 	if (AI_LABELS[username]) return AI_LABELS[username];
-	return store.displayNames[username] || username;
+	const name = store.displayNames[username] || username;
+	return isMissing(seat) ? `${name} ${i18n.global.t("player.loser")}` : name;
 }
 
 export function isAiSeat(seat) {
@@ -122,10 +125,6 @@ export function actorSeat() {
 
 export function actorName() {
 	return seatName(actorSeat());
-}
-
-export function actorUsername() {
-	return seatUsername(actorSeat());
 }
 
 export function mySeat() {
@@ -166,8 +165,30 @@ export function visibleScore(seat) {
 	return personal.pov === seat;
 }
 
+const SEAT_MARK_KEYS = ["player.markEyeOfHorus", "player.markWingedSunDisc", "player.markCorinthianHelmet", "player.markChineseDragon"];
+
 export function markForSeat(seat) {
-	return SEAT_MARKS[seat] || "Eye of Horus";
+	return i18n.global.t(SEAT_MARK_KEYS[seat] || SEAT_MARK_KEYS[0]);
+}
+
+export function kickoutFlexiSeconds(usedSeconds, secondsToNextKickout) {
+	return Math.max(0, 86400 - Number(usedSeconds || 0) + Number(secondsToNextKickout || 0));
+}
+
+export function kickoutVoteState(votesData, myName, targetName, threshold, now = Date.now()) {
+	const entries = Object.entries(votesData || {});
+	const voters = entries
+		.filter(([name, vote]) => name !== targetName && vote?.[0] === targetName)
+		.map(([name]) => name);
+	const myVote = entries.find(([name]) => name === myName)?.[1]?.[0] === targetName ? votesData[myName] : null;
+	const soloSeconds = myVote ? Math.max(0, Math.ceil((myVote[1] + KICKOUT_SOLO_DELAY_MS - now) / 1000)) : 0;
+	return {
+		voters,
+		myVote,
+		soloSeconds,
+		canKickoutNow: threshold <= 1 || (!!myVote && soloSeconds === 0),
+		isLastVote: !myVote && voters.length + 1 >= threshold,
+	};
 }
 
 export function turnText() {

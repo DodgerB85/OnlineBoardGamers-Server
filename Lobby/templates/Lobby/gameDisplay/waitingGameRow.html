@@ -1,7 +1,7 @@
 {% load static i18n %}
 
 <tr class="row09 gameRow" id="{{ game.gameCode }}gamesRow{{ game.gameID }}">
-  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}</td>
+  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}{% include 'Lobby/gameDisplay/betaRibbon.html' with gameCode=game.gameCode %}</td>
   <td class="col-game" data-label="{% translate "Game Name" %}">
     <strong class="col-game-name">{{ game.gameName }}</strong>
     {% if game.gameDescription %}<small class="game-desc col-game-note"><i>{{ game.gameDescription }}</i></small>{% endif %}

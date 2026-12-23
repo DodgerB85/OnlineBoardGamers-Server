@@ -67,6 +67,28 @@ is kept on the training machine; its weights do not load into this engine
 (the value head shape check fails), so going back fully means reverting this
 change in git.
 
+### Aggressive AI (2026-12-23)
+
+`State::standing` is, per seat, its share of the four regimes it would lead if a
+Topple came now against the best rival's share (0..1). With a weight, the search
+picks moves on win share + weight x standing, so blocking the leader counts even
+when it does not raise the blocker's own win chance. Search only: the net and the
+training targets are unchanged, and weight 0 (the default) plays as before.
+
+Gen 1850, one seat with the weight against two without, 300 games each, 400 sims:
+
+| Weight | Turns begun behind that cut the leader's regimes (others) | Win share (fair 0.33) |
+|---|---|---|
+| 0.1 | 30% (26%) | 0.34 +-0.05 |
+| 0.3 | 34% (25%) | 0.33 +-0.05 |
+| 1 | 35% (27%) | 0.39 +-0.05 |
+
+With weight 1 in every seat against 0 in every seat (150 games each, same 50
+deals), the lead changed 5.4 times a game instead of 3.9, games took 54 turns
+instead of 48 (within error), and none stalled.
+
+The browser's "Aggressive" option uses 1 (`az::AGGRESSIVE`).
+
 ### Tried and dropped: finishing-place reward (2026-12-22, run `tf` gens 1872-1967)
 
 Search and targets used 0.9 x win + 0.1 x finishing place, to make trailing seats

@@ -18,21 +18,24 @@ export class Ai {
      * The action `seat` plays in the saved game (`config` plus its log of
      * `[seat, action]`), searched with `sims` simulations. The search samples
      * what `seat` cannot see, so the AI plays from its own information.
+     * `aggressive`: it also plays to pull the leader back (`az::AGGRESSIVE`).
      * @param {string} config_json
      * @param {string} log_json
      * @param {number} seat
      * @param {number} sims
      * @param {bigint} seed
+     * @param {boolean} aggressive
      * @returns {string}
      */
-    choose(config_json, log_json, seat, sims, seed) {
-        let deferred7_0;
-        let deferred7_1;
+    choose(config_json, log_json, seat, sims, seed, aggressive) {
+        let deferred8_0;
+        let deferred8_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             const val3 = +seat;
             const val4 = +sims;
             const val5 = BigInt.asIntN(64, seed);
+            const val6 = +aggressive;
             let ptr0, len0, ptr1, len1;
             try {
                 ptr0 = passStringToWasm0(config_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
@@ -44,23 +47,23 @@ export class Ai {
                 if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
                 throw e;
             }
-            wasm.ai_choose(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4, val5);
+            wasm.ai_choose(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4, val5, val6);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            var ptr6 = r0;
-            var len6 = r1;
+            var ptr7 = r0;
+            var len7 = r1;
             if (r3) {
-                ptr6 = 0; len6 = 0;
+                ptr7 = 0; len7 = 0;
                 throw takeFromExternrefTable0(r2);
             }
-            deferred7_0 = ptr6;
-            deferred7_1 = len6;
-            return getStringFromWasm0(ptr6, len6);
+            deferred8_0 = ptr7;
+            deferred8_1 = len7;
+            return getStringFromWasm0(ptr7, len7);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export3(deferred7_0, deferred7_1, 1);
+            wasm.__wbindgen_export3(deferred8_0, deferred8_1, 1);
         }
     }
     /**

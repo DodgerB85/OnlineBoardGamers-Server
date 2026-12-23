@@ -27,7 +27,7 @@ from Lobby.sharedFunctions.sharedFunctions import SF_updateFlexiTime
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 from Lobby.sharedFunctions.sharedRefs import SR_getPPFstartingOptionsHTML
 from PPF import gameplay, rules_engine
-from PPF.PPFconstants import PHASE_GAME_OVER, PHASE_TURN
+from PPF.PPFconstants import AI_AGGRESSIVE, PHASE_GAME_OVER, PHASE_TURN
 
 if TYPE_CHECKING:
     from Lobby.presenters import PPFpresenter
@@ -103,6 +103,7 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
     ]
 
     returnData = {**result["base_data"]}
+    options = gameplay.starting_options(currentGame)
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
     returnData.update(
         {
@@ -118,7 +119,8 @@ def showPPFgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "replayLast": len(rules_engine.timeline(state)),
             "aiSeats": sorted(gameplay.ai_seats(currentGame)),
             "canPlayAi": request.user.is_authenticated and can_play_ai(request.user, currentGame),
-            "startingOptionsHTML": SR_getPPFstartingOptionsHTML(gameplay.starting_options(currentGame)),
+            "startingOptionsHTML": SR_getPPFstartingOptionsHTML(options),
+            "aiAggressive": AI_AGGRESSIVE in options,
             "bgStatsEnabled": 0,
         }
     )

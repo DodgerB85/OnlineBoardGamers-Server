@@ -87,7 +87,9 @@ def shadow_display_names(game):
 def ensure_state(game):
     """Return the private position, dealing it on the server the first time."""
     if game.gameData:
-        return rules_engine.load(game.gameData)
+        state = rules_engine.load(game.gameData)
+        rules_engine.require_version(state)
+        return state
 
     map_name, finish_round = setup_options(game)
     state = rules_engine.new_state(
@@ -139,6 +141,7 @@ def projection(game, pov, user):
     if not game.gameData:
         return ""
     state = rules_engine.load(game.gameData)
+    rules_engine.require_version(state)
     practice = can_view_practice_hands(game, user)
     try:
         projected = rules_engine.project(

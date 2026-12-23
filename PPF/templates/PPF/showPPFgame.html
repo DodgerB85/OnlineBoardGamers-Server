@@ -109,6 +109,7 @@
     wasm: "{% static 'PPF/ai/ppf_ai_bg.wasm' %}",
     weights: "{% static 'PPF/ai/best.bin' %}",
     sims: 800,
+    aggressive: {{ aiAggressive|yesno:"true,false" }},
   };
   initData.aiError = "{% translate 'The AI could not choose a move. Reload the page to try again.' %}";
   initData.selectedSeat = {{ selectedSeat|script_json }};

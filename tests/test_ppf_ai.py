@@ -37,6 +37,16 @@ class PPFAIGameTests(TestCase):
         seats = {(gp.player.username, gp.is_ai) for gp in self.game.players.all()}
         self.assertEqual(seats, {("creator", False), ("PPFAI2", True), ("PPFAI3", True)})
 
+    def test_aggressive_is_kept_for_ai_games_only_and_reaches_the_page(self):
+        for post, kept in [({"aiGame": "1"}, True), ({}, False)]:
+            self.client.post(reverse("PPF:createPPFgame"), base_post(playerNumber="3", aiAggressive="1", **post))
+            game = Game.objects.order_by("-id").first()
+            self.assertEqual("aiAggressive" in json.loads(game.startingOptions), kept)
+            if kept:
+                page = self.client.get(reverse("PPF:showPPFgame", args=[game.id])).content.decode()
+                self.assertIn("aggressive: true", page)
+                self.assertIn("Aggressive AI", page)
+
     def test_the_browser_gets_the_record_and_a_legal_ai_move_is_saved(self):
         position = self.post(action="aiPosition").json()
         seat = position["seat"]

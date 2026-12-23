@@ -167,7 +167,8 @@ def game_stage(game_dir):
 
 # Game apps are the ones named by their three-letter game code.
 GAME_STAGES = {app: game_stage(BASE_DIR / app) for app in INSTALLED_APPS if len(app) == 3 and app.isupper()}
-GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage == "ALPHA")
+# Hidden from public lists; beta games still show in the lobby and in their own create-page section.
+GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage != "RELEASED")
 
 APPEND_SLASH = True
 

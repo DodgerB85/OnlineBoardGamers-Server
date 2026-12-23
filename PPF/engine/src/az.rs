@@ -16,6 +16,9 @@ use std::collections::HashSet;
 
 const _: () = assert!(ACTION_SPACE <= 1 << 16 && OBSERVATION_SIZE <= 1 << 16);
 
+/// `Search::standing_weight` of the browser's "Aggressive" AI. See README "Aggressive AI".
+pub const AGGRESSIVE: f32 = 1.0;
+
 pub struct Params {
     pub c_puct: f32,
     pub dirichlet_alpha: f32,
@@ -74,13 +77,15 @@ struct Node {
     visits: u32,
     /// Summed win share per absolute seat.
     value: [f32; PLAYERS_MAX],
+    /// Summed `State::standing` per absolute seat; stays 0 while the search ignores it.
+    standing: [f32; PLAYERS_MAX],
     expanded: bool,
     first_child: u32,
     child_count: u32,
 }
 
 fn new_node(action: Action, player: u8, prior: f32) -> Node {
-    Node { action, player, prior, visits: 0, value: [0.0; PLAYERS_MAX], expanded: false, first_child: 0, child_count: 0 }
+    Node { action, player, prior, visits: 0, value: [0.0; PLAYERS_MAX], standing: [0.0; PLAYERS_MAX], expanded: false, first_child: 0, child_count: 0 }
 }
 
 pub struct Search<'a> {
@@ -89,6 +94,8 @@ pub struct Search<'a> {
     pub rng: u64,
     pub rollout_mix: f32,
     pub gamma: f32,
+    /// Moves are chosen on win share + this * `State::standing`; 0 = win share only.
+    pub standing_weight: f32,
     path: Vec<u32>,
     slots: Vec<usize>,
     logits: Vec<f32>,
@@ -103,6 +110,7 @@ impl<'a> Search<'a> {
             rng: seed | 1,
             rollout_mix: 0.0,
             gamma: 1.0,
+            standing_weight: 0.0,
             path: Vec::new(),
             slots: Vec::new(),
             logits: Vec::new(),
@@ -129,7 +137,8 @@ impl<'a> Search<'a> {
             self.nodes.clear();
             self.nodes.push(new_node(Action::Done, 0, 1.0));
             let v = self.expand(0, &root);
-            self.backup(&[0], v);
+            let standing = self.standing(&root);
+            self.backup(&[0], v, standing);
             if noise {
                 self.add_noise(params);
             }
@@ -149,11 +158,23 @@ impl<'a> Search<'a> {
         (out, value)
     }
 
-    fn backup(&mut self, path: &[u32], value: [f32; PLAYERS_MAX]) {
+    fn standing(&self, s: &State) -> [f32; PLAYERS_MAX] {
+        if self.standing_weight > 0.0 { s.standing() } else { [0.0; PLAYERS_MAX] }
+    }
+
+    /// What `seat` maximises, summed over the node's visits.
+    fn utility(&self, n: &Node, seat: usize) -> f32 {
+        n.value[seat] + self.standing_weight * n.standing[seat]
+    }
+
+    fn backup(&mut self, path: &[u32], value: [f32; PLAYERS_MAX], standing: [f32; PLAYERS_MAX]) {
         for &n in path {
             let n = &mut self.nodes[n as usize];
             n.visits += 1;
             for (v, x) in n.value.iter_mut().zip(value) {
+                *v += x;
+            }
+            for (v, x) in n.standing.iter_mut().zip(standing) {
                 *v += x;
             }
         }
@@ -171,7 +192,8 @@ impl<'a> Search<'a> {
             path.push(node as u32);
         }
         let value = if s.over { s.outcome() } else { self.expand(node, &s) };
-        self.backup(&path, value);
+        let standing = self.standing(&s);
+        self.backup(&path, value, standing);
         self.path = path;
     }
 
@@ -182,13 +204,13 @@ impl<'a> Search<'a> {
         let mover = self.nodes[first].player as usize;
         let red = if node == 0 && root_noise { 0.0 } else { params.fpu_reduction };
         let fpu = if n.visits > 0 {
-            (n.value[mover] / n.visits as f32 - red).max(0.0)
+            (self.utility(n, mover) / n.visits as f32 - red).max(0.0)
         } else {
             1.0 / players as f32
         };
         let mut best = (first, f32::NEG_INFINITY);
         for (i, c) in self.nodes[first..][..n.child_count as usize].iter().enumerate() {
-            let q = if c.visits == 0 { fpu } else { c.value[c.player as usize] / c.visits as f32 };
+            let q = if c.visits == 0 { fpu } else { self.utility(c, c.player as usize) / c.visits as f32 };
             let score = q + params.c_puct * c.prior * sqrt_n / (1.0 + c.visits as f32);
             if score > best.1 {
                 best = (first + i, score);

@@ -1,6 +1,6 @@
 // LBR (Land Between Rivers) constants and board.
 
-export const ROWS = 11;
+const ROWS = 11;
 export const COLS = 16;
 export const CELLS = ROWS * COLS;
 
@@ -16,37 +16,17 @@ export const MAP_TOP = 8;
 export const BOARD_WIDTH = 950;
 
 // Tile codes stored in state.tiles.
-export const T_EMPTY = 0;
-export const T_RED = 1;
-export const T_BLUE = 2;
-export const T_GREEN = 3;
-export const T_BLACK = 4;
-export const T_MONUMENT = 5;
+const T_RED = 1;
+const T_BLUE = 2;
+const T_GREEN = 3;
+const T_BLACK = 4;
 
 export const COLOURS = ["R", "B", "G", "K"];
 export const COLOUR_CODE = { R: T_RED, B: T_BLUE, G: T_GREEN, K: T_BLACK };
 export const CODE_COLOUR = { 1: "R", 2: "B", 3: "G", 4: "K" };
 
-export const COLOUR_NAMES = {
-	R: "Temple",
-	B: "Farm",
-	G: "Market",
-	K: "Settlement",
-};
-
 // Monument pairs use colour letters. Order matches the donor sprite strip.
 export const MONUMENT_TYPES = ["RB", "KG", "KB", "KR", "GB", "RG"];
-
-export const MONUMENT_COLOURS = {
-	RB: ["R", "B"],
-	KG: ["K", "G"],
-	KB: ["K", "B"],
-	KR: ["K", "R"],
-	GB: ["G", "B"],
-	RG: ["R", "G"],
-};
-
-export const START_TILES = { R: 57, B: 36, G: 30, K: 30 };
 
 // Seat colours for turn-order chips and names.
 export const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
@@ -60,7 +40,7 @@ export const PASS_BOT_NAME = "LBR Bot";
 // starting temple + treasure. Every board keeps the 16-column storage stride;
 // width/height are the playable corner of it. Keys are stored in the game state,
 // so they must match the Rust policy registry in `LBR/engine/src/maps.rs`.
-export const BOARD_ROWS = [
+const BOARD_ROWS = [
 	"....xxxxx.t.x...",
 	".t..x.......x..t",
 	"...xxt......xx..",
@@ -74,7 +54,7 @@ export const BOARD_ROWS = [
 	"..........t.....",
 ];
 
-export const MAP_DEFS = {
+const MAP_DEFS = {
 	default: { width: 16, height: 11, rows: BOARD_ROWS },
 	"twin-bends": {
 		width: 14,
@@ -143,7 +123,7 @@ function buildMap(name, def) {
 	return { ...def, name, river, temples, templeCount };
 }
 
-export const MAPS = Object.fromEntries(MAP_NAMES.map((name) => [name, buildMap(name, MAP_DEFS[name])]));
+const MAPS = Object.fromEntries(MAP_NAMES.map((name) => [name, buildMap(name, MAP_DEFS[name])]));
 
 export function getMap(name) {
 	return MAPS[name] || MAPS.default;
@@ -161,37 +141,12 @@ export function colOf(i) {
 	return i % COLS;
 }
 
-export function inBounds(row, col) {
-	return row >= 0 && row < ROWS && col >= 0 && col < COLS;
-}
-
-export function neighbours(i) {
-	const row = rowOf(i);
-	const col = colOf(i);
-	const out = [];
-	if (row > 0) out.push(i - COLS);
-	if (row < ROWS - 1) out.push(i + COLS);
-	if (col > 0) out.push(i - 1);
-	if (col < COLS - 1) out.push(i + 1);
-	return out;
-}
-
-export function edgeDistance(i, map) {
-	const row = rowOf(i);
-	const col = colOf(i);
-	return Math.min(row, map.height - 1 - row, col, map.width - 1 - col);
-}
-
-export function boardIndex(row, col) {
-	return idx(row, col);
-}
-
 // Seat marks: row in the leader sheet (Eye of Horus, Winged Sun Disc,
 // Corinthian Helmet, Chinese Dragon).
-export const SEAT_MARKS = ["Eye of Horus", "Winged Sun Disc", "Corinthian Helmet", "Chinese Dragon"];
+export const KICKOUT_SOLO_DELAY_MS = 2 * 24 * 60 * 60 * 1000;
 
 export function seatMarkRow(seat) {
-	return seat >= 0 && seat < SEAT_MARKS.length ? seat : 0;
+	return seat >= 0 && seat < 4 ? seat : 0;
 }
 
 // Leader sheet columns: blue, green, red, black.

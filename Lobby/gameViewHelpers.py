@@ -270,7 +270,7 @@ def shared_save_zoom(request, game_code):
                 zoomLevels[playerNumber] = int(jsonData["zoomLevel"])
 
         currentGame.zoomLevels = json.dumps(zoomLevels)
-        currentGame.save()
+        currentGame.save(update_fields=["zoomLevels"])
         return JsonResponse({"response": "ok"})
 
     return HttpResponse(status=204)

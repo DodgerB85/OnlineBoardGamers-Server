@@ -10,7 +10,7 @@ self.onmessage = async ({ data }) => {
 			const weights = new Uint8Array(await (await fetch(data.weights)).arrayBuffer());
 			ai = new engine.Ai(weights);
 		}
-		const move = ai.choose(data.config, JSON.stringify(data.log), data.seat, data.sims, BigInt(data.seed));
+		const move = ai.choose(data.config, JSON.stringify(data.log), data.seat, data.sims, BigInt(data.seed), data.aggressive);
 		self.postMessage({ move: JSON.parse(move) });
 	} catch (failure) {
 		self.postMessage({ error: String(failure) });
