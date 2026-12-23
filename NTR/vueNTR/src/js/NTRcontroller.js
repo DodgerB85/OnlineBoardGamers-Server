@@ -2,7 +2,7 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
-import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText } from './NTRui'
+import { attackerGroups, combatReport, CommandKind, counterCandidates, defenseChoices, defenseLeaderCandidates, emptySelection, errorText, retreatFacts, withRetreatDestination } from './NTRui'
 import { t } from '../i18n'
 import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
@@ -48,6 +48,54 @@ export function fitMap() {
   view.scale = 1
 }
 
+// The server's zoom endpoint stores one integer zoom per seat, with no pan or fractional scale,
+// so the viewer's own map view is kept in localStorage per game and viewer instead.
+let mapViewSaveTimer = null
+const mapViewStorageKey = () => {
+  const store = useModelStore()
+  const name = typeof window !== 'undefined' ? window.initData?.name ?? '' : ''
+  return `NTR.mapView:${store.gameID}:${store.pov}:${name}`
+}
+
+export function saveMapView() {
+  mapViewSaveTimer = null
+  if (typeof localStorage === 'undefined') return
+  const view = useModelStore().viewSettings.mapView
+  try {
+    localStorage.setItem(mapViewStorageKey(), JSON.stringify({ x: view.x, y: view.y, scale: view.scale }))
+  } catch {
+    // Storage blocked or full: the map still works, it just is not remembered.
+  }
+}
+
+export function scheduleMapViewSave(delay = 300) {
+  if (typeof localStorage === 'undefined') return
+  clearTimeout(mapViewSaveTimer)
+  mapViewSaveTimer = setTimeout(saveMapView, delay)
+}
+
+export function flushMapViewSave() {
+  if (mapViewSaveTimer === null) return
+  clearTimeout(mapViewSaveTimer)
+  saveMapView()
+}
+
+export function restoreMapView() {
+  if (typeof localStorage === 'undefined') return
+  let saved
+  try {
+    saved = JSON.parse(localStorage.getItem(mapViewStorageKey()) ?? 'null')
+  } catch {
+    return
+  }
+  if (!saved || typeof saved !== 'object') return
+  const view = { x: Number(saved.x), y: Number(saved.y), scale: Number(saved.scale) }
+  if (!Object.values(view).every(Number.isFinite)) return
+  const target = useModelStore().viewSettings.mapView
+  Object.assign(target, view)
+  clampMapView(target)
+}
+
 // The position changed: whatever was being chosen no longer applies.
 function dropChoices() {
   const store = useModelStore()
@@ -73,6 +121,10 @@ export function clickPiece(id, kind) {
   if (!store.myMove) return
   const piece = kind === 'commander' ? state.commanders.find((candidate) => candidate.id === id) : state.units.find((candidate) => candidate.id === id)
   if (!piece || piece.playerId !== store.viewerId) return
+  if (isRetreatPlanning(state, store.draft)) {
+    if (kind === 'unit') selectRetreatUnit(id)
+    return
+  }
   if (ATTACK_PICK_STATES.includes(state.machineState)) {
     if (kind === 'unit' && attackerGroups(state, true).some((group) => group.unitIds.includes(id))) {
       const picked = store.draft.attackers ?? []
@@ -146,6 +198,36 @@ export function setCommandKind(kind) {
 export function chooseThreat(approachId) {
   const store = useModelStore()
   store.selection = { ...store.selection, route: null, threat: store.selection.threat === approachId ? null : approachId }
+}
+
+const isRetreatPlanning = (state, draft) =>
+  Boolean(state) && (state.machineState === MachineState.Retreating || (state.machineState === MachineState.DefenseResponse && draft.retreat === true))
+
+/** Pick the retreating unit whose destination the map clicks will set. */
+export function selectRetreatUnit(id) {
+  const store = useModelStore()
+  const state = store.engineState
+  if (!store.myMove || !isRetreatPlanning(state, store.draft)) return
+  if (!retreatFacts(state).walkers.includes(id)) return
+  store.draft = { ...store.draft, retreatUnit: id }
+}
+
+/** Send the selected retreating unit to a highlighted locale that still has room. */
+export function chooseRetreatDestination(localeId) {
+  const store = useModelStore()
+  const state = store.engineState
+  const unitId = store.draft.retreatUnit
+  if (!store.myMove || !unitId || !store.draft.plan || !isRetreatPlanning(state, store.draft)) return false
+  const locale = Number(localeId)
+  const plan = withRetreatDestination(store.draft.plan, unitId, locale, retreatFacts(state).room)
+  if (plan === store.draft.plan) return false
+  store.draft = { ...store.draft, plan }
+  return true
+}
+
+export function cancelRoute() {
+  const store = useModelStore()
+  if (store.selection.route) store.selection = { ...store.selection, route: null }
 }
 
 export function moveTo(target) {

@@ -339,11 +339,22 @@ export const mayPress = (state) => canPressAttack(new Game(state))
 // ---------------------------------------------------------------------------------------------
 export function retreatFacts(state) {
   const game = new Game(state)
+  const unitIds = retreatingUnits(game).map((unit) => unit.id)
   return {
-    unitIds: retreatingUnits(game).map((unit) => unit.id),
+    unitIds,
+    walkers: unitIds.filter((id) => state.units.find((unit) => unit.id === id)?.face?.type !== UnitType.Artillery),
     groups: retreatLossGroups(game),
     room: [...retreatRoom(game)].map(([locale, free]) => ({ locale, free })),
   }
+}
+
+/** A plan with one unit sent to a locale that has room; an empty choice loses it, others leave the plan alone. */
+export function withRetreatDestination(plan, unitId, locale, room) {
+  if (locale !== null && !room.some((entry) => entry.locale === locale && entry.free > 0)) return plan
+  const destinations = { ...(plan.destinations ?? {}) }
+  if (locale === null) delete destinations[unitId]
+  else destinations[unitId] = locale
+  return { ...plan, destinations }
 }
 
 /** Losses spread over each group in turn, every walking unit sent to the first locale with room, the first unit of a corps kept. */

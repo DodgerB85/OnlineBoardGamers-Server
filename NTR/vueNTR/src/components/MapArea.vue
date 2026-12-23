@@ -1,6 +1,6 @@
 <script setup>
 import { useModelStore } from '../stores/NTRstore'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { t } from '../i18n'
 import * as view from '../js/NTRview'
 import * as controller from '../js/NTRcontroller'
@@ -12,7 +12,7 @@ import { AUSTERLITZ } from '../js/engine/austerlitz.js'
 import { MachineState } from '../js/engine/index.js'
 import {
   moveTargets, threatTargets, setupFacts, commandersOf, sideOfSetup, localeName, approachName, draftPieces,
-  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates,
+  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf,
 } from '../js/NTRui'
 
 const store = useModelStore()
@@ -28,6 +28,11 @@ const live = computed(() => store.myMove && !store.viewSettings.showReplay)
 const machine = computed(() => store.engineState?.machineState)
 const commanding = computed(() => live.value && [MachineState.Commanding, MachineState.EndingRide].includes(machine.value))
 const inSetup = computed(() => live.value && [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(machine.value))
+const retreating = computed(() => live.value && (machine.value === MachineState.Retreating || (machine.value === MachineState.DefenseResponse && store.draft.retreat === true)))
+const retreatFacts = computed(() => (retreating.value && store.draft.plan ? retreatFactsOf(store.engineState) : null))
+const retreatLocales = computed(() => Object.fromEntries((retreatFacts.value?.room ?? []).filter((room) => room.free > 0).map((room) => [String(room.locale), room])))
+const retreatUnit = computed(() => (retreating.value ? store.draft.retreatUnit ?? null : null))
+const retreatChosen = computed(() => (retreatUnit.value !== null ? String(store.draft.plan?.destinations?.[retreatUnit.value] ?? '') : ''))
 
 // During deployment show the draft itself, not the printed-map set-up ghosts.
 const sourcePieces = computed(() => {
@@ -89,7 +94,10 @@ const pickedIds = computed(() => {
 
 const polygonPoints = (locale) => locale.polygon.map(p => p.join(',')).join(' ')
 
-const isSelected = (piece) => (piece.kind === 'commander' ? piece.id === store.selection.commanderId && store.selection.kind !== 'Unit' : store.selection.units.includes(piece.id))
+const isSelected = (piece) => {
+  if (retreatUnit.value !== null && piece.id === retreatUnit.value) return true
+  return piece.kind === 'commander' ? piece.id === store.selection.commanderId && store.selection.kind !== 'Unit' : store.selection.units.includes(piece.id)
+}
 const isPicked = (piece) => pickedIds.value.has(piece.id)
 const isEligible = (piece) => attackEligible.value.has(piece.id)
 const isRevealed = (piece) => piece.kind === 'unit' && (piece.mine ? piece.seen : piece.type !== '?')
@@ -207,7 +215,18 @@ function pickSetupApproach(id) {
 }
 function pickLocaleOrSetup(id) {
   if (inSetup.value) pickSetupLocale(id)
+  else if (retreating.value) pickRetreatLocale(id)
   else pickLocale(id)
+}
+function pickRetreatLocale(id) {
+  if (!dragState.value.moved) controller.chooseRetreatDestination(id)
+}
+const localeClickable = (id) => Boolean(localeTargets.value[id] || (inSetup.value && setupByLocale.value[String(id)]) || retreatLocales.value[String(id)])
+const localeAria = (id) => {
+  if (retreatLocales.value[String(id)]) return t('map.retreatHere') + ' ' + localeName(Number(id))
+  if (localeTargets.value[id]) return t('map.moveHere') + ' ' + localeName(Number(id))
+  if (inSetup.value && setupByLocale.value[String(id)]) return t('setup.stand') + ' ' + localeName(Number(id))
+  return undefined
 }
 
 // Clicking a group (rather than one bar) selects its commander's corps, or the first unit of a detached group.
@@ -265,16 +284,23 @@ function handleWheel(event) {
   controller.zoomMap(event.deltaY > 0 ? 0.9 : 1.1, event.clientX, event.clientY)
 }
 
+let stopMapViewWatch = null
 onMounted(() => {
   measure()
+  controller.restoreMapView()
+  stopMapViewWatch = watch(panZoom, () => controller.scheduleMapViewSave(), { deep: true })
   window.addEventListener('resize', measure)
+  window.addEventListener('beforeunload', controller.flushMapViewSave)
   window.addEventListener('pointermove', handlePointerMove)
   window.addEventListener('pointerup', handlePointerUp)
   window.addEventListener('pointercancel', handlePointerUp)
 })
 
 onUnmounted(() => {
+  stopMapViewWatch?.()
+  controller.flushMapViewSave()
   window.removeEventListener('resize', measure)
+  window.removeEventListener('beforeunload', controller.flushMapViewSave)
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
   window.removeEventListener('pointercancel', handlePointerUp)
@@ -287,7 +313,10 @@ const unitsPerPixel = computed(() => BOARD_SIZE.width / mapWidth.value / panZoom
 // until a bar is legible, keeping the map position exact; zooming in gradually shrinks the boost to 1.
 const pieceScale = computed(() => Math.max(1, MIN_BAR_PX / (BAR_W / unitsPerPixel.value)))
 const groupPx = computed(() => unitsPerPixel.value / pieceScale.value)
-const measure = () => { mapWidth.value = containerRef.value?.clientWidth || 600 }
+const measure = () => {
+  mapWidth.value = containerRef.value?.clientWidth || 600
+  controller.clampMapView(panZoom.value)
+}
 
 function scaleTransform(group) {
   const scale = pieceScale.value
@@ -319,10 +348,10 @@ function localeTooltip(locale) {
           :key="locale.id"
           :points="polygonPoints(locale)"
           class="locale"
-          :class="{ moveTarget: localeTargets[locale.id] && !localeTargets[locale.id].road, roadTarget: localeTargets[locale.id]?.road, setupLocale: setupLocales.includes(locale.id), setupFocusedLocale: inSetup && setupFocusHome === String(locale.id), historyGlow: store.historyHighlights.locales.includes(String(locale.id)) }"
-          :tabindex="localeTargets[locale.id] || (inSetup && setupByLocale[String(locale.id)]) ? 0 : undefined"
-          :role="localeTargets[locale.id] || (inSetup && setupByLocale[String(locale.id)]) ? 'button' : undefined"
-          :aria-label="localeTargets[locale.id] ? t('map.moveHere') + ' ' + localeName(Number(locale.id)) : inSetup && setupByLocale[String(locale.id)] ? t('setup.stand') + ' ' + localeName(Number(locale.id)) : undefined"
+          :class="{ moveTarget: localeTargets[locale.id] && !localeTargets[locale.id].road, roadTarget: localeTargets[locale.id]?.road, retreatTarget: retreatLocales[locale.id], retreatChosen: retreatChosen !== '' && retreatChosen === String(locale.id), setupLocale: setupLocales.includes(locale.id), setupFocusedLocale: inSetup && setupFocusHome === String(locale.id), historyGlow: store.historyHighlights.locales.includes(String(locale.id)) }"
+          :tabindex="localeClickable(locale.id) ? 0 : undefined"
+          :role="localeClickable(locale.id) ? 'button' : undefined"
+          :aria-label="localeAria(locale.id)"
           @click.stop="pickLocaleOrSetup(locale.id)"
           @keydown.enter.prevent="pickLocaleOrSetup(locale.id)"
           @keydown.space.prevent="pickLocaleOrSetup(locale.id)"
@@ -439,6 +468,8 @@ function localeTooltip(locale) {
 .locale.moveTarget, .locale.roadTarget, .locale.setupLocale { stroke-width: calc(2 * var(--px)); }
 .locale.moveTarget { stroke: #1e8449; cursor: pointer; pointer-events: all; }
 .locale.roadTarget { stroke: #1f6fa5; stroke-dasharray: calc(9 * var(--px)) calc(5 * var(--px)); cursor: pointer; pointer-events: all; } /* road march: dashed; move: solid; threat: dotted red line */
+.locale.retreatTarget { stroke: #8e44ad; cursor: pointer; pointer-events: all; }
+.locale.retreatChosen { stroke-width: calc(4 * var(--px)); fill: rgba(142, 68, 173, 0.22); }
 .locale.setupLocale { stroke: #b76400; stroke-width: calc(1.5 * var(--px)); pointer-events: all; cursor: pointer; }
 .locale.setupLocale:hover { fill: rgba(183, 100, 0, 0.12); }
 .locale.setupFocusedLocale { stroke-width: calc(3 * var(--px)); fill: rgba(183, 100, 0, 0.08); }
@@ -447,6 +478,7 @@ function localeTooltip(locale) {
 .setupApproach.chosen .approachLine { stroke: #7a4300; }
 .locale.moveTarget:hover, .locale.moveTarget:focus { fill: rgba(30, 132, 73, 0.18); }
 .locale.roadTarget:hover, .locale.roadTarget:focus { fill: rgba(31, 111, 165, 0.18); }
+.locale.retreatTarget:hover, .locale.retreatTarget:focus { fill: rgba(142, 68, 173, 0.18); }
 .locale:focus { outline: none; stroke: #000; stroke-width: calc(3 * var(--px)); }
 .localeLabel { font-family: Arial, sans-serif; font-size: calc(11 * var(--px) * 1px); font-weight: bold; fill: #1c1c1c; paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-width: calc(3.5 * var(--px)); stroke-linejoin: round; pointer-events: none; }
 

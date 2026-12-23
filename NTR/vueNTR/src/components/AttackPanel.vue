@@ -112,10 +112,15 @@ const regroupPreview = computed(() => (decision.value?.kind === 'Regroup' ? prev
 const retreating = computed(() => mine.value && (machine.value === MachineState.Retreating || (machine.value === MachineState.DefenseResponse && draft.value.retreat)))
 const facts = computed(() => (retreating.value ? retreatFacts(state.value) : null))
 const plan = computed(() => draft.value.plan)
-watch(retreating, (on) => on && set({ plan: defaultRetreat(state.value) }), { immediate: true })
+watch(retreating, (on) => {
+  if (on) set({ plan: defaultRetreat(state.value), retreatUnit: null })
+}, { immediate: true })
 const retreatPreview = computed(() => (plan.value ? prev(ActionType.Retreat, { losses: plan.value.losses, destinations: plan.value.destinations, kept: plan.value.kept }) : null))
-const walkers = computed(() => (facts.value ? facts.value.unitIds.filter((id) => unitById(id).face.type !== 'Artillery') : []))
+const walkers = computed(() => facts.value?.walkers ?? [])
 const owesLoss = (id) => facts.value.groups.some((group) => group.unitIds.includes(id))
+function selectUnit(id) {
+  controller.selectRetreatUnit(id)
+}
 const movingCorps = computed(() => {
   if (!plan.value) return []
   const byCorps = {}
@@ -259,13 +264,17 @@ function doRetreat() {
     <!-- Retreat plan (before or after combat) -->
     <div v-if="retreating && plan" class="step">
       <p class="hint">{{ t('attack.retreatHint') }}</p>
+      <p class="hint">{{ t('attack.retreatMapHint') }}</p>
       <div v-for="(group, i) in facts.groups" :key="i" class="lossRow">
         <span class="unitName">{{ t('attack.owes') }}</span>
         <UnitBlock v-for="id in group.unitIds" :key="id" :face="faceOf(id)" :side="mySide" size="sm" />
         <span class="unitName">{{ group.unitIds.reduce((sum, id) => sum + (plan.losses[id] ?? 0), 0) }} / {{ group.steps }}</span>
       </div>
-      <div v-for="id in walkers" :key="id" class="lossRow">
-        <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+      <div v-for="id in walkers" :key="id" class="lossRow" :class="{ selected: draft.retreatUnit === id }">
+        <button type="button" class="unitPick" :class="{ on: draft.retreatUnit === id }" :aria-pressed="draft.retreatUnit === id" :aria-label="t('attack.retreatSelect', { unit: unitDescription(id) })" @click="selectUnit(id)">
+          <UnitBlock :face="faceOf(id)" :side="mySide" size="sm" />
+          <span class="unitName">{{ unitDescription(id) }}</span>
+        </button>
         <input v-if="owesLoss(id)" type="number" min="0" :max="unitById(id).face.strength" :value="plan.losses[id] ?? 0" :aria-label="t('attack.loss') + ' · ' + unitDescription(id)" @input="setLoss(id, $event.target.value)" />
         <select :value="plan.destinations[id] ?? ''" :aria-label="t('attack.destination') + ' · ' + unitDescription(id)" @change="setDestination(id, $event.target.value)">
           <option value="">{{ t('attack.lost') }}</option>
@@ -356,8 +365,10 @@ function doRetreat() {
 .waiting { text-align: center; }
 .step { margin-top: 6px; }
 .unitChips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
-.unitChip, .commanderChip, .leadPill, .checkChip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 5px; min-height: 0; border: 1px solid #cfc3a6; border-radius: 4px; background: #fffdf4; cursor: pointer; font-size: 13px; }
+.unitChip, .commanderChip, .leadPill, .checkChip, .unitPick { display: inline-flex; align-items: center; gap: 3px; padding: 3px 5px; min-height: 0; border: 1px solid #cfc3a6; border-radius: 4px; background: #fffdf4; cursor: pointer; font-size: 13px; color: inherit; }
 .unitChip.on, .commanderChip.on, .leadPill.on, .checkChip.on { border-color: #177daf; background: #e1edf5; box-shadow: inset 0 0 0 1px #177daf; }
+.unitPick.on { border-color: #8e44ad; background: #f3e8f8; box-shadow: inset 0 0 0 2px #8e44ad; }
+.lossRow.selected { background: #faf3fc; border-radius: 4px; }
 .leadPill { font-size: 12px; padding: 2px 5px; }
 .commanderChip { font-weight: bold; }
 .segmented { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }

@@ -8,7 +8,7 @@ import { commanderDefinition } from '../js/engine/pieces.js'
 import UnitBlock from './UnitBlock.vue'
 import {
   ActionType, CommandKind, MachineState, arrivalLabel, arrivalRound, attachOptions, approachName, commandsLeftOf, effectiveSelection,
-  errorText, guardCandidates, orderOf, previewAction, routeLabel,
+  errorText, guardCandidates, localeName, orderOf, previewAction, routeLabel,
 } from '../js/NTRui'
 import { validActionTypes } from '../js/engine/index.js'
 
@@ -96,9 +96,13 @@ function endTurn() {
         </button>
       </div>
 
+      <!-- Two roads to one place can leave different things behind (rule 10), so the map click defers to these labelled buttons. -->
       <div v-if="sel.route" class="routes" role="group" :aria-label="t('command.route')">
-        <div class="hint">{{ t('command.route') }}</div>
-        <button v-for="route in sel.route.routes" :key="routeLabel(route.order)" type="button" class="actionsLineButton" @click="controller.moveTo({ to: sel.route.to, order: route.order })">{{ routeLabel(route.order) }}</button>
+        <div class="hint">{{ t('command.routeTo', { place: localeName(sel.route.to.locale) }) }}</div>
+        <div class="routeChoices">
+          <button v-for="route in sel.route.routes" :key="routeLabel(route.order)" type="button" class="actionsLineButton" @click="controller.moveTo({ to: sel.route.to, order: route.order })">{{ routeLabel(route.order) }}</button>
+          <button type="button" class="actionsLineButton" @click="controller.cancelRoute()">{{ t('common.cancel') }}</button>
+        </div>
       </div>
 
       <div v-if="threatAction" class="threat">
@@ -171,6 +175,7 @@ function endTurn() {
 .problem { margin: 4px 0; padding: 4px 6px; background: #fdecea; color: #c0392b; border-radius: 4px; }
 .cost { margin: 4px 0; color: #8e5400; }
 .attach, .offMap, .routes { margin: 8px 0; }
+.routeChoices { display: flex; flex-wrap: wrap; gap: 4px; }
 .attachOption, .unitPick { display: inline-flex; align-items: center; gap: 4px; margin: 3px 4px 0 0; }
 .turnButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2d8bf; }
 .actionsLineButton { margin: 0; }
