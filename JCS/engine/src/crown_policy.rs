@@ -1,18 +1,31 @@
 //! The Crown Handbook: what the Crown chooses at each decision.
 //!
 //! Each policy narrows the legal actions to the Crown's choice. One action left: the Crown takes
-//! it. Several left: they are tied, and the Player Button holder picks one. None: the handbook
-//! has no rule for this decision, and the Button holder picks freely.
+//! it. Several left: they are tied; if they pick out both players, the Crown selects the Player
+//! Button holder's (`keep_button_holders`), otherwise the Button holder picks one. None: the
+//! handbook has no rule for this decision, and the Button holder picks freely.
 
-use crate::action::{Action, CandFrom, FamAct, Kind, Office, RetireFrom};
-use crate::crown::{BEAR, LION, PEACOCK};
+use crate::action::{
+    Action, CandFrom, Dir, Ent, FamAct, Kind, Office, Piece, PresPos, RetireFrom, Unit,
+};
+use crate::crown::{BEAR, BULL, LION, PEACOCK, STAG};
 use crate::data::*;
+use crate::presidency::TOKEN;
 use crate::state::*;
 
 /// Keep the options with the highest `key`.
 fn best<K: Ord>(options: Vec<Action>, key: impl Fn(&Action) -> K) -> Vec<Action> {
     let Some(top) = options.iter().map(&key).max() else { return options };
     options.into_iter().filter(|a| key(a) == top).collect()
+}
+
+/// The legal options of the first group that has any (a priority list whose steps may tie).
+fn first_legal(legal: &[Action], groups: Vec<Vec<Action>>) -> Vec<Action> {
+    groups
+        .into_iter()
+        .map(|group| group.into_iter().filter(|a| legal.contains(a)).collect::<Vec<_>>())
+        .find(|group| !group.is_empty())
+        .unwrap_or_default()
 }
 
 /// Handbook "Family Actions" chart, one row per climate, read left to right.
@@ -40,6 +53,8 @@ impl State {
             HireConsent | HirePromise | HirePreference | DebtConsent | AllyApprove
             | OversightConsent | TaxCollectors | TaxCollectorsConsent | CoalitionConsent
             | LondonPromise | BonusPromise | BlackmailWindow | BlackmailCancel | DeregCall => refuse,
+            // it never emergency-invests, and never calls another round of voting
+            FirmEmergency | VoteMore => refuse,
             // ...but they always consent to dissolving and merging firms (handbook p.3)
             FirmConsent => match self.firm_prop {
                 Some((Action::Merge { .. } | Action::Dissolve { .. }, _)) => vec![Action::Yes],
@@ -57,6 +72,44 @@ impl State {
             Hire => self.crown_hire(legal),
             // the Crown backs itself; it wins with a majority, or an equality as former Chairman
             ChairmanSupport | ChairmanPick => vec![Action::Seat(self.actor())],
+            ChairmanDebt => self.crown_seek_debt(legal),
+            Envoy => self.crown_envoy(),
+            EnvoyChoose => self.crown_envoy_order(legal),
+            GovernSpend => self.crown_govern_spend(legal),
+            GovernChoose => self.crown_govern_choose(legal),
+            Shipping => self.crown_shipping(legal),
+            MilitaryAssign => self.crown_assign_officer(),
+            // "If there is more than one eligible officer to become a Commander, Crown will
+            // choose their own officer."
+            MilitaryAppoint => vec![Action::Appoint { army: self.ctx.n as u8, seat: self.actor() }],
+            PresOrder => self.crown_pres_order(legal),
+            TradeDeclare => self.crown_trade_declare(legal),
+            TradeSpend => self.crown_trade_spend(),
+            TradePlace => self.crown_place_writer(legal),
+            AllyBuy => self.crown_ally_buy(legal),
+            DeployTarget => self.crown_deploy_target(legal),
+            DeployExhaust => self.crown_deploy_exhaust(legal),
+            Administer => self.crown_administer(),
+            AdministerChoose => self.crown_administer_choose(legal),
+            ChinaTrade => self.crown_china_trade(),
+            // "If there are emergency loans, the Crown always will discard Royal Protection"
+            RoyalProtection => vec![Action::Yes],
+            Dividends => self.crown_dividends(),
+            ChooseLaw => self.crown_choose_law(legal),
+            // "If the Crown is Prime Minister, choose the Law randomly" (crown_decides)
+            OldIdeas => legal.to_vec(),
+            Impeach => self.crown_impeach(legal),
+            PickPolicy => self.crown_policy([self.picked_policy(0), self.picked_policy(1)]),
+            NewPm => {
+                let (p, n) = (self.vote.policy.unwrap(), DIAL.len());
+                self.crown_policy([Some((p + 1) % n), Some((p + n - 1) % n)])
+            }
+            PowerSwap => self.crown_power_swap(),
+            WarShips => self.crown_war_cut(legal),
+            WarOfficers => self.crown_war_cut(legal),
+            BoardOfControl => self.crown_board_of_control(legal),
+            MilitaryOversight => self.crown_oversight(legal),
+            OversightAppoint => vec![Action::Seat(self.actor())],
             _ => vec![],
         }
     }
@@ -76,6 +129,12 @@ impl State {
     /// Rank of a Presidency in AI card priority, highest first (for `best`).
     fn ai_rank(&self, p: u8) -> std::cmp::Reverse<usize> {
         std::cmp::Reverse(self.ai_presidencies().iter().position(|&x| x == p).unwrap())
+    }
+
+    /// Rank of a region in the AI card's region priority, highest first (for `best`).
+    fn ai_region_rank(&self, r: u8) -> std::cmp::Reverse<usize> {
+        let priority = &data().ai_cards[self.ai_face.unwrap() as usize].regions;
+        std::cmp::Reverse(priority.iter().position(|&x| x == r).unwrap())
     }
 
     /// The shaded card of a three-card splay (0 left, 1 middle, 2 right).
@@ -203,36 +262,32 @@ impl State {
 
     // ------------------------------------------------------------ Firms
 
-    /// Handbook "Investing in a Firm": in the lion, bear and peacock climates, once all players
-    /// have finished, one investment if the Crown holds a majority of Company shares, with
-    /// Company shares, then workshops, never taking a majority of the firm. 2P: the Button
-    /// holder's firm first.
+    /// Handbook "Investing in a Firm": in the lion, bear and peacock climates, one investment if
+    /// the Crown holds a majority of Company shares, with Company shares, then workshops, never
+    /// taking a majority of the firm. 2P: both players' firms tie, and the Player Button picks.
+    /// `ph_firms` asks the Crown only once all players have finished.
     fn crown_firms_act(&self, legal: &[Action]) -> Vec<Action> {
         let crown = self.actor();
         let wants = matches!(self.climate, LION | BEAR | PEACOCK);
-        let others_passed = self.ctx.k as usize + 1 >= self.n() as usize;
         let invested =
             self.ctx.tried.iter().any(|(s, a)| *s == crown && matches!(a, Action::Invest { .. }));
         let majority = 2 * self.shares_of(crown) > self.total_shares();
-        let may_invest = wants && others_passed && majority && !invested;
+        let may_invest = wants && majority && !invested;
         if !may_invest {
             return vec![Action::Done];
         }
-        let button = self.button.unwrap();
-        let other = (0..self.n()).find(|&s| s != crown && s != button).unwrap();
-        for manager in [button, other] {
+        let mut invest = vec![];
+        for manager in self.player_seats() {
             let Some(firm) = self.manager_of(manager) else { continue };
             let mine = firm.shares.iter().filter(|&&s| s == crown).count();
             if 2 * (mine + 1) > firm.shares.len() + 1 {
                 continue;
             }
             // Company shares come first among the sources; workshops are interchangeable.
-            let invest = |a: &&Action| matches!(a, Action::Invest { manager: m, .. } if *m == manager);
-            if let Some(a) = legal.iter().find(invest) {
-                return vec![a.clone()];
-            }
+            let source = |a: &&Action| matches!(a, Action::Invest { manager: m, .. } if *m == manager);
+            invest.extend(legal.iter().find(source).cloned());
         }
-        vec![Action::Done]
+        if invest.is_empty() { vec![Action::Done] } else { invest }
     }
 
     // ------------------------------------------------------------ Hiring
@@ -274,13 +329,984 @@ impl State {
             (class, ribbon, self.ai_rank(presidency))
         })
     }
+
+    // ------------------------------------------------------------ Presidency facts
+
+    fn crown_presides(&self, p: u8) -> bool {
+        self.president_seat(p) == self.crown
+    }
+
+    fn player_presides(&self, p: u8) -> bool {
+        self.president_seat(p).is_some_and(|s| Some(s) != self.crown)
+    }
+
+    fn crown_writers(&self, p: u8) -> usize {
+        self.writers[p as usize].iter().filter(|&&s| Some(s) == self.crown).count()
+    }
+
+    fn player_writers(&self, p: u8) -> usize {
+        self.writers[p as usize].len() - self.crown_writers(p)
+    }
+
+    fn crown_governs_in(&self, p: u8) -> bool {
+        (0..REGIONS as u8).any(|r| {
+            self.regions[r as usize].ctrl == Some(p)
+                && self.holder(Office::Governor(r)) == self.crown
+        })
+    }
+
+    /// The Crown holds a majority of the Army's pieces (officers and Commander).
+    fn crown_army_majority(&self, p: u8) -> bool {
+        self.army_counts(p, None).has_crown_majority()
+    }
+
+    /// Army `p`'s pieces (officers and Commander), with one more of `added`'s officers.
+    fn army_counts(&self, p: u8, added: Option<u8>) -> ArmyCounts {
+        let crown = self.crown.unwrap();
+        let pieces = |s: u8| self.army_pieces(p as usize, s) + (added == Some(s)) as u32;
+        ArmyCounts {
+            crown: pieces(crown),
+            strongest_player: (0..self.n()).filter(|&s| s != crown).map(pieces).max().unwrap_or(0),
+            total: (0..self.n()).map(pieces).sum(),
+        }
+    }
+
+    fn crown_commands(&self, p: u8) -> bool {
+        self.armies[p as usize].commander == self.crown
+    }
+
+    fn player_commands(&self, p: u8) -> bool {
+        self.armies[p as usize].commander.is_some_and(|c| Some(c) != self.crown)
+    }
+
+    /// The two players' seats (every seat but the Crown's).
+    fn player_seats(&self) -> impl Iterator<Item = u8> + '_ {
+        (0..self.n()).filter(|&s| Some(s) != self.crown)
+    }
+
+    fn crown_officer_majority(&self, p: u8) -> bool {
+        let officers = &self.armies[p as usize].officers;
+        2 * officers.iter().filter(|o| Some(o.0) == self.crown).count() > officers.len()
+    }
+
+    /// Rulebook "Clarifications for the Crown": the most orders a President could fill in one
+    /// go, whatever the ships.
+    fn trade_route(&self, p: u8) -> usize {
+        if !self.home_ok(p) {
+            return 0;
+        }
+        let every_region: Vec<u32> = (0..REGIONS as u32).collect();
+        self.reachable(p, &every_region).len()
+    }
+
+    // ------------------------------------------------------------ Chairman
+
+    /// Handbook "Seek Debt": one Debt advance for each Presidency with an open home port (bull,
+    /// stag), sea zone with less than 2 ships (lion), or Presidency where the Crown is
+    /// Commander or holds a majority of the Army box (bear); none in the peacock climate.
+    fn crown_seek_debt(&self, legal: &[Action]) -> Vec<Action> {
+        let presidencies = [0u8, 1, 2];
+        let advances = match self.climate {
+            BULL | STAG => presidencies.iter().filter(|&&p| self.home_ok(p)).count(),
+            LION => (0..CHINA).filter(|&z| self.ships_in_zone(z) < 2).count(),
+            BEAR => presidencies
+                .iter()
+                .filter(|&&p| self.crown_commands(p) || self.crown_army_majority(p))
+                .count(),
+            _ => 0,
+        } as u32;
+        // shortcut: only the 3 free advances; asking shareholders for more comes with favors
+        let largest = legal
+            .iter()
+            .filter_map(|a| match a {
+                Action::Amount(n) if *n <= advances => Some(*n),
+                _ => None,
+            })
+            .max();
+        largest.map(Action::Amount).into_iter().collect()
+    }
+
+    /// Handbook "Allocate Company Balance": the climate's priority list, giving as much as
+    /// possible to a step that cannot be paid in full; the remainder to the Manager of Shipping.
+    pub(crate) fn crown_allocate(&mut self) {
+        let order = self.ai_presidencies();
+        let president = |p: u8| Office::President(p).ix();
+        let trade = Office::Trade.ix(); // the Governor General draws on the same treasury
+        let shipping = Office::Shipping.ix();
+        let crown_gg = self.in_play(Office::GovernorGeneral)
+            && self.holder(Office::GovernorGeneral) == self.crown;
+        let each = |amount: u32, pick: &dyn Fn(u8) -> bool| -> Vec<(usize, u32)> {
+            order.iter().filter(|&&p| pick(p)).map(|&p| (president(p), amount)).collect()
+        };
+        let most_ships = order
+            .iter()
+            .filter(|&&p| self.crown_presides(p))
+            .max_by_key(|&&p| (self.ships_in_zone(p), self.ai_rank(p)))
+            .copied();
+        let steps: Vec<(usize, u32)> = match self.climate {
+            BULL => [each(4, &|p| self.home_ok(p)), vec![(trade, 5)]].concat(),
+            STAG => [
+                each(4, &|p| self.crown_presides(p) && self.home_ok(p)),
+                each(1, &|p| self.crown_writers(p) > 0),
+                vec![(trade, 3)],
+            ]
+            .concat(),
+            LION => [
+                each(5, &|p| self.ships_in_zone(p) < 2)
+                    .into_iter()
+                    .map(|(_, n)| (shipping, n))
+                    .collect(),
+                most_ships.map(|p| (president(p), 4)).into_iter().collect(),
+                vec![(trade, 3)],
+                each(1, &|p| self.crown_writers(p) > 0),
+            ]
+            .concat(),
+            BEAR => [
+                each(4, &|p| self.crown_army_majority(p)),
+                each(2, &|p| self.crown_governs_in(p)),
+                if crown_gg { vec![(trade, 4)] } else { vec![] },
+                each(2, &|p| self.crown_writers(p) > 0),
+            ]
+            .concat(),
+            _ => [
+                each(5, &|p| self.crown_commands(p) || self.crown_officer_majority(p)),
+                each(2, &|p| self.crown_governs_in(p)),
+                if crown_gg { vec![(trade, 5)] } else { vec![] },
+            ]
+            .concat(),
+        };
+        for (office, amount) in steps.into_iter().chain([(shipping, u32::MAX)]) {
+            let paid = amount.min(self.balance.max(0) as u32);
+            self.treasury[office] += paid;
+            self.balance -= paid as i32;
+        }
+    }
+
+    // ------------------------------------------------------------ Director of Trade
+
+    /// Handbook "Special Envoy": exactly £3, while £3 is available and an order can be opened.
+    fn crown_envoy(&self) -> Vec<Action> {
+        let can_open = !self.closed_orders_outside_company().is_empty();
+        let can_pay = self.treasury[Office::Trade.ix()] >= 3;
+        vec![if can_open && can_pay { Action::Amount(3) } else { Action::Done }]
+    }
+
+    /// The northernmost closed order in the first region of the AI card's priority not
+    /// controlled by the Company.
+    fn crown_envoy_order(&self, legal: &[Action]) -> Vec<Action> {
+        let d = data();
+        let priority = &d.ai_cards[self.ai_face.unwrap() as usize].regions;
+        priority
+            .iter()
+            .flat_map(|&r| d.orders_north(r))
+            .map(|o| Action::Order(o as u8))
+            .find(|a| legal.contains(a))
+            .into_iter()
+            .collect()
+    }
+
+    /// Handbook "Transfers": two transfers, walking the climate's priority list once.
+    pub(crate) fn crown_envoy_transfers(&mut self) {
+        use Moved::*;
+        use Spot::*;
+        let list: &[(Moved, Spot, Spot)] = match self.climate {
+            BULL => &[
+                (CrownWriter, ShortestRoute, LongestRoute),
+                (Ship, ShortestRoute, LongestRoute),
+                (PlayerWriter, LongestRoute, ShortestRoute),
+            ],
+            STAG => &[
+                (Ship, ShortestRoute, LongestRoute),
+                (CrownWriter, FewestShips, MostShips),
+                (PlayerWriter, LongestRoute, ShortestRoute),
+            ],
+            LION => &[
+                (Ship, FewestCrownWriters, MostCrownWriters),
+                (CrownWriter, FewestShips, MostShips),
+                (Ship, FewestCrownWriters, China),
+                (Ship, MostPlayerWriters, FewestPlayerWriters),
+            ],
+            BEAR => &[
+                (Ship, PlayerPresidency, CrownPresidency),
+                (CrownWriter, FewestShips, MostShips),
+                (CrownWriter, PlayerPresidency, CrownPresidency),
+            ],
+            _ => &[
+                (CrownWriter, PlayerPresidency, CrownPresidency),
+                (Ship, FewestCrownWriters, MostCrownWriters),
+                (Ship, FewestCrownWriters, MostCrownWriters),
+                (PlayerWriter, PlayerPresidency, CrownPresidency),
+            ],
+        };
+        for &(moved, from, to) in list {
+            if self.ctx.k >= 2 {
+                break;
+            }
+            let mut best = self.crown_transfer(moved, from, to);
+            if self.keep_button_holders(&mut best) {
+                self.pass_button();
+            }
+            if let Some(m) = best.into_iter().next() {
+                self.do_envoy_move(m);
+            }
+        }
+        self.ctx.k = 2;
+    }
+
+    /// The best transfers (tied ones pick out different players): the best place to move from,
+    /// then to (AI arrows break ties), then the piece: Company ships, then non-fatigued ships,
+    /// then Crown ships, then player ships. Comparing these keys in that order is one maximum
+    /// over the tuple.
+    fn crown_transfer(&self, moved: Moved, from: Spot, to: Spot) -> Vec<Action> {
+        let crown = self.crown.unwrap();
+        let rank = |loc: u8| if loc == CHINA { std::cmp::Reverse(3) } else { self.ai_rank(loc) };
+        let piece_key = |piece: Piece| match piece {
+            Piece::Writer(_) => (false, false, false),
+            Piece::Ship(i) => (
+                false,
+                !self.ships[i as usize].fatigued,
+                self.sy_owner[i as usize] == Some(crown),
+            ),
+            _ => (true, true, false),
+        };
+        let key = |m: &Action| {
+            let Action::Move { piece, from: a, to: b } = *m else { return None };
+            let fits = match piece {
+                Piece::Writer(w) => match moved {
+                    Moved::CrownWriter => w == crown,
+                    Moved::PlayerWriter => w != crown,
+                    Moved::Ship => false,
+                },
+                _ => matches!(moved, Moved::Ship),
+            };
+            if !fits {
+                return None;
+            }
+            let from_key = (self.spot_key(from, a)?, rank(a));
+            let to_key = (self.spot_key(to, b)?, rank(b));
+            Some((from_key, to_key, piece_key(piece)))
+        };
+        let moves = self.legal_envoy_moves().into_iter().filter(|m| key(m).is_some()).collect();
+        best(moves, key)
+    }
+
+    /// How much a priority-list place wants a location (higher first); None: it does not apply.
+    fn spot_key(&self, spot: Spot, loc: u8) -> Option<i64> {
+        use Spot::*;
+        if spot == China {
+            return (loc == CHINA).then_some(0);
+        }
+        if loc == CHINA {
+            return None;
+        }
+        let ships = self.ships_in_zone(loc) as i64;
+        let route = self.trade_route(loc) as i64;
+        let crown_writers = self.crown_writers(loc) as i64;
+        let player_writers = self.player_writers(loc) as i64;
+        match spot {
+            ShortestRoute => Some(-route),
+            LongestRoute => Some(route),
+            FewestShips => Some(-ships),
+            MostShips => Some(ships),
+            FewestCrownWriters => Some(-crown_writers),
+            MostCrownWriters => Some(crown_writers),
+            FewestPlayerWriters => Some(-player_writers),
+            MostPlayerWriters => Some(player_writers),
+            PlayerPresidency => self.player_presides(loc).then_some(0),
+            CrownPresidency => self.crown_presides(loc).then_some(0),
+            China => None,
+        }
+    }
+
+    // ------------------------------------------------------------ Governor General
+
+    /// Handbook "Govern": only with the climate's number of dice (bull 5, stag and lion 3,
+    /// bear and peacock 2).
+    fn crown_govern_spend(&self, legal: &[Action]) -> Vec<Action> {
+        let dice = [5, 3, 3, 2, 2][self.climate as usize];
+        let spend = Action::Amount(dice);
+        vec![if legal.contains(&spend) { spend } else { Action::Done }]
+    }
+
+    /// Handbook "Govern" results: Tax shared evenly among Crown Presidencies, the remainder to
+    /// the Company Balance (bull, stag); a Company ship (lion) or a regiment (bear, peacock),
+    /// placed by the Button holder.
+    fn crown_govern_choose(&self, legal: &[Action]) -> Vec<Action> {
+        match self.climate {
+            BULL | STAG => {
+                let crown_presidencies: Vec<u8> = self
+                    .ai_presidencies()
+                    .into_iter()
+                    .filter(|&p| self.crown_presides(p))
+                    .collect();
+                let results = self.company_regions().len();
+                let shared = crown_presidencies.len();
+                let i = self.ctx.k as usize;
+                vec![if shared > 0 && i < results - results % shared {
+                    Action::Office(Office::President(crown_presidencies[i % shared]))
+                } else {
+                    Action::Tax { to_company: true }
+                }]
+            }
+            LION => legal.iter().filter(|a| matches!(a, Action::Zone(_))).cloned().collect(),
+            _ => legal.iter().filter(|a| matches!(a, Action::Army(_))).cloned().collect(),
+        }
+    }
+
+    // ------------------------------------------------------------ Manager of Shipping
+
+    /// Handbook "Manager of Shipping": fit Crown ships, then player ships (the Player Button picks
+    /// between players), buy the climate's Company ships (bull none, stag 1, lion as many as
+    /// able, bear 1, peacock none), then lease with what is left; every ship goes to the same
+    /// sea zone.
+    fn crown_shipping(&self, legal: &[Action]) -> Vec<Action> {
+        let zone = self.crown_ship_zone();
+        let buy_limit = match self.climate {
+            STAG | BEAR => 1,
+            LION => u32::MAX,
+            _ => 0,
+        };
+        let fit = |owner| Action::FitShip { owner, zone };
+        let buy = if self.ctx.k < buy_limit { vec![Action::BuyCompanyShip(zone)] } else { vec![] };
+        first_legal(
+            legal,
+            vec![
+                vec![fit(self.actor())],
+                self.player_seats().map(fit).collect(),
+                buy,
+                vec![Action::LeaseShip(zone)],
+            ],
+        )
+    }
+
+    /// Handbook "Placing Ships": the climate's sea zone (the highest number may be zero).
+    fn crown_ship_zone(&self) -> u8 {
+        if self.climate == PEACOCK && self.in_play(Office::China) {
+            return CHINA;
+        }
+        let any_crown_presidency = (0..3).any(|p| self.crown_presides(p));
+        let key = |p: u8| match self.climate {
+            BULL => (self.trade_route(p), self.crown_presides(p) as usize),
+            STAG => (self.trade_route(p), self.crown_writers(p)),
+            LION if any_crown_presidency => (self.crown_presides(p) as usize, 0),
+            LION => (self.writers[p as usize].len(), 0),
+            _ => (self.crown_writers(p), 0),
+        };
+        (0..3).max_by_key(|&p| (key(p), self.ai_rank(p))).unwrap()
+    }
+
+    // ------------------------------------------------------------ Military Affairs
+
+    /// Handbook "Transfers": two transfers, regiments first, then Crown officers, then player
+    /// officers, never undoing the first transfer.
+    pub(crate) fn crown_military_transfers(&mut self) {
+        let mut previous = None;
+        for _ in 0..2 {
+            let mut best = self.crown_army_transfer(previous.as_ref());
+            if self.keep_button_holders(&mut best) {
+                self.pass_button();
+            }
+            let Some(transfer) = best.into_iter().next() else { break };
+            self.do_military_move(transfer.clone());
+            previous = Some(transfer);
+        }
+        self.ctx.k = 2;
+    }
+
+    /// The best transfers by the climate's priority (tied ones pick out different players); the
+    /// AI arrows break ties, from-Army first.
+    fn crown_army_transfer(&self, previous: Option<&Action>) -> Vec<Action> {
+        let crown = self.crown.unwrap();
+        let piece_order = |piece: Piece| match piece {
+            Piece::Regiment => 2,
+            Piece::Officer(w) if w == crown => 1,
+            _ => 0,
+        };
+        let ships = |p: u8| self.ships_in_zone(p) as i64;
+        let army_keys = |from: u8, to: u8| match self.climate {
+            BULL | STAG => {
+                (self.player_presides(from) && self.crown_presides(to)).then_some((0, 0))
+            }
+            LION => Some((-ships(from), ships(to))),
+            _ => (self.player_commands(from) && self.crown_commands(to)).then_some((0, 0)),
+        };
+        let key = |m: &Action| {
+            let Action::Move { piece, from, to } = *m else { return None };
+            let undoes = previous == Some(&Action::Move { piece, from: to, to: from });
+            let (from_key, to_key) = army_keys(from, to).filter(|_| !undoes)?;
+            Some((piece_order(piece), (from_key, self.ai_rank(from)), (to_key, self.ai_rank(to))))
+        };
+        let moves = self.legal_military_moves().into_iter().filter(|m| key(m).is_some()).collect();
+        best(moves, key)
+    }
+
+    /// Handbook "Assign Officers": each step keeps the Armies that score highest on it (a step
+    /// no Army meets keeps them all), then the AI arrows break the tie.
+    fn crown_assign_officer(&self) -> Vec<Action> {
+        let officer = self.training[0];
+        let before = |p: u8| self.army_counts(p, None);
+        let after = |p: u8| self.army_counts(p, Some(officer));
+        let new_majority = |p: u8| {
+            (after(p).has_crown_majority() && !before(p).has_crown_majority()) as u32
+        };
+        let equality = |p: u8| {
+            let (b, a) = (before(p), after(p));
+            (2 * b.strongest_player > b.total && a.crown == a.strongest_player) as u32
+        };
+        let majority_kept = |p: u8| {
+            (before(p).has_crown_majority() && after(p).has_crown_majority()) as u32
+        };
+        let crown_presidency = |p: u8| self.crown_presides(p) as u32;
+        let governor = |p: u8| self.crown_governs_in(p) as u32;
+        let commander = |p: u8| self.crown_commands(p) as u32;
+        let most_ships = |p: u8| self.ships_in_zone(p);
+        let steps: [&dyn Fn(u8) -> u32; 7] = match self.climate {
+            BULL | STAG | LION => [
+                &crown_presidency,
+                &most_ships,
+                &governor,
+                &new_majority,
+                &equality,
+                &majority_kept,
+                &commander,
+            ],
+            _ => [
+                &new_majority,
+                &equality,
+                &majority_kept,
+                &governor,
+                &commander,
+                &crown_presidency,
+                &most_ships,
+            ],
+        };
+        let mut armies = vec![0u8, 1, 2];
+        for step in steps {
+            let top = armies.iter().map(|&p| step(p)).max();
+            armies.retain(|&p| Some(step(p)) == top);
+        }
+        let army = armies.into_iter().max_by_key(|&p| self.ai_rank(p)).unwrap();
+        vec![Action::Assign { army }]
+    }
+
+    // ------------------------------------------------------------ Presidency
+
+    /// Handbook "Presidency Operations": Governors first, then the Commander, then Trade.
+    /// shortcut: Governors act in region order, not order of formation (not tracked); track
+    /// formation if a game shows the difference matters.
+    fn crown_pres_order(&self, legal: &[Action]) -> Vec<Action> {
+        let rank = |a: &Action| match a {
+            Action::Act(PresPos::Governor(_)) => 0,
+            Action::Act(PresPos::Commander) => 1,
+            _ => 2,
+        };
+        legal.iter().min_by_key(|a| rank(a)).cloned().into_iter().collect()
+    }
+
+    /// Handbook "Trade": the dice the Crown must be able to roll (bull 2 ... peacock 6).
+    fn crown_trade_dice(&self) -> u32 {
+        [2, 3, 4, 5, 6][self.climate as usize]
+    }
+
+    /// What an order pays the Company: half its value when it is already half-filled.
+    pub(crate) fn fill_value(&self, o: usize) -> u32 {
+        let value = data().orders[o].value;
+        if self.orders[o].filled == 2 { value / 2 } else { value }
+    }
+
+    /// The value of a trade route: the best orders the Presidency's ships could fill.
+    /// shortcut: ignores that filled orders must connect, so a route can be overvalued; search
+    /// connected orders if the Crown declares regions it then cannot fill.
+    fn route_value(&self, p: u8, declared: &[u32]) -> u32 {
+        let mut values: Vec<u32> =
+            self.reachable(p, declared).into_iter().map(|o| self.fill_value(o)).collect();
+        values.sort_unstable_by(|a, b| b.cmp(a));
+        values.into_iter().take(self.ships_in_zone(p) as usize).sum()
+    }
+
+    /// Declare, one at a time, the region that adds most to the route's value while the Crown
+    /// can still pay £1 for it on top of its dice; then trade, or skip trading if it cannot pay.
+    /// shortcut: greedy, so it misses a region worth declaring only for the regions behind it.
+    fn crown_trade_declare(&self, legal: &[Action]) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let declared = &self.ctx.list;
+        let treasury = self.pres_treasury(p);
+        let dice = self.crown_trade_dice();
+        if treasury < dice + declared.len() as u32 {
+            return vec![Action::No];
+        }
+        let value_with = |r: u8| {
+            let mut route = declared.clone();
+            route.push(r as u32);
+            self.route_value(p, &route)
+        };
+        let gain = legal
+            .iter()
+            .filter_map(|a| match a {
+                Action::Region(r) if !declared.contains(&(*r as u32)) => Some(*r),
+                _ => None,
+            })
+            .map(|r| (value_with(r), r))
+            .max_by_key(|&(value, r)| (value, self.ai_region_rank(r)))
+            .filter(|&(value, _)| value > self.route_value(p, declared));
+        match gain {
+            Some((_, r)) if treasury > dice + declared.len() as u32 => vec![Action::Region(r)],
+            _ => vec![Action::Yes],
+        }
+    }
+
+    /// The required dice, plus up to £3 more if the treasury has it.
+    fn crown_trade_spend(&self) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let wanted = self.ctx.list.len() as u32 + self.crown_trade_dice() + 3;
+        vec![Action::Amount(wanted.min(self.pres_treasury(p)))]
+    }
+
+    /// Handbook "Filling Orders": the most valuable order; ties go to the home region, then the
+    /// closest region, then the most southerly order. Crown writers first, then the players'
+    /// (the Player Button picks between players).
+    /// shortcut: "most southerly" compares orders within a region only (no board coordinates).
+    fn crown_place_writer(&self, legal: &[Action]) -> Vec<Action> {
+        let home = PRES_REGION[self.pres_in_progress() as usize];
+        let d = data();
+        let order_key = |o: usize| {
+            let region = d.orders[o].region;
+            let distance = self.region_distance(home, region);
+            (self.fill_value(o), region == home, std::cmp::Reverse(distance), d.north_rank[o])
+        };
+        let Some(order) = legal
+            .iter()
+            .filter_map(|a| match a {
+                Action::Place { order, .. } => Some(*order),
+                _ => None,
+            })
+            .max_by_key(|&o| order_key(o as usize))
+        else {
+            return vec![];
+        };
+        let place = |owner| Action::Place { owner, order };
+        first_legal(
+            legal,
+            vec![
+                vec![place(self.actor())],
+                self.player_seats().map(place).collect(),
+                vec![place(TOKEN)],
+            ],
+        )
+    }
+
+    /// Regions crossed between two regions.
+    fn region_distance(&self, from: u8, to: u8) -> usize {
+        let mut seen = vec![from];
+        let mut ring = vec![from];
+        let mut distance = 0;
+        while !ring.contains(&to) && !ring.is_empty() {
+            let next: Vec<u8> = ring
+                .iter()
+                .flat_map(|&r| data().regions[r as usize].adj.iter().copied())
+                .filter(|r| !seen.contains(r))
+                .collect();
+            seen.extend(&next);
+            ring = next;
+            distance += 1;
+        }
+        distance
+    }
+
+    /// Handbook "Local Alliances": one a turn; lion: the cheapest affordable with Army strength
+    /// 3+; bear, peacock: the most expensive affordable with strength 2+; bull, stag: none.
+    fn crown_ally_buy(&self, legal: &[Action]) -> Vec<Action> {
+        let crown = self.actor();
+        let p = self.pres_in_progress();
+        let tried =
+            self.ctx.tried.iter().any(|(s, a)| *s == crown && matches!(a, Action::BuyAlly(_)));
+        let strength = self.active_dice(p);
+        let cost = |a: &&Action| match a {
+            Action::BuyAlly(i) => data().allies[*i as usize].cost,
+            _ => 0,
+        };
+        let allies = legal.iter().filter(|a| matches!(a, Action::BuyAlly(_)));
+        let pick = match self.climate {
+            _ if tried => None,
+            LION if strength >= 3 => allies.min_by_key(cost),
+            BEAR | PEACOCK if strength >= 2 => allies.max_by_key(cost),
+            _ => None,
+        };
+        vec![pick.cloned().unwrap_or(Action::Done)]
+    }
+
+    /// Handbook "Deploy": the dice the Crown must be able to roll against a region.
+    fn crown_deploy_dice(&self, r: u8) -> u32 {
+        let company = self.regions[r as usize].ctrl.is_some();
+        let dice = if company { [2, 3, 4, 5, 6] } else { [6, 5, 4, 3, 2] };
+        dice[self.climate as usize]
+    }
+
+    /// Bull, stag and lion Commanders deploy once a turn; bear and peacock try again.
+    fn crown_deployed_enough(&self) -> bool {
+        let crown = self.actor();
+        let deployed = self.ctx.tried.iter().any(|(s, a)| *s == crown && *a == Action::Roll);
+        deployed && !matches!(self.climate, BEAR | PEACOCK)
+    }
+
+    /// Handbook "Deploy Target Regions": the first group of the climate's list with a region the
+    /// Crown can roll its dice against; the AI card's region priority breaks ties.
+    fn crown_deploy_target(&self, legal: &[Action]) -> Vec<Action> {
+        if self.crown_deployed_enough() {
+            return vec![Action::Done];
+        }
+        let p = self.pres_in_progress();
+        let home = PRES_REGION[p as usize];
+        let strength = self.active_dice(p);
+        let targets: Vec<u8> = legal
+            .iter()
+            .filter_map(|a| match a {
+                Action::Region(r) => Some(*r),
+                _ => None,
+            })
+            .filter(|&r| strength >= self.empire_strength(r) + self.crown_deploy_dice(r))
+            .collect();
+        let company = |r: u8| self.regions[r as usize].ctrl.is_some();
+        let ours = |r: u8| self.regions[r as usize].ctrl == Some(p);
+        let closed = |r: u8| self.region_orders(r).any(|o| self.orders[o].closed);
+        let next_to = |r: u8, side: &dyn Fn(u8) -> bool| {
+            data().regions[r as usize].adj.iter().any(|&n| side(n))
+        };
+        let home_closed = |r: u8| r == home && closed(r);
+        let ours_closed = |r: u8| ours(r) && closed(r);
+        let home_free = |r: u8| r == home && !company(r);
+        let free_next_to_company = |r: u8| !company(r) && next_to(r, &company);
+        let free_next_to_ours = |r: u8| !company(r) && next_to(r, &ours);
+        let groups: &[&dyn Fn(u8) -> bool] = match self.climate {
+            BEAR | PEACOCK => &[&home_free, &free_next_to_ours, &ours_closed],
+            _ => &[&home_closed, &ours_closed, &home_free, &free_next_to_company],
+        };
+        let target = groups.iter().find_map(|in_group| {
+            targets.iter().copied().filter(|&r| in_group(r)).max_by_key(|&r| self.ai_region_rank(r))
+        });
+        vec![target.map_or(Action::Done, Action::Region)]
+    }
+
+    /// Handbook "Deploy": exhaust Local Alliances, then Crown officers, then player officers (the
+    /// Player Button picks between players), then regiments, until the required dice are reached;
+    /// then roll.
+    fn crown_deploy_exhaust(&self, legal: &[Action]) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let target = self.ctx.target;
+        let needed = self.empire_strength(target) + self.crown_deploy_dice(target);
+        if self.crown_deployed_enough() || self.ctx.cur + self.active_dice(p) < needed {
+            return vec![Action::Done];
+        }
+        if self.ctx.cur >= needed {
+            return vec![Action::Roll];
+        }
+        let ally = legal.iter().find(|a| matches!(a, Action::Exhaust(Unit::Ally(_)))).cloned();
+        let officer = |o| Action::Exhaust(Unit::Officer(o));
+        first_legal(
+            legal,
+            vec![
+                ally.into_iter().collect(),
+                vec![officer(self.actor())],
+                self.player_seats().map(officer).collect(),
+                vec![Action::Exhaust(Unit::Regiment)],
+            ],
+        )
+    }
+
+    /// Handbook "Administer": while the pool holds the climate's dice (bull 3, stag, lion and
+    /// bear 2, peacock 1).
+    fn crown_administer(&self) -> Vec<Action> {
+        let dice = [3, 2, 2, 2, 1][self.climate as usize];
+        vec![if self.ctx.pool >= dice { Action::Administer } else { Action::Done }]
+    }
+
+    /// Tax to a Crown Presidency, otherwise the Company Balance (bull, stag); Build Ship
+    /// (lion); Commission Regiment (bear, peacock). Tax when the result is out of pieces.
+    fn crown_administer_choose(&self, legal: &[Action]) -> Vec<Action> {
+        let tax = Action::Tax { to_company: !self.crown_presides(self.pres_in_progress()) };
+        let result = match self.climate {
+            BULL | STAG => tax.clone(),
+            LION => Action::BuildShip,
+            _ => Action::Regiment,
+        };
+        vec![if legal.contains(&result) { result } else { tax }]
+    }
+
+    /// Handbook "Trade in China": with every ship there, if that is the climate's dice (bull 1,
+    /// stag and lion 2, bear and peacock 3).
+    fn crown_china_trade(&self) -> Vec<Action> {
+        let dice = [1, 2, 2, 3, 3][self.climate as usize];
+        vec![if self.ships_in_zone(CHINA) >= dice { Action::Yes } else { Action::No }]
+    }
+
+    // ------------------------------------------------------------ Revenue
+
+    /// Handbook "Revenue": at least one dividend, then more while the Balance keeps the
+    /// climate's reserve (bull £0, stag £2, lion £4, bear £6, peacock £8).
+    fn crown_dividends(&self) -> Vec<Action> {
+        let reserve = [0, 2, 4, 6, 8][self.climate as usize];
+        let keeps_reserve = self.balance - self.total_shares() as i32 >= reserve;
+        vec![if self.ctx.k == 0 || keeps_reserve { Action::Dividend } else { Action::Done }]
+    }
+
+    // ------------------------------------------------------------ Parliament
+
+    /// Handbook "Parliament Meets": the Crown votes with all its enterprises, plus free votes for
+    /// the size of its treasury (£4+: 1 ... £15+: 4), by its Voting Plan, even as Prime Minister;
+    /// it casts them all in its first vote. On Deregulation it votes against, last in every
+    /// round, and spends once, up to the climate's limit (bull £6 ... peacock £2), if that makes
+    /// the vote fail.
+    pub(crate) fn crown_vote(&mut self) {
+        let crown = self.crown.unwrap();
+        let voted = self.vote.for_votes.get(crown as usize) == Some(&true)
+            || self.vote.against.get(crown as usize).is_some_and(|&n| n > 0);
+        self.ctx.i += 1;
+        if voted && self.vote.law.is_some() {
+            return;
+        }
+        let dir = match self.vote.law {
+            Some(l) if self.crown_votes_for(l) => Dir::For,
+            _ => Dir::Against,
+        };
+        let enterprises: Vec<(u8, Ent)> = self
+            .voting_items(crown)
+            .into_iter()
+            .filter(|&(owner, e)| {
+                owner == crown && self.item_votes(e) > 0 && !self.vote.used.contains(&(owner, e))
+            })
+            .collect();
+        let mut votes: u32 = enterprises.iter().map(|&(_, e)| self.item_votes(e)).sum();
+        self.vote.used.extend(enterprises);
+        let cash = self.players[crown as usize].cash;
+        if self.vote.law.is_some() {
+            votes += match cash {
+                0..=3 => 0,
+                4..=6 => 1,
+                7..=10 => 2,
+                11..=14 => 3,
+                _ => 4,
+            };
+        } else {
+            // the vote phase's ctx remembers the one purchase
+            let spent =
+                self.ctx.tried.iter().any(|(s, a)| *s == crown && matches!(a, Action::Cast { .. }));
+            let to_fail = (self.vote.support + 1 - votes as i32).max(0) as u32;
+            let cost = to_fail * self.vote_price();
+            let limit = [6, 5, 4, 3, 2][self.climate as usize];
+            if !spent && to_fail > 0 && cost <= cash.min(limit) {
+                self.players[crown as usize].cash -= cost;
+                votes += to_fail;
+                self.ctx.tried.push((crown, Action::Cast { dir, cash: to_fail }));
+            }
+        }
+        if votes > 0 {
+            // players may still play "Vote with my enterprises" promises, as if before this
+            // automatic vote: it does not depend on theirs
+            let cast_any = self.vote.cast_any;
+            self.add_votes(crown, dir, votes);
+            self.vote.cast_any = cast_any;
+        }
+    }
+
+    /// Handbook "The Crown's Voting Plan". "Most" includes ties while the Crown has at least one.
+    fn crown_votes_for(&self, law: u8) -> bool {
+        let crown = self.crown.unwrap();
+        let most = |count: &dyn Fn(u8) -> usize| {
+            let players = (0..self.n()).filter(|&s| s != crown).map(count).max().unwrap_or(0);
+            count(crown) > 0 && count(crown) >= players
+        };
+        let workshops = |s: u8| self.ws_owner.iter().filter(|&&o| o == Some(s)).count();
+        let luxuries = |s: u8| self.lux_owner.iter().filter(|&&o| o == Some(s)).count();
+        let prizes = |s: u8| self.prizes.iter().flatten().filter(|&&x| x == s).count();
+        let governors = |s: u8| {
+            Office::all().filter(|o| o.is_governor() && self.holder(*o) == Some(s)).count()
+        };
+        let writers_on_orders =
+            |s: u8| self.orders.iter().filter(|o| o.writer.is_some_and(|w| w.0 == s)).count();
+        let rotten_boroughs = |s: u8| {
+            let rotten = |e: &Ent| match e {
+                Ent::Prestige(c) => data().london[*c as usize].id.starts_with("rotten_borough"),
+                _ => false,
+            };
+            self.ents(s).iter().filter(|e| rotten(e)).count()
+        };
+        let policy_items = |s: u8| match self.vote.policy {
+            Some(p) => self.tax_items(s, DIAL[p].1).len(),
+            None => 0,
+        };
+        let climates = |list: &[u8]| list.contains(&self.climate);
+        let pm = self.pm == crown;
+        match data().laws[law as usize].id.as_str() {
+            "army_spending" | "company_aids_government" | "trade_regulations" => {
+                climates(&[BEAR, PEACOCK])
+            }
+            "debt_restructure" | "treasure_reform" => climates(&[BULL, STAG]),
+            "envoy_to_china" | "industry_subsidy" | "sepoy_recruitment" => {
+                climates(&[LION, BEAR, PEACOCK])
+            }
+            "ship_subsidy" => climates(&[BULL, STAG, LION]),
+            "window_tax_repeal" => climates(&[PEACOCK]),
+            "writer_graft_reform" => climates(&[BULL]),
+            "board_of_control" | "military_oversight" | "public_demands_impeachment"
+            | "war_against_france" => pm,
+            "governor_general" => self.holder(Office::Trade) == self.crown,
+            "tenure_limits" => self.chairman() != self.crown,
+            "calico_acts" => most(&workshops),
+            "inclosure_acts" => most(&prizes),
+            "royal_protection" => most(&luxuries),
+            "writer_privileges" => most(&writers_on_orders),
+            "zamindar_taxes" => most(&governors),
+            "masses_demand_franchise" => !most(&rotten_boroughs),
+            "relief_demanded_for_indian_famine" => !most(&policy_items),
+            _ => false,
+        }
+    }
+
+    /// Handbook "If the Crown is Prime Minister": draw up to the AI card's shaded position and
+    /// take that law; a Dilemma stops the drawing (it is the only legal choice).
+    fn crown_choose_law(&self, legal: &[Action]) -> Vec<Action> {
+        let wanted = self.ai_splay() + 1;
+        if self.vote.drawn.len() < wanted && legal.contains(&Action::DrawLaw) {
+            return vec![Action::DrawLaw];
+        }
+        vec![Action::Select(*self.vote.drawn.last().unwrap())]
+    }
+
+    /// Public Demands Impeachment: the first player office along the ribbon; all Crown offices:
+    /// one at random (crown_decides).
+    fn crown_impeach(&self, legal: &[Action]) -> Vec<Action> {
+        let player_office = |a: &&Action| match a {
+            Action::Office(o) => self.holder(*o) != self.crown,
+            _ => false,
+        };
+        match legal.iter().find(player_office) {
+            Some(a) => vec![a.clone()],
+            None => legal.to_vec(),
+        }
+    }
+
+    /// Handbook "Policy Marker Movement Priority": for each space, the Crown's affected
+    /// entities minus the players', negated for a tax; the highest wins, the AI card's finger
+    /// breaks ties. `spaces` are the clockwise (Policy(0)) and counter-clockwise (Policy(1)) ones.
+    fn crown_policy(&self, spaces: [Option<usize>; 2]) -> Vec<Action> {
+        let crown = self.crown.unwrap();
+        let crown_total = |space: usize| {
+            let (consequence, target, window) = DIAL[space];
+            let taxes_windows = consequence == 0 && window && !self.law_on("window_tax_repeal");
+            let entities = |s: u8| {
+                let windows = if taxes_windows { self.windows_of(s) as i32 } else { 0 };
+                self.tax_items(s, target).len() as i32 + windows
+            };
+            let players: i32 = (0..self.n()).filter(|&s| s != crown).map(entities).sum();
+            let total = entities(crown) - players;
+            if consequence == 0 { -total } else { total }
+        };
+        let finger = if self.ai_clockwise() { 0 } else { 1 };
+        let choice = (0..2u8)
+            .filter_map(|d| spaces[d as usize].map(|space| (crown_total(space), d == finger, d)))
+            .max();
+        choice.map(|(_, _, d)| Action::Policy(d)).into_iter().collect()
+    }
+
+    /// A Power policy whose marker is already at the top swaps the two bottom markers.
+    fn crown_power_swap(&self) -> Vec<Action> {
+        let at = |position: usize| self.power_pos.iter().position(|&p| p == position).unwrap();
+        let (a, b) = (at(2).min(at(3)), at(2).max(at(3)));
+        vec![Action::Amount((a * 4 + b) as u32)]
+    }
+
+    /// War Against France: player ships or officers, then the Company's, then the Crown's.
+    /// Between the players the Crown selects the Button holder's; the holder picks among them.
+    fn crown_war_cut(&self, legal: &[Action]) -> Vec<Action> {
+        let crown = self.crown.unwrap();
+        let owner = |a: &Action| match a {
+            Action::Card(i) => self.sy_owner[*i as usize],
+            Action::Appoint { seat, .. } => Some(*seat),
+            _ => None, // a Company ship or a regiment
+        };
+        let order = |a: &Action| match owner(a) {
+            Some(s) if s == crown => 2,
+            Some(_) => 0,
+            None => 1,
+        };
+        let Some(first) = legal.iter().map(order).min() else { return vec![] };
+        legal.iter().filter(|a| order(a) == first).cloned().collect()
+    }
+
+    /// Board of Control: as Prime Minister the Crown removes a player at the first opportunity.
+    fn crown_board_of_control(&self, legal: &[Action]) -> Vec<Action> {
+        let players: Vec<Action> = legal
+            .iter()
+            .filter(|a| match a {
+                Action::Office(o) => self.holder(*o) != self.crown,
+                Action::Army(p) => self.player_commands(*p),
+                _ => false,
+            })
+            .cloned()
+            .collect();
+        if players.is_empty() { vec![Action::No] } else { players }
+    }
+
+    /// Military Oversight: demote a player Commander where a Crown officer can take over.
+    fn crown_oversight(&self, legal: &[Action]) -> Vec<Action> {
+        let crown = self.crown.unwrap();
+        let demote: Vec<Action> = legal
+            .iter()
+            .filter(|a| match a {
+                Action::Army(p) => {
+                    let army = &self.armies[*p as usize];
+                    self.player_commands(*p) && army.officers.iter().any(|o| o.0 == crown)
+                }
+                _ => false,
+            })
+            .cloned()
+            .collect();
+        if demote.is_empty() { vec![Action::Done] } else { demote }
+    }
+}
+
+/// An Army's officer pieces (officers and Commander).
+struct ArmyCounts {
+    crown: u32,
+    strongest_player: u32,
+    total: u32,
+}
+
+impl ArmyCounts {
+    fn has_crown_majority(&self) -> bool {
+        2 * self.crown > self.total
+    }
+}
+
+/// What a Director of Trade transfer moves.
+#[derive(Clone, Copy)]
+enum Moved {
+    CrownWriter,
+    PlayerWriter,
+    Ship,
+}
+
+/// A place named in a transfer priority list.
+#[derive(Clone, Copy, PartialEq)]
+enum Spot {
+    ShortestRoute,
+    LongestRoute,
+    FewestShips,
+    MostShips,
+    FewestCrownWriters,
+    MostCrownWriters,
+    FewestPlayerWriters,
+    MostPlayerWriters,
+    PlayerPresidency,
+    CrownPresidency,
+    China,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::action::Decision;
-    use crate::crown::{BEAR, LION};
+    use crate::crown::{BEAR, BULL, LION, PEACOCK, STAG};
 
     /// A 2-player game past the setup draft, at a Crown decision of `kind`.
     fn crown_at(kind: Kind) -> State {
@@ -295,6 +1321,27 @@ mod tests {
         s.ai_face = Some(0);
         s.ai_deck = vec![0];
         s
+    }
+
+    /// No officeholders, Army pieces, writers or ships: each test sets what it needs.
+    fn bare(kind: Kind) -> State {
+        let mut s = crown_at(kind);
+        for o in s.offices.iter_mut() {
+            o.holder = None;
+        }
+        s.armies = Default::default();
+        s.writers = Default::default();
+        for ship in s.ships.iter_mut() {
+            ship.loc = ShipLoc::Yard;
+        }
+        s.company_ships = [0; ZONES];
+        s.extra_ships = [0; ZONES];
+        s
+    }
+
+    #[test]
+    fn every_ai_card_ranks_every_region() {
+        assert!(data().ai_cards.iter().all(|c| (0..REGIONS as u8).all(|r| c.regions.contains(&r))));
     }
 
     #[test]
@@ -355,5 +1402,382 @@ mod tests {
         s.decision = Decision { seat: s.button, kind: Kind::FamilyExtra, proxy: s.crown };
         s.crown_tie = vec![Action::No];
         assert_eq!(s.legal_actions(), vec![Action::No]);
+    }
+
+    #[test]
+    fn the_crown_ignores_spouse_text() {
+        let mut s = crown_at(Kind::Prestige);
+        s.card_loc[data().card_ix("john_thorpe")] = CardLoc::Hand(2);
+        s.card_loc[data().card_ix("esther_summerson")] = CardLoc::Hand(2);
+        s.ws_owner[0] = Some(2);
+        assert!(!s.violates(2), "the Crown keeps its workshop");
+        assert!(s.can_hold_card(2, 0), "and may take blackmail");
+        s.ws_owner[1] = Some(0);
+        let gift = Action::GiveEnterprise { from: 0, to: 2, item: Ent::Workshop(1) };
+        assert!(s.transfer(&gift).is_ok(), "and may be given a workshop");
+        s.card_loc[data().card_ix("john_thorpe")] = CardLoc::Hand(0);
+        s.ws_owner[0] = Some(0);
+        assert!(s.violates(0), "a player does not");
+    }
+
+    #[test]
+    fn the_crown_has_no_opportunity_marker() {
+        let mut s = crown_at(Kind::FamilyPick);
+        for _ in 0..2 {
+            s.do_family_pick(Action::Family(FamAct::Share));
+            assert_eq!((s.ctx.n, s.players[2].marker), (1, None), "one action, no repeat");
+        }
+    }
+
+    #[test]
+    fn the_crown_acts_in_the_firms_round_once_every_player_has_finished() {
+        let mut s = crown_at(Kind::FirmsAct);
+        s.deregulated = true;
+        s.phase = Phase::Firms;
+        s.ctx = Ctx::default();
+        s.pm = 2; // the Crown would act first in the round
+        s.ws_owner[0] = Some(2);
+        assert!(s.legal_firms_act(2).len() > 1);
+        let mut crown_asked = false;
+        while s.phase == Phase::Firms && s.ph_firms() && s.decision.kind == Kind::FirmsAct {
+            if s.decision.seat == Some(2) {
+                assert_eq!(s.ctx.k, 2, "both players passed first");
+                crown_asked = true;
+                break;
+            }
+            s.do_firms_act(Action::Done);
+        }
+        assert!(crown_asked);
+    }
+
+    #[test]
+    fn seek_debt_counts_the_climates_presidencies() {
+        let legal: Vec<Action> = (0..=3).map(Action::Amount).collect();
+        let mut s = bare(Kind::ChairmanDebt);
+        s.climate = PEACOCK;
+        assert_eq!(s.crown_choices(&legal), vec![Action::Amount(0)]);
+        s.climate = BEAR;
+        s.armies[1].commander = Some(2);
+        assert_eq!(s.crown_choices(&legal), vec![Action::Amount(1)]);
+    }
+
+    #[test]
+    fn allocation_follows_the_climate_list_and_the_rest_goes_to_shipping() {
+        let mut s = bare(Kind::ChairmanAllocate);
+        s.climate = PEACOCK;
+        s.armies[0].commander = Some(2);
+        s.balance = 12;
+        let before = s.treasury;
+        s.crown_allocate();
+        assert_eq!(s.balance, 0);
+        assert_eq!(s.treasury[Office::President(0).ix()] - before[Office::President(0).ix()], 5);
+        assert_eq!(s.treasury[Office::Shipping.ix()] - before[Office::Shipping.ix()], 7);
+    }
+
+    #[test]
+    fn lion_transfer_moves_a_ship_from_fewest_to_most_crown_writers() {
+        let mut s = bare(Kind::EnvoyMove);
+        s.climate = LION;
+        s.writers[1] = vec![2, 2];
+        s.company_ships = [1, 0, 1, 0];
+        // Bombay and Bengal tie on fewest Crown writers; AI card 1's black arrow is Bombay
+        let m = s.crown_transfer(Moved::Ship, Spot::FewestCrownWriters, Spot::MostCrownWriters);
+        assert_eq!(m, vec![Action::Move { piece: Piece::CompanyShip, from: 0, to: 1 }]);
+    }
+
+    #[test]
+    fn govern_tax_is_shared_evenly_among_crown_presidencies() {
+        let mut s = bare(Kind::GovernChoose);
+        s.climate = BULL;
+        s.offices[Office::President(0).ix()].holder = Some(2);
+        s.offices[Office::President(2).ix()].holder = Some(2);
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+        }
+        for r in 0..3 {
+            s.regions[r].ctrl = Some(0);
+        }
+        let mut results = vec![];
+        for k in 0..3 {
+            s.ctx.k = k;
+            results.extend(s.crown_choices(&[]));
+        }
+        let president = |p| Action::Office(Office::President(p));
+        assert_eq!(results, vec![president(0), president(2), Action::Tax { to_company: true }]);
+    }
+
+    #[test]
+    fn stag_shipping_buys_one_company_ship_then_leases() {
+        let mut s = bare(Kind::Shipping);
+        s.climate = STAG;
+        let zone = s.crown_ship_zone();
+        let legal = [Action::BuyCompanyShip(zone), Action::LeaseShip(zone)];
+        s.ctx.k = 0;
+        assert_eq!(s.crown_choices(&legal), vec![Action::BuyCompanyShip(zone)]);
+        s.ctx.k = 1;
+        assert_eq!(s.crown_choices(&legal), vec![Action::LeaseShip(zone)]);
+    }
+
+    #[test]
+    fn peacock_ships_go_to_china_when_it_is_in_play() {
+        let mut s = bare(Kind::Shipping);
+        s.climate = PEACOCK;
+        assert_eq!(s.crown_ship_zone() == CHINA, s.in_play(Office::China));
+    }
+
+    #[test]
+    fn bull_transfers_move_a_regiment_then_a_crown_officer_to_the_crown_presidency() {
+        let mut s = bare(Kind::MilitaryMove);
+        s.climate = BULL;
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s.offices[Office::President(2).ix()].holder = Some(2);
+        s.armies[1].regiments = 1;
+        s.armies[1].officers = vec![(2, false)];
+        s.crown_military_transfers();
+        assert_eq!(s.armies[2].regiments, 1);
+        assert_eq!(s.armies[2].officers, vec![(2, false)]);
+        assert!(s.armies[1].officers.is_empty());
+    }
+
+    #[test]
+    fn bear_assigns_a_crown_officer_where_it_makes_a_new_majority() {
+        let mut s = bare(Kind::MilitaryAssign);
+        s.climate = BEAR;
+        s.training = vec![2];
+        s.armies[0].officers = vec![(0, false), (0, false)]; // a player majority either way
+        s.armies[1].officers = vec![(2, false)]; // already a Crown majority
+        s.armies[2].officers = vec![(2, false), (0, false)]; // a new majority with one more
+        assert_eq!(s.crown_choices(&[]), vec![Action::Assign { army: 2 }]);
+        s.climate = BULL;
+        s.offices[Office::President(1).ix()].holder = Some(2);
+        assert_eq!(s.crown_choices(&[]), vec![Action::Assign { army: 1 }]);
+    }
+
+    /// `bare`, operating Presidency `p`.
+    fn presidency(kind: Kind, p: u8) -> State {
+        let mut s = bare(kind);
+        s.ctx.i = 4 + p as usize;
+        s
+    }
+
+    #[test]
+    fn crown_presidents_run_governors_then_the_commander_then_trade() {
+        let s = presidency(Kind::PresOrder, 0);
+        let legal = [Action::Act(PresPos::Trade), Action::Act(PresPos::Commander)];
+        assert_eq!(s.crown_choices(&legal), vec![Action::Act(PresPos::Commander)]);
+        let legal = [legal[0].clone(), legal[1].clone(), Action::Act(PresPos::Governor(9))];
+        assert_eq!(s.crown_choices(&legal), vec![Action::Act(PresPos::Governor(9))]);
+    }
+
+    #[test]
+    fn trade_breaks_a_tie_between_regions_by_the_ai_cards_region_priority() {
+        let mut s = presidency(Kind::TradeDeclare, 0);
+        // past the home orders 6 to 8, region 1's order 2 and region 4's order 10 are worth 3 each
+        for (o, order) in s.orders.iter_mut().enumerate() {
+            order.closed = ![2, 6, 7, 8, 10].contains(&o);
+        }
+        s.company_ships[0] = 5;
+        s.treasury[Office::President(0).ix()] = 10;
+        let legal = [Action::No, Action::Yes, Action::Region(1), Action::Region(4)];
+        for (face, card) in data().ai_cards.iter().enumerate() {
+            s.ai_face = Some(face as _);
+            let first = *card.regions.iter().find(|r| [1, 4].contains(*r)).unwrap();
+            assert_eq!(s.crown_choices(&legal), vec![Action::Region(first)]);
+        }
+    }
+
+    #[test]
+    fn trade_spends_the_required_dice_plus_up_to_three() {
+        let mut s = presidency(Kind::TradeSpend, 0);
+        s.climate = STAG; // 3 dice
+        s.ctx.list = vec![7];
+        s.treasury[Office::President(0).ix()] = 10;
+        assert_eq!(s.crown_choices(&[]), vec![Action::Amount(7)]);
+        s.treasury[Office::President(0).ix()] = 5;
+        assert_eq!(s.crown_choices(&[]), vec![Action::Amount(5)]);
+    }
+
+    #[test]
+    fn alliances_lion_cheapest_bear_dearest_once_a_turn() {
+        let mut s = presidency(Kind::AllyBuy, 0);
+        s.armies[0].regiments = 3;
+        let mut allies: Vec<u8> = (0..7u8).filter(|&i| s.ally_army(i as usize) == 0).collect();
+        allies.sort_by_key(|&i| data().allies[i as usize].cost);
+        let legal: Vec<Action> = allies.iter().map(|&i| Action::BuyAlly(i)).collect();
+        s.climate = LION;
+        assert_eq!(s.crown_choices(&legal), vec![legal[0].clone()]);
+        s.climate = BEAR;
+        assert_eq!(s.crown_choices(&legal), vec![legal.last().unwrap().clone()]);
+        s.ctx.tried.push((2, legal[0].clone()));
+        assert_eq!(s.crown_choices(&legal), vec![Action::Done]);
+    }
+
+    #[test]
+    fn deploy_exhausts_crown_officers_before_players_and_rolls_at_the_required_dice() {
+        let mut s = presidency(Kind::DeployExhaust, 0);
+        s.climate = BEAR;
+        s.ctx.target = PRES_REGION[0];
+        s.armies[0].officers = vec![(0, false), (2, false)];
+        s.armies[0].regiments = 10;
+        let legal = s.legal_deploy_exhaust();
+        assert_eq!(s.crown_choices(&legal), vec![Action::Exhaust(Unit::Officer(2))]);
+        s.ctx.cur = s.empire_strength(s.ctx.target) + s.crown_deploy_dice(s.ctx.target);
+        assert_eq!(s.crown_choices(&s.legal_deploy_exhaust()), vec![Action::Roll]);
+    }
+
+    #[test]
+    fn administer_results_follow_the_climate() {
+        let mut s = presidency(Kind::AdministerChoose, 1);
+        let legal = s.legal_administer_choose();
+        s.climate = BULL;
+        assert_eq!(s.crown_choices(&legal), vec![Action::Tax { to_company: true }]);
+        s.offices[Office::President(1).ix()].holder = Some(2);
+        assert_eq!(s.crown_choices(&legal), vec![Action::Tax { to_company: false }]);
+        s.climate = LION;
+        assert_eq!(s.crown_choices(&legal), vec![Action::BuildShip]);
+    }
+
+    #[test]
+    fn dividends_pay_one_then_keep_the_climates_reserve() {
+        let mut s = bare(Kind::Dividends);
+        s.climate = PEACOCK; // keeps £8
+        s.balance = s.total_shares() as i32 + 7;
+        s.ctx.k = 0;
+        assert_eq!(s.crown_choices(&[]), vec![Action::Dividend]);
+        s.ctx.k = 1;
+        assert_eq!(s.crown_choices(&[]), vec![Action::Done]);
+        s.balance += 1;
+        assert_eq!(s.crown_choices(&[]), vec![Action::Dividend]);
+    }
+
+    /// `bare`, voting on `law` (None: Deregulation) with `support` on the marker.
+    fn voting(law: Option<&str>, support: i32) -> State {
+        let mut s = bare(Kind::Vote);
+        s.vote = VoteS { support, law: law.map(|id| data().law_ix(id) as u8), ..VoteS::default() };
+        s.vote.for_votes = vec![false; 3];
+        s.vote.against = vec![0; 3];
+        s.ctx.i = 0;
+        s
+    }
+
+    fn enterprise_votes(s: &State) -> u32 {
+        s.voting_items(2).iter().filter(|x| x.0 == 2).map(|&(_, e)| s.item_votes(e)).sum()
+    }
+
+    #[test]
+    fn the_crown_votes_its_plan_with_enterprises_and_treasury_votes() {
+        let mut s = voting(Some("debt_restructure"), 0);
+        s.climate = BULL; // for
+        s.players[2].cash = 7; // 2 treasury votes
+        let expected = enterprise_votes(&s) as i32 + 2;
+        s.crown_vote();
+        assert_eq!((s.vote.support, s.players[2].cash, s.ctx.i), (expected, 7, 1));
+        assert!(!s.vote.cast_any, "players may still play vote promises");
+        s.crown_vote(); // a later round adds nothing
+        assert_eq!(s.vote.support, expected);
+    }
+
+    #[test]
+    fn on_deregulation_the_crown_buys_the_votes_to_fail_within_its_limit() {
+        for (climate, cash_after, support_after) in [(BULL, 7, -1), (PEACOCK, 10, 2)] {
+            let mut s = voting(None, 0);
+            s.vote.support = enterprise_votes(&s) as i32 + 2; // 3 more votes make it fail
+            s.climate = climate;
+            s.players[2].cash = 10;
+            s.crown_vote();
+            assert_eq!((s.players[2].cash, s.vote.support), (cash_after, support_after));
+        }
+    }
+
+    #[test]
+    fn on_deregulation_the_crown_spends_in_a_later_round_but_only_once() {
+        let mut s = voting(None, -1);
+        s.climate = BULL;
+        s.players[2].cash = 10;
+        let enterprises = enterprise_votes(&s) as i32;
+        assert!(enterprises > 0, "the Crown votes in the first round");
+        s.crown_vote(); // already failing: no purchase
+        assert_eq!((s.players[2].cash, s.vote.support), (10, -1 - enterprises));
+        s.vote.support = 0; // the players add votes in another round
+        s.crown_vote();
+        assert_eq!((s.players[2].cash, s.vote.support), (9, -1));
+        s.vote.support = 0;
+        s.crown_vote();
+        assert_eq!(s.vote.support, 0, "it spends once");
+    }
+
+    #[test]
+    fn royal_privilege_pays_the_crowns_shortfall_from_the_company() {
+        let mut s = bare(Kind::UpkeepPay);
+        s.players[2].cash = 1;
+        s.balance = 10;
+        s.royal_privilege(4);
+        assert_eq!((s.players[2].cash, s.balance), (4, 7));
+        let debt = s.debt;
+        s.balance = 0;
+        s.royal_privilege(6);
+        assert_eq!((s.players[2].cash, s.debt), (6, debt + 1));
+    }
+
+    #[test]
+    fn a_crown_prime_minister_draws_to_the_shaded_position() {
+        let mut s = bare(Kind::ChooseLaw);
+        let wanted = s.ai_splay() + 1;
+        s.vote.drawn = (0..wanted as u8).collect();
+        let legal = [Action::Select(0), Action::DrawLaw];
+        assert_eq!(s.crown_choices(&legal), vec![Action::Select(wanted as u8 - 1)]);
+        if wanted > 1 {
+            s.vote.drawn.pop();
+            assert_eq!(s.crown_choices(&legal), vec![Action::DrawLaw]);
+        }
+    }
+
+    #[test]
+    fn war_against_france_cuts_player_ships_then_company_then_crown() {
+        let mut s = bare(Kind::WarShips);
+        s.sy_owner[0] = Some(0);
+        s.sy_owner[1] = Some(2);
+        let legal = [Action::Card(1), Action::Zone(0), Action::Card(0)];
+        assert_eq!(s.crown_choices(&legal), vec![Action::Card(0)]);
+        assert_eq!(s.crown_choices(&legal[..2]), vec![Action::Zone(0)]);
+    }
+
+    #[test]
+    fn between_the_players_the_crown_selects_the_button_holder() {
+        let s = bare(Kind::Shipping);
+        let (holder, other) = (s.button.unwrap(), 1 - s.button.unwrap());
+        let fit = |owner| Action::FitShip { owner, zone: 0 };
+        let mut options = vec![fit(other), fit(holder)];
+        assert!(s.keep_button_holders(&mut options));
+        assert_eq!(options, vec![fit(holder)]);
+        assert!(!s.keep_button_holders(&mut vec![fit(other)]), "no choice between the players");
+    }
+
+    #[test]
+    fn war_against_france_cuts_the_button_holders_ship_and_passes_the_button() {
+        let mut s = bare(Kind::WarShips);
+        let (holder, other) = (s.button.unwrap(), 1 - s.button.unwrap());
+        for (i, owner) in [(0, other), (1, holder)] {
+            s.sy_owner[i] = Some(owner);
+            s.ships[i].loc = ShipLoc::Zone(0);
+        }
+        assert!(s.crown_decides());
+        assert_eq!((s.ships[0].loc, s.ships[1].loc), (ShipLoc::Zone(0), ShipLoc::Yard));
+        assert_eq!(s.button, Some(other));
+    }
+
+    #[test]
+    fn crown_transfers_alternate_between_the_players_officers() {
+        let mut s = bare(Kind::MilitaryMove);
+        s.climate = BULL;
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s.offices[Office::President(2).ix()].holder = Some(2);
+        let (holder, other) = (s.button.unwrap(), 1 - s.button.unwrap());
+        s.armies[1].officers = vec![(holder, false), (holder, false), (other, false)];
+        s.crown_military_transfers();
+        let mut moved: Vec<u8> = s.armies[2].officers.iter().map(|o| o.0).collect();
+        moved.sort();
+        assert_eq!(moved, vec![0, 1], "one officer of each player");
+        assert_eq!(s.button, Some(holder), "passed twice");
     }
 }

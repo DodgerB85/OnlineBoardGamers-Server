@@ -326,7 +326,7 @@ impl State {
                 if card >= 10 || self.card_loc[card as usize] != CardLoc::Hand(from) {
                     return Err(Illegal("not a facedown blackmail card of the giver"));
                 }
-                if self.card_in_hand(to, "esther_summerson") {
+                if self.has_spouse(to, "esther_summerson") {
                     return Err(Illegal("Esther Summerson may not own blackmail"));
                 }
                 self.card_loc[card as usize] = CardLoc::Hand(to);
@@ -338,7 +338,7 @@ impl State {
                 let Some(p) = self.court.iter().position(|&x| x == from) else {
                     return Err(Illegal("no court share to give"));
                 };
-                if self.card_in_hand(to, "joseph_sedley") {
+                if self.has_spouse(to, "joseph_sedley") {
                     return Err(Illegal("Joseph Sedley may not own shares"));
                 }
                 if !self.can_take_piece(to) {
@@ -386,10 +386,10 @@ impl State {
         if !self.ents(from).contains(&item) {
             return Err(Illegal("giver does not own it"));
         }
-        if self.card_in_hand(from, "lady_newcome") {
+        if self.has_spouse(from, "lady_newcome") {
             self.vote_locked.push(item);
         }
-        let barred = |id: &str| self.card_in_hand(to, id);
+        let barred = |id: &str| self.has_spouse(to, id);
         match item {
             Ent::Shipyard(i) => {
                 if barred("violet_effingham") {

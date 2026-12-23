@@ -238,6 +238,7 @@ struct AiCardJ {
     pick_second_presidency: String,
     back_presidency_order_top_to_bottom: Vec<String>,
     shaded_splay_position: String,
+    region_priority: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -268,6 +269,8 @@ pub struct AiCard {
     pub back: [u8; 3],
     /// The shaded card of a splay: 0 left, 1 middle, 2 right.
     pub splay: usize,
+    /// Region priority, left to right: region indexes.
+    pub regions: Vec<u8>,
 }
 
 pub struct Data {
@@ -378,7 +381,7 @@ fn load() -> Data {
     let mut ai_cards: Vec<AiCard> = raw
         .into_iter()
         .filter(|c| c["subkind"] == "ai_card")
-        .map(|c| ai_card(serde_json::from_value(c).expect("AI card")))
+        .map(|c| ai_card(serde_json::from_value(c).expect("AI card"), &regions))
         .collect();
     ai_cards.sort_by_key(|c| c.number);
     Data {
@@ -397,11 +400,14 @@ fn load() -> Data {
     }
 }
 
-fn ai_card(j: AiCardJ) -> AiCard {
+fn ai_card(j: AiCardJ, regions: &[RegionDef]) -> AiCard {
     let presidency =
         |name: &str| PRES_NAMES.iter().position(|&p| p == name).expect("Presidency") as u8;
     let back = [0, 1, 2].map(|i| presidency(&j.back_presidency_order_top_to_bottom[i]));
     let band = |name: &str| back.iter().position(|&p| p == presidency(name)).expect("arrow band");
+    let region = |name: &String| {
+        regions.iter().position(|r| r.name.eq_ignore_ascii_case(name)).expect("AI region") as u8
+    };
     let back_clockwise = [
         j.back_arrow_between_1_2 == "clockwise",
         j.back_arrow_between_2_3 == "clockwise",
@@ -443,6 +449,7 @@ fn ai_card(j: AiCardJ) -> AiCard {
             .iter()
             .position(|&p| p == j.shaded_splay_position)
             .expect("splay"),
+        regions: j.region_priority.iter().map(region).collect(),
     }
 }
 
