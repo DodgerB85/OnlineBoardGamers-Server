@@ -1,4 +1,6 @@
 <script setup>
+import * as model from "../js/DDLmodel.js"
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import TurnNudge from "./utils/TurnNudge.vue"
 import * as view from "../js/DDLview.js"
 import * as rf from "../js/DDLreference.js"
@@ -19,8 +21,6 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 
 function toggleBug() {
 	store.viewSettings.showNotes = false
@@ -70,18 +70,6 @@ function clearNotes() {
 	IO.saveNotes()
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = t("topMenuViews.bug.empty")
-		submittingBug.value = false
-		return
-	}
-	await IO.submitBug(bugReportText.value)
-	submittingBug.value = false
-}
 
 function loadRewind() {
 	store.viewSettings.showRewindPanel = false
@@ -126,14 +114,7 @@ function localCastVote(topic) {
 	<TurnNudge v-if="personal.gameID > 0 && personal.pov >= 0 && !personal.trainingGame && store.gameflow.phase !== rf.PHASE_GAME_OVER" :game-id="personal.gameID" :latest-update="personal.latestUpdate" />
 	<!-- BUG REPORT -->
 	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<h1>{{ $t("topMenuViews.bug.title") }}</h1>
-
-		<p>{{ $t("topMenuViews.bug.intro") }}<br />{{ $t("topMenuViews.bug.data") }}</p>
-		<div><textarea cols="150" rows="10" v-model="bugReportText"></textarea></div>
-		<div>
-			<button class="actionsLineButton" @click="submitBug" :disabled="submittingBug"><span v-if="submittingBug">{{ $t("topMenuViews.bug.submitting") }}</span><span v-else>{{ $t("topMenuViews.bug.submit") }}</span></button>
-			<button class="actionsLineButton" @click="toggleBug">{{ $t("common.cancel") }}</button>
-		</div>
+		<BugReportForm game-code="DDL" :game-id="personal.gameID" :get-game-data="() => model.exportGameData()" @close="toggleBug" />
 	</div>
 
 	<!-- NOTES -->
@@ -202,6 +183,7 @@ function localCastVote(topic) {
 .actionsLineButton:hover { background-color: lightgrey; }
 .errorText { width: 100%; font-weight: bolder; text-align: center; background-color: lightgoldenrodyellow; color: darkred; }
 #bugReport, #notesBox, #info { text-align: center; margin-bottom: 10px; border: 2px solid black; background-color: lightblue; padding: 6px; }
+#bugReport { position: relative; z-index: 5001; }
 .playerAidImage { width: 100%; max-width: 700px; border: 1px solid #333; }
 #wholeChat { position: fixed; left: 2px; top: var(--game-panel-top, 60px); width: 450px; z-index: 9999; border: 2px solid black; background-color: #d4eafd; overflow-y: scroll; padding-bottom: 10px; text-align: center; max-height: calc(100vh - var(--game-panel-top, 60px)); box-sizing: border-box; }
 #chatBox textarea { width: 90%; }

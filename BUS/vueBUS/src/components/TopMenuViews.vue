@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as rf from "../js/BUSreference.js"
 import * as funcs from "../js/BUSfuncs.js"
 import * as IO from "../backend/BUS_IO"
@@ -25,41 +26,6 @@ function toggleBug() {
 	store.topMenuViews.showBug = !store.topMenuViews.showBug
 }
 
-async function submitBug() {
-	let bugContent = document.getElementById("bugContent").value
-	if (bugContent.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		return
-	}
-
-	store.topMenuViews.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/BUS/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportBUSmodel(false),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) store.gameMessages.successText = i18n.global.t("io.bugReportSubmitted")
-		else store.gameMessages.errorText = i18n.global.t("io.webmasterProblem")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("io.webmasterProblem")
-	}
-
-	store.topMenuViews.showLoader = false
-	store.topMenuViews.showBug = false
-}
 
 function toggleNotes() {
 	store.topMenuViews.showBug = false
@@ -174,23 +140,7 @@ function localCastVote(topic) {
 <template>
 	<!-- BUG REPORT -->
 	<div id="bugReport" v-if="store.topMenuViews.showBug">
-		<h2>{{ $t('topMenuViews.bugReportTitle') }}</h2>
-		<p>
-			{{ $t('topMenuViews.bugIntro') }}
-			<br />
-			{{ $t('topMenuViews.bugData') }}
-			<br />
-			{{ $t('topMenuViews.discordInvite') }}
-			<a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t('topMenuViews.here') }}</a>
-			{{ $t('topMenuViews.toJoin') }}
-		</p>
-
-		<div><textarea cols="150" rows="10" name="bugContent" id="bugContent"></textarea></div>
-		<div>
-			<button class="actionsLineButton" id="submitBug" @click="submitBug()">{{ $t('topMenuViews.submit') }}</button>
-			&nbsp;&nbsp;&nbsp;&nbsp;
-			<button class="actionsLineButton" id="resetBug" @click="toggleBug()">{{ $t('topMenuViews.cancel') }}</button>
-		</div>
+		<BugReportForm game-code="BUS" :game-id="personal.gameID" :get-game-data="() => funcs.exportBUSmodel(false)" @close="toggleBug" />
 	</div>
 
 	<!-- NOTES -->
