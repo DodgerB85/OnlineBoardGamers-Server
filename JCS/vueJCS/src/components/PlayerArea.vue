@@ -40,7 +40,9 @@ const london = (seat) => props.view.card_loc.map((loc, id) => {
 }).filter(Boolean);
 const hiddenBlackmail = (seat) => Math.max(0, (props.view.bm_counts[seat] ?? 0)
 	- london(seat).filter((c) => c.id < 10 && !c.played).length);
-const promisesHeld = (seat) => props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat ? { owner, kind } : null))).filter(Boolean);
+// A card traded to the Crown (Easy) stays with its guarantor, out of play.
+const removed = (owner, kind) => props.view.removed_promises.some(([g, k]) => g === owner && k === kind);
+const promisesHeld = (seat) => props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat && !removed(owner, kind) ? { owner, kind } : null))).filter(Boolean);
 const decks = computed(() => {
 	const v = props.view;
 	return [

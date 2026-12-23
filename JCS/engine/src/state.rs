@@ -2,7 +2,7 @@ use crate::action::{Action, Cand, Decision, Ent, FamAct, Kind, Office, Piece, Un
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 2;
+pub const RULES_VERSION: u32 = 3;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -411,6 +411,10 @@ pub struct State {
     pub tile_stack: Vec<u8>,
     pub tile_discard: Vec<u8>,
     pub promises: Vec<[u8; 5]>,
+    /// Promise cards traded to the Crown (Easy): (guarantor, kind). They stay with their
+    /// guarantor, out of play.
+    #[serde(default)]
+    pub removed_promises: Vec<(u8, u8)>,
     pub firms: Vec<Option<Firm>>,
     // per-turn flags
     pub traded: [bool; 3],

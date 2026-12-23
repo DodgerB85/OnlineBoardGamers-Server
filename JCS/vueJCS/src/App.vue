@@ -692,7 +692,7 @@ onBeforeUnmount(() => {
 							</div>
 						</div>
 					</template>
-					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" @give="choose($event, true)" />
+					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" :crown="view.crown" @give="choose($event, true)" />
 				<div v-if="draft" class="gameUtilities turnControls">
 						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
 						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>

@@ -1305,7 +1305,7 @@ enum Spot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::Decision;
+    use crate::action::{Decision, Trade};
     use crate::crown::{BEAR, BULL, LION, PEACOCK, STAG};
 
     /// A 2-player game past the setup draft, at a Crown decision of `kind`.
@@ -1413,7 +1413,9 @@ mod tests {
         assert!(!s.violates(2), "the Crown keeps its workshop");
         assert!(s.can_hold_card(2, 0), "and may take blackmail");
         s.ws_owner[1] = Some(0);
-        let gift = Action::GiveEnterprise { from: 0, to: 2, item: Ent::Workshop(1) };
+        s.phase = Phase::Firms;
+        let trade = Trade::Give(Ent::Workshop(1));
+        let gift = Action::CrownTrade { seat: 0, trade, cubes: s.trade_cubes(0, trade).unwrap() };
         assert!(s.transfer(&gift).is_ok(), "and may be given a workshop");
         s.card_loc[data().card_ix("john_thorpe")] = CardLoc::Hand(0);
         s.ws_owner[0] = Some(0);
