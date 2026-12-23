@@ -88,6 +88,20 @@ pub enum Ent {
     Prestige(u8),
 }
 
+/// A favor printed on the Crown's family board (2 players).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Trade {
+    /// Give the Crown an enterprise.
+    Give(Ent),
+    /// Take a shipyard, workshop or luxury from the Crown.
+    Take(Ent),
+    /// Give the Crown £3.
+    Cash,
+    /// Easy only: remove a promise card you hold from the game.
+    RemovePromise { guarantor: u8, kind: u8 },
+}
+
 /// A family action (and the opportunity marker spaces).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,6 +197,24 @@ pub enum Action {
         to: u8,
         guarantor: u8,
         kind: u8,
+    },
+    /// 2 players: Crown promise cubes from one player to the other.
+    GiveCubes {
+        from: u8,
+        to: u8,
+        amount: u8,
+    },
+    /// 2 players: the Player Button holder hands it to the other player.
+    GiveButton {
+        from: u8,
+        to: u8,
+    },
+    /// 2 players: a favor on the Crown's family board, for `cubes` promise cubes: gained when
+    /// positive, paid when negative.
+    CrownTrade {
+        seat: u8,
+        trade: Trade,
+        cubes: i8,
     },
     // --- generic answers ---
     Done,

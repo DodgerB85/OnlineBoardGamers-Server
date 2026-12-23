@@ -107,6 +107,9 @@ impl State {
                 | Action::GiveShare { .. }
                 | Action::GivePromise { .. }
                 | Action::CallPromise { .. }
+                | Action::GiveCubes { .. }
+                | Action::GiveButton { .. }
+                | Action::CrownTrade { .. }
         )
     }
 
@@ -123,7 +126,10 @@ impl State {
                 | Action::GiveEnterprise { from, .. }
                 | Action::GiveBlackmail { from, .. }
                 | Action::GiveShare { from, .. }
-                | Action::GivePromise { from, .. } => Some(from),
+                | Action::GivePromise { from, .. }
+                | Action::GiveCubes { from, .. }
+                | Action::GiveButton { from, .. }
+                | Action::CrownTrade { seat: from, .. } => Some(from),
                 // the promise holder is whoever calls it, at any time
                 _ => Some(seat),
             };
