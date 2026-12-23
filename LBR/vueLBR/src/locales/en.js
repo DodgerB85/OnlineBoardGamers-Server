@@ -92,10 +92,7 @@ export default {
 		rewindUndo: "A rewind can undo moves made after that information was seen.",
 		replayTitle: "Replay",
 		replayPaused: "Replay — live play is paused.",
-		replayStep: "Move {step} of {total}",
 		replayFirst: "First",
-		replayPrev: "Previous",
-		replayNext: "Next",
 		replayLast: "Last",
 		backToMyLastTurn: "Back to my last move",
 		replayUnavailable: "This game was saved before replays were supported.",
@@ -145,7 +142,6 @@ export default {
 		bgStatsSettings: "BG Stats settings",
 	},
 	replay: {
-		title: "Replay",
 		practiceFailed: "Could not create the practice game.",
 	},
 	messages: {
@@ -344,6 +340,7 @@ export default {
 		couldNotResign: "Could not resign.",
 		couldNotRewind: "Could not rewind.",
 		syncMoved: "Another player moved first - loading the latest position.",
+		rulesVersionReload: "This game needs a reload.",
 		saveMoveFailed: "Could not save the move. Reloading the last saved position.",
 		kickoutVoteSaved: "Kickout vote recorded. Waiting for the other players.",
 		voteSaved: "Vote saved.",

@@ -36,7 +36,12 @@ async function sendJson(url, method, body, { redirectOnForbidden = true } = {}) 
 			return null;
 		}
 		const errorData = await response.json().catch(() => ({}));
-		throw Object.assign(new Error(errorData.error || `HTTP error ${response.status}`), { reload: !!errorData.reload });
+		const error = Object.assign(new Error(errorData.error || `HTTP error ${response.status}`), { reload: !!errorData.reload });
+		if (error.reload) {
+			useModelStore().gameMessages.errorText = error.message || i18n.global.t("error.rulesVersionReload");
+			if (typeof window !== "undefined" && window.location?.reload) window.location.reload();
+		}
+		throw error;
 	}
 	return response.json();
 }
@@ -54,6 +59,7 @@ function seatBody() {
 
 let saveQueue = Promise.resolve();
 let savingCount = 0;
+let refreshQueued = false;
 
 function newActionId() {
 	if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -71,7 +77,13 @@ export function submitActions(actions) {
 		.then(() => doSubmitActions(actions))
 		.finally(() => {
 			savingCount -= 1;
-			if (savingCount === 0) store.viewSettings.saving = false;
+			if (savingCount === 0) {
+				store.viewSettings.saving = false;
+				if (refreshQueued) {
+					refreshQueued = false;
+					checkForLatestData(true);
+				}
+			}
 		});
 	return saveQueue;
 }
@@ -103,10 +115,7 @@ async function doSubmitActions(actions) {
 	} catch (error) {
 		console.error("Error saving LBR move", error);
 		store.gameMessages.errorText = error.message || i18n.global.t("error.saveMoveFailed");
-		if (error.reload) {
-			window.location.reload();
-			return;
-		}
+		if (error.reload) return;
 		await loadGame();
 	}
 }
@@ -204,7 +213,10 @@ export async function checkForLatestData(force = false) {
 	const store = useModelStore();
 	const personal = usePersonalStore();
 	if (!store.gameID) return;
-	if (!force && store.viewSettings.saving) return;
+	if (store.viewSettings.saving) {
+		refreshQueued = true;
+		return;
+	}
 	if (!force && store.replayIndex >= 0) return;
 
 	try {

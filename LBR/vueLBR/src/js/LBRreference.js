@@ -31,6 +31,16 @@ export const MONUMENT_TYPES = ["RB", "KG", "KB", "KR", "GB", "RG"];
 // Seat colours for turn-order chips and names.
 export const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
 
+// Shared history-row field names written by the Rust engine, the client and
+// LBR/views.py::append_history_event. Keep them in one place.
+export const HISTORY_FIELDS = {
+	seat: "s",
+	action: "a",
+	time: "ts",
+	turn: "turn",
+	legacyTime: "t",
+};
+
 // Display names: real AI seats play the trained policy; a departed seat is
 // replaced by the pass-only bot.
 export const BOT_NAME = "LBR AI";
