@@ -777,6 +777,9 @@ class LBRTurnTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
+        body = response.json()
+        for key in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(key, body)
         self.game.refresh_from_db()
         rewound = json.loads(self.game.gameData)
         self.assertEqual(rewound["actionsUsed"], 0)
@@ -784,6 +787,153 @@ class LBRTurnTests(TestCase):
         self.assertEqual(rewound["history"][-1]["a"], "rewind")
         self.assertEqual(rewound["history"][-1]["s"], self.seat)
         self.assertTrue(self.game.players.get(player__username=self.seat_names[self.seat]).is_current)
+
+    def test_move_and_poll_responses_include_kickout_state(self):
+        self.act_as(self.seat)
+        response = self.submit([{"type": "pass"}, {"type": "pass"}])
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        for key in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(key, body)
+        self.assertEqual(body["kickoutRequired"], 0)
+        self.assertIsInstance(body["KickoutFlexiDataArray"], list)
+        self.assertIsInstance(body["kickoutVotesData"], dict)
+        self.assertGreater(body["kickoutVoteThreshold"], 0)
+
+        poll = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 3}),
+            {"gameID": self.game.id, "latestUpdate": body["latestUpdate"]},
+            content_type="application/json",
+        )
+        self.assertEqual(poll.status_code, 200)
+        unchanged = poll.json()
+        self.assertTrue(unchanged["latest"])
+        for key in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(key, unchanged)
+
+        full = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 1}),
+            {"gameID": self.game.id},
+            content_type="application/json",
+        )
+        self.assertEqual(full.status_code, 200)
+        for key in ("secondsToNextKickout", "kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(key, full.json())
+
+    def test_save_resets_kickout_state_and_returns_flexi_time(self):
+        self.game.kickoutDuration = 100
+        self.game.latestUpdate = str(int(time.time() * 1000) - 25 * 60 * 60 * 1000)
+        self.game.save(update_fields=["kickoutDuration", "latestUpdate"])
+        self.act_as(self.seat)
+        response = self.submit([{"type": "pass"}, {"type": "pass"}])
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["kickoutRequired"], 0)
+        self.assertGreater(body["secondsToNextKickout"], 0)
+        flexi = dict(body["KickoutFlexiDataArray"])
+        self.assertGreaterEqual(flexi.get(self.seat_names[self.seat], 0), 3500)
+
+    def test_stale_saves_only_write_their_own_field(self):
+        self.act_as(self.seat)
+        with patch.object(Game, "save", autospec=True) as save:
+            response = self.client.post(
+                reverse("LBR:sendChatMessage"),
+                {"action": "sendChatMessage", "gameID": self.game.id, "newEntry": ["x", 0, "hello"]},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(save.call_count, 1)
+        self.assertEqual(save.call_args.kwargs.get("update_fields"), ["chatData"])
+
+        with patch.object(Game, "save", autospec=True) as save:
+            response = self.client.put(
+                reverse("LBR:saveZoomLBR"),
+                {"action": "zoom", "gameID": self.game.id, "zoomLevel": "120", "playerNumber": self.seat},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(save.call_count, 1)
+        self.assertEqual(save.call_args.kwargs.get("update_fields"), ["zoomLevels"])
+
+        self.game.players.filter(player__username=self.seat_names[0]).update(has_chat_notification=True)
+        with patch.object(Game, "save", autospec=True) as save:
+            response = self.client.post(
+                reverse("LBR:LBRdata", kwargs={"dataType": 2}),
+                {"gameID": self.game.id},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(save.called)
+        self.assertFalse(self.game.players.get(player__username=self.seat_names[0]).has_chat_notification)
+
+    def test_rewind_point_with_old_rules_version_is_rejected(self):
+        self.game.refresh_from_db()
+        old = json.loads(self.game.gameData)
+        old["v"] = rules_engine.RULES_VERSION - 1
+        self.game.rewindData = json.dumps([[json.dumps(old, separators=(",", ":"))]])
+        self.game.save(update_fields=["rewindData"])
+        self.act_as(self.seat)
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "loadRewind", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("rules version", response.json()["error"].lower())
+
+    def test_saved_rules_version_mismatch_is_rejected_by_endpoints(self):
+        self.game.refresh_from_db()
+        state = json.loads(self.game.gameData)
+        state["v"] = rules_engine.RULES_VERSION + 1
+        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.save(update_fields=["gameData"])
+        self.act_as(self.seat)
+
+        show = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
+        self.assertEqual(show.status_code, 409)
+        self.assertIn(b"rules version", show.content.lower())
+
+        data = self.client.post(
+            reverse("LBR:LBRdata", kwargs={"dataType": 1}),
+            {"gameID": self.game.id},
+            content_type="application/json",
+        )
+        self.assertEqual(data.status_code, 409)
+        self.assertIn("rules version", data.json()["error"].lower())
+
+        replay = self.client.post(
+            reverse("LBR:LBRreplayData"),
+            {"gameID": self.game.id},
+            content_type="application/json",
+        )
+        self.assertEqual(replay.status_code, 409)
+        self.assertIn("rules version", replay.json()["error"].lower())
+
+        turn = self.submit([{"type": "pass"}])
+        self.assertEqual(turn.status_code, 409)
+        self.assertIn("rules version", turn.json()["error"].lower())
+
+    def test_departure_finish_passes_every_final_position(self):
+        from Lobby.presenters import LBRpresenter
+
+        self.game.players.update(is_current=False)
+        gp = self.game.players.get(player=self.creator)
+        gp.is_current = True
+        gp.save(update_fields=["is_current"])
+        self.client.force_login(self.creator)
+        with patch.object(LBRpresenter, "endGame", autospec=True) as end_game:
+            response = self.client.post(
+                reverse("LBR:processLBRturn"),
+                {"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        state = json.loads(self.game.gameData)
+        expected = [row["seat"] for row in state["standings"]["rows"]]
+        passed = end_game.call_args.args[3]
+        self.assertEqual(passed, expected)
+        self.assertEqual(len(passed), 2)
 
     def test_data_returns_only_the_viewers_hand(self):
         self.client.force_login(User.objects.get(username=self.seat_names[0]))

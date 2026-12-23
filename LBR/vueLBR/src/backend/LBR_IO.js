@@ -99,7 +99,7 @@ async function doSubmitActions(actions) {
 		}
 		importPosition(store, data);
 		store.gameMessages.errorText = "";
-		broadcastGameUpdate(data.latestUpdate);
+		await broadcastGameUpdate(data.latestUpdate);
 	} catch (error) {
 		console.error("Error saving LBR move", error);
 		store.gameMessages.errorText = error.message || i18n.global.t("error.saveMoveFailed");
@@ -111,7 +111,12 @@ async function doSubmitActions(actions) {
 	}
 }
 
+function parseVotes(value) {
+	return typeof value === "string" ? JSON.parse(value || "{}") : value || {};
+}
+
 function importPosition(store, data) {
+	const personal = usePersonalStore();
 	if (data.gameData !== undefined) {
 		const position = data.gameData ? JSON.parse(data.gameData) : null;
 		// A response already in flight can arrive after the replay opens.
@@ -125,11 +130,17 @@ function importPosition(store, data) {
 		store.turnStart = position ? JSON.parse(JSON.stringify(position)) : null;
 	}
 	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
-	if (data.missingPlayers) store.missingPlayers = data.missingPlayers;
+	if (data.missingPlayers) {
+		store.missingPlayers = data.missingPlayers;
+		if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
+	}
 	if (data.aiSeats) store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : JSON.parse(data.aiSeats);
 	if (data.canPlayAi !== undefined) store.canPlayAi = data.canPlayAi;
 	if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
 	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
+	if (Array.isArray(data.KickoutFlexiDataArray)) personal.kickoutFlexiData = data.KickoutFlexiDataArray;
+	if (data.kickoutVotesData !== undefined) store.kickoutVotesData = parseVotes(data.kickoutVotesData);
+	if (data.kickoutVoteThreshold !== undefined) store.kickoutVoteThreshold = data.kickoutVoteThreshold;
 	if (data.latestUpdate !== undefined) store.latestUpdate = data.latestUpdate;
 	if (data.chatData !== undefined) applyChat(store, data.chatData);
 }
@@ -169,7 +180,7 @@ export async function submitAiMove(move, latestUpdate) {
 	if (store.latestUpdate !== latestUpdate) return;
 
 	importPosition(store, data);
-	broadcastGameUpdate(data.latestUpdate);
+	await broadcastGameUpdate(data.latestUpdate);
 }
 
 export async function loadGame() {
@@ -233,7 +244,7 @@ export async function sendChat(message) {
 	if (!data) return;
 	store.chatData = data.chatData || "";
 	store.chatMessages = decompressChat(store.chatData);
-	broadcastChatUpdate();
+	await broadcastChatUpdate();
 }
 
 let zoomTimer = null;
@@ -322,7 +333,7 @@ export async function finishLastPlayer() {
 		return null;
 	}
 	importPosition(store, data);
-	broadcastGameUpdate(data.latestUpdate);
+	await broadcastGameUpdate(data.latestUpdate);
 	return data;
 }
 
@@ -336,12 +347,16 @@ export async function loadRewind() {
 		...seatBody(),
 	});
 	if (!data) return;
+	if (data.syncError) {
+		await checkForLatestData(true);
+		return;
+	}
 	if (data.errorMessage) {
 		store.gameMessages.errorText = data.errorMessage;
 		return;
 	}
 	if (latestUpdate === store.latestUpdate) importPosition(store, data);
-	broadcastGameUpdate(data.latestUpdate);
+	await broadcastGameUpdate(data.latestUpdate);
 }
 
 export async function kickout(target, targetSeat) {
@@ -371,7 +386,7 @@ export async function kickout(target, targetSeat) {
 		if (data.gameData === undefined) await checkForLatestData(true);
 		else importPosition(store, data);
 	}
-	broadcastGameUpdate(data.latestUpdate);
+	await broadcastGameUpdate(data.latestUpdate);
 	return data;
 }
 
@@ -394,9 +409,7 @@ export async function resign() {
 		if (data.gameData === undefined) await checkForLatestData(true);
 		else importPosition(store, data);
 	}
-	broadcastGameUpdate(data.latestUpdate);
-	const personal = usePersonalStore();
-	if (store.missingPlayers.includes(personal.name)) personal.pov = personal.isAdmin ? -1 : -9;
+	await broadcastGameUpdate(data.latestUpdate);
 }
 
 // Stored chat times are whole seconds since the previous (older) message, the

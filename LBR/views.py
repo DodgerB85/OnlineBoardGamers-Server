@@ -46,6 +46,28 @@ def ai_difficulty(game):
     }
 
 
+def kickout_flexi_data(game):
+    return [
+        [gp.player.username, gp.flexiSecondsUsed]
+        for gp in game.players.select_related("player")
+        if gp.player and not gp.is_kicked and gp.flexiSecondsUsed
+    ]
+
+
+def kickout_state_data(game, presenter):
+    return {
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        "kickoutRequired": presenter.kickoutRequired(),
+        "KickoutFlexiDataArray": kickout_flexi_data(game),
+        "kickoutVotesData": presenter.getKickoutVotesData(),
+        "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
+    }
+
+
+def rules_version_error_response(error):
+    return JsonResponse({"error": str(error), "reload": True}, status=409)
+
+
 def index(request):
     return HttpResponse("Hello, world. You're at Land Between Rivers", headers={"X-Robots-Tag": "noindex"})
 
@@ -80,7 +102,10 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
     if seat_error is not None:
         return seat_error
 
-    gameplay.ensure_state(currentGame)
+    try:
+        gameplay.ensure_state(currentGame)
+    except rules_engine.RulesVersionError as error:
+        return HttpResponse(str(error), status=409, content_type="text/plain")
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
@@ -192,7 +217,10 @@ def browser_ai_data(request, game):
 
 @never_cache
 def processLBRturn(request):
-    return process_game_with_mutex(request, _processLBRturn, mutex_prefix="processTurn_")
+    try:
+        return process_game_with_mutex(request, _processLBRturn, mutex_prefix="processTurn_")
+    except rules_engine.RulesVersionError as error:
+        return rules_version_error_response(error)
 
 
 @login_required()
@@ -269,6 +297,8 @@ def _processLBRturn(request):
 
     try:
         final_position = prepare_departure_finish(currentGame, target_gp)
+    except rules_engine.RulesVersionError:
+        raise
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Invalid final standings.")}, status=400)
 
@@ -356,9 +386,8 @@ def move_response(request, game, presenter, selected_seat=None):
         "latestUpdate": game.latestUpdate,
         "gameData": gameplay.projection(game, pov, request.user),
         "finishedGame": game.gameStatus == "FINISHED",
-        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-        "kickoutRequired": presenter.kickoutRequired(),
         "rulesVersion": rules_engine.RULES_VERSION,
+        **kickout_state_data(game, presenter),
         **browser_ai_data(request, game),
     })
 
@@ -621,7 +650,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             status="FINISHED",
             winner=[],
             winner_seats=winner_seats,
-            final_positions=winner_seats,
+            final_positions=[row["seat"] for row in final_position["standings"]["rows"]],
             save_rewind=False,
             request=request,
         )
@@ -763,6 +792,7 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
         )
         return JsonResponse({"syncError": True}, safe=False)
 
+    current_state = gameplay.ensure_state(currentGame)
     if not currentGame.rewindData:
         return JsonResponse(
             {"errorMessage": gettext("No rewind data. Rewind limit reached. Please play on to generate more rewind data")},
@@ -781,7 +811,8 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
         loadDataArr = currentRewindDataArray.pop()
 
     rewound = rules_engine.load(loadDataArr[0])
-    if rewound["bag"] != rules_engine.load(currentGame.gameData)["bag"]:
+    rules_engine.require_version(rewound)
+    if rewound["bag"] != current_state["bag"]:
         return JsonResponse({"errorMessage": gettext("You cannot rewind past a draw.")})
     rewound.pop("lastActionID", None)
     currentGame.gameData = json.dumps(rewound, separators=(",", ":"))
@@ -814,6 +845,7 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
             "latestUpdate": currentGame.latestUpdate,
             "missingPlayers": presenter.getMissingPlayersNamesArray(),
             "rulesVersion": rules_engine.RULES_VERSION,
+            **kickout_state_data(currentGame, presenter),
         },
         safe=False,
     )
@@ -821,6 +853,13 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat=None):
 
 @never_cache
 def LBRdata(request, dataType=1):
+    try:
+        return _LBRdata(request, dataType)
+    except rules_engine.RulesVersionError as error:
+        return rules_version_error_response(error)
+
+
+def _LBRdata(request, dataType=1):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
@@ -868,26 +907,23 @@ def LBRdata(request, dataType=1):
         return JsonResponse(
             {
                 "gameData": gameplay.projection(currentGame, pov, request.user),
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
-                "kickoutRequired": presenter.kickoutRequired(),
                 "rulesVersion": rules_engine.RULES_VERSION,
+                **kickout_state_data(currentGame, presenter),
                 **browser_ai_data(request, currentGame),
             }
         )
 
     if dataType == 2:
         presenter.removeChatNotification(request.user)
-        currentGame.save()
         return JsonResponse({"chatData": currentGame.chatData})
 
     if dataType == 3:
         kickout_data = {
-            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-            "kickoutRequired": presenter.kickoutRequired(),
             "chatData": currentGame.chatData if request.user.is_authenticated else "",
             "rulesVersion": rules_engine.RULES_VERSION,
+            **kickout_state_data(currentGame, presenter),
             **browser_ai_data(request, currentGame),
         }
         if int(jsonData["latestUpdate"]) == int(currentGame.latestUpdate):
@@ -925,6 +961,8 @@ def LBRreplayData(request):
             pov_for_user(currentGame, request.user, selected_seat),
             request.user,
         )
+    except rules_engine.RulesVersionError as error:
+        return rules_version_error_response(error)
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Replay is not available for this game.")}, status=400)
     data["rulesVersion"] = rules_engine.RULES_VERSION
@@ -979,7 +1017,7 @@ def _sendChatMessage(request):
         presenter = currentGame.presenter()
         presenter.addChatNotifications(presenter.getAllPlayersOrderedySeatInArray(False, True))
         presenter.removeChatNotification(request.user)
-        currentGame.save()
+        currentGame.save(update_fields=["chatData"])
 
         return JsonResponse({"chatData": currentGame.chatData})
 

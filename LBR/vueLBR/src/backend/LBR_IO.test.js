@@ -5,7 +5,8 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { gzipSync } from "node:zlib";
 
-import { absoluteChatTimes, decompressChat, nextChatDelta } from "./LBR_IO.js";
+import { absoluteChatTimes, decompressChat, loadGame, nextChatDelta } from "./LBR_IO.js";
+import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 
 test("chat stores seconds since the previous message and loads absolute times", () => {
@@ -20,4 +21,48 @@ test("chat stores seconds since the previous message and loads absolute times", 
 	// The server's gzip+base64 payload decodes (pako 3 returns bytes, not a string).
 	const stored = gzipSync(JSON.stringify([["user1", 60, "hi"]])).toString("base64");
 	assert.deepEqual(decompressChat(stored), [["user1", 1_796_000_060, "hi"]]);
+});
+
+test("loading a position demotes a replaced player and imports kickout state", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	store.gameID = 7;
+	store.latestUpdate = 1;
+	personal.name = "alice";
+	personal.pov = 0;
+	const originalFetch = globalThis.fetch;
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		globalThis.fetch = originalFetch;
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	globalThis.fetch = async () => ({
+		ok: true,
+		json: async () => ({
+			gameData: JSON.stringify({ ok: true }),
+			missingPlayers: ["alice"],
+			latestUpdate: 2,
+			secondsToNextKickout: 120,
+			kickoutRequired: 1,
+			kickoutVotesData: { bob: ["carol", 123] },
+			kickoutVoteThreshold: 2,
+			KickoutFlexiDataArray: [["bob", 30]],
+		}),
+	});
+
+	await loadGame();
+
+	assert.equal(personal.pov, -9);
+	assert.deepEqual(personal.kickoutFlexiData, [["bob", 30]]);
+	assert.deepEqual(store.kickoutVotesData, { bob: ["carol", 123] });
+	assert.equal(store.kickoutVoteThreshold, 2);
+	assert.equal(store.latestUpdate, 2);
+
+	personal.isAdmin = true;
+	personal.pov = 0;
+	await loadGame();
+	assert.equal(personal.pov, -1);
 });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { historyCells, historyParts, neededColours, scoreBreakdown, toggleSwapPick } from "./LBRview.js";
+import { getImage, historyCells, historyParts, historyRows, neededColours, scoreBreakdown, toggleSwapPick } from "./LBRview.js";
 
 test("swap tiles are picked one at a time and only the clicked one goes back", () => {
 	assert.deepEqual(toggleSwapPick({}, 1, 0), { 0: true });
@@ -113,4 +113,31 @@ test("history highlights taken gold and removed leaders as well as tiles", () =>
 	assert.deepEqual(historyCells({ a: "tile", p: 0 }), [0]);
 	assert.deepEqual(historyCells({ p: 1, cells: [1] }), [1]);
 	assert.deepEqual(historyCells({ a: "pass" }), []);
+});
+
+test("assets resolve through the view helper", () => {
+	assert.equal(getImage("lbr_icon"), "/static/LBR/images/lbr_icon.png");
+	assert.equal(getImage("resign"), "/static/LBR/images/resign.jpg");
+	assert.equal(getImage("map"), "/static/LBR/images/map.jpg");
+	assert.equal(getImage("map-twin-bends"), "/static/LBR/images/map-twin-bends.jpg");
+	assert.equal(getImage("tiles"), "/static/LBR/images/tiles.png");
+	assert.equal(getImage("leaders"), "/static/LBR/images/leaders.png");
+	assert.equal(getImage("dynasties"), "/static/LBR/images/dynasties.png");
+	assert.equal(getImage("monuments"), "/static/LBR/images/monuments.png");
+	assert.equal(getImage("unknown"), "");
+});
+
+test("history rows synthesize the welcome card and mark turn and game boundaries", () => {
+	const history = [
+		{ s: -1, a: "start", n: 2, turn: 1 },
+		{ s: 0, a: "pass", turn: 1 },
+		{ s: 0, a: "endTurn", turn: 1 },
+		{ s: 1, a: "over", r: "treasures", turn: 2 },
+	];
+	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!");
+	assert.deepEqual(rows.map((row) => row.index), [-1, 1, 2, 3]);
+	assert.equal(rows[0].welcome, true);
+	assert.equal(rows[1].boundary, false);
+	assert.equal(rows[2].boundary, true);
+	assert.equal(rows[3].boundary, true);
 });

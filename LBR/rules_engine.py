@@ -8,6 +8,8 @@ browser as WebAssembly.
 import json
 import secrets
 
+from django.utils.translation import gettext
+
 try:
     from . import lbr_rules as _native
 except ImportError:  # pragma: no cover - deployment/build mistake
@@ -18,6 +20,21 @@ RULES_VERSION = _native.rules_version() if _native else 3
 
 class EngineError(Exception):
     pass
+
+
+class RulesVersionError(EngineError):
+    """The saved position was produced by a different rules version."""
+
+
+def require_version(state):
+    saved = state.get("v")
+    if saved != RULES_VERSION:
+        raise RulesVersionError(
+            gettext(
+                "This saved game uses rules version %(saved)s, but this server runs rules version %(current)s."
+            )
+            % {"saved": saved if saved is not None else "unknown", "current": RULES_VERSION}
+        )
 
 
 def _extension():

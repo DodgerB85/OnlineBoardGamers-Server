@@ -18,6 +18,7 @@ export const useModelStore = defineStore("model", () => {
 	const secondsToNextKickout = ref(0);
 	const kickoutRequired = ref(0);
 	const kickoutVoteThreshold = ref(0);
+	const kickoutVotesData = ref({});
 	const chatNotification = ref(false);
 	const connection = ref("offline");
 	// Replay holds the live position aside and shows rebuilt positions in game.
@@ -71,6 +72,7 @@ export const useModelStore = defineStore("model", () => {
 		secondsToNextKickout,
 		kickoutRequired,
 		kickoutVoteThreshold,
+		kickoutVotesData,
 		chatNotification,
 		connection,
 		replayIndex,

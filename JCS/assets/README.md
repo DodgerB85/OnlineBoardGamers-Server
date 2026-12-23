@@ -156,6 +156,6 @@ is our choice, the engine has no colours.
 - [ ] The Crown reference card (`punchboard/fronts/p07-30`): Crown rules are not modelled (the Crown is the 2-player and solo AI). Deliberate omission.
 - [ ] Red dividers (6, `p06-22/23/26`, `p08-02/03`): the engine has no divider state. Deliberate omission.
 - [ ] Duplicate token copies (extra coins, Filled orders, trophies, regiments, Company/Extra ships, 1-copy variants of each luxury/workshop): same art as the file used, only the paper texture differs.
-- [ ] `board/divided/*`, `aids/*`, `handbook/*`, `icons/*`: not card or token art; `art.js` uses the board and player aid cover only.
+- [ ] `board/divided/*`, `aids/*`, `handbook/*`, `icons/*`: not card or token art; `art.js` uses the board only.
 - [ ] No art exists for: orange cubes (unrest on regions, office fatigue; draw #b2511d), firm value and dividend cubes (the family's two firm cubes, player colour), Crown promise cubes (red). The negative VP spaces are printed on the board. The client draws these itself.
 - [ ] Presidency control tokens: no separate art found; `governor-<region>` overlays are reused (unconfirmed). Resolved: the office cards (Governor of Delhi = spears and shield, grey; Governor of Maratha = crossed sabres, orange) and the board region colours (Delhi grey, Maratha orange) say Delhi owns the spears token (£8) and Maratha the sabres token (£3). `engine/data/board.json` (regions, `governor_overlays`, `loot_tokens`) and `cardArt.js` agree.
