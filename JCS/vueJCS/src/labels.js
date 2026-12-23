@@ -741,6 +741,7 @@ const FAVORS = {
 	crownNepotism: "consenting to the Crown's nepotism", chairman: "being Chairman", moneyToCrown: "money for a Crown office",
 	envoyOrder: "an order opened for a Crown Presidency", evenPresidencies: "Presidencies left even in ships and writers",
 	shipToCrown: "a ship for the Crown", regimentToCrown: "a regiment for a Crown Presidency", fitCrownShip: "fitting a Crown ship",
+	fitPlayerShip: "fitting their ship",
 	crownCommander: "appointing the Crown Commander", crownAlliance: "consenting to the Crown's Local Alliance",
 	deployCrownOfficers: "a Deploy with Crown officers", deployCrownRegion: "a Deploy for a Crown Presidency",
 	crownWriter: "placing a Crown writer", firmDividends: "firm dividends paid to the Crown",

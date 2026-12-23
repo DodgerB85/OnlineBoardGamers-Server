@@ -7,7 +7,7 @@ use crate::crown::Favor;
 use crate::data::*;
 use crate::state::*;
 
-/// Handbook p.4: the least a player Chairman allocates to a Crown office for a cube, by climate.
+/// Handbook p.4: what a player Chairman allocates to a Crown office for each cube, by climate.
 const ALLOCATE_FAVOR: [u32; 5] = [3, 4, 4, 4, 5];
 
 impl State {
@@ -418,8 +418,9 @@ impl State {
             Office::Trade => self.trade_office().unwrap(),
             o => o,
         };
-        if n >= ALLOCATE_FAVOR[self.climate as usize] && self.crown_holds(office) {
-            self.favor(self.chairman().unwrap(), Favor::MoneyToCrown, 1);
+        if self.crown_holds(office) {
+            let times = n / ALLOCATE_FAVOR[self.climate as usize];
+            self.favor(self.chairman().unwrap(), Favor::MoneyToCrown, times as u8);
         }
     }
 
@@ -931,6 +932,8 @@ impl State {
                 self.ships[i].loc = ShipLoc::Zone(zone);
                 if Some(owner) == self.crown {
                     self.favor(h, Favor::FitCrownShip, 1);
+                } else if Some(h) == self.crown {
+                    self.favor(owner, Favor::FitPlayerShip, 1);
                 }
                 zone
             }

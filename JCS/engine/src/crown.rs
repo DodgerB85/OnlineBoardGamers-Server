@@ -46,6 +46,8 @@ pub(crate) enum Favor {
     RegimentToCrown,
     /// p.8: fitting a Crown ship.
     FitCrownShip,
+    /// p.8: the Crown fits a player's ship (its owner pays).
+    FitPlayerShip,
     /// p.9: Military Affairs appoints the Crown Commander (dark box).
     CrownCommander,
     /// p.11: the President consents to a Crown Commander's Local Alliance.
@@ -67,7 +69,7 @@ impl Favor {
         use Favor::*;
         match self {
             PrivateFirm => [-3; 5],
-            Chairman => [-1; 5],
+            Chairman | FitPlayerShip => [-1; 5],
             ElectCrown => [3; 5],
             EnvoyOrder | EvenPresidencies | DeployCrownRegion => [1, 1, 1, 0, 0],
             DeployCrownOfficers => [0, 0, 1, 1, 1],

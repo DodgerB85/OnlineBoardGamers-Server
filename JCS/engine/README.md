@@ -125,6 +125,7 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
   would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
   would take) is refused. A Chairman candidate needs a Court share when the support is counted.
+  A player who has declared support cannot give a share away until every player has declared.
 - Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through the
   favors on its family board, from the Firms phase to the end of Revenue. A gain is capped by the cubes the
   Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
@@ -135,10 +136,12 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Crown's cubes; a dark red box is paid at once, with all the player has if short. A dark blue box ("always
   applies, even if you have no choice") is a credit, not a duty: a player Military Affairs or President
   still chooses freely. "If you are Chairman −1" costs a player Chairman one cube each turn, before acting.
-  Allocating counts once per treasury, the Balance's remainder included. Firm dividends count once per firm
+  Allocating earns a cube for every full £3/£4/£5 a Crown office gets, the Balance's remainder included. Firm dividends count once per firm
   each Revenue phase. A Governor's Tax or Regiment favor is made once per turn per Presidency, whichever
   Governor makes it. A Deploy uses Crown officers when one is exhausted for the successful roll. The Crown is
-  elected by the player with a Court majority, or by the former Chairman's pick.
+  elected by the player with a Court majority, or by the pick of a former Chairman with at least half the
+  Court. When the Crown fits a player's ship, its owner pays one cube if able. If the Crown has one cube for
+  two consenting players, the Button holder gets it and passes the Button.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.

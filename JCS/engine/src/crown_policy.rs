@@ -1878,4 +1878,82 @@ mod tests {
             "+6 under Deregulation, from the 5 the Crown has left"
         );
     }
+
+    #[test]
+    fn allocating_earns_a_cube_for_every_full_amount() {
+        for (climate, pounds, cubes) in [(BULL, 6, 2), (BEAR, 3, 0), (BEAR, 7, 1), (BEAR, 8, 2), (PEACOCK, 9, 1)] {
+            let mut s = bare(Kind::ChairmanAllocate);
+            s.climate = climate;
+            s.offices[0].holder = Some(0);
+            s.offices[Office::Shipping.ix()].holder = Some(2);
+            s.cubes = vec![4, 4, 4];
+            s.balance = 20;
+            s.ctx.n = Office::Shipping.ix() as u32 - 1;
+            s.do_allocate(Action::Amount(pounds));
+            assert_eq!(s.cubes[0], 4 + cubes, "£{pounds}");
+        }
+    }
+
+    #[test]
+    fn a_player_pays_when_the_crown_fits_their_ship() {
+        let mut s = bare(Kind::Shipping);
+        s.offices[Office::Shipping.ix()].holder = Some(2);
+        s.cubes = vec![1, 4, 7];
+        s.treasury[Office::Shipping.ix()] = 20;
+        s.sy_owner[0] = Some(0);
+        s.sy_owner[1] = Some(0);
+        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
+        assert_eq!(s.cubes, vec![0, 4, 8]);
+        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
+        assert_eq!(s.cubes, vec![0, 4, 8], "only if able");
+    }
+
+    #[test]
+    fn the_last_nepotism_cube_goes_to_the_button_holder() {
+        for (left, cubes, button) in [(1, vec![5, 6, 0], 0), (2, vec![6, 6, 0], 1)] {
+            let mut s = bare(Kind::HireConsent);
+            s.cubes = vec![5, 5, left];
+            s.button = Some(1);
+            s.writers[0] = vec![0, 1, 2];
+            s.ctx.office = Some(Office::Shipping);
+            s.ctx.cand = s.writer_cands(0).into_iter().find(|c| c.owner == 2);
+            s.ctx.list = vec![0, 1];
+            s.do_hire_consent(Action::Yes);
+            s.do_hire_consent(Action::Yes);
+            assert_eq!((s.cubes, s.button), (cubes, Some(button)));
+        }
+    }
+
+    #[test]
+    fn a_former_chairman_with_under_half_the_shares_earns_nothing() {
+        let mut s = bare(Kind::ChairmanPick);
+        s.decision.seat = Some(0);
+        s.decision.proxy = None;
+        s.cubes = vec![4, 4, 4];
+        s.court = vec![0, 1, 1, 2, 2];
+        s.do_chairman_pick(Action::Seat(2));
+        assert_eq!((s.chairman(), s.cubes), (Some(2), vec![4, 4, 4]));
+    }
+
+    #[test]
+    fn a_share_already_counted_in_the_election_cannot_be_given_away() {
+        let mut s = bare(Kind::ChairmanSupport);
+        s.phase = Phase::Hiring;
+        s.ctx = Ctx::default();
+        s.court = vec![0, 0, 1, 2, 2];
+        s.ctx.k = 10;
+        s.ctx.list = vec![0, 1];
+        s.ctx.amounts = vec![0; 3];
+        s.decision.seat = Some(0);
+        s.decision.proxy = None;
+        let give = Action::GiveShare { from: 0, to: 1 };
+        assert!(s.legal_transfers(0).contains(&give), "before declaring");
+        for _ in 0..2 {
+            s.do_chairman_support(Action::Seat(0));
+            assert!(!s.legal_transfers(0).contains(&give));
+            assert!(s.transfer(&give).is_err());
+        }
+        s.ctx.i = 2;
+        assert!(s.transfer(&give).is_ok(), "the count is over");
+    }
 }

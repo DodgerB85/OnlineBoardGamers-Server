@@ -292,10 +292,16 @@ impl State {
         if self.ctx.list.is_empty() {
             let c = self.ctx.cand.take().unwrap();
             // handbook p.3 [2P]: both players were candidates and consented to the Crown
-            let consented = self.consent_seats(o, c.owner);
+            let mut consented = self.consent_seats(o, c.owner);
             if Some(c.owner) == self.crown && consented.len() == 2 {
+                // one cube for two players: the Button holder takes it and passes the Button
+                let contested = self.cubes[c.owner as usize] == 1;
+                consented.sort_by_key(|&s| Some(s as u8) != self.button);
                 for s in consented {
                     self.favor(s as u8, Favor::CrownNepotism, 1);
+                }
+                if contested {
+                    self.pass_button();
                 }
             }
             self.hire(o, c);
@@ -482,6 +488,17 @@ impl State {
         self.ctx.cur = 0;
     }
 
+    /// `seat` has declared support in the running Chairman election: a share it gave away now
+    /// could be counted again by its new owner.
+    pub(crate) fn support_declared(&self, seat: u8) -> bool {
+        let voters = &self.ctx.list;
+        let voted = self.ctx.i + (self.ctx.cur > 0) as usize;
+        self.phase == Phase::Hiring
+            && self.ctx.k == 10
+            && self.ctx.i < voters.len()
+            && voters[..voted].contains(&(seat as u32))
+    }
+
     pub(crate) fn legal_chairman_pick(&self) -> Vec<Action> {
         (0..self.n())
             .filter(|&c| self.court.contains(&c))
@@ -491,7 +508,10 @@ impl State {
 
     pub(crate) fn do_chairman_pick(&mut self, a: Action) {
         if let Action::Seat(c) = a {
-            self.elect(c, Some(self.actor()));
+            // handbook p.3: the former Chairman earns the favor only with at least half the shares
+            let by = self.actor();
+            let held = self.court.iter().filter(|&&x| x == by).count();
+            self.elect(c, (2 * held >= self.court.len()).then_some(by));
         }
         self.ctx.k = 0;
     }

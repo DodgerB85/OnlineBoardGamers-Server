@@ -339,6 +339,9 @@ impl State {
                 let Some(p) = self.court.iter().position(|&x| x == from) else {
                     return Err(Illegal("no court share to give"));
                 };
+                if self.support_declared(from) {
+                    return Err(Illegal("your shares are already counted in this election"));
+                }
                 if self.has_spouse(to, "joseph_sedley") {
                     return Err(Illegal("Joseph Sedley may not own shares"));
                 }
@@ -576,7 +579,9 @@ impl State {
                     card,
                 });
             }
-            let share_ok = !self.has_spouse(to, "joseph_sedley") && self.can_take_piece(to);
+            let share_ok = !self.has_spouse(to, "joseph_sedley")
+                && self.can_take_piece(to)
+                && !self.support_declared(seat);
             if self.court.contains(&seat) && share_ok {
                 v.push(Action::GiveShare { from: seat, to });
             }
