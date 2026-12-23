@@ -1141,6 +1141,9 @@ def SR_getPPFstartingOptionsHTML(startingOptionsArr):
         + escape(names[rule]) + "'>" + escape(names[rule]) + "</span>"
         for rule in rfPPF.canonical_optional_rules(startingOptionsArr)
     ]
+    if rfPPF.AI_AGGRESSIVE in startingOptionsArr:
+        label = escape(gettext("Aggressive AI"))
+        badges.append(f"<span class='startingOption startingOptionText' title='{label}'>{label}</span>")
     for option, name, icon in [
         (rf.SO_LEARNING_GAME, gettext("Learning Game"), "so_learningGame.svg"),
         (rf.SO_EXPERIENCED_GAME, gettext("Experienced Game"), "so_experiencedGame.svg"),

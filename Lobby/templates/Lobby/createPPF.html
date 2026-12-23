@@ -85,6 +85,12 @@
                             <input type="checkbox" class="myCheckbox" id="aiGame" name="aiGame" value="1" onchange="togglePPFai()">
                             <div>{% translate "Play against the Pax Pamir AI" %}<div class="form-help">{% translate "The AI plays every other seat. The game starts at once." %}</div></div>
                         </label>
+                        <div id="aiOptions" class="ai-suboptions" hidden>
+                            <label class="check-label">
+                                <input type="checkbox" class="myCheckbox" id="aiAggressive" name="aiAggressive" value="1">
+                                <div>{% translate "Aggressive" %}<div class="form-help">{% translate "The AI tries harder to stop whoever is ahead." %}</div></div>
+                            </label>
+                        </div>
                     </div>
                     <div class="check-list">
                         <label class="check-label">
