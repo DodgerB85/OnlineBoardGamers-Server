@@ -35,8 +35,9 @@ const visible = computed(
 		!model.isAiSeat(targetSeat.value) &&
 		!model.isMissing(targetSeat.value),
 );
+const voterName = computed(() => (personal.pov >= 0 ? store.playerNames[personal.pov] : "") || personal.name);
 const voteState = computed(() =>
-	model.kickoutVoteState(store.kickoutVotesData, personal.name, target.value, store.kickoutVoteThreshold, now.value),
+	model.kickoutVoteState(store.kickoutVotesData, voterName.value, target.value, store.kickoutVoteThreshold, now.value),
 );
 const voters = computed(() => voteState.value.voters);
 const myVote = computed(() => voteState.value.myVote);

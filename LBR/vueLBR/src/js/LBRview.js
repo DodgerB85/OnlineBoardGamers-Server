@@ -1,5 +1,5 @@
 // Display helpers shared by the LBR components.
-import { COLOUR_CODE, COLS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
+import { COLOUR_CODE, COLS, HISTORY_FIELDS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
 import { scoresAfterTreasures } from "./LBRrules.js";
 import i18n from "../i18n.js";
 
@@ -278,22 +278,23 @@ export function historyRows(history, seatNames, welcomeTitle) {
 	let fallbackTurn = 1;
 	for (let index = 0; index < history.length; index++) {
 		const entry = history[index];
-		if (entry.a !== "start") {
+		const action = entry[HISTORY_FIELDS.action];
+		if (action !== "start") {
 			rows.push({
 				index,
-				seat: entry.s,
+				seat: entry[HISTORY_FIELDS.seat],
 				parts: historyTokens(entry),
 				title: historyTitle(entry, seatNames),
 				cells: historyCells(entry),
 				// Older rows of this build used `t`, which collides with swap/monument
 				// payloads; keep only a numeric legacy value.
-				time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
-				turn: entry.turn ?? fallbackTurn,
-				boundary: entry.a === "endTurn" || entry.a === "over",
+				time: entry[HISTORY_FIELDS.time] ?? (typeof entry[HISTORY_FIELDS.legacyTime] === "number" ? entry[HISTORY_FIELDS.legacyTime] : null),
+				turn: entry[HISTORY_FIELDS.turn] ?? fallbackTurn,
+				boundary: action === "endTurn" || action === "over",
 			});
 		}
 		// Last resort for saves that cannot be replayed.
-		if (entry.a === "endTurn") fallbackTurn += 1;
+		if (action === "endTurn") fallbackTurn += 1;
 	}
 	if (!welcomeTitle) return rows;
 	return [

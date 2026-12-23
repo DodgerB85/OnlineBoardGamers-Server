@@ -624,8 +624,7 @@ class LBRBrowserAITests(TestCase):
         self.assertIn("no-store", search["Cache-Control"])
         position = search.json()["position"]
         players = position["players"]
-        # shortcut: the policy needs the real hands and bag until the
-        # public-information AI projection lands.
+        # Accepted: the policy receives the real hands and bag in solo-AI games.
         self.assertEqual(sum(players[self.ai.seat_order]["hand"].values()), 6)
         self.assertEqual(sum(players[self.human.seat_order]["hand"].values()), 6)
         self.assertGreater(sum(position["bag"].values()), 0)

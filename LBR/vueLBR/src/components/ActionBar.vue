@@ -1,18 +1,16 @@
 <script setup>
 import { computed, watch } from "vue";
-import { useI18n } from "vue-i18n";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, colourName, decisionInstructionKey, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { cellName, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
 import TurnNudge from "./utils/TurnNudge.vue";
 
 const store = useModelStore();
 const personal = usePersonalStore();
-const { t } = useI18n();
 
 const game = computed(() => store.game);
 const pending = computed(() => game.value?.pending || null);
@@ -45,15 +43,7 @@ const supportMax = computed(() => {
 const supportChoices = computed(() => Array.from({ length: supportMax.value + 1 }, (_, i) => i));
 const monumentAt = computed(() => store.viewSettings.pendingMonumentAt);
 const monumentOffer = computed(() => (pending.value?.offers || []).find((offer) => offer.at === monumentAt.value) || null);
-const instruction = computed(() => {
-	if (!myTurn.value) return "";
-	const key = decisionInstructionKey(pending.value, mode.value, !!monumentOffer.value);
-	if (["action.tileInstruction", "action.leaderInstruction", "action.monumentInstruction", "action.monumentTypeInstruction"].includes(key)) {
-		const colour = key.startsWith("action.monument") ? pending.value?.colour : selectedColour.value;
-		return t(key, { colour: colourName(colour) });
-	}
-	return t(key);
-});
+const instruction = computed(() => (myTurn.value ? model.actionPanelTitle() : ""));
 
 function sendSupport(count) {
 	controller.sendSupport(count);

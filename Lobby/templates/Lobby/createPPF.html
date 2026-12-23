@@ -10,7 +10,7 @@
 
     <div class="page">
         <div class="page-header">
-            <h1 class="page-title">{% translate "Pax Pamir" %}</h1>
+            <h1 class="page-title">{% translate "Pax Pamir 1e" %}</h1>
             <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
         </div>
 
@@ -122,7 +122,7 @@
             </div>
 
             <div style="text-align:center;margin-top:8px">
-                <input type="submit" class="button button-primary createNewGameButton" value="{% translate "Create Pax Pamir Game" %}">
+                <input type="submit" class="button button-primary createNewGameButton" value="{% translate "Create Pax Pamir 1e Game" %}">
             </div>
         </form>
     </div>
@@ -150,7 +150,7 @@
             form.addEventListener('submit', function(event) {
                 const btn = event.submitter || this.querySelector('.createNewGameButton');
                 if (btn) {
-                    btn.value = "{% translate 'Creating Pax Pamir Game...' %}";
+                    btn.value = "{% translate 'Creating Pax Pamir 1e Game...' %}";
                     btn.disabled = true;
                     btn.style.backgroundColor = "#cccccc";
                     btn.style.cursor = "not-allowed";
