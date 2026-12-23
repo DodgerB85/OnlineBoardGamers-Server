@@ -20,6 +20,14 @@ test("options read as plain English with real names", () => {
 	assert.equal(label({ hire: { from: { owner: 1, from: { office: "shipping" } } } }), "Hire Bob's Manager of Shipping");
 });
 
+test("2-player transfers name the promise cubes they move", () => {
+	assert.equal(label({ giveCubes: { from: 0, to: 1, amount: 1 } }), "Give 1 promise cube to Bob");
+	assert.equal(label({ giveButton: { from: 1, to: 0 } }), "Give the Player Button to Ann");
+	assert.equal(label({ crownTrade: { seat: 0, trade: { give: { shipyard: 0 } }, cubes: 2 } }), "Give Shipyard Atlas to the Crown for 2 promise cubes");
+	assert.equal(label({ crownTrade: { seat: 0, trade: { take: { workshop: 3 } }, cubes: -6 } }), "Take Workshop from the Crown for 6 promise cubes");
+	assert.equal(label({ crownTrade: { seat: 0, trade: { removePromise: { guarantor: 1, kind: 1 } }, cubes: 2 } }), "Remove Bob's promise (take my London card) from the game for 2 promise cubes");
+});
+
 test("Yes, No and Amount depend on the decision kind", () => {
 	assert.equal(label("yes", "tradeDeclare"), "Declare trade");
 	assert.equal(label("no", "hireConsent"), "Refuse");
