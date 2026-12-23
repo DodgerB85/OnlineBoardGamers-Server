@@ -1,7 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { chatTimes, makeMove, replayURL } from "./protocol.js";
-import { contextCard, describeOption, historyLabel, optionCard, optionTarget } from "./labels.js";
+import { contextCard, describeOption, endsTurn, historyLabel, optionCard, optionTarget } from "./labels.js";
 
 test("Travel context shows the selected spy's source or destination after one is chosen", () => {
 	const context = { card: 5, dest: 18 };
@@ -113,4 +113,20 @@ test("shared event decisions keep their specific prompt in history", () => {
 test("placement confirmation names the piece and its destination", () => {
 	const view = { decision: { kind: "consolidate" }, context: { kind: "placement", source: { tribe: 4 } }, locations: [{}, {}, {}, {}, { name: "Kandahar" }] };
 	assert.equal(describeOption("yes", view, null, new Map()), "Place a tribe in Kandahar");
+});
+
+test("paying the tribes names the full price, counting agreed discounts", () => {
+	const view = { decision: { kind: "playPay" }, context: { owed: [0, 3, 2], accepted: [0, 1, 0], resolved: [false, true, false] } };
+	assert.equal(describeOption("done", view, null, new Map()), "Pay 3 ₹");
+	assert.equal(describeOption("no", view, null, new Map()), "Cancel play");
+});
+
+test("a preview says when saving the choice ends the turn", () => {
+	const at = (currentPlayer, player, kind, options = []) => ({ currentPlayer, decision: { player, kind }, options });
+	const mine = at(0, 0, "turn", ["done"]);
+	assert.equal(endsTurn(mine, at(0, 0, "turn")), true);
+	assert.equal(endsTurn(mine, at(1, 1, "turn")), true);
+	assert.equal(endsTurn(at(0, 0, "cleanupDiscard"), at(0, 0, "cleanupDiscard", [{ card: 1 }])), true);
+	assert.equal(endsTurn(mine, at(0, 1, "handSaleCard")), false);
+	assert.equal(endsTurn(at(0, 1, "discountResponse"), at(0, 0, "turn")), false);
 });

@@ -3,7 +3,7 @@ import GameCard from "./GameCard.vue";
 import { backURL, cardArt, icons } from "../art.js";
 import { empireColours, empireName, empireNames, empires, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
-import { regionalLeader } from "../regionalLeader.js";
+import { regionalLeader, tieReason } from "../regionalLeader.js";
 
 const props = defineProps({ view: Object, playerName: Function, spies: Map, targets: Map, glow: { type: Array, default: () => [] }, slots: { type: Object, default: () => ({}) }, pendingLoyalty: { type: String, default: "" }, busy: Boolean, unitArt: { type: String, default: "icons" } });
 const isGlow = (key) => props.glow?.includes(key);
@@ -71,7 +71,7 @@ const favors = [
 			</div>
 			<div v-if="view.locations.some((location) => regionalLeader(location, view.players) === seat)" class="courtStats">
 				<template v-for="location in view.locations" :key="location.id">
-					<span v-if="regionalLeader(location, view.players) === seat" class="ruled" :title="t('Most local units') + ' · ' + location.name">{{ location.name }}</span>
+					<span v-if="regionalLeader(location, view.players) === seat" class="ruled" :title="t('Most local units') + ' · ' + location.name">{{ location.name }}<small v-if="tieReason(location, view.players)"> · {{ tieReason(location, view.players) }}</small></span>
 				</template>
 			</div>
 			<div v-if="!view.flags.nationBuilding && view.favor.some((holder) => holder === seat)" class="courtStats">
@@ -149,6 +149,7 @@ const favors = [
 .badge { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #222; display: inline-block; }
 .ico { width: 20px; height: 20px; object-fit: contain; }
 .ruled { padding: 2px 10px; box-shadow: 0 1px 3px #0006; border-radius: 999px; background: #fffdf5; font: 600 14px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; }
+.ruled small { font: 12px Arial, sans-serif; font-variant: normal; }
 .favor { padding: 3px 12px; border-radius: 999px; color: #fff; font: 600 15px/1.2 Georgia, "Times New Roman", serif; font-variant: small-caps; letter-spacing: .03em; box-shadow: 0 1px 2px #0006; }
 .ico.faction { width: auto; height: 24px; border-radius: 2px; }
 .gift { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }

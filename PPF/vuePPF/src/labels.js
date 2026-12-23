@@ -79,7 +79,7 @@ export function decisionTitle(kind, context) {
 		consolidate: t("Choose a unit to place"),
 		reaction: t("Use your interrupt, or pass"),
 		eventChoice: t("Resolve the event"),
-		playPay: t("Pay for the play or ask for a discount"),
+		playPay: t("Pay the tribes to play this card"),
 		discountAmount: t("Choose the payment to offer"),
 		discountResponse: t("Accept the proposed payment?"),
 	})[kind] ?? readable(kind);
@@ -157,6 +157,17 @@ function amountTarget({ decision, context, market }) {
 	return slot ? `card:${slot.card.id}` : null;
 }
 
+// Agreed amounts plus the full price of every tribe owner not asked for a discount.
+const playCost = ({ owed, accepted, resolved }) => owed.reduce((sum, amount, seat) => sum + (resolved[seat] ? accepted[seat] : amount), 0);
+
+// Whether the previewed choice, once saved, passes the turn on.
+export function endsTurn(before, after) {
+	const seat = before.currentPlayer;
+	if (before.decision.player !== seat || before.decision.kind === "setupLoyalty") return false;
+	return before.decision.kind === "cleanupDiscard" || after.currentPlayer !== seat ||
+		(after.decision.kind === "turn" && after.decision.player === seat && !after.options.length);
+}
+
 export function describeOption(option, view, playerName, cards, onCard = false) {
 	const card = (id) => cards.get(id)?.name ?? `#${id + 1}`;
 	const location = (id) => view.locations[id]?.name ?? `#${id + 1}`;
@@ -213,6 +224,7 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 			case "gift": return fill(t("Gift ({0} ₹)"), view.giftCosts[value]);
 			case "spy": return onCard ? fill(t("Spy ({0})"), readable(value.zone)) : fill(t("Spy on {0} ({1})"), card(value.card), readable(value.zone));
 			case "removeSpy": return fill(t("{0}’s spy ({1})"), playerName(value.player), readable(value.zone));
+			case "side": return value === "left" ? t("Place on the left") : t("Place on the right");
 			case "step": return value < 0 ? t("Move left") : t("Move right");
 			case "attack": {
 				if (value === "army") return t("Attack an army");
@@ -244,6 +256,7 @@ export function describeOption(option, view, playerName, cards, onCard = false) 
 	};
 	if (typeof option === "string") {
 		if (option === "done" && view.decision.kind === "travelBand") return t("Stay in the center");
+		if (view.decision.kind === "playPay") return option === "done" ? fill(t("Pay {0} ₹"), playCost(view.context)) : t("Cancel play");
 		if (option === "done") return view.decision.kind === "turn" ? t("End turn") : t("Done");
 		if (option === "no" && view.decision.kind === "headline") return t("Sabotage");
 		if (option === "yes" && view.decision.kind === "headline") return t("Resolve Headline");
@@ -275,16 +288,107 @@ export function historyTargets(row, view) {
 	return keys;
 }
 
-export function historyLabel(row) {
-	if (row.kind === "start") return t("Game started");
-	if (row.kind === "rewind") return t("Rewound the game");
-	if (row.kind === "resign") return t("Resigned");
-	if (row.kind === "kickout") return t("Was kicked out");
-	if (row.kind === "setupLoyalty") return t("Chose a starting loyalty");
-	if (row.kind !== "turn") return decisionTitle(row.kind, { kind: row.contextKind });
-	if (row.choice == null) return t("Negotiated a hand-card purchase");
-	if (row.choice === "done") return t("Ended turn");
-	if (typeof row.choice === "string") return t(readable(row.choice));
-	if (row.choice.ability) return t(readable(row.choice.ability.ability));
-	return t(readable(Object.keys(row.choice)[0]));
+// A past-tense line for a history row. `view` only supplies place names, so any position of the game will do.
+export function historyLabel(row, view, playerName = (seat) => `${t("Seat")} ${seat + 1}`) {
+	const { choice, card, kind } = row;
+	const fill = (message, ...values) => message.replace(/\{(\d+)\}/g, (_, i) => values[i]);
+	const place = (id) => view?.locations?.[id]?.name ?? `#${id + 1}`;
+	const road = (id) => {
+		const ends = view?.connections?.[id];
+		return ends ? `${place(ends.a)} – ${place(ends.b)}` : `#${id + 1}`;
+	};
+	const piece = (source) => source.army != null ? fill(t("an army in {0}"), place(source.army))
+		: source.tribe != null ? fill(t("a tribe in {0}"), place(source.tribe))
+		: source.road != null ? fill(t("a road on {0}"), road(source.road))
+		: source.gift != null ? t("a gift cube") : fill(t("a spy on {0}"), card);
+	const played = row.events?.some((event) => event.startsWith("play ") && event !== "play cancelled");
+	const cancelled = row.events?.includes("play cancelled");
+
+	if (kind === "start") return t("Game started");
+	if (kind === "rewind") return t("Rewound the game");
+	if (kind === "resign") return t("Resigned");
+	if (kind === "kickout") return t("Was kicked out");
+	if (kind === "setupLoyalty") return t("Chose a starting loyalty");
+	if (kind === "playPay" || kind === "discountAmount") {
+		if (cancelled) return t("Took back the card instead of paying");
+		if (played) return fill(t("Paid the tribe owners and played {0}"), card);
+		return kind === "playPay" ? t("Asked for a discount") : t("Offered a payment");
+	}
+	if (kind === "discountResponse") return played ? fill(t("Answered the offer; {0} was played"), card) : t("Answered the offer");
+	if (kind === "handSaleCard" || kind === "handSalePrice") return t("Answered the request to buy a hand card");
+	if (kind === "handSaleResponse") return t("Answered the price of the hand card");
+
+	if (choice?.placeUnit) return fill(t("Placed {0}"), piece(choice.placeUnit));
+	if (choice?.recycle) return fill(t("Returned {0}"), piece(choice.recycle));
+	if (choice?.removeUnit) {
+		const [[source, unit]] = Object.entries(choice.removeUnit);
+		return fill(t("Removed {0}"), piece({ [source]: unit.connection ?? unit.location }));
+	}
+	if (choice?.removeSpy) return fill(t("Removed {0}’s spy"), playerName(choice.removeSpy.player));
+	if (choice?.attack) {
+		if (choice.attack === "army") return t("Eliminated an army");
+		return choice.attack.tribe != null ? fill(t("Eliminated {0}’s tribe"), playerName(choice.attack.tribe)) : fill(t("Eliminated a road on {0}"), road(choice.attack.road));
+	}
+	if (choice?.battleGroup) return fill(t("Campaigned with {0} armies and {1} tribes"), choice.battleGroup.armies, choice.battleGroup.tribes);
+	if (choice?.capture) return fill(t("Captured {0}’s spy on {1}"), playerName(choice.capture.player), card);
+	if (choice?.release) return fill(t("Released {0}’s prisoner onto {1}"), playerName(choice.release.owner), card);
+	if (choice?.activate != null) return fill(t("Activated {0}"), card);
+	if (choice?.capability != null || choice?.wazir) return fill(t("Used {0}"), card);
+	if (choice?.purchase) return fill(t("Bought {0}"), card);
+	if (choice === "play" || choice?.play) return !card ? t("Chose a card to play") : played ? fill(t("Played {0}"), card) : fill(t("Chose to play {0}"), card);
+	if (choice === "discard" || choice?.discard) return card ? fill(t("Discarded {0}"), card) : t("Discarded a card");
+	if (kind === "turn") {
+		if (choice == null) return t("Asked to buy a hand card");
+		if (choice === "done") return t("Ended turn");
+		if (choice.ability) return fill(t("Used {0} with {1}"), t(readable(choice.ability.ability)), card);
+	}
+
+	const amount = choice?.amount;
+	const done = choice === "done";
+	const target = choice?.player != null ? playerName(choice.player) : card;
+	const line = {
+		playRoads: () => choice.connection != null && fill(t("Placed a road on {0}"), road(choice.connection)),
+		bonusRupee: () => card && fill(t("Took a bonus rupee from {0}"), card),
+		cleanupDiscard: () => card && fill(t("Discarded {0} in cleanup"), card),
+		purgeCard: () => card && fill(t("Returned {0} to hand"), card),
+		cullDiscard: () => done && t("Kept the rest of the hand"),
+		travelStart: () => card && fill(t("Picked up a spy on {0}"), card),
+		travelStep: () => card && fill(t("Moved the spy to {0}"), card),
+		travelBand: () => choice.band === "patriot" ? t("Put the spy on the patriot band") : choice.band === "prize" ? t("Put the spy on the prize band") : t("Kept the spy in the center"),
+		counterTarget: () => card && fill(t("Searched {0} for spies"), card),
+		bribeTarget: () => card && fill(t("Bribed {0}"), card),
+		bribeSide: () => choice.side === "left" ? t("Placed the bribed card on the left") : t("Placed the bribed card on the right"),
+		assassinTarget: () => card && fill(t("Assassinated {0}"), card),
+		assassinSpy: () => t("Gave up a spy for the assassination"),
+		takePrize: () => choice === "yes" ? t("Took the card as a loyalty prize") : t("Declined the loyalty prize"),
+		commerceTake: () => card && fill(t("Took a rupee from {0}"), card),
+		giftSlot: () => choice.slot != null ? fill(t("Bought a gift ({0} ₹)"), view?.giftCosts?.[choice.slot] ?? "") : target && fill(t("Chose to give rupees to {0}"), target),
+		giftAmount: () => amount != null && fill(t("Gave {0} ₹"), amount),
+		paymentRow: () => card && fill(t("Paid onto {0}"), card),
+		taxTake: () => target && fill(t("Taxed {0}"), target),
+		taxAmount: () => amount != null && fill(t("Collected {0} ₹"), amount),
+		campaignLocation: () => choice.location != null && fill(t("Campaigned in {0}"), place(choice.location)),
+		campaignMove: () => choice.location != null && fill(t("Moved the battle group to {0}"), place(choice.location)),
+		campaignCount: () => amount != null && fill(t("Units moved: {0}"), amount),
+		campaignDefender: () => choice.empire && fill(t("Attacked {0}"), empireName(choice.empire)),
+		overthrow: () => card && fill(t("Overthrew {0}"), card),
+		badalSpend: () => amount != null && fill(t("Badal tokens spent: {0}"), amount),
+		badalTake: () => choice === "yes" ? t("Took a Badal token") : t("Declined a Badal token"),
+		badalSource: () => target && fill(t("Took a Badal token from {0}"), target),
+		honeymoonCard: () => card && fill(t("Kept {0} for the Honeymoon"), card),
+		campaignConsent: () => target && fill(t("Asked {0} for Intel consent"), target),
+		consentResponse: () => choice === "yes" ? t("Granted Intel consent") : t("Refused Intel consent"),
+		wazirHost: () => card && fill(t("Hosted the Wazir on {0}"), card),
+		expansionPurchase: () => choice === "yes" ? t("Played it as a Capability") : t("Used it as an augment"),
+		augmentTarget: () => card && fill(t("Augmented {0}"), card),
+		headline: () => choice === "yes" ? t("Resolved the Headline") : choice === "no" && t("Sabotaged the Headline"),
+		consolidate: () => amount != null ? fill(t("Units to place: {0}"), amount) : choice === "yes" && t("Placed the unit"),
+	}[kind];
+	const text = choice != null && line?.();
+	if (text) return text;
+	if (done) return t("Finished");
+	const detail = target ?? amount ?? (choice?.location != null ? place(choice.location) : choice?.connection != null ? road(choice.connection)
+		: choice === "yes" ? t("Yes") : choice === "no" ? t("No") : null);
+	const title = decisionTitle(kind, { kind: row.contextKind });
+	return detail == null ? title : `${title} · ${detail}`;
 }
