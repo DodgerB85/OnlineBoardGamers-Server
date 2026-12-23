@@ -64,9 +64,8 @@ class PPFSiteVisibilityTests(TestCase):
         self.assertContains(self.client.get(reverse("newGamesPage")), reverse("createPPFpage"))
         self.assertContains(self.client.get(reverse("lobbyHelp")), reverse("PPF:PPFhelp"))
         self.assertContains(self.client.get(reverse("about")), "Pax Pamir")
-        lobby = self.client.get(reverse("index"))
-        self.assertContains(lobby, reverse("createPPFpage"))
-        self.assertContains(lobby, "PPF/images/PPFbox.jpg")
+        # A beta game gets no promo banner in the lobby.
+        self.assertNotContains(self.client.get(reverse("index")), "PPF/images/PPFbox.jpg")
         profile = self.client.get(reverse("playerInfo", args=[self.tester.username]))
         self.assertContains(profile, 'id="PPF"')
         self.assertContains(profile, 'id="playerStatsDivPPF"')
