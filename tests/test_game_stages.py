@@ -1,0 +1,69 @@
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from Lobby.models import GameWebhook, User
+from Lobby.sharedFunctions.sharedNotifications import SN_sendBugReportEmail
+from OnlineBoardGamers.settings import game_stage
+
+HOOK = "https://discord.com/api/webhooks/1/abc"
+
+
+class GameStageFileTests(TestCase):
+    def test_status_is_read_and_anything_unclear_is_alpha(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game_dir = Path(folder)
+            self.assertEqual(game_stage(game_dir), "ALPHA")
+            for text, stage in (("", "ALPHA"), ("STATUS=BTEA", "ALPHA"), ("status=beta\n", "BETA"), ("STATUS=RELEASED", "RELEASED")):
+                (game_dir / ".in-dev.txt").write_text(text)
+                self.assertEqual(game_stage(game_dir), stage, text)
+
+
+@override_settings(DEBUG=False, SHOW_IN_DEV_GAME_TO={"tester"})
+class CreatePageStageTests(TestCase):
+    def page(self, username):
+        self.client.force_login(User.objects.create_user(username=username, password="pw"))
+        return self.client.get(reverse("newGamesPage"))
+
+    def test_every_listed_game_has_one_tile_and_alpha_is_hidden(self):
+        page = self.page("player")
+        for code, stage in settings.GAME_STAGES.items():
+            if code != "TGT":  # study engine, no create page
+                self.assertContains(page, f'href="{reverse(f"create{code}page")}"', count=0 if stage == "ALPHA" else 1)
+        self.assertNotContains(page, "Alpha games")
+
+        released, beta = page.content.decode().split("Beta games")
+        self.assertIn(reverse("createFCMpage"), released)
+        self.assertIn(reverse("createPPFpage"), beta)
+
+    def test_testers_see_alpha_games(self):
+        self.assertContains(self.page("tester"), reverse("createNTRpage"))
+
+
+class GameWebhookTests(TestCase):
+    def setUp(self):
+        User.objects.create_user("admin", "admin@example.com", "pw")
+
+    def send(self, sent_ok=True, description="x"):
+        with patch("Lobby.sharedFunctions.sharedNotifications.SN_sendAdminErrorMessage", return_value=sent_ok) as send:
+            SN_sendBugReportEmail("user", "u@example.com", "PPF", 1, "", description, "", "")
+        return send.call_args_list
+
+    def test_report_goes_to_the_game_channel_with_shared_fallback(self):
+        self.assertEqual([c.kwargs for c in self.send()], [{"webhook_key": "WEBHOOK_BUG_REPORTS"}])
+        GameWebhook.objects.create(gameCode="PPF", url=HOOK)
+        self.assertEqual([c.kwargs for c in self.send()], [{"webhook_url": HOOK}])
+        self.assertEqual([c.kwargs for c in self.send(sent_ok=False)], [{"webhook_url": HOOK}, {"webhook_key": "WEBHOOK_BUG_REPORTS"}])
+
+    def test_long_report_fits_a_discord_message(self):
+        self.assertLessEqual(len(self.send(description="x" * 5000)[0].args[0]), 2000)
+
+    def test_only_discord_webhook_urls_are_accepted(self):
+        GameWebhook(gameCode="PPF", url=HOOK).full_clean()
+        with self.assertRaises(ValidationError):
+            GameWebhook(gameCode="PPF", url="https://example.com/api/webhooks/1/abc").full_clean()

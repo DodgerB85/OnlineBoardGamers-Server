@@ -706,7 +706,12 @@ def about(request):
 
 @login_required
 def newGamesPage(request):
-    return render(request, "Lobby/newGames.html")
+    hidden_codes = hidden_game_codes(request.user)
+    stages = {"released_codes": "RELEASED", "beta_codes": "BETA", "alpha_codes": "ALPHA"}
+    return render(request, "Lobby/newGames.html", {
+        name: [code for code, game_stage in settings.GAME_STAGES.items() if game_stage == stage and code not in hidden_codes]
+        for name, stage in stages.items()
+    })
 
 
 @login_required

@@ -56,6 +56,7 @@ from .modelProxies import (
 from .models import (
     Game,
     GamePlayer,
+    GameWebhook,
     Profile,
     Tournament,
     User,
@@ -481,6 +482,11 @@ class GamePlayerAdmin(admin.ModelAdmin):
 
 
 admin.site.register(changelog)
+
+
+@admin.register(GameWebhook)
+class GameWebhookAdmin(admin.ModelAdmin):
+    list_display = ("gameCode", "url")
 
 ################### Register game objects to specific app
 

@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 """
 
 import os
+import re
 import sys
 from os.path import join
 from pathlib import Path
@@ -24,7 +25,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = config("DEBUG", default=False, cast=bool)
 LOCAL_USER = config("LOCAL_USER", default=False, cast=bool)
 LOCAL_USER_SQLITE3 = config("LOCAL_USER_SQLITE3", default=False, cast=bool)
-GAMES_IN_DEV = frozenset(code.upper() for code in config("GAMES_IN_DEV", default="", cast=Csv()))
 SHOW_IN_DEV_GAME_TO = frozenset(config("SHOW_IN_DEV_GAME_TO", default="", cast=Csv()))
 
 # The test runner turns DEBUG off, which would make the hashed static storage
@@ -153,6 +153,21 @@ INSTALLED_APPS = [
     "statici18n",
     "i18n",
 ]
+
+
+def game_stage(game_dir):
+    """ALPHA, BETA or RELEASED from the game's .in-dev.txt; a missing or unreadable status is ALPHA (hidden)."""
+    try:
+        text = (game_dir / ".in-dev.txt").read_text()
+    except FileNotFoundError:
+        return "ALPHA"
+    match = re.search(r"^STATUS=(ALPHA|BETA|RELEASED)\s*$", text.upper(), re.MULTILINE)
+    return match[1] if match else "ALPHA"
+
+
+# Game apps are the ones named by their three-letter game code.
+GAME_STAGES = {app: game_stage(BASE_DIR / app) for app in INSTALLED_APPS if len(app) == 3 and app.isupper()}
+GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage == "ALPHA")
 
 APPEND_SLASH = True
 
