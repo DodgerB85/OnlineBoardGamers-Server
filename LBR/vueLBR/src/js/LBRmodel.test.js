@@ -3,7 +3,8 @@ import test from "node:test";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
-import { historyName, isAiSeat, isMissing, seatName } from "./LBRmodel.js";
+import { historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatName } from "./LBRmodel.js";
+import { KICKOUT_SOLO_DELAY_MS } from "./LBRreference.js";
 import { legalCells } from "./LBRcontroller.js";
 
 test("history names real AI seats as bots but keeps a departed human's name", () => {
@@ -16,13 +17,43 @@ test("history names real AI seats as bots but keeps a departed human's name", ()
 
 	assert.equal(historyName(0), "LBR AI 2");
 	assert.equal(historyName(1), "Alice");
-	assert.equal(historyName(2), "bob");
+	assert.equal(historyName(2), "bob (L)");
 	assert.equal(seatName(0), "LBR AI 2");
 	assert.equal(seatName(1), "Alice");
 	assert.equal(seatName(2), "LBR Bot");
 	assert.equal(isAiSeat(0), true);
 	assert.equal(isAiSeat(2), false);
 	assert.equal(isMissing(2), true);
+	assert.equal(markForSeat(0), "Eye of Horus");
+	assert.equal(markForSeat(1), "Winged Sun Disc");
+});
+
+test("kickout votes require a majority or a two-day-old own vote", () => {
+	const now = 2_000_000_000_000;
+	const target = "bob";
+	const fresh = kickoutVoteState({}, "alice", target, 3, now);
+	assert.equal(fresh.canKickoutNow, false);
+	assert.equal(fresh.isLastVote, false);
+	assert.equal(fresh.myVote, null);
+
+	const youngVote = kickoutVoteState({ alice: [target, now - KICKOUT_SOLO_DELAY_MS + 1000] }, "alice", target, 3, now);
+	assert.equal(youngVote.canKickoutNow, false);
+	assert.equal(youngVote.soloSeconds, 1);
+
+	const oldVote = kickoutVoteState({ alice: [target, now - KICKOUT_SOLO_DELAY_MS] }, "alice", target, 3, now);
+	assert.equal(oldVote.canKickoutNow, true);
+
+	const twoPlayer = kickoutVoteState({}, "alice", target, 1, now);
+	assert.equal(twoPlayer.canKickoutNow, true);
+
+	const lastVote = kickoutVoteState({ carol: [target, now] }, "alice", target, 2, now);
+	assert.equal(lastVote.isLastVote, true);
+});
+
+test("the flexi countdown starts from the 24h bank minus used and overtime", () => {
+	assert.equal(kickoutFlexiSeconds(0, -60), 86400 - 60);
+	assert.equal(kickoutFlexiSeconds(3600, -60), 86400 - 3660);
+	assert.equal(kickoutFlexiSeconds(90000, -60), 0);
 });
 
 test("pending decisions expose their board targets", () => {

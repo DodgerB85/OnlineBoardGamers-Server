@@ -295,14 +295,6 @@ export function swapSelected() {
 	commit({ type: "swap", tiles });
 }
 
-export function keepTreasure(pos) {
-	commit({ type: "treasure", keep: pos });
-}
-
-export function orderConflict(colour) {
-	commit({ type: "warOrder", colour });
-}
-
 export function sendSupport(count) {
 	commit({ type: "support", count });
 }

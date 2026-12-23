@@ -115,13 +115,15 @@
   initData.rulesVersion = {{ rulesVersion|script_json }};
   initData.isAdmin = {{ isAdmin|yesno:"true,false" }};
   initData.preferredLBRoptions = {{ preferredLBRoptions|default:"[-1]"|safe }};
+  initData.KickoutFlexiDataArray = {{ KickoutFlexiDataArray|script_json }};
+  initData.kickoutVotesData = {{ kickoutVotesData|default:"{}"|script_json }};
   initData.engine = {
     glue: "{% static 'LBR/engine/lbr_rules.mjs' %}",
     wasm: "{% static 'LBR/engine/lbr_rules_bg.wasm' %}"
   };
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
-  initData.startingOptions = {{ startingOptions|safe }};
+  initData.startingOptions = {{ startingOptions|script_json }};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
   initData.aiSeats = {{ aiSeats |script_json }};
   initData.missingPlayers = {{ missingPlayers|script_json }};
@@ -156,10 +158,10 @@
 
   {% if user.is_authenticated %}
   initData.name = '{{ name|escapejs }}';
-  initData.chatData = "{{ chatData }}";
+  initData.chatData = '{{ chatData|escapejs }}';
   initData.latestUpdate = {{ latestUpdateLiteral }};
   initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
-  initData.nextURL = '{{ nextURL|safe }}';
+  initData.nextURL = '{{ nextURL|escapejs }}';
   {% if chatNotification %}
   initData.chatNotification = true;
   {% endif %}

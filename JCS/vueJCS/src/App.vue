@@ -12,7 +12,6 @@ import Chooser from "./components/Chooser.vue";
 import Dial from "./components/Dial.vue";
 import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
-import { coverURL } from "./art.js";
 import { deregulationCard, lawCard } from "./cardArt.js";
 import { chipsFor, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
@@ -749,7 +748,7 @@ onBeforeUnmount(() => {
 
 	<footer id="footer">
 		<div class="content">
-			<img :src="coverURL" class="cover" alt="" />
+			<img :src="init.iconBase + 'JCSbox.webp'" class="cover" alt="" />
 			<p>{{ t("John Company, second edition · Cole Wehrle · Wehrlegig Games") }}</p>
 			<p>{{ t("Online implementation by Online Board Gamers") }}<br />{{ t("Menu icons from") }} <a href="https://game-icons.net/">game-icons.net</a></p>
 		</div>

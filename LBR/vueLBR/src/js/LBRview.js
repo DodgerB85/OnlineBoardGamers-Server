@@ -3,17 +3,29 @@ import { COLOUR_CODE, COLS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LB
 import { scoresAfterTreasures } from "./LBRrules.js";
 import i18n from "../i18n.js";
 
+const STATIC_IMAGES = "/static/LBR/images/";
+
 export function getImage(image) {
-	if (image === "icon-house") return new URL(`../../../static/LBR/images/icon-house.svg`, import.meta.url).href;
-	if (image === "icon-chat") return new URL(`../../../static/LBR/images/icon-chat.svg`, import.meta.url).href;
-	if (image === "icon-stop") return new URL(`../../../static/LBR/images/icon-stop.svg`, import.meta.url).href;
-	if (image === "icon-nextGame") return new URL(`../../../static/LBR/images/icon-nextGame.svg`, import.meta.url).href;
-	if (image === "icon-rulebook") return new URL(`../../../static/LBR/images/icon-rulebook.svg`, import.meta.url).href;
-	if (image === "icon-notebook") return new URL(`../../../static/LBR/images/icon-notebook.svg`, import.meta.url).href;
-	if (image === "icon-scroll") return new URL(`../../../static/LBR/images/icon-scroll.svg`, import.meta.url).href;
-	if (image === "icon-rewind") return new URL(`../../../static/LBR/images/icon-rewind.svg`, import.meta.url).href;
-	if (image === "icon-replay") return new URL(`../../../static/LBR/images/icon-replay.svg`, import.meta.url).href;
-	if (image === "resign") return "/static/LBR/images/resign.jpg";
+	const fixed = {
+		"icon-house": "icon-house.svg",
+		"icon-chat": "icon-chat.svg",
+		"icon-stop": "icon-stop.svg",
+		"icon-nextGame": "icon-nextGame.svg",
+		"icon-rulebook": "icon-rulebook.svg",
+		"icon-notebook": "icon-notebook.svg",
+		"icon-scroll": "icon-scroll.svg",
+		"icon-rewind": "icon-rewind.svg",
+		"icon-replay": "icon-replay.svg",
+		lbr_icon: "lbr_icon.png",
+		resign: "resign.jpg",
+		map: "map.jpg",
+		tiles: "tiles.png",
+		leaders: "leaders.png",
+		dynasties: "dynasties.png",
+		monuments: "monuments.png",
+	};
+	if (fixed[image]) return `${STATIC_IMAGES}${fixed[image]}`;
+	if (typeof image === "string" && image.startsWith("map-")) return `${STATIC_IMAGES}${image}.jpg`;
 	return "";
 }
 
@@ -65,7 +77,7 @@ function sheetStyle(index, width) {
 	return {
 		width: `${width}px`,
 		height: `${Math.round(13 * scale)}px`,
-		backgroundImage: "url(/static/LBR/images/tiles.png)",
+		backgroundImage: `url(${getImage("tiles")})`,
 		backgroundSize: `${84 * scale}px ${13 * scale}px`,
 		backgroundPosition: `${-index * width}px 0`,
 	};
@@ -85,7 +97,7 @@ export function leaderStyle(seat, colour, size = 24) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/leaders.png)",
+		backgroundImage: `url(${getImage("leaders")})`,
 		backgroundSize: `${4 * size}px ${4 * size}px`,
 		backgroundPosition: `${-(index % 4) * size}px ${-Math.floor(index / 4) * size}px`,
 	};
@@ -97,7 +109,7 @@ export function dynastyStyle(seat, size = 44) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/dynasties.png)",
+		backgroundImage: `url(${getImage("dynasties")})`,
 		backgroundSize: `${size}px ${4 * size}px`,
 		backgroundPosition: `0 ${-seatMarkRow(seat) * size}px`,
 	};
@@ -109,7 +121,7 @@ export function monumentStyle(type, size = 40) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/monuments.png)",
+		backgroundImage: `url(${getImage("monuments")})`,
 		backgroundSize: `${6 * size}px ${size}px`,
 		backgroundPosition: `${-index * size}px 0`,
 	};
@@ -235,6 +247,37 @@ export function historyParts(entry, seatNames, includeName = true) {
 export function historyCells(entry) {
 	const cells = entry.cells ?? [];
 	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
+}
+
+// Stored rows plus a synthetic welcome card; storage keeps only the real rows.
+export function historyRows(history, seatNames, welcomeTitle) {
+	const rows = [];
+	let fallbackTurn = 1;
+	for (let index = 0; index < history.length; index++) {
+		const entry = history[index];
+		if (entry.a !== "refresh" && entry.a !== "start") {
+			const parts = historyParts(entry, seatNames, false);
+			rows.push({
+				index,
+				seat: entry.s,
+				parts,
+				title: parts.map((part) => part.text || "").join(" ").trim(),
+				cells: historyCells(entry),
+				// Older rows of this build used `t`, which collides with swap/monument
+				// payloads; keep only a numeric legacy value.
+				time: entry.ts ?? (typeof entry.t === "number" ? entry.t : null),
+				turn: entry.turn ?? fallbackTurn,
+				boundary: entry.a === "endTurn" || entry.a === "over",
+			});
+		}
+		// Last resort for saves that cannot be replayed.
+		if (entry.a === "endTurn") fallbackTurn += 1;
+	}
+	if (!welcomeTitle) return rows;
+	return [
+		{ index: -1, welcome: true, seat: -1, parts: [], title: welcomeTitle, cells: [], time: null, turn: 0, boundary: false },
+		...rows,
+	];
 }
 
 // Sort by the final totals, keeping the gold allocation visible.

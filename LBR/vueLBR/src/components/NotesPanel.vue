@@ -55,11 +55,11 @@ function clearNotes() {
 <style scoped>
 #notesBox {
 	position: fixed;
-	top: calc(var(--lbr-menu-height, 60px) + 4px);
+	top: calc(var(--game-panel-top, 60px) + 4px);
 	left: 50%;
 	transform: translateX(-50%);
 	width: min(900px, calc(100vw - 4px));
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
 	overflow-y: auto;
 	box-sizing: border-box;
 	z-index: 10000;
