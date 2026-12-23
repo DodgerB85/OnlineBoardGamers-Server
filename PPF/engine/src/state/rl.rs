@@ -281,6 +281,48 @@ impl State {
         v
     }
 
+    /// Per seat, how many of the four regimes it would lead if a Topple came now:
+    /// the winner, or with Nation Building the points leader after scoring.
+    pub fn threats(&self) -> [u8; PLAYERS_MAX] {
+        let mut n = [0; PLAYERS_MAX];
+        if self.setup_done != self.players {
+            return n; // loyalties are still secret
+        }
+        let mut next = self.clone();
+        for mode in [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic] {
+            next.regime = mode;
+            let empire = next.supremacy(mode);
+            if empire.is_none() && self.topples_left > 1 {
+                continue;
+            }
+            let leader = if self.nation_building {
+                next.vp = self.vp;
+                if let Some(e) = empire {
+                    let gains = next.score_gains(e);
+                    next.vp.iter_mut().zip(gains).for_each(|(v, g)| *v += g);
+                }
+                next.vp_winner()
+            } else {
+                empire.map_or_else(|| next.tie_winner(), |e| next.influence_winner(e))
+            };
+            if let Some(p) = leader {
+                n[p as usize] += 1;
+            }
+        }
+        n
+    }
+
+    /// Per seat, 0..1: its share of the regimes in `threats` against the best
+    /// rival's (0.5 = level). Unlike the win share, it rises when the leader is
+    /// blocked, even for a seat that is not winning. After the game: 1 for the winner, else 0.
+    pub fn standing(&self) -> [f32; PLAYERS_MAX] {
+        let share = if self.over { self.outcome() } else { self.threats().map(|n| f32::from(n) / 4.0) };
+        std::array::from_fn(|p| {
+            let rival = (0..self.players as usize).filter(|&q| q != p).map(|q| share[q]).fold(0.0, f32::max);
+            (1.0 + share[p] - rival) / 2.0
+        })
+    }
+
     /// The position as `viewer` sees it, seats rotated so `viewer` is seat 0.
     /// Holds only what `view(Some(viewer))` reveals: other hands appear as
     /// counts, the deck as unseen cards. The open sub-step is in the globals
@@ -819,6 +861,48 @@ mod tests {
                 s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
             }
         }
+    }
+
+    #[test]
+    fn threats_name_the_winner_of_a_topple_and_standing_rises_when_the_leader_is_blocked() {
+        let modes = [Mode::Military, Mode::Intelligence, Mode::Political, Mode::Economic];
+        let (mut led, mut blocked) = (0, 0);
+        for config in configs().take(32) {
+            let mut s = State::new(config).unwrap();
+            let mut x = config.seed;
+            while !s.over {
+                let before = (s.threats(), s.standing());
+                let legal = s.legal_actions();
+                s.apply_legal(legal[xorshift(&mut x) % legal.len()]);
+                if s.over || s.setup_done != s.players {
+                    continue;
+                }
+                let mut want = [0; PLAYERS_MAX];
+                for mode in modes {
+                    let o = s.topple_outcome(mode);
+                    // A scoring that does not end the game names no player: covered by the bound below.
+                    if let Some(p) = o["player"].as_u64().or(o["tieBreak"].as_u64()) {
+                        want[p as usize] += 1;
+                    }
+                }
+                let now = s.threats();
+                if s.nation_building {
+                    assert!(now.iter().zip(want).all(|(n, w)| *n >= w), "{now:?} {want:?}");
+                } else {
+                    assert_eq!(now, want);
+                }
+                led += u32::from(now != [0; PLAYERS_MAX]);
+                // Only one seat had threats and it lost some: every other seat stands better.
+                for l in 0..s.players as usize {
+                    if before.0[l] > now[l] && (0..PLAYERS_MAX).all(|p| p == l || before.0[p] == 0 && now[p] == 0) {
+                        let after = s.standing();
+                        assert!((0..s.players as usize).all(|p| p == l || after[p] > before.1[p]));
+                        blocked += 1;
+                    }
+                }
+            }
+        }
+        assert!(led > 100 && blocked > 10, "too few cases: {led} {blocked}");
     }
 
     #[test]

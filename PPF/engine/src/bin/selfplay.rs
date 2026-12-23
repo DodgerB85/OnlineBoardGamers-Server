@@ -5,6 +5,7 @@
 //!            [--gamma-permille G]  (value discount per step, default 999; 1000 = off)
 //!   selfplay eval --weights W [--vs W2] --games N [--players P] [--sims N]
 //!            [--mix-pct M] [--worlds K] [--threads T] [--seed S] [--vs-sims N] [--vs-mix-pct M]
+//!            [--standing-pct S] [--vs-standing-pct S]  (weight of `State::standing` in the search, default 0)
 //!   selfplay trace --weights W [--players P] [--sims N] [--seed S] [--mix-pct M]  (one game, every choice printed)
 //!   selfplay infer --weights W --input F
 //!            (F: per position u32 players, u32 n, u32 slots[n], f32 obs[];
@@ -15,7 +16,11 @@
 //! Knives) from its seed. eval without --vs plays against rollout search.
 //! eval plays each of N setups once per seat of the candidate and prints
 //! {"games", "share", "fair", "ci95"}: the candidate's mean win share per
-//! setup with a 95% interval; fair is 1 / players.
+//! setup with a 95% interval; fair is 1 / players. "blocks" is [blocked, turns]
+//! for the candidate, then for the other seats: turns begun behind a rival who
+//! led more regimes (`State::threats`), and those that left that rival fewer.
+//! "turns" and "lead_changes" are [mean, 95% interval] per finished game; the
+//! lead changes when another seat becomes the only one leading the most regimes.
 
 use ppf_engine::az::{self, Params, Search};
 use ppf_engine::net::Net;
@@ -72,7 +77,8 @@ fn main() {
             let sims = num("sims", 400) as u32;
             // The other seats may search more or less, or blend rollouts differently.
             let vs_side = (num("vs-sims", sims as u64) as u32, num("vs-mix-pct", (params.rollout_mix * 100.0) as u64) as f32 / 100.0);
-            eval(&net, vs.as_ref(), games, players, sims, vs_side, &params, threads, seed);
+            let standing = [num("standing-pct", 0), num("vs-standing-pct", 0)].map(|w| w as f32 / 100.0);
+            eval(&net, vs.as_ref(), games, players, sims, vs_side, standing, &params, threads, seed);
         }
         "infer" => {
             let net = load("weights").unwrap_or_else(|| die("infer needs --weights"));
@@ -242,12 +248,14 @@ fn play(net: Option<&Net>, out: &str, first: u32, games: u32, players: &[u8], th
 /// `net` against `other` (or rollout search) at `sims` per decision, best
 /// move, no noise. Each setup is played once with `net` in every seat.
 #[allow(clippy::too_many_arguments)]
-fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs_sims, vs_mix): (u32, f32), params: &Params, threads: usize, seed: u64) {
+fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs_sims, vs_mix): (u32, f32), standing: [f32; 2], params: &Params, threads: usize, seed: u64) {
     let next = AtomicU32::new(0);
     let shares = Mutex::new(vec![0f64; setups as usize]);
     let failed = Mutex::new(Vec::new());
     let stalled = Mutex::new(Vec::new());
     let lengths = Mutex::new(Vec::new());
+    let blocks = Mutex::new([[0u32; 2]; 2]);
+    let contest = Mutex::new([Vec::new(), Vec::new()]); // turns, lead changes per finished game
     let total = setups * players as u32;
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -269,12 +277,15 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs
                             let mut x = Search::new(if p == seat { Some(net) } else { other }, game_seed + 31 * p as u64 + g as u64);
                             x.rollout_mix = if p == seat { params.rollout_mix } else { vs_mix };
                             x.gamma = params.gamma;
+                            x.standing_weight = standing[usize::from(p != seat)];
                             x
                         })
                         .collect();
                     let mut last = std::collections::VecDeque::new();
                     let mut seen = std::collections::HashSet::from([s.state_hash()]);
                     let mut steps = 0;
+                    let mut turn = (s.current_player(), s.threats());
+                    let (mut turns, mut lead_changes, mut lead) = (0, 0, None);
                     while !s.over {
                         steps += 1;
                         if steps > MAX_STEPS {
@@ -296,7 +307,29 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs
                         }
                         s.apply_legal(a);
                         seen.insert(s.state_hash());
+                        if !s.over && s.current_player() != turn.0 {
+                            let (p, before) = turn;
+                            let now = s.threats();
+                            let leader = (0..players as usize).max_by_key(|&q| before[q]).unwrap();
+                            if before[leader] > before[p as usize] {
+                                let mut b = blocks.lock().unwrap();
+                                let b = &mut b[usize::from(p != seat)];
+                                b[0] += u32::from(now[leader] < before[leader]);
+                                b[1] += 1;
+                            }
+                            turn = (s.current_player(), now);
+                            turns += 1;
+                            let top = *now.iter().max().unwrap();
+                            if top > 0 && now.iter().filter(|&&n| n == top).count() == 1 {
+                                let new = now.iter().position(|&n| n == top);
+                                lead_changes += u32::from(lead.is_some() && lead != new);
+                                lead = new;
+                            }
+                        }
                     }
+                    let mut c = contest.lock().unwrap();
+                    c[0].push(f64::from(turns));
+                    c[1].push(f64::from(lead_changes));
                     (Some(s.outcome()[seat as usize] as f64 / players as f64), steps)
                     };
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(game)) {
@@ -322,12 +355,19 @@ fn eval(net: &Net, other: Option<&Net>, setups: u32, players: u8, sims: u32, (vs
     let n = x.len() as f64;
     let mean = x.iter().sum::<f64>() / n;
     let var = x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
+    let [turns, lead_changes] = contest.into_inner().unwrap().map(|v| {
+        let n = (v.len() as f64).max(1.0);
+        let mean = v.iter().sum::<f64>() / n;
+        let var = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
+        [mean, 1.96 * (var / n).sqrt()].map(|x| (x * 100.0).round() / 100.0)
+    });
     println!(
-        "{{\"games\": {total}, \"failed_games\": {:?}, \"stalled_games\": {:?}, \"steps_median\": {}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}}}",
+        "{{\"games\": {total}, \"failed_games\": {:?}, \"stalled_games\": {:?}, \"steps_median\": {}, \"share\": {mean:.4}, \"fair\": {:.4}, \"ci95\": {:.4}, \"blocks\": {:?}, \"turns\": {turns:?}, \"lead_changes\": {lead_changes:?}}}",
         failed.into_inner().unwrap(),
         stalled.into_inner().unwrap(),
         lengths.get(lengths.len() / 2).copied().unwrap_or(0),
         1.0 / players as f64,
-        1.96 * (var / n).sqrt()
+        1.96 * (var / n).sqrt(),
+        blocks.into_inner().unwrap()
     );
 }

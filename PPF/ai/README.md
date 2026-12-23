@@ -20,6 +20,11 @@ it cannot make deals, so a transfer only ever funds a rival. Gift cubes are
 unaffected, and so are human players. The engine flag is `State::ai_rules`,
 set for search, self-play, evaluation and the browser AI.
 
+"Aggressive" on the create page (`aiAggressive` in `startingOptions`, AI games
+only) makes the search also value pulling the leader back, not just its own
+chance to win: `State::standing` at weight `az::AGGRESSIVE`. Same net, about 1%
+slower. See "Aggressive AI" in `PPF/engine/README.md`.
+
 Known limits:
 - `aiPosition` sends the full record, deck order included, to the browser
   playing the AI. The search only uses what the AI seat can see, but a curious

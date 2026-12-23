@@ -45,6 +45,7 @@ function initGameCreation(fillData, setupData = {}) {
 		for (const rule of PPF_OPTIONAL_RULES) document.getElementById(rule).checked = startingOptions.includes(rule)
 		if (setupData.aiGame) {
 			document.getElementById("aiGame").checked = true
+			document.getElementById("aiAggressive").checked = startingOptions.includes("aiAggressive")
 			togglePPFai()
 		}
 	}
@@ -74,6 +75,7 @@ function selectPlayers() {
 // another game type is checked.
 function togglePPFai() {
 	var checked = document.getElementById("aiGame").checked
+	document.getElementById("aiOptions").hidden = !checked
 	;["trainingGame", "privateGame", "learningGame", "experiencedGame"].forEach(function (option) {
 		if (checked) removeOption(option)
 		else addOption(option)
