@@ -179,6 +179,9 @@ class LBRCreationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "initData.gameData")
         self.assertContains(response, "LBR/engine/lbr_rules.mjs")
+        self.assertContains(response, "LBR/images/loading-river.webp")
+        self.assertContains(response, "LBR/images/loading-boat.webp")
+        self.assertContains(response, "prefers-reduced-motion: reduce")
         # Per-viewer projections (own hand) must never be cached.
         self.assertIn("private", response["Cache-Control"])
         self.assertIn("no-store", response["Cache-Control"])
@@ -980,6 +983,21 @@ class LBRTurnTests(TestCase):
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
 class LBRSiteWiringTests(TestCase):
+    @override_settings(STORAGES=TEST_STORAGES)
+    def test_cover_art_is_used_on_landing_creation_and_shared_links(self):
+        self.assertContains(self.client.get(reverse("index")), "LBR/images/box.webp")
+        creator = User.objects.create_user(username="cover-player", password="pw")
+        self.client.force_login(creator)
+        for page in ["newGamesPage", "newMiniTournaments"]:
+            with self.subTest(page=page):
+                self.assertContains(self.client.get(reverse(page)), "LBR/images/box.webp")
+
+        self.client.post(reverse("LBR:createLBRgame"), base_post())
+        game = Game.objects.get(gameCode="LBR")
+        self.client.logout()
+        response = self.client.get(reverse("joinGameLink", args=[f"LBR{game.pk}"]))
+        self.assertContains(response, "LBR/images/box.jpg")
+
     def test_game_strings_use_the_game_name(self):
         from Lobby.sharedFunctions.sharedNotifications import getGameStrings
 

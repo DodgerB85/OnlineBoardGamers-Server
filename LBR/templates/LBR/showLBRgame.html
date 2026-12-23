@@ -31,50 +31,74 @@
       box-sizing: border-box;
     }
 
-    #loadingText {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 40px;
-      margin-top: 20px;
-      text-align: center;
-      padding: 0 16px;
+    #loadingScreen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 24px;
+      padding: 24px;
       box-sizing: border-box;
-      white-space: nowrap;
-      z-index: 10;
+      background: #211e19;
+      color: #ead9b5;
+    }
+
+    #loadingText {
+      font: clamp(20px, 3.2vw, 34px) Georgia, serif;
+      text-align: center;
     }
 
     #loadingAnimation {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 160px;
-      height: 160px;
+      position: relative;
+      overflow: hidden;
+      width: min(1200px, 100%);
+      aspect-ratio: 8 / 3;
+      border-radius: 12px;
+      background: #bb925c;
+      box-shadow: 0 20px 70px #0005;
+      isolation: isolate;
     }
 
-    .temple-silhouette {
+    #loadingAnimation img, #loadingAnimation svg {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      background-image: url("{% static 'LBR/images/lbr_icon.png' %}");
-      background-size: contain;
-      background-repeat: no-repeat;
-      background-position: center;
-      animation: pulse 2s ease-in-out infinite;
+      pointer-events: none;
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 0.6; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.05); }
+    #loadingAnimation .lbrScenery { transform: scale(1.025); animation: lbrSceneryDrift 20s ease-in-out infinite alternate; }
+    #loadingAnimation .lbrForeground {
+      clip-path: polygon(100% 44%, 100% 100%, 47% 100%, 49% 90%, 52% 85%, 57% 88%, 59% 81%, 62% 89%, 65% 85%, 68% 89%, 72% 81%, 76% 82%, 79% 71%, 84% 73%, 88% 62%, 92% 63%, 96% 51%);
+      transform-origin: 80% 100%;
+      animation: lbrForegroundDrift 20s ease-in-out infinite alternate;
     }
+    #loadingAnimation .lbrBoat { transform-origin: 30% 84%; animation: lbrBoatBob 2.8s ease-in-out infinite; }
+    #loadingAnimation .lbrBoatTravel { position: absolute; inset: 0; animation: lbrBoatDrift 6s ease-in-out infinite alternate; }
+    #loadingAnimation .lbrSunlight {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 79% 20%, #ffe6a530, transparent 26%);
+      mix-blend-mode: screen;
+      animation: lbrSunlight 7s ease-in-out infinite alternate;
+    }
+    #loadingAnimation .lbrGlint { fill: none; stroke: #f9e3b2; stroke-width: 1.2; stroke-linecap: round; opacity: 0; animation: lbrGlint 4s ease-in-out infinite; }
+    #loadingAnimation .lbrGlint:nth-child(2n) { animation-delay: -1.7s; }
+    #loadingAnimation .lbrGlint:nth-child(3n) { animation-delay: -2.8s; }
+    #loadingAnimation .lbrGlint:nth-child(5n) { animation-delay: -.6s; }
+
+    @keyframes lbrBoatBob { 0%, 100% { transform: translateY(0) rotate(-.35deg); } 50% { transform: translateY(-.45%) rotate(.35deg); } }
+    @keyframes lbrBoatDrift { from { transform: translateX(-2%); } to { transform: translateX(5%); } }
+    @keyframes lbrSceneryDrift { from { transform: scale(1.025) translateX(-.15%); } to { transform: scale(1.025) translateX(.15%); } }
+    @keyframes lbrForegroundDrift { from { transform: scale(1.025) translateX(.2%); } to { transform: scale(1.025) translateX(-.2%); } }
+    @keyframes lbrSunlight { from { opacity: .4; } to { opacity: .85; } }
+    @keyframes lbrGlint { 0%, 100% { opacity: 0; transform: translateX(-2px); } 50% { opacity: .28; transform: translateX(4px); } }
 
     @media (prefers-reduced-motion: reduce) {
-      .temple-silhouette { animation: none; }
-    }
-
-    @media (min-width: 600.001px) {
-      #loadingAnimation { width: 240px; height: 240px; }
+      #loadingAnimation * { animation: none !important; }
+      #loadingAnimation .lbrGlint { opacity: .12; }
     }
     </style>
     <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
@@ -98,9 +122,29 @@
       <strong>{% translate "Please enable Javascript to continue." %}</strong>
     </noscript>
     <div id="app">
-      <div id="loadingText">{% translate "Land Between Rivers is loading..." %}</div>
-      <div id="loadingAnimation">
-        <div class="temple-silhouette"></div>
+      <div id="loadingScreen">
+        <div id="loadingText">{% translate "Land Between Rivers is loading..." %}</div>
+        <div id="loadingAnimation" aria-hidden="true">
+          <img class="lbrScenery" src="{% static 'LBR/images/loading-river.webp' %}" alt="">
+          <div class="lbrSunlight"></div>
+          <svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg">
+            <path class="lbrGlint" d="M340 245h10 M360 248h6"/>
+            <path class="lbrGlint" d="M400 263h12 M415 266h5"/>
+            <path class="lbrGlint" d="M445 233h9"/>
+            <path class="lbrGlint" d="M335 282h9 M350 284h5"/>
+            <path class="lbrGlint" d="M480 219h9 M494 222h5"/>
+            <path class="lbrGlint" d="M540 206h8"/>
+            <path class="lbrGlint" d="M558 194h7"/>
+            <path class="lbrGlint" d="M607 182h8"/>
+            <path class="lbrGlint" d="M640 177h5"/>
+            <path class="lbrGlint" d="M658 164h7"/>
+            <path class="lbrGlint" d="M685 158h5"/>
+            <path class="lbrGlint" d="M58 282h11 M75 284h6"/>
+            <path class="lbrGlint" d="M90 254h7"/>
+          </svg>
+          <div class="lbrBoatTravel"><img class="lbrBoat" src="{% static 'LBR/images/loading-boat.webp' %}" alt=""></div>
+          <img class="lbrForeground" src="{% static 'LBR/images/loading-river.webp' %}" alt="">
+        </div>
       </div>
     </div>
   <div hidden>{% csrf_token %}</div>
