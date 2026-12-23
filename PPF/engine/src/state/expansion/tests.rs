@@ -826,6 +826,46 @@ fn choosing_the_last_jihad_tribe_as_a_mixed_group_casualty_causes_own_overthrow(
 }
 
 #[test]
+fn losing_loyalty_to_a_jihad_casualty_ends_the_campaign() {
+    let mut state = game(2);
+    let p = state.current_player();
+    let i = p as usize;
+    state.loyalty[i] = Empire::Britain;
+    state.loyalty[1 - i] = Empire::Afghan;
+    state.starting_loyalty[i] = false;
+    state.prizes[i].clear();
+    state.rupees[i] = 0;
+    capability(&mut state, p, 51, true);
+    give_tableau(&mut state, p, 41); // rank-three Campaign
+    give_tableau(&mut state, p, 88); // the last British Patriot
+    give_tableau(&mut state, p, 149); // Punjab political, Leveraged 2
+    state.armies = [[0; LOCATIONS]; 3];
+    state.armies[0][5] = 3;
+    state.armies[2][5] = 2;
+    state.tribes[i] = [0; LOCATIONS];
+    state.tribes[i][5] = 1;
+    for action in [
+        Action::Ability { card: 41, ability: Ability::Campaign },
+        Action::Location(5),
+        Action::BattleGroup { armies: 2, tribes: 1 },
+        Action::Done,
+        Action::Empire(Empire::Afghan),
+        Action::Attack(Target::Army),
+        Action::Recycle(RecycleSource::Tribe(5)),
+        Action::Card(149),
+        Action::Card(88),
+    ] {
+        state.apply(action).unwrap();
+    }
+    assert_eq!(state.loyalty[i], Empire::Afghan);
+    while state.decision.kind == DecisionKind::LeveragedChoice {
+        state.apply(state.legal_actions()[0]).unwrap();
+    }
+    assert_eq!(state.decision.kind, DecisionKind::Turn);
+    assert_eq!((state.armies[0][5], state.armies[2][5]), (3, 1));
+}
+
+#[test]
 fn consolidate_pays_two_per_chosen_unit_to_distinct_market_cards() {
     let mut state = game(2);
     let p = state.current_player();

@@ -170,7 +170,7 @@ impl<'a> Search<'a> {
             s.apply_legal(self.nodes[node].action);
             path.push(node as u32);
         }
-        let value = if s.over { s.reward() } else { self.expand(node, &s) };
+        let value = if s.over { s.outcome() } else { self.expand(node, &s) };
         self.backup(&path, value);
         self.path = path;
     }
@@ -244,7 +244,7 @@ impl<'a> Search<'a> {
         let mut r = s.clone();
         for k in 0..MAX_STEPS {
             if r.over {
-                return discounted(r.reward(), self.gamma, k);
+                return discounted(r.outcome(), self.gamma, k);
             }
             let legal = r.legal_actions();
             assert!(!legal.is_empty(), "rollout dead end at {:?} (replay: selfplay play --seed)", r.decision);
@@ -376,7 +376,7 @@ pub fn self_play(net: Option<&Net>, config: Config, params: &Params, seed: u64) 
         searched += 1;
     }
     // A game stopped at MAX_STEPS has no result: 0 for every seat ("nobody" takes it all).
-    let outcome = if s.over { s.reward() } else { [0.0; PLAYERS_MAX] };
+    let outcome = if s.over { s.outcome() } else { [0.0; PLAYERS_MAX] };
     let n = s.players as usize;
     let samples = pending
         .into_iter()

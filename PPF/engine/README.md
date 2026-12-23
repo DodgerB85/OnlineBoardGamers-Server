@@ -67,19 +67,13 @@ is kept on the training machine; its weights do not load into this engine
 (the value head shape check fails), so going back fully means reverting this
 change in git.
 
-### Finishing-place reward (since 2026-12-22, run `tf`)
+### Tried and dropped: finishing-place reward (2026-12-22, run `tf` gens 1872-1967)
 
-Why: with only a win counting, trailing seats were indifferent and mostly passed
-instead of blocking the leader.
+Search and targets used 0.9 x win + 0.1 x finishing place, to make trailing seats
+block instead of pass. Over 60 traced 3-player games trailing seats turned out to
+pass no more than leaders, and 80 generations changed neither passing nor strength.
 
-What: search and sample targets use `State::reward` = 0.9 x win + 0.1 x finishing
-place (seats beaten, ties half, scaled to sum 1). Evals still count wins only
-(`State::outcome`), so results stay comparable. With 2 players it equals the win.
-
-Watch: the eval share against the reference net must not drop. Revert: use
-`outcome` again in `src/az.rs`; weights and samples keep their format.
-
-Evals before this date dealt each game twice (about 25 different deals in 50
+Evals before 2026-12-22 dealt each game twice (about 25 different deals in 50
 setups), so their error ranges are too narrow.
 
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
