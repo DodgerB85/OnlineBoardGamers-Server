@@ -28,6 +28,7 @@ const wrapMaxHeight = ref(600)
 // Zoom lives in the store so the top-menu buttons can drive it.
 const zoomPct = computed(() => store.viewSettings.zoomPct)
 let fitting = false
+let resizeObserver = null
 
 const fitScale = computed(() => colWidth.value / BOARD_CSS_WIDTH)
 const scale = computed(() => Math.min(3, (fitScale.value * zoomPct.value) / 100))
@@ -79,9 +80,12 @@ function onResize() {
 onMounted(() => {
 	measure()
 	fitToScreen()
+	resizeObserver = new ResizeObserver(measure)
+	resizeObserver.observe(wrapEl.value)
 	window.addEventListener("resize", onResize)
 })
 onUnmounted(() => {
+	resizeObserver.disconnect()
 	window.removeEventListener("resize", onResize)
 })
 
@@ -252,7 +256,7 @@ function openSite(item) {
 function onNodeClick(node) {
 	if (!highlighted.value.has(node)) return
 	if (store.context.action === rf.ACT_MOVE) controller.moveTo(node)
-	else if (store.context.action === rf.ACT_PLACE_HIGHWAYS) controller.placeHighway(node, !store.context.highwayCostsEnergy)
+	else if (store.context.action === rf.ACT_PLACE_HIGHWAYS) controller.placeHighway(node, !store.context.highwayCostsEnergy, store.context.reuseHighwayNode)
 }
 
 function siteLabel(site) {

@@ -370,7 +370,7 @@ describe("action guards", () => {
 		player.cubes = 1
 		expect(rules.placeHighway(state, 0, first, true).ok).toBe(true)
 		expect(player.cubes).toBe(0)
-		expect(rules.placeHighway(state, 0, second, true).ok).toBe(true)
+		expect(rules.placeHighway(state, 0, second, true, first).ok).toBe(true)
 		expect(state.board.highways[first]).toBeUndefined()
 		expect(state.board.highways[second]).toBe(0)
 	})
@@ -490,5 +490,210 @@ describe("collect-energy pre-orders", () => {
 		const result = rules.collectEnergy(state, 0, rf.RED_ENERGY)
 		expect(result.ok).toBe(false)
 		expect(rules.collectQueue(state.players[0])).toEqual([rf.RED_ENERGY])
+	})
+})
+
+
+describe("rulebook review regressions", () => {
+	function yardGame(gear = "navigator") {
+		const state = game()
+		state.gameflow.turnType = rf.TURN_ACTION
+		const player = state.players[0]
+		const planet = rules.planetState(state, 8)
+		const yard = rf.SPACEYARD_TYPES.find((type) => type.gear === gear)
+		planet.site.tileId = yard.id
+		planet.site.built = true
+		player.gear = ["cargo", "cargo", "cargo", null, null, null, null, null]
+		player.goods = [yard.cost[0], rf.PRIMARY_GOODS.find((good) => good !== yard.cost[0])]
+		player.energy = [0, 1, 1]
+		return state
+	}
+
+	it("replaces occupied gear before the ship is full, without skipping an empty slot", () => {
+		const state = yardGame()
+		const player = state.players[0]
+		const other = player.goods[1]
+		const before = rules.clone(state)
+		expect(rules.buyGear(state, 0, 4, other).ok).toBe(false)
+		expect(state).toEqual(before)
+		expect(rules.buyGear(state, 0, 0, other).ok).toBe(true)
+		expect(player.gear[0]).toBe("navigator")
+		expect(rules.shipSpeed(player)).toBe(8)
+		expect(state.board.energyStock[rf.RED_ENERGY]).toBe(39)
+	})
+
+	it("lets a spaceyard reward replace existing gear and returns its crew disk", () => {
+		const state = yardGame("builder")
+		const player = state.players[0]
+		rules.planetState(state, 8).site.built = false
+		player.gear[0] = "navigator"
+		state.board.energyStock[rf.RED_ENERGY]--
+		const yellowBefore = state.board.energyStock[rf.YELLOW_ENERGY]
+		expect(rules.buildSite(state, 0, player.goods[1], 0).ok).toBe(true)
+		expect(player.gear[0]).toBe("builder")
+		expect(player.gear[3]).toBeNull()
+		expect(state.board.energyStock[rf.RED_ENERGY]).toBe(40)
+		expect(state.board.energyStock[rf.YELLOW_ENERGY]).toBe(yellowBefore)
+	})
+
+	it("counts starting crew disks against the stock that triggers forced action turns", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"] })
+		expect(rules.submitGear(state, 0, ["navigator", "navigator", "navigator"]).ok).toBe(true)
+		expect(state.board.energyStock).toEqual([37, 40, 40])
+		state.gameflow.phase = rf.PHASE_MAIN
+		state.gameflow.setup.stage = "DONE"
+		state.players[0].energy[rf.RED_ENERGY] = 37
+		state.board.energyStock[rf.RED_ENERGY] = 0
+		expect(rules.collectEnergy(state, 0, rf.RED_ENERGY).virtual).toBe(true)
+		expect(state.players[0].virtual).toEqual([4, 0, 0])
+		expect(state.gameflow.freeActionTurn).toBe(true)
+	})
+
+	it("rejects unavailable crew before paying, but a real matching payment can supply the disk", () => {
+		const state = yardGame()
+		state.board.energyStock[rf.RED_ENERGY] = 0
+		const before = rules.clone(state)
+		expect(rules.buyGear(state, 0, 0, state.players[0].goods[1]).ok).toBe(false)
+		expect(state).toEqual(before)
+		const merchant = yardGame("merchant")
+		merchant.board.energyStock[rf.BLUE_ENERGY] = 0
+		expect(rules.buyGear(merchant, 0, 0, merchant.players[0].goods[1]).ok).toBe(true)
+		expect(merchant.board.energyStock[rf.BLUE_ENERGY]).toBe(0)
+		const virtual = yardGame("merchant")
+		virtual.board.energyStock[rf.BLUE_ENERGY] = 0
+		virtual.players[0].virtual[rf.BLUE_ENERGY] = 1
+		const virtualBefore = rules.clone(virtual)
+		expect(rules.buyGear(virtual, 0, 0, virtual.players[0].goods[1]).ok).toBe(false)
+		expect(virtual).toEqual(virtualBefore)
+	})
+
+	it("validates the spaceyard reward supply before building", () => {
+		const state = yardGame()
+		rules.planetState(state, 8).site.built = false
+		state.board.energyStock[rf.RED_ENERGY] = 0
+		const before = rules.clone(state)
+		expect(rules.buildSite(state, 0, state.players[0].goods[1], 0).ok).toBe(false)
+		expect(state).toEqual(before)
+		state.players[0].gear[0] = "navigator"
+		expect(rules.buildSite(state, 0, state.players[0].goods[1], 0).ok).toBe(true)
+		expect(state.board.energyStock[rf.RED_ENERGY]).toBe(0)
+	})
+
+	it("relocates the selected owned privilege after all ten markers have been used", () => {
+		const state = game()
+		state.gameflow.turnType = rf.TURN_ACTION
+		state.players[0].privileges = 0
+		state.players[0].energy[rf.YELLOW_ENERGY] = 3
+		for (const planet of state.board.planets.slice(0, 8)) planet.privileges.mine = 0
+		rules.planetState(state, 9).privileges.mine = 0
+		rules.planetState(state, 10).privileges.mine = 0
+		state.players[0].freeTradeTiles = ["0:mine"]
+		const before = rules.clone(state)
+		expect(rules.claimPrivilege(state, 0, "mine").needsPrivilegeReuse).toBe(true)
+		expect(rules.claimPrivilege(state, 0, "mine", { planetId: 11, kind: "mine" }).ok).toBe(false)
+		expect(state).toEqual(before)
+		expect(rules.claimPrivilege(state, 0, "mine", { planetId: 0, kind: "mine" }).ok).toBe(true)
+		expect(rules.planetState(state, 0).privileges.mine).toBe(-1)
+		expect(rules.planetState(state, 8).privileges.mine).toBe(0)
+		expect(state.players[0].privileges).toBe(0)
+		expect(state.players[0].freeTradeTiles).toEqual([])
+	})
+
+	it("requires a chosen owned highway for the turn cube without partially collecting", () => {
+		const state = game()
+		state.players[0].cubes = 0
+		const [first, second] = map.ROAD_NODES
+		state.board.highways[first] = 0
+		state.board.highways[second] = 1
+		state.board.energyStock[rf.RED_ENERGY] = 0
+		const before = rules.clone(state)
+		expect(rules.chooseAction(state, 0).needsHighwayReuse).toBe(true)
+		expect(rules.collectEnergy(state, 0, rf.RED_ENERGY, second).needsHighwayReuse).toBe(true)
+		expect(state).toEqual(before)
+		const voluntary = rules.clone(state)
+		expect(rules.chooseAction(voluntary, 0, first).ok).toBe(true)
+		expect(voluntary.board.highways[first]).toBeUndefined()
+		expect(voluntary.board.turnCubes).toEqual([{ player: 0, turn: 1 }])
+		expect(rules.collectEnergy(state, 0, rf.RED_ENERGY, first).ok).toBe(true)
+		expect(state.board.highways[first]).toBeUndefined()
+		expect(state.board.highways[second]).toBe(1)
+		expect(state.board.turnCubes).toEqual([{ player: 0, turn: 1 }])
+	})
+
+	it("lets each bidder choose an unoccupied position in auction priority order", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"], auction: true })
+		rules.resolveAuction(state, { 0: 9, 1: 6, 2: 3 }, [0, 1, 2])
+		expect(state.gameflow.setup.stage).toBe("SETUP_POSITION")
+		expect(rules.chooseAuctionPosition(state, 1, 0).ok).toBe(false)
+		expect(rules.chooseAuctionPosition(state, 0, 2).ok).toBe(true)
+		expect(rules.currentSetupPlayer(state)).toBe(1)
+		expect(rules.chooseAuctionPosition(state, 1, 2).ok).toBe(false)
+		expect(rules.chooseAuctionPosition(state, 1, 0).ok).toBe(true)
+		expect(rules.chooseAuctionPosition(state, 2, 1).ok).toBe(true)
+		expect(state.gameflow.turnOrder).toEqual([1, 2, 0])
+		expect(state.gameflow.fullTurnOrder).toEqual([1, 2, 0])
+		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_GEAR)
+		expect(rules.currentSetupPlayer(state)).toBe(1)
+		expect(state.players.map((player) => player.auctionBid)).toEqual([9, 6, 3])
+	})
+})
+
+
+describe("setup departures", () => {
+	function leave(state, playerIndex) {
+		state.gameflow.turnOrder = state.gameflow.turnOrder.filter((idx) => idx !== playerIndex)
+		state.gameflow.fullTurnOrder = state.gameflow.fullTurnOrder.filter((idx) => idx !== playerIndex)
+		rules.advanceSetupAfterDeparture(state)
+	}
+
+	it("advances when the last player without gear leaves", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"] })
+		rules.submitGear(state, 0, ["cargo", "cargo", "cargo"])
+		rules.submitGear(state, 1, ["cargo", "cargo", "cargo"])
+		leave(state, 2)
+		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_PLANET)
+		expect(rules.currentSetupPlayer(state)).toBe(0)
+		expect(rules.submitStartingPlanet(state, 0, 8).ok).toBe(true)
+		expect(rules.submitStartingPlanet(state, 1, 9).ok).toBe(true)
+		expect(state.gameflow.phase).toBe(rf.PHASE_MAIN)
+	})
+
+	it("starts play when the last player without a starting planet leaves", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"] })
+		for (const index of [0, 1, 2]) rules.submitGear(state, index, ["cargo", "cargo", "cargo"])
+		rules.submitStartingPlanet(state, 0, 8)
+		rules.submitStartingPlanet(state, 1, 9)
+		leave(state, 2)
+		expect(state.gameflow.phase).toBe(rf.PHASE_MAIN)
+		expect(state.gameflow.setup.stage).toBe("DONE")
+		expect(state.gameflow.turnType).toBe(rf.TURN_CHOOSE)
+		expect(state.gameflow.turnOrder).toEqual([0, 1])
+	})
+
+	it("keeps relative positions and starts gear selection when the last bidder leaves", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"], auction: true })
+		rules.resolveAuction(state, { 0: 3, 1: 2, 2: 1 }, [0, 1, 2])
+		rules.chooseAuctionPosition(state, 0, 2)
+		rules.chooseAuctionPosition(state, 1, 0)
+		leave(state, 2)
+		expect(state.gameflow.setup.auctionPositions).toEqual([1, 0])
+		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_GEAR)
+		expect(state.gameflow.turnOrder).toEqual([1, 0])
+		expect(rules.currentSetupPlayer(state)).toBe(1)
+	})
+
+	it("removes departed positions and trims empty slots while choices remain", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C", "D"], auction: true })
+		rules.resolveAuction(state, { 0: 4, 1: 3, 2: 2, 3: 1 }, [0, 1, 2, 3])
+		rules.chooseAuctionPosition(state, 0, 3)
+		rules.chooseAuctionPosition(state, 1, 0)
+		leave(state, 1)
+		expect(state.gameflow.setup.auctionPositions).toEqual([null, null, 0])
+		leave(state, 3)
+		expect(state.gameflow.setup.auctionPositions).toEqual([null, 0])
+		expect(rules.currentSetupPlayer(state)).toBe(2)
+		expect(rules.chooseAuctionPosition(state, 2, 0).ok).toBe(true)
+		expect(state.gameflow.turnOrder).toEqual([2, 0])
+		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_GEAR)
 	})
 })

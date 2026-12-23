@@ -76,13 +76,6 @@ function loadRewind() {
 	}, 300)
 }
 
-async function resignGame() {
-	if (!personal.canResign()) return
-	if (!window.confirm(t("topMenu.resignConfirm"))) return
-	await IO.resign()
-	window.location.reload()
-}
-
 function clickedLoggedInDiv() {
 	if (!rf.SUPER_USERS.includes(personal.name) || !store.players.length) return
 	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % store.players.length
@@ -160,10 +153,6 @@ function getKickoutTimerText() {
 				<span>{{ $t("topMenu.rewind") }}</span>
 			</button>
 
-			<button type="button" v-if="personal.canResign()" class="topMenuItem" @click="resignGame">
-				<img :src="view.getImage('resign')" alt="" />
-				<span>{{ $t("topMenu.resign") }}</span>
-			</button>
 		</div>
 
 		<div id="topInfos">

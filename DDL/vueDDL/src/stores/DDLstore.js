@@ -55,6 +55,7 @@ export const useModelStore = defineStore("store", () => {
 	const gameflow = reactive(emptyGameflow())
 	const chatData = reactive([])
 	const history = reactive([])
+	const opening = ref(null)
 
 	const context = reactive({
 		action: rf.ACT_NONE,
@@ -71,6 +72,7 @@ export const useModelStore = defineStore("store", () => {
 		selectedPathwayOut: -1,
 		exploreColumn: -1,
 		highwayCostsEnergy: false,
+		reuseHighwayNode: null,
 		errorText: "",
 	})
 
@@ -89,6 +91,7 @@ export const useModelStore = defineStore("store", () => {
 		context.selectedPathwayOut = -1
 		context.exploreColumn = -1
 		context.highwayCostsEnergy = false
+		context.reuseHighwayNode = null
 	}
 
 	const viewSettings = reactive({
@@ -175,6 +178,7 @@ export const useModelStore = defineStore("store", () => {
 		gameflow,
 		chatData,
 		history,
+		opening,
 		context,
 		viewSettings,
 		gameMessages,

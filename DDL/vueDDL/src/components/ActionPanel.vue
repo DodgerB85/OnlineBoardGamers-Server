@@ -6,6 +6,7 @@ import * as controller from "../js/DDLcontroller.js"
 import * as IO from "../backend/DDL_IO.js"
 import * as funcs from "../js/DDLfuncs.js"
 import * as view from "../js/DDLview.js"
+import * as map from "../js/DDLmap.js"
 import { buildBgStatsUrl } from "../js/DDL_bgStats.js"
 import { useModelStore } from "../stores/DDLstore.js"
 import { usePersonalStore } from "../stores/DDLpersonal.js"
@@ -32,6 +33,32 @@ function copyBgStatsLink() {
 	})
 }
 
+const resignPending = ref(false)
+const resignSaving = ref(false)
+const privilegeSource = ref(null)
+const rankedPlayers = computed(() => store.gameflow.finalPositions.flatMap((group, rank) => group.map((index) => {
+	const player = store.players[index]
+	let built = 0
+	let sold = 0
+	for (const entry of store.history) {
+		if (entry[1] !== index) continue
+		const params = entry[3] || []
+		if (entry[0] === rf.HIST_BUILD && params[0] === "factory") built += params[2]
+		if (entry[0] === rf.HIST_BUILD && params[0] === "site") built += params[1]
+		if (entry[0] === rf.HIST_TRADE && params[0] === "consumer") sold += params[1]
+	}
+	return { player, index, rank, built, sold, other: player.score - built - sold }
+})))
+const hasOtherPoints = computed(() => rankedPlayers.value.some((row) => row.other !== 0))
+async function confirmResignation() {
+	if (resignSaving.value) return
+	resignSaving.value = true
+	try {
+		if (await IO.resign()) resignPending.value = false
+	} finally {
+		resignSaving.value = false
+	}
+}
 const randomGood = ref(-1)
 const siteGearSlot = ref(-1)
 const gearSlot = ref(-1)
@@ -94,16 +121,13 @@ const spaceyardType = computed(() => {
 	return rf.SPACEYARD_TYPES[site.value.tileId]
 })
 const firstEmptyGearSlot = computed(() => (me.value ? rules.firstEmptyGearSlot(me.value) : -1))
-const siteGearSlotNeeded = computed(() => !!site.value && site.value.kind === "spaceyard" && !site.value.built && firstEmptyGearSlot.value < 0)
-const validGearSlots = computed(() => {
-	if (!me.value) return []
-	if (firstEmptyGearSlot.value >= 0) return [{ slot: rf.SHIP_SLOTS[firstEmptyGearSlot.value], index: firstEmptyGearSlot.value }]
-	return rf.SHIP_SLOTS.map((slot, index) => ({ slot, index }))
-})
-const validSiteGearSlots = computed(() => {
-	if (!me.value) return []
-	return rf.SHIP_SLOTS.map((slot, index) => ({ slot, index })).filter((entry) => me.value.gear[entry.index])
-})
+const siteGearSlotNeeded = computed(() => !!site.value && site.value.kind === "spaceyard" && !site.value.built)
+const validGearSlots = computed(() => me.value ? rf.SHIP_SLOTS.map((slot, index) => ({ slot, index })).filter((entry) => me.value.gear[entry.index] || entry.index === firstEmptyGearSlot.value) : [])
+const ownedHighways = computed(() => Object.entries(store.board.highways).filter(([, owner]) => owner === myIndex.value).map(([node]) => node))
+const ownedPrivileges = computed(() => store.board.planets.flatMap((planet) => Object.entries(planet.privileges).filter(([, owner]) => owner === myIndex.value).map(([kind]) => ({ planetId: planet.id, kind }))))
+async function claim(kind) {
+	if (await controller.claimPrivilege(kind, me.value.privileges <= 0 ? privilegeSource.value : null)) privilegeSource.value = null
+}
 const consumerTile = computed(() => {
 	if (!site.value || site.value.kind !== "consumer") return null
 	return rf.CONSUMER_TILES.find((t) => t.id === site.value.tileId)
@@ -129,7 +153,7 @@ const canClaim = (kind) => {
 	if (!planetState.value) return false
 	if (kind === "site" && !planetState.value.site) return false
 	if (kind === "factory" && !planetState.value.factory) return false
-	return planetState.value.privileges[kind] === -1 && me.value && me.value.privileges > 0 && yellowAvailable.value >= 3
+	return planetState.value.privileges[kind] === -1 && me.value && (me.value.privileges > 0 || privilegeSource.value) && yellowAvailable.value >= 3
 }
 const canPlacePathways = computed(() => me.value && !me.value.pathways.placed && store.gameflow.turnType === rf.TURN_ACTION && store.context.selectedPathwayIn >= 0 && store.context.selectedPathwayOut >= 0 && store.context.selectedPathwayIn !== store.context.selectedPathwayOut)
 // A privilege makes that one tile free after the first trade energy is paid.
@@ -141,14 +165,14 @@ const currentPlanetShips = computed(() => {
 })
 
 function collect(colour) {
-	controller.collectEnergy(colour)
+	controller.collectEnergy(colour, { reuseHighwayNode: store.context.reuseHighwayNode })
 }
 function gainText(colour) {
 	const gains = rules.energyGain(me.value, colour)
 	return gains.map((n, i) => (n ? n + " " + view.energyLabel(i).charAt(0) : "")).filter(Boolean).join(" ")
 }
 function takeAction() {
-	controller.chooseAction()
+	controller.chooseAction(store.context.reuseHighwayNode)
 }
 function stopMove() {
 	controller.stopMovement()
@@ -178,7 +202,7 @@ async function buildSiteNow() {
 			? randomGood.value
 			: (goodChoices.value.find((g) => g.id !== siteCost.value.printed)?.id ?? -1)
 		: -1
-	if (siteGearSlotNeeded.value && siteGearSlot.value < 0) return
+	if (siteGearSlotNeeded.value && siteGearSlot.value < 0 && firstEmptyGearSlot.value < 0) return
 	if (await controller.buildSite(chosen, siteGearSlotNeeded.value ? siteGearSlot.value : -1)) {
 		randomGood.value = -1
 		siteGearSlot.value = -1
@@ -212,9 +236,17 @@ function openTradeModal() {
 
 		<div v-if="store.gameflow.phase === rf.PHASE_GAME_OVER" class="gameOverBox">
 			<h2>{{ $t("action.gameOver") }}</h2>
-			<div v-for="(group, i) in store.gameflow.finalPositions" :key="i" class="finalGroup">
-				<b>{{ i === 0 ? $t("action.winner") : view.placeLabel(i + 1) }}:</b>
-				<span v-for="idx in group" :key="idx" class="finalPlayer">{{ store.players[idx].displayName }} ({{ rules.finalScore(store.players[idx]) }})</span>
+			<div class="scoreBreakdown">
+				<section v-for="row in rankedPlayers" :key="row.index" :class="{ winner: row.rank === 0 }">
+					<h3>{{ view.placeLabel(row.rank + 1) }} · {{ row.player.displayName === rf.BOT_NAME ? row.player.name : row.player.displayName }}</h3>
+					<dl>
+						<dt>{{ $t("results.built") }}</dt><dd>{{ row.built }}</dd>
+						<dt>{{ $t("results.sold") }}</dt><dd>{{ row.sold }}</dd>
+						<template v-if="hasOtherPoints"><dt>{{ $t("results.other") }}</dt><dd>{{ row.other }}</dd></template>
+						<dt>{{ $t("results.bid") }}</dt><dd>−{{ row.player.auctionBid || 0 }}</dd>
+						<dt><b>{{ $t("results.total") }}</b></dt><dd><b>{{ rules.finalScore(row.player) }}</b></dd>
+					</dl>
+				</section>
 			</div>
 			<div v-if="bgStatsUrl" id="bgStatsDiv">
 				<a :href="bgStatsUrl" target="_blank" rel="noopener">{{ $t("action.bgStats") }}</a>
@@ -225,9 +257,26 @@ function openTradeModal() {
 			</div>
 		</div>
 
+		<div v-else-if="resignPending" class="resignConfirmation">
+			<p>{{ $t("resign.confirm") }}</p>
+			<p>{{ $t("resign.unbalance") }}</p>
+			<p>{{ $t("resign.carryOn") }}</p>
+			<p>{{ $t("resign.stillCompete") }}</p>
+			<img :src="view.getImage('resign')" alt="" />
+			<button class="actionsLineButton" :disabled="resignSaving" @click="resignPending = false">{{ $t("resign.continue") }}</button>
+			<button class="actionsLineButton" :disabled="resignSaving" @click="confirmResignation">{{ $t("resign.submit") }}</button>
+		</div>
 		<template v-else>
+			<label v-if="isMyTurn && me && me.cubes <= 0 && ownedHighways.length" class="reuseChoice">
+				{{ $t("action.reuseHighway") }}
+				<select v-model="store.context.reuseHighwayNode">
+					<option :value="null">{{ $t("action.chooseHighway") }}</option>
+					<option v-for="node in ownedHighways" :key="node" :value="node">{{ map.nodeLabel(node) }}</option>
+				</select>
+			</label>
 			<div v-if="store.gameflow.phase === rf.PHASE_SETUP" class="waitBox">
 				<p v-if="store.gameflow.setup.auction && !store.gameflow.setup.auctionResolved">{{ $t("action.auctionInProgress") }}</p>
+				<p v-else-if="store.gameflow.setup.stage === rf.TURN_SETUP_POSITION">{{ $t("auction.choosePosition") }}</p>
 				<p v-else-if="store.gameflow.setup.stage === rf.TURN_SETUP_GEAR">{{ $t("action.placingGear") }}</p>
 				<p v-else>{{ $t("map.chooseStart") }}</p>
 			</div>
@@ -329,17 +378,21 @@ function openTradeModal() {
 									<div v-if="site.kind === 'spaceyard'" class="smallNote">{{ $t("action.spaceyardReward", { gear: rf.gearName(spaceyardType.gear) }) }}</div>
 									<select v-if="siteGearSlotNeeded" v-model.number="siteGearSlot">
 										<option :value="-1">{{ $t("common.chooseSlot") }}</option>
-										<option v-for="entry in validSiteGearSlots" :key="entry.index" :value="entry.index">{{ $t("action.slotOption", { number: entry.index + 1, gear: view.gearLabel(me.gear[entry.index]) }) }}</option>
+										<option v-for="entry in validGearSlots" :key="entry.index" :value="entry.index">{{ $t("action.slotOption", { number: entry.index + 1, gear: me.gear[entry.index] ? view.gearLabel(me.gear[entry.index]) : $t("action.emptySlotSpeed", { number: entry.slot.number }) }) }}</option>
 									</select>
-									<button class="actionsLineButton" :disabled="yellowAvailable <= 0 || (siteGearSlotNeeded && siteGearSlot < 0)" @click="buildSiteNow">{{ $t("action.buildSite") }}</button>
+									<button class="actionsLineButton" :disabled="yellowAvailable <= 0 || (siteGearSlotNeeded && siteGearSlot < 0 && firstEmptyGearSlot < 0)" @click="buildSiteNow">{{ $t("action.buildSite") }}</button>
 								</div>
 							</div>
 							<div class="subSection">
 								<b>{{ $t("action.privileges") }}</b>
+								<label v-if="me.privileges <= 0" class="reuseChoice">
+									{{ $t("action.reusePrivilege") }}
+									<select v-model="privilegeSource"><option :value="null">{{ $t("action.choosePrivilege") }}</option><option v-for="source in ownedPrivileges" :key="source.planetId + source.kind" :value="source">{{ rf.PLANETS[source.planetId].name }} · {{ source.kind === 'mine' ? $t('action.mine') : source.kind === 'factory' ? $t('action.factory') : $t('common.site') }}</option></select>
+								</label>
 								<div class="buttonGrid">
-									<button class="actionsLineButton" :disabled="!canClaim('mine')" @click="controller.claimPrivilege('mine')">{{ $t("action.claimMine") }}</button>
-									<button class="actionsLineButton" :disabled="!canClaim('site')" @click="controller.claimPrivilege('site')">{{ $t("action.claimSite") }}</button>
-									<button class="actionsLineButton" :disabled="!canClaim('factory')" @click="controller.claimPrivilege('factory')">{{ $t("action.claimFactory") }}</button>
+									<button class="actionsLineButton" :disabled="!canClaim('mine')" @click="claim('mine')">{{ $t("action.claimMine") }}</button>
+									<button class="actionsLineButton" :disabled="!canClaim('site')" @click="claim('site')">{{ $t("action.claimSite") }}</button>
+									<button class="actionsLineButton" :disabled="!canClaim('factory')" @click="claim('factory')">{{ $t("action.claimFactory") }}</button>
 								</div>
 							</div>
 						</template>
@@ -441,6 +494,7 @@ function openTradeModal() {
 					<button v-if="personal.pov >= 0 && personal.kickoutRequired > 0 && current && current.displayName !== rf.BOT_NAME && store.gameflow.phase !== rf.PHASE_GAME_OVER" class="actionsLineButton" @click="IO.kickout()">{{ $t("action.voteKickout", { player: current ? current.displayName : $t("action.playerFallback") }) }}</button>
 				</div>
 			</template>
+			<button v-if="personal.canResign()" class="actionsLineButton resignButton" @click="resignPending = true">{{ $t("topMenu.resign") }}</button>
 		</template>
 	</div>
 </template>
@@ -503,7 +557,18 @@ select { max-width: 100%; font-size: 11px; margin: 2px; }
 .tradeOffer { border: 1px solid #c9b06a; border-radius: 3px; padding: 3px; margin-top: 3px; background: #fff; }
 .tradeOffer.out { background: #eef3ff; color: #445; }
 .waitBox { text-align: left; margin-top: 0; }
-.gameOverBox { text-align: left; }
+.gameOverBox { text-align: left; width: 100%; }
+.scoreBreakdown { font-size: 13px; }
+.scoreBreakdown section { padding: 6px; border-bottom: 1px solid #bbb; }
+.scoreBreakdown h3 { margin: 0 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.scoreBreakdown dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 0; }
+.scoreBreakdown dd { margin: 0; text-align: right; }
+.scoreBreakdown .winner { background: #e0f6dc; }
+.resignConfirmation { width: 100%; font-size: 15px; text-align: center; }
+.resignConfirmation p { margin: 8px 0; }
+.resignConfirmation img { display: block; max-width: 180px; margin: 8px auto; }
+.reuseChoice { display: flex; flex-direction: column; font-size: 12px; margin: 4px 0; }
+.resignButton { border-color: #a33; }
 .finalGroup { margin: 4px 0; }
 .finalPlayer { margin-left: 6px; }
 #bgStatsDiv { font-size: 16px; margin-top: 10px; }
