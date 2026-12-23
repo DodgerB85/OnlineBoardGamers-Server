@@ -6,7 +6,7 @@ starts at once and stays out of stats.
 
 AI seats play while a human in the game, or a game admin, has it open in a
 browser. A Web Worker runs the engine and the trained net in WebAssembly
-(`Ai` in `PPF/engine/src/wasm.rs`): 400 simulations of the same search used in
+(`Ai` in `PPF/engine/src/wasm.rs`): 800 simulations of the same search used in
 training, sampling the cards the AI seat cannot see. If nobody has the game
 open, the AI's turn waits.
 
@@ -32,7 +32,7 @@ Known limits:
 
 `PPF/static/PPF/ai/`: `ppf_ai.mjs` and `ppf_ai_bg.wasm` come from
 `tools/build_ppf_engine.sh` (Docker, pinned toolchain; never build them by hand).
-`best.bin` is a net from `PPF/engine/train` (currently generation 1750 of the
+`best.bin` is a net from `PPF/engine/train` (currently generation 1850 of the
 transformer run). To ship a new net, copy its `weights/gen_N.bin` over `best.bin`.
 
 Speed in Node, one core, mid-game: about 1 ms a simulation at any player
