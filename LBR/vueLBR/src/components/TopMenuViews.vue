@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from "vue";
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
@@ -12,26 +13,7 @@ const personal = usePersonalStore();
 const { t } = useI18n();
 const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0);
 
-const bugReportText = ref("");
-const submittingBug = ref(false);
 
-async function submitBug() {
-	if (!bugReportText.value.trim()) {
-		store.gameMessages.errorText = t("error.bugEmpty");
-		return;
-	}
-	submittingBug.value = true;
-	store.gameMessages.errorText = "";
-	store.gameMessages.successText = "";
-	try {
-		await IO.submitBug(bugReportText.value);
-		bugReportText.value = "";
-	} catch {
-		store.gameMessages.errorText = t("error.bugFailed");
-	} finally {
-		submittingBug.value = false;
-	}
-}
 
 async function confirmRewind() {
 	await controller.doRewind();
@@ -61,19 +43,7 @@ async function castVote(topic) {
 <template>
 	<!-- BUG REPORT -->
 	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<h1>{{ $t("panel.bugTitle") }}</h1>
-		<p>
-			{{ $t("panel.bugIntro") }}
-			<br />
-			{{ $t("panel.bugHint") }}
-		</p>
-		<div><textarea cols="150" rows="10" v-model="bugReportText" :aria-label="$t('panel.bugPlaceholder')"></textarea></div>
-		<div>
-			<button type="button" class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-				{{ submittingBug ? $t("common.sending") : $t("panel.bugSend") }}
-			</button>
-			<button type="button" class="actionsLineButton" @click="store.viewSettings.showBug = false">{{ $t("common.cancel") }}</button>
-		</div>
+		<BugReportForm game-code="LBR" :game-id="store.gameID" :get-game-data="() => JSON.stringify(store.game || {})" @close="store.viewSettings.showBug = false" />
 	</div>
 
 	<!-- REWIND -->

@@ -35,6 +35,10 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
+- `tests/test_bug_reports.py`: publication consent, private diagnostic snapshots,
+  image validation and metadata removal, duplicate submissions, queue rollback,
+  GitHub labels/recovery, Discord mentions and independent delivery failures.
+
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.
 - `PrintSuccessTestCase` (in `test_shared_functions.py` / `test_tourny_generator.py`) prints a `PASS:` line per test so progress is visible in long runs.

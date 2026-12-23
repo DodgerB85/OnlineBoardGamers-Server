@@ -9,6 +9,7 @@ const { descriptor } = parse(readFileSync(componentURL, "utf8"));
 let script = compileScript(descriptor, { id: "utility-panels-test" }).content;
 for (const [source, target] of [
 	["vue", import.meta.resolve("vue")],
+	["../../../../Lobby/static/Lobby/common/BugReportForm.vue", "data:text/javascript,export default {}"],
 	["../labels.js", new URL("./labels.js", import.meta.url).href],
 	["../art.js", "data:text/javascript,export const cardArt = () => \"\"; export const icons = {}; export const backURL = \"\";"],
 	["../protocol.js", new URL("./protocol.js", import.meta.url).href],

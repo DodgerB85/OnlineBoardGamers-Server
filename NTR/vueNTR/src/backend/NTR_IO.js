@@ -273,18 +273,6 @@ export async function castVote(gameID, topic, choice = true) {
 }
 
 // Bug report
-export async function submitBugReport(gameID, description, gameData) {
-  const store = useModelStore()
-  try {
-    const data = await fetchWithAuth(`${API_BASE}bugEntry/`, { method: 'POST', body: JSON.stringify({ gameID, description, gameData }) })
-    if (!data.bugEntrySuccess) throw new Error('bug report refused')
-    store.gameMessages.successText = t('io.bugSubmitted')
-    store.viewSettings.showBug = false
-  } catch (error) {
-    console.error('Error submitting bug report:', error)
-    store.gameMessages.errorText = error.message?.startsWith('HTTP') ? t('io.notesWebmaster') : error.message
-  }
-}
 
 // Step back to the previous saved position; the server hands back the position and the new latestUpdate.
 export async function rewindGame() {

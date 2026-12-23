@@ -1992,40 +1992,6 @@ export async function copyGameToNewPracticeGame() {
 	}
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.viewSettings.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/RNB/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				// This MUST be gameData to math the unified game model
-				gameData: funcs.simpleExportWholeRNBmodel(),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = t("io.bugSubmitted")
-			store.viewSettings.showLoader = false
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = t("io.bugError")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = t("io.bugError")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export function processStacks(allStackData) {
 	const store = useModelStore()
