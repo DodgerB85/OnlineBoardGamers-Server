@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { chatTimes, makeMove, replayURL } from "./protocol.js";
+import { chatTimes, makeMove, replayURL, tf } from "./protocol.js";
 import { contextCard, describeOption, endsTurn, historyLabel, optionCard, optionTarget } from "./labels.js";
 
 test("Travel context shows the selected spy's source or destination after one is chosen", () => {
@@ -51,6 +51,11 @@ test("chat reads newest-first deltas and legacy absolute timestamps", () => {
 	const rows = [["user2", 3, "new"], ["user1", 1_796_000_002_000, "legacy"], ["user1", 1, "old"]];
 	assert.deepEqual(chatTimes(rows, created * 1000).map(([, stamp]) => stamp),
 		[created + 5, created + 2, created + 1]);
+});
+
+test("translated messages fill numbered placeholders", () => {
+	assert.equal(tf("Nudge {0}", "Ann"), "Nudge Ann");
+	assert.equal(tf("Votes: {0}/{1}", 2, 3), "Votes: 2/3");
 });
 
 test("replay links keep the requested admin seat when moving between steps", () => {
