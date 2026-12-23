@@ -14,6 +14,7 @@ vi.mock("../backend/DDL_IO.js", () => ({
 	checkForLatestData: vi.fn().mockResolvedValue(undefined),
 	getBids: vi.fn(),
 	saveBid: vi.fn().mockResolvedValue({ ok: true }),
+	openAuctionTiebreak: vi.fn().mockResolvedValue({ ok: true }),
 }))
 
 beforeEach(() => {
@@ -123,6 +124,7 @@ describe("auction handoff", () => {
 		IO.getBids.mockResolvedValueOnce({ ready: true, bids: { A: 3, B: 1, C: 1 } })
 		await controller.pollAuction()
 		expect(store.gameflow.setup.stage).toBe(rf.TURN_SETUP_TIEBREAK)
+		expect(IO.openAuctionTiebreak).toHaveBeenCalledWith(["B", "C"])
 		const personal = usePersonalStore()
 		personal.pov = 1
 		expect(personal.canBid()).toBe(true)
@@ -134,7 +136,7 @@ describe("auction handoff", () => {
 		await controller.pollAuction()
 		expect(store.gameflow.setup.auctionResolved).toBe(true)
 		expect(store.gameflow.turnOrder).toEqual([0, 2, 1])
-		expect(IO.saveGame).toHaveBeenCalledTimes(1)
+		expect(IO.saveGame).toHaveBeenCalledTimes(2)
 	})
 
 	it("commits from the first remaining seat once seat 0 has left", async () => {
@@ -224,6 +226,60 @@ describe("undo inside the action turn", () => {
 })
 
 describe("collect pre-orders", () => {
+	it("does not run a pending collect after replay opens", async () => {
+		vi.useFakeTimers()
+		try {
+			const store = useModelStore()
+			store.players[0].collectQueue = [rf.BLUE_ENERGY]
+			controller.maybeRunCollectQueue()
+			store.viewSettings.showReplay = true
+			await vi.advanceTimersByTimeAsync(1200)
+			expect(store.history).toHaveLength(0)
+			expect(store.players[0].energy[rf.BLUE_ENERGY]).toBe(0)
+			expect(store.players[0].collectQueue).toEqual([rf.BLUE_ENERGY])
+			expect(IO.saveGame).not.toHaveBeenCalled()
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it("does not collect for a different practice seat after the turn changes", async () => {
+		vi.useFakeTimers()
+		try {
+			const store = useModelStore()
+			store.players[0].collectQueue = [rf.BLUE_ENERGY]
+			store.players[1].collectQueue = [rf.RED_ENERGY]
+			controller.maybeRunCollectQueue()
+			store.gameflow.turnOrder = [1, 2, 0]
+			await vi.advanceTimersByTimeAsync(1200)
+			expect(store.players[1].energy[rf.RED_ENERGY]).toBe(0)
+			expect(store.players[1].collectQueue).toEqual([rf.RED_ENERGY])
+			expect(IO.saveGame).not.toHaveBeenCalled()
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it("rechecks the editing hold before executing a scheduled collect", async () => {
+		vi.useFakeTimers()
+		try {
+			const store = useModelStore()
+			store.players[0].collectQueue = [rf.BLUE_ENERGY]
+			controller.maybeRunCollectQueue()
+			usePersonalStore().collectQueueTouched = Date.now()
+			await vi.advanceTimersByTimeAsync(1200)
+			expect(store.players[0].energy[rf.BLUE_ENERGY]).toBe(0)
+			expect(IO.saveGame).not.toHaveBeenCalled()
+			vi.setSystemTime(Date.now() + 8000)
+			controller.maybeRunCollectQueue()
+			await vi.advanceTimersByTimeAsync(1200)
+			expect(store.players[0].energy[rf.BLUE_ENERGY]).toBe(1)
+			expect(IO.saveGame).toHaveBeenCalledWith(true)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
 	it("queues a colour without spending anything", async () => {
 		const store = useModelStore()
 		await controller.queueCollect(rf.BLUE_ENERGY)

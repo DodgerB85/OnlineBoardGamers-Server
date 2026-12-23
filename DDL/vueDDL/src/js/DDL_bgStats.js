@@ -1,5 +1,6 @@
 import * as rf from "./DDLreference"
 import * as rules from "./DDLrules"
+import { historyTimestamp } from "./DDLmodel.js"
 import { useModelStore } from "../stores/DDLstore.js"
 import { usePersonalStore } from "../stores/DDLpersonal.js"
 
@@ -29,8 +30,7 @@ export function buildBgStatsUrl() {
 		bggId: 38553,
 		sourceGameId: "DDL",
 		sourcePlayId: personal.gameID,
-		// DDL history carries no timestamps.
-		playDate: Date.now(),
+		playDate: historyTimestamp(store.history.length - 1) * 1000,
 		groups,
 		outPlayers,
 	})
