@@ -1119,7 +1119,7 @@ button {
 .game-card-img.game-row { background-image: url("../../ROW/images/row/box.jpg"); }
 .game-card-img.game-rnb { background-image: url("../../RNB/images/RNBbox.jpg"); }
 .game-card-img.game-kfw { background-image: url("../../KFW/images/KFWbox.jpg"); }
-.game-card-img.game-lbr { background-image: url("../../LBR/images/map.jpg"); }
+.game-card-img.game-lbr { background-image: url("../../LBR/images/box.webp"); }
 .game-card-img.game-ntr { background-image: url("../../NTR/images/box.jpg"); }
 
 .game-card-img img {
