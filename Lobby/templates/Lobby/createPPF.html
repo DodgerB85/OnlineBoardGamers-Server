@@ -16,6 +16,8 @@
 
         {% include "Lobby/messages.html" %}
 
+        {% include "Lobby/betaGameBanner.html" with gameCode="PPF" %}
+
         <form id="gameCreationForm" autocomplete="off" action="{% url 'PPF:createPPFgame' %}" method="post">
             {% csrf_token %}
 

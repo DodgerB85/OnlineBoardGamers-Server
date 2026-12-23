@@ -7,49 +7,54 @@ var global = {}
 
 
 
+function showLobbyConfirm(divId, joinId, cancelId, onJoin, clickEvent) {
+	// Create the div element
+	let div = document.getElementById(divId)
+	div.style.left = `${clickEvent.clientX}px`
+	div.style.top = `${clickEvent.clientY}px`
+	div.style.display = "block"
+
+	// Clone the buttons to remove existing event listeners
+	let joinDiv = document.getElementById(joinId)
+	let joinDivClone = joinDiv.cloneNode(true)
+	joinDiv.parentNode.replaceChild(joinDivClone, joinDiv)
+	joinDivClone.addEventListener("click", function () {
+		div.style.display = "none"
+		onJoin()
+	})
+
+	let cancelButton = document.getElementById(cancelId)
+	let cancelButtonClone = cancelButton.cloneNode(true)
+	cancelButton.parentNode.replaceChild(cancelButtonClone, cancelButton)
+	cancelButtonClone.addEventListener("click", function () {
+		div.style.display = "none"
+	})
+}
+
 function bindLobbyHandlers() {
 	// Add click to Join Game
 	var _gameID
 	var joinGameDivs = document.querySelectorAll(".availableLink")
 	for (let i = 0; i < joinGameDivs.length; i++) {
-		joinGameDivs[i].onclick = function () {
-			const gameName = this.parentNode.parentNode.id.slice(0, 3)
-			_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
+		joinGameDivs[i].onclick = function (event) {
+			const row = this.parentNode.parentNode
+			const gameName = row.id.slice(0, 3)
+			_gameID = parseInt(row.id.slice(11))
 
-			if (this.parentNode.parentNode.classList.contains("learningGame")) {
-				// Create the div element
-				let div = document.getElementById("learningGameConfirmDiv")
-				div.style.left = `${event.clientX}px`
-				div.style.top = `${event.clientY}px`
-				div.style.display = "block"
-
-				// Create the "Join" button
-				let joinDiv = document.getElementById("learningJoin")
-
-				// Remove existing event listeners from the "Join" button
-				let joinDivClone = joinDiv.cloneNode(true)
-				joinDiv.parentNode.replaceChild(joinDivClone, joinDiv)
-
-				joinDivClone.addEventListener("click", function () {
-					div.style.display = "none"
+			const joinAfterLearningConfirm = function () {
+				if (row.classList.contains("learningGame")) {
+					showLobbyConfirm("learningGameConfirmDiv", "learningJoin", "learningCancel", () => joinGame(gameName, _gameID), event)
+				} else {
 					joinGame(gameName, _gameID)
-				})
+				}
+			}
 
-				// Create the "Cancel" button
-				let cancelButton = document.getElementById("learningCancel")
-
-				// Remove existing event listeners from the "Cancel" button
-				let cancelButtonClone = cancelButton.cloneNode(true)
-				cancelButton.parentNode.replaceChild(cancelButtonClone, cancelButton)
-
-				cancelButtonClone.addEventListener("click", function () {
-					div.style.display = "none"
-				})
-
+			if (row.classList.contains("betaGame")) {
+				showLobbyConfirm("betaGameConfirmDiv", "betaJoin", "betaCancel", joinAfterLearningConfirm, event)
 				return
 			}
 
-			joinGame(gameName, _gameID)
+			joinAfterLearningConfirm()
 		}
 
 		if (!document.body.classList.contains("nd")) {
