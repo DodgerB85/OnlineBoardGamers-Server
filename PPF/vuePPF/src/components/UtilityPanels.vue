@@ -1,11 +1,12 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
-import { historyLabel, seatColours } from "../labels.js";
+import { empireName, historyLabel, readable, seatColours } from "../labels.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
 import { t } from "../protocol.js";
 import { cardArt } from "../art.js";
 
 const props = defineProps({
+	view: Object,
 	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
 	events: Array, historyError: String, historyLoading: Boolean, replayStep: Number,
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
@@ -28,15 +29,7 @@ function findReplayPosition() {
 	document.querySelector("#history [aria-current='step']")?.scrollIntoView({ block: "center" });
 }
 
-function historyDetail(row) {
-	if (row.card) return row.card;
-	if (row.kind === "expansionPurchase") return row.choice === "yes" ? t("Play as a Capability") : t("Use as an augment");
-	if (row.choice === "yes") return t("Yes");
-	if (row.choice === "no") return t("No");
-	if (row.choice?.player != null) return props.playerNames[row.choice.player];
-	if (row.choice?.amount != null) return String(row.choice.amount);
-	return "";
-}
+const signed = (amount) => (amount > 0 ? "+" : "−") + Math.abs(amount);
 
 watch(() => props.panel, async (panel, previousPanel) => {
 	status.value = "";
@@ -114,11 +107,25 @@ async function submit(kind, value) {
 						<span v-if="event.seat != null" class="author" :style="{ '--player': seatColours[event.seat], color: readableTextColour(seatColours[event.seat]) }">{{ playerNames[event.seat] }}</span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event) }}</a>
-					<div v-if="historyDetail(event)" class="historyCard" @mouseenter="event.face && emit('peek', { ...event.face, name: event.card })" @mouseleave="event.face && emit('peek', null)">
-						<img v-if="event.face" :src="cardArt(event.face)" alt="" loading="lazy" decoding="async" />
-						<span>{{ historyDetail(event) }}</span>
+					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event, view, (seat) => playerNames[seat]) }}</a>
+					<img v-if="event.face" :src="cardArt(event.face)" alt="" class="rowCard" loading="lazy" decoding="async"
+						@mouseenter="emit('peek', { ...event.face, name: event.card })" @mouseleave="emit('peek', null)" />
+					<div v-if="event.rupees?.some(Boolean)" class="changes">
+						<template v-for="(amount, seat) in event.rupees" :key="seat"><span v-if="amount">{{ playerNames[seat] }} <b>{{ signed(amount) }} ₹</b></span></template>
 					</div>
+					<div v-if="event.regime || event.loyalty?.length" class="changes">
+						<span v-if="event.regime">{{ t("Regime") }} · {{ t(readable(event.regime)) }}</span>
+						<span v-for="change in event.loyalty" :key="change.seat">{{ playerNames[change.seat] }} · {{ t("Loyalty") }} · {{ empireName(change.empire) }}</span>
+					</div>
+					<template v-for="[title, list] in [[t('Discarded from the market'), event.discarded], [t('New in the market'), event.drawn]]" :key="title">
+						<div v-if="list?.length" class="marketChange">
+							<span>{{ title }}</span>
+							<span v-for="(entry, i) in list" :key="i" class="marketCard" :class="{ topple: entry.topple }"
+								@mouseenter="entry.face && emit('peek', { ...entry.face, name: entry.name })" @mouseleave="entry.face && emit('peek', null)">
+								<img v-if="entry.face" :src="cardArt(entry.face)" alt="" loading="lazy" decoding="async" />{{ entry.name }}
+							</span>
+						</div>
+					</template>
 					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
 					<div v-else-if="event.events?.includes('purge')">{{ t("Purge") }}</div>
 				</li>
@@ -195,8 +202,13 @@ ol { padding: 0; margin: 0; list-style: none; }
 .log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 .replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 14px; }
 .replayHint .actionsLineButton { margin: 0; padding: 3px 8px; font-size: 13px; }
-.historyCard { display: flex; align-items: center; gap: 6px; }
-.historyCard img { height: 40px; border-radius: 3px; }
+.log { display: flow-root; }
+.rowCard { float: right; height: 48px; margin-left: 6px; border-radius: 3px; }
+.changes, .marketChange { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px; font-size: 13px; }
+.marketChange > :first-child { color: #44525c; }
+.marketCard { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.marketCard img { height: 32px; border-radius: 2px; }
+.marketCard.topple { padding: 1px 8px; border-radius: 3px; background: #8a3b2a; color: #fff; }
 .system a { color: #d4eafd; }
 .system { background: #303030; color: white; font-weight: bold; }
 .voteChoices { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; }

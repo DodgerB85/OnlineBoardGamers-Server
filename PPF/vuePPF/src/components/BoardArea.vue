@@ -4,7 +4,7 @@ import { boardURL, icons, regimeCard } from "../art.js";
 import UnitMark from "./UnitMark.vue";
 import { empireColours, empireNames, empires, readable, seatColours } from "../labels.js";
 import { t } from "../protocol.js";
-import { regionalLeader } from "../regionalLeader.js";
+import { regionalLeader, tieReason } from "../regionalLeader.js";
 import { armyAttackKey } from "../boardTargets.js";
 import transcaopia from "../../../assets/cards/backs/transcaopia.webp?url";
 import persia from "../../../assets/cards/backs/persia.webp?url";
@@ -101,6 +101,7 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 	return {
 		location,
 		leader: regionalLeader(location, props.view.players),
+		tie: tieReason(location, props.view.players),
 		rows: [
 			{ marks: tribes, type: "tribe", y: props.cardMap ? (nameAtTop[location.id] ? 38 : -60) : armies.length ? 6 : 20 },
 			{ marks: armies, type: "army", y: props.cardMap ? (nameAtTop[location.id] ? 60 : -38) : tribes.length ? 36 : 20 },
@@ -146,13 +147,13 @@ const displayedRegions = computed(() => props.view.locations.map((location) => {
 						</template>
 					</g>
 				</g>
-				<g v-for="{ location, leader, rows } in displayedRegions" :key="location.id" :transform="`translate(${(cardMap ? cardRegions : regions)[location.id].join(' ')})`">
+				<g v-for="{ location, leader, tie, rows } in displayedRegions" :key="location.id" :transform="`translate(${(cardMap ? cardRegions : regions)[location.id].join(' ')})`">
 					<g v-if="leader != null" fill="none" stroke-linejoin="round" pointer-events="none">
 						<path v-for="[width, stroke] in [[10, '#1c1c1c'], [5, seatColours[leader]]]" :key="width" :d="cardMap ? 'M-98 -68h196v136h-196z' : 'M-58 0a58 58 0 1 0 116 0a58 58 0 1 0 -116 0'" :transform="cardMap ? 'scale(1.08)' : null" :stroke="stroke" :stroke-width="width" />
 					</g>
 					<path :d="cardMap ? 'M-98 -68h196v136h-196z' : 'M-52 0a52 52 0 1 0 104 0a52 52 0 1 0 -104 0'" v-bind="hit(`location:${location.id}`, location.name)" @click="pick(`location:${location.id}`)"
 						@keydown.enter.prevent="pick(`location:${location.id}`)" @keydown.space.prevent="pick(`location:${location.id}`)">
-						<title>{{ location.name }}<template v-if="leader != null"> · {{ t("Most local units") }} · {{ playerName(leader) }}</template></title>
+						<title>{{ location.name }}<template v-if="leader != null"> · {{ t("Most local units") }} · {{ playerName(leader) }}<template v-if="tie"> ({{ tie }})</template></template></title>
 					</path>
 					<g v-for="{ marks, type, y, size } in rows" :key="type" :transform="`translate(0 ${y})`">
 						<g v-for="(mark, i) in marks" :key="mark.title" class="pieceGroup" :class="{ legalTarget: isTarget(mark.key), historyGlow: isGlow(mark.key) }"

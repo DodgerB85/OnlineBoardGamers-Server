@@ -8,8 +8,8 @@ use pyo3::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::action::{Action, DecisionKind};
-use crate::cards::{card, expansion_asset, is_topple};
+use crate::action::{Action, DecisionKind, RecycleSource};
+use crate::cards::{EMPIRE_NAMES, MODE_NAMES, card, expansion_asset, is_topple};
 use crate::state::{Config, RULES_VERSION, State};
 
 /// Seat number that exists in no game: hides every hand and option.
@@ -221,6 +221,47 @@ fn card_face(id: u8) -> Value {
     json!({"number": expansion_asset(id).map(|a| a + 93).unwrap_or(id + 1), "expansionAsset": expansion_asset(id)})
 }
 
+/// Public results of one decision, found by comparing the positions around it.
+fn add_changes(row: &mut Value, before: &State, after: &State, action: Action) {
+    let purchased = match action {
+        Action::Purchase { row, col } => before.market[row as usize][col as usize],
+        _ => None,
+    };
+    let left_behind = |from: &State, to: &State, skip: Option<u8>| -> Vec<Value> {
+        from.market
+            .iter()
+            .flatten()
+            .flatten()
+            .filter(|&&id| Some(id) != skip && !to.market.iter().flatten().any(|&slot| slot == Some(id)))
+            .map(|&id| match is_topple(id) {
+                true => json!({"name": "Topple", "topple": true}),
+                false => json!({"name": card(id).name, "face": card_face(id)}),
+            })
+            .collect()
+    };
+    row["discarded"] = json!(left_behind(before, after, purchased));
+    row["drawn"] = json!(left_behind(after, before, None));
+    let seats = 0..before.players as usize;
+    row["rupees"] = json!(
+        seats
+            .clone()
+            .map(|p| i16::from(after.rupees[p]) - i16::from(before.rupees[p]))
+            .collect::<Vec<_>>()
+    );
+    if after.regime != before.regime {
+        row["regime"] = json!(MODE_NAMES[after.regime as usize]);
+    }
+    // The setup choices stay secret.
+    if before.decision.kind != DecisionKind::SetupLoyalty {
+        row["loyalty"] = json!(
+            seats
+                .filter(|&p| after.loyalty[p] != before.loyalty[p])
+                .map(|p| json!({"seat": p, "empire": EMPIRE_NAMES[after.loyalty[p] as usize]}))
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
 /// `actor` is the logged seat: in the simultaneous loyalty pick it is not `decision.player`.
 fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Option<u64>) -> Value {
     use DecisionKind::*;
@@ -259,6 +300,9 @@ fn decision_row(state: &State, actor: u8, action: Action, viewer: u8, time: Opti
         | Action::Wazir { card, .. }
         | Action::Release { card, .. }
         | Action::Capture { card, .. }
+        | Action::Spy { card, .. }
+        | Action::PlaceUnit(RecycleSource::Spy { card, .. })
+        | Action::Recycle(RecycleSource::Spy { card, .. })
             if !choice.is_null() =>
         {
             Some(card)
@@ -318,7 +362,9 @@ fn timeline(
                     u8::try_from(viewer).unwrap_or(SPECTATOR)
                 };
                 let mut row = decision_row(&state, *seat, *action, pov, *time);
+                let before = state.clone();
                 apply(&mut state, *seat, *action)?;
+                add_changes(&mut row, &before, &state, *action);
                 row["events"] = json!(state.events);
                 if let Some(id) = state
                     .events
