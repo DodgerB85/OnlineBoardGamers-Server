@@ -3,12 +3,12 @@
 
 import { ActionType, applyActionDetailed, Game, MachineState } from './engine/index.js'
 import { AUSTERLITZ } from './engine/austerlitz.js'
-import { CommandKind } from './engine/attackTypes.js'
+import { CommandKind, ResultTermKind } from './engine/attackTypes.js'
 import { threatenAttack, canDefend, eligibleReserveDefenders, eligibleReserveCommanders, checkDefenseLeaders, canPressAttack } from './engine/attackThreat.js'
 import { resolveAttackOrders, rideOnAttackOrder, roadAttackOrder, roadAttackOrders, corpsRoadAttackHalt } from './engine/attackOrders.js'
 import { counterAttackCandidates } from './engine/attackResolution.js'
 import { retreatingUnits, retreatLossGroups, retreatRoom } from './engine/retreat.js'
-import { validateMove } from './engine/movement.js'
+import { roadWake, sameRoadWake, validateMove } from './engine/movement.js'
 import { hasUsableCommand, corpsCommandsLeft, independentCommandsLeft } from './engine/orders.js'
 import { validateAttach } from './engine/attach.js'
 import { UnitType, commandersOf, commanderDefinition, Side, MAX_CORPS_UNITS } from './engine/pieces.js'
@@ -28,7 +28,7 @@ const ok = (check) => {
   }
 }
 
-export const emptySelection = () => ({ kind: CommandKind.Corps, commanderId: null, units: [], threat: null })
+export const emptySelection = () => ({ kind: CommandKind.Corps, commanderId: null, units: [], threat: null, route: null })
 
 // ---------------------------------------------------------------------------------------------
 // One title for the status banner and the action panel: the i18n key of the step being played.
@@ -43,6 +43,18 @@ export function stepKey(state) {
 // matched here, the rest are shown after a translated prefix. shortcut: ~25 patterns of ~220 reasons; add patterns when players report English refusals.
 // ---------------------------------------------------------------------------------------------
 const REASONS = [
+  [/Too many (attack|defense) leading units/, 'err.leadersTooMany'],
+  [/Paired leading units must be of the same type/, 'err.leadersSameType'],
+  [/Guard infantry cannot be paired/, 'err.leadersGuardPair'],
+  [/only be paired when they belong to the same corps/, 'err.leadersSameCorps'],
+  [/one-strength unit/, 'err.leadersTooWeak'],
+  [/Cavalry cannot (lead|counter-attack)/, 'err.leadersObstructed'],
+  [/Corps Move attack cannot be led by artillery/, 'err.leadersCorpsArtillery'],
+  [/Artillery leads an attack only from/, 'err.leadersArtilleryPosition'],
+  [/Artillery may not lead an attack here now/, 'err.leadersArtilleryResting'],
+  [/A Guard Attack (is led by|needs a) Guard/, 'err.leadersGuardAttack'],
+  [/Infantry counter-attacks only/, 'err.counterInfantry'],
+  [/Artillery cannot counter-attack/, 'err.counterArtillery'],
   [/cannot give another command|command limit|No independent commands|Not enough (independent|corps) commands/i, 'err.noCommands'],
   [/cannot hold that many|is full and cannot|could not hold/i, 'err.full'],
   [/last unit|just a commander/i, 'err.lastUnit'],
@@ -66,20 +78,60 @@ export function errorText(message, t) {
   return hit ? t(hit[1]) : t('err.other', { reason: message })
 }
 
-/** Dry run: {ok, error} or {ok, moraleDelta: [change per seat], penalties, initialResult} of playing the action now. */
+/**
+ * Dry run: {ok, error} or {ok, moraleDelta: [change per seat], penalties, initialResult} of playing the action now.
+ * The engine knows every face, so what the enemy would pay is left out: it can give away hidden heavy cavalry, Guard or strengths.
+ */
 export function previewAction(state, action) {
   try {
     const { state: next, actions } = applyActionDetailed(state, action)
     const metadata = actions[0].metadata ?? {}
     return {
       ok: true,
-      moraleDelta: next.players.map((player, seat) => player.morale - state.players[seat].morale),
-      penalties: metadata.penalties ?? [],
+      moraleDelta: next.players.map((player, seat) => (player.playerId === action.playerId ? player.morale - state.players[seat].morale : 0)),
+      penalties: (metadata.penalties ?? []).filter((penalty) => penalty.playerId === action.playerId),
       initialResult: metadata.initialResult,
     }
   } catch (error) {
     return { ok: false, error: error.message }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The combat record kept with a played action, for both players' history. Everything in it was turned face up or announced.
+// ---------------------------------------------------------------------------------------------
+export function combatReport(before, { state: after, actions }) {
+  const metadata = actions[0].metadata
+  if (!metadata?.losses) return undefined
+  const seatOf = (playerId) => before.players.findIndex((player) => player.playerId === playerId)
+  const facesOf = (kind) => (metadata.account ?? []).filter((term) => term.kind === kind).flatMap((term) => term.faces)
+  return {
+    attacker: seatOf(before.attack.attackerId),
+    leaders: facesOf(ResultTermKind.AttackLeaders),
+    counter: facesOf(ResultTermKind.CounterAttack),
+    initialResult: metadata.initialResult,
+    finalResult: metadata.finalResult,
+    attackerWon: metadata.attackerWon,
+    losses: metadata.losses.map(({ unitId, face, steps }) => ({ seat: seatOf(before.units.find((unit) => unit.id === unitId).playerId), face, steps })),
+    morale: after.players.map((player, seat) => player.morale - before.players[seat].morale),
+  }
+}
+
+export function reportLines(report, t) {
+  if (!report) return []
+  const side = (seat) => (seat === 0 ? t('map.allied') : t('map.french'))
+  const glyphs = (faces) => faces.map(faceGlyph).join(' ')
+  const lines = []
+  if (report.leaders.length) lines.push(t('history.report.leaders', { units: glyphs(report.leaders) }))
+  if (report.counter.length) lines.push(t('history.report.counter', { units: glyphs(report.counter) }))
+  if (report.finalResult !== undefined) lines.push(t('history.report.final', { result: report.finalResult, side: side(report.attackerWon ? report.attacker : 1 - report.attacker) }))
+  else if (report.initialResult !== undefined) lines.push(`${t('cost.initial')}: ${report.initialResult}`)
+  for (const seat of [0, 1]) {
+    const losses = report.losses.filter((loss) => loss.seat === seat)
+    if (losses.length) lines.push(t('history.report.losses', { side: side(seat), units: losses.map((loss) => `${faceGlyph(loss.face)} −${loss.steps}`).join(', ') }))
+    if (report.morale[seat] !== 0) lines.push(t('history.report.morale', { side: side(seat), change: report.morale[seat] }))
+  }
+  return lines
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -110,7 +162,10 @@ export function orderOf(state, selection) {
 
 const targetKey = (to) => `${to.locale}/${to.approach ?? ''}`
 
-/** {order, targets: Map(key -> {to, order, road})}; steps and approaches first, then road marches (shortest first). */
+/**
+ * {order, targets: Map(key -> {to, order, road, routes?})}; steps and approaches first, then road marches (shortest first).
+ * routes: the road orders to that place that leave different things behind (rule 10), for the player to choose from.
+ */
 export function moveTargets(state, playerId, selection) {
   const sel = effectiveSelection(state, selection)
   const order = orderOf(state, sel)
@@ -124,7 +179,21 @@ export function moveTargets(state, playerId, selection) {
   const cavalry = order.unitIds.every((id) => game.unit(id).face?.type === UnitType.Cavalry)
   const add = (to, withOrder, road) => {
     const key = targetKey(to)
-    if (!targets.has(key) && ok(() => validateMove(game, playerId, withOrder, to))) targets.set(key, { to, order: withOrder, road })
+    const known = targets.get(key)
+    if (known && !known.road) return
+    let resolved
+    try {
+      resolved = validateMove(game, playerId, withOrder, to)
+    } catch {
+      return
+    }
+    if (!road) {
+      targets.set(key, { to, order: withOrder })
+      return
+    }
+    const route = { order: withOrder, wake: roadWake(game, resolved, withOrder.road) }
+    if (!known) targets.set(key, { to, order: withOrder, road, routes: [route] })
+    else if (!known.routes.some((other) => sameRoadWake(other.wake, route.wake))) known.routes.push(route)
   }
   const here = start?.locale
   if (here !== undefined) {
@@ -151,6 +220,16 @@ export function moveTargets(state, playerId, selection) {
     }
   }
   return { order, targets }
+}
+
+/** The locales a road order enters; a march that halts where it comes on names the locales its entry road leads to. */
+export function routeLabel({ road, entryId }) {
+  const place = (id) => ['#' + id, AUSTERLITZ.locale(id).name].filter(Boolean).join(' ') // two locales can share a name
+  const path = road.map(place).join(' → ')
+  const entry = AUSTERLITZ.findEntry(entryId)
+  if (!entry || road.length > 1) return path
+  const beyond = AUSTERLITZ.roadLinksFrom(entry.locale).filter((link) => link.fromGroup === entry.group).map((link) => place(link.to))
+  return `${path} (→ ${beyond.join(', ')})`
 }
 
 /** Approaches the selected pieces (or, with none selected, anyone) may threaten an attack across. */

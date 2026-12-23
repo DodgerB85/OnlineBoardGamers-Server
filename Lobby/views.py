@@ -118,6 +118,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
     SR_getLBRstartingOptionsHTML,
+    SR_getNTRstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
     SR_getROWstartingOptionsHTML,
@@ -1201,7 +1202,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "NTR"]
 
     hidden_codes = hidden_game_codes(request.user)
     visible_codes = [code for code in game_codes if code not in hidden_codes]
@@ -1252,6 +1253,7 @@ def stats(request):
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
         "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
         "LBR": {"name": "Land Between Rivers", "gameCode": "LBR"},
+        "NTR": {"name": "Napoleon's Triumph", "gameCode": "NTR"},
     }
 
     game_stats = []
@@ -3560,6 +3562,7 @@ def playerInfo(request, usernameToProfile):
         7: "/static/KFW/images/kfw_icon.png",
         8: "/static/WEB/images/web_icon.png",
         9: "/static/ROW/images/row_icon.svg",
+        10: "/static/NTR/images/ntr_icon.svg",
     }
 
     trophy_rows = [
@@ -3848,6 +3851,7 @@ GAME_BOX_IMAGES = {
     "URR": "URR/images/ur-box.jpg",
     "LBR": "LBR/images/map.jpg",
     "ROW": "ROW/images/row/box.jpg",
+    "NTR": "NTR/images/box.jpg",
 }
 
 
@@ -5781,6 +5785,8 @@ def MiniTournament(request, Mini_Tournament_id):
         startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
     elif Mini_Tournament.gameCode == "ROW":
         startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "NTR":
+        startingOptionsHTML = SR_getNTRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
 
     pointsValues = {}
     if Mini_Tournament.tournamentType == "PT":
@@ -6988,6 +6994,10 @@ def createNTRminiTournament(request):
                 "MT_Creation": True,
             },
         )
+
+    if request.POST.get("playersPerGameMT") != "2":
+        messages.error(request, gettext("Napoleon's Triumph games need 2 players"))
+        return HttpResponseRedirect(reverse("createNTRminiTournament"))
 
     startingOptions = []
 

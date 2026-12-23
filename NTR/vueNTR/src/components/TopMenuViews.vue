@@ -1,6 +1,7 @@
 <script setup>
 import * as view from "../js/NTRview"
 import * as IO from "../backend/NTR_IO"
+import { broadcastGameUpdate } from "../backend/NTRwebsocket"
 
 import { computed, ref } from "vue"
 import { t } from "../i18n"
@@ -71,16 +72,25 @@ function playerStyle(name) {
 	return { backgroundColor: sideColour(index), color: "white", padding: "0 4px", border: "1px solid black" }
 }
 
-// Seated players of a live two-player game may resign; the server marks the seat missing and the other client records the win.
+// Seated players of a live game may resign; the server ends the game and the other player wins.
 async function resign() {
 	confirmingResign.value = true
-	const result = await IO.resign(store.gameID, store.latestUpdate, store.players[store.pov]?.username)
-	confirmingResign.value = false
-	if (result?.syncError) {
-		store.gameMessages.errorText = t("resign.sync")
-		return
+	try {
+		const result = await IO.resign(store.gameID, store.latestUpdate, store.players[store.pov]?.username)
+		if (result?.syncError) {
+			store.gameMessages.errorText = t("resign.sync")
+			return
+		}
+		if (!result) return
+		store.latestUpdate = result.latestUpdate
+		broadcastGameUpdate()
+		window.location.reload()
+	} catch (error) {
+		console.error("Error resigning:", error)
+		store.gameMessages.errorText = t("resign.failed")
+	} finally {
+		confirmingResign.value = false
 	}
-	window.location.reload()
 }
 </script>
 

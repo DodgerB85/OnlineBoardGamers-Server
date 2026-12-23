@@ -1,5 +1,5 @@
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.messages import get_messages
 from django.test import RequestFactory, TestCase, override_settings
@@ -90,6 +90,13 @@ class NTRCreationTests(TestCase):
         starting_options = json.loads(created.startingOptions)
         self.assertIn(rf.SO_TRAINING_GAME, starting_options)
 
+    def test_practice_aliases_are_kept_with_the_game(self):
+        self.client.post(reverse("NTR:createNTRgame"), base_post(trainingGame="1", player2="Kutuzov"))
+
+        created = Game.objects.get(gameCode="NTR")
+        self.assertEqual(json.loads(created.startingMap)["displayNames"], {"SHADOW": "Kutuzov"})
+        self.assertEqual(created.players.get(player=self.creator).notes, "")
+
     def test_too_many_invites_rejected(self):
         response = self.client.post(reverse("NTR:createNTRgame"), base_post(player2="invited", player3="extra"))
 
@@ -126,6 +133,15 @@ class NTRMiniTournamentCreationTests(TestCase):
             json.loads(tournament.startingOptions),
             [rfNTR.SO_SCENARIO_DEC_02],
         )
+
+
+    def test_mini_tournament_needs_two_players_per_game(self):
+        self.client.post(
+            reverse("createNTRminiTournament"),
+            {"tournamentName": "Test Cup", "playersPerGameMT": "3", "totalPlayersMT": "6", "invtedPlayersListMT": "[]"},
+        )
+
+        self.assertFalse(Tournament.objects.filter(gameCode="NTR").exists())
 
 
 class NTRTournamentCreationTests(TestCase):
@@ -212,7 +228,39 @@ class NTRTurnTests(TestCase):
             content_type="application/json",
         )
         self.game.refresh_from_db()
+        # Seats are drawn at random; the creator commands the Allies here.
+        self.seat(self.creator, 0)
+        self.seat(self.invited, 1)
         self.client.force_login(self.creator)
+
+    def seat(self, user, seat):
+        self.game.players.filter(player=user).update(seat_order=seat, is_current=seat == 0, remainingTurnOrder=seat + 1)
+
+    def post(self, user, **payload):
+        self.client.force_login(user)
+        self.game.refresh_from_db()
+        with patch("django_q.tasks.schedule"):
+            return self.client.post(
+                reverse("NTR:processNTRturn"),
+                {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate, **payload},
+                content_type="application/json",
+            )
+
+    def save(self, user, game_data, next_user, **overrides):
+        self.game.refresh_from_db()
+        payload = {**self.save_payload(self.game.latestUpdate, game_data), "nextPlayer": [next_user.username], **overrides}
+        return self.post(user, **payload)
+
+    def time_out(self):
+        old = str(int(self.game.latestUpdate) - 10 * 24 * 60 * 60 * 1000)
+        Game.objects.filter(id=self.game.id).update(latestUpdate=old)
+
+    def assert_won_by(self, winner):
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "FINISHED")
+        self.assertEqual(self.game.phase, rfNTR.PHASE_GAME_OVER)
+        self.assertEqual([gp.player for gp in self.game.players.filter(winner=True)], [winner])
+        self.assertFalse(self.game.players.filter(is_current=True).exists())
 
     def save_payload(self, latest_update, game_data):
         return {
@@ -265,7 +313,7 @@ class NTRTurnTests(TestCase):
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
         self.assertTrue(self.game.players.get(player=self.invited).is_current)
         self.assertFalse(self.game.players.get(player=self.creator).is_current)
-        self.assertEqual(json.loads(self.game.rewindData), [[game_data]])
+        self.assertEqual(json.loads(self.game.rewindData), [["", 1, rfNTR.PHASE_ALLIED_TURN, [0]]])
 
     def test_stale_save_is_rejected_without_changing_the_game(self):
         stale_latest_update = int(self.game.latestUpdate) - 1
@@ -351,7 +399,109 @@ class NTRTurnTests(TestCase):
         self.assertFalse(response.json()["latest"])
         self.assertTrue(response.json()["finishedGame"])
 
-    def test_poll_names_a_resigned_seat_for_the_client_to_forfeit(self):
+    def test_resigning_finishes_the_game_for_the_other_player(self):
+        with patch("django_q.tasks.async_task") as task:
+            response = self.post(self.creator, action="resign")
+
+        self.assertEqual(response.json()["winnerSeats"], [1])
+        self.assertTrue(response.json()["finishedGame"])
+        self.assert_won_by(self.invited)
+        # The leaver keeps their real name in the results.
+        results = next(call.args[2] for call in task.call_args_list if "EndGame" in call.args[0])
+        self.assertEqual([row[0] for row in results], ["invited", "creator"])
+
+    def test_resigning_a_practice_game_is_refused(self):
+        self.game.startingOptions = json.dumps([rfNTR.DEFAULT_SCENARIO, rf.SO_TRAINING_GAME])
+        self.game.save()
+
+        self.assertEqual(self.post(self.creator, action="resign").status_code, 403)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+
+    def test_kickout_needs_a_timed_out_opponent_and_a_fresh_position(self):
+        kick = {"action": "kickout", "kickedSeat": 0, "kickedName": "creator"}
+        self.assertEqual(self.post(self.invited, **kick).status_code, 400)
+
+        self.time_out()
+        self.assertEqual(self.post(self.creator, **kick).status_code, 403)
+        self.assertTrue(self.post(self.invited, **{**kick, "latestUpdate": "stale"}).json()["syncError"])
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+
+        response = self.post(self.invited, **kick)
+        self.assertEqual(response.json()["winnerSeats"], [1])
+        self.assert_won_by(self.invited)
+        self.assertTrue(self.game.players.get(player=self.creator).is_kicked)
+        self.assertEqual(self.game.rewindData, "")
+
+    def test_passing_a_kickout_restarts_the_clock(self):
+        self.assertEqual(self.post(self.invited, action="passKickout").status_code, 400)
+        self.time_out()
+
+        response = self.post(self.invited, action="passKickout")
+
+        self.assertEqual(response.json()["kickoutRequired"], 0)
+        self.assertGreater(response.json()["secondsToNextKickout"], 0)
+
+    def test_a_finished_game_refuses_every_change(self):
+        self.save(self.creator, "one", self.invited)
+        self.post(self.creator, action="resign")
+        for payload in (
+            {**self.save_payload(0, "late"), "latestUpdate": Game.objects.get(id=self.game.id).latestUpdate},
+            {"action": "resign"},
+            {"action": "loadRewind"},
+            {"action": "kickout", "kickedSeat": 0},
+        ):
+            response = self.post(self.invited, **payload)
+            self.assertTrue(response.json()["alreadyFinished"])
+        # The player who left may not act either.
+        self.assertEqual(self.post(self.creator, action="loadRewind").status_code, 403)
+        self.assert_won_by(self.invited)
+        self.assertEqual(self.game.gameData, "one")
+
+    def test_only_the_deciding_player_saves_through_an_attack(self):
+        self.assertEqual(self.save(self.invited, "out of turn", self.creator).status_code, 403)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameData, "")
+
+        # Attacker, defender, attacker: all inside the Allied turn.
+        allied = {"phase": rfNTR.PHASE_ALLIED_TURN}
+        self.assertEqual(self.save(self.creator, "threat", self.invited, **allied).status_code, 200)
+        self.assertEqual(self.save(self.creator, "too soon", self.invited, **allied).status_code, 403)
+        self.assertEqual(self.save(self.invited, "defence", self.creator, **allied).status_code, 200)
+        self.assertEqual(self.save(self.creator, "attack", self.invited, **allied).status_code, 200)
+
+    def test_two_rewinds_undo_two_saves(self):
+        self.save(self.creator, "one", self.invited)
+        self.save(self.invited, "two", self.creator, turn=3, phase=rfNTR.PHASE_ALLIED_TURN)
+
+        self.assertEqual(self.post(self.creator, action="loadRewind").json()["gameData"], "one")
+        self.game.refresh_from_db()
+        self.assertEqual((self.game.turn, self.game.phase), (2, rfNTR.PHASE_FRENCH_TURN))
+        self.assertTrue(self.game.players.get(player=self.invited).is_current)
+
+        self.assertEqual(self.post(self.creator, action="loadRewind").json()["gameData"], "")
+        self.assertIn("errorMessage", self.post(self.creator, action="loadRewind").json())
+        self.assertEqual(self.save(self.creator, "again", self.invited).status_code, 200)
+
+    def test_twenty_rewind_points_are_kept(self):
+        users = [self.creator, self.invited]
+        for i in range(22):
+            self.save(users[i % 2], f"move {i}", users[(i + 1) % 2])
+
+        self.game.refresh_from_db()
+        self.assertEqual([point[0] for point in json.loads(self.game.rewindData)], [f"move {i}" for i in range(1, 21)])
+
+    def test_opening_the_chat_only_clears_the_players_flag(self):
+        self.game.players.update(has_chat_notification=True)
+        with patch.object(Game, "save") as save:
+            self.client.post(reverse("NTR:NTRdata", kwargs={"dataType": 2}), {"gameID": self.game.id}, content_type="application/json")
+
+        save.assert_not_called()
+        self.assertFalse(self.game.players.get(player=self.creator).has_chat_notification)
+        self.assertTrue(self.game.players.get(player=self.invited).has_chat_notification)
+
+    def test_poll_shows_who_left(self):
         old_latest_update = self.game.latestUpdate
         self.client.post(
             reverse("NTR:processNTRturn"),
@@ -368,6 +518,8 @@ class NTRTurnTests(TestCase):
         names = response.json()["playerNames"]
         self.assertEqual(names.count("NtrBot"), 1)
         self.assertIn("invited", names)
+        self.assertTrue(response.json()["finishedGame"])
+        self.assertEqual(response.json()["winnerSeats"], [1])
 
 
 class NTRJoinTests(TestCase):
@@ -400,3 +552,21 @@ class NTRJoinTests(TestCase):
         self.assertEqual(self.game.players.count(), 2)
         self.assertEqual(self.game.players.filter(is_current=True).count(), 1)
         self.assertEqual(len(self.game.presenter().getArrayOfIsCurrentPlayers()), 1)
+
+    def test_the_creators_side_is_honoured(self):
+        for option, seat in ((rfNTR.SO_CREATOR_ALLIES, 0), (rfNTR.SO_CREATOR_FRENCH, 1)):
+            self.client.force_login(self.creator)
+            self.client.post(reverse("NTR:createNTRgame"), base_post(player2="joiner", sides=str(option)))
+            game = Game.objects.filter(gameCode="NTR").latest("id")
+            self.assertIn(option, json.loads(game.startingOptions))
+            self.client.force_login(self.joiner)
+            self.client.post(
+                reverse("joinGame", kwargs={"gameType": "NTR"}),
+                data=json.dumps({"gameID": game.id, "source": "ajax", "action": ""}),
+                content_type="application/json",
+            )
+            # The draw must not decide it: start again with other seeds.
+            for _ in range(5):
+                game.presenter().startGame(Mock(user=self.joiner))
+                self.assertEqual(game.players.get(player=self.creator).seat_order, seat)
+                self.assertTrue(game.players.get(seat_order=0).is_current)

@@ -26,8 +26,7 @@ const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
         <div class="playerName">
           {{ player.name || player.username }}
           <span v-if="store.viewerSeat === idx" class="youBadge">{{ t('player.you') }}</span>
-          <span v-if="player.is_missing" class="missingBadge">{{ t('player.missing') }}</span>
-          <span v-if="player.is_kicked" class="kickedBadge">{{ t('player.kicked') }}</span>
+          <span v-if="player.username === 'NtrBot'" class="missingBadge">{{ t('player.missing') }}</span>
         </div>
         <div class="playerCorps">{{ t('map.' + sideOf(idx)) }}</div>
       </div>
@@ -79,7 +78,6 @@ const sideOf = (seat) => (seat === 0 ? 'allied' : 'french')
 
 .youBadge { font-size: 0.65rem; background: #333; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
 .missingBadge { font-size: 0.65rem; background: #a40000; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
-.kickedBadge { font-size: 0.65rem; background: #666; color: white; padding: 1px 4px; border-radius: 3px; margin-left: 6px; }
 
 .playerMorale {
   text-align: right;

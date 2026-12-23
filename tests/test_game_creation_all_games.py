@@ -21,6 +21,7 @@ GAMES = [
     {"code": "WEB", "url": "WEB:createWEBgame", "page": "createWEBpage", "extra": {}},
     {"code": "KFW", "url": "KFW:createKFWgame", "page": "createKFWpage", "extra": {"hiddenInfoLevel": "1"}},
     {"code": "LBR", "url": "LBR:createLBRgame", "page": "createLBRpage", "extra": {}},
+    {"code": "NTR", "url": "NTR:createNTRgame", "page": "createNTRpage", "extra": {"scenario": "2"}},
 ]
 
 

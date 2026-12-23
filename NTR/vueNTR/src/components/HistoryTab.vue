@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useModelStore } from "../stores/NTRstore.js"
 import * as view from "../js/NTRview"
 import * as replay from "../js/NTRreplay"
+import { reportLines } from "../js/NTRui"
 import { t } from "../i18n"
 const store = useModelStore()
 const newestFirst = ref(true)
@@ -11,7 +12,7 @@ let sortTimer = null
 const historyPanel = ref(null)
 let previousFocus = null
 const entries = computed(() => {
-	const all = store.history.map((entry, index) => ({ ...entry, index }))
+	const all = store.history.map((entry, index) => ({ ...entry, index, report: reportLines(store.actions[index].report, t) }))
 	return newestFirst.value ? all.reverse() : all
 })
 watch(newestFirst, () => historyPanel.value?.scrollTo({ top: 0 }), { flush: "post" })
@@ -70,6 +71,7 @@ function findReplayPosition() {
 				<div v-for="entry in entries" :key="entry.index" class="log" :class="{ currentReplay: isCurrent(entry), selectableReplay: true }" role="button" tabindex="0" :aria-current="isCurrent(entry) ? 'step' : undefined" @click="seek(entry)" @keydown.enter.prevent="seek(entry)" @keydown.space.prevent="seek(entry)">
 					<div class="historyTimestamp">{{ entry.index + 1 }}</div>
 					<div class="container"><span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span><span>{{ t("history.actions." + entry.action) }}</span></div>
+					<div v-for="line in entry.report" :key="line" class="historyReport">{{ line }}</div>
 				</div>
 			</div>
 		</div>
@@ -88,6 +90,7 @@ input:checked + .slider:before { transform: translateX(26px); }
 input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
 .container { display: flex; align-items: center; }
 .log { direction: ltr; margin: 5px; border: #000 1px solid; text-align: left; padding: 3px; background-color: #d4eafd; line-height: 25px; }
+.historyReport { margin-left: 8px; font-size: 0.85em; line-height: 20px; }
 .historyTimestamp { font-size: 0.8em; }
 .historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; margin-right: 6px; color: white; border: 1px solid black; padding: 1px 6px; font-size: 0.9em; line-height: 1.4; }
 .replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; font-size: 14px; }

@@ -105,6 +105,7 @@ function show_playerStatsTab(listType) {
 		if (listType === "month") global.timeScale = "month"
 
 		// Set up correct player display
+		for (const id of ["players3", "players4"]) document.getElementById(id).style.display = "inline"
 		if (global.game === "FCM") {
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "inline"
@@ -147,6 +148,10 @@ function show_playerStatsTab(listType) {
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "none"
 			document.getElementById("players6").style.display = "none"
+		} else if (global.game === "NTR") {
+			if (global.players !== "players2") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "inline"
+			for (const id of ["players3", "players4", "players5", "players6"]) document.getElementById(id).style.display = "none"
 		} else if (global.game === "RNB") {
 			document.getElementById("players2").style.display = "inline"
 			document.getElementById("players5").style.display = "inline"

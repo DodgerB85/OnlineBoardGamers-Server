@@ -20,14 +20,26 @@ class StatsPageTests(TestCase):
         self.user = User.objects.create_user(username="stats-viewer", password="testpass123")
         self.client.force_login(self.user)
 
-    def test_urr_replaces_ntr_in_the_per_game_list(self):
+    @override_settings(GAMES_IN_DEV={"NTR"}, SHOW_IN_DEV_GAME_TO={"admin"})
+    def test_ntr_is_listed_only_for_development_accounts(self):
+        pages = [reverse(name) for name in ("newGamesPage", "newMiniTournaments", "lobbyHelp", "about")]
+        links = ["/createNTRpage/", "/createNTRminiTournament/", "/NTR/help/", "/NTR/help/"]
+
+        for url, link in zip(pages, links, strict=True):
+            self.assertNotContains(self.client.get(url), link)
         response = self.client.get(reverse("stats"))
         codes = [game["gameCode"] for game in response.context["game_stats"]]
-
         self.assertIn("URR", codes)
         self.assertNotIn("NTR", codes)
-        self.assertContains(response, 'id="URR"')
         self.assertContains(response, "urr_icon.png")
+        self.assertNotContains(response, 'id="NTR"')
+
+        self.client.force_login(User.objects.create_user(username="admin"))
+        for url, link in zip(pages, links, strict=True):
+            self.assertContains(self.client.get(url), link)
+        response = self.client.get(reverse("stats"))
+        self.assertContains(response, 'id="NTR"')
+        self.assertContains(response, 'id="winTotalsTotalDivNTR"')
 
     def test_player_profile_has_a_urr_tab_and_stats_div(self):
         response = self.client.get(reverse("playerInfo", args=[self.user.username]))

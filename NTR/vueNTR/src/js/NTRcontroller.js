@@ -2,7 +2,7 @@
 
 import { useModelStore } from '../stores/NTRstore'
 import { ActionType, applyActionDetailed, MachineState } from './engine/index.js'
-import { attackerGroups, CommandKind, emptySelection, errorText } from './NTRui'
+import { attackerGroups, combatReport, CommandKind, emptySelection, errorText } from './NTRui'
 import { t } from '../i18n'
 import * as rf from './NTRreference'
 import * as IO from '../backend/NTR_IO'
@@ -64,7 +64,7 @@ export function clickPiece(id, kind) {
   const commanderId = kind === 'commander' ? id : piece.commanderId
   if (kind === 'unit' && sel.kind !== CommandKind.Unit && commanderId && commanderId === sel.commanderId) {
     if (piece.fixed) return
-    store.selection = { ...sel, units: sel.units.includes(id) ? sel.units.filter((other) => other !== id) : [...sel.units, id] }
+    store.selection = { ...sel, route: null, units: sel.units.includes(id) ? sel.units.filter((other) => other !== id) : [...sel.units, id] }
   } else if (kind === 'unit' && (sel.kind === CommandKind.Unit || !commanderId)) {
     store.selection = { ...emptySelection(), kind: CommandKind.Unit, commanderId: commanderId ?? null, units: [id] }
   } else if (commanderId) {
@@ -77,15 +77,20 @@ export function setCommandKind(kind) {
   const store = useModelStore()
   const sel = store.selection
   const units = kind === CommandKind.Unit ? sel.units.slice(0, 1) : kind === CommandKind.Corps && sel.commanderId ? corpsUnitIds(store.engineState, sel.commanderId) : sel.units
-  store.selection = { ...sel, kind, units, threat: null }
+  store.selection = { ...sel, kind, units, threat: null, route: null }
 }
 
 export function chooseThreat(approachId) {
   const store = useModelStore()
-  store.selection = { ...store.selection, threat: store.selection.threat === approachId ? null : approachId }
+  store.selection = { ...store.selection, route: null, threat: store.selection.threat === approachId ? null : approachId }
 }
 
 export function moveTo(target) {
+  if (target.routes?.length > 1) {
+    const store = useModelStore()
+    store.selection = { ...store.selection, threat: null, route: target } // the panel asks which road
+    return false
+  }
   return act({ type: ActionType.Move, order: target.order, to: target.to })
 }
 
@@ -111,7 +116,8 @@ export function act(payload) {
   // A move that shows its player an enemy block cannot be taken back, nor anything before it.
   store.undoStack = result.revealsInfo ? [] : [...store.undoStack, { state: before, length: store.actions.length }]
   store.engineState = result.state
-  store.actions = [...store.actions, action]
+  const report = combatReport(before, result)
+  store.actions = [...store.actions, report ? { ...action, report } : action]
   dropChoices()
   if (isSavePoint(before, result.state)) save()
   return true
@@ -161,23 +167,5 @@ function save() {
     store.gameData = gameData
     store.savedActions = length
     store.undoStack = []
-  })
-}
-
-// Resign / kickout: the server names a missing seat "NtrBot"; the remaining player's client records the win.
-export function resolveMissingSeats() {
-  const store = useModelStore()
-  if (store.isGameOver || store.legacySave || store.practice || store.pov < 0) return
-  const seatsLeft = store.players.map((_, seat) => seat).filter((seat) => !store.players[seat].username.startsWith('NtrBot'))
-  if (seatsLeft.length === store.players.length || !seatsLeft.includes(store.pov)) return
-  store.finishedGame = true
-  store.victory = { winner: sideName(seatsLeft[0]) }
-  IO.saveGame({
-    gameData: exportSave(store.engineState, store.actions),
-    turn: store.turn,
-    phase: rf.PHASE_GAME_OVER,
-    status: 'FINISHED',
-    checkName: store.players[store.pov]?.username,
-    ...finishPayload(seatsLeft, store.players.map((player) => player.username)),
   })
 }

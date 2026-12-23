@@ -30,9 +30,9 @@ describe('NTR save', () => {
     expect(exportSave(importSave(text).engineState, importSave(text).actions)).toBe(text)
   })
 
-  it('refuses v1 placeholder saves and garbage', () => {
-    expect(importSave(JSON.stringify({ board: {}, turn: 2, phase: 1 }))).toBeNull()
-    expect(importSave('not json')).toBeNull()
+  it('throws on a save it cannot read instead of starting over', () => {
+    expect(() => importSave('{"turn":2}')).toThrow()
+    expect(() => importSave('not json')).toThrow()
   })
 
   it('rebuilds the live position by replaying the actions from the opening', () => {

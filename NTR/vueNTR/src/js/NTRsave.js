@@ -16,14 +16,11 @@ export function exportSave(engineState, actions) {
   return JSON.stringify({ v: SAVE_VERSION, engineState, actions })
 }
 
-/** {engineState, actions}, or null for anything that is not a v2 save (empty, v1 placeholder, garbage). */
+/** {engineState, actions}. Throws on anything else: playing on from a save that did not load would overwrite it. */
 export function importSave(text) {
-  try {
-    const data = JSON.parse(text)
-    return data?.v === SAVE_VERSION && data.engineState && Array.isArray(data.actions) ? { engineState: data.engineState, actions: data.actions } : null
-  } catch {
-    return null
-  }
+  const { v, engineState, actions } = JSON.parse(text)
+  if (v !== SAVE_VERSION) throw new Error(`Unknown save version ${v}`)
+  return { engineState, actions }
 }
 
 /** positions[i] is the state after the first i actions; positions[0] is the opening. */
@@ -51,7 +48,7 @@ export async function rebuildPositionsWithProgress(opening, actions, onProgress)
 }
 
 
-/** Pieces, locales and approaches changed between two consecutive replay positions. */
+/** Pieces, locales and approaches changed between two consecutive replay positions, all of it public: `face` is left out, since the end-of-turn shuffle swaps hidden faces and a loss turns its unit face-up. */
 export function diffPositions(before, after) {
   const out = { unitIds: [], commanderIds: [], locales: [], approaches: [] }
   if (!before || !after) return out
@@ -62,7 +59,7 @@ export function diffPositions(before, after) {
   const addPosition = (position) => {
     if (!position) return
     add(out.locales, String(position.locale))
-    if (position.approach !== undefined) add(out.approaches, String(position.approach))
+    if (position.approach !== undefined) add(out.approaches, position.approach)
   }
   const beforeUnits = new Map((before.units || []).map((unit) => [unit.id, unit]))
   const afterUnits = new Map((after.units || []).map((unit) => [unit.id, unit]))
@@ -76,9 +73,8 @@ export function diffPositions(before, after) {
       continue
     }
     const moved = JSON.stringify(previous.position) !== JSON.stringify(unit.position)
-    const revealed = JSON.stringify(previous.shown) !== JSON.stringify(unit.shown)
-    const faceChanged = JSON.stringify(previous.face) !== JSON.stringify(unit.face)
-    if (moved || revealed || faceChanged) {
+    const revealed = unit.shown && JSON.stringify(previous.shown) !== JSON.stringify(unit.shown)
+    if (moved || revealed) {
       add(out.unitIds, id)
       addPosition(unit.position)
       if (moved) addPosition(previous.position)

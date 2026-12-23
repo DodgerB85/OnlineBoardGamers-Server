@@ -338,14 +338,14 @@ for tournament in TOURNAMENT_SCHEDULE:
 
 
 #GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "AQY", "IND", "ROW"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "AQY", "IND", "ROW", "NTR"]
 
 # for model, config in TOURNAMENT_CONFIG.items():
 for gameCode in GAME_CODES:
     # 1. OPTIMIZATION: Filter for "OP" status immediately in the DB.
     # If no open tournament exists, this returns None and skips the rest of the hits.
     open_tournaments = Tournament.objects.filter(tournamentStatus=OPEN, gameCode=gameCode)
-    if gameCode == "ROW":
+    if gameCode in ("ROW", "NTR"):
         open_tournaments = open_tournaments.filter(tournamentCategory="Main")
     newTourny = open_tournaments.order_by("-id").first()
 

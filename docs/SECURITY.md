@@ -19,6 +19,7 @@ accepted. It is not a claim that every game is cheat-proof.
   `Game.serverData` / `GamePlayer.hiddenData` and projects it per viewer; a
   malicious client can still fabricate its own hidden state, which is accepted
   under the client-rules model.
+- NTR hidden blocks are hidden by the UI only: every player's browser receives all unit faces (owner decision).
 - Production runs the prebuilt Docker image behind Cloudflare. The Docker
   Compose stack, `QuickSetup.bat` and `setup_linux.sh` are development paths,
   not production. Host-specific operator details live outside this repository.

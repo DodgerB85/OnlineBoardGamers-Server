@@ -43,6 +43,9 @@
         <li>{% translate "Web" %}</li>
         <li>{% translate "Roads &amp; Boats" %}</li>
         <li>{% translate "UR: 1830 BC" %}</li>
+        {% if "NTR" not in hidden_game_codes %}
+        <li><a href="{% url 'NTR:NTRhelp' %}">{% translate "Napoleon's Triumph" %}</a></li>
+        {% endif %}
         {% if "ROW" not in hidden_game_codes %}
         <li><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a></li>
         {% endif %}

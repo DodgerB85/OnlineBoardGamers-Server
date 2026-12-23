@@ -67,6 +67,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			} else if (this.parentNode.parentNode.id.slice(0, 3) === "ROW") {
 				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 				URLstring = "ROW"
+			} else if (this.parentNode.parentNode.id.slice(0, 3) === "NTR") {
+				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
+				URLstring = "NTR"
 			} else if (this.parentNode.parentNode.id.slice(0, 3) === "LBR") {
 				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 				URLstring = "LBR"
@@ -141,6 +144,8 @@ function show_playerStatsTab(game) {
 	if (["HLC", "BUS", "URR"].includes(game)) panel.querySelector(".players2").style.display = "none"
 	if (["CNS", "AQY", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players5").style.display = "none"
 	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players6").style.display = "none"
+
+	if (game === "NTR") panel.querySelectorAll(".players3, .players4, .players5, .players6").forEach((row) => (row.style.display = "none"))
 
 	document.getElementById(game).classList.add("active")
 	panel.style.display = "block"
