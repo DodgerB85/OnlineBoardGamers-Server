@@ -12,7 +12,7 @@ import ExpansionArea from "./components/ExpansionArea.vue";
 import BattleGroupChoice from "./components/BattleGroupChoice.vue";
 import GameOverPanel from "./components/GameOverPanel.vue";
 import { backURL, icons } from "./art.js";
-import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, empireName, empires, optionTarget, readable, seatColours } from "./labels.js";
+import { cardIndex, contextCard, decisionTitle, describeOption, empireColours, endsTurn, empireName, empires, optionTarget, readable, seatColours } from "./labels.js";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
 import { historyLabel, historyTargets } from "./labels.js";
@@ -33,6 +33,7 @@ const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
 const draft = ref(null);
 const pendingChoiceLabel = ref("");
+const pendingEndsTurn = ref(false);
 const history = ref(init.history ?? []);
 const historyError = ref("");
 const historyLoading = ref(false);
@@ -99,9 +100,10 @@ const practice = computed(() => participant.value && init.startingOptions.includ
 const gameOver = computed(() => finished.value || !!view.value?.over);
 const actor = computed(() => view.value?.decision.player);
 const myTurn = computed(() => !gameOver.value && !replay.value && !!view.value?.options.length);
-const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value)));
+const waiting = computed(() => !gameOver.value && (replay.value || (participant.value && !practice.value && !myTurn.value && !pendingChoiceLabel.value)));
 const kind = computed(() => view.value?.decision.kind);
-const title = computed(() => decisionTitle(kind.value, view.value?.context));
+const title = computed(() => !pendingChoiceLabel.value ? decisionTitle(kind.value, view.value?.context)
+	: pendingEndsTurn.value ? t("End your turn?") : t("Confirm your choice"));
 const cards = computed(() => view.value ? cardIndex(view.value) : new Map());
 const detailCard = computed(() => view.value ? contextCard(view.value) : null);
 const spies = computed(() => new Map(view.value?.spies.map((entry) => [entry.card, entry])));
@@ -125,7 +127,7 @@ const targets = computed(() => {
 	for (const entry of labelledOptions.value) if (entry.target) map.set(entry.target, [...(map.get(entry.target) ?? []), entry]);
 	return map;
 });
-const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ target }) => (!target || kind.value === "setupLoyalty")));
+const buttonOptions = computed(() => pickKey.value ? [] : labelledOptions.value.filter(({ option, target }) => (!target && !option.side) || kind.value === "setupLoyalty"));
 const pickKey = ref(null);
 // "Light what you name": say so when every highlighted target is below the visible page
 const targetsBelow = ref(false);
@@ -133,7 +135,6 @@ function checkFold() {
 	const tops = [...document.querySelectorAll(".legal, .legalTarget")].map((el) => el.getBoundingClientRect().top);
 	targetsBelow.value = tops.length > 0 && tops.every((top) => top >= window.innerHeight);
 }
-watch(targets, () => nextTick(checkFold));
 const foldObserver = new ResizeObserver(checkFold); // images loading push targets down
 onMounted(() => {
 	window.addEventListener("scroll", checkFold, { passive: true });
@@ -149,7 +150,11 @@ let pickAnchor = null;
 const pickAll = computed(() => pickKey.value === "amounts" ? labelledOptions.value.filter(({ target }) => !target)
 	: pickKey.value ? targets.value.get(pickKey.value) ?? [] : []);
 // A hand card's play options become drop slots at the ends of the tableau; the popover keeps the rest.
-const pickSlots = computed(() => Object.fromEntries(pickAll.value.filter(({ option }) => option.play).map((entry) => [entry.option.play.side, entry])));
+// A bribed card has only its side left to choose, so its slots show at once.
+const pickSlots = computed(() => Object.fromEntries([...pickAll.value, ...labelledOptions.value.filter(({ option }) => option.side)]
+	.filter(({ option }) => option.play || option.side).map((entry) => [entry.option.play?.side ?? entry.option.side, entry])));
+const placing = computed(() => labelledOptions.value.some(({ option }) => option.side));
+watch([targets, placing], () => nextTick(checkFold));
 const pickEntries = computed(() => pickAll.value.filter(({ option }) => !option.play && !option.battleGroup));
 const pickStyle = computed(() => ({ left: Math.max(190, Math.min(window.innerWidth - 190, pickAt.value.x)) + "px", top: pickAt.value.y + "px" }));
 const anchorAt = (rect) => rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 };
@@ -537,9 +542,11 @@ async function previewActions(actions, actionID, endingTurn = false) {
 			check(data);
 			const mustConfirm = !!data.commitRequired || actions.length === 64;
 			pendingChoiceLabel.value = mustConfirm ? describeOption(actions.at(-1), view.value, playerName, cards.value) : "";
+			const before = view.value;
 			draft.value = payload;
 			// At a turn's end the server shows the last action before its cards are drawn.
 			if (data.gameData) view.value = JSON.parse(data.gameData);
+			pendingEndsTurn.value = mustConfirm && endsTurn(before, view.value);
 			shouldCommit = mustConfirm && endingTurn;
 		}
 	} catch (failure) {
@@ -684,11 +691,11 @@ onBeforeUnmount(() => {
 		:seconds="participant && !practice && !replay ? seconds : -1" :chat-notification="chatNotification" :zoom="zoom"
 		@panel="togglePanel" @zoom="setZoom" />
 	<GameStatusBanner :labels="statusLabels" :phase="view && !gameOver ? readable(view.regime) : ''"
-		:action="title" :is-my-turn="myTurn" :is-game-over="gameOver" :is-replay="replay"
+		:action="title" :is-my-turn="myTurn || !!pendingChoiceLabel" :is-game-over="gameOver" :is-replay="replay"
 		:player="actor == null ? null : { name: playerName(actor), background: seatColours[actor] }">
 		<template #phase><img v-if="icons['suit-' + view?.regime]" :src="icons['suit-' + view.regime]" alt="" class="phaseIcon" />{{ view ? readable(view.regime) : "" }}</template>
 	</GameStatusBanner>
-	<UtilityPanels :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
+	<UtilityPanels :view="view" :panel="panel" :name="init.name" :notes="notes" :messages="chatMessages" :player-names="init.playerNames"
 		:events="history" :history-error="historyError" :history-loading="historyLoading" :replay-step="replayState?.step ?? null" @step="replay ? showStep($event) : startReplay($event)" @preview="previewHistory" @peek="peek = $event"
 		 :busy="disabled || !!draft" :practice="practice"
 		:votes="votes" :locale="init.locale" :turn-error="error"
@@ -725,11 +732,11 @@ onBeforeUnmount(() => {
 				<div v-if="currentReplayRow" class="replayActionLine">
 					<div class="replaySummary">
 						<span v-if="currentReplayRow.seat != null" class="replayPlayerName" :style="{ backgroundColor: seatColours[currentReplayRow.seat] }">{{ playerName(currentReplayRow.seat) }}</span>
-						<span>{{ historyLabel(currentReplayRow) }}</span>
+						<span>{{ historyLabel(currentReplayRow, view, realName) }}</span>
 					</div>
 				</div>
 			</nav>			<template v-if="view">
-				<section v-if="myTurn || canKick || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
+				<section v-if="myTurn || pendingChoiceLabel || canKick || (participant && !practice && !replay && !gameOver) || (replay && offeredCard)"
 					class="actionArea" :aria-label="t('Actions')">
 					<template v-if="myTurn || (replay && offeredCard)">
 						<h2>{{ title }}</h2>
@@ -748,19 +755,20 @@ onBeforeUnmount(() => {
 							<span v-if="view.context.rank != null">{{ t("Effective rank") }} · {{ view.context.rank }}</span>
 							<span v-if="kind === 'handSaleResponse'">{{ playerName(view.currentPlayer) }} · {{ view.context.price ?? 0 }} ₹</span>
 							<span v-if="kind === 'discountResponse'">{{ playerName(view.currentPlayer) }} · {{ view.context.offered }} ₹</span>
-							<span v-if="kind === 'playPay'">{{ t("Owed") }} · {{ view.context.owed.map((amount, seat) => amount ? playerName(seat) + ' ' + amount + ' ₹' : '').filter(Boolean).join(' / ') }}</span>
+							<span v-if="kind === 'playPay'">{{ t("1 ₹ for each tribe in the card's region, to its owner") }} · {{ view.context.owed.map((amount, seat) => amount ? playerName(seat) + ' ' + amount + ' ₹' : '').filter(Boolean).join(' / ') }}</span>
 							<span v-if="view.context.defender">{{ empireName(view.context.defender) }}</span>
 						</div>
 						<div v-if="myTurn && !pendingChoiceLabel" :key="latestUpdate" class="choiceList">
-							<span v-if="targets.size && !pickKey" class="targetHint">{{ t("Click a highlighted card, region, road or player.") }}{{ targetsBelow ? " " + t("Scroll down: the highlighted targets are below.") : "" }}</span>
+							<span v-if="(targets.size || placing) && !pickKey" class="targetHint">{{ kind === "playPay" ? (buttonOptions.some(({ option }) => option === "done") ? t("Pay in full, or click a player to offer them less.") : t("You cannot afford the full price. Click a player to offer them less.")) : placing ? t("Click a highlighted end of your tableau.") : t("Click a highlighted card, region, road or player.") }}{{ targetsBelow ? " " + t("Scroll down: the highlighted targets are below.") : "" }}</span>
 							<button v-for="entry in buttonOptions" :key="entry.index" type="button" class="actionsLineButton"
 								:disabled="disabled" @click="choose(entry.option)"><img v-for="src in optionIcons(entry.option)" :key="src" :src="src" alt="" class="abilityIcon" />{{ entry.label }}</button>
 						</div>
 					</template>
+					<h2 v-if="pendingChoiceLabel && !myTurn">{{ title }}</h2>
 					<div v-if="draft" class="gameUtilities">
 						<template v-if="pendingChoiceLabel">
-							<span role="status">{{ pendingChoiceLabel }}</span>
-							<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ t("Confirm choice") }}</button>
+							<span role="status">{{ t("Last action") }} · {{ pendingChoiceLabel }}</span>
+							<button type="button" class="actionsLineButton" :disabled="disabled" @click="commitDraft()">{{ pendingEndsTurn ? t("End turn") : t("Confirm choice") }}</button>
 						</template>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="undo">{{ t("Undo") }}</button>
 						<button type="button" class="actionsLineButton" :disabled="disabled" @click="discardDraft">{{ t("Reset turn") }}</button>

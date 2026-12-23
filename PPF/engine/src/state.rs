@@ -12,7 +12,7 @@ mod expansion;
 pub mod rl;
 use expansion::Expansion;
 
-pub const RULES_VERSION: u32 = 8;
+pub const RULES_VERSION: u32 = 9;
 pub const PLAYERS_MAX: usize = 5;
 pub const GIFTS: [u8; 3] = [2, 4, 6];
 
@@ -3217,6 +3217,35 @@ impl State {
             }
         }
         self.gifts[p] = [false; 3];
+        if player == self.current_player() {
+            self.end_campaign();
+        }
+    }
+
+    /// The attacker's loyalty changed mid-campaign (a Jihad tribe lost, its card
+    /// discarded): the battle group is no longer theirs, and E12.1.3 forbids
+    /// attacking their new empire. Back to the turn, also under an open interrupt.
+    fn end_campaign(&mut self) {
+        let turn = Decision {
+            player: self.current_player(),
+            kind: DecisionKind::Turn,
+        };
+        let campaign = |p: Pending| {
+            matches!(
+                p,
+                Pending::CampaignMove { .. }
+                    | Pending::CampaignCount { .. }
+                    | Pending::CampaignConsent { .. }
+                    | Pending::Consent { .. }
+                    | Pending::CampaignAttack { .. }
+            )
+        };
+        if campaign(self.pending) {
+            (self.decision, self.pending) = (turn, Pending::None);
+        }
+        if self.interrupt_resume.is_some_and(|(_, p)| campaign(p)) {
+            self.interrupt_resume = Some((turn, Pending::None));
+        }
     }
 
     // ------------------------------------------------------------------

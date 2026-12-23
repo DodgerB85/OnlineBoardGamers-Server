@@ -1,4 +1,5 @@
 import json
+import random
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -435,3 +436,35 @@ class PPFTurnTests(TestCase):
             reverse("PPF:PPFreplayData"), json.dumps({"gameID": self.game.id}), content_type="application/json"
         )
         self.assertEqual(response.json()["last"], data["last"])
+
+    def test_history_rows_report_public_market_and_money_changes(self):
+        rng = random.Random(3)
+        state = {"config": {"players": 3, "seed": 11}, "log": []}
+        for _ in range(250):
+            result = rules_engine.run(state, -1)
+            if result["over"]:
+                break
+            actor = result["actors"][0][0]
+            state["log"].append([actor, rng.choice(rules_engine.run(state, actor)["view"]["options"])])
+        entries = rules_engine.timeline(state)
+        data = rules_engine.replay(state, entries, -1, False)
+
+        def market(view):
+            return {slot["card"]["id"]: slot["card"]["name"] for row in view["market"] for slot in row if slot}
+
+        discarded = 0
+        for (_, action, _), row, before, after in zip(entries, data["rows"][1:], data["views"], data["views"][1:]):
+            old, new = market(before), market(after)
+            gone = {name for card, name in old.items() if card not in new}
+            if isinstance(action, dict) and "purchase" in action:
+                self.assertNotIn(row["card"], [card["name"] for card in row["discarded"]])
+                gone.discard(row["card"])
+            self.assertEqual({card["name"] for card in row["discarded"]}, gone)
+            self.assertEqual({card["name"] for card in row["drawn"]}, {name for card, name in new.items() if card not in old})
+            self.assertEqual(row["rupees"], [b["rupees"] - a["rupees"] for a, b in zip(before["players"], after["players"])])
+            if row["choice"] == "discard":
+                self.assertIsNone(row["card"])
+            if row["kind"] == "setupLoyalty":
+                self.assertNotIn("loyalty", row)
+            discarded += len(row["discarded"])
+        self.assertGreater(discarded, 0)

@@ -22,7 +22,7 @@ const label = computed(() => [
 			<img :src="cardArt(card)" alt="" loading="lazy" decoding="async" />
 		</button>
 		<div v-if="spies" class="spies">
-			<div v-for="zone in ['patriot', 'center', 'prize']" :key="zone" class="spyZone">
+			<div v-for="zone in ['patriot', 'center', 'prize']" :key="zone" class="spyZone" :class="zone">
 				<span v-for="(count, seat) in spies[zone]" v-show="count" :key="seat" class="spy" @click="legal && emit('pick', card)"
 					:title="`${playerName(seat)} · ${count} ${t('spies')} · ${readable(zone)}`">
 					<UnitMark type="spy" :colour="seatColours[seat]" :unit-art="unitArt" :size="24" :count="count" />
@@ -42,11 +42,15 @@ const label = computed(() => [
 .gameCard.historyGlow { border-color: #ffd700; box-shadow: 0 0 0 3px #ffd700, 0 0 12px #ffd700; animation: historyGlow 0.6s infinite alternate; }
 @keyframes historyGlow { to { opacity: .35; } }
 .gameCard img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
-.spies { position: absolute; inset: auto 3px 3px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; pointer-events: none; }
-.spyZone { display: flex; flex-direction: row-reverse; } /* the left spy sits on top, so every count badge (top right) shows */
+.spies { position: absolute; inset: 0; pointer-events: none; }
+/* Percentages follow the printed card: patriot band on top, prize band (upside down) at the bottom, portrait between; the empire names stay visible. */
+.spyZone { position: absolute; display: flex; flex-direction: row-reverse; transform: translateY(-50%); } /* the left spy sits on top, so every count badge (top right) shows */
+.patriot { left: 30%; top: 5%; }
+.center { left: 62%; top: 29%; transform: translate(-50%, -50%); }
+.prize { right: 5%; top: 95%; }
 .spy { pointer-events: auto; }
 .legal ~ .spies .spy { cursor: pointer; } /* a spy click is a click on its card */
 .spy + .spy { margin-right: -12px; }
 .onCard { position: absolute; right: 3px; bottom: 3px; font-size: 22px; }
-.spy svg { display: block; width: 28px; height: 28px; filter: drop-shadow(0 0 1px #000); }
+.spy svg { display: block; width: 28px; height: 28px; filter: drop-shadow(0 1px 2px #000); }
 </style>

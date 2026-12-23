@@ -67,6 +67,15 @@ is kept on the training machine; its weights do not load into this engine
 (the value head shape check fails), so going back fully means reverting this
 change in git.
 
+### Tried and dropped: finishing-place reward (2026-12-22, run `tf` gens 1872-1967)
+
+Search and targets used 0.9 x win + 0.1 x finishing place, to make trailing seats
+block instead of pass. Over 60 traced 3-player games trailing seats turned out to
+pass no more than leaders, and 80 generations changed neither passing nor strength.
+
+Evals before 2026-12-22 dealt each game twice (about 25 different deals in 50
+setups), so their error ranges are too narrow.
+
 The native script builds `PPF/ppf_engine.so` (`Compile_Engine.cmd` is the Windows
 alternative). Restart an existing Django process after rebuilding the binding.
 Production builds the binding from source. Do not commit generated binaries.
