@@ -30,7 +30,7 @@ import Lobby.sharedFunctions.constants as rf
 # from django.core.mail import get_connection, EmailMessage
 # from django.urls import reverse
 # from django.http import HttpResponseRedirect
-from Lobby.models import Game, Profile, User
+from Lobby.models import Game, GameWebhook, Profile, User
 from Lobby.sharedFunctions.hotStreaks import get_turn_nudge_message
 from Lobby.sharedFunctions.sharedRefs import DISCORD, SLACK, SR_currentTurnString, SR_valid_webhook_url
 
@@ -1521,10 +1521,12 @@ def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gam
     bug_message = (
         f"BUG REPORT for game {gameCode} (ID: {gameID}).\n"
         f"User: {reporterUsername}\n"
-        f"Bug Description: {bugDescription}\n"
+        f"Bug Description: {bugDescription[:1700]}\n"  # Discord rejects messages over 2000; the email has it all
         f"URL: <{the_url}>"
     )
-    SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
+    game_webhook = GameWebhook.objects.filter(gameCode=gameCode).first()
+    if not (game_webhook and SN_sendAdminErrorMessage(bug_message, webhook_url=game_webhook.url)):
+        SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
     try:
         adminUser.email_user(subject, message)
     except Exception as e:
@@ -2038,7 +2040,7 @@ def is_admin_message_noise(message):
     return any(all(part in message for part in parts) for parts in ADMIN_MESSAGE_NOISE)
 
 
-def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
+def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", webhook_url=None):
     if is_admin_message_noise(message):
         print("Admin message silenced: " + message[:300])
         return True
@@ -2057,13 +2059,15 @@ def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
     except Exception:
         pass
 
-    webhook = config(webhook_key, default="")
-    if not webhook:
-        return False
+    if not webhook_url:
+        webhook = config(webhook_key, default="")
+        if not webhook:
+            return False
+        webhook_url = f"https://discord.com/api/webhooks/{webhook}"
     try:
         response = requests.post(
-            f"https://discord.com/api/webhooks/{webhook}",
-            data={"content": message},
+            webhook_url,
+            json={"content": message, "allowed_mentions": {"parse": []}},  # user text must not ping the channel
             timeout=5,
         )
         return response.ok
