@@ -1,18 +1,21 @@
 # Bug reports and suggestions
 
-The game menu opens a shared form for a bug or suggestion, with a title,
-description, up to three screenshots, optional private details, and a Discord
-mention checkbox when the reporter has a Discord ID in their profile.
-The older HLC page uses a native form. TGT is a local study tool and does not
-use the persisted game-report endpoints.
+The game menu opens a shared panel above the game, which slides down to show
+it like the RNB notes panel. It has a report type, one public-description box,
+optional private details, a Discord mention checkbox when the reporter has a
+Discord ID in their profile, and the publication-consent checkbox.
+Screenshot upload is disabled for now: the panel tells reporters they can
+upload a screenshot to Discord. Every Vue game uses the shared form; the older
+HLC page mirrors it with a native form, and TGT uses the shared endpoint too.
 
-The reporter must agree to publish the title, description and screenshots.
-These are sent to GitHub and Discord. Full game/player records, emails, notes,
-client state, rewind data and the optional private-details field are sent only
-to the admin's email address. Public output deliberately omits the game URL:
-an unlisted game's link should not be published automatically. Reporters must
-remove hidden hands, chat and other private information from public text and
-screenshots themselves.
+The reporter must agree that their description may be posted on GitHub and
+Discord. The description is sent to GitHub and Discord; a short issue title is
+derived from it. Full game/player records, emails, notes, client state, rewind
+data and the optional private-details field are sent only to the admin's email
+address. Public output deliberately omits the game URL: an unlisted game's link
+should not be published automatically. Reporters must remove hidden hands, chat
+and other private information from public text themselves. Existing stored
+screenshots still attach to delivery where present.
 
 The diagnostic email is rendered when submitted, preserving the position being
 reported. Its body travels through the existing private ORM task queue; it is
@@ -53,8 +56,9 @@ User-entered GitHub mentions are neutralized.
 
 Run the normal database migrations and install `requirements.txt` before
 deploying. The existing Django Q worker delivers the reports. Report creation,
-sanitized images and the queued snapshot commit together. The returned report
-reference confirms that submission was saved; external delivery is asynchronous.
+any legacy uploaded images and the queued snapshot commit together. The returned
+report reference confirms that submission was saved; external delivery is
+asynchronous.
 
 Each destination records successful delivery. Failed deliveries retry through
 Django Q up to the configured attempt limit, skipping successful destinations.
@@ -69,14 +73,16 @@ later retry, already-sent messages are not resent. Inspect failed tasks in the
 Django Q admin after the retry limit; retry their original arguments to retain
 the private diagnostic snapshot. If both GitHub variables are empty, submissions
 continue by email and Discord. A partially configured integration fails visibly
-in the task log while those other destinations still run.
+in the task log while those other destinations still run. When `DEBUG` is on,
+nothing is posted to GitHub and no Discord webhook is sent.
 
-Uploads accept only decoded PNG, JPEG or WebP images, at most 5 MB and 16 million
-pixels each. Images are resized to fit 2560×2560 and re-encoded as WebP at quality
-85, stripping metadata and filenames. Vue forms also accept pasted images and
-show removable previews. The server validates images independently of the
-browser. Keep the reverse proxy's total request limit bounded and large enough
-for three 5 MB images plus the diagnostic payload (for example 20 MB).
+The current form has no screenshot upload; it points reporters to Discord. The
+server still accepts legacy uploads, decoding only PNG, JPEG or WebP images, at
+most 5 MB and 16 million pixels each. Images are resized to fit 2560×2560 and
+re-encoded as WebP at quality 85, stripping metadata and filenames. The server
+validates images independently of the browser. Keep the reverse proxy's total
+request limit bounded and large enough for uploaded images plus the diagnostic
+payload (for example 20 MB).
 
 Sanitized screenshots have unguessable public URLs so GitHub and Discord can
 display them. They are public to anyone with the URL, even before an issue is
@@ -91,7 +97,7 @@ dedicated object storage when their volume materially affects backups or DB size
 
 ```sh
 python manage.py test tests.test_bug_reports tests.test_bug_report_email tests.test_game_stages tests.test_admin_webhook_guard
-node --test PPF/vuePPF/src/utilityPanels.test.js
+node --test PPF/vuePPF/src/utilityPanels.test.js PPF/vuePPF/src/bugReportForm.test.js
 cd ROW/vueROW && npx vitest run src/components/TopMenuViews.test.js
 ```
 

@@ -4191,7 +4191,7 @@ var View = function (model) {
 	}
 
 	function closeBugReport() {
-		$("#bugReport").hide()
+		$("#bugReport").stop(true, true).slideUp(200)
 		$("#menuButtonBug").removeClass("highlighted")
 	}
 
@@ -4291,21 +4291,39 @@ var View = function (model) {
 		closeHistory.call(this)
 		closeNotes.call(this)
 
+		var bugForm = document.getElementById("bugReportForm")
+		var submitButton = bugForm.querySelector("#submitBug")
+		function syncBugSubmitState() {
+			var ready = bugForm.elements.description.value.trim() !== "" && bugForm.elements.publicConsent.checked
+			submitButton.setAttribute("aria-disabled", String(!ready))
+		}
+		$(bugForm).off("input.bug change.bug").on("input.bug change.bug", syncBugSubmitState)
+		syncBugSubmitState()
+
 		$("#bugReportForm")
 			.off("submit")
 			.on("submit", { view: this }, function (e) {
 				e.preventDefault()
 				var v = e.data.view
 				var form = this
-				var submitButton = form.querySelector("#submitBug")
-				if (!form.reportValidity() || submitButton.disabled) return
+				var errorNode = form.querySelector("#bugError")
+				errorNode.textContent = ""
+				if (submitButton.disabled) return
+				if (!form.elements.description.value.trim()) {
+					errorNode.textContent = gettext("Enter a public description.")
+					form.elements.description.focus()
+					return
+				}
+				if (!form.elements.publicConsent.checked) {
+					errorNode.textContent = gettext("Tick the box confirming your description may be posted on GitHub and Discord.")
+					form.elements.publicConsent.focus()
+					return
+				}
 				form.dataset.submissionId ||= crypto.randomUUID()
 				var report = new FormData(form)
 				report.set("submissionID", form.dataset.submissionId)
 				report.set("publicConsent", String(form.elements.publicConsent.checked))
 				report.set("mentionReporter", String(!!form.elements.mentionReporter?.checked))
-				// An untouched file input contributes an empty file; omit it.
-				if (!form.elements.screenshots.files.length) report.delete("screenshots")
 				submitButton.disabled = true
 				IO.bugEntry(report, returnFromBugSubmit, v).finally(() => { submitButton.disabled = false })
 			})
@@ -4314,15 +4332,17 @@ var View = function (model) {
 			.off()
 			.on("click", function () {
 				$("#bugContent").val("")
+				$("#bugError").text("")
 				closeBugReport.call(this)
 			})
 
-		$("#bugReport").show()
+		$("#bugReport").stop(true, true).slideDown(200)
 	}
 
 	function returnFromBugSubmit(data) {
 		var form = document.getElementById("bugReportForm")
 		form.reset()
+		document.getElementById("submitBug").setAttribute("aria-disabled", "true")
 		delete form.dataset.submissionId
 		closeBugReport.call(this)
 		alert(gettext("Your bug report has been submitted") + "\n" + data.reportReference)

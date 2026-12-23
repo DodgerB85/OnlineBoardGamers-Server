@@ -219,24 +219,24 @@
                           <div id="historyButtonDiv"></div>
                         </div>
                         <div id="wholeMainArea">
-                          <div id="display"></div>
-                          <div id="reserve"></div>
                           <div id="bugReport">
                             <h2>{% translate "Report a bug or suggestion" %}</h2>
-                            <form id="bugReportForm" method="post" action="{% url 'HLC:bugEntry' %}" enctype="multipart/form-data">
+                            <form id="bugReportForm" method="post" action="{% url 'HLC:bugEntry' %}" enctype="multipart/form-data" novalidate>
                               {% csrf_token %}
-                              <p>{% translate "Your title, description and screenshots will be published on GitHub and Discord. Private details and game diagnostics are emailed only to the admin." %}</p>
+                              <p>{% translate "Help us improve the game. Your report will be tracked on GitHub and shared on Discord." %}</p>
                               <p><label>{% translate "Report type" %} <select name="kind"><option value="bug">{% translate "Bug" %}</option><option value="suggestion">{% translate "Suggestion" %}</option></select></label></p>
-                              <p><label>{% translate "Short title" %}<br><input name="title" required maxlength="150"></label></p>
-                              <p><label>{% translate "Public description" %}<br><textarea name="description" id="bugContent" rows="6" cols="100" required maxlength="5000"></textarea></label></p>
-                              <p><label>{% translate "Screenshots (optional)" %}<br><input name="screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><br>{% translate "Up to 3 images, 5 MB and 16 megapixels each. Screenshots are public; remove private and hidden game information." %}</p>
-                              <p><label>{% translate "Private details (optional, email only)" %}<br><textarea name="privateDetails" rows="3" cols="100" maxlength="5000"></textarea></label></p>
+                              <p><label>{% translate "Public Description (Shown on Discord & GitHub)" %}<br><textarea name="description" id="bugContent" rows="5" cols="100" maxlength="5000"></textarea></label></p>
+                              <p><b>{% translate "Screenshots (optional)" %}</b><br>{% translate "You can upload a screenshot to Discord." %}</p>
+                              <p><label>{% translate "Private details (optional, these will only be emailed to the admin)" %}<br><textarea name="privateDetails" rows="2" cols="100" maxlength="5000"></textarea></label></p>
                               {% if user.profile.discord_id %}<p><label><input name="mentionReporter" type="checkbox" checked>{% translate "Mention me on Discord when this report is posted." %}</label></p>{% endif %}
-                              <p><label><input name="publicConsent" type="checkbox" required>{% translate "My title, description and screenshots may be published on GitHub and Discord. I have removed private information and hidden game information from them." %}</label></p>
+                              <p><label><input name="publicConsent" type="checkbox">{% translate "My description may be posted on GitHub and Discord for info/bug fixing." %}</label></p>
+                              <p id="bugError" class="errorText" role="alert"></p>
                               <button type="submit" class="actionsLineButton" id="submitBug">{% translate "Send report" %}</button>
                               <button type="button" class="actionsLineButton" id="resetBug">{% translate "Cancel" %}</button>
                             </form>
                           </div>
+                          <div id="display"></div>
+                          <div id="reserve"></div>
                           <div id="notesBox">
                             <h2>{% translate "Personal game notes" %}</h2>
                             <p>{% translate "Only you can see these notes" %}</p>

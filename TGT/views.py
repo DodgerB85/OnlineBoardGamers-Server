@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 
-from Lobby.gameViewHelpers import process_game_with_mutex
+from Lobby.gameViewHelpers import process_game_with_mutex, shared_bug_entry
 from Lobby.models import Game
 from Lobby.sharedFunctions.permissions import is_super_user
 
@@ -135,6 +135,11 @@ def showTGTgame(request, game_id):
         "experiencedPlayer": True,
     }
     return render(request, "TGT/showTGTgame.html", {"init_data": init_data})
+
+
+@login_required()
+def bugEntry(request):
+    return shared_bug_entry(request, "TGT")
 
 
 @login_required

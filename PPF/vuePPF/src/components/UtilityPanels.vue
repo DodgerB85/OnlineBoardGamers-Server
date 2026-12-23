@@ -1,5 +1,4 @@
 <script setup>
-import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { empireName, historyIcon, historyLabel, readable, seatColours } from "../labels.js";
 import { readableTextColour } from "@common/statusBannerLabels.js";
@@ -7,7 +6,6 @@ import { icons, cardArt, backURL } from "../art.js";
 import { t, tf } from "../protocol.js";
 
 const props = defineProps({
-	gameId: Number,
 	view: { type: Object, default: null },
 	panel: String, notes: String, name: String, messages: Array, playerNames: { type: Array, default: () => [] },
 	events: { type: Array, default: () => [] }, historyError: String, historyLoading: Boolean, replayStep: Number,
@@ -298,10 +296,6 @@ async function submit(kind, value) {
 				</div>
 			</form>
 			<p v-if="status" role="status">{{ status }}</p><p v-if="error" class="errorText" role="alert">{{ error }}</p>
-		</section>
-
-		<section v-else-if="panel === 'bug'" ref="utility" id="bugReport" class="utility centred" :aria-label="t('Bug report')" @keydown.esc.stop="emit('close')">
-			<BugReportForm game-code="PPF" :game-id="gameId" :get-game-data="() => JSON.stringify(view)" @close="emit('close')" />
 		</section>
 
 		<section v-else-if="panel === 'rewind'" ref="utility" id="rewindPanel" class="utility rewindPanel" role="dialog" :aria-label="t('Rewind')" @keydown.esc.stop="emit('close')">

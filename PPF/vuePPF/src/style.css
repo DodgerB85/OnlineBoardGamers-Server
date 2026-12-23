@@ -12,6 +12,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .actionsLineButton:active:not(:disabled) { background: darkgray; }
 #wholeMiddleArea { min-height: calc(100dvh - 211px); background: #d4eafd; transition: background-color 1s, padding-left .2s; }
 #wholeMiddleArea.waiting { background: #ccc; }
+#bugReport { width: min(800px, calc(100vw - 4px)); margin: 8px auto; box-sizing: border-box; text-align: center; border: 2px solid black; background: lightblue; }
+.slideBug-enter-active, .slideBug-leave-active { transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out; overflow: hidden; max-height: 2000px; }
+.slideBug-enter-from, .slideBug-leave-to { opacity: 0; max-height: 0; }
 .tableArea { width: min(100%, 1680px); margin: 0 auto; padding: 8px; display: grid; gap: 8px; }
 @media (min-width: 1350px) { #wholeMiddleArea.slideRight { padding-left: 450px; } }
 @media (prefers-reduced-motion: reduce) {

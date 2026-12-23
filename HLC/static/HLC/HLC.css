@@ -459,6 +459,46 @@ body {
 #bugReport {
 	display: none;
 	margin-bottom: 10px;
+	padding: 6px 12px;
+	border: 2px solid black;
+	background-color: lightblue;
+	text-align: center;
+}
+
+#bugReportForm label {
+	display: block;
+	font-weight: bold;
+	margin: 10px 0 4px;
+}
+
+#bugReportForm input:not([type="checkbox"]),
+#bugReportForm select,
+#bugReportForm textarea {
+	display: block;
+	width: 100%;
+	max-width: 900px;
+	margin: 4px auto 0;
+	box-sizing: border-box;
+	padding: 6px;
+	font: inherit;
+}
+
+#bugReportForm p {
+	margin: 8px 0;
+}
+
+#bugReportForm .errorText {
+	color: darkred;
+	font-weight: bold;
+	background-color: lightgoldenrodyellow;
+}
+
+#bugReportForm .errorText:empty {
+	display: none;
+}
+
+#submitBug[aria-disabled="true"] {
+	opacity: .6;
 }
 
 .bugWarning {

@@ -33,7 +33,7 @@ class BugReportTests(TestCase):
         self.client.force_login(self.user)
         self.payload = {
             "gameID": self.game.id, "gameData": "PRIVATE-CLIENT-STATE", "kind": "bug",
-            "title": "Cannot finish turn", "description": "The turn button is stuck. @everyone",
+            "description": "The turn button is stuck. @everyone",
             "privateDetails": "PRIVATE-DETAILS", "publicConsent": "true", "mentionReporter": "true",
             "submissionID": str(uuid.uuid4()),
         }
@@ -47,6 +47,7 @@ class BugReportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         report = BugReport.objects.get()
         self.assertEqual(response.json()["reportReference"], str(report.id))
+        self.assertEqual(report.title, "The turn button is stuck. @everyone")
         self.assertEqual(report.stage, "RELEASED")
         self.assertEqual(report.images.count(), 1)
         body = enqueue.call_args.args[2]
@@ -73,9 +74,18 @@ class BugReportTests(TestCase):
         self.assertFalse(BugReport.objects.exists())
         self.assertFalse(BugReportImage.objects.exists())
 
+    @patch("Lobby.bugReports.async_task")
+    def test_merged_public_description_derives_title(self, enqueue):
+        description = "First line of the report.\nSecond line with detail."
+        self.assertEqual(self.submit(description=description).status_code, 200)
+        report = BugReport.objects.get()
+        self.assertEqual(report.description, description)
+        self.assertEqual(report.title, "First line of the report. Second line with detail.")
+
     def test_validation_rejects_missing_consent_bad_fields_and_images(self):
-        for change in ({"publicConsent": "false"}, {"kind": "other"}, {"title": " "}, {"title": "a\nb"},
-                       {"privateDetails": "x" * 5001}, {"screenshots": [screenshot() for index in range(4)]}):
+        for change in ({"publicConsent": "false"}, {"kind": "other"}, {"description": " "},
+                       {"description": "x" * 5001}, {"privateDetails": "x" * 5001},
+                       {"screenshots": [screenshot() for index in range(4)]}):
             with self.subTest(change=list(change)):
                 with patch("Lobby.gameViewHelpers.is_rate_limited", return_value=False):
                     self.assertEqual(self.submit(**change).status_code, 400)
@@ -98,7 +108,10 @@ class BugReportTests(TestCase):
             self.assertFalse(result.getexif())
 
     def test_form_options_and_authentication(self):
-        self.assertTrue(self.client.get(reverse("bugReportOptions")).json()["hasDiscord"])
+        options = self.client.get(reverse("bugReportOptions")).json()
+        self.assertTrue(options["hasDiscord"])
+        self.assertIn("Public Description", options["labels"]["publicDescription"])
+        self.assertNotIn("title", options["labels"])
         self.client.logout()
         self.assertEqual(self.submit().status_code, 302)
         self.assertEqual(self.client.get(reverse("bugReportOptions")).status_code, 302)
@@ -113,7 +126,7 @@ class BugReportTests(TestCase):
 
     def make_report(self, **changes):
         return BugReport.objects.create(reporter=self.user, game_code="FCM", game_id=self.game.id,
-                                        stage="BETA", kind="bug", title=self.payload["title"],
+                                        stage="BETA", kind="bug", title=self.payload["description"][:150],
                                         description=self.payload["description"], **changes)
 
     @patch("Lobby.bugReports.requests.post")
@@ -185,6 +198,20 @@ class BugReportTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         discord.assert_called_once()
         github.assert_called_once()
+
+    @override_settings(DEBUG=True)
+    @patch("Lobby.bugReports.requests.post")
+    @patch("Lobby.bugReports.requests.get")
+    @patch("Lobby.bugReports.SN_sendAdminErrorMessage")
+    def test_debug_skips_github_and_discord_webhooks(self, discord, get, post):
+        report = self.make_report()
+        self.assertEqual(publish_issue(report), "")
+        deliver_report(str(report.id), "private diagnostic snapshot")
+        get.assert_not_called()
+        post.assert_not_called()
+        discord.assert_not_called()
+        self.assertEqual(BugReport.objects.get().github_url, "")
+        self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(BUG_REPORT_GITHUB_REPO="", BUG_REPORT_GITHUB_TOKEN="")
     @patch("Lobby.bugReports.SN_sendAdminErrorMessage", return_value=True)
