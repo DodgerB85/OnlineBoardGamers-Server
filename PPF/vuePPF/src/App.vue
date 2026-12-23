@@ -915,7 +915,7 @@ onBeforeUnmount(() => {
 	<footer id="footer">
 		<div class="content">
 			<img :src="footerBox" class="cover" :alt="t('Pax Pamir box art')" @error="footerBox = backURL" />
-			<p>{{ t("Pax Pamir, first edition · Cole Wehrle · Sierra Madre Games") }}</p>
+			<p>{{ t("Pax Pamir: First Edition is designed by Cole Wehrle and published by Sierra Madre Games, and is licensed under") }} <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></p>
 			<p>{{ t("Online implementation by Online Board Gamers") }}</p>
 			<p>{{ t("Menu icons from") }} <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a></p>
 		</div>
