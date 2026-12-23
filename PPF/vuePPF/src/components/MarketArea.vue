@@ -59,7 +59,7 @@ defineEmits(["peek", "pick"]);
 				<div v-for="(slot, col) in row" :key="col" class="marketSlot">
 					<GameCard v-if="slot" :card="slot.card" :legal="targets.has('card:' + slot.card.id)" :glow="glow?.includes('card:' + slot.card.id)" :rupees="slot.rupees"
 						@peek="$emit('peek', $event)" @pick="$emit('pick', 'card:' + $event.id)">
-						<span v-if="slot.blocked" class="blocked" :title="t('Blocked')"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#b3261e" stroke="#fff" stroke-width="1.5" /><path d="M3.8 12.2l8.4-8.4" stroke="#fff" stroke-width="2" /></svg></span>
+						<span v-if="slot.blocked && view.decision.kind === 'turn'" class="blocked" :title="t('You put rupees here this turn: you cannot buy it')"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="#b3261e" stroke="#fff" stroke-width="1.5" /><path d="M3.8 12.2l8.4-8.4" stroke="#fff" stroke-width="2" /></svg></span>
 					</GameCard>
 					<div v-else class="emptySlot" :aria-label="t('Empty market slot')">–</div>
 				</div>
@@ -88,7 +88,7 @@ defineEmits(["peek", "pick"]);
 .marketGrid.struggle { background: none; padding: 0; outline: 2px solid #8a3b2a; outline-offset: 3px; border-radius: 4px; }
 .cost { text-align: center; font-size: 12px; font-weight: bold; color: #56636c; }
 .marketGrid.struggle .cost { color: #8a3b2a; }
-.blocked { position: absolute; inset: 0; display: grid; place-items: center; background: #0007; border-radius: 5px; pointer-events: none; }
+.blocked { position: absolute; inset: 0; display: grid; place-items: center; background: #0007; border-radius: 5px; }
 .blocked svg { width: 40%; }
 .scoreHistory { margin-bottom: 8px; font-size: 13px; }
 .scoreHistory summary { cursor: pointer; }

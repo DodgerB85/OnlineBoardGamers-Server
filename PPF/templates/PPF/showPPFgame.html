@@ -107,7 +107,7 @@
     glue: "{% static 'PPF/ai/ppf_ai.mjs' %}",
     wasm: "{% static 'PPF/ai/ppf_ai_bg.wasm' %}",
     weights: "{% static 'PPF/ai/best.bin' %}",
-    sims: 400,
+    sims: 800,
   };
   initData.aiError = "{% translate 'The AI could not choose a move. Reload the page to try again.' %}";
   initData.selectedSeat = {{ selectedSeat|script_json }};
