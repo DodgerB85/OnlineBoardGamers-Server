@@ -34,13 +34,28 @@ const iWon = computed(() => standings.value.winners.includes(personal.pov));
 
 const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.replayIndex < 0 && !store.viewSettings.saving &&
-	store.game?.gameOver && store.game.standings && store.playerNames.includes(personal.name)
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	store.aiSeats.length < (store.game?.numSeats ?? 0) - 1 &&
+	store.replayIndex < 0 &&
+	!store.viewSettings.saving &&
+	store.game?.gameOver &&
+	store.game.standings &&
+	store.playerNames.includes(personal.name)
 		? buildBgStatsUrl()
 		: undefined,
 );
 const showBgStatsQr = ref(false);
+const bgStatsCopied = ref(false);
 const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? window.OBGQR.toSvg(bgStatsUrl.value) : "");
+
+function copyBgStatsLink() {
+	if (!navigator.clipboard) return;
+	navigator.clipboard.writeText(bgStatsUrl.value).then(() => {
+		bgStatsCopied.value = true;
+		setTimeout(() => (bgStatsCopied.value = false), 2000);
+	}).catch(() => {});
+}
 </script>
 
 <template>
@@ -48,10 +63,10 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 		<h2>{{ $t("gameOver.title") }}</h2>
 		<p v-if="reason">{{ $t(reason) }}</p>
 		<p class="scoreNote">{{ $t("gameOver.scoreNote") }}</p>
-		<h1 v-if="iWon" class="congratulations">{{ $t("gameOver.congratulations") }}</h1>
 		<p v-if="winnerNames" class="winnerLine">
 			{{ $t(standings.winners.length > 1 ? "gameOver.jointWinner" : "gameOver.winner", { names: winnerNames }) }}
 		</p>
+		<h1 v-if="iWon" class="congratulations">{{ $t("gameOver.congratulations") }}</h1>
 		<table>
 			<thead>
 				<tr>
@@ -84,16 +99,24 @@ const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? windo
 				</tr>
 			</tbody>
 		</table>
-		<p v-if="rematchLink" class="rematch">
-			<a :href="rematchLink" class="actionsLineButton">{{ $t("gameOver.rematch") }}</a>
-		</p>
-		<div v-if="bgStatsUrl" class="bgStats">
-			<a :href="bgStatsUrl" target="_blank" rel="noopener">{{ $t("gameOver.bgStats") }}</a>
-			<button type="button" class="actionsLineButton" :aria-expanded="showBgStatsQr" @click="showBgStatsQr = !showBgStatsQr">
-				{{ $t("gameOver.bgStatsQr") }}
-			</button>
-			<div v-if="bgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('gameOver.bgStats')" v-html="bgStatsQr"></div>
+		<div v-if="rematchLink || bgStatsUrl" class="gameOverActions">
+			<template v-if="bgStatsUrl">
+				<a :href="bgStatsUrl" target="_blank" rel="noopener">{{ $t("gameOver.bgStats") }}</a>
+				<button type="button" class="actionsLineButton" @click="copyBgStatsLink">
+					{{ bgStatsCopied ? $t("gameOver.bgStatsCopied") : $t("gameOver.bgStatsCopy") }}
+				</button>
+				<button type="button" class="actionsLineButton" :aria-expanded="showBgStatsQr" @click="showBgStatsQr = !showBgStatsQr">
+					{{ $t("gameOver.bgStatsQr") }}
+				</button>
+				<a href="/profile/#bgStatsEnabled">{{ $t("gameOver.bgStatsSettings") }}</a>
+			</template>
+			<p v-if="rematchLink" class="rematch">
+				<i18n-t keypath="gameOver.rematch" tag="span" scope="global">
+					<template #link><a :href="rematchLink">{{ $t("gameOver.rematchLink") }}</a></template>
+				</i18n-t>
+			</p>
 		</div>
+		<div v-if="bgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('gameOver.bgStats')" v-html="bgStatsQr"></div>
 	</div>
 </template>
 
@@ -182,14 +205,26 @@ tr.winner {
 	margin: 10px 0;
 }
 
-.bgStats {
-	text-align: center;
+.gameOverActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.rematch {
+	margin: 0;
 }
 
 .rematch a {
-	display: inline-block;
-	text-decoration: none;
-	color: #302f27;
+	color: #177daf;
+	font-weight: bold;
+}
+
+.bgStatsQr {
+	margin-top: 8px;
 }
 
 .bgStatsQr :deep(svg) {
@@ -197,5 +232,6 @@ tr.winner {
 	width: 100%;
 	max-width: 564px;
 	height: auto;
+	margin: 0 auto;
 }
 </style>

@@ -465,21 +465,6 @@ function chooseLeader(colour) {
 	outline-offset: 1px;
 }
 
-/* The rails sit under the board on narrow screens, so the seat cards share a row. */
-@media (max-width: 1300px) {
-	.player-cards {
-		display: flex;
-		flex: 1;
-		flex-wrap: wrap;
-		gap: 8px;
-		min-width: 0;
-	}
-
-	.seat {
-		flex: 1 1 260px;
-	}
-}
-
 .seat.historyGlow {
 	box-shadow: 0 0 0 3px #ffd700;
 	animation: historySeatGlow 0.6s infinite alternate;

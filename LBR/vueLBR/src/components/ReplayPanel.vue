@@ -7,7 +7,7 @@ import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import * as IO from "../backend/LBR_IO.js";
-import { historyParts } from "../js/LBRview.js";
+import { historyRows, historyTokens } from "../js/LBRview.js";
 import HistoryLine from "./HistoryLine.vue";
 
 const store = useModelStore();
@@ -24,8 +24,7 @@ const stepEntry = computed(() => store.game?.history?.[index.value] ?? null);
 const stepSeat = computed(() => stepEntry.value?.s ?? -1);
 const stepParts = computed(() => {
 	const entry = stepEntry.value;
-	const names = store.playerNames.map((_, seat) => model.historyName(seat));
-	return entry ? historyParts(entry, names) : [];
+	return entry ? historyTokens(entry) : [];
 });
 
 const link = computed(() => {
@@ -158,5 +157,4 @@ onBeforeUnmount(() => window.removeEventListener("keydown", replayKey));
 .actionsLineButton { margin: 0; width: fit-content; border: 2px solid green; border-radius: 5px; font-weight: bolder; cursor: pointer; }
 .actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:disabled { background-color: darkgray; cursor: default; }
-@media (max-width: 1050px) { .actionsLineButton, #replayPanel input { min-height: 44px; box-sizing: border-box; } }
 </style>

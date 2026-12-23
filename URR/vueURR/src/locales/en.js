@@ -411,6 +411,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		firstAkkadiansWarning: "Hiring Akkad’s first crew dissolves First Akkadians, including an automatic hire at the end of the turn.",
 		aria: "Game actions",
 		finalRound: "Final round.",

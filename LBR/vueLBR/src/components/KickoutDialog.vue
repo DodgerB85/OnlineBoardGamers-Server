@@ -88,6 +88,17 @@ async function submitKickout() {
 	}
 }
 
+async function keepInGame() {
+	submitting.value = true;
+	try {
+		await IO.passKickout();
+	} catch (error) {
+		store.gameMessages.errorText = error.message || t("kickout.couldNotKeep");
+	} finally {
+		submitting.value = false;
+	}
+}
+
 async function vote() {
 	submitting.value = true;
 	try {
@@ -134,19 +145,23 @@ onUnmounted(() => clearInterval(timer));
 					{{ submitting ? $t("kickout.removing") : $t("kickout.permanentlyKickout", { name: targetName }) }}
 				</button>
 			</template>
-			<template v-else-if="canKickoutNow || isLastVote">
+			<template v-else-if="canKickoutNow">
 				<p>{{ votesLine }}</p>
 				<button type="button" class="actionsLineButton" :disabled="submitting" @click="confirming = true">{{ $t("kickout.confirmKickout") }}</button>
 			</template>
 			<template v-else>
 				<p>{{ votesLine }}</p>
 				<p v-if="myVote">{{ $t("kickout.votedToKickout", { name: targetName, time: duration(soloRemaining) }) }}</p>
-				<button v-else type="button" class="actionsLineButton" :disabled="submitting" @click="vote">
+				<p v-else-if="isLastVote">{{ $t("kickout.lastVoteHint", { name: targetName }) }}</p>
+				<button v-if="!myVote" type="button" class="actionsLineButton" :disabled="submitting" @click="vote">
 					{{ $t("kickout.voteToKickout", { name: targetName }) }}
 				</button>
 			</template>
 		</template>
 		<button type="button" class="actionsLineButton" @click="dismissed = true">{{ $t("kickout.notNow") }}</button>
+		<button v-if="store.kickoutRequired !== 1" type="button" class="actionsLineButton" :disabled="submitting" @click="keepInGame">
+			{{ $t("kickout.keepInGame", { name: targetName }) }}
+		</button>
 	</div>
 </template>
 

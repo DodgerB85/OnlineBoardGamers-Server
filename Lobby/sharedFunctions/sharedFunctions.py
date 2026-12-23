@@ -31,6 +31,7 @@ from Lobby.sharedFunctions.availabilityMatchmaking import (
     optimize_multigame_order,
 )
 from Lobby.sharedFunctions.sharedRefs import (
+    SR_GAME_CODE_TITLES,
     SR_currentTurnString,
     SR_gamePaceString,
     SR_getAQYstartingOptionsHTML,
@@ -336,6 +337,7 @@ def SF_serializeGame(game, user, player_context):
         "hotStreak": get_hot_streak(game) if user and user.is_authenticated and user.profile.hotStreakEnabled and game.maxPlayers > 1 and not any(name in rf.SHADOW_USERNAMES for name in all_usernames) else None,
         "gameID": game.id,
         "gameName": gameName,
+        "gameTitle": str(SR_GAME_CODE_TITLES.get(game_code, game_code)),
         "gameDescription": game.gameDescription,
         "creator": creator,
         "allPlayers": all_usernames,

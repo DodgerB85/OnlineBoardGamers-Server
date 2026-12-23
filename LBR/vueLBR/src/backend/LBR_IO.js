@@ -115,19 +115,21 @@ function parseVotes(value) {
 	return typeof value === "string" ? JSON.parse(value || "{}") : value || {};
 }
 
-function importPosition(store, data) {
+function importPosition(store, data, { preserveDraft = false } = {}) {
 	const personal = usePersonalStore();
 	if (data.gameData !== undefined) {
 		const position = data.gameData ? JSON.parse(data.gameData) : null;
 		// A response already in flight can arrive after the replay opens.
 		if (store.replayIndex >= 0) store.liveGame = position;
 		else store.game = position;
-		store.viewSettings.mode = "idle";
-		store.viewSettings.selectedColour = null;
-		store.viewSettings.pendingMonumentAt = null;
-		store.undoStack = [];
-		store.pendingActions = [];
-		store.turnStart = position ? JSON.parse(JSON.stringify(position)) : null;
+		if (!preserveDraft) {
+			store.viewSettings.mode = "idle";
+			store.viewSettings.selectedColour = null;
+			store.viewSettings.pendingMonumentAt = null;
+			store.undoStack = [];
+			store.pendingActions = [];
+			store.turnStart = position ? JSON.parse(JSON.stringify(position)) : null;
+		}
 	}
 	if (data.finishedGame !== undefined) store.finishedGame = data.finishedGame;
 	if (data.missingPlayers) {
@@ -136,7 +138,7 @@ function importPosition(store, data) {
 	}
 	if (data.aiSeats) store.aiSeats = Array.isArray(data.aiSeats) ? data.aiSeats : JSON.parse(data.aiSeats);
 	if (data.canPlayAi !== undefined) store.canPlayAi = data.canPlayAi;
-	if (data.kickoutRequired !== undefined) store.kickoutRequired = data.kickoutRequired;
+	store.kickoutRequired = data.kickoutRequired ?? 0;
 	if (data.secondsToNextKickout !== undefined) store.secondsToNextKickout = data.secondsToNextKickout;
 	if (Array.isArray(data.KickoutFlexiDataArray)) personal.kickoutFlexiData = data.KickoutFlexiDataArray;
 	if (data.kickoutVotesData !== undefined) store.kickoutVotesData = parseVotes(data.kickoutVotesData);
@@ -183,7 +185,7 @@ export async function submitAiMove(move, latestUpdate) {
 	await broadcastGameUpdate(data.latestUpdate);
 }
 
-export async function loadGame() {
+export async function loadGame({ preserveDraft = false } = {}) {
 	const store = useModelStore();
 	try {
 		const latestUpdate = store.latestUpdate;
@@ -192,7 +194,7 @@ export async function loadGame() {
 			latestUpdate,
 			...seatBody(),
 		});
-		if (data && latestUpdate === store.latestUpdate) importPosition(store, data);
+		if (data && latestUpdate === store.latestUpdate) importPosition(store, data, { preserveDraft });
 	} catch (error) {
 		console.error("Error loading LBR game", error);
 	}
@@ -388,6 +390,25 @@ export async function kickout(target, targetSeat) {
 	}
 	await broadcastGameUpdate(data.latestUpdate);
 	return data;
+}
+
+export async function passKickout() {
+	const store = useModelStore();
+	const latestUpdate = store.latestUpdate;
+	const data = await postJson(`${API_BASE}processLBRturn/`, {
+		action: "passKickout",
+		gameID: store.gameID,
+		latestUpdate,
+		...seatBody(),
+	});
+	if (!data) return;
+	if (data.syncError) {
+		store.gameMessages.errorText = i18n.global.t("error.syncMoved");
+		await checkForLatestData(true);
+		return;
+	}
+	if (latestUpdate === store.latestUpdate) importPosition(store, data);
+	await broadcastGameUpdate(data.latestUpdate);
 }
 
 export async function resign() {
