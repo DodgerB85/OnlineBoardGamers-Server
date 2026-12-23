@@ -477,7 +477,6 @@ export default {
 		goodsUnavailable: "Die Waren sind nicht mehr verfügbar.",
 		maxFourEnergy: "Behalte höchstens vier Energiemarker.",
 		discardToCapacity: "Wirf Waren ab, bis du deine Frachtkapazität erreichst.",
-		notCollectTurn: "Kein Energie-Sammelzug.",
 	},
 	nudge: {
 		loadError: "Turn-Erinnerungen konnten nicht geladen werden.",

@@ -20,12 +20,14 @@ class SeoTests(TestCase):
         response = self.client.get("/sitemap.xml")
 
         self.assertIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
+        self.assertIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
 
-    @override_settings(GAMES_IN_DEV={"LBR"})
+    @override_settings(GAMES_IN_DEV={"LBR", "ROW"})
     def test_sitemap_omits_a_development_game(self):
         response = self.client.get("/sitemap.xml")
 
         self.assertNotIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
+        self.assertNotIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
 
     def test_llms_txt_is_served(self):
         response = self.client.get("/llms.txt")
@@ -33,6 +35,7 @@ class SeoTests(TestCase):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertTrue(response["content-type"].startswith("text/plain"))
         self.assertContains(response, "https://www.onlineboardgamers.com/FCM/help/")
+        self.assertContains(response, "https://www.onlineboardgamers.com/ROW/help/")
 
     def test_help_page_canonical_is_its_own_url(self):
         response = self.client.get("/FCM/help/")
@@ -95,6 +98,7 @@ class SeoTests(TestCase):
             "/RNB/help/",
             "/RNB/RNBmapHelp/",
             "/URR/help/",
+            "/ROW/help/",
             "/LBR/help/",
             "/about/",
             "/contact/",

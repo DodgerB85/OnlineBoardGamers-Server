@@ -477,7 +477,6 @@ export default {
 		goodsUnavailable: "Les marchandises ne sont plus disponibles.",
 		maxFourEnergy: "Gardez au maximum quatre marqueurs d'énergie.",
 		discardToCapacity: "Défaussez des marchandises jusqu'à votre capacité de cargaison.",
-		notCollectTurn: "Ce n'est pas un tour de collecte d'énergie.",
 	},
 	nudge: {
 		loadError: "Impossible de charger les rappels de tour.",

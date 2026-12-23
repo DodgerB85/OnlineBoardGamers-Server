@@ -103,6 +103,11 @@ it("lights the accessible towns when a branchlet can be placed", async () => {
 	expect((html.match(/class="hit"/g) ?? []).length).toBe(towns.length)
 })
 
+const selectableStations = (html) =>
+	[...html.matchAll(/class="([^"]*stationGroup[^"]*)"[^>]*>\s*<rect class="station" x="([^"]+)"/g)]
+		.filter((m) => m[1].split(" ").includes("selectable"))
+		.map((m) => m[2])
+
 it("lights only the station town just branched onto, even before paying", async () => {
 	const pinia = createPinia()
 	setActivePinia(pinia)
@@ -127,10 +132,36 @@ it("lights only the station town just branched onto, even before paying", async 
 	store.setGame(game)
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
-	const selectable = [...html.matchAll(/class="selectable stationGroup previewSource"[^>]*>\s*<rect class="station" x="([^"]+)"/g)].map((m) => m[1])
 	// Station 10 sits at x=59, station 11 at x=456. The unaffordable upgrade stays
 	// clickable so clicking it reports the missing dollars instead of doing nothing.
-	expect(selectable).toEqual(["59"])
+	expect(selectableStations(html)).toEqual(["59"])
+	expect(html).toMatch(/class="[^"]*unaffordable[^"]*"/)
+})
+
+it("keeps an unaffordable station upgrade clickable so the engine explains why", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().trainingGame = true
+	const game = Game.start(
+		[
+			{ name: "One", color: "RED", type: "HUMAN" },
+			{ name: "Two", color: "BLUE", type: "HUMAN" },
+		],
+		defaultOptions("SECOND"),
+		new JavaRandom(0),
+	)
+	const player = game.currentPlayer
+	game.getRailroadTrack().players[player] = "10.5"
+	game.currentPlayerState().balance = 2
+	game.state.actionStack = new ActionStack([], [PossibleAction.optionalAction(ActionType.UPGRADE_STATION)])
+	store.setGame(game)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
+	// Station 10.5 sits at x=495 and costs $4; the balance of $2 stays clickable as
+	// orange (unaffordable) so the engine reports NOT_ENOUGH_BALANCE instead of a dead spot.
+	expect(selectableStations(html)).toEqual(["495"])
+	expect(html).toContain("unaffordable")
 })
 
 it("skips the map station click when a player-board disc can pay for the station town upgrade", async () => {
@@ -157,8 +188,7 @@ it("skips the map station click when a player-board disc can pay for the station
 	store.setGame(game)
 	i18n.global.locale.value = "en"
 	const html = await renderToString(createSSRApp(MapArea).use(pinia).use(i18n))
-	const selectable = [...html.matchAll(/class="selectable stationGroup previewSource"[^>]*>\s*<rect class="station" x="([^"]+)"/g)].map((m) => m[1])
-	expect(selectable).toEqual([])
+	expect(selectableStations(html)).toEqual([])
 })
 
 it("keeps a branchlet big-town crest clickable when the hand value is too low", async () => {

@@ -54,6 +54,50 @@ it("shows visual history rows with player, time, action and symbols", async () =
 	expect(html.indexOf("historySegment")).toBeLessThan(html.indexOf("Welcome to Ranchers of the Old West"))
 	// The synthetic welcome bar is the oldest item and is not stored in history.
 	expect(html.indexOf("Move your cattleman")).toBeLessThan(html.indexOf("Welcome to Ranchers of the Old West"))
+	expect(html).not.toContain("entry3Div")
+})
+
+it("shows raw history entries under each entry for debug users", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.name = "admin"
+	personal.gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	store.setGame(Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0)))
+	store.viewSettings.showHistory = true
+	const action = [rf.actionCode(ActionType.GAIN_2_DOLLARS), 0, 5, null, [2, 0]]
+	const endTurn = [rf.HIST_END_TURN, 0, 2]
+	store.history.splice(0, store.history.length, action, endTurn)
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html).toContain('class="entry3Div"')
+	expect(html).toContain(JSON.stringify(action))
+	expect(html).toContain(JSON.stringify(endTurn))
+	expect(html).not.toContain("0: ")
+
+	personal.name = "mihai_dev"
+	const otherDebugUserHtml = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+	expect(otherDebugUserHtml).not.toContain('class="entry3Div"')
+})
+
+it("shows certificate gains as the amount added and the new total", async () => {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	const store = useModelStore()
+	usePersonalStore().gameCreationTimestamp = 1700000000
+	globalThis.window = { initData: { playerNames: ["One", "Two"] } }
+	store.setGame(Game.start([{ name: "One", color: "RED", type: "HUMAN" }, { name: "Two", color: "BLUE", type: "HUMAN" }], defaultOptions(), new JavaRandom(0)))
+	store.viewSettings.showHistory = true
+	store.history.splice(0, store.history.length, [rf.actionCode(ActionType.GAIN_1_CERTIFICATE), 0, 1, null, [0, 1, 2]])
+	i18n.global.locale.value = "en"
+	const html = await renderToString(createSSRApp(HistoryTab).use(pinia).use(i18n))
+
+	expect(html).toContain("certificate.jpg")
+	expect(html).toContain("+1 (2)")
+	expect(html).not.toContain('class="historyActionLabel">Gain 1 certificate')
 })
 
 it("adds a final-scores separator card to a finished game's history", async () => {

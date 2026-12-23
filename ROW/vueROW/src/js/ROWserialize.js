@@ -574,6 +574,10 @@ function compactActionParam(key, value) {
         case "location":
         case "from":
             return Array.isArray(value) ? valuesAt(rf.TRAIL_LOCATION_VALUES, value) : indexAt(rf.TRAIL_LOCATION_VALUES, value);
+        case "to":
+            return typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : value;
+        case "upTo":
+            return value === true ? 1 : value === false ? 0 : value;
         case "city":
             return indexAt(rf.CITY_VALUES, value);
         case "worker":
@@ -604,6 +608,10 @@ function expandActionParam(key, value) {
         case "location":
         case "from":
             return Array.isArray(value) ? (value ?? []).map((location) => valueAt(rf.TRAIL_LOCATION_VALUES, location)) : valueAt(rf.TRAIL_LOCATION_VALUES, value);
+        case "to":
+            return typeof value === "number" ? String(value) : value;
+        case "upTo":
+            return typeof value === "number" ? value !== 0 : value;
         case "city":
             return valueAt(rf.CITY_VALUES, value);
         case "worker":

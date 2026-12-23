@@ -203,7 +203,7 @@ function localCastVote(topic) {
 .errorText { width: 100%; font-weight: bolder; text-align: center; background-color: lightgoldenrodyellow; color: darkred; }
 #bugReport, #notesBox, #info { text-align: center; margin-bottom: 10px; border: 2px solid black; background-color: lightblue; padding: 6px; }
 .playerAidImage { width: 100%; max-width: 700px; border: 1px solid #333; }
-#wholeChat { position: absolute; left: 2px; top: 62px; width: 450px; z-index: 9999; border: 2px solid black; background-color: #d4eafd; overflow-y: scroll; padding-bottom: 10px; text-align: center; max-height: 80vh; }
+#wholeChat { position: fixed; left: 2px; top: var(--game-panel-top, 60px); width: 450px; z-index: 9999; border: 2px solid black; background-color: #d4eafd; overflow-y: scroll; padding-bottom: 10px; text-align: center; max-height: calc(100vh - var(--game-panel-top, 60px)); box-sizing: border-box; }
 #chatBox textarea { width: 90%; }
 .chatErrorText { color: darkred; font-weight: bold; margin: 4px; }
 .chatUser { position: absolute; top: 2px; left: 5px; font-size: 13px; font-weight: bold; opacity: 0.75; }

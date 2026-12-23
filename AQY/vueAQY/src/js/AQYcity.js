@@ -651,7 +651,7 @@ export function addBuildingToCity(playerIndex, cityIndex, index, bldgNum, rotati
 			store.context.cityBuildingBeingAddedPayment.splice(0)
 			store.players[playerIndex].requiredRebuilds.splice(removingIndex, 1) // Remove one element at the found index
 			stopSaintHousePower = true
-			let bldgIndexes = getOrSetAllIndexesOfBuilding(playerIndex, cityIndex, index, bldgNum, rotation, false, false)
+			let bldgIndexes = getOrSetAllIndexesOfBuilding(playerIndex, cityIndex, topLeftFixed, bldgNum, rotation, false, false)
 			for (let i = 0; i < requiredGraves; i++) {
 				addGraveToCity(playerIndex, cityIndex, bldgIndexes[i], true)
 			}

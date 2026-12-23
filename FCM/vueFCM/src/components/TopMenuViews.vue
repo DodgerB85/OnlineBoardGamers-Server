@@ -786,10 +786,12 @@ const sortedCampaigns = computed(() => {
 }
 
 #wholeChat {
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 123px;
+	top: var(--game-panel-top, 120px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 120px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

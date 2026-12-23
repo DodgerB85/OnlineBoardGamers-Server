@@ -315,6 +315,7 @@ export default {
 		makeBombProof: "Bombensicher machen",
 		bridgeCityMoat: "Den Stadtgraben überbrücken",
 		bridgeBothCityMoats: "Beide Stadtgräben überbrücken",
+		bridgeBothCityMoatsAndRoad: "Beide Stadtgräben überbrücken und die Straße bauen",
 		standard: "Standard",
 		specIron: "Spez. (Eisen)",
 		specGold: "Spez. (Gold)",
@@ -631,6 +632,7 @@ export default {
 			"108": "Verstärken",
 			"109": "Straße & Brücke",
 			"110": "Doppelbrücke",
+			"111": "Doppelbrücke & Straße",
 		},
 	},
 	mapEditor: {

@@ -7,6 +7,15 @@ impl State {
     /// Every action the current decision accepts (decision answers only;
     /// binding transfers are listed by `legal_transfers`).
     pub fn legal_actions(&self) -> Vec<Action> {
+        let mut actions = self.rules_actions();
+        // Answering for the Crown, the Button holder chooses among the Crown's tied options only.
+        if self.decision.proxy.is_some() && actions.iter().any(|a| self.crown_tie.contains(a)) {
+            actions.retain(|a| self.crown_tie.contains(a));
+        }
+        actions
+    }
+
+    fn rules_actions(&self) -> Vec<Action> {
         if self.ending.is_some() && self.phase == Phase::Over {
             return vec![];
         }

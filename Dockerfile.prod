@@ -10,6 +10,8 @@ COPY LBR/engine engine
 # sharing=locked: other builds share this cache (Dockerfile and Dockerfile.prod),
 # and cargo's download lock lives outside the cache folder.
 RUN --mount=type=cache,id=lbr-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/LBR/engine/target \
+    --mount=type=cache,target=/src/LBR/engine/lbr-web/target \
     RUSTFLAGS="-C target-feature=-crt-static" sh engine/lbr-web/build_native.sh && \
     sh engine/lbr-web/build_wasm.sh
 
@@ -32,6 +34,12 @@ RUN --mount=type=cache,id=ppf-engine-registry,sharing=locked,target=/usr/local/c
     RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh && \
     sh engine/build_wasm.sh
 
+# CI tests share the build caches without becoming part of the production image.
+FROM ppf-engine AS ppf-tests
+RUN --mount=type=cache,id=ppf-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/PPF/engine/target \
+    cd engine && RUSTFLAGS="-C target-cpu=generic -C target-feature=-crt-static" cargo test --release --locked
+
 # The committed browser AI, laid out as in the repo. tools/build_ppf_engine.sh
 # exports this stage to refresh it.
 FROM scratch AS ppf-assets
@@ -49,6 +57,12 @@ RUN --mount=type=cache,id=jcs-engine-registry,sharing=locked,target=/usr/local/c
     --mount=type=cache,target=/src/JCS/engine/target \
     RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
 
+# CI tests share the build caches without becoming part of the production image.
+FROM jcs-engine AS jcs-tests
+RUN --mount=type=cache,id=jcs-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/JCS/engine/target \
+    cd engine && RUSTFLAGS="-C target-cpu=generic -C target-feature=-crt-static" cargo test --release --locked
+
 # The TGT Django module, from TGT/engine with its pinned toolchain.
 FROM rust:1-alpine AS tgt-engine
 RUN apk add --no-cache musl-dev
@@ -60,6 +74,12 @@ COPY TGT/engine engine
 RUN --mount=type=cache,id=tgt-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/TGT/engine/target \
     RUSTFLAGS="-C target-feature=-crt-static" sh engine/build_native.sh
+
+# CI tests share the build caches without becoming part of the production image.
+FROM tgt-engine AS tgt-tests
+RUN --mount=type=cache,id=tgt-engine-registry,sharing=locked,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/TGT/engine/target \
+    cd engine && RUSTFLAGS="-C target-cpu=generic -C target-feature=-crt-static" cargo test --release --locked
 
 # The TGT browser AI policy Wasm, from TGT/engine with its pinned toolchain.
 FROM rust:1-alpine AS tgt-wasm
@@ -75,7 +95,7 @@ RUN --mount=type=cache,id=tgt-wasm-registry,sharing=locked,target=/usr/local/car
 
 # The Vue build's input: the repo without Python and Django templates, which no
 # Vite build reads. A backend-only edit then leaves the vue-build cache valid.
-FROM alpine AS vue-src
+FROM alpine:3.24.4 AS vue-src
 COPY . /src
 RUN find /src -name '*.py' -delete && rm -rf /src/templates /src/*/templates
 
@@ -96,9 +116,6 @@ FROM python:3.13-alpine
 # libgcc: the LBR, PPF, JCS and TGT rules modules link libgcc_s.
 RUN apk add --no-cache mariadb-connector-c-dev mysql-client tzdata curl libgcc
 
-# Build-only libraries for mysqlclient.
-RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev
-
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=OnlineBoardGamers.settings
@@ -106,7 +123,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r requirements.txt \
+# Build-only libraries for mysqlclient, removed in the same layer so they stay
+# out of the image.
+RUN apk add --no-cache --virtual build-deps gcc musl-dev pkgconf mariadb-dev \
+    && pip install --no-cache-dir -r requirements.txt \
     && apk del build-deps
 
 RUN adduser -D -u 1000 obg

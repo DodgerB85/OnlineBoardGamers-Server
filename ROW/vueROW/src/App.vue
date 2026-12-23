@@ -3,7 +3,7 @@ import GameMessages from "./components/GameMessages.vue"
 /**
  * main app file. Initialise the store/model here.
  */
-import { computed, onMounted, onUnmounted, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import * as model from "./js/ROWmodel"
@@ -38,6 +38,20 @@ model.initGame()
 watch(
 	() => !!store.game?.isEnded?.(),
 	(ended) => { if (ended) personal.finishedGame = true },
+)
+const historySlide = ref(false)
+watch(
+	() => store.viewSettings.showHistory,
+	(open) => {
+		if (!open) {
+			historySlide.value = false
+			return
+		}
+		nextTick(() => {
+			const board = document.getElementById("boardContainer")
+			historySlide.value = !!board && board.getBoundingClientRect().left < 505
+		})
+	},
 )
 
 const { t } = useI18n()
@@ -94,9 +108,9 @@ onUnmounted(() => {
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
 
-	<div id="wholeMiddleArea" :class="[waitingForTurn ? 'greyBackground' : 'normalBackground', { historyOpen: store.viewSettings.showHistory }]">
+	<div id="wholeMiddleArea" :class="[waitingForTurn ? 'greyBackground' : 'normalBackground']">
 		<transition name="fadeMainArea">
-			<div id="boardContainer" v-if="!store.viewSettings.performingRewind">
+			<div id="boardContainer" :class="{ slideRight: historySlide }" v-if="!store.viewSettings.performingRewind">
 				<div id="middle">
 					<TopMenuViews />
 					<HistoryTab />
@@ -181,12 +195,16 @@ body {
 	min-height: 500px;
 	text-align: center;
 	box-sizing: border-box;
-	transition: background-color 1s ease-in-out, padding-left 0.2s ease-in-out;
+	transition: background-color 1s ease-in-out;
 }
 
 #boardContainer {
-	margin: 0 auto;
-	transition: all 0.2s ease-in-out;
+	margin: 0 auto 0 0;
+	transition: margin-left 0.2s ease-in-out;
+}
+
+#boardContainer.slideRight {
+	margin-left: 505px;
 }
 
 #mainAreaLessHistory {
@@ -231,15 +249,12 @@ body {
 	transition: opacity 0.5s ease-in-out;
 }
 
-@media (min-width: 1560px) {
-	#wholeMiddleArea.historyOpen {
-		padding-left: 505px;
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	#wholeMiddleArea {
 		transition: background-color 1s;
+	}
+	#boardContainer {
+		transition: none;
 	}
 }
 

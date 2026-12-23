@@ -49,6 +49,31 @@ class LBRAISeatCreationTests(TestCase):
             {("creator", False), ("LBRAI2", True), ("LBRAI3", True)},
         )
 
+    def test_resigning_a_multi_ai_game_ends_with_ai_winners(self):
+        self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
+        game = Game.objects.get(gameCode="LBR")
+        creator = game.players.get(player=self.creator)
+        game.players.update(is_current=False)
+        creator.is_current = True
+        creator.save(update_fields=["is_current"])
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["finishedGame"])
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        ai_seats = set(game.players.filter(is_ai=True).values_list("seat_order", flat=True))
+        winners = json.loads(game.gameData)["standings"]["winners"]
+        self.assertTrue(winners)
+        self.assertTrue(set(winners) <= ai_seats)
+        self.assertEqual(
+            set(game.players.filter(winner=True).values_list("seat_order", flat=True)),
+            set(winners),
+        )
+
     def test_finished_standings_compare_spheres_from_lowest_up(self):
         self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber="3", aiGame="1"))
         game = Game.objects.get(gameCode="LBR")

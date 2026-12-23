@@ -519,7 +519,6 @@ export default {
 		goodsUnavailable: "The goods are no longer available.",
 		maxFourEnergy: "Keep at most four energy markers.",
 		discardToCapacity: "Discard goods down to your cargo capacity.",
-		notCollectTurn: "Not a collect-energy turn.",
 		collectQueueFull: "The pre-order already covers the rest of the game.",
 		queueEntry: "That pre-order entry no longer exists.",
 	},

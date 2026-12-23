@@ -1,6 +1,7 @@
 import base64
 import gzip
 import json
+import time
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -10,7 +11,7 @@ from Lobby.models import Game, GamePlayer, User
 from Lobby.sharedFunctions.constants import SO_TRAINING_GAME
 from ROW import ROWconstants as rfROW
 from ROW.management.commands.backfill_row_hidden import split_payload
-from ROW.views import _decode_row_game_data
+from ROW.views import _decode_row_game_data, append_row_history
 
 
 def encode_row_game(payload):
@@ -88,11 +89,115 @@ class ROWHiddenDataTests(TestCase):
         self.gp_alice = GamePlayer.objects.create(game=self.game, player=self.alice, seat_order=0, is_current=True, hiddenData="A")
         self.gp_bob = GamePlayer.objects.create(game=self.game, player=self.bob, seat_order=1, hiddenData="B")
 
-    def _show_hidden(self, user):
+    def _show_hidden(self, user, game=None):
         self.client.force_login(user)
-        response = self.client.get(reverse("ROW:showROWgame", args=[self.game.id]))
+        response = self.client.get(reverse("ROW:showROWgame", args=[(game or self.game).id]))
         self.assertEqual(response.status_code, 200)
         return json.loads(response.context["hiddenData"])
+
+    def _active_two_player_game(self, kickout_duration=100):
+        latest = str(int(time.time() * 1000))
+        game = Game.objects.create(
+            gameCode="ROW",
+            gameName="ROW hidden test",
+            creator=self.alice,
+            host=self.alice,
+            gameStatus="ACTIVE",
+            maxPlayers=2,
+            turn=1,
+            phase=1,
+            created=latest,
+            latestUpdate=latest,
+            kickoutDuration=kickout_duration,
+            gameData=row_payload(),
+            startingOptions="[]",
+            zoomLevels="[16,16]",
+            serverData=json.dumps({"common": "COMMON", "opening": "OPENING"}),
+            serverCurrentPlayerNamesInTurnOrder=["alice", "bob"],
+        )
+        gp_alice = GamePlayer.objects.create(
+            game=game, player=self.alice, seat_order=0, is_current=True, hiddenData="A"
+        )
+        gp_bob = GamePlayer.objects.create(game=game, player=self.bob, seat_order=1, hiddenData="B")
+        return game, gp_alice, gp_bob
+
+    @patch("django_q.tasks.async_task")
+    def test_resign_finish_keeps_every_hidden_blob(self, _async_task):
+        game, _gp_alice, _gp_bob = self._active_two_player_game()
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse("ROW:processROWturn"),
+            data=json.dumps({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json().get("finishedGame"))
+        game.refresh_from_db()
+        server = json.loads(game.serverData)
+        self.assertEqual(server["finished"]["players"], {"alice": "A", "bob": "B"})
+        self.assertEqual(
+            self._show_hidden(self.alice, game),
+            {"common": "COMMON", "opening": "OPENING", "players": {"alice": "A", "bob": "B"}},
+        )
+
+    def test_continuing_game_keeps_resigned_seat_hidden_blob(self):
+        game, _gp_alice, _gp_bob = self._active_two_player_game()
+        third = User.objects.create_user(username="row-third", password="pw")
+        game.maxPlayers = 3
+        game.zoomLevels = "[16,16,16]"
+        game.serverCurrentPlayerNamesInTurnOrder = ["alice", "bob", "row-third"]
+        game.save(update_fields=["maxPlayers", "zoomLevels", "serverCurrentPlayerNamesInTurnOrder"])
+        GamePlayer.objects.create(game=game, player=third, seat_order=2)
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse("ROW:processROWturn"),
+            data=json.dumps({"action": "resign", "gameID": game.id, "latestUpdate": game.latestUpdate}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(response.json().get("finishedGame"))
+        self.assertEqual(GamePlayer.objects.get(game=game, player=self.alice).hiddenData, "A")
+
+    @patch("django_q.tasks.async_task")
+    def test_kickout_finish_keeps_every_hidden_blob(self, _async_task):
+        game, _gp_alice, gp_bob = self._active_two_player_game(kickout_duration=1)
+        game.latestUpdate = str(int(time.time() * 1000) - 120_000)
+        game.serverCurrentPlayerNamesInTurnOrder = ["bob", "alice"]
+        game.save(update_fields=["latestUpdate", "serverCurrentPlayerNamesInTurnOrder"])
+        GamePlayer.objects.filter(game=game, player=self.alice).update(is_current=False)
+        GamePlayer.objects.filter(game=game, pk=gp_bob.pk).update(is_current=True)
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            reverse("ROW:processROWturn"),
+            data=json.dumps(
+                {
+                    "action": "kickout",
+                    "gameID": game.id,
+                    "latestUpdate": game.latestUpdate,
+                    "kickedName": "bob",
+                    "kickedSeat": 1,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json().get("finishedGame"))
+        game.refresh_from_db()
+        server = json.loads(game.serverData)
+        self.assertEqual(server["finished"]["players"], {"alice": "A", "bob": "B"})
+        self.assertEqual(
+            self._show_hidden(self.alice, game),
+            {"common": "COMMON", "opening": "OPENING", "players": {"alice": "A", "bob": "B"}},
+        )
+
+    def test_server_appends_history_without_trimming(self):
+        history = [[rfROW.HIST_END_TURN, 0, 1] for _ in range(rfROW.HISTORY_LIMIT)]
+        encoded = encode_row_game([rfROW.EXPORT_VERSION, ["STARTED"], history, 1, None, None])
+        updated = append_row_history(encoded, rfROW.HIST_REWIND, 0, int(time.time() * 1000))
+        payload = _decode_row_game_data(updated)
+        self.assertEqual(len(payload[rfROW.EXPORT_HISTORY]), rfROW.HISTORY_LIMIT + 1)
+        self.assertEqual(payload[rfROW.EXPORT_HISTORY][0], [rfROW.HIST_END_TURN, 0, 1])
+        self.assertEqual(payload[rfROW.EXPORT_HISTORY][-1][:2], [rfROW.HIST_REWIND, 0])
 
     def test_show_projects_only_the_viewers_hidden_state(self):
         self.assertEqual(self._show_hidden(self.alice), {"common": "COMMON", "opening": "", "players": {"alice": "A"}})

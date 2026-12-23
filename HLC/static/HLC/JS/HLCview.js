@@ -4198,9 +4198,6 @@ var View = function (model) {
 	function displayHistory() {
 		closeChat.call(this)
 		$("body").addClass("history")
-		var b = $("#footer").position().top
-		var a = $("#top").outerHeight() + 2
-		$("#history").css({ top: a + "px", "max-height": parseInt(b - a) + "px" })
 		$("#history").fadeIn(400)
 	}
 
@@ -4208,10 +4205,6 @@ var View = function (model) {
 		// WS starts anyway now
 		$("body").addClass("chat")
 		closeHistory.call(this)
-
-		var b = $("#footer").position().top
-		var a = $("#top").outerHeight() + 2
-		$("#wholeChat").css({ top: a + "px", "max-height": parseInt(b - a) + "px" })
 
 		$("#wholeChat").fadeIn(400)
 

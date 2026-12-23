@@ -5,7 +5,7 @@ import { actionHistoryParams, addHistory, playerIndexByName, playerNameByIndex }
 import { historyActionTokens, historyDeltaTokens, locationLabel, historyName, foresightArtId } from "./ROWview"
 import { compactAction, compactHistoryActionParams, expandHistoryAction } from "./ROWfuncs"
 import { actionTargets, groupTurns, undoneIndexes } from "./ROWhistory"
-import { ActionType, JavaRandom, defaultOptions } from "./ROWcore"
+import { ActionType, JavaRandom, Unlockable, defaultOptions } from "./ROWcore"
 import { Game } from "./ROWengine"
 import * as rf from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
@@ -31,6 +31,24 @@ it("stores hidden action params outside the public history", () => {
 	addHistory(rf.actionCode(ActionType.DISCARD_CARD), 0, 0, params, true)
 	expect(store.history[0].slice(0, 2)).toEqual([rf.actionCode(ActionType.DISCARD_CARD), 0])
 	expect(store.hiddenHistory.One).toEqual([[0, params]])
+})
+
+it("drops a server-appended history overflow down to the cap and keeps hidden indexes aligned", () => {
+	const store = setup()
+	const hiddenParams = actionHistoryParams({ type: ActionType.DISCARD_CARD, card: { type: "JERSEY", value: 1, points: 0 } })
+	const hiddenRow = [rf.actionCode(ActionType.DISCARD_CARD), 0, 1]
+	const hiddenIndex = rf.HISTORY_LIMIT - 1
+	const rows = Array.from({ length: rf.HISTORY_LIMIT + 2 }, () => [rf.HIST_END_TURN, 0, 1])
+	rows[hiddenIndex] = hiddenRow
+	store.history.splice(0, store.history.length, ...rows)
+	store.hiddenHistory.One = [[hiddenIndex, hiddenParams]]
+
+	addHistory(rf.HIST_END_TURN, 0, 0)
+
+	const dropped = rf.HISTORY_LIMIT + 3 - rf.HISTORY_LIMIT
+	expect(store.history).toHaveLength(rf.HISTORY_LIMIT)
+	expect(store.history[hiddenIndex - dropped]).toEqual(hiddenRow)
+	expect(store.hiddenHistory.One).toEqual([[hiddenIndex - dropped, hiddenParams]])
 })
 
 it("merges hidden history back into the public rows at game end", async () => {
@@ -145,8 +163,22 @@ it("records the actor's dollar and certificate change only when non-zero", () =>
 	expect(store.history[0]).toHaveLength(3)
 	expect(store.history[1][3]).toBeNull()
 	expect(store.history[1][4]).toEqual([3, 0])
-	expect(historyDeltaTokens([-2, 1]).map((t) => t.text ?? "img")).toEqual(["−2$", "img", "+1"])
+	ps.gainTempCertificates(1)
+	addHistory(gain, 0, 0, null, false, [ps.balance, 0])
+	expect(store.history[2][4]).toEqual([0, 1, 1])
+	expect(historyDeltaTokens([-2, 1, 3]).map((t) => t.text ?? "img")).toEqual(["−2$", "img", "+1 (3)"])
+	expect(historyDeltaTokens([0, 1, 2]).map((t) => t.text ?? "img")).toEqual(["img", "+1 (2)"])
 	expect(historyDeltaTokens(undefined)).toEqual([])
+})
+
+it("shows which disc was removed and stores the unlock param for replay", () => {
+	setup()
+	const action = { type: ActionType.UNLOCK_WHITE, unlock: Unlockable.EXTRA_CARD }
+	const params = compactHistoryActionParams(action)
+	expect(params).toEqual([rf.ACTION_PARAM_BIT.unlock, rf.UNLOCKABLE_VALUES.indexOf(Unlockable.EXTRA_CARD)])
+	const restored = expandHistoryAction(rf.actionCode(action.type), params)
+	expect(restored).toEqual(action)
+	expect(historyActionTokens(restored).map((t) => t.text ?? t.img)).toContain("Hand limit +1 ($5 space)")
 })
 
 it("shows the chosen Kansas City tile, and survives the history round trip", () => {

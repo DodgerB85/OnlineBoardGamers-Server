@@ -161,12 +161,14 @@ function handleAuctionBids(data, round = 1) {
 	const personal = usePersonalStore()
 	if (!data || !data.ready) return
 	const bids = data.bids || {}
+	// The first seat still playing commits the shared result; the others poll for that save.
+	const commitsResult = personal.trainingGame || personal.pov === store.gameflow.fullTurnOrder[0]
 	const byIndex = {}
 	for (let i = 0; i < store.players.length; i++) {
 		byIndex[i] = Number(bids[store.players[i].name] !== undefined ? bids[store.players[i].name] : 0)
 	}
 	if (round === 1) {
-		const order = rules.auctionOrder(byIndex, store.players.map((_, i) => i))
+		const order = rules.auctionOrder(byIndex, store.gameflow.fullTurnOrder)
 		const groups = {}
 		for (const idx of order) {
 			const bid = byIndex[idx] || 0
@@ -183,8 +185,7 @@ function handleAuctionBids(data, round = 1) {
 			store.viewSettings.showAuction = true
 			return
 		}
-		// One seat commits the shared result; every other client polls for that save.
-		if (!personal.trainingGame && personal.pov !== 0) return
+		if (!commitsResult) return
 		model.resolveAuction(byIndex, order)
 		store.gameflow.setup.auctionResolved = true
 		store.viewSettings.showAuction = false
@@ -193,7 +194,7 @@ function handleAuctionBids(data, round = 1) {
 		return
 	}
 
-	if (!personal.trainingGame && personal.pov !== 0) return
+	if (!commitsResult) return
 
 	// Round 2: tied players' new bids determine their order only inside their
 	// original tie group; they do not jump past players who bid higher first.
@@ -203,7 +204,7 @@ function handleAuctionBids(data, round = 1) {
 		tieBids[idx] = Number(bids[store.players[idx].name] || 0)
 		finalBids[idx] = tieBids[idx]
 	}
-	const firstOrder = rules.auctionOrder(store.gameflow.setup.auctionBids || {}, store.players.map((_, i) => i))
+	const firstOrder = rules.auctionOrder(store.gameflow.setup.auctionBids || {}, store.gameflow.fullTurnOrder)
 	const order = rules.orderWithTiebreak(firstOrder, store.gameflow.setup.auctionBids || {}, tieBids)
 	model.resolveAuction(finalBids, order)
 	store.gameflow.setup.auctionResolved = true
@@ -503,6 +504,10 @@ export async function usePathway() {
 	const personal = usePersonalStore()
 	const result = rules.usePathway(model.stateFromStore(), actingPlayerIndex())
 	if (!result.ok) {
+		if (result.needsCargoDiscard) {
+			store.viewSettings.showDiscardCargo = true
+			return false
+		}
 		store.gameMessages.actionError = result.message
 		return false
 	}
@@ -671,7 +676,6 @@ export async function endActionTurn() {
 	const endingTurn = store.gameflow.turn
 	const result = rules.finishActionTurn(model.stateFromStore())
 	if (!result.ok) {
-		if (result.needsExplore) return false
 		if (result.needsEnergyDiscard) {
 			store.viewSettings.showDiscardEnergy = true
 			return false
@@ -700,9 +704,10 @@ export async function skipMissingPlayerTurn() {
 	if (!current) return false
 	personal.removeCurrentFlexTime = true
 	personal.removeCurrentFlexTimeName = current.name
-	rules.advancePlayer(model.stateFromStore())
+	const result = rules.skipTurn(model.stateFromStore())
 	model.addHistory(rf.HIST_END_TURN, currentIdx, ["skip"])
-	await IO.saveGame(true)
+	await IO.saveGame(!result.gameOver)
+	if (result.gameOver) personal.finishedGame = true
 	personal.removeCurrentFlexTime = false
 	personal.removeCurrentFlexTimeName = ""
 	return true

@@ -163,6 +163,11 @@ export function setupUseSingleSpec(spec) {
 		store.context.itemBeingAddedRotation = 1
 		store.context.indexesToHighlightClick = map.getSpacesForResource()
 	} else if (spec[0] === rf.SHAMAN) {
+		if (!resourceTilesLeft()) {
+			store.context.itemBeingAdded = -1
+			store.context.actionError = t("model.noMoreResources")
+			return
+		}
 		if (spec[1] === 0) {
 			spec[1] = rf.SPEC_COST[spec[0]]
 			controller.currentPlayerObj().cows -= rf.SPEC_COST[spec[0]]
@@ -171,13 +176,9 @@ export function setupUseSingleSpec(spec) {
 		if (store.remainingItems[rf.WOOD_TILE] !== 0) store.context.itemBeingAdded = rf.WOOD_TILE
 		else if (store.remainingItems[rf.CLAY_TILE] !== 0) store.context.itemBeingAdded = rf.CLAY_TILE
 		else if (store.remainingItems[rf.IVORY_TILE] !== 0) store.context.itemBeingAdded = rf.IVORY_TILE
-		else if (store.remainingItems[rf.DIAMOND_TILE] !== 0) store.context.itemBeingAdded = rf.DIAMOND_TILE
-		else {
-			store.context.itemBeingAdded = -1
-			store.context.actionError = t("model.noMoreResources")
-		}
+		else store.context.itemBeingAdded = rf.DIAMOND_TILE
 		store.context.action = rf.ACT_BUILD_RES
-		if (store.context.itemBeingAdded !== -1) store.context.indexesToHighlightClick = map.getSpacesForResource()
+		store.context.indexesToHighlightClick = map.getSpacesForResource()
 		if (has_god(controller.currentPlayerObj(), rf.ESHU)) store.context.range = 6
 
 		let data = map.getAllCraftsmanDataWithinRangeOfZoneAndOutOfRange([0], 18, rf.RES_TILE_TO_SQ[store.context.itemBeingAdded])
@@ -401,6 +402,11 @@ export function activateSpecialist_core(spec) {
 	controller.currentPlayerObj().cows -= rf.SPEC_COST[spec[0]]
 }
 
+export function resourceTilesLeft() {
+	const store = useModelStore()
+	return [rf.WOOD_TILE, rf.CLAY_TILE, rf.IVORY_TILE, rf.DIAMOND_TILE].some((tile) => store.remainingItems[tile] > 0)
+}
+
 export function hasNomads(player) {
 	//const store = useModelStore()
 	for (let i = 0; i < player.specialists.length; i++) {
@@ -592,6 +598,11 @@ export function newTurn_core() {
 	store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 }
 
+// Seat 0 is the top of the starting VR stack. Same spacing as adjustMaxVR: bottom marker X.5, each one above 0.1 lower
+export function startingMaxVR(seat, playerCount) {
+	return Math.round((20.5 - 0.1 * (playerCount - 1 - seat)) * 10) / 10
+}
+
 export function adjustMaxVR(playerObj) {
 	const store = useModelStore()
 
@@ -625,12 +636,19 @@ export function canSelectRaiseMonument(monument) {
 	for (let i = store.history.length - 1; i >= 0; i--) {
 		if (store.history[i][0] !== rf.HIST_RAISE_MON) break
 		if (store.history[i][3][0][0] === monument[0]) {
-			if (store.history[i][1] !== controller.currentPlayerIndex()) return true
+			// Raised by another player (Yemoja) doesn't block this player's raise, but the craftsmen check below still applies
+			if (store.history[i][1] !== controller.currentPlayerIndex()) break
 			return false
 		}
 	}
 
-	if ((!has_god(controller.currentPlayerObj(), rf.TIURAKH) && getValidCraftsmenToRaiseMonument([monument[0]], true).length < monument[1]) || (has_god(controller.currentPlayerObj(), rf.TIURAKH) && getValidCraftsmenToRaiseMonument([monument[0]], true).length < monument[1] - 1)) {
+	let requiredGoods = monument[1]
+	if (has_god(controller.currentPlayerObj(), rf.TIURAKH) && monument[1] >= 2) requiredGoods--
+	let validCraftsmen = getValidCraftsmenToRaiseMonument([monument[0]], true)
+	// Ritual goods must all be different types, unless the player adores Tsui-Goab
+	let goodsAvailable = new Set(validCraftsmen.map((sq) => store.coords[sq])).size
+	if (has_god(controller.currentPlayerObj(), rf.TSUI_GOAB)) goodsAvailable = validCraftsmen.length
+	if (goodsAvailable < requiredGoods) {
 		if (!store.context.monumentsToShowNotEnoughCraftsmen.includes(monument[0])) store.context.monumentsToShowNotEnoughCraftsmen.push(monument[0])
 		return false
 	}

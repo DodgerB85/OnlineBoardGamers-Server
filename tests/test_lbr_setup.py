@@ -594,10 +594,14 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameStatus, "FINISHED")
-        self.assertFalse(self.game.players.filter(winner=True).exists())
+        ai_seat = self.game.players.get(player=self.other).seat_order
+        self.assertEqual(
+            list(self.game.players.filter(winner=True).values_list("player__username", flat=True)),
+            [self.other.username],
+        )
         state = json.loads(self.game.gameData)
         self.assertEqual(len(state["standings"]["rows"]), 2)
-        self.assertEqual(state["standings"]["winners"], [])
+        self.assertEqual(state["standings"]["winners"], [ai_seat])
         projected = json.loads(
             gameplay.projection(
                 self.game,
@@ -605,7 +609,7 @@ class LBRTurnTests(TestCase):
                 self.creator,
             )
         )
-        self.assertEqual(projected["standings"]["winners"], [])
+        self.assertEqual(projected["standings"]["winners"], [ai_seat])
 
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10
