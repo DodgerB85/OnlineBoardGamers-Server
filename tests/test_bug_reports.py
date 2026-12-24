@@ -1,15 +1,20 @@
 import io
+import json
+import os
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 import requests
 from django.core import mail
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
-from Lobby.bugReports import clean_image, deliver_report, image_url, publish_issue
+from Lobby.bugReports import MAX_STORED_IMAGE_BYTES, build_public_details, clean_image, delete_expired_report_data, deliver_report, image_url, publish_issue
 from Lobby.models import BugReport, BugReportImage, Game, GamePlayer, GameWebhook, User
 
 
@@ -23,6 +28,7 @@ def screenshot(name="screenshot.png"):
 @override_settings(BUG_REPORT_GITHUB_REPO="owner/repo", BUG_REPORT_GITHUB_TOKEN="test-token")
 class BugReportTests(TestCase):
     def setUp(self):
+        cache.clear()  # the per-user rate limit outlives each test's database
         self.user = User.objects.create_user("reporter", "private@example.com", "pw")
         User.objects.create_user("admin", "admin@example.com", "pw")
         self.user.profile.discord_id = "123456789012345678"
@@ -47,13 +53,15 @@ class BugReportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         report = BugReport.objects.get()
         self.assertEqual(response.json()["reportReference"], str(report.id))
-        self.assertEqual(report.title, "The turn button is stuck. @everyone")
+        self.assertEqual(report.title, "FCM issue 1")
         self.assertEqual(report.stage, "RELEASED")
         self.assertEqual(report.images.count(), 1)
         body = enqueue.call_args.args[2]
         for secret in ("PRIVATE-CLIENT-STATE", "PRIVATE-SERVER-STATE", "PRIVATE-NOTES", "PRIVATE-DETAILS", self.user.email):
             self.assertIn(secret, body)
-            self.assertNotIn(secret, report.description)
+            self.assertIn(secret, report.snapshot)
+            self.assertNotIn(secret, report.description + report.public_details)
+        self.assertIn(f"Game ID: {self.game.id}", report.public_details)
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameData, "PRIVATE-SERVER-STATE")
         image_response = self.client.get(image_url(report.images.get()))
@@ -75,12 +83,82 @@ class BugReportTests(TestCase):
         self.assertFalse(BugReportImage.objects.exists())
 
     @patch("Lobby.bugReports.async_task")
-    def test_merged_public_description_derives_title(self, enqueue):
-        description = "First line of the report.\nSecond line with detail."
-        self.assertEqual(self.submit(description=description).status_code, 200)
-        report = BugReport.objects.get()
-        self.assertEqual(report.description, description)
-        self.assertEqual(report.title, "First line of the report. Second line with detail.")
+    def test_issue_numbers_count_per_game_and_are_never_reused(self, enqueue):
+        def submit_title():
+            reference = self.submit(submissionID=str(uuid.uuid4())).json()["reportReference"]
+            return BugReport.objects.get(pk=reference).title
+
+        self.assertEqual(submit_title(), "FCM issue 1")
+        self.assertEqual(submit_title(), "FCM issue 2")
+        BugReport.objects.get(title="FCM issue 2").delete()
+        self.assertEqual(submit_title(), "FCM issue 3")
+        self.game.gameCode = "BUS"
+        self.game.save()
+        response = self.client.post(reverse("BUS:bugEntry"), {**self.payload, "submissionID": str(uuid.uuid4())})
+        self.assertEqual(BugReport.objects.get(pk=response.json()["reportReference"]).title, "BUS issue 1")
+
+    @patch("Lobby.bugReports.async_task")
+    def test_image_limits_send_the_report_without_images(self, enqueue):
+        for limit in ("MAX_USER_IMAGES_PER_DAY", "MAX_STORED_IMAGES"):
+            with self.subTest(limit=limit), patch(f"Lobby.bugReports.{limit}", 1):
+                response = self.submit(submissionID=str(uuid.uuid4()), screenshots=[screenshot(), screenshot()])
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.json()["imagesSkipped"])
+        self.assertFalse(BugReportImage.objects.exists())
+        response = self.submit(submissionID=str(uuid.uuid4()), screenshots=[screenshot()])
+        self.assertFalse(response.json()["imagesSkipped"])
+        with patch("Lobby.bugReports.MAX_USER_REPORTS_PER_DAY", 3):
+            self.assertEqual(self.submit(submissionID=str(uuid.uuid4())).status_code, 429)
+
+    def test_stored_image_size_is_bounded(self):
+        output = io.BytesIO()
+        Image.frombytes("RGB", (1200, 1200), os.urandom(1200 * 1200 * 3)).save(output, "PNG")
+        self.assertLessEqual(len(output.getvalue()), 5 * 1024 * 1024)
+        self.assertLessEqual(len(clean_image(SimpleUploadedFile("noise.png", output.getvalue()))), MAX_STORED_IMAGE_BYTES)
+
+    def test_public_game_data_only_for_games_in_testing_and_without_private_fields(self):
+        data = json.dumps({"board": "MAP", "chatData": "SECRET", "seats": [{"notes": "SECRET", "name": "a.b@example.com"}]})
+        with override_settings(GAME_STAGES={"FCM": "BETA"}):
+            details = build_public_details(self.game, data)
+            self.assertIn("MAP", details)
+            self.assertNotIn("SECRET", details)
+            self.assertNotIn("example.com", details)
+            self.assertNotIn("xxxx", build_public_details(self.game, "x" * 50_001))
+        with override_settings(GAME_STAGES={"FCM": "RELEASED"}):
+            self.assertNotIn("MAP", build_public_details(self.game, data))
+
+    def test_snapshot_is_for_site_admins_only(self):
+        url = reverse("bugReportSnapshot", args=[self.make_report(snapshot="PRIVATE-SNAPSHOT").id])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.user.profile.is_site_admin = True
+        self.user.profile.save()
+        self.assertContains(self.client.get(url), "PRIVATE-SNAPSHOT")
+        self.client.force_login(User.objects.create_user("mihai_dev", "dev@example.com", "pw"))
+        self.assertContains(self.client.get(url), "PRIVATE-SNAPSHOT")
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_admin_can_open_and_delete_a_report_with_its_images(self):
+        report = self.make_report(snapshot="s")
+        BugReportImage.objects.create(report=report, data=b"x")
+        self.client.force_login(User.objects.create_superuser("root", "root@example.com", "pw"))
+        self.assertEqual(self.client.get(reverse("admin:Lobby_bugreport_changelist")).status_code, 200)
+        self.assertContains(self.client.get(reverse("admin:Lobby_bugreport_change", args=[report.pk])), "/snapshot/")
+        self.client.post(reverse("admin:Lobby_bugreport_delete", args=[report.pk]), {"post": "yes"})
+        self.assertFalse(BugReport.objects.exists() or BugReportImage.objects.exists())
+
+    def test_cleanup_drops_only_expired_images_and_diagnostics(self):
+        reports = {}
+        for days in (29, 31):
+            reports[days] = self.make_report(snapshot="s", public_details="d")
+            BugReportImage.objects.create(report=reports[days], data=b"x")
+            BugReport.objects.filter(pk=reports[days].pk).update(created_at=timezone.now() - timedelta(days=days))
+        self.assertEqual(delete_expired_report_data(), (1, 1))
+        self.assertEqual(delete_expired_report_data(), (0, 0))
+        self.assertEqual(BugReport.objects.count(), 2)
+        self.assertEqual(BugReportImage.objects.get().report_id, reports[29].id)
+        self.assertEqual(BugReport.objects.get(pk=reports[29].pk).snapshot, "s")
+        self.assertEqual(BugReport.objects.get(pk=reports[31].pk).snapshot, "")
 
     def test_validation_rejects_missing_consent_bad_fields_and_images(self):
         for change in ({"publicConsent": "false"}, {"kind": "other"}, {"description": " "},
@@ -111,6 +189,7 @@ class BugReportTests(TestCase):
         options = self.client.get(reverse("bugReportOptions")).json()
         self.assertTrue(options["hasDiscord"])
         self.assertIn("Public Description", options["labels"]["publicDescription"])
+        self.assertIn("addImages", options["labels"])
         self.assertNotIn("title", options["labels"])
         self.client.logout()
         self.assertEqual(self.submit().status_code, 302)
@@ -126,13 +205,13 @@ class BugReportTests(TestCase):
 
     def make_report(self, **changes):
         return BugReport.objects.create(reporter=self.user, game_code="FCM", game_id=self.game.id,
-                                        stage="BETA", kind="bug", title=self.payload["description"][:150],
+                                        stage="BETA", kind="bug", title="FCM issue 1",
                                         description=self.payload["description"], **changes)
 
     @patch("Lobby.bugReports.requests.post")
     @patch("Lobby.bugReports.requests.get")
     def test_github_payload_is_public_and_labeled(self, get, post):
-        report = self.make_report()
+        report = self.make_report(public_details="Turn: 4", snapshot="PRIVATE-SNAPSHOT")
         BugReportImage.objects.create(report=report, data=clean_image(screenshot()))
         get.return_value.json.return_value = []
         post.return_value.json.return_value = {"html_url": "https://github.com/owner/repo/issues/1"}
@@ -140,6 +219,9 @@ class BugReportTests(TestCase):
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["labels"], ["bug", "game:FCM", "stage:beta", "needs-triage"])
         self.assertIn(image_url(report.images.get()), payload["body"])
+        self.assertIn("Turn: 4", payload["body"])
+        self.assertIn(f"/bugReports/{report.id}/snapshot/", payload["body"])
+        self.assertEqual(payload["title"], report.title)
         self.assertNotIn("@everyone", payload["body"])
         for secret in (self.user.email, "PRIVATE-", f"/FCM/{self.game.id}/show/"):
             self.assertNotIn(secret, str(payload))

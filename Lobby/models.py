@@ -617,6 +617,20 @@ class BugReport(models.Model):
     github_url = models.URLField(blank=True)
     email_sent = models.BooleanField(default=False)
     discord_sent = models.BooleanField(default=False)
+    # Game facts (and beta game data) published in the GitHub issue.
+    public_details = models.TextField(blank=True, default="")
+    # Full private diagnostics, for site admins only.
+    snapshot = models.TextField(blank=True, default="")
+
+    def __str__(self):
+        return self.title
+
+
+class BugReportCounter(models.Model):
+    """Last issue number used per game; kept apart so deleting a report never frees its number."""
+
+    game_code = models.CharField(max_length=3, primary_key=True)
+    last_number = models.PositiveIntegerField(default=0)
 
 
 class BugReportImage(models.Model):

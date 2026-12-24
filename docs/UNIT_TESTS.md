@@ -35,8 +35,8 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
-- `tests/test_bug_reports.py`: publication consent, merged public-description
-  title derivation, private diagnostic snapshots, image validation and metadata
+- `tests/test_bug_reports.py`: publication consent, per-game issue numbers,
+  public game data by stage, snapshot access, image limits, 30-day cleanup, image validation and metadata
   removal, duplicate submissions, queue rollback, GitHub labels/recovery,
   Discord mentions, independent delivery failures and DEBUG delivery guards.
 
