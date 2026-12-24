@@ -4,6 +4,7 @@ import * as rf from "./DDLreference.js"
 import * as rules from "./DDLrules.js"
 import * as model from "./DDLmodel.js"
 import * as view from "./DDLview.js"
+import * as map from "./DDLmap.js"
 import * as controller from "./DDLcontroller.js"
 import * as IO from "../backend/DDL_IO.js"
 import { useModelStore } from "../stores/DDLstore.js"
@@ -158,7 +159,7 @@ describe("undo inside the action turn", () => {
 		store.players[0].energy = [3, 3, 3]
 		store.players[0].goods = [3, 0, 3, 0]
 		store.players[0].ship.node = "P0"
-		model.addHistory(rf.HIST_ACTION_START, 0, [store.gameflow.turn])
+		model.addHistory(rf.actionCode(rf.ActionType.ACTION_START), 0, 0, model.actionHistoryParams({ type: rf.ActionType.ACTION_START, turn: store.gameflow.turn, reuseHighwayNode: null }))
 		return store
 	}
 
@@ -304,5 +305,185 @@ describe("collect pre-orders", () => {
 		await controller.queueCollect(rf.BLUE_ENERGY)
 		await controller.collectEnergy(rf.RED_ENERGY)
 		expect(store.players[0].collectQueue).toEqual([rf.BLUE_ENERGY])
+	})
+})
+
+
+describe("click-first movement and discard continuation", () => {
+	it("moves directly by starting movement and moving in one save with both history rows", async () => {
+		const store = useModelStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.context.action = rf.ACT_NONE
+		store.players[0].energy[rf.RED_ENERGY] = 1
+		model.addHistory(rf.HIST_NEW_GAME, -1)
+		const from = store.players[0].ship.node
+		const target = map.neighbours(from)[0].to
+		expect(await controller.moveToTarget(target)).toBe(true)
+		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(0)
+		expect(store.players[0].ship.node).toBe(target)
+		expect(store.gameflow.movement.remaining).toBeGreaterThan(0)
+		expect(store.history.at(-2)[0]).toBe(rf.actionCode(rf.ActionType.START_MOVEMENT))
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
+		expect(IO.saveGame).toHaveBeenCalledTimes(1)
+		expect(IO.saveGame).toHaveBeenCalledWith(true)
+		const replayed = model.getHistoryState(store.history.length - 1)
+		expect(replayed.players[0].ship.node).toBe(target)
+		expect(replayed.players[0].energy[rf.RED_ENERGY]).toBe(0)
+		expect(replayed.gameflow.movement.remaining).toBe(store.gameflow.movement.remaining)
+	})
+
+	it("moves within remaining steps without paying again", async () => {
+		const store = useModelStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.gameflow.movement = { remaining: 5, active: true }
+		store.context.action = rf.ACT_MOVE
+		const from = store.players[0].ship.node
+		const target = map.neighbours(from)[0].to
+		expect(await controller.moveToTarget(target)).toBe(true)
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
+		expect(store.history.some((entry) => entry[0] === rf.actionCode(rf.ActionType.START_MOVEMENT))).toBe(false)
+		expect(store.gameflow.movement.remaining).toBe(4)
+		expect(IO.saveGame).toHaveBeenCalledTimes(1)
+	})
+
+	it("opens a discard for cargo overflow on a direct move and resumes after discarding", async () => {
+		const store = useModelStore()
+		const personal = usePersonalStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.context.action = rf.ACT_NONE
+		store.players[0].energy[rf.RED_ENERGY] = 1
+		store.players[0].goods = [0, 1]
+		const from = store.players[0].ship.node
+		const target = map.neighbours(from)[0].to
+		expect(await controller.moveToTarget(target)).toBe(false)
+		expect(store.viewSettings.showDiscardCargo).toBe(true)
+		expect(personal.pendingAction).toEqual({ type: "moveToTarget", args: [target] })
+		expect(store.players[0].ship.node).toBe(from)
+		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(1)
+		expect(IO.saveGame).not.toHaveBeenCalled()
+
+		expect(await controller.discardCargo(0)).toBe(true)
+		expect(store.players[0].goods).toEqual([1])
+		store.viewSettings.showDiscardCargo = false
+		expect(await controller.resumePendingAction()).toBe(true)
+		expect(store.players[0].ship.node).toBe(target)
+		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(0)
+		expect(personal.pendingAction).toBe(null)
+		expect(store.history.at(-2)[0]).toBe(rf.actionCode(rf.ActionType.START_MOVEMENT))
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
+	})
+
+	it("resumes end turn after discarding energy and cargo, keeping the modal requirement until legal", async () => {
+		const store = useModelStore()
+		const personal = usePersonalStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.players[0].energy = [4, 1, 0]
+		store.players[0].goods = [0, 1]
+		expect(await controller.endActionTurn()).toBe(false)
+		expect(store.viewSettings.showDiscardEnergy).toBe(true)
+		expect(personal.pendingAction).toEqual({ type: "endActionTurn" })
+		expect(store.gameflow.turn).toBe(1)
+
+		expect(await controller.discardEnergy(rf.YELLOW_ENERGY)).toBe(true)
+		store.viewSettings.showDiscardEnergy = false
+		expect(await controller.resumePendingAction()).toBe(false)
+		expect(store.viewSettings.showDiscardCargo).toBe(true)
+		expect(personal.pendingAction).toEqual({ type: "endActionTurn" })
+		expect(store.gameflow.turn).toBe(1)
+
+		expect(await controller.discardCargo(1)).toBe(true)
+		store.viewSettings.showDiscardCargo = false
+		expect(await controller.resumePendingAction()).toBe(true)
+		expect(store.gameflow.turn).toBe(2)
+		expect(store.gameflow.turnOrder).toEqual([1, 2, 0])
+		expect(personal.pendingAction).toBe(null)
+		expect(store.viewSettings.showDiscardCargo).toBe(false)
+		expect(store.viewSettings.showDiscardEnergy).toBe(false)
+	})
+
+	it("resumes start movement after a cargo discard", async () => {
+		const store = useModelStore()
+		const personal = usePersonalStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.players[0].energy[rf.RED_ENERGY] = 1
+		store.players[0].goods = [0, 1]
+		expect(await controller.startMovement()).toBe(false)
+		expect(store.viewSettings.showDiscardCargo).toBe(true)
+		expect(personal.pendingAction).toEqual({ type: "startMovement" })
+		store.players[0].goods = [0]
+		store.viewSettings.showDiscardCargo = false
+		expect(await controller.resumePendingAction()).toBe(true)
+		expect(store.gameflow.movement.remaining).toBeGreaterThan(0)
+		expect(store.gameflow.movement.active).toBe(true)
+		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(0)
+		expect(store.context.action).toBe(rf.ACT_MOVE)
+	})
+
+	it("opens player trade for another ship on the same planet", () => {
+		const store = useModelStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.players[0].ship.node = "P8"
+		store.players[1].ship.node = "P8"
+		store.players[2].ship.node = "P9"
+		expect(controller.openTradeWith(1)).toBe(true)
+		expect(store.context.selectedTradePlayer).toBe(1)
+		expect(store.viewSettings.showTrade).toBe(true)
+		store.viewSettings.showTrade = false
+		expect(controller.openTradeWith(2)).toBe(false)
+		expect(controller.openTradeWith(0)).toBe(false)
+	})
+
+	it("clears the paid-highway mode when the last build energy is spent", async () => {
+		const store = useModelStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 0
+		store.players[0].energy[rf.YELLOW_ENERGY] = 1
+		store.context.action = rf.ACT_PLACE_HIGHWAYS
+		store.context.highwayCostsEnergy = true
+		const node = map.ROAD_NODES.find((id) => store.board.highways[id] === undefined && map.shipsOnNode(store, id).length === 0)
+		expect(await controller.placeHighway(node, false)).toBe(true)
+		expect(store.context.action).toBe(rf.ACT_NONE)
+		expect(store.context.highwayCostsEnergy).toBe(false)
+	})
+})
+
+describe("game-end reasons in saved history", () => {
+	it("records the admin reason when ending the game now", async () => {
+		const store = useModelStore()
+		const previousWindow = globalThis.window
+		globalThis.window = { confirm: () => true }
+		try {
+			expect(await controller.gameOverNow()).toBe(true)
+		} finally {
+			globalThis.window = previousWindow
+		}
+		expect(store.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
+		expect(store.gameflow.endReason).toBe("admin")
+		expect(store.history.at(-1)[0]).toBe(rf.HIST_GAME_END)
+		expect(store.history.at(-1)[3]).toEqual([rf.END_REASON_VALUES.indexOf("admin")])
+	})
+
+	it("records the action-track reason at turn 24 and replays the finished game", async () => {
+		const store = useModelStore()
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.turn = 24
+		store.gameflow.freeHighwaysLeft = 0
+		store.players[0].ship.node = "P8"
+		store.players[0].gear = ["cargo", "cargo", "cargo", null, null, null, null, null]
+		model.addHistory(rf.HIST_NEW_GAME, -1)
+		expect(await controller.endActionTurn()).toBe(true)
+		expect(store.gameflow.endReason).toBe("actionTrack")
+		expect(store.history.at(-1)[0]).toBe(rf.HIST_GAME_END)
+		expect(store.history.at(-1)[3]).toEqual([rf.END_REASON_VALUES.indexOf("actionTrack")])
+		const replayed = model.getHistoryState(store.history.length - 1)
+		expect(replayed.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
+		expect(replayed.gameflow.endReason).toBe("actionTrack")
+		expect(replayed.gameflow.winnerNames).toEqual(store.gameflow.winnerNames)
 	})
 })

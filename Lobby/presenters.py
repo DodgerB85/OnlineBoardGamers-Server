@@ -2135,31 +2135,60 @@ class DDLpresenter(GamePresenter):
             playerListToNotify = [gp.player.username for gp in game_players if gp.player and gp.player.username != request.user.username]
             self._sendStartGameNotification(request, playerListToNotify)
 
-    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None):
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None):
         from django_q.tasks import async_task
 
         self.clearGeneralDataOnGameEndWithoutSave()
 
-        winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsername)
+        player_rows = list(self.gameObj.players.select_related("player").order_by("seat_order"))
+        departed_names = {
+            gp.player.username
+            for gp in player_rows
+            if gp.player and (gp.is_missing or gp.is_kicked)
+        }
+        departed_seats = {
+            gp.seat_order
+            for gp in player_rows
+            if gp.player and (gp.is_missing or gp.is_kicked)
+        }
+        winner_usernames = [
+            name
+            for name in self.winnerNamesForSeats(winnerSeats, _winnerUsername)
+            if name not in departed_names
+        ]
         self.markWinnerNames(winner_usernames)
 
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
         names = self.getAllPlayersOrderedySeatInArray(True)
-        if _finalPositions and isinstance(_finalPositions[0], (list, tuple)):
-            groups = _finalPositions
+        final_positions = finalPositionsSeats if finalPositionsSeats is not None else _finalPositions
+        if final_positions and isinstance(final_positions[0], (list, tuple)):
+            groups = final_positions
         else:
-            groups = [[seat] for seat in _finalPositions]
+            groups = [[seat] for seat in final_positions]
 
         finalResults = []
+        placed_seats = set()
         for pos, group in enumerate(groups):
+            group_entries = []
             for seat in group:
-                username = names[seat] if 0 <= seat < len(names) else "Unknown"
+                if isinstance(seat, int) and not isinstance(seat, bool) and 0 <= seat < len(names):
+                    seatPos, username = seat, names[seat]
+                elif isinstance(seat, str) and seat in names:
+                    seatPos = names.index(seat)
+                    username = seat
+                else:
+                    continue
+                if seatPos in departed_seats or username in departed_names:
+                    continue
+                group_entries.append((seatPos, username))
+            for seatPos, username in group_entries:
+                placed_seats.add(seatPos)
                 if pos == 0:
-                    posText = "1st - Congratulations!" if len(group) == 1 else "Joint 1st - Congratulations!"
+                    posText = "1st - Congratulations!" if len(group_entries) == 1 else "Joint 1st - Congratulations!"
                 elif pos == 1:
-                    posText = "Runner Up" if len(group) == 1 else "Joint Runner Up"
+                    posText = "Runner Up" if len(group_entries) == 1 else "Joint Runner Up"
                 elif pos == 2:
                     posText = "3rd"
                 elif pos == 3:
@@ -2171,6 +2200,11 @@ class DDLpresenter(GamePresenter):
                 else:
                     posText = "Last"
                 finalResults.append([username, posText, pos])
+
+        for seatPos, username in enumerate(names):
+            if (seatPos in departed_seats or username in departed_names) and seatPos not in placed_seats:
+                placed_seats.add(seatPos)
+                finalResults.append([username, gettext("Last"), len(groups)])
 
         if not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
             async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "DDL", finalResults, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)

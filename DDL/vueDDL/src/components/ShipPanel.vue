@@ -18,6 +18,10 @@ const playerIndex = computed(() => {
 
 const player = computed(() => (playerIndex.value >= 0 ? store.players[playerIndex.value] : null))
 const active = computed(() => store.gameflow.turnOrder[0] === playerIndex.value)
+const displayName = computed(() => {
+	if (!player.value) return ""
+	return player.value.displayName === rf.BOT_NAME ? player.value.name : player.value.displayName
+})
 
 const slots = computed(() =>
 	rf.SHIP_SLOTS.map((slot, index) => ({
@@ -28,15 +32,6 @@ const slots = computed(() =>
 )
 
 const goods = computed(() => (player.value ? player.value.goods : []))
-
-const gearColour = (key) => {
-	if (key === "navigator") return "#d33a3a"
-	if (key === "builder") return "#d9b21f"
-	if (key === "merchant") return "#2f6fd0"
-	if (key === "cargo") return "#333"
-	return "#ddd"
-}
-
 const speed = computed(() => (player.value ? rules.shipSpeed(player.value) : 0))
 const capacity = computed(() => (player.value ? rules.cargoCapacity(player.value) : 0))
 </script>
@@ -44,35 +39,56 @@ const capacity = computed(() => (player.value ? rules.cargoCapacity(player.value
 <template>
 	<div id="shipPanel" v-if="player">
 		<div class="panelTitle" :style="{ borderColor: personal.getCorrectedColourHex(player.colour) }">
-			<span>{{ player.displayName }}</span>
+			<span class="nameLine">
+				<span class="shipIconWrap" aria-hidden="true">
+					<img class="shipIcon" :src="view.shipImage()" alt="" @error="$event.target.style.display = 'none'" />
+				</span>
+				<span>{{ displayName }}</span>
+			</span>
 			<span class="small">{{ active ? $t("common.currentTurn") : $t("common.waiting") }}</span>
 		</div>
 
 		<div class="energyRow">
-			<span v-for="c in 3" :key="c" class="energyPip" :style="{ backgroundColor: rf.ENERGY_HEX[c - 1] }" :title="$t('energy.title', { colour: view.energyLabel(c - 1) })">
-				{{ player.energy[c - 1] }}<span v-if="player.virtual[c - 1]" class="virtual">+{{ player.virtual[c - 1] }}</span>
+			<span v-for="colour in 3" :key="colour" class="energyMarker" :title="$t('energy.title', { colour: view.energyLabel(colour - 1) })" :aria-label="$t('energy.title', { colour: view.energyLabel(colour - 1) }) + ': ' + player.energy[colour - 1]">
+				<span class="energyPip" :style="{ backgroundColor: rf.ENERGY_HEX[colour - 1] }">
+					<img :src="view.energyImage(colour - 1)" alt="" @error="$event.target.style.display = 'none'" />
+					<span class="energyCount">{{ player.energy[colour - 1] }}</span>
+					<span v-if="player.virtual[colour - 1]" class="virtual">+{{ player.virtual[colour - 1] }}</span>
+				</span>
+				<span class="energyName">{{ view.energyLabel(colour - 1) }}</span>
 			</span>
-			<span class="energyMeta">{{ $t("ship.speedCargo", { speed, used: goods.length, capacity }) }}</span>
 		</div>
+		<div class="energyMeta">{{ $t("ship.speedCargo", { speed, used: goods.length, capacity }) }}</div>
 
 		<div class="shipSlots">
-			<div v-for="slot in slots" :key="slot.index" class="shipSlot" :class="{ filled: slot.gear }" :style="{ borderColor: slot.gear ? gearColour(slot.gear) : '#8a9bb0' }" :title="slot.gear ? view.gearLabel(slot.gear) : $t('ship.emptySlotTitle', { number: slot.number })">
-				<span v-if="!slot.gear" class="slotNumber">{{ slot.number }}</span>
-				<span v-else class="gearName">{{ view.gearLabel(slot.gear) }}</span>
+			<div v-for="slot in slots" :key="slot.index" class="shipSlot" :class="{ filled: slot.gear }" :title="slot.gear ? view.gearLabel(slot.gear) : $t('ship.emptySlotTitle', { number: slot.number })" :aria-label="slot.gear ? view.gearLabel(slot.gear) : $t('ship.emptySlotTitle', { number: slot.number })">
+				<template v-if="slot.gear">
+					<span class="gearIconWrap">
+						<img :src="view.gearImage(slot.gear)" alt="" @error="$event.target.style.display = 'none'" />
+					</span>
+					<span class="gearName">{{ view.gearLabel(slot.gear) }}</span>
+				</template>
+				<span v-else class="slotNumber">{{ slot.number }}</span>
 			</div>
 		</div>
 
 		<div class="cargoBox">
-			<div class="cargoTitle">{{ $t("ship.cargo") }}</div>
+			<div class="cargoTitle">{{ $t("ship.cargo") }} <span class="cargoCap">{{ goods.length }} / {{ capacity }}</span></div>
 			<div class="cargoGoods">
-				<img v-for="(good, index) in goods" :key="index" :src="funcs.goodImage(good)" :title="rf.goodName(good)" class="cargoGood" />
+				<img v-for="(good, index) in goods" :key="index" :src="funcs.goodImage(good)" :title="rf.goodName(good)" :aria-label="rf.goodName(good)" class="cargoGood" />
 				<span v-if="goods.length === 0" class="emptyCargo">{{ $t("common.empty") }}</span>
 			</div>
 		</div>
 
 		<div class="shipMeta">
-			<span>{{ $t("ship.cubes", { count: player.cubes }) }}</span>
-			<span>{{ $t("ship.privileges", { count: player.privileges }) }}</span>
+			<span title="$t('ship.cubes')">{{ $t("ship.cubes", { count: player.cubes }) }}</span>
+			<span class="privilegeMeta" :title="$t('ship.privileges', { count: player.privileges })">
+				<span class="metaIconWrap privilegeWrap">
+					<img :src="view.privilegeImage()" alt="" @error="$event.target.style.display = 'none'" />
+					<span class="metaFallback">P</span>
+				</span>
+				{{ player.privileges }}
+			</span>
 			<span v-if="player.pathways.placed" class="pathwayDone">{{ $t("ship.pathwaysPlaced") }}</span>
 			<span v-else class="pathwayTodo">{{ $t("ship.pathwaysUnused") }}</span>
 		</div>
@@ -88,36 +104,45 @@ const capacity = computed(() => (player.value ? rules.cargoCapacity(player.value
 	border: 2px solid #3d5a80;
 	border-radius: 6px;
 	padding: 6px;
-	font-size: 12px;
+	font-size: 13px;
 	text-align: left;
 	flex: 0 0 auto;
 }
 .panelTitle {
 	display: flex;
 	justify-content: space-between;
-	align-items: baseline;
+	align-items: center;
 	border-bottom: 3px solid;
 	font-weight: bold;
 	font-size: 15px;
-	padding-bottom: 2px;
-	margin-bottom: 4px;
+	padding-bottom: 3px;
+	margin-bottom: 5px;
+	gap: 4px;
 }
-.panelTitle .small { font-size: 10px; color: #555; font-weight: normal; }
-.energyRow { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; flex-wrap: wrap; }
+.nameLine { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.shipIconWrap { display: inline-flex; width: 18px; height: 18px; flex: none; }
+.shipIcon { width: 100%; height: 100%; object-fit: contain; }
+.panelTitle .small { font-size: 12px; color: #555; font-weight: normal; white-space: nowrap; }
+.energyRow { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.energyMarker { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
 .energyPip {
+	position: relative;
 	color: white;
 	font-weight: bold;
 	border-radius: 50%;
-	width: 30px;
-	height: 30px;
+	width: 32px;
+	height: 32px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	border: 2px solid #222;
-	position: relative;
+	overflow: hidden;
 }
-.energyPip .virtual { position: absolute; right: -4px; bottom: -4px; font-size: 9px; background: #111; color: #ffe600; border-radius: 3px; padding: 0 2px; }
-.energyMeta { font-size: 10px; color: #333; }
+.energyPip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: inherit; }
+.energyCount { position: relative; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); }
+.energyPip .virtual { position: absolute; right: -2px; bottom: -2px; font-size: 10px; background: #111; color: #ffe600; border-radius: 3px; padding: 0 2px; z-index: 1; }
+.energyName { font-size: 12px; color: #333; }
+.energyMeta { font-size: 12px; color: #333; margin-bottom: 5px; }
 .shipSlots {
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
@@ -125,26 +150,34 @@ const capacity = computed(() => (player.value ? rules.cargoCapacity(player.value
 	margin-bottom: 5px;
 }
 .shipSlot {
-	min-height: 34px;
+	min-height: 32px;
 	border: 2px dashed #8a9bb0;
 	border-radius: 4px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	gap: 4px;
 	background: #e8eef5;
-	padding: 2px;
+	padding: 2px 3px;
 	text-align: center;
 }
-.shipSlot.filled { border-style: solid; background: #fff; }
-.slotNumber { font-size: 18px; color: #6a7c93; font-weight: bold; }
-.gearName { font-size: 10px; font-weight: bold; }
-.cargoBox { border-top: 1px solid #b8c6d6; padding-top: 3px; margin-top: 2px; }
-.cargoTitle { font-weight: bold; font-size: 11px; }
-.cargoGoods { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; align-items: center; }
-.cargoGood { width: 26px; height: 26px; border: 1px solid #aaa; border-radius: 3px; background: #fff; }
-.emptyCargo { color: #888; font-style: italic; font-size: 11px; }
-.shipMeta { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid #b8c6d6; margin-top: 3px; padding-top: 3px; font-size: 10px; color: #333; }
+.shipSlot.filled { border-style: solid; border-color: #6d7f93; background: #fff; }
+.gearIconWrap { display: inline-flex; width: 20px; height: 20px; flex: none; }
+.gearIconWrap img { width: 100%; height: 100%; object-fit: contain; }
+.slotNumber { font-size: 15px; color: #5b6c80; font-weight: bold; }
+.gearName { font-size: 12px; font-weight: bold; line-height: 1.1; overflow-wrap: anywhere; }
+.cargoBox { border-top: 1px solid #b8c6d6; padding-top: 4px; margin-top: 2px; }
+.cargoTitle { font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; gap: 4px; }
+.cargoCap { font-weight: normal; color: #444; font-size: 12px; }
+.cargoGoods { display: flex; flex-wrap: wrap; gap: 3px; min-height: 28px; align-items: center; margin-top: 2px; }
+.cargoGood { width: 28px; height: 28px; border: 1px solid #aaa; border-radius: 3px; background: #fff; object-fit: contain; }
+.emptyCargo { color: #777; font-style: italic; font-size: 12px; }
+.shipMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #b8c6d6; margin-top: 4px; padding-top: 4px; font-size: 12px; color: #333; }
+.privilegeMeta { display: inline-flex; align-items: center; gap: 3px; }
+.metaIconWrap { position: relative; display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: #d9d9d9; border: 1px solid #555; align-items: center; justify-content: center; overflow: hidden; }
+.metaIconWrap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.metaFallback { font-size: 9px; font-weight: bold; color: #222; }
 .pathwayDone { color: #126b2a; }
 .pathwayTodo { color: #8a4b00; }
-.auctionNote { font-size: 10px; color: #8a4b00; margin-top: 3px; }
+.auctionNote { font-size: 11px; color: #8a4b00; margin-top: 3px; }
 </style>

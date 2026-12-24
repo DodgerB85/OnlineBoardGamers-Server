@@ -17,6 +17,10 @@ export function clone(obj) {
 	return JSON.parse(JSON.stringify(obj))
 }
 
+export function isMissingPlayer(player) {
+	return !!player && (player.missing === true || player.displayName === rf.BOT_NAME)
+}
+
 export function makeEmptyEnergy() {
 	return [0, 0, 0]
 }
@@ -347,6 +351,7 @@ export function createInitialState({ playerNames, colours, seed = 1, auction = f
 			pendingExplore: null,
 			finalPositions: [],
 			winnerNames: [],
+			endReason: null,
 		},
 		history: [],
 	}
@@ -355,8 +360,7 @@ export function createInitialState({ playerNames, colours, seed = 1, auction = f
 export function setupOrder(state) {
 	const setup = state.gameflow.setup
 	const order = setup.auctionResolved && setup.auctionOrder.length > 0 ? setup.auctionOrder : state.gameflow.fullTurnOrder
-	// A kicked player leaves fullTurnOrder but stays in the saved auction order.
-	return order.filter((idx) => state.gameflow.fullTurnOrder.includes(idx))
+	return order.filter((idx) => state.gameflow.fullTurnOrder.includes(idx) && state.players[idx] && !isMissingPlayer(state.players[idx]))
 }
 
 function everyoneDone(state, done) {
@@ -463,12 +467,16 @@ export function submitStartingPlanet(state, playerIndex, planetId) {
 	return { ok: true }
 }
 
+function missingOrder(state) {
+	return state.gameflow.fullTurnOrder.filter((idx) => state.players[idx] && isMissingPlayer(state.players[idx]))
+}
+
 function advanceSetup(state) {
 	const setup = state.gameflow.setup
 	if (setup.stage === rf.TURN_SETUP_POSITION && currentSetupPlayer(state) < 0) {
-		setup.auctionOrder = setup.auctionPositions.filter((idx) => state.gameflow.fullTurnOrder.includes(idx))
-		state.gameflow.fullTurnOrder = [...setup.auctionOrder]
+		setup.auctionOrder = setup.auctionPositions.filter((idx) => idx !== null && state.gameflow.fullTurnOrder.includes(idx) && state.players[idx] && !isMissingPlayer(state.players[idx]))
 		state.gameflow.turnOrder = [...setup.auctionOrder]
+		state.gameflow.fullTurnOrder = [...new Set([...setup.auctionOrder, ...missingOrder(state)])]
 		setup.stage = rf.TURN_SETUP_GEAR
 	}
 	if (setup.stage === rf.TURN_SETUP_GEAR && everyoneDone(state, setup.gearDone)) setup.stage = rf.TURN_SETUP_PLANET
@@ -478,7 +486,8 @@ function advanceSetup(state) {
 		state.gameflow.actionTurn = 1
 		state.gameflow.turnType = rf.TURN_CHOOSE
 		state.gameflow.turnOrder = [...setupOrder(state)]
-		state.gameflow.fullTurnOrder = [...setupOrder(state)]
+		const ordered = setup.auctionResolved && setup.auctionOrder.length > 0 ? setup.auctionOrder : state.gameflow.fullTurnOrder
+		state.gameflow.fullTurnOrder = [...new Set([...ordered, ...missingOrder(state)])]
 		setup.stage = "DONE"
 	}
 }
@@ -487,9 +496,13 @@ export function advanceSetupAfterDeparture(state) {
 	if (state.gameflow.phase !== rf.PHASE_SETUP) return
 	const setup = state.gameflow.setup
 	if (setup.stage === rf.TURN_SETUP_POSITION) {
-		const active = state.gameflow.fullTurnOrder
+		const active = state.gameflow.fullTurnOrder.filter((idx) => state.players[idx] && !isMissingPlayer(state.players[idx]))
 		setup.auctionPositions = setup.auctionPositions.filter((idx) => idx === null || active.includes(idx))
-		while (setup.auctionPositions.length > active.length) setup.auctionPositions.splice(setup.auctionPositions.lastIndexOf(null), 1)
+		while (setup.auctionPositions.length > active.length) {
+			const last = setup.auctionPositions.lastIndexOf(null)
+			if (last < 0) break
+			setup.auctionPositions.splice(last, 1)
+		}
 	}
 	advanceSetup(state)
 }
@@ -919,7 +932,7 @@ export function proposeTrade(state, fromIndex, toIndex, give, receive) {
 	const existing = state.board.trades.find((t) => t.status === "pending" && ((t.from === fromIndex && t.to === toIndex) || (t.from === toIndex && t.to === fromIndex)))
 	if (existing) return { ok: false, message: t("errors.pendingTradeExists") }
 	const trade = {
-		id: "T" + Date.now() + "-" + fromIndex + "-" + toIndex,
+		id: state.board.trades.reduce((max, existing) => Math.max(max, Number(existing.id) || 0), 0) + 1,
 		from: fromIndex,
 		to: toIndex,
 		give: [...give],
@@ -994,8 +1007,8 @@ export function finishActionTurn(state) {
 	state.gameflow.pendingExplore = null
 	state.gameflow.turn++
 	if (state.gameflow.turn > 24) {
-		endGame(state)
-		return { ok: true, gameOver: true }
+		const ended = endGame(state, "actionTrack")
+		return { ...ended, ok: true, gameOver: true }
 	}
 	advancePlayer(state)
 	return { ok: true }
@@ -1012,8 +1025,8 @@ export function skipTurn(state) {
 	if (state.gameflow.turnType === rf.TURN_ACTION) {
 		state.gameflow.turn++
 		if (state.gameflow.turn > 24) {
-			endGame(state)
-			return { ok: true, gameOver: true }
+			const ended = endGame(state, "actionTrack")
+			return { ...ended, ok: true, gameOver: true }
 		}
 	}
 	advancePlayer(state)
@@ -1025,26 +1038,84 @@ export function finalScore(player) {
 }
 
 export function computeFinalPositions(state) {
-	const scores = state.players.map((p, idx) => ({ idx, score: finalScore(p) }))
-	scores.sort((a, b) => b.score - a.score || a.idx - b.idx)
+	const entries = state.players.map((p, idx) => ({ idx, score: finalScore(p), missing: isMissingPlayer(p) }))
+	const active = entries.filter((entry) => !entry.missing).sort((a, b) => b.score - a.score || a.idx - b.idx)
+	const departed = entries.filter((entry) => entry.missing).sort((a, b) => b.score - a.score || a.idx - b.idx)
 	const groups = []
-	for (const entry of scores) {
+	for (const entry of active) {
 		if (groups.length === 0 || groups[groups.length - 1][0].score !== entry.score) groups.push([entry])
 		else groups[groups.length - 1].push(entry)
 	}
-	return groups.map((group) => group.map((entry) => entry.idx))
+	const result = groups.map((group) => group.map((entry) => entry.idx))
+	// Departed seats stay in the final standings, last, with their real index.
+	for (const entry of departed) result.push([entry.idx])
+	return result
 }
 
-export function endGame(state) {
+export function endGame(state, reason) {
 	state.gameflow.phase = rf.PHASE_GAME_OVER
 	state.gameflow.turnType = rf.TURN_GAME_OVER
+	if (reason !== undefined) state.gameflow.endReason = reason
+	else if (state.gameflow.endReason === undefined) state.gameflow.endReason = null
 	state.gameflow.finalPositions = computeFinalPositions(state)
-	state.gameflow.winnerNames = state.gameflow.finalPositions.length > 0 ? state.gameflow.finalPositions[0].map((idx) => state.players[idx].name) : []
-	return { ok: true, finalPositions: state.gameflow.finalPositions, winnerNames: state.gameflow.winnerNames }
+	const firstGroup = state.gameflow.finalPositions[0] || []
+	state.gameflow.winnerNames = firstGroup.filter((idx) => state.players[idx] && !isMissingPlayer(state.players[idx])).map((idx) => state.players[idx].name)
+	return { ok: true, finalPositions: state.gameflow.finalPositions, winnerNames: state.gameflow.winnerNames, endReason: state.gameflow.endReason }
+}
+
+// Missing seats leave the active turn order but stay in fullTurnOrder and the
+// final standings. A game with fewer than two non-missing players ends here.
+export function removeMissingPlayers(state, missingIndices, reason = "missing", actorSeat = -1) {
+	const flow = state.gameflow
+	const indices = []
+	if (Array.isArray(missingIndices)) {
+		for (const raw of missingIndices) {
+			const idx = Number(raw)
+			if (Number.isInteger(idx) && idx >= 0 && idx < state.players.length && !indices.includes(idx)) indices.push(idx)
+		}
+	}
+	if (indices.length === 0) return { ok: true, missingIndices: [], newlyMissing: [], gameOver: state.gameflow.phase === rf.PHASE_GAME_OVER }
+	const newlyMissing = []
+	for (const idx of indices) {
+		const player = state.players[idx]
+		if (!player) continue
+		if (!isMissingPlayer(player)) newlyMissing.push(idx)
+		player.missing = true
+		player.displayName = rf.BOT_NAME
+	}
+	const remaining = state.players.filter((player) => !isMissingPlayer(player)).length
+	const wasCurrent = flow.phase === rf.PHASE_MAIN && indices.includes(currentPlayerIndex(state))
+	if (flow.phase === rf.PHASE_SETUP) {
+		flow.turnOrder = flow.turnOrder.filter((idx) => !indices.includes(idx))
+		advanceSetupAfterDeparture(state)
+		if (flow.phase === rf.PHASE_SETUP) {
+			const next = currentSetupPlayer(state)
+			const pos = next >= 0 ? flow.turnOrder.indexOf(next) : -1
+			if (pos > 0) flow.turnOrder = [...flow.turnOrder.slice(pos), ...flow.turnOrder.slice(0, pos)]
+		}
+	} else {
+		if (flow.phase === rf.PHASE_MAIN && wasCurrent && remaining >= 2) skipTurn(state)
+		flow.turnOrder = flow.turnOrder.filter((idx) => !indices.includes(idx))
+	}
+	let gameOver = flow.phase === rf.PHASE_GAME_OVER
+	let ended = null
+	if (!gameOver && remaining < 2) {
+		ended = endGame(state, "notEnoughPlayers")
+		gameOver = true
+	}
+	return {
+		ok: true,
+		missingIndices: indices,
+		newlyMissing,
+		gameOver,
+		endReason: ended ? ended.endReason : flow.endReason ?? null,
+		finalPositions: ended ? ended.finalPositions : undefined,
+		winnerNames: ended ? ended.winnerNames : undefined,
+	}
 }
 
 export function winnerUsername(state) {
-	return state.gameflow.winnerNames[0] || state.players[0].name
+	return state.gameflow.winnerNames[0] || state.players.find((player) => !isMissingPlayer(player))?.name || state.players[0]?.name || ""
 }
 
 export function isCurrentPlayer(state, playerIndex) {

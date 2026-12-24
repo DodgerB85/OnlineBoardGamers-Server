@@ -102,6 +102,8 @@ services:
     volumes:
       - ./DDL/vueDDL/src:/app/src
       - ./DDL/static/DDL:/static/DDL
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3044:3044"
 

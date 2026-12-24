@@ -47,6 +47,81 @@ function buildTournamentData() {
 	return result
 }
 
+function parseVotes(value) {
+	if (typeof value === "string") {
+		try {
+			return JSON.parse(value || "{}")
+		} catch {
+			return {}
+		}
+	}
+	return value && typeof value === "object" ? value : {}
+}
+
+function serverMessage(error) {
+	const data = error && error.data
+	return data?.error || data?.errorMessage || data?.message || null
+}
+
+function reloadForVersion(message) {
+	const store = useModelStore()
+	store.gameMessages.errorText = message || t("errors.staleVersion")
+	const loc = typeof window !== "undefined" ? window.location : typeof location !== "undefined" ? location : null
+	if (loc && typeof loc.reload === "function") loc.reload()
+	return null
+}
+
+async function postJson(url, body) {
+	const response = await fetch(url, {
+		method: "POST",
+		body: JSON.stringify(body),
+		headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+	})
+	const parse = async () => {
+		try {
+			return await response.json()
+		} catch {
+			return null
+		}
+	}
+	if (response.status === 409) {
+		const data = await parse()
+		return reloadForVersion(data?.error || data?.errorMessage || data?.message)
+	}
+	if (!response.ok) {
+		const data = await parse()
+		if (data && data.reload === true) return reloadForVersion(data.error || data.errorMessage || data.message)
+		const error = new Error(data?.error || data?.errorMessage || data?.message || `HTTP ${response.status || "error"}`)
+		error.status = response.status
+		error.data = data || {}
+		throw error
+	}
+	const data = await parse()
+	if (data && data.reload === true) return reloadForVersion(data.error || data.errorMessage || data.message)
+	return data
+}
+
+// Apply kickout/flexi-time fields shared by every save, poll, rewind and
+// kickout response. Absent fields are left alone so a partial response cannot
+// hide an active timer.
+function applyKickoutState(data) {
+	if (!data || typeof data !== "object") return
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (data.latestUpdate !== undefined) {
+		personal.latestUpdate = data.latestUpdate
+		if (typeof window !== "undefined" && window.initData) window.initData.latestUpdate = data.latestUpdate
+	}
+	if (data.secondsToNextKickout !== undefined) personal.secondsToNextKickout = data.secondsToNextKickout
+	if (data.kickoutRequired !== undefined) personal.kickoutRequired = data.kickoutRequired
+	if (Array.isArray(data.KickoutFlexiDataArray)) personal.kickoutFlexiData = data.KickoutFlexiDataArray
+	if (data.kickoutVotesData !== undefined) store.kickoutVotesData = parseVotes(data.kickoutVotesData)
+	if (data.kickoutVoteThreshold !== undefined) store.kickoutVoteThreshold = data.kickoutVoteThreshold
+	if (data.votesData !== undefined && data.kickoutVotesData === undefined) store.kickoutVotesData = parseVotes(data.votesData)
+	if (data.threshold !== undefined && data.kickoutVoteThreshold === undefined) store.kickoutVoteThreshold = data.threshold
+	if (data.finishedGame !== undefined) personal.finishedGame = Boolean(data.finishedGame)
+}
+
 // Saves are queued so two actions in quick succession cannot drop one: the old
 // code returned early while a previous save was still in flight.
 let saveQueue = Promise.resolve()
@@ -62,17 +137,23 @@ async function performSave(saveRewind = true, options = {}) {
 	const personal = usePersonalStore()
 	if (personal.haltPlay || store.viewSettings.showReplay) return
 	let wsConnecting = null
-	if (personal.liveWS) wsConnecting = WS.StartWebSocket()
+	if (personal.liveWS && !personal.trainingGame && typeof WS.StartWebSocket === "function") {
+		try {
+			wsConnecting = WS.StartWebSocket()
+		} catch {
+			wsConnecting = null
+		}
+	}
 
 	personal.haltPlay = true
 	store.viewSettings.showLoader = true
 
 	const { allIsCurrentPlayers, allRemainingPlayersInTurnOrder, allIsCurrentPlayerSeats, allRemainingPlayerSeats } = getNextCurrentPlayers()
-
+	const finished = store.gameflow.phase === rf.PHASE_GAME_OVER
 	const postData = {
 		action: "saveGame",
 		latestUpdate: personal.latestUpdate,
-		gameData: model.exportGameData(),
+		gameData: model.exportGameData(finished),
 		turn: store.gameflow.turn,
 		phase: store.gameflow.phase,
 		status: "ACTIVE",
@@ -91,78 +172,70 @@ async function performSave(saveRewind = true, options = {}) {
 	}
 	if (rf.SUPER_USERS.includes(personal.name) && personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 
-	if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
+	if (finished) {
 		postData.status = "FINISHED"
 		postData.saveRewind = false
 		postData.winnerUsername = store.gameflow.winnerNames
 		postData.winnerSeats = store.gameflow.finalPositions?.[0] || []
 		postData.finalPositions = store.gameflow.finalPositions
+		postData.finalPositionsSeats = store.gameflow.finalPositions
 		postData.tournamentData = buildTournamentData()
 	}
 
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify(postData),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/processDDLturn/", postData)
+		if (!data) return
 		if (data.syncError === true) {
 			store.gameMessages.errorText = t("errors.staleVersion")
-			store.viewSettings.showLoader = false
-			personal.haltPlay = false
 			return
 		}
-		if (data.errorMessage) {
-			store.gameMessages.errorText = data.errorMessage
-			store.viewSettings.showLoader = false
-			personal.haltPlay = false
+		if (data.errorMessage || data.error) {
+			store.gameMessages.errorText = data.errorMessage || data.error
 			return
 		}
-		personal.latestUpdate = data.latestUpdate
-		window.initData.latestUpdate = data.latestUpdate
-		personal.secondsToNextKickout = data.secondsToNextKickout
-		if (personal.liveWS) WS.broadcastGameUpdate(wsConnecting)
+		applyKickoutState(data)
+		// Any accepted save reset the server turn clock.
+		if (data.kickoutRequired === undefined) personal.kickoutRequired = 0
+		if (finished) personal.finishedGame = true
+		if (typeof WS.broadcastGameUpdate === "function" && (personal.liveWS || wsConnecting)) {
+			try {
+				Promise.resolve(WS.broadcastGameUpdate(wsConnecting)).catch(() => {})
+			} catch {
+				/* notification failures must not fail the save */
+			}
+		}
 		store.viewSettings.showLoader = false
 		personal.haltPlay = false
-		personal.kickoutRequired = 0
 		controller.startPlayerTurn()
-		if (personal.liveWS) WS.refreshPendingGameUpdate()
 	} catch (error) {
 		console.error("Error saving game:", error)
-		store.gameMessages.errorText = t("errors.saveGame")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.saveGame")
 		store.viewSettings.showLoader = false
 		personal.haltPlay = false
+	} finally {
+		if (store.viewSettings.showLoader) store.viewSettings.showLoader = false
+		if (personal.haltPlay) personal.haltPlay = false
+		// A notice that arrived while this save was in flight is fetched now.
+		if (personal.liveWS && !personal.trainingGame && typeof WS.refreshPendingGameUpdate === "function") WS.refreshPendingGameUpdate()
 	}
 }
 
 export async function saveBid(bid, round = 1, tiedPlayers = []) {
 	const personal = usePersonalStore()
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({ action: "saveBid", gameID: personal.gameID, bid, round, tiedPlayers }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		return await response.json()
+		const data = await postJson("/DDL/processDDLturn/", { action: "saveBid", gameID: personal.gameID, bid, round, tiedPlayers })
+		return data || { ok: false, error: t("errors.couldNotSaveBid") }
 	} catch (error) {
 		console.error("Error saving bid:", error)
-		return { ok: false, error: t("errors.couldNotSaveBid") }
+		return { ok: false, error: serverMessage(error) || t("errors.couldNotSaveBid") }
 	}
 }
 
 export async function getBids(round = 1, tiedPlayers = []) {
 	const personal = usePersonalStore()
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({ action: "getBids", gameID: personal.gameID, round, tiedPlayers }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		return await response.json()
+		const data = await postJson("/DDL/processDDLturn/", { action: "getBids", gameID: personal.gameID, round, tiedPlayers })
+		return data || { ready: false }
 	} catch (error) {
 		console.error("Error getting bids:", error)
 		return { ready: false }
@@ -172,17 +245,11 @@ export async function getBids(round = 1, tiedPlayers = []) {
 export async function openAuctionTiebreak(tiedPlayers) {
 	const personal = usePersonalStore()
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({ action: "openTiebreak", gameID: personal.gameID, latestUpdate: personal.latestUpdate, tiedPlayers }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		const data = await response.json()
-		if (!response.ok && !data.error) throw new Error("Network response was not ok")
-		return data
+		const data = await postJson("/DDL/processDDLturn/", { action: "openTiebreak", gameID: personal.gameID, latestUpdate: personal.latestUpdate, tiedPlayers })
+		return data || { ok: false, error: t("errors.couldNotSaveBid") }
 	} catch (error) {
 		console.error("Error opening tie-break:", error)
-		return { ok: false, error: t("errors.couldNotSaveBid") }
+		return { ok: false, error: serverMessage(error) || t("errors.couldNotSaveBid") }
 	}
 }
 
@@ -191,15 +258,14 @@ export async function sendChatMessage(newEntry) {
 	const personal = usePersonalStore()
 	store.viewSettings.showLoader = true
 	try {
-		const response = await fetch("/DDL/sendChatMessageDDL/", {
-			method: "POST",
-			body: JSON.stringify({ action: "sendChatMessage", player: personal.name, gameID: personal.gameID, newEntry }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/sendChatMessageDDL/", { action: "sendChatMessage", player: personal.name, gameID: personal.gameID, newEntry })
+		if (!data) return false
+		if (data.error) {
+			store.gameMessages.errorText = data.error
+			return false
+		}
 		store.chatData = funcs.decompressChatData(data.chatData, personal.gameCreationTimestamp)
-		if (personal.liveWS) WS.broadcastChatUpdate()
+		if (personal.liveWS && typeof WS.broadcastChatUpdate === "function") WS.broadcastChatUpdate()
 		return true
 	} catch (error) {
 		console.error("Error sending chat:", error)
@@ -213,15 +279,9 @@ export async function reloadChatData() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	try {
-		const response = await fetch("/DDL/data/2/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/data/2/", { gameID: personal.gameID })
+		if (!data) return
 		store.chatData = funcs.decompressChatData(data.chatData, personal.gameCreationTimestamp)
-		store.viewSettings.showChat = true
 	} catch (error) {
 		console.error("Error fetching chat data:", error)
 	}
@@ -233,27 +293,26 @@ export async function saveNotes() {
 	store.viewSettings.showLoader = true
 	store.gameMessages.errorText = ""
 	try {
-		const response = await fetch("/DDL/saveNotesDDL/", {
-			method: "POST",
-			body: JSON.stringify({ action: "saveNotes", player: personal.name, gameID: personal.gameID, notes: funcs.htmlEscape(personal.notes) }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+		const data = await postJson("/DDL/saveNotesDDL/", {
+			action: "saveNotes",
+			player: personal.name,
+			gameID: personal.gameID,
+			notes: personal.notes,
 		})
-		const data = await response.json()
+		if (!data) return
 		if (data.error) {
 			store.gameMessages.errorText = data.error
-			store.viewSettings.showLoader = false
 			return
 		}
-		if (!response.ok) throw new Error("Network response was not ok")
 		if (!data.notePosted) {
 			store.gameMessages.errorText = t("errors.webmaster")
-			return
 		}
 	} catch (error) {
 		console.error("Error saving notes:", error)
-		store.gameMessages.errorText = t("errors.saveNotes")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.saveNotes")
+	} finally {
+		store.viewSettings.showLoader = false
 	}
-	store.viewSettings.showLoader = false
 }
 
 export async function resign() {
@@ -261,18 +320,30 @@ export async function resign() {
 	const personal = usePersonalStore()
 	store.viewSettings.showLoader = true
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID, action: "resign", user: personal.name }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+		const data = await postJson("/DDL/processDDLturn/", {
+			gameID: personal.gameID,
+			action: "resign",
+			user: personal.name,
+			latestUpdate: personal.latestUpdate,
+			seat: personal.pov,
 		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
-		if (data.missingPlayers && data.missingPlayers.length > 0) await dropMissingPlayers(data.missingPlayers)
+		if (!data) return false
+		if (data.syncError) {
+			store.gameMessages.errorText = t("errors.staleVersion")
+			return false
+		}
+		if (data.error || data.errorMessage) {
+			store.gameMessages.errorText = data.error || data.errorMessage
+			return false
+		}
+		applyKickoutState(data)
+		if (Array.isArray(data.missingPlayers) && data.missingPlayers.length > 0) {
+			await dropMissingPlayers(data.missingPlayers, "resign", personal.pov)
+		}
 		return true
 	} catch (error) {
 		console.error("Error resigning:", error)
-		store.gameMessages.errorText = t("errors.resigning")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.resigning")
 		return false
 	} finally {
 		store.viewSettings.showLoader = false
@@ -281,57 +352,53 @@ export async function resign() {
 
 // Resigned and kicked seats leave both turn orders, then the next real player's
 // turn is saved. A missing current player's turn is closed first.
-async function dropMissingPlayers(missingNames) {
+async function dropMissingPlayers(missingNames, reason = "missing", actorSeat = -1) {
 	const store = useModelStore()
-	const missingIndices = missingNames.map((name) => store.players.findIndex((p) => p.name === name)).filter((idx) => idx >= 0)
-	model.dropMissingPlayers(missingIndices)
+	const missingIndices = (missingNames || []).map((name) => store.players.findIndex((p) => p.name === name)).filter((idx) => idx >= 0)
+	model.dropMissingPlayers(missingIndices, reason, actorSeat)
 	await saveGame(true)
 }
 
 export async function kickout() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (store.viewSettings.showReplay) return
+	if (store.viewSettings.showReplay) return false
 	store.viewSettings.showLoader = true
 	const kickedPlayerObj = controller.currentPlayerObj()
+	const kickedSeat = controller.currentPlayerIndex()
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({
-				action: "kickout",
-				gameID: personal.gameID,
-				kickedName: kickedPlayerObj.name,
-				kickedSeat: controller.currentPlayerIndex(),
-				seat: personal.pov,
-				latestUpdate: personal.latestUpdate,
-			}),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+		const data = await postJson("/DDL/processDDLturn/", {
+			action: "kickout",
+			gameID: personal.gameID,
+			kickedName: kickedPlayerObj?.name,
+			kickedSeat,
+			seat: personal.pov,
+			latestUpdate: personal.latestUpdate,
 		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		if (!data) return false
 		if (data.syncError) {
 			store.gameMessages.errorText = t("errors.staleVersion")
-			return
+			return false
 		}
+		if (data.error || data.errorMessage) {
+			store.gameMessages.errorText = data.error || data.errorMessage
+			return false
+		}
+		applyKickoutState(data)
 		if (data.voteCast) {
-			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
-			if (data.threshold) store.kickoutVoteThreshold = data.threshold
+			if (data.votesData !== undefined) store.kickoutVotesData = parseVotes(data.votesData)
+			if (data.threshold !== undefined) store.kickoutVoteThreshold = data.threshold
 			store.gameMessages.successText = t("messages.kickoutVote")
 			return data
 		}
-
-		personal.latestUpdate = data.latestUpdate
-		personal.secondsToNextKickout = data.secondsToNextKickout
-
-		if (data.missingPlayers && data.missingPlayers.length > 0) {
-			personal.kickoutRequired = 0
-			await dropMissingPlayers(data.missingPlayers)
+		if (Array.isArray(data.missingPlayers) && data.missingPlayers.length > 0) {
+			await dropMissingPlayers(data.missingPlayers, "kickout", personal.pov >= 0 ? personal.pov : -1)
 		}
-
 		return data
 	} catch (error) {
 		console.error("Error kicking:", error)
-		rf.doAdminAlrt(t("errors.kicking"))
+		store.gameMessages.errorText = serverMessage(error) || t("errors.kicking")
+		return false
 	} finally {
 		store.viewSettings.showLoader = false
 	}
@@ -343,30 +410,24 @@ export async function copyGameToNewPracticeGame() {
 
 	// Frame k is the state after history[k]; the last frame is the live state.
 	const historyCopy = [...store.history]
-	let data
+	let gameData
 	try {
 		store.history = store.history.slice(0, Math.min(store.replayStep + 1, store.history.length))
-		data = model.exportGameData()
+		gameData = model.exportGameData()
 	} finally {
 		store.history = historyCopy
 	}
 
-	const csrftoken = funcs.getCookie("csrftoken")
 	try {
-		const response = await fetch("/createGameCopy/", {
-			method: "POST",
-			body: JSON.stringify({
-				action: "copyGame",
-				gameID: personal.gameID,
-				pov: personal.pov,
-				turn: store.gameflow.turn,
-				phase: store.gameflow.phase,
-				data,
-			}),
-			headers: { "X-CSRFToken": csrftoken },
+		const data = await postJson("/createGameCopy/", {
+			action: "copyGame",
+			gameID: personal.gameID,
+			pov: personal.pov,
+			turn: store.gameflow.turn,
+			phase: store.gameflow.phase,
+			data: gameData,
 		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		return await response.json()
+		return data || null
 	} catch (error) {
 		console.error("Error copying DDL game:", error)
 		return null
@@ -378,89 +439,79 @@ export async function castVote(topic) {
 	const personal = usePersonalStore()
 	store.viewSettings.showLoader = true
 	try {
-		const response = await fetch("/DDL/castVote/", {
-			method: "POST",
-			body: JSON.stringify({ action: "castVote", topic, gameID: personal.gameID }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/castVote/", { action: "castVote", topic, gameID: personal.gameID })
+		if (!data) return
 		if (data.voteChanged === true) {
 			if (topic === rf.DELETE_VOTE_TOPIC) {
 				personal.votedToDelete = true
-				store.deleteVotesData = JSON.parse(data.votesData)
+				store.deleteVotesData = parseVotes(data.votesData)
 				if (data.redirect_url) window.location.href = data.redirect_url
 			} else if (topic === rf.STATS_EXCLUDE_VOTE_TOPIC) {
 				personal.votedToExclude = true
-				store.statsExcludeVotesData = JSON.parse(data.votesData)
+				store.statsExcludeVotesData = parseVotes(data.votesData)
 			}
-		} else store.gameMessages.errorText = t("errors.castingVote")
+		} else store.gameMessages.errorText = data.error || t("errors.castingVote")
 	} catch (error) {
 		console.error("Error casting vote:", error)
-		store.gameMessages.errorText = t("errors.castingVote")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.castingVote")
+	} finally {
+		store.viewSettings.showLoader = false
 	}
-	store.viewSettings.showLoader = false
 }
 
 export async function checkForLatestData() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	try {
-		const response = await fetch("/DDL/data/3/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID, latestUpdate: personal.latestUpdate }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/data/3/", { gameID: personal.gameID, latestUpdate: personal.latestUpdate })
+		if (!data) return
 		if (data.gameDoesNotExist === true) {
-			location.reload()
+			reloadForVersion(t("errors.staleVersion"))
 			return
 		}
-		if (data.latest === true) return
-		model.importGameData(data.gameData)
-		model.rebuildTurnOrder()
-		personal.latestUpdate = data.latestUpdate
-		personal.secondsToNextKickout = data.secondsToNextKickout
-		personal.kickoutRequired = data.kickoutRequired || 0
-		window.initData.latestUpdate = data.latestUpdate
+		if (data.latest === true) {
+			applyKickoutState(data)
+			return
+		}
+		if (data.errorMessage || data.error) {
+			store.gameMessages.errorText = data.errorMessage || data.error
+			return
+		}
+		if (data.finishedGame !== undefined) personal.finishedGame = Boolean(data.finishedGame)
+		if (data.gameData !== undefined) {
+			model.importGameData(data.gameData, { finished: data.finishedGame === true })
+			model.rebuildTurnOrder()
+		}
+		applyKickoutState(data)
 		controller.startPlayerTurn()
 	} catch (error) {
 		console.error("Error checking for latest data:", error)
 	}
 }
 
-
 export async function loadRewind() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.viewSettings.showLoader = true
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({ action: "loadRewind", gameID: personal.gameID, latestUpdate: personal.latestUpdate }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		const data = await postJson("/DDL/processDDLturn/", { action: "loadRewind", gameID: personal.gameID, latestUpdate: personal.latestUpdate })
+		if (!data) return
 		if (data.syncError) {
 			store.gameMessages.errorText = t("errors.staleVersion")
 			return
 		}
-		if (data.errorMessage) {
-			store.gameMessages.errorText = data.errorMessage
+		if (data.errorMessage || data.error) {
+			store.gameMessages.errorText = data.errorMessage || data.error
 			return
 		}
+		applyKickoutState(data)
 		model.importGameData(data.gameData)
-		model.addHistory(rf.HIST_REWIND, personal.pov)
-		personal.latestUpdate = data.latestUpdate
-		personal.kickoutRequired = 0
-		window.initData.latestUpdate = data.latestUpdate
+		model.addHistory(rf.HIST_REWIND, personal.pov >= 0 ? personal.pov : -1, 0)
 		if (!(await updateDataFromLoadRewind())) return
 		store.gameMessages.successText = t("messages.rewindLoaded")
 	} catch (error) {
 		console.error("Error rewinding:", error)
-		store.gameMessages.errorText = t("errors.rewind")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.rewind")
 	} finally {
 		store.viewSettings.showLoader = false
 		store.viewSettings.performingRewind = false
@@ -472,37 +523,34 @@ async function updateDataFromLoadRewind() {
 	const personal = usePersonalStore()
 	const { allIsCurrentPlayers, allRemainingPlayersInTurnOrder, allIsCurrentPlayerSeats, allRemainingPlayerSeats } = getNextCurrentPlayers()
 	try {
-		const response = await fetch("/DDL/processDDLturn/", {
-			method: "POST",
-			body: JSON.stringify({
-				action: "updateDataFromLoadRewind",
-				latestUpdate: personal.latestUpdate,
-				turn: store.gameflow.turn,
-				allIsCurrentPlayers,
-				allRemainingPlayersInTurnOrder,
-				allIsCurrentPlayerSeats,
-				allRemainingPlayerSeats,
-				gameID: personal.gameID,
-				phase: store.gameflow.phase,
-				gameData: model.exportGameData(),
-			}),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
+		const data = await postJson("/DDL/processDDLturn/", {
+			action: "updateDataFromLoadRewind",
+			latestUpdate: personal.latestUpdate,
+			turn: store.gameflow.turn,
+			allIsCurrentPlayers,
+			allRemainingPlayersInTurnOrder,
+			allIsCurrentPlayerSeats,
+			allRemainingPlayerSeats,
+			gameID: personal.gameID,
+			phase: store.gameflow.phase,
+			gameData: model.exportGameData(),
 		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
+		if (!data) return false
 		if (data.syncError) {
 			store.gameMessages.errorText = t("errors.staleVersion")
 			return false
 		}
-		personal.latestUpdate = data.latestUpdate
-		window.initData.latestUpdate = data.latestUpdate
-		personal.secondsToNextKickout = data.secondsToNextKickout
-		if (personal.liveWS) WS.broadcastGameUpdate()
+		if (data.errorMessage || data.error) {
+			store.gameMessages.errorText = data.errorMessage || data.error
+			return false
+		}
+		applyKickoutState(data)
+		if (personal.liveWS && typeof WS.broadcastGameUpdate === "function") WS.broadcastGameUpdate()
 		controller.startPlayerTurn()
 		return true
 	} catch (error) {
 		console.error("Error updating after rewind:", error)
-		store.gameMessages.errorText = t("errors.rewind")
+		store.gameMessages.errorText = serverMessage(error) || t("errors.rewind")
 		return false
 	}
 }

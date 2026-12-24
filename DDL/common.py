@@ -103,7 +103,12 @@ def create_ddl_game(request):
                 game=new_game,
                 player=player,
                 seat_order=idx,
-                notes=shadow_name_notes if player == request.user else "",
+                notes="",
+                hiddenData=(
+                    {"practiceDisplayNames": json.loads(shadow_name_notes)}
+                    if is_training_game and player == request.user and shadow_name_notes
+                    else None
+                ),
             )
 
         if is_training_game:
