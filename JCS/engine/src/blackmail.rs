@@ -1,6 +1,7 @@
 //! Blackmail play windows, and the binding transfers.
 
 use crate::action::*;
+use crate::crown::BULL;
 use crate::data::*;
 use crate::flow::{Chk, Roll};
 use crate::state::*;
@@ -336,18 +337,7 @@ impl State {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
                     return Err(Illegal("bad seat"));
                 }
-                let Some(p) = self.court.iter().position(|&x| x == from) else {
-                    return Err(Illegal("no court share to give"));
-                };
-                if self.has_spouse(to, "joseph_sedley") {
-                    return Err(Illegal("Joseph Sedley may not own shares"));
-                }
-                if !self.can_take_piece(to) {
-                    return Err(Illegal("receiver has no family piece"));
-                }
-                // the receiver places a family piece and the giver's piece goes home
-                self.take_piece(to);
-                self.court[p] = to;
+                self.give_share(from, to)?;
             }
             Action::GivePromise {
                 from,
@@ -438,6 +428,25 @@ impl State {
         Ok(())
     }
 
+    fn give_share(&mut self, from: u8, to: u8) -> R {
+        let Some(p) = self.court.iter().position(|&x| x == from) else {
+            return Err(Illegal("no court share to give"));
+        };
+        if self.support_declared(from) {
+            return Err(Illegal("your shares are already counted in this election"));
+        }
+        if self.has_spouse(to, "joseph_sedley") {
+            return Err(Illegal("Joseph Sedley may not own shares"));
+        }
+        if !self.can_take_piece(to) {
+            return Err(Illegal("receiver has no family piece"));
+        }
+        // the receiver places a family piece and the giver's piece goes home
+        self.take_piece(to);
+        self.court[p] = to;
+        Ok(())
+    }
+
     /// The spouse card that bars `seat` from owning `item`, if any.
     fn barred_from(&self, seat: u8, item: Ent) -> Option<&'static str> {
         match item {
@@ -453,13 +462,13 @@ impl State {
 
     // ============================================================ Crown family board
 
-    /// The promise cubes a favor on the Crown's family board moves now: gained when positive (the
-    /// printed number, or all the Crown has left), paid when negative (always in full). None:
-    /// `seat` cannot make it now. The board: "anytime between the start of the Firms phase and
-    /// the end of the Revenue phase".
+    /// The promise cubes a favor on the Crown's family board, or a Hiring trade from the
+    /// handbook, moves now: gained when positive (the printed number, or all the Crown has left),
+    /// paid when negative (always in full). None: `seat` cannot make it now. The board: "anytime
+    /// between the start of the Firms phase and the end of the Revenue phase".
     pub(crate) fn trade_cubes(&self, seat: u8, trade: Trade) -> Option<i8> {
         let crown = self.crown?;
-        let open = matches!(
+        let board = matches!(
             self.phase,
             Phase::Firms
                 | Phase::FirmStrategy
@@ -468,17 +477,39 @@ impl State {
                 | Phase::Bonuses
                 | Phase::Revenue
         );
-        if !open || seat == crown || seat >= self.n() {
+        // handbook p.3: "Once the New Company Shares step is complete (and not before)", in the
+        // Hiring phase, not a hire during Operation
+        let hiring = self.phase == Phase::Hiring && self.ctx.only.is_none();
+        if seat == crown || seat >= self.n() {
             return None;
         }
         let gain = |printed: u8| Some(printed.min(self.cubes[crown as usize]) as i8);
+        let pay = |cost: u8| (self.cubes[seat as usize] >= cost).then_some(-(cost as i8));
+        let by_climate = |cubes: [u8; 5]| cubes[self.climate as usize];
+        let crown_majority = 2 * self.shares_of(crown) > self.total_shares();
+        let may_own_share = |s: u8| !self.has_spouse(s, "joseph_sedley") && self.can_take_piece(s);
+        let may_give_share = |s: u8| self.court.contains(&s) && !self.support_declared(s);
         match trade {
+            Trade::Pound if hiring && crown_majority && self.players[seat as usize].cash > 0 => {
+                gain(1)
+            }
+            Trade::GiveShare if hiring && may_give_share(seat) && may_own_share(crown) => {
+                // bull: the Crown gives 2; any other climate: you pay
+                if self.climate == BULL {
+                    gain(2)
+                } else {
+                    pay(by_climate([0, 3, 3, 4, 4]))
+                }
+            }
+            Trade::TakeShare if hiring && may_give_share(crown) && may_own_share(seat) => {
+                pay(by_climate([6, 4, 4, 3, 3]))
+            }
+            _ if !board => None,
             Trade::Give(item) if self.ents(seat).contains(&item) => gain(self.board_cubes(item).0),
             Trade::Take(item)
                 if self.ents(crown).contains(&item) && self.barred_from(seat, item).is_none() =>
             {
-                let cost = self.board_cubes(item).1?;
-                (self.cubes[seat as usize] >= cost).then_some(-(cost as i8))
+                pay(self.board_cubes(item).1?)
             }
             Trade::Cash if self.players[seat as usize].cash >= 3 => gain(2),
             Trade::RemovePromise { guarantor, kind }
@@ -520,6 +551,12 @@ impl State {
                 self.promises[guarantor as usize][kind as usize] = guarantor;
                 self.removed_promises.push((guarantor, kind));
             }
+            Trade::Pound => {
+                self.players[seat as usize].cash -= 1;
+                self.players[crown as usize].cash += 1;
+            }
+            Trade::GiveShare => self.give_share(seat, crown)?,
+            Trade::TakeShare => self.give_share(crown, seat)?,
         }
         let (from, to) = if cubes > 0 {
             (crown, seat)
@@ -554,21 +591,32 @@ impl State {
                     amount,
                 });
             }
-            for item in self.ents(seat) {
+            // only what the recipient's spouse allows them to own (as transfer() checks)
+            for item in self
+                .ents(seat)
+                .into_iter()
+                .filter(|&i| self.barred_from(to, i).is_none())
+            {
                 v.push(Action::GiveEnterprise {
                     from: seat,
                     to,
                     item,
                 });
             }
-            for card in (0..10u8).filter(|&c| self.card_loc[c as usize] == CardLoc::Hand(seat)) {
+            let blackmail_ok = !self.has_spouse(to, "esther_summerson");
+            for card in (0..10u8)
+                .filter(|&c| blackmail_ok && self.card_loc[c as usize] == CardLoc::Hand(seat))
+            {
                 v.push(Action::GiveBlackmail {
                     from: seat,
                     to,
                     card,
                 });
             }
-            if self.court.contains(&seat) {
+            let share_ok = !self.has_spouse(to, "joseph_sedley")
+                && self.can_take_piece(to)
+                && !self.support_declared(seat);
+            if self.court.contains(&seat) && share_ok {
                 v.push(Action::GiveShare { from: seat, to });
             }
             for g in 0..self.n() {
@@ -598,7 +646,12 @@ impl State {
         if let Some(crown) = self.crown {
             let mut trades: Vec<Trade> = self.ents(seat).into_iter().map(Trade::Give).collect();
             trades.extend(self.ents(crown).into_iter().map(Trade::Take));
-            trades.push(Trade::Cash);
+            trades.extend([
+                Trade::Cash,
+                Trade::Pound,
+                Trade::GiveShare,
+                Trade::TakeShare,
+            ]);
             for (g, row) in self.promises.iter().enumerate() {
                 for kind in (0..5).filter(|&k| row[k] == seat) {
                     trades.push(Trade::RemovePromise {
@@ -679,6 +732,8 @@ mod tests {
         s.card_loc[card as usize] = CardLoc::Hand(0);
         let esther = data().card_ix("esther_summerson");
         s.card_loc[esther] = CardLoc::Hand(1);
+        let to_esther = |a: &Action| matches!(a, Action::GiveBlackmail { to: 1, .. });
+        assert!(!s.legal_transfers(0).iter().any(to_esther), "not offered");
         assert!(
             s.transfer(&Action::GiveBlackmail {
                 from: 0,
@@ -850,6 +905,33 @@ mod tests {
         );
         let normal = crown_game(Difficulty::Normal);
         assert_eq!(normal.trade_cubes(0, remove), None, "Easy only");
+    }
+
+    #[test]
+    fn a_transfer_may_not_leave_the_pending_decision_without_options() {
+        let mut s = game();
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::FamilyBuy,
+            proxy: None,
+        };
+        s.ctx.a = Some(Action::Family(FamAct::Share));
+        let price = (0..5)
+            .filter(|&i| s.exchange[i].is_none())
+            .map(|i| s.share_price(0, i))
+            .min()
+            .unwrap();
+        s.players[0].cash = price + 1;
+        let give = |amount| Action::GiveCash {
+            from: 0,
+            to: 1,
+            amount,
+        };
+        assert!(s.apply(0, &give(1)).is_ok());
+        assert!(
+            s.apply(0, &give(price + 1)).is_err(),
+            "nothing left to buy the share with"
+        );
     }
 
     #[test]

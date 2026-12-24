@@ -2,6 +2,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
+use crate::crown::Favor;
 use crate::data::*;
 use crate::state::*;
 
@@ -225,6 +226,8 @@ impl State {
                 seats.push(s as u32);
             }
         }
+        // the Crown last: its consent costs cubes, wasted if the other player then refuses
+        seats.sort_by_key(|&s| Some(s as u8) == self.crown);
         seats
     }
 
@@ -240,6 +243,14 @@ impl State {
                 self.ctx.k = 3;
                 return;
             }
+        }
+        // handbook p.3: a Crown family member hired over a non-Crown one
+        let others = self
+            .legal_hire()
+            .iter()
+            .any(|h| matches!(h, Action::Hire { from } if Some(from.owner) != self.crown));
+        if Some(from.owner) == self.crown && others {
+            self.favor(hirer, Favor::HireCrown, 1);
         }
         self.hire(o, from);
         self.ctx.k = 0;
@@ -282,6 +293,19 @@ impl State {
         self.ctx.list.remove(0);
         if self.ctx.list.is_empty() {
             let c = self.ctx.cand.take().unwrap();
+            // handbook p.3 [2P]: both players were candidates and consented to the Crown
+            let mut consented = self.consent_seats(o, c.owner);
+            if Some(c.owner) == self.crown && consented.len() == 2 {
+                // one cube for two players: the Button holder takes it and passes the Button
+                let contested = self.cubes[c.owner as usize] == 1;
+                consented.sort_by_key(|&s| Some(s as u8) != self.button);
+                for s in consented {
+                    self.favor(s as u8, Favor::CrownNepotism, 1);
+                }
+                if contested {
+                    self.pass_button();
+                }
+            }
             self.hire(o, c);
             self.ctx.k = 0;
         }
@@ -321,6 +345,7 @@ impl State {
                     self.ctx.n = o.rank();
                     self.ctx.office = Some(o);
                     self.ctx.rejected.clear();
+                    self.ctx.offer = None;
                     if o == Office::Chairman {
                         if self.court.is_empty() {
                             let f = self.chair_marker_seat.unwrap_or(self.pm);
@@ -331,13 +356,11 @@ impl State {
                             continue;
                         }
                         self.ctx.k = 10;
-                        let order: Vec<u32> = self
+                        self.ctx.list = self
                             .clockwise(self.chair_seat())
                             .into_iter()
-                            .filter(|&s| self.shares_of(s) > 0)
                             .map(|s| s as u32)
                             .collect();
-                        self.ctx.list = order;
                         self.ctx.amounts = vec![0; self.players.len()];
                         self.ctx.i = 0;
                         continue;
@@ -391,15 +414,28 @@ impl State {
                 }
                 // Chairman election: players with shares declare support.
                 10 => {
-                    if self.ctx.i < self.ctx.list.len() {
-                        let s = self.ctx.list[self.ctx.i] as u8;
-                        self.decide(s, Kind::ChairmanSupport);
+                    // a seat without a share waits behind the others: a trade may bring it one
+                    let votes = |&k: &usize| self.shares_of(self.ctx.list[k] as u8) > 0;
+                    if let Some(k) = (self.ctx.i..self.ctx.list.len()).find(votes) {
+                        let voter = self.ctx.list.remove(k);
+                        self.ctx.list.insert(self.ctx.i, voter);
+                        self.decide(voter as u8, Kind::ChairmanSupport);
                         return true;
                     }
+                    // the count is over: shares may change hands again (support_declared)
+                    self.ctx.i = self.ctx.list.len();
                     let total = self.court.len() as u32;
-                    let win = (0..self.n()).find(|&c| self.ctx.amounts[c as usize] * 2 > total);
+                    // a candidate may have given away their last Court share since declaring support
+                    let win = (0..self.n()).find(|&c| {
+                        self.court.contains(&c) && self.ctx.amounts[c as usize] * 2 > total
+                    });
                     match win {
-                        Some(c) => self.elect(c),
+                        Some(c) => {
+                            let majority = (0..self.n()).find(|&s| {
+                                2 * self.court.iter().filter(|&&x| x == s).count() as u32 > total
+                            });
+                            self.elect(c, majority);
+                        }
                         None => {
                             let f = self.chair_seat();
                             self.decide(f, Kind::ChairmanPick);
@@ -422,7 +458,12 @@ impl State {
             .collect()
     }
 
-    fn elect(&mut self, c: u8) {
+    /// `by`: the player whose Court majority, or pick as former Chairman, decided it.
+    fn elect(&mut self, c: u8, by: Option<u8>) {
+        if let Some(by) = by.filter(|_| Some(c) == self.crown) {
+            // handbook p.3: +3 for electing the Crown, +6 under Deregulation
+            self.favor(by, Favor::ElectCrown, if self.deregulated { 2 } else { 1 });
+        }
         let pos = self.court.iter().position(|&x| x == c).unwrap();
         self.court.remove(pos);
         self.offices[0].holder = Some(c);
@@ -443,14 +484,32 @@ impl State {
     pub(crate) fn do_chairman_support(&mut self, a: Action) {
         let seat = self.actor();
         if let Action::Seat(c) = a {
-            self.ctx.amounts[c as usize] += 1;
-            self.ctx.cur += 1;
-            if self.ctx.cur < self.court.iter().filter(|&&x| x == seat).count() as u32 {
+            let left = self.shares_of(seat) - self.ctx.cur;
+            // a player backs share by share; the Crown, with all it did not sell (PaidFavor)
+            let backing = if Some(seat) == self.crown {
+                left
+            } else {
+                left.min(1)
+            };
+            self.ctx.amounts[c as usize] += backing;
+            self.ctx.cur += backing;
+            if backing < left {
                 return;
             }
         }
         self.ctx.i += 1;
         self.ctx.cur = 0;
+    }
+
+    /// `seat` has declared support in the running Chairman election: a share it gave away now
+    /// could be counted again by its new owner.
+    pub(crate) fn support_declared(&self, seat: u8) -> bool {
+        let voters = &self.ctx.list;
+        let voted = self.ctx.i + (self.ctx.cur > 0) as usize;
+        self.phase == Phase::Hiring
+            && self.ctx.k == 10
+            && self.ctx.i < voters.len()
+            && voters[..voted].contains(&(seat as u32))
     }
 
     pub(crate) fn legal_chairman_pick(&self) -> Vec<Action> {
@@ -462,7 +521,10 @@ impl State {
 
     pub(crate) fn do_chairman_pick(&mut self, a: Action) {
         if let Action::Seat(c) = a {
-            self.elect(c);
+            // handbook p.3: the former Chairman earns the favor only with at least half the shares
+            let by = self.actor();
+            let held = self.court.iter().filter(|&&x| x == by).count();
+            self.elect(c, (2 * held >= self.court.len()).then_some(by));
         }
         self.ctx.k = 0;
     }

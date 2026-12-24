@@ -226,6 +226,21 @@ services:
     ports:
       - "3060:3060"
 
+  und:
+    build:
+      context: ./UND/vueUND
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./UND/vueUND/src:/app/src
+      - ./UND/static/UND:/static/UND
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3074:3074"
+
   tgz:
     build:
       context: ./TGZ/vueTGZ

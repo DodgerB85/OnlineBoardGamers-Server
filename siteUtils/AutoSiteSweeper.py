@@ -48,6 +48,7 @@ except Exception as e:
 # Import models after Django setup to avoid import errors
 
 
+from Lobby.bugReports import delete_expired_report_data
 from Lobby.models import (
     Game,
     Tournament,
@@ -55,7 +56,7 @@ from Lobby.models import (
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage
 from user_visit.models import UserVisit
 
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "DDL", "ROW", "NTR", "LBR", "PPF", "JCS"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "DDL", "ROW", "UND", "NTR", "LBR", "PPF", "JCS"]
 
 start_calc_time = time.perf_counter()
 deleted_games = 0  # Unused; consider removing unless used elsewhere
@@ -73,6 +74,15 @@ def daysSinceLastMove(latestUpdate):
     elapsedTotalDays = math.floor(elapsedTotalSeconds / 60 / 60 / 24)
     return elapsedTotalDays
 
+
+# 0. Delete bug report screenshots and snapshots older than 30 days (the reports stay)
+if ACTUALLY_DELETE_ITEMS:
+    try:
+        expired_images, expired_snapshots = delete_expired_report_data()
+        print(f"Deleted bug report screenshots: {expired_images}, snapshots: {expired_snapshots}")
+    except Exception as e:
+        print(f"Bug report cleanup failed: {e}")
+        SN_sendAdminErrorMessage(f"Bug report cleanup failed: {type(e).__name__}")
 
 # 1. Process Games (Combined monitored and active logic)
 for gameCode in GAME_CODES:
@@ -155,7 +165,7 @@ for gameCode in GAME_CODES:
             print(f"WOULD DELETE: {gameCode} - ID: {game_id}")
 
 # 3. Check FINISHED games for proper winner marking
-SINGLE_WINNER_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "IND"]
+SINGLE_WINNER_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "IND", "UND"]
 AT_LEAST_ONE_WINNER_GAMES = ["AQY", "KFW", "RNB", "WEB", "URR", "DDL", "ROW", "LBR"]
 
 finished_games = Game.objects.filter(gameStatus="FINISHED").prefetch_related("players")

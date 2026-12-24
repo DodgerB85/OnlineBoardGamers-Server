@@ -2,6 +2,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
+use crate::crown::FavorStep;
 use crate::data::*;
 use crate::state::*;
 
@@ -211,6 +212,10 @@ impl State {
     }
 
     pub(crate) fn go(&mut self, p: Phase) -> bool {
+        // the London Season is one phase of the rulebook, in three steps here
+        if !matches!(p, Phase::Retire | Phase::Prestige) {
+            self.favors_skipped.clear();
+        }
         self.phase = p;
         self.ctx = Ctx::default();
         false
@@ -287,6 +292,11 @@ impl State {
     fn ph_attrition(&mut self) -> bool {
         if self.turns_played == 0 {
             return self.go(Phase::Family);
+        }
+        // handbook p.2: "At the start of this phase (before retirements) you may" take £1 from
+        // the Crown
+        if self.offer_favors(FavorStep::LondonSeason) {
+            return true;
         }
         self.roll_attrition();
         self.go(Phase::Retire);
@@ -437,8 +447,16 @@ impl State {
             return true;
         }
         let order = self.clockwise(self.chair_seat());
-        while self.ctx.i < order.len() {
-            let seat = order[self.ctx.i];
+        loop {
+            // handbook p.2: "Once the Crown has completed their retirements, you may" take £1
+            let crown_done = self.crown.is_some_and(|c| order[..self.ctx.i].contains(&c));
+            let london = !self.ctx.flag2;
+            if crown_done && london && self.offer_favors(FavorStep::CrownRetired) {
+                return true;
+            }
+            let Some(&seat) = order.get(self.ctx.i) else {
+                break;
+            };
             self.decide(seat, Kind::Retire);
             if self.legal_retire().len() > 1 {
                 return true;
@@ -495,6 +513,10 @@ impl State {
                 guarantor
             };
             self.decide(seat, Kind::Prestige);
+            return true;
+        }
+        // handbook p.2, Prestige Cards: take an enterprise prestige card or a blackmail card
+        if self.offer_favors(FavorStep::Prestige) {
             return true;
         }
         for c in std::mem::take(&mut self.display) {

@@ -88,6 +88,9 @@ echo NTR server started.
 start "Vue ROW" /D "%OBG_HOME%\ROW\vueROW" cmd /c "call npm run dev"
 echo ROW server started.
 
+start "Vue UND" /D "%OBG_HOME%\UND\vueUND" cmd /c "call npm run dev"
+echo UND server started.
+
 start "Vue LBR" /D "%OBG_HOME%\LBR\vueLBR" cmd /c "call npm run dev"
 echo LBR server started.
 

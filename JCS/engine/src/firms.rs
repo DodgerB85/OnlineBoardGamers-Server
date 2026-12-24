@@ -1,6 +1,7 @@
 //! Deregulation: the Firms phase, firm strategy, order filling, expenses and dividends.
 
 use crate::action::*;
+use crate::crown::Favor;
 use crate::data::*;
 use crate::scoring::firm_expense;
 use crate::state::*;
@@ -299,6 +300,7 @@ impl State {
                     has_traded: false,
                 });
                 self.take_piece(s);
+                self.favor(s, Favor::PrivateFirm, 1);
             }
             Action::Invest { manager, with } => self.invest(s, manager, with),
             Action::FirmShip { manager, owner } => {
@@ -719,6 +721,9 @@ impl State {
                     self.ctx.cur = 3;
                 }
                 _ => {
+                    if self.ctx.k > 0 {
+                        self.dividend_favor(m);
+                    }
                     // leftover India cash moves to London; a Hobnob keeps its dividend cube
                     let f = self.firms[m as usize].as_mut().unwrap();
                     if !f.strategy.is_some_and(|s| s.zone.is_none()) {
@@ -872,6 +877,18 @@ impl State {
         self.ctx.cur = 2;
     }
 
+    /// Handbook p.14: +X when the firm's dividends paid the Crown's shares at least as much as
+    /// any other family's, X = the Crown's shares (max 3). The manager's own dividend is left out.
+    fn dividend_favor(&mut self, m: u8) {
+        let Some(crown) = self.crown else { return };
+        let shares = &self.manager_of(m).unwrap().shares;
+        let held = |s: u8| shares.iter().filter(|&&x| x == s).count();
+        let crown_shares = held(crown);
+        if crown_shares > 0 && (0..self.n()).all(|s| held(s) <= crown_shares) {
+            self.favor(m, Favor::FirmDividends, crown_shares.min(3) as u8);
+        }
+    }
+
     pub(crate) fn legal_firm_dividend(&self) -> Vec<Action> {
         vec![Action::Dividend, Action::Done]
     }
@@ -954,6 +971,44 @@ mod tests {
         assert_eq!(f.dividend, Some(12));
         // £13 in India minus £12 paid moves to London after expenses came out of London
         assert_eq!((f.london, f.india), (1, 0));
+    }
+
+    #[test]
+    fn dividends_paying_the_crown_the_most_earn_a_cube_per_crown_share() {
+        let config = Config {
+            players: 2,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        };
+        let mut s = State::new(config).unwrap();
+        s.cubes = vec![4, 4, 4];
+        s.firms = vec![None; 3];
+        s.firms[0] = Some(Firm {
+            shares: vec![0, 1, 2, 2],
+            value: 1,
+            london: 0,
+            india: 9,
+            ships: vec![],
+            dividend: None,
+            strategy: Some(Strat {
+                zone: Some(0),
+                cash: 0,
+                revealed: true,
+            }),
+            initiative: Some(0),
+            has_traded: true,
+        });
+        s.ctx = Ctx::default();
+        while s.firm_revenue_wait() {
+            let paid = s.ctx.k > 0;
+            s.do_firm_dividend(if paid { Action::Done } else { Action::Dividend });
+        }
+        assert_eq!(
+            s.cubes,
+            vec![6, 4, 2],
+            "the manager gains one per Crown share"
+        );
     }
 
     #[test]

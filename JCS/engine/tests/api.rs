@@ -61,6 +61,19 @@ fn bad_player_count_rejected() {
 }
 
 #[test]
+fn setup_1710_gives_every_army_a_commander_and_every_presidency_a_writer() {
+    for players in 3..=6 {
+        for seed in 0..20 {
+            let s = State::new(cfg(players, Scenario::S1710, seed)).unwrap();
+            for p in 0..3 {
+                assert!(s.armies[p].commander.is_some(), "{players}p seed {seed}: army {p}");
+                assert!(!s.writers[p].is_empty(), "{players}p seed {seed}: writers {p}");
+            }
+        }
+    }
+}
+
+#[test]
 fn illegal_action_does_not_mutate() {
     let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
     let before = serde_json::to_string(&s).unwrap();
@@ -295,7 +308,11 @@ fn the_button_holder_answers_for_the_crown_and_passes_the_button() {
                 break;
             }
             let legal = s.legal_actions();
-            let a = legal[(seed as usize + step) % legal.len()].clone();
+            // buys no favor: a bought decision is its buyer's, and keeps the Button
+            let a = match s.decision.kind {
+                Kind::CrownFavor => Action::Done,
+                _ => legal[(seed as usize + step) % legal.len()].clone(),
+            };
             let seat = s.decision.seat.unwrap();
             if s.decision.proxy == Some(2) {
                 assert_eq!(Some(seat), s.button);

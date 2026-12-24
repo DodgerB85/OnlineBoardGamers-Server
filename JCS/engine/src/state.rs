@@ -1,8 +1,9 @@
 use crate::action::{Action, Cand, Decision, Ent, FamAct, Kind, Office, Piece, Unit};
+use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 3;
+pub const RULES_VERSION: u32 = 7;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -291,9 +292,13 @@ pub struct Ctx {
     pub cur: u32,
     pub target: u8,
     pub acting: u8,
-    /// Firms: consent proposals already made this phase, by proposer.
+    /// What a seat already did this phase (firm consent proposals, the Crown's attempts) or
+    /// this Presidency's operations (a Governor's once-per-turn favors).
     #[serde(default)]
     pub tried: Vec<(u8, Action)>,
+    /// 2 players: the Crown Handbook favors on offer at this step.
+    #[serde(default)]
+    pub offer: Option<Offer>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -363,7 +368,8 @@ pub struct State {
     pub climate: u8,
     /// 2-player setup-card draft in progress.
     pub draft: Option<Draft>,
-    /// The Crown's tied options, one of which the Button holder picks (empty: any legal action).
+    /// The Crown's tied options, one of which the Button holder picks (empty: any legal action,
+    /// for the player who bought the Crown's decision).
     #[serde(default)]
     pub crown_tie: Vec<Action>,
     pub offices: [OfficeS; Office::COUNT],
@@ -415,6 +421,9 @@ pub struct State {
     /// guarantor, out of play.
     #[serde(default)]
     pub removed_promises: Vec<(u8, u8)>,
+    /// Players who asked not to be offered more favors this phase (`SkipFavors`).
+    #[serde(default)]
+    pub favors_skipped: Vec<u8>,
     pub firms: Vec<Option<Firm>>,
     // per-turn flags
     pub traded: [bool; 3],

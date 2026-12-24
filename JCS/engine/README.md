@@ -39,7 +39,9 @@ Cards and gaps:
   Military Affairs, Presidency operations (Governors, Commanders, Presidents), Superintendent of China,
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
-  family board. Not yet: the handbook's favors (the promise cube boxes), solo mode, the draft variant.
+  family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`), and offers the
+  favors players buy (`PaidFavor`) for London Season, Firms, Hiring and Chairman. Not yet: the paid favors
+  of the later handbook sections (Director of Trade to Parliament), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -48,8 +50,9 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 
 ## Rule interpretations
 - Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
-  choice between players. An empty AI deck reshuffles every card except the faceup one. "Fitted Ships" counts
-  ships out of the Shipyard. Expert gives the Crown 3 unused setup extras before the draft (shortcut).
+  choice between players, but not after a decision a player bought. An empty AI deck reshuffles every card
+  except the faceup one. "Fitted Ships" counts ships out of the Shipyard. Expert gives the Crown 3 unused
+  setup extras before the draft (shortcut).
   The Crown's £2 retirement "earns a card" when fewer seats have retired this season than there are
   display cards (shortcut). With one family action, the Crown takes its chart's first viable action and then
   always the extra action; the handbook's "treat that action as an extra action" swap is not modelled.
@@ -120,13 +123,46 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
   The manager chooses how much of the expenses come from the London treasury. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
-- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP.
-- Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through the
-  favors on its family board, from the Firms phase to the end of Revenue. A gain is capped by the cubes the
+- Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
+  would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
+  would take) is refused. A Chairman candidate needs a Court share when the support is counted.
+  A player who has declared support cannot give a share away until every player has declared. The
+  others vote with the shares they hold on their turn.
+- Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through favors.
+  Those on its family board run from the Firms phase to the end of Revenue. A gain is capped by the cubes the
   Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
   promise card a player removes may be any card they hold, their own or the other player's; it returns to
   its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
   for the Crown goes with it, and the Button then passes on from whoever answers.
+- Crown favors made by the engine: a blue box's cubes are credited when the act happens, capped by the
+  Crown's cubes; a dark red box is paid at once, with all the player has if short. A dark blue box ("always
+  applies, even if you have no choice") is a credit, not a duty: a player Military Affairs or President
+  still chooses freely. "If you are Chairman −1" costs a player Chairman one cube each turn, before acting.
+  Allocating earns a cube for every full £3/£4/£5 a Crown office gets, the Balance's remainder included. Firm dividends count once per firm
+  each Revenue phase. A Governor's Tax or Regiment favor is made once per turn per Presidency, whichever
+  Governor makes it. A Deploy uses Crown officers when one is exhausted for the successful roll. The Crown is
+  elected by the player with a Court majority, or by the pick of a former Chairman with at least half the
+  Court. When the Crown fits a player's ship, its owner pays one cube if able. If the Crown has one cube for
+  two consenting players, the Button holder gets it and passes the Button.
+- Crown favors players buy: a `CrownFavor` decision just before the Crown acts at the favor's step, listing
+  only what the player can fully pay and what would change something. The Button holder is asked first. The
+  Button passes when its holder buys the last of a favor the other player could also have bought and had not
+  passed on (cash, a card, a hiring decision, the Chairman vote): both are taken to want it. A buyer goes on until they pass, then the other player may answer. A bought
+  consent, investment or bribe makes the Crown answer at once; a bought hiring decision gives the player
+  every legal candidate until the office is filled. In a Chairman election the Crown sells its whole vote (3
+  cubes, 12 under Deregulation) when it would elect itself: with a majority, or with an equality as the
+  former Chairman who picks. Otherwise each of its shares that supports the buyer costs 1 cube, and the rest
+  back the Crown. Further Debt costs the climate's price for the first advance above 3, then 1 cube for each
+  Crown share the majority lacks. The Crown is asked for Nepotism consent after the other player, whose
+  refusal would waste the cubes. London Season's £1 for 1 cube comes right after the Crown's retirements; the
+  prestige and blackmail purchases come at the end of the Prestige step. A bought investment still needs the
+  Crown's Company-share majority and must not give it the firm's majority. The £3 or less for an office is
+  offered before each numbered allocation step that pays something, and always before the first. Each Debt
+  advance bought above the 3 free ones is put to the other shareholders; the cubes stay spent if they refuse.
+  Takeover consent is sold only when the Crown's shares decide the vote. `SkipFavors` stops the offers to a
+  player until the next phase (the London Season counts as one), except for consent to their own proposals.
+- Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
+  is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.

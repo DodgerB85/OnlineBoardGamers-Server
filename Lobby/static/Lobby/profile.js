@@ -326,10 +326,10 @@ function changeWebhookType(selectedValue) {
 			telegramInfos[i].style.display = "block"
 		}
 	} else if (selectedValue === "OT") {
-		document.getElementById("webhookURL").placeholder = "Webhook URL"
+		document.getElementById("webhookURL").placeholder = "EG https://ntfy.sh/my-private-topic"
 		document.getElementById("webhookURL").disabled = false
-		document.getElementById("webhookUserID").placeholder = "User ID"
-		document.getElementById("webhookUserID").disabled = false
+		document.getElementById("webhookUserID").placeholder = "Not used for other webhooks"
+		document.getElementById("webhookUserID").disabled = true
 		let telegramInfos = document.getElementsByClassName("telegramInfo")
 		for (let i = 0; i < telegramInfos.length; i++) {
 			telegramInfos[i].style.display = "none"

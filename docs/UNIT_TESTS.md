@@ -35,10 +35,13 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 ## Conventions
 
-- `tests/test_bug_reports.py`: publication consent, merged public-description
-  title derivation, private diagnostic snapshots, image validation and metadata
+- `tests/test_bug_reports.py`: publication consent, per-game issue numbers,
+  public game data by stage, snapshot access, image limits, 30-day cleanup, image validation and metadata
   removal, duplicate submissions, queue rollback, GitHub labels/recovery,
   Discord mentions, independent delivery failures and DEBUG delivery guards.
+- `tests/test_webhook_urls.py` / `tests/test_webhooks.py`: Discord/Slack URL
+  checks, generic (ntfy-style) HTTPS webhook validation and SSRF guards, adding
+  and testing a webhook from the profile, and plain-text delivery.
 
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.
@@ -142,13 +145,22 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
-covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions and promise cube trades, component
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions, promise cube trades, automatic and bought favors, component
 limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
 links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
 scenario, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
 rejection, spectator projections, the departed-seat pass and replay.
+
+## UND checks
+
+`manage.py test tests.test_und_game tests.test_und_hidden tests.test_und_rewind`
+covers creation and practice start, join/start, show/data projection and cache
+headers, saves and final reveal, resign/kickout end snapshots, rewind points
+and history, chat/notes/zoom/votes/bug entry and superuser selected seats.
+The Vue client is in `UND/vueUND/`: `npm test` runs its Vitest suites and
+`npm run build` builds into gitignored `UND/static/UND/UNDvuedist/`.
 
 ## URR frontend checks
 

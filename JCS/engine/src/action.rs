@@ -100,6 +100,41 @@ pub enum Trade {
     Cash,
     /// Easy only: remove a promise card you hold from the game.
     RemovePromise { guarantor: u8, kind: u8 },
+    /// Handbook p.3, during Hiring: give the Crown £1 while it holds a majority of Company shares.
+    Pound,
+    /// Handbook p.3, during Hiring: give the Crown one of your Company shares.
+    GiveShare,
+    /// Handbook p.3, during Hiring: take one of the Crown's Company shares.
+    TakeShare,
+}
+
+/// A Crown Handbook favor a player buys with promise cubes before the Crown acts (2 players).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PaidFavor {
+    /// p.2 London Season: take £1 from the Crown's family treasury.
+    TakeCash,
+    /// p.2 Prestige Cards: take this enterprise prestige card (London card id) from the Crown.
+    TakePrestige(u8),
+    /// p.2 Prestige Cards: take one of the Crown's blackmail cards, unseen.
+    TakeBlackmail,
+    /// The Crown gives the consent it is asked for: p.3 fitting a Crown ship, buying back a
+    /// Crown ship, a hostile takeover, Nepotism; p.4 more Company Debt.
+    Consent,
+    /// p.3, bull and stag: the Crown makes one investment in your firm.
+    Invest,
+    /// p.3: the Crown, about to elect itself Chairman, elects you.
+    Bribe,
+    /// p.3: as many of the Crown's Company shares as `cubes` back your election as Chairman.
+    Support,
+    /// p.3: you make the Crown's hiring decision.
+    Hire,
+    /// p.5: the Crown Chairman asks for one more Company Debt advance.
+    MoreDebt,
+    /// p.5: the Crown Chairman asks for one less Company Debt advance.
+    LessDebt,
+    /// p.5: £3 (or less) of the Company Balance goes to this office before the Crown's next step.
+    Allocate { office: Office, amount: u8 },
 }
 
 /// A family action (and the opportunity marker spaces).
@@ -217,6 +252,13 @@ pub enum Action {
         cubes: i8,
     },
     // --- generic answers ---
+    /// 2 players: buy a Crown Handbook favor for `cubes` promise cubes.
+    BuyFavor {
+        favor: PaidFavor,
+        cubes: u8,
+    },
+    /// 2 players: buy no favor, and do not ask again this phase.
+    SkipFavors,
     Done,
     Yes,
     No,
@@ -390,6 +432,8 @@ pub enum TaxItem {
 pub enum Kind {
     /// 2-player setup: the drawn setup card given to the Crown (Card).
     SetupDraft,
+    /// 2 players: buy Crown Handbook favors before the Crown acts (BuyFavor), or pass (Done).
+    CrownFavor,
     // turn start / vote
     DeregCall,
     Vote,

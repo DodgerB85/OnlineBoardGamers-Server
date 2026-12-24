@@ -7,6 +7,7 @@ from django.test import TestCase
 import FCM.FCMconstants as rfFCM
 import RNB.RNBconstants as rfRNB
 import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 from Lobby.sharedFunctions.sharedRefs import (
     SR_gamePaceString,
     SR_getFCMstartingOptionsHTML,
@@ -15,6 +16,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getRNBstartingOptionsHTML,
     SR_getRNBturnLimitOptionHTML,
     SR_getROWstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getTimeNow,
     SR_getTournamentTypeDisplay,
     SR_getTournamentWinnerHTML,
@@ -156,6 +158,22 @@ class TestSRgetROWstartingOptionsHTML(TestCase):
                 result = SR_getROWstartingOptionsHTML([option])
                 self.assertIn(filename, result)
                 self.assertIn(title, result)
+
+
+class TestSRgetUNDstartingOptionsHTML(TestCase):
+    def test_empty_options_return_empty_html(self):
+        self.assertEqual(SR_getUNDstartingOptionsHTML([]), "")
+
+    def test_common_option_icons(self):
+        self.assertIn("so_learningGame.svg", SR_getUNDstartingOptionsHTML([110]))
+        self.assertIn("so_experiencedGame.svg", SR_getUNDstartingOptionsHTML([120]))
+
+    def test_scenario_renders_label(self):
+        result = SR_getUNDstartingOptionsHTML([rfUND.SO_SCENARIO_BASE + 14])
+        self.assertIn("Scenario 14", result)
+
+    def test_training_and_private_have_no_icon(self):
+        self.assertEqual(SR_getUNDstartingOptionsHTML([102, 1]), "")
 
 
 class TestSRgetTournamentTypeDisplay(TestCase):

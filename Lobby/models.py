@@ -45,6 +45,7 @@ from .presenters import (
     ROWpresenter,
     TGZpresenter,
     TGTpresenter,
+    UNDpresenter,
     URRpresenter,
     WEBpresenter,
 )
@@ -62,6 +63,7 @@ from .sharedFunctions.sharedRefs import (
     SR_getRNBstartingOptionsHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getWEBstartingOptionsHTML,
 )
 
@@ -315,6 +317,8 @@ class Tournament(models.Model):
             startingOptionsHTML = SR_getWEBstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "ROW":
             startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "UND":
+            startingOptionsHTML = SR_getUNDstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "KFW":
             startingOptionsHTML = SR_getKFWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "TGZ":
@@ -518,6 +522,7 @@ class Game(BaseGame):
         "URR": URRpresenter,
         "DDL": DDLpresenter,
         "ROW": ROWpresenter,
+        "UND": UNDpresenter,
         "HLC": HLCpresenter,
         "KFW": KFWpresenter,
         "LBR": LBRpresenter,
@@ -617,6 +622,20 @@ class BugReport(models.Model):
     github_url = models.URLField(blank=True)
     email_sent = models.BooleanField(default=False)
     discord_sent = models.BooleanField(default=False)
+    # Game facts (and beta game data) published in the GitHub issue.
+    public_details = models.TextField(blank=True, default="")
+    # Full private diagnostics, for site admins only.
+    snapshot = models.TextField(blank=True, default="")
+
+    def __str__(self):
+        return self.title
+
+
+class BugReportCounter(models.Model):
+    """Last issue number used per game; kept apart so deleting a report never frees its number."""
+
+    game_code = models.CharField(max_length=3, primary_key=True)
+    last_number = models.PositiveIntegerField(default=0)
 
 
 class BugReportImage(models.Model):

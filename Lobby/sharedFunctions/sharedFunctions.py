@@ -50,6 +50,7 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getRNBturnLimitOptionHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getWEBstartingOptionsHTML,
     getCleanedAndSortedRoundData,
 )
@@ -84,6 +85,8 @@ def SF_getRequiredExp(gameCode):
     if gameCode == "RNB":
         return 2
     if gameCode == "ROW":
+        return 2
+    if gameCode == "UND":
         return 2
     return 2
 
@@ -301,6 +304,8 @@ def SF_serializeGame(game, user, player_context):
         startingOptionsHTML = SR_getWEBstartingOptionsHTML(startingOptionsArr)
     if game_code == "ROW":
         startingOptionsHTML = SR_getROWstartingOptionsHTML(startingOptionsArr)
+    if game_code == "UND":
+        startingOptionsHTML = SR_getUNDstartingOptionsHTML(startingOptionsArr)
     if game_code == "DDL":
         startingOptionsHTML = SR_getDDLstartingOptionsHTML(startingOptionsArr)
     if game_code == "RNB":

@@ -36,6 +36,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBmapHelp",
             "URR:URRhelp",
             "ROW:ROWhelp",
+            "UND:UNDhelp",
             "NTR:NTRhelp",
             "LBR:LBRhelp",
             "about",
@@ -49,6 +50,8 @@ class StaticSitemap(Sitemap):
             items.remove("NTR:NTRhelp")
         if "ROW" in settings.GAMES_IN_DEV:
             items.remove("ROW:ROWhelp")
+        if "UND" in settings.GAMES_IN_DEV:
+            items.remove("UND:UNDhelp")
         if "LBR" in settings.GAMES_IN_DEV:
             items.remove("LBR:LBRhelp")
         return items
@@ -83,6 +86,7 @@ class StaticSitemap(Sitemap):
             "RNB:RNBmapHelp": 0.6,
             "URR:URRhelp": 0.8,
             "ROW:ROWhelp": 0.8,
+            "UND:UNDhelp": 0.8,
             "NTR:NTRhelp": 0.8,
             "LBR:LBRhelp": 0.8,
             "about": 0.7,
