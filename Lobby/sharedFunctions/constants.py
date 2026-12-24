@@ -39,6 +39,7 @@ RESERVED_USERNAMES = {
     "RnbBot",
     "RowAI",
     "RowBot",
+    "UndBot",
     "TGZtourneyAdmin",
     "TgzBot",
     "UrBot",

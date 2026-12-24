@@ -392,6 +392,15 @@ class ROWgame(Game):
         verbose_name_plural = "ROW_Games"
 
 
+# UND
+class UNDgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "UND"
+        verbose_name = "UND_Game"
+        verbose_name_plural = "UND_Games"
+
+
 # PPF
 class PPFgame(Game):
     class Meta(Game.Meta):
