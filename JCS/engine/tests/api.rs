@@ -61,6 +61,19 @@ fn bad_player_count_rejected() {
 }
 
 #[test]
+fn setup_1710_gives_every_army_a_commander_and_every_presidency_a_writer() {
+    for players in 3..=6 {
+        for seed in 0..20 {
+            let s = State::new(cfg(players, Scenario::S1710, seed)).unwrap();
+            for p in 0..3 {
+                assert!(s.armies[p].commander.is_some(), "{players}p seed {seed}: army {p}");
+                assert!(!s.writers[p].is_empty(), "{players}p seed {seed}: writers {p}");
+            }
+        }
+    }
+}
+
+#[test]
 fn illegal_action_does_not_mutate() {
     let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
     let before = serde_json::to_string(&s).unwrap();
