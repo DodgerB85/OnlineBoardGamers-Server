@@ -150,6 +150,15 @@ links. `manage.py test tests.test_jcs_setup` covers the server deal of the chose
 scenario, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
 rejection, spectator projections, the departed-seat pass and replay.
 
+## UND checks
+
+`manage.py test tests.test_und_game tests.test_und_hidden tests.test_und_rewind`
+covers creation and practice start, join/start, show/data projection and cache
+headers, saves and final reveal, resign/kickout end snapshots, rewind points
+and history, chat/notes/zoom/votes/bug entry and superuser selected seats.
+The Vue client is in `UND/vueUND/`: `npm test` runs its Vitest suites and
+`npm run build` builds into gitignored `UND/static/UND/UNDvuedist/`.
+
 ## URR frontend checks
 
 Run `node --test URR/vueURR/src/components/CurrencyText.test.js` for accessible SPL icons, keeping amounts with their units, and safe text rendering.

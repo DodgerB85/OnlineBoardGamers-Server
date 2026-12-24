@@ -21,17 +21,21 @@ class SeoTests(TestCase):
 
         self.assertIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
         self.assertIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
+        self.assertIn("<loc>https://www.onlineboardgamers.com/UND/help/</loc>", response.content.decode())
         self.assertIn("<loc>https://www.onlineboardgamers.com/NTR/help/</loc>", response.content.decode())
         self.assertContains(self.client.get("/llms.txt"), "https://www.onlineboardgamers.com/NTR/help/")
+        self.assertContains(self.client.get("/llms.txt"), "https://www.onlineboardgamers.com/UND/help/")
 
-    @override_settings(GAMES_IN_DEV={"LBR", "ROW", "NTR"})
+    @override_settings(GAMES_IN_DEV={"LBR", "ROW", "NTR", "UND"})
     def test_sitemap_omits_a_development_game(self):
         response = self.client.get("/sitemap.xml")
 
         self.assertNotIn("<loc>https://www.onlineboardgamers.com/LBR/help/</loc>", response.content.decode())
         self.assertNotIn("<loc>https://www.onlineboardgamers.com/ROW/help/</loc>", response.content.decode())
         self.assertNotIn("/NTR/help/", response.content.decode())
+        self.assertNotIn("/UND/help/", response.content.decode())
         self.assertNotContains(self.client.get("/llms.txt"), "/NTR/help/")
+        self.assertNotContains(self.client.get("/llms.txt"), "/UND/help/")
 
     def test_llms_txt_is_served(self):
         response = self.client.get("/llms.txt")
@@ -73,7 +77,7 @@ class SeoTests(TestCase):
         self.assertNotIn("X-Robots-Tag", self.client.get("/donate/"))
 
     def test_game_root_pages_are_noindex(self):
-        for code in ("FCM", "HLC", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "BUS", "RNB", "LBR", "NTR", "URR", "DDL", "ROW", "PPF", "JCS"):
+        for code in ("FCM", "HLC", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "BUS", "RNB", "LBR", "NTR", "URR", "DDL", "ROW", "UND", "PPF", "JCS"):
             with self.subTest(code=code):
                 response = self.client.get(f"/{code}/")
                 self.assertEqual(response.status_code, HTTPStatus.OK)
@@ -103,6 +107,7 @@ class SeoTests(TestCase):
             "/RNB/RNBmapHelp/",
             "/URR/help/",
             "/ROW/help/",
+            "/UND/help/",
             "/LBR/help/",
             "/NTR/help/",
             "/about/",

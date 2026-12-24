@@ -19,6 +19,7 @@ import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
 import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 import URR.URRconstants as rfURR
 
 SHADOW_USERNAMES = [
@@ -49,6 +50,7 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("URR", gettext_lazy("UR: 1830 BC")),
     ("DDL", gettext_lazy("Duck Dealer")),
     ("ROW", gettext_lazy("Ranchers of the Old West")),
+    ("UND", gettext_lazy("Undaunted Normandy")),
     ("NTR", gettext_lazy("Napoleon's Triumph")),
     ("LBR", gettext_lazy("Land Between Rivers")),
     ("PPF", gettext_lazy("Pax Pamir 1e")),
@@ -588,6 +590,17 @@ def SR_currentTurnString(gameCode, turn, phase):
         elif phase == rfROW.PHASE_MAIN:
             currentTurnString += gettext("Main")
         elif phase == rfROW.PHASE_GAME_OVER:
+            currentTurnString += gettext("Game End")
+
+        return currentTurnString
+
+    elif gameCode == "UND":
+        currentTurnString = str(turn) + " - "
+        if phase == rfUND.PHASE_SETUP:
+            currentTurnString += gettext("Setup")
+        elif phase == rfUND.PHASE_MAIN:
+            currentTurnString += gettext("Main")
+        elif phase == rfUND.PHASE_GAME_OVER:
             currentTurnString += gettext("Game End")
 
         return currentTurnString
@@ -1246,6 +1259,23 @@ def SR_getROWstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building13.svg' alt='" + gettext("Building 13") + "' title='" + gettext("Building 13") + "'>"
         if option in rfROW.AUTOMA_OPTIONS:
             startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_garth.svg' alt='" + gettext("Garth automa") + "' title='" + gettext("Garth automa") + "'>"
+
+    return startingOptionsHTML
+
+
+def SR_getUNDstartingOptionsHTML(startingOptionsArr):
+    if not startingOptionsArr:
+        return ""
+    startingOptionsHTML = ""
+    for option in startingOptionsArr:
+        if option == rf.SO_LEARNING_GAME:
+            startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
+        elif option == rf.SO_EXPERIENCED_GAME:
+            startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+        elif isinstance(option, int) and rfUND.SO_SCENARIO_BASE + rfUND.SCENARIO_MIN <= option <= rfUND.SO_SCENARIO_BASE + rfUND.SCENARIO_MAX:
+            scenario = option - rfUND.SO_SCENARIO_BASE
+            label = escape(gettext("Scenario %(scenario)s") % {"scenario": scenario})
+            startingOptionsHTML += f"<span class='startingOption startingOptionText' title='{label}'>{label}</span>"
 
     return startingOptionsHTML
 
