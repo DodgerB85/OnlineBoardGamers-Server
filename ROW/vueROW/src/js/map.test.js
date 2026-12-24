@@ -22,12 +22,12 @@ describe("cattlePrice (market card price tags)", () => {
 
     it("shows the cheapest cowboy-compatible price in red when unaffordable", () => {
         expect(cattlePrice(purple, 2, 11)).toEqual({ text: "$12", affordable: false });
-        expect(cattlePrice(purple, 4, 4)).toEqual({ text: "$5", affordable: false });
+        expect(cattlePrice(purple, 4, 5)).toEqual({ text: "$6", affordable: false });
     });
 
     it("shows the cheapest cowboy-compatible price when affordable", () => {
         expect(cattlePrice(purple, 2, 12)).toEqual({ text: "$12", affordable: true });
-        expect(cattlePrice(purple, 4, 5)).toEqual({ text: "$5", affordable: true });
+        expect(cattlePrice(purple, 4, 6)).toEqual({ text: "$6", affordable: true });
     });
 
     it("returns null for a card with no single purchase option", () => {
