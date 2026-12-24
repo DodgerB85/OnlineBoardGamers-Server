@@ -1,4 +1,6 @@
 <script setup>
+import TableauPanel from "./TableauPanel.vue"
+import * as interaction from "../js/UNDinteraction.js"
 import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
@@ -22,7 +24,7 @@ const chatPanel = ref(null)
 const chatErrorText = ref("")
 const sendingChat = ref(false)
 const savingNotes = ref(false)
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showRewindPanel"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showReserve", "showRewindPanel"]
 let previousFocus = null
 
 const state = computed(() => {
@@ -33,8 +35,23 @@ const openPanel = computed(() => PANEL_KEYS.find((key) => store.viewSettings[key
 watch(openPanel, (name) => {
 	if (!name) return
 	previousFocus = document.activeElement
-	nextTick(() => document.querySelector("#panels .panel, #rewindPanel")?.focus({ preventScroll: true }))
+	nextTick(() => {
+		document.querySelector("#panels .panel, #rewindPanel")?.focus({ preventScroll: true })
+		if (name === "showReserve") document.getElementById("top")?.scrollIntoView({ block: "start" })
+	})
 })
+const bolsterMode = computed(() => store.selectedAction === "BOLSTER" && controller.canLocalPlay())
+const bolsterLimit = computed(() => store.selectedCard ? rf.actionValue(rf.cardAction(rf.cardOf(store.selectedCard), "BOLSTER")) : 0)
+
+function confirmBolster() {
+	interaction.confirmAction()
+	previousFocus = document.getElementById("menuButtonReserve")
+	restoreFocus()
+}
+function cancelBolster() {
+	interaction.cancelAction()
+	restoreFocus()
+}
 const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && state.value?.phase !== rf.PHASE.GAME_OVER && !personal.finishedGame)
 
 function restoreFocus() {
@@ -90,15 +107,8 @@ const scenario = computed(() => {
 	const id = state.value?.scenario ?? 1
 	return view.scenarioInfo(id) ?? { title: `Scenario ${id}`, subtitle: "", date: "", info: "", remember: "", win: {} }
 })
-const winLines = computed(() => {
-	const win = scenario.value.win ?? {}
-	const describe = (code) => {
-		if (code === 99) return t("und.info.pin")
-		if (typeof code === "number") return t("und.info.points", { points: code })
-		return t("und.info.custom")
-	}
-	return [["USA", win.usa], ["AXIS", win.axis]].map(([label, code]) => `${label}: ${describe(code)}`)
-})
+const winLines = computed(() => state.value ? view.scenarioObjectives(state.value).map((goal) => `${view.seatLabel(goal.seat)}: ${goal.text}`) : [])
+
 const points = computed(() => (state.value ? view.pointsRows(state.value) : []))
 const scenarioTitle = computed(() => {
 	const sc = scenario.value
@@ -169,6 +179,25 @@ async function castVoteFor(topic) {
 
 <template>
 	<div id="panels">
+		<transition name="slidePanel">
+			<section v-if="store.viewSettings.showReserve" id="reservePanel" class="panel reservePanel" role="region" :aria-label="t('topMenu.cards')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
+				<div class="reserveHeader">
+					<h3>{{ t("topMenu.cards") }}</h3>
+					<div class="pileTabs">
+						<button v-for="pile in ['supply', 'discard', 'eliminated']" :key="pile" type="button" class="actionsLineButton" :aria-pressed="store.viewSettings.reservePile === pile" @click="store.viewSettings.reservePile = pile">{{ t(`und.player.${pile}`) }}</button>
+					</div>
+					<button type="button" class="actionsLineButton" @click="closePanel('showReserve')">{{ t("panels.close") }}</button>
+				</div>
+				<div v-if="bolsterMode" class="reserveSelection">
+					<span>{{ t("und.instructions.bolster", { count: bolsterLimit }) }} ({{ store.draftCards.length }}/{{ bolsterLimit }})</span>
+					<button type="button" class="actionsLineButton" :disabled="store.saving" @click="confirmBolster">{{ t("und.controls.confirm") }}</button>
+					<button type="button" class="actionsLineButton" @click="cancelBolster">{{ t("und.controls.cancel") }}</button>
+				</div>
+				<div v-if="state" class="reservePlayers">
+					<TableauPanel v-for="seat in [0, 1]" :key="seat" :seat="seat" :pile="store.viewSettings.reservePile" />
+				</div>
+			</section>
+		</transition>
 		<transition name="slidePanel">
 			<div v-if="store.viewSettings.showBug" class="panel" role="region" :aria-label="t('panels.bugReport')" tabindex="-1" @keydown.esc.stop.prevent="closePanels">
 				<BugReportForm game-code="UND" :game-id="personal.gameID" :get-game-data="() => JSON.stringify(model.exportPayload(false))" @close="closePanel('showBug')" />
@@ -250,6 +279,11 @@ async function castVoteFor(topic) {
 
 <style scoped>
 .panel { background: lightblue; border: 2px solid black; margin: 6px; padding: 8px; text-align: center; }
+.reservePanel { max-width: 1200px; margin-left: auto; margin-right: auto; }
+.reserveHeader, .reserveSelection { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; }
+.reserveHeader h3 { margin: 0; }
+.pileTabs .actionsLineButton[aria-pressed="true"] { background: #d4eafd; border-color: #177daf; }
+.reservePlayers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .panel:focus-visible { outline: 2px solid #177daf; outline-offset: -2px; }
 .panel .actionsLineButton { margin: 5px; }
 #rewindPanel {

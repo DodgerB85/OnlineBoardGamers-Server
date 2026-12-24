@@ -1,4 +1,5 @@
 <script setup>
+import CombatFeedback from "./CombatFeedback.vue"
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/UNDreference.js"
@@ -202,6 +203,7 @@ function confirmResign() {
 			</div>
 			<div v-if="!canActNow && !isEnded" class="waitingHint">{{ t("und.instructions.waiting") }}</div>
 		</template>
+		<CombatFeedback />
 	</section>
 </template>
 

@@ -9,6 +9,8 @@ export const useModelStore = defineStore("store", () => {
 		showChat: false,
 		showBug: false,
 		showInfo: false,
+		showReserve: false,
+		reservePile: "supply",
 		showHistory: false,
 		showResignConfirm: false,
 		showEndedDialog: true,
@@ -16,6 +18,7 @@ export const useModelStore = defineStore("store", () => {
 		showRewindPanel: false,
 		performingRewind: false,
 	})
+	const inspectedCard = ref(null)
 	const selectedCard = ref(null)
 	const selectedAction = ref(null)
 	const draftPath = ref([])
@@ -54,6 +57,7 @@ export const useModelStore = defineStore("store", () => {
 		return game.value
 	}
 	function clearSelection() {
+		if (selectedAction.value === "BOLSTER") viewSettings.showReserve = false
 		selectedCard.value = null
 		selectedAction.value = null
 		draftPath.value = []
@@ -71,6 +75,7 @@ export const useModelStore = defineStore("store", () => {
 		version,
 		game,
 		viewSettings,
+		inspectedCard,
 		selectedCard,
 		selectedAction,
 		draftPath,

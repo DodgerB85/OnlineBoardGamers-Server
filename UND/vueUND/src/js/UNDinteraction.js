@@ -34,6 +34,11 @@ export function chooseCardAction(cardId, actionType) {
 	const card = rf.cardOf(cardId)
 	if (card.fog) return
 	store.clearMessages()
+	const unavailable = eng.cardActionError(state, cardId, actionType)
+	if (unavailable) {
+		store.gameMessages.errorText = i18n.global.t(`und.errors.${unavailable}`)
+		return
+	}
 	if (actionType === "HUNKER") {
 		void controller.playCardAction(cardId, "HUNKER")
 		return
@@ -49,6 +54,10 @@ export function chooseCardAction(cardId, actionType) {
 	if (["CONTROL", "CONCEAL", "RECON"].includes(actionType)) {
 		void controller.playCardAction(cardId, actionType)
 		return
+	}
+	if (actionType === "BOLSTER") {
+		store.viewSettings.showReserve = true
+		store.viewSettings.reservePile = "supply"
 	}
 	store.selectedCard = cardId
 	store.selectedAction = actionType
@@ -203,7 +212,7 @@ export function toggleSupplyCard(cardId) {
 	if (store.draftCards.length >= max && !store.draftCards.includes(cardId)) return
 	const selectedSame = occurrenceCount(store.draftCards, cardId)
 	const available = occurrenceCount(state.seats[side].supply, cardId)
-	if (selectedSame >= available) return
+	if (available === 0) return
 	const actionDef = def
 	const selectedCard = rf.cardOf(cardId)
 	if (actionDef.squad && selectedCard.squad !== actionDef.squad) return
@@ -231,7 +240,7 @@ export function togglePlayAreaCard(cardId) {
 	if (store.draftCards.length >= max && !store.draftCards.includes(cardId)) return
 	const selectedSame = occurrenceCount(store.draftCards, cardId)
 	const available = occurrenceCount(state.seats[side].playArea, cardId)
-	if (selectedSame >= available) return
+	if (available === 0) return
 	const selectedCard = rf.cardOf(cardId)
 	if (def.squad && selectedCard.squad !== def.squad) return
 	if (store.draftCards.length < max && selectedSame < available) store.draftCards = [...store.draftCards, cardId]
@@ -244,7 +253,7 @@ export function togglePlayAreaCard(cardId) {
 
 export function computeHighlights(state, store) {
 	const result = { tiles: new Set(), units: new Set(), previewTile: null, previewUnit: null, targetTile: null }
-	if (!state || !store.selectedCard || !store.selectedAction) return result
+	if (!state || store.inspectedCard || !store.selectedCard || !store.selectedAction) return result
 	let card = null
 	try {
 		card = rf.cardOf(store.selectedCard)

@@ -13,13 +13,14 @@ import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
 import MapArea from "./components/MapArea.vue"
 import HandArea from "./components/HandArea.vue"
-import TableauPanel from "./components/TableauPanel.vue"
 import ActionArea from "./components/ActionArea.vue"
 import KickoutArea from "./components/KickoutArea.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
 import EndedDialog from "./components/EndedDialog.vue"
 import GameMessages from "./components/GameMessages.vue"
+import CardInspector from "./components/CardInspector.vue"
+import MissionStatus from "./components/MissionStatus.vue"
 import FooterBar from "./components/FooterBar.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
@@ -117,6 +118,7 @@ void t
 </script>
 
 <template>
+	<CardInspector />
 	<GameMessages />
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
@@ -138,8 +140,7 @@ void t
 							</div>
 							<div id="rightColumn">
 								<ActionArea />
-								<TableauPanel :seat="bottomSeat" />
-								<TableauPanel :seat="topSeat" />
+								<MissionStatus />
 							</div>
 						</div>
 					</div>

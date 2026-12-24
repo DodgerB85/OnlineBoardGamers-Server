@@ -117,6 +117,25 @@ describe("client interaction flow", () => {
 		})
 	})
 
+	it("opens Supply for Bolster and closes the reserve after cancellation or confirmation", async () => {
+		const { store, game } = setup()
+		game.seats[0].hand = ["USApg", "USAslA"]
+		game.seats[0].supply = ["USArmA2"]
+		store.setGame(game)
+		store.viewSettings.reservePile = "discard"
+		interaction.chooseCardAction("USApg", "BOLSTER")
+		expect(store.viewSettings.showReserve).toBe(true)
+		expect(store.viewSettings.reservePile).toBe("supply")
+		interaction.cancelAction()
+		expect(store.viewSettings.showReserve).toBe(false)
+		interaction.chooseCardAction("USApg", "BOLSTER")
+		interaction.toggleSupplyCard("USArmA2")
+		interaction.confirmAction()
+		await Promise.resolve()
+		expect(store.game.seats[0].discard).toContain("USArmA2")
+		expect(store.viewSettings.showReserve).toBe(false)
+	})
+
 	it("selects an initiative card in secret and commits the choice", async () => {
 		const { store, game, personal } = setup()
 		game.phase = rf.PHASE.COMMIT
@@ -134,4 +153,68 @@ describe("client interaction flow", () => {
 		expect(store.game.seats[0].secret.initChoice.cardId).toBe("USAfow")
 		expect(store.game.seats[0].hand).not.toContain("USAfow")
 	})
+	it("deselects Bolster and Inspire cards, including a full duplicate selection", () => {
+		const { store, game } = setup()
+		game.seats[0].hand = ["USAslA", "USAps"]
+		game.seats[0].supply = ["USArmA2", "USAfow", "USAfow"]
+		game.seats[0].playArea = ["USArmA1"]
+		store.setGame(game)
+		interaction.chooseCardAction("USAslA", "BOLSTER")
+		interaction.toggleSupplyCard("USArmA2")
+		interaction.toggleSupplyCard("USArmA2")
+		expect(store.draftCards).toEqual([])
+		interaction.chooseCardAction("USAps", "BOLSTER")
+		interaction.toggleSupplyCard("USAfow")
+		interaction.toggleSupplyCard("USAfow")
+		expect(store.draftCards).toEqual(["USAfow", "USAfow"])
+		interaction.toggleSupplyCard("USAfow")
+		expect(store.draftCards).toEqual(["USAfow"])
+		interaction.chooseCardAction("USAslA", "INSPIRE")
+		interaction.togglePlayAreaCard("USArmA1")
+		expect(store.draftCards).toEqual(["USArmA1"])
+		interaction.togglePlayAreaCard("USArmA1")
+		expect(store.draftCards).toEqual([])
+	})
+
+	it("explains stationary movement without entering a dead draft", () => {
+		const { store, personal, game } = setup(20)
+		game.current = game.active = 1
+		game.seats[1].hand = ["AXISmgA1"]
+		personal.name = "Bob"
+		personal.pov = 1
+		store.setGame(game)
+		const before = eng.clone(game)
+		expect(eng.playableCardActions(game, "AXISmgA1")).not.toContain("MOVE")
+		interaction.chooseCardAction("AXISmgA1", "MOVE")
+		expect(store.selectedAction).toBeNull()
+		expect(store.gameMessages.errorText).toBe("German Machine Gunners are stationary.")
+		expect(store.game).toEqual(before)
+		game.board.units.AXISmgA.suppressed = true
+		expect(eng.cardActionError(game, "AXISmgA1", "MOVE")).toBeNull()
+	})
+
+	it("probes actions without changing cards, RNG or the live board in every scenario", () => {
+		for (let scenario = 1; scenario <= 21; scenario++) {
+			const { store, game } = setup(scenario)
+			const before = eng.clone(game)
+			for (const cardId of game.seats[0].hand) {
+				for (const action of rf.cardOf(cardId).actions) eng.cardActionError(game, cardId, action.type)
+			}
+			expect(store.game).toEqual(before)
+		}
+	})
+
+	it("suppresses map highlights while inspecting without discarding the draft", () => {
+		const { store, game } = setup()
+		game.seats[0].hand = ["USAscoutA1"]
+		store.setGame(game)
+		interaction.chooseCardAction("USAscoutA1", "SCOUT")
+		expect(interaction.computeHighlights(game, store).tiles.size).toBeGreaterThan(0)
+		store.inspectedCard = "USAscoutA1"
+		expect(interaction.computeHighlights(game, store).tiles.size).toBe(0)
+		expect(store.selectedAction).toBe("SCOUT")
+		store.inspectedCard = null
+		expect(interaction.computeHighlights(game, store).tiles.size).toBeGreaterThan(0)
+	})
+
 })
