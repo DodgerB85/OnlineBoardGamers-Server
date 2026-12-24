@@ -152,6 +152,7 @@ INSTALLED_APPS = [
     "URR",
     "DDL",
     "ROW",
+    "UND",
     "statici18n",
     "i18n",
 ]

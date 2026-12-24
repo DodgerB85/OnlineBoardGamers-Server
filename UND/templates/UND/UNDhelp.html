@@ -1,0 +1,252 @@
+{% extends "Lobby/help_shell.html" %}
+{% load static %}
+{% load i18n %}
+{% block title %}{% translate "Undaunted Normandy Help" %} | Online Board Gamers{% endblock title %}
+{% block description %}
+  <meta name="description"
+        content="{% translate "Rules and gameplay help for Undaunted Normandy. Play this two-player board game online for free with friends." %}">
+{% endblock description %}
+{% block page_title %}
+  {% translate "Undaunted Normandy Help" %}
+{% endblock page_title %}
+{% block content %}
+  <div class="card section" id="overview">
+    <h2>{% translate "Overview" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Undaunted Normandy is a two-player tactical board game of small-unit combat in Normandy, 1944. One player
+          commands the US forces and the other commands the German (Axis) forces. Each side has a deck of unit cards
+          and builds a platoon across a series of scenarios.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          This online version supports normal two-player PvP games and a hot-seat practice mode where one player
+          controls both sides on the same device. There are 21 scenarios, each with its own map, starting units,
+          objectives and initiative.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <a href="{% static 'UND/rules/undaunted_normandy_rulebook.pdf' %}" target="_blank" rel="noopener">{% translate "Open the Undaunted Normandy rulebook (PDF)" %}</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="contents">
+    <h2>{% translate "Contents" %}</h2>
+    <ul class="help-toc">
+      <li><a class="linkOther" href="#flow">{% translate "Rounds, initiative and turns" %}</a></li>
+      <li><a class="linkOther" href="#actions">{% translate "Actions and combat" %}</a></li>
+      <li><a class="linkOther" href="#hidden">{% translate "Hidden cards and commitment" %}</a></li>
+      <li><a class="linkOther" href="#objectives">{% translate "Objectives, cover and pinning" %}</a></li>
+      <li><a class="linkOther" href="#practice">{% translate "Practice games" %}</a></li>
+      <li><a class="linkOther" href="#scenarios">{% translate "Special scenarios" %}</a></li>
+      <li><a class="linkOther" href="#online">{% translate "Playing online" %}</a></li>
+    </ul>
+  </div>
+
+  <div class="card section" id="flow">
+    <h2>{% translate "Rounds, initiative and turns" %}</h2>
+    <div class="help-qa">
+      <p>
+        <b>{% translate "1. Draw." %}</b>
+        {% blocktranslate trimmed %}
+          Each round starts with each player drawing a hand of four cards. When a deck runs out, its discard pile is
+          shuffled to form a new deck.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "2. Initiative." %}</b>
+        {% blocktranslate trimmed %}
+          Each player secretly chooses one card from their hand as their initiative card. The chosen cards are
+          revealed together and discarded. The card with the higher initiative value gives its player the initiative
+          marker and the first turn of the round. On a tie the player who already holds the initiative marker keeps
+          it. Fog of War can be chosen as an initiative card; it cannot be played or hunkered.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        <b>{% translate "3. Turns." %}</b>
+        {% blocktranslate trimmed %}
+          The initiative holder takes a turn, then the other player takes a turn. During your turn you may play cards
+          from your hand one at a time, resolving each card's action before playing the next, or hunker down a card
+          back to your supply. You may end your turn at any time. When your turn ends, all cards left in your hand
+          and all cards you played this turn go to your discard pile.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          A card played for a unit whose counter is suppressed is spent without taking its action: the counter flips
+          back to ready instead. Hunkering down a card of a suppressed unit does not flip the counter.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Fog of War cards cannot be played or hunkered down. Recon removes one from your hand and draws a
+          replacement; Conceal moves one from your opponent's supply to their discard pile.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="actions">
+    <h2>{% translate "Actions and combat" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Cards can show Move, Guide, Scout, Stalk, Bolster, Command, Conceal, Control, Inspire, Recon, Target,
+          Attack, Suppress or Blast. Move, Scout, Stalk and Guide move a unit up to the listed number of spaces.
+          Scout marks newly visited tiles on your side and takes one of your Fog of War cards out of supply. Bolster
+          moves cards from your supply to your discard pile, and Inspire returns cards from your play area to your
+          hand. Command draws cards. Target places the mortar's target marker at least three tiles from the mortar.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Units that start off the board must enter at their matching reinforcement marker before taking an action;
+          hunkering down cannot bring a unit onto the board. Control follows the scenario's objective rules and is
+          blocked while an enemy combat counter is on the tile.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Attack and Suppress roll a number of ten-sided dice equal to the action value. Each die equal to or above
+          the target's total defence is a hit, and a roll of 0 always hits. Total defence is the unit's defence plus
+          the cover of its tile plus the distance from the attacker; Blast ignores distance. A hit from Suppress
+          flips the target's counter to suppressed. A hit from Attack creates a casualty: the defender removes a
+          matching card from their hand, then their discard pile, then their deck (shuffling that deck), and if no
+          card remains removes the unit's counter from the board. Blast rolls once for every unit on its target tile.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="hidden">
+    <h2>{% translate "Hidden cards and commitment" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Your hand, deck order and the identities of removed cards stay hidden from your opponent. Your opponent sees
+          the public board, spawn and objective markers, supply piles, played cards, discard piles and hand counts.
+          The game log records public events; private choices stay hidden until they are revealed.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          In tabletop play both initiative cards are revealed at the same time. Online play keeps that secrecy with
+          a commit-and-reveal handshake: the US player commits to a hashed card first, the Axis player commits and
+          reveals, and the US player then reveals so both cards resolve together. When the US client loads or
+          receives a reveal request, it reveals the committed card for you.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Actions that reveal no hidden information stay on your device until your turn ends, so Undo and Reset Turn
+          can take them back. Any action that draws cards, rolls dice, resolves a casualty or hands the turn to the
+          other player is saved immediately.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="objectives">
+    <h2>{% translate "Objectives, cover and pinning" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Objective markers on the map are worth victory points when a Control marker is face up on the same tile.
+          Both sides can never control the same objective tile. Taking Control on a tile the opponent controls flips
+          their marker back to its scouted side. Each scenario lists its own objective-points target or other win
+          condition on the scenario card shown in the Info panel.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Cover values are printed on the terrain tiles and used as defence bonuses in combat. Hills give only 1
+          cover when the attacker is on a hill too or when the attack is a Blast; otherwise a hill gives 3 cover.
+          Units can be pinned for having no Rifleman counters left on the board, and a side that can no longer reach
+          its objective points because its Rifleman cards are gone can lose by Beyond All Hope.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="practice">
+    <h2>{% translate "Practice games" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Practice games are hot-seat games: the creator controls both the US and Axis sides on one device. Both
+          hands are shown to the practice owner, and hidden information is visible so you can learn the cards. The
+          opponent and other spectators do not receive the practice hands unless they are the creator.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Practice games do not count for experience or statistics and do not send turn or invite emails. Resigning
+          is disabled in practice games; finish the scenario or start a new one instead.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="scenarios">
+    <h2>{% translate "Special scenarios" %}</h2>
+    <div class="help-qa">
+      <p>
+        {% blocktranslate trimmed %}
+          Scenarios 10 and 19 repeat the radio-tower mission: the US may take Control of the radio tile without
+          scoring while it does not control it, and each later Control action adds 1 victory point. Scenario 14
+          (Paratrooper at Sainte-Mère-Église) has impassable river banks, two bridges, a radio tower that gates US
+          Bolster actions instead of scoring, Scout C cards that return to supply when killed, and a rescue squad
+          that forms at the church tile 1B and must reach extraction tile 8A. Scenario 18 (Trapped) uses hill units
+          and a safe house at 1B; US hill-unit cards cannot be hunkered or taken from supply, and the US wins once two
+          hill units reach the safe house.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Scenario 20 (Utah Beach Landing) has water tiles with -1 cover, German Machine Gunners that cannot move and
+          must shoot up the map from their bunkers, and no German Scouts. Scenario 21 (The Great Escape) starts with
+          a US pre-turn where the US draws four cards and uses up to three of them, then uses line of sight, camp
+          restrictions at Stalag Luft III (1B), escape exits and the bridge at 17A. Hunkering a US unit card while its
+          counter is on an exit tile escapes that unit. Follow the scenario card, including any special reinforcement
+          and Fog of War rules.
+        {% endblocktranslate %}
+      </p>
+      <p>
+        {% blocktranslate trimmed %}
+          Scenario 21 is played as a two-game match with each player taking each side in the board game. In the
+          online single game, every possible US unit must have escaped or been eliminated, then the US wins if at
+          least 12 of the possible escapee cards (a majority) have escaped; otherwise the Axis wins.
+        {% endblocktranslate %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card section" id="online">
+    <h2>{% translate "Playing online" %}</h2>
+    <div class="help-qa">
+      <ul>
+        <li>{% translate "Create a game, invite a friend, or start a hot-seat practice game." %}</li>
+        <li>{% translate "Click your hand cards, map spaces and unit pieces to play. Undo takes back a local action before you end your turn." %}</li>
+        <li>{% translate "History records every action. Rewind moves the live game back to an earlier checkpoint; in PvP any player may rewind, so use it courteously. Once the game has ended, Replay steps through positions without changing anything." %}</li>
+        <li>{% translate "Resign is available in the action area on your own turn in a PvP game. The last active player cannot resign." %}</li>
+        <li>{% translate "Notes are private to you. Chat talks to the whole table, and Bug reports a problem to the site." %}</li>
+        <li>{% translate "Use the zoom controls to fit the board or adjust the map size. The status bar shows whose turn it is and what the game expects next." %}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card section" id="help">
+    <h2>{% translate "Further Help" %}</h2>
+    <p>
+      <b>{% translate "For any questions / comments / suggestions, please contact" %}</b>
+      <img id="contactEmailImg"
+           src="{% static 'Lobby/email.png' %}"
+           alt="{% translate 'Email Address' %}"
+           width="400"
+           height="30" />
+    </p>
+  </div>
+{% endblock content %}

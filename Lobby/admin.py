@@ -42,6 +42,7 @@ from .modelProxies import (
     RNBMiniTournament,
     ROWgame,
     ROWMiniTournament,
+    UNDgame,
     TGZgame,
     TGZMainTournament,
     TGZMiniTournament,
@@ -636,6 +637,15 @@ class ROWgameAdmin(GameAdmin):
 
     class Meta:
         app_label = "ROW"
+
+
+@admin.register(UNDgame)
+class UNDgameAdmin(GameAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="UND")
+
+    class Meta:
+        app_label = "UND"
 
 
 @admin.register(HLCgame)

@@ -72,6 +72,7 @@ import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
@@ -433,6 +434,7 @@ GAME_NAMES_MODELS = {
     "WEB": "WEB",
     "RNB": "RNB",
     "ROW": "ROW",
+    "UND": "UND",
     "URR": "URR",
     "DDL": "DDL",
     "LBR": "LBR",
@@ -646,6 +648,7 @@ def DBO_deleteGame(request, game_type):
         "KFW": Game,
         "WEB": Game,
         "PPF": Game,
+        "UND": Game,
     }
 
     model = model_map.get(game_type)
@@ -3164,6 +3167,40 @@ def createROWpage(request, gameID=0):
 
 
 @login_required
+def createUNDpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "UND", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createUND.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="UND")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+
+        options = json.loads(currentGame.startingOptions or "[]")
+        player_names = list(
+            currentGame.players.exclude(Q(player=request.user) | Q(player=None))
+            .order_by("seat_order").values_list("player__username", flat=True)
+        )
+        rematch = {
+            "fields": {
+                "name": currentGame.presenter().getGameName(),
+                "description": currentGame.gameDescription,
+                "pace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+            },
+            "privateGame": rfUND.SO_PRIVATE in options,
+            "startingOptions": options,
+            "playerNames": player_names[:1],
+            "kickoutDuration": currentGame.kickoutDuration,
+        }
+        messages.success(request, gettext("Game creation for rematch"))
+        return render(request, "Lobby/createUND.html", {"rematchOptions": rematch, "experienced": experienced})
+
+    return HttpResponse(status=204)  # No Content
+
+
+@login_required
 def createTGZpage(request, gameID=0):
     experienced = SF_hasRequiredExperience(request, "TGZ", Game)
     if request.method != "POST" and gameID == 0:
@@ -3875,6 +3912,7 @@ GAME_BOX_IMAGES = {
     "URR": "URR/images/ur-box.jpg",
     "LBR": "LBR/images/box.jpg",
     "ROW": "ROW/images/row/box.jpg",
+    "UND": "UND/images/box.jpg",
     "PPF": "PPF/images/PPFbox.jpg",
     "NTR": "NTR/images/box.jpg",
 }
@@ -4982,6 +5020,9 @@ def create_game_copy(request):
         # ROW hidden blobs would have to be remapped onto the practice seats;
         # until that exists, do not create a copy with missing hands/decks.
         return JsonResponse({"error": gettext("ROW game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "UND":
+        # UND hidden seat blobs are opaque and not remapped onto practice seats.
+        return JsonResponse({"error": gettext("UND game copies are not available yet.")}, status=403)
     if source_game.gameCode == "PPF":
         # PPF state is private and projected per seat; a copy cannot be remapped
         # from the client's view without exposing every hand.
