@@ -103,6 +103,8 @@ export const ALLY_ARMY = [1, 1, 2, 2, 2, 0, 0]; // data.rs local_alliances: army
 const operating = (view) => (view?.phase === "operation" && view.ctx.i >= 4 && view.ctx.i <= 6 ? PRESIDENCIES[view.ctx.i - 4] : null);
 const dice = (n) => (n === 1 ? t("1 die") : f("%s dice", n));
 const cubes = (n) => (n === 1 ? t("1 promise cube") : f("%s promise cubes", n));
+// The Crown's decision that the favors on offer change (engine FavorStep), if it is one.
+const crownDecision = (view) => view?.ctx?.offer?.step?.decision;
 
 // The latest passed law that grants an extra family action (only that one counts), and what the action is.
 const EXTRA = [["buy a workshop", "buy a workshop for £5"], ["enlist an officer", "enlist an officer (no cost)"], ["seek a share", "buy a Company share"],
@@ -134,24 +136,29 @@ const allyAsk = (view, who) => {
 	return ally && { name: ally.name, cost: ally.cost, strength: ally.strength, commander: commander == null ? t("The Commander") : who(commander) };
 };
 
+// The title of a Crown favor: the proposal that needs the Crown's consent, or what the Crown is about to do.
+function favorTitle(view, who) {
+	const deal = consent(view, who), nep = nepotism(view, who), decision = crownDecision(view);
+	if (deal) return f("%s proposes: %s. Buy the Crown's consent?", deal.who, deal.text);
+	if (nep) return f("%s wants to hire their %s as %s. Buy the Crown's consent?", nep.hirer, nep.piece, nep.as);
+	if (decision === "debtConsent") return t("The Chairman asks for one more Company Debt advance. Buy the Crown's consent?");
+	if (view?.ctx?.office != null) return f("Hiring the %s: buy a favor from the Crown?", office(view.ctx.office));
+	if (["envoyMove", "militaryMove"].includes(decision)) return f("Buy a favor before the Crown makes transfer %s of 2", view.ctx.k + 1);
+	return decision && f("Buy a favor before the Crown decides: %s", decisionTitle(decision, view, who));
+}
+
 // The decision title naming the office, army or presidency it is for (engine ctx), or undefined.
 function contextTitle(kind, view, who) {
 	const hiring = view?.ctx?.office != null && office(view.ctx.office), nep = nepotism(view, who);
 	const pres = operating(view);
 	const governor = pres && view.ctx.target != null ? REGIONS[view.ctx.target] : null;
 	const extra = kind === "familyExtra" && extraAction(view), asked = kind === "firmConsent" && consent(view, who), ally = kind === "allyApprove" && pres && allyAsk(view, who);
-	const deal = kind === "crownFavor" && consent(view, who);
-	// a Crown favor that buys consent names the proposal
-	const favor = deal ? f("%s proposes: %s. Buy the Crown's consent?", deal.who, deal.text)
-		: nep ? f("%s wants to hire their %s as %s. Buy the Crown's consent?", nep.hirer, nep.piece, nep.as)
-			: view?.ctx?.offer?.step?.decision === "debtConsent" ? t("The Chairman asks for one more Company Debt advance. Buy the Crown's consent?")
-				: hiring && f("Hiring the %s: buy a favor from the Crown?", hiring);
 	const titles = {
 		familyExtra: extra && f("%s: take an extra family action?", extra.law), firmConsent: asked && f("%s proposes: %s. Agree?", asked.who, asked.text),
 		allyApprove: ally && f("President of %s: let %s buy the ally %s for £%s?", pres, ally.commander, ally.name, ally.cost),
 		militaryAssign: view?.training?.length && f("Military Affairs: put %s's new officer into an army", who(view.training[0])),
 		newPm: view?.vote?.law != null && t("The law failed: the new Prime Minister moves the policy"),
-		crownFavor: favor,
+		crownFavor: kind === "crownFavor" && favorTitle(view, who),
 		hire: hiring && f("Hire the %s", hiring), hireConsent: nep ? f("%s wants to hire their %s as %s", nep.hirer, nep.piece, nep.as) : hiring && f("Agree to the hire of the %s?", hiring),
 		hirePromise: nep ? f("Use a promise to hire your %s as %s?", nep.piece, nep.as) : hiring && f("Use a promise for the %s hire?", hiring), hirePreference: hiring && f("Hiring Preference: make them hire your piece as the %s?", hiring),
 		defenceChoice: view?.defence_ask && (view.defence_ask.order ? t("Choose which region the Company defends first") : t("Choose which allies the Commander exhausts")),
@@ -227,17 +234,25 @@ function crownTrade(v, who) {
 }
 
 // A Crown Handbook favor bought with promise cubes (engine PaidFavor).
-function buyFavor({ favor, cubes: n }) {
-	const [kind, item] = entry(favor), price = cubes(n);
+const favorPrice = (n) => (n ? cubes(n) : t("free"));
+function buyFavor({ favor, cubes: n }, who, _kind, view) {
+	const [kind, item] = entry(favor);
+	const crownChoice = () => describeOption(item, who, crownDecision(view), view);
 	const what = {
+		choose: () => f("Have the Crown choose “%s”", crownChoice()), prevent: () => f("Stop the Crown from choosing “%s”", crownChoice()),
 		takeCash: () => t("Take £1 from the Crown"), takePrestige: () => f("Take %s from the Crown", LONDON[item]),
 		takeBlackmail: () => t("Take one of the Crown's blackmail cards at random"), consent: () => t("Buy the Crown's consent"),
 		invest: () => t("Have the Crown invest in your firm"), bribe: () => t("Bribe the Crown to elect you Chairman"),
 		support: () => (n > 1 ? f("Have %s Crown shares support you as Chairman", n) : t("Have 1 Crown share support you as Chairman")),
 		hire: () => t("Make the Crown's hiring decision yourself"), moreDebt: () => t("Have the Crown raise 1 more Company debt"),
 		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate £%s to the %s", item.amount, office(item.office)),
+		moreDice: () => t("Have the Crown Govern with 1 more die"), lessDice: () => t("Have the Crown Govern with 1 less die"),
+		govern: () => f("Have the Crown choose %s for every Company region", t({ tax: "Tax", ships: "a Company ship", regiments: "a regiment" }[item])),
+		fit: () => t("Have the Crown fit one of your ships first"), leaveUnspent: () => t("Have the Crown leave £2 unspent"),
+		companyShips: () => (item === 1 ? t("Have the Crown buy 1 Company ship") : f("Have the Crown buy %s Company ships", item || t("no"))),
+		sendShip: () => f("Have the Crown place 1 ship in the %s sea", ZONES[item]),
 	}[kind]();
-	return f("%s for %s", what, price);
+	return f("%s for %s", what, favorPrice(n));
 }
 
 // One entry per action; v is its payload, who names a seat, kind is the decision being answered.
@@ -395,6 +410,8 @@ export function optionTarget(option, view) {
 	if (kind === "buyFavor") {
 		const [favor, item] = entry(value.favor);
 		if (favor === "takePrestige") return `london:${item}`;
+		if (favor === "sendShip") return `zone:${item}`;
+		if (["choose", "prevent"].includes(favor)) return optionTarget(item, view); // clicked where the Crown would make the choice
 		if (favor !== "allocate") return null;
 		return `office:${item.office === "trade" && view?.offices?.[7].in_play ? 7 : officeIndex(item.office)}`; // a Governor General uses the Director of Trade's treasury
 	}
@@ -475,7 +492,12 @@ const moveChip = ({ piece, from }, who) => {
 // The short form of an option: what differs between the choices at one click target (a player's seat dot and name, an amount, a verb).
 // The full sentence stays the aria-label/title (describeOption).
 const SHORT = {
-	buyFavor: ({ favor }) => favor.allocate && { text: `£${favor.allocate.amount}` },
+	buyFavor: ({ favor: { allocate, choose, prevent }, cubes: n }, who, _kind, view) => {
+		if (allocate) return { text: `£${allocate.amount}` };
+		if (!choose && !prevent) return undefined;
+		const { seat, text } = shortOption(choose ?? prevent, who, crownDecision(view), view);
+		return { seat, text: f(choose ? "%s · %s" : "Stop: %s · %s", text, favorPrice(n)) };
+	},
 	hire: (v, who) => ({ seat: v.from.owner, text: who(v.from.owner) }),
 	playHiringPreference: (v, who) => ({ seat: v.from.owner, text: who(v.from.owner) }),
 	appoint: (v, who, kind) => ({ seat: v.seat, text: kind === "warOfficers" ? t("Officer") : who(v.seat) }),
@@ -527,6 +549,8 @@ export function pickQuestion(options, who, kind, view) {
 	const name = (seat) => who(seat) ?? f("Seat %s", seat + 1);
 	const ofKey = { hire: "", playHiringPreference: t("Hiring Preference: ") }[key];
 	if (ofKey != null) { const as = view?.ctx?.office != null ? f(" as %s", office(view.ctx.office)) : ""; return ofKey + f("Hire whose %s%s?", t(PIECE_NOUN[entry(v.from.from)[0]] ?? "piece"), as); }
+	const bought = v.favor?.choose ?? v.favor?.prevent; // a choice bought or stopped for the Crown asks what the choice asks
+	if (bought) return pickQuestion([bought], who, crownDecision(view), view);
 	if (kind === "warOfficers" && ["appoint", "army"].includes(key)) return f("Lose what from the %s army?", PRESIDENCIES[key === "army" ? v : v.army]);
 	if (key === "appoint") return f("Appoint whom Commander of the %s army?", PRESIDENCIES[v.army]);
 	if (key === "move") { const to = ["writer"].includes(entry(v.piece)[0]) ? PRESIDENCIES[v.to] : ["officer", "regiment"].includes(entry(v.piece)[0]) ? f("the %s army", PRESIDENCIES[v.to]) : f("the %s sea", ZONES[v.to]); return f("Move what to %s?", to); }
@@ -626,7 +650,7 @@ const HINTS = {
 	londonPromise: "A guarantor promised you the London card they would take. {Y}: you spend the promise and the card is yours. {N}: they take it.",
 	bonusPromise: "You hold an officeholder's-bonus promise on the bonus just paid. {Y}: you collect the money from them and the promise is spent. {N}: they keep it and you keep the promise.",
 	setupDraft: "You drew 3 setup cards: keep 2 and give the third to the Crown. Choose the card to give away.",
-	crownFavor: "The Crown is about to act. Buy the favors you want with promise cubes, as many as you can pay for, with the buttons or the highlighted offices and cards, then click {D}. From the Firms to the Revenue phase you may also trade with the Crown first (Give…).",
+	crownFavor: "The Crown is about to act. Buy the favors you want with promise cubes, as many as you can pay for, with the buttons or at the highlighted places and cards, then click {D}. From the Firms to the Revenue phase you may also trade with the Crown first (Give…).",
 	blackmailCancel: "Your Man on the Inside can stop this blackmail card. {Y}: the card is spent and the blackmail has no effect. {N}: it takes effect.",
 	firmPayFrom: "The firm's expenses are paid from its London and India treasuries. Choose how much comes from London; the rest comes from India.",
 	chinaTrade: "Roll one die per ship in China (a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £4 per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.",

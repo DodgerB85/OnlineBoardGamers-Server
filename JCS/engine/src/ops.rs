@@ -3,7 +3,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
-use crate::crown::Favor;
+use crate::crown::{Favor, FavorStep};
 use crate::data::*;
 use crate::state::*;
 
@@ -463,8 +463,8 @@ impl State {
                 true
             }
             2 => {
-                if self.crown == Some(h) {
-                    self.crown_envoy_transfers();
+                if self.crown == Some(h) && self.crown_transfers(Kind::EnvoyMove) {
+                    return true;
                 }
                 if self.ctx.k < 2 && !self.legal_envoy_moves().is_empty() {
                     self.decide(h, Kind::EnvoyMove);
@@ -557,7 +557,12 @@ impl State {
         if !self.in_play(Office::China) {
             v.push(Action::Office(Office::China));
         }
-        for o in self.closed_orders_outside_company() {
+        let closed = self.closed_orders_outside_company();
+        // handbook p.6: the Crown opens trade with China only as a favor
+        if closed.is_empty() && self.crown_holds(Office::Trade) {
+            v.push(Action::Done);
+        }
+        for o in closed {
             v.push(Action::Order(o as u8));
         }
         v
@@ -579,7 +584,7 @@ impl State {
                     self.favor(self.holder(Office::Trade).unwrap(), Favor::EnvoyOrder, 1);
                 }
             }
-            _ => {}
+            _ => self.ctx.j = 0,
         }
         // Transfers come once the Envoy actions are over; a success may be repeated.
     }
@@ -900,6 +905,14 @@ impl State {
             self.op_next();
             return false;
         };
+        if self.crown == Some(h) {
+            if self.offer_favors(FavorStep::Decision(Kind::Shipping)) {
+                return true;
+            }
+            self.crown_ships();
+            self.op_done(Office::Shipping);
+            return false;
+        }
         self.decision = Decision {
             seat: Some(h),
             kind: Kind::Shipping,
@@ -938,8 +951,6 @@ impl State {
                 self.ships[i].loc = ShipLoc::Zone(zone);
                 if Some(owner) == self.crown {
                     self.favor(h, Favor::FitCrownShip, 1);
-                } else if Some(h) == self.crown {
-                    self.favor(owner, Favor::FitPlayerShip, 1);
                 }
                 zone
             }
@@ -972,8 +983,8 @@ impl State {
         loop {
             match self.ctx.j {
                 0 => {
-                    if self.crown == Some(h) {
-                        self.crown_military_transfers();
+                    if self.crown == Some(h) && self.crown_transfers(Kind::MilitaryMove) {
+                        return true;
                     }
                     if self.ctx.k < 2 && !self.legal_military_moves().is_empty() {
                         self.decide(h, Kind::MilitaryMove);
