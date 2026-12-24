@@ -3,8 +3,12 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
+use crate::crown::Favor;
 use crate::data::*;
 use crate::state::*;
+
+/// Handbook p.4: what a player Chairman allocates to a Crown office for each cube, by climate.
+const ALLOCATE_FAVOR: [u32; 5] = [3, 4, 4, 4, 5];
 
 impl State {
     pub(crate) fn op_next(&mut self) {
@@ -259,6 +263,7 @@ impl State {
                 if self.crown == Some(ch) {
                     self.flip_ai_card();
                 }
+                self.favor(ch, Favor::Chairman, 1);
                 if self.debt >= DEBT_MAX {
                     self.ctx.j = 2;
                     return false;
@@ -305,9 +310,7 @@ impl State {
                 }
                 if self.ctx.n as usize >= offices.len() - 1 {
                     // the last treasury takes whatever is left
-                    let rest = self.balance as u32;
-                    self.treasury[offices[5]] += rest;
-                    self.balance = 0;
+                    self.allocate(offices[5], self.balance as u32);
                     self.chairman_done();
                     return false;
                 }
@@ -402,9 +405,22 @@ impl State {
         if let Action::Amount(n) = a {
             let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
             let idx = self.ctx.n as usize;
-            self.treasury[offices[idx]] += n;
-            self.balance -= n as i32;
+            self.allocate(offices[idx], n);
             self.ctx.n += 1;
+        }
+    }
+
+    /// The Chairman moves `n` from the Company Balance to the treasury at `ix`.
+    fn allocate(&mut self, ix: usize, n: u32) {
+        self.treasury[ix] += n;
+        self.balance -= n as i32;
+        let office = match Office::from_ix(ix) {
+            Office::Trade => self.trade_office().unwrap(),
+            o => o,
+        };
+        if self.crown_holds(office) {
+            let times = n / ALLOCATE_FAVOR[self.climate as usize];
+            self.favor(self.chairman().unwrap(), Favor::MoneyToCrown, times as u8);
         }
     }
 
@@ -448,6 +464,9 @@ impl State {
                     self.decide(h, Kind::EnvoyMove);
                     return true;
                 }
+                if self.presidencies_even() {
+                    self.favor(h, Favor::EvenPresidencies, 1);
+                }
                 self.op_done(o);
                 false
             }
@@ -458,6 +477,15 @@ impl State {
                 false
             }
         }
+    }
+
+    /// Handbook p.6: no Presidency has 2 or more ships, or writers, than any other.
+    fn presidencies_even(&self) -> bool {
+        let even = |count: &dyn Fn(u8) -> u32| {
+            let counts = [0, 1, 2].map(count);
+            counts.iter().max().unwrap() - counts.iter().min().unwrap() < 2
+        };
+        even(&|p| self.ships_in_zone(p)) && even(&|p| self.writers[p as usize].len() as u32)
     }
 
     /// Run the hiring machinery for one office now (China, created mid-turn). Returns to stage `ret`.
@@ -538,6 +566,12 @@ impl State {
             Action::Order(o) => {
                 self.orders[o as usize].closed = false;
                 self.ctx.j = 0;
+                // handbook p.6: the home region of a Crown Presidency that has a Crown writer
+                let region = data().orders[o as usize].region;
+                let home_of = (0..3).find(|&p| PRES_REGION[p as usize] == region);
+                if home_of.is_some_and(|p| self.crown_presides(p) && self.crown_writers(p) > 0) {
+                    self.favor(self.holder(Office::Trade).unwrap(), Favor::EnvoyOrder, 1);
+                }
             }
             _ => {}
         }
@@ -783,15 +817,29 @@ impl State {
     }
 
     pub(crate) fn do_govern_choose(&mut self, a: Action) {
+        let gg = self.holder(Office::GovernorGeneral);
         match a {
-            Action::Zone(z) => self.company_ships[z as usize] += 1,
+            Action::Zone(z) => {
+                self.company_ships[z as usize] += 1;
+                if z < CHINA && self.crown_presides(z) {
+                    self.favor(gg.unwrap(), Favor::ShipToCrown, 1);
+                }
+            }
             Action::Army(x) => {
                 self.armies[x as usize].regiments += 1;
                 self.foundry_bonus();
+                if self.crown_presides(x) {
+                    self.favor(gg.unwrap(), Favor::RegimentToCrown, 1);
+                }
             }
             Action::Tax { .. } | Action::Office(_) => {
                 match a {
-                    Action::Office(o) => self.treasury[o.ix()] += 2,
+                    Action::Office(o) => {
+                        self.treasury[o.ix()] += 2;
+                        if self.crown_holds(o) {
+                            self.favor(gg.unwrap(), Favor::MoneyToCrown, 1);
+                        }
+                    }
                     _ => self.balance += 2,
                 }
                 // the Governor General picks the region unless only one is left
@@ -860,17 +908,19 @@ impl State {
 
     pub(crate) fn do_shipping(&mut self, a: Action) {
         let h = self.holder(Office::Shipping).unwrap();
-        match a {
+        let zone = match a {
             Action::LeaseShip(z) => {
                 self.treasury[2] -= 2;
                 self.extra_ships[z as usize] += 1;
                 self.shipbuilders_bonus();
+                z
             }
             Action::BuyCompanyShip(z) => {
                 self.treasury[2] -= 5;
                 self.company_ships[z as usize] += 1;
                 self.ctx.k += 1; // Company ships bought this turn: the Crown's limit
                 self.shipbuilders_bonus();
+                z
             }
             Action::FitShip { owner, zone } => {
                 self.treasury[2] -= self.fit_cost();
@@ -880,10 +930,23 @@ impl State {
                     })
                     .unwrap();
                 self.ships[i].loc = ShipLoc::Zone(zone);
+                if Some(owner) == self.crown {
+                    self.favor(h, Favor::FitCrownShip, 1);
+                } else if Some(h) == self.crown {
+                    self.favor(owner, Favor::FitPlayerShip, 1);
+                }
+                zone
             }
-            _ => {}
+            _ => return,
+        };
+        let crown_zone = if zone == CHINA {
+            self.crown_holds(Office::China)
+        } else {
+            self.crown_presides(zone)
+        };
+        if crown_zone {
+            self.favor(h, Favor::ShipToCrown, 1);
         }
-        let _ = h;
     }
 
     fn shipbuilders_bonus(&mut self) {
@@ -932,7 +995,7 @@ impl State {
                         match cands.len() {
                             0 => self.ctx.n += 1,
                             1 => {
-                                self.make_commander(a, cands[0]);
+                                self.appoint(a, cands[0]);
                                 self.ctx.n += 1;
                             }
                             _ => {
@@ -1083,8 +1146,18 @@ impl State {
 
     pub(crate) fn do_military_appoint(&mut self, a: Action) {
         if let Action::Appoint { army, seat } = a {
-            self.make_commander(army as usize, seat);
+            self.appoint(army as usize, seat);
             self.ctx.n += 1;
+        }
+    }
+
+    /// Military Affairs appoints a Commander. Handbook p.9: appointing the Crown always earns
+    /// the favor, "even if you have no choice".
+    fn appoint(&mut self, a: usize, s: u8) {
+        self.make_commander(a, s);
+        if Some(s) == self.crown {
+            let military = self.holder(Office::Military).unwrap();
+            self.favor(military, Favor::CrownCommander, 1);
         }
     }
 

@@ -171,7 +171,7 @@ const buttons = computed(() => {
 	// Trade declaration: once regions are chosen, only Declare trade ends it (click a green region to drop it).
 	return uniqueBy(kind.value === "tradeDeclare" && view.value.ctx.list.length ? options.filter((option) => option !== "no") : options, label);
 });
-const latest = computed(() => (replay.value || !view.value ? {} : { rolls: view.value.lastRolls, notes: view.value.lastNotes?.map(noteText) }));
+const latest = computed(() => (replay.value || !view.value ? {} : { rolls: view.value.lastRolls, notes: view.value.lastNotes?.map((note) => noteText(note, playerName)) }));
 const short = (option) => shortOption(option, playerName, kind.value, view.value);
 // The strip in engine order; the amount picker and the vote control each stand in, at the first of their options, for the many they replace.
 const strip = computed(() => {

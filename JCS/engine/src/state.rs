@@ -2,7 +2,7 @@ use crate::action::{Action, Cand, Decision, Ent, FamAct, Kind, Office, Piece, Un
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 3;
+pub const RULES_VERSION: u32 = 4;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -291,7 +291,8 @@ pub struct Ctx {
     pub cur: u32,
     pub target: u8,
     pub acting: u8,
-    /// Firms: consent proposals already made this phase, by proposer.
+    /// What a seat already did this phase (firm consent proposals, the Crown's attempts) or
+    /// this Presidency's operations (a Governor's once-per-turn favors).
     #[serde(default)]
     pub tried: Vec<(u8, Action)>,
 }

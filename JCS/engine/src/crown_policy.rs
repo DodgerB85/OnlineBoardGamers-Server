@@ -332,15 +332,20 @@ impl State {
 
     // ------------------------------------------------------------ Presidency facts
 
-    fn crown_presides(&self, p: u8) -> bool {
-        self.president_seat(p) == self.crown
+    /// The Crown holds office `o` (never true without a Crown).
+    pub(crate) fn crown_holds(&self, o: Office) -> bool {
+        self.crown.is_some() && self.holder(o) == self.crown
+    }
+
+    pub(crate) fn crown_presides(&self, p: u8) -> bool {
+        self.crown_holds(Office::President(p))
     }
 
     fn player_presides(&self, p: u8) -> bool {
         self.president_seat(p).is_some_and(|s| Some(s) != self.crown)
     }
 
-    fn crown_writers(&self, p: u8) -> usize {
+    pub(crate) fn crown_writers(&self, p: u8) -> usize {
         self.writers[p as usize].iter().filter(|&&s| Some(s) == self.crown).count()
     }
 
@@ -1306,7 +1311,7 @@ enum Spot {
 mod tests {
     use super::*;
     use crate::action::{Decision, Trade};
-    use crate::crown::{BEAR, BULL, LION, PEACOCK, STAG};
+    use crate::crown::{BEAR, BULL, Favor, LION, PEACOCK, STAG};
 
     /// A 2-player game past the setup draft, at a Crown decision of `kind`.
     fn crown_at(kind: Kind) -> State {
@@ -1781,5 +1786,174 @@ mod tests {
         moved.sort();
         assert_eq!(moved, vec![0, 1], "one officer of each player");
         assert_eq!(s.button, Some(holder), "passed twice");
+    }
+
+    #[test]
+    fn favors_move_what_the_payer_has_and_note_it() {
+        let mut s = bare(Kind::Shipping);
+        s.climate = BEAR;
+        s.cubes = vec![1, 4, 7];
+        s.favor(0, Favor::PrivateFirm, 1);
+        assert_eq!(
+            s.cubes,
+            vec![0, 4, 8],
+            "a dark box takes all the player has"
+        );
+        let notes = s.log.len();
+        s.favor(1, Favor::EnvoyOrder, 1);
+        s.favor(2, Favor::FitCrownShip, 1);
+        assert_eq!(
+            (s.cubes.clone(), s.log.len()),
+            (vec![0, 4, 8], notes),
+            "no box in the bear climate; never the Crown itself"
+        );
+        s.favor(1, Favor::ElectCrown, 2);
+        s.favor(1, Favor::ElectCrown, 2);
+        assert_eq!(s.cubes, vec![0, 12, 0], "the Crown gives what it has left");
+        let note: serde_json::Value = serde_json::from_str(s.log.last().unwrap()).unwrap();
+        let expected =
+            serde_json::json!({"note": "favor", "favor": "electCrown", "seat": 1, "cubes": 2});
+        assert_eq!(note, expected);
+    }
+
+    #[test]
+    fn shipping_favors_pay_for_a_crown_ship_and_each_ship_sent_to_the_crown() {
+        let mut s = bare(Kind::Shipping);
+        s.offices[Office::Shipping.ix()].holder = Some(0);
+        s.offices[Office::President(1).ix()].holder = Some(2);
+        s.cubes = vec![4, 4, 4];
+        s.treasury[Office::Shipping.ix()] = 20;
+        s.sy_owner[0] = Some(2);
+        s.do_shipping(Action::FitShip { owner: 2, zone: 1 });
+        assert_eq!(
+            s.cubes[0], 6,
+            "a Crown ship, into a Crown Presidency's sea zone"
+        );
+        s.do_shipping(Action::LeaseShip(0));
+        assert_eq!(s.cubes[0], 6, "not a Crown Presidency's sea zone");
+        s.do_shipping(Action::LeaseShip(1));
+        assert_eq!(s.cubes[0], 7);
+    }
+
+    #[test]
+    fn a_governors_tax_and_regiment_favors_come_once_per_presidency() {
+        let mut s = bare(Kind::AdministerChoose);
+        s.regions[0].ctrl = Some(1);
+        s.offices[Office::Governor(0).ix()].holder = Some(0);
+        s.offices[Office::President(1).ix()].holder = Some(2);
+        s.ctx.i = 4 + 1;
+        s.ctx.target = 0;
+        s.cubes = vec![4, 4, 4];
+        for a in [Action::Tax { to_company: false }, Action::Regiment] {
+            s.do_administer_choose(a.clone());
+            s.do_administer_choose(a);
+        }
+        assert_eq!(s.cubes[0], 6);
+    }
+
+    #[test]
+    fn electing_the_crown_pays_the_player_who_decides() {
+        let mut s = bare(Kind::ChairmanPick);
+        s.cubes = vec![0, 4, 8];
+        s.court = vec![0, 0, 0, 2];
+        s.ctx.k = 10;
+        s.ctx.amounts = vec![0, 0, 3];
+        s.ph_hiring();
+        assert_eq!(
+            (s.chairman(), s.cubes[0]),
+            (Some(2), 3),
+            "seat 0's majority backed the Crown"
+        );
+        s.court = vec![1, 2];
+        s.deregulated = true;
+        s.decision = Decision {
+            seat: Some(1),
+            kind: Kind::ChairmanPick,
+            proxy: None,
+        };
+        s.do_chairman_pick(Action::Seat(2));
+        assert_eq!(
+            s.cubes[1],
+            4 + 5,
+            "+6 under Deregulation, from the 5 the Crown has left"
+        );
+    }
+
+    #[test]
+    fn allocating_earns_a_cube_for_every_full_amount() {
+        for (climate, pounds, cubes) in [(BULL, 6, 2), (BEAR, 3, 0), (BEAR, 7, 1), (BEAR, 8, 2), (PEACOCK, 9, 1)] {
+            let mut s = bare(Kind::ChairmanAllocate);
+            s.climate = climate;
+            s.offices[0].holder = Some(0);
+            s.offices[Office::Shipping.ix()].holder = Some(2);
+            s.cubes = vec![4, 4, 4];
+            s.balance = 20;
+            s.ctx.n = Office::Shipping.ix() as u32 - 1;
+            s.do_allocate(Action::Amount(pounds));
+            assert_eq!(s.cubes[0], 4 + cubes, "£{pounds}");
+        }
+    }
+
+    #[test]
+    fn a_player_pays_when_the_crown_fits_their_ship() {
+        let mut s = bare(Kind::Shipping);
+        s.offices[Office::Shipping.ix()].holder = Some(2);
+        s.cubes = vec![1, 4, 7];
+        s.treasury[Office::Shipping.ix()] = 20;
+        s.sy_owner[0] = Some(0);
+        s.sy_owner[1] = Some(0);
+        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
+        assert_eq!(s.cubes, vec![0, 4, 8]);
+        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
+        assert_eq!(s.cubes, vec![0, 4, 8], "only if able");
+    }
+
+    #[test]
+    fn the_last_nepotism_cube_goes_to_the_button_holder() {
+        for (left, cubes, button) in [(1, vec![5, 6, 0], 0), (2, vec![6, 6, 0], 1)] {
+            let mut s = bare(Kind::HireConsent);
+            s.cubes = vec![5, 5, left];
+            s.button = Some(1);
+            s.writers[0] = vec![0, 1, 2];
+            s.ctx.office = Some(Office::Shipping);
+            s.ctx.cand = s.writer_cands(0).into_iter().find(|c| c.owner == 2);
+            s.ctx.list = vec![0, 1];
+            s.do_hire_consent(Action::Yes);
+            s.do_hire_consent(Action::Yes);
+            assert_eq!((s.cubes, s.button), (cubes, Some(button)));
+        }
+    }
+
+    #[test]
+    fn a_former_chairman_with_under_half_the_shares_earns_nothing() {
+        let mut s = bare(Kind::ChairmanPick);
+        s.decision.seat = Some(0);
+        s.decision.proxy = None;
+        s.cubes = vec![4, 4, 4];
+        s.court = vec![0, 1, 1, 2, 2];
+        s.do_chairman_pick(Action::Seat(2));
+        assert_eq!((s.chairman(), s.cubes), (Some(2), vec![4, 4, 4]));
+    }
+
+    #[test]
+    fn a_share_already_counted_in_the_election_cannot_be_given_away() {
+        let mut s = bare(Kind::ChairmanSupport);
+        s.phase = Phase::Hiring;
+        s.ctx = Ctx::default();
+        s.court = vec![0, 0, 1, 2, 2];
+        s.ctx.k = 10;
+        s.ctx.list = vec![0, 1];
+        s.ctx.amounts = vec![0; 3];
+        s.decision.seat = Some(0);
+        s.decision.proxy = None;
+        let give = Action::GiveShare { from: 0, to: 1 };
+        assert!(s.legal_transfers(0).contains(&give), "before declaring");
+        for _ in 0..2 {
+            s.do_chairman_support(Action::Seat(0));
+            assert!(!s.legal_transfers(0).contains(&give));
+            assert!(s.transfer(&give).is_err());
+        }
+        s.ctx.i = 2;
+        assert!(s.transfer(&give).is_ok(), "the count is over");
     }
 }

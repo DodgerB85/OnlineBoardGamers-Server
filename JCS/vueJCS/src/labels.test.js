@@ -28,6 +28,12 @@ test("2-player transfers name the promise cubes they move", () => {
 	assert.equal(label({ crownTrade: { seat: 0, trade: { removePromise: { guarantor: 1, kind: 1 } }, cubes: 2 } }), "Remove Bob's promise (take my London card) from the game for 2 promise cubes");
 });
 
+test("Crown favor notes say who gained or paid cubes, and why", () => {
+	const who = (seat) => ["Ann", "Bob"][seat];
+	assert.equal(noteText({ note: "favor", favor: "fitCrownShip", seat: 1, cubes: 1 }, who), "Bob gains 1 promise cube from the Crown for fitting a Crown ship");
+	assert.equal(noteText({ note: "favor", favor: "privateFirm", seat: 0, cubes: -3 }, who), "Ann pays 3 promise cubes to the Crown for forming a private firm");
+});
+
 test("Yes, No and Amount depend on the decision kind", () => {
 	assert.equal(label("yes", "tradeDeclare"), "Declare trade");
 	assert.equal(label("no", "hireConsent"), "Refuse");

@@ -2,6 +2,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
+use crate::crown::Favor;
 use crate::data::*;
 use crate::state::*;
 
@@ -241,6 +242,14 @@ impl State {
                 return;
             }
         }
+        // handbook p.3: a Crown family member hired over a non-Crown one
+        let others = self
+            .legal_hire()
+            .iter()
+            .any(|h| matches!(h, Action::Hire { from } if Some(from.owner) != self.crown));
+        if Some(from.owner) == self.crown && others {
+            self.favor(hirer, Favor::HireCrown, 1);
+        }
         self.hire(o, from);
         self.ctx.k = 0;
     }
@@ -282,6 +291,19 @@ impl State {
         self.ctx.list.remove(0);
         if self.ctx.list.is_empty() {
             let c = self.ctx.cand.take().unwrap();
+            // handbook p.3 [2P]: both players were candidates and consented to the Crown
+            let mut consented = self.consent_seats(o, c.owner);
+            if Some(c.owner) == self.crown && consented.len() == 2 {
+                // one cube for two players: the Button holder takes it and passes the Button
+                let contested = self.cubes[c.owner as usize] == 1;
+                consented.sort_by_key(|&s| Some(s as u8) != self.button);
+                for s in consented {
+                    self.favor(s as u8, Favor::CrownNepotism, 1);
+                }
+                if contested {
+                    self.pass_button();
+                }
+            }
             self.hire(o, c);
             self.ctx.k = 0;
         }
@@ -397,9 +419,17 @@ impl State {
                         return true;
                     }
                     let total = self.court.len() as u32;
-                    let win = (0..self.n()).find(|&c| self.ctx.amounts[c as usize] * 2 > total);
+                    // a candidate may have given away their last Court share since declaring support
+                    let win = (0..self.n()).find(|&c| {
+                        self.court.contains(&c) && self.ctx.amounts[c as usize] * 2 > total
+                    });
                     match win {
-                        Some(c) => self.elect(c),
+                        Some(c) => {
+                            let majority = (0..self.n()).find(|&s| {
+                                2 * self.court.iter().filter(|&&x| x == s).count() as u32 > total
+                            });
+                            self.elect(c, majority);
+                        }
                         None => {
                             let f = self.chair_seat();
                             self.decide(f, Kind::ChairmanPick);
@@ -422,7 +452,12 @@ impl State {
             .collect()
     }
 
-    fn elect(&mut self, c: u8) {
+    /// `by`: the player whose Court majority, or pick as former Chairman, decided it.
+    fn elect(&mut self, c: u8, by: Option<u8>) {
+        if let Some(by) = by.filter(|_| Some(c) == self.crown) {
+            // handbook p.3: +3 for electing the Crown, +6 under Deregulation
+            self.favor(by, Favor::ElectCrown, if self.deregulated { 2 } else { 1 });
+        }
         let pos = self.court.iter().position(|&x| x == c).unwrap();
         self.court.remove(pos);
         self.offices[0].holder = Some(c);
@@ -453,6 +488,17 @@ impl State {
         self.ctx.cur = 0;
     }
 
+    /// `seat` has declared support in the running Chairman election: a share it gave away now
+    /// could be counted again by its new owner.
+    pub(crate) fn support_declared(&self, seat: u8) -> bool {
+        let voters = &self.ctx.list;
+        let voted = self.ctx.i + (self.ctx.cur > 0) as usize;
+        self.phase == Phase::Hiring
+            && self.ctx.k == 10
+            && self.ctx.i < voters.len()
+            && voters[..voted].contains(&(seat as u32))
+    }
+
     pub(crate) fn legal_chairman_pick(&self) -> Vec<Action> {
         (0..self.n())
             .filter(|&c| self.court.contains(&c))
@@ -462,7 +508,10 @@ impl State {
 
     pub(crate) fn do_chairman_pick(&mut self, a: Action) {
         if let Action::Seat(c) = a {
-            self.elect(c);
+            // handbook p.3: the former Chairman earns the favor only with at least half the shares
+            let by = self.actor();
+            let held = self.court.iter().filter(|&&x| x == by).count();
+            self.elect(c, (2 * held >= self.court.len()).then_some(by));
         }
         self.ctx.k = 0;
     }

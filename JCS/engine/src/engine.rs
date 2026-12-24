@@ -140,6 +140,10 @@ impl State {
                 Action::CallPromise { guarantor, kind } => s.call_promise(seat, guarantor, kind)?,
                 _ => s.transfer(a)?,
             }
+            // e.g. giving away the cash a share purchase needs, or the enterprise a tax would take
+            if s.decision.seat.is_some() && s.legal_actions().is_empty() {
+                return Err(Illegal("finish the current decision first"));
+            }
             return Ok(s);
         }
         if self.decision.seat != Some(seat) {
