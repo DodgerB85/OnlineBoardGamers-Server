@@ -119,11 +119,22 @@ function clickUnit(unitId) {
 	if (!unitIsTarget(unitId)) return
 	interaction.clickUnit(unitId)
 }
+function unitLabel(unit) {
+	let label = `${view.unitName(unit.unitId)}${unit.suppressed ? ` — ${t("und.board.hunker")}` : ""}`
+	if (unitIsTarget(unit.unitId) && ["ATTACK", "SUPPRESS"].includes(store.selectedAction)) {
+		label += ` — ${t("und.combat.preview", view.attackerDefenceText(state.value, highlights.value.previewTile, unit.unitId, store.selectedAction))}`
+	}
+	return label
+}
+
 function tileLabel(entry) {
 	const parts = [entry.tile.name]
 	if (entry.tile.vp) parts.push(t("und.board.objective", { vp: entry.tile.vp }))
 	if (entry.tile.radio) parts.push(t("und.board.radio"))
 	if (entry.units.length) parts.push(entry.units.map((u) => `${view.unitName(u.unitId)}${u.suppressed ? ` (${t("und.board.hunker")})` : ""}`).join(", "))
+	if (tileIsTarget(entry) && store.selectedAction === "BLAST") {
+		for (const unit of entry.units) parts.push(`${view.unitName(unit.unitId)}: ${t("und.combat.preview", view.attackerDefenceText(state.value, -1, unit.unitId, "BLAST"))}`)
+	}
 	return parts.join(" — ")
 }
 </script>
@@ -179,8 +190,8 @@ function tileLabel(entry) {
 						:style="{ width: unitSize(entry) + 'px', height: unitSize(entry) + 'px' }"
 						:disabled="!unitIsTarget(unit.unitId)"
 						:tabindex="unitIsTarget(unit.unitId) ? 0 : -1"
-						:aria-label="`${view.unitName(unit.unitId)}${unit.suppressed ? ` (${t('und.board.hunker')})` : ''}`"
-						:title="`${view.unitName(unit.unitId)}${unit.suppressed ? ` — ${t('und.board.hunker')}` : ''}`"
+						:aria-label="unitLabel(unit)"
+						:title="unitLabel(unit)"
 						@click.stop="clickUnit(unit.unitId)"
 					>
 						<PieceView kind="unit" :id="unit.unitId" :suppressed="unit.suppressed" />

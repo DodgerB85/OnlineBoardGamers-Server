@@ -13,7 +13,7 @@ const { t } = useI18n()
 const store = useModelStore()
 const personal = usePersonalStore()
 
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showHistory", "showRewindPanel"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showReserve", "showHistory", "showRewindPanel"]
 const state = computed(() => {
 	void store.version
 	return store.game
@@ -114,6 +114,10 @@ function zoom(direction) {
 					<span>{{ t("topMenu.rules") }}</span>
 				</span>
 			</a>
+			<button id="menuButtonReserve" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showReserve }]" :aria-expanded="store.viewSettings.showReserve" aria-controls="reservePanel" @click="togglePanel('showReserve')">
+				<img :src="view.getImage('icon-box')" alt="" />
+				<span>{{ t("topMenu.cards") }}</span>
+			</button>
 			<button v-if="personal.pov >= 0" type="button" :class="['topMenuItem', { hasNotes: personal.notes.length > 0, topMenuItemSelected: store.viewSettings.showNotes }]" :aria-expanded="store.viewSettings.showNotes" @click="togglePanel('showNotes')">
 				<img :src="view.getImage('icon-notebook')" alt="" />
 				<span>{{ t("topMenu.notes") }}</span>

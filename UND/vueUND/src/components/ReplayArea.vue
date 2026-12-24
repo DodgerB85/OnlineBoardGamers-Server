@@ -30,7 +30,7 @@ function backToMyLastMove() {
 	if (frame !== null && frame !== undefined) stepTo(frame)
 }
 function replayKey(event) {
-	if (!store.viewSettings.showReplay || event.ctrlKey || event.metaKey || event.altKey) return
+	if (store.inspectedCard || !store.viewSettings.showReplay || event.ctrlKey || event.metaKey || event.altKey) return
 	const target = event.target
 	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	if (event.key === "ArrowLeft") {

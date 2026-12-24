@@ -12,6 +12,7 @@ export function asset(path) {
 
 export function getImage(name) {
 	const map = {
+		"icon-box": "images/cardboard-box.svg",
 		"icon-house": "images/icon-house.svg",
 		"icon-chat": "images/icon-chat.svg",
 		"icon-stop": "images/icon-stop.svg",
@@ -127,6 +128,9 @@ export function actionTitleForStore(store) {
 		const names = state.pending.units.map(unitName).join(", ")
 		return controlling ? i18n.global.t("und.instructions.resolveCasualty", { units: names }) : i18n.global.t("und.instructions.waitingCasualty")
 	}
+	if ([rf.PHASE.PRETURN, rf.PHASE.PLAY].includes(state.phase) && store.selectedAction && store.selectedCard) {
+		return instructionForAction(store, state, store.selectedAction)
+	}
 	if (state.phase === rf.PHASE.PRETURN) {
 		return i18n.global.t("und.instructions.preturn", { used: state.preturnUsed })
 	}
@@ -135,9 +139,6 @@ export function actionTitleForStore(store) {
 	}
 	if (state.phase === rf.PHASE.REVEAL) return i18n.global.t("und.instructions.reveal")
 	if (state.phase === rf.PHASE.PLAY) {
-		if (store.selectedAction && store.selectedCard) {
-			return instructionForAction(store, state, store.selectedAction)
-		}
 		if (state.seats[state.current]?.hand.length === 0) return i18n.global.t("und.instructions.endTurn")
 		return i18n.global.t("und.instructions.playOrEnd")
 	}
@@ -161,11 +162,11 @@ export function instructionForAction(store, state, actionType) {
 		case "BLAST":
 			return i18n.global.t("und.instructions.blast")
 		case "BOLSTER":
-			return i18n.global.t("und.instructions.bolster")
+			return i18n.global.t("und.instructions.bolster", { count: rf.actionValue(rf.cardAction(rf.cardOf(store.selectedCard), actionType)) })
 		case "COMMAND":
 			return i18n.global.t("und.instructions.command")
 		case "INSPIRE":
-			return i18n.global.t("und.instructions.inspire")
+			return i18n.global.t("und.instructions.inspire", { count: rf.actionValue(rf.cardAction(rf.cardOf(store.selectedCard), actionType)) })
 		case "TARGET":
 			return i18n.global.t("und.instructions.target")
 		case "CONTROL":
@@ -239,13 +240,25 @@ export function pointsRows(state) {
 	return [0, 1].map((seat) => ({ seat, points: eng.pointsFor(state, seat), riflemen: eng.riflemenOnBoard(state, seat) }))
 }
 
-export function attackerDefenceText(state, attackerTile, targetUnitId) {
-	try {
-		const pos = state.board.units[targetUnitId]
-		const targetTile = state.board.tiles[pos.tile]
-		const unit = rf.unitOf(targetUnitId)
-		return { unitDefence: unit.defence, cover: targetTile.cover, range: eng.hexDistance(state, attackerTile, pos.tile) }
-	} catch {
-		return null
+export function attackerDefenceText(state, attackerTile, targetUnitId, actionType = "ATTACK") {
+	return eng.defenceBreakdown(state, actionType, attackerTile, targetUnitId)
+}
+
+export function scenarioObjectives(state) {
+	if ([14, 18, 21].includes(state.scenario)) {
+		return [0, 1].map((seat) => ({ seat, text: i18n.global.t(`und.mission.objective${state.scenario}_${seat}`) }))
 	}
+	const win = rf.scenarioOf(state.scenario).win
+	return [win.usa, win.axis].map((goal, seat) => ({
+		seat,
+		text: goal === 99 ? i18n.global.t("und.info.pin") : i18n.global.t("und.info.points", { points: goal }),
+	}))
+}
+
+export function missionProgress(state) {
+	const special = state.board.special
+	if (state.scenario === 14) return [{ label: i18n.global.t("und.mission.rescueSquad"), units: special.rescueSquad ?? [] }]
+	if (state.scenario === 18) return [{ label: i18n.global.t("und.mission.rescued", { count: special.rescued?.length ?? 0 }), units: special.rescued ?? [] }]
+	if (state.scenario === 21) return [{ label: i18n.global.t("und.mission.escaped", { count: eng.escapeScore(state) }), units: special.escapedUnits ?? [] }]
+	return []
 }
