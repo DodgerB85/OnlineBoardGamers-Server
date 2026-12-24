@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 6;
+pub const RULES_VERSION: u32 = 7;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -421,6 +421,9 @@ pub struct State {
     /// guarantor, out of play.
     #[serde(default)]
     pub removed_promises: Vec<(u8, u8)>,
+    /// Players who asked not to be offered more favors this phase (`SkipFavors`).
+    #[serde(default)]
+    pub favors_skipped: Vec<u8>,
     pub firms: Vec<Option<Firm>>,
     // per-turn flags
     pub traded: [bool; 3],
