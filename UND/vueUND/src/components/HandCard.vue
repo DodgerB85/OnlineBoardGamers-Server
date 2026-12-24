@@ -6,6 +6,8 @@ import * as controller from "../js/UNDcontroller.js"
 import * as interaction from "../js/UNDinteraction.js"
 import { useModelStore } from "../stores/UNDstore.js"
 import PieceView from "./PieceView.vue"
+import CardInspectButton from "./CardInspectButton.vue"
+import * as eng from "../js/UNDengine.js"
 
 const { t } = useI18n()
 const store = useModelStore()
@@ -18,6 +20,10 @@ const props = defineProps({
 
 const card = computed(() => rf.cardOf(props.cardId))
 const layout = computed(() => rf.getCatalog()?.layouts?.card ?? null)
+const actionErrors = computed(() => {
+	if (!props.playable || props.commitMode) return {}
+	return Object.fromEntries([...card.value.actions.map((action) => action.type), "HUNKER"].map((type) => [type, eng.cardActionError(store.game, props.cardId, type)]))
+})
 const selected = computed(() => store.selectedCard === props.cardId)
 
 function actionStyle(action) {
@@ -67,14 +73,18 @@ function commit() {
 					class="actionHotspot"
 					:style="actionStyle(action)"
 					:aria-label="`${actionLabel(action)} — ${card.name}`"
-					:title="actionLabel(action)"
+					:disabled="!!actionErrors[action.type]"
+					:title="actionErrors[action.type] ? t(`und.errors.${actionErrors[action.type]}`) : actionLabel(action)"
 					@click.stop="chooseAction(action)"
 				></button>
 			</template>
 		</div>
-		<button v-if="playable && !commitMode && !card.fog" type="button" class="hunkerButton actionsLineButton" :title="`${t('und.actions.HUNKER')}: ${card.name}`" @click.stop="chooseHunker">
-			{{ t("und.actions.HUNKER") }}
-		</button>
+		<div class="cardControls">
+			<CardInspectButton :card-id="cardId" />
+			<button v-if="playable && !commitMode && !card.fog" type="button" :disabled="!!actionErrors.HUNKER" class="hunkerButton actionsLineButton" :title="actionErrors.HUNKER ? t(`und.errors.${actionErrors.HUNKER}`) : `${t('und.actions.HUNKER')}: ${card.name}`" @click.stop="chooseHunker">
+				{{ t("und.actions.HUNKER") }}
+			</button>
+		</div>
 		<div v-if="commitMode" class="cardCaption">{{ t("und.controls.commit") }}</div>
 	</div>
 </template>
@@ -85,7 +95,7 @@ function commit() {
 	flex-direction: column;
 	align-items: center;
 	gap: 2px;
-	width: 116px;
+	width: 144px;
 	flex: 0 0 auto;
 	position: relative;
 }
@@ -144,4 +154,6 @@ function commit() {
 	font-weight: bold;
 	color: #1a4f73;
 }
+.cardControls { display: flex; align-items: center; gap: 4px; }
+.actionHotspot:disabled { cursor: default; background: rgba(255, 255, 255, .6); }
 </style>

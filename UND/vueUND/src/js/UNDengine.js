@@ -772,7 +772,7 @@ function successFor(dice, totalDefence) {
 	return dice.some((die) => die === 0 || die >= totalDefence)
 }
 
-function totalDefenceFor(state, actionType, attackerTileIndex, targetUnitId) {
+export function defenceBreakdown(state, actionType, attackerTileIndex, targetUnitId) {
 	const targetPos = state.board.units[targetUnitId]
 	const targetTile = state.board.tiles[targetPos.tile]
 	const unit = rf.unitOf(targetUnitId)
@@ -782,7 +782,11 @@ function totalDefenceFor(state, actionType, attackerTileIndex, targetUnitId) {
 		if (actionType === "BLAST" || attackerTile?.hill) cover = targetTile.hillDefence ?? 1
 	}
 	const range = actionType === "BLAST" ? 0 : hexDistance(state, attackerTileIndex, targetPos.tile)
-	return unit.defence + cover + range
+	return { unitDefence: unit.defence, cover, range, total: unit.defence + cover + range }
+}
+
+function totalDefenceFor(state, actionType, attackerTileIndex, targetUnitId) {
+	return defenceBreakdown(state, actionType, attackerTileIndex, targetUnitId).total
 }
 
 function checkScenarioCombatRestrictions(state, side, unitId, actionType, targetUnitId) {
@@ -1229,7 +1233,45 @@ export function applyAction(state, action) {
 export function playableCardActions(state, cardId) {
 	const card = rf.cardOf(cardId)
 	if (card.fog) return []
-	return card.actions.map((action) => action.type)
+	return card.actions.map((action) => action.type).filter((type) => !cardActionError(state, cardId, type))
+}
+
+// Probe the same rules as a real play, with fixed dice and cloned state; inspection never rolls or draws live cards.
+export function cardActionError(state, cardId, actionType) {
+	const card = rf.cardOf(cardId)
+	const side = state.current
+	const value = rf.actionValue(rf.cardAction(card, actionType)) ?? 1
+	const start = card.unitId ? state.board.units[card.unitId]?.tile ?? spawnTileFor(state, side, card.unitId) : -1
+	let choices = [{}]
+	if (["MOVE", "SCOUT", "STALK"].includes(actionType)) {
+		choices = neighborsOf(state, start).map((tile) => ({ path: [tile] }))
+	} else if (actionType === "GUIDE") {
+		choices = guideTargets(state, side).flatMap((targetUnitId) =>
+			neighborsOf(state, state.board.units[targetUnitId].tile).map((tile) => ({ targetUnitId, path: [tile] })),
+		)
+	} else if (["ATTACK", "SUPPRESS"].includes(actionType)) {
+		choices = Object.keys(state.board.units).map((targetUnitId) => ({ targetUnitId, dice: Array(value).fill(1) }))
+	} else if (actionType === "TARGET") {
+		choices = state.board.tiles.flatMap((tile, tileIndex) => tile ? [{ tileIndex }] : [])
+	} else if (actionType === "BLAST") {
+		const target = state.board.tiles.findIndex((tile) => tile?.mortarTarget[side])
+		choices = [{ dice: Object.fromEntries(unitsOnTile(state, target).map((id) => [id, Array(value).fill(1)])) }]
+	} else if (["BOLSTER", "INSPIRE"].includes(actionType)) {
+		choices = [{ cards: [] }]
+	} else if (actionType === "COMMAND") {
+		choices = [{ count: 0 }]
+	}
+	let reason = "NO_LEGAL_TARGETS"
+	for (const params of choices.length ? choices : [{}]) {
+		try {
+			applyAction(state, { type: "playCard", cardId, action: actionType, ...params })
+			return null
+		} catch (error) {
+			if (!(error instanceof UNDError)) throw error
+			reason = error.code
+		}
+	}
+	return ["BAD_PATH_LENGTH", "ILLEGAL_MOVE", "NOT_ENEMY", "SELF_TARGET", "NO_TARGET", "SAME_TARGET", "TARGET_TOO_CLOSE"].includes(reason) ? "NO_LEGAL_TARGETS" : reason
 }
 
 export function actionDef(cardId, actionType) {

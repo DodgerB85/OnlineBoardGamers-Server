@@ -9,6 +9,7 @@ import { useModelStore } from "../stores/UNDstore.js"
 import { usePersonalStore } from "../stores/UNDpersonal.js"
 import HandCard from "./HandCard.vue"
 import PieceView from "./PieceView.vue"
+import CardInspectButton from "./CardInspectButton.vue"
 
 const { t } = useI18n()
 const store = useModelStore()
@@ -98,20 +99,21 @@ function selectedOccurrence(cardId) {
 		</div>
 		<div v-if="playArea.length" class="playAreaRow">
 			<span class="zoneLabel">{{ t("und.player.playArea") }}</span>
-			<button
-				v-for="(cardId, index) in playArea"
-				:key="`${cardId}-${index}`"
-				type="button"
-				class="miniCard playCard"
-				:class="{ selectable: inspireMode, selected: inspireMode && selectedOccurrence(cardId) > 0 }"
-				:disabled="!inspireMode"
-				:aria-label="`${view.cardName(cardId)}${inspireMode ? ` — ${t('und.player.takeFromPlayArea')}` : ''}`"
-				:title="view.cardName(cardId)"
-				@click="togglePlayAreaCard(cardId)"
-			>
-				<PieceView kind="card" :id="cardId" />
-				<span v-if="inspireMode && selectedOccurrence(cardId) > 0" class="selectedBadge">{{ selectedOccurrence(cardId) }}</span>
-			</button>
+			<div v-for="(cardId, index) in playArea" :key="`${cardId}-${index}`" class="playedCardWithInspect">
+				<button
+					type="button"
+					class="miniCard playCard"
+					:class="{ selectable: inspireMode, selected: inspireMode && selectedOccurrence(cardId) > 0 }"
+					:disabled="!inspireMode"
+					:aria-label="`${view.cardName(cardId)}${inspireMode ? ` — ${t('und.player.takeFromPlayArea')}` : ''}`"
+					:title="view.cardName(cardId)"
+					@click="togglePlayAreaCard(cardId)"
+				>
+					<PieceView kind="card" :id="cardId" />
+					<span v-if="inspireMode && selectedOccurrence(cardId) > 0" class="selectedBadge">{{ selectedOccurrence(cardId) }}</span>
+				</button>
+				<CardInspectButton :card-id="cardId" />
+			</div>
 		</div>
 	</section>
 </template>
@@ -139,6 +141,7 @@ function selectedOccurrence(cardId) {
 .cardBack { width: 26px; aspect-ratio: 732 / 1028; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); border-radius: 2px; overflow: hidden; }
 .moreCount { font-size: 12px; font-weight: bold; }
 .empty { font-size: 12px; color: #556; font-style: italic; }
+.playedCardWithInspect { display: flex; flex-direction: column; align-items: center; }
 .playAreaRow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .miniCard {
 	width: 54px;
