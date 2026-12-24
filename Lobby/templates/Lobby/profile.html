@@ -148,7 +148,7 @@
                 <h2 class="card-title">{% translate "Webhooks" %}</h2>
             </div>
             <p class="" style="font-size: 14px; margin: 0 0 10px;">
-                {% translate "Send turn notifications straight to Discord, Slack or Telegram. For help adding webhooks, see" %}
+                {% translate "Send turn notifications straight to Discord, Slack, Telegram or other webhook URLs. For help adding webhooks, see" %}
                 <a href="{% url 'lobbyHelp' %}" target="_blank">{% translate "Help" %}</a>.
             </p>
             <div class="table-scroll">
@@ -198,6 +198,7 @@
                                         <option value="DC">Discord</option>
                                         <option value="SL">Slack</option>
                                         <option value="TG">Telegram</option>
+                                        <option value="OT">{% translate "Other" %}</option>
                                     </select>
                                 </td>
                                 <td>

@@ -187,9 +187,15 @@ the new environment value is loaded. If they differ, Telegram messages stop.
 - `latest_update_ok` permits the magic `9999999999999` value only on the first
   save of an empty game, or for a game admin.
 - Rate limits cover registration, password reset, feedback, 404/admin alerts,
-  tournament nudges, extra stats and the authenticated admin-message endpoint.
+  tournament nudges, extra stats, webhook tests and the authenticated admin-message endpoint.
   Activation-email resends have a 60-second cooldown, 3/hour per email address,
   5/hour per IP and a 50/hour global send cap.
+- Generic ("Other") webhook URLs are user-supplied outbound POST targets.
+  `SR_valid_webhook_url` requires HTTPS on port 443 with no credentials in the
+  URL and resolves the hostname, rejecting private, loopback, link-local and
+  reserved addresses. The check runs again before every test and notification
+  send, and redirects are disabled. DNS rebinding between the validation lookup
+  and the connection remains an accepted limitation.
 
 ## Deliberate exceptions
 
