@@ -109,9 +109,13 @@ pub enum Trade {
 }
 
 /// A Crown Handbook favor a player buys with promise cubes before the Crown acts (2 players).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PaidFavor {
+    /// The Crown makes this choice instead of its own: p.6 the money for a Special Envoy action
+    /// (Done: this one and any later one are skipped), the order it opens, or trade with China;
+    /// p.6 and p.9 one of its two transfers; p.9 an officer's Army.
+    Choose(Box<Action>),
     /// p.2 London Season: take £1 from the Crown's family treasury.
     TakeCash,
     /// p.2 Prestige Cards: take this enterprise prestige card (London card id) from the Crown.
@@ -135,6 +139,31 @@ pub enum PaidFavor {
     LessDebt,
     /// p.5: £3 (or less) of the Company Balance goes to this office before the Crown's next step.
     Allocate { office: Office, amount: u8 },
+    /// p.6 and p.9: the Crown does not make this transfer, which still counts as one of its two.
+    Prevent(Box<Action>),
+    /// p.7: the Crown needs one more die to attempt a Govern action.
+    MoreDice,
+    /// p.7: the Crown needs one less die to attempt a Govern action.
+    LessDice,
+    /// p.7: the result of the Crown's successful Govern action.
+    Govern(GovernResult),
+    /// p.8: the Crown fits one of your ships before any other.
+    Fit,
+    /// p.8: the Crown buys this many Company ships.
+    CompanyShips(u8),
+    /// p.8: the Crown leaves £2 unspent.
+    LeaveUnspent,
+    /// p.8: one of the ships the Crown fits, buys or leases goes to this sea zone (or China).
+    SendShip(u8),
+}
+
+/// What a Crown Governor General does with a successful Govern action (handbook p.7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GovernResult {
+    Tax,
+    Ships,
+    Regiments,
 }
 
 /// A family action (and the opportunity marker spaces).
