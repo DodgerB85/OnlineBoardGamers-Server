@@ -212,6 +212,10 @@ impl State {
     }
 
     pub(crate) fn go(&mut self, p: Phase) -> bool {
+        // the London Season is one phase of the rulebook, in three steps here
+        if !matches!(p, Phase::Retire | Phase::Prestige) {
+            self.favors_skipped.clear();
+        }
         self.phase = p;
         self.ctx = Ctx::default();
         false

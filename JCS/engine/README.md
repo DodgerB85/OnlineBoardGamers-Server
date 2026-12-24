@@ -159,6 +159,8 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Crown's Company-share majority and must not give it the firm's majority. The £3 for an office is asked
   once, before the Crown Chairman's first allocation step, and is always the full £3 or what is left
   (shortcut). The Crown's Debt never goes past the 3 free advances, even when more is bought (shortcut).
+  Takeover consent is sold only when the Crown's shares decide the vote. `SkipFavors` stops the offers to a
+  player until the next phase (the London Season counts as one), except for consent to their own proposals.
 - Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
   is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
 

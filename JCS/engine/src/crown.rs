@@ -105,6 +105,16 @@ pub struct Offer {
     pub decider: Option<u8>,
 }
 
+impl FavorStep {
+    /// The Crown's answer to something the buyer has just proposed: asked even after a skip.
+    fn is_consent(self) -> bool {
+        matches!(
+            self,
+            Self::Decision(Kind::HireConsent | Kind::FirmConsent | Kind::DebtConsent)
+        )
+    }
+}
+
 impl State {
     /// The Crown answers its own decision by the handbook (crown_policy.rs), once players have
     /// bought the favors they want (`offer_favors`). When its options are tied, or the handbook
@@ -264,7 +274,10 @@ impl State {
                 decider: None,
             },
         };
-        let can_act = |&s: &u8| !self.paid_favors(step, s).is_empty() || self.trades_first(step, s);
+        let can_act = |&s: &u8| {
+            (step.is_consent() || !self.favors_skipped.contains(&s))
+                && (!self.paid_favors(step, s).is_empty() || self.trades_first(step, s))
+        };
         let Some(seat) = offer.ask.iter().copied().find(can_act) else {
             return false;
         };
@@ -294,6 +307,9 @@ impl State {
         let step = self.ctx.offer.as_ref().expect("favors on offer").step;
         let mut v = self.paid_favors(step, self.actor());
         v.push(Action::Done);
+        if !step.is_consent() {
+            v.push(Action::SkipFavors);
+        }
         v
     }
 
@@ -344,6 +360,13 @@ impl State {
             Kind::ChairmanPick if candidate && 2 * crown_shares >= self.total_shares() => {
                 vec![(Bribe, bribe)]
             }
+            // an equality elects the former Chairman's pick: the Crown is bribed then (ChairmanPick)
+            Kind::ChairmanSupport
+                if 2 * crown_shares == self.total_shares()
+                    && Some(self.chair_seat()) == self.crown =>
+            {
+                vec![]
+            }
             // p.3 [2P]: without a majority, 1 for each of its shares that supports the buyer
             Kind::ChairmanSupport if candidate => {
                 let won = self.ctx.amounts.iter().any(|&support| support >= majority);
@@ -361,8 +384,14 @@ impl State {
                 // [2P] only for the Button holder; X = the Crown's shares in the firm
                 Some((Action::Takeover { manager }, _)) if self.button == Some(seat) => {
                     let firm = self.manager_of(*manager).unwrap();
-                    let shares = firm.shares.iter().filter(|&&s| Some(s) == self.crown);
-                    vec![(Consent, shares.count() as u8)]
+                    let held = |seat| firm.shares.iter().filter(|&&s| Some(s) == seat).count();
+                    // the Crown is asked last: sold only when its shares decide the takeover
+                    let (yes, crown) = (self.firm_yes as usize + held(Some(seat)), held(self.crown));
+                    if 2 * yes <= firm.shares.len() && 2 * (yes + crown) > firm.shares.len() {
+                        vec![(Consent, crown as u8)]
+                    } else {
+                        vec![]
+                    }
                 }
                 _ => vec![],
             },
@@ -420,6 +449,9 @@ impl State {
         let offer = self.ctx.offer.as_mut().unwrap();
         let Action::BuyFavor { favor, cubes } = a else {
             offer.ask.retain(|&s| s != seat);
+            if a == Action::SkipFavors {
+                self.favors_skipped.push(seat);
+            }
             return;
         };
         offer.ask = buyer_first;

@@ -1985,7 +1985,7 @@ mod tests {
         let london = FavorStep::LondonSeason;
         let take = buy(PaidFavor::TakeCash, 2);
         assert_eq!(asked(&mut s, london), Some(1), "the Button holder first");
-        assert_eq!(s.legal_actions(), vec![take.clone(), Action::Done]);
+        assert_eq!(s.legal_actions(), vec![take.clone(), Action::Done, Action::SkipFavors]);
         s.step(Action::Done);
         for _ in 0..2 {
             assert_eq!(asked(&mut s, london), Some(0));
@@ -2070,7 +2070,7 @@ mod tests {
     fn a_crown_with_a_majority_elects_the_player_who_bribes_it() {
         let s = election(vec![0, 2, 2]);
         let bribe = buy(PaidFavor::Bribe, 3);
-        assert_eq!(s.legal_actions(), vec![bribe.clone(), Action::Done]);
+        assert_eq!(s.legal_actions(), vec![bribe.clone(), Action::Done, Action::SkipFavors]);
         let s = s.apply(0, &bribe).unwrap();
         assert_eq!(s.ctx.amounts, vec![2, 0, 0]);
     }
@@ -2081,12 +2081,18 @@ mod tests {
         let support = |cubes| buy(PaidFavor::Support, cubes);
         assert_eq!(
             s.legal_actions(),
-            vec![support(1), support(2), support(3), Action::Done]
+            vec![
+                support(1),
+                support(2),
+                support(3),
+                Action::Done,
+                Action::SkipFavors
+            ]
         );
         let s = s.apply(0, &support(1)).unwrap();
         assert_eq!(
             s.legal_actions(),
-            vec![support(1), support(2), Action::Done]
+            vec![support(1), support(2), Action::Done, Action::SkipFavors]
         );
         let split = s.apply(0, &Action::Done).unwrap();
         let split = split.apply(1, &support(1)).unwrap();
@@ -2105,13 +2111,50 @@ mod tests {
     }
 
     #[test]
+    fn a_former_chairman_crown_with_half_the_shares_sells_only_the_bribe() {
+        let mut s = election(vec![0, 0, 2, 2]);
+        for _ in 0..6 {
+            if s.decision.kind == Kind::CrownFavor {
+                let legal = s.legal_actions();
+                if s.ctx.offer.as_ref().unwrap().step == FavorStep::Decision(Kind::ChairmanPick) {
+                    assert_eq!(legal[0], buy(PaidFavor::Bribe, 3));
+                    s = s.apply(0, &legal[0]).unwrap();
+                    assert_eq!(s.chairman(), Some(0));
+                    return;
+                }
+                assert!(!legal.iter().any(|a| matches!(a, Action::BuyFavor { .. })));
+                s = s.apply(s.decision.seat.unwrap(), &Action::Done).unwrap();
+            } else {
+                s = s.apply(0, &Action::Seat(0)).unwrap();
+            }
+        }
+        panic!("the Crown was never bribed");
+    }
+
+    #[test]
+    fn a_skip_lasts_for_the_whole_london_season_and_no_longer() {
+        let mut s = bare(Kind::Retire);
+        s.phase = Phase::LondonAttrition;
+        s.button = Some(0);
+        s.cubes = vec![4, 4, 4];
+        s.players[2].cash = 5;
+        assert_eq!(asked(&mut s, FavorStep::LondonSeason), Some(0));
+        s.step(Action::SkipFavors);
+        assert_eq!(asked(&mut s, FavorStep::LondonSeason), Some(1), "only the skipper");
+        s.go(Phase::Retire);
+        assert_eq!(asked(&mut s, FavorStep::CrownRetired), Some(1));
+        s.go(Phase::Firms);
+        assert_eq!(asked(&mut s, FavorStep::CrownRetired), Some(0));
+    }
+
+    #[test]
     fn a_player_who_can_only_trade_is_asked_before_a_first_vote_by_the_crown() {
         let mut s = election(vec![1, 2, 2]);
         let vote = FavorStep::Decision(Kind::ChairmanSupport);
         s.climate = LION;
         s.players[0].cash = 0;
         assert_eq!(asked(&mut s, vote), Some(0), "could take a share");
-        assert_eq!(s.legal_actions(), vec![Action::Done]);
+        assert_eq!(s.legal_actions(), vec![Action::Done, Action::SkipFavors]);
         // after another voter's turn, which was a chance to trade
         s.ctx.i = 1;
         assert_eq!(asked(&mut s, vote), Some(1), "could bribe the Crown");
@@ -2207,7 +2250,7 @@ mod tests {
         s.treasury = Default::default();
         let to_trade = buy(PaidFavor::Allocate(Office::Trade), 1);
         assert_eq!(asked(&mut s, FavorStep::Allocate), Some(0));
-        assert_eq!(s.legal_actions().len(), 7, "six treasuries, or pass");
+        assert_eq!(s.legal_actions().len(), 8, "six treasuries, or pass or skip");
         s.step(to_trade.clone());
         s.step(to_trade);
         assert_eq!((s.treasury[Office::Trade.ix()], s.balance), (5, 0));
@@ -2221,8 +2264,8 @@ mod tests {
         let debt = FavorStep::Decision(Kind::ChairmanDebt);
         let (more, less) = (PaidFavor::MoreDebt, PaidFavor::LessDebt);
         for (climate, asks, offers) in [
-            (PEACOCK, 0, vec![buy(more, 3), Action::Done]),
-            (LION, 3, vec![buy(less, 2), Action::Done]),
+            (PEACOCK, 0, vec![buy(more, 3), Action::Done, Action::SkipFavors]),
+            (LION, 3, vec![buy(less, 2), Action::Done, Action::SkipFavors]),
         ] {
             s.climate = climate;
             s.ctx.offer = None;
@@ -2288,8 +2331,15 @@ mod tests {
         let mut s = firms_at(Kind::FirmConsent);
         let consent = FavorStep::Decision(Kind::FirmConsent);
         s.firm_prop = Some((Action::Takeover { manager: 1 }, 0));
-        assert_eq!(asked(&mut s, consent), Some(0));
-        assert_eq!(s.legal_actions()[0], buy(PaidFavor::Consent, 2));
+        assert_eq!(asked(&mut s, consent), None, "2 of 5 shares do not decide");
+        s.firms[1].as_mut().unwrap().shares = vec![0, 1, 1, 2, 2];
+        s.favors_skipped = vec![0];
+        assert_eq!(asked(&mut s, consent), Some(0), "asked even after a skip");
+        assert_eq!(s.legal_actions(), vec![buy(PaidFavor::Consent, 2), Action::Done]);
+        s.ctx.offer = None;
+        s.firm_yes = 2;
+        assert_eq!(asked(&mut s, consent), None, "passes without the Crown");
+        s.firm_yes = 0;
         s.ctx.offer = None;
         s.button = Some(1);
         assert_eq!(asked(&mut s, consent), None);

@@ -257,6 +257,8 @@ pub enum Action {
         favor: PaidFavor,
         cubes: u8,
     },
+    /// 2 players: buy no favor, and do not ask again this phase.
+    SkipFavors,
     Done,
     Yes,
     No,
