@@ -32,10 +32,15 @@ test("2-player transfers name the promise cubes they move", () => {
 
 test("Crown Handbook favors say what the promise cubes buy", () => {
 	assert.equal(label({ buyFavor: { favor: "takeCash", cubes: 2 } }), "Take £1 from the Crown for 2 promise cubes");
-	assert.equal(label({ buyFavor: { favor: { allocate: { president: 1 } }, cubes: 1 } }), "Have the Crown allocate up to £3 to the President of Madras for 1 promise cube");
+	assert.equal(label({ buyFavor: { favor: { allocate: { office: { president: 1 }, amount: 3 } }, cubes: 1 } }), "Have the Crown allocate £3 to the President of Madras for 1 promise cube");
 	assert.equal(label({ buyFavor: { favor: "support", cubes: 2 } }), "Have 2 Crown shares support you as Chairman for 2 promise cubes");
 	assert.equal(decisionTitle("crownFavor", { ctx: { office: "chairman" } }), "Hiring the Chairman: buy a favor from the Crown?");
 	assert.equal(label("done", "crownFavor"), "Buy nothing more");
+	assert.equal(label("skipFavors", "crownFavor"), "Buy no favors for the rest of this phase");
+	const title = (view) => decisionTitle("crownFavor", { decision: { seat: 0 }, ctx: {}, ...view }, who);
+	assert.equal(title({ firm_prop: [{ takeover: { manager: 1 } }, 0] }).endsWith(". Buy the Crown's consent?"), true);
+	assert.match(title({ ctx: { office: "shipping", cand: { owner: 0, from: { writer: 0 } } } }), /wants to hire their writer in Bombay as Manager of Shipping\. Buy the Crown's consent\?/);
+	assert.match(title({ ctx: { offer: { step: { decision: "debtConsent" } } } }), /Company Debt advance\. Buy the Crown's consent\?/);
 });
 
 test("Crown favor notes say who gained or paid cubes, and why", () => {
