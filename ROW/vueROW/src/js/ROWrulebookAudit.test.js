@@ -269,7 +269,7 @@ describe("Rulebook audit: trade with the Indians", () => {
 });
 
 describe("Rulebook audit: cattle buying", () => {
-	it("uses only the distinct base options, including 4 cowboys / Longhorn for $5", () => {
+	it("uses only the distinct base options, including 4 cowboys / Longhorn for $6", () => {
 		expect(CATTLE_COSTS[3].map((c) => [c.cowboys, c.dollars, c.pair])).toEqual([
 			[1, 6, false],
 			[2, 3, false],
@@ -282,7 +282,7 @@ describe("Rulebook audit: cattle buying", () => {
 		]);
 		expect(CATTLE_COSTS[5].map((c) => [c.cowboys, c.dollars, c.pair])).toEqual([
 			[2, 12, false],
-			[4, 5, false],
+			[4, 6, false],
 		]);
 	});
 
@@ -297,9 +297,25 @@ describe("Rulebook audit: cattle buying", () => {
 			{ type: CattleType.TEXAS_LONGHORN, points: 5, value: 5 },
 		];
 		const options = market.possibleBuys(5, 50);
-		expect(options).toContainEqual({ breedingValue: 5, pair: false, dollars: 5, cowboys: 4 });
+		expect(options).toContainEqual({ breedingValue: 5, pair: false, dollars: 6, cowboys: 4 });
 		expect(options.some((o) => o.breedingValue === 3 && o.dollars === 12 && o.pair)).toBe(false);
 		expect(options.some((o) => o.breedingValue === 4 && o.dollars === 12 && o.pair)).toBe(false);
+	});
+
+	it("charges $6 for a Texas Longhorn bought with 4 cowboys", () => {
+		const game = freshGame();
+		const player = game.currentPlayer;
+		const ps = game.currentPlayerState();
+		ps.workers[Worker.COWBOY] = 5;
+		ps.balance = 10;
+		const card = { type: CattleType.TEXAS_LONGHORN, points: 5, value: 5 };
+		game.getCattleMarket().market = [card];
+		game.state.actionStack = ActionStack.initial([PossibleAction.repeat(0, 5, ActionType.BUY_CATTLE)]);
+		expect(() => game.perform(player, { type: ActionType.BUY_CATTLE, cattleCards: [card], cowboys: 4, dollars: 5 }, new JavaRandom(43))).toThrow(/CANNOT_PERFORM_ACTION/);
+		game.perform(player, { type: ActionType.BUY_CATTLE, cattleCards: [card], cowboys: 4, dollars: 6 }, new JavaRandom(44));
+		expect(game.currentPlayerState().balance).toBe(4);
+		expect(game.currentPlayerState().numberOfCowboysUsedInTurnTotal()).toBe(4);
+		expect(game.currentPlayerState().discardPile.some((c) => c.type === CattleType.TEXAS_LONGHORN && c.value === 5 && c.points === 5)).toBe(true);
 	});
 
 	it("allows splitting cowboys across two purchases in the same action", () => {

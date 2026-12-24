@@ -145,7 +145,7 @@ Each building has an **a-side** and **b-side** (different costs/craftsmen/points
 | 4 | 2 | 3 | 6 | No |
 | 4 | 3 | 5 | 8 | **Yes** (2 cards) |
 | 5 | 1 | 2 | 12 | No |
-| 5 | 2 | 4 | 5 | No |
+| 5 | 2 | 4 | 6 | No |
 
 *Split purchases across the same Buy Cattle action are allowed (cowboys divided).*
 

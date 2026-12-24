@@ -260,7 +260,7 @@ export const CATTLE_COSTS = {
     ],
     5: [
         { dollars: 12, cowboys: 2, pair: false },
-        { dollars: 5, cowboys: 4, pair: false },
+        { dollars: 6, cowboys: 4, pair: false },
     ],
 };
 export function createCattleSet(playerCount, simmental) {
