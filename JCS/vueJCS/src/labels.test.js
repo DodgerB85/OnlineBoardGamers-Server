@@ -34,6 +34,8 @@ test("Crown Handbook favors say what the promise cubes buy", () => {
 	assert.equal(label({ buyFavor: { favor: "takeCash", cubes: 2 } }), "Take £1 from the Crown for 2 promise cubes");
 	assert.equal(label({ buyFavor: { favor: { allocate: { office: { president: 1 }, amount: 3 } }, cubes: 1 } }), "Have the Crown allocate £3 to the President of Madras for 1 promise cube");
 	assert.equal(label({ buyFavor: { favor: "support", cubes: 2 } }), "Have 2 Crown shares support you as Chairman for 2 promise cubes");
+	assert.equal(label({ buyFavor: { favor: { govern: "ships" }, cubes: 2 } }), "Have the Crown choose a Company ship for every Company region for 2 promise cubes");
+	assert.equal(label({ buyFavor: { favor: { companyShips: 0 }, cubes: 1 } }), "Have the Crown buy no Company ships for 1 promise cube");
 	assert.equal(decisionTitle("crownFavor", { ctx: { office: "chairman" } }), "Hiring the Chairman: buy a favor from the Crown?");
 	assert.equal(label("done", "crownFavor"), "Buy nothing more");
 	assert.equal(label("skipFavors", "crownFavor"), "Buy no favors for the rest of this phase");
@@ -41,6 +43,25 @@ test("Crown Handbook favors say what the promise cubes buy", () => {
 	assert.equal(title({ firm_prop: [{ takeover: { manager: 1 } }, 0] }).endsWith(". Buy the Crown's consent?"), true);
 	assert.match(title({ ctx: { office: "shipping", cand: { owner: 0, from: { writer: 0 } } } }), /wants to hire their writer in Bombay as Manager of Shipping\. Buy the Crown's consent\?/);
 	assert.match(title({ ctx: { offer: { step: { decision: "debtConsent" } } } }), /Company Debt advance\. Buy the Crown's consent\?/);
+});
+
+test("a choice bought for the Crown reads and is clicked like the choice itself", () => {
+	const before = (decision) => ({ ctx: { offer: { step: { decision } }, k: 1 }, decision: { kind: "crownFavor" } });
+	const bought = (favor, cubes, decision) => describeOption({ buyFavor: { favor, cubes } }, who, "crownFavor", before(decision));
+	assert.equal(decisionTitle("crownFavor", before("shipping")), "Buy a favor before the Crown decides: Manage shipping");
+	assert.equal(decisionTitle("crownFavor", before("militaryMove")), "Buy a favor before the Crown makes transfer 2 of 2");
+	assert.equal(bought({ choose: { amount: 5 } }, 2, "envoy"), "Have the Crown choose “Spend £5 on the envoy (5 dice)” for 2 promise cubes");
+	assert.equal(bought({ choose: "done" }, 0, "envoy"), "Have the Crown choose “Spend nothing” for free");
+	const officer = (seat, from) => ({ move: { piece: { officer: seat }, from, to: 1 } });
+	assert.equal(bought({ prevent: officer(1, 0) }, 1, "militaryMove"), "Stop the Crown from choosing “Move Bob's officer from the Bombay army to the Madras army” for 1 promise cube");
+	const options = [{ prevent: officer(1, 0) }, { choose: officer(0, 2) }].map((favor) => ({ buyFavor: { favor, cubes: 1 } }));
+	assert.deepEqual(options.map((option) => optionTarget(option, before("militaryMove"))), ["army:1", "army:1"]);
+	assert.deepEqual(chipsFor(options, who, "crownFavor", before("militaryMove")).map((chip) => chip.text), ["Stop: Bob's officer from Bombay · 1 promise cube", "Ann's officer from Bengal · 1 promise cube"]);
+	assert.equal(pickQuestion(options, who, "crownFavor", before("militaryMove")), "Move what to the Madras army?");
+	assert.equal(optionTarget({ buyFavor: { favor: { sendShip: 3 }, cubes: 1 } }), "zone:3");
+	const pounds = [1, 2].map((amount) => ({ buyFavor: { favor: { allocate: { office: "trade", amount } }, cubes: 1 } }));
+	assert.deepEqual(chipsFor(pounds, who, "crownFavor", {}).map((chip) => chip.text), ["£1", "£2"]);
+	assert.equal(pickQuestion(pounds, who, "crownFavor", {}), null);
 });
 
 test("Crown favor notes say who gained or paid cubes, and why", () => {

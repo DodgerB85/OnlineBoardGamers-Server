@@ -6,9 +6,10 @@
 //! handbook has no rule for this decision, and the Button holder picks freely.
 
 use crate::action::{
-    Action, CandFrom, Dir, Ent, FamAct, Kind, Office, Piece, PresPos, RetireFrom, Unit,
+    Action, CandFrom, Dir, Ent, FamAct, GovernResult, Kind, Office, PaidFavor, Piece, PresPos,
+    RetireFrom, Unit,
 };
-use crate::crown::{BEAR, BULL, FavorStep, LION, PEACOCK, STAG};
+use crate::crown::{BEAR, BULL, Favor, FavorStep, LION, PEACOCK, STAG};
 use crate::data::*;
 use crate::presidency::TOKEN;
 use crate::state::*;
@@ -78,8 +79,7 @@ impl State {
             Envoy => self.crown_envoy(),
             EnvoyChoose => self.crown_envoy_order(legal),
             GovernSpend => self.crown_govern_spend(legal),
-            GovernChoose => self.crown_govern_choose(legal),
-            Shipping => self.crown_shipping(legal),
+            GovernChoose => self.crown_govern_choose(self.crown_govern_result(), legal),
             MilitaryAssign => self.crown_assign_officer(),
             // "If there is more than one eligible officer to become a Commander, Crown will
             // choose their own officer."
@@ -429,9 +429,9 @@ impl State {
             _ => 0,
         } as u32;
         let most = (DEBT_MAX - self.debt) as u32;
-        let bought = self.ctx.offer.as_ref().map_or(0, |o| o.debt);
         // decision_favors sells only what keeps the sum within 0..=most
-        advances.min(most).saturating_add_signed(bought as i32)
+        advances.min(most) + self.times_bought(&PaidFavor::MoreDebt)
+            - self.times_bought(&PaidFavor::LessDebt)
     }
 
     /// Handbook "Allocate Company Balance": the climate's priority list, giving as much as
@@ -474,7 +474,7 @@ impl State {
         };
         let most_ships = order
             .iter()
-            .filter(|&&p| self.crown_presides(p))
+            .filter(|&&p| self.crown_presides(p) && self.ships_in_zone(p) > 0)
             .max_by_key(|&&p| (self.ships_in_zone(p), self.ai_rank(p)))
             .copied();
         match self.climate {
@@ -510,28 +510,53 @@ impl State {
     // ------------------------------------------------------------ Director of Trade
 
     /// Handbook "Special Envoy": exactly £3, while £3 is available and an order can be opened.
-    fn crown_envoy(&self) -> Vec<Action> {
+    pub(crate) fn crown_envoy(&self) -> Vec<Action> {
         let can_open = !self.closed_orders_outside_company().is_empty();
         let can_pay = self.treasury[Office::Trade.ix()] >= 3;
         vec![if can_open && can_pay { Action::Amount(3) } else { Action::Done }]
     }
 
     /// The northernmost closed order in the first region of the AI card's priority not
-    /// controlled by the Company.
-    fn crown_envoy_order(&self, legal: &[Action]) -> Vec<Action> {
+    /// controlled by the Company, or nothing (Done) if there is none: trade with China is a favor.
+    pub(crate) fn crown_envoy_order(&self, legal: &[Action]) -> Vec<Action> {
         let d = data();
         let priority = &d.ai_cards[self.ai_face.unwrap() as usize].regions;
-        priority
+        let order = priority
             .iter()
             .flat_map(|&r| d.orders_north(r))
             .map(|o| Action::Order(o as u8))
-            .find(|a| legal.contains(a))
-            .into_iter()
-            .collect()
+            .find(|a| legal.contains(a));
+        vec![order.unwrap_or(Action::Done)]
     }
 
-    /// Handbook "Transfers": two transfers, walking the climate's priority list once.
-    pub(crate) fn crown_envoy_transfers(&mut self) {
+    /// Handbook "Transfers" (pp. 6 and 9): the Crown makes two, and players may buy before each.
+    /// Returns true while one is choosing.
+    pub(crate) fn crown_transfers(&mut self, kind: Kind) -> bool {
+        while self.ctx.k < 2 {
+            if self.offer_favors(FavorStep::Decision(kind)) {
+                return true;
+            }
+            if self.crown_makes_transfer(kind).is_none() {
+                self.ctx.k = 2;
+            }
+        }
+        false
+    }
+
+    /// The Crown makes its next transfer, if it has one to make.
+    pub(crate) fn crown_makes_transfer(&mut self, kind: Kind) -> Option<Action> {
+        let transfer = match kind {
+            Kind::EnvoyMove => self.crown_envoy_transfer(),
+            _ => self.crown_army_transfer(),
+        }?;
+        self.ctx.tried.push((self.crown.unwrap(), transfer.clone())); // see `undoes`
+        self.crown_answers(FavorStep::Decision(kind), transfer.clone());
+        Some(transfer)
+    }
+
+    /// The next possible transfer of the climate's priority list, which is walked once; one that
+    /// a player prevented uses up its step.
+    fn crown_envoy_transfer(&mut self) -> Option<Action> {
         use Moved::*;
         use Spot::*;
         let list: &[(Moved, Spot, Spot)] = match self.climate {
@@ -563,28 +588,27 @@ impl State {
                 (PlayerWriter, PlayerPresidency, CrownPresidency),
             ],
         };
-        for &(moved, from, to) in list {
-            if self.ctx.k >= 2 {
-                break;
-            }
+        while let Some(&(moved, from, to)) = list.get(self.ctx.n as usize) {
+            self.ctx.n += 1;
             let mut best = self.crown_transfer(moved, from, to);
-            if self.keep_button_holders(&mut best) {
+            let button_used = self.keep_button_holders(&mut best);
+            let Some(m) = best.into_iter().next().filter(|m| !self.prevented(m)) else { continue };
+            if button_used {
                 self.pass_button();
             }
-            if let Some(m) = best.into_iter().next() {
-                self.do_envoy_move(m);
-            }
+            return Some(m);
         }
-        self.ctx.k = 2;
+        None
     }
 
     /// The best transfers (tied ones pick out different players): the best place to move from,
     /// then to (AI arrows break ties), then the piece: Company ships, then non-fatigued ships,
     /// then Crown ships, then player ships. Comparing these keys in that order is one maximum
-    /// over the tuple.
+    /// over the tuple. None when the piece is already in the best place to move to.
     fn crown_transfer(&self, moved: Moved, from: Spot, to: Spot) -> Vec<Action> {
         let crown = self.crown.unwrap();
         let rank = |loc: u8| if loc == CHINA { std::cmp::Reverse(3) } else { self.ai_rank(loc) };
+        let best_to = (0..ZONES as u8).filter_map(|loc| self.spot_key(to, loc)).max();
         let piece_key = |piece: Piece| match piece {
             Piece::Writer(_) => (false, false, false),
             Piece::Ship(i) => (
@@ -604,7 +628,7 @@ impl State {
                 },
                 _ => matches!(moved, Moved::Ship),
             };
-            if !fits {
+            if !fits || self.spot_key(to, b) != best_to {
                 return None;
             }
             let from_key = (self.spot_key(from, a)?, rank(a));
@@ -628,15 +652,16 @@ impl State {
         let route = self.trade_route(loc) as i64;
         let crown_writers = self.crown_writers(loc) as i64;
         let player_writers = self.player_writers(loc) as i64;
+        let most = |count: i64| (count > 0).then_some(count); // rulebook: "a minimum of 1"
         match spot {
             ShortestRoute => Some(-route),
             LongestRoute => Some(route),
             FewestShips => Some(-ships),
-            MostShips => Some(ships),
+            MostShips => most(ships),
             FewestCrownWriters => Some(-crown_writers),
-            MostCrownWriters => Some(crown_writers),
+            MostCrownWriters => most(crown_writers),
             FewestPlayerWriters => Some(-player_writers),
-            MostPlayerWriters => Some(player_writers),
+            MostPlayerWriters => most(player_writers),
             PlayerPresidency => self.player_presides(loc).then_some(0),
             CrownPresidency => self.crown_presides(loc).then_some(0),
             China => None,
@@ -645,20 +670,40 @@ impl State {
 
     // ------------------------------------------------------------ Governor General
 
-    /// Handbook "Govern": only with the climate's number of dice (bull 5, stag and lion 3,
-    /// bear and peacock 2).
+    /// Handbook "Govern": the climate's number of dice (bull 5, stag, lion and bear 3,
+    /// peacock 2), and those players paid to add or remove.
+    pub(crate) fn crown_govern_dice(&self) -> u32 {
+        [5, 3, 3, 3, 2][self.climate as usize] + self.times_bought(&PaidFavor::MoreDice)
+            - self.times_bought(&PaidFavor::LessDice)
+    }
+
     fn crown_govern_spend(&self, legal: &[Action]) -> Vec<Action> {
-        let dice = [5, 3, 3, 2, 2][self.climate as usize];
-        let spend = Action::Amount(dice);
+        let spend = Action::Amount(self.crown_govern_dice());
         vec![if legal.contains(&spend) { spend } else { Action::Done }]
     }
 
-    /// Handbook "Govern" results: Tax shared evenly among Crown Presidencies, the remainder to
-    /// the Company Balance (bull, stag); a Company ship (lion) or a regiment (bear, peacock),
-    /// placed by the Button holder.
-    fn crown_govern_choose(&self, legal: &[Action]) -> Vec<Action> {
-        match self.climate {
-            BULL | STAG => {
+    /// Handbook "Govern" results: the last one players paid for, or the climate's (bull and stag
+    /// Tax, lion a Company ship, bear and peacock a regiment).
+    pub(crate) fn crown_govern_result(&self) -> GovernResult {
+        use GovernResult::*;
+        let bought = self.bought().filter_map(|(_, favor)| match favor {
+            PaidFavor::Govern(result) => Some(*result),
+            _ => None,
+        });
+        bought.last().unwrap_or([Tax, Tax, Ships, Regiments, Regiments][self.climate as usize])
+    }
+
+    /// The Crown's options for a Govern `result` in the next region: Tax is shared evenly among
+    /// Crown Presidencies, the remainder to the Company Balance; the Button holder places a
+    /// Company ship or a regiment.
+    pub(crate) fn crown_govern_choose(
+        &self,
+        result: GovernResult,
+        legal: &[Action],
+    ) -> Vec<Action> {
+        use GovernResult::*;
+        match result {
+            Tax => {
                 let crown_presidencies: Vec<u8> = self
                     .ai_presidencies()
                     .into_iter()
@@ -673,35 +718,60 @@ impl State {
                     Action::Tax { to_company: true }
                 }]
             }
-            LION => legal.iter().filter(|a| matches!(a, Action::Zone(_))).cloned().collect(),
-            _ => legal.iter().filter(|a| matches!(a, Action::Army(_))).cloned().collect(),
+            Ships => legal.iter().filter(|a| matches!(a, Action::Zone(_))).cloned().collect(),
+            Regiments => legal.iter().filter(|a| matches!(a, Action::Army(_))).cloned().collect(),
         }
     }
 
     // ------------------------------------------------------------ Manager of Shipping
 
-    /// Handbook "Manager of Shipping": fit Crown ships, then player ships (the Player Button picks
-    /// between players), buy the climate's Company ships (bull none, stag 1, lion as many as
-    /// able, bear 1, peacock none), then lease with what is left; every ship goes to the same
-    /// sea zone.
-    fn crown_shipping(&self, legal: &[Action]) -> Vec<Action> {
-        let zone = self.crown_ship_zone();
-        let buy_limit = match self.climate {
-            STAG | BEAR => 1,
-            LION => u32::MAX,
-            _ => 0,
-        };
-        let fit = |owner| Action::FitShip { owner, zone };
-        let buy = if self.ctx.k < buy_limit { vec![Action::BuyCompanyShip(zone)] } else { vec![] };
-        first_legal(
-            legal,
-            vec![
-                vec![fit(self.actor())],
-                self.player_seats().map(fit).collect(),
-                buy,
-                vec![Action::LeaseShip(zone)],
-            ],
-        )
+    /// Handbook "Manager of Shipping": fit the ships players paid for, Crown ships, then player
+    /// ships (the Player Button picks between players), buy the climate's Company ships (bull
+    /// none, stag 1, lion as many as able, bear 1, peacock none), then lease with what is left.
+    /// Every ship goes to the climate's sea zone, but for one to each zone players paid for.
+    pub(crate) fn crown_ships(&mut self) {
+        let crown = self.crown.unwrap();
+        let climate_zone = self.crown_ship_zone();
+        let mut company_ships = [0, 1, SHIP_PIECES, 1, 0][self.climate as usize];
+        let (mut paid_fits, mut paid_zones, mut unspent) = (vec![], vec![], 0);
+        for (seat, favor) in self.bought() {
+            match *favor {
+                PaidFavor::Fit => paid_fits.push(seat),
+                PaidFavor::CompanyShips(n) => company_ships = n as u32,
+                PaidFavor::LeaveUnspent => unspent = 2,
+                PaidFavor::SendShip(zone) => paid_zones.push(zone),
+                _ => {}
+            }
+        }
+        for placed in 0.. {
+            let zone = *paid_zones.get(placed).unwrap_or(&climate_zone);
+            let fit = |owner| Action::FitShip { owner, zone };
+            let mut wanted = vec![];
+            if let Some(&owner) = paid_fits.get(placed) {
+                wanted.push(vec![fit(owner)]);
+            }
+            wanted.push(vec![fit(crown)]);
+            wanted.push(self.player_seats().map(fit).collect());
+            if self.ctx.k < company_ships {
+                wanted.push(vec![Action::BuyCompanyShip(zone)]);
+            }
+            if self.treasury[Office::Shipping.ix()] >= 2 + unspent {
+                wanted.push(vec![Action::LeaseShip(zone)]);
+            }
+            let mut ships = first_legal(&self.legal_shipping(), wanted);
+            if self.keep_button_holders(&mut ships) {
+                self.pass_button();
+            }
+            let Some(ship) = ships.into_iter().next() else { return };
+            match ship {
+                // "If the Crown fits one of your ships, you must always perform this favor if able"
+                Action::FitShip { owner, .. } if placed >= paid_fits.len() => {
+                    self.favor(owner, Favor::FitPlayerShip, 1);
+                }
+                _ => {}
+            }
+            self.do_shipping(ship);
+        }
     }
 
     /// Handbook "Placing Ships": the climate's sea zone (the highest number may be zero).
@@ -722,25 +792,10 @@ impl State {
 
     // ------------------------------------------------------------ Military Affairs
 
-    /// Handbook "Transfers": two transfers, regiments first, then Crown officers, then player
-    /// officers, never undoing the first transfer.
-    pub(crate) fn crown_military_transfers(&mut self) {
-        let mut previous = None;
-        for _ in 0..2 {
-            let mut best = self.crown_army_transfer(previous.as_ref());
-            if self.keep_button_holders(&mut best) {
-                self.pass_button();
-            }
-            let Some(transfer) = best.into_iter().next() else { break };
-            self.do_military_move(transfer.clone());
-            previous = Some(transfer);
-        }
-        self.ctx.k = 2;
-    }
-
-    /// The best transfers by the climate's priority (tied ones pick out different players); the
-    /// AI arrows break ties, from-Army first.
-    fn crown_army_transfer(&self, previous: Option<&Action>) -> Vec<Action> {
+    /// Handbook "Transfer Priority": regiments, then Crown officers, then player officers, by the
+    /// climate's priority; the AI arrows break ties, from-Army first. Never one that undoes an
+    /// earlier transfer or that a player prevented.
+    fn crown_army_transfer(&mut self) -> Option<Action> {
         let crown = self.crown.unwrap();
         let piece_order = |piece: Piece| match piece {
             Piece::Regiment => 2,
@@ -748,26 +803,32 @@ impl State {
             _ => 0,
         };
         let ships = |p: u8| self.ships_in_zone(p) as i64;
-        let army_keys = |from: u8, to: u8| match self.climate {
-            BULL | STAG => {
-                (self.player_presides(from) && self.crown_presides(to)).then_some((0, 0))
-            }
-            LION => Some((-ships(from), ships(to))),
-            _ => (self.player_commands(from) && self.crown_commands(to)).then_some((0, 0)),
+        let most_ships = (0..3).map(ships).max().unwrap().max(1); // "most": at least one
+        // how much the Crown wants to move from this Army; None: not a transfer it makes
+        let from_key = |from: u8, to: u8| match self.climate {
+            BULL | STAG => (self.player_presides(from) && self.crown_presides(to)).then_some(0),
+            LION => (ships(to) == most_ships).then_some(-ships(from)),
+            _ => (self.player_commands(from) && self.crown_commands(to)).then_some(0),
         };
         let key = |m: &Action| {
             let Action::Move { piece, from, to } = *m else { return None };
-            let undoes = previous == Some(&Action::Move { piece, from: to, to: from });
-            let (from_key, to_key) = army_keys(from, to).filter(|_| !undoes)?;
-            Some((piece_order(piece), (from_key, self.ai_rank(from)), (to_key, self.ai_rank(to))))
+            if self.undoes(m) || self.prevented(m) {
+                return None;
+            }
+            let from_key = from_key(from, to)?;
+            Some((piece_order(piece), from_key, self.ai_rank(from), self.ai_rank(to)))
         };
         let moves = self.legal_military_moves().into_iter().filter(|m| key(m).is_some()).collect();
-        best(moves, key)
+        let mut best = best(moves, key);
+        if self.keep_button_holders(&mut best) {
+            self.pass_button();
+        }
+        best.into_iter().next()
     }
 
     /// Handbook "Assign Officers": each step keeps the Armies that score highest on it (a step
     /// no Army meets keeps them all), then the AI arrows break the tie.
-    fn crown_assign_officer(&self) -> Vec<Action> {
+    pub(crate) fn crown_assign_officer(&self) -> Vec<Action> {
         let officer = self.training[0];
         let before = |p: u8| self.army_counts(p, None);
         let after = |p: u8| self.army_counts(p, Some(officer));
@@ -1330,8 +1391,7 @@ enum Spot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::{Cand, Decision, PaidFavor, Trade};
-    use crate::crown::{BEAR, BULL, Favor, LION, PEACOCK, STAG};
+    use crate::action::{Cand, Decision, Trade};
 
     /// A 2-player game past the setup draft, at a Crown decision of `kind`.
     fn crown_at(kind: Kind) -> State {
@@ -1341,6 +1401,7 @@ mod tests {
             let a = s.legal_actions()[0].clone();
             s = s.apply(s.decision.seat.unwrap(), &a).unwrap();
         }
+        s.ctx = Ctx::default();
         s.decision = Decision { seat: s.crown, kind, proxy: None };
         // AI card 1 faceup on itself: black arrow Bombay, white arrow Bengal
         s.ai_face = Some(0);
@@ -1504,6 +1565,17 @@ mod tests {
     }
 
     #[test]
+    fn a_lion_chairman_funds_the_crown_presidency_with_most_ships_if_any_has_one() {
+        let mut s = bare(Kind::ChairmanAllocate);
+        s.climate = LION;
+        let bombay = Office::President(0).ix();
+        s.offices[bombay].holder = s.crown;
+        assert!(s.crown_allocation_steps()[1].is_empty());
+        s.company_ships[0] = 1;
+        assert_eq!(s.crown_allocation_steps()[1], vec![(bombay, 4)]);
+    }
+
+    #[test]
     fn lion_transfer_moves_a_ship_from_fewest_to_most_crown_writers() {
         let mut s = bare(Kind::EnvoyMove);
         s.climate = LION;
@@ -1512,6 +1584,14 @@ mod tests {
         // Bombay and Bengal tie on fewest Crown writers; AI card 1's black arrow is Bombay
         let m = s.crown_transfer(Moved::Ship, Spot::FewestCrownWriters, Spot::MostCrownWriters);
         assert_eq!(m, vec![Action::Move { piece: Piece::CompanyShip, from: 0, to: 1 }]);
+        s.company_ships = [0, 1, 0, 0];
+        s.writers[2] = vec![2];
+        let m = s.crown_transfer(Moved::Ship, Spot::FewestCrownWriters, Spot::MostCrownWriters);
+        assert!(m.is_empty(), "never away from the most Crown writers");
+        s.writers = Default::default();
+        s.company_ships = [1, 0, 1, 0];
+        let m = s.crown_transfer(Moved::Ship, Spot::FewestCrownWriters, Spot::MostCrownWriters);
+        assert!(m.is_empty(), "\"most\" needs at least one");
     }
 
     #[test]
@@ -1536,15 +1616,12 @@ mod tests {
     }
 
     #[test]
-    fn stag_shipping_buys_one_company_ship_then_leases() {
-        let mut s = bare(Kind::Shipping);
-        s.climate = STAG;
-        let zone = s.crown_ship_zone();
-        let legal = [Action::BuyCompanyShip(zone), Action::LeaseShip(zone)];
-        s.ctx.k = 0;
-        assert_eq!(s.crown_choices(&legal), vec![Action::BuyCompanyShip(zone)]);
-        s.ctx.k = 1;
-        assert_eq!(s.crown_choices(&legal), vec![Action::LeaseShip(zone)]);
+    fn stag_shipping_buys_one_company_ship_then_leases_with_all_that_is_left() {
+        let mut s = crown_office(Office::Shipping, STAG, 12);
+        s.crown_ships();
+        let zone = s.crown_ship_zone() as usize;
+        assert_eq!((s.company_ships[zone], s.extra_ships[zone]), (1, 3));
+        assert_eq!(s.treasury[Office::Shipping.ix()], 1);
     }
 
     #[test]
@@ -1562,7 +1639,8 @@ mod tests {
         s.offices[Office::President(2).ix()].holder = Some(2);
         s.armies[1].regiments = 1;
         s.armies[1].officers = vec![(2, false)];
-        s.crown_military_transfers();
+        s.cubes = vec![0, 0, 12];
+        assert!(!s.crown_transfers(Kind::MilitaryMove));
         assert_eq!(s.armies[2].regiments, 1);
         assert_eq!(s.armies[2].officers, vec![(2, false)]);
         assert!(s.armies[1].officers.is_empty());
@@ -1803,7 +1881,8 @@ mod tests {
         s.offices[Office::President(2).ix()].holder = Some(2);
         let (holder, other) = (s.button.unwrap(), 1 - s.button.unwrap());
         s.armies[1].officers = vec![(holder, false), (holder, false), (other, false)];
-        s.crown_military_transfers();
+        s.cubes = vec![0, 0, 12];
+        assert!(!s.crown_transfers(Kind::MilitaryMove));
         let mut moved: Vec<u8> = s.armies[2].officers.iter().map(|o| o.0).collect();
         moved.sort();
         assert_eq!(moved, vec![0, 1], "one officer of each player");
@@ -1921,13 +2000,11 @@ mod tests {
         let mut s = bare(Kind::Shipping);
         s.offices[Office::Shipping.ix()].holder = Some(2);
         s.cubes = vec![1, 4, 7];
-        s.treasury[Office::Shipping.ix()] = 20;
+        s.treasury[Office::Shipping.ix()] = 6;
         s.sy_owner[0] = Some(0);
         s.sy_owner[1] = Some(0);
-        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
-        assert_eq!(s.cubes, vec![0, 4, 8]);
-        s.do_shipping(Action::FitShip { owner: 0, zone: 1 });
-        assert_eq!(s.cubes, vec![0, 4, 8], "only if able");
+        s.crown_ships();
+        assert_eq!(s.cubes, vec![0, 4, 8], "the second time only if able");
     }
 
     #[test]
@@ -2347,10 +2424,10 @@ mod tests {
         s.cubes = vec![4, 4, 4];
         s.offices[0].holder = s.crown;
         let debt = FavorStep::Decision(Kind::ChairmanDebt);
-        let (more, less) = (PaidFavor::MoreDebt, PaidFavor::LessDebt);
+        let less = buy(PaidFavor::LessDebt, 2);
         for (climate, asks, offers) in [
-            (PEACOCK, 0, vec![buy(more, 3), Action::Done, Action::SkipFavors]),
-            (LION, 3, vec![buy(more, 2), buy(less, 2), Action::Done, Action::SkipFavors]),
+            (PEACOCK, 0, vec![buy(PaidFavor::MoreDebt, 3), Action::Done, Action::SkipFavors]),
+            (LION, 3, vec![buy(PaidFavor::MoreDebt, 2), less.clone(), Action::Done, Action::SkipFavors]),
         ] {
             s.climate = climate;
             s.ctx.offer = None;
@@ -2358,7 +2435,7 @@ mod tests {
             assert_eq!(asked(&mut s, debt), s.button);
             assert_eq!(s.legal_actions(), offers);
         }
-        s.step(buy(less, 2));
+        s.step(less);
         assert_eq!(s.crown_debt_asked(), 2);
     }
 
@@ -2389,6 +2466,354 @@ mod tests {
             let offered = asked(&mut s, consent).map(|_| s.legal_actions()[0].clone());
             assert_eq!(offered, price.map(|p| buy(PaidFavor::Consent, p)));
         }
+    }
+
+    /// The Crown in `office` with `pounds` to spend, and no ships on shipyards.
+    fn crown_office(office: Office, climate: u8, pounds: u32) -> State {
+        let mut s = bare(Kind::Envoy);
+        s.offices[office.ix()].holder = s.crown;
+        s.treasury[office.ix()] = pounds;
+        s.sy_owner = Default::default();
+        s.cubes = vec![4, 4, 4];
+        s.button = Some(0);
+        s.climate = climate;
+        s
+    }
+
+    fn choose(choice: Action, cubes: u8) -> Action {
+        buy(PaidFavor::Choose(Box::new(choice)), cubes)
+    }
+
+    fn prevent(transfer: Action) -> Action {
+        buy(PaidFavor::Prevent(Box::new(transfer)), 1)
+    }
+
+    fn transfer(piece: Piece, from: u8, to: u8) -> Action {
+        Action::Move { piece, from, to }
+    }
+
+    #[test]
+    fn players_pay_for_another_envoy_and_whoever_did_ends_the_next_one_free() {
+        let mut s = crown_office(Office::Trade, BULL, 5);
+        let envoy = FavorStep::Decision(Kind::Envoy);
+        let (skip, spend) = (
+            |cubes| choose(Action::Done, cubes),
+            |n| choose(Action::Amount(n), 2),
+        );
+        assert_eq!(asked(&mut s, envoy), Some(0));
+        let any_but_three = vec![
+            skip(2),
+            spend(1),
+            spend(2),
+            spend(4),
+            spend(5),
+            Action::Done,
+            Action::SkipFavors,
+        ];
+        assert_eq!(s.legal_actions(), any_but_three);
+        s.step(spend(5));
+        assert_eq!(s.treasury[Office::Trade.ix()], 0);
+        s.treasury[Office::Trade.ix()] = 3;
+        assert_eq!(asked(&mut s, envoy), Some(1), "the Button passed");
+        assert!(s.legal_actions().contains(&skip(2)), "seat 1 has not paid");
+        s.step(Action::Done);
+        assert_eq!(asked(&mut s, envoy), Some(0));
+        assert!(s.legal_actions().contains(&skip(0)));
+    }
+
+    #[test]
+    fn the_crown_opens_trade_with_china_only_as_a_favor() {
+        let mut s = crown_office(Office::Trade, LION, 0);
+        for order in s.orders.iter_mut() {
+            order.closed = false;
+        }
+        let succeeded = Ctx {
+            i: 1,
+            j: 1,
+            ..Ctx::default()
+        };
+        play_from(&mut s, Phase::Operation, succeeded);
+        let china = choose(Action::Office(Office::China), 3);
+        assert_eq!(s.legal_actions(), vec![china.clone(), Action::Done, Action::SkipFavors]);
+        assert!(s.apply(0, &china).unwrap().in_play(Office::China));
+        let s = s.apply(0, &Action::Done).unwrap();
+        let s = s.apply(1, &Action::Done).unwrap();
+        assert!(!s.in_play(Office::China));
+    }
+
+    #[test]
+    fn players_are_asked_again_between_the_crowns_two_transfers() {
+        let mut s = crown_office(Office::Trade, LION, 0);
+        s.writers[1] = vec![2, 2];
+        s.company_ships = [1, 0, 1, 0];
+        let transfers = Ctx {
+            i: 1,
+            j: 2,
+            ..Ctx::default()
+        };
+        play_from(&mut s, Phase::Operation, transfers);
+        let first = transfer(Piece::CompanyShip, 0, 1);
+        let second = transfer(Piece::Writer(2), 1, 2);
+        let offers = s.legal_actions();
+        assert_eq!(offers[0], prevent(first));
+        for too_early in [prevent(second.clone()), choose(second.clone(), 2)] {
+            assert!(!offers.contains(&too_early));
+        }
+        let s = s.apply(0, &Action::Done).unwrap();
+        let s = s.apply(1, &Action::Done).unwrap();
+        assert_eq!(s.company_ships, [0, 1, 1, 0]);
+        let offers = s.legal_actions();
+        assert_eq!(offers[0], prevent(second));
+        let undo = choose(transfer(Piece::CompanyShip, 1, 0), 2);
+        assert!(!offers.contains(&undo));
+    }
+
+    #[test]
+    fn a_prevented_transfer_counts_as_one_of_the_crowns_two() {
+        let mut s = crown_office(Office::Trade, LION, 0);
+        s.offices[Office::China.ix()].in_play = true;
+        s.writers[1] = vec![2, 2];
+        s.company_ships = [1, 0, 1, 0];
+        let ship = transfer(Piece::CompanyShip, 0, 1);
+        let paid = choose(ship.clone(), 2);
+        assert!(s.crown_transfers(Kind::EnvoyMove));
+        assert!(!s.legal_actions().contains(&paid), "the Crown makes it");
+        s.step(prevent(ship));
+        assert!(s.crown_transfers(Kind::EnvoyMove));
+        assert_eq!(s.decision.seat, Some(1), "the Button passed");
+        assert!(!s.legal_actions().contains(&paid), "it is prevented");
+        s.cubes = vec![0, 0, 12];
+        assert!(!s.crown_transfers(Kind::EnvoyMove));
+        // only the next step of the lion's list, not also the one after: a ship to China
+        assert_eq!(s.writers[0], vec![2]);
+        assert_eq!(s.company_ships, [1, 0, 1, 0]);
+    }
+
+    #[test]
+    fn players_pay_for_both_transfers_but_may_not_undo_one() {
+        let mut s = crown_office(Office::Trade, BEAR, 0);
+        s.company_ships = [0, 1, 0, 0];
+        let ship = |from, to| choose(transfer(Piece::CompanyShip, from, to), 2);
+        assert!(s.crown_transfers(Kind::EnvoyMove));
+        s.step(ship(1, 0));
+        assert!(s.crown_transfers(Kind::EnvoyMove));
+        let offers = vec![ship(0, 2), Action::Done, Action::SkipFavors];
+        assert_eq!(s.legal_actions(), offers, "not back to Madras");
+        s.step(ship(0, 2));
+        assert!(!s.crown_transfers(Kind::EnvoyMove));
+        assert_eq!(s.company_ships, [0, 0, 1, 0]);
+    }
+
+    #[test]
+    fn the_crown_never_undoes_an_army_transfer_a_player_paid_for() {
+        let mut s = crown_office(Office::Military, LION, 0);
+        s.company_ships = [0, 0, 1, 0];
+        s.armies[2].regiments = 1;
+        s.armies[0].officers = vec![(2, false)];
+        assert!(s.crown_transfers(Kind::MilitaryMove));
+        s.step(choose(transfer(Piece::Regiment, 2, 0), 1));
+        let officer = transfer(Piece::Officer(2), 0, 2);
+        assert_eq!(s.crown_makes_transfer(Kind::MilitaryMove), Some(officer));
+    }
+
+    #[test]
+    fn a_lion_army_transfer_needs_ships_and_is_not_made_once_prevented() {
+        let mut s = crown_office(Office::Military, LION, 0);
+        s.armies[0].regiments = 2;
+        assert_eq!(s.crown_makes_transfer(Kind::MilitaryMove), None);
+        s.company_ships = [0, 0, 1, 0];
+        assert!(s.crown_transfers(Kind::MilitaryMove));
+        s.step(prevent(transfer(Piece::Regiment, 0, 2)));
+        assert_eq!(s.crown_makes_transfer(Kind::MilitaryMove), None);
+    }
+
+    #[test]
+    fn players_are_asked_before_the_crown_transfers_and_before_it_fits_ships() {
+        for (office, stage, kind) in [
+            (Office::Trade, 2, Kind::EnvoyMove),
+            (Office::Shipping, 0, Kind::Shipping),
+            (Office::Military, 0, Kind::MilitaryMove),
+        ] {
+            let mut s = crown_office(office, BULL, 5);
+            s.company_ships = [1, 0, 0, 0];
+            s.armies[0].regiments = 1;
+            let turn = Ctx {
+                i: office.ix(),
+                j: stage,
+                ..Ctx::default()
+            };
+            play_from(&mut s, Phase::Operation, turn);
+            let step = s.ctx.offer.map(|o| o.step);
+            assert_eq!(step, Some(FavorStep::Decision(kind)));
+        }
+    }
+
+    #[test]
+    fn players_change_the_dice_the_crown_needs_to_govern() {
+        let mut s = crown_office(Office::GovernorGeneral, BEAR, 0);
+        s.treasury[Office::Trade.ix()] = 4;
+        let (more, less) = (buy(PaidFavor::MoreDice, 1), buy(PaidFavor::LessDice, 1));
+        let govern = FavorStep::Decision(Kind::GovernSpend);
+        for (bought, dice, offers) in [
+            (vec![], 3, vec![more.clone(), less.clone(), Action::Done, Action::SkipFavors]),
+            // it already skips with £4
+            (vec![more.clone(); 2], 5, vec![less.clone(), Action::Done, Action::SkipFavors]),
+            (vec![less; 2], 1, vec![more, Action::Done, Action::SkipFavors]),
+        ] {
+            s.ctx.tried = bought.into_iter().map(|favor| (0, favor)).collect();
+            assert_eq!(s.crown_govern_dice(), dice);
+            assert_eq!(asked(&mut s, govern), Some(0));
+            assert_eq!(s.legal_actions(), offers);
+        }
+    }
+
+    #[test]
+    fn the_last_govern_result_bought_applies_to_every_region() {
+        let mut s = crown_office(Office::GovernorGeneral, BEAR, 0);
+        s.regions[0].ctrl = Some(0);
+        let govern = FavorStep::Decision(Kind::GovernChoose);
+        let result = |r| buy(PaidFavor::Govern(r), 2);
+        let (tax, ships) = (result(GovernResult::Tax), result(GovernResult::Ships));
+        assert_eq!(asked(&mut s, govern), Some(0));
+        let offers = vec![tax.clone(), ships.clone(), Action::Done, Action::SkipFavors];
+        assert_eq!(s.legal_actions(), offers, "bear already takes regiments");
+        s.step(ships);
+        let zones: Vec<Action> = (0..3).map(Action::Zone).collect();
+        let legal = s.legal_govern_choose();
+        assert_eq!(
+            s.crown_govern_choose(s.crown_govern_result(), &legal),
+            zones
+        );
+        assert_eq!(asked(&mut s, govern), Some(0));
+        s.step(tax);
+        assert_eq!(s.crown_govern_result(), GovernResult::Tax);
+        s.ctx.k = 1;
+        assert_eq!(
+            asked(&mut s, govern),
+            None,
+            "asked before the first region only"
+        );
+    }
+
+    #[test]
+    fn a_player_pays_once_to_have_their_ship_fitted_first_into_a_zone_they_pick() {
+        let mut s = crown_office(Office::Shipping, BULL, 6);
+        (s.sy_owner[0], s.sy_owner[1]) = (s.crown, Some(0));
+        let usual = s.crown_ship_zone();
+        let picked = (usual + 1) % 3;
+        let shipping = FavorStep::Decision(Kind::Shipping);
+        for favor in [buy(PaidFavor::SendShip(picked), 1), buy(PaidFavor::Fit, 1)] {
+            assert_eq!(asked(&mut s, shipping), Some(0));
+            assert!(s.legal_actions().contains(&favor));
+            s.step(favor);
+        }
+        s.crown_ships();
+        assert_eq!(
+            (s.ships[0].loc, s.ships[1].loc),
+            (ShipLoc::Zone(usual), ShipLoc::Zone(picked))
+        );
+        assert_eq!(s.cubes, vec![2, 4, 6]);
+    }
+
+    #[test]
+    fn company_ships_cost_players_the_climates_cubes() {
+        for (climate, prices) in [
+            (BULL, vec![(1, 1), (2, 2)]),
+            (STAG, vec![(0, 2), (2, 1)]),
+            (LION, vec![(0, 3), (1, 3)]),
+            (BEAR, vec![(0, 1), (2, 2)]),
+            (PEACOCK, vec![(1, 2), (2, 4)]),
+        ] {
+            let mut s = crown_office(Office::Shipping, climate, 12);
+            assert_eq!(asked(&mut s, FavorStep::Decision(Kind::Shipping)), Some(0));
+            let mut offers = s.legal_actions();
+            offers.retain(|a| {
+                matches!(
+                    a,
+                    Action::BuyFavor {
+                        favor: PaidFavor::CompanyShips(_),
+                        ..
+                    }
+                )
+            });
+            let expected: Vec<Action> = prices
+                .into_iter()
+                .map(|(n, cubes)| buy(PaidFavor::CompanyShips(n), cubes))
+                .collect();
+            assert_eq!(offers, expected);
+            s.step(expected[0].clone());
+            s.crown_ships();
+            let first = [1, 0, 0, 0, 1][climate as usize];
+            assert_eq!(s.company_ships.iter().sum::<u8>(), first);
+        }
+    }
+
+    #[test]
+    fn the_crown_leases_with_its_last_two_pounds_unless_a_player_pays() {
+        let mut s = crown_office(Office::Shipping, BULL, 4);
+        let mut leased_all = s.clone();
+        leased_all.crown_ships();
+        assert_eq!(leased_all.treasury[Office::Shipping.ix()], 0);
+        let shipping = FavorStep::Decision(Kind::Shipping);
+        let unspent = buy(PaidFavor::LeaveUnspent, 1);
+        assert_eq!(asked(&mut s, shipping), Some(0));
+        s.step(unspent.clone());
+        assert_eq!(asked(&mut s, shipping), Some(0));
+        assert!(!s.legal_actions().contains(&unspent), "once is enough");
+        s.crown_ships();
+        assert_eq!(s.treasury[Office::Shipping.ix()], 2);
+    }
+
+    #[test]
+    fn the_button_passes_with_a_transfer_the_other_could_have_prevented() {
+        let mut s = crown_office(Office::Trade, LION, 0);
+        s.writers[1] = vec![2, 2];
+        s.company_ships = [1, 0, 1, 0];
+        s.cubes = vec![4, 1, 7];
+        assert!(s.crown_transfers(Kind::EnvoyMove));
+        s.step(choose(transfer(Piece::CompanyShip, 0, 2), 2));
+        assert_eq!(s.button, Some(1));
+    }
+
+    #[test]
+    fn the_button_passes_with_the_last_ship_the_other_could_have_sent_or_fitted() {
+        // the Crown fits ships for £3 each, then leases for £2 each
+        let shipping = |pounds| {
+            let mut s = crown_office(Office::Shipping, BULL, pounds);
+            (s.sy_owner[0], s.sy_owner[1], s.sy_owner[2]) = (s.crown, Some(0), Some(1));
+            assert_eq!(asked(&mut s, FavorStep::Decision(Kind::Shipping)), Some(0));
+            s
+        };
+        let send = PaidFavor::SendShip((shipping(2).crown_ship_zone() + 1) % 3);
+        for (favor, pounds, holder) in [
+            (&send, 2, 1),
+            (&send, 5, 0),
+            (&PaidFavor::Fit, 4, 1),
+            (&PaidFavor::Fit, 8, 0),
+        ] {
+            let mut s = shipping(pounds);
+            s.step(buy(favor.clone(), 1));
+            assert_eq!(s.button, Some(holder), "{favor:?} with £{pounds}");
+        }
+    }
+
+    #[test]
+    fn players_pay_a_cube_to_assign_an_officer() {
+        let mut s = crown_office(Office::Military, BULL, 0);
+        s.training = vec![2, 1];
+        let military = Ctx {
+            i: 3,
+            j: 1,
+            ..Ctx::default()
+        };
+        play_from(&mut s, Phase::Operation, military);
+        // seat 1's officer first, which the AI card's black arrow would send to Bombay
+        let to = |army| choose(Action::Assign { army }, 1);
+        assert_eq!(s.legal_actions(), vec![to(1), to(2), Action::Done, Action::SkipFavors]);
+        let s = s.apply(0, &to(1)).unwrap();
+        assert_eq!(s.armies[1].officers, vec![(1, false)]);
+        assert_eq!(s.training, vec![2]);
+        assert_eq!(s.decision.seat, Some(1), "the Button passed");
     }
 
     /// Seat 1's firm, with 2 of its 5 shares the Crown's.
