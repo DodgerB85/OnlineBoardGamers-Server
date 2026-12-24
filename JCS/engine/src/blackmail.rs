@@ -339,6 +339,9 @@ impl State {
                 let Some(p) = self.court.iter().position(|&x| x == from) else {
                     return Err(Illegal("no court share to give"));
                 };
+                if self.support_declared(from) {
+                    return Err(Illegal("your shares are already counted in this election"));
+                }
                 if self.has_spouse(to, "joseph_sedley") {
                     return Err(Illegal("Joseph Sedley may not own shares"));
                 }
@@ -554,21 +557,32 @@ impl State {
                     amount,
                 });
             }
-            for item in self.ents(seat) {
+            // only what the recipient's spouse allows them to own (as transfer() checks)
+            for item in self
+                .ents(seat)
+                .into_iter()
+                .filter(|&i| self.barred_from(to, i).is_none())
+            {
                 v.push(Action::GiveEnterprise {
                     from: seat,
                     to,
                     item,
                 });
             }
-            for card in (0..10u8).filter(|&c| self.card_loc[c as usize] == CardLoc::Hand(seat)) {
+            let blackmail_ok = !self.has_spouse(to, "esther_summerson");
+            for card in (0..10u8)
+                .filter(|&c| blackmail_ok && self.card_loc[c as usize] == CardLoc::Hand(seat))
+            {
                 v.push(Action::GiveBlackmail {
                     from: seat,
                     to,
                     card,
                 });
             }
-            if self.court.contains(&seat) {
+            let share_ok = !self.has_spouse(to, "joseph_sedley")
+                && self.can_take_piece(to)
+                && !self.support_declared(seat);
+            if self.court.contains(&seat) && share_ok {
                 v.push(Action::GiveShare { from: seat, to });
             }
             for g in 0..self.n() {
@@ -679,6 +693,8 @@ mod tests {
         s.card_loc[card as usize] = CardLoc::Hand(0);
         let esther = data().card_ix("esther_summerson");
         s.card_loc[esther] = CardLoc::Hand(1);
+        let to_esther = |a: &Action| matches!(a, Action::GiveBlackmail { to: 1, .. });
+        assert!(!s.legal_transfers(0).iter().any(to_esther), "not offered");
         assert!(
             s.transfer(&Action::GiveBlackmail {
                 from: 0,
@@ -850,6 +866,33 @@ mod tests {
         );
         let normal = crown_game(Difficulty::Normal);
         assert_eq!(normal.trade_cubes(0, remove), None, "Easy only");
+    }
+
+    #[test]
+    fn a_transfer_may_not_leave_the_pending_decision_without_options() {
+        let mut s = game();
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::FamilyBuy,
+            proxy: None,
+        };
+        s.ctx.a = Some(Action::Family(FamAct::Share));
+        let price = (0..5)
+            .filter(|&i| s.exchange[i].is_none())
+            .map(|i| s.share_price(0, i))
+            .min()
+            .unwrap();
+        s.players[0].cash = price + 1;
+        let give = |amount| Action::GiveCash {
+            from: 0,
+            to: 1,
+            amount,
+        };
+        assert!(s.apply(0, &give(1)).is_ok());
+        assert!(
+            s.apply(0, &give(price + 1)).is_err(),
+            "nothing left to buy the share with"
+        );
     }
 
     #[test]
