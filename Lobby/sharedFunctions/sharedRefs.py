@@ -1,11 +1,15 @@
 #### THESE ITEMS SHOULD BE "PURE" AND INDEPENDENT OF ANY MODELS
 
 import copy
+import ipaddress
 import json
 import math
+import socket
 import time
 from urllib.parse import quote, urlparse
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.utils.html import escape
 from django.utils.translation import gettext, gettext_lazy
 
@@ -71,7 +75,37 @@ SR_WEBHOOK_HOSTS = {
 }
 
 
+def SR_valid_custom_webhook_url(url):
+    try:
+        URLValidator()(url)
+        parsed = urlparse(url)
+        port = parsed.port
+    except (ValidationError, ValueError):
+        return False
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    try:
+        addresses = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    if not addresses:
+        return False
+    for info in addresses:
+        try:
+            if not ipaddress.ip_address(info[4][0]).is_global:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
 def SR_valid_webhook_url(webhook_type, url):
+    if webhook_type == OTHER:
+        return SR_valid_custom_webhook_url(url)
     try:
         parsed = urlparse(url)
     except ValueError:
