@@ -26,6 +26,16 @@ test("2-player transfers name the promise cubes they move", () => {
 	assert.equal(label({ crownTrade: { seat: 0, trade: { give: { shipyard: 0 } }, cubes: 2 } }), "Give Shipyard Atlas to the Crown for 2 promise cubes");
 	assert.equal(label({ crownTrade: { seat: 0, trade: { take: { workshop: 3 } }, cubes: -6 } }), "Take Workshop from the Crown for 6 promise cubes");
 	assert.equal(label({ crownTrade: { seat: 0, trade: { removePromise: { guarantor: 1, kind: 1 } }, cubes: 2 } }), "Remove Bob's promise (take my London card) from the game for 2 promise cubes");
+	assert.equal(label({ crownTrade: { seat: 0, trade: "giveShare", cubes: 2 } }), "Give a Company share to the Crown for 2 promise cubes");
+	assert.equal(label({ crownTrade: { seat: 0, trade: "giveShare", cubes: -3 } }), "Pay 3 promise cubes to give the Crown a Company share");
+});
+
+test("Crown Handbook favors say what the promise cubes buy", () => {
+	assert.equal(label({ buyFavor: { favor: "takeCash", cubes: 2 } }), "Take £1 from the Crown for 2 promise cubes");
+	assert.equal(label({ buyFavor: { favor: { allocate: { president: 1 } }, cubes: 1 } }), "Have the Crown allocate up to £3 to the President of Madras for 1 promise cube");
+	assert.equal(label({ buyFavor: { favor: "support", cubes: 2 } }), "Have 2 Crown shares support you as Chairman for 2 promise cubes");
+	assert.equal(decisionTitle("crownFavor", { ctx: { office: "chairman" } }), "Hiring the Chairman: buy a favor from the Crown?");
+	assert.equal(label("done", "crownFavor"), "Buy nothing more");
 });
 
 test("Crown favor notes say who gained or paid cubes, and why", () => {

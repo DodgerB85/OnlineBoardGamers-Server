@@ -49,12 +49,13 @@ function art(option) {
 	if (key === "giveShare") return { src: shareIcon, size: "icon" };
 	if (key === "givePromise" || key === "callPromise") return { src: promiseCard(v.guarantor, v.kind), size: "wide" };
 	if (key !== "crownTrade") return entArt(v.item);
-	if (v.trade === "cash") return { src: coinIcon, size: "icon" };
+	if (v.trade === "cash" || v.trade === "pound") return { src: coinIcon, size: "icon" };
+	if (v.trade === "giveShare" || v.trade === "takeShare") return { src: shareIcon, size: "icon" };
 	const [[kind, x]] = Object.entries(v.trade);
 	return kind === "removePromise" ? { src: promiseCard(x.guarantor, x.kind), size: "wide" } : entArt(x);
 }
 const cards = computed(() => mine.value.filter((o) => !["giveCash", "giveCubes", "giveButton"].includes(parts(o)[0])));
-const takes = (o) => o.crownTrade?.trade.take != null;
+const takes = (o) => o.crownTrade?.trade.take != null || o.crownTrade?.trade === "takeShare";
 const groups = computed(() => [[t("Give"), cards.value.filter((o) => !takes(o))], [t("Take"), cards.value.filter(takes)], [t("Call in"), calls.value]]);
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 function give(option) {
