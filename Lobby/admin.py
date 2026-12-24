@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.db import models
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from .modelProxies import (
@@ -54,6 +54,7 @@ from .modelProxies import (
 
 # Register your models here.
 from .models import (
+    BugReport,
     Game,
     GamePlayer,
     GameWebhook,
@@ -487,6 +488,30 @@ admin.site.register(changelog)
 @admin.register(GameWebhook)
 class GameWebhookAdmin(admin.ModelAdmin):
     list_display = ("gameCode", "url")
+
+
+@admin.register(BugReport)
+class BugReportAdmin(admin.ModelAdmin):
+    list_display = ("title", "game_code", "game_id", "kind", "reporter", "created_at", "github_url")
+    list_filter = ("game_code", "kind")
+    fields = ("title", "description", "reporter", "game_code", "game_id", "stage", "kind", "created_at", "github_url", "snapshot_link", "screenshots")
+    readonly_fields = fields
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("snapshot", "public_details")
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description="Snapshot")
+    def snapshot_link(self, obj):
+        return format_html('<a href="{}">Open</a>', reverse("bugReportSnapshot", args=[obj.pk]))
+
+    @admin.display(description="Screenshots")
+    def screenshots(self, obj):
+        return format_html_join(" ", '<a href="{0}"><img src="{0}" height="150"></a>', (
+            (reverse("bugReportImage", args=[pk]),) for pk in obj.images.values_list("pk", flat=True)
+        ))
 
 ################### Register game objects to specific app
 
