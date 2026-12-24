@@ -1769,23 +1769,23 @@
     "vp": null,
     "ship_name": null,
     "sea_zone": null,
-    "text": "COMMANDER OF THE ARMY OF MADRAS / in Madras Presidency",
+    "text": "COMMANDER OF THE ARMY OF BENGAL / in Bengal Presidency",
     "scenario": "1710",
     "extra": false,
     "contents": [
       {
         "commander": {
-          "army_of": "Madras",
-          "presidency": "Madras"
+          "army_of": "Bengal",
+          "presidency": "Bengal"
         }
       },
       {
         "cash": 3
       }
     ],
-    "id": "setup_1710_commander_of_the_army_of_madras_2",
+    "id": "setup_1710_commander_of_the_army_of_bengal",
     "kind": "setup",
-    "name": "Commander of the Army of Madras"
+    "name": "Commander of the Army of Bengal"
   },
   {
     "file": "fronts/p07-r1c3.webp",

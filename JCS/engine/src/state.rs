@@ -2,7 +2,7 @@ use crate::action::{Action, Cand, Decision, Ent, FamAct, Kind, Office, Piece, Un
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 4;
+pub const RULES_VERSION: u32 = 5;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
