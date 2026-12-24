@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer ist ein Brettspiel von Jeroen Doumen und Joris Wiersinga, erschienen bei",
-		permissions: "Mit freundlicher Genehmigung. Menüsymbole von",
+		credit: "Duck Dealer ist ein Brettspiel von Jeroen Doumen und Joris Wiersinga, erschienen bei {publisher}.",
+		permissions: "Mit freundlicher Genehmigung. Menüsymbole von {icons}.",
 	},
 	action: {
 		chooseTurn: "Energie sammeln oder Aktionszug machen",
@@ -357,9 +357,10 @@ export default {
 			send: "Senden",
 		},
 		rewind: {
-			intro: "Jeder Spieler kann das Spiel jederzeit zurückspulen.",
+			intro: "Jeder Spieler kann das Spiel zu einer früheren Position zurückspulen.",
 			courtesy: "Bitte sei rücksichtsvoll und spule nur zurück, wenn es unbedingt nötig ist - sende eine Chatnachricht, um die anderen Spieler zu informieren.",
-			warning: "ZURÜCKSPULEN ENTFERNT ALLE VORHER FESTGELEGTEN ZÜGE<br />BITTE SEI RÜCKSICHTSVOLL BEIM ZURÜCKSPULEN",
+			hiddenInfo: "Verborgene Informationen wurden möglicherweise bereits enthüllt, und ein Zurückspulen kann Züge rückgängig machen, die nach dem Einsehen gemacht wurden.",
+			warning: "Zurückspulen entfernt Züge, die seit dem gespeicherten Punkt gemacht wurden.<br />Bitte sei beim Zurückspulen rücksichtsvoll.",
 			statsIntro: "Wenn alle Spieler zustimmen, kann dieses Spiel von der Statistik ausgeschlossen werden.",
 			votesPlayers: "Stimmen: {votes} - Spieler: {players}",
 			voteExclude: "Für Ausschluss aus der Statistik stimmen",

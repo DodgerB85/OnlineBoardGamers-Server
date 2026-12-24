@@ -109,6 +109,12 @@
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="PPF" %}
       {% translate "Pax Pamir" %}</a>
     {% endif %}
+    {% if "DDL" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'DDL:DDLhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %}
+      {% translate "Duck Dealer" %}</a>
+    {% endif %}
     </div>
   </div>
   <div class="card section">
@@ -356,6 +362,12 @@
             <td>2</td>
           </tr>
           {% endif %}
+          {% if "DDL" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %} {% translate "Duck Dealer" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
         </tbody>
       </table>
       <p>
@@ -595,6 +607,11 @@
       {% if "PPF" not in hidden_game_codes %}
       <p>
         <b>Pax Pamir:</b> {% translate "You can resign during your own turn." %}
+      </p>
+      {% endif %}
+      {% if "DDL" not in hidden_game_codes %}
+      <p>
+        <b>Duck Dealer:</b> {% translate "You can resign during your own turn, except in practice games." %}
       </p>
       {% endif %}
       <b><u>{% translate "What is the penalty for Resigning?" %}</u></b>

@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from Lobby.models import Game, GamePlayer
 from Lobby.presenters import DDLpresenter
+import Lobby.sharedFunctions.constants as rf
 
 import DDL.DDLconstants as rfDDL
 
@@ -370,3 +371,298 @@ class DDLTests(TestCase):
         data = response.json()
         self.assertIn("ddl0", data["missingPlayers"])
         self.assertTrue(GamePlayer.objects.get(game=self.game, player=self.users[0]).is_kicked)
+
+    def test_practice_aliases_are_kept_out_of_personal_notes(self):
+        self.client.force_login(self.users[0])
+        response = self.client.post(
+            reverse("DDL:createDDLgame"),
+            {
+                "gameName": "PracticeAliases",
+                "playerNumber": "3",
+                "trainingGame": "102",
+                "player2": "Captain",
+                "player3": "First Mate",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        game = Game.objects.get(gameCode="DDL", gameName="PracticeAliases")
+        creator_gp = game.players.get(player=self.users[0])
+        self.assertEqual(creator_gp.notes, "")
+        self.assertEqual(creator_gp.hiddenData, {"practiceDisplayNames": ["Captain", "First Mate"]})
+
+        creator_gp.notes = "my personal notes"
+        creator_gp.save(update_fields=["notes"])
+        response = self.client.get(reverse("DDL:showDDLgame", args=[game.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.context["displayNames"]), ["Captain", "First Mate"])
+        self.assertEqual(response.context["notes"], "my personal notes")
+        self.assertTrue(response.context["trainingOwner"])
+
+        self.client.force_login(self.users[1])
+        response = self.client.get(reverse("DDL:showDDLgame", args=[game.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["trainingOwner"])
+        self.assertEqual(response.context["displayNames"], "[]")
+
+    @patch("DDL.views.SN_sendAdminErrorMessage")
+    def test_resign_rejects_stale_latest_update_and_returns_kickout_payload(self, send_admin_error):
+        self.client.force_login(self.users[0])
+        creator_gp = self.game.players.get(player=self.users[0])
+        creator_gp.notes = "keep my notes"
+        creator_gp.save(update_fields=["notes"])
+        original_update = self.game.latestUpdate
+        for version in (None, "0"):
+            payload = {"action": "resign", "gameID": self.game.id}
+            if version is not None:
+                payload["latestUpdate"] = version
+            with self.subTest(version=version):
+                data = self.post_turn(payload).json()
+                self.assertTrue(data["syncError"])
+                self.game.refresh_from_db()
+                self.assertEqual(self.game.latestUpdate, original_update)
+                self.assertFalse(GamePlayer.objects.get(game=self.game, player=self.users[0]).is_missing)
+
+        response = self.post_turn({"action": "resign", "gameID": self.game.id, "latestUpdate": original_update})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertNotEqual(data["latestUpdate"], original_update)
+        self.assertIn("ddl0", data["missingPlayers"])
+        for field in (
+            "kickoutRequired",
+            "secondsToNextKickout",
+            "KickoutFlexiDataArray",
+            "kickoutVotesData",
+            "kickoutVoteThreshold",
+        ):
+            self.assertIn(field, data)
+        self.assertIsInstance(data["kickoutVotesData"], dict)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.latestUpdate, data["latestUpdate"])
+        resigned_gp = GamePlayer.objects.get(game=self.game, player=self.users[0])
+        self.assertTrue(resigned_gp.is_missing)
+        self.assertEqual(resigned_gp.notes, "keep my notes")
+
+    def test_kickout_allows_flexi_state_and_returns_kickout_payload(self):
+        self.game.latestUpdate = str(int(time.time() * 1000) - 25 * 60 * 60 * 1000)
+        self.game.kickoutDuration = 100
+        self.game.rewindData = json.dumps(["old-data"])
+        self.game.save()
+        GamePlayer.objects.filter(game=self.game, player=self.users[1]).update(flexiSecondsUsed=42)
+        presenter = DDLpresenter(self.game)
+        self.assertEqual(presenter.kickoutRequired(), 1)
+
+        self.client.force_login(self.users[1])
+        target_gp = self.game.players.get(player=self.users[0])
+        payload = {
+            "action": "kickout",
+            "gameID": self.game.id,
+            "kickedName": "ddl0",
+            "kickedSeat": target_gp.seat_order,
+            "seat": self.game.players.get(player=self.users[1]).seat_order,
+            "latestUpdate": self.game.latestUpdate,
+        }
+        with patch.object(
+            DDLpresenter,
+            "processKickoutVote",
+            return_value={"voteCast": True, "threshold": 2, "votesData": '{"ddl1": ["ddl0", 123]}'},
+        ):
+            vote_data = self.post_turn(payload).json()
+        self.assertTrue(vote_data["voteCast"])
+        self.assertEqual(vote_data["votesData"], '{"ddl1": ["ddl0", 123]}')
+        self.assertEqual(vote_data["latestUpdate"], self.game.latestUpdate)
+        self.assertIn("kickoutRequired", vote_data)
+        self.assertIn(["ddl1", 42], vote_data["KickoutFlexiDataArray"])
+        self.assertIsInstance(vote_data["kickoutVotesData"], dict)
+        self.assertIn("kickoutVoteThreshold", vote_data)
+
+        with patch.object(DDLpresenter, "processKickoutVote", return_value={"voteCast": False, "threshold": 2, "votesData": "{}"}):
+            kick_data = self.post_turn(payload).json()
+        self.assertFalse(kick_data["voteCast"])
+        self.assertNotEqual(kick_data["latestUpdate"], payload["latestUpdate"])
+        self.assertIn("ddl0", kick_data["missingPlayers"])
+        for field in (
+            "kickoutRequired",
+            "secondsToNextKickout",
+            "KickoutFlexiDataArray",
+            "kickoutVotesData",
+            "kickoutVoteThreshold",
+        ):
+            self.assertIn(field, kick_data)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.rewindData, "")
+        self.assertTrue(GamePlayer.objects.get(game=self.game, player=self.users[0]).is_kicked)
+
+    def test_save_allows_skipping_the_timed_out_seat_and_charges_their_flexi_time(self):
+        self.game.latestUpdate = str(int(time.time() * 1000) - 25 * 60 * 60 * 1000)
+        self.game.kickoutDuration = 100
+        self.game.save()
+        presenter = DDLpresenter(self.game)
+        self.assertEqual(presenter.kickoutRequired(), 1)
+        gp0 = self.game.players.get(player=self.users[0])
+        gp1 = self.game.players.get(player=self.users[1])
+        presenter.castKickoutVote(gp1, gp0)
+
+        self.client.force_login(self.users[1])
+        response = self.post_turn(
+            {
+                "action": "saveGame",
+                "gameID": self.game.id,
+                "latestUpdate": self.game.latestUpdate,
+                "gameData": "skipped-data",
+                "turn": 1,
+                "phase": rfDDL.PHASE_MAIN,
+                "status": "ACTIVE",
+                "saveRewind": False,
+                "checkName": "ddl0",
+                "allIsCurrentPlayers": ["ddl1"],
+                "allRemainingPlayersInTurnOrder": ["ddl1", "ddl2", "ddl0"],
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertNotIn("syncError", data)
+        self.assertEqual(data["kickoutVotesData"], {})
+        gp0.refresh_from_db()
+        gp1.refresh_from_db()
+        self.assertGreater(gp0.flexiSecondsUsed, 3000)
+        self.assertEqual(gp1.flexiSecondsUsed, 0)
+
+    def test_save_rejects_skipping_a_seat_that_is_not_the_current_timed_out_player(self):
+        self.client.force_login(self.users[1])
+        response = self.post_turn(
+            {
+                "action": "saveGame",
+                "gameID": self.game.id,
+                "latestUpdate": self.game.latestUpdate,
+                "gameData": "cheat-data",
+                "turn": 1,
+                "phase": rfDDL.PHASE_MAIN,
+                "status": "ACTIVE",
+                "saveRewind": False,
+                "checkName": "ddl0",
+                "allIsCurrentPlayers": ["ddl1"],
+                "allRemainingPlayersInTurnOrder": ["ddl1", "ddl2", "ddl0"],
+            }
+        )
+        self.assertTrue(response.json()["syncError"])
+        self.game.refresh_from_db()
+        self.assertNotEqual(self.game.gameData, "cheat-data")
+
+    def test_superuser_can_resign_for_the_viewed_seat(self):
+        admin = User.objects.create_user(username="BotKickStarter", password="pw")
+        self.client.force_login(admin)
+        response = self.post_turn({"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate, "seat": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(GamePlayer.objects.get(game=self.game, player=self.users[1]).is_missing)
+        self.assertFalse(GamePlayer.objects.get(game=self.game, player=self.users[0]).is_missing)
+
+    def test_save_rewind_and_data_responses_include_kickout_state(self):
+        self.game.rewindData = json.dumps(["rewound-data"])
+        self.game.gameData = "current-data"
+        self.game.save()
+        GamePlayer.objects.filter(game=self.game, player=self.users[1]).update(flexiSecondsUsed=30)
+        self.client.force_login(self.users[0])
+
+        latest_update = self.game.latestUpdate
+        save_payload = {
+            "action": "saveGame",
+            "gameID": self.game.id,
+            "latestUpdate": latest_update,
+            "gameData": "saved-data",
+            "turn": 1,
+            "phase": rfDDL.PHASE_MAIN,
+            "status": "ACTIVE",
+            "saveRewind": False,
+            "allIsCurrentPlayers": ["ddl1"],
+            "allRemainingPlayersInTurnOrder": ["ddl1", "ddl2", "ddl0"],
+        }
+        save_data = self.post_turn(save_payload).json()
+        for field in (
+            "latestUpdate",
+            "secondsToNextKickout",
+            "kickoutRequired",
+            "KickoutFlexiDataArray",
+            "kickoutVotesData",
+            "kickoutVoteThreshold",
+        ):
+            self.assertIn(field, save_data)
+        self.assertIn(["ddl1", 30], save_data["KickoutFlexiDataArray"])
+        self.assertIsInstance(save_data["kickoutVotesData"], dict)
+
+        Game.objects.filter(pk=self.game.id).update(rewindData=json.dumps(["rewound-data"]), gameData="saved-data")
+        rewind_data = self.post_turn(
+            {"action": "loadRewind", "gameID": self.game.id, "latestUpdate": save_data["latestUpdate"]}
+        ).json()
+        self.assertEqual(rewind_data["gameData"], "rewound-data")
+        for field in ("kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(field, rewind_data)
+        self.assertIn("secondsToNextKickout", rewind_data)
+
+        update_data = self.post_turn(
+            {
+                "action": "updateDataFromLoadRewind",
+                "gameID": self.game.id,
+                "latestUpdate": rewind_data["latestUpdate"],
+                "turn": 2,
+                "phase": rfDDL.PHASE_MAIN,
+                "gameData": "updated-data",
+                "allIsCurrentPlayers": ["ddl2"],
+                "allRemainingPlayersInTurnOrder": ["ddl2", "ddl0", "ddl1"],
+            }
+        ).json()
+        for field in ("kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(field, update_data)
+        self.assertIn("secondsToNextKickout", update_data)
+        latest_update = update_data["latestUpdate"]
+
+        data1 = self.client.post(
+            reverse("DDL:DDLdata", args=[1]),
+            data=json.dumps({"gameID": self.game.id}),
+            content_type="application/json",
+        ).json()
+        for field in ("kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(field, data1)
+        self.assertIn("secondsToNextKickout", data1)
+        self.assertIsInstance(data1["kickoutVotesData"], dict)
+
+        data3_latest = self.client.post(
+            reverse("DDL:DDLdata", args=[3]),
+            data=json.dumps({"gameID": self.game.id, "latestUpdate": latest_update}),
+            content_type="application/json",
+        ).json()
+        self.assertTrue(data3_latest["latest"])
+        for field in (
+            "kickoutRequired",
+            "secondsToNextKickout",
+            "KickoutFlexiDataArray",
+            "kickoutVotesData",
+            "kickoutVoteThreshold",
+        ):
+            self.assertIn(field, data3_latest)
+
+        data3_changed = self.client.post(
+            reverse("DDL:DDLdata", args=[3]),
+            data=json.dumps({"gameID": self.game.id, "latestUpdate": "0"}),
+            content_type="application/json",
+        ).json()
+        self.assertFalse(data3_changed["latest"])
+        self.assertFalse(data3_changed["finishedGame"])
+        for field in ("kickoutRequired", "KickoutFlexiDataArray", "kickoutVotesData", "kickoutVoteThreshold"):
+            self.assertIn(field, data3_changed)
+        self.assertIn("secondsToNextKickout", data3_changed)
+
+    @patch("django_q.tasks.async_task")
+    def test_end_game_excludes_departed_seats_from_winners_and_ranks_them_last(self, async_task):
+        GamePlayer.objects.filter(game=self.game, player=self.users[0]).update(is_missing=True)
+        GamePlayer.objects.filter(game=self.game, player=self.users[2]).update(is_kicked=True)
+        request = SimpleNamespace(user=self.users[1])
+        DDLpresenter(self.game).endGame(request, ["ddl0"], [[0, 1], [2]], [], self.game.id, winnerSeats=[0, 1, 2], finalPositionsSeats=[[0, 1], [2]])
+        self.game.refresh_from_db()
+        self.assertFalse(GamePlayer.objects.get(game=self.game, player=self.users[0]).winner)
+        self.assertTrue(GamePlayer.objects.get(game=self.game, player=self.users[1]).winner)
+        self.assertFalse(GamePlayer.objects.get(game=self.game, player=self.users[2]).winner)
+        final_results = async_task.call_args[0][2]
+        self.assertEqual([row[0] for row in final_results], ["ddl1", "ddl0", "ddl2"])
+        self.assertEqual(final_results[0][1], "1st - Congratulations!")
+        self.assertEqual(final_results[1], ["ddl0", "Last", 2])
+        self.assertEqual(final_results[2], ["ddl2", "Last", 2])

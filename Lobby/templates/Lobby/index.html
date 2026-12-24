@@ -13,7 +13,7 @@
   "operatingSystem": "All",
   "browserRequirements": "Requires JavaScript",
   "inLanguage": ["en", "zh-Hans"],
-  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "NTR" not in hidden_game_codes %}, Napoleon's Triumph{% endif %}{% if "ROW" not in hidden_game_codes %}, Ranchers of the Old West{% endif %}{% if "UND" not in hidden_game_codes %}, Undaunted Normandy{% endif %}{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}{% if "PPF" not in hidden_game_codes %}, and Pax Pamir{% endif %}.",
+  "description": "An online platform to play heavy strategy board games directly in your browser. Play asynchronously with full rules enforcement, tournaments, and sandbox practice modes. Games include Food Chain Magnate (with all Ketchup expansions), Horseless Carriage, The Great Zimbabwe, Bus, Cannes, Antiquity, UR: 1830 BC, Indonesia, Keyflower, Web, Roads & Boats{% if "NTR" not in hidden_game_codes %}, Napoleon's Triumph{% endif %}{% if "ROW" not in hidden_game_codes %}, Ranchers of the Old West{% endif %}{% if "UND" not in hidden_game_codes %}, Undaunted Normandy{% endif %}{% if "LBR" not in hidden_game_codes %}, and Land Between Rivers{% endif %}{% if "PPF" not in hidden_game_codes %}, and Pax Pamir{% endif %}{% if "DDL" not in hidden_game_codes %}, and Duck Dealer{% endif %}.",
   "featureList": [
     "Asynchronous turn-based play",
     "Automated rules enforcement",
@@ -130,6 +130,12 @@
       "name": "Pax Pamir",
       "url": "https://www.onlineboardgamers.com/PPF/help/",
       "description": "Pax Pamir — a strategy game of shifting loyalties in the Great Game by Cole Wehrle."
+    }{% endif %}{% if "DDL" not in hidden_game_codes %},
+    {
+      "@type": "WebApplication",
+      "name": "Duck Dealer",
+      "url": "https://www.onlineboardgamers.com/DDL/help/",
+      "description": "Duck Dealer — an intergalactic trading and logistics strategy game by Jeroen Doumen and Joris Wiersinga, published by Splotter Spellen."
     }{% endif %}
   ]
 }
@@ -150,6 +156,7 @@
             {% if "UND" not in hidden_game_codes %}{% translate "Also Undaunted Normandy." %}{% endif %}
             {% if "LBR" not in hidden_game_codes %}{% translate "Also Land Between Rivers." %}{% endif %}
             {% if "PPF" not in hidden_game_codes %}{% translate "Also Pax Pamir." %}{% endif %}
+            {% if "DDL" not in hidden_game_codes %}{% translate "Also Duck Dealer." %}{% endif %}
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="{% url 'google_login' %}">
@@ -298,6 +305,9 @@
           {% include "Lobby/game_card.html" with game_code="LBR" title=_("Land Between Rivers") img="LBR/images/box.webp" players="2–4" tagline=_("Lay tiles and build kingdoms along the rivers of ancient Mesopotamia.") full_id="game-lbr" %}
           {% include "Lobby/game_card.html" with game_code="PPF" title=_("Pax Pamir") img="PPF/images/PPFbox.jpg" players="2–5" tagline=_("Shift loyalties and build influence in the Great Game across Afghanistan.") full_id="game-ppf" %}
           {% include "Lobby/game_card.html" with game_code="NTR" title=_("Napoleon's Triumph") img="NTR/images/box.jpg" players="2" tagline=_("Command the French or Allied army at Austerlitz.") full_id="game-ntr" %}
+          {% if "DDL" not in hidden_game_codes %}
+          {% include "Lobby/game_card.html" with game_code="DDL" title=_("Duck Dealer") img="DDL/images/ddl_box.jpg" players="3–5" tagline=_("Trade goods across the galaxy and build the most profitable network of mines and factories.") full_id="game-ddl" %}
+          {% endif %}
         </div>
         <p class="section-hint">
           {% translate "Every game supports a solo practice mode where you control all seats on one device." %}
@@ -571,6 +581,19 @@
                 {% translate "Pax Pamir is a historical strategy game for 2-5 players about the Great Game in nineteenth-century Afghanistan. Build a network of tribes, spies, roads and armies, and shift your loyalty between the British, Russian and Afghan empires as the balance of power changes." %}
               </p>
               <p>{% translate "Play with 2-5 players, solo in practice mode, or against the Pax Pamir AI." %}</p>
+            </div>
+          </details>
+          {% endif %}
+          {% if "DDL" not in hidden_game_codes %}
+          <details id="game-ddl">
+            <summary>{% translate "Duck Dealer" %}</summary>
+            <div class="flavour-body">
+              {% include "Lobby/game_detail_actions.html" with create_url="createDDLpage" help_url="DDL:DDLhelp" %}
+              <p><a href="{% url 'DDL:DDLhelp' %}" target="_blank" rel="noopener">{% translate "Duck Dealer rules &amp; help" %}</a></p>
+              <p>
+                {% translate "Duck Dealer is a game of complex planning set in intergalactic trade. Amass the most victory points by building mines, factories and consumer sites, and selling goods across the galaxy." %}
+              </p>
+              <p>{% translate "Play with 3-5 players." %}</p>
             </div>
           </details>
           {% endif %}

@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer 是一款由 Jeroen Doumen 和 Joris Wiersinga 设计、由以下出版社出版的桌游：",
-		permissions: "已获授权。菜单图标来自",
+		credit: "Duck Dealer 是一款由 Jeroen Doumen 和 Joris Wiersinga 设计、由以下出版社出版的桌游：{publisher}。",
+		permissions: "已获授权。菜单图标来自 {icons}。",
 	},
 	action: {
 		chooseTurn: "收集能量或执行你的行动回合",
@@ -357,9 +357,10 @@ export default {
 			send: "发送",
 		},
 		rewind: {
-			intro: "任何玩家都可以随时回退游戏。",
+			intro: "任何玩家都可以将游戏回退到较早的位置。",
 			courtesy: "请保持礼貌，仅在绝对必要时回退——发送聊天消息通知其他玩家。",
-			warning: "回退将删除所有预设动作<br />回退时请保持礼貌",
+			hiddenInfo: "隐藏信息可能已经公开，回退可能会撤销看到这些信息后所走的步骤。",
+			warning: "回退会删除自回退点之后所走的步骤<br />回退时请保持礼貌",
 			statsIntro: "如果所有玩家同意，此游戏可以从统计中排除。",
 			votesPlayers: "票数：{votes} - 玩家：{players}",
 			voteExclude: "投票将游戏从统计中排除",

@@ -74,3 +74,8 @@
   <img src="{% static 'PPF/images/ppf_icon.png' %}" alt="{% translate 'Pax Pamir' %}" title="{% translate 'Pax Pamir' %}" class="statsIMG" width="36" height="36">
 </button>
 {% endif %}
+{% if "DDL" not in hidden_game_codes %}
+<button class="tab tablinks" id="DDL">
+  <img src="{% static 'DDL/images/ddl_icon.svg' %}" alt="{% translate 'Duck Dealer' %}" title="{% translate 'Duck Dealer' %}" class="statsIMG" width="36" height="36">
+</button>
+{% endif %}

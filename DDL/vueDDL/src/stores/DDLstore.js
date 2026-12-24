@@ -44,6 +44,7 @@ function emptyGameflow() {
 		pendingExplore: null,
 		finalPositions: [],
 		winnerNames: [],
+		endReason: null,
 	}
 }
 
@@ -73,6 +74,8 @@ export const useModelStore = defineStore("store", () => {
 		exploreColumn: -1,
 		highwayCostsEnergy: false,
 		reuseHighwayNode: null,
+		freeHighwaysFinished: false,
+		panel: null,
 		errorText: "",
 	})
 
@@ -92,6 +95,8 @@ export const useModelStore = defineStore("store", () => {
 		context.exploreColumn = -1
 		context.highwayCostsEnergy = false
 		context.reuseHighwayNode = null
+		context.freeHighwaysFinished = false
+		context.panel = null
 	}
 
 	const viewSettings = reactive({
