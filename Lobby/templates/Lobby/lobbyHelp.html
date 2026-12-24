@@ -452,6 +452,13 @@
           <a href="https://api.slack.com/messaging/webhooks" target="_blank">click here</a>.
         {% endblocktranslate %}
       </p>
+      <b><u>{% translate "How can I add another webhook, such as ntfy?" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Choose "Other" in the webhook type list and paste a public HTTPS URL. The message is posted as plain text,
+          so ntfy works: create a hard-to-guess topic and use its URL, for example https://ntfy.sh/my-private-topic.
+        {% endblocktranslate %}
+      </p>
       <b><u>{% translate "How can I add a Telegram Notification?" %}</u></b>
       <p>
         {% blocktranslate trimmed %}

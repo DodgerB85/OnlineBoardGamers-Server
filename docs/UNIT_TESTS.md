@@ -39,6 +39,9 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
   public game data by stage, snapshot access, image limits, 30-day cleanup, image validation and metadata
   removal, duplicate submissions, queue rollback, GitHub labels/recovery,
   Discord mentions, independent delivery failures and DEBUG delivery guards.
+- `tests/test_webhook_urls.py` / `tests/test_webhooks.py`: Discord/Slack URL
+  checks, generic (ntfy-style) HTTPS webhook validation and SSRF guards, adding
+  and testing a webhook from the profile, and plain-text delivery.
 
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.

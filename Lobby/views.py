@@ -4540,6 +4540,8 @@ def blacklistPlayer(request):
 def testWebhook(request):
     if request.method != "PUT":
         return JsonResponse({"error": "Wrong request."}, status=400)
+    if is_rate_limited(f"testWebhook:{request.user.id}", 10, 600):
+        return JsonResponse({"errorMessage": gettext("Too many requests. Please try again later"), "type": 0}, status=429)
 
     jsonData = json.loads(request.body)
     notification = jsonData["notification"]
@@ -4610,12 +4612,20 @@ def testWebhook(request):
         return JsonResponse({"response": "ok", "type": 1})
 
     if notification[0] == "Other":
-        return JsonResponse(
-            {
-                "errorMessage": gettext("Custom webhook URLs are not supported"),
-                "type": 0,
-            }
-        )
+        if not SR_valid_webhook_url("OT", notification[1]):
+            return JsonResponse({"errorMessage": gettext("Please enter a valid webhook URL"), "type": 0})
+        message = gettext("This is a test message from Online Board Gamers")
+        try:
+            requests.post(
+                notification[1],
+                data=message.encode("utf-8"),
+                headers={"Content-Type": "text/plain; charset=utf-8"},
+                timeout=5,
+                allow_redirects=False,
+            )
+        except requests.exceptions.RequestException:
+            return JsonResponse({"errorMessage": gettext("Webhook test failed"), "type": 0})
+        return JsonResponse({"response": "ok", "type": 0})
 
     return JsonResponse({"errorMessage": gettext("Server Error")})
 
@@ -5597,7 +5607,12 @@ def addWebhook(request):
         messages.error(request, error_string)
         return redirect("profile")
 
-    if webhookType not in ("DC", "SL", "TG"):
+    if webhookType == "OT" and not SR_valid_webhook_url("OT", webhookURL):
+        error_string = gettext("Please enter a valid webhook URL")
+        messages.error(request, error_string)
+        return redirect("profile")
+
+    if webhookType not in ("DC", "SL", "TG", "OT"):
         error_string = gettext("Please select a valid webhook type")
         messages.error(request, error_string)
         return redirect("profile")
@@ -5632,6 +5647,9 @@ def addWebhook(request):
             error_string = gettext("Telegram user ID is normally a 10 digit number")
             messages.error(request, error_string)
             return redirect("profile")
+
+    if webhookType == "OT":
+        webhookUserID = ""
 
     # Now it is valid, so add it to the profile
     profile = Profile.objects.get(user=request.user)

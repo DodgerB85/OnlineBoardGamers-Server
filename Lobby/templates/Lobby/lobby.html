@@ -149,14 +149,6 @@
                 <span class="new-game-teaser-text">{% translate "Click here to Play!" %}</span>
             </a>
         </div>
-        {% if "UND" not in hidden_game_codes %}
-        <div class="new-game-teaser">
-            <a class="new-game-teaser-box" href="{% url 'createUNDpage' %}" aria-label="{% translate 'Click here to Play! Undaunted Normandy' %}">
-                <img src="{% static 'UND/images/box.jpg' %}" alt="" />
-                <span class="new-game-teaser-text">{% translate "Click here to Play!" %}</span>
-            </a>
-        </div>
-        {% endif %}
         <div class="tabs" id="lobbyTabs">
             {% include "Lobby/lobby_tabs.html" %}
         </div>

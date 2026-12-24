@@ -33,7 +33,7 @@ import Lobby.sharedFunctions.constants as rf
 # from django.http import HttpResponseRedirect
 from Lobby.models import Game, GameWebhook, Profile, User
 from Lobby.sharedFunctions.hotStreaks import get_turn_nudge_message
-from Lobby.sharedFunctions.sharedRefs import DISCORD, SLACK, SR_currentTurnString, SR_valid_webhook_url
+from Lobby.sharedFunctions.sharedRefs import DISCORD, OTHER, SLACK, SR_currentTurnString, SR_valid_webhook_url
 
 # Website Bots / AI / Shadow
 USERNAMES_NOT_TO_NOTIFY = [
@@ -2003,7 +2003,7 @@ def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
             w_url = webhookData[1]
             w_id = webhookData[2]
 
-            if w_type in (DISCORD, SLACK) and not SR_valid_webhook_url(w_type, w_url):
+            if w_type in (DISCORD, SLACK, OTHER) and not SR_valid_webhook_url(w_type, w_url):
                 continue
 
             try:
@@ -2023,6 +2023,17 @@ def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
                     mention = f"<@{w_id}>\n" if w_id else ""
                     payload = {"text": f"{mention}{messageText}\n<{urlRaw}|{urlText}>"}
                     session.post(w_url, json=payload, timeout=10)
+
+                # Generic webhook (plain text, e.g. https://ntfy.sh/<topic>)
+                elif w_type == OTHER:
+                    body = f"{messageText}\n{urlText}: {urlRaw}"
+                    session.post(
+                        w_url,
+                        data=body.encode("utf-8"),
+                        headers={"Content-Type": "text/plain; charset=utf-8"},
+                        timeout=10,
+                        allow_redirects=False,
+                    )
 
                 # Telegram
                 elif w_type == "TG":
