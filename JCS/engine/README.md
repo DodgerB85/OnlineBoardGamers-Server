@@ -40,8 +40,8 @@ Cards and gaps:
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
   family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`), and offers the
-  favors players buy (`PaidFavor`) for London Season, Firms, Hiring and Chairman. Not yet: the paid favors
-  of the later handbook sections (Director of Trade to Parliament), solo mode, the draft variant.
+  favors players buy (`PaidFavor`) from London Season to Military Affairs. Not yet: the paid favors of the
+  later handbook sections (Presidency operations to Parliament), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -61,14 +61,16 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   firms round its turn is skipped, without counting as a pass, until every player has passed in a row;
   then it acts, wherever it sits in the order.
   The Crown Chairman flips the AI deck before acting, any other Chairman after acting. The Crown allocates
-  its budget and makes its Director of Trade and Military Affairs transfers directly, with no decisions to
-  answer. Where the Crown's equally ranked options pick out both players (a family member to hire, a writer
+  its budget, makes its Director of Trade and Military Affairs transfers, and fits, buys and leases ships
+  directly, with no decisions to answer. A transfer leaves the best place with a piece to move, and goes to
+  the place its list prints or not at all; "most" needs at least one.
+  Where the Crown's equally ranked options pick out both players (a family member to hire, a writer
   to place, a writer, officer or ship to transfer, a ship to fit, an officer to exhaust, a firm to invest
   in, a ship or officer to lose to the War Against France, an office or Army for Board of Control or
   Military Oversight), it selects the Button holder's, and the Button passes (rulebook "Player Button"), so
   a run of such choices alternates; the holder picks among their own. A "majority of pieces" in an Army
   counts officers and the Commander, not regiments. The Crown places all the ships of one Shipping turn in
-  the same sea zone. Crown Seek Debt never asks for more than 3 (shortcut). Crown Presidents run Governors
+  the same sea zone, unless players pay for another. Crown Presidents run Governors
   in region order, not order of formation (shortcut). A Crown President values a trade route as the best
   orders its ships could fill, connected or not, and declares regions greedily, one at a time, the AI card's
   region priority breaking ties (shortcut); among equally good orders, "most southerly" compares orders
@@ -147,8 +149,10 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Crown favors players buy: a `CrownFavor` decision just before the Crown acts at the favor's step, listing
   only what the player can fully pay and what would change something. The Button holder is asked first. The
   Button passes when its holder buys the last of a favor the other player could also have bought and had not
-  passed on (cash, a card, a hiring decision, the Chairman vote): both are taken to want it. A buyer goes on until they pass, then the other player may answer. A bought
-  consent, investment or bribe makes the Crown answer at once; a bought hiring decision gives the player
+  passed on (cash, a card, a ship, the Chairman vote), or makes one of the Crown's decisions that the other
+  could have made (a hire, an Envoy's money, an order, a transfer, an officer's Army): both are taken to want
+  it. A buyer goes on until they pass, then the other player may answer. A bought choice, consent, investment
+  or bribe makes the Crown answer at once; a bought hiring decision gives the player
   every legal candidate until the office is filled. In a Chairman election the Crown sells its whole vote (3
   cubes, 12 under Deregulation) when it would elect itself: with a majority, or with an equality as the
   former Chairman who picks. Otherwise each of its shares that supports the buyer costs 1 cube, and the rest
@@ -161,6 +165,13 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   advance bought above the 3 free ones is put to the other shareholders; the cubes stay spent if they refuse.
   Takeover consent is sold only when the Crown's shares decide the vote. `SkipFavors` stops the offers to a
   player until the next phase (the London Season counts as one), except for consent to their own proposals.
+- Crown favors in Company Operation: a player who paid for the money of one Special Envoy ends the next ones
+  free. The Crown opens trade with China only as a favor. Players are asked before each of the Crown's two
+  transfers; a prevented one uses up its step of the Director of Trade's priority list. Only a player's
+  Director of Trade transfer is barred from undoing an earlier one; the Crown never undoes an Army transfer.
+  Bought Govern dice last the Governor General's whole turn, and a bought result applies to every region. "Fit
+  a specific ship" is for the buyer's own ship, before any other. The Crown sends one ship to each zone
+  bought, in the order it fits, buys and leases them. The £2 left unspent limits only leasing.
 - Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
   is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
 

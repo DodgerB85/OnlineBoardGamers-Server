@@ -143,12 +143,15 @@ const markAt = (event) => {
 };
 const isVote = (option) => kind.value === "vote" && typeof option === "object" && ("cast" in option || "coalition" in option);
 const isStrategy = (option) => typeof option === "object" && "strategy" in option;
-const isAmount = (option) => typeof option === "object" && "amount" in option;
+// The amount an option names, or the one it buys for the Crown.
+const amountOf = (option) => option.amount ?? option.buyFavor?.favor.choose?.amount;
+const isAmount = (option) => amountOf(option) != null;
 // Many legal amounts (more than 4) are one stepper instead of a button each.
 const amounts = computed(() => {
-	const list = (view.value?.options ?? []).filter(isAmount).map((option) => option.amount).sort((a, b) => a - b);
+	const list = (view.value?.options ?? []).filter(isAmount).map(amountOf).sort((a, b) => a - b);
 	return list.length > 4 ? list : [];
 });
+const amountOption = (n) => view.value.options.find((option) => amountOf(option) === n);
 // Trade Place, second step: when the choices differ only by whose writer, the owner's player board is the target.
 const ownerStep = computed(() => {
 	const choices = picked.value && targets.value.get(picked.value);
@@ -689,7 +692,7 @@ onBeforeUnmount(() => {
 							<div :key="latestUpdate" class="choiceList">
 								<template v-for="(item, index) in strip" :key="index">
 									<AmountPicker v-if="item.group === 'amount'" :amounts="amounts" :disabled="disabled"
-										:label="(n) => label({ amount: n })" @choose="choose({ amount: $event })" />
+										:label="(n) => label(amountOption(n))" @choose="choose(amountOption($event))" />
 									<StrategyControl v-else-if="item.group === 'strategy'" :options="strategyOptions" :label="label" :zone-name="zoneName" :disabled="disabled" @choose="choose($event)" />
 									<VoteControl v-else-if="item.group === 'vote'" :options="voteOptions" :label="label" :short="short" :disabled="disabled" @choose="choose($event)" />
 									<button v-else type="button" class="actionsLineButton" :disabled="disabled" :title="label(item.option)" :aria-label="label(item.option)" @click="choose(item.option)">{{ short(item.option).text }}</button>
