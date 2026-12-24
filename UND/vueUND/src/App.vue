@@ -13,7 +13,6 @@ import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
 import MapArea from "./components/MapArea.vue"
 import HandArea from "./components/HandArea.vue"
-import TableauPanel from "./components/TableauPanel.vue"
 import ActionArea from "./components/ActionArea.vue"
 import KickoutArea from "./components/KickoutArea.vue"
 import HistoryTab from "./components/HistoryTab.vue"
@@ -142,8 +141,6 @@ void t
 							<div id="rightColumn">
 								<ActionArea />
 								<MissionStatus />
-								<TableauPanel :seat="bottomSeat" />
-								<TableauPanel :seat="topSeat" />
 							</div>
 						</div>
 					</div>

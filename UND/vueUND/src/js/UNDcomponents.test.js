@@ -292,7 +292,7 @@ describe("UND shell components", () => {
 		expect(await render(HandArea, pinia, { seat: 0 })).toContain('class="inspectCard"')
 		const piles = await render(TableauPanel, pinia, { seat: 0 })
 		expect(piles).toContain("Inspect Richard Johnson")
-		const opponent = await render(TableauPanel, pinia, { seat: 1 })
+		const opponent = await render(TableauPanel, pinia, { seat: 1, pile: "eliminated" })
 		expect(opponent).toContain("hiddenElim")
 		expect(opponent).not.toContain("Inspect null")
 		store.inspectedCard = "USArmA1"
@@ -300,6 +300,40 @@ describe("UND shell components", () => {
 		expect(inspector).toContain("<dialog")
 		expect(inspector).toContain("enlargedCard")
 		expect(inspector).not.toContain("actionHotspot")
+	})
+
+	it("keeps public piles behind the Cards menu and switches piles without exposing deck contents", async () => {
+		const { pinia, store, game } = setup()
+		game.seats[0].supply = ["USArmA2"]
+		game.seats[0].discard = ["USAscoutA1"]
+		game.seats[0].deck = ["USAslA"]
+		store.setGame(game)
+		let html = await render(TopMenu, pinia)
+		expect(html).toContain('id="menuButtonReserve"')
+		expect(html).toContain('aria-expanded="false" aria-controls="reservePanel"')
+		expect(await render(TopMenuViews, pinia)).not.toContain('id="reservePanel"')
+		store.viewSettings.showReserve = true
+		html = await render(TopMenuViews, pinia)
+		expect(html).toContain('id="reservePanel"')
+		expect(html).toContain("Inspect Richard Johnson")
+		expect(html).not.toContain("Inspect Grant Williams")
+		expect(html).not.toContain("Inspect CC Arrington")
+		expect(html).toContain("Deck: 1")
+		expect(html).toContain(">Alice<")
+		expect(html).toContain(">Bob<")
+		store.viewSettings.reservePile = "discard"
+		html = await render(TopMenuViews, pinia)
+		expect(html).toContain("Inspect Grant Williams")
+		expect(html).not.toContain("Inspect Richard Johnson")
+		game.phase = rf.PHASE.PLAY
+		game.current = game.active = 0
+		store.setGame(eng.clone(game))
+		store.selectedCard = "USAslA"
+		store.selectedAction = "BOLSTER"
+		html = await render(TopMenuViews, pinia)
+		expect(html).toContain("Choose up to 2 cards")
+		expect(html).toContain(">Confirm<")
+		expect(html).toContain(">Cancel<")
 	})
 
 	it("disables a stationary unit's Move hotspot and explains it", async () => {

@@ -55,6 +55,10 @@ export function chooseCardAction(cardId, actionType) {
 		void controller.playCardAction(cardId, actionType)
 		return
 	}
+	if (actionType === "BOLSTER") {
+		store.viewSettings.showReserve = true
+		store.viewSettings.reservePile = "supply"
+	}
 	store.selectedCard = cardId
 	store.selectedAction = actionType
 	store.draftPath = []

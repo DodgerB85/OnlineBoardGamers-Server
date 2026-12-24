@@ -13,14 +13,13 @@ import CardInspectButton from "./CardInspectButton.vue"
 const { t } = useI18n()
 const store = useModelStore()
 const personal = usePersonalStore()
-const props = defineProps({ seat: { type: Number, required: true } })
+const props = defineProps({ seat: { type: Number, required: true }, pile: { type: String, default: "supply" } })
 
 const state = computed(() => {
 	void store.version
 	return store.game
 })
 const player = computed(() => state.value?.seats?.[props.seat] ?? null)
-const faction = computed(() => (props.seat === 0 ? "USA" : "AXIS"))
 const isOwn = computed(() => personal.controlsSeat(props.seat))
 
 const bolsterMode = computed(() => {
@@ -96,9 +95,9 @@ function clickSupply(cardId) {
 	<section v-if="player" class="tableauPanel" :class="{ own: isOwn }" :aria-label="view.seatLabel(seat)">
 		<header class="panelHeader">
 			<span class="seatName" :style="{ backgroundColor: view.seatColour(seat) }">{{ view.seatLabel(seat) }}</span>
-			<span class="pileCounts">{{ t("und.player.deck") }}: {{ deckCount }} · {{ t("und.player.eliminated") }}: {{ player.eliminated.length }}</span>
+			<span class="pileCounts">{{ t("und.player.deck") }}: {{ deckCount }} · {{ t("und.player.supply") }}: {{ player.supply.length }} · {{ t("und.player.discard") }}: {{ player.discard.length }} · {{ t("und.player.eliminated") }}: {{ player.eliminated.length }}</span>
 		</header>
-		<div class="zoneRow">
+		<div v-if="pile === 'supply'" class="zoneRow">
 			<span class="zoneLabel">{{ t("und.player.supply") }}</span>
 			<div class="cardStrip">
 				<div v-for="group in supplyGroups" :key="group.key" class="cardWithInspect">
@@ -121,7 +120,7 @@ function clickSupply(cardId) {
 			</div>
 			<span v-if="bolsterMode" class="hint">{{ t("und.instructions.bolster", { count: bolsterLimit }) }} ({{ store.draftCards.length }}/{{ bolsterLimit }})</span>
 		</div>
-		<div class="zoneRow">
+		<div v-if="pile === 'discard'" class="zoneRow">
 			<span class="zoneLabel">{{ t("und.player.discard") }}</span>
 			<div class="cardStrip">
 				<div v-for="group in discardGroups" :key="group.key" class="cardWithInspect">
@@ -134,27 +133,18 @@ function clickSupply(cardId) {
 				<span v-if="!discardGroups.length" class="empty">{{ t("app.empty") }}</span>
 			</div>
 		</div>
-		<div class="zoneRow inlineZones">
-			<div class="zoneGroup">
-				<span class="zoneLabel">{{ t("und.player.deck") }}</span>
-				<div class="miniBack">
-					<PieceView kind="back" :id="faction" />
-					<span class="countBadge">{{ deckCount }}</span>
-				</div>
-			</div>
-			<div class="zoneGroup">
-				<span class="zoneLabel">{{ t("und.player.eliminated") }}</span>
-				<div class="cardStrip">
-					<div v-for="group in eliminatedGroups" :key="group.key" class="cardWithInspect">
-						<div class="miniCard eliminatedCard" :title="group.cardId ? `${view.cardName(group.cardId)} ×${group.count}` : t('app.empty')">
-							<PieceView v-if="group.cardId" kind="card" :id="group.cardId" />
-							<span v-else class="hiddenElim">?</span>
-							<span class="countBadge">{{ group.count }}</span>
-						</div>
-						<CardInspectButton v-if="group.cardId" :card-id="group.cardId" />
+		<div v-if="pile === 'eliminated'" class="zoneRow">
+			<span class="zoneLabel">{{ t("und.player.eliminated") }}</span>
+			<div class="cardStrip">
+				<div v-for="group in eliminatedGroups" :key="group.key" class="cardWithInspect">
+					<div class="miniCard eliminatedCard" :title="group.cardId ? `${view.cardName(group.cardId)} ×${group.count}` : t('app.empty')">
+						<PieceView v-if="group.cardId" kind="card" :id="group.cardId" />
+						<span v-else class="hiddenElim">?</span>
+						<span class="countBadge">{{ group.count }}</span>
 					</div>
-					<span v-if="!eliminatedGroups.length" class="empty">{{ t("app.empty") }}</span>
+					<CardInspectButton v-if="group.cardId" :card-id="group.cardId" />
 				</div>
+				<span v-if="!eliminatedGroups.length" class="empty">{{ t("app.empty") }}</span>
 			</div>
 		</div>
 	</section>
@@ -175,14 +165,12 @@ function clickSupply(cardId) {
 .seatName { color: #fff; font-weight: bold; padding: 1px 7px; border-radius: 3px; font-size: 13px; }
 .pileCounts { font-size: 12px; color: #244255; font-weight: bold; }
 .zoneRow { display: flex; flex-direction: column; gap: 2px; }
-.inlineZones { flex-direction: row; align-items: flex-start; gap: 10px; }
-.zoneGroup { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .zoneLabel { font-size: 11px; font-weight: bold; color: #31566e; text-transform: uppercase; letter-spacing: .03em; }
 .hint { font-size: 11px; color: #1a4f73; font-weight: bold; }
 .cardWithInspect { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.cardStrip { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.cardStrip { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .miniCard {
-	width: 34px;
+	width: 96px;
 	aspect-ratio: 455 / 631;
 	padding: 0;
 	border: 1px solid #777;
@@ -201,8 +189,6 @@ button.miniCard { cursor: default; }
 .miniCard.selected { border-color: #d18b00; box-shadow: 0 0 0 2px #ffd76a; }
 .countBadge { position: absolute; bottom: -5px; right: -5px; background: #333; color: #fff; border-radius: 8px; font-size: 10px; font-weight: bold; padding: 0 4px; line-height: 14px; border: 1px solid #fff; }
 .selectedBadge { position: absolute; top: -5px; right: -5px; background: #d18b00; color: #fff; border-radius: 50%; font-size: 10px; font-weight: bold; padding: 0 4px; line-height: 14px; border: 1px solid #fff; }
-.miniBack { width: 34px; aspect-ratio: 732 / 1028; position: relative; border: 1px solid #777; border-radius: 3px; overflow: visible; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
-.miniBack :deep(.pieceHost) { border-radius: 2px; overflow: hidden; }
 .eliminatedCard { background: #c9c9c9; display: flex; align-items: center; justify-content: center; }
 .hiddenElim { font-size: 16px; font-weight: bold; color: #555; }
 .empty { font-size: 12px; color: #667; font-style: italic; }

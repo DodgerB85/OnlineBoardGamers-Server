@@ -6,6 +6,7 @@ export default {
 		next: "Next game",
 		savingMove: "Saving your move...",
 		rules: "Rules",
+		cards: "Cards",
 		notes: "Notes",
 		info: "Info",
 		history: "History",

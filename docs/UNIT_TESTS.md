@@ -159,8 +159,9 @@ and history, chat/notes/zoom/votes/bug entry and superuser selected seats.
 The Vue client is in `UND/vueUND/`: `npm test` runs its Vitest suites and
 `npm run build` builds into gitignored `UND/static/UND/UNDvuedist/`.
 For UI changes, `npm test -- src/js/UNDinteraction.test.js src/js/UNDcomponents.test.js`
-covers card availability, reversible selection, inspection, mission objectives/progress,
-combat feedback and pre-turn instructions alongside the existing shell controls.
+covers card availability, reversible selection, inspection, the collapsible Cards
+reserve and Bolster flow, mission objectives/progress, combat feedback and pre-turn
+instructions alongside the existing shell controls.
 
 ## URR frontend checks
 

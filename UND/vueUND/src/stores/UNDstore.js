@@ -9,6 +9,8 @@ export const useModelStore = defineStore("store", () => {
 		showChat: false,
 		showBug: false,
 		showInfo: false,
+		showReserve: false,
+		reservePile: "supply",
 		showHistory: false,
 		showResignConfirm: false,
 		showEndedDialog: true,
@@ -55,6 +57,7 @@ export const useModelStore = defineStore("store", () => {
 		return game.value
 	}
 	function clearSelection() {
+		if (selectedAction.value === "BOLSTER") viewSettings.showReserve = false
 		selectedCard.value = null
 		selectedAction.value = null
 		draftPath.value = []

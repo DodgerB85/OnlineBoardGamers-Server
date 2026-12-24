@@ -12,6 +12,7 @@ export function asset(path) {
 
 export function getImage(name) {
 	const map = {
+		"icon-box": "images/cardboard-box.svg",
 		"icon-house": "images/icon-house.svg",
 		"icon-chat": "images/icon-chat.svg",
 		"icon-stop": "images/icon-stop.svg",

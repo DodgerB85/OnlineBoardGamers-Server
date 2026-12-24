@@ -117,6 +117,25 @@ describe("client interaction flow", () => {
 		})
 	})
 
+	it("opens Supply for Bolster and closes the reserve after cancellation or confirmation", async () => {
+		const { store, game } = setup()
+		game.seats[0].hand = ["USApg", "USAslA"]
+		game.seats[0].supply = ["USArmA2"]
+		store.setGame(game)
+		store.viewSettings.reservePile = "discard"
+		interaction.chooseCardAction("USApg", "BOLSTER")
+		expect(store.viewSettings.showReserve).toBe(true)
+		expect(store.viewSettings.reservePile).toBe("supply")
+		interaction.cancelAction()
+		expect(store.viewSettings.showReserve).toBe(false)
+		interaction.chooseCardAction("USApg", "BOLSTER")
+		interaction.toggleSupplyCard("USArmA2")
+		interaction.confirmAction()
+		await Promise.resolve()
+		expect(store.game.seats[0].discard).toContain("USArmA2")
+		expect(store.viewSettings.showReserve).toBe(false)
+	})
+
 	it("selects an initiative card in secret and commits the choice", async () => {
 		const { store, game, personal } = setup()
 		game.phase = rf.PHASE.COMMIT
