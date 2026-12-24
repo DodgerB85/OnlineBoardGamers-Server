@@ -507,7 +507,7 @@ The available options are:
 | 3 | 1 West Highland cattle card | $6 |
 | 5 | 2 West Highland cattle cards | $8 total |
 | 2 | 1 Texas Longhorn cattle card | $12 |
-| 4 | 1 Texas Longhorn cattle card | $5 |
+| 4 | 1 Texas Longhorn cattle card | $6 |
 
 - The table lists the distinct purchase options. Cowboys may be split across several purchases in the same action; for example, buying two BV3 cards with one cowboy each is simply the 1-cowboy option used twice, not a separate option.
 - Cowboys may be split among several options, as long as no cowboy is used more than once.
