@@ -5,9 +5,16 @@ import { renderToString } from "vue/server-renderer"
 import { createPinia, setActivePinia } from "pinia"
 import * as rf from "./UNDreference.js"
 import * as eng from "./UNDengine.js"
+import * as view from "./UNDview.js"
 import i18n from "../i18n"
 import { useModelStore } from "../stores/UNDstore.js"
 import { usePersonalStore } from "../stores/UNDpersonal.js"
+import CardInspector from "../components/CardInspector.vue"
+import HandCard from "../components/HandCard.vue"
+import TableauPanel from "../components/TableauPanel.vue"
+import HandArea from "../components/HandArea.vue"
+import MissionStatus from "../components/MissionStatus.vue"
+import CombatFeedback from "../components/CombatFeedback.vue"
 import ActionArea from "../components/ActionArea.vue"
 import HistoryTab from "../components/HistoryTab.vue"
 import EndedDialog from "../components/EndedDialog.vue"
@@ -47,8 +54,8 @@ function setup(scenario = 1) {
 	return { pinia, store, personal, game }
 }
 
-async function render(component, pinia) {
-	return renderToString(createSSRApp(component).use(pinia).use(i18n))
+async function render(component, pinia, props = {}) {
+	return renderToString(createSSRApp(component, props).use(pinia).use(i18n))
 }
 
 describe("UND shell components", () => {
@@ -193,4 +200,116 @@ describe("UND shell components", () => {
 		expect(html).toContain("SCENARIO 1: LA RAYE")
 		expect(html).toContain("Control 5 objective points")
 	})
+	it("renders mission objectives instead of sentinel scores and identifies mission units", async () => {
+		for (const scenario of [14, 18, 21]) {
+			const { pinia, store, game } = setup(scenario)
+			game.board.special.rescueSquad = ["USAriflemenA"]
+			game.board.special.rescued = ["USAriflemenB"]
+			game.board.special.escapedUnits = ["USAscoutsA"]
+			store.setGame(game)
+			store.viewSettings.showInfo = true
+			const info = await render(TopMenuViews, pinia)
+			const mission = await render(MissionStatus, pinia)
+			expect(info).not.toContain("Control 98")
+			expect(mission).not.toContain("Control 98")
+			if (scenario === 14) {
+				expect(info).toContain("extraction 8A")
+				expect(mission).toContain("Rescue squad")
+				expect(mission).toContain('aria-label="USA Rifleman A"')
+			} else if (scenario === 18) {
+				expect(info).toContain("at least two hill units")
+				expect(mission).toContain("Hill units rescued: 1/2")
+			} else {
+				expect(info).toContain("at least 12 cards")
+				expect(mission).toContain("Escaped cards:")
+			}
+		}
+	})
+
+	it("shows action limits and gives selected actions precedence during the pre-turn", async () => {
+		const { pinia, store, game } = setup(21)
+		game.phase = rf.PHASE.PRETURN
+		game.current = game.active = 0
+		store.setGame(game)
+		store.selectedCard = "USAscoutA1"
+		store.selectedAction = "SCOUT"
+		expect(view.actionTitleForStore(store)).toContain("highlighted tile")
+		store.selectedCard = "USAslA"
+		store.selectedAction = "BOLSTER"
+		expect(await render(ActionArea, pinia)).toContain("Choose up to 2 cards")
+		store.selectedAction = "INSPIRE"
+		expect(view.actionTitleForStore(store)).toContain("Choose up to 1 cards")
+	})
+
+	it("shows recorded combat with History closed, including Blast targets, but hides future results in replay", async () => {
+		const { pinia, store } = setup()
+		store.history.push([rf.HIST_PLAY, 0, 0, { action: "ATTACK", cardId: "USArmA1", targetUnitId: "AXISriflemenA", dice: [0, 7], totalDefence: 8, hit: true }])
+		let html = await render(CombatFeedback, pinia)
+		expect(html).toContain("Last attack")
+		expect(html).toContain("Defence 8")
+		expect(html).toContain("hit")
+		expect(html).toContain("combatDie")
+		store.history.push([rf.HIST_PLAY, 0, 1, { action: "BLAST", blastResults: [{ unitId: "AXISriflemenA", dice: [1], defence: 5, hit: false }, { unitId: "USAriflemenA", dice: [0], defence: 4, hit: true }] }])
+		html = await render(CombatFeedback, pinia)
+		expect(html).toContain("Defence 5")
+		expect(html).toContain("Defence 4")
+		expect(html).toContain("missed")
+		// A suppressed unit rallies instead of attacking, so its chosen action has no combat outcome.
+		store.history.push([rf.HIST_PLAY, 0, 2, { action: "ATTACK", cardId: "USArmA1", targetUnitId: "AXISriflemenA", dice: [9], hit: false }])
+		expect(await render(CombatFeedback, pinia)).toContain("Defence 5")
+		store.viewSettings.showReplay = true
+		expect(await render(CombatFeedback, pinia)).not.toContain("Last attack")
+		store.replayIndex = 1
+		html = await render(CombatFeedback, pinia)
+		expect(html).toContain("Defence 8")
+		expect(html).not.toContain("Defence 5")
+		store.replayIndex = 2
+		expect(await render(CombatFeedback, pinia)).toContain("Defence 5")
+	})
+
+	it("uses the combat hill and Blast rules in target defence previews", () => {
+		const { game } = setup()
+		game.board.units.AXISriflemenA = { tile: 1, suppressed: false }
+		game.board.tiles[1].hill = true
+		game.board.tiles[1].cover = 3
+		game.board.tiles[1].hillDefence = 1
+		game.board.tiles[2].hill = true
+		const attack = view.attackerDefenceText(game, 2, "AXISriflemenA")
+		expect(attack.cover).toBe(1)
+		expect(attack.total).toBe(attack.unitDefence + 1 + attack.range)
+		const blast = view.attackerDefenceText(game, -1, "AXISriflemenA", "BLAST")
+		expect(blast.cover).toBe(1)
+		expect(blast.range).toBe(0)
+	})
+
+	it("keeps independent inspection controls on hands and public piles, and hides private removed cards", async () => {
+		const { pinia, store, game } = setup()
+		game.seats[0].playArea = ["USArmA1"]
+		game.seats[0].discard = ["USArmA2"]
+		game.seats[1].eliminated = [null, null]
+		store.setGame(game)
+		expect(await render(HandCard, pinia, { cardId: "USArmA1" })).toContain("Inspect Rifleman A")
+		expect(await render(HandArea, pinia, { seat: 0 })).toContain('class="inspectCard"')
+		const piles = await render(TableauPanel, pinia, { seat: 0 })
+		expect(piles).toContain("Inspect Richard Johnson")
+		const opponent = await render(TableauPanel, pinia, { seat: 1 })
+		expect(opponent).toContain("hiddenElim")
+		expect(opponent).not.toContain("Inspect null")
+		store.inspectedCard = "USArmA1"
+		const inspector = await render(CardInspector, pinia)
+		expect(inspector).toContain("<dialog")
+		expect(inspector).toContain("enlargedCard")
+		expect(inspector).not.toContain("actionHotspot")
+	})
+
+	it("disables a stationary unit's Move hotspot and explains it", async () => {
+		const { pinia, store, game } = setup(20)
+		game.phase = rf.PHASE.PLAY
+		game.current = game.active = 1
+		game.seats[1].hand = ["AXISmgA1"]
+		store.setGame(game)
+		const html = await render(HandCard, pinia, { cardId: "AXISmgA1", playable: true })
+		expect(html).toContain('disabled title="German Machine Gunners are stationary."')
+	})
+
 })

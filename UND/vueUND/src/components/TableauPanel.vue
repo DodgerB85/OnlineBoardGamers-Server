@@ -8,6 +8,7 @@ import * as view from "../js/UNDview.js"
 import { useModelStore } from "../stores/UNDstore.js"
 import { usePersonalStore } from "../stores/UNDpersonal.js"
 import PieceView from "./PieceView.vue"
+import CardInspectButton from "./CardInspectButton.vue"
 
 const { t } = useI18n()
 const store = useModelStore()
@@ -100,21 +101,22 @@ function clickSupply(cardId) {
 		<div class="zoneRow">
 			<span class="zoneLabel">{{ t("und.player.supply") }}</span>
 			<div class="cardStrip">
-				<button
-					v-for="group in supplyGroups"
-					:key="group.key"
-					type="button"
-					class="miniCard"
-					:class="{ selectable: supplyAllowed(group.cardId), selected: bolsterMode && supplySelectedCount(group.cardId) > 0 }"
-					:disabled="!supplyAllowed(group.cardId)"
-					:aria-label="`${view.cardName(group.cardId)} ×${group.count}${bolsterMode ? ` — ${t('und.player.takeFromSupply')}` : ''}`"
-					:title="`${view.cardName(group.cardId)} ×${group.count}`"
-					@click="clickSupply(group.cardId)"
-				>
-					<PieceView kind="card" :id="group.cardId" />
-					<span class="countBadge">{{ group.count }}</span>
-					<span v-if="bolsterMode && supplySelectedCount(group.cardId) > 0" class="selectedBadge">{{ supplySelectedCount(group.cardId) }}</span>
-				</button>
+				<div v-for="group in supplyGroups" :key="group.key" class="cardWithInspect">
+					<button
+						type="button"
+						class="miniCard"
+						:class="{ selectable: supplyAllowed(group.cardId), selected: bolsterMode && supplySelectedCount(group.cardId) > 0 }"
+						:disabled="!supplyAllowed(group.cardId)"
+						:aria-label="`${view.cardName(group.cardId)} ×${group.count}${bolsterMode ? ` — ${t('und.player.takeFromSupply')}` : ''}`"
+						:title="`${view.cardName(group.cardId)} ×${group.count}`"
+						@click="clickSupply(group.cardId)"
+					>
+						<PieceView kind="card" :id="group.cardId" />
+						<span class="countBadge">{{ group.count }}</span>
+						<span v-if="bolsterMode && supplySelectedCount(group.cardId) > 0" class="selectedBadge">{{ supplySelectedCount(group.cardId) }}</span>
+					</button>
+					<CardInspectButton :card-id="group.cardId" />
+				</div>
 				<span v-if="!supplyGroups.length" class="empty">{{ t("app.empty") }}</span>
 			</div>
 			<span v-if="bolsterMode" class="hint">{{ t("und.instructions.bolster", { count: bolsterLimit }) }} ({{ store.draftCards.length }}/{{ bolsterLimit }})</span>
@@ -122,9 +124,12 @@ function clickSupply(cardId) {
 		<div class="zoneRow">
 			<span class="zoneLabel">{{ t("und.player.discard") }}</span>
 			<div class="cardStrip">
-				<div v-for="group in discardGroups" :key="group.key" class="miniCard" :title="`${view.cardName(group.cardId)} ×${group.count}`">
-					<PieceView kind="card" :id="group.cardId" />
-					<span class="countBadge">{{ group.count }}</span>
+				<div v-for="group in discardGroups" :key="group.key" class="cardWithInspect">
+					<div class="miniCard" :title="`${view.cardName(group.cardId)} ×${group.count}`">
+						<PieceView kind="card" :id="group.cardId" />
+						<span class="countBadge">{{ group.count }}</span>
+					</div>
+					<CardInspectButton :card-id="group.cardId" />
 				</div>
 				<span v-if="!discardGroups.length" class="empty">{{ t("app.empty") }}</span>
 			</div>
@@ -140,10 +145,13 @@ function clickSupply(cardId) {
 			<div class="zoneGroup">
 				<span class="zoneLabel">{{ t("und.player.eliminated") }}</span>
 				<div class="cardStrip">
-					<div v-for="group in eliminatedGroups" :key="group.key" class="miniCard eliminatedCard" :title="group.cardId ? `${view.cardName(group.cardId)} ×${group.count}` : t('app.empty')">
-						<PieceView v-if="group.cardId" kind="card" :id="group.cardId" />
-						<span v-else class="hiddenElim">?</span>
-						<span class="countBadge">{{ group.count }}</span>
+					<div v-for="group in eliminatedGroups" :key="group.key" class="cardWithInspect">
+						<div class="miniCard eliminatedCard" :title="group.cardId ? `${view.cardName(group.cardId)} ×${group.count}` : t('app.empty')">
+							<PieceView v-if="group.cardId" kind="card" :id="group.cardId" />
+							<span v-else class="hiddenElim">?</span>
+							<span class="countBadge">{{ group.count }}</span>
+						</div>
+						<CardInspectButton v-if="group.cardId" :card-id="group.cardId" />
 					</div>
 					<span v-if="!eliminatedGroups.length" class="empty">{{ t("app.empty") }}</span>
 				</div>
@@ -171,6 +179,7 @@ function clickSupply(cardId) {
 .zoneGroup { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .zoneLabel { font-size: 11px; font-weight: bold; color: #31566e; text-transform: uppercase; letter-spacing: .03em; }
 .hint { font-size: 11px; color: #1a4f73; font-weight: bold; }
+.cardWithInspect { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .cardStrip { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .miniCard {
 	width: 34px;

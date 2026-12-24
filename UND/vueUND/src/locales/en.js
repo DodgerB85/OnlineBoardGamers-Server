@@ -162,6 +162,7 @@ export default {
 			KICKOUT: "A player was kicked out for inactivity",
 		},
 		controls: {
+			inspectCard: "Inspect {card}",
 			endTurn: "End turn",
 			endPreturn: "End pre-turn",
 			undo: "Undo",
@@ -186,6 +187,7 @@ export default {
 			casualtyResolved: "Casualty resolved.",
 		},
 		errors: {
+			NO_LEGAL_TARGETS: "There are no legal targets for this action.",
 			NO_HIDDEN_STATE: "The hidden state for this seat is not loaded yet.",
 			NOT_YOUR_TURN: "It is not your turn.",
 			NO_CURRENT_SEAT: "There is no active seat.",
@@ -342,6 +344,23 @@ export default {
 		},
 		bug: {
 			title: "Report a bug",
+		},
+		combat: {
+			lastAttack: "Last attack",
+			defence: "Defence {total}",
+			preview: "Defence {total} = unit {unitDefence} + cover {cover} + range {range}; a 0 always hits",
+		},
+		mission: {
+			title: "Mission",
+			objective14_0: "Rescue a Rifleman or Machine Gunner at church 1B and escort the rescue squad to extraction 8A.",
+			objective14_1: "Pin the US forces or eliminate the rescue squad.",
+			objective18_0: "Rescue at least two hill units at safe house 1B.",
+			objective18_1: "Prevent two hill units from reaching safe house 1B.",
+			objective21_0: "Escape with at least 12 cards; play continues until every possible unit has escaped or been eliminated.",
+			objective21_1: "Keep the final escape score below 12 cards.",
+			rescueSquad: "Rescue squad",
+			rescued: "Hill units rescued: {count}/2",
+			escaped: "Escaped cards: {count}/12 · Escaped units",
 		},
 		info: {
 			points: "Control {points} objective points",

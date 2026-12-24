@@ -90,15 +90,8 @@ const scenario = computed(() => {
 	const id = state.value?.scenario ?? 1
 	return view.scenarioInfo(id) ?? { title: `Scenario ${id}`, subtitle: "", date: "", info: "", remember: "", win: {} }
 })
-const winLines = computed(() => {
-	const win = scenario.value.win ?? {}
-	const describe = (code) => {
-		if (code === 99) return t("und.info.pin")
-		if (typeof code === "number") return t("und.info.points", { points: code })
-		return t("und.info.custom")
-	}
-	return [["USA", win.usa], ["AXIS", win.axis]].map(([label, code]) => `${label}: ${describe(code)}`)
-})
+const winLines = computed(() => state.value ? view.scenarioObjectives(state.value).map((goal) => `${view.seatLabel(goal.seat)}: ${goal.text}`) : [])
+
 const points = computed(() => (state.value ? view.pointsRows(state.value) : []))
 const scenarioTitle = computed(() => {
 	const sc = scenario.value

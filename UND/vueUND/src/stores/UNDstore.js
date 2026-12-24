@@ -16,6 +16,7 @@ export const useModelStore = defineStore("store", () => {
 		showRewindPanel: false,
 		performingRewind: false,
 	})
+	const inspectedCard = ref(null)
 	const selectedCard = ref(null)
 	const selectedAction = ref(null)
 	const draftPath = ref([])
@@ -71,6 +72,7 @@ export const useModelStore = defineStore("store", () => {
 		version,
 		game,
 		viewSettings,
+		inspectedCard,
 		selectedCard,
 		selectedAction,
 		draftPath,
