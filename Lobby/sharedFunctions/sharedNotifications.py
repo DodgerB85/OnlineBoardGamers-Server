@@ -51,6 +51,7 @@ USERNAMES_NOT_TO_NOTIFY = [
     "WebBot",
     "KfwBot",
     "RowAI",
+    "UndBot",
     "LBRAI",
     "LBRAI2",
     "LBRAI3",
@@ -329,6 +330,25 @@ def getGameStrings(game):
             "turnExpiredSubject": gettext("Ranchers of the Old West - Turn Expired"),
             "tournmentOpenSubject": gettext("Ranchers of the Old West - Tournament Open for Signup"),
             "MTinviteSubject": gettext("Ranchers of the Old West - Mini Tournament Invitation Received"),
+        }
+    elif game == "UND":
+        return {
+            "boxName": gettext("Undaunted Normandy"),
+            "finishedSubject": gettext("Your Undaunted Normandy game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Undaunted Normandy"),
+            "clickHereToPlayText": gettext("Click here to play Undaunted Normandy"),
+            "bugReportSubject": gettext("UND Bug Report"),
+            "inviteSubject": gettext("Undaunted Normandy - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Undaunted Normandy - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Undaunted Normandy - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Undaunted Normandy - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Undaunted Normandy - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Undaunted Normandy game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Undaunted Normandy"),
+            "lessThan2hoursSubject": gettext("Undaunted Normandy - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Undaunted Normandy - Turn Expired"),
+            "tournmentOpenSubject": gettext("Undaunted Normandy - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Undaunted Normandy - Mini Tournament Invitation Received"),
         }
     elif game == "DDL":
         return {

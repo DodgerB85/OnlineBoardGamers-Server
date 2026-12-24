@@ -79,6 +79,7 @@ class ForceTrailingSlashMiddleware:
             "/URR",
             "/DDL",
             "/ROW",
+            "/UND",
             "/LBR",
             "/NTR",
             "/login",

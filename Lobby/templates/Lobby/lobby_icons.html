@@ -41,6 +41,9 @@
     {% if "ROW" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %}<span class="icon-cell-label">{% translate "Ranchers of the Old West" %}</span></div>
     {% endif %}
+    {% if "UND" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="UND" %}<span class="icon-cell-label">{% translate "Undaunted Normandy" %}</span></div>
+    {% endif %}
     {% if "URR" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %}<span class="icon-cell-label">{% translate "UR: 1830 BC" %}</span></div>
     {% endif %}

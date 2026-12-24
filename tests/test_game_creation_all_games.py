@@ -17,6 +17,7 @@ GAMES = [
     {"code": "URR", "url": "URR:createURRgame", "page": "createURRpage", "extra": {}},
     {"code": "BUS", "url": "BUS:createBUSgame", "page": "createBUSpage", "extra": {}},
     {"code": "ROW", "url": "ROW:createROWgame", "page": "createROWpage", "extra": {}},
+    {"code": "UND", "url": "UND:createUNDgame", "page": "createUNDpage", "extra": {"scenario": "1"}},
     {"code": "CNS", "url": "CNS:createCNSgame", "page": "createCNSpage", "extra": {}},
     {"code": "WEB", "url": "WEB:createWEBgame", "page": "createWEBpage", "extra": {}},
     {"code": "KFW", "url": "KFW:createKFWgame", "page": "createKFWpage", "extra": {"hiddenInfoLevel": "1"}},
@@ -49,6 +50,7 @@ def messages(response):
 CREATE_PAGE_FIELDS = {
     "createFCMpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="fcmAI"']},
     "createROWpage": {"seats": [2, 3, 4], "seat_rows": [2, 3, 4], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="edition"', 'id="rowAI"']},
+    "createUNDpage": {"seats": [2], "seat_rows": [2], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="scenario"', '<option value="21">']},
     "createRNBpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [2, 3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['<option value="1">', 'id="useSoloMineRules"', 'id="useElectricity"', 'id="useManagement"', 'id="useArt"', 'id="useTrade"', 'id="useFundamentalResearch"', 'id="usePlanes"', 'id="useBombs"', 'id="useJumpStart"', 'id="etceteraToggle"']},
     "createHLCpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "experiencedGame"]},
     "createTGZpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "submit": "registerbtn"},

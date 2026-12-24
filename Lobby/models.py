@@ -45,6 +45,7 @@ from .presenters import (
     ROWpresenter,
     TGZpresenter,
     TGTpresenter,
+    UNDpresenter,
     URRpresenter,
     WEBpresenter,
 )
@@ -62,6 +63,7 @@ from .sharedFunctions.sharedRefs import (
     SR_getRNBstartingOptionsHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getWEBstartingOptionsHTML,
 )
 
@@ -315,6 +317,8 @@ class Tournament(models.Model):
             startingOptionsHTML = SR_getWEBstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "ROW":
             startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "UND":
+            startingOptionsHTML = SR_getUNDstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "KFW":
             startingOptionsHTML = SR_getKFWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "TGZ":
@@ -518,6 +522,7 @@ class Game(BaseGame):
         "URR": URRpresenter,
         "DDL": DDLpresenter,
         "ROW": ROWpresenter,
+        "UND": UNDpresenter,
         "HLC": HLCpresenter,
         "KFW": KFWpresenter,
         "LBR": LBRpresenter,

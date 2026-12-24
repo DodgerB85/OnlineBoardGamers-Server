@@ -1,0 +1,6174 @@
+{
+  "schemaVersion": 1,
+  "theme": {
+    "paper": "#f4eedf",
+    "ink": "#252b25",
+    "gold": "#b79861",
+    "factions": {
+      "USA": {
+        "color": "#315c42",
+        "label": "USA"
+      },
+      "AXIS": {
+        "color": "#245f65",
+        "label": "AXIS"
+      }
+    },
+    "squads": {
+      "A": "#63734b",
+      "B": "#ab493f",
+      "C": "#397d8a"
+    },
+    "fontFamily": "Inked Sans"
+  },
+  "fonts": [
+    {
+      "src": "fonts/DejaVuSansCondensed.ttf",
+      "weight": 400,
+      "style": "normal"
+    },
+    {
+      "src": "fonts/DejaVuSansCondensed-Bold.ttf",
+      "weight": 700,
+      "style": "normal"
+    },
+    {
+      "src": "fonts/DejaVuSansCondensed-Oblique.ttf",
+      "weight": 400,
+      "style": "italic"
+    }
+  ],
+  "artworks": {
+    "portrait:USAps": {
+      "src": "art/portraits/USA/USAps.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAps"
+    },
+    "portrait:USApg": {
+      "src": "art/portraits/USA/USApg.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USApg"
+    },
+    "portrait:USAslA": {
+      "src": "art/portraits/USA/USAslA.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAslA"
+    },
+    "portrait:USAslB": {
+      "src": "art/portraits/USA/USAslB.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAslB"
+    },
+    "portrait:USAslC": {
+      "src": "art/portraits/USA/USAslC.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAslC"
+    },
+    "portrait:USArmA1": {
+      "src": "art/portraits/USA/USArmA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmA1"
+    },
+    "portrait:USArmA2": {
+      "src": "art/portraits/USA/USArmA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmA2"
+    },
+    "portrait:USArmA3": {
+      "src": "art/portraits/USA/USArmA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmA3"
+    },
+    "portrait:USArmA4": {
+      "src": "art/portraits/USA/USArmA4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmA4"
+    },
+    "portrait:USArmA5": {
+      "src": "art/portraits/USA/USArmA5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmA5"
+    },
+    "portrait:USAscoutA1": {
+      "src": "art/portraits/USA/USAscoutA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutA1"
+    },
+    "portrait:USAscoutA2": {
+      "src": "art/portraits/USA/USAscoutA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutA2"
+    },
+    "portrait:USAscoutA3": {
+      "src": "art/portraits/USA/USAscoutA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutA3"
+    },
+    "portrait:USAmgA1": {
+      "src": "art/portraits/USA/USAmgA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgA1"
+    },
+    "portrait:USAmgA2": {
+      "src": "art/portraits/USA/USAmgA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgA2"
+    },
+    "portrait:USAmgA3": {
+      "src": "art/portraits/USA/USAmgA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgA3"
+    },
+    "portrait:USArmB1": {
+      "src": "art/portraits/USA/USArmB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmB1"
+    },
+    "portrait:USArmB2": {
+      "src": "art/portraits/USA/USArmB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmB2"
+    },
+    "portrait:USArmB3": {
+      "src": "art/portraits/USA/USArmB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmB3"
+    },
+    "portrait:USArmB4": {
+      "src": "art/portraits/USA/USArmB4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmB4"
+    },
+    "portrait:USArmB5": {
+      "src": "art/portraits/USA/USArmB5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmB5"
+    },
+    "portrait:USAscoutB1": {
+      "src": "art/portraits/USA/USAscoutB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutB1"
+    },
+    "portrait:USAscoutB2": {
+      "src": "art/portraits/USA/USAscoutB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutB2"
+    },
+    "portrait:USAscoutB3": {
+      "src": "art/portraits/USA/USAscoutB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutB3"
+    },
+    "portrait:USAmgB1": {
+      "src": "art/portraits/USA/USAmgB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgB1"
+    },
+    "portrait:USAmgB2": {
+      "src": "art/portraits/USA/USAmgB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgB2"
+    },
+    "portrait:USAmgB3": {
+      "src": "art/portraits/USA/USAmgB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgB3"
+    },
+    "portrait:USArmC1": {
+      "src": "art/portraits/USA/USArmC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmC1"
+    },
+    "portrait:USArmC2": {
+      "src": "art/portraits/USA/USArmC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmC2"
+    },
+    "portrait:USArmC3": {
+      "src": "art/portraits/USA/USArmC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmC3"
+    },
+    "portrait:USArmC4": {
+      "src": "art/portraits/USA/USArmC4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmC4"
+    },
+    "portrait:USArmC5": {
+      "src": "art/portraits/USA/USArmC5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USArmC5"
+    },
+    "portrait:USAscoutC1": {
+      "src": "art/portraits/USA/USAscoutC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutC1"
+    },
+    "portrait:USAscoutC2": {
+      "src": "art/portraits/USA/USAscoutC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutC2"
+    },
+    "portrait:USAscoutC3": {
+      "src": "art/portraits/USA/USAscoutC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAscoutC3"
+    },
+    "portrait:USAmgC1": {
+      "src": "art/portraits/USA/USAmgC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgC1"
+    },
+    "portrait:USAmgC2": {
+      "src": "art/portraits/USA/USAmgC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgC2"
+    },
+    "portrait:USAmgC3": {
+      "src": "art/portraits/USA/USAmgC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmgC3"
+    },
+    "portrait:USAmortar1": {
+      "src": "art/portraits/USA/USAmortar1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmortar1"
+    },
+    "portrait:USAmortar2": {
+      "src": "art/portraits/USA/USAmortar2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmortar2"
+    },
+    "portrait:USAmortar3": {
+      "src": "art/portraits/USA/USAmortar3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAmortar3"
+    },
+    "portrait:USAsniper1": {
+      "src": "art/portraits/USA/USAsniper1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAsniper1"
+    },
+    "portrait:USAsniper2": {
+      "src": "art/portraits/USA/USAsniper2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAsniper2"
+    },
+    "portrait:USAsniper3": {
+      "src": "art/portraits/USA/USAsniper3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAsniper3"
+    },
+    "portrait:USAfow": {
+      "src": "art/portraits/USA/USAfow.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:USAfow"
+    },
+    "portrait:AXISps": {
+      "src": "art/portraits/AXIS/AXISps.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISps"
+    },
+    "portrait:AXISpg": {
+      "src": "art/portraits/AXIS/AXISpg.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISpg"
+    },
+    "portrait:AXISslA": {
+      "src": "art/portraits/AXIS/AXISslA.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISslA"
+    },
+    "portrait:AXISslB": {
+      "src": "art/portraits/AXIS/AXISslB.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISslB"
+    },
+    "portrait:AXISslC": {
+      "src": "art/portraits/AXIS/AXISslC.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISslC"
+    },
+    "portrait:AXISrmA1": {
+      "src": "art/portraits/AXIS/AXISrmA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmA1"
+    },
+    "portrait:AXISrmA2": {
+      "src": "art/portraits/AXIS/AXISrmA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmA2"
+    },
+    "portrait:AXISrmA3": {
+      "src": "art/portraits/AXIS/AXISrmA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmA3"
+    },
+    "portrait:AXISrmA4": {
+      "src": "art/portraits/AXIS/AXISrmA4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmA4"
+    },
+    "portrait:AXISrmA5": {
+      "src": "art/portraits/AXIS/AXISrmA5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmA5"
+    },
+    "portrait:AXISscoutA1": {
+      "src": "art/portraits/AXIS/AXISscoutA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutA1"
+    },
+    "portrait:AXISscoutA2": {
+      "src": "art/portraits/AXIS/AXISscoutA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutA2"
+    },
+    "portrait:AXISscoutA3": {
+      "src": "art/portraits/AXIS/AXISscoutA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutA3"
+    },
+    "portrait:AXISmgA1": {
+      "src": "art/portraits/AXIS/AXISmgA1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgA1"
+    },
+    "portrait:AXISmgA2": {
+      "src": "art/portraits/AXIS/AXISmgA2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgA2"
+    },
+    "portrait:AXISmgA3": {
+      "src": "art/portraits/AXIS/AXISmgA3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgA3"
+    },
+    "portrait:AXISrmB1": {
+      "src": "art/portraits/AXIS/AXISrmB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmB1"
+    },
+    "portrait:AXISrmB2": {
+      "src": "art/portraits/AXIS/AXISrmB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmB2"
+    },
+    "portrait:AXISrmB3": {
+      "src": "art/portraits/AXIS/AXISrmB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmB3"
+    },
+    "portrait:AXISrmB4": {
+      "src": "art/portraits/AXIS/AXISrmB4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmB4"
+    },
+    "portrait:AXISrmB5": {
+      "src": "art/portraits/AXIS/AXISrmB5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmB5"
+    },
+    "portrait:AXISscoutB1": {
+      "src": "art/portraits/AXIS/AXISscoutB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutB1"
+    },
+    "portrait:AXISscoutB2": {
+      "src": "art/portraits/AXIS/AXISscoutB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutB2"
+    },
+    "portrait:AXISscoutB3": {
+      "src": "art/portraits/AXIS/AXISscoutB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutB3"
+    },
+    "portrait:AXISmgB1": {
+      "src": "art/portraits/AXIS/AXISmgB1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgB1"
+    },
+    "portrait:AXISmgB2": {
+      "src": "art/portraits/AXIS/AXISmgB2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgB2"
+    },
+    "portrait:AXISmgB3": {
+      "src": "art/portraits/AXIS/AXISmgB3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgB3"
+    },
+    "portrait:AXISrmC1": {
+      "src": "art/portraits/AXIS/AXISrmC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmC1"
+    },
+    "portrait:AXISrmC2": {
+      "src": "art/portraits/AXIS/AXISrmC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmC2"
+    },
+    "portrait:AXISrmC3": {
+      "src": "art/portraits/AXIS/AXISrmC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmC3"
+    },
+    "portrait:AXISrmC4": {
+      "src": "art/portraits/AXIS/AXISrmC4.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmC4"
+    },
+    "portrait:AXISrmC5": {
+      "src": "art/portraits/AXIS/AXISrmC5.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISrmC5"
+    },
+    "portrait:AXISscoutC1": {
+      "src": "art/portraits/AXIS/AXISscoutC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutC1"
+    },
+    "portrait:AXISscoutC2": {
+      "src": "art/portraits/AXIS/AXISscoutC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutC2"
+    },
+    "portrait:AXISscoutC3": {
+      "src": "art/portraits/AXIS/AXISscoutC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISscoutC3"
+    },
+    "portrait:AXISmgC1": {
+      "src": "art/portraits/AXIS/AXISmgC1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgC1"
+    },
+    "portrait:AXISmgC2": {
+      "src": "art/portraits/AXIS/AXISmgC2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgC2"
+    },
+    "portrait:AXISmgC3": {
+      "src": "art/portraits/AXIS/AXISmgC3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmgC3"
+    },
+    "portrait:AXISmortar1": {
+      "src": "art/portraits/AXIS/AXISmortar1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmortar1"
+    },
+    "portrait:AXISmortar2": {
+      "src": "art/portraits/AXIS/AXISmortar2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmortar2"
+    },
+    "portrait:AXISmortar3": {
+      "src": "art/portraits/AXIS/AXISmortar3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISmortar3"
+    },
+    "portrait:AXISsniper1": {
+      "src": "art/portraits/AXIS/AXISsniper1.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISsniper1"
+    },
+    "portrait:AXISsniper2": {
+      "src": "art/portraits/AXIS/AXISsniper2.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISsniper2"
+    },
+    "portrait:AXISsniper3": {
+      "src": "art/portraits/AXIS/AXISsniper3.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISsniper3"
+    },
+    "portrait:AXISfow": {
+      "src": "art/portraits/AXIS/AXISfow.webp",
+      "kind": "portrait",
+      "width": 455,
+      "height": 365,
+      "id": "portrait:AXISfow"
+    },
+    "terrain:10A": {
+      "src": "art/terrain/10A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:10A"
+    },
+    "terrain:10B": {
+      "src": "art/terrain/10B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:10B"
+    },
+    "terrain:11A": {
+      "src": "art/terrain/11A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:11A"
+    },
+    "terrain:9B": {
+      "src": "art/terrain/9B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:9B"
+    },
+    "terrain:12A": {
+      "src": "art/terrain/12A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:12A"
+    },
+    "terrain:13A": {
+      "src": "art/terrain/13A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:13A"
+    },
+    "terrain:13B": {
+      "src": "art/terrain/13B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:13B"
+    },
+    "terrain:14A": {
+      "src": "art/terrain/14A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:14A"
+    },
+    "terrain:14B": {
+      "src": "art/terrain/14B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:14B"
+    },
+    "terrain:15A": {
+      "src": "art/terrain/15A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:15A"
+    },
+    "terrain:15B": {
+      "src": "art/terrain/15B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:15B"
+    },
+    "terrain:16A": {
+      "src": "art/terrain/16A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:16A"
+    },
+    "terrain:17A": {
+      "src": "art/terrain/17A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:17A"
+    },
+    "terrain:17B": {
+      "src": "art/terrain/17B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:17B"
+    },
+    "terrain:1A": {
+      "src": "art/terrain/1A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:1A"
+    },
+    "terrain:1B": {
+      "src": "art/terrain/1B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:1B"
+    },
+    "terrain:2A": {
+      "src": "art/terrain/2A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:2A"
+    },
+    "terrain:2B": {
+      "src": "art/terrain/2B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:2B"
+    },
+    "terrain:3A": {
+      "src": "art/terrain/3A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:3A"
+    },
+    "terrain:4A": {
+      "src": "art/terrain/4A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:4A"
+    },
+    "terrain:5A": {
+      "src": "art/terrain/5A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:5A"
+    },
+    "terrain:5B": {
+      "src": "art/terrain/5B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:5B"
+    },
+    "terrain:6A": {
+      "src": "art/terrain/6A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:6A"
+    },
+    "terrain:6B": {
+      "src": "art/terrain/6B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:6B"
+    },
+    "terrain:7A": {
+      "src": "art/terrain/7A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:7A"
+    },
+    "terrain:8A": {
+      "src": "art/terrain/8A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:8A"
+    },
+    "terrain:8B": {
+      "src": "art/terrain/8B.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:8B"
+    },
+    "terrain:9A": {
+      "src": "art/terrain/9A.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:9A"
+    },
+    "terrain:BUNKER1": {
+      "src": "art/terrain/BUNKER1.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:BUNKER1"
+    },
+    "terrain:GRASS1": {
+      "src": "art/terrain/GRASS1.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:GRASS1"
+    },
+    "terrain:SAND1": {
+      "src": "art/terrain/SAND1.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:SAND1"
+    },
+    "terrain:SEA1": {
+      "src": "art/terrain/SEA1.webp",
+      "kind": "terrain",
+      "width": 819,
+      "height": 819,
+      "id": "terrain:SEA1"
+    }
+  },
+  "components": {
+    "shield": {
+      "svg": "components/shield.svg",
+      "webp": "components/shield.webp",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ]
+    },
+    "circle": {
+      "svg": "components/circle.svg",
+      "webp": "components/circle.webp",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ]
+    },
+    "star": {
+      "svg": "components/star.svg",
+      "webp": "components/star.webp",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ]
+    },
+    "chevron": {
+      "svg": "components/chevron.svg",
+      "webp": "components/chevron.webp",
+      "viewBox": [
+        0,
+        0,
+        100,
+        35
+      ]
+    },
+    "usa-emblem": {
+      "svg": "components/usa-emblem.svg",
+      "webp": "components/usa-emblem.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "axis-emblem": {
+      "svg": "components/axis-emblem.svg",
+      "webp": "components/axis-emblem.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "mortar-target": {
+      "svg": "components/mortar-target.svg",
+      "webp": "components/mortar-target.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "radio": {
+      "svg": "components/radio.svg",
+      "webp": "components/radio.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "victory-flag": {
+      "svg": "components/victory-flag.svg",
+      "webp": "components/victory-flag.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "card-frame": {
+      "svg": "components/card-frame.svg",
+      "webp": "components/card-frame.webp",
+      "viewBox": [
+        0,
+        0,
+        455,
+        631
+      ]
+    },
+    "token-disc": {
+      "svg": "components/token-disc.svg",
+      "webp": "components/token-disc.webp",
+      "viewBox": [
+        0,
+        0,
+        344,
+        344
+      ]
+    },
+    "suppression-stripe": {
+      "svg": "components/suppression-stripe.svg",
+      "webp": "components/suppression-stripe.webp",
+      "viewBox": [
+        0,
+        0,
+        14,
+        14
+      ]
+    },
+    "hunker-arrow": {
+      "svg": "components/hunker-arrow.svg",
+      "webp": "components/hunker-arrow.webp",
+      "viewBox": [
+        0,
+        0,
+        512,
+        512
+      ]
+    },
+    "laurel": {
+      "svg": "components/laurel.svg",
+      "webp": "components/laurel.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    },
+    "binoculars": {
+      "svg": "components/binoculars.svg",
+      "webp": "components/binoculars.webp",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ]
+    }
+  },
+  "portraitPreparation": {
+    "sourceSize": [
+      455,
+      455
+    ],
+    "crop": [
+      0,
+      0,
+      455,
+      365
+    ],
+    "transparentCorner": [
+      0,
+      0,
+      105,
+      121
+    ],
+    "note": "The original generated lettering is trimmed off; the generated corner emblem is removed with transparency. The missing corner is not reconstructed. Use the included card/token layouts."
+  },
+  "layouts": {
+    "card": {
+      "width": 455,
+      "height": 631,
+      "art": {
+        "x": 0,
+        "y": 30,
+        "width": 455,
+        "height": 365
+      },
+      "titleBand": {
+        "x": 0,
+        "y": 433,
+        "width": 455,
+        "height": 54
+      },
+      "name": {
+        "x": 227,
+        "y": 419
+      },
+      "actionPositions": {
+        "CardTarea": [
+          227,
+          538
+        ],
+        "CardBarea": [
+          227,
+          601
+        ],
+        "CardTLarea": [
+          123,
+          538
+        ],
+        "CardTRarea": [
+          331,
+          538
+        ],
+        "CardBLarea": [
+          123,
+          601
+        ],
+        "CardBRarea": [
+          331,
+          601
+        ]
+      }
+    },
+    "unit": {
+      "width": 344,
+      "height": 344,
+      "disc": {
+        "cx": 172,
+        "cy": 172,
+        "radius": 168
+      },
+      "art": {
+        "x": -80,
+        "y": -35,
+        "width": 450,
+        "height": 360.989010989011
+      },
+      "portraitBottom": 201
+    },
+    "terrain": {
+      "width": 819,
+      "height": 819
+    },
+    "back": {
+      "width": 732,
+      "height": 1028
+    }
+  },
+  "cards": [
+    {
+      "id": "USAps",
+      "gameId": 1,
+      "faction": "USA",
+      "role": "Platoon Sergeant",
+      "squad": null,
+      "name": "Jack Sullivan",
+      "initiative": 9,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:USAps",
+      "actions": [
+        {
+          "code": "USABOLSTER3",
+          "label": "Bolster",
+          "value": 3,
+          "squad": null,
+          "area": "CardTarea"
+        },
+        {
+          "code": "USACOMMAND2",
+          "label": "Command",
+          "value": 2,
+          "squad": null,
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "USApg",
+      "gameId": 2,
+      "faction": "USA",
+      "role": "Platoon Guide",
+      "squad": null,
+      "name": "Joe Kuttner",
+      "initiative": 8,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:USApg",
+      "actions": [
+        {
+          "code": "USABOLSTER1",
+          "label": "Bolster",
+          "value": 1,
+          "squad": null,
+          "area": "CardTarea"
+        },
+        {
+          "code": "USAGUIDE1",
+          "label": "Guide",
+          "value": 1,
+          "squad": null,
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "USAslA",
+      "gameId": 3,
+      "faction": "USA",
+      "role": "Squad Leader",
+      "squad": "A",
+      "name": "CC Arrington",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:USAslA",
+      "actions": [
+        {
+          "code": "USABOLSTER2A",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "A",
+          "area": "CardTarea"
+        },
+        {
+          "code": "USAINSPIRE1A",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "A",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "USAslB",
+      "gameId": 4,
+      "faction": "USA",
+      "role": "Squad Leader",
+      "squad": "B",
+      "name": "Thomas Brown",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:USAslB",
+      "actions": [
+        {
+          "code": "USABOLSTER2B",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "B",
+          "area": "CardTarea"
+        },
+        {
+          "code": "USAINSPIRE1B",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "B",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "USAslC",
+      "gameId": 5,
+      "faction": "USA",
+      "role": "Squad Leader",
+      "squad": "C",
+      "name": "Roy Dorsey",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:USAslC",
+      "actions": [
+        {
+          "code": "USABOLSTER2C",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "C",
+          "area": "CardTarea"
+        },
+        {
+          "code": "USAINSPIRE1C",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "C",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmA1",
+      "gameId": 11,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Paul Miller",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmA1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmA2",
+      "gameId": 12,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Richard Johnson",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmA2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmA3",
+      "gameId": 13,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Harold Henderson",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmA3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmA4",
+      "gameId": 14,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Robert Denton",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmA4",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmA5",
+      "gameId": 15,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "James Allen",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmA5",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutA1",
+      "gameId": 21,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "A",
+      "name": "Grant Williams",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutA1",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutA2",
+      "gameId": 22,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "A",
+      "name": "John Harris",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutA2",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutA3",
+      "gameId": 23,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "A",
+      "name": "Joseph Bell",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutA3",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgA1",
+      "gameId": 24,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "William Price",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgA1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgA2",
+      "gameId": 25,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "Paul Moore",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgA2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgA3",
+      "gameId": 26,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "Jerome Jackson",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgA3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmB1",
+      "gameId": 31,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Chris Marling",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmB1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmB2",
+      "gameId": 32,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Rasmus Kervig",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmB2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmB3",
+      "gameId": 33,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Darren Green",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmB3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmB4",
+      "gameId": 34,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Brett Silbert",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmB4",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmB5",
+      "gameId": 35,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Matt Dunston",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmB5",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutB1",
+      "gameId": 41,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "B",
+      "name": "Edward Wilson",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutB1",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutB2",
+      "gameId": 42,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "B",
+      "name": "William Richardson",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutB2",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutB3",
+      "gameId": 43,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "B",
+      "name": "Hale Mack",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutB3",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgB1",
+      "gameId": 44,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Otis Washington",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgB1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgB2",
+      "gameId": 45,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Howard Davis",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgB2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgB3",
+      "gameId": 46,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Robert Brown",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgB3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmC1",
+      "gameId": 51,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Isaac Whitt",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmC1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmC2",
+      "gameId": 52,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Roger Tankersley",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmC2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmC3",
+      "gameId": 53,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Jon Scafide",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmC3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmC4",
+      "gameId": 54,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Michael Meister",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmC4",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USArmC5",
+      "gameId": 55,
+      "faction": "USA",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Paul Hennekes",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USArmC5",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USACONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutC1",
+      "gameId": 61,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "C",
+      "name": "Walter Young",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutC1",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutC2",
+      "gameId": 62,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "C",
+      "name": "George White",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutC2",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAscoutC3",
+      "gameId": 63,
+      "faction": "USA",
+      "role": "Scout",
+      "squad": "C",
+      "name": "Raymond Hall",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAscoutC3",
+      "actions": [
+        {
+          "code": "USASCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USARECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "USACONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgC1",
+      "gameId": 64,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Henry Taylor",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgC1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgC2",
+      "gameId": 65,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Frank Lee",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgC2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmgC3",
+      "gameId": 66,
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Thomas Anderson",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmgC3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USASUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmortar1",
+      "gameId": 71,
+      "faction": "USA",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Bob Benjamin & Paul Miller",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmortar1",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USABLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USATARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmortar2",
+      "gameId": 72,
+      "faction": "USA",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Bob Benjamin & Paul Miller",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmortar2",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USABLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USATARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAmortar3",
+      "gameId": 73,
+      "faction": "USA",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Bob Benjamin & Paul Miller",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAmortar3",
+      "actions": [
+        {
+          "code": "USAMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USABLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "USATARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "USAsniper1",
+      "gameId": 74,
+      "faction": "USA",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Calvin Walther",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAsniper1",
+      "actions": [
+        {
+          "code": "USASTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAsniper2",
+      "gameId": 75,
+      "faction": "USA",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Jack Morris",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAsniper2",
+      "actions": [
+        {
+          "code": "USASTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAsniper3",
+      "gameId": 76,
+      "faction": "USA",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Matt Blackmon",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:USAsniper3",
+      "actions": [
+        {
+          "code": "USASTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "USAATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "USAfow",
+      "gameId": 99,
+      "faction": "USA",
+      "role": "Fog of War",
+      "squad": null,
+      "name": null,
+      "initiative": 1,
+      "command": false,
+      "fog": true,
+      "artId": "portrait:USAfow",
+      "actions": []
+    },
+    {
+      "id": "AXISps",
+      "gameId": 101,
+      "faction": "AXIS",
+      "role": "Platoon Sergeant",
+      "squad": null,
+      "name": "Rudolf Wagner",
+      "initiative": 9,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:AXISps",
+      "actions": [
+        {
+          "code": "AXIBOLSTER3",
+          "label": "Bolster",
+          "value": 3,
+          "squad": null,
+          "area": "CardTarea"
+        },
+        {
+          "code": "AXICOMMAND2",
+          "label": "Command",
+          "value": 2,
+          "squad": null,
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISpg",
+      "gameId": 102,
+      "faction": "AXIS",
+      "role": "Platoon Guide",
+      "squad": null,
+      "name": "Hans Schulz",
+      "initiative": 8,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:AXISpg",
+      "actions": [
+        {
+          "code": "AXIBOLSTER1",
+          "label": "Bolster",
+          "value": 1,
+          "squad": null,
+          "area": "CardTarea"
+        },
+        {
+          "code": "AXIGUIDE1",
+          "label": "Guide",
+          "value": 1,
+          "squad": null,
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISslA",
+      "gameId": 103,
+      "faction": "AXIS",
+      "role": "Squad Leader",
+      "squad": "A",
+      "name": "Hans Mayer",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:AXISslA",
+      "actions": [
+        {
+          "code": "AXIBOLSTER2A",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "A",
+          "area": "CardTarea"
+        },
+        {
+          "code": "AXIINSPIRE1A",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "A",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISslB",
+      "gameId": 104,
+      "faction": "AXIS",
+      "role": "Squad Leader",
+      "squad": "B",
+      "name": "Günter Haas",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:AXISslB",
+      "actions": [
+        {
+          "code": "AXIBOLSTER2B",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "B",
+          "area": "CardTarea"
+        },
+        {
+          "code": "AXIINSPIRE1B",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "B",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISslC",
+      "gameId": 105,
+      "faction": "AXIS",
+      "role": "Squad Leader",
+      "squad": "C",
+      "name": "Waldemar Schwarz",
+      "initiative": 7,
+      "command": true,
+      "fog": false,
+      "artId": "portrait:AXISslC",
+      "actions": [
+        {
+          "code": "AXIBOLSTER2C",
+          "label": "Bolster",
+          "value": 2,
+          "squad": "C",
+          "area": "CardTarea"
+        },
+        {
+          "code": "AXIINSPIRE1C",
+          "label": "Inspire",
+          "value": 1,
+          "squad": "C",
+          "area": "CardBarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmA1",
+      "gameId": 111,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Herbert Krämer",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmA1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmA2",
+      "gameId": 112,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Konrad Bauer",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmA2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmA3",
+      "gameId": 113,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Ernst Seidel",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmA3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmA4",
+      "gameId": 114,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Walter Winter",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmA4",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmA5",
+      "gameId": 115,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "A",
+      "name": "Fritz Wolf",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmA5",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutA1",
+      "gameId": 121,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "A",
+      "name": "Alfred Hoffmann",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutA1",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutA2",
+      "gameId": 122,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "A",
+      "name": "Karl Hoffmann",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutA2",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutA3",
+      "gameId": 123,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "A",
+      "name": "Edgar Schulte",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutA3",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgA1",
+      "gameId": 124,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "Alexander Busch",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgA1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgA2",
+      "gameId": 125,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "Heinrich Schneider",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgA2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgA3",
+      "gameId": 126,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "A",
+      "name": "Gerhard Schuster",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgA3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmB1",
+      "gameId": 131,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Heinz Berger",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmB1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmB2",
+      "gameId": 132,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Manfred Fischer",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmB2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmB3",
+      "gameId": 133,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Harald Schneider",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmB3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmB4",
+      "gameId": 134,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Hermann Ziegler",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmB4",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmB5",
+      "gameId": 135,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "B",
+      "name": "Otto Zimmermann",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmB5",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutB1",
+      "gameId": 141,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "B",
+      "name": "Wolfgang Mayer",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutB1",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutB2",
+      "gameId": 142,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "B",
+      "name": "Dieter Pohl",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutB2",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutB3",
+      "gameId": 143,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "B",
+      "name": "Kurt Weber",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutB3",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgB1",
+      "gameId": 144,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Bruno Beck",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgB1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgB2",
+      "gameId": 145,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Friedrich Koch",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgB2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgB3",
+      "gameId": 146,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "B",
+      "name": "Wilhelm Müller",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgB3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmC1",
+      "gameId": 151,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Ernst Bauer",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmC1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmC2",
+      "gameId": 152,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Werner Neumann",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmC2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmC3",
+      "gameId": 153,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Theodor Pfeiffer",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmC3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmC4",
+      "gameId": 154,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Lothar Schmidt",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmC4",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISrmC5",
+      "gameId": 155,
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "squad": "C",
+      "name": "Reinhold Schröder",
+      "initiative": 5,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISrmC5",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXICONTROL",
+          "label": "Control",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutC1",
+      "gameId": 161,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "C",
+      "name": "Gert Klein",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutC1",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutC2",
+      "gameId": 162,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "C",
+      "name": "Gerhard Müller",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutC2",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISscoutC3",
+      "gameId": 163,
+      "faction": "AXIS",
+      "role": "Scout",
+      "squad": "C",
+      "name": "Paul Richter",
+      "initiative": 6,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISscoutC3",
+      "actions": [
+        {
+          "code": "AXISCOUT",
+          "label": "Scout",
+          "value": 2,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK1",
+          "label": "Attack",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXIRECON",
+          "label": "Recon",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        },
+        {
+          "code": "AXICONCEAL",
+          "label": "Conceal",
+          "value": null,
+          "squad": null,
+          "area": "CardBRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgC1",
+      "gameId": 164,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Klaus Braun",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgC1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgC2",
+      "gameId": 165,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Manfred Fischer",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgC2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmgC3",
+      "gameId": 166,
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "squad": "C",
+      "name": "Helmut Müller",
+      "initiative": 3,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmgC3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK2",
+          "label": "Attack",
+          "value": 2,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXISUPPRESS4",
+          "label": "Suppress",
+          "value": 4,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmortar1",
+      "gameId": 171,
+      "faction": "AXIS",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Edgar Schulte & Karl Schäfer",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmortar1",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIBLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXITARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmortar2",
+      "gameId": 172,
+      "faction": "AXIS",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Edgar Schulte & Karl Schäfer",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmortar2",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIBLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXITARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISmortar3",
+      "gameId": 173,
+      "faction": "AXIS",
+      "role": "Mortar",
+      "squad": null,
+      "name": "Edgar Schulte & Karl Schäfer",
+      "initiative": 2,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISmortar3",
+      "actions": [
+        {
+          "code": "AXIMOVE",
+          "label": "Move",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIBLAST1",
+          "label": "Blast",
+          "value": 1,
+          "squad": null,
+          "area": "CardTRarea"
+        },
+        {
+          "code": "AXITARGET",
+          "label": "Target",
+          "value": null,
+          "squad": null,
+          "area": "CardBLarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISsniper1",
+      "gameId": 174,
+      "faction": "AXIS",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Gustav Becker",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISsniper1",
+      "actions": [
+        {
+          "code": "AXISTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISsniper2",
+      "gameId": 175,
+      "faction": "AXIS",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Erwin Krüger",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISsniper2",
+      "actions": [
+        {
+          "code": "AXISTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISsniper3",
+      "gameId": 176,
+      "faction": "AXIS",
+      "role": "Sniper",
+      "squad": null,
+      "name": "Georg Schmitt",
+      "initiative": 4,
+      "command": false,
+      "fog": false,
+      "artId": "portrait:AXISsniper3",
+      "actions": [
+        {
+          "code": "AXISTALK",
+          "label": "Stalk",
+          "value": 1,
+          "squad": null,
+          "area": "CardTLarea"
+        },
+        {
+          "code": "AXIATTACK3",
+          "label": "Attack",
+          "value": 3,
+          "squad": null,
+          "area": "CardTRarea"
+        }
+      ]
+    },
+    {
+      "id": "AXISfow",
+      "gameId": 199,
+      "faction": "AXIS",
+      "role": "Fog of War",
+      "squad": null,
+      "name": null,
+      "initiative": 1,
+      "command": false,
+      "fog": true,
+      "artId": "portrait:AXISfow",
+      "actions": []
+    }
+  ],
+  "tiles": [
+    {
+      "id": "10A",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:10A"
+    },
+    {
+      "id": "10B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:10B"
+    },
+    {
+      "id": "11A",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:11A"
+    },
+    {
+      "id": "11B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:9B"
+    },
+    {
+      "id": "12A",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:12A"
+    },
+    {
+      "id": "12B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:9B"
+    },
+    {
+      "id": "13A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:13A"
+    },
+    {
+      "id": "13B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:13B"
+    },
+    {
+      "id": "14A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:14A"
+    },
+    {
+      "id": "14B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:14B"
+    },
+    {
+      "id": "15A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:15A"
+    },
+    {
+      "id": "15B",
+      "defence": 2,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:15B"
+    },
+    {
+      "id": "16A",
+      "defence": 3,
+      "hill": true,
+      "hillDefence": 1,
+      "artId": "terrain:16A"
+    },
+    {
+      "id": "16B",
+      "defence": 2,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:15B"
+    },
+    {
+      "id": "17A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:17A"
+    },
+    {
+      "id": "17B",
+      "defence": 3,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:17B"
+    },
+    {
+      "id": "18A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:17A"
+    },
+    {
+      "id": "18B",
+      "defence": 3,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:17B"
+    },
+    {
+      "id": "1A",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:1A"
+    },
+    {
+      "id": "1B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:1B"
+    },
+    {
+      "id": "2A",
+      "defence": 3,
+      "hill": true,
+      "hillDefence": 1,
+      "artId": "terrain:2A"
+    },
+    {
+      "id": "2B",
+      "defence": 2,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:2B"
+    },
+    {
+      "id": "3A",
+      "defence": 3,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:3A"
+    },
+    {
+      "id": "3B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:10B"
+    },
+    {
+      "id": "4A",
+      "defence": 3,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:4A"
+    },
+    {
+      "id": "4B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:10B"
+    },
+    {
+      "id": "5A",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:5A"
+    },
+    {
+      "id": "5B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:5B"
+    },
+    {
+      "id": "6A",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:6A"
+    },
+    {
+      "id": "6B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:6B"
+    },
+    {
+      "id": "7A",
+      "defence": 2,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:7A"
+    },
+    {
+      "id": "7B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:6B"
+    },
+    {
+      "id": "8A",
+      "defence": 2,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:8A"
+    },
+    {
+      "id": "8B",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:8B"
+    },
+    {
+      "id": "9A",
+      "defence": 3,
+      "hill": true,
+      "hillDefence": 1,
+      "artId": "terrain:9A"
+    },
+    {
+      "id": "9B",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:9B"
+    },
+    {
+      "id": "BUNKER1",
+      "defence": 3,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:BUNKER1"
+    },
+    {
+      "id": "GRASS1",
+      "defence": 1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:GRASS1"
+    },
+    {
+      "id": "SAND1",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SAND1"
+    },
+    {
+      "id": "SAND2",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SAND1"
+    },
+    {
+      "id": "SAND3",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SAND1"
+    },
+    {
+      "id": "SAND4",
+      "defence": 0,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SAND1"
+    },
+    {
+      "id": "SEA1",
+      "defence": -1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SEA1"
+    },
+    {
+      "id": "SEA2",
+      "defence": -1,
+      "hill": false,
+      "hillDefence": null,
+      "artId": "terrain:SEA1"
+    }
+  ],
+  "units": [
+    {
+      "id": "USAriflemenA",
+      "faction": "USA",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "A",
+      "defence": 4,
+      "artId": "portrait:USArmA1"
+    },
+    {
+      "id": "USAscoutsA",
+      "faction": "USA",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "A",
+      "defence": 5,
+      "artId": "portrait:USAscoutA1"
+    },
+    {
+      "id": "USAmgA",
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "A",
+      "defence": 4,
+      "artId": "portrait:USAmgA1"
+    },
+    {
+      "id": "USAriflemenB",
+      "faction": "USA",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "B",
+      "defence": 4,
+      "artId": "portrait:USArmB1"
+    },
+    {
+      "id": "USAscoutsB",
+      "faction": "USA",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "B",
+      "defence": 5,
+      "artId": "portrait:USAscoutB1"
+    },
+    {
+      "id": "USAmgB",
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "B",
+      "defence": 4,
+      "artId": "portrait:USAmgB1"
+    },
+    {
+      "id": "USAriflemenC",
+      "faction": "USA",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "C",
+      "defence": 4,
+      "artId": "portrait:USArmC1"
+    },
+    {
+      "id": "USAscoutsC",
+      "faction": "USA",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "C",
+      "defence": 5,
+      "artId": "portrait:USAscoutC1"
+    },
+    {
+      "id": "USAmgC",
+      "faction": "USA",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "C",
+      "defence": 4,
+      "artId": "portrait:USAmgC1"
+    },
+    {
+      "id": "USAmortar",
+      "faction": "USA",
+      "role": "Mortar",
+      "label": "MORTAR",
+      "squad": null,
+      "defence": 4,
+      "artId": "portrait:USAmortar1"
+    },
+    {
+      "id": "USAsnipers",
+      "faction": "USA",
+      "role": "Sniper",
+      "label": "SNIPERS",
+      "squad": null,
+      "defence": 6,
+      "artId": "portrait:USAsniper1"
+    },
+    {
+      "id": "AXISriflemenA",
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "A",
+      "defence": 4,
+      "artId": "portrait:AXISrmA1"
+    },
+    {
+      "id": "AXISscoutsA",
+      "faction": "AXIS",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "A",
+      "defence": 5,
+      "artId": "portrait:AXISscoutA1"
+    },
+    {
+      "id": "AXISmgA",
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "A",
+      "defence": 4,
+      "artId": "portrait:AXISmgA1"
+    },
+    {
+      "id": "AXISriflemenB",
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "B",
+      "defence": 4,
+      "artId": "portrait:AXISrmB1"
+    },
+    {
+      "id": "AXISscoutsB",
+      "faction": "AXIS",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "B",
+      "defence": 5,
+      "artId": "portrait:AXISscoutB1"
+    },
+    {
+      "id": "AXISmgB",
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "B",
+      "defence": 4,
+      "artId": "portrait:AXISmgB1"
+    },
+    {
+      "id": "AXISriflemenC",
+      "faction": "AXIS",
+      "role": "Rifleman",
+      "label": "RIFLEMEN",
+      "squad": "C",
+      "defence": 4,
+      "artId": "portrait:AXISrmC1"
+    },
+    {
+      "id": "AXISscoutsC",
+      "faction": "AXIS",
+      "role": "Scout",
+      "label": "SCOUTS",
+      "squad": "C",
+      "defence": 5,
+      "artId": "portrait:AXISscoutC1"
+    },
+    {
+      "id": "AXISmgC",
+      "faction": "AXIS",
+      "role": "Machine Gunner",
+      "label": "GUNNERS",
+      "squad": "C",
+      "defence": 4,
+      "artId": "portrait:AXISmgC1"
+    },
+    {
+      "id": "AXISmortar",
+      "faction": "AXIS",
+      "role": "Mortar",
+      "label": "MORTAR",
+      "squad": null,
+      "defence": 4,
+      "artId": "portrait:AXISmortar1"
+    },
+    {
+      "id": "AXISsnipers",
+      "faction": "AXIS",
+      "role": "Sniper",
+      "label": "SNIPERS",
+      "squad": null,
+      "defence": 6,
+      "artId": "portrait:AXISsniper1"
+    }
+  ],
+  "markers": [
+    {
+      "id": "AXIScontrolled",
+      "faction": "AXIS",
+      "type": "controlled",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISinitiative",
+      "faction": "AXIS",
+      "type": "initiative",
+      "size": [
+        170,
+        170
+      ]
+    },
+    {
+      "id": "AXISmortarTarget",
+      "faction": "AXIS",
+      "type": "mortarTarget",
+      "size": [
+        212,
+        212
+      ]
+    },
+    {
+      "id": "AXISreinA",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "A",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISreinAB",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "AB",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISreinABC",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "ABC",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISreinALL",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "ALL",
+      "size": [
+        228,
+        228
+      ]
+    },
+    {
+      "id": "AXISreinB",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "B",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISreinC",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "C",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "AXISreinMortar",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "Mortar",
+      "size": [
+        228,
+        228
+      ]
+    },
+    {
+      "id": "AXISreinSniper",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "Sniper",
+      "size": [
+        208,
+        208
+      ]
+    },
+    {
+      "id": "AXISreinSniperMortar",
+      "faction": "AXIS",
+      "type": "reinforcement",
+      "scope": "SniperMortar",
+      "size": [
+        226,
+        227
+      ]
+    },
+    {
+      "id": "AXISscouted",
+      "faction": "AXIS",
+      "type": "scouted",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "Radio",
+      "type": "radio",
+      "faction": "USA",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAcontrolled",
+      "faction": "USA",
+      "type": "controlled",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAinitiative",
+      "faction": "USA",
+      "type": "initiative",
+      "size": [
+        170,
+        170
+      ]
+    },
+    {
+      "id": "USAmortarTarget",
+      "faction": "USA",
+      "type": "mortarTarget",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAreinA",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "A",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAreinALL",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "ALL",
+      "size": [
+        232,
+        232
+      ]
+    },
+    {
+      "id": "USAreinB",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "B",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAreinC",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "C",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "USAreinSniper",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "Sniper",
+      "size": [
+        208,
+        208
+      ]
+    },
+    {
+      "id": "USAreinSniperMortar",
+      "faction": "USA",
+      "type": "reinforcement",
+      "scope": "SniperMortar",
+      "size": [
+        232,
+        232
+      ]
+    },
+    {
+      "id": "USAscouted",
+      "faction": "USA",
+      "type": "scouted",
+      "size": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "VP1",
+      "type": "victory",
+      "value": 1,
+      "size": [
+        140,
+        122
+      ]
+    },
+    {
+      "id": "VP2",
+      "type": "victory",
+      "value": 2,
+      "size": [
+        150,
+        130
+      ]
+    },
+    {
+      "id": "VP3",
+      "type": "victory",
+      "value": 3,
+      "size": [
+        150,
+        130
+      ]
+    },
+    {
+      "id": "VP4",
+      "type": "victory",
+      "value": 4,
+      "size": [
+        150,
+        130
+      ]
+    },
+    {
+      "id": "VP5",
+      "type": "victory",
+      "value": 5,
+      "size": [
+        150,
+        130
+      ]
+    },
+    {
+      "id": "VPblank",
+      "type": "victory",
+      "value": null,
+      "size": [
+        150,
+        130
+      ]
+    },
+    {
+      "id": "VP50",
+      "type": "victory",
+      "value": 50,
+      "size": [
+        150,
+        130
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "kind": "card",
+      "id": "USAps",
+      "gamePath": "Assets/Cards/USA/USAps.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USApg",
+      "gamePath": "Assets/Cards/USA/USApg.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAslA",
+      "gamePath": "Assets/Cards/USA/USAslA.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAslB",
+      "gamePath": "Assets/Cards/USA/USAslB.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAslC",
+      "gamePath": "Assets/Cards/USA/USAslC.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmA1",
+      "gamePath": "Assets/Cards/USA/USArmA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmA2",
+      "gamePath": "Assets/Cards/USA/USArmA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmA3",
+      "gamePath": "Assets/Cards/USA/USArmA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmA4",
+      "gamePath": "Assets/Cards/USA/USArmA4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmA5",
+      "gamePath": "Assets/Cards/USA/USArmA5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutA1",
+      "gamePath": "Assets/Cards/USA/USAscoutA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutA2",
+      "gamePath": "Assets/Cards/USA/USAscoutA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutA3",
+      "gamePath": "Assets/Cards/USA/USAscoutA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgA1",
+      "gamePath": "Assets/Cards/USA/USAmgA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgA2",
+      "gamePath": "Assets/Cards/USA/USAmgA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgA3",
+      "gamePath": "Assets/Cards/USA/USAmgA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmB1",
+      "gamePath": "Assets/Cards/USA/USArmB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmB2",
+      "gamePath": "Assets/Cards/USA/USArmB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmB3",
+      "gamePath": "Assets/Cards/USA/USArmB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmB4",
+      "gamePath": "Assets/Cards/USA/USArmB4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmB5",
+      "gamePath": "Assets/Cards/USA/USArmB5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutB1",
+      "gamePath": "Assets/Cards/USA/USAscoutB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutB2",
+      "gamePath": "Assets/Cards/USA/USAscoutB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutB3",
+      "gamePath": "Assets/Cards/USA/USAscoutB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgB1",
+      "gamePath": "Assets/Cards/USA/USAmgB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgB2",
+      "gamePath": "Assets/Cards/USA/USAmgB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgB3",
+      "gamePath": "Assets/Cards/USA/USAmgB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmC1",
+      "gamePath": "Assets/Cards/USA/USArmC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmC2",
+      "gamePath": "Assets/Cards/USA/USArmC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmC3",
+      "gamePath": "Assets/Cards/USA/USArmC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmC4",
+      "gamePath": "Assets/Cards/USA/USArmC4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USArmC5",
+      "gamePath": "Assets/Cards/USA/USArmC5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutC1",
+      "gamePath": "Assets/Cards/USA/USAscoutC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutC2",
+      "gamePath": "Assets/Cards/USA/USAscoutC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAscoutC3",
+      "gamePath": "Assets/Cards/USA/USAscoutC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgC1",
+      "gamePath": "Assets/Cards/USA/USAmgC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgC2",
+      "gamePath": "Assets/Cards/USA/USAmgC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmgC3",
+      "gamePath": "Assets/Cards/USA/USAmgC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmortar1",
+      "gamePath": "Assets/Cards/USA/USAmortar1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmortar2",
+      "gamePath": "Assets/Cards/USA/USAmortar2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAmortar3",
+      "gamePath": "Assets/Cards/USA/USAmortar3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAsniper1",
+      "gamePath": "Assets/Cards/USA/USAsniper1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAsniper2",
+      "gamePath": "Assets/Cards/USA/USAsniper2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAsniper3",
+      "gamePath": "Assets/Cards/USA/USAsniper3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "USAfow",
+      "gamePath": "Assets/Cards/USA/USAfow.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISps",
+      "gamePath": "Assets/Cards/AXIS/AXISps.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISpg",
+      "gamePath": "Assets/Cards/AXIS/AXISpg.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISslA",
+      "gamePath": "Assets/Cards/AXIS/AXISslA.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISslB",
+      "gamePath": "Assets/Cards/AXIS/AXISslB.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISslC",
+      "gamePath": "Assets/Cards/AXIS/AXISslC.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmA1",
+      "gamePath": "Assets/Cards/AXIS/AXISrmA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmA2",
+      "gamePath": "Assets/Cards/AXIS/AXISrmA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmA3",
+      "gamePath": "Assets/Cards/AXIS/AXISrmA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmA4",
+      "gamePath": "Assets/Cards/AXIS/AXISrmA4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmA5",
+      "gamePath": "Assets/Cards/AXIS/AXISrmA5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutA1",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutA2",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutA3",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgA1",
+      "gamePath": "Assets/Cards/AXIS/AXISmgA1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgA2",
+      "gamePath": "Assets/Cards/AXIS/AXISmgA2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgA3",
+      "gamePath": "Assets/Cards/AXIS/AXISmgA3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmB1",
+      "gamePath": "Assets/Cards/AXIS/AXISrmB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmB2",
+      "gamePath": "Assets/Cards/AXIS/AXISrmB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmB3",
+      "gamePath": "Assets/Cards/AXIS/AXISrmB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmB4",
+      "gamePath": "Assets/Cards/AXIS/AXISrmB4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmB5",
+      "gamePath": "Assets/Cards/AXIS/AXISrmB5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutB1",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutB2",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutB3",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgB1",
+      "gamePath": "Assets/Cards/AXIS/AXISmgB1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgB2",
+      "gamePath": "Assets/Cards/AXIS/AXISmgB2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgB3",
+      "gamePath": "Assets/Cards/AXIS/AXISmgB3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmC1",
+      "gamePath": "Assets/Cards/AXIS/AXISrmC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmC2",
+      "gamePath": "Assets/Cards/AXIS/AXISrmC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmC3",
+      "gamePath": "Assets/Cards/AXIS/AXISrmC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmC4",
+      "gamePath": "Assets/Cards/AXIS/AXISrmC4.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISrmC5",
+      "gamePath": "Assets/Cards/AXIS/AXISrmC5.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutC1",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutC2",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISscoutC3",
+      "gamePath": "Assets/Cards/AXIS/AXISscoutC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgC1",
+      "gamePath": "Assets/Cards/AXIS/AXISmgC1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgC2",
+      "gamePath": "Assets/Cards/AXIS/AXISmgC2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmgC3",
+      "gamePath": "Assets/Cards/AXIS/AXISmgC3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmortar1",
+      "gamePath": "Assets/Cards/AXIS/AXISmortar1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmortar2",
+      "gamePath": "Assets/Cards/AXIS/AXISmortar2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISmortar3",
+      "gamePath": "Assets/Cards/AXIS/AXISmortar3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISsniper1",
+      "gamePath": "Assets/Cards/AXIS/AXISsniper1.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISsniper2",
+      "gamePath": "Assets/Cards/AXIS/AXISsniper2.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISsniper3",
+      "gamePath": "Assets/Cards/AXIS/AXISsniper3.webp"
+    },
+    {
+      "kind": "card",
+      "id": "AXISfow",
+      "gamePath": "Assets/Cards/AXIS/AXISfow.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "10A",
+      "gamePath": "Assets/Tiles/10A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "10B",
+      "gamePath": "Assets/Tiles/10B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "11A",
+      "gamePath": "Assets/Tiles/11A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "11B",
+      "gamePath": "Assets/Tiles/11B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "12A",
+      "gamePath": "Assets/Tiles/12A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "12B",
+      "gamePath": "Assets/Tiles/12B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "13A",
+      "gamePath": "Assets/Tiles/13A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "13B",
+      "gamePath": "Assets/Tiles/13B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "14A",
+      "gamePath": "Assets/Tiles/14A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "14B",
+      "gamePath": "Assets/Tiles/14B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "15A",
+      "gamePath": "Assets/Tiles/15A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "15B",
+      "gamePath": "Assets/Tiles/15B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "16A",
+      "gamePath": "Assets/Tiles/16A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "16B",
+      "gamePath": "Assets/Tiles/16B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "17A",
+      "gamePath": "Assets/Tiles/17A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "17B",
+      "gamePath": "Assets/Tiles/17B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "18A",
+      "gamePath": "Assets/Tiles/18A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "18B",
+      "gamePath": "Assets/Tiles/18B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "1A",
+      "gamePath": "Assets/Tiles/1A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "1B",
+      "gamePath": "Assets/Tiles/1B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "2A",
+      "gamePath": "Assets/Tiles/2A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "2B",
+      "gamePath": "Assets/Tiles/2B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "3A",
+      "gamePath": "Assets/Tiles/3A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "3B",
+      "gamePath": "Assets/Tiles/3B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "4A",
+      "gamePath": "Assets/Tiles/4A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "4B",
+      "gamePath": "Assets/Tiles/4B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "5A",
+      "gamePath": "Assets/Tiles/5A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "5B",
+      "gamePath": "Assets/Tiles/5B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "6A",
+      "gamePath": "Assets/Tiles/6A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "6B",
+      "gamePath": "Assets/Tiles/6B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "7A",
+      "gamePath": "Assets/Tiles/7A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "7B",
+      "gamePath": "Assets/Tiles/7B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "8A",
+      "gamePath": "Assets/Tiles/8A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "8B",
+      "gamePath": "Assets/Tiles/8B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "9A",
+      "gamePath": "Assets/Tiles/9A.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "9B",
+      "gamePath": "Assets/Tiles/9B.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "BUNKER1",
+      "gamePath": "Assets/Tiles/BUNKER1.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "GRASS1",
+      "gamePath": "Assets/Tiles/GRASS1.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SAND1",
+      "gamePath": "Assets/Tiles/SAND1.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SAND2",
+      "gamePath": "Assets/Tiles/SAND2.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SAND3",
+      "gamePath": "Assets/Tiles/SAND3.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SAND4",
+      "gamePath": "Assets/Tiles/SAND4.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SEA1",
+      "gamePath": "Assets/Tiles/SEA1.webp"
+    },
+    {
+      "kind": "terrain",
+      "id": "SEA2",
+      "gamePath": "Assets/Tiles/SEA2.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAriflemenA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAriflemenAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAscoutsA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAscoutsAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAmgA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAmgAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAriflemenB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAriflemenBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAscoutsB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAscoutsBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAmgB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAmgBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAriflemenC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAriflemenC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAriflemenCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAscoutsC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAscoutsC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAscoutsCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAmgC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmgC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAmgCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmortar",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAmortar.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAmortar",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAmortarS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAsnipers",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/USAsnipers.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "USAsnipers",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/USAsnipersS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISriflemenA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISriflemenAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISscoutsA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISscoutsAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgA",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISmgA.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgA",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISmgAS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISriflemenB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISriflemenBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISscoutsB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISscoutsBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgB",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISmgB.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgB",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISmgBS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISriflemenC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISriflemenC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISriflemenCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISscoutsC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISscoutsC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISscoutsCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgC",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISmgC.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmgC",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISmgCS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmortar",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISmortar.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISmortar",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISmortarS.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISsnipers",
+      "suppressed": false,
+      "gamePath": "Assets/Tokens/AXISsnipers.webp"
+    },
+    {
+      "kind": "unit",
+      "id": "AXISsnipers",
+      "suppressed": true,
+      "gamePath": "Assets/Tokens/AXISsnipersS.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXIScontrolled",
+      "gamePath": "Assets/Tokens/AXIScontrolled.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISinitiative",
+      "gamePath": "Assets/Tokens/AXISinitiative.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISmortarTarget",
+      "gamePath": "Assets/Tokens/AXISmortarTarget.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinA",
+      "gamePath": "Assets/Tokens/AXISreinA.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinAB",
+      "gamePath": "Assets/Tokens/AXISreinAB.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinABC",
+      "gamePath": "Assets/Tokens/AXISreinABC.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinALL",
+      "gamePath": "Assets/Tokens/AXISreinALL.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinB",
+      "gamePath": "Assets/Tokens/AXISreinB.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinC",
+      "gamePath": "Assets/Tokens/AXISreinC.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinMortar",
+      "gamePath": "Assets/Tokens/AXISreinMortar.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinSniper",
+      "gamePath": "Assets/Tokens/AXISreinSniper.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISreinSniperMortar",
+      "gamePath": "Assets/Tokens/AXISreinSniperMortar.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "AXISscouted",
+      "gamePath": "Assets/Tokens/AXISscouted.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "Radio",
+      "gamePath": "Assets/Tokens/Radio.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAcontrolled",
+      "gamePath": "Assets/Tokens/USAcontrolled.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAinitiative",
+      "gamePath": "Assets/Tokens/USAinitiative.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAmortarTarget",
+      "gamePath": "Assets/Tokens/USAmortarTarget.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinA",
+      "gamePath": "Assets/Tokens/USAreinA.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinALL",
+      "gamePath": "Assets/Tokens/USAreinALL.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinB",
+      "gamePath": "Assets/Tokens/USAreinB.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinC",
+      "gamePath": "Assets/Tokens/USAreinC.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinSniper",
+      "gamePath": "Assets/Tokens/USAreinSniper.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAreinSniperMortar",
+      "gamePath": "Assets/Tokens/USAreinSniperMortar.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "USAscouted",
+      "gamePath": "Assets/Tokens/USAscouted.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP1",
+      "gamePath": "Assets/Tokens/VP1.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP2",
+      "gamePath": "Assets/Tokens/VP2.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP3",
+      "gamePath": "Assets/Tokens/VP3.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP4",
+      "gamePath": "Assets/Tokens/VP4.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP5",
+      "gamePath": "Assets/Tokens/VP5.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VPblank",
+      "gamePath": "Assets/Tokens/VPblank.webp"
+    },
+    {
+      "kind": "marker",
+      "id": "VP50",
+      "gamePath": "Assets/Tokens/VP50.webp"
+    },
+    {
+      "kind": "back",
+      "id": "USA",
+      "gamePath": "Assets/Cards/USA/CardBack.webp"
+    },
+    {
+      "kind": "back",
+      "id": "AXIS",
+      "gamePath": "Assets/Cards/AXIS/CardBack.webp"
+    },
+    {
+      "kind": "component",
+      "id": "hunker-arrow",
+      "gamePath": "Assets/Cards/BackArrow.webp"
+    }
+  ]
+}
