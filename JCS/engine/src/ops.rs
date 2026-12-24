@@ -3,7 +3,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
-use crate::crown::Favor;
+use crate::crown::{Favor, FavorStep};
 use crate::data::*;
 use crate::state::*;
 
@@ -264,10 +264,11 @@ impl State {
                     self.flip_ai_card();
                 }
                 self.favor(ch, Favor::Chairman, 1);
-                if self.debt >= DEBT_MAX {
-                    self.ctx.j = 2;
-                    return false;
-                }
+                self.ctx.j = if self.debt < DEBT_MAX { 3 } else { 2 };
+                false
+            }
+            // apart from the card flip: asked again after each favor players buy or pass on
+            3 => {
                 self.decide(ch, Kind::ChairmanDebt);
                 true
             }
@@ -290,6 +291,8 @@ impl State {
                 if self.ctx.k * 2 > total {
                     self.debt += 1;
                     self.balance += 5;
+                    // counts the advances, so the Crown's consent knows the first one above 3
+                    self.ctx.pool += 1;
                 }
                 self.ctx.flag = false;
                 self.ctx.k = 0;
@@ -302,6 +305,12 @@ impl State {
             2 => {
                 let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
                 if self.balance > 0 && self.crown == Some(ch) {
+                    // handbook p.5: £3 to an office players choose, "at any point before each step"
+                    // shortcut: asked once, before the first step; ask before each if players
+                    // want to protect the first ones when the Balance is short
+                    if self.offer_favors(FavorStep::Allocate) {
+                        return true;
+                    }
                     self.crown_allocate();
                 }
                 if self.balance <= 0 {
@@ -411,7 +420,7 @@ impl State {
     }
 
     /// The Chairman moves `n` from the Company Balance to the treasury at `ix`.
-    fn allocate(&mut self, ix: usize, n: u32) {
+    pub(crate) fn allocate(&mut self, ix: usize, n: u32) {
         self.treasury[ix] += n;
         self.balance -= n as i32;
         let office = match Office::from_ix(ix) {

@@ -1,10 +1,10 @@
 //! The Crown: the automated third family of a 2-player game
 //! (rulebook "Playing with One or Two" and the Crown Handbook).
 
-use crate::action::{Action, Decision, Kind, Office, Piece, Unit};
+use crate::action::{Action, Decision, Ent, Kind, Office, PaidFavor, Piece, Trade, Unit};
 use crate::data::*;
 use crate::state::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Crown climates used by the handbook policies (CLIMATES indexes).
 pub const BULL: u8 = 0;
@@ -78,14 +78,60 @@ impl Favor {
     }
 }
 
+/// Where players may buy Crown Handbook favors: a moment of a phase, or a decision the Crown is
+/// about to make.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FavorStep {
+    /// p.2: "At the start of this phase (before retirements)".
+    LondonSeason,
+    /// p.2: "Once the Crown has completed their retirements".
+    CrownRetired,
+    /// p.2: the Prestige Cards step, once the cards are taken.
+    Prestige,
+    /// p.5: before the Crown Chairman allocates the Company Balance.
+    Allocate,
+    /// The Crown's decision of this kind.
+    Decision(Kind),
+}
+
+/// The favors on offer at one step: the players still to ask, in order, the Debt advances bought
+/// (more) or refused (less), and the player who bought the Crown's hiring decision.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Offer {
+    pub step: FavorStep,
+    pub ask: Vec<u8>,
+    pub debt: i8,
+    pub decider: Option<u8>,
+}
+
 impl State {
-    /// The Crown answers its own decision by the handbook (crown_policy.rs). When its options
-    /// are tied, or the handbook has no rule, the Player Button holder answers in its place
-    /// ("Clarifications for the Crown": the player holding the Button may make a free choice).
+    /// The Crown answers its own decision by the handbook (crown_policy.rs), once players have
+    /// bought the favors they want (`offer_favors`). When its options are tied, or the handbook
+    /// has no rule, the Player Button holder answers in its place ("Clarifications for the
+    /// Crown": the player holding the Button may make a free choice).
     /// Returns true when the Crown answered.
     pub(crate) fn crown_decides(&mut self) -> bool {
+        let kind = self.decision.kind;
+        let step = FavorStep::Decision(kind);
+        if self.offer_favors(step) {
+            return false;
+        }
+        // handbook p.3 "Make a hiring decision for the Crown": the buyer picks from every
+        // candidate, again after a refused pick; ph_hiring ends the offer at the next office
+        let offer = self.ctx.offer.as_ref().filter(|o| o.step == step);
+        if let Some(buyer) = offer.and_then(|o| o.decider) {
+            self.decision = Decision {
+                seat: Some(buyer),
+                kind,
+                proxy: self.crown,
+            };
+            return false;
+        }
         let legal = self.legal_actions();
         let mut choices = self.crown_choices(&legal);
+        // the favors bought for this decision are spent
+        self.ctx.offer.take_if(|o| o.step == step);
         choices.retain(|a| legal.contains(a));
         let button_used = self.keep_button_holders(&mut choices);
         if choices.is_empty() {
@@ -196,6 +242,235 @@ impl State {
         let crown = self.crown.unwrap();
         let holder = self.button.unwrap();
         self.button = (0..self.n()).find(|&s| s != crown && s != holder);
+    }
+
+    // ------------------------------------------------------------ paid favors
+
+    /// Before the Crown acts at a handbook `step`, each player may buy its favors ("Favors are
+    /// only available during the resolution of the indicated phase or step"): the Button holder
+    /// first. A buyer goes on until they pass, then the other player may answer. A player who
+    /// could buy nothing is not asked, unless it is their only chance to trade before a vote.
+    /// Returns true while a player is choosing.
+    pub(crate) fn offer_favors(&mut self, step: FavorStep) -> bool {
+        if self.crown.is_none() || self.ending.is_some() {
+            return false;
+        }
+        let offer = match &self.ctx.offer {
+            Some(o) if o.step == step => o.clone(),
+            _ => Offer {
+                step,
+                ask: self.both_players(self.button),
+                debt: 0,
+                decider: None,
+            },
+        };
+        let can_act = |&s: &u8| !self.paid_favors(step, s).is_empty() || self.trades_first(step, s);
+        let Some(seat) = offer.ask.iter().copied().find(can_act) else {
+            return false;
+        };
+        self.ctx.offer = Some(offer);
+        self.decide(seat, Kind::CrownFavor);
+        true
+    }
+
+    /// `seat` could make a Hiring trade, and has not had the chance: the Crown is the first voter
+    /// of the election that opens the phase.
+    fn trades_first(&self, step: FavorStep, seat: u8) -> bool {
+        step == FavorStep::Decision(Kind::ChairmanSupport)
+            && self.ctx.i == 0
+            && [Trade::Pound, Trade::GiveShare, Trade::TakeShare]
+                .into_iter()
+                .any(|trade| self.trade_cubes(seat, trade).is_some())
+    }
+
+    /// The two players, `first` before the other.
+    fn both_players(&self, first: Option<u8>) -> Vec<u8> {
+        let mut seats: Vec<u8> = self.player_seats().collect();
+        seats.sort_by_key(|&s| Some(s) != first);
+        seats
+    }
+
+    pub(crate) fn legal_crown_favor(&self) -> Vec<Action> {
+        let step = self.ctx.offer.as_ref().expect("favors on offer").step;
+        let mut v = self.paid_favors(step, self.actor());
+        v.push(Action::Done);
+        v
+    }
+
+    /// The favors `seat` may buy at `step`: only where they change what the Crown does, and
+    /// only those it can pay in full ("you may never perform a favor you cannot fully pay").
+    fn paid_favors(&self, step: FavorStep, seat: u8) -> Vec<Action> {
+        use PaidFavor::*;
+        let crown = self.crown.unwrap();
+        let crown_cash = self.players[crown as usize].cash > 0;
+        let mut v: Vec<(PaidFavor, u8)> = vec![];
+        match step {
+            FavorStep::LondonSeason if crown_cash => v.push((TakeCash, 2)),
+            FavorStep::CrownRetired if crown_cash => v.push((TakeCash, 1)),
+            FavorStep::Prestige => {
+                for item in self.ents(crown) {
+                    if let Ent::Prestige(card) = item {
+                        v.push((TakePrestige(card), 5));
+                    }
+                }
+                if !self.crown_blackmail(seat).is_empty() {
+                    v.push((TakeBlackmail, 4));
+                }
+            }
+            // the six treasuries; a Governor General uses the Director of Trade's
+            FavorStep::Allocate => v.extend((1..=6).map(|ix| (Allocate(Office::from_ix(ix)), 1))),
+            FavorStep::Decision(kind) => v = self.decision_favors(kind, seat),
+            _ => {}
+        }
+        v.into_iter()
+            .filter(|&(_, cubes)| self.cubes[seat as usize] >= cubes)
+            .map(|(favor, cubes)| Action::BuyFavor { favor, cubes })
+            .collect()
+    }
+
+    /// The favors that change the Crown's decision of `kind` for `seat`, with their cubes.
+    fn decision_favors(&self, kind: Kind, seat: u8) -> Vec<(PaidFavor, u8)> {
+        use PaidFavor::*;
+        let by_climate = |cubes: [u8; 5]| cubes[self.climate as usize];
+        let bribe = if self.deregulated { 12 } else { 3 };
+        let candidate = self.court.contains(&seat);
+        let majority = self.total_shares() / 2 + 1;
+        let crown_shares = self.shares_of(self.crown.unwrap());
+        match kind {
+            // p.3: the Crown elects itself with a majority, or an equality as former Chairman
+            Kind::ChairmanSupport if candidate && crown_shares >= majority => {
+                vec![(Bribe, bribe)]
+            }
+            Kind::ChairmanPick if candidate && 2 * crown_shares >= self.total_shares() => {
+                vec![(Bribe, bribe)]
+            }
+            // p.3 [2P]: without a majority, 1 for each of its shares that supports the buyer
+            Kind::ChairmanSupport if candidate => {
+                let won = self.ctx.amounts.iter().any(|&support| support >= majority);
+                let left = if won { 0 } else { crown_shares - self.ctx.cur };
+                (1..=left as u8).map(|shares| (Support, shares)).collect()
+            }
+            Kind::Hire if self.legal_hire().len() > 1 => vec![(Hire, 3)],
+            Kind::HireConsent if self.ctx.cand.is_some_and(|c| c.owner == seat) => {
+                vec![(Consent, 2)]
+            }
+            Kind::FirmConsent => match &self.firm_prop {
+                Some((_, by)) if *by != seat => vec![],
+                // the Crown is asked as the ship's owner
+                Some((Action::FirmShip { .. } | Action::Buyback { .. }, _)) => vec![(Consent, 2)],
+                // [2P] only for the Button holder; X = the Crown's shares in the firm
+                Some((Action::Takeover { manager }, _)) if self.button == Some(seat) => {
+                    let firm = self.manager_of(*manager).unwrap();
+                    let shares = firm.shares.iter().filter(|&&s| Some(s) == self.crown);
+                    vec![(Consent, shares.count() as u8)]
+                }
+                _ => vec![],
+            },
+            // p.4: a climate price for the first advance above the 3 free ones, then 1 for each
+            // Crown share the majority still lacks (the Crown is asked last)
+            Kind::DebtConsent if self.chairman() == Some(seat) => {
+                let missing = majority.saturating_sub(self.ctx.k);
+                let cubes = if self.ctx.pool == 3 {
+                    by_climate([1, 2, 3, 4, 6])
+                } else {
+                    missing as u8
+                };
+                let decisive = (1..=crown_shares).contains(&missing);
+                if decisive {
+                    vec![(Consent, cubes)]
+                } else {
+                    vec![]
+                }
+            }
+            Kind::FirmsAct
+                if matches!(self.climate, BULL | STAG) && self.crown_investment(seat).is_some() =>
+            {
+                vec![(Invest, 2)]
+            }
+            Kind::ChairmanDebt => {
+                let asked = self.crown_debt_asked();
+                let most = self.legal_chairman_debt().len() as u32 - 1;
+                let mut v = vec![];
+                if asked < most {
+                    v.push((MoreDebt, by_climate([1, 1, 2, 2, 3])));
+                }
+                if asked > 0 && self.climate != PEACOCK {
+                    v.push((LessDebt, by_climate([2, 2, 2, 1, 0])));
+                }
+                v
+            }
+            _ => vec![],
+        }
+    }
+
+    /// The Crown's blackmail cards `seat` could hold.
+    fn crown_blackmail(&self, seat: u8) -> Vec<u8> {
+        let crown = self.crown.unwrap();
+        (0..10u8)
+            .filter(|&c| self.card_loc[c as usize] == CardLoc::Hand(crown))
+            .filter(|&c| self.can_hold_card(seat, c))
+            .collect()
+    }
+
+    /// Buy a favor (the cubes go to the Crown and it takes effect at once), or pass.
+    pub(crate) fn do_crown_favor(&mut self, a: Action) {
+        let seat = self.actor();
+        let crown = self.crown.unwrap();
+        let buyer_first = self.both_players(Some(seat));
+        let offer = self.ctx.offer.as_mut().unwrap();
+        let Action::BuyFavor { favor, cubes } = a else {
+            offer.ask.retain(|&s| s != seat);
+            return;
+        };
+        offer.ask = buyer_first;
+        let step = offer.step;
+        self.cubes[seat as usize] -= cubes;
+        self.cubes[crown as usize] += cubes;
+        match favor {
+            PaidFavor::MoreDebt => offer.debt += 1,
+            PaidFavor::LessDebt => offer.debt -= 1,
+            PaidFavor::Hire => {
+                offer.decider = Some(seat);
+                offer.ask.clear();
+            }
+            PaidFavor::TakeCash => {
+                self.players[crown as usize].cash -= 1;
+                self.players[seat as usize].cash += 1;
+            }
+            PaidFavor::TakePrestige(card) => self.card_loc[card as usize] = CardLoc::Hand(seat),
+            PaidFavor::TakeBlackmail => {
+                // "You may not peek at blackmail cards held by the Crown"
+                let cards = self.crown_blackmail(seat);
+                let card = cards[(self.rand() % cards.len() as u64) as usize];
+                self.card_loc[card as usize] = CardLoc::Hand(seat);
+            }
+            PaidFavor::Allocate(o) => self.allocate(o.ix(), 3.min(self.balance as u32)),
+            PaidFavor::Consent => self.crown_answers(step, Action::Yes),
+            PaidFavor::Invest => {
+                // nobody to ask: the manager agreed by paying for it
+                self.firm_prop = Some((self.crown_investment(seat).unwrap(), crown));
+                self.ctx.offer = None;
+            }
+            PaidFavor::Bribe => self.crown_answers(step, Action::Seat(seat)),
+            PaidFavor::Support => {
+                self.ctx.amounts[seat as usize] += cubes as u32;
+                self.ctx.cur += cubes as u32;
+            }
+        }
+    }
+
+    /// The Crown gives the answer a player paid for, which spends the offer.
+    fn crown_answers(&mut self, step: FavorStep, a: Action) {
+        let FavorStep::Decision(kind) = step else {
+            unreachable!("a Crown decision")
+        };
+        self.ctx.offer = None;
+        self.decision = Decision {
+            seat: self.crown,
+            kind,
+            proxy: None,
+        };
+        self.step(a);
     }
 
     /// Rulebook "Setup" step 3: the promise cubes are divided equally.

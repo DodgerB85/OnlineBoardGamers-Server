@@ -308,7 +308,11 @@ fn the_button_holder_answers_for_the_crown_and_passes_the_button() {
                 break;
             }
             let legal = s.legal_actions();
-            let a = legal[(seed as usize + step) % legal.len()].clone();
+            // buys no favor: a bought decision is its buyer's, and keeps the Button
+            let a = match s.decision.kind {
+                Kind::CrownFavor => Action::Done,
+                _ => legal[(seed as usize + step) % legal.len()].clone(),
+            };
             let seat = s.decision.seat.unwrap();
             if s.decision.proxy == Some(2) {
                 assert_eq!(Some(seat), s.button);

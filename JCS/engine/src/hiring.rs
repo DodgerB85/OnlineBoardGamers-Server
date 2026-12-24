@@ -226,6 +226,8 @@ impl State {
                 seats.push(s as u32);
             }
         }
+        // the Crown last: its consent costs cubes, wasted if the other player then refuses
+        seats.sort_by_key(|&s| Some(s as u8) == self.crown);
         seats
     }
 
@@ -343,6 +345,7 @@ impl State {
                     self.ctx.n = o.rank();
                     self.ctx.office = Some(o);
                     self.ctx.rejected.clear();
+                    self.ctx.offer = None;
                     if o == Office::Chairman {
                         if self.court.is_empty() {
                             let f = self.chair_marker_seat.unwrap_or(self.pm);
@@ -353,13 +356,15 @@ impl State {
                             continue;
                         }
                         self.ctx.k = 10;
-                        let order: Vec<u32> = self
+                        // shortcut: with 3-6 players the voters are fixed here, even if shares then
+                        // change hands, so games saved as move logs still load; poll them like the
+                        // 2-player game once a save keeps its rules version
+                        self.ctx.list = self
                             .clockwise(self.chair_seat())
                             .into_iter()
-                            .filter(|&s| self.shares_of(s) > 0)
+                            .filter(|&s| self.crown.is_some() || self.shares_of(s) > 0)
                             .map(|s| s as u32)
                             .collect();
-                        self.ctx.list = order;
                         self.ctx.amounts = vec![0; self.players.len()];
                         self.ctx.i = 0;
                         continue;
@@ -413,11 +418,18 @@ impl State {
                 }
                 // Chairman election: players with shares declare support.
                 10 => {
-                    if self.ctx.i < self.ctx.list.len() {
-                        let s = self.ctx.list[self.ctx.i] as u8;
-                        self.decide(s, Kind::ChairmanSupport);
+                    // a seat without a share waits behind the others: a trade may bring it one
+                    let votes = |&k: &usize| {
+                        self.crown.is_none() || self.shares_of(self.ctx.list[k] as u8) > 0
+                    };
+                    if let Some(k) = (self.ctx.i..self.ctx.list.len()).find(votes) {
+                        let voter = self.ctx.list.remove(k);
+                        self.ctx.list.insert(self.ctx.i, voter);
+                        self.decide(voter as u8, Kind::ChairmanSupport);
                         return true;
                     }
+                    // the count is over: shares may change hands again (support_declared)
+                    self.ctx.i = self.ctx.list.len();
                     let total = self.court.len() as u32;
                     // a candidate may have given away their last Court share since declaring support
                     let win = (0..self.n()).find(|&c| {
@@ -478,9 +490,18 @@ impl State {
     pub(crate) fn do_chairman_support(&mut self, a: Action) {
         let seat = self.actor();
         if let Action::Seat(c) = a {
-            self.ctx.amounts[c as usize] += 1;
-            self.ctx.cur += 1;
-            if self.ctx.cur < self.court.iter().filter(|&&x| x == seat).count() as u32 {
+            let left = self.shares_of(seat) - self.ctx.cur;
+            // a player backs share by share; the Crown, with all it did not sell (PaidFavor)
+            let backing = if Some(seat) == self.crown {
+                left
+            } else if self.crown.is_some() {
+                left.min(1)
+            } else {
+                1
+            };
+            self.ctx.amounts[c as usize] += backing;
+            self.ctx.cur += backing;
+            if backing < left {
                 return;
             }
         }
