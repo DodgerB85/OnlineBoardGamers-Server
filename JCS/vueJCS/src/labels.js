@@ -36,7 +36,7 @@ const TITLES = {
 	governRegion: "Governor General: choose a region", chinaTrade: "Trade in China?", boardOfControl: "Board of Control", militaryOversight: "Military Oversight",
 	oversightAppoint: "Military Oversight: appoint", bonusPromise: "Claim the officeholder bonus?", oversightConsent: "Agree to the appointment?",
 	royalProtection: "The Company cannot pay its expenses: discard Royal Protection to avoid the loans?", dividends: "Dividends", upkeepPay: "Pay upkeep", blackmailWindow: "Play a blackmail card?",
-	blackmailCancel: "Cancel the blackmail?", setupDraft: "Choose the setup card to give the Crown", over: "Game over",
+	blackmailCancel: "Cancel the blackmail?", setupDraft: "Choose the setup card to give the Crown", crownFavor: "Buy a favor from the Crown?", over: "Game over",
 };
 export const decisionTitle = (kind, view, who = String) => (kind ? (contextTitle(kind, view, who) ?? t(TITLES[kind] ?? readable(kind))) : "");
 
@@ -145,6 +145,7 @@ function contextTitle(kind, view, who) {
 		allyApprove: ally && f("President of %s: let %s buy the ally %s for £%s?", pres, ally.commander, ally.name, ally.cost),
 		militaryAssign: view?.training?.length && f("Military Affairs: put %s's new officer into an army", who(view.training[0])),
 		newPm: view?.vote?.law != null && t("The law failed: the new Prime Minister moves the policy"),
+		crownFavor: hiring && f("Hiring the %s: buy a favor from the Crown?", hiring),
 		hire: hiring && f("Hire the %s", hiring), hireConsent: nep ? f("%s wants to hire their %s as %s", nep.hirer, nep.piece, nep.as) : hiring && f("Agree to the hire of the %s?", hiring),
 		hirePromise: nep ? f("Use a promise to hire your %s as %s?", nep.piece, nep.as) : hiring && f("Use a promise for the %s hire?", hiring), hirePreference: hiring && f("Hiring Preference: make them hire your piece as the %s?", hiring),
 		defenceChoice: view?.defence_ask && (view.defence_ask.order ? t("Choose which region the Company defends first") : t("Choose which allies the Commander exhausts")),
@@ -183,7 +184,8 @@ const YES_NO = {
 const PLAIN = { administer: "Administer", buildShip: "Build a ship", regiment: "Raise a regiment", dividend: "Pay a dividend", roll: "Roll the dice",
 	drawLaw: "Draw a law", takeDeckTop: "Take the top card of the deck", takeDebt: "Take one more Company debt step", payOne: "Pay one prize now" };
 
-const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting" };
+const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting",
+	crownFavor: "Buy nothing more" };
 
 // A power-marker swap (edge) or an elephant spot (region * 10 + head region + 1, 0 = centre); both arrive as a bare Amount.
 // shortcut: edges 0..2 and elephant spots 0..2 collide, tell them apart by the card if that ever shows.
@@ -211,8 +213,25 @@ function crownTrade(v, who) {
 	const [kind, item] = entry(v.trade), price = cubes(Math.abs(v.cubes));
 	if (kind === "take") return f("Take %s from the Crown for %s", ent(item), price);
 	if (kind === "cash") return f("Give £3 to the Crown for %s", price);
+	if (kind === "pound") return f("Give £1 to the Crown for %s", price);
+	if (kind === "takeShare") return f("Take a Company share from the Crown for %s", price);
+	if (kind === "giveShare") return v.cubes > 0 ? f("Give a Company share to the Crown for %s", price) : f("Pay %s to give the Crown a Company share", price);
 	if (kind === "removePromise") return f("Remove %s's promise (%s) from the game for %s", who(item.guarantor), PROMISES[item.kind], price);
 	return f("Give %s to the Crown for %s", ent(item), price);
+}
+
+// A Crown Handbook favor bought with promise cubes (engine PaidFavor).
+function buyFavor({ favor, cubes: n }) {
+	const [kind, item] = entry(favor), price = cubes(n);
+	const what = {
+		takeCash: () => t("Take £1 from the Crown"), takePrestige: () => f("Take %s from the Crown", LONDON[item]),
+		takeBlackmail: () => t("Take one of the Crown's blackmail cards at random"), consent: () => t("Buy the Crown's consent"),
+		invest: () => t("Have the Crown invest in your firm"), bribe: () => t("Bribe the Crown to elect you Chairman"),
+		support: () => (n > 1 ? f("Have %s Crown shares support you as Chairman", n) : t("Have 1 Crown share support you as Chairman")),
+		hire: () => t("Make the Crown's hiring decision yourself"), moreDebt: () => t("Have the Crown raise 1 more Company debt"),
+		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate up to £3 to the %s", office(item)),
+	}[kind]();
+	return f("%s for %s", what, price);
 }
 
 // One entry per action; v is its payload, who names a seat, kind is the decision being answered.
@@ -226,6 +245,7 @@ const ACTIONS = {
 	giveCubes: (v, who) => f("Give %s to %s", cubes(v.amount), who(v.to)),
 	giveButton: (v, who) => f("Give the Player Button to %s", who(v.to)),
 	crownTrade,
+	buyFavor,
 	seat: (v, who, kind, view) => ({
 		chairmanSupport: () => f("Support %s for Chairman", who(v)), chairmanPick: () => f("Elect %s Chairman", who(v)),
 		mergeDrop: () => f("Remove %s's share from the firm", who(v)),
@@ -593,6 +613,7 @@ const HINTS = {
 	londonPromise: "A guarantor promised you the London card they would take. {Y}: you spend the promise and the card is yours. {N}: they take it.",
 	bonusPromise: "You hold an officeholder's-bonus promise on the bonus just paid. {Y}: you collect the money from them and the promise is spent. {N}: they keep it and you keep the promise.",
 	setupDraft: "You drew 3 setup cards: keep 2 and give the third to the Crown. Choose the card to give away.",
+	crownFavor: "The Crown is about to act. Buy the favors you want with promise cubes, as many as you can pay for, then click {D}. From the Firms to the Revenue phase you may also trade with the Crown first (Give…).",
 	blackmailCancel: "Your Man on the Inside can stop this blackmail card. {Y}: the card is spent and the blackmail has no effect. {N}: it takes effect.",
 	firmPayFrom: "The firm's expenses are paid from its London and India treasuries. Choose how much comes from London; the rest comes from India.",
 	chinaTrade: "Roll one die per ship in China (a 1 or 2 succeeds, one attempt only). Success raises the Company balance by £4 per export icon in Company-controlled regions and pays you £1 per icon. {Y}: the roll is made. {N}: no roll this turn.",

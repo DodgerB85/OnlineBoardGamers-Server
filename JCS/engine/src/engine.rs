@@ -52,6 +52,7 @@ impl State {
             MilitaryOversight => self.legal_military_oversight(),
             OversightAppoint => self.legal_oversight_appoint(),
             SetupDraft => self.legal_setup_draft(),
+            CrownFavor => self.legal_crown_favor(),
             BonusPromise => vec![Action::Yes, Action::No],
             OversightConsent => vec![Action::Yes, Action::No],
             PresOrder => self.legal_pres_order(),
@@ -154,9 +155,10 @@ impl State {
             return Err(Illegal("illegal action"));
         }
         s.log_mark = s.log.len();
-        let for_crown = s.decision.proxy.is_some();
+        // the Button passes after its holder broke the Crown's tie, not after a bought decision
+        let tie_broken = s.decision.proxy.is_some() && !s.crown_tie.is_empty();
         s.step(a);
-        if for_crown {
+        if tie_broken {
             s.pass_button();
         }
         s.advance();
@@ -180,6 +182,7 @@ impl State {
         use Kind::*;
         match self.decision.kind {
             SetupDraft => self.do_setup_draft(a),
+            CrownFavor => self.do_crown_favor(a),
             Retire => self.do_retire(a),
             Prestige => self.do_prestige(a),
             LondonPromise => self.do_london_promise(a),

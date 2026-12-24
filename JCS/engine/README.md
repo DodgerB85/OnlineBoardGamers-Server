@@ -39,9 +39,9 @@ Cards and gaps:
   Military Affairs, Presidency operations (Governors, Commanders, Presidents), Superintendent of China,
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
-  family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`). Not yet: the
-  favors players buy (changing a Crown decision, Crown consent, the handbook's trades), solo mode, the
-  draft variant.
+  family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`), and offers the
+  favors players buy (`PaidFavor`) for London Season, Firms, Hiring and Chairman. Not yet: the paid favors
+  of the later handbook sections (Director of Trade to Parliament), solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -50,8 +50,9 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 
 ## Rule interpretations
 - Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
-  choice between players. An empty AI deck reshuffles every card except the faceup one. "Fitted Ships" counts
-  ships out of the Shipyard. Expert gives the Crown 3 unused setup extras before the draft (shortcut).
+  choice between players, but not after a decision a player bought. An empty AI deck reshuffles every card
+  except the faceup one. "Fitted Ships" counts ships out of the Shipyard. Expert gives the Crown 3 unused
+  setup extras before the draft (shortcut).
   The Crown's £2 retirement "earns a card" when fewer seats have retired this season than there are
   display cards (shortcut). With one family action, the Crown takes its chart's first viable action and then
   always the extra action; the handbook's "treat that action as an extra action" swap is not modelled.
@@ -125,9 +126,11 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
   would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
   would take) is refused. A Chairman candidate needs a Court share when the support is counted.
-  A player who has declared support cannot give a share away until every player has declared.
-- Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through the
-  favors on its family board, from the Firms phase to the end of Revenue. A gain is capped by the cubes the
+  A player who has declared support cannot give a share away until every player has declared. With 2
+  players, the others vote with the shares they hold on their turn. With 3-6 players, the voters are those who
+  held a share when the election began (shortcut: keeps saved games loading, as they replay their moves).
+- Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through favors.
+  Those on its family board run from the Firms phase to the end of Revenue. A gain is capped by the cubes the
   Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
   promise card a player removes may be any card they hold, their own or the other player's; it returns to
   its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
@@ -142,6 +145,22 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   elected by the player with a Court majority, or by the pick of a former Chairman with at least half the
   Court. When the Crown fits a player's ship, its owner pays one cube if able. If the Crown has one cube for
   two consenting players, the Button holder gets it and passes the Button.
+- Crown favors players buy: a `CrownFavor` decision just before the Crown acts at the favor's step, listing
+  only what the player can fully pay and what would change something. The Button holder is asked first, and
+  the Button does not pass. A buyer goes on until they pass, then the other player may answer. A bought
+  consent, investment or bribe makes the Crown answer at once; a bought hiring decision gives the player
+  every legal candidate until the office is filled. In a Chairman election the Crown sells its whole vote (3
+  cubes, 12 under Deregulation) when it would elect itself: with a majority, or with an equality as the
+  former Chairman who picks. Otherwise each of its shares that supports the buyer costs 1 cube, and the rest
+  back the Crown. Further Debt costs the climate's price for the first advance above 3, then 1 cube for each
+  Crown share the majority lacks. The Crown is asked for Nepotism consent after the other player, whose
+  refusal would waste the cubes. London Season's £1 for 1 cube comes right after the Crown's retirements; the
+  prestige and blackmail purchases come at the end of the Prestige step. A bought investment still needs the
+  Crown's Company-share majority and must not give it the firm's majority. The £3 for an office is asked
+  once, before the Crown Chairman's first allocation step, and is always the full £3 or what is left
+  (shortcut). The Crown's Debt never goes past the 3 free advances, even when more is bought (shortcut).
+- Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
+  is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.
