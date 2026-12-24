@@ -25,8 +25,8 @@ test("options map to the board or card element the player clicks", () => {
 		[{ merge: { with: 3 } }, "firm:3"],
 		[{ takeover: { manager: 1 } }, "firm:1"],
 		[{ place: { owner: 1, order: 7 } }, "order:7"],
-		[{ buyFavor: { favor: { allocate: { president: 1 } }, cubes: 1 } }, "office:5"],
-		[{ buyFavor: { favor: { allocate: "trade" }, cubes: 1 } }, "office:1"],
+		[{ buyFavor: { favor: { allocate: { office: { president: 1 }, amount: 2 } }, cubes: 1 } }, "office:5"],
+		[{ buyFavor: { favor: { allocate: { office: "trade", amount: 2 } }, cubes: 1 } }, "office:1"],
 		[{ buyFavor: { favor: { takePrestige: 22 }, cubes: 5 } }, "london:22"],
 		[{ buyFavor: { favor: "consent", cubes: 2 } }, null],
 	];

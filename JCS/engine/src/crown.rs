@@ -140,6 +140,10 @@ impl State {
         }
         let legal = self.legal_actions();
         let mut choices = self.crown_choices(&legal);
+        if kind == Kind::ChairmanDebt {
+            // the bought advances above the 3 free ones: the Crown asks the shareholders for each
+            self.ctx.cur = self.crown_debt_asked().saturating_sub(3);
+        }
         // the favors bought for this decision are spent
         self.ctx.offer.take_if(|o| o.step == step);
         choices.retain(|a| legal.contains(a));
@@ -334,7 +338,12 @@ impl State {
                 }
             }
             // the six treasuries; a Governor General uses the Director of Trade's
-            FavorStep::Allocate => v.extend((1..=6).map(|ix| (Allocate(Office::from_ix(ix)), 1))),
+            FavorStep::Allocate => {
+                let most = self.balance.clamp(0, 3) as u8;
+                for office in (1..=6).map(Office::from_ix) {
+                    v.extend((1..=most).map(|amount| (Allocate { office, amount }, 1)));
+                }
+            }
             FavorStep::Decision(kind) => v = self.decision_favors(kind, seat),
             _ => {}
         }
@@ -418,7 +427,7 @@ impl State {
             }
             Kind::ChairmanDebt => {
                 let asked = self.crown_debt_asked();
-                let most = self.legal_chairman_debt().len() as u32 - 1;
+                let most = (DEBT_MAX - self.debt) as u32;
                 let mut v = vec![];
                 if asked < most {
                     v.push((MoreDebt, by_climate([1, 1, 2, 2, 3])));
@@ -446,6 +455,7 @@ impl State {
         let seat = self.actor();
         let crown = self.crown.unwrap();
         let buyer_first = self.both_players(Some(seat));
+        let rival = self.rival_for(seat, &a);
         let offer = self.ctx.offer.as_mut().unwrap();
         let Action::BuyFavor { favor, cubes } = a else {
             offer.ask.retain(|&s| s != seat);
@@ -476,7 +486,7 @@ impl State {
                 let card = cards[(self.rand() % cards.len() as u64) as usize];
                 self.card_loc[card as usize] = CardLoc::Hand(seat);
             }
-            PaidFavor::Allocate(o) => self.allocate(o.ix(), 3.min(self.balance as u32)),
+            PaidFavor::Allocate { office, amount } => self.allocate(office.ix(), amount as u32),
             PaidFavor::Consent => self.crown_answers(step, Action::Yes),
             PaidFavor::Invest => {
                 // nobody to ask: the manager agreed by paying for it
@@ -489,6 +499,36 @@ impl State {
                 self.ctx.cur += cubes as u32;
             }
         }
+        // rulebook "Player Button": both wanted a favor only one could have
+        let sold_out = matches!(favor, PaidFavor::Hire | PaidFavor::Bribe)
+            || rival.is_some_and(|s| !self.could_buy(step, s, favor));
+        if rival.is_some() && sold_out {
+            self.pass_button();
+        }
+    }
+
+    /// The other player, when the Button holder `seat` buys a favor of which there may be only
+    /// one left, and that player could have bought it and has not passed.
+    fn rival_for(&self, seat: u8, a: &Action) -> Option<u8> {
+        use PaidFavor::*;
+        let offer = self.ctx.offer.as_ref()?;
+        let Action::BuyFavor { favor, .. } = *a else { return None };
+        let scarce = matches!(
+            favor,
+            TakeCash | TakePrestige(_) | TakeBlackmail | Bribe | Support | Hire
+        );
+        let waiting =
+            |&s: &u8| s != seat && !self.favors_skipped.contains(&s) && self.could_buy(offer.step, s, favor);
+        if !scarce || self.button != Some(seat) {
+            return None;
+        }
+        offer.ask.iter().copied().find(waiting)
+    }
+
+    fn could_buy(&self, step: FavorStep, seat: u8, wanted: PaidFavor) -> bool {
+        self.paid_favors(step, seat)
+            .iter()
+            .any(|a| matches!(a, Action::BuyFavor { favor, .. } if *favor == wanted))
     }
 
     /// The Crown gives the answer a player paid for, which spends the offer.

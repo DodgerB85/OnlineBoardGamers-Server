@@ -126,9 +126,8 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
   would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
   would take) is refused. A Chairman candidate needs a Court share when the support is counted.
-  A player who has declared support cannot give a share away until every player has declared. With 2
-  players, the others vote with the shares they hold on their turn. With 3-6 players, the voters are those who
-  held a share when the election began (shortcut: keeps saved games loading, as they replay their moves).
+  A player who has declared support cannot give a share away until every player has declared. The
+  others vote with the shares they hold on their turn.
 - Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through favors.
   Those on its family board run from the Firms phase to the end of Revenue. A gain is capped by the cubes the
   Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
@@ -146,8 +145,9 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Court. When the Crown fits a player's ship, its owner pays one cube if able. If the Crown has one cube for
   two consenting players, the Button holder gets it and passes the Button.
 - Crown favors players buy: a `CrownFavor` decision just before the Crown acts at the favor's step, listing
-  only what the player can fully pay and what would change something. The Button holder is asked first, and
-  the Button does not pass. A buyer goes on until they pass, then the other player may answer. A bought
+  only what the player can fully pay and what would change something. The Button holder is asked first. The
+  Button passes when its holder buys the last of a favor the other player could also have bought and had not
+  passed on (cash, a card, a hiring decision, the Chairman vote): both are taken to want it. A buyer goes on until they pass, then the other player may answer. A bought
   consent, investment or bribe makes the Crown answer at once; a bought hiring decision gives the player
   every legal candidate until the office is filled. In a Chairman election the Crown sells its whole vote (3
   cubes, 12 under Deregulation) when it would elect itself: with a majority, or with an equality as the
@@ -156,9 +156,9 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Crown share the majority lacks. The Crown is asked for Nepotism consent after the other player, whose
   refusal would waste the cubes. London Season's £1 for 1 cube comes right after the Crown's retirements; the
   prestige and blackmail purchases come at the end of the Prestige step. A bought investment still needs the
-  Crown's Company-share majority and must not give it the firm's majority. The £3 for an office is asked
-  once, before the Crown Chairman's first allocation step, and is always the full £3 or what is left
-  (shortcut). The Crown's Debt never goes past the 3 free advances, even when more is bought (shortcut).
+  Crown's Company-share majority and must not give it the firm's majority. The £3 or less for an office is
+  offered before each numbered allocation step that pays something, and always before the first. Each Debt
+  advance bought above the 3 free ones is put to the other shareholders; the cubes stay spent if they refuse.
   Takeover consent is sold only when the Crown's shares decide the vote. `SkipFavors` stops the offers to a
   player until the next phase (the London Season counts as one), except for consent to their own proposals.
 - Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase

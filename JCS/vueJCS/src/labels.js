@@ -235,7 +235,7 @@ function buyFavor({ favor, cubes: n }) {
 		invest: () => t("Have the Crown invest in your firm"), bribe: () => t("Bribe the Crown to elect you Chairman"),
 		support: () => (n > 1 ? f("Have %s Crown shares support you as Chairman", n) : t("Have 1 Crown share support you as Chairman")),
 		hire: () => t("Make the Crown's hiring decision yourself"), moreDebt: () => t("Have the Crown raise 1 more Company debt"),
-		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate up to £3 to the %s", office(item)),
+		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate £%s to the %s", item.amount, office(item.office)),
 	}[kind]();
 	return f("%s for %s", what, price);
 }
@@ -396,7 +396,7 @@ export function optionTarget(option, view) {
 		const [favor, item] = entry(value.favor);
 		if (favor === "takePrestige") return `london:${item}`;
 		if (favor !== "allocate") return null;
-		return `office:${item === "trade" && view?.offices?.[7].in_play ? 7 : officeIndex(item)}`; // a Governor General uses the Director of Trade's treasury
+		return `office:${item.office === "trade" && view?.offices?.[7].in_play ? 7 : officeIndex(item.office)}`; // a Governor General uses the Director of Trade's treasury
 	}
 	if (kind === "formFirm") return `seat:${view.decision.seat}`; // your own player board
 	if (kind === "seat") return `seat:${value}`;
@@ -475,6 +475,7 @@ const moveChip = ({ piece, from }, who) => {
 // The short form of an option: what differs between the choices at one click target (a player's seat dot and name, an amount, a verb).
 // The full sentence stays the aria-label/title (describeOption).
 const SHORT = {
+	buyFavor: ({ favor }) => favor.allocate && { text: `£${favor.allocate.amount}` },
 	hire: (v, who) => ({ seat: v.from.owner, text: who(v.from.owner) }),
 	playHiringPreference: (v, who) => ({ seat: v.from.owner, text: who(v.from.owner) }),
 	appoint: (v, who, kind) => ({ seat: v.seat, text: kind === "warOfficers" ? t("Officer") : who(v.seat) }),

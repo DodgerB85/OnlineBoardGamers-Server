@@ -356,13 +356,9 @@ impl State {
                             continue;
                         }
                         self.ctx.k = 10;
-                        // shortcut: with 3-6 players the voters are fixed here, even if shares then
-                        // change hands, so games saved as move logs still load; poll them like the
-                        // 2-player game once a save keeps its rules version
                         self.ctx.list = self
                             .clockwise(self.chair_seat())
                             .into_iter()
-                            .filter(|&s| self.crown.is_some() || self.shares_of(s) > 0)
                             .map(|s| s as u32)
                             .collect();
                         self.ctx.amounts = vec![0; self.players.len()];
@@ -419,9 +415,7 @@ impl State {
                 // Chairman election: players with shares declare support.
                 10 => {
                     // a seat without a share waits behind the others: a trade may bring it one
-                    let votes = |&k: &usize| {
-                        self.crown.is_none() || self.shares_of(self.ctx.list[k] as u8) > 0
-                    };
+                    let votes = |&k: &usize| self.shares_of(self.ctx.list[k] as u8) > 0;
                     if let Some(k) = (self.ctx.i..self.ctx.list.len()).find(votes) {
                         let voter = self.ctx.list.remove(k);
                         self.ctx.list.insert(self.ctx.i, voter);
@@ -494,10 +488,8 @@ impl State {
             // a player backs share by share; the Crown, with all it did not sell (PaidFavor)
             let backing = if Some(seat) == self.crown {
                 left
-            } else if self.crown.is_some() {
-                left.min(1)
             } else {
-                1
+                left.min(1)
             };
             self.ctx.amounts[c as usize] += backing;
             self.ctx.cur += backing;

@@ -32,7 +32,7 @@ test("2-player transfers name the promise cubes they move", () => {
 
 test("Crown Handbook favors say what the promise cubes buy", () => {
 	assert.equal(label({ buyFavor: { favor: "takeCash", cubes: 2 } }), "Take £1 from the Crown for 2 promise cubes");
-	assert.equal(label({ buyFavor: { favor: { allocate: { president: 1 } }, cubes: 1 } }), "Have the Crown allocate up to £3 to the President of Madras for 1 promise cube");
+	assert.equal(label({ buyFavor: { favor: { allocate: { office: { president: 1 }, amount: 3 } }, cubes: 1 } }), "Have the Crown allocate £3 to the President of Madras for 1 promise cube");
 	assert.equal(label({ buyFavor: { favor: "support", cubes: 2 } }), "Have 2 Crown shares support you as Chairman for 2 promise cubes");
 	assert.equal(decisionTitle("crownFavor", { ctx: { office: "chairman" } }), "Hiring the Chairman: buy a favor from the Crown?");
 	assert.equal(label("done", "crownFavor"), "Buy nothing more");

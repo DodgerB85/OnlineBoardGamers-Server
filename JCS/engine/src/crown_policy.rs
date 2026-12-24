@@ -8,7 +8,7 @@
 use crate::action::{
     Action, CandFrom, Dir, Ent, FamAct, Kind, Office, Piece, PresPos, RetireFrom, Unit,
 };
-use crate::crown::{BEAR, BULL, LION, PEACOCK, STAG};
+use crate::crown::{BEAR, BULL, FavorStep, LION, PEACOCK, STAG};
 use crate::data::*;
 use crate::presidency::TOKEN;
 use crate::state::*;
@@ -47,6 +47,8 @@ impl State {
         let refuse: Vec<Action> =
             legal.iter().filter(|a| matches!(a, Action::No | Action::Done)).cloned().collect();
         match self.decision.kind {
+            // as Chairman it asks for each advance players bought above the 3 free ones
+            DebtConsent if self.ctx.cur > 0 && self.chairman() == self.crown => vec![Action::Yes],
             // Handbook p.2: "If any card requires permission or consent from the Crown, they will
             // not give it" and "If any card says the Crown 'may' do something, they will not."
             // Its blackmail stays facedown, and it never calls the Vote to Deregulate.
@@ -72,7 +74,7 @@ impl State {
             Hire => self.crown_hire(legal),
             // the Crown backs itself; it wins with a majority, or an equality as former Chairman
             ChairmanSupport | ChairmanPick => vec![Action::Seat(self.actor())],
-            ChairmanDebt => vec![Action::Amount(self.crown_debt_asked())],
+            ChairmanDebt => vec![Action::Amount(self.crown_debt_asked().min(3))],
             Envoy => self.crown_envoy(),
             EnvoyChoose => self.crown_envoy_order(legal),
             GovernSpend => self.crown_govern_spend(legal),
@@ -426,9 +428,7 @@ impl State {
                 .count(),
             _ => 0,
         } as u32;
-        // shortcut: never more than the 3 free advances, even when bought; more would need the
-        // Crown to poll its shareholders, add that if players ask for it
-        let most = self.legal_chairman_debt().len() as u32 - 1;
+        let most = (DEBT_MAX - self.debt) as u32;
         let bought = self.ctx.offer.as_ref().map_or(0, |o| o.debt);
         // decision_favors sells only what keeps the sum within 0..=most
         advances.min(most).saturating_add_signed(bought as i32)
@@ -436,7 +436,33 @@ impl State {
 
     /// Handbook "Allocate Company Balance": the climate's priority list, giving as much as
     /// possible to a step that cannot be paid in full; the remainder to the Manager of Shipping.
-    pub(crate) fn crown_allocate(&mut self) {
+    /// Players may buy "at any point before each step". Returns true while one is choosing.
+    pub(crate) fn crown_allocate(&mut self) -> bool {
+        let steps = self.crown_allocation_steps();
+        while let Some(step) = steps.get(self.ctx.n as usize) {
+            // a later step that pays nothing is no new moment to buy
+            let ask = self.ctx.n == 0 || !step.is_empty();
+            if ask && self.offer_favors(FavorStep::Allocate) {
+                return true;
+            }
+            for &(office, amount) in step {
+                self.crown_pays(office, amount);
+            }
+            self.ctx.offer = None;
+            self.ctx.n += 1;
+        }
+        self.crown_pays(Office::Shipping.ix(), u32::MAX);
+        false
+    }
+
+    fn crown_pays(&mut self, office: usize, amount: u32) {
+        let paid = amount.min(self.balance.max(0) as u32);
+        self.treasury[office] += paid;
+        self.balance -= paid as i32;
+    }
+
+    /// The numbered steps of the climate's list: (treasury, amount) for each payment.
+    fn crown_allocation_steps(&self) -> Vec<Vec<(usize, u32)>> {
         let order = self.ai_presidencies();
         let president = |p: u8| Office::President(p).ix();
         let trade = Office::Trade.ix(); // the Governor General draws on the same treasury
@@ -451,15 +477,14 @@ impl State {
             .filter(|&&p| self.crown_presides(p))
             .max_by_key(|&&p| (self.ships_in_zone(p), self.ai_rank(p)))
             .copied();
-        let steps: Vec<(usize, u32)> = match self.climate {
-            BULL => [each(4, &|p| self.home_ok(p)), vec![(trade, 5)]].concat(),
-            STAG => [
+        match self.climate {
+            BULL => vec![each(4, &|p| self.home_ok(p)), vec![(trade, 5)]],
+            STAG => vec![
                 each(4, &|p| self.crown_presides(p) && self.home_ok(p)),
                 each(1, &|p| self.crown_writers(p) > 0),
                 vec![(trade, 3)],
-            ]
-            .concat(),
-            LION => [
+            ],
+            LION => vec![
                 each(5, &|p| self.ships_in_zone(p) < 2)
                     .into_iter()
                     .map(|(_, n)| (shipping, n))
@@ -467,26 +492,18 @@ impl State {
                 most_ships.map(|p| (president(p), 4)).into_iter().collect(),
                 vec![(trade, 3)],
                 each(1, &|p| self.crown_writers(p) > 0),
-            ]
-            .concat(),
-            BEAR => [
+            ],
+            BEAR => vec![
                 each(4, &|p| self.crown_army_majority(p)),
                 each(2, &|p| self.crown_governs_in(p)),
                 if crown_gg { vec![(trade, 4)] } else { vec![] },
                 each(2, &|p| self.crown_writers(p) > 0),
-            ]
-            .concat(),
-            _ => [
+            ],
+            _ => vec![
                 each(5, &|p| self.crown_commands(p) || self.crown_officer_majority(p)),
                 each(2, &|p| self.crown_governs_in(p)),
                 if crown_gg { vec![(trade, 5)] } else { vec![] },
-            ]
-            .concat(),
-        };
-        for (office, amount) in steps.into_iter().chain([(shipping, u32::MAX)]) {
-            let paid = amount.min(self.balance.max(0) as u32);
-            self.treasury[office] += paid;
-            self.balance -= paid as i32;
+            ],
         }
     }
 
@@ -1314,7 +1331,7 @@ enum Spot {
 mod tests {
     use super::*;
     use crate::action::{Cand, Decision, PaidFavor, Trade};
-    use crate::crown::{BEAR, BULL, Favor, FavorStep, LION, PEACOCK, STAG};
+    use crate::crown::{BEAR, BULL, Favor, LION, PEACOCK, STAG};
 
     /// A 2-player game past the setup draft, at a Crown decision of `kind`.
     fn crown_at(kind: Kind) -> State {
@@ -1477,8 +1494,10 @@ mod tests {
         s.climate = PEACOCK;
         s.armies[0].commander = Some(2);
         s.balance = 12;
+        s.cubes = vec![0, 0, 12];
+        s.ctx = Ctx::default();
         let before = s.treasury;
-        s.crown_allocate();
+        assert!(!s.crown_allocate());
         assert_eq!(s.balance, 0);
         assert_eq!(s.treasury[Office::President(0).ix()] - before[Office::President(0).ix()], 5);
         assert_eq!(s.treasury[Office::Shipping.ix()] - before[Office::Shipping.ix()], 7);
@@ -2031,7 +2050,7 @@ mod tests {
             },
         };
         s = s.apply(0, &hire(2)).unwrap();
-        assert_eq!(s.button, Some(0), "no tie was broken");
+        assert_eq!(s.button, Some(1), "passed once, when both could buy the decision");
         s = s.apply(0, &Action::No).unwrap();
         assert!(buyers(&s), "a refused pick is not paid for again");
         s = s.apply(0, &hire(1)).unwrap();
@@ -2183,7 +2202,7 @@ mod tests {
     }
 
     #[test]
-    fn with_3_players_the_voters_are_fixed_when_the_election_begins() {
+    fn with_3_players_a_share_given_during_the_election_votes_for_its_new_owner() {
         let config = Config {
             players: 3,
             ..Config::default()
@@ -2194,13 +2213,76 @@ mod tests {
         s.ring = vec![0, 1, 2];
         s.chair_marker_seat = Some(0);
         play_from(&mut s, Phase::Hiring, Ctx::default());
-        assert_eq!(s.ctx.list, vec![0, 1]);
         s = s.apply(0, &Action::GiveShare { from: 0, to: 2 }).unwrap();
         s = s.apply(0, &Action::Seat(1)).unwrap();
-        assert_eq!(
-            (s.ctx.amounts.clone(), s.decision.seat),
-            (vec![0, 1, 0], Some(1))
-        );
+        assert_eq!((s.ctx.amounts.clone(), s.decision.seat), (vec![0, 0, 0], Some(1)));
+        s = s.apply(1, &Action::Done).unwrap();
+        assert_eq!(s.decision.seat, Some(2), "the new owner votes");
+    }
+
+    #[test]
+    fn bought_debt_above_3_needs_the_other_shareholders_majority() {
+        for (answer, advances) in [(Action::Yes, 4), (Action::No, 3)] {
+            let mut s = crown_chairman();
+            s.climate = LION; // no ships: 3 free advances
+            s.company_ships = [0; 4];
+            s.extra_ships = Default::default();
+            s.debt = 0;
+            s.court = vec![0, 0, 2];
+            s.ctx.offer = None;
+            assert_eq!(asked(&mut s, FavorStep::Decision(Kind::ChairmanDebt)), Some(0));
+            assert_eq!(s.crown_debt_asked(), 3);
+            s = s.apply(0, &buy(PaidFavor::MoreDebt, 2)).unwrap();
+            for seat in [0, 1] {
+                if s.decision.kind == Kind::CrownFavor && s.decision.seat == Some(seat) {
+                    s = s.apply(seat, &Action::Done).unwrap();
+                }
+            }
+            // 4 shares with the Chairman's: the Crown's 2 are not a majority
+            assert_eq!((s.decision.kind, s.decision.seat, s.debt), (Kind::DebtConsent, Some(0), 3));
+            s = s.apply(0, &answer).unwrap();
+            assert_eq!(s.debt, advances);
+            assert_ne!(s.decision.kind, Kind::DebtConsent, "asked once for one favor");
+        }
+    }
+
+    #[test]
+    fn players_may_direct_money_before_each_allocation_step() {
+        let mut s = bare(Kind::ChairmanAllocate);
+        s.offices[0].holder = s.crown;
+        s.climate = BULL;
+        s.cubes = vec![4, 0, 8];
+        s.button = Some(0);
+        s.balance = 30;
+        s.treasury = Default::default();
+        s.ctx = Ctx::default();
+        assert!(s.crown_allocate(), "before step 1");
+        s.step(Action::Done);
+        assert!(s.crown_allocate(), "before step 2");
+        assert_eq!((s.ctx.n, s.treasury[Office::Trade.ix()]), (1, 0));
+        s.step(Action::Done);
+        assert!(!s.crown_allocate());
+        assert_eq!((s.treasury[Office::Trade.ix()], s.balance), (5, 0));
+    }
+
+    #[test]
+    fn the_button_passes_when_its_holder_buys_the_last_favor_the_other_could_have_had() {
+        let london = FavorStep::LondonSeason;
+        let take = buy(PaidFavor::TakeCash, 2);
+        for (cash, other_cubes, other_passed, holder) in
+            [(1, 2, false, 1), (2, 2, false, 0), (1, 1, false, 0), (1, 2, true, 0)]
+        {
+            let mut s = bare(Kind::Retire);
+            s.cubes = vec![4, other_cubes, 4];
+            s.button = Some(0);
+            s.players[2].cash = cash;
+            assert_eq!(asked(&mut s, london), Some(0));
+            if other_passed {
+                s.ctx.offer.as_mut().unwrap().ask = vec![0];
+            }
+            s.step(take.clone());
+            assert_eq!(s.button, Some(holder), "{cash} {other_cubes} {other_passed}");
+        }
     }
 
     #[test]
@@ -2248,12 +2330,15 @@ mod tests {
         s.ctx.j = 2;
         s.ctx.offer = None;
         s.treasury = Default::default();
-        let to_trade = buy(PaidFavor::Allocate(Office::Trade), 1);
+        let to_trade = |amount| {
+            let office = Office::Trade;
+            buy(PaidFavor::Allocate { office, amount }, 1)
+        };
         assert_eq!(asked(&mut s, FavorStep::Allocate), Some(0));
-        assert_eq!(s.legal_actions().len(), 8, "six treasuries, or pass or skip");
-        s.step(to_trade.clone());
-        s.step(to_trade);
-        assert_eq!((s.treasury[Office::Trade.ix()], s.balance), (5, 0));
+        assert_eq!(s.legal_actions().len(), 20, "£1 to £3 for six treasuries, or pass or skip");
+        s.step(to_trade(1));
+        s.step(to_trade(3));
+        assert_eq!((s.treasury[Office::Trade.ix()], s.balance), (4, 1));
     }
 
     #[test]
@@ -2265,7 +2350,7 @@ mod tests {
         let (more, less) = (PaidFavor::MoreDebt, PaidFavor::LessDebt);
         for (climate, asks, offers) in [
             (PEACOCK, 0, vec![buy(more, 3), Action::Done, Action::SkipFavors]),
-            (LION, 3, vec![buy(less, 2), Action::Done, Action::SkipFavors]),
+            (LION, 3, vec![buy(more, 2), buy(less, 2), Action::Done, Action::SkipFavors]),
         ] {
             s.climate = climate;
             s.ctx.offer = None;

@@ -3,7 +3,7 @@
 
 use crate::action::*;
 use crate::blackmail::BmWindow;
-use crate::crown::{Favor, FavorStep};
+use crate::crown::Favor;
 use crate::data::*;
 use crate::state::*;
 
@@ -305,13 +305,9 @@ impl State {
             2 => {
                 let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
                 if self.balance > 0 && self.crown == Some(ch) {
-                    // handbook p.5: £3 to an office players choose, "at any point before each step"
-                    // shortcut: asked once, before the first step; ask before each if players
-                    // want to protect the first ones when the Balance is short
-                    if self.offer_favors(FavorStep::Allocate) {
+                    if self.crown_allocate() {
                         return true;
                     }
-                    self.crown_allocate();
                 }
                 if self.balance <= 0 {
                     self.chairman_done();
@@ -364,6 +360,7 @@ impl State {
         if self.ctx.list.is_empty() && !self.ctx.flag {
             // the Chairman proposes (or stops)
             if a == Action::Yes {
+                self.ctx.cur = self.ctx.cur.saturating_sub(1); // a Crown Chairman's bought requests
                 self.ctx.flag = true;
                 self.ctx.k = self.shares_of(ch);
                 self.ctx.list = (0..self.n())

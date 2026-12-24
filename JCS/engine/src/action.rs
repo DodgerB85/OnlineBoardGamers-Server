@@ -133,8 +133,8 @@ pub enum PaidFavor {
     MoreDebt,
     /// p.5: the Crown Chairman asks for one less Company Debt advance.
     LessDebt,
-    /// p.5: £3 (or less) of the Company Balance goes to this office before the Crown allocates.
-    Allocate(Office),
+    /// p.5: £3 (or less) of the Company Balance goes to this office before the Crown's next step.
+    Allocate { office: Office, amount: u8 },
 }
 
 /// A family action (and the opportunity marker spaces).
