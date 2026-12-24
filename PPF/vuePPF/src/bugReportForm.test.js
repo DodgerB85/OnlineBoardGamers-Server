@@ -13,6 +13,26 @@ for (const [source, target] of [
 ]) script = script.replaceAll(JSON.stringify(source), JSON.stringify(target));
 const { default: BugReportForm } = await import("data:text/javascript;base64," + Buffer.from(script).toString("base64"));
 
+test("bug report form limits screenshots by count, type and size", () => {
+	const scope = effectScope();
+	try {
+		const state = scope.run(() => BugReportForm.setup(reactive({ gameCode: "FCM", gameId: 1, getGameData: () => "{}" }), { expose() {}, emit() {} }));
+		state.labels.value = { imageError: "Bad image." };
+		const png = () => new File(["x"], "a.png", { type: "image/png" });
+		state.addImages([new File(["x"], "a.gif", { type: "image/gif" })]);
+		assert.equal(state.error.value, "Bad image.");
+		state.addImages([png(), png(), png()]);
+		assert.equal(state.error.value, "");
+		state.addImages([png()]);
+		assert.equal(state.images.value.length, 3);
+		assert.equal(state.error.value, "Bad image.");
+		state.removeImage(0);
+		assert.equal(state.images.value.length, 2);
+	} finally {
+		scope.stop();
+	}
+});
+
 test("bug report submit explains why it is unavailable", async () => {
 	const props = reactive({ gameCode: "FCM", gameId: 1, getGameData: () => "{}" });
 	const scope = effectScope();

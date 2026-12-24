@@ -48,6 +48,7 @@ except Exception as e:
 # Import models after Django setup to avoid import errors
 
 
+from Lobby.bugReports import delete_expired_report_data
 from Lobby.models import (
     Game,
     Tournament,
@@ -73,6 +74,15 @@ def daysSinceLastMove(latestUpdate):
     elapsedTotalDays = math.floor(elapsedTotalSeconds / 60 / 60 / 24)
     return elapsedTotalDays
 
+
+# 0. Delete bug report screenshots and snapshots older than 30 days (the reports stay)
+if ACTUALLY_DELETE_ITEMS:
+    try:
+        expired_images, expired_snapshots = delete_expired_report_data()
+        print(f"Deleted bug report screenshots: {expired_images}, snapshots: {expired_snapshots}")
+    except Exception as e:
+        print(f"Bug report cleanup failed: {e}")
+        SN_sendAdminErrorMessage(f"Bug report cleanup failed: {type(e).__name__}")
 
 # 1. Process Games (Combined monitored and active logic)
 for gameCode in GAME_CODES:
