@@ -33,7 +33,7 @@ GAME_BG_STATS_COMPONENTS = [
     "AQY/vueAQY/src/components/MapActionArea.vue",
     "BUS/vueBUS/src/components/ActionArea.vue",
     "CNS/vueCNS/src/components/ActionArea.vue",
-    "DDL/vueDDL/src/components/ActionPanel.vue",
+    "DDL/vueDDL/src/components/GameOverPanel.vue",
     "FCM/vueFCM/src/components/ActionArea.vue",
     "HLC/static/HLC/JS/HLCbgStats.js",
     "IND/vueIND/src/components/ActionArea.vue",

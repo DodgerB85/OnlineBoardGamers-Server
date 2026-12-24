@@ -697,3 +697,83 @@ describe("setup departures", () => {
 		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_GEAR)
 	})
 })
+
+describe("missed seats and game-end reasons", () => {
+	it("ends at action turn 24 with the action-track reason", () => {
+		const state = game()
+		state.gameflow.turn = 24
+		state.gameflow.turnType = rf.TURN_ACTION
+		state.players[0].ship.node = "P8"
+		state.players[0].gear = ["cargo", "cargo", "cargo", null, null, null, null, null]
+		const result = rules.finishActionTurn(state)
+		expect(result.ok).toBe(true)
+		expect(result.gameOver).toBe(true)
+		expect(state.gameflow.endReason).toBe("actionTrack")
+		expect(result.endReason).toBe("actionTrack")
+	})
+
+	it("keeps missing seats last with their real index and excludes them from winners", () => {
+		const state = game(4)
+		state.players[0].score = 40
+		state.players[1].score = 10
+		state.players[2].score = 50
+		state.players[3].score = 20
+		state.players[2].missing = true
+		state.players[2].displayName = rf.BOT_NAME
+		const positions = rules.computeFinalPositions(state)
+		expect(positions[0]).toEqual([0])
+		expect(positions[positions.length - 1]).toEqual([2])
+		expect(positions.flat().slice(0, 3).sort()).toEqual([0, 1, 3])
+		const ended = rules.endGame(state, "admin")
+		expect(state.gameflow.endReason).toBe("admin")
+		expect(ended.winnerNames).toEqual(["P1"])
+		expect(state.gameflow.winnerNames).toEqual(["P1"])
+	})
+
+	it("marks removal, drops from turn order, keeps full turn order and ends under two players", () => {
+		const state = game(3)
+		state.gameflow.turnType = rf.TURN_CHOOSE
+		const result = rules.removeMissingPlayers(state, [0], "resign", 1)
+		expect(result.ok).toBe(true)
+		expect(state.players[0].missing).toBe(true)
+		expect(state.players[0].displayName).toBe(rf.BOT_NAME)
+		expect(state.gameflow.turnOrder).toEqual([1, 2])
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+		expect(state.gameflow.phase).toBe(rf.PHASE_MAIN)
+
+		const stoppage = rules.removeMissingPlayers(state, [1], "kickout", 2)
+		expect(stoppage.gameOver).toBe(true)
+		expect(stoppage.endReason).toBe("notEnoughPlayers")
+		expect(state.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
+		expect(state.gameflow.endReason).toBe("notEnoughPlayers")
+		expect(state.gameflow.finalPositions).toEqual([[2], [0], [1]])
+		expect(state.gameflow.winnerNames).toEqual(["P3"])
+		expect(state.gameflow.turnOrder).toEqual([2])
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+	})
+
+	it("skips a missing current player's started action turn before removing the seat", () => {
+		const state = game(3)
+		state.gameflow.turnType = rf.TURN_ACTION
+		state.players[0].ship.node = "P8"
+		state.gameflow.movement = { remaining: 3, active: true }
+		const result = rules.removeMissingPlayers(state, [0], "kickout", 1)
+		expect(result.gameOver).toBe(false)
+		expect(state.gameflow.turn).toBe(2)
+		expect(state.gameflow.turnType).toBe(rf.TURN_CHOOSE)
+		expect(state.gameflow.turnOrder).toEqual([1, 2])
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+	})
+
+	it("advances setup when a player leaves and keeps them in full turn order", () => {
+		const state = rules.createInitialState({ playerNames: ["A", "B", "C"], seed: 7 })
+		rules.submitGear(state, 0, ["cargo", "cargo", "cargo"])
+		rules.submitGear(state, 1, ["cargo", "cargo", "cargo"])
+		const result = rules.removeMissingPlayers(state, [2], "resign", 0)
+		expect(result.gameOver).toBe(false)
+		expect(state.gameflow.setup.stage).toBe(rf.TURN_SETUP_PLANET)
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+		expect(state.gameflow.turnOrder).toEqual([0, 1])
+		expect(rules.currentSetupPlayer(state)).toBe(0)
+	})
+})

@@ -1,13 +1,16 @@
 /**
- * Visual helpers (images / phase strings).
+ * Visual helpers (images / phase strings / instructions / history labels).
  */
 
 import * as rf from "./DDLreference.js"
 import { goodImage } from "./DDLfuncs.js"
 import * as map from "./DDLmap.js"
+import { useModelStore } from "../stores/DDLstore.js"
+import { usePersonalStore } from "../stores/DDLpersonal.js"
 import i18n from "../i18n.js"
 
 const t = i18n.global.t
+const ICON_BASE = "/static/DDL/images/"
 
 export function phaseStr(phase) {
 	if (phase === rf.PHASE_SETUP) return t("phase.setup")
@@ -16,22 +19,103 @@ export function phaseStr(phase) {
 	return t("phase.unknown", { phase })
 }
 
+function flowPlayer(store) {
+	const index = store.gameflow.turnOrder?.[0] ?? -1
+	return index >= 0 ? store.players[index] : null
+}
+
+function flowPlanet(store) {
+	const player = flowPlayer(store)
+	const node = player?.ship?.node
+	return node ? rf.planetByNode(node) : null
+}
+
+function playerMissing(player) {
+	return !!player && (player.missing === true || player.displayName === rf.BOT_NAME)
+}
+
+function canMoveNow(store) {
+	const player = flowPlayer(store)
+	if (!player || playerMissing(player) || !player.ship?.node) return false
+	if ((store.gameflow.movement?.remaining || 0) > 0) return true
+	return (player.energy?.[rf.RED_ENERGY] || 0) + (player.virtual?.[rf.RED_ENERGY] || 0) > 0
+}
+
 // The current step of the game, shared by the action panel title and the status
-// bar so the two cannot disagree.
+// bar so the two cannot disagree. Panel-specific decisions win over leftover
+// movement points, and free highways win over the default action state.
 export function actionTitle(store) {
 	const gameflow = store.gameflow
-	if (gameflow.phase === rf.PHASE_SETUP) return t("phase.setup")
+	if (store.viewSettings?.showReplay) return t("replay.modeHint")
+	if (gameflow.phase === rf.PHASE_SETUP) {
+		if (gameflow.setup?.auction && !gameflow.setup.auctionResolved) return t("auction.title")
+		if (gameflow.setup?.stage === rf.TURN_SETUP_POSITION) return t("auction.choosePosition")
+		if (gameflow.setup?.stage === rf.TURN_SETUP_GEAR) return t("gearPicker.title")
+		return t("planetPicker.title")
+	}
 	if (gameflow.phase === rf.PHASE_GAME_OVER) return t("action.gameOver")
 	if (gameflow.turnType === rf.TURN_CHOOSE) return t("action.chooseTurn")
 	if (gameflow.pendingExplore) return t("explore.title")
-	if (gameflow.movement && gameflow.movement.remaining > 0) return t("action.move")
-	if (gameflow.freeHighwaysLeft > 0) return t("action.placeHighways")
-	if (store.context.action === rf.ACT_PLACE_HIGHWAYS) return t("action.placeHighways")
-	if (store.context.action === rf.ACT_MOVE) return t("action.move")
-	if (store.context.action === rf.ACT_BUILD) return t("action.build")
-	if (store.context.action === rf.ACT_TRADE) return t("action.trade")
-	if (store.context.action === rf.ACT_PATHWAY) return t("action.pathways")
+	const action = store.context?.action
+	if (action === rf.ACT_PATHWAY) return t("action.pathways")
+	if (action === rf.ACT_BUILD) return t("action.build")
+	if (action === rf.ACT_TRADE || action === rf.ACT_TRADE_OFFER || store.viewSettings?.showTrade) return t("action.trade")
+	if (action === rf.ACT_PLACE_HIGHWAYS) {
+		if (store.context?.highwayCostsEnergy) return t("action.buildHighway")
+		return gameflow.freeHighwaysLeft > 0 ? t("action.placeHighways") : t("action.buildHighway")
+	}
+	if (gameflow.freeHighwaysLeft > 0 && !store.context?.freeHighwaysFinished) return t("action.placeHighways")
+	if (action === rf.ACT_MOVE || (gameflow.movement?.remaining || 0) > 0) return t("action.move")
+	if (canMoveNow(store)) return t("action.move")
 	return t("action.title")
+}
+
+// One plain instruction line naming the decision and its board targets.
+export function actionInstruction(store) {
+	const flow = store.gameflow
+	if (store.viewSettings?.showReplay) return t("history.replayMode")
+	if (flow.phase === rf.PHASE_SETUP) {
+		if (flow.setup?.auction && !flow.setup.auctionResolved) return t("action.auctionInProgress")
+		if (flow.setup?.stage === rf.TURN_SETUP_POSITION) return t("auction.choosePosition")
+		if (flow.setup?.stage === rf.TURN_SETUP_GEAR) return t("action.placingGear")
+		return t("map.chooseStart")
+	}
+	if (flow.phase === rf.PHASE_GAME_OVER) {
+		if (flow.endReason === "actionTrack") return t("action.reasonActionTrack")
+		if (flow.endReason === "notEnoughPlayers") return t("action.reasonNotEnoughPlayers")
+		if (flow.endReason === "admin") return t("action.reasonAdmin")
+		return t("action.gameOver")
+	}
+	if (flow.turnType === rf.TURN_CHOOSE) return t("action.instructionChooseAction")
+	if (flow.pendingExplore) {
+		const planet = rf.PLANETS.find((p) => p.id === flow.pendingExplore.planetId)
+		return t("action.instructionExplore", { planet: planet ? planet.name : t("action.title") })
+	}
+	const action = store.context?.action
+	const planet = flowPlanet(store)
+	if (action === rf.ACT_PATHWAY) return t("action.instructionPathways")
+	if (action === rf.ACT_BUILD) return planet ? t("action.instructionBuild", { planet: planet.name }) : t("action.mustBeOnPlanetToBuild")
+	if (action === rf.ACT_TRADE) return planet ? t("action.instructionTrade", { planet: planet.name }) : t("action.mustBeOnPlanetToTrade")
+	if (action === rf.ACT_PLACE_HIGHWAYS) {
+		if (store.context?.highwayCostsEnergy || flow.freeHighwaysLeft <= 0) return t("action.instructionPlaceHighwayPaid")
+		return t("action.instructionPlaceHighways", { count: Math.max(1, flow.freeHighwaysLeft) })
+	}
+	if (flow.freeHighwaysLeft > 0 && !store.context?.freeHighwaysFinished) {
+		return t("action.instructionPlaceHighways", { count: flow.freeHighwaysLeft })
+	}
+	const remaining = flow.movement?.remaining || 0
+	if (remaining > 0) return t("action.instructionMove", { steps: remaining })
+	const player = flowPlayer(store)
+	if (player && canMoveNow(store)) return t("action.instructionMove", { steps: rf.shipSpeed(player.gear) })
+	if (planet) {
+		const planetState = store.board?.planets?.find((p) => p.id === planet.id)
+		if (planetState && ((planetState.site && !planetState.site.built) || (!planet.start && !planetState.factory))) {
+			return t("action.instructionBuild", { planet: planet.name })
+		}
+		return t("action.instructionTrade", { planet: planet.name })
+	}
+	if (action === rf.ACT_TRADE_OFFER || store.viewSettings?.showTrade) return t("action.tradeWithPlayers")
+	return t("action.endTurn")
 }
 
 export function turnTypeStr(turnType) {
@@ -76,6 +160,34 @@ export function energyLabel(colour) {
 	return keys[colour] ? t("energy." + keys[colour]) : ""
 }
 
+// Extracted component art with text fallbacks in the components that use them.
+export function gearImage(key) {
+	return ["cargo", "navigator", "builder", "merchant"].includes(key) ? ICON_BASE + "gear-" + key + ".webp" : ""
+}
+
+export function energyImage(colour) {
+	const keys = ["movement", "build", "trade"]
+	const key = typeof colour === "string" ? (keys.includes(colour) ? colour : "") : keys[colour]
+	return key ? ICON_BASE + "energy-" + key + ".webp" : ""
+}
+
+export function pointsImage() {
+	return ICON_BASE + "points.webp"
+}
+
+export function privilegeImage() {
+	return ICON_BASE + "privilege.webp"
+}
+
+export function pathwayImage(dir) {
+	if (dir === "in" || dir === "out") return ICON_BASE + "pathway-" + dir + ".webp"
+	return ""
+}
+
+export function shipImage() {
+	return ICON_BASE + "ship.webp"
+}
+
 export function getImage(image) {
 	if (image === "icon-house") return new URL(`../../../static/DDL/images/icon-house.svg`, import.meta.url).href
 	if (image === "icon-nextGame") return new URL(`../../../static/DDL/images/icon-nextGame.svg`, import.meta.url).href
@@ -88,9 +200,72 @@ export function getImage(image) {
 	if (image === "icon-scroll") return new URL(`../../../static/DDL/images/icon-scroll.svg`, import.meta.url).href
 	if (image === "icon-replay") return new URL(`../../../static/DDL/images/icon-replay.svg`, import.meta.url).href
 	if (image === "resign") return "/static/DDL/images/resign.jpg"
+	if (image === "box") return "/static/DDL/images/ddl_box.jpg"
+	if (image === "ship") return shipImage()
 	return ""
 }
 
+// Flexi-time helpers shared with the top menu and the action panel. Matches
+// RNB: remaining 24h allowance for the current player plus secondsToNextKickout.
+export function getFlexiSecondsToNextKickout() {
+	let personal
+	let store
+	try {
+		personal = usePersonalStore()
+		store = useModelStore()
+	} catch {
+		return 0
+	}
+	const index = store.gameflow.turnOrder?.[0] ?? -1
+	const name = index >= 0 ? store.players[index]?.name : ""
+	let used = 0
+	if (Array.isArray(personal.kickoutFlexiData)) {
+		for (const entry of personal.kickoutFlexiData) {
+			if (Array.isArray(entry) && entry.length >= 2 && entry[0] === name) {
+				used = Number(entry[1]) || 0
+				break
+			}
+		}
+	}
+	const remainingFlex = 24 * 60 * 60 - used
+	const next = Number(personal.secondsToNextKickout)
+	return Math.max(0, remainingFlex + (Number.isFinite(next) ? next : 0))
+}
+
+export function getFlexiKickoutTimerText() {
+	const seconds = getFlexiSecondsToNextKickout()
+	const hours = String(Math.floor(seconds / 3600))
+	const mins = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")
+	const secs = String(Math.floor(seconds % 60)).padStart(2, "0")
+	return hours + ":" + mins + ":" + secs
+}
+
+function missingIndicesFromParams(params) {
+	if (Array.isArray(params[0])) return params[0]
+	return params.filter((value) => typeof value === "number")
+}
+
+function missingReasonFromParams(params) {
+	if (Array.isArray(params[0]) && typeof params[1] === "string") return params[1]
+	return null
+}
+
+function missingNameTokens(params) {
+	let store
+	try {
+		store = useModelStore()
+	} catch {
+		return []
+	}
+	const indices = missingIndicesFromParams(params)
+	return indices
+		.map((index) => store.players[index])
+		.filter(Boolean)
+		.map((player) => {
+			const name = player.displayName === rf.BOT_NAME ? player.name : player.displayName
+			return { text: name, label: name }
+		})
+}
 
 export function historyActionLabel(entry) {
 	const event = entry[0]
@@ -119,13 +294,22 @@ export function historyActionLabel(entry) {
 	if (event === rf.HIST_PATHWAY) return t("history.pathway")
 	if (event === rf.HIST_TRADE_OFFER) return t(params[0] === "accept" ? "history.acceptTrade" : params[0] === "decline" ? "history.declineTrade" : "action.proposeTrade")
 	if (event === rf.HIST_END_TURN) return t("history.endTurn")
-	if (event === rf.HIST_GAME_END) return t("history.gameEnd")
+	if (event === rf.HIST_GAME_END) {
+		const reason = typeof params[0] === "string" ? params[0] : typeof params[1] === "string" ? params[1] : null
+		return reason === "admin" ? t("history.gameEnd") + " (" + t("history.admin") + ")" : t("history.gameEnd")
+	}
 	if (event === rf.HIST_AUCTION) return t("history.auction")
-	if (event === rf.HIST_MISSING) return t("history.missing")
+	if (event === rf.HIST_MISSING) {
+		const reason = missingReasonFromParams(params)
+		if (reason === "resign") return t("history.resign")
+		if (reason === "kickout") return t("history.kickout")
+		return t("history.missing")
+	}
 	if (event === rf.HIST_REWIND) return t("history.rewind")
 	if (event === rf.HIST_MOVEMENT) return t(params[0] === "start" ? "history.movementEnergy" : "history.stopMovement")
 	if (event === rf.HIST_EXPLORE) return t("history.explore")
 	if (event === rf.HIST_DISCARD) return params[0] === "cargo" ? t("discard.discardGood", { good: rf.goodName(params[1]) }) : t("discard.energyTitle")
+	if (event === rf.HIST_QUEUE) return params[0] === "add" ? t("history.preorder") : t("history.queue")
 	return t("history.event", { event })
 }
 
@@ -133,11 +317,13 @@ export function historyActionTokens(entry) {
 	const event = entry[0]
 	const params = entry[3] || []
 	const good = (id, count = 1) => ({ image: goodImage(id), label: rf.goodName(id), count })
-	const points = (count) => ({ image: goodImage(12), label: t("common.points"), count })
-	const energy = (colour, count) => ({ shape: "energy", colour: rf.ENERGY_HEX[colour], label: energyLabel(colour), count })
-	const gear = (key) => ({ shape: key === "cargo" ? "cargo" : "crew", colour: key === "cargo" ? "#333" : rf.ENERGY_HEX[rf.gearEnergyColour(key)], label: rf.gearName(key), count: 1 })
+	const points = (count) => ({ image: pointsImage(), label: t("common.points"), count })
+	const energy = (colour, count) => ({ image: energyImage(colour), shape: "energy", colour: rf.ENERGY_HEX[colour], label: energyLabel(colour), count })
+	const gear = (key) => ({ image: gearImage(key), shape: key === "cargo" ? "cargo" : "crew", colour: key === "cargo" ? "#333" : rf.ENERGY_HEX[rf.gearEnergyColour(key)], label: rf.gearName(key), count: 1 })
+	const privilege = () => ({ image: privilegeImage(), label: t("action.privileges"), count: 1 })
+	const pathway = (dir) => ({ image: pathwayImage(dir), label: dir === "in" ? t("map.in") : t("map.out") })
 	const location = (node) => ({ text: map.nodeLabel(node), label: map.nodeLabel(node) })
-	if (event === rf.HIST_ENERGY) return (params[3] || [0, 1, 2].map((c) => c === params[0] ? params[1] || 1 : 0)).flatMap((count, colour) => count ? [energy(colour, count)] : [])
+	if (event === rf.HIST_ENERGY) return (params[3] || [0, 1, 2].map((c) => (c === params[0] ? params[1] || 1 : 0))).flatMap((count, colour) => (count ? [energy(colour, count)] : []))
 	if (event === rf.HIST_NEW_GAME) {
 		if (params[0] === "gear") return params[1].map(gear)
 		if (params[0] === "planet") return [location("P" + params[1])]
@@ -149,20 +335,26 @@ export function historyActionTokens(entry) {
 	if (event === rf.HIST_BUILD) {
 		if (params[0] === "factory") return [good(rf.FACTORIES_BY_ID[params[1]].output), points(params[2])]
 		if (params[0] === "site") return [points(params[1])]
-		if (params[0] === "privilege") return [{ shape: "crew", label: t("action.privileges"), count: 1 }]
+		if (params[0] === "privilege") return [privilege()]
 	}
 	if (event === rf.HIST_TRADE) {
 		if (params[0] === "mine" || params[0] === "factory") return [good(params[1])]
 		if (params[0] === "consumer") return [points(params[1])]
 		if (params[0] === "gear") return [gear(params[1])]
 	}
-	if (event === rf.HIST_PATHWAY) return [{ text: "↘ → ↗", label: t("history.pathway") }]
+	if (event === rf.HIST_PATHWAY) return [pathway("in"), { text: "→" }, pathway("out")]
 	if (event === rf.HIST_TRADE_OFFER) {
 		if (params[0] === "propose") return [...(params[2] || []).map((id) => good(id)), { text: "⇄" }, ...(params[3] || []).map((id) => good(id))]
 		return [{ text: params[0] === "accept" ? "✓ ⇄" : "× ⇄", label: historyActionLabel(entry) }]
 	}
-	if (event === rf.HIST_MOVEMENT) return params[0] === "start" ? [energy(rf.RED_ENERGY, 1), { text: "→ " + params[1], label: t("action.move") }] : [{ text: "■", label: t("history.stopMovement") }]
+	if (event === rf.HIST_MOVEMENT) return params[0] === "start" ? [energy(rf.RED_ENERGY, 1), { text: "→", label: t("action.move") }] : [{ text: "■", label: t("history.stopMovement") }]
 	if (event === rf.HIST_EXPLORE) return [good(params[2]), location("P" + params[1])]
 	if (event === rf.HIST_DISCARD) return [{ text: "−" }, params[0] === "cargo" ? good(params[1]) : energy(params[1], 1)]
+	if (event === rf.HIST_QUEUE) return params[0] === "add" ? [energy(params[1], 1)] : []
+	if (event === rf.HIST_MISSING) return missingNameTokens(params)
+	if (event === rf.HIST_GAME_END) {
+		const results = Array.isArray(params[0]) ? params[0] : Array.isArray(params[1]) ? params[1] : []
+		return results.length ? [{ text: t("history.finalScores"), label: t("history.finalScores") }] : []
+	}
 	return []
 }

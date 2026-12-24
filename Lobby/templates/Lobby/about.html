@@ -55,6 +55,9 @@
         {% if "PPF" not in hidden_game_codes %}
         <li><a href="{% url 'PPF:PPFhelp' %}">{% translate "Pax Pamir" %}</a></li>
         {% endif %}
+        {% if "DDL" not in hidden_game_codes %}
+        <li><a href="{% url 'DDL:DDLhelp' %}">{% translate "Duck Dealer" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">

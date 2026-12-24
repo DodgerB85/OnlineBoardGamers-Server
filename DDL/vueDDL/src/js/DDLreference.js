@@ -38,6 +38,11 @@ export const ALL_PHASES = [PHASE_SETUP, PHASE_MAIN, PHASE_GAME_OVER]
 
 // Starting options (mirror DDLconstants.py)
 export const SO_AUCTION = 1
+export const SO_TRAINING_GAME = 102
+
+// Starting piece counts (mirror DDLrules.createInitialState)
+export const STARTING_CUBES = 30
+export const STARTING_PRIVILEGES = 10
 
 // Turn states, local only (not saved in gameflow.phase)
 export const TURN_SETUP_AUCTION = "AUCTION"
@@ -349,6 +354,201 @@ export const ROUTES = [
 export const ROUTES_BY_ID = Object.fromEntries(ROUTES.map((r) => [r.id, r]))
 export const ROUTE_DOTS = Object.fromEntries(Object.entries(ROAD_CELLS).map(([id, cells]) => [id, cells.map(cellCentre)]))
 export { ROAD_CELLS, JUNCTION_CELLS }
+
+// Compact export contract ---------------------------------------------------
+// Alpha: saves use only the current compact format; there is no legacy reader.
+// Envelope: [EXPORT_VERSION, compactState, compactHistory, turn, opening, displayNames]
+export const EXPORT_VERSION = 1
+export const EXPORT_STATE = 1
+export const EXPORT_HISTORY = 2
+export const EXPORT_TURN = 3
+export const EXPORT_OPENING = 4
+export const EXPORT_DISPLAY_NAMES = 5
+export const EXPORT_LENGTH = 6
+
+// Opening forms: a setup recipe keyed by seed, or a compact state snapshot for
+// copied/custom positions whose opening a seed alone cannot reproduce.
+export const SETUP_RECIPE = -1
+export const SETUP_RECIPE_SEED = 1
+export const SETUP_RECIPE_PLAYERS = 2
+export const SETUP_RECIPE_AUCTION = 3
+export const OPENING_COMPACT = 0
+
+// Compact state root slots.
+export const STATE_PLAYERS = 0
+export const STATE_BOARD = 1
+export const STATE_GAMEFLOW = 2
+export const STATE_FOR_GAME_OVER = 3
+
+// Player tuple slots. Essential final-score fields come first so a finished-game
+// export can trim everything after them.
+export const PS_NAME = 0
+export const PS_DISPLAY_NAME = 1
+export const PS_COLOUR = 2
+export const PS_SCORE = 3
+export const PS_AUCTION_BID = 4
+export const PS_MISSING = 5
+export const PS_ENERGY = 6
+export const PS_VIRTUAL = 7
+export const PS_GOODS = 8
+export const PS_GEAR = 9
+export const PS_SHIP = 10
+export const PS_CUBES = 11
+export const PS_PRIVILEGES = 12
+export const PS_PATHWAYS = 13
+export const PS_FREE_TRADE_TILES = 14
+export const PS_COLLECT_QUEUE = 15
+export const PS_EXTRA = 16
+
+// Board tuple slots.
+export const BOARD_PLANETS = 0
+export const BOARD_CONSUMER_SLOTS = 1
+export const BOARD_FACTORY_STOCK = 2
+export const BOARD_TRADES = 3
+export const BOARD_TURN_CUBES = 4
+export const BOARD_HIGHWAYS = 5
+export const BOARD_ENERGY_STOCK = 6
+export const BOARD_EXTRA = 7
+
+// Planet tuple slots.
+export const PLANET_ID = 0
+export const PLANET_START = 1
+export const PLANET_MINE = 2
+export const PLANET_SITE = 3
+export const PLANET_FACTORY = 4
+export const PLANET_PRIVILEGES = 5
+export const PLANET_PATHWAYS = 6
+export const PLANET_EXTRA = 7
+
+export const SITE_KIND = 0
+export const SITE_TILE_ID = 1
+export const SITE_BUILT = 2
+export const SITE_EXTRA = 3
+
+export const FACTORY_TYPE_ID = 0
+export const FACTORY_EXTRA = 1
+
+export const PATHWAY_OWNER = 0
+export const PATHWAY_DIR = 1
+export const PATHWAY_EXTRA = 2
+
+// Trade tuple slots.
+export const TRADE_ID = 0
+export const TRADE_FROM = 1
+export const TRADE_TO = 2
+export const TRADE_GIVE = 3
+export const TRADE_RECEIVE = 4
+export const TRADE_PLANET_ID = 5
+export const TRADE_STATUS = 6
+export const TRADE_CREATED_TURN = 7
+export const TRADE_EXTRA = 8
+
+// Gameflow tuple slots.
+export const FLOW_TURN = 0
+export const FLOW_PHASE = 1
+export const FLOW_TURN_ORDER = 2
+export const FLOW_FULL_TURN_ORDER = 3
+export const FLOW_SETUP = 4
+export const FLOW_ACTION_TURN = 5
+export const FLOW_TURN_TYPE = 6
+export const FLOW_ACTION_STAGE = 7
+export const FLOW_FREE_ACTION_TURN = 8
+export const FLOW_FREE_HIGHWAYS_LEFT = 9
+export const FLOW_MOVEMENT = 10
+export const FLOW_PENDING_EXPLORE = 11
+export const FLOW_FINAL_POSITIONS = 12
+export const FLOW_WINNER_NAMES = 13
+export const FLOW_END_REASON = 14
+export const FLOW_EXTRA = 15
+
+// gameflow.setup tuple slots.
+export const SETUP_AUCTION = 0
+export const SETUP_STAGE = 1
+export const SETUP_GEAR_DONE = 2
+export const SETUP_PLANET_DONE = 3
+export const SETUP_AUCTION_BIDS = 4
+export const SETUP_AUCTION_ORDER = 5
+export const SETUP_AUCTION_POSITIONS = 6
+export const SETUP_TIEBREAK_PLAYERS = 7
+export const SETUP_AUCTION_RESOLVED = 8
+export const SETUP_EXTRA = 9
+
+// Enum tables: compact state stores indexes into these, not strings.
+export const TURN_TYPE_VALUES = [TURN_CHOOSE, TURN_ACTION, TURN_GAME_OVER]
+export const SETUP_STAGE_VALUES = [TURN_SETUP_AUCTION, TURN_SETUP_TIEBREAK, TURN_SETUP_POSITION, TURN_SETUP_GEAR, TURN_SETUP_PLANET, "DONE"]
+export const TRADE_STATUS_VALUES = ["pending", "accepted", "declined", "expired"]
+export const SITE_KIND_VALUES = ["consumer", "spaceyard"]
+export const PATHWAY_DIR_VALUES = ["in", "out"]
+export const PRIVILEGE_KIND_VALUES = ["mine", "site", "factory"]
+export const GEAR_VALUES = GEAR_TYPES.map((gear) => gear.key)
+export const END_REASON_VALUES = ["actionTrack", "notEnoughPlayers", "admin", "resign", "kickout", "missing", "timeout", "turnLimit", "lastPlayer"]
+
+// Static board node table: P0..P15, J0/J1, then every printed road-dot node.
+export const NODE_VALUES = [
+	...PLANETS.map((planet) => "P" + planet.id),
+	...JUNCTIONS.map((junction) => junction.id),
+	...ROUTES.flatMap((route) => Array.from({ length: route.length - 1 }, (_, index) => `S${route.id}:${index + 1}`)),
+]
+export const NODE_INDEX = Object.fromEntries(NODE_VALUES.map((node, index) => [node, index]))
+
+// History values that are fixed enum/action/node tokens. Unknown strings in
+// history (trade ids, user text) stay strings.
+export const HISTORY_STRING_BASE = -1000
+const HISTORY_COMMAND_STRINGS = [
+	"gear",
+	"planet",
+	"position",
+	"tiebreak",
+	"start",
+	"stop",
+	"factory",
+	"site",
+	"privilege",
+	"mine",
+	"consumer",
+	"propose",
+	"accept",
+	"decline",
+	"cargo",
+	"energy",
+	"skip",
+	"add",
+	"remove",
+	"clear",
+	"resign",
+	"kickout",
+	"missing",
+	"timeout",
+	"turnLimit",
+	"lastPlayer",
+	"actionTrack",
+	"notEnoughPlayers",
+	"admin",
+	"in",
+	"out",
+]
+export const HISTORY_STRING_VALUES = Array.from(
+	new Set([
+		...NODE_VALUES,
+		...GEAR_VALUES,
+		...TURN_TYPE_VALUES,
+		...SETUP_STAGE_VALUES,
+		...TRADE_STATUS_VALUES,
+		...SITE_KIND_VALUES,
+		...PATHWAY_DIR_VALUES,
+		...PRIVILEGE_KIND_VALUES,
+		...HISTORY_COMMAND_STRINGS,
+	]),
+)
+const HISTORY_STRING_INDEX = Object.fromEntries(HISTORY_STRING_VALUES.map((value, index) => [value, index]))
+export function historyStringCode(value) {
+	const index = HISTORY_STRING_INDEX[value]
+	return index === undefined ? value : HISTORY_STRING_BASE - index
+}
+export function historyStringValue(code) {
+	const index = HISTORY_STRING_BASE - code
+	return index >= 0 && index < HISTORY_STRING_VALUES.length ? HISTORY_STRING_VALUES[index] : code
+}
 
 export function nodeCoord(nodeId) {
 	return NODE_COORDS[nodeId] || [0, 0]

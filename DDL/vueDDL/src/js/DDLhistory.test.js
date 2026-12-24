@@ -6,6 +6,8 @@ import * as map from "./DDLmap.js"
 import * as model from "./DDLmodel.js"
 import * as controller from "./DDLcontroller.js"
 import * as replay from "./DDLreplay.js"
+import * as view from "./DDLview.js"
+import i18n from "../i18n.js"
 import * as IO from "../backend/DDL_IO.js"
 import { useModelStore } from "../stores/DDLstore.js"
 import { usePersonalStore } from "../stores/DDLpersonal.js"
@@ -236,5 +238,63 @@ describe("compact DDL history", () => {
 		store.viewSettings.showReplay = true
 		replay.buildReplayData()
 		expect(replay.previousOwnReplayIndex()).toBe(0)
+	})
+})
+
+describe("missing seats and history art", () => {
+	it("replays old missing-index params and new reason-shaped params", () => {
+		const store = mainGame()
+		model.addHistory(rf.HIST_MISSING, -1, [2])
+		let state = model.getHistoryState(store.history.length - 1)
+		expect(state.players[2].missing).toBe(true)
+		expect(state.players[2].displayName).toBe(rf.BOT_NAME)
+		expect(state.gameflow.turnOrder).toEqual([0, 1])
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+		expect(state.gameflow.phase).toBe(rf.PHASE_MAIN)
+
+		model.addHistory(rf.HIST_MISSING, -1, [[0], "kickout", 0])
+		state = model.getHistoryState(store.history.length - 1)
+		expect(state.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
+		expect(state.gameflow.endReason).toBe("notEnoughPlayers")
+		expect(state.gameflow.turnOrder).toEqual([1])
+		expect(state.gameflow.fullTurnOrder).toEqual([0, 1, 2])
+		expect(state.gameflow.finalPositions).toEqual([[1], [0], [2]])
+		expect(state.gameflow.winnerNames).toEqual(["B"])
+	})
+
+	it("names the departed seat in the visible row and keeps the kicker as metadata", () => {
+		const store = mainGame()
+		model.dropMissingPlayers([2], "kickout", 0)
+		const entry = store.history.at(-1)
+		expect(entry[0]).toBe(rf.HIST_MISSING)
+		expect(entry[1]).toBe(2)
+		expect(entry[3]).toEqual([[2], "kickout", 0])
+	})
+
+	it("labels and illustrates queue, privilege, pathway, visit, missing and game-end rows with component art", () => {
+		const store = mainGame()
+		store.players[1].goods = [0]
+		const t = i18n.global.t
+		expect(view.historyActionLabel([rf.HIST_QUEUE, 0, 0, ["add", rf.BLUE_ENERGY]])).toBe(t("history.preorder"))
+		expect(view.historyActionTokens([rf.HIST_QUEUE, 0, 0, ["add", rf.BLUE_ENERGY]])[0].image).toBe("/static/DDL/images/energy-trade.webp")
+		expect(view.historyActionLabel([rf.HIST_QUEUE, 0, 0, ["remove", 0]])).toBe(t("history.queue"))
+		const siteTokens = view.historyActionTokens([rf.HIST_BUILD, 0, 0, ["site", 25]])
+		expect(siteTokens[0].image).toBe("/static/DDL/images/points.webp")
+		const privilegeTokens = view.historyActionTokens([rf.HIST_BUILD, 0, 0, ["privilege", "mine", null]])
+		expect(privilegeTokens[0].image).toBe("/static/DDL/images/privilege.webp")
+		const gearTokens = view.historyActionTokens([rf.HIST_TRADE, 0, 0, ["gear", "navigator", 0, 0]])
+		expect(gearTokens[0].image).toBe("/static/DDL/images/gear-navigator.webp")
+		const pathwayTokens = view.historyActionTokens([rf.HIST_PATHWAY, 0, 0, [0, 1]])
+		expect(pathwayTokens[0].image).toBe("/static/DDL/images/pathway-in.webp")
+		expect(pathwayTokens[2].image).toBe("/static/DDL/images/pathway-out.webp")
+		const moveTokens = view.historyActionTokens([rf.HIST_MOVE, 0, 0, ["P1", ["P0", "P1"], "P0"]])
+		expect(moveTokens[0].text).toBe("Osiris")
+		expect(moveTokens[2].text).toBe("Bellerophon")
+		expect(view.historyActionLabel([rf.HIST_MISSING, -1, 0, [[1], "kickout", 0]])).toBe(t("history.kickout"))
+		expect(view.historyActionLabel([rf.HIST_MISSING, -1, 0, [[1], "resign", 0]])).toBe(t("history.resign"))
+		const missingTokens = view.historyActionTokens([rf.HIST_MISSING, -1, 0, [[1], "resign", 0]])
+		expect(missingTokens[0].text).toBe("B")
+		expect(view.historyActionLabel([rf.HIST_GAME_END, -1, 0, [[[0]], "admin"]])).toContain(t("history.admin"))
+		expect(view.historyActionTokens([rf.HIST_GAME_END, -1, 0, [[[0]], "admin"]])[0].text).toBe(t("history.finalScores"))
 	})
 })

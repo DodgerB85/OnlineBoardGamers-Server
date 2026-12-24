@@ -47,6 +47,7 @@ export function startPlayerTurn() {
 	personal.haltPlay = false
 	const previousAction = store.context.action
 	const highwayCostsEnergy = store.context.highwayCostsEnergy
+	const freeHighwaysFinished = store.context.freeHighwaysFinished
 	store.resetContext()
 	if (personal.pov === -99 || personal.pov === -9) return
 	if (store.viewSettings.showReplay) return
@@ -65,24 +66,32 @@ export function startPlayerTurn() {
 		return
 	}
 
-	if (store.gameflow.phase === rf.PHASE_GAME_OVER) return
+	if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
+		personal.pendingAction = null
+		store.viewSettings.showDiscardCargo = false
+		store.viewSettings.showDiscardEnergy = false
+		return
+	}
 	const acting = personal.trainingGame || personal.pov === store.gameflow.turnOrder[0]
 	if (!acting) {
 		personal.myTradeOffers = store.board.trades.filter((t) => t.status === "pending" && t.to === personal.pov)
 		return
 	}
-	if (store.gameflow.pendingExplore) {
-		return
-	}
-	// Keep the movement mode while steps are left: the free-highway stage would
-	// otherwise take the board back on every save and hide the planet targets.
+	if (store.gameflow.pendingExplore) return
+	// Keep the active decision across saves: movement without steps would
+	// otherwise fall back to the free-highway stage and hide the move targets.
 	const inActionTurn = store.gameflow.turnType === rf.TURN_ACTION
-	if (inActionTurn && store.gameflow.movement.remaining > 0) store.context.action = rf.ACT_MOVE
-	else {
-		if (inActionTurn && store.gameflow.freeHighwaysLeft > 0) store.context.action = rf.ACT_PLACE_HIGHWAYS
-		if (inActionTurn && [rf.ACT_BUILD, rf.ACT_TRADE, rf.ACT_PLACE_HIGHWAYS, rf.ACT_PATHWAY].includes(previousAction)) {
+	if (inActionTurn) {
+		store.context.freeHighwaysFinished = freeHighwaysFinished
+		if (store.gameflow.movement.remaining > 0) store.context.action = rf.ACT_MOVE
+		else if ([rf.ACT_PATHWAY, rf.ACT_BUILD, rf.ACT_TRADE].includes(previousAction)) {
 			store.context.action = previousAction
 			store.context.highwayCostsEnergy = highwayCostsEnergy
+		} else if (previousAction === rf.ACT_PLACE_HIGHWAYS && highwayCostsEnergy) {
+			store.context.action = rf.ACT_PLACE_HIGHWAYS
+			store.context.highwayCostsEnergy = true
+		} else if (store.gameflow.freeHighwaysLeft > 0 && !freeHighwaysFinished) {
+			store.context.action = rf.ACT_PLACE_HIGHWAYS
 		}
 	}
 	if (personal.myTradeOffers.length === 0) personal.myTradeOffers = store.board.trades.filter((t) => t.status === "pending" && t.to === personal.pov)
@@ -227,6 +236,60 @@ async function handleAuctionBids(data, round = 1) {
 	store.viewSettings.showAuction = false
 	store.viewSettings.showGearPicker = false
 	await IO.saveGame(true)
+}
+
+// Click-first local helpers -------------------------------------------------
+function clearActionContext(store) {
+	store.context.action = rf.ACT_NONE
+	store.context.panel = null
+	store.context.selectedPlanet = -1
+	store.context.selectedBuildKind = ""
+	store.context.selectedFactoryId = -1
+	store.context.selectedGearSlot = -1
+	store.context.selectedRandomGood = -1
+}
+
+export function openTradeWith(playerIndex) {
+	const store = useModelStore()
+	if (!isMyTurn()) return false
+	if (store.gameflow.phase !== rf.PHASE_MAIN || store.gameflow.turnType !== rf.TURN_ACTION || store.gameflow.pendingExplore) return false
+	const from = actingPlayerIndex()
+	const me = store.players[from]
+	const other = store.players[playerIndex]
+	if (!me || !other || from === playerIndex) return false
+	if (!me.ship.node || me.ship.node !== other.ship.node || !rf.planetByNode(me.ship.node)) return false
+	store.context.selectedTradePlayer = playerIndex
+	store.context.selectedGive.splice(0)
+	store.context.selectedReceive.splice(0)
+	store.viewSettings.showTrade = true
+	return true
+}
+
+export function setPendingAction(action) {
+	usePersonalStore().pendingAction = action
+}
+
+export function clearPendingAction() {
+	usePersonalStore().pendingAction = null
+}
+
+export async function resumePendingAction() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (store.viewSettings.showReplay) {
+		personal.pendingAction = null
+		return false
+	}
+	const pending = personal.pendingAction
+	if (!pending) return false
+	if (store.viewSettings.showDiscardCargo || store.viewSettings.showDiscardEnergy) return false
+	personal.pendingAction = null
+	if (pending.type === "endActionTurn") return endActionTurn()
+	if (pending.type === "startMovement") return startMovement()
+	if (pending.type === "usePathway") return usePathway()
+	if (pending.type === "moveToTarget") return moveToTarget(...(pending.args || [pending.nodeId]))
+	if (pending.type === "moveTo") return moveTo(...(pending.args || [pending.nodeId]))
+	return false
 }
 
 // Main turn ---------------------------------------------------------------
@@ -430,6 +493,10 @@ export async function chooseAction(reuseHighwayNode = null) {
 		return false
 	}
 	model.addHistory(rf.HIST_ACTION_START, actingPlayerIndex(), [store.gameflow.turn, reuseHighwayNode])
+	store.context.freeHighwaysFinished = false
+	store.context.highwayCostsEnergy = false
+	store.context.panel = null
+	store.context.selectedPlanet = -1
 	store.context.action = store.gameflow.freeHighwaysLeft > 0 ? rf.ACT_PLACE_HIGHWAYS : rf.ACT_NONE
 	await IO.saveGame(true)
 	return true
@@ -437,8 +504,6 @@ export async function chooseAction(reuseHighwayNode = null) {
 
 export async function placeHighway(nodeId, free = true, reuseHighwayNode = null) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
-	const before = store.gameflow.freeHighwaysLeft
 	const result = rules.placeHighway(model.stateFromStore(), actingPlayerIndex(), nodeId, free, reuseHighwayNode)
 	if (!result.ok) {
 		store.gameMessages.actionError = result.message
@@ -447,17 +512,33 @@ export async function placeHighway(nodeId, free = true, reuseHighwayNode = null)
 	model.addHistory(rf.HIST_HIGHWAY, actingPlayerIndex(), [nodeId, free, reuseHighwayNode])
 	store.context.highlightNodes.splice(0)
 	store.gameMessages.successText = t("messages.highwayPlaced")
+	const actor = store.players[actingPlayerIndex()]
+	const yellowLeft = actor ? actor.energy[rf.YELLOW_ENERGY] + actor.virtual[rf.YELLOW_ENERGY] : 0
+	if (free) {
+		if (store.gameflow.freeHighwaysLeft > 0) {
+			store.context.action = rf.ACT_PLACE_HIGHWAYS
+			store.context.highwayCostsEnergy = false
+		} else {
+			store.context.action = rf.ACT_NONE
+			store.context.highwayCostsEnergy = false
+		}
+	} else if (yellowLeft > 0) {
+		store.context.action = rf.ACT_PLACE_HIGHWAYS
+		store.context.highwayCostsEnergy = true
+	} else {
+		store.context.action = rf.ACT_NONE
+		store.context.highwayCostsEnergy = false
+	}
 	await IO.saveGame(true)
-	if (before === 1 && store.gameflow.freeHighwaysLeft === 0) store.context.action = rf.ACT_NONE
 	return true
 }
 
 export async function startMovement() {
 	const store = useModelStore()
-	const personal = usePersonalStore()
 	const result = rules.startMovement(model.stateFromStore(), actingPlayerIndex())
 	if (!result.ok) {
 		if (result.needsCargoDiscard) {
+			setPendingAction({ type: "startMovement" })
 			store.viewSettings.showDiscardCargo = true
 			return false
 		}
@@ -465,6 +546,7 @@ export async function startMovement() {
 		return false
 	}
 	store.context.action = rf.ACT_MOVE
+	store.context.panel = null
 	store.gameMessages.successText = t("messages.movement", { steps: result.remaining })
 	model.addHistory(rf.HIST_MOVEMENT, actingPlayerIndex(), ["start", result.remaining])
 	await IO.saveGame(true)
@@ -477,12 +559,12 @@ export async function stopMovement() {
 	rules.stopMovement(model.stateFromStore())
 	model.addHistory(rf.HIST_MOVEMENT, actingPlayerIndex(), ["stop"])
 	store.context.action = rf.ACT_NONE
+	store.context.panel = null
 	await IO.saveGame(true)
 }
 
 export async function moveTo(nodeId) {
 	const store = useModelStore()
-	const personal = usePersonalStore()
 	const from = currentPlayerObj().ship.node
 	const result = rules.moveToNode(model.stateFromStore(), actingPlayerIndex(), nodeId)
 	if (!result.ok) {
@@ -491,8 +573,55 @@ export async function moveTo(nodeId) {
 	}
 	model.addHistory(rf.HIST_MOVE, actingPlayerIndex(), [nodeId, result.path, from])
 	store.context.highlightNodes.splice(0)
+	store.context.action = store.gameflow.movement.remaining === 0 ? rf.ACT_NONE : rf.ACT_MOVE
 	await IO.saveGame(true)
-	if (store.gameflow.movement.remaining === 0) store.context.action = rf.ACT_NONE
+	return true
+}
+
+// One click on a reachable dot/planet starts movement if needed and moves in
+// a single validated step/save. Both history rows replay on their own.
+export async function moveToTarget(nodeId) {
+	const store = useModelStore()
+	if (store.viewSettings.showReplay) return false
+	const actor = actingPlayerIndex()
+	const freeHighwaysFinished = store.context.freeHighwaysFinished
+	const state = model.stateFromStore()
+	const working = rules.clone({ players: state.players, board: state.board, gameflow: state.gameflow })
+	const from = working.players[actor]?.ship?.node
+	if (!from) {
+		store.gameMessages.actionError = t("errors.planetRequired")
+		return false
+	}
+	let started = null
+	if (working.gameflow.movement.remaining <= 0) {
+		const start = rules.startMovement(working, actor)
+		if (!start.ok) {
+			if (start.needsCargoDiscard) {
+				setPendingAction({ type: "moveToTarget", args: [nodeId] })
+				store.viewSettings.showDiscardCargo = true
+				return false
+			}
+			store.gameMessages.actionError = start.message
+			return false
+		}
+		started = start
+	}
+	const result = rules.moveToNode(working, actor, nodeId)
+	if (!result.ok) {
+		store.gameMessages.actionError = result.message
+		return false
+	}
+	// Record history against the pre-move live state before committing the clone.
+	if (started) model.addHistory(rf.HIST_MOVEMENT, actor, ["start", started.remaining])
+	model.addHistory(rf.HIST_MOVE, actor, [nodeId, result.path, from])
+	model.applySnapshot({ players: working.players, board: working.board, gameflow: working.gameflow })
+	store.context.highlightNodes.splice(0)
+	store.context.freeHighwaysFinished = freeHighwaysFinished
+	store.context.action = working.gameflow.movement.remaining > 0 && !working.gameflow.pendingExplore ? rf.ACT_MOVE : rf.ACT_NONE
+	store.context.panel = null
+	store.context.selectedPlanet = -1
+	store.gameMessages.successText = ""
+	await IO.saveGame(true)
 	return true
 }
 
@@ -521,16 +650,20 @@ export async function placePathways(inPlanetId, outPlanetId) {
 	}
 	model.addHistory(rf.HIST_PATHWAY, actingPlayerIndex(), [inPlanetId, outPlanetId])
 	store.viewSettings.showInfo = false
+	store.context.action = rf.ACT_NONE
+	store.context.panel = null
+	store.context.selectedPathwayIn = -1
+	store.context.selectedPathwayOut = -1
 	await IO.saveGame(true)
 	return true
 }
 
 export async function usePathway() {
 	const store = useModelStore()
-	const personal = usePersonalStore()
 	const result = rules.usePathway(model.stateFromStore(), actingPlayerIndex())
 	if (!result.ok) {
 		if (result.needsCargoDiscard) {
+			setPendingAction({ type: "usePathway" })
 			store.viewSettings.showDiscardCargo = true
 			return false
 		}
@@ -538,6 +671,7 @@ export async function usePathway() {
 		return false
 	}
 	model.addHistory(rf.HIST_PATHWAY, actingPlayerIndex(), [result.planetId])
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -552,6 +686,7 @@ export async function buildFactory(factoryTypeId) {
 	}
 	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["factory", factoryTypeId, result.points])
 	store.gameMessages.successText = t("messages.factoryBuilt", { points: result.points })
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -567,6 +702,7 @@ export async function buildSite(randomGoodId, gearSlotIndex = -1) {
 	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["site", result.points, randomGoodId, gearSlotIndex])
 	store.gameMessages.successText = result.points ? t("messages.siteBuiltPoints", { points: result.points }) : t("messages.siteBuilt")
 	if (result.gear) store.gameMessages.successText += " " + t("messages.gearInstalled")
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -581,6 +717,8 @@ export async function claimPrivilege(kind, source = null) {
 	}
 	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["privilege", kind, source])
 	store.gameMessages.successText = t("messages.privilegeClaimed")
+	store.context.action = rf.ACT_NONE
+	store.context.panel = null
 	await IO.saveGame(true)
 	return true
 }
@@ -594,6 +732,7 @@ export async function tradeMine() {
 		return false
 	}
 	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["mine", result.good])
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -607,6 +746,7 @@ export async function tradeFactory() {
 		return false
 	}
 	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["factory", result.good])
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -621,6 +761,7 @@ export async function tradeConsumer() {
 	}
 	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["consumer", result.points])
 	store.gameMessages.successText = t("messages.goodsSold", { points: result.points })
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -635,6 +776,7 @@ export async function buyGear(slotIndex, randomGoodId) {
 	}
 	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["gear", result.gear, slotIndex, randomGoodId])
 	store.gameMessages.successText = t("messages.gearInstalled")
+	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
 }
@@ -649,6 +791,7 @@ export async function proposeTrade(toIndex, give, receive) {
 	}
 	model.addHistory(rf.HIST_TRADE_OFFER, actingPlayerIndex(), ["propose", toIndex, give, receive, result.trade.id])
 	store.viewSettings.showTrade = false
+	store.context.selectedTradePlayer = -1
 	await IO.saveGame(true)
 	return true
 }
@@ -705,10 +848,12 @@ export async function endActionTurn() {
 	const result = rules.finishActionTurn(model.stateFromStore())
 	if (!result.ok) {
 		if (result.needsEnergyDiscard) {
+			setPendingAction({ type: "endActionTurn" })
 			store.viewSettings.showDiscardEnergy = true
 			return false
 		}
 		if (result.needsCargoDiscard) {
+			setPendingAction({ type: "endActionTurn" })
 			store.viewSettings.showDiscardCargo = true
 			return false
 		}
@@ -716,6 +861,9 @@ export async function endActionTurn() {
 		return false
 	}
 	model.addHistory(rf.HIST_END_TURN, actor, [endingTurn])
+	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, result.endReason || "actionTrack"])
+	personal.pendingAction = null
+	clearActionContext(store)
 	store.viewSettings.showDiscardCargo = false
 	store.viewSettings.showDiscardEnergy = false
 	await IO.saveGame(!result.gameOver)
@@ -734,6 +882,7 @@ export async function skipMissingPlayerTurn() {
 	personal.removeCurrentFlexTimeName = current.name
 	const result = rules.skipTurn(model.stateFromStore())
 	model.addHistory(rf.HIST_END_TURN, currentIdx, ["skip"])
+	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, result.endReason || "actionTrack"])
 	await IO.saveGame(!result.gameOver)
 	if (result.gameOver) personal.finishedGame = true
 	personal.removeCurrentFlexTime = false
@@ -744,8 +893,9 @@ export async function skipMissingPlayerTurn() {
 export async function gameOverNow() {
 	const store = useModelStore()
 	if (!window.confirm(t("confirm.endGameNow"))) return false
-	const result = rules.endGame(model.stateFromStore())
-	model.addHistory(rf.HIST_GAME_END, -1, result.finalPositions)
+	const result = rules.endGame(model.stateFromStore(), "admin")
+	model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, "admin"])
+	clearActionContext(store)
 	await IO.saveGame(false)
 	return true
 }

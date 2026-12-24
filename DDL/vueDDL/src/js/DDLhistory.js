@@ -8,15 +8,8 @@ export function advanceSetupTurn(state) {
 	if (position > 0) state.gameflow.turnOrder = [...order.slice(position), ...order.slice(0, position)]
 }
 
-export function removeMissingPlayers(state, missingIndices) {
-	if (state.gameflow.phase === rf.PHASE_MAIN && missingIndices.includes(rules.currentPlayerIndex(state))) rules.skipTurn(state)
-	state.gameflow.turnOrder = state.gameflow.turnOrder.filter((index) => !missingIndices.includes(index))
-	state.gameflow.fullTurnOrder = state.gameflow.fullTurnOrder.filter((index) => !missingIndices.includes(index))
-	for (const index of missingIndices) state.players[index].displayName = rf.BOT_NAME
-	if (state.gameflow.phase === rf.PHASE_SETUP) {
-		rules.advanceSetupAfterDeparture(state)
-		advanceSetupTurn(state)
-	}
+export function removeMissingPlayers(state, missingIndices, reason = "missing", actorSeat = -1) {
+	return rules.removeMissingPlayers(state, missingIndices, reason, actorSeat)
 }
 
 // Replay calls the same rules as live play. Random choices are recorded outcomes.
@@ -84,17 +77,30 @@ export function applyHistoryEntry(state, entry) {
 		case rf.HIST_END_TURN:
 			result = params[0] === "skip" ? rules.skipTurn(state) : rules.finishActionTurn(state)
 			break
-		case rf.HIST_GAME_END:
-			result = rules.endGame(state)
+		case rf.HIST_GAME_END: {
+			const reason = typeof params[0] === "string" ? params[0] : typeof params[1] === "string" ? params[1] : undefined
+			result = rules.endGame(state, reason)
 			break
+		}
 		case rf.HIST_QUEUE:
 			if (params[0] === "add") result = rules.queueCollect(state, actor, params[1])
 			else if (params[0] === "remove") result = rules.removeQueuedCollect(state, actor, params[1])
 			else result = rules.clearCollectQueue(state, actor)
 			break
-		case rf.HIST_MISSING:
-			removeMissingPlayers(state, params)
+		case rf.HIST_MISSING: {
+			// Old entries stored the indices array directly; new entries carry
+			// [indices, reason, actorSeat].
+			let indices = params
+			let reason = "missing"
+			let actorSeat = entry[1] >= 0 ? entry[1] : -1
+			if (Array.isArray(params[0])) {
+				indices = params[0]
+				reason = params[1] || "missing"
+				actorSeat = params[2] !== undefined ? params[2] : actorSeat
+			}
+			result = rules.removeMissingPlayers(state, indices, reason, actorSeat)
 			break
+		}
 		case rf.HIST_REWIND:
 			break
 		default:

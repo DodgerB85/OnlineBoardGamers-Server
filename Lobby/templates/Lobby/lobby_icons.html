@@ -53,6 +53,9 @@
     {% if "PPF" not in hidden_game_codes %}
     <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="PPF" %}<span class="icon-cell-label">{% translate "Pax Pamir" %}</span></div>
     {% endif %}
+    {% if "DDL" not in hidden_game_codes %}
+    <div class="icon-cell">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %}<span class="icon-cell-label">{% translate "Duck Dealer" %}</span></div>
+    {% endif %}
   </div>
 
   <h4 class="icon-legend-subtitle">{% translate "All Games" %}</h4>
@@ -180,6 +183,12 @@
     <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Khyber Knives" %}">{% translate "Khyber Knives" %}</span><span class="icon-cell-label">{% translate "Khyber Knives" %}</span></div>
     <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Badal" %}">{% translate "Badal" %}</span><span class="icon-cell-label">{% translate "Badal" %}</span></div>
     <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Open hands" %}">{% translate "Open hands" %}</span><span class="icon-cell-label">{% translate "Open hands" %}</span></div>
+  </div>
+  {% endif %}
+  {% if "DDL" not in hidden_game_codes %}
+  <h4 class="icon-legend-subtitle">{% translate "Duck Dealer" %}</h4>
+  <div class="icon-grid">
+    <div class="icon-cell"><span class="startingOption startingOptionText" title="{% translate "Starting Auction" %}">{% translate "Auction" %}</span><span class="icon-cell-label">{% translate "Starting Auction" %}</span></div>
   </div>
   {% endif %}
 </div>

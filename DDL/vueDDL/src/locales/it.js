@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer è un gioco da tavolo di Jeroen Doumen e Joris Wiersinga, pubblicato da",
-		permissions: "Con permesso. Icone del menu di",
+		credit: "Duck Dealer è un gioco da tavolo di Jeroen Doumen e Joris Wiersinga, pubblicato da {publisher}.",
+		permissions: "Con permesso. Icone del menu di {icons}.",
 	},
 	action: {
 		chooseTurn: "Raccogli energia o fai il tuo turno azione",
@@ -357,9 +357,10 @@ export default {
 			send: "Invia",
 		},
 		rewind: {
-			intro: "Qualsiasi giocatore può riavvolgere la partita in qualsiasi momento.",
+			intro: "Qualsiasi giocatore può riavvolgere la partita a una posizione precedente.",
 			courtesy: "Sii cortese e riavvolgi solo se assolutamente necessario: invia un messaggio in chat per avvisare gli altri giocatori.",
-			warning: "RIAVVOLGERE RIMUOVERÀ TUTTE LE MOSSE PRESTABILITE<br />SII CORTESE QUANDO RIAVVOLGI",
+			hiddenInfo: "Informazioni nascoste potrebbero essere già state rivelate e il riavvolgimento può annullare mosse fatte dopo averle viste.",
+			warning: "Il riavvolgimento rimuove le mosse fatte dal punto salvato.<br />Sii cortese durante il riavvolgimento.",
 			statsIntro: "Se tutti i giocatori sono d'accordo, questa partita può essere esclusa dalle statistiche.",
 			votesPlayers: "Voti: {votes} - Giocatori: {players}",
 			voteExclude: "Vota per escludere la partita dalle statistiche",

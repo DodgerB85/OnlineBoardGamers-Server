@@ -1210,7 +1210,7 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "PPF", "NTR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "PPF", "NTR", "DDL"]
 
     hidden_codes = hidden_game_codes(request.user)
     visible_codes = [code for code in game_codes if code not in hidden_codes]
@@ -1263,6 +1263,7 @@ def stats(request):
         "LBR": {"name": "Land Between Rivers", "gameCode": "LBR"},
         "PPF": {"name": "Pax Pamir", "gameCode": "PPF"},
         "NTR": {"name": "Napoleon's Triumph", "gameCode": "NTR"},
+        "DDL": {"name": "Duck Dealer", "gameCode": "DDL"},
     }
 
     game_stats = []

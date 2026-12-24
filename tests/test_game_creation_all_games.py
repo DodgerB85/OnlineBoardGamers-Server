@@ -23,12 +23,13 @@ GAMES = [
     {"code": "LBR", "url": "LBR:createLBRgame", "page": "createLBRpage", "extra": {}},
     {"code": "PPF", "url": "PPF:createPPFgame", "page": "createPPFpage", "extra": {}},
     {"code": "NTR", "url": "NTR:createNTRgame", "page": "createNTRpage", "extra": {"scenario": "2"}},
+    {"code": "DDL", "url": "DDL:createDDLgame", "page": "createDDLpage", "extra": {}, "min_players": 3},
 ]
 
 
 def base_post(game, **overrides):
     data = {
-        "playerNumber": "2",
+        "playerNumber": str(game.get("min_players", 2)),
         "gameName": "Test Game",
         "gameDescription": "A test game",
         "pace": "40",
@@ -64,6 +65,7 @@ CREATE_PAGE_FIELDS = {
     "createLBRpage": {"seats": [2, 3, 4], "seat_rows": [3, 4], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="aiGame"', 'id="boardPreview"']},
     "createJCSpage": {"seats": [2, 3, 4, 5, 6], "seat_rows": [3, 4, 5, 6], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="scenario"', '<option value="long1710">']},
     "createPPFpage": {"seats": [2, 3, 4, 5], "seat_rows": [3, 4, 5], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="aiGame"', 'id="nationBuilding"', 'id="wazirs"', 'id="khyberKnives"', 'id="badal"', 'id="openHands"']},
+    "createDDLpage": {"seats": [2, 3, 4, 5], "seat_rows": [2, 3, 4, 5], "game_types": ["trainingGame", "privateGame", "learningGame", "experiencedGame"], "extras": ['id="startingOptionAuction"']},
 }
 
 
@@ -122,10 +124,15 @@ class AllGamesCreationTests(TestCase):
         # Only the games that route invites through SF_validatePlayers enforce the
         # cap this way; FCM/CNS/KFW/WEB validate inline and simply ignore extra
         # playerN fields beyond the seat count.
-        sf_validated = [g for g in GAMES if g["code"] in {"RNB", "HLC", "TGZ", "IND", "AQY", "BUS"}]
+        sf_validated = [g for g in GAMES if g["code"] in {"RNB", "HLC", "TGZ", "IND", "AQY", "BUS", "DDL"}]
+        invite_names = ["invited", "extra", "SHADOW", "SHADOW_2"]
         for game in sf_validated:
             with self.subTest(game=game["code"]):
-                response = self.client.post(reverse(game["url"]), base_post(game, player2="invited", player3="extra"))
+                invites = {
+                    f"player{i}": invite_names[i - 2]
+                    for i in range(2, game.get("min_players", 2) + 2)
+                }
+                response = self.client.post(reverse(game["url"]), base_post(game, **invites))
 
                 self.assertEqual(response.status_code, 302, game["code"])
                 self.assertEqual(response.url, reverse(game["page"]), game["code"])
@@ -135,6 +142,7 @@ class AllGamesCreationTests(TestCase):
     def test_practice_game_starts_automatically_with_shadows(self):
         for game in GAMES:
             with self.subTest(game=game["code"]):
+                expected_players = game.get("min_players", 2)
                 response = self.client.post(reverse(game["url"]), base_post(game, trainingGame="1"))
 
                 self.assertEqual(response.status_code, 302, game["code"])
@@ -143,10 +151,11 @@ class AllGamesCreationTests(TestCase):
                 created = Game.objects.get(gameCode=game["code"])
                 self.assertEqual(created.gameStatus, "ACTIVE", game["code"])
                 self.assertTrue(created.statsExcludedGame, game["code"])
-                self.assertEqual(created.maxPlayers, 2, game["code"])
+                self.assertEqual(created.maxPlayers, expected_players, game["code"])
 
                 usernames = set(created.players.values_list("player__username", flat=True))
-                self.assertEqual(usernames, {"creator", "SHADOW"}, game["code"])
+                expected_usernames = {"creator"} | {f"SHADOW{'_' + str(i) if i > 1 else ''}" for i in range(1, expected_players)}
+                self.assertEqual(usernames, expected_usernames, game["code"])
 
     def test_get_request_rejected(self):
         for game in GAMES:

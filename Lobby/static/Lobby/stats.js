@@ -166,6 +166,11 @@ function show_playerStatsTab(listType) {
 			document.getElementById("players2").style.display = "none"
 			document.getElementById("players5").style.display = "inline"
 			document.getElementById("players6").style.display = "inline"
+		} else if (global.game === "DDL") {
+			if (global.players === "players2" || global.players === "players6") global.players = "allPlayers"
+			document.getElementById("players2").style.display = "none"
+			document.getElementById("players5").style.display = "inline"
+			document.getElementById("players6").style.display = "none"
 		}
 
 		// Highlight the correct time and playercount
