@@ -51,7 +51,7 @@ test("a choice bought for the Crown reads and is clicked like the choice itself"
 	assert.equal(decisionTitle("crownFavor", before("shipping")), "Buy a favor before the Crown decides: Manage shipping");
 	assert.equal(decisionTitle("crownFavor", before("militaryMove")), "Buy a favor before the Crown makes transfer 2 of 2");
 	assert.equal(bought({ choose: { amount: 5 } }, 2, "envoy"), "Have the Crown choose “Spend £5 on the envoy (5 dice)” for 2 promise cubes");
-	assert.equal(bought({ choose: "done" }, 0, "envoy"), "Have the Crown choose “Spend nothing” for free");
+	assert.equal(bought({ choose: "done" }, 0, "envoy"), "Have the Crown send no more Special Envoys for free");
 	const officer = (seat, from) => ({ move: { piece: { officer: seat }, from, to: 1 } });
 	assert.equal(bought({ prevent: officer(1, 0) }, 1, "militaryMove"), "Stop the Crown from choosing “Move Bob's officer from the Bombay army to the Madras army” for 1 promise cube");
 	const options = [{ prevent: officer(1, 0) }, { choose: officer(0, 2) }].map((favor) => ({ buyFavor: { favor, cubes: 1 } }));
@@ -62,6 +62,24 @@ test("a choice bought for the Crown reads and is clicked like the choice itself"
 	const pounds = [1, 2].map((amount) => ({ buyFavor: { favor: { allocate: { office: "trade", amount } }, cubes: 1 } }));
 	assert.deepEqual(chipsFor(pounds, who, "crownFavor", {}).map((chip) => chip.text), ["£1", "£2"]);
 	assert.equal(pickQuestion(pounds, who, "crownFavor", {}), null);
+});
+
+test("favors before the Crown's Presidency and Parliament decisions name and point at what it does instead", () => {
+	const before = (decision) => ({ phase: "operation", ctx: { i: 5, target: 6, offer: { step: { decision } } }, decision: { kind: "crownFavor", seat: 0 },
+		armies: [{}, { commander: 0 }, {}], regions: Array.from({ length: 8 }, () => ({ ctrl: 1 })), dial: 0, vote: { law: 0, policy: 5 } });
+	const title = (decision) => decisionTitle("crownFavor", before(decision), who);
+	assert.equal(title("administer"), "Buy a favor before the Crown decides: Governor of Mysore: administer");
+	assert.equal(title("deployExhaust"), "Buy a favor before the Crown rolls to deploy into Mysore");
+	assert.equal(decisionTitle("crownFavor", { ...before("allyApprove"), ctx: { ...before("allyApprove").ctx, target: 1 } }, who), "Ann wants to buy the ally Arcot for £4. Buy the Crown's consent?");
+	const label = (favor, decision) => describeOption({ buyFavor: { favor, cubes: 2 } }, who, "crownFavor", before(decision));
+	assert.equal(label({ choose: "done" }, "administer"), "Have the Crown take no Administer action for 2 promise cubes");
+	assert.equal(label({ choose: { policy: 0 } }, "newPm"), "Have the Crown choose “Turn the dial clockwise to Power: Social” for 2 promise cubes");
+	assert.equal(label({ exchange: { ready: [{ ally: 5 }], exhaust: [{ officer: 1 }, "regiment", "regiment"] } }, "deployExhaust"),
+		"Have the Crown exhaust Bob's officer and 2 regiments instead of ally Rajput Prince for 2 promise cubes");
+	const target = (favor, decision) => optionTarget({ buyFavor: { favor, cubes: 2 } }, before(decision));
+	assert.equal(target({ choose: "regiment" }, "administerChoose"), "army:1");
+	assert.equal(target({ anotherAlly: 1 }, "allyBuy"), "ally:1");
+	for (const choose of ["done", { amount: 5 }, { select: 0 }, { policy: 0 }]) assert.equal(target({ choose }, "envoy"), null, "a button in the strip");
 });
 
 test("Crown favor notes say who gained or paid cubes, and why", () => {

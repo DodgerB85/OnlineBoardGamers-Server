@@ -6,7 +6,7 @@ use crate::data::*;
 use crate::scoring::firm_expense;
 use crate::state::*;
 
-const SHARE_LIMIT: usize = 10;
+pub(crate) const SHARE_LIMIT: usize = 10;
 const INVEST: u32 = 5;
 const SHIP_COST: u32 = 3;
 const MAX_VALUE: u8 = 10;
@@ -31,7 +31,7 @@ impl State {
         }
     }
 
-    fn sources(&self, s: u8) -> Vec<Source> {
+    pub(crate) fn sources(&self, s: u8) -> Vec<Source> {
         let mut v = vec![];
         if self.can_pay_source(s, Source::CompanyShare) {
             v.push(Source::CompanyShare);

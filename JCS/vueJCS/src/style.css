@@ -26,7 +26,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 /* The decision's parts join the strip's flex row: the hint takes a full row, every button sits on one centred row below. */
 .actionArea .decision { display: contents; }
 .actionArea .actionHint { flex: 1 1 100%; margin: 0; order: 0; }
-.actionArea .choiceList { flex: none; order: 2; }
+.actionArea .choiceList { order: 2; }
 .decision { flex: 1 1 100%; min-width: 0; display: grid; gap: 2px; justify-items: center; text-align: center; }
 .actionHint { margin: 0; font-size: 14px; font-weight: bold; color: #26353f; }
 button.actionHint { border: 0; background: none; font-family: inherit; text-align: center; text-decoration: underline dotted; padding: 0; }
