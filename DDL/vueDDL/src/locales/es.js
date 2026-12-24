@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer es un juego de mesa de Jeroen Doumen y Joris Wiersinga, publicado por",
-		permissions: "Permisos concedidos. Iconos del menú de",
+		credit: "Duck Dealer es un juego de mesa de Jeroen Doumen y Joris Wiersinga, publicado por {publisher}.",
+		permissions: "Permisos concedidos. Iconos del menú de {icons}.",
 	},
 	action: {
 		chooseTurn: "Recoger energía o hacer tu turno de acción",
@@ -357,9 +357,10 @@ export default {
 			send: "Enviar",
 		},
 		rewind: {
-			intro: "Cualquier jugador puede rebobinar la partida en cualquier momento.",
+			intro: "Cualquier jugador puede rebobinar la partida a una posición anterior.",
 			courtesy: "Sé amable y rebobina solo si es absolutamente necesario; envía un mensaje de chat para avisar a los demás jugadores.",
-			warning: "REBOBINAR ELIMINARÁ TODOS LOS MOVIMIENTOS PREESTABLECIDOS<br />SÉ AMABLE AL REBOBINAR",
+			hiddenInfo: "Es posible que ya se haya revelado información oculta, y rebobinar puede deshacer movimientos hechos después de verla.",
+			warning: "Rebobinar elimina los movimientos hechos desde el punto de rebobinado.<br />Sé amable al rebobinar.",
 			statsIntro: "Si todos los jugadores están de acuerdo, esta partida puede excluirse de las estadísticas.",
 			votesPlayers: "Votos: {votes} - Jugadores: {players}",
 			voteExclude: "Votar para excluir la partida de las estadísticas",

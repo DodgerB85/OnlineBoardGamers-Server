@@ -96,6 +96,7 @@ GAME_CODES = [
     "LBR",
     "PPF",
     "NTR",
+    "DDL",
 ]
 
 EXCLUDE_USERS = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5", "FcmAI", "LBRAI", "LBRAI2", "LBRAI3", "LBRAI4", "PPFAI", "PPFAI2", "PPFAI3", "PPFAI4", "PPFAI5"]

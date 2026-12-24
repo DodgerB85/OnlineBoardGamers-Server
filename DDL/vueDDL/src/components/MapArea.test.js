@@ -49,13 +49,13 @@ describe("map decisions", () => {
 		store.gameflow.pendingExplore = { player: 0, planetId: 0 }
 		store.players[0].ship.node = "P0"
 		let html = await renderMap()
-		expect(html.match(/class="cardTarget"/g)).toHaveLength(2)
+		expect(html.match(/class="cardTarget/g)).toHaveLength(2)
 		expect(html).toContain('data-column="0"')
 		expect(html).toContain('data-column="1"')
 		usePersonalStore().pov = -99
 		usePersonalStore().trainingGame = false
 		html = await renderMap()
-		expect(html).not.toContain('class="cardTarget"')
+		expect(html).not.toContain('class="cardTarget')
 	})
 
 	it("highlights unoccupied starting planets without showing a picker", async () => {
@@ -115,5 +115,96 @@ describe("map decisions", () => {
 		const html = await renderMap()
 		const block = html.match(/<div class="planetStatus" data-planet="0"[^>]*>[\s\S]*?<\/div>/)[0]
 		expect(block).toMatch(/mineTile[\s\S]*siteChip[\s\S]*factoryChip[\s\S]*privDot/)
+	})
+
+	it("makes only legal planet targets focusable and clickable", async () => {
+		const store = useModelStore()
+		store.gameflow.phase = rf.PHASE_MAIN
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.players[0].ship.node = "P8"
+		let html = await renderMap()
+		expect(html).not.toContain("planetDisc legal")
+		expect(html).toContain("planetDisc passive")
+
+		store.gameflow.movement.remaining = 8
+		store.context.action = rf.ACT_MOVE
+		html = await renderMap()
+		expect(html).toContain("planetDisc legal")
+		expect(html).toContain("moveTarget")
+		expect(html).toContain('role="button" tabindex="0"')
+	})
+
+	it("auto-highlights free highway dots and places paid highways only outside free mode", async () => {
+		const store = useModelStore()
+		store.gameflow.phase = rf.PHASE_MAIN
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.gameflow.freeHighwaysLeft = 1
+		store.context.action = rf.ACT_PLACE_HIGHWAYS
+		store.players[0].ship.node = "P8"
+		let html = await renderMap()
+		expect(html).toContain("highwayTarget")
+		expect(html).not.toContain("moveTarget")
+		expect(html).not.toContain("planetDisc legal")
+
+		store.gameflow.freeHighwaysLeft = 0
+		store.context.highwayCostsEnergy = true
+		store.players[0].energy[rf.YELLOW_ENERGY] = 1
+		html = await renderMap()
+		expect(html).toContain("highwayTarget")
+	})
+
+	it("makes the active planet's mine, site and empty factory slot clickable and shows consumer VP", async () => {
+		const store = useModelStore()
+		store.gameflow.phase = rf.PHASE_MAIN
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.players[0].ship.node = "P0"
+		const planet = rules.planetState(store, 0)
+		planet.site = { kind: "consumer", tileId: 10, built: false }
+		const html = await renderMap()
+		const block = html.match(/<div class="planetStatus" data-planet="0"[^>]*>[\s\S]*?<div class="planetStatus" data-planet="1"/)[0]
+		expect(block).toContain('class="tileTarget mapTile mineTile"')
+		expect(block).toContain('class="unbuilt tileTarget mapTile siteChip"')
+		expect(block).toContain("25 vp")
+		expect(block).toContain("tileTarget mapTile factoryChip emptyFactoryTile")
+		const startBlock = html.match(/<div class="planetStatus" data-planet="8"[^>]*>[\s\S]*?<\/div>/)[0]
+		expect(startBlock).not.toContain("emptyFactoryTile")
+	})
+
+	it("offers player trade on another ship sharing the active planet", async () => {
+		const store = useModelStore()
+		store.gameflow.phase = rf.PHASE_MAIN
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.players[0].ship.node = "P8"
+		store.players[1].ship.node = "P8"
+		store.players[2].ship.node = "P9"
+		let html = await renderMap()
+		expect(html.match(/class="shipTarget legal"/g)).toHaveLength(1)
+		expect(html).toContain(i18n.global.t("action.tradeWithPlayers"))
+		usePersonalStore().pov = -99
+		usePersonalStore().trainingGame = false
+		html = await renderMap()
+		expect(html).not.toContain('class="shipTarget legal"')
+	})
+
+	it("marks the selected pathway planet separately from legal pathway targets", async () => {
+		const store = useModelStore()
+		store.gameflow.phase = rf.PHASE_MAIN
+		store.gameflow.turnType = rf.TURN_ACTION
+		store.context.action = rf.ACT_PATHWAY
+		store.players[0].ship.node = "P8"
+		store.context.selectedPathwayIn = 8
+		const html = await renderMap()
+		expect(html).toContain("pathwaySelected")
+		expect(html).toContain("planetDisc legal")
+		expect(html).not.toContain("moveTarget")
+	})
+
+	it("uses extracted gear art on spaceyard chips", async () => {
+		const store = useModelStore()
+		const planet = rules.planetState(store, 8)
+		const type = rf.SPACEYARD_TYPES[planet.site.tileId]
+		const html = await renderMap()
+		expect(html).toContain(`/static/DDL/images/gear-${type.gear}.webp`)
+		expect(html).toContain(">BLD<")
 	})
 })

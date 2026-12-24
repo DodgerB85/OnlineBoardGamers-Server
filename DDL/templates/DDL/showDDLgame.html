@@ -7,7 +7,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=1440, interactive-widget=resizes-content" />
     <link rel="icon" type="image/svg+xml" href="{% static 'DDL/images/ddl_icon.svg' %}" />
     <meta name="title" content="Online Board Gamers - Duck Dealer">
     <meta name="description" content="Play Splotter's Duck Dealer online for free with others.">
@@ -42,8 +42,8 @@
     <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
-      <script type="module" src="http://localhost:3044/static/@vite/client"></script>
-      <script type="module" src="http://localhost:3044/static/main.js"></script>
+      <script type="module" data-cfasync="false" src="http://localhost:3044/static/@vite/client"></script>
+      <script type="module" data-cfasync="false" src="http://localhost:3044/static/main.js"></script>
     {% else %}
       <link href="{% static 'DDL/DDLvuedist/main.css' %}" rel="stylesheet" />
       <script type="module" crossorigin="" data-cfasync="false" src="{% static 'DDL/DDLvuedist/main.js' %}"></script>
@@ -81,10 +81,11 @@
     initData.phase = {{ phase }};
     initData.finishedGame = {{ finishedGame|lower }};
     initData.transactionID = "{{ transactionID }}";
+    initData.trainingOwner = {{ trainingOwner|default:False|lower }};
 
     {% if spoilerFree %}
     initData.spoilerFree = true;
-    initData.replayStep = {{ replayStep }}-1;
+    initData.replayStep = {{ replayStep }};
     {% endif %}
 
     {% if user.is_authenticated %}

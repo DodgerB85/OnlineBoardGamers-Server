@@ -18,8 +18,8 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
     shared_save_zoom,
 )
-from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, resolve_kickout_voter, validated_actor_name
+from Lobby.models import Game
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -33,6 +33,21 @@ from Lobby.sharedFunctions.safeCompression import safe_gzip_decompress
 
 if TYPE_CHECKING:
     from Lobby.presenters import DDLpresenter
+
+
+def kickout_state_data(currentGame, presenter):
+    flexi_data = [
+        [gp.player.username, gp.flexiSecondsUsed]
+        for gp in currentGame.players.select_related("player").exclude(is_kicked=True)
+        if gp.player and gp.flexiSecondsUsed
+    ]
+    return {
+        "kickoutRequired": presenter.kickoutRequired(),
+        "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+        "KickoutFlexiDataArray": flexi_data,
+        "kickoutVotesData": presenter.getKickoutVotesData(),
+        "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
+    }
 
 
 def index(request):
@@ -73,8 +88,22 @@ def showDDLgame(request, game_id=1, spoilerFree=False, replayStep=1):
     returnData["maxPlayers"] = currentGame.maxPlayers
     returnData["displayNames"] = "[]"
     loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-    if rf.SO_TRAINING_GAME in loadedStartingOptions and result.get("user_gp") and result["user_gp"].notes:
-        returnData["displayNames"] = result["user_gp"].notes
+    is_training_game = rf.SO_TRAINING_GAME in loadedStartingOptions
+    returnData["trainingOwner"] = bool(
+        is_training_game
+        and request.user.is_authenticated
+        and (
+            currentGame.creator_id == request.user.id
+            or is_game_admin(request.user)
+            or is_super_user(request.user)
+        )
+    )
+    if returnData["trainingOwner"]:
+        creator_gp = currentGame.players.filter(player_id=currentGame.creator_id).first()
+        hidden = creator_gp.hiddenData if creator_gp and isinstance(creator_gp.hiddenData, dict) else {}
+        names = hidden.get("practiceDisplayNames") if isinstance(hidden, dict) else None
+        if isinstance(names, list) and names:
+            returnData["displayNames"] = json.dumps(names, separators=(",", ":"))
 
     currentPlayersArr = []
     if currentGame.phase in rfDDL.MAIN_PHASES:
@@ -157,41 +186,23 @@ def _processDDLturn(request):
         return performSaveDDLGame(request, currentGame, jsonData)
 
     elif jsonData["action"] == "resign":
-        _missingPlayer = User.objects.get(username=request.user.username)
-        presenter.addMissingPlayer(_missingPlayer)
-        presenter.checkForHostChange(_missingPlayer)
-        currentGame.save()
-        return JsonResponse({"latestUpdate": currentGame.latestUpdate, "missingPlayers": presenter.getMissingPlayersNamesArray()}, safe=False)
-
-    elif jsonData["action"] == "kickout":
-        # Seat index is the stable identity; the name is a stale-tab fallback.
-        target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
-        if target_gp is None or target_gp.player is None:
-            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
-        target_is_current = target_gp.is_current and not target_gp.is_missing and not target_gp.is_kicked
-        # A legacy row can be current while already kicked; allow that so the
-        # kickout can repair the game instead of refusing forever.
-        legacy_kicked_current = target_gp.is_current and target_gp.is_kicked
-        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
-        if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
-            return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
-        if not (target_is_current or legacy_kicked_current) or presenter.kickoutRequired() != 2:
-            return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
-
-        if str(latest_update) != str(currentGame.latestUpdate):
-            message = f"SYNC ERROR IN: DDL kickout - gameID: {game_id} - User: {request.user.username} - JSON_LU: {latest_update} - DB_LU: {currentGame.latestUpdate}"
+        submitted_update = jsonData.get("latestUpdate")
+        if submitted_update is None or str(submitted_update) != str(currentGame.latestUpdate):
+            message = f"SYNC ERROR IN: DDL resign - gameID: {game_id} - User: {request.user.username} - JSON_LU: {submitted_update} - DB_LU: {currentGame.latestUpdate}"
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
 
-        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
-        if kickout_vote_result["voteCast"]:
-            currentGame.save()
-            return JsonResponse(kickout_vote_result, safe=False)
-
-        _missingPlayer = target_gp.player
+        user_gp = None
+        if is_super_user(request.user) and isinstance(jsonData.get("seat"), int) and not isinstance(jsonData.get("seat"), bool):
+            user_gp = currentGame.players.select_related("player").filter(seat_order=jsonData["seat"], is_missing=False, is_kicked=False).first()
+        else:
+            user_gp = currentGame.players.select_related("player").filter(player=request.user, is_missing=False, is_kicked=False).first()
+        if user_gp is None:
+            return JsonResponse({"error": gettext("You are not an active player in this game")}, status=403)
+        _missingPlayer = user_gp.player
         presenter.addMissingPlayer(_missingPlayer)
-        presenter.addKickedPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
+        presenter.clearKickoutVotes()
 
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
@@ -199,8 +210,65 @@ def _processDDLturn(request):
         return JsonResponse(
             {
                 "latestUpdate": currentGame.latestUpdate,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                **kickout_state_data(currentGame, presenter),
+            },
+            safe=False,
+        )
+
+    elif jsonData["action"] == "kickout":
+        if str(latest_update) != str(currentGame.latestUpdate):
+            message = f"SYNC ERROR IN: DDL kickout - gameID: {game_id} - User: {request.user.username} - JSON_LU: {latest_update} - DB_LU: {currentGame.latestUpdate}"
+            SN_sendAdminErrorMessage(message)
+            return JsonResponse({"syncError": True}, safe=False)
+
+        # Seat index is the stable identity; the name is a stale-tab fallback.
+        target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
+        if target_gp is None or target_gp.player is None or target_gp.is_missing or target_gp.is_kicked:
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if (
+            voter_gp is None
+            or voter_gp.is_missing
+            or voter_gp.is_kicked
+            or target_gp.player == request.user
+            or target_gp.pk == voter_gp.pk
+        ):
+            return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
+        if not target_gp.is_current or presenter.kickoutRequired() not in (1, 2):
+            return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
+
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
+        if kickout_vote_result["voteCast"]:
+            currentGame.save()
+            return JsonResponse(
+                {
+                    **kickout_vote_result,
+                    "latestUpdate": currentGame.latestUpdate,
+                    "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                    **kickout_state_data(currentGame, presenter),
+                },
+                safe=False,
+            )
+
+        _missingPlayer = target_gp.player
+        presenter.addMissingPlayer(_missingPlayer)
+        presenter.addKickedPlayer(_missingPlayer)
+        presenter.checkForHostChange(_missingPlayer)
+
+        # Cannot rewind past a kickout.
+        currentGame.rewindData = ""
+        currentGame.rewindTempData = ""
+
+        newVer = (int(currentGame.latestUpdate) % 1000) + 1
+        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
+        currentGame.save()
+        return JsonResponse(
+            {
+                "latestUpdate": currentGame.latestUpdate,
+                "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                "voteCast": False,
+                **kickout_state_data(currentGame, presenter),
             },
             safe=False,
         )
@@ -237,6 +305,7 @@ def _processDDLturn(request):
                 "gameData": loadData,
                 "latestUpdate": currentGame.latestUpdate,
                 "missingPlayers": presenter.getMissingPlayersNamesArray(),
+                **kickout_state_data(currentGame, presenter),
             },
             safe=False,
         )
@@ -260,7 +329,7 @@ def _processDDLturn(request):
         return JsonResponse(
             {
                 "latestUpdate": currentGame.latestUpdate,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickout_state_data(currentGame, presenter),
             },
             safe=False,
         )
@@ -384,7 +453,19 @@ def performSaveDDLGame(request, currentGame, jsonData):
         SN_sendAdminErrorMessage(message)
         return JsonResponse({"syncError": True}, safe=False)
 
-    nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
+    submitted_actor = jsonData.get("checkName") or jsonData.get("BKSN")
+    nameToUse = validated_actor_name(request, submitted_actor, currentGame)
+    if submitted_actor and submitted_actor != nameToUse:
+        current_players = presenter.getArrayOfIsCurrentPlayers()
+        # The keep-in-game/skip action may act only for the current timed-out seat.
+        if (
+            not currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
+            or not current_players
+            or submitted_actor != current_players[0]
+            or presenter.kickoutRequired() not in (1, 2)
+        ):
+            return JsonResponse({"syncError": True}, safe=False)
+        nameToUse = submitted_actor
 
     # Rewind points are the position before the save, so a rewind restores the
     # state before the last decision.
@@ -426,6 +507,7 @@ def performSaveDDLGame(request, currentGame, jsonData):
             (jsonData.get("tournamentData") if jsonData.get("tournamentData") else []),
             jsonData["gameID"],
             winnerSeats=jsonData.get("winnerSeats"),
+            finalPositionsSeats=jsonData.get("finalPositionsSeats"),
         )
     else:
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
@@ -444,7 +526,7 @@ def performSaveDDLGame(request, currentGame, jsonData):
     return JsonResponse(
         {
             "latestUpdate": currentGame.latestUpdate,
-            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            **kickout_state_data(currentGame, presenter),
         },
         safe=False,
     )
@@ -553,7 +635,6 @@ def saveZoomDDL(request):
 
 
 @login_required()
-@login_required()
 def DDLdata(request, dataType=1):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
@@ -578,11 +659,10 @@ def DDLdata(request, dataType=1):
         return JsonResponse(
             {
                 "gameData": currentGame.gameData if currentGame.gameData else "",
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
                 "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
-                "kickoutRequired": presenter.kickoutRequired(),
                 "transactionID": currentGame.transactionID,
+                **kickout_state_data(currentGame, presenter),
             }
         )
     elif dataType == 2:
@@ -594,15 +674,15 @@ def DDLdata(request, dataType=1):
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, **kickout_state_data(currentGame, presenter)}, safe=False)
         return JsonResponse(
             {
                 "latest": False,
                 "gameData": currentGame.gameData if currentGame.gameData else "",
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                "finishedGame": currentGame.gameStatus == "FINISHED",
                 "latestUpdate": currentGame.latestUpdate,
-                "kickoutRequired": presenter.kickoutRequired(),
                 "transactionID": currentGame.transactionID,
+                **kickout_state_data(currentGame, presenter),
             }
         )
 
