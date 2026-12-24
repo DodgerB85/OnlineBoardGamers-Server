@@ -46,58 +46,64 @@ function freshGame() {
 }
 
 describe("compact history codec", () => {
-	it("round-trips every history event and parameter shape without enum strings", () => {
+	it("keeps every history row in its compact numeric action/parameter layout", () => {
+		const action = (type, fields = {}, actor = 0, time = 1) => {
+			const params = model.actionHistoryParams({ type, ...fields })
+			return params ? [rf.actionCode(type), actor, time, params] : [rf.actionCode(type), actor, time]
+		}
+		const actions = [
+			{ type: rf.ActionType.SETUP_GEAR, gear: ["navigator", "builder", "cargo"] },
+			{ type: rf.ActionType.SETUP_PLANET, planet: 8 },
+			{ type: rf.ActionType.SETUP_POSITION, position: 1 },
+			{ type: rf.ActionType.COLLECT_ENERGY, colour: rf.RED_ENERGY, count: 2, shortage: false, gains: [2, 1, 0], fromQueue: true, reuseHighwayNode: null },
+			{ type: rf.ActionType.COLLECT_ENERGY, colour: rf.BLUE_ENERGY, count: 1, shortage: true, gains: [0, 0, 2], fromQueue: false, reuseHighwayNode: "S0:1" },
+			{ type: rf.ActionType.ACTION_START, turn: 1, reuseHighwayNode: null },
+			{ type: rf.ActionType.ACTION_START, turn: 2, reuseHighwayNode: "S0:1" },
+			{ type: rf.ActionType.PLACE_HIGHWAY, node: "S0:1", free: true, reuseHighwayNode: null },
+			{ type: rf.ActionType.MOVE, node: "P1", path: ["P0", "S0:1", "P1"], from: "P0" },
+			{ type: rf.ActionType.EXPLORE, column: 0, planet: 5, tile: 5 },
+			{ type: rf.ActionType.PLACE_PATHWAYS, pathways: [2, 3] },
+			{ type: rf.ActionType.USE_PATHWAY },
+			{ type: rf.ActionType.BUILD_FACTORY, factory: 3, points: 10 },
+			{ type: rf.ActionType.BUILD_SITE, points: 10, randomGood: 4, gearSlot: 2 },
+			{ type: rf.ActionType.CLAIM_PRIVILEGE, kind: "mine", sourcePlanet: 2, sourceKind: "mine" },
+			{ type: rf.ActionType.TRADE_MINE, good: 4 },
+			{ type: rf.ActionType.TRADE_FACTORY, good: 5 },
+			{ type: rf.ActionType.TRADE_CONSUMER, points: 10 },
+			{ type: rf.ActionType.BUY_GEAR, gear: "navigator", gearSlot: 2, randomGood: 0 },
+			{ type: rf.ActionType.PROPOSE_TRADE, to: 1, give: [0, 0], receive: [1, 1], tradeId: 1 },
+			{ type: rf.ActionType.ACCEPT_TRADE, tradeId: 1 },
+			{ type: rf.ActionType.DECLINE_TRADE, tradeId: 2 },
+			{ type: rf.ActionType.DISCARD_CARGO, good: 2 },
+			{ type: rf.ActionType.DISCARD_ENERGY, colour: rf.BLUE_ENERGY },
+			{ type: rf.ActionType.START_MOVEMENT },
+			{ type: rf.ActionType.STOP_MOVEMENT },
+			{ type: rf.ActionType.QUEUE_ADD, colour: rf.BLUE_ENERGY },
+			{ type: rf.ActionType.QUEUE_REMOVE, index: 0 },
+			{ type: rf.ActionType.QUEUE_CLEAR },
+		]
+		const actionRows = actions.map((entry, index) => action(entry.type, entry, index % 3, index + 1))
 		const history = [
 			[rf.HIST_NEW_GAME, -1, 0],
-			[rf.HIST_NEW_GAME, 0, 5, ["gear", ["navigator", "builder", "cargo"]]],
-			[rf.HIST_NEW_GAME, 1, 3, ["planet", 8]],
-			[rf.HIST_NEW_GAME, 2, 2, ["position", 1]],
-			[rf.HIST_AUCTION, -1, 1, [{ 0: 3, 1: 1, 2: 1 }, [1, 2], "tiebreak"]],
-			[rf.HIST_AUCTION, -1, 1, [{ 0: 3, 1: 1, 2: 1 }, [0, 2, 1]]],
-			[rf.HIST_ENERGY, 0, 4, [rf.RED_ENERGY, 2, false, [2, 1, 0], true, null]],
-			[rf.HIST_ENERGY, 1, 3, [rf.BLUE_ENERGY, 1, true, [0, 0, 2], false, null]],
-			[rf.HIST_ACTION_START, 0, 1, [1, null]],
-			[rf.HIST_ACTION_START, 0, 1, [2, "S0:1"]],
-			[rf.HIST_HIGHWAY, 0, 1, ["S0:1", true, null]],
-			[rf.HIST_MOVEMENT, 0, 1, ["start", 8]],
-			[rf.HIST_MOVEMENT, 0, 1, ["stop"]],
-			[rf.HIST_MOVE, 0, 1, ["P1", ["P0", "S0:1", "P1"], "P0"]],
-			[rf.HIST_MOVE, 0, 1, ["P2", ["P1", "P2"], "P1"]],
-			[rf.HIST_EXPLORE, 0, 1, [0, 5, 5]],
-			[rf.HIST_PATHWAY, 0, 1, [2, 3]],
-			[rf.HIST_PATHWAY, 0, 1, [3]],
-			[rf.HIST_BUILD, 0, 1, ["factory", 3, 10]],
-			[rf.HIST_BUILD, 0, 1, ["site", 10, 4, 2, -1]],
-			[rf.HIST_BUILD, 0, 1, ["privilege", "mine", { planetId: 2, kind: "mine" }]],
-			[rf.HIST_TRADE, 0, 1, ["mine", 4]],
-			[rf.HIST_TRADE, 0, 1, ["factory", 5]],
-			[rf.HIST_TRADE, 0, 1, ["consumer", 10]],
-			[rf.HIST_TRADE, 0, 1, ["gear", "navigator", 2, 0]],
-			[rf.HIST_TRADE_OFFER, 0, 1, ["propose", 1, [0, 0], [1, 1], "T1700000000-0-1"]],
-			[rf.HIST_TRADE_OFFER, 1, 1, ["accept", "T1700000000-0-1"]],
-			[rf.HIST_TRADE_OFFER, 1, 1, ["decline", "T1700000001-0-2"]],
-			[rf.HIST_DISCARD, 0, 1, ["cargo", 2]],
-			[rf.HIST_DISCARD, 0, 1, ["energy", rf.BLUE_ENERGY]],
-			[rf.HIST_END_TURN, 0, 1, [2]],
-			[rf.HIST_END_TURN, 0, 1, ["skip"]],
-			[rf.HIST_GAME_END, -1, 1, [[0, 1], [2]]],
-			[rf.HIST_QUEUE, 0, 1, ["add", rf.BLUE_ENERGY]],
-			[rf.HIST_QUEUE, 0, 1, ["remove", 0]],
-			[rf.HIST_QUEUE, 0, 1, ["clear"]],
-			[rf.HIST_MISSING, -1, 1, [1]],
-			[rf.HIST_MISSING, 0, 1, [[1, 2], "kickout", 0]],
+			[rf.HIST_AUCTION, -1, 1, [1, [3, 1, 1], [1, 2]]],
+			[rf.HIST_AUCTION, -1, 1, [0, [3, 1, 1], [0, 2, 1]]],
+			...actionRows,
+			[rf.HIST_END_TURN, 0, 1],
+			[rf.HIST_SKIP_TURN, 0, 1],
+			[rf.HIST_GAME_END, -1, 1, [rf.END_REASON_VALUES.indexOf("turnLimit")]],
+			[rf.HIST_MISSING, -1, 1, [[1, 2], rf.MISSING_REASON_VALUES.indexOf("kickout"), 0]],
 			[rf.HIST_REWIND, 0, 1],
-			[rf.HIST_GAME_END, -1, 1, [[0], "turnLimit"]],
 		]
+		for (let index = 0; index < actions.length; index++) {
+			const row = actionRows[index]
+			expect(codec.expandHistoryAction(row[0], row[3]?.[0])).toEqual(actions[index])
+		}
 		const compact = codec.compactHistory(history)
+		expect(compact).toEqual(history)
 		expect(codec.expandHistory(compact)).toEqual(history)
-		const compactJson = JSON.stringify(compact)
-		expect(compactJson).not.toContain('"navigator"')
-		expect(compactJson).not.toContain('"gear"')
-		expect(compactJson).not.toContain('"P0"')
-		expect(compactJson).not.toContain('"mine"')
-		expect(compactJson).toContain("T1700000000-0-1")
+		expect(JSON.stringify(compact)).not.toContain('"')
 	})
+
 })
 
 describe("compact state export/import", () => {
@@ -124,7 +130,7 @@ describe("compact state export/import", () => {
 		store.board.highways["S0:2"] = 1
 		store.board.energyStock = [38, 39, 40]
 		store.board.turnCubes.push({ player: 0, turn: 1 })
-		store.board.trades.push({ id: "T1700000000-0-1", from: 0, to: 1, give: [0, 1], receive: [2], planetId: 8, status: "pending", createdTurn: 2 })
+		store.board.trades.push({ id: 1, from: 0, to: 1, give: [0, 1], receive: [2], planetId: 8, status: "pending", createdTurn: 2 })
 		store.board.factoryStock[0].count = 1
 		store.board.planets[8].site = { kind: "consumer", tileId: 5, built: true }
 		store.board.planets[8].factory = { typeId: 3 }
@@ -274,7 +280,7 @@ describe("finished-game export and lazy replay", () => {
 		freshGame()
 		const store = useModelStore()
 		for (let index = 0; index < 400; index++) {
-			model.addHistory(rf.HIST_QUEUE, index % 3, [index % 2 ? "add" : "remove", index % 3])
+			model.addHistory(rf.actionCode(index % 2 ? rf.ActionType.QUEUE_ADD : rf.ActionType.QUEUE_REMOVE), index % 3, 0, model.actionHistoryParams({ type: index % 2 ? rf.ActionType.QUEUE_ADD : rf.ActionType.QUEUE_REMOVE, ...(index % 2 ? { colour: index % 3 } : { index: index % 3 }) }))
 		}
 		const encoded = model.exportDDLmodel()
 		const payload = funcs.decompressGameData(encoded)

@@ -3,6 +3,7 @@
  */
 
 import * as rf from "./DDLreference.js"
+import * as codec from "./DDLcodec.js"
 import { goodImage } from "./DDLfuncs.js"
 import * as map from "./DDLmap.js"
 import { useModelStore } from "../stores/DDLstore.js"
@@ -240,14 +241,18 @@ export function getFlexiKickoutTimerText() {
 	return hours + ":" + mins + ":" + secs
 }
 
+function historyAction(entry) {
+	if (!rf.actionTypeByCode(entry[0])) return null
+	const params = Array.isArray(entry[3]) ? entry[3][0] : null
+	return codec.expandHistoryAction(entry[0], params)
+}
+
 function missingIndicesFromParams(params) {
-	if (Array.isArray(params[0])) return params[0]
-	return params.filter((value) => typeof value === "number")
+	return Array.isArray(params[0]) ? params[0] : []
 }
 
 function missingReasonFromParams(params) {
-	if (Array.isArray(params[0]) && typeof params[1] === "string") return params[1]
-	return null
+	return rf.MISSING_REASON_VALUES[params[1]] || "missing"
 }
 
 function missingNameTokens(params) {
@@ -270,32 +275,67 @@ function missingNameTokens(params) {
 export function historyActionLabel(entry) {
 	const event = entry[0]
 	const params = entry[3] || []
-	if (event === rf.HIST_NEW_GAME) {
-		if (params[0] === "gear") return t("history.newGear")
-		if (params[0] === "planet") return t("history.newPlanet")
-		if (params[0] === "position") return t("auction.choosePosition")
-		return t("history.newGame")
+	const action = historyAction(entry)
+	if (action) {
+		switch (action.type) {
+			case rf.ActionType.SETUP_GEAR:
+				return t("history.newGear")
+			case rf.ActionType.SETUP_PLANET:
+				return t("history.newPlanet")
+			case rf.ActionType.SETUP_POSITION:
+				return t("auction.choosePosition")
+			case rf.ActionType.COLLECT_ENERGY:
+				return t(action.shortage ? "history.energyShortage" : "history.energy", { count: action.count || 1, colour: energyLabel(action.colour) })
+			case rf.ActionType.ACTION_START:
+				return t("history.actionStart", { turn: action.turn })
+			case rf.ActionType.PLACE_HIGHWAY:
+				return t("history.highway")
+			case rf.ActionType.MOVE:
+				return t("history.move") + ": " + (action.path || [action.node]).map((node) => map.nodeLabel(node)).join(" → ")
+			case rf.ActionType.EXPLORE:
+				return t("history.explore")
+			case rf.ActionType.PLACE_PATHWAYS:
+			case rf.ActionType.USE_PATHWAY:
+				return t("history.pathway")
+			case rf.ActionType.BUILD_FACTORY:
+				return t("history.buildFactory", { factory: rf.factoryName(action.factory), points: action.points })
+			case rf.ActionType.BUILD_SITE:
+				return t("history.buildSitePoints", { points: action.points })
+			case rf.ActionType.CLAIM_PRIVILEGE:
+				return t("history.buildPrivilege", { kind: t(action.kind === "mine" ? "action.mine" : action.kind === "factory" ? "action.factory" : "common.site") })
+			case rf.ActionType.TRADE_MINE:
+				return t("history.tradeMine", { good: rf.goodName(action.good) })
+			case rf.ActionType.TRADE_FACTORY:
+				return t("history.tradeFactory", { good: rf.goodName(action.good) })
+			case rf.ActionType.TRADE_CONSUMER:
+				return t("history.tradeConsumer", { points: action.points })
+			case rf.ActionType.BUY_GEAR:
+				return t("history.tradeGear", { gear: rf.gearName(action.gear) })
+			case rf.ActionType.PROPOSE_TRADE:
+				return t("action.proposeTrade")
+			case rf.ActionType.ACCEPT_TRADE:
+				return t("history.acceptTrade")
+			case rf.ActionType.DECLINE_TRADE:
+				return t("history.declineTrade")
+			case rf.ActionType.DISCARD_CARGO:
+				return t("discard.discardGood", { good: rf.goodName(action.good) })
+			case rf.ActionType.DISCARD_ENERGY:
+				return t("discard.energyTitle")
+			case rf.ActionType.START_MOVEMENT:
+				return t("history.movementEnergy")
+			case rf.ActionType.STOP_MOVEMENT:
+				return t("history.stopMovement")
+			case rf.ActionType.QUEUE_ADD:
+				return t("history.preorder")
+			case rf.ActionType.QUEUE_REMOVE:
+			case rf.ActionType.QUEUE_CLEAR:
+				return t("history.queue")
+		}
 	}
-	if (event === rf.HIST_ENERGY) return t(params[2] ? "history.energyShortage" : "history.energy", { count: params[1] || 1, colour: energyLabel(params[0]) })
-	if (event === rf.HIST_ACTION_START) return t("history.actionStart", { turn: params[0] })
-	if (event === rf.HIST_HIGHWAY) return t("history.highway")
-	if (event === rf.HIST_MOVE) return t("history.move") + ": " + (params[1] || [params[0]]).map((node) => map.nodeLabel(node)).join(" → ")
-	if (event === rf.HIST_BUILD) {
-		if (params[0] === "factory") return t("history.buildFactory", { factory: rf.factoryName(params[1]), points: params[2] })
-		if (params[0] === "site") return t("history.buildSitePoints", { points: params[1] })
-		if (params[0] === "privilege") return t("history.buildPrivilege", { kind: t(params[1] === "mine" ? "action.mine" : params[1] === "factory" ? "action.factory" : "common.site") })
-	}
-	if (event === rf.HIST_TRADE) {
-		if (params[0] === "mine") return t("history.tradeMine", { good: rf.goodName(params[1]) })
-		if (params[0] === "factory") return t("history.tradeFactory", { good: rf.goodName(params[1]) })
-		if (params[0] === "consumer") return t("history.tradeConsumer", { points: params[1] })
-		if (params[0] === "gear") return t("history.tradeGear", { gear: rf.gearName(params[1]) })
-	}
-	if (event === rf.HIST_PATHWAY) return t("history.pathway")
-	if (event === rf.HIST_TRADE_OFFER) return t(params[0] === "accept" ? "history.acceptTrade" : params[0] === "decline" ? "history.declineTrade" : "action.proposeTrade")
-	if (event === rf.HIST_END_TURN) return t("history.endTurn")
+	if (event === rf.HIST_NEW_GAME) return t("history.newGame")
+	if (event === rf.HIST_END_TURN || event === rf.HIST_SKIP_TURN) return t("history.endTurn")
 	if (event === rf.HIST_GAME_END) {
-		const reason = typeof params[0] === "string" ? params[0] : typeof params[1] === "string" ? params[1] : null
+		const reason = rf.END_REASON_VALUES[params[0]]
 		return reason === "admin" ? t("history.gameEnd") + " (" + t("history.admin") + ")" : t("history.gameEnd")
 	}
 	if (event === rf.HIST_AUCTION) return t("history.auction")
@@ -306,16 +346,13 @@ export function historyActionLabel(entry) {
 		return t("history.missing")
 	}
 	if (event === rf.HIST_REWIND) return t("history.rewind")
-	if (event === rf.HIST_MOVEMENT) return t(params[0] === "start" ? "history.movementEnergy" : "history.stopMovement")
-	if (event === rf.HIST_EXPLORE) return t("history.explore")
-	if (event === rf.HIST_DISCARD) return params[0] === "cargo" ? t("discard.discardGood", { good: rf.goodName(params[1]) }) : t("discard.energyTitle")
-	if (event === rf.HIST_QUEUE) return params[0] === "add" ? t("history.preorder") : t("history.queue")
 	return t("history.event", { event })
 }
 
 export function historyActionTokens(entry) {
 	const event = entry[0]
 	const params = entry[3] || []
+	const action = historyAction(entry)
 	const good = (id, count = 1) => ({ image: goodImage(id), label: rf.goodName(id), count })
 	const points = (count) => ({ image: pointsImage(), label: t("common.points"), count })
 	const energy = (colour, count) => ({ image: energyImage(colour), shape: "energy", colour: rf.ENERGY_HEX[colour], label: energyLabel(colour), count })
@@ -323,38 +360,63 @@ export function historyActionTokens(entry) {
 	const privilege = () => ({ image: privilegeImage(), label: t("action.privileges"), count: 1 })
 	const pathway = (dir) => ({ image: pathwayImage(dir), label: dir === "in" ? t("map.in") : t("map.out") })
 	const location = (node) => ({ text: map.nodeLabel(node), label: map.nodeLabel(node) })
-	if (event === rf.HIST_ENERGY) return (params[3] || [0, 1, 2].map((c) => (c === params[0] ? params[1] || 1 : 0))).flatMap((count, colour) => (count ? [energy(colour, count)] : []))
-	if (event === rf.HIST_NEW_GAME) {
-		if (params[0] === "gear") return params[1].map(gear)
-		if (params[0] === "planet") return [location("P" + params[1])]
-		if (params[0] === "position") return [{ text: String(params[1] + 1), label: t("auction.position", { position: params[1] + 1 }) }]
+	if (action) {
+		switch (action.type) {
+			case rf.ActionType.SETUP_GEAR:
+				return (action.gear || []).map(gear)
+			case rf.ActionType.SETUP_PLANET:
+				return [location("P" + action.planet)]
+			case rf.ActionType.SETUP_POSITION:
+				return [{ text: String(action.position + 1), label: t("auction.position", { position: action.position + 1 }) }]
+			case rf.ActionType.COLLECT_ENERGY:
+				return (action.gains || [0, 1, 2].map((colour) => (colour === action.colour ? action.count || 1 : 0))).flatMap((count, colour) => (count ? [energy(colour, count)] : []))
+			case rf.ActionType.ACTION_START:
+				return [{ shape: "cube", label: t("common.turn"), count: action.turn }]
+			case rf.ActionType.PLACE_HIGHWAY:
+				return [{ shape: "cube", label: t("map.highway"), count: 1 }]
+			case rf.ActionType.MOVE:
+				return [location(action.from || action.path?.[0] || action.node), { text: "→" }, location(action.node)]
+			case rf.ActionType.BUILD_FACTORY:
+				return [good(rf.FACTORIES_BY_ID[action.factory].output), points(action.points)]
+			case rf.ActionType.BUILD_SITE:
+				return [points(action.points)]
+			case rf.ActionType.CLAIM_PRIVILEGE:
+				return [privilege()]
+			case rf.ActionType.TRADE_MINE:
+			case rf.ActionType.TRADE_FACTORY:
+				return [good(action.good)]
+			case rf.ActionType.TRADE_CONSUMER:
+				return [points(action.points)]
+			case rf.ActionType.BUY_GEAR:
+				return [gear(action.gear)]
+			case rf.ActionType.PLACE_PATHWAYS:
+			case rf.ActionType.USE_PATHWAY:
+				return [pathway("in"), { text: "→" }, pathway("out")]
+			case rf.ActionType.PROPOSE_TRADE:
+				return [...(action.give || []).map((id) => good(id)), { text: "⇄" }, ...(action.receive || []).map((id) => good(id))]
+			case rf.ActionType.ACCEPT_TRADE:
+			case rf.ActionType.DECLINE_TRADE:
+				return [{ text: action.type === rf.ActionType.ACCEPT_TRADE ? "✓ ⇄" : "× ⇄", label: historyActionLabel(entry) }]
+			case rf.ActionType.START_MOVEMENT:
+				return [energy(rf.RED_ENERGY, 1), { text: "→", label: t("action.move") }]
+			case rf.ActionType.STOP_MOVEMENT:
+				return [{ text: "■", label: t("history.stopMovement") }]
+			case rf.ActionType.EXPLORE:
+				return [good(action.tile), location("P" + action.planet)]
+			case rf.ActionType.DISCARD_CARGO:
+				return [{ text: "−" }, good(action.good)]
+			case rf.ActionType.DISCARD_ENERGY:
+				return [{ text: "−" }, energy(action.colour, 1)]
+			case rf.ActionType.QUEUE_ADD:
+				return [energy(action.colour, 1)]
+			case rf.ActionType.QUEUE_REMOVE:
+			case rf.ActionType.QUEUE_CLEAR:
+				return []
+		}
 	}
-	if (event === rf.HIST_ACTION_START) return [{ shape: "cube", label: t("common.turn"), count: params[0] }]
-	if (event === rf.HIST_HIGHWAY) return [{ shape: "cube", label: t("map.highway"), count: 1 }]
-	if (event === rf.HIST_MOVE) return [location(params[2] || params[1]?.[0] || params[0]), { text: "→" }, location(params[0])]
-	if (event === rf.HIST_BUILD) {
-		if (params[0] === "factory") return [good(rf.FACTORIES_BY_ID[params[1]].output), points(params[2])]
-		if (params[0] === "site") return [points(params[1])]
-		if (params[0] === "privilege") return [privilege()]
-	}
-	if (event === rf.HIST_TRADE) {
-		if (params[0] === "mine" || params[0] === "factory") return [good(params[1])]
-		if (params[0] === "consumer") return [points(params[1])]
-		if (params[0] === "gear") return [gear(params[1])]
-	}
-	if (event === rf.HIST_PATHWAY) return [pathway("in"), { text: "→" }, pathway("out")]
-	if (event === rf.HIST_TRADE_OFFER) {
-		if (params[0] === "propose") return [...(params[2] || []).map((id) => good(id)), { text: "⇄" }, ...(params[3] || []).map((id) => good(id))]
-		return [{ text: params[0] === "accept" ? "✓ ⇄" : "× ⇄", label: historyActionLabel(entry) }]
-	}
-	if (event === rf.HIST_MOVEMENT) return params[0] === "start" ? [energy(rf.RED_ENERGY, 1), { text: "→", label: t("action.move") }] : [{ text: "■", label: t("history.stopMovement") }]
-	if (event === rf.HIST_EXPLORE) return [good(params[2]), location("P" + params[1])]
-	if (event === rf.HIST_DISCARD) return [{ text: "−" }, params[0] === "cargo" ? good(params[1]) : energy(params[1], 1)]
-	if (event === rf.HIST_QUEUE) return params[0] === "add" ? [energy(params[1], 1)] : []
 	if (event === rf.HIST_MISSING) return missingNameTokens(params)
 	if (event === rf.HIST_GAME_END) {
-		const results = Array.isArray(params[0]) ? params[0] : Array.isArray(params[1]) ? params[1] : []
-		return results.length ? [{ text: t("history.finalScores"), label: t("history.finalScores") }] : []
+		return [{ text: t("history.finalScores"), label: t("history.finalScores") }]
 	}
 	return []
 }

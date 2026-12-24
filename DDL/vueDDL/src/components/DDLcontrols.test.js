@@ -44,6 +44,11 @@ beforeEach(() => {
 	personal.gameCreationTimestamp = 1700000000
 })
 
+function actionRow(type, fields = {}, actor = 0, time = 0) {
+	const params = model.actionHistoryParams({ type, ...fields })
+	return params ? [rf.actionCode(type), actor, time, params] : [rf.actionCode(type), actor, time]
+}
+
 function render(component) {
 	return renderToString(createSSRApp(component).use(pinia).use(i18n))
 }
@@ -120,7 +125,7 @@ describe("DDL action interfaces", () => {
 		store.gameflow.finalPositions = [[0], [1, 2]]
 		store.players[0].score = 35
 		store.players[0].auctionBid = 2
-		store.history = [[rf.HIST_BUILD, 0, 1, ["factory", 0, 25]], [rf.HIST_TRADE, 0, 1, ["consumer", 10]]]
+		store.history = [actionRow(rf.ActionType.BUILD_FACTORY, { factory: 0, points: 25 }, 0, 1), actionRow(rf.ActionType.TRADE_CONSUMER, { points: 10 }, 0, 1)]
 		const html = await render(ActionPanel)
 		expect(html).not.toContain("Construction")
 		expect(html).not.toContain("Deliveries")
@@ -273,7 +278,7 @@ describe("DDL action interfaces", () => {
 		personal.trainingGame = false
 		personal.pov = 0
 		store.gameflow.turnOrder = [1, 0, 2]
-		store.board.trades = [{ id: "T1", from: 1, to: 0, give: [0], receive: [1], status: "pending" }]
+		store.board.trades = [{ id: 1, from: 1, to: 0, give: [0], receive: [1], status: "pending" }]
 		store.players[1].ship.node = "P8"
 		store.players[0].ship.node = "P8"
 		const html = await render(ActionPanel)
@@ -285,7 +290,7 @@ describe("DDL action interfaces", () => {
 	it("renders compact history with art, timestamps, order switch and one synthetic welcome", async () => {
 		const store = useModelStore()
 		store.viewSettings.showHistory = true
-		store.history = [[rf.HIST_NEW_GAME, -1, 0], [rf.HIST_TRADE, 0, 60, ["mine", 0]]]
+		store.history = [[rf.HIST_NEW_GAME, -1, 0], actionRow(rf.ActionType.TRADE_MINE, { good: 0 }, 0, 60)]
 		const html = await render(HistoryTab)
 		expect(html).toContain('role="switch"')
 		expect(html).toContain('alt="Yellow Duck"')

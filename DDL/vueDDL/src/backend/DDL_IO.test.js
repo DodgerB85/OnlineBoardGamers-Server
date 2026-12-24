@@ -74,7 +74,7 @@ describe("rewind persistence", () => {
 		expect(payload.action).toBe("updateDataFromLoadRewind")
 		expect(payload.latestUpdate).toBe(101)
 		expect(model.importGameData).toHaveBeenCalledWith("rewound-position")
-		expect(model.addHistory).toHaveBeenCalledWith(rf.HIST_REWIND, 0)
+		expect(model.addHistory).toHaveBeenCalledWith(rf.HIST_REWIND, 0, 0)
 		expect(model.addHistory.mock.invocationCallOrder[0]).toBeLessThan(model.exportGameData.mock.invocationCallOrder[0])
 		expect(usePersonalStore().latestUpdate).toBe(102)
 		expect(useModelStore().gameMessages.successText).toBe("messages.rewindLoaded")
@@ -86,7 +86,7 @@ describe("rewind persistence", () => {
 		fetch.mockResolvedValueOnce(response({ gameData: "rewound-position", latestUpdate: 101 }))
 		fetch.mockResolvedValueOnce(response({ latestUpdate: 102 }))
 		await IO.loadRewind()
-		expect(model.addHistory).toHaveBeenCalledWith(rf.HIST_REWIND, -1)
+		expect(model.addHistory).toHaveBeenCalledWith(rf.HIST_REWIND, -1, 0)
 	})
 
 	it("reports a stale completion without announcing success or losing the known version", async () => {

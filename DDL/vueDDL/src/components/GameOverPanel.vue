@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n"
 import * as rf from "../js/DDLreference.js"
 import * as rules from "../js/DDLrules.js"
 import * as view from "../js/DDLview.js"
+import * as codec from "../js/DDLcodec.js"
 import { buildBgStatsUrl } from "../js/DDL_bgStats.js"
 import { useModelStore } from "../stores/DDLstore.js"
 import { usePersonalStore } from "../stores/DDLpersonal.js"
@@ -43,7 +44,7 @@ const reasonText = computed(() => {
 	if (!name) {
 		const missingEntry = [...(store.history || [])].reverse().find((entry) => entry && entry[0] === rf.HIST_MISSING)
 		const params = missingEntry?.[3] || []
-		const indices = Array.isArray(params[0]) ? params[0] : params.filter((value) => typeof value === "number")
+		const indices = Array.isArray(params[0]) ? params[0] : []
 		const missingName = indices.map((idx) => store.players?.[idx]?.name).find(Boolean)
 		name = missingName || (store.players || []).find((player) => player?.missing)?.name || ""
 	}
@@ -64,10 +65,10 @@ function breakdownFor(index, player) {
 	let sold = 0
 	for (const entry of store.history || []) {
 		if (!entry || entry[1] !== index) continue
-		const params = entry[3] || []
-		if (entry[0] === rf.HIST_BUILD && params[0] === "factory") built += Number(params[2]) || 0
-		if (entry[0] === rf.HIST_BUILD && params[0] === "site") built += Number(params[1]) || 0
-		if (entry[0] === rf.HIST_TRADE && params[0] === "consumer") sold += Number(params[1]) || 0
+		const action = rf.actionTypeByCode(entry[0]) ? codec.expandHistoryAction(entry[0], Array.isArray(entry[3]) ? entry[3][0] : null) : null
+		if (!action) continue
+		if (action.type === rf.ActionType.BUILD_FACTORY || action.type === rf.ActionType.BUILD_SITE) built += Number(action.points) || 0
+		if (action.type === rf.ActionType.TRADE_CONSUMER) sold += Number(action.points) || 0
 	}
 	return { built, sold, other: (Number(player.score) || 0) - built - sold }
 }

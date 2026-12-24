@@ -506,7 +506,7 @@ export async function loadRewind() {
 		}
 		applyKickoutState(data)
 		model.importGameData(data.gameData)
-		model.addHistory(rf.HIST_REWIND, personal.pov >= 0 ? personal.pov : -1)
+		model.addHistory(rf.HIST_REWIND, personal.pov >= 0 ? personal.pov : -1, 0)
 		if (!(await updateDataFromLoadRewind())) return
 		store.gameMessages.successText = t("messages.rewindLoaded")
 	} catch (error) {

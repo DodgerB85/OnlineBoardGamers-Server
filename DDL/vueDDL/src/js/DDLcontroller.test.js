@@ -159,7 +159,7 @@ describe("undo inside the action turn", () => {
 		store.players[0].energy = [3, 3, 3]
 		store.players[0].goods = [3, 0, 3, 0]
 		store.players[0].ship.node = "P0"
-		model.addHistory(rf.HIST_ACTION_START, 0, [store.gameflow.turn])
+		model.addHistory(rf.actionCode(rf.ActionType.ACTION_START), 0, 0, model.actionHistoryParams({ type: rf.ActionType.ACTION_START, turn: store.gameflow.turn, reuseHighwayNode: null }))
 		return store
 	}
 
@@ -323,10 +323,8 @@ describe("click-first movement and discard continuation", () => {
 		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(0)
 		expect(store.players[0].ship.node).toBe(target)
 		expect(store.gameflow.movement.remaining).toBeGreaterThan(0)
-		expect(store.history.at(-2)[0]).toBe(rf.HIST_MOVEMENT)
-		expect(store.history.at(-2)[3][0]).toBe("start")
-		expect(store.history.at(-1)[0]).toBe(rf.HIST_MOVE)
-		expect(store.history.at(-1)[3][0]).toBe(target)
+		expect(store.history.at(-2)[0]).toBe(rf.actionCode(rf.ActionType.START_MOVEMENT))
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
 		expect(IO.saveGame).toHaveBeenCalledTimes(1)
 		expect(IO.saveGame).toHaveBeenCalledWith(true)
 		const replayed = model.getHistoryState(store.history.length - 1)
@@ -344,8 +342,8 @@ describe("click-first movement and discard continuation", () => {
 		const from = store.players[0].ship.node
 		const target = map.neighbours(from)[0].to
 		expect(await controller.moveToTarget(target)).toBe(true)
-		expect(store.history.at(-1)[0]).toBe(rf.HIST_MOVE)
-		expect(store.history.some((entry) => entry[0] === rf.HIST_MOVEMENT)).toBe(false)
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
+		expect(store.history.some((entry) => entry[0] === rf.actionCode(rf.ActionType.START_MOVEMENT))).toBe(false)
 		expect(store.gameflow.movement.remaining).toBe(4)
 		expect(IO.saveGame).toHaveBeenCalledTimes(1)
 	})
@@ -374,8 +372,8 @@ describe("click-first movement and discard continuation", () => {
 		expect(store.players[0].ship.node).toBe(target)
 		expect(store.players[0].energy[rf.RED_ENERGY]).toBe(0)
 		expect(personal.pendingAction).toBe(null)
-		expect(store.history.at(-2)[0]).toBe(rf.HIST_MOVEMENT)
-		expect(store.history.at(-1)[0]).toBe(rf.HIST_MOVE)
+		expect(store.history.at(-2)[0]).toBe(rf.actionCode(rf.ActionType.START_MOVEMENT))
+		expect(store.history.at(-1)[0]).toBe(rf.actionCode(rf.ActionType.MOVE))
 	})
 
 	it("resumes end turn after discarding energy and cargo, keeping the modal requirement until legal", async () => {
@@ -468,7 +466,7 @@ describe("game-end reasons in saved history", () => {
 		expect(store.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
 		expect(store.gameflow.endReason).toBe("admin")
 		expect(store.history.at(-1)[0]).toBe(rf.HIST_GAME_END)
-		expect(store.history.at(-1)[3][1]).toBe("admin")
+		expect(store.history.at(-1)[3]).toEqual([rf.END_REASON_VALUES.indexOf("admin")])
 	})
 
 	it("records the action-track reason at turn 24 and replays the finished game", async () => {
@@ -482,7 +480,7 @@ describe("game-end reasons in saved history", () => {
 		expect(await controller.endActionTurn()).toBe(true)
 		expect(store.gameflow.endReason).toBe("actionTrack")
 		expect(store.history.at(-1)[0]).toBe(rf.HIST_GAME_END)
-		expect(store.history.at(-1)[3][1]).toBe("actionTrack")
+		expect(store.history.at(-1)[3]).toEqual([rf.END_REASON_VALUES.indexOf("actionTrack")])
 		const replayed = model.getHistoryState(store.history.length - 1)
 		expect(replayed.gameflow.phase).toBe(rf.PHASE_GAME_OVER)
 		expect(replayed.gameflow.endReason).toBe("actionTrack")

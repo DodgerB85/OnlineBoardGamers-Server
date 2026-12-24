@@ -13,6 +13,8 @@ import i18n from "../i18n.js"
 
 const t = i18n.global.t
 
+const TRADE_OFFER_CODES = [rf.actionCode(rf.ActionType.PROPOSE_TRADE), rf.actionCode(rf.ActionType.ACCEPT_TRADE), rf.actionCode(rf.ActionType.DECLINE_TRADE)]
+
 export function currentPlayerIndex() {
 	const store = useModelStore()
 	return store.gameflow.turnOrder.length > 0 ? store.gameflow.turnOrder[0] : -1
@@ -109,7 +111,7 @@ export async function submitGear(gearKeys) {
 	}
 	store.viewSettings.showGearPicker = false
 	model.advanceSetupTurn(model.stateFromStore())
-	model.addHistory(rf.HIST_NEW_GAME, actor, ["gear", gearKeys])
+	model.addHistory(rf.actionCode(rf.ActionType.SETUP_GEAR), actor, 0, model.actionHistoryParams({ type: rf.ActionType.SETUP_GEAR, gear: gearKeys }))
 	await IO.saveGame(true)
 	return true
 }
@@ -123,7 +125,7 @@ export async function submitStartingPlanet(planetId) {
 		return false
 	}
 	model.advanceSetupTurn(model.stateFromStore())
-	model.addHistory(rf.HIST_NEW_GAME, actor, ["planet", planetId])
+	model.addHistory(rf.actionCode(rf.ActionType.SETUP_PLANET), actor, 0, model.actionHistoryParams({ type: rf.ActionType.SETUP_PLANET, planet: planetId }))
 	await IO.saveGame(true)
 	return true
 }
@@ -138,7 +140,7 @@ export async function chooseAuctionPosition(position) {
 		return false
 	}
 	model.advanceSetupTurn(model.stateFromStore())
-	model.addHistory(rf.HIST_NEW_GAME, actor, ["position", position])
+	model.addHistory(rf.actionCode(rf.ActionType.SETUP_POSITION), actor, 0, model.actionHistoryParams({ type: rf.ActionType.SETUP_POSITION, position }))
 	await IO.saveGame(true)
 	return true
 }
@@ -204,7 +206,7 @@ async function handleAuctionBids(data, round = 1) {
 			store.gameflow.setup.stage = rf.TURN_SETUP_TIEBREAK
 			store.gameflow.setup.tiebreakPlayers = tied
 			store.gameflow.setup.auctionBids = { ...byIndex }
-			model.addHistory(rf.HIST_AUCTION, -1, [byIndex, tied, "tiebreak"])
+			model.addHistory(rf.HIST_AUCTION, -1, 0, [1, store.players.map((_, index) => Number(byIndex[index] ?? 0)), [...tied]])
 			personal.auctionSubmitted = false
 			store.viewSettings.showAuction = true
 			await IO.saveGame(true)
@@ -307,7 +309,7 @@ function actionTurnStartIndex() {
 	const actor = store.gameflow.turnOrder[0]
 	for (let i = store.history.length - 1; i >= 0; i--) {
 		if (!inCurrentActionTurn(i, turn, actor)) return i + 1
-		if ([rf.HIST_TRADE_OFFER, rf.HIST_REWIND, rf.HIST_MISSING].includes(store.history[i][0])) return i
+		if (TRADE_OFFER_CODES.includes(store.history[i][0]) || [rf.HIST_REWIND, rf.HIST_MISSING].includes(store.history[i][0])) return i
 	}
 	return 0
 }
@@ -409,7 +411,7 @@ export async function queueCollect(colour) {
 		return false
 	}
 	usePersonalStore().collectQueueTouched = Date.now()
-	model.addHistory(rf.HIST_QUEUE, actingPlayerIndex(), ["add", colour])
+	model.addHistory(rf.actionCode(rf.ActionType.QUEUE_ADD), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.QUEUE_ADD, colour }))
 	await IO.saveGame(false)
 	return true
 }
@@ -422,7 +424,7 @@ export async function unqueueCollect(index) {
 		return false
 	}
 	usePersonalStore().collectQueueTouched = Date.now()
-	model.addHistory(rf.HIST_QUEUE, actingPlayerIndex(), ["remove", index])
+	model.addHistory(rf.actionCode(rf.ActionType.QUEUE_REMOVE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.QUEUE_REMOVE, index }))
 	await IO.saveGame(false)
 	return true
 }
@@ -430,7 +432,7 @@ export async function unqueueCollect(index) {
 export async function clearCollectQueue() {
 	rules.clearCollectQueue(model.stateFromStore(), actingPlayerIndex())
 	usePersonalStore().collectQueueTouched = Date.now()
-	model.addHistory(rf.HIST_QUEUE, actingPlayerIndex(), ["clear"])
+	model.addHistory(rf.actionCode(rf.ActionType.QUEUE_CLEAR), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.QUEUE_CLEAR }))
 	await IO.saveGame(false)
 	return true
 }
@@ -471,7 +473,7 @@ export async function collectEnergy(colour, options = {}) {
 		return false
 	}
 	if (options.fromQueue) rules.consumeQueuedCollect(model.stateFromStore(), actor, colour)
-	model.addHistory(rf.HIST_ENERGY, actor, [colour, result.produced, result.virtual, result.gains, options.fromQueue === true, options.reuseHighwayNode || null])
+	model.addHistory(rf.actionCode(rf.ActionType.COLLECT_ENERGY), actor, 0, model.actionHistoryParams({ type: rf.ActionType.COLLECT_ENERGY, colour, count: result.produced, shortage: result.virtual > 0, gains: result.gains, fromQueue: options.fromQueue === true, reuseHighwayNode: options.reuseHighwayNode || null }))
 	const energyKeys = ["movement", "build", "trade"]
 	const collected = result.gains.map((n, i) => (n ? n + " " + t("energy." + energyKeys[i]) : "")).filter(Boolean).join(", ")
 	if (options.fromQueue) {
@@ -492,7 +494,7 @@ export async function chooseAction(reuseHighwayNode = null) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_ACTION_START, actingPlayerIndex(), [store.gameflow.turn, reuseHighwayNode])
+	model.addHistory(rf.actionCode(rf.ActionType.ACTION_START), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.ACTION_START, turn: store.gameflow.turn, reuseHighwayNode: reuseHighwayNode || null }))
 	store.context.freeHighwaysFinished = false
 	store.context.highwayCostsEnergy = false
 	store.context.panel = null
@@ -509,7 +511,7 @@ export async function placeHighway(nodeId, free = true, reuseHighwayNode = null)
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_HIGHWAY, actingPlayerIndex(), [nodeId, free, reuseHighwayNode])
+	model.addHistory(rf.actionCode(rf.ActionType.PLACE_HIGHWAY), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.PLACE_HIGHWAY, node: nodeId, free, reuseHighwayNode: reuseHighwayNode || null }))
 	store.context.highlightNodes.splice(0)
 	store.gameMessages.successText = t("messages.highwayPlaced")
 	const actor = store.players[actingPlayerIndex()]
@@ -548,7 +550,7 @@ export async function startMovement() {
 	store.context.action = rf.ACT_MOVE
 	store.context.panel = null
 	store.gameMessages.successText = t("messages.movement", { steps: result.remaining })
-	model.addHistory(rf.HIST_MOVEMENT, actingPlayerIndex(), ["start", result.remaining])
+	model.addHistory(rf.actionCode(rf.ActionType.START_MOVEMENT), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.START_MOVEMENT }))
 	await IO.saveGame(true)
 	return true
 }
@@ -557,7 +559,7 @@ export async function stopMovement() {
 	if (!isMyTurn()) return false
 	const store = useModelStore()
 	rules.stopMovement(model.stateFromStore())
-	model.addHistory(rf.HIST_MOVEMENT, actingPlayerIndex(), ["stop"])
+	model.addHistory(rf.actionCode(rf.ActionType.STOP_MOVEMENT), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.STOP_MOVEMENT }))
 	store.context.action = rf.ACT_NONE
 	store.context.panel = null
 	await IO.saveGame(true)
@@ -571,7 +573,7 @@ export async function moveTo(nodeId) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_MOVE, actingPlayerIndex(), [nodeId, result.path, from])
+	model.addHistory(rf.actionCode(rf.ActionType.MOVE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.MOVE, node: nodeId, path: result.path, from }))
 	store.context.highlightNodes.splice(0)
 	store.context.action = store.gameflow.movement.remaining === 0 ? rf.ACT_NONE : rf.ACT_MOVE
 	await IO.saveGame(true)
@@ -612,8 +614,8 @@ export async function moveToTarget(nodeId) {
 		return false
 	}
 	// Record history against the pre-move live state before committing the clone.
-	if (started) model.addHistory(rf.HIST_MOVEMENT, actor, ["start", started.remaining])
-	model.addHistory(rf.HIST_MOVE, actor, [nodeId, result.path, from])
+	if (started) model.addHistory(rf.actionCode(rf.ActionType.START_MOVEMENT), actor, 0, model.actionHistoryParams({ type: rf.ActionType.START_MOVEMENT }))
+	model.addHistory(rf.actionCode(rf.ActionType.MOVE), actor, 0, model.actionHistoryParams({ type: rf.ActionType.MOVE, node: nodeId, path: result.path, from }))
 	model.applySnapshot({ players: working.players, board: working.board, gameflow: working.gameflow })
 	store.context.highlightNodes.splice(0)
 	store.context.freeHighwaysFinished = freeHighwaysFinished
@@ -634,7 +636,7 @@ export async function explore(column) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_EXPLORE, actingPlayerIndex(), [column, planetId, rules.planetState(store, planetId).site.tileId])
+	model.addHistory(rf.actionCode(rf.ActionType.EXPLORE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.EXPLORE, column, planet: planetId, tile: rules.planetState(store, planetId).site.tileId }))
 	store.gameMessages.successText = t("messages.planetExplored")
 	await IO.saveGame(true)
 	return true
@@ -648,7 +650,7 @@ export async function placePathways(inPlanetId, outPlanetId) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_PATHWAY, actingPlayerIndex(), [inPlanetId, outPlanetId])
+	model.addHistory(rf.actionCode(rf.ActionType.PLACE_PATHWAYS), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.PLACE_PATHWAYS, pathways: [inPlanetId, outPlanetId] }))
 	store.viewSettings.showInfo = false
 	store.context.action = rf.ACT_NONE
 	store.context.panel = null
@@ -670,7 +672,7 @@ export async function usePathway() {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_PATHWAY, actingPlayerIndex(), [result.planetId])
+	model.addHistory(rf.actionCode(rf.ActionType.USE_PATHWAY), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.USE_PATHWAY }))
 	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
@@ -684,7 +686,7 @@ export async function buildFactory(factoryTypeId) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["factory", factoryTypeId, result.points])
+	model.addHistory(rf.actionCode(rf.ActionType.BUILD_FACTORY), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.BUILD_FACTORY, factory: factoryTypeId, points: result.points }))
 	store.gameMessages.successText = t("messages.factoryBuilt", { points: result.points })
 	clearActionContext(store)
 	await IO.saveGame(true)
@@ -699,7 +701,7 @@ export async function buildSite(randomGoodId, gearSlotIndex = -1) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["site", result.points, randomGoodId, gearSlotIndex])
+	model.addHistory(rf.actionCode(rf.ActionType.BUILD_SITE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.BUILD_SITE, points: result.points, randomGood: randomGoodId, gearSlot: gearSlotIndex }))
 	store.gameMessages.successText = result.points ? t("messages.siteBuiltPoints", { points: result.points }) : t("messages.siteBuilt")
 	if (result.gear) store.gameMessages.successText += " " + t("messages.gearInstalled")
 	clearActionContext(store)
@@ -715,7 +717,7 @@ export async function claimPrivilege(kind, source = null) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_BUILD, actingPlayerIndex(), ["privilege", kind, source])
+	model.addHistory(rf.actionCode(rf.ActionType.CLAIM_PRIVILEGE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.CLAIM_PRIVILEGE, kind, sourcePlanet: source ? source.planetId : null, sourceKind: source ? source.kind : null }))
 	store.gameMessages.successText = t("messages.privilegeClaimed")
 	store.context.action = rf.ACT_NONE
 	store.context.panel = null
@@ -731,7 +733,7 @@ export async function tradeMine() {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["mine", result.good])
+	model.addHistory(rf.actionCode(rf.ActionType.TRADE_MINE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.TRADE_MINE, good: result.good }))
 	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
@@ -745,7 +747,7 @@ export async function tradeFactory() {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["factory", result.good])
+	model.addHistory(rf.actionCode(rf.ActionType.TRADE_FACTORY), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.TRADE_FACTORY, good: result.good }))
 	clearActionContext(store)
 	await IO.saveGame(true)
 	return true
@@ -759,7 +761,7 @@ export async function tradeConsumer() {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["consumer", result.points])
+	model.addHistory(rf.actionCode(rf.ActionType.TRADE_CONSUMER), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.TRADE_CONSUMER, points: result.points }))
 	store.gameMessages.successText = t("messages.goodsSold", { points: result.points })
 	clearActionContext(store)
 	await IO.saveGame(true)
@@ -774,7 +776,7 @@ export async function buyGear(slotIndex, randomGoodId) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE, actingPlayerIndex(), ["gear", result.gear, slotIndex, randomGoodId])
+	model.addHistory(rf.actionCode(rf.ActionType.BUY_GEAR), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.BUY_GEAR, gear: result.gear, gearSlot: slotIndex, randomGood: randomGoodId }))
 	store.gameMessages.successText = t("messages.gearInstalled")
 	clearActionContext(store)
 	await IO.saveGame(true)
@@ -789,7 +791,7 @@ export async function proposeTrade(toIndex, give, receive) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE_OFFER, actingPlayerIndex(), ["propose", toIndex, give, receive, result.trade.id])
+	model.addHistory(rf.actionCode(rf.ActionType.PROPOSE_TRADE), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.PROPOSE_TRADE, to: toIndex, give, receive, tradeId: result.trade.id }))
 	store.viewSettings.showTrade = false
 	store.context.selectedTradePlayer = -1
 	await IO.saveGame(true)
@@ -808,7 +810,7 @@ export async function respondTrade(tradeId, accept) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_TRADE_OFFER, responder, [accept ? "accept" : "decline", tradeId])
+	model.addHistory(rf.actionCode(accept ? rf.ActionType.ACCEPT_TRADE : rf.ActionType.DECLINE_TRADE), responder, 0, model.actionHistoryParams({ type: accept ? rf.ActionType.ACCEPT_TRADE : rf.ActionType.DECLINE_TRADE, tradeId }))
 	personal.myTradeOffers = store.board.trades.filter((t) => t.status === "pending" && t.to === actingPlayerIndex())
 	await IO.saveGame(true, { noNotify: true })
 	return true
@@ -822,7 +824,7 @@ export async function discardCargo(goodId) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_DISCARD, actingPlayerIndex(), ["cargo", goodId])
+	model.addHistory(rf.actionCode(rf.ActionType.DISCARD_CARGO), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.DISCARD_CARGO, good: goodId }))
 	await IO.saveGame(true)
 	return true
 }
@@ -835,7 +837,7 @@ export async function discardEnergy(colour) {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_DISCARD, actingPlayerIndex(), ["energy", colour])
+	model.addHistory(rf.actionCode(rf.ActionType.DISCARD_ENERGY), actingPlayerIndex(), 0, model.actionHistoryParams({ type: rf.ActionType.DISCARD_ENERGY, colour }))
 	await IO.saveGame(true)
 	return true
 }
@@ -860,8 +862,8 @@ export async function endActionTurn() {
 		store.gameMessages.actionError = result.message
 		return false
 	}
-	model.addHistory(rf.HIST_END_TURN, actor, [endingTurn])
-	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, result.endReason || "actionTrack"])
+	model.addHistory(rf.HIST_END_TURN, actor, 0)
+	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, 0, [Math.max(0, rf.END_REASON_VALUES.indexOf(result.endReason || "actionTrack"))])
 	personal.pendingAction = null
 	clearActionContext(store)
 	store.viewSettings.showDiscardCargo = false
@@ -881,8 +883,8 @@ export async function skipMissingPlayerTurn() {
 	personal.removeCurrentFlexTime = true
 	personal.removeCurrentFlexTimeName = current.name
 	const result = rules.skipTurn(model.stateFromStore())
-	model.addHistory(rf.HIST_END_TURN, currentIdx, ["skip"])
-	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, result.endReason || "actionTrack"])
+	model.addHistory(rf.HIST_SKIP_TURN, currentIdx, 0)
+	if (result.gameOver) model.addHistory(rf.HIST_GAME_END, -1, 0, [Math.max(0, rf.END_REASON_VALUES.indexOf(result.endReason || "actionTrack"))])
 	await IO.saveGame(!result.gameOver)
 	if (result.gameOver) personal.finishedGame = true
 	personal.removeCurrentFlexTime = false
@@ -894,7 +896,7 @@ export async function gameOverNow() {
 	const store = useModelStore()
 	if (!window.confirm(t("confirm.endGameNow"))) return false
 	const result = rules.endGame(model.stateFromStore(), "admin")
-	model.addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, "admin"])
+	model.addHistory(rf.HIST_GAME_END, -1, 0, [rf.END_REASON_VALUES.indexOf("admin")])
 	clearActionContext(store)
 	await IO.saveGame(false)
 	return true

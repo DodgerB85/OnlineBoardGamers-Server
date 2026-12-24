@@ -655,44 +655,101 @@ function expandGameflow(values, { forGameOver = false, players = [] } = {}) {
 	return mergeExtras(gameflow, values[rf.FLOW_EXTRA])
 }
 
-function compactHistoryValue(value) {
-	if (typeof value === "string") return rf.historyStringCode(value)
-	if (Array.isArray(value)) return value.map(compactHistoryValue)
-	if (value && typeof value === "object") {
-		const out = {}
-		for (const [key, item] of Object.entries(value)) out[key] = compactHistoryValue(item)
-		return out
-	}
+function nodeToIndex(node) {
+	if (node === null || node === undefined) return node
+	if (typeof node === "number") return node
+	const index = rf.NODE_INDEX[node]
+	return index === undefined ? node : index
+}
+
+function indexToNode(value) {
+	if (typeof value === "number" && rf.NODE_VALUES[value] !== undefined) return rf.NODE_VALUES[value]
 	return value
 }
 
-function expandHistoryValue(value) {
-	if (typeof value === "number" && Number.isInteger(value) && value <= rf.HISTORY_STRING_BASE) return rf.historyStringValue(value)
-	if (Array.isArray(value)) return value.map(expandHistoryValue)
-	if (value && typeof value === "object") {
-		const out = {}
-		for (const [key, item] of Object.entries(value)) out[key] = expandHistoryValue(item)
-		return out
+function compactActionParam(key, value) {
+	if (value === null || value === undefined) return value
+	switch (key) {
+		case "gear":
+			return Array.isArray(value) ? value.map((item) => rf.GEAR_VALUES.indexOf(item)) : typeof value === "string" ? rf.GEAR_VALUES.indexOf(value) : value
+		case "node":
+		case "reuseHighwayNode":
+		case "from":
+			return nodeToIndex(value)
+		case "path":
+			return Array.isArray(value) ? value.map(nodeToIndex) : value
+		case "shortage":
+		case "fromQueue":
+		case "free":
+			return value ? 1 : 0
+		case "kind":
+		case "sourceKind":
+			return typeof value === "string" ? rf.PRIVILEGE_KIND_VALUES.indexOf(value) : value
+		default:
+			return value
 	}
-	return value
 }
 
+function expandActionParam(key, value) {
+	if (value === null || value === undefined) return value
+	switch (key) {
+		case "gear":
+			return Array.isArray(value) ? value.map((index) => rf.GEAR_VALUES[index] ?? index) : (rf.GEAR_VALUES[value] ?? value)
+		case "node":
+		case "reuseHighwayNode":
+		case "from":
+			return indexToNode(value)
+		case "path":
+			return Array.isArray(value) ? value.map(indexToNode) : value
+		case "shortage":
+		case "fromQueue":
+		case "free":
+			return Boolean(value)
+		case "kind":
+		case "sourceKind":
+			return rf.PRIVILEGE_KIND_VALUES[value] ?? value
+		default:
+			return value
+	}
+}
+
+/** Compact action payload: [mask, ...indexed values]. Returns null when the action has no parameters. */
+export function compactHistoryActionParams(action) {
+	if (!action) return null
+	const keys = Object.keys(action).filter((key) => key !== "type" && action[key] !== undefined)
+	if (keys.length === 0) return null
+	if (keys.some((key) => !(key in rf.ACTION_PARAM_BIT))) throw new Error(`Unknown DDL action parameter: ${keys.find((key) => !(key in rf.ACTION_PARAM_BIT))}`)
+	let mask = 0
+	const values = []
+	for (const key of rf.ACTION_PARAM_KEYS) {
+		if (!(key in action) || action[key] === undefined) continue
+		mask |= rf.ACTION_PARAM_BIT[key]
+		values.push(compactActionParam(key, action[key]))
+	}
+	return [mask, ...values]
+}
+
+export function expandHistoryAction(code, payload) {
+	const type = rf.actionTypeByCode(code)
+	if (!type) return null
+	if (!Array.isArray(payload)) return { type }
+	const [mask, ...values] = payload
+	const action = { type }
+	let index = 0
+	for (const key of rf.ACTION_PARAM_KEYS) {
+		if (!(mask & rf.ACTION_PARAM_BIT[key])) continue
+		action[key] = expandActionParam(key, values[index++])
+	}
+	return action
+}
+
+// History rows are already written as compact numeric tuples by addHistory.
 export function compactHistory(history) {
-	if (!Array.isArray(history)) return []
-	return history.map((entry) => {
-		if (!Array.isArray(entry)) return entry
-		const out = [entry[0], entry[1], entry[2]]
-		for (let index = 3; index < entry.length; index++) out.push(compactHistoryValue(entry[index]))
-		return out
-	})
+	return Array.isArray(history) ? JSON.parse(JSON.stringify(history)) : []
 }
 
 export function expandHistory(history) {
-	if (!Array.isArray(history)) return []
-	return history.map((entry) => {
-		if (!Array.isArray(entry)) return entry
-		return entry.map((value, index) => (index >= 3 ? expandHistoryValue(value) : value))
-	})
+	return Array.isArray(history) ? JSON.parse(JSON.stringify(history)) : []
 }
 
 export function compactState(state, { forGameOver = false } = {}) {

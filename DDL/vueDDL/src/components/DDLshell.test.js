@@ -60,6 +60,11 @@ beforeEach(() => {
 	personal.gameID = 42
 })
 
+function actionRow(type, fields = {}, actor = 0, time = 0) {
+	const params = model.actionHistoryParams({ type, ...fields })
+	return params ? [rf.actionCode(type), actor, time, params] : [rf.actionCode(type), actor, time]
+}
+
 function render(component, i18nInstance = i18n) {
 	return renderToString(createSSRApp(component).use(pinia).use(i18nInstance))
 }
@@ -254,7 +259,7 @@ describe("DDL game over overview", () => {
 		store.players[0].auctionBid = 2
 		store.players[1].score = 10
 		store.players[2].score = 5
-		store.history = [[rf.HIST_BUILD, 0, 1, ["factory", 0, 25]], [rf.HIST_TRADE, 0, 1, ["consumer", 10]]]
+		store.history = [actionRow(rf.ActionType.BUILD_FACTORY, { factory: 0, points: 25 }, 0, 1), actionRow(rf.ActionType.TRADE_CONSUMER, { points: 10 }, 0, 1)]
 		const html = await render(GameOverPanel)
 		expect(html).toContain(i18n.global.t("action.reasonDefault"))
 		expect(html).toContain("Winner: A")
@@ -333,8 +338,8 @@ describe("DDL history and replay", () => {
 		store.gameflow.finalPositions = [[1], [0], [2]]
 		store.history = [
 			[rf.HIST_NEW_GAME, -1, 0],
-			[rf.HIST_QUEUE, 0, 10, ["clear"]],
-			[rf.HIST_MISSING, -1, 10, [[2], "kickout", 0]],
+			actionRow(rf.ActionType.QUEUE_CLEAR, {}, 0, 10),
+			[rf.HIST_MISSING, -1, 10, [[2], rf.MISSING_REASON_VALUES.indexOf("kickout"), 0]],
 		]
 		const html = await render(HistoryTab)
 		expect(html).toContain(i18n.global.t("history.queue"))
@@ -351,7 +356,7 @@ describe("DDL history and replay", () => {
 		store.viewSettings.showReplay = true
 		store.history = [
 			[rf.HIST_NEW_GAME, -1, 0],
-			[rf.HIST_TRADE, 0, 60, ["mine", 0]],
+			actionRow(rf.ActionType.TRADE_MINE, { good: 0 }, 0, 60),
 		]
 		store.replayData = [{}, {}, {}]
 		store.replayStep = 2

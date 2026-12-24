@@ -64,25 +64,89 @@ export const ACT_PATHWAY = 5
 export const ACT_EXPLORE = 6
 export const ACT_TRADE_OFFER = 7
 
-// History event types
+// History system events (0-15). Actions use actionCode(ActionType) from HIST_ACTION_BASE.
 export const HIST_NEW_GAME = 0
-export const HIST_ENERGY = 1
-export const HIST_ACTION_START = 2
-export const HIST_HIGHWAY = 3
-export const HIST_MOVE = 4
-export const HIST_BUILD = 5
-export const HIST_TRADE = 6
-export const HIST_PATHWAY = 7
-export const HIST_TRADE_OFFER = 8
-export const HIST_END_TURN = 9
-export const HIST_GAME_END = 10
-export const HIST_AUCTION = 11
-export const HIST_MOVEMENT = 12
-export const HIST_EXPLORE = 13
-export const HIST_DISCARD = 14
-export const HIST_QUEUE = 15
-export const HIST_MISSING = 16
-export const HIST_REWIND = 17
+export const HIST_END_TURN = 1
+export const HIST_SKIP_TURN = 2
+export const HIST_GAME_END = 3
+export const HIST_AUCTION = 4
+export const HIST_MISSING = 5
+export const HIST_REWIND = 6
+
+export const HIST_ACTION_BASE = 16
+export const ActionType = Object.freeze({
+	SETUP_GEAR: "SETUP_GEAR",
+	SETUP_PLANET: "SETUP_PLANET",
+	SETUP_POSITION: "SETUP_POSITION",
+	COLLECT_ENERGY: "COLLECT_ENERGY",
+	ACTION_START: "ACTION_START",
+	PLACE_HIGHWAY: "PLACE_HIGHWAY",
+	MOVE: "MOVE",
+	EXPLORE: "EXPLORE",
+	PLACE_PATHWAYS: "PLACE_PATHWAYS",
+	USE_PATHWAY: "USE_PATHWAY",
+	BUILD_FACTORY: "BUILD_FACTORY",
+	BUILD_SITE: "BUILD_SITE",
+	CLAIM_PRIVILEGE: "CLAIM_PRIVILEGE",
+	TRADE_MINE: "TRADE_MINE",
+	TRADE_FACTORY: "TRADE_FACTORY",
+	TRADE_CONSUMER: "TRADE_CONSUMER",
+	BUY_GEAR: "BUY_GEAR",
+	PROPOSE_TRADE: "PROPOSE_TRADE",
+	ACCEPT_TRADE: "ACCEPT_TRADE",
+	DECLINE_TRADE: "DECLINE_TRADE",
+	DISCARD_CARGO: "DISCARD_CARGO",
+	DISCARD_ENERGY: "DISCARD_ENERGY",
+	START_MOVEMENT: "START_MOVEMENT",
+	STOP_MOVEMENT: "STOP_MOVEMENT",
+	QUEUE_ADD: "QUEUE_ADD",
+	QUEUE_REMOVE: "QUEUE_REMOVE",
+	QUEUE_CLEAR: "QUEUE_CLEAR",
+})
+export const ACTION_VALUES = Object.values(ActionType)
+export const ACTION_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]))
+export const ACTION_BY_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]).map(([action, code]) => [code, action]))
+export function actionCode(action) {
+	return ACTION_CODE[action]
+}
+export function actionTypeByCode(code) {
+	return ACTION_BY_CODE[code] ?? null
+}
+
+/** Fixed parameter order for compact history actions. Append only; the stored mask is a bitmask of these indexes. */
+export const ACTION_PARAM_KEYS = [
+	"gear",
+	"planet",
+	"position",
+	"turn",
+	"colour",
+	"count",
+	"shortage",
+	"gains",
+	"fromQueue",
+	"reuseHighwayNode",
+	"node",
+	"free",
+	"path",
+	"from",
+	"column",
+	"tile",
+	"pathways",
+	"factory",
+	"points",
+	"randomGood",
+	"gearSlot",
+	"kind",
+	"sourcePlanet",
+	"sourceKind",
+	"good",
+	"to",
+	"give",
+	"receive",
+	"tradeId",
+	"index",
+]
+export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 
 // Vote topics (mirror Lobby.sharedFunctions.constants)
 export const DELETE_VOTE_TOPIC = "delete_game_votes"
@@ -358,7 +422,7 @@ export { ROAD_CELLS, JUNCTION_CELLS }
 // Compact export contract ---------------------------------------------------
 // Alpha: saves use only the current compact format; there is no legacy reader.
 // Envelope: [EXPORT_VERSION, compactState, compactHistory, turn, opening, displayNames]
-export const EXPORT_VERSION = 1
+export const EXPORT_VERSION = 2
 export const EXPORT_STATE = 1
 export const EXPORT_HISTORY = 2
 export const EXPORT_TURN = 3
@@ -480,6 +544,7 @@ export const TRADE_STATUS_VALUES = ["pending", "accepted", "declined", "expired"
 export const SITE_KIND_VALUES = ["consumer", "spaceyard"]
 export const PATHWAY_DIR_VALUES = ["in", "out"]
 export const PRIVILEGE_KIND_VALUES = ["mine", "site", "factory"]
+export const MISSING_REASON_VALUES = ["missing", "resign", "kickout", "timeout"]
 export const GEAR_VALUES = GEAR_TYPES.map((gear) => gear.key)
 export const END_REASON_VALUES = ["actionTrack", "notEnoughPlayers", "admin", "resign", "kickout", "missing", "timeout", "turnLimit", "lastPlayer"]
 
@@ -490,65 +555,6 @@ export const NODE_VALUES = [
 	...ROUTES.flatMap((route) => Array.from({ length: route.length - 1 }, (_, index) => `S${route.id}:${index + 1}`)),
 ]
 export const NODE_INDEX = Object.fromEntries(NODE_VALUES.map((node, index) => [node, index]))
-
-// History values that are fixed enum/action/node tokens. Unknown strings in
-// history (trade ids, user text) stay strings.
-export const HISTORY_STRING_BASE = -1000
-const HISTORY_COMMAND_STRINGS = [
-	"gear",
-	"planet",
-	"position",
-	"tiebreak",
-	"start",
-	"stop",
-	"factory",
-	"site",
-	"privilege",
-	"mine",
-	"consumer",
-	"propose",
-	"accept",
-	"decline",
-	"cargo",
-	"energy",
-	"skip",
-	"add",
-	"remove",
-	"clear",
-	"resign",
-	"kickout",
-	"missing",
-	"timeout",
-	"turnLimit",
-	"lastPlayer",
-	"actionTrack",
-	"notEnoughPlayers",
-	"admin",
-	"in",
-	"out",
-]
-export const HISTORY_STRING_VALUES = Array.from(
-	new Set([
-		...NODE_VALUES,
-		...GEAR_VALUES,
-		...TURN_TYPE_VALUES,
-		...SETUP_STAGE_VALUES,
-		...TRADE_STATUS_VALUES,
-		...SITE_KIND_VALUES,
-		...PATHWAY_DIR_VALUES,
-		...PRIVILEGE_KIND_VALUES,
-		...HISTORY_COMMAND_STRINGS,
-	]),
-)
-const HISTORY_STRING_INDEX = Object.fromEntries(HISTORY_STRING_VALUES.map((value, index) => [value, index]))
-export function historyStringCode(value) {
-	const index = HISTORY_STRING_INDEX[value]
-	return index === undefined ? value : HISTORY_STRING_BASE - index
-}
-export function historyStringValue(code) {
-	const index = HISTORY_STRING_BASE - code
-	return index >= 0 && index < HISTORY_STRING_VALUES.length ? HISTORY_STRING_VALUES[index] : code
-}
 
 export function nodeCoord(nodeId) {
 	return NODE_COORDS[nodeId] || [0, 0]
@@ -561,22 +567,6 @@ export function planetByNode(nodeId) {
 
 export function isPlanetNode(nodeId) {
 	return typeof nodeId === "string" && nodeId.startsWith("P")
-}
-
-// History / UI helpers ----------------------------------------------------
-export const HISTORY_LABELS = {
-	[HIST_NEW_GAME]: "New game",
-	[HIST_ENERGY]: "Collect energy",
-	[HIST_ACTION_START]: "Start action turn",
-	[HIST_HIGHWAY]: "Build highway",
-	[HIST_MOVE]: "Move",
-	[HIST_BUILD]: "Build",
-	[HIST_TRADE]: "Trade",
-	[HIST_PATHWAY]: "Place Schr\u00f6dinger pathway",
-	[HIST_TRADE_OFFER]: "Player trade",
-	[HIST_END_TURN]: "End turn",
-	[HIST_GAME_END]: "Game end",
-	[HIST_AUCTION]: "Starting auction",
 }
 
 export function doAdminAlrt(msg) {

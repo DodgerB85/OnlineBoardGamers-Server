@@ -932,7 +932,7 @@ export function proposeTrade(state, fromIndex, toIndex, give, receive) {
 	const existing = state.board.trades.find((t) => t.status === "pending" && ((t.from === fromIndex && t.to === toIndex) || (t.from === toIndex && t.to === fromIndex)))
 	if (existing) return { ok: false, message: t("errors.pendingTradeExists") }
 	const trade = {
-		id: "T" + Date.now() + "-" + fromIndex + "-" + toIndex,
+		id: state.board.trades.reduce((max, existing) => Math.max(max, Number(existing.id) || 0), 0) + 1,
 		from: fromIndex,
 		to: toIndex,
 		give: [...give],

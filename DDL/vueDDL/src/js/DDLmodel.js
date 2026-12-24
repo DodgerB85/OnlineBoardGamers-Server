@@ -165,7 +165,7 @@ export function initGameFresh(initData, startingOptions) {
 	meta.openingRef = store.opening
 	meta.openingPending = null
 	meta.finishedImported = false
-	if (store.history.length === 0) addHistory(rf.HIST_NEW_GAME, -1)
+	if (store.history.length === 0) addHistory(rf.HIST_NEW_GAME, -1, 0)
 }
 
 export function applyState(state) {
@@ -439,7 +439,12 @@ export function snapshotState() {
 	})
 }
 
-export function addHistory(event, playerIndex, params = []) {
+export function actionHistoryParams(action) {
+	const payload = codec.compactHistoryActionParams(action)
+	return payload === null ? null : [payload]
+}
+
+export function addHistory(event, playerIndex, timeOffset = 0, params = null) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (store.history.length === 0) {
@@ -448,10 +453,11 @@ export function addHistory(event, playerIndex, params = []) {
 		const meta = getMeta(store)
 		if (meta.openingRef === previousOpening) meta.openingRef = store.opening
 	}
-	const lastTime = historyTimestamp(store.history.length - 1)
-	const delta = Math.max(0, Math.floor(Date.now() / 1000) - lastTime)
-	const entry = [event, playerIndex, delta]
-	if (params.length) entry.push(funcs.deepClone(params))
+	let time = Math.round(Date.now() / 1000 - personal.gameCreationTimestamp + timeOffset)
+	for (const entry of store.history) time -= entry[2]
+	time = Math.max(0, time)
+	const entry = [event, playerIndex, time]
+	if (params !== null && params !== undefined) entry.push(funcs.deepClone(params))
 	store.history.push(entry)
 	// A new action makes any undone step unreachable.
 	personal.redoStack.splice(0)
@@ -492,9 +498,11 @@ export function dropMissingPlayers(missingIndices, reason = "missing", actorSeat
 	const result = removeMissingPlayers(state, missingIndices, reason, actorSeat)
 	const indices = Array.isArray(missingIndices) ? missingIndices : []
 	// The row names the departed seat; the actor stays private metadata.
-	addHistory(rf.HIST_MISSING, indices.length > 0 ? indices[0] : -1, [indices, reason, actorSeat])
+	const reasonIndex = Math.max(0, rf.MISSING_REASON_VALUES.indexOf(reason))
+	addHistory(rf.HIST_MISSING, indices.length > 0 ? indices[0] : -1, 0, [indices, reasonIndex, actorSeat])
 	if (result?.gameOver && result.endReason !== "actionTrack") {
-		addHistory(rf.HIST_GAME_END, -1, [result.finalPositions, result.endReason || "notEnoughPlayers"])
+		const reason = result.endReason || "notEnoughPlayers"
+		addHistory(rf.HIST_GAME_END, -1, 0, [Math.max(0, rf.END_REASON_VALUES.indexOf(reason))])
 	}
 	return result
 }
@@ -526,7 +534,10 @@ export function submitStartingPlanet(playerIndex, planetId) {
 export function resolveAuction(bids, order) {
 	const store = useModelStore()
 	const result = rules.resolveAuction(stateFromStore(), bids, order)
-	if (result.ok) addHistory(rf.HIST_AUCTION, -1, [bids, order])
+	if (result.ok) {
+		const bidsArray = store.players.map((_, index) => Number(bids[index] ?? 0))
+		addHistory(rf.HIST_AUCTION, -1, 0, [0, bidsArray, [...order]])
+	}
 	return result
 }
 

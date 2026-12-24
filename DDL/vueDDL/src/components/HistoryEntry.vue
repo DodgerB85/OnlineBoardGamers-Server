@@ -18,7 +18,7 @@ const playerName = computed(() => (player.value ? (player.value.displayName === 
 const actorLabel = computed(() => (isAdminActor.value ? t("history.admin") : playerName.value))
 const label = computed(() => view.historyActionLabel(props.entry))
 const tokens = computed(() => view.historyActionTokens(props.entry))
-const separator = computed(() => [rf.HIST_END_TURN, rf.HIST_GAME_END].includes(props.entry[0]))
+const separator = computed(() => [rf.HIST_END_TURN, rf.HIST_SKIP_TURN, rf.HIST_GAME_END].includes(props.entry[0]))
 const showLabel = computed(() => separator.value || [rf.HIST_MISSING, rf.HIST_REWIND].includes(props.entry[0]) || !tokens.value.length)
 
 const ariaLabel = computed(() => {
