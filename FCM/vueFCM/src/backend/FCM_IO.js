@@ -101,7 +101,7 @@ export function deleteMoveData() {
 
 	store.viewSettings.showGameLoader = true
 
-	fetch("/FCM/processTurn/", {
+	return fetch("/FCM/processTurn/", {
 		method: "POST",
 		body: JSON.stringify({
 			action: "deleteMoveData",
