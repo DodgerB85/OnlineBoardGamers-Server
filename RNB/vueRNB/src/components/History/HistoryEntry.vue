@@ -239,9 +239,11 @@ const computedEntry3 = computed(() => {
 			priEntry.outputResourcesGfx = []
 			// ELECTRICITY: a -3 marker at index 2 means this primary was powered/doubled
 			priEntry.powered = priHistEntry.length > 2 && priHistEntry[2] === -3
-			// Art & The Atelier: a -4 marker means the quarry produced marble. It follows the
-			// -3 marker when the quarry was powered, and takes its slot when it was not.
+			// Art & The Atelier: a -4 marker means the quarry's first good was marble;
+			// -5 means its powered second good was marble. They follow the -3 powered
+			// marker when the quarry was powered and take its slot when it was not.
 			priEntry.producedMarble = priHistEntry.includes(-4)
+			priEntry.producedMarbleExtra = priHistEntry.includes(-5)
 			if (buildingType === rf.BLDG_POWER_PLANT) {
 				// ELECTRICITY: powered power plant. Entry: [bldgID, loc, fuelType, -3]
 				priEntry.isPowerPlant = true
@@ -258,8 +260,9 @@ const computedEntry3 = computed(() => {
 				}
 			}
 			// ELECTRICITY: the second good of a powered primary. A powered marble quarry's
-			// first good is marble, its second is a normal stone (a marble is now on the tile).
-			priEntry.poweredExtraResourcesGfx = priEntry.powered ? (priEntry.producedMarble ? bldgStats.outputRes.map((r) => "res_" + String(r)) : [...priEntry.outputResourcesGfx]) : []
+			// second good is marble when the first stone brought the tile to 3 stone, and
+			// otherwise a normal stone.
+			priEntry.poweredExtraResourcesGfx = priEntry.powered ? bldgStats.outputRes.map((r) => "res_" + String(priEntry.producedMarbleExtra ? rf.RES_MARBLE : r)) : []
 			Object.assign(priEntry, getHighlightData([fullLocation]))
 			priEntry.isMine = buildingType === rf.BLDG_MINE
 			ret.primaryProductions.push(priEntry)

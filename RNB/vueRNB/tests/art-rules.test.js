@@ -309,6 +309,24 @@ test("a powered quarry produces one marble, then a normal stone", skip, () => {
 	assert.equal(onHex.filter((r) => r.type === rf.RES_STONE).length, 4, "the 3 stones plus one normal stone")
 })
 
+test("a powered quarry with two stone produces one stone, then one marble", skip, () => {
+	const { store, bucketID } = setupArtMap()
+	const quarryLocation = [rf.LOCATION_BUCKET, 0, bucketID]
+	store.ALL_BUILDINGS.push({ id: 0, type: rf.BLDG_QUARRY, location: quarryLocation, remainingConversions: 1, uniqueID: "quarry" })
+	for (let i = 0; i < 2; i++) model.addResourceToGame_core(rf.RES_STONE, quarryLocation, 9)
+
+	store.gameOptions.useElectricity = true
+	store.context.poweredBucketKeys = [`0:${bucketID}`]
+	produce.doPrimaryProduction(false)
+
+	const onHex = store.ALL_RESOURCES.filter((r) => r.location[1] === 0)
+	assert.equal(onHex.filter((r) => r.type === rf.RES_MARBLE).length, 1, "one marble")
+	assert.equal(onHex.filter((r) => r.type === rf.RES_STONE).length, 3, "the 2 stones plus one normal stone")
+	const entry = store.context.historyObj[0].find((e) => e[0] === 0)
+	assert.equal(entry[2], -3, "powered marker")
+	assert.equal(entry[3], -5, "second good was marble")
+})
+
 test("shows are rebuilt from the history on load, not from the player export", skip, () => {
 	setActivePinia(createPinia())
 	const store = useModelStore()

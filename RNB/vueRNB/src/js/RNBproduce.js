@@ -36,7 +36,7 @@ export function addBuildingOutputResourcesToGame_core(buildingID, forcedOutputRe
 
 	// Art & The Atelier: a quarry with 3+ stone on its tile and no marble yet produces
 	// marble instead of stone. Pure board-state function, so replay is deterministic.
-	const produceMarble = building.type === rf.BLDG_QUARRY && atelier.quarryProducesMarble(location[1])
+	const isQuarry = building.type === rf.BLDG_QUARRY
 
 	// Art & The Atelier: an atelier produces the chosen recipe's output (set just before
 	// production). A caravan recipe output is a transporter, added elsewhere, not here.
@@ -51,16 +51,19 @@ export function addBuildingOutputResourcesToGame_core(buildingID, forcedOutputRe
 
 		if (type !== rf.BLDG_MINE) {
 			let resToProduce = outputRes
-			if (produceMarble) resToProduce = rf.RES_MARBLE
+			if (isQuarry && atelier.quarryProducesMarble(location[1])) resToProduce = rf.RES_MARBLE
 			else if (building.type === rf.BLDG_ATELIER) {
 				// Caravan recipe: the caravan transporter is added by processBuildingProduction
 				if (atelierOutputRes > rf.RES_UPPER_LIMIT) continue
 				resToProduce = atelierOutputRes
 			}
 			model.addResourceToGame_core(resToProduce, location, playerIndex)
-			// A powered marble quarry produces one marble, then a normal stone: the
-			// first marble means there is no longer "no marble on the tile".
-			if (isPoweredPrimary) model.addResourceToGame_core(produceMarble ? rf.RES_STONE : resToProduce, location, playerIndex)
+			if (isPoweredPrimary) {
+				// Re-check marble for the second good: a first stone can bring the tile to
+				// 3 stone and enable marble; a first marble blocks a second.
+				const extraRes = isQuarry && atelier.quarryProducesMarble(location[1]) ? rf.RES_MARBLE : outputRes
+				model.addResourceToGame_core(extraRes, location, playerIndex)
+			}
 			continue
 		}
 
@@ -224,10 +227,11 @@ export function doPrimaryProduction(performingFromReplay, histEntry = []) {
 			if (mineProductionEntry.length > 2 && mineProductionEntry[2] !== -3) outputRes = mineProductionEntry[2]
 			addBuildingOutputResourcesToGame_core(building.id, outputRes, 9)
 		} else {
-			// Art & The Atelier: marble quarry. Checked BEFORE producing so the marble
-			// just added to the tile doesn't invalidate the check.
-			const producedMarble = building.type === rf.BLDG_QUARRY && atelier.quarryProducesMarble(building.location[1])
+			// Art & The Atelier: record the goods actually produced so history shows
+			// marble on the right good (a powered quarry can make stone, then marble).
+			const resourcesBefore = store.ALL_RESOURCES.length
 			addBuildingOutputResourcesToGame_core(building.id, -1, 9)
+			const producedResources = store.ALL_RESOURCES.slice(resourcesBefore).map((r) => r.type)
 			//const mineInfo =
 			// Output is fixed, so we only need to record the type and location UNLESS it is a mine
 			const compressedLocation = stack.compressLocation(building.location)
@@ -237,8 +241,9 @@ export function doPrimaryProduction(performingFromReplay, histEntry = []) {
 			const powered = store.gameOptions.useElectricity && electricity.isLocationPowered(building.location)
 			const entry = [building.id, [...compressedLocation]]
 			if (powered) entry.push(-3)
-			// Art & The Atelier: mark a quarry that produced marble with -4 at index 3
-			if (producedMarble) entry.push(-4)
+			// Art & The Atelier: -4 marks a marble first good, -5 a powered marble second good
+			if (producedResources[0] === rf.RES_MARBLE) entry.push(-4)
+			else if (producedResources[1] === rf.RES_MARBLE) entry.push(-5)
 			store.context.historyObj[0].push(entry)
 		}
 	}
