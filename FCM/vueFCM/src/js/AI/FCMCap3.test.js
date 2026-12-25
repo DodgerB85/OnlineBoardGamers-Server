@@ -46,49 +46,67 @@ it("recognizes Cap3 only for the opted-in four-seat game and applies a legal ope
 	expect(IO.saveGameNormal).toHaveBeenCalledWith(false, false, false, { cap3Seat: 0 })
 })
 
+const ketchup = [...startingOptions, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+
+// Every seat of a four-seat practice game follows `choose`, checked by the Vue rules
+async function playGame(options, stopRound, choose) {
+	window.initData.startingOptions = options
+	window.initData.playerNames = [...rf.CAP3_AI_NAMES.slice(0, 3), "D"]
+	model.setInternalStartingOptions(options)
+	useModelStore().externalStartingOptions = options.slice()
+	model.setupNewGame()
+	const store = useModelStore()
+	usePersonalStore().pov = -1
+	const phases = new Set()
+	let turns = 0
+	while (store.gameflow.phase !== rf.PHASE_GAME_OVER && store.gameflow.turn < stopRound && turns++ < 600) {
+		const seat = store.gameflow.turnOrder[0]
+		const p = store.players[seat]
+		const originalName = p.name
+		p.name = rf.CAP3_AI_NAMES[seat % 3]
+		controller.startPlayerTurn(false, true)
+		const state = funcs.decompressData(funcs.exportFCMmodel(false, false))
+		const metadata = {
+			starting_map: map.getOriginalTiles(false), starting_options: options.map(String),
+			turn: store.gameflow.turn, subphase: store.gameflow.subphase,
+			availableEmployees: store.availableEmployees,
+			availableMarketingCampaigns: store.availableMarketingCampaigns,
+			availableMilestones: store.availableMilestones,
+			bankruptPlayers: store.players.flatMap((p, i) => p.bankrupt ? [i] : []),
+		}
+		const result = choose(JSON.stringify({ state, metadata }))
+		const plan = JSON.parse(result)
+		phases.add(plan.phase)
+		try {
+			await applyCap3Turn(plan)
+		} catch (error) {
+			throw new Error(`Round ${metadata.turn}, seat ${seat}, phase ${plan.phase}, CEO slots ${p.ceoSlots}, milestones ${JSON.stringify(p.milestones)}: ${result}`, { cause: error })
+		}
+		p.name = originalName
+	}
+	expect(store.gameflow.phase === rf.PHASE_GAME_OVER || store.gameflow.turn >= stopRound).toBe(true)
+	expect(phases.has(rf.PHASE_PAYDAY)).toBe(true)
+	expect(phases.has(rf.PHASE_RESTRUCTURING)).toBe(true)
+}
+
 it.runIf(process.env.FCM_CAP3_BIN).each([
 	["base game to completion", startingOptions, Infinity],
-	["Ketchup, Coffee, Lobbyists and New Milestones through 15 rounds", [...startingOptions, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], 16],
+	["Ketchup, Coffee, Lobbyists and New Milestones through 15 rounds", ketchup, 16],
 ])(
 	"plays a four-seat practice game (%s) through the native policy and Vue rules",
-	async (_name, options, stopRound) => {
-		window.initData.startingOptions = options
-		window.initData.playerNames = [...rf.CAP3_AI_NAMES.slice(0, 3), "D"]
-		model.setInternalStartingOptions(options)
-		useModelStore().externalStartingOptions = options.slice()
-		model.setupNewGame()
-		const store = useModelStore()
-		usePersonalStore().pov = -1
-		const phases = new Set()
-		let turns = 0
-		while (store.gameflow.phase !== rf.PHASE_GAME_OVER && store.gameflow.turn < stopRound && turns++ < 600) {
-			const seat = store.gameflow.turnOrder[0]
-			const p = store.players[seat]
-			const originalName = p.name
-			p.name = rf.CAP3_AI_NAMES[seat % 3]
-			controller.startPlayerTurn(false, true)
-			const state = funcs.decompressData(funcs.exportFCMmodel(false, false))
-			const metadata = {
-				starting_map: map.getOriginalTiles(false), starting_options: options.map(String),
-				turn: store.gameflow.turn, subphase: store.gameflow.subphase,
-				availableEmployees: store.availableEmployees,
-				availableMarketingCampaigns: store.availableMarketingCampaigns,
-				availableMilestones: store.availableMilestones,
-				bankruptPlayers: store.players.flatMap((p, i) => p.bankrupt ? [i] : []),
-			}
-			const result = execFileSync(process.env.FCM_CAP3_BIN, ["--obg"], { input: JSON.stringify({ state, metadata }), encoding: "utf8", timeout: 20000 })
-			const plan = JSON.parse(result)
-			phases.add(plan.phase)
-			try {
-				await applyCap3Turn(plan)
-			} catch (error) {
-				throw new Error(`Round ${metadata.turn}, seat ${seat}, phase ${plan.phase}, CEO slots ${p.ceoSlots}, milestones ${JSON.stringify(p.milestones)}: ${result}`, { cause: error })
-			}
-			p.name = originalName
-		}
-		expect(store.gameflow.phase === rf.PHASE_GAME_OVER || store.gameflow.turn >= stopRound).toBe(true)
-		expect(phases.has(rf.PHASE_PAYDAY)).toBe(true)
-		expect(phases.has(rf.PHASE_RESTRUCTURING)).toBe(true)
+	(_name, options, stopRound) => playGame(options, stopRound, input =>
+		execFileSync(process.env.FCM_CAP3_BIN, ["--obg"], { input, encoding: "utf8", timeout: 20000 })),
+	120000,
+)
+
+it(
+	"plays the first rounds with Ketchup modules through the browser's net and Vue rules",
+	async () => {
+		const asset = name => new URL(`../../../../static/FCM/ai/${name}`, import.meta.url)
+		const { default: create } = await import(/* @vite-ignore */ asset("fcm_rollout.mjs").href)
+		const engine = await create({ wasmBinary: readFileSync(asset("fcm_rollout.wasm")) })
+		expect(engine.loadNet(readFileSync(asset("net.bin")))).toBe("")
+		await playGame(ketchup, 4, input => engine.chooseNetTurn(input))
 	},
 	120000,
 )

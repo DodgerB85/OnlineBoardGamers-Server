@@ -252,10 +252,6 @@ LBR_AI_SIMS = config("LBR_AI_SIMS", default=2000, cast=int)
 LBR_AI_ALPHA = config("LBR_AI_ALPHA", default=0.7, cast=float)
 
 FCM_CAP3_BIN = config("FCM_CAP3_BIN", default=str(BASE_DIR / "FCM" / "ai-service" / "bin" / "fcm_ai_runner"))
-# Optional second bot for local playtesting: a torch build of the runner plus its net. Empty = not offered.
-FCM_NET_BIN = config("FCM_NET_BIN", default="")
-FCM_NET_MODEL = config("FCM_NET_MODEL", default="")
-FCM_NET_DEVICE = config("FCM_NET_DEVICE", default="cpu")
 
 # ASYNC SETTINGS
 Q_CLUSTER = {
