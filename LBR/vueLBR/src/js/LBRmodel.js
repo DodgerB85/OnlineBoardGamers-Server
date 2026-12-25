@@ -149,6 +149,16 @@ export function isMyTurn() {
 	return personal.pov === actor;
 }
 
+// One human seat with every other seat played by the AI.
+export function isSoloAiGame() {
+	const personal = usePersonalStore();
+	const store = useModelStore();
+	if (!store.game || personal.trainingGame || personal.pov < 0 || isAiSeat(personal.pov)) return false;
+	return Array.from({ length: store.game.numSeats || 0 }, (_, seat) => seat).every(
+		(seat) => seat === personal.pov || isAiSeat(seat),
+	);
+}
+
 export function isMyAction(seat) {
 	const personal = usePersonalStore();
 	if (personal.trainingGame) return true;

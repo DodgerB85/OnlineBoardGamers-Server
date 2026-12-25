@@ -41,6 +41,8 @@ export default {
 		carryOnPlaying: "Carry On Playing",
 		confirmResignation: "Confirm Resignation",
 		monumentAt: "{monument} at {cell}",
+		pauseOnAi: "Pause on AI move",
+		continueAi: "Continue AI",
 	},
 	actionArea: {
 		turnNudge: {

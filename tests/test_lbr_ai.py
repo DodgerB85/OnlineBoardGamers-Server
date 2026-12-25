@@ -494,6 +494,18 @@ class LBRBrowserAITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Game.objects.filter(id=self.game.id).exists())
 
+    def test_lobby_treats_an_ai_turn_as_the_solo_humans_move(self):
+        self.set_actor(self.ai.seat_order)
+        self.game.refresh_from_db()
+        data = SF_serializeGame(self.game, self.creator, SF_buildGamePlayerContext(self.game))
+        self.assertTrue(data["myMove"])
+        self.assertEqual(data["currentPlayersSplit"], [self.ai.player.username])
+        self.assertTrue(self.game.presenter().quickIsMyMove(self.creator.username))
+        outsider = User.objects.create_user(username="outsider", password="pw")
+        other = SF_serializeGame(self.game, outsider, SF_buildGamePlayerContext(self.game))
+        self.assertFalse(other["myMove"])
+        self.assertFalse(self.game.presenter().quickIsMyMove(outsider.username))
+
     def test_queued_turn_reminder_is_suppressed_for_a_solo_ai_game(self):
         self.set_actor(self.human.seat_order)
         self.game.refresh_from_db()

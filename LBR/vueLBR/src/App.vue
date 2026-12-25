@@ -74,14 +74,14 @@ const rightSeats = computed(() => (seats.value.includes(mySeat.value) ? [mySeat.
 const leftSeats = computed(() => seats.value.filter((seat) => seat !== mySeat.value));
 
 // Grey while a seated player waits for someone else, and while replaying; blue
-// on your own turn, for spectators, for practice games and at game over.
+// on your own turn, in a solo AI game, for spectators, for practice games and at game over.
 const waitingBackground = computed(() => {
 	if (!store.game) return false;
 	if (store.replayIndex >= 0) return true;
 	if (store.game.gameOver || store.finishedGame) return false;
 	if (personal.trainingGame) return false;
 	if (personal.pov < 0) return false;
-	return !model.isMyTurn();
+	return !model.isMyTurn() && !model.isSoloAiGame();
 });
 const statusBanner = computed(() => {
 	const actor = model.actorSeat();
@@ -119,6 +119,7 @@ const passiveToAct = computed(() => {
 });
 
 async function playAi() {
+	if (store.viewSettings.pauseOnAi && store.viewSettings.aiPaused) return;
 	if (aiClosed || aiRunning || passiveRunning || !aiToAct.value || document.hidden) return;
 	const latestUpdate = store.latestUpdate;
 	if (latestUpdate === failedAiVersion) return;
@@ -140,7 +141,7 @@ async function playAi() {
 		}
 	} finally {
 		aiRunning = false;
-		if (store.latestUpdate !== latestUpdate) playAi();
+		if (store.latestUpdate !== latestUpdate) continueLiveGame();
 	}
 }
 
@@ -165,13 +166,29 @@ async function playPassive() {
 
 let legacyFinishVersion;
 async function continueLiveGame() {
-	if (window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
+	if (aiClosed || window.initData.spoilerFree || store.latestUpdate === legacyFinishVersion) return;
+	if (store.viewSettings.pauseOnAi && store.viewSettings.aiPaused) return;
 	if (await controller.finishIfLastHumanStanding()) legacyFinishVersion = store.latestUpdate;
 	else if (passiveToAct.value) await playPassive();
 	else playAi();
 }
 
 watch([aiToAct, passiveToAct, () => store.latestUpdate], continueLiveGame);
+watch(aiToAct, (active) => {
+	if (!active) store.viewSettings.aiPaused = false;
+});
+watch(
+	() => store.viewSettings.pauseOnAi,
+	(enabled) => {
+		if (!enabled) store.viewSettings.aiPaused = false;
+	},
+);
+watch(
+	() => store.viewSettings.aiPaused,
+	(paused) => {
+		if (!paused) continueLiveGame();
+	},
+);
 watch(() => store.replayIndex, (index) => {
 	if (index < 0 && !window.initData.spoilerFree) IO.checkForLatestData().then(continueLiveGame);
 });
