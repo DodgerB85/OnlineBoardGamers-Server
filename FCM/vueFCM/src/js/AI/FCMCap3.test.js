@@ -53,7 +53,7 @@ it.runIf(process.env.FCM_CAP3_BIN).each([
 	"plays a four-seat practice game (%s) through the native policy and Vue rules",
 	async (_name, options, stopRound) => {
 		window.initData.startingOptions = options
-		window.initData.playerNames = [...rf.CAP3_AI_NAMES, "D"]
+		window.initData.playerNames = [...rf.CAP3_AI_NAMES.slice(0, 3), "D"]
 		model.setInternalStartingOptions(options)
 		useModelStore().externalStartingOptions = options.slice()
 		model.setupNewGame()
@@ -76,7 +76,7 @@ it.runIf(process.env.FCM_CAP3_BIN).each([
 				availableMilestones: store.availableMilestones,
 				bankruptPlayers: store.players.flatMap((p, i) => p.bankrupt ? [i] : []),
 			}
-			const result = execFileSync(process.env.FCM_CAP3_BIN, ["--cap3"], { input: JSON.stringify({ state, metadata }), encoding: "utf8", timeout: 20000 })
+			const result = execFileSync(process.env.FCM_CAP3_BIN, ["--obg"], { input: JSON.stringify({ state, metadata }), encoding: "utf8", timeout: 20000 })
 			const plan = JSON.parse(result)
 			phases.add(plan.phase)
 			try {
@@ -105,4 +105,25 @@ it("labels the creator's seat FcmAI in a DeepFry VS AI game", () => {
 	model.setupNewGame()
 	expect(store.players[0].displayName).toBe(rf.AI_NAME)
 	expect(store.players[1].displayName).toBe("Deep-Fry Bot (Seat 2)")
+})
+
+it("places the last campaign of a type with the second campaign manager milestone", () => {
+	const store = useModelStore()
+	const seat = store.gameflow.turnOrder[0]
+	const player = store.players[seat]
+	usePersonalStore().pov = seat
+	store.gameflow.phase = rf.PHASE_WORKING_DAY
+	store.gameflow.subphase = rf.SUBPHASE_MARKETING
+	player.employees = [rf.CAMPAIGN_MANAGER]
+	player.milestones = [rf.FIRST_CAMPAIGN_MANAGER_USED]
+	store.availableMarketingCampaigns = [11]
+	store.availableMilestones.push(rf.FIRST_CAMPAIGN_MANAGER_USED)
+	controller.selectMarketer(rf.CAMPAIGN_MANAGER)
+	controller.chooseCampaign(11)
+	controller.chooseGood(rf.PIZZA)
+	controller.chooseDuration(1)
+	controller.placeMarketingCampaign(store.highlights.indexesToHighlightYellow[0])
+	expect(store.availableMarketingCampaigns).toEqual([])
+	expect(player.marketers).toHaveLength(1)
+	expect(store.context.campaign).toBe(-1)
 })
