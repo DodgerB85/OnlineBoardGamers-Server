@@ -1535,11 +1535,8 @@ function playSecondCampaignManager() {
 	let campaigns = rules.possibleMarketingCampaigns(store.availableMarketingCampaigns, rf.CAMPAIGN_MANAGER)
 	campaigns = campaigns.filter((camp) => rf.MARKETING_CAMPAIGNS[camp].type === currentType)
 
-	if (campaigns.length == 0) {
-		store.context.secondCampaignManager = false
-		resetMarketingSelection()
-		return
-	}
+	// The caller still reads this campaign, then resets the selection itself
+	if (campaigns.length == 0) return false
 
 	store.context.secondCampaignManager = true
 	store.context.campaign = campaigns[0]
@@ -1548,6 +1545,7 @@ function playSecondCampaignManager() {
 	store.context.rotated = false
 
 	setCampaignPlacementHighlights()
+	return true
 }
 
 // NIGHT SHIFT MANAGER - the marketing trainee markets a second time
@@ -1729,8 +1727,7 @@ export function placeMarketingCampaign(index, traineeChoice = context.marketingT
 		if (plyr.hasMilestone(playerIndex, rf.FIRST_CAMPAIGN_MANAGER_USED) && !store.context.alreadyDoneMailboxMS && !store.context.secondCampaignManager && store.availableMilestones.indexOf(rf.FIRST_CAMPAIGN_MANAGER_USED) > -1) {
 			store.context.secondCampaignManager = true
 			store.context.alreadyDoneMailboxMS = true
-			scmChain = true
-			playSecondCampaignManager()
+			scmChain = playSecondCampaignManager()
 		}
 		// NIGHT SHIFT MANAGER - the trainee markets a second time
 		else if (!store.context.temporaryMarketer && !store.context.nightShift && playerObj.employees.includes(rf.NIGHT_SHIFT_MANAGER) && store.context.nightShiftCampaign === false && store.context.marketer == rf.MARKETING_TRAINEE) {
