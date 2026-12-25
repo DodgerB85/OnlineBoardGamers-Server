@@ -760,6 +760,7 @@ mod tests {
             scenario: Scenario::S1710,
             seed: 5,
             difficulty,
+            ..Config::default()
         };
         let mut s = State::new(config).unwrap();
         while s.phase == Phase::Setup {

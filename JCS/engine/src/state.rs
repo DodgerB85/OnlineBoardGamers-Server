@@ -51,6 +51,9 @@ pub struct Config {
     /// Crown difficulty (2-player games only).
     #[serde(default)]
     pub difficulty: Difficulty,
+    /// Replay a pre-RULES_VERSION-10 save whose setup omitted starting ships.
+    #[serde(skip)]
+    pub legacy_setup: bool,
 }
 
 /// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
@@ -71,6 +74,7 @@ impl Default for Config {
             scenario: Scenario::S1710,
             seed: 1,
             difficulty: Difficulty::Normal,
+            legacy_setup: false,
         }
     }
 }

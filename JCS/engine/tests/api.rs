@@ -261,6 +261,7 @@ fn crown_cfg(difficulty: Difficulty, seed: u64) -> Config {
         scenario: Scenario::S1710,
         seed,
         difficulty,
+        ..Config::default()
     }
 }
 

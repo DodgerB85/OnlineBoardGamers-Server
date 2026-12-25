@@ -21,10 +21,16 @@ fn rules_version() -> u32 {
     RULES_VERSION
 }
 
-fn opening(config_json: &str) -> Result<State, Value> {
-    let config: Config =
+fn opening_with(config_json: &str, legacy_setup: bool) -> Result<State, Value> {
+    let mut config: Config =
         serde_json::from_str(config_json).map_err(|e| json!({"error": format!("config: {e}")}))?;
+    config.legacy_setup = legacy_setup;
     State::new(config).map_err(|e| json!({"error": e.to_string()}))
+}
+
+#[cfg(test)]
+fn opening(config_json: &str) -> Result<State, Value> {
+    opening_with(config_json, false)
 }
 
 fn apply(state: &mut State, seat: u8, action: &Action) -> Result<(), Value> {
@@ -69,10 +75,12 @@ fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, boo
     Ok((before != after, state.decision.seat != Some(seat)))
 }
 
-fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Value> {
-    let log: Vec<(u8, Action)> =
-        serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
-    let mut state = opening(config_json)?;
+fn replay_with(
+    config_json: &str,
+    log: &[(u8, Action)],
+    legacy_setup: bool,
+) -> Result<(State, usize, usize), Value> {
+    let mut state = opening_with(config_json, legacy_setup)?;
     let (mut last_reveal, mut last_handoff) = (0, 0);
     for (index, (seat, action)) in log.iter().enumerate() {
         let (revealed, handoff) = transition(&mut state, *seat, action)?;
@@ -84,6 +92,16 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
         }
     }
     Ok((state, last_reveal, last_handoff))
+}
+
+/// Replay the fixed setup first; pre-10 logs whose decisions depended on missing ships fall back.
+fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Value> {
+    let log: Vec<(u8, Action)> =
+        serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
+    match replay_with(config_json, &log, false) {
+        Ok(result) => Ok(result),
+        Err(first_error) => replay_with(config_json, &log, true).map_err(|_| first_error),
+    }
 }
 
 /// The choice a departed seat makes: Done, else No, else the first option.
@@ -315,8 +333,29 @@ fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>)
 }
 
 // `all` also returns the view after every prefix (index = step) in "views".
-fn timeline(config: &str, entries: &[Entry], viewer: i32, admin: bool, all: bool) -> Result<Value, Value> {
-    let initial = opening(config)?;
+fn timeline(
+    config: &str,
+    entries: &[Entry],
+    viewer: i32,
+    admin: bool,
+    all: bool,
+) -> Result<Value, Value> {
+    match timeline_with(config, entries, viewer, admin, all, false) {
+        Ok(value) => Ok(value),
+        Err(first_error) => timeline_with(config, entries, viewer, admin, all, true)
+            .map_err(|_| first_error),
+    }
+}
+
+fn timeline_with(
+    config: &str,
+    entries: &[Entry],
+    viewer: i32,
+    admin: bool,
+    all: bool,
+    legacy_setup: bool,
+) -> Result<Value, Value> {
+    let initial = opening_with(config, legacy_setup)?;
     let mut state = initial.clone();
     let mut log: Vec<(u8, Action)> = Vec::new();
     let mut rows = vec![json!({"kind": "start", "step": 0})];
@@ -423,6 +462,7 @@ fn jcs_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::ShipLoc;
 
     const CONFIG: &str = r#"{"players":3,"scenario":"1710","seed":7}"#;
 
@@ -485,6 +525,38 @@ mod tests {
             state = probe;
         }
         assert!(saw_handoff && saw_reveal);
+    }
+
+    #[test]
+    fn old_logs_fall_back_to_legacy_setup_when_the_fixed_state_diverges() {
+        let config = r#"{"players":4,"scenario":"1710","seed":9060028849154550350,"difficulty":"normal"}"#;
+        let log = r#"[
+            [2,"done"],[2,"done"],[0,{"family":"officer"}],
+            [1,{"family":"writer"}],[1,{"writer":{"presidency":2}}],
+            [2,{"family":"officer"}],[3,{"family":"writer"}],[3,{"writer":{"presidency":1}}],
+            [0,{"amount":2}],[0,"takeDebt"],[0,{"amount":1}],[0,{"amount":6}],[0,{"amount":6}],
+            [0,{"amount":3}],[0,{"amount":3}],[1,{"amount":4}],
+            [1,{"move":{"from":2,"piece":{"writer":3},"to":0}}],[1,"done"],
+            [2,{"buyCompanyShip":2}],[2,{"leaseShip":2}],[2,"done"],
+            [2,{"assign":{"army":0}}],[2,{"assign":{"army":1}}],[0,{"buyAlly":6}]
+        ]"#;
+        let (state, _, _) = replay(config, log).unwrap();
+        assert!(state.ships.iter().all(|ship| ship.loc == ShipLoc::Yard));
+        let parsed: Value = serde_json::from_str(log).unwrap();
+        let entries: Vec<Value> = parsed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|pair| json!([pair[0], pair[1], 1]))
+            .collect();
+        let result: Value = serde_json::from_str(&replay_all(
+            config,
+            &Value::Array(entries).to_string(),
+            -1,
+            false,
+        ))
+        .unwrap();
+        assert!(result.get("error").is_none(), "{result}");
     }
 
     #[test]
