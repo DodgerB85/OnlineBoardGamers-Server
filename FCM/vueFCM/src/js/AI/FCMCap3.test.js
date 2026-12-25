@@ -127,3 +127,21 @@ it("places the last campaign of a type with the second campaign manager mileston
 	expect(player.marketers).toHaveLength(1)
 	expect(store.context.campaign).toBe(-1)
 })
+
+it.each([false, true])("places an airplane the policy names by its stored square (rotated %s)", rotated => {
+	const store = useModelStore()
+	const seat = store.gameflow.turnOrder[0]
+	usePersonalStore().pov = seat
+	store.gameflow.phase = rf.PHASE_WORKING_DAY
+	store.gameflow.subphase = rf.SUBPHASE_MARKETING
+	store.players[seat].employees = [rf.BRAND_MANAGER]
+	store.availableMarketingCampaigns = [4]
+	controller.selectMarketer(rf.BRAND_MANAGER)
+	controller.chooseCampaign(4)
+	if (rotated) controller.rotateCampaign()
+	for (const click of store.highlights.indexesToHighlightYellow) {
+		const stored = controller.airplaneBoardIndex(click, rotated)
+		expect(stored).not.toBe(click)
+		expect(store.highlights.indexesToHighlightYellow).not.toContain(stored)
+	}
+})

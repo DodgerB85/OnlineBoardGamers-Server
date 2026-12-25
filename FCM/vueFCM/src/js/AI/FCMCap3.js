@@ -109,11 +109,15 @@ function work(seat, action, secondGood, hasLaterLobbyistOrDone = false) {
 		const good = Math.floor(offset / 136000) % 10
 		requireMove(ctx.campaign > 0 && good <= rf.BURGER && duration >= 1)
 		if (ctx.rotated !== rotated) controller.rotateCampaign()
-		requireMove(store.highlights.indexesToHighlightYellow.includes(square))
+		// The policy names an airplane by where it is stored, not by the square to click
+		const click = rf.MARKETING_CAMPAIGNS[ctx.campaign].type === rf.AIRPLANE
+			? store.highlights.indexesToHighlightYellow.find(index => controller.airplaneBoardIndex(index, ctx.rotated) === square)
+			: square
+		requireMove(store.highlights.indexesToHighlightYellow.includes(click))
 		controller.chooseGood(good)
 		controller.chooseDuration(duration)
 		controller.chooseSecondGood(secondGood ?? -1)
-		controller.placeMarketingCampaign(square)
+		controller.placeMarketingCampaign(click)
 	} else if (subphase === rf.SUBPHASE_MARKETING && inRange(action, 9000000, 9000100)) {
 		const offset = action - 9000000
 		controller.chooseGood(offset % 10)

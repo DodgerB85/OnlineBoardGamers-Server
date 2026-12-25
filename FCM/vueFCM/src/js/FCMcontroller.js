@@ -1598,6 +1598,14 @@ export function chooseMarketingTraineeReward(choice) {
 	return true
 }
 
+// The square an airplane is stored at, from the highlighted square that was clicked
+export function airplaneBoardIndex(index, rotated) {
+	// if on left edge, -1
+	if (rotated === true) return index % 5 == 0 ? index - 1 : (index + 1) % 5 == 0 ? index + 1 : index
+	// Move it on to top row of tiles
+	return index % (rf.ssW * 5) < rf.ssW ? index - rf.ssW : index + rf.ssW
+}
+
 export function placeMarketingCampaign(index, traineeChoice = context.marketingTraineeChoice(currentPlayerObj())) {
 	const store = useModelStore()
 	if (phone.modern() && phone.isPhone(store.context.campaign)) return phone.place(index)
@@ -1622,17 +1630,7 @@ export function placeMarketingCampaign(index, traineeChoice = context.marketingT
 	const isTV = rf.MARKETING_CAMPAIGNS[store.context.campaign].type === rf.TV_CHANNEL
 
 	// If it's an airplane campaign, return the index to the original position
-	if (rf.MARKETING_CAMPAIGNS[store.context.campaign].type === rf.AIRPLANE) {
-		if (store.context.rotated === true) {
-			// if on left edge, -1
-			if (index % 5 == 0) index--
-			else if ((index + 1) % 5 == 0) index++
-		} else {
-			// Move it on to top row of tiles
-			if (index % (rf.ssW * 5) < rf.ssW) index -= rf.ssW
-			else index += rf.ssW
-		}
-	}
+	if (rf.MARKETING_CAMPAIGNS[store.context.campaign].type === rf.AIRPLANE) index = airplaneBoardIndex(index, store.context.rotated)
 
 	// Do this to allow main good to be selected on top
 	if (store.context.double && store.context.secondGood > -1) {
