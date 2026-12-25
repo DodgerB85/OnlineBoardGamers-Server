@@ -14,7 +14,7 @@ import Dial from "./components/Dial.vue";
 import VoteControl from "./components/VoteControl.vue";
 import RollResult from "./components/RollResult.vue";
 import { deregulationCard, lawCard } from "./cardArt.js";
-import { chipsFor, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
+import { chipsFor, crownDecision, lawName, decisionHint, decisionTitle, describeOption, historyLabel, historyTargets, noteText, optionTarget, pickQuestion, policyName, readable, seatColours, shortOption, targetName, uniqueBy } from "./labels.js";
 import StrategyControl from "./components/StrategyControl.vue";
 import { makeMove, readChat, replayURL, sendJSON, t } from "./protocol.js";
 import { createReplay } from "./replay.js";
@@ -117,13 +117,15 @@ const targets = computed(() => {
 	}
 	return map;
 });
+// What is being decided: the Crown's own decision while players buy favors before it.
+const topic = computed(() => crownDecision(view.value) ?? kind.value);
 // Parliament: the law, its policy and the dial in a row above the board, only for the vote decisions.
 const VOTE_KINDS = ["vote", "voteMore", "chooseLaw", "pickPolicy", "coalitionConsent", "newPm", "oldIdeas"];
-const vote = computed(() => (VOTE_KINDS.includes(kind.value) && !gameOver.value ? view.value?.vote : null));
-const votedLaw = computed(() => vote.value && (vote.value.law == null ? deregulationCard() : lawCard(vote.value.law)));
+const vote = computed(() => (VOTE_KINDS.includes(topic.value) && !gameOver.value ? view.value?.vote : null));
+const votedLaw = computed(() => vote.value && topic.value !== "chooseLaw" && (vote.value.law == null ? deregulationCard() : lawCard(vote.value.law))); // no law yet while one is chosen
 // Laws to pick: the clickable options (Choose a law / old ideas), or the drawn laws when it is not my turn.
 const drawn = computed(() => {
-	if (kind.value !== "chooseLaw" && kind.value !== "oldIdeas") return [];
+	if (topic.value !== "chooseLaw" && topic.value !== "oldIdeas") return [];
 	const mine = [...targets.value.keys()].filter((key) => key.startsWith("law:")).map((key) => Number(key.slice(4)));
 	return mine.length ? mine : vote.value?.drawn ?? [];
 });
@@ -725,14 +727,14 @@ onBeforeUnmount(() => {
 						@mouseenter="peek = votedLaw" @mouseleave="peek = null" @focusin="peek = votedLaw" @focusout="peek = null">
 						<img :src="votedLaw" alt="" />
 					</span>
-					<div class="voteInfo">
+					<div v-if="votedLaw" class="voteInfo">
 						<strong>{{ vote.law == null ? t("Deregulation") : lawName(vote.law) }}</strong>
 						<div v-if="vote.policy != null">{{ t("Policy") }}: {{ policyName(vote.policy) }}</div>
 						<div>{{ t("Support") }}: {{ vote.support }}</div>
 						<div v-for="seat in seats" :key="seat"><span class="seatMarker" :style="{ background: seatColours[seat] }"></span>
 							{{ playerName(seat) }}: {{ seatVote(seat) }}</div>
 					</div>
-					<Dial :position="kind === 'newPm' && vote.policy != null ? vote.policy : view.dial" :targets="shownTargets" :disabled="disabled" @pick="pick" @choose="choose($event)" />
+					<Dial :position="topic === 'newPm' && vote.policy != null ? vote.policy : view.dial" :targets="shownTargets" :disabled="disabled" @pick="pick" @choose="choose($event)" />
 					<div v-if="drawn.length" class="drawnLaws">
 						<span v-for="law in drawn" :key="law" class="lawCard" @mouseenter="peek = lawCard(law)" @mouseleave="peek = null" @focusin="peek = lawCard(law)" @focusout="peek = null">
 							<button type="button" :disabled="disabled || !targets.has('law:' + law)" :class="{ legalTarget: targets.has('law:' + law) }"

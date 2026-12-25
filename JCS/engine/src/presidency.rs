@@ -14,6 +14,16 @@ const COMPANY: u32 = 0xFFFF;
 /// The Company token: an order filled with no writer.
 pub(crate) const TOKEN: u8 = 255;
 
+impl Unit {
+    /// The pieces it counts as: a Local Alliance counts as its strength.
+    pub(crate) fn value(self) -> u32 {
+        match self {
+            Unit::Ally(i) => data().allies[i as usize].strength,
+            _ => 1,
+        }
+    }
+}
+
 impl State {
     pub(crate) fn pres_treasury(&self, p: u8) -> u32 {
         self.treasury[Office::President(p).ix()]
@@ -217,6 +227,8 @@ impl State {
     }
 
     fn start_pos(&mut self, pos: u32, p: u8) {
+        // the Crown Handbook favors bought for one position end with it
+        self.ctx.tried.retain(|(_, a)| !matches!(a, Action::BuyFavor { .. }));
         match pos {
             TRADE => {
                 self.ctx.list.clear();
@@ -225,17 +237,19 @@ impl State {
             COMMANDER => self.ctx.j = 20,
             r => {
                 self.ctx.target = r as u8;
-                let base = data()
-                    .office_def(&Office::Governor(r as u8).name())
-                    .initial_dice_pool
-                    .unwrap_or(3);
-                self.ctx.pool = base + self.law_on("zamindar_taxes") as u32;
+                self.ctx.pool = self.governor_pool(r as u8);
                 self.ctx.prev_fail = false;
                 self.ctx.taxes = 0;
                 self.ctx.j = 30;
             }
         }
         let _ = p;
+    }
+
+    /// The dice a Governor starts each turn with.
+    pub(crate) fn governor_pool(&self, r: u8) -> u32 {
+        let printed = data().office_def(&Office::Governor(r).name()).initial_dice_pool;
+        printed.unwrap_or(3) + self.law_on("zamindar_taxes") as u32
     }
 
     pub(crate) fn legal_pres_order(&self) -> Vec<Action> {
@@ -639,7 +653,9 @@ impl State {
         match a {
             Action::BuyAlly(i) => {
                 let pres = self.president_seat(p);
-                if pres == self.armies[p as usize].commander {
+                // handbook p.11: a President who paid for one "must give consent" to them all
+                let consented = self.alliance_payers().any(|seat| Some(seat) == pres);
+                if pres == self.armies[p as usize].commander || consented {
                     self.buy_ally(i);
                 } else {
                     self.ctx.target = i;
@@ -707,24 +723,34 @@ impl State {
         v
     }
 
-    pub(crate) fn active_dice(&self, p: u8) -> u32 {
-        let a = &self.armies[p as usize];
-        let off = a.officers.iter().filter(|o| !o.1).count() as u32;
-        let ally: u32 = (0..7)
+    /// The pieces of Army `p` that are not exhausted, like ones together.
+    pub(crate) fn ready_units(&self, p: u8) -> Vec<Unit> {
+        let army = &self.armies[p as usize];
+        let officers = army.officers.iter().filter(|o| !o.1).map(|o| Unit::Officer(o.0));
+        let regiments = (0..army.regiments).map(|_| Unit::Regiment);
+        let allies = (0..7)
             .filter(|&i| self.ally_army(i) == p && self.ally_active[i] == 1)
-            .map(|i| data().allies[i].strength)
-            .sum();
-        off + a.regiments as u32 + ally
+            .map(|i| Unit::Ally(i as u8));
+        let mut units: Vec<Unit> = officers.chain(regiments).chain(allies).collect();
+        units.sort();
+        units
+    }
+
+    pub(crate) fn active_dice(&self, p: u8) -> u32 {
+        self.ready_units(p).into_iter().map(Unit::value).sum()
     }
 
     pub(crate) fn do_deploy_target(&mut self, a: Action) {
         match a {
             Action::Region(r) => {
+                // officers of failed attempts there share the loot
+                if r != self.ctx.target {
+                    self.ctx.used_other = 0;
+                    self.ctx.survivors.clear();
+                }
                 self.ctx.target = r;
                 self.ctx.cur = 0;
-                self.ctx.used_other = 0;
                 self.ctx.amounts.clear();
-                self.ctx.survivors.clear();
                 self.ctx.j = 23;
             }
             _ => self.ctx.j = 1,
@@ -732,23 +758,10 @@ impl State {
     }
 
     pub(crate) fn legal_deploy_exhaust(&self) -> Vec<Action> {
-        let p = self.pres_in_progress();
-        let a = &self.armies[p as usize];
         let mut v = vec![Action::Done];
-        let mut owners: Vec<u8> = a.officers.iter().filter(|o| !o.1).map(|o| o.0).collect();
-        owners.sort();
-        owners.dedup();
-        for o in owners {
-            v.push(Action::Exhaust(Unit::Officer(o)));
-        }
-        if a.regiments > 0 {
-            v.push(Action::Exhaust(Unit::Regiment));
-        }
-        for i in 0..7usize {
-            if self.ally_army(i) == p && self.ally_active[i] == 1 {
-                v.push(Action::Exhaust(Unit::Ally(i as u8)));
-            }
-        }
+        let mut units = self.ready_units(self.pres_in_progress());
+        units.dedup();
+        v.extend(units.into_iter().map(Action::Exhaust));
         let pen = self.empire_strength(self.ctx.target);
         if self.ctx.cur > pen {
             v.push(Action::Roll);
@@ -758,6 +771,11 @@ impl State {
 
     pub(crate) fn do_deploy_exhaust(&mut self, a: Action) {
         let p = self.pres_in_progress();
+        // the pieces of this attempt, which players may pay the Crown to exchange
+        match a {
+            Action::Exhaust(unit) => self.ctx.units.push(unit),
+            _ => self.ctx.units.clear(),
+        }
         match a {
             Action::Exhaust(Unit::Officer(o)) => {
                 let pos = self.armies[p as usize]
@@ -785,6 +803,36 @@ impl State {
         }
     }
 
+    /// Handbook p.12: ready pieces exhausted for this attempt, and exhaust others instead.
+    pub(crate) fn exchange_units(&mut self, ready: Vec<Unit>, exhaust: Vec<Unit>) {
+        let p = self.pres_in_progress();
+        let army = &mut self.armies[p as usize];
+        for unit in ready {
+            let pos = self.ctx.units.iter().position(|&u| u == unit).unwrap();
+            self.ctx.units.remove(pos);
+            self.ctx.cur -= unit.value();
+            match unit {
+                Unit::Officer(o) => {
+                    army.officers.iter_mut().find(|x| **x == (o, true)).unwrap().1 = false;
+                    let pos = self.ctx.amounts.iter().position(|&x| x == o as u32).unwrap();
+                    self.ctx.amounts.remove(pos);
+                }
+                Unit::Regiment => {
+                    army.regiments += 1;
+                    army.exhausted_regiments -= 1;
+                    self.ctx.used_other -= 1;
+                }
+                Unit::Ally(i) => {
+                    self.ally_active[i as usize] = 1;
+                    self.ctx.used_other -= 1;
+                }
+            }
+        }
+        for unit in exhaust {
+            self.do_deploy_exhaust(Action::Exhaust(unit));
+        }
+    }
+
     pub(crate) fn deploy_roll(&mut self, p: u8) {
         let r = self.ctx.target;
         let dice = self.ctx.cur - self.empire_strength(r);
@@ -800,6 +848,8 @@ impl State {
         // 3. check for losses after every attempt, whatever its result
         self.deploy_losses(p);
         match kind {
+            // the Crown looks for a target again; a player may retry this one
+            Chk::Failure if Some(cmd) == self.crown => self.ctx.j = 22,
             Chk::Failure => {}
             Chk::Catastrophe => {
                 self.trophies_lose_half(cmd);
