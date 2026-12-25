@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+	boardChanges,
 	decisionInstructionKey,
 	getImage,
 	historyCells,
@@ -181,6 +182,27 @@ test("history tokens use art and counts instead of prose", () => {
 	assert.equal(refresh.parts[0].text, en.history.shortRefresh);
 	const war = historyTokens({ s: 0, a: "war", c: "G", l: 1, n: 3, cells: [1] });
 	assert.deepEqual(war, [{ tile: "G" }, { leader: { seat: 1, colour: "G" } }, { text: "×3" }]);
+});
+
+test("board changes include moved, placed and removed pieces", () => {
+	const before = {
+		tiles: [0, 1, 0, 0],
+		treasures: [false, false, false, false],
+		catastrophes: [false, false, false, false],
+		leaders: [null, { s: 0, c: "R" }, null, null],
+		monuments: [],
+		unification: -1,
+	};
+	const after = {
+		tiles: [1, 0, 0, 0],
+		treasures: [false, false, true, false],
+		catastrophes: [false, false, false, true],
+		leaders: [null, null, { s: 1, c: "B" }, null],
+		monuments: [{ at: 0, t: "RB" }],
+		unification: 2,
+	};
+	assert.deepEqual(boardChanges(before, after), [0, 1, 2, 3]);
+	assert.deepEqual(boardChanges(before, before), []);
 });
 
 test("every decision kind has an instruction string", () => {

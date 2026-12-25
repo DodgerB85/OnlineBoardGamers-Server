@@ -135,6 +135,44 @@ test("a live update arriving during an in-flight save is fetched after the save"
 	assert.equal(store.game.activeSeat, 1);
 });
 
+test("the last AI move highlights changed board cells until a human move", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	store.gameID = 7;
+	store.latestUpdate = 1;
+	personal.name = "alice";
+	personal.pov = 0;
+	store.playerNames = ["alice", "LBRAI"];
+	store.aiSeats = [1];
+	store.canPlayAi = true;
+	const before = { activeSeat: 1, tiles: [0, 1, 0], leaders: [null, null, null], treasures: [false, false, false], catastrophes: [false, false, false], monuments: [], unification: -1, history: [{ s: 0, a: "tile" }] };
+	const aiMove = { ...before, tiles: [1, 1, 0], history: [{ s: 0, a: "tile" }, { s: 1, a: "tile" }, { s: -1, a: "refresh" }] };
+	const humanMove = { ...aiMove, activeSeat: 0, tiles: [1, 0, 1], history: [...aiMove.history, { s: 0, a: "tile" }] };
+	store.game = before;
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	t.mock.method(globalThis, "fetch", async () => ({
+		ok: true,
+		json: async () => ({ gameData: JSON.stringify(store.latestUpdate === 1 ? aiMove : humanMove), latestUpdate: store.latestUpdate + 1 }),
+	}));
+
+	await loadGame();
+	assert.deepEqual(store.viewSettings.aiHighlight, [0]);
+	assert.equal(store.viewSettings.aiPaused, true, "an AI action pauses before the next AI action");
+	assert.equal(store.viewSettings.aiAction.a, "tile");
+
+	store.viewSettings.aiPaused = false;
+	await loadGame();
+	assert.deepEqual(store.viewSettings.aiHighlight, [], "a human move clears the AI glow");
+	assert.equal(store.viewSettings.aiAction, null);
+	assert.equal(store.viewSettings.aiPaused, false);
+});
+
 test("a rules-version reload error shows the server message", async (t) => {
 	setActivePinia(createPinia());
 	const store = useModelStore();

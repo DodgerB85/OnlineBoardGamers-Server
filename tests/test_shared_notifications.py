@@ -228,10 +228,26 @@ class TestPracticeAndAiGamesDoNotNotify(TestCase):
     def test_24hr_reminder_skips_practice_and_ai_games(self, mock_discord, mock_webhooks, mock_email):
         ai_user, _ = User.objects.get_or_create(username="LBRAI2")
         lbr_ai = self.create_game(gameCode="LBR")
-        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0, is_current=True)
         GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
 
         SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(lbr_ai, 2)])
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
+        mock_discord.assert_not_called()
+
+        # The 24h job prefetches only current players; detection still needs
+        # every seat to see the AI.
+        from django.db.models import Prefetch
+
+        prefetched = (
+            Game.objects.filter(pk=lbr_ai.pk)
+            .prefetch_related(Prefetch("players", queryset=GamePlayer.objects.filter(is_current=True).select_related("player")))
+            .get()
+        )
+        self.assertEqual(len(prefetched.players.all()), 1)
+        self.assertTrue(prefetched.presenter().isSoloAiGame())
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(prefetched, 2)])
         mock_email.assert_not_called()
         mock_webhooks.assert_not_called()
         mock_discord.assert_not_called()

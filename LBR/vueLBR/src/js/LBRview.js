@@ -243,6 +243,38 @@ export function historyParts(entry, seatNames, includeName = true) {
 	}
 }
 
+// Board cells whose visible contents changed between two positions; used to
+// glow the cells an AI action touched.
+export function boardChanges(before, after) {
+	const changed = new Set();
+	if (!before || !after) return [];
+	for (const field of ["tiles", "treasures", "catastrophes"]) {
+		const old = before[field] || [];
+		const next = after[field] || [];
+		for (let pos = 0; pos < Math.max(old.length, next.length); pos++) {
+			if ((old[pos] ?? 0) !== (next[pos] ?? 0)) changed.add(pos);
+		}
+	}
+	const oldLeaders = before.leaders || [];
+	const nextLeaders = after.leaders || [];
+	for (let pos = 0; pos < Math.max(oldLeaders.length, nextLeaders.length); pos++) {
+		const old = oldLeaders[pos];
+		const next = nextLeaders[pos];
+		if (!old !== !next || (old && (old.s !== next.s || old.c !== next.c))) changed.add(pos);
+	}
+	const monuments = (state) => new Map((state.monuments || []).map((monument) => [monument.at, monument.t]));
+	const oldMonuments = monuments(before);
+	const nextMonuments = monuments(after);
+	for (const [at, type] of oldMonuments) if (nextMonuments.get(at) !== type) changed.add(at);
+	for (const at of nextMonuments.keys()) if (!oldMonuments.has(at)) changed.add(at);
+	if (before.unification !== after.unification) {
+		for (const pos of [before.unification, after.unification]) {
+			if (Number.isInteger(pos) && pos >= 0) changed.add(pos);
+		}
+	}
+	return [...changed].sort((a, b) => a - b);
+}
+
 // Older treasure rows have no taken cells; their kept treasure must not be marked.
 export function historyCells(entry) {
 	const cells = entry.cells ?? [];
