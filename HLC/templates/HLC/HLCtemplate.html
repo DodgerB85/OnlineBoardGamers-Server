@@ -8,7 +8,7 @@
     <link href="{% static 'HLC/HLC.css' %}" rel="stylesheet">
     <link rel="icon"
           type="image/png"
-          href="{% static 'HLC/images/hlc_icon.png' %}?v=2" />
+          href="{% static 'HLC/images/hlc_icon.png' %}" />
     <meta name="title" content="Online Board Gamers - Horseless Carriage">
     <meta name="description"
           content="Play Splotter's Horseless Carriage Online for free with others, or solo!">
@@ -20,6 +20,7 @@
     <meta name="revisit-after" content="200 days">
     <meta name="author" content="Online Board Gamers">
     <title>OBG - {{ gameName }}</title>
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <div>
@@ -73,9 +74,11 @@
                             {% if user.is_authenticated %}{{ user.username }}{% endif %}
                             <div id="WSstatus" class="WSconnecting" title="{% translate 'Connecting to server' %}" aria-label="{% translate 'Connecting to server' %}" role="status"></div>
                             <br />
-                            <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
-                            <br />
-                            <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% if not finishedGame %}
+                              <span id="kickoutTimerSpan">{% translate "Turn time left" %}: <span id="kickoutTimerTimer"></span></span>
+                              <br />
+                              <span id="flexiTimerSpan">{% translate "Flexi-Time left" %}: <span id="flexiTimerTimer"></span></span>
+                            {% endif %}
                           </div>
                           <div id="testDiv"></div>
                           <div id="zoomDiv">
@@ -216,30 +219,24 @@
                           <div id="historyButtonDiv"></div>
                         </div>
                         <div id="wholeMainArea">
+                          <div id="bugReport">
+                            <h2>{% translate "Report a bug or suggestion" %}</h2>
+                            <form id="bugReportForm" method="post" action="{% url 'HLC:bugEntry' %}" enctype="multipart/form-data" novalidate>
+                              {% csrf_token %}
+                              <p>{% translate "Help us improve the game. Your report will be tracked on GitHub and shared on Discord." %}</p>
+                              <p><label>{% translate "Report type" %} <select name="kind"><option value="bug">{% translate "Bug" %}</option><option value="suggestion">{% translate "Suggestion" %}</option></select></label></p>
+                              <p><label>{% translate "Public Description (Shown on Discord & GitHub)" %}<br><textarea name="description" id="bugContent" rows="5" cols="100" maxlength="5000"></textarea></label></p>
+                              <p><b>{% translate "Screenshots (optional)" %}</b><br>{% translate "You can upload a screenshot to Discord." %}</p>
+                              <p><label>{% translate "Private details (optional, these will only be emailed to the admin)" %}<br><textarea name="privateDetails" rows="2" cols="100" maxlength="5000"></textarea></label></p>
+                              {% if user.profile.discord_id %}<p><label><input name="mentionReporter" type="checkbox" checked>{% translate "Mention me on Discord when this report is posted." %}</label></p>{% endif %}
+                              <p><label><input name="publicConsent" type="checkbox">{% translate "My description may be posted on GitHub and Discord for info/bug fixing." %}</label></p>
+                              <p id="bugError" class="errorText" role="alert"></p>
+                              <button type="submit" class="actionsLineButton" id="submitBug">{% translate "Send report" %}</button>
+                              <button type="button" class="actionsLineButton" id="resetBug">{% translate "Cancel" %}</button>
+                            </form>
+                          </div>
                           <div id="display"></div>
                           <div id="reserve"></div>
-                          <div id="bugReport">
-                            <h2>{% translate "Bug Report" %}</h2>
-                            <p>
-                              {% url 'discordInviteLink' as discord_url %}
-                              {% blocktranslate trimmed with url=discord_url %}
-                                Please submit a bug report if you encounter any issues, giving as much detail as possible.
-                                <br />
-                                The game data will be submitted along with your report.
-                                <br>
-                                You can also report it on the OBG discord. Click
-                                <a href="{{ url }}" class="linkOther" target="_blank">here</a> to join.
-                              {% endblocktranslate %}
-                            </p>
-                            <div>
-                              <textarea cols="150" rows="10" name="bugContent" id="bugContent"></textarea>
-                            </div>
-                            <div>
-                              <button class="actionsLineButton" id="submitBug">{% translate "Submit" %}</button>
-                              &nbsp;&nbsp;&nbsp;&nbsp;
-                              <button class="actionsLineButton" id="resetBug">{% translate "Cancel" %}</button>
-                            </div>
-                          </div>
                           <div id="notesBox">
                             <h2>{% translate "Personal game notes" %}</h2>
                             <p>{% translate "Only you can see these notes" %}</p>
@@ -330,6 +327,7 @@
 
     global.gameID = {{ gameID }};
     global.openReplay = {{ openReplay|yesno:"true,false" }};
+    global.finishedGame = {{ finishedGame|yesno:"true,false" }};
     global.replayStep = {{ replayStep|default:0 }};
     global.spoilerFree = {{ spoilerFree|yesno:"true,false" }};
 
@@ -340,6 +338,7 @@
     global.pov = {{ pov }};
     // This is used
     {% if user.username == 'BotKickStarter' %}global.pov = 0;{% endif %}
+    {% if user.username == 'mihai_dev' and pov < 0 %}global.pov = 0;{% endif %}
 
     {% if moveData %}global.move = {{ moveData | safe }};{% endif %}
 
@@ -397,7 +396,7 @@
     global.liveNotification = {{ liveNotification }};
     {% endif %}
 
-    {% if user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "BotKickStarter" %}
+    {% if user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "BotKickStarter" or user.is_authenticated and not involvedPlayer and not finishedGame and user.username == "mihai_dev" %}
     // admin
     global.superuser = true;
     //global.pov = 0;

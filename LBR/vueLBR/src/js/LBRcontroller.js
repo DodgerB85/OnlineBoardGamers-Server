@@ -3,93 +3,140 @@ import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as IO from "../backend/LBR_IO.js";
 import * as model from "./LBRmodel.js";
-import { COLOURS, CELLS, CODE_COLOUR } from "./LBRreference.js";
+import { COLOURS, CODE_COLOUR } from "./LBRreference.js";
 import { cellName, colourName, toggleSwapPick } from "./LBRview.js";
+import i18n from "../i18n.js";
 import {
 	applyAction,
-	canPlaceCatastrophe,
-	canPlaceLeader,
-	canPlaceTile,
+	cloneState,
 	currentActor,
+	legalCells as engineLegalCells,
 } from "./LBRrules.js";
 
-const ERROR_TEXT = {
-	notYourTurn: "It is not your decision.",
-	gameOver: "The game is over.",
-	badColour: "Choose a colour.",
-	badCell: "That space is not on the board.",
-	noTile: "You have no tile of that colour.",
-	occupied: "That space is not empty.",
-	blueOnLand: "Farms (blue) can only be placed on river spaces.",
-	landOnRiver: "Only farms (blue) can be placed on river spaces.",
-	threeKingdoms: "A tile may not join three kingdoms.",
-	noCatastrophes: "You have no catastrophes left.",
-	catastrophe: "That space is permanently ruined.",
-	treasure: "You cannot place a catastrophe on a treasure.",
-	leader: "You cannot place a catastrophe on a leader.",
-	monument: "You cannot place there: monument.",
-	river: "Leaders cannot stand on a river.",
-	notAdjacentTemple: "A leader must be placed next to a red temple.",
-	joinTwoKingdoms: "A leader may not join two kingdoms.",
-	splitRejoin: "A leader may not split its kingdom and rejoin it in one move.",
-	noLeader: "That leader is not on the board.",
-	notEnoughTiles: "You do not have that many tiles.",
-	badTreasure: "Keep one of the highlighted treasures.",
-	noTrader: "That kingdom has no green trader.",
-	badMonument: "That monument cannot be built there.",
-	badSupport: "That support choice is not legal.",
-	badAction: "Unknown action.",
-	noTiles: "Choose at least one tile to swap.",
-	bagEmpty: "The bag is empty.",
-};
-
 export function errorText(error) {
-	return ERROR_TEXT[error] || error;
-}
-
-export function bootGame() {
-	const store = useModelStore();
-	const personal = usePersonalStore();
-	if (store.game || personal.pov < 0) return;
-	if (!store.playerNames.length) return;
-	const game = model.newGameState(store.playerNames.length, Math.random, {
-		map: store.mapName,
-		finishRound: store.finishRound,
-	});
-	game.displayNames = { ...store.displayNames };
-	store.game = game;
-	store.gameMessages.successText = "The game has started.";
-	IO.saveGame();
+	const key = `error.${error}`;
+	return i18n.global.te(key) ? i18n.global.t(key) : error;
 }
 
 export function resetSelection() {
 	const store = useModelStore();
 	store.viewSettings.mode = "idle";
 	store.viewSettings.selectedColour = null;
+	store.viewSettings.pendingMonumentAt = null;
 	for (const colour of COLOURS) store.selectedSwap[colour] = {};
+}
+
+function conflictColourAt(game, pos) {
+	for (const conflict of game.war?.conflicts || []) {
+		const attacker = game.players[conflict.attacker]?.leaders[conflict.colour];
+		const defender = game.players[conflict.defender]?.leaders[conflict.colour];
+		if (pos === attacker || pos === defender) return conflict.colour;
+	}
+	return null;
+}
+
+function monumentOfferAt(game, pos) {
+	return (game.pending?.offers || []).find((offer) => offer.at === pos) || null;
+}
+
+// New history rows get an elapsed-seconds stamp at the moment they are saved,
+// so the panel can show when each decision happened without storing prose.
+function stampNewHistory(game, startIndex) {
+	const personal = usePersonalStore();
+	const base = Number(personal.gameCreationTimestamp) || Date.now();
+	const elapsed = Math.max(0, Math.floor((Date.now() - base) / 1000));
+	for (let index = startIndex; index < game.history.length; index++) {
+		const entry = game.history[index];
+		if (entry.ts === undefined) entry.ts = elapsed;
+		if (entry.turn === undefined) entry.turn = game.turnNumber;
+	}
+}
+
+let flushing = false;
+
+// Local actions stay local until the turn or the decision passes to another
+// seat, or the player needs a draw result. The whole batch is then applied by
+// the server in one request.
+async function flushBatch() {
+	const store = useModelStore();
+	if (flushing || !store.pendingActions.length) return;
+	const actions = store.pendingActions.slice();
+	store.pendingActions = [];
+	flushing = true;
+	try {
+		await IO.submitActions(actions);
+	} finally {
+		flushing = false;
+	}
 }
 
 function commit(action) {
 	const store = useModelStore();
+	if (store.replayIndex >= 0) return false;
+	if (store.viewSettings.saving) return false;
 	if (!store.game || store.game.gameOver) {
-		store.gameMessages.errorText = ERROR_TEXT.gameOver;
+		store.gameMessages.errorText = errorText("gameOver");
 		return false;
 	}
 	const seat = currentActor(store.game);
 	if (!model.isMyAction(seat)) {
-		store.gameMessages.errorText = ERROR_TEXT.notYourTurn;
+		store.gameMessages.errorText = errorText("notYourTurn");
 		return false;
 	}
+	const before = cloneState(store.game);
+	const beforeHistory = before.history.length;
 	const result = applyAction(store.game, seat, action);
 	if (result.error) {
 		store.gameMessages.errorText = errorText(result.error);
 		return false;
 	}
 	store.gameMessages.errorText = "";
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
+	const turnEnded = result.state.gameOver || result.state.activeSeat !== before.activeSeat;
+	const handedToOtherSeat = currentActor(result.state) !== seat;
+	const needsDraw = action.type === "swap";
+	if (needsDraw || turnEnded || handedToOtherSeat) {
+		// The server owns the draw, the refresh and the final scoring. Send the
+		// whole batch and render its projected result instead of guessing here.
+		store.pendingActions.push(action);
+		store.undoStack = [];
+		store.turnStart = cloneState(store.game);
+		resetSelection();
+		flushBatch();
+		return true;
+	}
 	store.game = result.state;
+	store.pendingActions.push(action);
+	stampNewHistory(store.game, beforeHistory);
 	resetSelection();
-	if (store.game.gameOver) store.gameMessages.successText = "Game over.";
-	IO.saveGame();
+	if (!store.undoStack.length) store.turnStart = cloneState(before);
+	store.undoStack.push(before);
+	return true;
+}
+
+// Undo and Reset work on the unsaved local actions since the last committed
+// position. A committed draw is past the undo point.
+export function undoLastAction() {
+	const store = useModelStore();
+	if (store.replayIndex >= 0 || store.viewSettings.saving || !store.undoStack.length) return false;
+	store.game = store.undoStack.pop();
+	store.pendingActions.pop();
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
+	resetSelection();
+	return true;
+}
+
+export function resetTurn() {
+	const store = useModelStore();
+	if (store.replayIndex >= 0 || store.viewSettings.saving || !store.turnStart) return false;
+	store.game = cloneState(store.turnStart);
+	store.undoStack = [];
+	store.pendingActions = [];
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
+	resetSelection();
 	return true;
 }
 
@@ -101,6 +148,17 @@ export function legalCells() {
 	if (game.pending) {
 		if (game.pending.kind === "treasure") {
 			for (const pos of game.pending.keepOptions) set.add(pos);
+		} else if (game.pending.kind === "warOrder") {
+			for (const conflict of game.war?.conflicts || []) {
+				const attacker = game.players[conflict.attacker]?.leaders[conflict.colour];
+				const defender = game.players[conflict.defender]?.leaders[conflict.colour];
+				if (Number.isInteger(attacker)) set.add(attacker);
+				if (Number.isInteger(defender)) set.add(defender);
+			}
+		} else if (game.pending.kind === "monument") {
+			for (const offer of game.pending.offers || []) {
+				if (Number.isInteger(offer.at)) set.add(offer.at);
+			}
 		}
 		return set;
 	}
@@ -108,15 +166,8 @@ export function legalCells() {
 	const seat = currentActor(game);
 	const mode = store.viewSettings.mode;
 	const colour = store.viewSettings.selectedColour;
-	if (mode === "idle") return set;
-	for (let pos = 0; pos < CELLS; pos++) {
-		let err;
-		if (mode === "tile" && colour) err = canPlaceTile(game, seat, colour, pos);
-		else if (mode === "leader" && colour) err = canPlaceLeader(game, seat, colour, pos);
-		else if (mode === "catastrophe") err = canPlaceCatastrophe(game, seat, pos);
-		else continue;
-		if (!err) set.add(pos);
-	}
+	if (mode === "idle" || (mode !== "catastrophe" && !colour)) return set;
+	for (const pos of engineLegalCells(game, seat, mode, colour)) set.add(pos);
 	return set;
 }
 
@@ -125,10 +176,17 @@ export function clickCell(pos) {
 	const game = store.game;
 	if (!game) return;
 	if (game.pending) {
-		if (game.pending.kind === "treasure" && game.pending.keepOptions.includes(pos)) {
-			commit({ type: "treasure", keep: pos });
-		} else {
-			store.gameMessages.errorText = "Choose one of the highlighted treasures.";
+		if (game.pending.kind === "treasure") {
+			if (game.pending.keepOptions.includes(pos)) commit({ type: "treasure", keep: pos });
+			else store.gameMessages.errorText = i18n.global.t("error.chooseTreasure");
+		} else if (game.pending.kind === "warOrder") {
+			const colour = conflictColourAt(game, pos);
+			if (colour) commit({ type: "warOrder", colour });
+		} else if (game.pending.kind === "monument") {
+			const offer = monumentOfferAt(game, pos);
+			if (!offer) return;
+			if (offer.types.length === 1) commit({ type: "monument", build: { at: pos, type: offer.types[0] } });
+			else store.viewSettings.pendingMonumentAt = pos;
 		}
 		return;
 	}
@@ -150,12 +208,12 @@ export function clickCell(pos) {
 
 function describeCell(game, pos) {
 	const leader = game.leaders[pos];
-	if (leader) return `${cellName(pos)}: ${colourName(leader.c).toLowerCase()} leader of ${model.seatName(leader.s)}.`;
-	if (game.catastrophes[pos]) return `${cellName(pos)}: ruined by a catastrophe.`;
-	if (game.tiles[pos] === 5) return `${cellName(pos)}: monument.`;
-	if (game.tiles[pos]) return `${cellName(pos)}: ${colourName(CODE_COLOUR[game.tiles[pos]]).toLowerCase()} tile.`;
-	if (game.treasures[pos]) return `${cellName(pos)}: treasure.`;
-	return `${cellName(pos)}: empty space.`;
+	if (leader) return i18n.global.t("board.leaderOf", { cell: cellName(pos), colour: colourName(leader.c), name: model.seatName(leader.s) });
+	if (game.catastrophes[pos]) return i18n.global.t("board.catastrophe", { cell: cellName(pos) });
+	if (game.tiles[pos] === 5) return i18n.global.t("board.monument", { cell: cellName(pos) });
+	if (game.tiles[pos]) return i18n.global.t("board.tile", { cell: cellName(pos), colour: colourName(CODE_COLOUR[game.tiles[pos]]) });
+	if (game.treasures[pos]) return i18n.global.t("board.treasure", { cell: cellName(pos) });
+	return i18n.global.t("board.empty", { cell: cellName(pos) });
 }
 
 export function clickHandTile(colour, index) {
@@ -170,7 +228,7 @@ export function selectTile(colour) {
 	if (!game || game.pending || !model.isMyTurn()) return;
 	const seat = model.mySeat();
 	if (game.players[seat].hand[colour] <= 0) {
-		store.gameMessages.errorText = "You have no tile of that colour.";
+		store.gameMessages.errorText = i18n.global.t("error.noTileOfColour");
 		return;
 	}
 	resetSelection();
@@ -243,14 +301,6 @@ export function swapSelected() {
 	commit({ type: "swap", tiles });
 }
 
-export function keepTreasure(pos) {
-	commit({ type: "treasure", keep: pos });
-}
-
-export function orderConflict(colour) {
-	commit({ type: "warOrder", colour });
-}
-
 export function sendSupport(count) {
 	commit({ type: "support", count });
 }
@@ -266,10 +316,32 @@ export function declineMonument() {
 export async function doResign() {
 	const store = useModelStore();
 	try {
+		store.gameMessages.errorText = "";
 		await IO.resign();
-		await IO.checkForLatestData(true);
+		return !store.gameMessages.errorText;
 	} catch {
-		store.gameMessages.errorText = "Could not resign.";
+		store.gameMessages.errorText = i18n.global.t("error.couldNotResign");
+		return false;
+	}
+}
+
+// A survivor can also finish a game left active by an older client.
+export async function finishIfLastHumanStanding() {
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	const game = store.game;
+	if (!game || game.gameOver || store.finishedGame || store.replayIndex >= 0 || store.viewSettings.saving || !store.missingPlayers.length) return false;
+	if (personal.pov < 0) return false;
+	if (model.mySeat() < 0) return false;
+	const opponents = Array.from({ length: game.numSeats }, (_, seat) => seat).filter((seat) => seat !== model.mySeat());
+	const allGone = opponents.every(
+		(seat) => store.aiSeats.includes(seat) || store.missingPlayers.includes(model.seatUsername(seat)),
+	);
+	if (!allGone) return false;
+	try {
+		return !!(await IO.finishLastPlayer());
+	} catch {
+		return false;
 	}
 }
 
@@ -279,6 +351,6 @@ export async function doRewind() {
 		await IO.loadRewind();
 		resetSelection();
 	} catch {
-		store.gameMessages.errorText = "Could not rewind.";
+		store.gameMessages.errorText = i18n.global.t("error.couldNotRewind");
 	}
 }

@@ -19,7 +19,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, latest_update_ok, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -183,12 +183,12 @@ def _processKFWturn(request):
         incomingData = presenter.decompressData(jsonData["gameData"])
         meeplesRequired = incomingData[0]
         skillsRequired = incomingData[1]
-        serverDataArr = json.loads(currentGame.KFWserverData)
+        serverDataArr = presenter.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
         [meeplesPulled, meeple_bag] = presenter.pull_items_from_bag(meeplesRequired, meeple_bag)
         [skillsPulled, skills_bag] = presenter.pull_items_from_bag(skillsRequired, skills_bag, True)
-        currentGame.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        currentGame.serverData = json.dumps([meeple_bag, skills_bag])
         currentGame.save()
         returnData = presenter.compressData([meeplesPulled, skillsPulled])
         return JsonResponse(
@@ -249,32 +249,24 @@ def _processKFWturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
 
-        if "checkName" in jsonData:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                validated_actor_name(request, jsonData.get("checkName"), currentGame),
-                currentGame.kickoutDuration,
-            )
-        else:
-            SF_updateFlexiTime(
-                currentGame,
-                currentGame.latestUpdate,
-                int(time.time()) * 1000,
-                request.user.username,
-                currentGame.kickoutDuration,
-            )
+        check_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
+        SF_updateFlexiTime(
+            currentGame,
+            currentGame.latestUpdate,
+            int(time.time()) * 1000,
+            check_name,
+            currentGame.kickoutDuration,
+        )
         oldVer = currentGame.latestUpdate
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=check_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
 
         # If it is boat collection phase, and there is a submitted village, then that player has no pending tiles
         if currentGame.phase == 1 or currentGame.phase == 2 and not presenter.isTrainingGame():
             if jsonData["IPM"] != "":
-                if not is_game_admin(request.user):
+                if not (is_game_admin(request.user) or is_super_user(request.user)):
                     presenter.updateSingleMove(request.user.username, jsonData["IPM"])
                 else:
                     presenter.updateSingleMove(jsonData["BKSN"], jsonData["IPM"])
@@ -347,7 +339,7 @@ def _processKFWturn(request):
                 currentRewindData.append(
                     [
                         jsonData["data"],
-                        json.loads(currentGame.KFWserverData),
+                        presenter.serverDataArray(),
                         presenter.getAllHiddenDataRows(),
                     ]
                 )
@@ -357,7 +349,7 @@ def _processKFWturn(request):
                     currentRewindData.append(
                         [
                             jsonData["data"],
-                            json.loads(currentGame.KFWserverData),
+                            presenter.serverDataArray(),
                             presenter.getAllHiddenDataRows(),
                         ]
                     )
@@ -402,7 +394,7 @@ def _processKFWturn(request):
         # currentGame.phase = jsonData["phase"]
 
         acting_username = request.user.username
-        if not is_game_admin(request.user):
+        if not (is_game_admin(request.user) or is_super_user(request.user)):
             presenter.updateSingleMove(request.user.username, jsonData["moveData"])
         else:
             acting_username = jsonData["BKSN"]
@@ -410,7 +402,7 @@ def _processKFWturn(request):
 
         presenter.setCurrentPlayersFromArrInTurnOrder(presenter.getCurrentPlayers(), acting_username=acting_username, old_latest_update=currentGame.latestUpdate, )
 
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             SF_updateFlexiTime(
                 currentGame,
                 currentGame.latestUpdate,
@@ -458,7 +450,7 @@ def _processKFWturn(request):
 
         # If you're not a super user, and it's not a practice game, then save according to your login
         acting_username = request.user.username
-        if not is_game_admin(request.user) and 102 not in json.loads(currentGame.startingOptions):
+        if not (is_game_admin(request.user) or is_super_user(request.user)) and 102 not in json.loads(currentGame.startingOptions):
             presenter.updateSingleMove(request.user.username, jsonData["moveData"])
         else:
             # Otherwise, save according to the name sent by the game
@@ -467,7 +459,7 @@ def _processKFWturn(request):
 
         presenter.setCurrentPlayersFromArrInTurnOrder(presenter.getCurrentPlayers(), acting_username=acting_username, old_latest_update=currentGame.latestUpdate, )
 
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             SF_updateFlexiTime(
                 currentGame,
                 currentGame.latestUpdate,
@@ -578,7 +570,7 @@ def _processKFWturn(request):
 
             ####################################
             currentGame.gameData = loadDataArr[0]
-            currentGame.KFWserverData = json.dumps(loadDataArr[1])
+            currentGame.serverData = json.dumps(loadDataArr[1])
             presenter.restoreHiddenDataRows(loadDataArr[2])
             ####################################
 
@@ -615,7 +607,7 @@ def _processKFWturn(request):
 
         currentGame.gameData = loadDataArr[0]
 
-        currentGame.KFWserverData = json.dumps(loadDataArr[1])
+        currentGame.serverData = json.dumps(loadDataArr[1])
         presenter.restoreHiddenDataRows(loadDataArr[2])
 
         currentGame.rewindTempData = json.dumps(loadDataArr)
@@ -704,13 +696,14 @@ def _processKFWturn(request):
         # A legacy row can be current while already kicked; allow that so the
         # kickout can repair the game instead of refusing forever.
         legacy_kicked_current = target_gp.is_current and target_gp.is_kicked
-        if target_gp.player == request.user or not (target_on_turn or legacy_kicked_current) or presenter.kickoutRequired() != 2:
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk) or not (target_on_turn or legacy_kicked_current) or presenter.kickoutRequired() != 2:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
@@ -745,7 +738,7 @@ def _processKFWturn(request):
         returnData1 = [] if currentGame.gameStatus == "FINISHED" else [row[1:] for row in presenter.getAllHiddenDataRows()]
         gameData1 = presenter.compressData(returnData1)
         # data3
-        serverDataArr = json.loads(currentGame.KFWserverData)
+        serverDataArr = presenter.serverDataArray()
         meepleArr = serverDataArr[0]
         skillsArr = serverDataArr[1]
         gameData3 = presenter.compressData([meepleArr, skillsArr])
@@ -835,7 +828,7 @@ def bugEntry(request):
     return shared_bug_entry(
         request,
         "KFW",
-        extra_info_fn=lambda g: "Options: " + g.startingOptions + " ServerData: " + g.KFWserverData + " Players: " + str([(gp.seat_order, gp.is_current, bool(gp.currentMoveData), gp.moveDataJSON is not None) for gp in g.players.all()]),
+        extra_info_fn=lambda g: "Options: " + g.startingOptions + " ServerData: " + g.serverData + " Players: " + str([(gp.seat_order, gp.is_current, bool(gp.currentMoveData), gp.moveDataJSON is not None) for gp in g.players.all()]),
     )
 
 

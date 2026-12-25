@@ -22,9 +22,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
 # Configure Django settings based on environment
-# This gets the folder containing the current file, then goes 2 levels up
-# Because the live and dev servers are in different folder names, we need to go up one from that
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="password", cast=str))
@@ -32,7 +31,7 @@ if DEBUG:
     os.environ["LOCAL_DB_PWD"] = str(config("LOCAL_DB_PWD", default="password", cast=str))
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-sys.path.append(os.path.join(BASE_DIR, "OnlineBoardGamers"))
+sys.path.append(str(BASE_DIR))
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
     "OnlineBoardGamers.settings",
@@ -54,7 +53,7 @@ from Lobby.sharedFunctions.sharedNotifications import (
 )
 
 # sys.exit()
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR", "ROW", "UND", "PPF", "NTR"]
 
 # reminder_start_time = int((datetime.now() - timedelta(minutes=118)).timestamp() * 1000)
 # reminder_finish_time = int((datetime.now() - timedelta(minutes=182)).timestamp() * 1000)
@@ -78,10 +77,19 @@ for gameCode in GAME_CODES:
 
     # Query the game_in_use_model to get the players who will timeout within the specified time range
     # players = game_in_use_model.objects.filter(timeout__gt=timeout_threshold_start, timeout__lt=timeout_threshold_end)
-    query = Q(gameCode=gameCode) & Q(gameStatus="ACTIVE") & ~Q(players__player__username="SHADOW") & ~Q(players__player__username="FcmAI")
+    query = (
+        Q(gameCode=gameCode)
+        & Q(gameStatus="ACTIVE")
+        & ~Q(players__player__username="SHADOW")
+        & ~Q(players__player__username="FcmAI")
+        & ~Q(players__player__username__startswith="LBRAI")
+        & ~Q(players__player__username__startswith="PPFAI")
+    )
 
     allGames = Game.objects.filter(query).all()
     for singleGame in allGames:
+        if singleGame.presenter().isPracticeOrAiGame():
+            continue
         timeRemaining = singleGame.presenter().getSecondsToNextKickout()
 
         if timeRemaining >= remaining_start_time and timeRemaining <= remaining_finish_time:

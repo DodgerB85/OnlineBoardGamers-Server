@@ -8,15 +8,19 @@ import gzip
 import json
 import random
 import time
+from functools import partial
 
+from django.db import transaction
 from django.urls import reverse
 from django.utils.html import escape
 from django.utils.translation import gettext
 
 import FCM.FCMconstants as rfFCM
+import JCS.JCSconstants as rfJCS
 import Lobby.sharedFunctions.constants as rf
+import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
-from Lobby.sharedFunctions.availability import record_player_availability_for_turn_change
+from Lobby.sharedFunctions.availability import get_starting_options, record_player_availability_for_turn_change
 from Lobby.sharedFunctions.hotStreaks import record_hot_streak
 from Lobby.sharedFunctions.sharedRefs import (
     SR_currentTurnString,
@@ -181,8 +185,12 @@ class GamePresenter:
             "URR": "Urr",
             "DDL": "Ddl",
             "ROW": "Row",
+            "UND": "Und",
             "LBR": "Lbr",
+            "PPF": "Pax",
+            "JCS": "Jcs",
             "BOB": "Bob",
+            "NTR": "Ntr",
         }
         prefix = game_code_map.get(self.gameObj.gameCode, "")
         bot_name = f"{prefix}Bot"
@@ -204,8 +212,32 @@ class GamePresenter:
         return rf.SO_LEARNING_GAME in starting_options
 
     def isTrainingGame(self):
-        startingOptions = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
-        return rf.SO_TRAINING_GAME in startingOptions
+        return rf.SO_TRAINING_GAME in get_starting_options(self.gameObj.startingOptions)
+
+    def isSoloAiGame(self):
+        """A filled LBR or PPF game with one human and AI seats only."""
+        if self.gameObj.gameCode not in ("LBR", "PPF") or self.gameObj.invitedPlayers.exists():
+            return False
+        from Lobby.models import GamePlayer
+
+        players = GamePlayer.objects.filter(game=self.gameObj)
+        return (
+            players.count() == self.gameObj.maxPlayers
+            and players.filter(is_ai=True).exists()
+            and players.filter(player__isnull=False, is_ai=False).count() == 1
+        )
+
+    def isPracticeOrAiGame(self):
+        """Training/solo games and games with any AI or shadow seat never notify."""
+        if self.gameObj.maxPlayers <= 1 or self.isTrainingGame():
+            return True
+        from Lobby.models import GamePlayer
+
+        # Query directly: a filtered prefetch of current players hides the AI seats.
+        return any(
+            is_ai or (username and (username in rf.SHADOW_USERNAMES or username == "RowAI" or username.startswith("LBRAI")))
+            for is_ai, username in GamePlayer.objects.filter(game=self.gameObj).values_list("is_ai", "player__username")
+        )
 
     # KICKOUT STUFF
     def getSecondsToNextKickout(self):
@@ -357,9 +389,9 @@ class GamePresenter:
         voter_gp = self.getGamePlayer(voter)
         target_gp = self.getGamePlayer(target)
 
-        if not voter_gp or not target_gp:
-            # A stale tab can name a player who is no longer here. Record nothing
-            # and stop the view from proceeding with a kick it cannot validate.
+        if not voter_gp or not target_gp or voter_gp.pk == target_gp.pk:
+            # A stale tab can name a player who is no longer here (or itself).
+            # Record nothing and stop the view from proceeding with a kick it cannot validate.
             return {
                 "voteCast": True,
                 "threshold": threshold,
@@ -633,7 +665,7 @@ class GamePresenter:
         # to hit the DB here. Leaving moveDataJSON behind is not harmless: the RNB
         # client's kickstart-recovery block replays allStackData on load, so stale
         # moves can be re-applied to an already-finished game.
-        self.gameObj.players.update(moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
+        self.gameObj.players.update(hiddenData=None, moveDataJSON=None, currentMoveTime="", currentMoveData="", votesJSON={}, flexiSecondsUsed=0, remainingTurnOrder=None)
 
     def sendInviteNotifications(self, playerNames, _gameName, _maxPlayers, _gameCode):
         from django_q.tasks import async_task
@@ -678,7 +710,7 @@ class GamePresenter:
         """Send async game-start notification to other players."""
         from django_q.tasks import async_task
 
-        if not playerListToNotify:
+        if not playerListToNotify or self.isPracticeOrAiGame():
             return
 
         message_data = rf.BLANK_MESSAGE_TEMPLATE.copy()
@@ -1617,20 +1649,30 @@ def rnbPhaseOrder(phase):
 
 
 class RNBpresenter(GamePresenter):
-    def setServerCurrentPlayerNamesInTurnOrder(self, playersInTurnOrderArray, seats=None):
-        super().setServerCurrentPlayerNamesInTurnOrder(playersInTurnOrderArray, seats)
+    def _takeQueueHeadAsCurrentIfNone(self):
         # A conflict-end save can send a queue that starts with a real player but name
-        # the just-kicked bot as its single current player; the bot is filtered out and
+        # the just-kicked bot as its single current player, and a production-phase
+        # resignation removes the head without naming the next player; either way
         # nobody is current, so the homepage goes blank and no turn notification fires.
         # The queue itself is correct, so take its head.
-        if self.gameObj.gameStatus == "ACTIVE" and self.gameObj.phase in rfRNB.MAIN_PHASES:
-            queue = self.getRemainingTurnOrderNames()
-            if queue and not self.gameObj.players.filter(is_current=True).exists():
-                head = self.gameObj.players.filter(player__username=queue[0]).first()
-                if head:
-                    head.is_current = True
-                    head.availabilityAnchor = int(time.time() * 1000)
-                    head.save(update_fields=["is_current", "availabilityAnchor"])
+        if self.gameObj.gameStatus != "ACTIVE" or self.gameObj.phase not in rfRNB.MAIN_PHASES:
+            return
+        queue = self.getRemainingTurnOrderNames()
+        if queue and not self.gameObj.players.filter(is_current=True).exists():
+            self._setRemainingTurnOrder(queue)
+            head = self.gameObj.players.filter(player__username=queue[0]).first()
+            if head:
+                head.is_current = True
+                head.availabilityAnchor = int(time.time() * 1000)
+                head.save(update_fields=["is_current", "availabilityAnchor"])
+
+    def setServerCurrentPlayerNamesInTurnOrder(self, playersInTurnOrderArray, seats=None):
+        super().setServerCurrentPlayerNamesInTurnOrder(playersInTurnOrderArray, seats)
+        self._takeQueueHeadAsCurrentIfNone()
+
+    def addMissingPlayer(self, user):
+        super().addMissingPlayer(user)
+        self._takeQueueHeadAsCurrentIfNone()
 
     def quickIsMyMove(self, loggedInPlayerUsername=None):
         # Return False if no username is provided
@@ -1670,38 +1712,61 @@ class RNBpresenter(GamePresenter):
 
         self.clearGeneralDataOnGameEndWithoutSave()
 
-        winner_names = self.winnerNamesForSeats([winnerSeat] if winnerSeat is not None else None, _winnerUseranme)
+        is_team_game = self.isRNBTeamGame()
+        team_numbers = self.getRNBTeamNumbers() if is_team_game else []
+        seat_names = self.getAllPlayersOrderedySeatInArray(True) if is_team_game else self.getAllPlayersOrderedySeatInArray()
+
+        if is_team_game:
+            winner_team = team_numbers[winnerSeat] if winnerSeat is not None and winnerSeat < len(team_numbers) else next((tn for seat, tn in enumerate(team_numbers) if seat < len(seat_names) and seat_names[seat] == _winnerUseranme), -1)
+            winner_seats = [seat for seat, tn in enumerate(team_numbers) if tn == winner_team]
+            winner_names = [seat_names[seat] for seat in winner_seats if seat < len(seat_names)]
+        else:
+            winner_names = self.winnerNamesForSeats([winnerSeat] if winnerSeat is not None else None, _winnerUseranme)
         self.markWinnerNames(winner_names)
         winner_username = winner_names[0] if winner_names else _winnerUseranme
 
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
-        # _finalPositions is just an array of playerIndexes
-        # finalPositionsArr is an array of [pos, username]
-        finalPositionsArr = []
-        for seatPos in _finalPositions:
-            finalPositionsArr.append(self.getAllPlayersOrderedySeatInArray()[seatPos])
-
-        # Convert finalPositionsArr from simple list to list of lists format
+        # Convert final positions to [username, posText, pos]
         convertedFinalPositions = []
-        for pos, username in enumerate(finalPositionsArr):
-            if pos == 0:
-                posText = "1st - Congratulations!"
-            elif pos == 1:
-                posText = "2nd"
-            elif pos == 2:
-                posText = "3rd"
-            elif pos == 3:
-                posText = "4th"
-            elif pos == 4:
-                posText = "5th"
-            elif pos == 5:
-                posText = "6th"
-            else:
-                posText = "Last"
+        if is_team_game:
+            seen_teams = []
+            for seatPos in _finalPositions:
+                if seatPos >= len(team_numbers):
+                    continue
+                team = team_numbers[seatPos]
+                if team in seen_teams:
+                    continue
+                seen_teams.append(team)
+                pos = len(seen_teams) - 1
+                posText = "1st - Congratulations!" if pos == 0 else ("2nd" if pos == 1 else ("3rd" if pos == 2 else "Last"))
+                for member_seat in _finalPositions:
+                    if member_seat < len(team_numbers) and team_numbers[member_seat] == team:
+                        convertedFinalPositions.append([seat_names[member_seat], posText, pos])
+        else:
+            # _finalPositions is just an array of playerIndexes
+            finalPositionsArr = []
+            for seatPos in _finalPositions:
+                finalPositionsArr.append(seat_names[seatPos])
 
-            convertedFinalPositions.append([username, posText, pos])
+            for pos, username in enumerate(finalPositionsArr):
+                if pos == 0:
+                    posText = "1st - Congratulations!"
+                elif pos == 1:
+                    posText = "2nd"
+                elif pos == 2:
+                    posText = "3rd"
+                elif pos == 3:
+                    posText = "4th"
+                elif pos == 4:
+                    posText = "5th"
+                elif pos == 5:
+                    posText = "6th"
+                else:
+                    posText = "Last"
+
+                convertedFinalPositions.append([username, posText, pos])
 
         # if solo, store the score
         if self.gameObj.maxPlayers == 1:
@@ -1724,7 +1789,7 @@ class RNBpresenter(GamePresenter):
         elif not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
             async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "RNB", convertedFinalPositions, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)
 
-            if self.gameObj.relatedMainTournament:
+            if self.gameObj.relatedMainTournament and not is_team_game:
                 SF_M_ProcessAnyTournamentEndGame(
                     request,
                     self.gameObj.relatedMainTournament,
@@ -1733,7 +1798,7 @@ class RNBpresenter(GamePresenter):
                     _tournamentData,
                 )
 
-            if self.gameObj.relatedMiniTournament:
+            if self.gameObj.relatedMiniTournament and not is_team_game:
                 SF_M_ProcessAnyTournamentEndGame(
                     request,
                     self.gameObj.relatedMiniTournament,
@@ -1742,7 +1807,105 @@ class RNBpresenter(GamePresenter):
                     _tournamentData,
                 )
 
-    def startGame(self, request):
+    def isRNBTeamGame(self):
+        starting_options = json.loads(self.gameObj.startingOptions) if self.gameObj.startingOptions else []
+        return rfRNB.SO_TEAM_GAME in starting_options
+
+    def getRNBTeamNumbers(self):
+        """Team number per seat (player index), or -1 when the game is not a team game."""
+        if not self.isRNBTeamGame():
+            return [-1] * self.gameObj.players.count()
+        return [gp.teamNumber if gp.teamNumber is not None else i // 2 for i, gp in enumerate(self.gameObj.players.order_by("seat_order"))]
+
+    def isRNBTeamHostSetupEligible(self):
+        """Only the creator-host who is actually playing may use the pre-start team setup."""
+        if not self.isRNBTeamGame():
+            return False
+        if not self.gameObj.host_id or not self.gameObj.creator_id or self.gameObj.host_id != self.gameObj.creator_id:
+            return False
+        return self.gameObj.players.filter(player_id=self.gameObj.host_id, is_kicked=False, is_missing=False).exists()
+
+    def isRNBTeamSetupPending(self):
+        if not self.isRNBTeamHostSetupEligible():
+            return False
+        if self.gameObj.gameStatus not in ("WAITING", "AVAILABLE", "PRIVATE"):
+            return False
+        player_count = self.gameObj.players.filter(player__isnull=False, is_kicked=False, is_missing=False).count()
+        return player_count == self.gameObj.maxPlayers
+
+    def _teamHasActiveTeammate(self, gp):
+        if not gp or not self.isRNBTeamGame() or gp.teamNumber is None:
+            return False
+        return self.gameObj.players.filter(teamNumber=gp.teamNumber).exclude(pk=gp.pk).exclude(player__isnull=True).filter(is_missing=False, is_kicked=False).exists()
+
+    def addMissingPlayer(self, user):
+        if self.isRNBTeamGame():
+            gp = self.gameObj.players.filter(player=user).first()
+            if gp and self._teamHasActiveTeammate(gp):
+                if not gp.is_missing:
+                    gp.is_missing = True
+                    gp.is_current = False
+                    gp.save()
+                return
+        super().addMissingPlayer(user)
+        self._takeQueueHeadAsCurrentIfNone()
+
+    def addKickedPlayer(self, user):
+        if self.isRNBTeamGame():
+            gp = self.gameObj.players.filter(player=user).first()
+            if gp and self._teamHasActiveTeammate(gp):
+                if not gp.is_kicked:
+                    gp.is_kicked = True
+                    gp.is_current = False
+                    gp.save()
+                return
+        super().addKickedPlayer(user)
+        if self.isRNBTeamGame():
+            self._takeQueueHeadAsCurrentIfNone()
+
+    def _resolveTurnOrderGamePlayers(self, names, seats=None):
+        if not self.isRNBTeamGame():
+            return super()._resolveTurnOrderGamePlayers(names, seats)
+        # Team mode keeps a kicked/missing seat while its teammate still plays both seats.
+        players = list(self.gameObj.players.select_related("player"))
+        by_seat = {gp.seat_order: gp for gp in players if gp.player}
+        by_name = {gp.player.username: gp for gp in players if gp.player}
+        names = names if isinstance(names, (list, tuple)) else []
+        seats = seats if isinstance(seats, (list, tuple)) else []
+        resolved = []
+        seen = set()
+        for index in range(max(len(names), len(seats))):
+            seat = seats[index] if index < len(seats) else None
+            if isinstance(seat, str) and seat.isdigit():
+                seat = int(seat)
+            gp = by_seat.get(seat) if isinstance(seat, int) else None
+            if gp is None and index < len(names):
+                gp = by_name.get(names[index])
+            if gp and gp.pk not in seen:
+                resolved.append(gp)
+                seen.add(gp.pk)
+        return resolved
+
+    def getRemainingTurnOrderNames(self):
+        if not self.isRNBTeamGame():
+            return super().getRemainingTurnOrderNames()
+        rows = list(self.gameObj.players.filter(remainingTurnOrder__isnull=False).select_related("player").order_by("remainingTurnOrder"))
+        if rows:
+            return [gp.player.username for gp in rows if gp.player]
+        return self.gameObj.serverCurrentPlayerNamesInTurnOrder or []
+
+    def rnbCanActForQueueHead(self, head_name, username):
+        if head_name == username:
+            return True
+        if not self.isRNBTeamGame():
+            return False
+        head_gp = self.gameObj.players.select_related("player").filter(player__username=head_name).first()
+        user_gp = self.gameObj.players.select_related("player").filter(player__username=username).first()
+        if not head_gp or not user_gp or head_gp.teamNumber is None or head_gp.teamNumber != user_gp.teamNumber:
+            return False
+        return bool(head_gp.is_missing or head_gp.is_kicked)
+
+    def startGame(self, request, preserve_team_order=False):
         from Lobby.models import GamePlayer
 
         self.gameObj.gameStatus = "ACTIVE"
@@ -1750,7 +1913,29 @@ class RNBpresenter(GamePresenter):
 
         game_players = list(self.gameObj.players.exclude(is_kicked=True))
 
-        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+        if self.isRNBTeamGame():
+            # Teams are shuffled as blocks; teammates stay in their pair.
+            by_team = {}
+            for gp in game_players:
+                by_team.setdefault(gp.teamNumber if gp.teamNumber is not None else 99, []).append(gp)
+            valid_roster = len(by_team) == self.gameObj.maxPlayers // 2 and all(len(members) == 2 for members in by_team.values())
+            if not valid_roster:
+                ordered = sorted(game_players, key=lambda gp: (gp.seat_order is None, gp.seat_order or 0, gp.id))
+                by_team = {i // 2: ordered[i : i + 2] for i in range(0, len(ordered) - 1, 2)}
+            team_keys = list(by_team.keys())
+            if preserve_team_order:
+                team_keys.sort()
+            else:
+                random.Random(self.gameObj.playerOrderSeed).shuffle(team_keys)
+            ordered_players = []
+            for new_team, key in enumerate(team_keys):
+                members = sorted(by_team[key], key=lambda gp: (gp.seat_order is None, gp.seat_order or 0, gp.id))
+                for gp in members:
+                    gp.teamNumber = new_team
+                    ordered_players.append(gp)
+            game_players = ordered_players
+        else:
+            random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
 
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
@@ -1759,7 +1944,10 @@ class RNBpresenter(GamePresenter):
 
         self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players]
 
-        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+        update_fields = ["seat_order", "is_current", "remainingTurnOrder"]
+        if self.isRNBTeamGame():
+            update_fields.append("teamNumber")
+        GamePlayer.objects.bulk_update(game_players, update_fields)
 
         self.gameObj.save()
 
@@ -1952,31 +2140,60 @@ class DDLpresenter(GamePresenter):
             playerListToNotify = [gp.player.username for gp in game_players if gp.player and gp.player.username != request.user.username]
             self._sendStartGameNotification(request, playerListToNotify)
 
-    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None):
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None):
         from django_q.tasks import async_task
 
         self.clearGeneralDataOnGameEndWithoutSave()
 
-        winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsername)
+        player_rows = list(self.gameObj.players.select_related("player").order_by("seat_order"))
+        departed_names = {
+            gp.player.username
+            for gp in player_rows
+            if gp.player and (gp.is_missing or gp.is_kicked)
+        }
+        departed_seats = {
+            gp.seat_order
+            for gp in player_rows
+            if gp.player and (gp.is_missing or gp.is_kicked)
+        }
+        winner_usernames = [
+            name
+            for name in self.winnerNamesForSeats(winnerSeats, _winnerUsername)
+            if name not in departed_names
+        ]
         self.markWinnerNames(winner_usernames)
 
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
         names = self.getAllPlayersOrderedySeatInArray(True)
-        if _finalPositions and isinstance(_finalPositions[0], (list, tuple)):
-            groups = _finalPositions
+        final_positions = finalPositionsSeats if finalPositionsSeats is not None else _finalPositions
+        if final_positions and isinstance(final_positions[0], (list, tuple)):
+            groups = final_positions
         else:
-            groups = [[seat] for seat in _finalPositions]
+            groups = [[seat] for seat in final_positions]
 
         finalResults = []
+        placed_seats = set()
         for pos, group in enumerate(groups):
+            group_entries = []
             for seat in group:
-                username = names[seat] if 0 <= seat < len(names) else "Unknown"
+                if isinstance(seat, int) and not isinstance(seat, bool) and 0 <= seat < len(names):
+                    seatPos, username = seat, names[seat]
+                elif isinstance(seat, str) and seat in names:
+                    seatPos = names.index(seat)
+                    username = seat
+                else:
+                    continue
+                if seatPos in departed_seats or username in departed_names:
+                    continue
+                group_entries.append((seatPos, username))
+            for seatPos, username in group_entries:
+                placed_seats.add(seatPos)
                 if pos == 0:
-                    posText = "1st - Congratulations!" if len(group) == 1 else "Joint 1st - Congratulations!"
+                    posText = "1st - Congratulations!" if len(group_entries) == 1 else "Joint 1st - Congratulations!"
                 elif pos == 1:
-                    posText = "Runner Up" if len(group) == 1 else "Joint Runner Up"
+                    posText = "Runner Up" if len(group_entries) == 1 else "Joint Runner Up"
                 elif pos == 2:
                     posText = "3rd"
                 elif pos == 3:
@@ -1988,6 +2205,11 @@ class DDLpresenter(GamePresenter):
                 else:
                     posText = "Last"
                 finalResults.append([username, posText, pos])
+
+        for seatPos, username in enumerate(names):
+            if (seatPos in departed_seats or username in departed_names) and seatPos not in placed_seats:
+                placed_seats.add(seatPos)
+                finalResults.append([username, gettext("Last"), len(groups)])
 
         if not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
             async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "DDL", finalResults, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)
@@ -2026,10 +2248,53 @@ class ROWpresenter(GamePresenter):
             playerListToNotify = [gp.player.username for gp in game_players if gp.player and gp.player.username not in (request.user.username, "RowAI")]
             self._sendStartGameNotification(request, playerListToNotify)
 
-    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None):
+    def _rowSeatPositionGroups(self, positions, names):
+        if not isinstance(positions, (list, tuple)) or not positions:
+            return []
+        groups = positions if isinstance(positions[0], (list, tuple)) else [positions]
+        out = []
+        for group in groups:
+            if not isinstance(group, (list, tuple)):
+                group = [group]
+            converted = []
+            for item in group:
+                if isinstance(item, int) and not isinstance(item, bool):
+                    if 0 <= item < len(names):
+                        converted.append(item)
+                elif isinstance(item, str) and item in names:
+                    converted.append(names.index(item))
+            if converted:
+                out.append(converted)
+        return out
+
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None, finalReveal=False):
         from django_q.tasks import async_task
 
         from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
+
+        # Snapshot hidden seat blobs before the standard cleanup clears them: a
+        # server-ended game (resign/kickout) still needs the final cards visible.
+        try:
+            server_data = json.loads(self.gameObj.serverData) if self.gameObj.serverData else {}
+        except (TypeError, ValueError):
+            server_data = {}
+        if not isinstance(server_data, dict):
+            server_data = {}
+        if finalReveal:
+            # The finished client export already contains every revealed card,
+            # so common and per-seat blobs would only duplicate gameData.
+            server_data.pop("common", None)
+            server_data.pop("finished", None)
+            self.gameObj.serverData = json.dumps(server_data, separators=(",", ":")) if server_data else ""
+        else:
+            finished_players = {
+                gp.player.username: gp.hiddenData
+                for gp in self.gameObj.players.select_related("player").all()
+                if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
+            }
+            if finished_players:
+                server_data["finished"] = {"players": finished_players}
+                self.gameObj.serverData = json.dumps(server_data, separators=(",", ":"))
 
         self.clearGeneralDataOnGameEndWithoutSave()
 
@@ -2037,11 +2302,15 @@ class ROWpresenter(GamePresenter):
         # credited to the RowBot placeholder, and missing players rank last.
         names = self.getAllPlayersOrderedySeatInArray(True)
         missing = set(self.getMissingPlayersNamesArray())
-        positions = _finalPositions or []
-        if positions and not isinstance(positions[0], (list, tuple)):
-            positions = [positions]
+        positions = self._rowSeatPositionGroups(
+            finalPositionsSeats if finalPositionsSeats is not None else _finalPositions,
+            names,
+        )
 
-        seat_winners = winnerSeats if isinstance(winnerSeats, (list, tuple)) and winnerSeats else (positions[0] if positions else None)
+        raw_winners = winnerSeats if winnerSeats is not None else (positions[0] if positions else None)
+        if isinstance(raw_winners, int) and not isinstance(raw_winners, bool):
+            raw_winners = [raw_winners]
+        seat_winners = raw_winners if isinstance(raw_winners, (list, tuple)) and raw_winners else (positions[0] if positions else None)
         winnerNamesArray = self.winnerNamesForSeats(seat_winners, _winnerUsername)
         winnerNamesArray = [username for username in winnerNamesArray if username and username not in missing]
         self.markWinnerNames(winnerNamesArray)
@@ -2060,24 +2329,24 @@ class ROWpresenter(GamePresenter):
             for seatPos, username in group_entries:
                 placed_seats.add(seatPos)
                 if group_index == 0:
-                    text = "Joint 1st - Congratulations!" if len(group_entries) > 1 else "1st - Congratulations!"
+                    text = gettext("Joint 1st - Congratulations!") if len(group_entries) > 1 else gettext("1st - Congratulations!")
                 elif group_index == 1:
-                    text = "Joint 2nd" if len(group_entries) > 1 else "2nd"
+                    text = gettext("Joint 2nd") if len(group_entries) > 1 else gettext("2nd")
                 elif group_index == 2:
-                    text = "Joint 3rd" if len(group_entries) > 1 else "3rd"
+                    text = gettext("Joint 3rd") if len(group_entries) > 1 else gettext("3rd")
                 elif group_index == 3:
-                    text = "Joint 4th" if len(group_entries) > 1 else "4th"
+                    text = gettext("Joint 4th") if len(group_entries) > 1 else gettext("4th")
                 elif group_index == 4:
-                    text = "Joint 5th" if len(group_entries) > 1 else "5th"
+                    text = gettext("Joint 5th") if len(group_entries) > 1 else gettext("5th")
                 elif group_index == 5:
-                    text = "Joint 6th" if len(group_entries) > 1 else "6th"
+                    text = gettext("Joint 6th") if len(group_entries) > 1 else gettext("6th")
                 else:
-                    text = "Last"
+                    text = gettext("Last")
                 finalResults.append([username, text, group_index])
 
         for seatPos, username in enumerate(names):
             if seatPos not in placed_seats:
-                finalResults.append([username, "Last", len(positions)])
+                finalResults.append([username, gettext("Last"), len(positions)])
 
         if not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
             async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "ROW", finalResults, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)
@@ -2086,6 +2355,144 @@ class ROWpresenter(GamePresenter):
                 SF_M_ProcessAnyTournamentEndGame(request, self.gameObj.relatedMainTournament, self.gameObj, winnerNamesArray, _tournamentData)
             if self.gameObj.relatedMiniTournament:
                 SF_M_ProcessAnyTournamentEndGame(request, self.gameObj.relatedMiniTournament, self.gameObj, winnerNamesArray, _tournamentData)
+
+
+class UNDpresenter(GamePresenter):
+    # UND is a client-owned-rules game: the whole state (including hidden blobs)
+    # is persisted by the client, so these server-side move-data hooks are empty.
+    def getCurrentMoveDataForPlayer(self, name):
+        return None
+
+    def getAllMyMoveDataForPlayer(self, name):
+        return []
+
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        self.gameObj.gameStatus = "ACTIVE"
+
+        game_players = list(self.gameObj.players.exclude(is_kicked=True))
+
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
+
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+        self.gameObj.save()
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username not in (request.user.username, "UndBot")
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def _undSeatPositionGroups(self, positions, names):
+        if not isinstance(positions, (list, tuple)) or not positions:
+            return []
+        groups = positions if isinstance(positions[0], (list, tuple)) else [positions]
+        out = []
+        for group in groups:
+            if not isinstance(group, (list, tuple)):
+                group = [group]
+            converted = []
+            for item in group:
+                if isinstance(item, int) and not isinstance(item, bool):
+                    if 0 <= item < len(names):
+                        converted.append(item)
+                elif isinstance(item, str) and item in names:
+                    converted.append(names.index(item))
+            if converted:
+                out.append(converted)
+        return out
+
+    def endGame(self, request, _winnerUsername, _finalPositions, _tournamentData, _gameID, winnerSeats=None, finalPositionsSeats=None, finalReveal=False):
+        from django_q.tasks import async_task
+
+        # Snapshot hidden seat blobs before the standard cleanup clears them: a
+        # server-ended game (resign/kickout) still needs the final cards visible.
+        try:
+            server_data = json.loads(self.gameObj.serverData) if self.gameObj.serverData else {}
+        except (TypeError, ValueError):
+            server_data = {}
+        if not isinstance(server_data, dict):
+            server_data = {}
+        if finalReveal:
+            # The finished client export already contains every revealed card,
+            # so common and per-seat blobs would only duplicate gameData.
+            server_data.pop("common", None)
+            server_data.pop("finished", None)
+            self.gameObj.serverData = json.dumps(server_data, separators=(",", ":")) if server_data else ""
+        else:
+            finished_players = {
+                gp.player.username: gp.hiddenData
+                for gp in self.gameObj.players.select_related("player").all()
+                if gp.player and isinstance(gp.hiddenData, str) and gp.hiddenData
+            }
+            if finished_players:
+                server_data["finished"] = {"players": finished_players}
+                self.gameObj.serverData = json.dumps(server_data, separators=(",", ":"))
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+
+        # Keep the real names for missing seats: final positions must never be
+        # credited to the UndBot placeholder, and missing players rank last.
+        names = self.getAllPlayersOrderedySeatInArray(True)
+        missing = set(self.getMissingPlayersNamesArray())
+        positions = self._undSeatPositionGroups(
+            finalPositionsSeats if finalPositionsSeats is not None else _finalPositions,
+            names,
+        )
+
+        raw_winners = winnerSeats if winnerSeats is not None else (positions[0] if positions else None)
+        if isinstance(raw_winners, int) and not isinstance(raw_winners, bool):
+            raw_winners = [raw_winners]
+        seat_winners = raw_winners if isinstance(raw_winners, (list, tuple)) and raw_winners else (positions[0] if positions else None)
+        winnerNamesArray = self.winnerNamesForSeats(seat_winners, _winnerUsername)
+        winnerNamesArray = [username for username in winnerNamesArray if username and username not in missing]
+        self.markWinnerNames(winnerNamesArray)
+
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        finalResults = []
+        placed_seats = set()
+        for group_index, group in enumerate(positions):
+            group_entries = [
+                (seatPos, names[seatPos])
+                for seatPos in group
+                if isinstance(seatPos, int) and 0 <= seatPos < len(names) and names[seatPos] not in missing
+            ]
+            for seatPos, username in group_entries:
+                placed_seats.add(seatPos)
+                if group_index == 0:
+                    text = gettext("Joint 1st - Congratulations!") if len(group_entries) > 1 else gettext("1st - Congratulations!")
+                elif group_index == 1:
+                    text = gettext("Joint 2nd") if len(group_entries) > 1 else gettext("2nd")
+                elif group_index == 2:
+                    text = gettext("Joint 3rd") if len(group_entries) > 1 else gettext("3rd")
+                elif group_index == 3:
+                    text = gettext("Joint 4th") if len(group_entries) > 1 else gettext("4th")
+                elif group_index == 4:
+                    text = gettext("Joint 5th") if len(group_entries) > 1 else gettext("5th")
+                elif group_index == 5:
+                    text = gettext("Joint 6th") if len(group_entries) > 1 else gettext("6th")
+                else:
+                    text = gettext("Last")
+                finalResults.append([username, text, group_index])
+
+        for seatPos, username in enumerate(names):
+            if seatPos not in placed_seats:
+                finalResults.append([username, gettext("Last"), len(positions)])
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists() and self.gameObj.maxPlayers > 1:
+            async_task("Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame", "UND", finalResults, _gameID, self.gameObj.gamePace, self.getGameName(), request.user.username)
 
 
 class FCMpresenter(GamePresenter):
@@ -2478,6 +2885,43 @@ class FCMpresenter(GamePresenter):
         gp.currentMoveTime = ""
         gp.save(update_fields=["currentMoveTime", "moveDataJSON"])
 
+    def clearMoveDataForNotification(self, name, referring_phase):
+        """Clear the invalid phase move, but keep a cleanup preset when a payday
+        notification fires: that preset is still valid for CLEAN_UP and is the
+        only server-side record of the player's fridge choice."""
+        cleanup = None
+        if referring_phase == rfFCM.PHASE_PAYDAY:
+            gp = self._get_game_player(name)
+            if gp and isinstance(gp.moveDataJSON, dict):
+                data = gp.moveDataJSON.get("data")
+                phases = gp.moveDataJSON.get("phases") or []
+                if (
+                    rfFCM.PHASE_CLEAN_UP in phases
+                    and isinstance(data, list)
+                    and len(data) == 2
+                    and isinstance(data[1], list)
+                    and data[1]
+                    and data[1][0] != -9
+                ):
+                    cleanup = data[1]
+        if cleanup is None:
+            self.insertPlayerMoveData(name, [-1], [])
+            return
+        self.insertPlayerMoveData(
+            name,
+            [
+                rfFCM.PHASE_WORKING_DAY,
+                rfFCM.PHASE_DINNERTIME,
+                rfFCM.PHASE_PAYDAY,
+                rfFCM.PHASE_MARKETING_CAMPAIGNS,
+                rfFCM.PHASE_CLEAN_UP,
+                rfFCM.PHASE_PIZZA_BOMB,
+                rfFCM.PHASE_COFFE_SHOP_MS,
+                rfFCM.PHASE_CHOOSE_CEO_BONUS,
+            ],
+            [[[-9], []], cleanup],
+        )
+
     def clearAllMoveDataV2(self):
         self.gameObj.players.update(moveDataJSON=None, currentMoveTime="")
 
@@ -2714,9 +3158,16 @@ class HLCpresenter(GamePresenter):
         allPlayersString = " / ".join(gp.player.username for gp in all_players if gp.player)
         return f"{self.gameObj.id}: {self.getGameName()} : {allPlayersString} : {self.gameObj.gameStatus} : {self.currentTurnString()}"
 
+    def _resolveTurnOrderGamePlayers(self, names, seats=None):
+        # A missing player is a bot and never takes a turn. A stale save or
+        # rewind can name one; drop the seat instead of making everyone wait.
+        return [gp for gp in super()._resolveTurnOrderGamePlayers(names, seats) if not gp.is_missing]
+
     def getCurrentPlayersInOrderArrHLC(self):
         """Get current players as an array"""
-        return self.getRemainingTurnOrderNames()
+        bots = {"HcBot", "HlcBot"}
+        bots.update(self.gameObj.players.filter(is_missing=True, player__isnull=False).values_list("player__username", flat=True))
+        return [name for name in self.getRemainingTurnOrderNames() if name not in bots]
 
     def getArrayOfIsCurrentPlayers(self):
         if self.gameObj.phase == 3:
@@ -3041,6 +3492,12 @@ class HLCpresenter(GamePresenter):
 
 
 class KFWpresenter(GamePresenter):
+    def serverDataArray(self):
+        """KFW's starting bags when the generic field has not been initialised."""
+        if not self.gameObj.serverData:
+            self.gameObj.serverData = json.dumps([[40, 40, 40, 0], [16, 16, 16]])
+        return json.loads(self.gameObj.serverData)
+
     def endGame(self, request, _winner, _finalPositions, _gameID):
         from django_q.tasks import async_task
 
@@ -3050,7 +3507,7 @@ class KFWpresenter(GamePresenter):
 
         self.gameObj.rewindData = ""
         self.gameObj.rewindTempData = ""
-        self.gameObj.KFWserverData = ""
+        self.gameObj.serverData = ""
         self.gameObj.kickoutFlexiData = ""
         self.gameObj.gameStatus = "FINISHED"
 
@@ -3134,7 +3591,8 @@ class KFWpresenter(GamePresenter):
         # Set current players to first player
         self.setCurrentPlayersFromArrInTurnOrder([allPlayersL[0]])
 
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        # New generic field is empty until the game starts; keep KFW's starting bags.
+        serverDataArr = self.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
 
@@ -3143,11 +3601,12 @@ class KFWpresenter(GamePresenter):
             if not gp.player:
                 continue
             [startingMeeples, meeple_bag] = self.pull_items_from_bag(8, meeple_bag)
-            gp.moveDataJSON = {"hidden": [startingMeeples, [0, 0, 0], []]}
+            gp.hiddenData = [startingMeeples, [0, 0, 0], []]
+            gp.moveDataJSON = None
             gp.currentMoveTime = ""
             gp.currentMoveData = ""
-        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["moveDataJSON", "currentMoveTime", "currentMoveData"])
-        self.gameObj.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        GamePlayer.objects.bulk_update(all_players_gp_sorted, ["hiddenData", "moveDataJSON", "currentMoveTime", "currentMoveData"])
+        self.gameObj.serverData = json.dumps([meeple_bag, skills_bag])
 
         self.gameObj.save()
 
@@ -3195,8 +3654,7 @@ class KFWpresenter(GamePresenter):
         rows = []
         for gp in game_players:
             display_name = gp.player.username if gp.player else f"Seat {gp.seat_order}"
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else None
-            hidden = state.get("hidden") if state else None
+            hidden = gp.hiddenData
             if not (isinstance(hidden, list) and len(hidden) >= 3):
                 hidden = [[0, 0, 0, 0], [0, 0, 0], []]
             rows.append([display_name, hidden[0], hidden[1], hidden[2]])
@@ -3206,10 +3664,8 @@ class KFWpresenter(GamePresenter):
         for row, gp in zip(rows, self.gameObj.players.order_by("seat_order")):
             if not isinstance(row, list) or len(row) < 4:
                 continue
-            state = gp.moveDataJSON if isinstance(gp.moveDataJSON, dict) else {}
-            state["hidden"] = row[1:4]
-            gp.moveDataJSON = state
-            gp.save(update_fields=["moveDataJSON"])
+            gp.hiddenData = row[1:4]
+            gp.save(update_fields=["hiddenData"])
 
     def restoreHiddenDataRows(self, rows):
         self.saveAllHiddenDataRows(rows)
@@ -3316,7 +3772,7 @@ class KFWpresenter(GamePresenter):
             gameData1 = self.compressData(returnData1)
 
             ### GAME DATA 3
-            serverDataArr = json.loads(self.gameObj.KFWserverData)
+            serverDataArr = self.serverDataArray()
             meepleArr = serverDataArr[0]
             skillsArr = serverDataArr[1]
             returnData3 = [meepleArr, skillsArr]
@@ -3382,9 +3838,9 @@ class KFWpresenter(GamePresenter):
         return json.loads(safe_gzip_decompress(bytearray(base64.b64decode(string_to_decompress))).decode("utf-8"))
 
     def getGameData3compressed(self):
-        if self.gameObj.KFWserverData == "":
+        if self.gameObj.serverData == "":
             return ""
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        serverDataArr = json.loads(self.gameObj.serverData)
         meepleArr = serverDataArr[0]
         skillsArr = serverDataArr[1]
         if self.isTrainingGame():
@@ -3455,7 +3911,7 @@ class KFWpresenter(GamePresenter):
         if len(dataArr) > 0:
             newInformation[2] = dataArr[0][0]
         allPlayersHiddenData = self.getAllHiddenDataRows()
-        serverDataArr = json.loads(self.gameObj.KFWserverData)
+        serverDataArr = self.serverDataArray()
         meeple_bag = serverDataArr[0]
         skills_bag = serverDataArr[1]
 
@@ -3637,7 +4093,7 @@ class KFWpresenter(GamePresenter):
                     skills_bag[num] += 1
 
         self.saveAllHiddenDataRows(allPlayersHiddenData)
-        self.gameObj.KFWserverData = json.dumps([meeple_bag, skills_bag])
+        self.gameObj.serverData = json.dumps([meeple_bag, skills_bag])
 
         return newInformation
 
@@ -3664,6 +4120,13 @@ class NTRpresenter(GamePresenter):
         game_players = list(self.gameObj.players.exclude(is_kicked=True))
 
         random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        # Seat 0 commands the Allies, so the creator's chosen side is a seat.
+        startingOptions = get_starting_options(self.gameObj.startingOptions)
+        if rfNTR.SO_CREATOR_ALLIES in startingOptions:
+            game_players.sort(key=lambda gp: gp.player_id != self.gameObj.creator_id)
+        elif rfNTR.SO_CREATOR_FRENCH in startingOptions:
+            game_players.sort(key=lambda gp: gp.player_id == self.gameObj.creator_id)
 
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
@@ -3692,8 +4155,9 @@ class NTRpresenter(GamePresenter):
         self.gameObj.save()
         self.markPlayersPendingFinish(request)
 
-        # _finalPositions is an array of seat indexes, winners first.
-        seatNames = self.getAllPlayersOrderedySeatInArray()
+        # _finalPositions is an array of seat indexes, winners first. A seat that
+        # resigned or was kicked is still credited under its real name.
+        seatNames = self.getAllPlayersOrderedySeatInArray(True)
         convertedFinalPositions = []
         for pos, seatPos in enumerate(_finalPositions):
             username = seatNames[seatPos]
@@ -3760,6 +4224,15 @@ class NTRpresenter(GamePresenter):
 
 
 class LBRpresenter(GamePresenter):
+    def quickIsMyMove(self, loggedInPlayerUsername=None):
+        if super().quickIsMyMove(loggedInPlayerUsername):
+            return True
+        if self.gameObj.gameStatus != "ACTIVE" or not loggedInPlayerUsername or not self.isSoloAiGame():
+            return False
+        return self.gameObj.players.filter(
+            player__username=loggedInPlayerUsername, is_ai=False, is_missing=False, is_kicked=False
+        ).exists()
+
     def startGame(self, request):
         from Lobby.models import GamePlayer
 
@@ -3776,10 +4249,15 @@ class LBRpresenter(GamePresenter):
             gp.is_current = idx == 0
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
-
+        self.gameObj.serverCurrentPlayerNamesInTurnOrder = [gp.player.username for gp in game_players if gp.player]
         self.gameObj.save()
 
-        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+        # The server owns the opening deal and the private bag order.
+        from LBR.gameplay import ensure_state
+
+        ensure_state(self.gameObj)
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists() and not self.isSoloAiGame():
             playerListToNotify = [
                 gp.player.username
                 for gp in game_players
@@ -3818,14 +4296,231 @@ class LBRpresenter(GamePresenter):
                 posText = "Last"
             convertedFinalPositions.append([username, posText, pos])
 
-        async_task(
-            "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
-            "LBR",
-            [row for row in convertedFinalPositions if row[0] not in self.getAiPlayerUsernames()],
-            _gameID,
-            self.gameObj.gamePace,
-            self.getGameName(),
-            request.user.username,
+        ai_usernames = self.getAiPlayerUsernames()
+        if not self.isSoloAiGame():
+            transaction.on_commit(
+                partial(
+                    async_task,
+                    "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                    "LBR",
+                    [row for row in convertedFinalPositions if row[0] not in ai_usernames],
+                    _gameID,
+                    self.gameObj.gamePace,
+                    self.getGameName(),
+                    request.user.username,
+                ),
+            )
+
+        finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]
+        for seatPos in _finalPositions:
+            username = seatNames[seatPos]
+            if username not in winner_usernames:
+                finalPositionRows.append([username, 0])
+
+        if self.gameObj.relatedMainTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMainTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+        if self.gameObj.relatedMiniTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMiniTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+
+
+class PPFpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+
+        game_players = list(self.gameObj.players.exclude(is_kicked=True))
+
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = True  # every seat picks its starting loyalty at once
+
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+
+        self.gameObj.save()
+
+        # The server owns the opening deal and the private deck order.
+        from PPF.gameplay import ensure_state
+
+        ensure_state(self.gameObj)
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winnerUsernames, _finalPositions, _gameID, winnerSeats=None):
+        from django_q.tasks import async_task
+
+        from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+
+        winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsernames)
+        self.markWinnerNames(winner_usernames)
+
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        names_by_seat = self.getSeatNameMap()
+        ordinals = ["1st", "2nd", "3rd", "4th", "5th"]
+        convertedFinalPositions = []
+        for row in _finalPositions:
+            username = names_by_seat[row["seat"]]
+            place = row["place"]
+            tied = sum(other["place"] == place for other in _finalPositions) > 1
+            if row["left"]:
+                posText = "Left"
+            elif place == 1 and not winner_usernames:
+                posText = "Draw"
+            elif username in winner_usernames:
+                posText = "Joint 1st - Congratulations!" if tied else "1st - Congratulations!"
+            else:
+                posText = ("Joint " if tied else "") + ordinals[place - 1]
+            convertedFinalPositions.append([username, posText, place - 1])
+
+        transaction.on_commit(
+            partial(
+                async_task,
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "PPF",
+                convertedFinalPositions,
+                _gameID,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            ),
+        )
+
+        first_place_names = set(winner_usernames) or {
+            names_by_seat[row["seat"]] for row in _finalPositions if row["place"] == 1
+        }
+        finalPositionRows = [list(winner_usernames)] if winner_usernames else [
+            [names_by_seat[row["seat"]] for row in _finalPositions if row["place"] == 1]
+        ]
+        for row in _finalPositions:
+            username = names_by_seat[row["seat"]]
+            if username not in first_place_names:
+                finalPositionRows.append([username, row["points"]])
+
+        if self.gameObj.relatedMainTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMainTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+        if self.gameObj.relatedMiniTournament:
+            SF_M_ProcessAnyTournamentEndGame(
+                request,
+                self.gameObj.relatedMiniTournament,
+                self.gameObj,
+                winner_usernames,
+                finalPositionRows,
+            )
+
+
+
+class JCSpresenter(GamePresenter):
+    def startGame(self, request):
+        from Lobby.models import GamePlayer
+
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.playerOrderSeed = random.randint(1000, 32767)
+
+        game_players = list(self.gameObj.players.exclude(is_kicked=True))
+
+        random.Random(self.gameObj.playerOrderSeed).shuffle(game_players)
+
+        for idx, gp in enumerate(game_players):
+            gp.seat_order = idx
+            gp.remainingTurnOrder = idx + 1
+            gp.is_current = idx == 0
+
+        GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
+
+        self.gameObj.save()
+
+        # The server owns the opening deal and the private deck order.
+        from JCS.gameplay import ensure_state
+
+        ensure_state(self.gameObj)
+
+        if not self.gameObj.players.filter(player__username="SHADOW").exists():
+            playerListToNotify = [
+                gp.player.username
+                for gp in game_players
+                if gp.player and gp.player.username != request.user.username
+            ]
+            self._sendStartGameNotification(request, playerListToNotify)
+
+    def endGame(self, request, _winnerUsernames, _finalPositions, _gameID, winnerSeats=None):
+        from django_q.tasks import async_task
+
+        from Lobby.sharedFunctions.sharedFunctions import SF_M_ProcessAnyTournamentEndGame
+
+        self.clearGeneralDataOnGameEndWithoutSave()
+
+        winner_usernames = self.winnerNamesForSeats(winnerSeats, _winnerUsernames)
+        self.markWinnerNames(winner_usernames)
+        # 2 players: the Crown's seat has no player; when the Crown wins, the players place from 2nd
+        crown_won = self.gameObj.maxPlayers == 2 and winnerSeats == [rfJCS.CROWN_SEAT]
+
+        self.gameObj.save()
+        self.markPlayersPendingFinish(request)
+
+        seatNames = self.getAllPlayersOrderedySeatInArray(True)
+        convertedFinalPositions = []
+        for pos, seatPos in enumerate(_finalPositions):
+            username = seatNames[seatPos]
+            place = pos + 1 if crown_won else pos
+            if not winner_usernames and not crown_won:
+                posText = "Draw"
+            elif username in winner_usernames:
+                posText = "Joint 1st - Congratulations!" if len(winner_usernames) > 1 else "1st - Congratulations!"
+            elif place == 1:
+                posText = "2nd"
+            elif place == 2:
+                posText = "3rd"
+            elif place == 3:
+                posText = "4th"
+            elif place == 4:
+                posText = "5th"
+            else:
+                posText = "Last"
+            convertedFinalPositions.append([username, posText, pos])
+
+        transaction.on_commit(
+            partial(
+                async_task,
+                "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame",
+                "JCS",
+                convertedFinalPositions,
+                _gameID,
+                self.gameObj.gamePace,
+                self.getGameName(),
+                request.user.username,
+            ),
         )
 
         finalPositionRows = [list(winner_usernames)] if winner_usernames else [seatNames]
@@ -3850,3 +4545,14 @@ class LBRpresenter(GamePresenter):
                 winner_usernames,
                 finalPositionRows,
             )
+
+
+class TGTpresenter(GamePresenter):
+    """Minimal presenter for the unlinked TGT test app: no notifications or tournaments."""
+
+    def startGame(self, request):
+        self.gameObj.gameStatus = "ACTIVE"
+        self.gameObj.save(update_fields=["gameStatus"])
+
+    def endGame(self, request, _winnerUsernames, _finalPositions, _gameID, winnerSeats=None):
+        self.clearGeneralDataOnGameEndWithoutSave()

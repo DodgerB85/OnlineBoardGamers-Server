@@ -7,7 +7,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=1400, interactive-widget=resizes-content" />
     <meta name="title" content="Online Board Gamers - Napoleon's Triumph">
     <meta name="description"
           content="Play Napoleon's Triumph Online for free with others, or solo!">
@@ -19,8 +19,8 @@
     <meta name="revisit-after" content="200 days">
     <meta name="author" content="Online Board Gamers">
     <link rel="icon"
-          type="image/png"
-          href="{% static 'NTR/images/ntr_icon.png' %}" />
+          type="image/svg+xml"
+          href="{% static 'NTR/images/ntr_icon.svg' %}" />
     <title>OBG - {{ gameName }}</title>
     <style>
     body {
@@ -83,20 +83,21 @@
       #loadingAnimation { width: 300px; height: 300px; }
     }
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDEBUG %}
       <script type="module" src="http://localhost:3066/static/@vite/client"></script>
       <script type="module" src="http://localhost:3066/static/main.js"></script>
     {% else %}
-      <link href="{% static 'NTR/NTRvuedist/main.css' %}?" rel="stylesheet" />
+      <link href="{% static 'NTR/NTRvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'NTR/NTRvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'NTR/NTRvuedist/main.js' %}"></script>
     {% endif %}
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
@@ -111,7 +112,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
   var initData = {};
   
   initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
@@ -131,6 +132,7 @@
   initData.statsExcludeVotesData = {{ statsExcludeVotesData |script_json }};
   initData.startingMap = '{{ startingMap|escapejs }}';
   initData.finishedGame = {{ finishedGame|yesno:"true,false" }};
+  initData.winnerSeats = {{ winnerSeats }};
   
   {% if spoilerFree %}
   initData.spoilerFree = true;
@@ -159,12 +161,6 @@
   initData.notes = '{{ notes | escapejs }}';
   initData.yourTurnAudioType = {{ yourTurnAudioType }};
 
-  {% if not gameData %}
-  {% if displayNames %}
-  initData.displayNames = JSON.parse('{{ displayNames|escapejs }}');
-  {% endif %}
-  initData.playerNames = {{ allPlayerListBySeat |script_json }};
-  {% endif %}
   {% endif %}
   </script>
 </html>

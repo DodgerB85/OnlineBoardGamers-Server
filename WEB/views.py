@@ -19,7 +19,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, latest_update_ok, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -197,7 +197,7 @@ def _processWEBturn(request):
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
 
-        check_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
+        check_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
         SF_updateFlexiTime(
             currentGame,
             db_latest_update,
@@ -209,7 +209,7 @@ def _processWEBturn(request):
         newVer = (int(db_latest_update) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=check_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
 
         # SAVE BEFORE NOTIFICATIONS
         currentGame.save()
@@ -466,11 +466,14 @@ def _processWEBturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)

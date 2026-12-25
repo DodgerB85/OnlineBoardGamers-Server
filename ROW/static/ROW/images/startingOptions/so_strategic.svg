@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="height:128px;width:128px">
+  <defs>
+    <filter id="outline" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="dilated"/>
+      <feFlood flood-color="#1b1b1b" result="color"/>
+      <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+      <feMerge>
+        <feMergeNode in="outline"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#87c2c8"/>
+  <g filter="url(#outline)" fill="#ffffff">
+    <rect x="96" y="320" width="64" height="112" rx="10"/>
+    <rect x="192" y="270" width="64" height="162" rx="10"/>
+    <rect x="288" y="220" width="64" height="212" rx="10"/>
+    <path d="M96 300 416 120" fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
+    <path d="M416 120 377 174 350 125Z"/>
+  </g>
+</svg>

@@ -567,6 +567,39 @@ test("combined bridge+road from a neighbouring hex still works (regression)", { 
 	assert.ok(arrEq(cityHex.builtBridges, [3, 9]), "bridge built from the neighbour side too")
 })
 
+test("after a standalone bridge to a city, only the plain road is offered, not bridge+road again", { skip: skip }, () => {
+	const { store } = setupCityMap()
+
+	store.ALL_TRANSPORTERS.push({
+		id: 1,
+		type: rf.DONKEY,
+		uniqueID: "00031000001",
+		location: [rf.LOCATION_LAND_VERTEX, 1, 3],
+		remainingMoves: 2,
+		ownerIndex: 0,
+		movedThisTurn: false,
+		justPickedUpFromLocation: [],
+	})
+	for (let i = 0; i < 3; i++) model.addResourceToGame_core(rf.RES_STONE, [rf.LOCATION_BUCKET, 1, 0], 0)
+	store.context.selectedTransporterIDforTM = 1
+
+	map.addBridgeToMap(0, [3, 9], true)
+	assert.ok(arrEq(store.mapData.hexData[0].builtBridges, [3, 9]), "standalone moat bridge built")
+
+	build.setEligibleItemsToBuild(0, 1)
+	const options = store.context.eligibleBuildingsToBuild
+	assert.ok(!options.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE), "bridge+road not offered over an existing bridge")
+	assert.ok(options.includes(rf.BLDG_PSEUDO_ROAD), "plain road still offered")
+	assert.deepEqual(map.getEligibleCityNeighbourBridges(1), [], "no bridge+road target left")
+
+	// A stale click must not double-charge or add the bridge twice
+	const stonesAfterBridge = store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length
+	map.addRoadBridgeToMap(0, [3, 9])
+	assert.equal(store.mapData.hexData[0].builtBridges.length, 1, "bridge not duplicated")
+	assert.equal(edgeBetween(store, 0, 1).hasRoad[0], false, "stale click builds no road")
+	assert.equal(store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, stonesAfterBridge, "no extra stone spent")
+})
+
 test("on a city: after the bridge+road a land transporter can move out onto the neighbour", { skip: skip }, () => {
 	const { store } = setupCityMap()
 
@@ -635,6 +668,248 @@ test("city cannot bridge or road into a sea hex", { skip: skip }, () => {
 	model.addResourceToGame_core(rf.RES_STONE, [rf.LOCATION_BUCKET, 3, 0], 0)
 	assert.deepEqual(map.getCityBridgesBuildableFrom(3, [0]), [], "a boat at sea cannot build a city moat bridge")
 	assert.deepEqual(map.getEligibleCityNeighbourBridges(3), [], "a boat at sea cannot start a bridge+road into the city")
+})
+
+// City + city: one shared land edge. Each city needs its own centre moat bridge
+// (city 1 bridge "out", city 2 bridge "in"); Bridge builds only the first unbuilt
+// bridge (own city first, then the neighbouring city), Road & Bridge only finishes a
+// half-built crossing, and Double Bridge builds both bridges together for 2 stone.
+function setupTwoCityMap(stones = 3) {
+	setActivePinia(createPinia())
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.soloGame = true
+	personal.pov = 0
+
+	store.players.splice(0)
+	store.players.push({ name: "A", displayName: "", colour: 0, RnD: [0, 0, 0, 0, 0, 0, 0, 0] })
+	store.gameflow.turn = 1
+	store.gameflow.phase = rf.PHASE_BUILDING_TO
+	store.gameflow.turnOrder = [0]
+	store.gameflow.fullTurnOrder = [0]
+
+	store.mapData.hexData.splice(0)
+	store.mapData.edgeData.splice(0)
+	store.ALL_RESOURCES.splice(0)
+	store.ALL_BUILDINGS.splice(0)
+	store.ALL_TRANSPORTERS.splice(0)
+
+	const cityA = hd.createActualHex([0, 0, 0], 0, rf.CITY)
+	cityA.hexID = 0
+	store.mapData.hexData.push(cityA)
+	const cityB = hd.createActualHex([0, 1, -1], 0, rf.CITY)
+	cityB.hexID = 1
+	store.mapData.hexData.push(cityB)
+	map.addNewEdge([0, 1])
+
+	store.ALL_TRANSPORTERS.push({
+		id: 0,
+		type: rf.DONKEY,
+		uniqueID: "00031000000",
+		location: [rf.LOCATION_LAND_VERTEX, 0, 0],
+		remainingMoves: 2,
+		ownerIndex: 0,
+		movedThisTurn: false,
+		justPickedUpFromLocation: [],
+	})
+	for (let i = 0; i < stones; i++) model.addResourceToGame_core(rf.RES_STONE, [rf.LOCATION_BUCKET, 0, 0], 0)
+	store.context.selectedTransporterIDforTM = 0
+	return { store }
+}
+
+test("city-city edge is a single land side with one centre bridge per city", { skip: skip }, () => {
+	const { store } = setupTwoCityMap()
+
+	const edge = edgeBetween(store, 0, 1)
+	assert.equal(edge.hasRoad.length, 1, "one road slot, not two river banks")
+	assert.equal(edge.hasRiver, false, "city-city is not a river edge")
+	assert.deepEqual(map.getCityBridgeOptions(0).map((o) => o.bridgeArr), [[3, 9]], "city A offers its centre bridge only")
+	assert.deepEqual(map.getCityBridgeOptions(1).map((o) => o.bridgeArr), [[6, 12]], "city B offers its centre bridge only")
+
+	assert.deepEqual(map.getEligibleCityExitBridges(0), [], "no bridge+road while neither bridge is built")
+})
+
+test("Bridge builds the same city's centre bridge first, then the neighbouring city's", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(3)
+	const cityA = store.mapData.hexData[0]
+	const cityB = store.mapData.hexData[1]
+
+	assert.deepEqual(map.getCityBridgesBuildableFrom(0, [0]), [], "neighbouring city's bridge not offered before own bridge")
+	map.addBridgeToMap(0, [3, 9], true)
+	assert.ok(arrEq(cityA.builtBridges, [3, 9]), "own centre bridge built")
+	assert.equal(cityB.builtBridges.length, 0, "only the first unbuilt bridge was built")
+	assert.deepEqual(map.getCityBridgesBuildableFrom(0, [0]), [[1, [6, 12]]], "then the neighbouring city's centre bridge is offered")
+
+	map.addBridgeToMap(1, [6, 12], true)
+	assert.ok(arrEq(cityB.builtBridges, [6, 12]), "neighbouring city's centre bridge built")
+	assert.equal(store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, 1, "2 stone deducted for both halves")
+})
+
+test("Road & Bridge on city-city is not offered, and fails verify, while neither bridge is built", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(3)
+
+	build.setEligibleItemsToBuild(0, 0)
+	const options = store.context.eligibleBuildingsToBuild
+	assert.ok(!options.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE), "Road & Bridge not offered")
+	assert.ok(options.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE), "Double Bridge offered")
+	assert.ok(!options.includes(rf.BLDG_PSEUDO_ROAD), "standalone road not offered before bridges")
+
+	// A road over only one of the two bridges is rejected
+	const roadBridgeAction = {
+		action: rf.STACK_BUILD_ROAD_BRIDGE,
+		historyEntry: [rf.STACK_BUILD_ROAD_BRIDGE, 0, 0, [3, 9], [...stack.compressLocation([rf.LOCATION_BUCKET, 0, 0])], [...stack.compressLocation([rf.LOCATION_BUCKET, 1, 0])]],
+		playerIndex: 0,
+	}
+	assert.equal(stack.verifySingleStackAction(roadBridgeAction), 4, "verify needs the other city's bridge")
+
+	// A bank bridge is not a city-city bridge; verify rejects it rather than letting it slip past getOtherCityBridge
+	const bankBridgeAction = {
+		action: rf.STACK_BUILD_ROAD_BRIDGE,
+		historyEntry: [rf.STACK_BUILD_ROAD_BRIDGE, 0, 0, [3, map.cityBankNodesForSide(store.mapData.hexData[0], 2)[0]], [...stack.compressLocation([rf.LOCATION_BUCKET, 0, 0])], [...stack.compressLocation([rf.LOCATION_BUCKET, 1, 0])]],
+		playerIndex: 0,
+	}
+	assert.equal(stack.verifySingleStackAction(bankBridgeAction), 4, "verify rejects a bank bridge on a city-city edge")
+})
+
+test("Road & Bridge after the own bridge builds the neighbouring city bridge plus road", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(4)
+	const cityB = store.mapData.hexData[1]
+	const edge = edgeBetween(store, 0, 1)
+
+	map.addBridgeToMap(0, [3, 9], true)
+	const exit = map.getEligibleCityExitBridges(0)
+	assert.equal(exit.length, 1, "road+bridge option falls back to the neighbour's bridge")
+	assert.equal(exit[0].cityHexID, 1, "neighbouring city owns the first unbuilt bridge")
+	assert.deepEqual(exit[0].bridgeArr, [6, 12], "neighbouring city centre bridge")
+
+	map.addRoadBridgeToMap(exit[0].cityHexID, exit[0].bridgeArr)
+	assert.ok(arrEq(cityB.builtBridges, [6, 12]), "neighbouring city bridge built")
+	assert.equal(edge.hasRoad[0], true, "road built")
+	assert.equal(store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, 1, "3 stone total deducted")
+})
+
+test("Double Bridge builds both city-city centre bridges together for 2 stone, without road", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(3)
+
+	const doubleOptions = map.getEligibleCityDoubleBridges(0)
+	assert.equal(doubleOptions.length, 1, "one city-city edge available")
+	assert.deepEqual(doubleOptions[0].bridgeArr, [3, 9], "city A centre bridge")
+	assert.equal(doubleOptions[0].otherCityHexID, 1, "paired with city B")
+	assert.deepEqual(doubleOptions[0].otherBridgeArr, [6, 12], "city B centre bridge")
+
+	map.addDoubleBridgeToMap(0, [3, 9])
+	const cityA = store.mapData.hexData[0]
+	const cityB = store.mapData.hexData[1]
+	const edge = edgeBetween(store, 0, 1)
+	assert.ok(arrEq(cityA.builtBridges, [3, 9]), "city A centre bridge built")
+	assert.ok(arrEq(cityB.builtBridges, [6, 12]), "city B centre bridge built")
+	assert.equal(edge.hasRoad[0], false, "Double Bridge does not build the road")
+	assert.equal(store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, 1, "2 stone deducted")
+	assert.equal(store.actionStack.filter((e) => e.action === rf.STACK_BUILD_BRIDGE).length, 2, "both bridge actions recorded")
+
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD), "road offered after both bridges exist")
+})
+
+test("Double Bridge & Road builds both city-city bridges and the road for 3 stone, and replays", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(2)
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD), "not offered with only 2 stone")
+
+	const { store: store3 } = setupTwoCityMap(3)
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(store3.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD), "offered with 3 stone")
+
+	// Clicked from the neighbouring city's bridge: the road still starts on the transporter's city
+	map.addDoubleBridgeRoadToMap(1, [6, 12])
+	assert.ok(arrEq(store3.mapData.hexData[0].builtBridges, [3, 9]), "city A bridge built")
+	assert.ok(arrEq(store3.mapData.hexData[1].builtBridges, [6, 12]), "city B bridge built")
+	assert.equal(edgeBetween(store3, 0, 1).hasRoad[0], true, "road built")
+	assert.equal(store3.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, 0, "3 stone deducted")
+	assert.deepEqual(store3.actionStack.map((e) => e.action), [rf.STACK_BUILD_BRIDGE, rf.STACK_BUILD_BRIDGE, rf.STACK_BUILD_ROAD], "recorded as two bridges and a road")
+
+	// The saved stack replays from the start of the turn
+	const saved = JSON.parse(JSON.stringify(store3.actionStack))
+	setupTwoCityMap(3)
+	assert.equal(stack.verifyAndPerformStack(saved, true).verified, true, "stack verifies")
+	assert.equal(edgeBetween(useModelStore(), 0, 1).hasRoad[0], true, "road rebuilt on replay")
+})
+
+test("Double Bridge also works when clicked from the neighbouring city's bridge", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(2)
+	map.addDoubleBridgeToMap(1, [6, 12])
+	const cityA = store.mapData.hexData[0]
+	const cityB = store.mapData.hexData[1]
+	assert.ok(arrEq(cityA.builtBridges, [3, 9]), "city A bridge built")
+	assert.ok(arrEq(cityB.builtBridges, [6, 12]), "city B bridge built")
+})
+
+test("half a city-city bridge unlocks only that city's wall; both bridges and road finish it", { skip: skip }, () => {
+	const { store } = setupTwoCityMap(4)
+	const edge = edgeBetween(store, 0, 1)
+
+	map.addBridgeToMap(0, [3, 9], true)
+	const cityB = store.mapData.hexData[1]
+	assert.equal(map.cityEdgeHasBridge(0, edge), true, "city A side is wall-eligible")
+	assert.equal(map.cityEdgeHasBridge(1, edge), false, "city B still has no bridge")
+	assert.equal(edge.hasRoad[0], false, "half a bridge does not build the road")
+
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_WALL), "wall offered from the bridged city")
+	assert.ok(!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD), "road not offered until both bridges exist")
+	assert.deepEqual(
+		map.getCityBridgesBuildableFrom(0, [0]),
+		[[1, [6, 12]]],
+		"from city A you can build the neighbouring city's centre bridge (not bank bridges)"
+	)
+
+	// Verify accepts the neighbouring city's centre bridge built from city A
+	const bridgeIdxB = cityB.bridges.findIndex((b) => arrEq([b], [6, 12]))
+	const bridgeAction = {
+		action: rf.STACK_BUILD_BRIDGE,
+		historyEntry: [rf.STACK_BUILD_BRIDGE, 0, 1, bridgeIdxB],
+		playerIndex: 0,
+	}
+	assert.equal(stack.verifySingleStackAction(bridgeAction), 0, "centre city bridge verify passes")
+
+	// Build the second half: now donkeys can cross, and the road is offered
+	map.addBridgeToMap(1, [6, 12], true)
+	assert.equal(edge.hasRoad[0], false, "both half bridges without a road")
+	assert.deepEqual(map.allLandVertexBucketsWithoutRoadsAdjacentTo(0, [0]), [[1, [0]]], "single road target: the other city")
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD), "road offered once both bridges exist")
+
+	map.addRoadToMap([0, 0], [1, 0], true)
+	assert.equal(edge.hasRoad[0], true, "road built on the single city-city edge")
+})
+
+// Games from before Dec 2026 treated the neighbouring moat as a river and saved bank
+// bridges on city-city sides; loading replays them through addBridgeToMap_core
+function setupLegacyTwoCityMap() {
+	const { store } = setupTwoCityMap(1)
+	const [cityA, cityB] = store.mapData.hexData
+	map.addBridgeToMap_core(0, -1, [3, map.cityBankNodesForSide(cityA, 2)[0]], false)
+	for (const bankNode of map.cityBankNodesForSide(cityB, 5)) map.addBridgeToMap_core(1, -1, [6, bankNode], false)
+	return { store }
+}
+
+test("pre-Dec-2026 games: bank bridges on a city-city edge load as the centre bridges", { skip: skip }, () => {
+	const { store } = setupLegacyTwoCityMap()
+	assert.deepEqual(store.mapData.hexData[0].builtBridges, [[3, 9]], "city A bank bridge loads as its centre bridge")
+	assert.deepEqual(store.mapData.hexData[1].builtBridges, [[6, 12]], "city B's two bank bridges load as one centre bridge")
+
+	build.setEligibleItemsToBuild(0, 0)
+	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD), "road offered")
+
+	map.addRoadToMap([0, 0], [1, 0], true)
+	const g = graph.createCompleteGraph(store.mapData.hexData, store.mapData.edgeData, 0)
+	const wagon = rf.getTransporterStats(rf.WAGON)
+	const reached = graph.pathfind(g, [rf.LOCATION_LAND_VERTEX, 0, 0], wagon.validMove, 3).locations.some((l) => l[0] === rf.LOCATION_LAND_VERTEX && l[1] === 1)
+	assert.ok(reached, "a wagon can drive from city A to city B on the road")
+
+	const saved = JSON.parse(JSON.stringify(store.actionStack))
+	setupLegacyTwoCityMap()
+	assert.equal(stack.verifyAndPerformStack(saved, true).verified, true, "the road verifies on replay")
 })
 
 // City + straight river (side 2; the river's side-5 exit faces the city):

@@ -33,12 +33,6 @@ var Rules = (function () {
 	self.canPlay = function () {
 		if (replay.showingReplay) return false
 		if (global.haltPlay === true) return false
-		if (global.name === "BotKickStarter") {
-			M.gameFlow.currentPlayer = global.pov
-			return true
-		}
-		//return true;
-		if (global.superuser) return true
 		if (global.pov == undefined) return false
 		if (global.pov < 0) return false
 		if (M.trainingGame) return true
@@ -56,8 +50,8 @@ var Rules = (function () {
 				if (M.gameFlow.turnOrder.indexOf(global.pov) !== -1) return true
 			} else {
 				if (global.justMoved) return false
-				if (global.move != undefined && global.move.turn == M.gameFlow.turn && global.move.phase == M.gameFlow.phase && !global.currentPlayers.indexOf(global.name) == 0) return false
-				if (global.currentPlayers.indexOf(global.name) > -1) return true
+				if (global.move != undefined && global.move.turn == M.gameFlow.turn && global.move.phase == M.gameFlow.phase && !global.currentPlayers.indexOf(M.players[global.pov].name) == 0) return false
+				if (global.currentPlayers.indexOf(M.players[global.pov].name) > -1) return true
 			}
 		}
 		return false

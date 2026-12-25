@@ -21,6 +21,7 @@ High contrast / colour blind ? ---
 //import * as funcs from "./js/BUSfuncs.js"
 //import * as controller from "./js/BUScontroller.js"
 import * as replay from "./js/BUSreplay"
+import * as rf from "./js/BUSreference.js"
 import * as view from "./js/BUSview.js"
 import * as model from "./js/BUSmodel.js"
 
@@ -36,7 +37,7 @@ import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
-import { computed } from "vue"
+import { computed, watch } from "vue"
 
 import { useModelStore } from "./stores/BUSstore.js"
 
@@ -45,16 +46,24 @@ import { usePersonalStore } from "./stores/BUSpersonal.js"
 const personal = usePersonalStore()
 
 model.initGame()
+watch(
+  () => store.gameflow.phase,
+  (phase) => {
+    if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+  }
+)
 
 document.addEventListener("keyup", function (event) {
 	if (store.topMenuViews.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	//if (event.altKey && event.which === 82)
 	if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 
@@ -156,7 +165,7 @@ function getFlexiTimeString(playerName) {
 			</div>
 		</transition>
 	</div>
-	<div id="timesDiv">
+	<div v-if="!personal.finishedGame" id="timesDiv">
 		{{ $t('topMenu.flexiTimes') }}
 		<span v-for="(player, idx) in store.players" :key="idx">{{ player.displayName }}: {{ getFlexiTimeString(player.name)
 		}}&nbsp;&nbsp;&nbsp;</span>

@@ -21,9 +21,12 @@ x-logging: &default-logging
 
 services:
   db:
-    image: mysql:9.5
-    env_file:
-      - .env
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
@@ -37,15 +40,20 @@ services:
 
   # One-shot: migrations and static collection before the app starts.
   init:
-    build: *app-build
+    image: onlineboardgamers-app-prod
+    # Built by obs: never pull it from a registry.
+    pull_policy: never
     command: ["sh", "docker/prod/init.sh"]
+    # Runs as root only for this one-shot: it can chown the volumes created by
+    # older root-run images before the app containers start as UID 1000.
+    user: root
     working_dir: /app
     env_file:
       - .env
     environment: *app-environment
     volumes:
       - static:/app/staticfiles
-      - ./logs:/app/logs
+      - logs:/app/logs
     depends_on:
       db:
         condition: service_healthy
@@ -55,13 +63,16 @@ services:
 
   obs:
     build: *app-build
+    # One image for init, obs and worker; the other two reuse this tag.
+    image: onlineboardgamers-app-prod
     working_dir: /app
     env_file:
       - .env
     environment: *app-environment
     volumes:
       - static:/app/staticfiles:ro
-      - ./logs:/app/logs
+      - logs:/app/logs
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -70,7 +81,9 @@ services:
     logging: *default-logging
 
   worker:
-    build: *app-build
+    image: onlineboardgamers-app-prod
+    # Built by obs: never pull it from a registry.
+    pull_policy: never
     command: ["python", "manage.py", "qcluster"]
     working_dir: /app
     env_file:
@@ -78,7 +91,8 @@ services:
     environment: *app-environment
     volumes:
       - static:/app/staticfiles:ro
-      - ./logs:/app/logs
+      - logs:/app/logs
+      - generated:/app/generated
     depends_on:
       init:
         condition: service_completed_successfully
@@ -101,3 +115,5 @@ services:
 volumes:
   db_data:
   static:
+  logs:
+  generated:

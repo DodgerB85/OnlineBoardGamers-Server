@@ -1,0 +1,124 @@
+{% extends "Lobby/layout.html" %}
+{% load script_json %}
+{% load static i18n compress %}
+{% block head %}
+    {% compress js %}
+        <script src="{% static 'Lobby/createGamePage.js' %}"></script>
+        <script src="{% static 'Lobby/createUND.js' %}"></script>
+    {% endcompress %}
+{% endblock %}
+{% block body %}
+    {{ request.user.id|json_script:"user_id" }}
+    {{ request.user.username|json_script:"username" }}
+
+    <div class="page">
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Undaunted Normandy" %}</h1>
+            <a class="button button-ghost button-sm" href="{% url 'newGamesPage' %}">&#8592; {% translate "New Game" %}</a>
+        </div>
+
+        {% include "Lobby/messages.html" %}
+        {% include "Lobby/betaGameBanner.html" with gameCode="UND" %}
+
+        <div class="card card-soft" style="border-left:3px solid var(--color-accent);margin-bottom:16px">
+            <span style="font-size:14px">{% translate "New to Undaunted Normandy? For Rules, How to Play, and Game Guide, please see " %}<a href="{% url 'UND:UNDhelp' %}" target="_blank" rel="noopener">{% translate "Help" %}</a>.</span>
+        </div>
+
+        <form id="gameCreationForm" autocomplete="off" action="{% url 'UND:createUNDgame' %}" method="post">
+            {% csrf_token %}
+
+            <div class="setup-cards-grid">
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title">{% translate "Setup Options" %}</h2></div>
+                    <div class="form-row">
+                        <label class="form-label" for="name">{% translate "Name" %}</label>
+                        <input type="text" name="gameName" id="name" placeholder="{% translate " Game name" %}" maxlength="100">
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="description">{% translate "Description" %}</label>
+                        <input type="text" name="gameDescription" id="description" placeholder="{% translate "Optional, eg fast EST time zone" %}" maxlength="100">
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="pace">{% translate "Playing Speed" %}</label>
+                        <select name="pace" id="pace" onchange="setKickoutOptions()">
+                            <option value="10">{% translate "Live: Play the game in one session" %}</option>
+                            <option value="20">{% translate "Fast: Several moves per day" %}</option>
+                            <option value="30" selected>{% translate "Standard: 1-2+ moves a day" %}</option>
+                            <option value="40">{% translate "Slow: At least one move a day" %}</option>
+                            <option value="50">{% translate "Casual: Just take your time" %}</option>
+                        </select>
+                        <div id="blitzWarningSpan" style="display:none" class="form-help">{% translate "Live gives each player 5 minutes per move by default." %}</div>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="playerNumber">{% translate "Number of players" %}</label>
+                        <select name="playerNumber" id="playerNumber" onchange="selectPlayers();">
+                            <option value="2" selected="selected">2</option>
+                        </select>
+                    </div>
+                    <div class="form-row" id="selPlayer2">
+                        <label class="form-label" for="player2">{% translate "Player 2" %}</label>
+                        <div class="field">
+                            <div class="autocomplete">
+                                <input type="text" id="player2" name="player2" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);font-size:14px;font-family:inherit">
+                            </div>
+                            <span id="player2help" style="display:block;margin-top:4px;font-size:13px;color:var(--color-muted)">{% translate "Leave blank to invite anybody" %}</span>
+                        </div>
+                    </div>
+                </div>
+
+                {% url "UND:UNDhelp" as und_help_url %}
+                {% blocktranslate trimmed asvar practiceHelp %}Play both sides on the same device. See <a href="{{ und_help_url }}#practice" target="_blank">Help</a>{% endblocktranslate %}
+                {% include "Lobby/createCommonOptions.html" with practiceHelp=practiceHelp %}
+
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title">{% translate "Game Options" %}</h2></div>
+                    <div class="form-row">
+                        <label class="form-label" for="scenario">{% translate "Scenario" %}</label>
+                        <select name="scenario" id="scenario">
+                            <option value="1" selected="selected">{% translate "1: La Raye" %}</option>
+                            <option value="2">{% translate "2: Montmartin-en-Graignes" %}</option>
+                            <option value="3">{% translate "3: Raid Across the Canal" %}</option>
+                            <option value="4">{% translate "4: Behind Enemy Lines" %}</option>
+                            <option value="5">{% translate "5: Crossing the Vire" %}</option>
+                            <option value="6">{% translate "6: Desperate Withdrawal" %}</option>
+                            <option value="7">{% translate "7: La Huberderie" %}</option>
+                            <option value="8">{% translate "8: Streets of Tessy-sur-Vire" %}</option>
+                            <option value="9">{% translate "9: Reinforcements" %}</option>
+                            <option value="10">{% translate "10: Critical Intelligence" %}</option>
+                            <option value="11">{% translate "11: Hill 314" %}</option>
+                            <option value="12">{% translate "12: Mortain" %}</option>
+                            <option value="13">{% translate "13: Night Owls" %}</option>
+                            <option value="14">{% translate "14: Paratrooper at Sainte-Mère-Église" %}</option>
+                            <option value="15">{% translate "15: Castle Itter" %}</option>
+                            <option value="16">{% translate "16: Entrapment" %}</option>
+                            <option value="17">{% translate "17: The Siege" %}</option>
+                            <option value="18">{% translate "18: Trapped" %}</option>
+                            <option value="19">{% translate "19: Saving Private Scafide" %}</option>
+                            <option value="20">{% translate "20: Utah Beach Landing" %}</option>
+                            <option value="21">{% translate "21: The Great Escape" %}</option>
+                        </select>
+                        <div class="form-help">{% translate "One player commands the US forces and the other commands the German (Axis) forces. The scenario sets the starting units, objectives and initiative." %}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align:center;margin-top:8px">
+                <input type="submit" class="button button-primary createNewGameButton" value="{% translate "Create Undaunted Normandy Game" %}">
+            </div>
+        </form>
+    </div>
+
+    <script>
+    {% translate "Creating Undaunted Normandy Game..." as creatingText %}
+    var global = {
+        experienced: {{ experienced|yesno:"true,false" }},
+        creatingText: "{{ creatingText|escapejs }}",
+        player2practiceText: "{% translate "Practice: the other side plays automatically on this device."|escapejs %}",
+        player2normText: "{% translate "Leave blank to invite anybody"|escapejs %}"
+    };
+    {% include "Lobby/kickoutOptions.html" %}
+    document.addEventListener("DOMContentLoaded", function () {
+        initGameCreation({{ rematchOptions|default:"null"|script_json }});
+    });
+    </script>
+{% endblock body %}

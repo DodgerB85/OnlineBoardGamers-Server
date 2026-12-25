@@ -236,8 +236,8 @@ export async function initGame() {
 	if (window.initData.rewindPanelType) store.viewSettings.rewindPanelType = window.initData.rewindPanelType
 	store.viewSettings.rewindHostPossible = window.initData.rewindHostPossible
 	if (window.initData.rewindHostHTML) store.viewSettings.rewindHostHTML = window.initData.rewindHostHTML
-	// Set up Involved Player data
-	if (personal.pov >= 0) {
+	// Set up Involved Player data (super users also need kickout state before choosing a seat)
+	if (personal.pov >= 0 || rf.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 		if (window.initData.preferedColor > -1) personal.preferredColour = window.initData.preferedColor
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
@@ -265,11 +265,11 @@ export async function initGame() {
 				}
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
-				personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 		// Start standard kickout timer if within last 20 minutes
-		if (personal.secondsToNextKickout <= 1200) {
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) {
 			personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		}
 		// Load kickout vote data
@@ -280,12 +280,12 @@ export async function initGame() {
 		store.statsExcludeVotesData = typeof window.initData.statsExcludeVotesData === "string" ? JSON.parse(window.initData.statsExcludeVotesData) : window.initData.statsExcludeVotesData || {}
 		personal.votedToDelete = store.deleteVotesData[personal.name] || false
 		personal.votedToExclude = store.statsExcludeVotesData[personal.name] || false
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 		// Set up and save new game if there's no data
-		if (gameData === "") {
+		if (gameData === "" && personal.pov >= 0) {
 			setupNewGame()
 
 			personal.haltPlay = true
@@ -1398,13 +1398,8 @@ export function giveRestaurantRangesForHouse(number) {
 		}
 	}
 
-	// 6. Rural Penalty
-	if (number === rf.ruralAreaNum(store.startingOptions)) {
-		for (let k = 0; k < res.length; k++) {
-			if (res[k] !== -99) res[k]++
-		}
-	}
-
+	// RMA: the freeway square is the origin, so rangeToRestaurantsFromIndex
+	// already charges the offramp -> board step; no extra rural penalty.
 	return res
 }
 
@@ -1538,7 +1533,9 @@ export function getHouseOffset(house) {
 
 export function endGame() {
 	const store = useModelStore()
+	const personal = usePersonalStore()
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 	// Reform turnOrder and fullTurnOrder
 	//store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
 

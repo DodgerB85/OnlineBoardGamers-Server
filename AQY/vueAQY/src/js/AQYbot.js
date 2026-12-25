@@ -117,7 +117,6 @@ export function performBotHarvest(playerIndex) {
 
 export async function actionPlayerKickout() {
 	const personal = usePersonalStore()
-	const store = useModelStore()
 	if (personal.kickoutRequired === 2) {
 		// May only record a vote rather than actually kicking out (3p+ games)
 		const result = await IO.kickout()
@@ -130,9 +129,8 @@ export async function actionPlayerKickout() {
 
 		controller.currentPlayerObj().displayName = rf.BOT_NAME
 
-		// Remove kicked player (now a bot) from turnOrder only
-		store.gameflow.turnOrder = filterBotsFromOrder(store.gameflow.turnOrder)
-
+		// endPlayerTurn must still see the kicked player as current, otherwise
+		// that player's famine/pollution graves are recorded under the next player.
 		controller.endPlayerTurn()
 	}
 }
@@ -145,10 +143,8 @@ export async function actionGraveGameOver() {
 
 	controller.currentPlayerObj().displayName = rf.BOT_NAME
 
-	// Remove player (now a bot) from turnOrder only
-	const store = useModelStore()
-	store.gameflow.turnOrder = filterBotsFromOrder(store.gameflow.turnOrder)
-
+	// endPlayerTurn must still see the losing player as current, otherwise
+	// that player's famine/pollution graves are recorded under the next player.
 	controller.endPlayerTurn()
 }
 

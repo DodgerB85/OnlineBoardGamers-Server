@@ -100,7 +100,7 @@ export function decompressChatData(data, baseTimestamp = 0) {
 export function compressGameData(obj) {
 	const json = JSON.stringify(obj)
 	// eslint-disable-next-line no-undef
-	const compressed = pako.gzip(json)
+	const compressed = pako.gzip(json, { level: 9 })
 	return bytesToBase64(new Uint8Array(compressed))
 }
 

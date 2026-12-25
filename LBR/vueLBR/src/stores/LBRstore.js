@@ -5,15 +5,11 @@ export const useModelStore = defineStore("model", () => {
 	const game = ref(null);
 	const gameID = ref(0);
 	const gameName = ref("");
-	// Chosen on the create page and carried in startingOptions; the first client
-	// deals the opening position on this board.
-	const mapName = ref("default");
-	const finishRound = ref(false);
 	const playerNames = ref([]);
 	const displayNames = ref({});
-	const currentPlayers = ref([]);
 	const missingPlayers = ref([]);
 	const aiSeats = ref([]);
+	const canPlayAi = ref(false);
 	const latestUpdate = ref(0);
 	const finishedGame = ref(false);
 	const chatData = ref("");
@@ -21,9 +17,22 @@ export const useModelStore = defineStore("model", () => {
 	const notes = ref("");
 	const secondsToNextKickout = ref(0);
 	const kickoutRequired = ref(0);
-	const kickoutVotesData = ref({});
 	const kickoutVoteThreshold = ref(0);
+	const kickoutVotesData = ref({});
 	const chatNotification = ref(false);
+	const connection = ref("offline");
+	// Replay holds the live position aside and shows rebuilt positions in game.
+	const replayIndex = ref(-1);
+	const replayPoints = ref([]);
+	const liveGame = ref(null);
+	// Local edit history for the current turn: the state before each saved action
+	// and the state at the turn's start. Both are cleared by any imported position.
+	const undoStack = ref([]);
+	const turnStart = ref(null);
+	// Local actions applied since the last server commit, sent together.
+	const pendingActions = ref([]);
+	const statsExcludeVotesData = ref({});
+	const deleteVotesData = ref({});
 	const gameMessages = reactive({ errorText: "", successText: "" });
 	const viewSettings = reactive({
 		showHistory: false,
@@ -32,12 +41,20 @@ export const useModelStore = defineStore("model", () => {
 		showBug: false,
 		showRewindPanel: false,
 		showResignPanel: false,
+		showReplayPanel: false,
+		generatingReplay: false,
+		replayAtBottom: false,
 		mode: "idle",
 		selectedColour: null,
-		showGameOver: true,
+		pendingMonumentAt: null,
 		saving: false,
+		pauseOnAi: true,
+		aiPaused: false,
+		aiHighlight: [],
+		aiAction: null,
 		boardZoom: 1,
 		historyHover: null,
+		historySelected: null,
 	});
 	const selectedSwap = reactive({ R: {}, B: {}, G: {}, K: {} });
 
@@ -45,13 +62,11 @@ export const useModelStore = defineStore("model", () => {
 		game,
 		gameID,
 		gameName,
-		mapName,
-		finishRound,
 		playerNames,
 		displayNames,
-		currentPlayers,
 		missingPlayers,
 		aiSeats,
+		canPlayAi,
 		latestUpdate,
 		finishedGame,
 		chatData,
@@ -59,9 +74,18 @@ export const useModelStore = defineStore("model", () => {
 		notes,
 		secondsToNextKickout,
 		kickoutRequired,
-		kickoutVotesData,
 		kickoutVoteThreshold,
+		kickoutVotesData,
 		chatNotification,
+		connection,
+		replayIndex,
+		replayPoints,
+		liveGame,
+		undoStack,
+		turnStart,
+		pendingActions,
+		statsExcludeVotesData,
+		deleteVotesData,
 		gameMessages,
 		viewSettings,
 		selectedSwap,

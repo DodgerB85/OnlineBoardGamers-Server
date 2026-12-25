@@ -11,8 +11,8 @@
  * component.
  */
 import { ActionType } from "./ROWreference"
-import { CattleType, isCattleCard, isObjectiveCard } from "./ROWcore"
-import { JOB_MARKET_COST, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
+import { CattleType, DiscColor, UNLOCKABLE_INFO, Unlockable, handFee, isCattleCard, isObjectiveCard } from "./ROWcore"
+import { JOB_MARKET_COST, CATTLE_COSTS, neutralBuildingAction, playerBuildingAction, playerBuildingInfo } from "./ROWdata"
 
 /** Trail location rectangles, keyed by engine location name. */
 export const TRAIL_SPOTS = {
@@ -315,11 +315,82 @@ export function armedTrailMove(game, liveActions, selected) {
 
 /** Spots a building move can reach, used to tell a forced move from a real choice. */
 export function trailMoveTargets(game, type) {
-	return game.getTrail().possibleMovesFrom(game.currentPlayer, game.playerState(game.currentPlayer).balance, game.moveStepLimit(type) ?? game.getStepLimit(), game.state.players.length)
+	const moves = game.getTrail().possibleMovesFrom(game.currentPlayer, game.playerState(game.currentPlayer).balance, game.moveStepLimit(type) ?? game.getStepLimit(), game.state.players.length)
+	// The objective-card move explicitly may not reach Kansas City (RULES 12.3).
+	return type === ActionType.MOVE_3_FORWARD_WITHOUT_FEES ? moves.filter((m) => trailMoveAllowed(type, moveDestination(m))) : moves
 }
 
 export function moveDestination(m) {
 	return m.steps[m.steps.length - 1]
+}
+
+/** Dollars a move really costs, counting hand fees paid to other players as well as the bank. */
+export function moveTotalCost(move) {
+	return move.cost + Object.values(move.playerFees ?? {}).reduce((sum, fee) => sum + fee, 0)
+}
+
+/** The fee actually paid on each step of a route and the running total, matching Trail.buildMove. */
+export function routeStepFees(game, steps) {
+	let remaining = game.playerState(game.currentPlayer).balance
+	let cumulative = 0
+	return steps.map((name) => {
+		const loc = game.getTrail().getLocation(name)
+		let fee = 0
+		// Own private buildings never charge a hand fee; neutral buildings have no hand.
+		if (!(loc.kind === "BUILDING" && loc.building && (loc.building.player === null || loc.building.player === game.currentPlayer)))
+			fee = Math.min(remaining, handFee(loc.getHand(game.edition), game.state.players.length))
+		remaining -= fee
+		cumulative += fee
+		return { fee, cumulative }
+	})
+}
+
+/** Cheapest route to each destination, preferring fewer steps when the total cost ties. */
+export function cheapestMovePerDestination(moves) {
+	const out = new Map()
+	const totals = new Map()
+	for (const move of moves) {
+		const to = moveDestination(move)
+		const total = moveTotalCost(move)
+		const best = out.get(to)
+		if (!best || total < totals.get(to) || (total === totals.get(to) && move.steps.length < best.steps.length)) {
+			out.set(to, move)
+			totals.set(to, total)
+		}
+	}
+	return out
+}
+
+/** The objective-card move explicitly may not reach Kansas City (RULES 12.3). */
+export function trailMoveAllowed(type, destination) {
+	return !(type === ActionType.MOVE_3_FORWARD_WITHOUT_FEES && destination === "KANSAS_CITY")
+}
+
+/** Trade with the Indians must pay a negative teepee value in full. */
+export function canAffordTrade(location, balance) {
+	const reward = location?.def?.reward ?? 0
+	return reward >= 0 || balance >= -reward
+}
+
+/** The 1st-edition remove-card auxiliaries need a real hand card to remove. */
+export function auxiliaryCardsToRemove(action) {
+	if (action === ActionType.MOVE_ENGINE_1_BACKWARDS_TO_REMOVE_1_CARD) return 1
+	if (action === ActionType.MOVE_ENGINE_2_BACKWARDS_TO_REMOVE_2_CARDS) return 2
+	return 0
+}
+
+/**
+ * Price tag for a cattle-market card: cheapest single buy within the remaining
+ * cowboys. No cowboy-compatible single option is shown as a red dash, so the
+ * player can tell "too many cowboys" apart from "not enough dollars".
+ */
+export function cattlePrice(card, cowboysRemaining, balance) {
+	const singles = (CATTLE_COSTS[card.value] ?? []).filter((c) => !c.pair)
+	if (!singles.length) return null
+	const withinCowboys = singles.filter((c) => c.cowboys <= cowboysRemaining)
+	if (!withinCowboys.length) return { text: "—", affordable: false }
+	const cheapest = Math.min(...withinCowboys.map((c) => c.dollars))
+	return { text: `$${cheapest}`, affordable: balance >= cheapest }
 }
 
 /** True when ending the move here leaves only one single auxiliary action in phase B. */
@@ -384,6 +455,7 @@ const ACTION_DOLLARS = {
 	PAY_2_DOLLARS_TO_MOVE_ENGINE_2_FORWARD: 2,
 	PAY_1_DOLLAR_AND_MOVE_ENGINE_1_BACKWARDS_TO_GAIN_1_CERTIFICATE: 1,
 	PAY_2_DOLLARS_AND_MOVE_ENGINE_2_BACKWARDS_TO_GAIN_2_CERTIFICATES: 2,
+	REMOVE_HAZARD: 7,
 	REMOVE_HAZARD_FOR_2_DOLLARS: 2,
 	REMOVE_HAZARD_FOR_5_DOLLARS: 5,
 }
@@ -450,6 +522,26 @@ export function canAffordAction(g, action) {
 			)
 	}
 	return true
+}
+
+/** Pure certificate-gain actions that do nothing while the next space is covered by a disc. */
+const CERTIFICATE_GAIN_ACTIONS = new Set([
+	ActionType.GAIN_1_CERTIFICATE,
+	ActionType.GAIN_2_CERTIFICATES,
+	ActionType.MAX_CERTIFICATES,
+	ActionType.GAIN_1_CERTIFICATE_PER_BELL,
+	ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE,
+	ActionType.DISCARD_1_JERSEY_TO_GAIN_2_CERTIFICATES,
+	ActionType.DISCARD_1_CATTLE_CARD_TO_GAIN_1_CERTIFICATE,
+	ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES,
+	ActionType.DISCARD_1_BLACK_ANGUS_TO_GAIN_2_CERTIFICATES,
+])
+
+/** True when a certificate-only action cannot advance the marker past the current certificate limit. */
+export function certificateGainBlocked(g, action) {
+	if (!CERTIFICATE_GAIN_ACTIONS.has(action)) return false
+	const ps = g.currentPlayerState()
+	return ps.tempCertificates >= ps.getTempCertificateLimit()
 }
 
 /** Cheapest worker left on the job market for a hire action, including its cost modifier. */
@@ -557,6 +649,7 @@ export const NEEDS_PARAMS = new Set([
 	ActionType.PLACE_BUILDING,
 	ActionType.PLACE_CHEAP_BUILDING,
 	ActionType.PLACE_BUILDING_FOR_FREE,
+	ActionType.USE_ADJACENT_BUILDING,
 	ActionType.REMOVE_HAZARD,
 	ActionType.REMOVE_HAZARD_FOR_FREE,
 	ActionType.REMOVE_HAZARD_FOR_2_DOLLARS,
@@ -607,13 +700,26 @@ export function buildingInteraction(locName, game, liveActions) {
 		const local = buildingLocalAction(loc, game)
 		const offered = new Set(local ? local.getPossibleActions() : [])
 		const layoutActions = [...offered]
+		// The location bonus has its own printed area, outside the building's panels.
+		if (loc.riskAction) offered.add(loc.riskAction)
 		const options = [...offered].filter((a) => liveActions.includes(a))
 		if (options.length) return { mode: "activate", location: locName, options, layoutActions }
 	}
-	if (liveActions.includes(ActionType.USE_ADJACENT_BUILDING) && game.getTrail().getAdjacentLocations(current).includes(locName)) {
+	// 8b/6b copy from the building that was actually activated last, not the cattleman's spot.
+	const adjacentFrom = last ?? current
+	if (liveActions.includes(ActionType.USE_ADJACENT_BUILDING) && game.getTrail().getAdjacentLocations(adjacentFrom).includes(locName)) {
+		const local = buildingLocalAction(loc, game)
+		if (local?.canPerform(ActionType.USE_ADJACENT_BUILDING) && ps.locationsActivatedInTurn.includes(locName)) return null
 		return { mode: "adjacent", location: locName, options: [ActionType.USE_ADJACENT_BUILDING], layoutActions: [ActionType.USE_ADJACENT_BUILDING] }
 	}
 	return null
+}
+
+/** Live location bonuses attached to this building, excluding adjacent-copy targets. */
+export function buildingBonusActions(locName, game, liveActions) {
+	const inter = buildingInteraction(locName, game, liveActions)
+	const bonus = game.getTrail().getLocation(locName)?.riskAction
+	return inter?.mode === "activate" && bonus && inter.options.includes(bonus) ? [bonus] : []
 }
 
 /** Every building action currently reachable through a board interaction. */
@@ -625,6 +731,80 @@ export function activeBuildingActions(game, liveActions) {
 		if (inter) for (const a of inter.options) if (!MARKET_DRAW_ACTIONS.has(a)) set.add(a)
 	}
 	return set
+}
+
+/**
+ * Building local actions whose targets stay dark until the player clicks their
+ * printed region. `focus` is { location, action } from the clicked region.
+ */
+export function unfocusedBuildingActions(game, liveActions, focus) {
+	const ps = game.currentPlayerState()
+	const current = game.getTrail().currentLocation(game.currentPlayer)
+	const last = ps.getLastActivatedLocation()
+	for (const locName of [current, last]) {
+		if (!locName) continue
+		const inter = buildingInteraction(locName, game, liveActions)
+		if (!inter || inter.mode !== "activate") continue
+		const focusedAction = focus && focus.location === inter.location ? focus.action : null
+		// Cattle market actions run from the market below the board, not a map region.
+		return inter.options.filter((a) => a !== focusedAction && a !== ActionType.BUY_CATTLE && a !== ActionType.DRAW_2_CATTLE_CARDS)
+	}
+	return []
+}
+
+/** Live actions whose targets/choices may light up right now. */
+export function focusedActions(game, liveActions, focus) {
+	const waiting = new Set(unfocusedBuildingActions(game, liveActions, focus))
+	return liveActions.filter((a) => !waiting.has(a))
+}
+
+/**
+ * A station upgrade whose station is already known (the current turnout or the
+ * station town just branched onto). Returns the direct-disc offer so the UI can
+ * skip the pointless station click: clicking the player-board disc pays and
+ * places it in one step. Unaffordable or downgrade-only upgrades return null
+ * and keep the map station click as the fallback.
+ */
+export function stationUpgradeByDisc(game, liveActions) {
+	const ps = game.currentPlayerState()
+	const rt = game.getRailroadTrack()
+	let action = null
+	let stationIndex = -1
+	if (liveActions.includes(ActionType.UPGRADE_STATION)) {
+		action = ActionType.UPGRADE_STATION
+		stationIndex = rt.stations.findIndex((s) => s.space === rt.currentSpace(game.currentPlayer))
+	} else if (liveActions.includes(ActionType.UPGRADE_STATION_TOWN)) {
+		action = ActionType.UPGRADE_STATION_TOWN
+		const index = rt.stationForTown(ps.lastPlacedBranchlet)
+		stationIndex = typeof index === "number" ? index : -1
+	}
+	if (stationIndex < 0) return null
+	const station = rt.stations[stationIndex]
+	if (!station || station.upgradedBy.includes(game.currentPlayer) || ps.balance < station.cost) return null
+	const balance = ps.balance - station.cost
+	const rttn = game.isRailsToTheNorth()
+	const canUnlock = (u) => {
+		const info = UNLOCKABLE_INFO[u]
+		return !!info && (ps.unlocked[u] ?? 0) < info.count && balance >= info.cost && (u !== Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET || rttn)
+	}
+	const canRemove = (colors) => Object.values(Unlockable).some((u) => colors.includes(UNLOCKABLE_INFO[u].discColor) && canUnlock(u))
+	let unlock = null
+	if (canRemove(station.discColors)) unlock = station.discColors.includes(DiscColor.BLACK) ? ActionType.UNLOCK_BLACK_OR_WHITE : ActionType.UNLOCK_WHITE
+	else if (canRemove([DiscColor.BLACK])) unlock = ActionType.UNLOCK_BLACK_OR_WHITE
+	if (!unlock) return null
+	return { action, station, unlock }
+}
+
+/** The one-click upgrade/unlock pair for a player-board disc, or null when that disc is not eligible. */
+export function stationUpgradeDiscAction(game, offer, disc) {
+	if (!offer || !disc) return null
+	const ps = game.currentPlayerState()
+	const info = UNLOCKABLE_INFO[disc.u]
+	if (!info || (ps.unlocked[disc.u] ?? 0) !== disc.nth - 1) return null
+	if (ps.balance - offer.station.cost < info.cost) return null
+	if (offer.unlock === ActionType.UNLOCK_WHITE && info.discColor !== DiscColor.WHITE) return null
+	if (disc.u === Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET && !game.isRailsToTheNorth()) return null
+	return { type: offer.action, unlock: offer.unlock }
 }
 
 /** Printed action regions used by both the trail and its enlarged building preview. */
@@ -640,7 +820,7 @@ export function buildingActionRegions(name, rect, inter, game) {
 		"3a": 185, "3b": 182, "4a": 182, "4b": 182,
 		"5a": second ? 183 : 205, "5b": 185, "6a": second ? 183 : 185,
 		"8a": 192, "9a": 192, "10a": 192, "10b": 192,
-		"11a": 188, "12b": 189, "13a": second ? 190 : 189, "13b": second ? 190 : 189,
+		"11a": 188, "12a": second ? 190 : 185, "12b": 189, "13a": second ? 190 : 189, "13b": second ? 190 : 189,
 	}
 	const x = (value) => rect.x + rect.w * value / 376
 	const y = (value) => rect.y + rect.h * value / 376
@@ -651,7 +831,10 @@ export function buildingActionRegions(name, rect, inter, game) {
 	let groups
 	let shapes
 
-	if (inter.mode === "activate" && name === "11a" && second) {
+	if (inter.mode === "activate" && second && name === "13a") {
+		groups = [[0], [1], [2]]
+		shapes = [panel(left, 136), panel(136, 240), panel(240, right)]
+	} else if (inter.mode === "activate" && name === "11a" && second) {
 		groups = [[0], [0]]
 		shapes = [panel(left, middle), panel(middle, right)]
 	} else if (inter.mode === "adjacent" || allActions.length <= 1) {
@@ -699,8 +882,12 @@ export function buildingActionRegions(name, rect, inter, game) {
 	return groups
 		.map((slots, index) => ({
 			points: shapes[index],
-			actions: slots.map((slot) => allActions[slot]).filter((action) => actions.includes(action) && !MARKET_DRAW_ACTIONS.has(action)),
+			actions: slots.map((slot) => allActions[slot]).filter((action) => actions.includes(action)),
 		}))
 		.filter((region) => region.actions.length)
-		.map((region) => ({ ...region, affordable: region.actions.some((a) => canAffordAction(game, a)) }))
+		.map((region) => ({
+			...region,
+			affordable: region.actions.some((a) => canAffordAction(game, a)),
+			blocked: region.actions.every((a) => certificateGainBlocked(game, a)),
+		}))
 }

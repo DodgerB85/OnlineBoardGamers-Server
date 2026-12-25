@@ -3,17 +3,8 @@ var global = {}
 document.addEventListener("DOMContentLoaded", function () {
 	// Update all times to local
 
-	document.querySelector("#FCM").addEventListener("click", () => show_playerStatsTab("FCM"))
-	document.querySelector("#HLC").addEventListener("click", () => show_playerStatsTab("HLC"))
-	document.querySelector("#BUS").addEventListener("click", () => show_playerStatsTab("BUS"))
-	document.querySelector("#TGZ").addEventListener("click", () => show_playerStatsTab("TGZ"))
-	document.querySelector("#CNS").addEventListener("click", () => show_playerStatsTab("CNS"))
-	document.querySelector("#AQY").addEventListener("click", () => show_playerStatsTab("AQY"))
-	document.querySelector("#IND").addEventListener("click", () => show_playerStatsTab("IND"))
-	document.querySelector("#KFW").addEventListener("click", () => show_playerStatsTab("KFW"))
-	document.querySelector("#WEB").addEventListener("click", () => show_playerStatsTab("WEB"))
-	document.querySelector("#RNB").addEventListener("click", () => show_playerStatsTab("RNB"))
-	document.querySelector("#URR").addEventListener("click", () => show_playerStatsTab("URR"))
+	const gameTabs = document.querySelectorAll("#playerStatsTabs .tablinks")
+	gameTabs.forEach((tab) => tab.addEventListener("click", () => show_playerStatsTab(tab.id)))
 
 	// Game list tabs: one list visible at a time, reusing the lobby tab strip.
 	var gamesTabs = document.querySelectorAll("#playerInfoGamesTabs [role='tab']")
@@ -37,43 +28,10 @@ document.addEventListener("DOMContentLoaded", function () {
 		trainingGameDeleteDivs[i].onclick = function (event) {
 			event.cancelBubble = true
 			event.stopPropagation()
-			let _gameID = 0
-
-			var URLstring
-			if (this.parentNode.parentNode.id.slice(0, 3) === "FCM") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "FCM"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "HLC") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "HLC"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "BUS") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "BUS"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "TGZ") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "TGZ"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "CNS") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "CNS"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "AQY") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "AQY"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "IND") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "IND"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "KFW") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "KFW"
-			} else if (this.parentNode.parentNode.id.slice(0, 3) === "WEB") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "WEB"
-			}else if (this.parentNode.parentNode.id.slice(0, 3) === "RNB") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "RNB"
-			}else if (this.parentNode.parentNode.id.slice(0, 3) === "URR") {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-				URLstring = "URR"
-			}
+			const match = this.parentNode.parentNode.id.match(/^([A-Z]{2,3})gamesRow(\d+)$/)
+			if (!match) return
+			const URLstring = match[1]
+			const _gameID = parseInt(match[2])
 
 			let csrftoken = getCookie("csrftoken")
 			var action = "deleteTrgGame"
@@ -123,8 +81,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 	}
 
-	global.game = "FCM"
-	show_playerStatsTab(global.game)
+	global.game = gameTabs[0]?.id
+	if (global.game) show_playerStatsTab(global.game)
 })
 
 function show_playerStatsTab(game) {
@@ -138,58 +96,17 @@ function show_playerStatsTab(game) {
 		playerStatsDiv[i].style.display = "none"
 	}
 
-	// Set up correct player display
-	if (game === "FCM") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "HLC") {
-		document.getElementsByClassName("players2")[1].style.display = "none"
-		document.getElementsByClassName("players6")[1].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "BUS") {
-		document.getElementsByClassName("players2")[2].style.display = "none"
-		document.getElementsByClassName("players6")[2].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "TGZ") {
-		document.getElementsByClassName("players6")[3].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "CNS") {
-		document.getElementsByClassName("players5")[4].style.display = "none"
-		document.getElementsByClassName("players6")[4].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "AQY") {
-		document.getElementsByClassName("players5")[5].style.display = "none"
-		document.getElementsByClassName("players6")[5].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "IND") {
-		document.getElementsByClassName("players6")[6].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "KFW") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "WEB") {
-		document.getElementsByClassName("players5")[8].style.display = "none"
-		document.getElementsByClassName("players6")[8].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	} else if (game === "RNB") {
-		document.getElementById(game).classList.add("active")
-	} else if (game === "URR") {
-		document.getElementsByClassName("players2")[11].style.display = "none"
-		document.getElementById(game).classList.add("active")
-	}
+	const panel = document.getElementById("playerStatsDiv" + game)
+	if (!panel) return
 
-	var divToDisplay = "playerStatsDiv"
-	if (game === "FCM") divToDisplay += "0"
-	else if (game === "HLC") divToDisplay += "1"
-	else if (game === "BUS") divToDisplay += "2"
-	else if (game === "TGZ") divToDisplay += "3"
-	else if (game === "CNS") divToDisplay += "4"
-	else if (game === "AQY") divToDisplay += "5"
-	else if (game === "IND") divToDisplay += "6"
-	else if (game === "KFW") divToDisplay += "7"
-	else if (game === "WEB") divToDisplay += "8"
-	else if (game === "RNB") divToDisplay += "9"
-	else if (game === "URR") divToDisplay += "11"
-	// Show the correct Div
-	document.getElementById(divToDisplay).style.display = "block"
+	if (["HLC", "BUS", "URR", "DDL"].includes(game)) panel.querySelector(".players2").style.display = "none"
+	if (["CNS", "AQY", "WEB", "ROW", "LBR"].includes(game)) panel.querySelector(".players5").style.display = "none"
+	if (["HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "WEB", "ROW", "LBR", "PPF", "DDL"].includes(game)) panel.querySelector(".players6").style.display = "none"
+
+	if (game === "NTR") panel.querySelectorAll(".players3, .players4, .players5, .players6").forEach((row) => (row.style.display = "none"))
+
+	document.getElementById(game).classList.add("active")
+	panel.style.display = "block"
 }
 // get CSRF for javascript
 function getCookie(name) {

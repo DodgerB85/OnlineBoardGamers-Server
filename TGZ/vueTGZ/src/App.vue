@@ -117,13 +117,14 @@ async function initGame() {
 			rf.SUPER_USERS.push("TGZtourneyAdmin")
 			rf.debugUsers.push("TGZtourneyAdmin")
 		}
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 		if (personal.statsExcludedGame) personal.votedToExclude = true
 		//store.refSize = 240
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
 			if (personal.kickoutRequired === 1) {
@@ -145,21 +146,13 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 
 		personal.notes = funcs.htmlUnescape(window.initData.notes)
 		if (window.initData.chatNotification) {
 			store.topMenuViews.showChat = true
-			setTimeout(function () {
-				var el = document.getElementById("wholeChat")
-				if (!el) return
-				var cs = getComputedStyle(el)
-				var b = document.getElementById("footer").getBoundingClientRect().top
-				var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-				el.style["max-height"] = String(parseInt(b - a)) + "px"
-			}, 500)
 		}
 		personal.preferredColour = window.initData.preferredTGZoptions ? window.initData.preferredTGZoptions[0] : -1
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
@@ -272,7 +265,7 @@ async function initGame() {
 					god: [[rf.NO_god, 0]],
 					specialists: [],
 					techs: [],
-					maxVR: 20 + 0.1 * i,
+					maxVR: model.startingMaxVR(i, window.initData.playerNames.length),
 				})
 			}
 			// Now insert display names
@@ -343,6 +336,12 @@ async function initGame() {
 } // end initGame
 
 initGame()
+watch(
+  () => store.gameflow.phase,
+  (phase) => {
+    if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+  }
+)
 
 if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
 	model.setupStatsMode()
@@ -350,7 +349,7 @@ if (store.gameflow.phase === rf.PHASE_GAME_OVER) {
 
 /********************************* */
 
-if (personal.name !== "admin" && personal.name !== "BotKickStarter" && personal.name !== "TGZtourneyAdmin") {
+if (personal.name !== "admin" && !rf.SUPER_USERS.includes(personal.name) && personal.name !== "TGZtourneyAdmin") {
 	// Context-menu suppression now lives on the map board only; the rest of the page keeps normal browser behaviour.
 }
 //map.newMap(2)
@@ -402,10 +401,10 @@ document.addEventListener("keyup", function (event) {
 		else if (store.context.action === rf.ACT_BUILD_SEC_CRAFTSMAN) store.context.indexesToHighlightClick = map.getAllowedIndexesToPlaceSecCraftsman(store.context.itemBeingAdded, store.context.range, store.context.itemBeingAddedRotation)[0]
 	} else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) history.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) history.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) history.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) history.performStep(1)
 	}
 })
 
@@ -470,7 +469,7 @@ function getSplitUIleftMinWidth() {
 							<div id="mainAreaLessHistory">
 								<ActionArea />
 								<MapArea />
-								<ReplayArea v-if="store.topMenuViews.replayUIlocation === 1" />
+								<ReplayArea v-if="store.topMenuViews.replayUIlocation === 1 && !store.topMenuViews.generatingReplay" />
 
 								<DebugArea />
 							</div>

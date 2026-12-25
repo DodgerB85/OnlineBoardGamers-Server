@@ -1,11 +1,15 @@
 #### THESE ITEMS SHOULD BE "PURE" AND INDEPENDENT OF ANY MODELS
 
 import copy
+import ipaddress
 import json
 import math
+import socket
 import time
 from urllib.parse import quote, urlparse
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.utils.html import escape
 from django.utils.translation import gettext, gettext_lazy
 
@@ -13,10 +17,13 @@ import AQY.AQYconstants as rfAQY
 import DDL.DDLconstants as rfDDL
 import FCM.FCMconstants as rfFCM
 import LBR.LBRconstants as rfLBR
+import PPF.PPFconstants as rfPPF
+import JCS.JCSconstants as rfJCS
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 import RNB.RNBconstants as rfRNB
 import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 import URR.URRconstants as rfURR
 
 SHADOW_USERNAMES = [
@@ -47,9 +54,13 @@ SR_GAMES_CODES_AND_NAMES_CHOICES = [
     ("URR", gettext_lazy("UR: 1830 BC")),
     ("DDL", gettext_lazy("Duck Dealer")),
     ("ROW", gettext_lazy("Ranchers of the Old West")),
+    ("UND", gettext_lazy("Undaunted Normandy")),
     ("NTR", gettext_lazy("Napoleon's Triumph")),
     ("LBR", gettext_lazy("Land Between Rivers")),
+    ("PPF", gettext_lazy("Pax Pamir 1e")),
+    ("JCS", gettext_lazy("John Company")),
 ]
+SR_GAME_CODE_TITLES = dict(SR_GAMES_CODES_AND_NAMES_CHOICES)
 
 SR_WEBHOOK_CHOICES = {
     DISCORD: gettext_lazy("Discord"),
@@ -64,7 +75,37 @@ SR_WEBHOOK_HOSTS = {
 }
 
 
+def SR_valid_custom_webhook_url(url):
+    try:
+        URLValidator()(url)
+        parsed = urlparse(url)
+        port = parsed.port
+    except (ValidationError, ValueError):
+        return False
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    try:
+        addresses = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    if not addresses:
+        return False
+    for info in addresses:
+        try:
+            if not ipaddress.ip_address(info[4][0]).is_global:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
 def SR_valid_webhook_url(webhook_type, url):
+    if webhook_type == OTHER:
+        return SR_valid_custom_webhook_url(url)
     try:
         parsed = urlparse(url)
     except ValueError:
@@ -587,6 +628,17 @@ def SR_currentTurnString(gameCode, turn, phase):
 
         return currentTurnString
 
+    elif gameCode == "UND":
+        currentTurnString = str(turn) + " - "
+        if phase == rfUND.PHASE_SETUP:
+            currentTurnString += gettext("Setup")
+        elif phase == rfUND.PHASE_MAIN:
+            currentTurnString += gettext("Main")
+        elif phase == rfUND.PHASE_GAME_OVER:
+            currentTurnString += gettext("Game End")
+
+        return currentTurnString
+
     elif gameCode == "NTR":
         currentTurnString = gettext("Round") + " " + str(turn)
         if phase == 0:
@@ -603,6 +655,11 @@ def SR_currentTurnString(gameCode, turn, phase):
         if phase == rfLBR.PHASE_GAME_OVER:
             currentTurnString += " - " + gettext("Game End")
         return currentTurnString
+
+    elif gameCode == "PPF":
+        return gettext("Game End") if phase == rfPPF.PHASE_GAME_OVER else gettext("Playing")
+    elif gameCode == "JCS":
+        return gettext("Game End") if phase == rfJCS.PHASE_GAME_OVER else gettext("Playing")
 
 
 def SR_timeControlString(kickoutDuration):
@@ -1120,15 +1177,72 @@ def SR_getKFWstartingOptionsHTML(startingOptionsArr):
     return startingOptionsHTML
 
 
+def SR_getPPFstartingOptionsHTML(startingOptionsArr):
+    names = {
+        "nationBuilding": gettext("Nation Building"),
+        "badal": gettext("Badal"),
+        "wazirs": gettext("Wazirs only"),
+        "khyberKnives": gettext("Khyber Knives"),
+        "openHands": gettext("Open hands"),
+    }
+    badges = [
+        "<span class='startingOption startingOptionText' title='"
+        + escape(names[rule]) + "'>" + escape(names[rule]) + "</span>"
+        for rule in rfPPF.canonical_optional_rules(startingOptionsArr)
+    ]
+    if rfPPF.AI_AGGRESSIVE in startingOptionsArr:
+        label = escape(gettext("Aggressive AI"))
+        badges.append(f"<span class='startingOption startingOptionText' title='{label}'>{label}</span>")
+    for option, name, icon in [
+        (rf.SO_LEARNING_GAME, gettext("Learning Game"), "so_learningGame.svg"),
+        (rf.SO_EXPERIENCED_GAME, gettext("Experienced Game"), "so_experiencedGame.svg"),
+    ]:
+        if option in startingOptionsArr:
+            badges.append("<img class='startingOption' src='/static/Lobby/images/startingOptions/"
+                          + icon + "' title='" + escape(name) + "'>")
+    return "".join(badges)
+
+
 def SR_getLBRstartingOptionsHTML(startingOptionsArr):
     if not startingOptionsArr:
         return ""
+    mapNames = {
+        "map:default": gettext("Standard board"),
+        "map:twin-bends": gettext("Twin Bends"),
+        "map:long-bend": gettext("Long Bend"),
+        "map:the-fork": gettext("The Fork"),
+    }
     startingOptionsHTML = ""
     for option in startingOptionsArr:
+        if option in mapNames:
+            startingOptionsHTML += (
+                "<span class='startingOption startingOptionText' title='"
+                + gettext("Board")
+                + "'>"
+                + mapNames[option]
+                + "</span>"
+            )
+        if option == "finishRound":
+            startingOptionsHTML += (
+                "<span class='startingOption startingOptionText' title='"
+                + gettext("Play out the final round")
+                + "'>"
+                + gettext("Full round")
+                + "</span>"
+            )
         if option == rf.SO_LEARNING_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
         if option == rf.SO_EXPERIENCED_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+    if any(isinstance(option, str) and option.startswith("ai:") for option in startingOptionsArr):
+        label = escape(gettext("Play against the LBR AI"))
+        startingOptionsHTML += (
+            "<img class='startingOption' src='/static/LBR/images/startingOptions/so_lbrAI.svg' alt='"
+            + label
+            + "' title='"
+            + label
+            + "'>"
+        )
     return startingOptionsHTML
 
 
@@ -1159,27 +1273,44 @@ def SR_getROWstartingOptionsHTML(startingOptionsArr):
         if option == rf.SO_EXPERIENCED_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
         if option == rfROW.SO_SECOND_EDITION:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Second edition") + "'>2nd ed</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_secondEdition.svg' alt='" + gettext("Second edition") + "' title='" + gettext("Second edition") + "'>"
         if option == rfROW.SO_RTTN:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Rails to the North") + "'>RttN</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_railsToTheNorth.svg' alt='" + gettext("Rails to the North") + "' title='" + gettext("Rails to the North") + "'>"
         if option == rfROW.SO_SIMMENTAL:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Simmental cattle") + "'>Sim</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_simmental.svg' alt='" + gettext("Simmental cattle") + "' title='" + gettext("Simmental cattle") + "'>"
         if option == rfROW.SO_MODE_STRATEGIC:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Strategic mode") + "'>Strategic</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_strategic.svg' alt='" + gettext("Strategic mode") + "' title='" + gettext("Strategic mode") + "'>"
         if option == rfROW.SO_BUILDINGS_BEGINNER:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Beginner buildings") + "'>Beginner</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_beginnerBuildings.svg' alt='" + gettext("Beginner buildings") + "' title='" + gettext("Beginner buildings") + "'>"
         if option == rfROW.SO_PLAYER_ORDER_BIDDING:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Bidding for player order") + "'>Bidding</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_bidding.svg' alt='" + gettext("Bidding for player order") + "' title='" + gettext("Bidding for player order") + "'>"
         if option == rfROW.SO_VARIANT_BALANCED:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Balanced variant") + "'>Balanced</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_balanced.svg' alt='" + gettext("Balanced variant") + "' title='" + gettext("Balanced variant") + "'>"
         if option == rfROW.SO_STATION_MASTER_PROMOS:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Station master promos") + "'>Promos</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_stationMasterPromos.svg' alt='" + gettext("Station master promos") + "' title='" + gettext("Station master promos") + "'>"
         if option == rfROW.SO_BUILDING_11:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Building 11") + "'>Bldg 11</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building11.svg' alt='" + gettext("Building 11") + "' title='" + gettext("Building 11") + "'>"
         if option == rfROW.SO_BUILDING_13:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Building 13") + "'>Bldg 13</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_building13.svg' alt='" + gettext("Building 13") + "' title='" + gettext("Building 13") + "'>"
         if option in rfROW.AUTOMA_OPTIONS:
-            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + gettext("Garth automa") + "'>Garth</span>"
+            startingOptionsHTML += "<img class='startingOption' src='/static/ROW/images/startingOptions/so_garth.svg' alt='" + gettext("Garth automa") + "' title='" + gettext("Garth automa") + "'>"
+
+    return startingOptionsHTML
+
+
+def SR_getUNDstartingOptionsHTML(startingOptionsArr):
+    if not startingOptionsArr:
+        return ""
+    startingOptionsHTML = ""
+    for option in startingOptionsArr:
+        if option == rf.SO_LEARNING_GAME:
+            startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
+        elif option == rf.SO_EXPERIENCED_GAME:
+            startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
+        elif isinstance(option, int) and rfUND.SO_SCENARIO_BASE + rfUND.SCENARIO_MIN <= option <= rfUND.SO_SCENARIO_BASE + rfUND.SCENARIO_MAX:
+            scenario = option - rfUND.SO_SCENARIO_BASE
+            label = escape(gettext("Scenario %(scenario)s") % {"scenario": scenario})
+            startingOptionsHTML += f"<span class='startingOption startingOptionText' title='{label}'>{label}</span>"
 
     return startingOptionsHTML
 
@@ -1230,8 +1361,28 @@ def SR_getRNBstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_jumpStart.svg' title='" + gettext("Jump Start") + "'>"
         if option == rfRNB.SO_USE_SOLO_MINE_RULES:
             startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_useSoloMineRules.svg' title='" + gettext("Solo Mine Rules\nFixed Mine Output") + "'>"
+        if option == rfRNB.SO_TEAM_GAME:
+            startingOptionsHTML += "<img class='startingOption' src='/static/Lobby/images/startingOptions/RNB_teamGame.svg' title='" + gettext("Team Game") + "'>"
 
     return startingOptionsHTML
+
+
+RNB_NORMAL_SOLO_TURNS = 20
+
+
+def SR_getRNBturnLimitOptionHTML(startingMap):
+    """Starting-option icon for a solo map's custom turn limit (TL in the final map setup object)."""
+    try:
+        mapData = json.loads(startingMap) if isinstance(startingMap, str) else startingMap
+        setup = mapData[-1] if mapData and isinstance(mapData[-1], dict) else {}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return ""
+    turnLimit = setup.get("TL")
+    if not isinstance(turnLimit, int) or turnLimit <= 0 or turnLimit == RNB_NORMAL_SOLO_TURNS:
+        return ""
+    icon = "RNB_moreTurns" if turnLimit > RNB_NORMAL_SOLO_TURNS else "RNB_fewerTurns"
+    title = escape(gettext("Turn limit: %(turns)s turns") % {"turns": turnLimit})
+    return f"<img class='startingOption' src='/static/Lobby/images/startingOptions/{icon}.svg' title='{title}'>"
 
 
 def SR_getPointsForPosition(position, maxPlayers):
@@ -1276,7 +1427,16 @@ def SR_getNTRstartingOptionsHTML(startingOptionsArr):
     if len(startingOptionsArr) == 0:
         return ""
     startingOptionsHTML = ""
+    textOptions = {
+        rfNTR.SO_SCENARIO_DEC_01: (gettext("Scenario"), gettext("1 December 1805 (Morning)")),
+        rfNTR.SO_SCENARIO_DEC_02: (gettext("Scenario"), gettext("2 December 1805 (Morning)")),
+        rfNTR.SO_CREATOR_ALLIES: (gettext("Sides"), gettext("Creator plays the Allies")),
+        rfNTR.SO_CREATOR_FRENCH: (gettext("Sides"), gettext("Creator plays the French")),
+    }
     for option in startingOptionsArr:
+        if option in textOptions:
+            title, text = textOptions[option]
+            startingOptionsHTML += "<span class='startingOption startingOptionText' title='" + title + "'>" + text + "</span>"
         if option == rfNTR.SO_FRENCH_REINFORCEMENTS:
             startingOptionsHTML += "<img class='startingOption' src='/static/NTR/images/so_frenchReinforcements.svg' title='" + gettext("French Reinforcements") + "'>"
         if option == rfNTR.SO_SANTON_FORT:

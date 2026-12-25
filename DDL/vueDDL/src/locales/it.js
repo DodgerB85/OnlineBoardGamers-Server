@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer è un gioco da tavolo di Jeroen Doumen e Joris Wiersinga, pubblicato da",
-		permissions: "Con permesso. Icone del menu di",
+		credit: "Duck Dealer è un gioco da tavolo di Jeroen Doumen e Joris Wiersinga, pubblicato da {publisher}.",
+		permissions: "Con permesso. Icone del menu di {icons}.",
 	},
 	action: {
 		chooseTurn: "Raccogli energia o fai il tuo turno azione",
@@ -272,17 +272,21 @@ export default {
 		anotherPlayer: "un altro giocatore",
 		turn: "turno {turn}",
 		title: "Cronologia",
+		findCurrent: "Trova la mossa attuale",
+		replayMode: "Modalità replica: fai clic su una voce per saltare a quel momento",
 	},
 	replay: {
 		title: "Replay",
 		stepAria: "Passo replay",
 		copyThisGame: "Copia questa partita",
 		toNewGame: "A nuova partita",
-		copyUrl: "Copia l'URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copiedToClipboard: "{url} copiato negli appunti",
 		gameCreated: "Partita creata:",
 		copyGameError: "Impossibile creare la partita di pratica.",
-		exit: "Esci dal replay",
+		exit: "Esci dalla replica",
+		backToMyLastMove: "Torna alla mia ultima mossa",
+		moveUi: "Sposta la barra della replica in alto o in basso",
 	},
 	map: {
 		chooseStart: "Scegli un pianeta iniziale evidenziato sulla mappa.",
@@ -353,9 +357,10 @@ export default {
 			send: "Invia",
 		},
 		rewind: {
-			intro: "Qualsiasi giocatore può riavvolgere la partita in qualsiasi momento.",
+			intro: "Qualsiasi giocatore può riavvolgere la partita a una posizione precedente.",
 			courtesy: "Sii cortese e riavvolgi solo se assolutamente necessario: invia un messaggio in chat per avvisare gli altri giocatori.",
-			warning: "RIAVVOLGERE RIMUOVERÀ TUTTE LE MOSSE PRESTABILITE<br />SII CORTESE QUANDO RIAVVOLGI",
+			hiddenInfo: "Informazioni nascoste potrebbero essere già state rivelate e il riavvolgimento può annullare mosse fatte dopo averle viste.",
+			warning: "Il riavvolgimento rimuove le mosse fatte dal punto salvato.<br />Sii cortese durante il riavvolgimento.",
 			statsIntro: "Se tutti i giocatori sono d'accordo, questa partita può essere esclusa dalle statistiche.",
 			votesPlayers: "Voti: {votes} - Giocatori: {players}",
 			voteExclude: "Vota per escludere la partita dalle statistiche",
@@ -473,7 +478,6 @@ export default {
 		goodsUnavailable: "Le merci non sono più disponibili.",
 		maxFourEnergy: "Tieni al massimo quattro segnalini energia.",
 		discardToCapacity: "Scarta merci fino alla capacità di carico.",
-		notCollectTurn: "Non è un turno di raccolta energia.",
 	},
 	nudge: {
 		loadError: "Impossibile caricare i promemoria del turno.",

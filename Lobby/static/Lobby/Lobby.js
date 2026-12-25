@@ -7,67 +7,54 @@ var global = {}
 
 
 
-document.addEventListener("DOMContentLoaded", function () {
-	let ALL_GAMES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR"]
-	//var forcerefresh;
+function showLobbyConfirm(divId, joinId, cancelId, onJoin, clickEvent) {
+	// Create the div element
+	let div = document.getElementById(divId)
+	div.style.left = `${clickEvent.clientX}px`
+	div.style.top = `${clickEvent.clientY}px`
+	div.style.display = "block"
 
-	// Update all times to local
+	// Clone the buttons to remove existing event listeners
+	let joinDiv = document.getElementById(joinId)
+	let joinDivClone = joinDiv.cloneNode(true)
+	joinDiv.parentNode.replaceChild(joinDivClone, joinDiv)
+	joinDivClone.addEventListener("click", function () {
+		div.style.display = "none"
+		onJoin()
+	})
 
-	// Use buttons to toggle between views
-	if (!global.joinGameLink) {
-		document.querySelector("#available").addEventListener("click", () => show_gamesList("available"))
-		document.querySelector("#current").addEventListener("click", () => show_gamesList("current"))
-		document.querySelector("#waiting").addEventListener("click", () => show_gamesList("waiting"))
-		document.querySelector("#invitations").addEventListener("click", () => show_gamesList("invitations"))
-		document.querySelector("#finished").addEventListener("click", () => show_gamesList("finished"))
-	}
+	let cancelButton = document.getElementById(cancelId)
+	let cancelButtonClone = cancelButton.cloneNode(true)
+	cancelButton.parentNode.replaceChild(cancelButtonClone, cancelButton)
+	cancelButtonClone.addEventListener("click", function () {
+		div.style.display = "none"
+	})
+}
+
+function bindLobbyHandlers() {
 	// Add click to Join Game
 	var _gameID
 	var joinGameDivs = document.querySelectorAll(".availableLink")
 	for (let i = 0; i < joinGameDivs.length; i++) {
-		joinGameDivs[i].onclick = function () {
-			let gameName = this.parentNode.parentNode.id.slice(0, 2)
-			if (ALL_GAMES.includes(gameName)) {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-			} else {
-				gameName = this.parentNode.parentNode.id.slice(0, 3)
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
+		joinGameDivs[i].onclick = function (event) {
+			const row = this.parentNode.parentNode
+			const gameName = row.id.slice(0, 3)
+			_gameID = parseInt(row.id.slice(11))
+
+			const joinAfterLearningConfirm = function () {
+				if (row.classList.contains("learningGame")) {
+					showLobbyConfirm("learningGameConfirmDiv", "learningJoin", "learningCancel", () => joinGame(gameName, _gameID), event)
+				} else {
+					joinGame(gameName, _gameID)
+				}
 			}
 
-			if (this.parentNode.parentNode.classList.contains("learningGame")) {
-				// Create the div element
-				let div = document.getElementById("learningGameConfirmDiv")
-				div.style.left = `${event.clientX}px`
-				div.style.top = `${event.clientY}px`
-				div.style.display = "block"
-
-				// Create the "Join" button
-				let joinDiv = document.getElementById("learningJoin")
-
-				// Remove existing event listeners from the "Join" button
-				let joinDivClone = joinDiv.cloneNode(true)
-				joinDiv.parentNode.replaceChild(joinDivClone, joinDiv)
-
-				joinDivClone.addEventListener("click", function () {
-					div.style.display = "none"
-					joinGame(gameName, _gameID)
-				})
-
-				// Create the "Cancel" button
-				let cancelButton = document.getElementById("learningCancel")
-
-				// Remove existing event listeners from the "Cancel" button
-				let cancelButtonClone = cancelButton.cloneNode(true)
-				cancelButton.parentNode.replaceChild(cancelButtonClone, cancelButton)
-
-				cancelButtonClone.addEventListener("click", function () {
-					div.style.display = "none"
-				})
-
+			if (row.classList.contains("betaGame")) {
+				showLobbyConfirm("betaGameConfirmDiv", "betaJoin", "betaCancel", joinAfterLearningConfirm, event)
 				return
 			}
 
-			joinGame(gameName, _gameID)
+			joinAfterLearningConfirm()
 		}
 
 		if (!document.body.classList.contains("nd")) {
@@ -87,13 +74,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var leaveDeclineDivs = document.querySelectorAll(".leaveDeclineLink")
 	for (let i = 0; i < leaveDeclineDivs.length; i++) {
 		leaveDeclineDivs[i].onclick = function () {
-			let gameName = this.parentNode.parentNode.id.slice(0, 2)
-			if (ALL_GAMES.includes(gameName)) {
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(10))
-			} else {
-				gameName = this.parentNode.parentNode.id.slice(0, 3)
-				_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
-			}
+			const gameName = this.parentNode.parentNode.id.slice(0, 3)
+			_gameID = parseInt(this.parentNode.parentNode.id.slice(11))
 
 			let csrftoken = getCookie("csrftoken")
 			var action
@@ -393,6 +375,20 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 	}
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+	// Tabs are re-rendered by auto refresh, so delegate clicks to the stable container
+	if (!global.joinGameLink) {
+		const lobbyTabs = document.getElementById("lobbyTabs")
+		if (lobbyTabs) {
+			lobbyTabs.onclick = function (event) {
+				const tab = event.target.closest(".tablinks")
+				if (tab) show_gamesList(tab.id)
+			}
+		}
+	}
+	bindLobbyHandlers()
 
 	// Add click to stop emails 1 hr button
 	/*if (!global.joinGameLink) {
@@ -511,43 +507,37 @@ document.addEventListener("DOMContentLoaded", function () {
 }*/
 
 async function checkLobbyUpdates() {
-	let csrftoken = getCookie("csrftoken")
-
 	try {
-		const response = await fetch("/dataCheck/", {
-			method: "POST",
-			headers: {
-				"X-CSRFToken": csrftoken,
-				"Content-Type": "application/json", // Important: Specify content type
-				"If-None-Match": global.etag, // Send the ETag
-			},
-			body: JSON.stringify({
-				myMoveCount: global.myMoveCount,
-				availableCount: global.availableCount,
-				invitationsCount: global.invitationsCount,
-			}),
+		const response = await fetch("/lobbyFragment/", {
+			headers: { Accept: "application/json" },
+			cache: "no-store",
 		})
-
+		if (handleExpiredSession(response)) return
 		if (!response.ok) {
-			if (response.status === 304) {
-				// Not Modified - No need to reload
-				return
-			} else {
-				throw new Error("Network response was not ok")
-			}
+			if (response.status === 304) return
+			throw new Error("Network response was not ok")
 		}
 
 		const data = await response.json()
-		console.log(global.listType)
-		if (data.latest === false) {
-			// Use global.listType to preserve the currently showing list
-			if (global.listType === "current") window.location.href = "/index/current/"
-			else if (global.listType === "waiting") window.location.href = "/index/waiting/"
-			else if (global.listType === "available") window.location.href = "/index/available/"
-			else if (global.listType === "invitations") window.location.href = "/index/invitations/"
-			else if (global.listType === "finished") window.location.href = "/index/finished/"
-			else location.reload()
-		}
+		if (data.fingerprint === global.lobbyFingerprint) return
+
+		global.lobbyFingerprint = data.fingerprint
+		global.availableCount = data.counts.available
+		global.currentCount = data.counts.current
+		global.waitingCount = data.counts.waiting
+		global.invitationsCount = data.counts.invitations
+		global.finishedCount = data.counts.finished
+		global.myMoveCount = data.myMoveCount
+		global.myMoveGamesData = data.myMoveGamesData
+		document.title = data.title
+
+		document.getElementById("lobbyTabs").innerHTML = data.tabs
+		document.getElementById("lobbyPanels").innerHTML = data.panels
+		// Preserve the currently showing list; no navigation, so scroll position stays put
+		show_gamesList(global.listType)
+		bindLobbyHandlers()
+		if (typeof convertGameTimesToLocal === "function") convertGameTimesToLocal()
+		if (typeof addGameRowDividers === "function") addGameRowDividers()
 	} catch (error) {
 		console.error("Error fetching data:", error)
 	}

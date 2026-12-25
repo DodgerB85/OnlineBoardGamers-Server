@@ -79,6 +79,7 @@ export async function saveGame(saveRewind) {
 		postData.finalPositionsSeats = finalRankingIndices
 		postData.data = funcs.exportBUSmodel(true)
 	}
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 	if (personal.removeCurrentFlexTime) {
 		personal.removeCurrentFlexTime = false
 		postData.checkName = personal.removeCurrentFlexTimeName
@@ -454,6 +455,7 @@ export async function saveGameDataAfterKickout() {
 		gameID: personal.gameID,
 		kickedName: store.players[store.gameflow.turnOrder[0]].name,
 		kickedSeat: store.gameflow.turnOrder[0],
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 
@@ -478,11 +480,13 @@ export async function saveGameDataAfterKickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			clearLoader()
 			store.gameMessages.successText = i18n.global.t("io.kickoutVoteRecorded")
 			return data
 		}
+		personal.kickoutRequired = 0
 		personal.latestUpdate = data.latestUpdate
 		// Action the kick locally before the follow-up save, the way resign() does:
 		// until the kicked player leaves the turn order, saveGame still names them as

@@ -2,6 +2,7 @@ import base64
 import contextlib
 import datetime
 import gzip
+import hashlib
 import json
 import logging
 import re
@@ -61,18 +62,23 @@ from django.utils.http import (
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext  # , get_language
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import View
 from django.views.i18n import set_language as django_set_language
 from user_visit.models import UserVisit
 
+import LBR.LBRconstants as rfLBR
+import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 from FCM import FCMconstants as rfFCM
 from FCM.cap3 import cap3_available
+import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 from FCM.common import buildFCMstartingOptions
 from Lobby.sharedFunctions.availability import availability_join_warning_hours
 from Lobby.sharedFunctions.db_mutex import db_mutex
+from Lobby.sharedFunctions.gameVisibility import game_is_hidden, hidden_game_codes, lobby_hidden_game_codes
 from Lobby.sharedFunctions.loginThrottle import (
     LOGIN_ACCOUNT_FAILURE_KEY,
     LOGIN_FAILURE_KEY,
@@ -90,11 +96,13 @@ from Lobby.sharedFunctions.sharedFunctions import (
     SF_getMiniTournamentCreationJsonReturn,
     SF_getRequiredExp,
     SF_getExperiencedEligibleCodes,
+    SF_getTournamentTrophies,
     SF_hasRequiredExperience,
     SF_renameTournamentPlayer,
     SF_serializeGame,
     SF_startAnyTournament,
     SF_TGZadvancedOptions,
+    TOURNAMENT_TROPHY_GAME_INDEX,
 )
 from Lobby.sharedFunctions.sharedNotifications import SN_sendAdminErrorMessage, SN_sendDiscordDM
 from Lobby.sharedFunctions.sharedRefs import (
@@ -112,8 +120,11 @@ from Lobby.sharedFunctions.sharedRefs import (
     SR_getHLCstartingOptionsHTML,
     SR_getINDstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
+    SR_getLBRstartingOptionsHTML,
+    SR_getNTRstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
     SR_getTournamentTypeDisplay,
     SR_getWEBstartingOptionsHTML,
@@ -425,9 +436,12 @@ GAME_NAMES_MODELS = {
     "WEB": "WEB",
     "RNB": "RNB",
     "ROW": "ROW",
+    "UND": "UND",
     "URR": "URR",
     "DDL": "DDL",
     "LBR": "LBR",
+    "PPF": "PPF",
+    "JCS": "JCS",
     "NTR": "NTR",
 }
 
@@ -635,6 +649,8 @@ def DBO_deleteGame(request, game_type):
         "IND": Game,
         "KFW": Game,
         "WEB": Game,
+        "PPF": Game,
+        "UND": Game,
     }
 
     model = model_map.get(game_type)
@@ -696,7 +712,14 @@ def about(request):
 
 @login_required
 def newGamesPage(request):
-    return render(request, "Lobby/newGames.html")
+    hidden_codes = hidden_game_codes(request.user)
+    codes = {"RELEASED": [], "BETA": [], "ALPHA": []}
+    for code, stage in settings.GAME_STAGES.items():
+        if stage == "BETA" or code not in hidden_codes:
+            codes[stage].append(code)
+    return render(request, "Lobby/newGames.html", {
+        "released_codes": codes["RELEASED"], "beta_codes": codes["BETA"], "alpha_codes": codes["ALPHA"],
+    })
 
 
 @login_required
@@ -799,6 +822,11 @@ def feedback(request):
 
 
 def handler404(request, exception):
+    # A static miss is not a page: redirecting it to "<url>/" makes browsers
+    # cache a 301 to a path that can never exist.
+    if request.path.startswith(("/static/", "/media/", "/.well-known/", "/favicon.ico")):
+        return HttpResponse(status=404)
+
     path = "/" + request.path.lstrip("/")
     if not path.endswith("/") and not path.startswith("/nextGame"):
         print("Adding trailing slash to 404 URL: " + path)
@@ -877,7 +905,7 @@ def handler500(request, exception=None, *_, **_k):
     try:
         mail_admins(subject, message, fail_silently=False)
     except Exception as email_error:
-        # Log to PythonAnywhere error log if the SMTP server itself failed
+        # Log to the server error log if the SMTP server itself failed
         print(f"CRITICAL: mail_admins failed to send: {str(email_error)}")
 
     # 3. GUARANTEED DISCORD ATTEMPT (Isolated from Email)
@@ -1187,7 +1215,11 @@ def stats(request):
         cache.set("stats_excluded_game_ids", excluded_game_ids, 300)
 
     # 3. Batch Fetch ALL Counts (1 Query instead of 18)
-    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR"]
+    game_codes = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "URR", "ROW", "LBR", "PPF", "NTR", "DDL"]
+
+    hidden_codes = hidden_game_codes(request.user)
+    visible_codes = [code for code in game_codes if code not in hidden_codes]
+    cache_scope = ",".join(visible_codes)
 
     # Cache game counts for 2 minutes
     counts_map = cache.get("stats_game_counts")
@@ -1206,17 +1238,17 @@ def stats(request):
 
     # 4. Batch Fetch Latest Games with prefetched relationships
     # Cache latest games for 2 minutes
-    cache_key_active = "stats_latest_active_games"
-    cache_key_finished = "stats_latest_finished_games"
+    cache_key_active = f"stats_latest_active_games:{cache_scope}"
+    cache_key_finished = f"stats_latest_finished_games:{cache_scope}"
 
     raw_latest_active = cache.get(cache_key_active)
     if raw_latest_active is None:
-        raw_latest_active = list(Game.objects.filter(gameCode__in=game_codes, gameStatus="ACTIVE").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
+        raw_latest_active = list(Game.objects.filter(gameCode__in=visible_codes, gameStatus="ACTIVE").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
         cache.set(cache_key_active, raw_latest_active, 120)
 
     raw_latest_finished = cache.get(cache_key_finished)
     if raw_latest_finished is None:
-        raw_latest_finished = list(Game.objects.filter(gameCode__in=game_codes, gameStatus="FINISHED").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
+        raw_latest_finished = list(Game.objects.filter(gameCode__in=visible_codes, gameStatus="FINISHED").exclude(id__in=excluded_game_ids).select_related("creator").prefetch_related("players__player", "invitedPlayers").order_by("-latestUpdate")[:10])
         cache.set(cache_key_finished, raw_latest_finished, 120)
 
     # 5. Build the Game Stats List
@@ -1232,10 +1264,15 @@ def stats(request):
         "WEB": {"name": "WEB", "gameCode": "WEB"},
         "RNB": {"name": "Roads & Boats", "gameCode": "RNB"},
         "URR": {"name": "UR: 1830 BC", "gameCode": "URR"},
+        "ROW": {"name": "Ranchers of the Old West", "gameCode": "ROW"},
+        "LBR": {"name": "Land Between Rivers", "gameCode": "LBR"},
+        "PPF": {"name": "Pax Pamir", "gameCode": "PPF"},
+        "NTR": {"name": "Napoleon's Triumph", "gameCode": "NTR"},
+        "DDL": {"name": "Duck Dealer", "gameCode": "DDL"},
     }
 
     game_stats = []
-    for code in game_codes:
+    for code in visible_codes:
         c = counts_map.get(code, {"active_count": 0, "finished_count": 0})
         meta = GAME_META.get(code, {"name": code, "gameCode": code})
         game_stats.append({**meta, "active": c["active_count"], "finished": c["finished_count"]})
@@ -1246,7 +1283,7 @@ def stats(request):
 
     # Serialize games using prefetched data to avoid additional queries
     # Cache serialized data for 2 minutes to avoid expensive serialization on every request
-    serialized_cache_key = f"stats_serialized_games_{request.user.id}"
+    serialized_cache_key = f"stats_serialized_games_{request.user.id}:{cache_scope}"
     cached_serialized = cache.get(serialized_cache_key)
 
     if cached_serialized is None:
@@ -1321,6 +1358,14 @@ def stats(request):
         win_data = stats_json_data["win_data"]
         p_stats = stats_json_data["p_stats"]
 
+    # The files store one entry per game in game_codes order.
+    visible_positions = [(index, code) for index, code in enumerate(game_codes) if code not in hidden_codes]
+    win_stats = {
+        key: {code: values[index] if index < len(values) else [[], []] for index, code in visible_positions}
+        for key, values in {**win_data, **p_stats}.items()
+    }
+    fair_play = {code: fairPlayArr[index] if index < len(fairPlayArr) else [] for index, code in visible_positions}
+
     return render(
         request,
         "Lobby/stats.html",
@@ -1332,10 +1377,9 @@ def stats(request):
             "finishedGames": finishedGames,
             "tenGames": tenGamesJSON,
             "tenGamesFinished": tenGamesFinishedJSON,
-            "games": game_codes,
-            "fairPlayArr": fairPlayArr,
-            **win_data,
-            **p_stats,
+            "games": visible_codes,
+            "fairPlayArr": fair_play,
+            **win_stats,
         },
     )
 
@@ -1360,13 +1404,10 @@ def indexListType(request, listType):
     return redirect("index")
 
 
-def index(request):
-    if not request.user.is_authenticated:
-        return render(request, "Lobby/index.html")
-
+def _lobby_context(request, user):
     # start_time = time.time()
-    user = request.user
     user_id = user.id
+    hidden_codes = lobby_hidden_game_codes(user)
     # show_timestamps = user.username in ["admin", "DodgerB"]
     recent_cutoff = (timezone.now() - timedelta(days=15)).timestamp() * 1000
 
@@ -1377,8 +1418,6 @@ def index(request):
     #        print(
     #            f"[TIMING] {label}: {time.time() - start_time:.4f}s | DB Hits: {len(connection.queries)}"
     #        )
-
-    list_type = request.session.pop("listType", "current")
 
     # --- Step 1: Optimized Blacklist (2 Queries total) ---
     # Cache blacklist data per user for 5 minutes
@@ -1441,9 +1480,14 @@ def index(request):
     invited_game_ids = list(Game.invitedPlayers.through.objects.filter(user=user).values_list("game_id", flat=True))
 
     # 2. Combine these IDs with the 'AVAILABLE' criteria in a single clean 'IN' clause
-    # This avoids the messy JOIN logic in the main query
+    # This avoids the messy JOIN logic in the main query.
+    # Dev games are hidden only from the open AVAILABLE list; players and invitees still see their own.
     games_query = (
-        Game.objects.filter(Q(id__in=player_game_ids) | Q(id__in=invited_game_ids) | Q(gameStatus="AVAILABLE", created__gte=recent_cutoff))
+        Game.objects.filter(
+            Q(id__in=player_game_ids)
+            | Q(id__in=invited_game_ids)
+            | (Q(gameStatus="AVAILABLE", created__gte=recent_cutoff) & ~Q(gameCode__in=hidden_codes))
+        )
         .distinct()
         .select_related("creator")
         .prefetch_related(
@@ -1561,7 +1605,7 @@ def index(request):
                     if serialized["chatNotification"]:
                         finished_chat = True
 
-        elif not is_blacklisted_game and status == "AVAILABLE":
+        elif not is_blacklisted_game and status == "AVAILABLE" and game.gameCode not in hidden_codes:
             available_games.append(serialized)
 
         elif is_invited and status in ["WAITING", "PRIVATE"]:
@@ -1581,10 +1625,10 @@ def index(request):
 
     # --- Step 4: Mini Tournaments (Use select_related to save hits) ---
     # Combine these or use more prefetching if serialize() hits related objects
-    available_MT_qs = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").select_related("creator").order_by("-created")
+    available_MT_qs = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").exclude(gameCode__in=hidden_codes).select_related("creator").order_by("-created")
     available_MT = [item.serialize() for item in available_MT_qs]
 
-    current_MT_qs = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini", startingPlayers=user).select_related("creator")
+    current_MT_qs = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini", startingPlayers=user).exclude(gameCode__in=hidden_codes).select_related("creator")
     current_MT = [item.serialize() for item in current_MT_qs]
 
     # print_timestamp("Step 4: MT fetched")
@@ -1599,32 +1643,99 @@ def index(request):
 
     # print_timestamp("Final prep complete")
 
-    return render(
-        request,
-        "Lobby/lobby.html",
+    return {
+        "availableGamesList": available_games,
+        "currentGamesList": current_games,
+        "waitingGamesList": waiting_games,
+        "invitaionsGamesList": invitations_games,
+        "finishedGamesList": finished_games,
+        "availableCount": len(available_games) + len(available_MT),
+        "currentCount": len(current_games),
+        "waitingCount": len(waiting_games),  # Add MT count if needed
+        "invitationsCount": len(invitations_games),
+        "finishedCount": len(finished_games),
+        "myMoveGames": len(my_move_games_data),
+        "availableTournaments": [code for code in available_tournaments if code not in hidden_codes],
+        "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
+        "currentChat": current_chat,
+        "currentTrade": current_trade,
+        "finishedChat": finished_chat,
+        "myMoveGamesData": my_move_games_data,
+        "available_MT": available_MT,
+        "current_MT": current_MT,
+        "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
+    }
+
+
+_LOBBY_FRAGMENT_KEYS = (
+    "availableGamesList",
+    "currentGamesList",
+    "waitingGamesList",
+    "invitaionsGamesList",
+    "finishedGamesList",
+    "available_MT",
+    "current_MT",
+    "availableCount",
+    "currentCount",
+    "waitingCount",
+    "invitationsCount",
+    "finishedCount",
+    "myMoveGames",
+    "myMoveGamesData",
+    "currentChat",
+    "currentTrade",
+    "finishedChat",
+    "waitingGameIsAvailableForOthers",
+)
+
+
+def _strip_volatile_lobby_values(value):
+    if isinstance(value, dict):
+        return {key: _strip_volatile_lobby_values(item) for key, item in value.items() if key != "latestUpdateElapsedTimeString"}
+    if isinstance(value, list):
+        return [_strip_volatile_lobby_values(item) for item in value]
+    return value
+
+
+def _lobby_fingerprint(context):
+    payload = {key: _strip_volatile_lobby_values(context[key]) for key in _LOBBY_FRAGMENT_KEYS}
+    blob = json.dumps(payload, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def index(request):
+    if not request.user.is_authenticated:
+        return render(request, "Lobby/index.html")
+
+    list_type = request.session.pop("listType", "current")
+    context = _lobby_context(request, request.user)
+    context["listType"] = list_type
+    context["lobbyFingerprint"] = _lobby_fingerprint(context)
+    return render(request, "Lobby/lobby.html", context)
+
+
+@login_required
+@require_GET
+def lobbyFragment(request):
+    context = _lobby_context(request, request.user)
+    my_move_games = context["myMoveGames"]
+    brand = gettext("Online Board Gamers")
+    return JsonResponse(
         {
-            "availableGamesList": available_games,
-            "currentGamesList": current_games,
-            "waitingGamesList": waiting_games,
-            "invitaionsGamesList": invitations_games,
-            "finishedGamesList": finished_games,
-            "availableCount": len(available_games) + len(available_MT),
-            "currentCount": len(current_games),
-            "waitingCount": len(waiting_games),  # Add MT count if needed
-            "invitationsCount": len(invitations_games),
-            "finishedCount": len(finished_games),
-            "listType": list_type,
-            "myMoveGames": len(my_move_games_data),
-            "availableTournaments": available_tournaments,
-            "showLangs": user.username in {"admin", "庄生", "Salfuman", "mhmnz2"},
-            "currentChat": current_chat,
-            "currentTrade": current_trade,
-            "finishedChat": finished_chat,
-            "myMoveGamesData": my_move_games_data,
-            "available_MT": available_MT,
-            "current_MT": current_MT,
-            "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
-        },
+            "fingerprint": _lobby_fingerprint(context),
+            "title": f"({my_move_games}) {brand}" if my_move_games else brand,
+            "tabs": render_to_string("Lobby/lobby_tabs.html", context, request=request),
+            "panels": render_to_string("Lobby/lobby_panels.html", context, request=request),
+            "counts": {
+                "available": context["availableCount"],
+                "current": context["currentCount"],
+                "waiting": context["waitingCount"],
+                "invitations": context["invitationsCount"],
+                "finished": context["finishedCount"],
+            },
+            "myMoveCount": my_move_games,
+            "myMoveGamesData": context["myMoveGamesData"],
+        }
     )
 
 
@@ -2282,6 +2393,99 @@ def profileIND(request):
 
 
 @login_required
+def profileROW(request):
+    profile = request.user.profile
+    colours = {-1: gettext("None"), 0: gettext("Red"), 1: gettext("Blue"), 2: gettext("Yellow"), 3: gettext("Green")}
+    if request.method == "POST":
+        try:
+            colour = int(request.POST.get("rowColour", -1))
+        except (TypeError, ValueError):
+            colour = -1
+        try:
+            arrows = int(request.POST.get("rowArrows", 0))
+        except (TypeError, ValueError):
+            arrows = 0
+        if colour not in colours:
+            messages.error(request, gettext("Invalid colour."))
+            return redirect("profileROW")
+        if arrows not in (0, 1):
+            messages.error(request, gettext("Invalid trail arrows preference."))
+            return redirect("profileROW")
+        profile.preferredROWoptions = json.dumps([colour, arrows])
+        profile.save(update_fields=["preferredROWoptions"])
+        messages.success(request, gettext("Your Ranchers of the Old West preferences have been updated"))
+        return redirect("profileROW")
+
+    try:
+        stored = json.loads(profile.preferredROWoptions or "[-1, 0]")
+        colour = int(stored[0])
+        arrows = int(stored[1]) if len(stored) > 1 else 0
+    except (IndexError, TypeError, ValueError):
+        colour, arrows = -1, 0
+    if colour not in colours:
+        colour = -1
+    if arrows not in (0, 1):
+        arrows = 0
+    return render(request, "Lobby/profileROW.html", {"colours": colours, "colour": colour, "arrows": arrows})
+
+
+@login_required
+def profileLBR(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
+    profile = request.user.profile
+    colours = {-1: gettext("None"), 0: gettext("Brown"), 1: gettext("Blue"), 2: gettext("Gold"), 3: gettext("Green")}
+    if request.method == "POST":
+        try:
+            colour = int(request.POST.get("lbrColour", -1))
+        except (TypeError, ValueError):
+            colour = -1
+        if colour not in colours:
+            messages.error(request, gettext("Invalid colour."))
+            return redirect("profileLBR")
+        profile.preferredLBRoptions = json.dumps([colour])
+        profile.save(update_fields=["preferredLBRoptions"])
+        messages.success(request, gettext("Your Land Between Rivers preferences have been updated"))
+        return redirect("profileLBR")
+
+    try:
+        colour = int(json.loads(profile.preferredLBRoptions or "[-1]")[0])
+    except (IndexError, TypeError, ValueError):
+        colour = -1
+    if colour not in colours:
+        colour = -1
+    return render(request, "Lobby/profileLBR.html", {"colours": colours, "colour": colour})
+
+
+@login_required
+def profilePPF(request):
+    profile = request.user.profile
+    if request.method == "POST":
+        try:
+            mapLayout = int(request.POST.get("ppfMapLayout", 0))
+            unitArt = int(request.POST.get("ppfUnitArt", 0))
+        except (TypeError, ValueError):
+            mapLayout = unitArt = -1
+        if mapLayout not in (0, 1) or unitArt not in (0, 1, 2):
+            messages.error(request, gettext("Invalid preference."))
+            return redirect("profilePPF")
+        profile.preferredPPFoptions = json.dumps([mapLayout, unitArt], separators=(",", ":"))
+        profile.save(update_fields=["preferredPPFoptions"])
+        messages.success(request, gettext("Your Pax Pamir preferences have been updated"))
+        return redirect("profilePPF")
+    try:
+        stored = json.loads(profile.preferredPPFoptions or "[0,0]")
+        if not isinstance(stored, list) or len(stored) != 2:
+            raise ValueError
+        mapLayout, unitArt = int(stored[0]), int(stored[1])
+        if mapLayout not in (0, 1) or unitArt not in (0, 1, 2):
+            raise ValueError
+    except (TypeError, ValueError):
+        mapLayout, unitArt = 0, 0
+    return render(request, "Lobby/profilePPF.html", {"mapLayout": mapLayout, "unitArt": unitArt})
+
+
+@login_required
 def profileRNB(request):
     if request.method == "POST":
         profile = Profile.objects.get(user=request.user)
@@ -2558,21 +2762,194 @@ def createKFWpage(request, gameID=0):
 def createLBRpage(request, gameID=0):
     experienced = SF_hasRequiredExperience(request, "LBR", Game)
     if request.method != "POST" and gameID == 0:
-        return render(request, "Lobby/createLBR.html", {"experienced": experienced})
+        return render(request, "Lobby/createLBR.html", {"experienced": experienced, "aiNames": rfLBR.AI_USERNAMES[1:]})
     elif request.method != "POST" and gameID != 0:
         try:
             currentGame = Game.objects.get(id=gameID, gameCode="LBR")
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        playerNames = ["" if gp.is_ai else gp.player.username for gp in opponents]
+        aiGame = bool(opponents) and all(gp.is_ai for gp in opponents)
+
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+        if rf.SO_TRAINING_GAME in loadedStartingOptions and currentGame.gameData:
+            try:
+                displayNames = json.loads(currentGame.gameData).get("displayNames") or []
+            except (TypeError, ValueError):
+                displayNames = []
+            if isinstance(displayNames, dict) and displayNames:
+                playerNames = [str(displayNames.get(gp.player.username, gp.player.username)) for gp in opponents]
+
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createLBR.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "aiGame": aiGame,
+                "aiNames": rfLBR.AI_USERNAMES[1:],
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+            },
+        )
+
+    return HttpResponse(status=204)
+
+
+@login_required
+@rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
+def createLBRminiTournament(request):
+    if game_is_hidden(request.user, "LBR"):
+        raise Http404(gettext("Game does not exist"))
+    if request.method != "POST":
+        return render(
+            request,
+            "Lobby/createLBR.html",
+            {
+                "experienced": False,
+                "MT_Creation": True,
+            },
+        )
+
+    try:
+        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+    except ValueError:
+        players_per_game = 0
+    if players_per_game not in range(2, 5):
+        messages.error(request, gettext("Land Between Rivers games need 2 to 4 players"))
+        return HttpResponseRedirect(reverse("createLBRminiTournament"))
+
+    startingOptions = []
+    map_name = request.POST.get("mapName", "default")
+    if map_name not in rfLBR.MAP_NAMES:
+        map_name = "default"
+    startingOptions.append(f"map:{map_name}")
+    if "finishRound" in request.POST:
+        startingOptions.append("finishRound")
+
+    invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
+
+    with transaction.atomic():
+        newTournament = Tournament.objects.create(
+            tournamentCategory="Mini",
+            gameCode="LBR",
+            tournamentName=request.POST["tournamentName"],
+            tournamentDescription=request.POST["tournamentDescription"],
+            tournamentStatus="OP",
+            tournamentType=request.POST["tournamentFormat"],
+            startingOptions=json.dumps(startingOptions),
+            maxTournamentPlayers=request.POST["totalPlayersMT"],
+            maxGamePlayers=players_per_game,
+            roundsBeforeKnockout=4,
+            creator=request.user,
+        )
+        newTournament.startingPlayers.add(request.user)
+        if "privateTournament" in request.POST:
+            newTournament.tournamentStatus = "PR"
+
+        for username in invitedPlayers:
+            newTournament.invitedPlayers.add(User.objects.get(username=username))
+
+        newTournament.save()
+
+    from django_q.tasks import async_task
+
+    async_task(
+        "Lobby.sharedFunctions.sharedNotifications.SN_sendMiniTournamentInvite",
+        invitedPlayers,
+        newTournament.gameCode,
+        newTournament.tournamentName,
+        newTournament.tournamentDescription,
+        newTournament.maxTournamentPlayers,
+        newTournament.maxGamePlayers,
+        SR_getTournamentTypeDisplay(newTournament.tournamentType),
+        newTournament.id,
+    )
+
+    messages.success(request, SF_getMiniTournamentCreationJsonReturn(newTournament.id))
+    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+
+
+@login_required
+def createPPFpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "PPF", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createPPF.html", {"experienced": experienced, "aiNames": rfPPF.AI_USERNAMES[1:]})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="PPF")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        from PPF.gameplay import display_names
+
+        aliases = display_names(currentGame)
+        playerNames = [
+            "" if gp.is_ai else aliases.get(gp.player.username, gp.player.username)
+            for gp in opponents
+        ]
+        aiGame = bool(opponents) and all(gp.is_ai for gp in opponents)
 
         loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
 
         messages.success(request, (gettext("Game creation for rematch")))
         return render(
             request,
-            "Lobby/createLBR.html",
+            "Lobby/createPPF.html",
+            {
+                "fillData": True,
+                "gameName": currentGame.presenter().getGameName(),
+                "gameDescription": currentGame.gameDescription,
+                "gamePace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+                "playerNames": playerNames,
+                "kickoutDuration": currentGame.kickoutDuration,
+                "startingOptions": loadedStartingOptions,
+                "experienced": experienced,
+                "aiGame": aiGame,
+                "privateGame": currentGame.gameStatus == "PRIVATE",
+                "aiNames": rfPPF.AI_USERNAMES[1:],
+            },
+        )
+
+    return HttpResponse(status=204)
+
+
+@login_required
+def createJCSpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "JCS", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createJCS.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="JCS")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+        opponents = list(
+            currentGame.players.filter(player__isnull=False).exclude(player=request.user)
+            .select_related("player").order_by("seat_order")[:currentGame.maxPlayers - 1]
+        )
+        playerNames = [gp.player.username for gp in opponents]
+
+        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
+
+        messages.success(request, (gettext("Game creation for rematch")))
+        return render(
+            request,
+            "Lobby/createJCS.html",
             {
                 "fillData": True,
                 "gameName": currentGame.presenter().getGameName(),
@@ -2769,26 +3146,59 @@ def createROWpage(request, gameID=0):
         except Game.DoesNotExist:
             raise Http404(gettext("Game does not exist")) from None
 
-        all_players = currentGame.players.exclude(player=request.user).select_related("player")
-        playerNames = [gp.player.username for gp in all_players if gp.player]
-        loadedStartingOptions = json.loads(currentGame.startingOptions) if currentGame.startingOptions else []
-
-        messages.success(request, (gettext("Game creation for rematch")))
-        return render(
-            request,
-            "Lobby/createROW.html",
-            {
-                "fillData": True,
-                "gameName": currentGame.presenter().getGameName(),
-                "gameDescription": currentGame.gameDescription,
-                "gamePace": currentGame.gamePace,
-                "playerNumber": currentGame.maxPlayers,
-                "playerNames": playerNames,
-                "kickoutDuration": currentGame.kickoutDuration,
-                "startingOptions": loadedStartingOptions,
-                "experienced": experienced,
-            },
+        options = json.loads(currentGame.startingOptions or "[]")
+        player_names = list(
+            currentGame.players.exclude(Q(player=request.user) | Q(player__username="RowAI") | Q(player=None))
+            .order_by("seat_order").values_list("player__username", flat=True)
         )
+        rematch = {
+            "fields": {
+                "name": currentGame.presenter().getGameName(),
+                "description": currentGame.gameDescription,
+                "pace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+            },
+            "privateGame": rfROW.SO_PRIVATE in options,
+            "startingOptions": options,
+            "playerNames": player_names[:3],
+            "kickoutDuration": currentGame.kickoutDuration,
+        }
+        messages.success(request, gettext("Game creation for rematch"))
+        return render(request, "Lobby/createROW.html", {"rematchOptions": rematch, "experienced": experienced})
+
+    return HttpResponse(status=204)  # No Content
+
+
+@login_required
+def createUNDpage(request, gameID=0):
+    experienced = SF_hasRequiredExperience(request, "UND", Game)
+    if request.method != "POST" and gameID == 0:
+        return render(request, "Lobby/createUND.html", {"experienced": experienced})
+    elif request.method != "POST" and gameID != 0:
+        try:
+            currentGame = Game.objects.get(id=gameID, gameCode="UND")
+        except Game.DoesNotExist:
+            raise Http404(gettext("Game does not exist")) from None
+
+        options = json.loads(currentGame.startingOptions or "[]")
+        player_names = list(
+            currentGame.players.exclude(Q(player=request.user) | Q(player=None))
+            .order_by("seat_order").values_list("player__username", flat=True)
+        )
+        rematch = {
+            "fields": {
+                "name": currentGame.presenter().getGameName(),
+                "description": currentGame.gameDescription,
+                "pace": currentGame.gamePace,
+                "playerNumber": currentGame.maxPlayers,
+            },
+            "privateGame": rfUND.SO_PRIVATE in options,
+            "startingOptions": options,
+            "playerNames": player_names[:1],
+            "kickoutDuration": currentGame.kickoutDuration,
+        }
+        messages.success(request, gettext("Game creation for rematch"))
+        return render(request, "Lobby/createUND.html", {"rematchOptions": rematch, "experienced": experienced})
 
     return HttpResponse(status=204)  # No Content
 
@@ -3035,6 +3445,14 @@ class registerView(View):
             messages.error(request, gettext("Too many sign-up attempts. Please try again later."))
             return render(request, self.template_name, {"form": self.form_class(), "next": next_url})
 
+        # Honeypot: bots fill the hidden field, people never see it.
+        if (request.POST.get("obg_extra") or "").strip():
+            logger.info("Registration honeypot tripped from %s", client_ip(request))
+            request.session["activation_email"] = (request.POST.get("email") or "")[:200]
+            request.session["activation_next"] = next_url
+            request.session["activation_send_failed"] = False
+            return redirect("check_email")
+
         form = self.form_class(request.POST)
         if form.is_valid():
             # Limit intial signups
@@ -3199,23 +3617,15 @@ def playerInfo(request, usernameToProfile):
         messages.error(request, gettext("Player does not exist"))
         return render(request, "Lobby/playerInfo.html")
 
+    hidden_codes = hidden_game_codes(request.user)
     profileOfUser = userToProfile.profile
-    FCMtournamentTrophies = json.loads(profileOfUser.FCMtournamentTrophies)
+    FCMtournamentTrophies = SF_getTournamentTrophies(profileOfUser)
 
     trophyHTML = ""
     trophyDetailHTML = ""
 
     # Game names and image URLs
-    game_names = {
-        1: "FCM",
-        2: "HLC",
-        3: "BUS",
-        4: "TGZ",
-        5: "AQY",
-        6: "IND",
-        7: "KFW",
-        8: "WEB",
-    }
+    game_names = {index: code for code, index in TOURNAMENT_TROPHY_GAME_INDEX.items()}
     image_urls = {
         1: "/static/FCM/images/burger_board.png",
         2: "/static/HLC/images/icon_car.png",
@@ -3225,10 +3635,16 @@ def playerInfo(request, usernameToProfile):
         6: "/static/IND/images/ind_icon.png",
         7: "/static/KFW/images/kfw_icon.png",
         8: "/static/WEB/images/web_icon.png",
+        9: "/static/ROW/images/row_icon.svg",
+        10: "/static/NTR/images/ntr_icon.svg",
     }
 
-    if len(FCMtournamentTrophies) > 1:
-        totals = [sum(col) for col in zip(*FCMtournamentTrophies[1:], strict=True)]
+    trophy_rows = [
+        (index, medals) for index, medals in enumerate(FCMtournamentTrophies[1:], start=1)
+        if game_names.get(index) not in hidden_codes
+    ]
+    if trophy_rows:
+        totals = [sum(col) for col in zip(*(medals for index, medals in trophy_rows), strict=True)]
 
         medal_names = ["gold", "silver", "bronze"]
         medal_images = [
@@ -3241,7 +3657,7 @@ def playerInfo(request, usernameToProfile):
             if total > 0:
                 trophyHTML += f'<div class="trophyHolderDiv"><img class="trophyIMG" src="{medal_image}"><div class="trophyNumberDiv">{total}</div></div>'
 
-        for index, game in enumerate(FCMtournamentTrophies[1:], start=1):
+        for index, game in trophy_rows:
             game_name = game_names.get(index, "")
             image_url = image_urls.get(index, "")
 
@@ -3262,7 +3678,7 @@ def playerInfo(request, usernameToProfile):
     total_finished_joint = 0
     total_wins_joint = 0
     jointGameStats = []
-    allGamesArr = []
+    allGamesArr = {}
 
     finishedGamesLastYear = 0
     kickedOutGamesLastYear = 0
@@ -3286,8 +3702,9 @@ def playerInfo(request, usernameToProfile):
     #        .distinct()
     #    )
 
+    visible_codes = [code for code in GAME_NAMES_MODELS if code not in hidden_codes]
     all_games = list(
-        Game.objects.filter(players__player_id=target_id, gameCode__in=GAME_NAMES_MODELS.keys())
+        Game.objects.filter(players__player_id=target_id, gameCode__in=visible_codes)
         .select_related("creator")
         .prefetch_related(
             Prefetch(
@@ -3307,7 +3724,7 @@ def playerInfo(request, usernameToProfile):
         games_by_type[game.gameCode].append(game)
 
     # Now process each game type with its games
-    for game_name in GAME_NAMES_MODELS:
+    for game_name in visible_codes:
         all_games_for_type = games_by_type.get(game_name, [])
 
         # Model-specific counters for the stats table
@@ -3432,7 +3849,7 @@ def playerInfo(request, usernameToProfile):
 
         all_pct = int(model_total_won / model_total_finished * 100) if model_total_finished > 0 else 0
         gameArr.extend([model_total_finished, model_total_won, all_pct])
-        allGamesArr.append(gameArr)
+        allGamesArr[game_name] = gameArr
 
     # Final calculations
     jointWinTotal = str(total_wins_joint)
@@ -3462,7 +3879,7 @@ def playerInfo(request, usernameToProfile):
             "usernameToProfile": usernameToProfile,
             "kickedOutGamesLastYear": kickedOutGamesLastYear,
             "fairPlayLastYear": fairPlayLastYear,
-            "games": GAME_NAMES_MODELS,
+            "games": visible_codes,
             "allGamesArr": allGamesArr,
             "jointWinTotal": jointWinTotal,
             "jointWinPercentage": jointWinPercentage,
@@ -3475,7 +3892,7 @@ def playerInfo(request, usernameToProfile):
 
 @login_required()
 def AllTournaments(request):
-    tournaments_MAIN = Tournament.objects.filter(tournamentCategory="Main").exclude(tournamentStatus=PENDING).order_by("-id").all()
+    tournaments_MAIN = Tournament.objects.filter(tournamentCategory="Main").exclude(gameCode__in=hidden_game_codes(request.user)).exclude(tournamentStatus=PENDING).order_by("-id").all()
 
     tournaments = sorted(
         tournaments_MAIN,
@@ -3506,6 +3923,11 @@ GAME_BOX_IMAGES = {
     "WEB": "WEB/images/WEBbox.jpg",
     "RNB": "RNB/images/RNBbox.jpg",
     "URR": "URR/images/ur-box.jpg",
+    "LBR": "LBR/images/box.jpg",
+    "ROW": "ROW/images/row/box.jpg",
+    "UND": "UND/images/box.jpg",
+    "PPF": "PPF/images/PPFbox.jpg",
+    "NTR": "NTR/images/box.jpg",
 }
 
 
@@ -3619,7 +4041,11 @@ def joinGame(request, gameType):
 
     # Delete Training Game // Can never really fail
     if currentGame and action == "deleteTrgGame":
-        if request.user == currentGame.creator and (currentGame.presenter().isTrainingGame() or currentGame.maxPlayers == 1):
+        if request.user == currentGame.creator and (
+            currentGame.presenter().isTrainingGame()
+            or currentGame.maxPlayers == 1
+            or currentGame.presenter().isSoloAiGame()
+        ):
             currentGame.delete()
             messages.success(request, ("Game Deleted"))
             return JsonResponse(["Ok"], safe=False)
@@ -3906,9 +4332,54 @@ def checkJoinGame(request, gameType, gameID):
             max_seat_order = selectedGameForJoin.players.aggregate(max_seat=Max("seat_order"))["max_seat"]
             next_seat_order = (max_seat_order + 1) if max_seat_order is not None else 0
 
+            team_number = None
+            team_option = None
+            try:
+                starting_options = json.loads(selectedGameForJoin.startingOptions or "[]")
+                from RNB.RNBconstants import SO_TEAM_GAME
+
+                if SO_TEAM_GAME in starting_options:
+                    team_option = SO_TEAM_GAME
+                    invite_team_numbers = {}
+                    for option in starting_options:
+                        if isinstance(option, str) and option.startswith("rnbteam:"):
+                            try:
+                                _prefix, assigned_team, assigned_username = option.split(":", 2)
+                                invite_team_numbers[assigned_username] = int(assigned_team)
+                            except (ValueError, TypeError):
+                                pass
+                    if request.user.username in invite_team_numbers:
+                        team_number = invite_team_numbers[request.user.username]
+                    team_counts = {}
+                    for existing_team in selectedGameForJoin.players.exclude(is_kicked=True).values_list("teamNumber", flat=True):
+                        team_counts[existing_team] = team_counts.get(existing_team, 0) + 1
+                    if team_number is not None and team_counts.get(team_number, 0) >= 2:
+                        team_number = None
+                    if team_number is None:
+                        # Keep a place for invitees who have not answered yet, so open-slot joiners do not overflow a team.
+                        pending_invitees = set(selectedGameForJoin.invitedPlayers.values_list("username", flat=True))
+                        reserved_counts = {}
+                        for token_username, token_team in invite_team_numbers.items():
+                            if token_username in pending_invitees:
+                                reserved_counts[token_team] = reserved_counts.get(token_team, 0) + 1
+                        for candidate_team in range(selectedGameForJoin.maxPlayers // 2):
+                            if team_counts.get(candidate_team, 0) + reserved_counts.get(candidate_team, 0) < 2:
+                                team_number = candidate_team
+                                break
+                        if team_number is None:
+                            for candidate_team in range(selectedGameForJoin.maxPlayers // 2):
+                                if team_counts.get(candidate_team, 0) < 2:
+                                    team_number = candidate_team
+                                    break
+                        if team_number is None:
+                            team_number = current_count // 2
+            except (ValueError, TypeError):
+                team_option = None
+
             GamePlayer.objects.create(
                 game=selectedGameForJoin,
                 player=_newPlayer,
+                teamNumber=team_number if team_option is not None else None,
                 seat_order=next_seat_order,
                 is_current=False,
                 is_missing=False,
@@ -3927,14 +4398,25 @@ def checkJoinGame(request, gameType, gameID):
 
             # 5. START GAME LOGIC
             if new_total_count == selectedGameForJoin.maxPlayers:
-                selectedGameForJoin.presenter().startGame(request)
+                presenter = selectedGameForJoin.presenter()
+                if hasattr(presenter, "isRNBTeamHostSetupEligible") and presenter.isRNBTeamHostSetupEligible():
+                    # RNB team game: the creator-host who is playing gets a team setup step before the game starts.
+                    if selectedGameForJoin.gameStatus == "AVAILABLE":
+                        selectedGameForJoin.gameStatus = "WAITING"
+                    messages.success(
+                        request,
+                        gettext("All players have joined. The host can now set the teams and start the game."),
+                    )
+                    response = JsonResponse({"listToShow": "WAITING"}, safe=False)
+                else:
+                    presenter.startGame(request)
 
-                messages.success(
-                    request,
-                    (gettext("You have joined the game and the game has started")),
-                )
-                request.session["listType"] = "ACTIVE"
-                response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
+                    messages.success(
+                        request,
+                        (gettext("You have joined the game and the game has started")),
+                    )
+                    request.session["listType"] = "ACTIVE"
+                    response = JsonResponse({"listToShow": "ACTIVE"}, safe=False)
             else:
                 # Check if it should move from WAITING to AVAILABLE
                 # (If no more specific invites remain and game isn't private)
@@ -3975,7 +4457,11 @@ def deleteGame(request, gameCode):
 
     # Delete Training Game // Can never really fail
     if jsonData["action"] == "deleteTrgGame":
-        if request.user == currentGame.creator and (currentGame.presenter().isTrainingGame() or currentGame.maxPlayers == 1):
+        if request.user == currentGame.creator and (
+            currentGame.presenter().isTrainingGame()
+            or currentGame.maxPlayers == 1
+            or currentGame.presenter().isSoloAiGame()
+        ):
             gameStatus = currentGame.gameStatus
             currentGame.delete()
             return JsonResponse(
@@ -4067,6 +4553,8 @@ def blacklistPlayer(request):
 def testWebhook(request):
     if request.method != "PUT":
         return JsonResponse({"error": "Wrong request."}, status=400)
+    if is_rate_limited(f"testWebhook:{request.user.id}", 10, 600):
+        return JsonResponse({"errorMessage": gettext("Too many requests. Please try again later"), "type": 0}, status=429)
 
     jsonData = json.loads(request.body)
     notification = jsonData["notification"]
@@ -4137,12 +4625,20 @@ def testWebhook(request):
         return JsonResponse({"response": "ok", "type": 1})
 
     if notification[0] == "Other":
-        return JsonResponse(
-            {
-                "errorMessage": gettext("Custom webhook URLs are not supported"),
-                "type": 0,
-            }
-        )
+        if not SR_valid_webhook_url("OT", notification[1]):
+            return JsonResponse({"errorMessage": gettext("Please enter a valid webhook URL"), "type": 0})
+        message = gettext("This is a test message from Online Board Gamers")
+        try:
+            requests.post(
+                notification[1],
+                data=message.encode("utf-8"),
+                headers={"Content-Type": "text/plain; charset=utf-8"},
+                timeout=5,
+                allow_redirects=False,
+            )
+        except requests.exceptions.RequestException:
+            return JsonResponse({"errorMessage": gettext("Webhook test failed"), "type": 0})
+        return JsonResponse({"response": "ok", "type": 0})
 
     return JsonResponse({"errorMessage": gettext("Server Error")})
 
@@ -4543,8 +5039,31 @@ def create_game_copy(request):
         raise Http404(gettext("Game does not exist"))
     if not source_game.players.filter(player=request.user).exists():
         return JsonResponse({"error": "Not a player in this game."}, status=403)
+    if source_game.gameCode == "ROW":
+        # ROW hidden blobs would have to be remapped onto the practice seats;
+        # until that exists, do not create a copy with missing hands/decks.
+        return JsonResponse({"error": gettext("ROW game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "UND":
+        # UND hidden seat blobs are opaque and not remapped onto practice seats.
+        return JsonResponse({"error": gettext("UND game copies are not available yet.")}, status=403)
+    if source_game.gameCode == "PPF":
+        # PPF state is private and projected per seat; a copy cannot be remapped
+        # from the client's view without exposing every hand.
+        return JsonResponse({"error": gettext("PPF game copies are not available yet.")}, status=403)
 
     data = jsonData.get("data")
+    if source_game.gameCode == "LBR":
+        # LBR positions are private on the server; the client only holds a
+        # projected view. Copy the authoritative state instead.
+        from LBR import gameplay
+
+        if not gameplay.can_view_practice_hands(source_game, request.user) or source_game.gameStatus != "ACTIVE":
+            return JsonResponse({"error": gettext("Only an active LBR practice game can be copied.")}, status=403)
+        state = gameplay.ensure_state(source_game)
+        state = {key: value for key, value in state.items() if key != "lastActionID"}
+        data = json.dumps(state, separators=(",", ":"))
+        jsonData["turn"] = gameplay.round_number(state["turnNumber"], state["numSeats"])
+        jsonData["phase"] = 1 if state.get("gameOver") else 0
     if not data:
         return JsonResponse({"error": "No game data."}, status=400)
 
@@ -4588,19 +5107,33 @@ def create_game_copy(request):
         )
         new_game.save()
 
-        shadow_index = 0
-        for seat in range(max_players):
-            if seat == pov:
-                GamePlayer.objects.create(game=new_game, player=request.user, seat_order=seat, is_current=True)
-            else:
+        if source_game.gameCode == "LBR":
+            # LBR state and history are seat-indexed: keep every source seat's
+            # player, order and current flag so names and replay stay aligned.
+            for seat_gp in source_game.players.select_related("player").order_by("seat_order"):
                 GamePlayer.objects.create(
                     game=new_game,
-                    player=User.objects.get(username=shadow_names[shadow_index]),
-                    seat_order=seat,
+                    player=request.user if seat_gp.player_id == request.user.id else seat_gp.player,
+                    seat_order=seat_gp.seat_order,
+                    is_current=seat_gp.is_current,
+                    is_ai=seat_gp.is_ai,
+                    remainingTurnOrder=seat_gp.remainingTurnOrder,
                 )
-                shadow_index += 1
+        else:
+            shadow_index = 0
+            for seat in range(max_players):
+                if seat == pov:
+                    GamePlayer.objects.create(game=new_game, player=request.user, seat_order=seat, is_current=True)
+                else:
+                    GamePlayer.objects.create(
+                        game=new_game,
+                        player=User.objects.get(username=shadow_names[shadow_index]),
+                        seat_order=seat,
+                    )
+                    shadow_index += 1
 
-        new_game.rewindData = json.dumps([data])
+        if source_game.gameCode != "LBR":
+            new_game.rewindData = json.dumps([data])
         new_game.save()
 
     return JsonResponse({"response": "ok", "newID": new_game.id})
@@ -4638,10 +5171,11 @@ def dataCheck(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON data."}, status=400)
 
+    hidden_codes = lobby_hidden_game_codes(request.user)
     # 1. Check Available Count First (Lightest Queries)
-    available_count = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").count()
+    available_count = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").exclude(gameCode__in=hidden_codes).count()
 
-    available_count += Game.objects.filter(gameStatus="AVAILABLE").count()
+    available_count += Game.objects.filter(gameStatus="AVAILABLE").exclude(gameCode__in=hidden_codes).count()
 
     if available_count != jsonData.get("availableCount", 0):
         return JsonResponse({"latest": False})
@@ -5086,7 +5620,12 @@ def addWebhook(request):
         messages.error(request, error_string)
         return redirect("profile")
 
-    if webhookType not in ("DC", "SL", "TG"):
+    if webhookType == "OT" and not SR_valid_webhook_url("OT", webhookURL):
+        error_string = gettext("Please enter a valid webhook URL")
+        messages.error(request, error_string)
+        return redirect("profile")
+
+    if webhookType not in ("DC", "SL", "TG", "OT"):
         error_string = gettext("Please select a valid webhook type")
         messages.error(request, error_string)
         return redirect("profile")
@@ -5121,6 +5660,9 @@ def addWebhook(request):
             error_string = gettext("Telegram user ID is normally a 10 digit number")
             messages.error(request, error_string)
             return redirect("profile")
+
+    if webhookType == "OT":
+        webhookUserID = ""
 
     # Now it is valid, so add it to the profile
     profile = Profile.objects.get(user=request.user)
@@ -5241,9 +5783,10 @@ def addPlayerToMTinvites(request):
 
 @login_required()
 def MiniTournaments(request):
-    available_MT_raw = Tournament.objects.filter(tournamentStatus="OP", tournamentCategory="Mini").order_by("-created")
-    current_MT_raw = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Mini").order_by("-created")
-    finished_MT_raw = Tournament.objects.filter(tournamentStatus="FN", tournamentCategory="Mini").order_by("-created")
+    tournaments = Tournament.objects.filter(tournamentCategory="Mini").exclude(gameCode__in=hidden_game_codes(request.user))
+    available_MT_raw = tournaments.filter(tournamentStatus="OP").order_by("-created")
+    current_MT_raw = tournaments.filter(tournamentStatus="IP").order_by("-created")
+    finished_MT_raw = tournaments.filter(tournamentStatus="FN").order_by("-created")
     available_MT = [available_MT_raw_item.serialize() for available_MT_raw_item in available_MT_raw]
     current_MT = [current_MT_raw_item.serialize() for current_MT_raw_item in current_MT_raw]
     finished_MT = [finished_MT_raw_item.serialize() for finished_MT_raw_item in finished_MT_raw]
@@ -5265,9 +5808,28 @@ def MiniTournament(request, Mini_Tournament_id):
             Mini_Tournament = Tournament.objects.get(id=Mini_Tournament_id, tournamentCategory="Mini")
         except Tournament.DoesNotExist:
             raise Http404(gettext("Tournament does not exist")) from None
+        if "leaveTournament" in request.POST:
+            if "confirm_leave" not in request.POST:
+                messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
+                return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+            leftTournament = False
+            with transaction.atomic():
+                Mini_Tournament = Tournament.objects.select_for_update().get(id=Mini_Tournament_id, tournamentCategory="Mini")
+                # Re-check status and count inside the lock: the page may be stale or the tournament may be starting
+                if Mini_Tournament.tournamentStatus in ("OP", "PR") and Mini_Tournament.startingPlayers.count() < Mini_Tournament.maxTournamentPlayers:
+                    Mini_Tournament.startingPlayers.remove(request.user)
+                    Mini_Tournament.save()
+                    leftTournament = True
+            if leftTournament:
+                messages.success(request, gettext("You have left the tournament"))
+            else:
+                messages.error(request, gettext("This tournament is no longer open for signup."))
+            return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+
         if Mini_Tournament.tournamentStatus not in ("OP", "PR"):
             messages.error(request, gettext("This tournament is no longer open for signup."))
             return HttpResponseRedirect(reverse("MiniTournament", kwargs={"Mini_Tournament_id": Mini_Tournament_id}))
+
         # First check if it is a person declining an invite
         if "declineInvite" in request.POST and request.POST["declineInvite"] == "true":
             Mini_Tournament = Tournament.objects.get(id=Mini_Tournament_id, tournamentCategory="Mini")
@@ -5333,6 +5895,12 @@ def MiniTournament(request, Mini_Tournament_id):
         startingOptionsHTML = SR_getKFWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
     elif Mini_Tournament.gameCode == "TGZ":
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "LBR":
+        startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "ROW":
+        startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
+    elif Mini_Tournament.gameCode == "NTR":
+        startingOptionsHTML = SR_getNTRstartingOptionsHTML(json.loads(Mini_Tournament.startingOptions) if Mini_Tournament.startingOptions else [])
 
     pointsValues = {}
     if Mini_Tournament.tournamentType == "PT":
@@ -5808,11 +6376,13 @@ def createAQYminiTournament(request):
 
 @login_required
 @rate_limit("createMT", 5, 3600, redirect_to="MiniTournaments")
-def createURRminiTournament(request):
+def createMiniTournamentWithStandardOptions(request, game_code="URR"):
+    is_row = game_code == "ROW"
+    create_url = f"create{game_code}miniTournament"
     if request.method != "POST":
         return render(
             request,
-            "Lobby/createURR.html",
+            "Lobby/createROW.html" if is_row else "Lobby/createURR.html",
             {
                 "experienced": False,
                 "MT_Creation": True,
@@ -5820,18 +6390,25 @@ def createURRminiTournament(request):
         )
 
     # Now it is a POST response
-    players_per_game = int(request.POST.get("playersPerGameMT", 3))
-    if players_per_game < 3 or players_per_game > 6:
-        messages.error(request, gettext("UR: 1830 BC games need 3 to 6 players"))
-        return HttpResponseRedirect(reverse("createURRminiTournament"))
+    try:
+        players_per_game = int(request.POST.get("playersPerGameMT", 3))
+    except ValueError:
+        players_per_game = 0
+    if players_per_game not in (range(2, 5) if is_row else range(3, 7)):
+        messages.error(request, gettext("Ranchers of the Old West games need 2 to 4 players") if is_row else gettext("UR: 1830 BC games need 3 to 6 players"))
+        return HttpResponseRedirect(reverse(create_url))
 
     startingOptions = []
+    if is_row:
+        from ROW.common import row_starting_options
+
+        startingOptions = row_starting_options(request.POST)
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
 
     with transaction.atomic():
         newTournament = Tournament.objects.create(
             tournamentCategory="Mini",
-            gameCode="URR",
+            gameCode=game_code,
             tournamentName=request.POST["tournamentName"],
             tournamentDescription=request.POST["tournamentDescription"],
             tournamentStatus="OP",
@@ -6222,9 +6799,10 @@ def createKFWminiTournament(request):
 #####################################
 @login_required()
 def MainTournaments(request):
-    available_MainT_raw = Tournament.objects.filter(tournamentStatus=OPEN, tournamentCategory="Main").order_by("-created")
-    current_MainT_raw = Tournament.objects.filter(tournamentStatus="IP", tournamentCategory="Main").order_by("-created")
-    finished_MainT_raw = Tournament.objects.filter(tournamentStatus="FN", tournamentCategory="Main").order_by("-created")
+    tournaments = Tournament.objects.filter(tournamentCategory="Main").exclude(gameCode__in=hidden_game_codes(request.user))
+    available_MainT_raw = tournaments.filter(tournamentStatus=OPEN).order_by("-created")
+    current_MainT_raw = tournaments.filter(tournamentStatus="IP").order_by("-created")
+    finished_MainT_raw = tournaments.filter(tournamentStatus="FN").order_by("-created")
     available_MainT = [available_MainT_raw_item.serialize() for available_MainT_raw_item in available_MainT_raw]
     current_MainT = [current_MainT_raw_item.serialize() for current_MainT_raw_item in current_MainT_raw]
     finished_MainT = [finished_MainT_raw_item.serialize() for finished_MainT_raw_item in finished_MainT_raw]
@@ -6255,6 +6833,24 @@ def MainTournament(request, Main_Tournament_id):
             else:
                 SF_startAnyTournament(request, currentTournament)
                 messages.success(request, gettext("Tournament started"))
+            return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+
+        if "leaveTournament" in request.POST:
+            if "confirm_leave" not in request.POST:
+                messages.error(request, gettext("Please tick to confirm you wish to leave the tournament"))
+                return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
+            leftTournament = False
+            with transaction.atomic():
+                currentTournament = Tournament.objects.select_for_update().get(id=Main_Tournament_id, tournamentCategory="Main")
+                # Re-check status and count inside the lock: the page may be stale or the tournament may be starting
+                if currentTournament.tournamentStatus in [OPEN, PRIVATE] and currentTournament.startingPlayers.count() < currentTournament.maxTournamentPlayers:
+                    currentTournament.startingPlayers.remove(request.user)
+                    currentTournament.save()
+                    leftTournament = True
+            if leftTournament:
+                messages.success(request, gettext("You have left the tournament"))
+            else:
+                messages.error(request, gettext("This tournament is no longer open for signup."))
             return HttpResponseRedirect(reverse("MainTournament", kwargs={"Main_Tournament_id": Main_Tournament_id}))
 
         if currentTournament.tournamentStatus not in [OPEN, PRIVATE]:
@@ -6299,6 +6895,10 @@ def MainTournament(request, Main_Tournament_id):
             startingOptionsHTML = "(No Starting Options)"
     elif currentTournament.gameCode == "TGZ":
         startingOptionsHTML = SR_getTGZstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "ROW":
+        startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
+    elif currentTournament.gameCode == "LBR":
+        startingOptionsHTML = SR_getLBRstartingOptionsHTML(json.loads(currentTournament.startingOptions) if currentTournament.startingOptions else [])
 
     pointsValues = {}
     if currentTournament.tournamentType == "PT":
@@ -6511,18 +7111,14 @@ def createNTRminiTournament(request):
             },
         )
 
+    if request.POST.get("playersPerGameMT") != "2":
+        messages.error(request, gettext("Napoleon's Triumph games need 2 players"))
+        return HttpResponseRedirect(reverse("createNTRminiTournament"))
+
     startingOptions = []
 
     scenario = int(request.POST.get("scenario", rfNTR.DEFAULT_SCENARIO))
     startingOptions.append(scenario if scenario in rfNTR.SCENARIO_SLUGS else rfNTR.DEFAULT_SCENARIO)
-    # Team play is decided by the per-game player count (4 or 8), not the checkbox,
-    # so every generated game matches the round its players were grouped into.
-    if int(request.POST["playersPerGameMT"]) > 2:
-        startingOptions.append(rfNTR.SO_TEAM_PLAY)
-    if "frenchReinforcements" in request.POST:
-        startingOptions.append(rfNTR.SO_FRENCH_REINFORCEMENTS)
-    if "santonFort" in request.POST:
-        startingOptions.append(rfNTR.SO_SANTON_FORT)
 
     invitedPlayers = json.loads(request.POST["invtedPlayersListMT"]) if request.POST["invtedPlayersListMT"] else []
 

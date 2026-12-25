@@ -87,9 +87,9 @@ def create_lbr_game(
             return HttpResponseRedirect(reverse("createLBRpage"))
 
         is_training_game = "trainingGame" in request.POST
-        # Practice games are hotseat and use the SHADOW seats. Seat 1 is always the
-        # creator, so only the seats below can be AI.
-        ai_seats = set() if is_training_game else {seat for seat in range(2, max_players + 1) if request.POST.get(f"ai{seat}")}
+        # An AI game puts the AI in every seat below the creator's; practice
+        # games are hotseat and use the SHADOW seats instead.
+        ai_seats = set(range(2, max_players + 1)) if "aiGame" in request.POST and not is_training_game else set()
 
         if is_training_game:
             starting_options.append(rf.SO_TRAINING_GAME)
@@ -140,6 +140,10 @@ def create_lbr_game(
         starting_options.append(f"map:{map_name}")
         if "finishRound" in request.POST:
             starting_options.append("finishRound")
+        if ai_seats:
+            level = request.POST.get("aiLevel", "hard")
+            starting_options.append(f"ai:{level if level in rfLBR.AI_LEVEL_SIMS else 'hard'}")
+            starting_options.extend(flag for flag in (rfLBR.AI_WEAKER, rfLBR.AI_FORGET) if flag in request.POST)
 
     with transaction.atomic():
         new_game = Game(
@@ -198,14 +202,10 @@ def create_lbr_game(
             "LBR",
         )
 
-    if starts_now:
-        from LBR.ai_worker import schedule_ai_turn
-
-        schedule_ai_turn(new_game.id)
-
     if "trainingGame" in request.POST:
         messages.success(request, gettext("Your Practice game has started"))
         return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
 
     messages.success(request, SF_getGameCreationJsonReturn("LBR", new_game.id))
-    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+    list_type = "current" if new_game.gameStatus == "ACTIVE" else "waiting"
+    return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": list_type}))

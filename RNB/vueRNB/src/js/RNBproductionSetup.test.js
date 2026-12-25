@@ -13,6 +13,7 @@ function fixture() {
 	const rf = {
 		BLDG_MINE: 58, RES_GOLD: 8, RES_IRON: 7, RES_PSEUDO_MINE: 28, RES_UPPER_LIMIT: 29,
 		PRE_PHASE_OFFSET: 100, STACK_PRODUCTION_SETUP: 36, HIST_NEW_TURN: 0,
+		PHASE_PRODUCTION_SETUP_TO: 17, HIST_STACK_ACTIONS: 3, HIST_PRE_PRODUCTION_MINES: 32,
 	}
 	const mine = { id: 0, type: rf.BLDG_MINE, location: [7, 15, 0] }
 	const plant = { id: 1, location: [7, 13, 0] }
@@ -26,11 +27,12 @@ function fixture() {
 		getAllInGameBuildings: () => [mine, plant],
 		getTransporterByID: () => ({ id: 3 }),
 		addResourceToGame_core: (type) => outputs.push(type),
+		addHistory: (...entry) => store.history.push(entry),
 	}
-	const { draw, applySetup, playSetup } = runInNewContext([
+	const { draw, applySetup, playSetup, finishSetup, pendingGoods } = runInNewContext([
 		extract(produceSource, "addBuildingOutputResourcesToGame_core"),
-		...["getDecisionsForPlayer", "addExtraMineOutput", "applyProductionSetup", "performSetupStackAction"].map((name) => extract(setupSource, name)),
-		"({draw: addBuildingOutputResourcesToGame_core, applySetup: applyProductionSetup, playSetup: performSetupStackAction})",
+		...["getDecisionsForPlayer", "addExtraMineOutput", "pendingSetupMineDraws", "getPendingSetupMineGoods", "resolveSetupMineOutputs", "applyProductionSetup", "performSetupStackAction"].map((name) => extract(setupSource, name)),
+		"({draw: addBuildingOutputResourcesToGame_core, applySetup: applyProductionSetup, playSetup: performSetupStackAction, finishSetup: resolveSetupMineOutputs, pendingGoods: getPendingSetupMineGoods})",
 	].join("\n"), {
 		rf, model, useModelStore: () => store, usePersonalStore: () => ({}),
 		Math: { random: () => { rolls.push(0.1); return 0.1 } },
@@ -39,7 +41,7 @@ function fixture() {
 			isLocationPowered: (location) => store.context.poweredHexIDs.includes(location[1]),
 			firePowerPlantFromTransporter: () => { store.context.poweredHexIDs = [15]; return [1, [13], 4] },
 		},
-		stack: { getBldgIDtoUse: (b) => b.id, getTransIDtoUse: (t) => t.id, compressLocation: (location) => [location[1]] },
+		stack: { getBldgIDtoUse: (b) => b.id, getTransIDtoUse: (t) => t.id, compressLocation: (location) => [location[1]], decompressLocation: ([hexID]) => [7, hexID, 0] },
 		produce: { addBuildingOutputResourcesToGame_core: (...args) => draw(...args) },
 	})
 	const reset = (bag, { preview = false, powered = false } = {}) => {
@@ -47,14 +49,57 @@ function fixture() {
 		store.gameflow.phase = preview ? 103 : 17
 		store.context.poweredBucketKeys = powered ? ["15:0"] : []
 		store.context.poweredHexIDs = powered ? [15] : []
+		store.history.splice(2)
 		outputs.length = 0
 		rolls.length = 0
 	}
-	return { rf, mine, outputs, rolls, reset, draw, playSetup, choosePower: () => applySetup(0, [], [{ bldgID: plant.id, transporterID: 3 }]) }
+	return {
+		rf, mine, outputs, rolls, reset, draw, playSetup, pendingGoods,
+		recordChoice: (action) => model.addHistory(rf.HIST_STACK_ACTIONS, 0, 0, [rf.PHASE_PRODUCTION_SETUP_TO, action]),
+		choosePower: () => applySetup(0, [], [{ bldgID: plant.id, transporterID: 3 }]),
+		finish: (action) => {
+			model.addHistory(rf.HIST_STACK_ACTIONS, 0, 0, [rf.PHASE_PRODUCTION_SETUP_TO, action])
+			finishSetup()
+			return store.history.at(-1)[3]
+		},
+	}
 }
 
+test("live setup leaves the extra ore in the bag until the fuel choice is committed", () => {
+	const { rf, mine, outputs, rolls, reset, choosePower, playSetup, finish, pendingGoods, recordChoice } = fixture()
+	reset([1, 1])
+	const action = choosePower()
+	recordChoice(action)
+	assert.equal(action[4][0][3], -1)
+	assert.equal(pendingGoods().length, 1)
+	assert.equal(pendingGoods()[0].type, rf.RES_PSEUDO_MINE)
+	assert.deepEqual(pendingGoods()[0].location, mine.location)
+	assert.deepEqual(outputs, [])
+	assert.deepEqual(mine.remainingMineContent, [1, 1])
+	assert.equal(rolls.length, 0)
+
+	reset([1, 1])
+	assert.equal(pendingGoods().length, 0)
+	playSetup(action, 0, {}, true)
+	assert.deepEqual(outputs, [])
+	assert.equal(rolls.length, 0)
+
+	reset([1, 1])
+	playSetup(action, 0, {})
+	assert.deepEqual(outputs, [])
+	const draws = finish(action)
+	assert.deepEqual(outputs, [rf.RES_GOLD])
+	assert.equal(rolls.length, 1)
+	assert.equal(draws[0][2], rf.RES_GOLD)
+
+	reset([1, 1])
+	playSetup(action, 0)
+	assert.deepEqual(outputs, [])
+	assert.equal(rolls.length, 0)
+})
+
 test("preset production defers the extra mine draw and saves the live result for replay", () => {
-	const { rf, mine, outputs, rolls, reset, draw, choosePower, playSetup } = fixture()
+	const { rf, mine, outputs, rolls, reset, draw, choosePower, playSetup, finish } = fixture()
 	reset([1, 1], { preview: true })
 	draw(0, -1, 9, true)
 	const action = choosePower()
@@ -70,13 +115,14 @@ test("preset production defers the extra mine draw and saves the live result for
 	reset([1, 1])
 	draw(0)
 	playSetup(action, 0, {})
+	const draws = finish(action)
 	assert.deepEqual(outputs, [rf.RES_GOLD, rf.RES_IRON])
 	assert.deepEqual(mine.remainingMineContent, [0, 0])
 	assert.equal(rolls.length, 2)
-	assert.equal(action[4][0][3], rf.RES_IRON)
+	assert.equal(draws[0][2], rf.RES_IRON)
 
 	reset([0, 1])
-	playSetup(action, 0)
+	draw(draws[0][0], draws[0][2], 9, false, true)
 	assert.deepEqual(outputs, [rf.RES_IRON])
 	assert.equal(rolls.length, 0)
 })
@@ -144,6 +190,12 @@ test("old presets redraw in live play and skip mines already powered or empty", 
 	const { rf, mine, outputs, rolls, reset, playSetup } = fixture()
 	const oldPreset = () => [rf.STACK_PRODUCTION_SETUP, [], [[1, 3]], [], [[1, 0, [15], rf.RES_GOLD]]]
 	const savedBeforeTurn = { knownFinalHistoryidx: 0 }
+	reset([1, 1])
+	const preview = oldPreset()
+	playSetup(preview, 0, savedBeforeTurn, true)
+	assert.deepEqual(outputs, [])
+	assert.equal(preview[4][0][3], -1)
+
 	reset([1, 1])
 	playSetup(oldPreset(), 0, savedBeforeTurn)
 	assert.equal(rolls.length, 1)

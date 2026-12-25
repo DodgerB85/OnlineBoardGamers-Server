@@ -1,17 +1,17 @@
 # Land Between Rivers (LBR) — rules transcription
 
-Implementation of Reiner Knizia's river-tile game, published here as *Land
-Between Rivers* (3–4 players; the donor engine also defines a 2-player practice
-variant). Client owns the rules; the server stores the last accepted state.
+A river-tile strategy game, published here as *Land Between Rivers* (3–4
+players; the donor engine also defines a 2-player practice variant). Client owns
+the rules; the server stores the last accepted state.
 
 Sources:
 
 - Condensed rulebook (Eric Postpischil, draft 1.3, 2007), which incorporates the
   FAQ. This is the source of truth. It is not vendored in this repository.
-- `src/game.rs` in MihaiAnca13/tigris — the donor engine; its `docs/BUGS.md`
+- `src/game.rs` in `LBR/engine` — the donor engine; its `docs/BUGS.md`
   records corrections where the donor diverged from the rulebook. Where donor
   and text disagree, the text/BUGS ruling wins.
-- `src/maps.rs` + `game.rs::BOARD` in MihaiAnca13/tigris — board layout.
+- `src/maps.rs` + `game.rs::BOARD` in `LBR/engine` — board layout.
 
 ## Components
 
@@ -84,8 +84,9 @@ After the turn's actions:
 - Game end (at end of turn): ≤2 treasures remain on the board, or a player
   would draw but the bag is empty.
 
-Winner: highest lowest-colour score. Tiebreak: treasures collected, then total
-raw colour points, then lower seat index. 2-player exact tie is a draw.
+Winner: the highest lowest-colour score after treasures. Tied players compare
+their second lowest colour score, then the third and fourth; players equal on
+all four colour scores share the victory.
 
 ## Actions in detail
 
@@ -162,58 +163,46 @@ raw colour points, then lower seat index. 2-player exact tie is a draw.
   adjacent temple leaves the board. Facedown tiles still connect the kingdom
   but do not support leaders, do not count in wars and cannot be destroyed.
 
-## Client state model
+## Client state
 
-`gameData` is a JSON object (plain, not compressed — state is small):
+The displayed turn number advances once all seats have played. The engine
+still ends each seat's turn after its actions and pending decisions.
 
-```js
-{
-  v: 1,
-  tiles: Int[176],        // 0 empty, 1 R, 2 B, 3 G, 4 K, 5 monument/facedown
-  leaders: [{seat, colour}|null; 176],
-  treasures: Bool[176],
-  catastrophes: Bool[176],
-  unification: number,     // -1 when none
-  monuments: [{type:'RG', at: index}],
-  availableMonuments: ['RG', ...],
-  players: [{hand:{R,B,G,K}, score:{R,B,G,K}, treasures, catastrophes, leaders:{R:index|null,...}}],
-  bag: {R,B,G,K},
-  activeSeat: number,
-  actionsUsed: number,      // 0,1,2
-  pending: null | {kind,...},
-  history: [{seat, text, ...}],
-  gameOver: bool,
-  finalStandings: null | [{seat, score, treasures, total}],
-}
-```
+The server stores the full position. The browser receives a view with the
+public board, its own hand, and the total tile count in the bag. Opponents'
+colour scores stay hidden until game end. Replay keeps hands private, including
+after the game ends. An active practice game can be copied by its owner.
 
 `pending` kinds: `treasure`, `revoltSupport`, `warOrder`, `warSupport`,
-`monument`. `pending.seat` is the player who must decide; `nextPlayer` sent to
-the server is that seat, so `is_current` follows the decision maker.
+`monument`. `pending.seat` is the player who must decide, so the server sets
+`is_current` for that seat.
 
 Treasure and monument checks are queued in rule order after the triggering
 action; the active seat resumes control after a decision made by another seat.
 
-Hands and colour scores are private: opponents' hands are shown as counts and
-their scores as hidden until game end. (The server stores one public blob, as
-the other Vue games do; a player inspecting the network payload can see more
-than the UI shows.)
+The server commits a swap before revealing its draw. Rewind cannot cross a
+committed draw.
 
-## AI seats
+## AI seats and pass-only bots
 
-Seats 2 to 4 can be created as AI seats (`GamePlayer.is_ai`); seat 1 is always
-the creator's. A mixed game is a normal game: the AI seats take their turns
-through the same save path as a human, and `activeSeat`/`pending.seat` in
-`gameData` is the AI's `seat_order`.
+Seats 2 to 4 can be created as AI seats (`GamePlayer.is_ai`) at game creation;
+seat 1 is always the creator's. The clever AI is never added to a seat later.
+A mixed game is a normal game: AI seats take their turns through the same save
+path as a human, and `activeSeat`/`pending.seat` in `gameData` is the AI's
+`seat_order`.
 
-A seat that is kicked out or resigns is **taken over by the AI in place**: the
-`GamePlayer` keeps its `seat_order` and `player`, the blob is not reset, and the
-former human sees the game as a spectator (`pov = -9`) and can no longer save.
-The player can inspect the AI's subsequent moves in the history like any other
-seat.
+A seat that is kicked out or resigns is replaced by a **pass-only bot** if at
+least two human players remain. Otherwise the game ends with the remaining
+human as the winner, or with the best-ranked remaining AI seat(s) if no human
+is left. The departed seat
+keeps its `seat_order` and `player` row, stays `is_missing`/`is_kicked` (never
+becomes `is_ai`), and on each of its turns passes or takes the default pending
+choice (keep the first treasure, order the first conflict, support 0, decline
+a monument). The blob is not reset, and the former human sees the game as a
+spectator (`pov = -9`) and can no longer save. The player can inspect the
+bot's subsequent passes in the history like any other seat.
 
-The AI never runs in the browser. `LBR/ai_worker.py` asks the external Rust
-service for one action at a time until a human seat must act (so one queued
-task resolves the whole turn), `LBR/ai/lbr_step.mjs` validates and applies each
-action with `LBRrules.js`, and each result is saved through `save_lbr_state`. See
-[`ai/README.md`](ai/README.md) for deployment and the decision limits.
+Clever AI seats wait for an eligible player to open the live game. Web Workers
+run the Rust policy in the browser with the current bot's hand and submit one
+proposed action at a time. Django checks the game version and actor, then uses
+the native Rust engine to apply the action. [LBR AI setup](ai/README.md)

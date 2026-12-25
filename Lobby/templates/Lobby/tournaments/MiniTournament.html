@@ -47,34 +47,8 @@
             <!-- Open / Pre-release: sign-up panel -->
             <div class="card" style="margin-bottom: 16px;">
               <div class="card-header">
-                <h3 class="card-title">Players ({{ startingPlayers|length }}/{{ tournament.maxTournamentPlayers }})</h3>
+                <h3 class="card-title">{% translate "Join Tournament" %}</h3>
               </div>
-              <table class="table" style="margin-bottom: 16px;">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>{% translate "Player" %}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for player in startingPlayers %}
-                    <tr class="clickablePlayerRow"
-                        id="playerRow{{ player.username }}"
-                        onclick="window.location.href='/profile/{{ player.username }}';">
-                      <td>{{ forloop.counter }}</td>
-                      <td>
-                        <a href="{% url 'playerInfo' usernameToProfile=player.username %}">{{ player.username }}</a>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                  {% for i in openSlots %}
-                    <tr>
-                      <td>{{ i }}</td>
-                      <td style="color: var(--color-muted);">{% translate "Open" %}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
               {% if invitedPlayerString != "" %}
                 <p style="font-size: 14px; margin-bottom: 12px;">
                   <strong>{% translate "Invited Players" %}:</strong> {{ invitedPlayerString }}
@@ -137,8 +111,64 @@
                   </form>
                 {% endif %}
               {% else %}
-                <span class="pill pill-positive">{% translate "You are signed up" %}</span>
+                <p style="font-size: 14px;">
+                  <span class="pill pill-positive">{% translate "You are signed up" %}</span>
+                </p>
+                <p style="font-size: 13px;
+                          color: var(--color-muted);
+                          margin-bottom: 16px">
+                  {% blocktranslate trimmed %}
+                    If possible, please do not leave the tournament: it can mess up the numbers and delay the tournament start.
+                  {% endblocktranslate %}
+                </p>
+                <form action="{% url 'MiniTournament' Mini_Tournament_id=MT_ID %}"
+                      method="post">
+                  {% csrf_token %}
+                  <label class="check-label" style="margin-bottom: 12px;">
+                    <input type="checkbox"
+                           id="confirm_leave"
+                           name="confirm_leave"
+                           required>
+                    <span>{% translate "I confirm that I wish to leave this tournament" %}</span>
+                  </label>
+                  <br>
+                  <input class="button button-danger"
+                         type="submit"
+                         name="leaveTournament"
+                         value="{% translate "Leave Tournament" %}" />
+                </form>
               {% endif %}
+            </div>
+            <div class="card" style="margin-bottom: 16px;">
+              <div class="card-header">
+                <h3 class="card-title">Players ({{ startingPlayers|length }}/{{ tournament.maxTournamentPlayers }})</h3>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{% translate "Player" %}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for player in startingPlayers %}
+                    <tr class="clickablePlayerRow"
+                        id="playerRow{{ player.username }}"
+                        onclick="window.location.href='/profile/{{ player.username }}';">
+                      <td>{{ forloop.counter }}</td>
+                      <td>
+                        <a href="{% url 'playerInfo' usernameToProfile=player.username %}">{{ player.username }}</a>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  {% for i in openSlots %}
+                    <tr>
+                      <td>{{ i }}</td>
+                      <td style="color: var(--color-muted);">{% translate "Open" %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
           {% elif tournament.tournamentStatus == "IP" or tournament.tournamentStatus == "FN" %}
             {% if tournament.tournamentStatus == "FN" %}

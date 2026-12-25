@@ -17,8 +17,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 SAVE_ALL = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="name", cast=str))
@@ -30,7 +30,7 @@ if DEBUG:
 #    os.path.join(BASE_DIR, "OnlineBoardGamers" if DEBUG else "OnlineGaming")
 # )
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))
@@ -92,9 +92,14 @@ GAME_CODES = [
     "WEB",
     "RNB",
     "URR",
+    "ROW",
+    "LBR",
+    "PPF",
+    "NTR",
+    "DDL",
 ]
 
-EXCLUDE_USERS = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5", "FcmAI"]
+EXCLUDE_USERS = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5", "FcmAI", "LBRAI", "LBRAI2", "LBRAI3", "LBRAI4", "PPFAI", "PPFAI2", "PPFAI3", "PPFAI4", "PPFAI5"]
 
 # one_month_ago = datetime.now() - timedelta(days=30)
 # three_months_ago = datetime.now() - timedelta(days=90)
@@ -467,11 +472,14 @@ for gameCode in GAME_CODES:
             "data_winTotalsThreeMonths6p_E.json": winTotalsThreeMonths6p_E,
         }
 
-        # 3. Write all files in a single loop
+        # 3. Write all files in a single loop (swapped in, so a reader never
+        # sees a half-written file)
         for filename, data_obj in stats_map.items():
             file_path = os.path.join(game_stats_base, filename)
-            with open(file_path, mode="w") as filehandle:
+            tmp_path = file_path + ".tmp"
+            with open(tmp_path, mode="w") as filehandle:
                 json.dump(data_obj, filehandle)
+            os.replace(tmp_path, file_path)
 
     calc_time = time.perf_counter() - start_calc_time
     game_calc_time = time.perf_counter() - game_start_calc_time
@@ -509,12 +517,14 @@ files_to_write = [
     ("win1mArr6p_E.json", win1mArr6p_E),
 ]
 
-# Write data to JSON files
+# Write data to JSON files (swapped in, so a reader never sees a half-written file)
 for filename, data in files_to_write:
     file_path = os.path.join(lobby_stats_dir, filename)
     try:
-        with open(file_path, mode="w") as filehandle:
+        tmp_path = file_path + ".tmp"
+        with open(tmp_path, mode="w") as filehandle:
             json.dump(data, filehandle)
+        os.replace(tmp_path, file_path)
         # print(f"Saved data to {file_path}")
     except Exception as e:
         print(f"Error writing to {file_path}: {e}")

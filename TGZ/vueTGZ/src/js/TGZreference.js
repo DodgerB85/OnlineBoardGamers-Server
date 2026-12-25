@@ -15,8 +15,8 @@ export const YELLOW = 4
 
 /** names */
 export const BOT_NAME = "TgzBot"
-export const SUPER_USERS = ['BotKickStarter']
-export const debugUsers = ['BotKickStarter', 'admin']
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const debugUsers = ['BotKickStarter', 'mihai_dev', 'admin']
 
 export const SPLOTTER_CON_USERS = ["admin", "DodgerB", 'agundlachi', 'pgh_gamer', 'cheen']
 

@@ -5,6 +5,7 @@ import * as util from "./RNButil"
 import * as model from "./RNBmodel"
 import * as loc from "./RNBlocation"
 import * as map from "./RNBmap"
+import * as teams from "./RNBteams"
 
 // This is only accessed from highlight.updateAllHighlightsForTransporterMode
 export function setEligibleItemsToBuild(playerIndex, transporterID) {
@@ -70,6 +71,15 @@ export function setEligibleItemsToBuild(playerIndex, transporterID) {
 	if (stoneOnHex >= 2 && cityRoadBridges.length > 0) {
 		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_ROAD_BRIDGE)
 	}
+	// CITY: Double Bridge - build both cities' centre moat bridges together (2 stone).
+	const cityDoubleBridges = hexObj.hexTerrainID === rf.CITY ? map.getEligibleCityDoubleBridges(hexID) : []
+	if (stoneOnHex >= 2 && cityDoubleBridges.length > 0) {
+		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_DOUBLE_BRIDGE)
+	}
+	// CITY: Double Bridge & Road - both bridges plus the road between the cities (3 stone).
+	if (stoneOnHex >= 3 && cityDoubleBridges.length > 0) {
+		if (!store.context.eligibleBuildingsToBuild.includes(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD)) store.context.eligibleBuildingsToBuild.push(rf.BLDG_PSEUDO_DOUBLE_BRIDGE_ROAD)
+	}
 
 	// Is wall build/demolish possible
 	if (stoneOnHex >= 1 || boardsOnHex >= 2) {
@@ -90,11 +100,8 @@ export function setEligibleItemsToBuild(playerIndex, transporterID) {
 		for (let i = 0; i < reachableEdgeIDs.length; i++) {
 			const edgeEntry = store.mapData.edgeData[reachableEdgeIDs[i]]
 			const wallOwner = edgeEntry.wall[1]
-			const isNeutral = wallOwner === -1
-			const isMine = wallOwner === playerIndex
-
-			// It's an opponent if it's not neutral and not mine
-			const ownedByOpponent = !isNeutral && !isMine
+			// It's an opponent if it's not neutral and not mine or my teammate's
+			const ownedByOpponent = teams.wallBlocksPlayer(wallOwner, playerIndex)
 
 			// Get hex terrains for polder checks
 			const hex1 = model.getHexByID(edgeEntry.edgeHexIDs[0])

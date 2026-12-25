@@ -3,12 +3,19 @@ import time
 from unittest.mock import patch
 
 from django.test import TestCase
+from django.utils import translation
 
-from Lobby.models import Profile, User
+import RNB.RNBconstants as rfRNB
+from Lobby.models import Game, GamePlayer, Profile, User
 from Lobby.sharedFunctions.sharedNotifications import (
+    SN_localizedPositionText,
+    SN_send24HourTimedOutReminderEmail,
+    SN_sendFixNextTurnNotification,
     SN_sendNextTurnNotification,
+    SN_sendPendingRNBturnNotification,
     SN_sendReminderEmail,
     SN_sendReminderExpiredEmail,
+    _SN_sendStuckTransactionNotification,
     is_admin_message_noise,
     shouldSendEmail,
 )
@@ -149,7 +156,8 @@ class TestReminderContent(TestCase):
             ["reminder_player"],
             1,
             "Test Game",
-            "Build Factory",
+            1,
+            3,
             30,
             notification_kind="factory_phase",
         )
@@ -157,6 +165,219 @@ class TestReminderContent(TestCase):
         message = mock_webhooks.call_args[0][1]
         self.assertIn("Build Factory is in progress", message)
         self.assertNotIn("Your turn at OnlineBoardGamers", message)
+
+
+class TestPracticeAndAiGamesDoNotNotify(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="pvp_player", email="pvp@example.com", password="testpass123")
+        self.other = User.objects.create_user(username="pvp_other", email="other@example.com", password="testpass123")
+        self.profile = self.user.profile
+        self.profile.email_confirmed = True
+        self.profile.emailNotifications = json.dumps([1] * 11)
+        self.profile.save()
+
+    def create_game(self, **overrides):
+        fields = {
+            "gameCode": "CNS",
+            "gameName": "Notification Test",
+            "gameStatus": "ACTIVE",
+            "maxPlayers": 2,
+            "creator": self.user,
+            "host": self.user,
+            "startingOptions": "[]",
+        }
+        fields.update(overrides)
+        return Game.objects.create(**fields)
+
+    def test_practice_or_ai_game_detection(self):
+        pvp = self.create_game()
+        GamePlayer.objects.create(game=pvp, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=pvp, player=self.other, seat_order=1)
+        self.assertFalse(pvp.presenter().isPracticeOrAiGame())
+
+        solo = self.create_game(maxPlayers=1)
+        GamePlayer.objects.create(game=solo, player=self.user, seat_order=0)
+        self.assertTrue(solo.presenter().isPracticeOrAiGame())
+
+        training = self.create_game(startingOptions=json.dumps([102]))
+        GamePlayer.objects.create(game=training, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=training, player=self.other, seat_order=1)
+        self.assertTrue(training.presenter().isPracticeOrAiGame())
+
+        shadow_user, _ = User.objects.get_or_create(username="SHADOW")
+        shadow = self.create_game()
+        GamePlayer.objects.create(game=shadow, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=shadow, player=shadow_user, seat_order=1)
+        self.assertTrue(shadow.presenter().isPracticeOrAiGame())
+
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+        self.assertTrue(lbr_ai.presenter().isPracticeOrAiGame())
+
+        row_ai_user, _ = User.objects.get_or_create(username="RowAI")
+        row_ai = self.create_game(gameCode="ROW")
+        GamePlayer.objects.create(game=row_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=row_ai, player=row_ai_user, seat_order=1)
+        self.assertTrue(row_ai.presenter().isPracticeOrAiGame())
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
+    def test_24hr_reminder_skips_practice_and_ai_games(self, mock_discord, mock_webhooks, mock_email):
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0, is_current=True)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(lbr_ai, 2)])
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
+        mock_discord.assert_not_called()
+
+        # The 24h job prefetches only current players; detection still needs
+        # every seat to see the AI.
+        from django.db.models import Prefetch
+
+        prefetched = (
+            Game.objects.filter(pk=lbr_ai.pk)
+            .prefetch_related(Prefetch("players", queryset=GamePlayer.objects.filter(is_current=True).select_related("player")))
+            .get()
+        )
+        self.assertEqual(len(prefetched.players.all()), 1)
+        self.assertTrue(prefetched.presenter().isSoloAiGame())
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(prefetched, 2)])
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
+        mock_discord.assert_not_called()
+
+        pvp = self.create_game()
+        GamePlayer.objects.create(game=pvp, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=pvp, player=self.other, seat_order=1)
+        SN_send24HourTimedOutReminderEmail(self.user, self.profile, [(pvp, 2)])
+        mock_email.assert_called_once()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    def test_two_hour_and_expired_reminders_skip_practice_or_ai_games(self, mock_webhooks, mock_email):
+        self.profile.webhooks = json.dumps([["DC", "https://discord.com/api/webhooks/1/test", ""]])
+        self.profile.save()
+        ai_user, _ = User.objects.get_or_create(username="LBRAI2")
+        lbr_ai = self.create_game(gameCode="LBR")
+        GamePlayer.objects.create(game=lbr_ai, player=self.user, seat_order=0)
+        GamePlayer.objects.create(game=lbr_ai, player=ai_user, seat_order=1, is_ai=True)
+
+        SN_sendReminderEmail(self.user.username, "LBR", lbr_ai.id, lbr_ai.gameName, flexiTimeString="20:00")
+        SN_sendReminderExpiredEmail(
+            self.user.username,
+            "LBR",
+            lbr_ai.id,
+            lbr_ai.gameName,
+            flexiTimeString="20:00",
+            flexiRemainingSeconds=72000,
+        )
+        mock_email.assert_not_called()
+        mock_webhooks.assert_not_called()
+
+
+class TestNotificationLanguage(TestCase):
+    def setUp(self):
+        self.english = User.objects.create_user(username="english_player", email="english@example.com", password="testpass123")
+        self.chinese = User.objects.create_user(username="chinese_player", email="chinese@example.com", password="testpass123")
+        for user in (self.english, self.chinese):
+            profile = user.profile
+            profile.email_confirmed = True
+            profile.emailNotifications = json.dumps([1] * 11)
+            profile.save()
+        self.chinese.profile.profileLanguage = "zh-hans"
+        self.chinese.profile.save()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_turn_notification_uses_each_recipients_profile_language(self, mock_email):
+        # Simulate the language left behind by an earlier task in the same Q worker.
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendNextTurnNotification(
+            "RNB",
+            ["chinese_player", "english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        messages = {call.args[3]: call.args[2] for call in mock_email.call_args_list}
+        with translation.override("zh-hans"):
+            chinese_phase = translation.gettext("Movement")
+        self.assertIn(chinese_phase, messages["chinese@example.com"])
+        self.assertIn("Movement", messages["english@example.com"])
+        self.assertNotIn(chinese_phase, messages["english@example.com"])
+
+        # The notification must not leave its last recipient's language active.
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_fix_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendFixNextTurnNotification(
+            "RNB",
+            ["english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_pending_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        SN_sendPendingRNBturnNotification(
+            "RNB",
+            ["english_player"],
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    def test_stuck_notification_uses_recipient_profile_language(self, mock_email):
+        translation.activate("zh-hans")
+        self.addCleanup(translation.deactivate)
+
+        _SN_sendStuckTransactionNotification(
+            "english_player",
+            1,
+            "Test Game",
+            1,
+            rfRNB.PHASE_MOVEMENT_TO,
+            30,
+        )
+
+        self.assertIn("Movement", mock_email.call_args.args[2])
+        self.assertEqual(translation.get_language(), "zh-hans")
+
+    def test_end_game_position_labels_use_send_time_language(self):
+        with translation.override("zh-hans"):
+            expected_first = translation.gettext("1st") + " - " + translation.gettext("Congratulations!")
+            expected_second = translation.gettext("2nd")
+            self.assertEqual(SN_localizedPositionText("1st - Congratulations!"), expected_first)
+            self.assertEqual(SN_localizedPositionText("Runner Up"), expected_second)
 
 
 class TestAdminMessageNoise(TestCase):

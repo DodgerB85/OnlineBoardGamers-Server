@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as replay from "../js/ROWreplay"
+import { turnQueue } from "../js/ROWmodel"
 import * as view from "../js/ROWview"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
@@ -12,8 +13,9 @@ const { Status } = rf
 const { t } = useI18n()
 const store = useModelStore()
 const personal = usePersonalStore()
+const seatNames = window.initData?.playerNames ?? []
 
-const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showVotes", "showHistory"]
+const PANEL_KEYS = ["showBug", "showNotes", "showChat", "showInfo", "showHistory", "showRewindPanel"]
 
 function togglePanel(name) {
 	const open = !store.viewSettings[name]
@@ -33,8 +35,16 @@ function toggleReplay() {
 
 function loadRewind() {
 	if (store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind) return
-	store.gameMessages.rewindErrorText = ""
-	void controller.rewind()
+	// Practice and automa games are single-user: rewind immediately.
+	if (personal.trainingGame || personal.automaGame) {
+		for (const key of PANEL_KEYS) store.viewSettings[key] = false
+		store.gameMessages.rewindErrorText = ""
+		void controller.rewind()
+		return
+	}
+	const open = !store.viewSettings.showRewindPanel
+	for (const key of PANEL_KEYS) store.viewSettings[key] = false
+	store.viewSettings.showRewindPanel = open
 }
 
 function fitMap() {
@@ -48,15 +58,10 @@ function zoom(dir) {
 	controller.persistZoom(personal.zoom)
 }
 
-function openResign() {
-	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	store.viewSettings.showResignPanel = true
-}
-
 function openResults() {
 	for (const key of PANEL_KEYS) store.viewSettings[key] = false
-	store.viewSettings.showResignPanel = false
-	store.viewSettings.showEndedDialog = true
+	store.viewSettings.showResignConfirm = false
+	store.viewSettings.showEndedDialog = !store.viewSettings.showEndedDialog
 }
 
 function nextGame() {
@@ -64,8 +69,23 @@ function nextGame() {
 }
 
 const nextURL = computed(() => String(window.initData?.nextURL ?? ""))
-const gameName = computed(() => String(window.initData?.gameName ?? ""))
-const players = computed(() => store.state?.players ?? [])
+const gameName = computed(() => {
+	const base = String(window.initData?.gameName ?? "")
+	if (!rf.SUPER_USERS.includes(personal.name) || personal.pov < 0) return base
+	return `${personal.pov}  :  ${view.displayName(seatNames[personal.pov])}`
+})
+const players = computed(() => {
+	store.version
+	const state = store.state
+	if (!state) return []
+	if (store.game.isEnded()) return state.players
+	return turnQueue(state.playerOrder, state.currentPlayer).map(name => state.players.find(p => p.name === name)).filter(Boolean)
+})
+
+function cyclePov() {
+	if (!rf.SUPER_USERS.includes(personal.name) || !seatNames.length) return
+	personal.pov = personal.pov < 0 ? 0 : (personal.pov + 1) % seatNames.length
+}
 const phaseLabel = computed(() => {
 	if (store.game?.isEnded()) return t("row.status.gameOver")
 	if (store.state?.status === Status.BIDDING) return t("row.bidding.title")
@@ -73,18 +93,13 @@ const phaseLabel = computed(() => {
 })
 const canReplay = computed(
 	() =>
+		store.viewSettings.showReplay ||
 		store.replayFrames.length > 1 ||
-		(!!store.replayInitial && !personal.automaGame && store.history.some((entry) => entry.action || entry.type === "END_TURN" || entry.type === "SKIP")),
+		(!!(store.replayInitial || store.replayOpening) && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)),
 )
-const canResign = computed(
-	() =>
-		personal.pov >= 0 &&
-		!personal.trainingGame &&
-		!store.game?.isEnded() &&
-		!store.missingPlayers.includes(personal.name),
-)
+const showConnection = computed(() => !personal.trainingGame && !window.initData?.spoilerFree)
 const kickoutText = computed(() => {
-	if (personal.trainingGame || personal.pov < 0 || store.game?.isEnded()) return ""
+	if (personal.trainingGame || personal.pov < 0 || personal.finishedGame || store.game?.isEnded()) return ""
 	const s = Math.max(0, personal.secondsToNextKickout)
 	if (s > 1200) return ""
 	const m = Math.floor(s / 60)
@@ -92,9 +107,6 @@ const kickoutText = computed(() => {
 	return `${m} : ${sec}`
 })
 
-function playerColor(color) {
-	return color ? color.toLowerCase() : "white"
-}
 </script>
 
 <template>
@@ -149,12 +161,7 @@ function playerColor(color) {
 				<span>{{ t('topMenu.history') }}</span>
 			</button>
 
-			<button v-if="personal.pov >= 0 && !personal.trainingGame && !store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showVotes }]" :aria-expanded="store.viewSettings.showVotes" @click="togglePanel('showVotes')">
-				<img :src="view.getImage('icon-info')" alt="" />
-				<span>{{ t('app.vote') }}</span>
-			</button>
-
-			<button v-if="store.game?.isEnded()" type="button" class="topMenuItem" aria-haspopup="dialog" @click="openResults">
+			<button v-if="store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showEndedDialog }]" :aria-expanded="store.viewSettings.showEndedDialog" @click="openResults">
 				<img :src="view.getImage('icon-info')" alt="" />
 				<span>{{ t('app.results') }}</span>
 			</button>
@@ -166,14 +173,9 @@ function playerColor(color) {
 
 			<div class="menuDivider"></div>
 
-			<button v-if="personal.pov >= 0 && !store.game?.isEnded()" type="button" class="topMenuItem" :disabled="store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind" :title="t('topMenu.rewind')" @click="loadRewind">
+			<button v-if="personal.pov >= 0 && !store.game?.isEnded()" type="button" :class="['topMenuItem', { topMenuItemSelected: store.viewSettings.showRewindPanel }]" :aria-expanded="store.viewSettings.showRewindPanel" :disabled="store.saving || store.viewSettings.showReplay || store.viewSettings.performingRewind" :title="t('topMenu.rewind')" @click="loadRewind">
 				<img :src="view.getImage('icon-rewind')" alt="" />
 				<span>{{ t('topMenu.rewind') }}</span>
-			</button>
-
-			<button v-if="canResign" type="button" class="topMenuItem" aria-haspopup="dialog" :aria-label="t('topMenu.resign')" @click="openResign">
-				<img :src="view.getImage('resign')" alt="" />
-				<span>{{ t('topMenu.resign') }}</span>
 			</button>
 		</div>
 
@@ -182,23 +184,23 @@ function playerColor(color) {
 				<span>{{ gameName }}</span>
 				<span v-if="store.turn">&nbsp;|&nbsp; {{ t('app.turn', { turn: store.turn }) }}</span>
 				<span>&nbsp;|&nbsp; {{ phaseLabel }}</span>
-				<span v-if="store.currentPlayer">&nbsp;|&nbsp; {{ store.currentPlayer }}</span>
+				<span v-if="store.currentPlayer">&nbsp;|&nbsp; {{ view.displayName(store.currentPlayer) }}</span>
 				<span v-if="store.missingPlayers.length" class="missing">&nbsp;|&nbsp; {{ t('app.missing', { players: store.missingPlayers.join(", ") }) }}</span>
 				<span v-if="store.gameMessages.rewindErrorText" class="error">&nbsp;|&nbsp; {{ store.gameMessages.rewindErrorText }}</span>
 			</div>
 			<div class="playerLine">
 				<span v-for="p in players" :key="p.name" class="playerChip" :class="{ current: p.name === store.currentPlayer }">
-					<span class="playerDot" :style="{ backgroundColor: playerColor(p.color) }"></span>{{ p.name }}
+					<span class="playerDot" :style="{ backgroundColor: view.displayColour(p) }"></span>{{ view.displayName(p.name) }}
 				</span>
 			</div>
 		</div>
 
 		<div id="topRight">
 			<div id="loggedInDiv" v-if="personal.name">
-				<span v-if="personal.pov >= 0" class="viewerName">{{ personal.name }}</span>
-				<span v-else class="viewerName" :title="personal.name">{{ t('topMenu.spectator') }}</span>
-				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
-				<div v-if="kickoutText" id="kickoutTimerSpan">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
+				<button v-if="rf.SUPER_USERS.includes(personal.name)" type="button" class="viewerName" @click="cyclePov">{{ personal.name }}<template v-if="personal.pov >= 0"> ({{ view.displayName(seatNames[personal.pov]) }})</template></button>
+				<span v-else class="viewerName">{{ personal.name }}</span>
+				<div v-if="showConnection" id="WSstatus" :class="personal.WSstatus"></div>
+				<div v-if="kickoutText" id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">{{ t('topMenu.timeToNextKickout') }} {{ kickoutText }}</div>
 			</div>
 			<div id="zoomDiv">
 				<button @click="fitMap" :title="t('topMenu.fitMapTitle')">{{ t('topMenu.fitMap') }}</button>
@@ -316,6 +318,7 @@ function playerColor(color) {
 }
 #loggedInDiv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .viewerName { vertical-align: middle; }
+button.viewerName { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 #WSstatus {
 	border: 2px solid white;
 	border-radius: 100%;
@@ -329,6 +332,11 @@ function playerColor(color) {
 .WSconnected { background-color: green; }
 .WSdisconnected { background-color: darkred; }
 #kickoutTimerSpan { font-size: 12px; }
+.kickoutTimerBlink { animation: kickoutTimerBlink 1s step-end infinite; }
+@keyframes kickoutTimerBlink {
+	0%, 100% { color: red; }
+	50% { color: inherit; }
+}
 #zoomDiv { display: flex; justify-content: flex-end; gap: 4px; margin-top: 3px; }
 #zoomDiv button {
 	min-height: 25px;

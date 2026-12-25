@@ -6,6 +6,7 @@
 import { computed } from "vue"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
+import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
 import { useModelStore } from "../stores/ROWstore.js"
 import CardView from "./CardView.vue"
@@ -26,19 +27,25 @@ function g() {
 const available = computed(() => (game.value ? g().getObjectiveCards().available : []))
 const drawStackSize = computed(() => (game.value ? g().getObjectiveCards().drawStack.length : 0))
 const actable = computed(() => controller.canAct())
+const focusedActions = computed(() => (game.value ? map.focusedActions(game.value, store.actions, store.focusedBuildingAction) : []))
 const takeAction = computed(() => {
 	if (!actable.value) return null
-	if (store.actions.includes(ActionType.TAKE_OBJECTIVE_CARD)) return ActionType.TAKE_OBJECTIVE_CARD
-	if (store.actions.includes(ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND)) return ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND
+	if (focusedActions.value.includes(ActionType.TAKE_OBJECTIVE_CARD)) return ActionType.TAKE_OBJECTIVE_CARD
+	if (focusedActions.value.includes(ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND)) return ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND
 	return null
 })
 const canTake = computed(() => !!takeAction.value)
-const canTakeFromDraw = computed(() => canTake.value && (takeAction.value === ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND || !(g().edition === "FIRST" && !g().isRailsToTheNorth() && g().atKansasCity())))
+/** First-edition 6b and delivery green arrows must take from the display, not the stack. */
+const displayOnlyObjective = computed(() => {
+	if (!takeAction.value || g().edition !== "FIRST" || g().isRailsToTheNorth()) return false
+	if (takeAction.value === ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND) return true
+	return takeAction.value === ActionType.TAKE_OBJECTIVE_CARD && g().objectiveFromDisplayOnly()
+})
+const canTakeFromDraw = computed(() => canTake.value && !displayOnlyObjective.value)
 
-function take(id) {
+function take(card) {
 	if (!canTake.value || !actable.value) return
-	const card = g().getObjectiveCards().available.find((c) => c.id === id)
-	if (card) controller.perform({ type: takeAction.value, objectiveCard: card })
+	controller.perform({ type: takeAction.value, objectiveCard: card })
 }
 
 function takeFromDrawStack() {
@@ -51,14 +58,17 @@ function takeFromDrawStack() {
 	<div id="objectivesMarket" v-if="game">
 		<div v-if="canTake" class="hint">{{ view.humanizeAction(takeAction) }}</div>
 		<CardView
-			v-for="card in available"
-			:key="card.id"
+			v-for="(card, index) in available"
+			:key="`${card.id}-${index}`"
 			class="objCard"
+			zoom
 			:class="{ selectable: canTake }"
 			:card="card"
-			@click="take(card.id)"
+			:clickable="canTake"
+			:label="canTake ? view.humanizeAction(takeAction) : ''"
+			@click="take(card)"
 		/>
-		<div class="drawStack" :class="{ selectable: canTakeFromDraw }" @click="takeFromDrawStack">
+		<div class="drawStack" :class="{ selectable: canTakeFromDraw }" :role="canTakeFromDraw ? 'button' : undefined" :tabindex="canTakeFromDraw ? 0 : undefined" :aria-label="canTakeFromDraw ? view.humanizeAction(takeAction) : undefined" @click="takeFromDrawStack" @keydown.enter.prevent="takeFromDrawStack" @keydown.space.prevent="takeFromDrawStack">
 			<img :src="view.cardBackGreyImage()" alt="" draggable="false" />
 			<span class="count">{{ drawStackSize }}</span>
 		</div>
@@ -70,8 +80,8 @@ function takeFromDrawStack() {
 .hint { margin-bottom: 4px; font-size: 13px; }
 #objectivesMarket > .objCard, #objectivesMarket > .drawStack { display: inline-block; vertical-align: top; margin: 2px; }
 .objCard { box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75); border: 3px solid #ffffff; border-radius: 6px; cursor: default; }
-/* Yellow = takeable, light green on mouseover, like the rest of the board. */
-.objCard.selectable { cursor: pointer; border-color: #ffd400; }
+/* Yellow = takeable, light green on mouseover; same width as cattle market cards. */
+.objCard.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
 .objCard.selectable:hover { border-color: #90ee90; }
 .drawStack {
 	position: relative;
@@ -83,7 +93,8 @@ function takeFromDrawStack() {
 	overflow: hidden;
 }
 .drawStack img { width: 100%; height: 100%; display: block; }
-.drawStack.selectable { cursor: pointer; border-color: #ffd400; }
+.drawStack.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
+.drawStack:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .drawStack.selectable:hover { border-color: #90ee90; }
 .drawStack .count {
 	position: absolute;

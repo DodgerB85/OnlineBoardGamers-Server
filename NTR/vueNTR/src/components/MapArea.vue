@@ -1,176 +1,441 @@
 <script setup>
 import { useModelStore } from '../stores/NTRstore'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { t } from '../i18n'
 import * as view from '../js/NTRview'
 import * as controller from '../js/NTRcontroller'
-import { BOARD_SIZE, LOCALES } from '../js/NTRmap'
+import { BOARD_SIZE, LOCALES, approachLine, approachSpec } from '../js/NTRmap'
+import { orderPieces, groupGeometry, placeGroups, blockLayout, printedNear, inside, BAR_W, BAR_H, PITCH } from '../js/NTRboardLayout'
+import printed from '../js/NTRprinted.json'
+import { commanderDefinition } from '../js/engine/pieces.js'
+import { AUSTERLITZ } from '../js/engine/austerlitz.js'
+import { MachineState } from '../js/engine/index.js'
+import {
+  moveTargets, threatTargets, setupFacts, commandersOf, sideOfSetup, localeName, approachName, draftPieces,
+  attackerGroups, defenseChoices, defenseLeaderCandidates, counterCandidates, retreatFacts as retreatFactsOf,
+} from '../js/NTRui'
 
 const store = useModelStore()
+const FILL_W = BAR_W - 1.8 // the printed bar's coloured part, 9 of its 10.8 board units
+const MIN_BAR_PX = 6.5 // never draw a block thinner than this on screen, whatever the zoom
 
 const containerRef = ref(null)
-const panZoom = ref({ x: 0, y: 0, scale: 1 })
+const panZoom = computed(() => store.viewSettings.mapView)
 const dragState = ref({ active: false, moved: false, startX: 0, startY: 0 })
-// Board units -> screen size of the detail panel and badges (map is 5100 px wide)
-const UI_SCALE = 5
-
 const mapUrl = view.getImage('map')
 const locales = Object.values(LOCALES)
-const selectedLocale = computed(() => store.selection.locale)
-const selectedApproaches = computed(() => store.board.approaches.filter(a => a.from === selectedLocale.value || a.to === selectedLocale.value))
-const unitsAtLocale = computed(() => {
-  if (!selectedLocale.value) return []
-  return store.board.units.filter(u => u.locale === selectedLocale.value)
+const live = computed(() => store.myMove && !store.viewSettings.showReplay)
+const machine = computed(() => store.engineState?.machineState)
+const commanding = computed(() => live.value && [MachineState.Commanding, MachineState.EndingRide].includes(machine.value))
+const inSetup = computed(() => live.value && [MachineState.AlliedSetup, MachineState.FrenchSetup].includes(machine.value))
+const retreating = computed(() => live.value && (machine.value === MachineState.Retreating || (machine.value === MachineState.DefenseResponse && store.draft.retreat === true)))
+const retreatFacts = computed(() => (retreating.value && store.draft.plan ? retreatFactsOf(store.engineState) : null))
+const retreatLocales = computed(() => Object.fromEntries((retreatFacts.value?.room ?? []).filter((room) => room.free > 0).map((room) => [String(room.locale), room])))
+const retreatUnit = computed(() => (retreating.value ? store.draft.retreatUnit ?? null : null))
+const retreatChosen = computed(() => (retreatUnit.value !== null ? String(store.draft.plan?.destinations?.[retreatUnit.value] ?? '') : ''))
+
+// During deployment show the draft itself, not the printed-map set-up ghosts.
+const sourcePieces = computed(() => {
+  if (inSetup.value && store.draft.deploy) return draftPieces(store.engineState, store.draft.deploy)
+  return store.board.units
 })
-const unitCounts = computed(() => {
-  const counts = {}
-  for (const u of store.board.units) {
-    counts[u.locale] ??= { ALLIED: 0, FRENCH: 0 }
-    counts[u.locale][u.side]++
+
+// Targets come from dry runs of the engine's own checks.
+const moves = computed(() => (commanding.value && hasSelection.value ? moveTargets(store.engineState, store.viewerId, store.selection).targets : new Map()))
+const localeTargets = computed(() => Object.fromEntries([...moves.value.values()].filter((target) => target.to.approach === undefined).map((target) => [target.to.locale, target])))
+const blockTargets = computed(() => [...moves.value.values()].filter((target) => target.to.approach !== undefined))
+const hasSelection = computed(() => store.selection.commanderId || store.selection.units.length > 0)
+const threats = computed(() => (commanding.value && hasSelection.value && machine.value === MachineState.Commanding ? threatTargets(store.engineState, store.viewerId, store.selection) : []))
+const attackLine = computed(() => (store.engineState?.attack && !store.viewSettings.showReplay ? approachLine(store.engineState.attack.attackApproach) : null))
+const setupLocales = computed(() => {
+  if (!inSetup.value) return []
+  return commandersOf(sideOfSetup(store.engineState)).flatMap((commander) => setupFacts(commander.id).home ?? []).map(String)
+})
+const setupCommanders = computed(() => (inSetup.value ? commandersOf(sideOfSetup(store.engineState)) : []))
+const setupByLocale = computed(() => Object.fromEntries(setupCommanders.value.map((commander) => [String(setupFacts(commander.id).home), commander.id])))
+const setupFocus = computed(() => {
+  const current = store.viewSettings.setupFocus
+  return setupCommanders.value.some((commander) => commander.id === current) ? current : (setupCommanders.value[0]?.id ?? null)
+})
+const setupFocusHome = computed(() => (setupFocus.value ? String(setupFacts(setupFocus.value).home) : ''))
+const setupApproaches = computed(() => (inSetup.value && setupFocus.value ? setupFacts(setupFocus.value).approaches : []))
+const setupFocusApproach = computed(() => (setupFocus.value ? store.draft.deploy?.corps?.[setupFocus.value]?.approach : undefined))
+const labelledLocales = computed(() => new Set([...Object.keys(localeTargets.value).map(Number), ...(inSetup.value ? setupLocales.value.map(Number) : [])]))
+
+// Which pieces the current decision can still name, and which are named in the draft.
+const attackEligible = computed(() => {
+  if (!live.value) return new Set()
+  const state = store.engineState
+  if ([MachineState.FeintDecision, MachineState.AttackDeclaration, MachineState.Occupying].includes(machine.value)) {
+    return new Set(attackerGroups(state, machine.value !== MachineState.AttackDeclaration).flatMap((group) => group.unitIds))
   }
-  return counts
+  if (machine.value === MachineState.DefenseResponse) {
+    const choices = defenseChoices(state)
+    return new Set([...choices.unitIds, ...choices.commanderIds])
+  }
+  if (machine.value === MachineState.DefenseDeclaration) return new Set(defenseLeaderCandidates(state))
+  if (machine.value === MachineState.CounterAttackDecision) return new Set(counterCandidates(state))
+  if (machine.value === MachineState.ResolvingAttack) {
+    const pending = state.attack?.pending?.[0]
+    if (['Advance', 'OddLoss', 'Regroup'].includes(pending?.kind)) return new Set(pending.unitIds ?? [])
+  }
+  return new Set()
 })
-const isSelectedUnit = (unit) => store.selection.units.some(u => u.id === unit.id)
+const pickedIds = computed(() => {
+  const draft = store.draft
+  const losses = Object.entries(draft.losses ?? {}).filter(([, steps]) => steps > 0).map(([id]) => id)
+  const advance = [...(draft.advance ?? []), ...(draft.advanceCommanders ?? [])]
+  const keep = Object.values(draft.keep ?? {})
+  return new Set([
+    ...(draft.attackers ?? []), ...(draft.leaders ?? []), ...(draft.defendUnits ?? []), ...(draft.defendCommanders ?? []),
+    ...(draft.lead ?? []), ...(draft.counter ?? []), ...losses, ...advance, ...keep,
+  ])
+})
+
 const polygonPoints = (locale) => locale.polygon.map(p => p.join(',')).join(' ')
 
-function toggleUnit(unit) {
-  controller.selectUnit(unit.id)
+const isSelected = (piece) => {
+  if (retreatUnit.value !== null && piece.id === retreatUnit.value) return true
+  return piece.kind === 'commander' ? piece.id === store.selection.commanderId && store.selection.kind !== 'Unit' : store.selection.units.includes(piece.id)
+}
+const isPicked = (piece) => pickedIds.value.has(piece.id)
+const isEligible = (piece) => attackEligible.value.has(piece.id)
+const isRevealed = (piece) => piece.kind === 'unit' && (piece.mine ? piece.seen : piece.type !== '?')
+const colourOf = (piece) => view.getMoraleColor(piece.side.toLowerCase())
+
+// A group is what the print shows: a corps (its units side by side, the commander's name beside them) or the detached units, at one place.
+function splitCorps(pieces) {
+  const commanders = pieces.filter((piece) => piece.kind === 'commander')
+  const units = pieces.filter((piece) => piece.kind === 'unit')
+  const corps = commanders.map((commander) => ({ commander, units: units.filter((unit) => unit.commanderId === commander.id) }))
+  const detached = units.filter((unit) => !commanders.some((commander) => commander.id === unit.commanderId))
+  return detached.length ? [...corps, { commander: null, units: detached }] : corps
+}
+const nameOf = (corps) => (corps.commander ? commanderDefinition(corps.commander.id).name : t('inspector.detached'))
+
+const groups = computed(() => {
+  const places = new Map()
+  for (const piece of sourcePieces.value) {
+    const key = `${piece.locale}|${piece.approach ?? 'r'}|${piece.side}`
+    if (!places.has(key)) places.set(key, [])
+    places.get(key).push(piece)
+  }
+  const blocking = []
+  const resting = new Map() // locale -> corps groups
+  for (const [key, pieces] of places) {
+    const corps = splitCorps(orderPieces(pieces))
+    if (pieces[0].approach === undefined) resting.set(key, { locale: pieces[0].locale, corps })
+    else blocking.push({ key, pieces, corps })
+  }
+  const out = []
+  const boxes = []
+  for (const place of blocking) {
+    const { line, wide } = approachSpec(place.pieces[0].approach)
+    const total = place.corps.reduce((sum, corps) => sum + corps.units.length, 0)
+    const layout = blockLayout(line, wide, Math.max(total, 1), LOCALES[place.pieces[0].locale].position)
+    let next = 0
+    const bars = []
+    const commanders = []
+    const labels = []
+    for (const corps of place.corps) {
+      const first = layout.bars[Math.min(next, layout.bars.length - 1)]
+      corps.units.forEach((piece) => bars.push({ piece, ...layout.bars[next++] }))
+      if (corps.commander) commanders.push({ piece: corps.commander, x: first.x, y: first.y - BAR_H / 2 })
+      labels.push({ text: corps.commander ? nameOf(corps) : t('inspector.short'), side: place.pieces[0].side, x: layout.label.x, y: first.y, detached: !corps.commander })
+    }
+    boxes.push(layout.box)
+    out.push({ key: place.key, detached: place.corps.every((corps) => !corps.commander), ids: place.pieces.map((piece) => piece.id), transform: `translate(${layout.x} ${layout.y}) rotate(${layout.angle})`, bars, commanders, labels, hit: { x: layout.hit.x - layout.hit.w / 2, y: -layout.hit.h / 2, w: layout.hit.w, h: layout.hit.h }, name: place.corps.map(nameOf).join(', '), locale: place.pieces[0].locale, pieces: place.pieces })
+  }
+  const byLocale = new Map()
+  for (const place of resting.values()) byLocale.set(place.locale, [...(byLocale.get(place.locale) ?? []), ...place.corps])
+  for (let [locale, corpsList] of byLocale) {
+    // A corps in its own set-up locale stands on the printed set-up bars (the print names it; extra bars continue the row).
+    const polygon = LOCALES[locale].polygon
+    const printedBars = (corps) => corps.commander && String(setupFacts(corps.commander.id).home) === locale && printed.marks.find((mark) => mark[4] === 'setup' && inside(polygon, mark[0], mark[1]))
+    const onPrint = corpsList.filter(printedBars)
+    for (const corps of onPrint) {
+      const [, , , , , x, y] = printedBars(corps)
+      const n = corps.units.length
+      const pieces = [corps.commander, ...corps.units]
+      boxes.push({ x: x + ((n - 1) * PITCH) / 2, y, w: Math.max(n - 1, 0) * PITCH + BAR_W, h: BAR_H })
+      out.push({
+        key: `${locale}|r|${corps.commander.id}`, ids: pieces.map((piece) => piece.id), transform: `translate(${x} ${y})`,
+        bars: corps.units.map((piece, i) => ({ piece, x: i * PITCH, y: 0 })), commanders: [{ piece: corps.commander, x: 0, y: n ? -BAR_H / 2 : 0 }],
+        labels: [], hit: { x: -BAR_W / 2 - 5, y: -BAR_H / 2 - 5, w: Math.max(n - 1, 0) * PITCH + BAR_W + 10, h: BAR_H + 10 }, name: nameOf(corps), locale, pieces,
+      })
+    }
+    corpsList = corpsList.filter((corps) => !onPrint.includes(corps))
+    if (!corpsList.length) continue
+    const geometries = corpsList.map((corps) => groupGeometry(corps.units.length, Boolean(corps.commander)))
+    const spots = placeGroups(LOCALES[locale].polygon, LOCALES[locale].position, geometries, [...boxes, ...printedNear(printed.marks, LOCALES[locale].polygon)])
+    corpsList.forEach((corps, i) => {
+      const g = geometries[i]
+      const pieces = [...(corps.commander ? [corps.commander] : []), ...corps.units]
+      out.push({
+        key: `${locale}|r|${corps.commander?.id ?? 'detached'}`, ids: pieces.map((piece) => piece.id), transform: `translate(${spots[i].x} ${spots[i].y})`,
+        bars: corps.units.map((piece, n) => ({ piece, ...g.bars[n] })), commanders: corps.commander ? [{ piece: corps.commander, ...g.commander }] : [],
+        detached: !corps.commander, labels: [{ text: corps.commander ? nameOf(corps) : t('inspector.short'), side: pieces[0].side, detached: !corps.commander, ...g.label }], hit: { x: -g.w / 2 - 5, y: -g.h / 2 - 5, w: g.w + 10, h: g.h + 10 }, name: nameOf(corps), locale, pieces,
+      })
+    })
+  }
+  return out
+})
+
+function groupSelected(group) {
+  return group.pieces.some(isSelected)
 }
 
-function selectLocale(id) {
-  if (!dragState.value.moved) controller.selectLocale(id)
+function pick(group, piece) {
+  if (dragState.value.moved) return
+  store.inspected = group.ids
+  if (inSetup.value) {
+    const commanderId = piece.kind === 'commander' ? piece.id : piece.commanderId
+    if (commanderId) store.viewSettings.setupFocus = commanderId
+    return
+  }
+  controller.clickPiece(piece.id, piece.kind)
+}
+
+// Setup: clicking a commander's home locale or approach places its corps there.
+function setSetupApproach(commanderId, approach) {
+  if (!commanderId || !store.draft.deploy?.corps?.[commanderId]) return
+  const draft = store.draft.deploy
+  store.draft = {
+    ...store.draft,
+    deploy: { ...draft, corps: { ...draft.corps, [commanderId]: { ...draft.corps[commanderId], approach } } },
+  }
+  store.viewSettings.setupFocus = commanderId
+}
+function pickSetupLocale(id) {
+  const commanderId = setupByLocale.value[String(id)]
+  if (commanderId) setSetupApproach(commanderId, undefined)
+}
+function pickSetupApproach(id) {
+  if (setupFocus.value) setSetupApproach(setupFocus.value, id)
+}
+function pickLocaleOrSetup(id) {
+  if (inSetup.value) pickSetupLocale(id)
+  else if (retreating.value) pickRetreatLocale(id)
+  else pickLocale(id)
+}
+function pickRetreatLocale(id) {
+  if (!dragState.value.moved) controller.chooseRetreatDestination(id)
+}
+const localeClickable = (id) => Boolean(localeTargets.value[id] || (inSetup.value && setupByLocale.value[String(id)]) || retreatLocales.value[String(id)])
+const localeAria = (id) => {
+  if (retreatLocales.value[String(id)]) return t('map.retreatHere') + ' ' + localeName(Number(id))
+  if (localeTargets.value[id]) return t('map.moveHere') + ' ' + localeName(Number(id))
+  if (inSetup.value && setupByLocale.value[String(id)]) return t('setup.stand') + ' ' + localeName(Number(id))
+  return undefined
+}
+
+// Clicking a group (rather than one bar) selects its commander's corps, or the first unit of a detached group.
+function pickGroup(group) {
+  const lead = group.pieces.find((piece) => piece.kind === 'commander') ?? group.pieces[0]
+  if (inSetup.value) {
+    const commanderId = group.pieces.find((piece) => piece.kind === 'commander')?.id ?? lead.commanderId
+    if (commanderId) store.viewSettings.setupFocus = commanderId
+    store.inspected = group.ids
+    return
+  }
+  pick(group, lead)
+}
+
+function pickTarget(target) {
+  if (!dragState.value.moved) controller.moveTo(target)
+}
+
+function pickLocale(id) {
+  const target = localeTargets.value[id]
+  if (target) pickTarget(target)
+}
+
+function pickThreat(id) {
+  if (!dragState.value.moved) controller.chooseThreat(id)
 }
 
 function handleBackgroundClick() {
   if (!dragState.value.moved) controller.clearSelection()
 }
 
-function handleMouseDown(event) {
-  if (event.button !== 0 && event.button !== 1) return
+function handlePointerDown(event) {
+  if (!event.isPrimary || (event.button !== 0 && event.button !== 1)) return
+  // At fit the whole board is visible; only zoomed-in views pan, so a click never drags the board off screen.
+  if (panZoom.value.scale <= 1) return
   dragState.value = { active: true, moved: false, startX: event.clientX, startY: event.clientY, startPanX: panZoom.value.x, startPanY: panZoom.value.y }
 }
 
-function handleMouseMove(event) {
-  if (!dragState.value.active) return
+function handlePointerMove(event) {
+  if (!dragState.value.active || !event.isPrimary) return
   const dx = event.clientX - dragState.value.startX
   const dy = event.clientY - dragState.value.startY
   if (Math.abs(dx) + Math.abs(dy) > 4) dragState.value.moved = true
   panZoom.value.x = dragState.value.startPanX + dx
   panZoom.value.y = dragState.value.startPanY + dy
+  controller.clampMapView(panZoom.value)
 }
 
-function handleMouseUp() {
+function handlePointerUp() {
   dragState.value.active = false
-}
-
-function zoomAt(factor, clientX, clientY) {
-  const rect = containerRef.value.getBoundingClientRect()
-  const mx = clientX === undefined ? rect.width / 2 : clientX - rect.left
-  const my = clientY === undefined ? rect.height / 2 : clientY - rect.top
-  const newScale = Math.max(0.5, Math.min(8, panZoom.value.scale * factor))
-  panZoom.value.x = mx - (mx - panZoom.value.x) * (newScale / panZoom.value.scale)
-  panZoom.value.y = my - (my - panZoom.value.y) * (newScale / panZoom.value.scale)
-  panZoom.value.scale = newScale
 }
 
 function handleWheel(event) {
   event.preventDefault()
-  zoomAt(event.deltaY > 0 ? 0.9 : 1.1, event.clientX, event.clientY)
+  controller.zoomMap(event.deltaY > 0 ? 0.9 : 1.1, event.clientX, event.clientY)
 }
 
-function resetView() {
-  panZoom.value = { x: 0, y: 0, scale: 1 }
-}
-
+let stopMapViewWatch = null
 onMounted(() => {
-  window.addEventListener('mousemove', handleMouseMove)
-  window.addEventListener('mouseup', handleMouseUp)
+  measure()
+  controller.restoreMapView()
+  stopMapViewWatch = watch(panZoom, () => controller.scheduleMapViewSave(), { deep: true })
+  window.addEventListener('resize', measure)
+  window.addEventListener('beforeunload', controller.flushMapViewSave)
+  window.addEventListener('pointermove', handlePointerMove)
+  window.addEventListener('pointerup', handlePointerUp)
+  window.addEventListener('pointercancel', handlePointerUp)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('mousemove', handleMouseMove)
-  window.removeEventListener('mouseup', handleMouseUp)
+  stopMapViewWatch?.()
+  controller.flushMapViewSave()
+  window.removeEventListener('resize', measure)
+  window.removeEventListener('beforeunload', controller.flushMapViewSave)
+  window.removeEventListener('pointermove', handlePointerMove)
+  window.removeEventListener('pointerup', handlePointerUp)
+  window.removeEventListener('pointercancel', handlePointerUp)
 })
 
+// Outlines stay a few screen pixels wide at any zoom: stroke widths are in board units, so CSS multiplies this by the pixels it wants.
+const mapWidth = ref(600)
+const unitsPerPixel = computed(() => BOARD_SIZE.width / mapWidth.value / panZoom.value.scale)
+// Blocks are drawn at the printed map's size, which is only ~1px wide at fit zoom. Scale groups up on screen
+// until a bar is legible, keeping the map position exact; zooming in gradually shrinks the boost to 1.
+const pieceScale = computed(() => Math.max(1, MIN_BAR_PX / (BAR_W / unitsPerPixel.value)))
+const groupPx = computed(() => unitsPerPixel.value / pieceScale.value)
+const measure = () => {
+  mapWidth.value = containerRef.value?.clientWidth || 600
+  controller.clampMapView(panZoom.value)
+}
+
+function scaleTransform(group) {
+  const scale = pieceScale.value
+  if (scale <= 1.001) return undefined
+  const cx = group.hit.x + group.hit.w / 2
+  const cy = group.hit.y + group.hit.h / 2
+  return `translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`
+}
+
 const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.value.y}px) scale(${panZoom.value.scale})`)
+
+function localeTooltip(locale) {
+  const info = AUSTERLITZ.locale(Number(locale.id))
+  const parts = [localeName(info.id), `${t('map.capacity')} ${info.capacity}`]
+  if (info.stars.length) parts.push(`★ ${t('map.objective')}`)
+  return parts.join(' · ')
+}
 </script>
 
 <template>
-  <div id="mapArea" ref="containerRef" class="mapContainer" @mousedown="handleMouseDown" @wheel="handleWheel">
-    <div class="mapControls">
-      <button @click="resetView" class="controlBtn" :title="t('map.resetView')">⤢</button>
-      <button @click="zoomAt(1.25)" class="controlBtn">+</button>
-      <button @click="zoomAt(0.8)" class="controlBtn">−</button>
-      <span class="zoomLevel">{{ Math.round(panZoom.scale * 100) }}%</span>
-    </div>
+  <div id="mapArea" ref="containerRef" class="mapContainer" :class="{ pannable: panZoom.scale > 1 }" @pointerdown="handlePointerDown" @wheel="handleWheel">
+    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0', '--px': unitsPerPixel, '--gpx': groupPx, touchAction: panZoom.scale > 1 ? 'none' : 'auto' }" :viewBox="`0 0 ${BOARD_SIZE.width} ${BOARD_SIZE.height}`" preserveAspectRatio="xMidYMin meet">
+      <image class="mapImage" :href="mapUrl" x="0" y="0" :width="BOARD_SIZE.width" :height="BOARD_SIZE.height" @click="handleBackgroundClick" />
 
-    <svg class="mapSvg" :style="{ transform, transformOrigin: '0 0' }" :viewBox="`0 0 ${BOARD_SIZE.width} ${BOARD_SIZE.height}`" preserveAspectRatio="xMidYMin meet">
-      <image :href="mapUrl" x="0" y="0" :width="BOARD_SIZE.width" :height="BOARD_SIZE.height" @click="handleBackgroundClick" />
-
-      <!-- Locales: transparent click targets over the printed map -->
+      <!-- Locales: click targets over the printed map; outlined only where the engine accepts a destination -->
       <g class="locales">
         <polygon
           v-for="locale in locales"
           :key="locale.id"
           :points="polygonPoints(locale)"
           class="locale"
-          :class="{ selected: selectedLocale === locale.id }"
-          tabindex="0"
-          role="button"
-          :aria-label="t('map.locale') + ' ' + locale.id"
-          @click.stop="selectLocale(locale.id)"
-          @keydown.enter.prevent="controller.selectLocale(locale.id)"
-        />
+          :class="{ moveTarget: localeTargets[locale.id] && !localeTargets[locale.id].road, roadTarget: localeTargets[locale.id]?.road, retreatTarget: retreatLocales[locale.id], retreatChosen: retreatChosen !== '' && retreatChosen === String(locale.id), setupLocale: setupLocales.includes(locale.id), setupFocusedLocale: inSetup && setupFocusHome === String(locale.id), historyGlow: store.historyHighlights.locales.includes(String(locale.id)) }"
+          :tabindex="localeClickable(locale.id) ? 0 : undefined"
+          :role="localeClickable(locale.id) ? 'button' : undefined"
+          :aria-label="localeAria(locale.id)"
+          @click.stop="pickLocaleOrSetup(locale.id)"
+          @keydown.enter.prevent="pickLocaleOrSetup(locale.id)"
+          @keydown.space.prevent="pickLocaleOrSetup(locale.id)"
+        >
+          <title>{{ localeTooltip(locale) }}</title>
+        </polygon>
+        <text v-for="locale in locales" v-show="labelledLocales.has(Number(locale.id))" :key="'label-' + locale.id" class="localeLabel" :x="locale.position.x" :y="locale.position.y - 75" text-anchor="middle">{{ localeName(Number(locale.id)) }}</text>
       </g>
 
-      <!-- Approaches of the selected locale -->
+      <!-- Approaches where a corps may block -->
       <g class="approaches">
-        <line
-          v-for="approach in selectedApproaches"
-          :key="approach.id"
-          :x1="approach.line[0][0]" :y1="approach.line[0][1]"
-          :x2="approach.line[1][0]" :y2="approach.line[1][1]"
-          :stroke-width="approach.type === 'wide' ? 30 : 18"
-          class="approachLine"
-        />
-      </g>
-
-      <!-- Unit count badges at each locale's reserve point -->
-      <g class="unitBadges">
-        <g v-for="(count, localeId) in unitCounts" :key="localeId" :transform="`translate(${LOCALES[localeId]?.position.x || 0}, ${LOCALES[localeId]?.position.y || 0}) scale(${UI_SCALE})`">
-          <template v-for="(side, idx) in ['ALLIED', 'FRENCH']" :key="side">
-            <g v-if="count[side]" :transform="`translate(${idx === 0 ? -22 : 2}, -8)`">
-              <rect width="20" height="16" rx="3" :fill="side === 'ALLIED' ? '#c0392b' : '#1f5f99'" stroke="white" stroke-width="1" />
-              <text x="10" y="12" text-anchor="middle" font-size="11" fill="white" font-weight="bold">{{ count[side] }}</text>
-            </g>
-          </template>
+        <g
+          v-for="target in blockTargets"
+          :key="'b' + target.to.approach"
+          class="approachTarget block" tabindex="0" role="button" :aria-label="t('map.blockHere') + ' ' + approachName(target.to.approach)"
+          @click.stop="pickTarget(target)" @keydown.enter.prevent="pickTarget(target)" @keydown.space.prevent="pickTarget(target)"
+        >
+          <line :x1="approachLine(target.to.approach)[0][0]" :y1="approachLine(target.to.approach)[0][1]" :x2="approachLine(target.to.approach)[1][0]" :y2="approachLine(target.to.approach)[1][1]" class="approachHit" />
+          <line :x1="approachLine(target.to.approach)[0][0]" :y1="approachLine(target.to.approach)[0][1]" :x2="approachLine(target.to.approach)[1][0]" :y2="approachLine(target.to.approach)[1][1]" class="approachLine" />
+          <title>{{ approachName(target.to.approach) }}</title>
         </g>
       </g>
 
-      <!-- Units (detailed view when locale selected) -->
-      <g v-if="selectedLocale && LOCALES[selectedLocale]" class="unitDetail" :transform="`translate(${LOCALES[selectedLocale].position.x}, ${LOCALES[selectedLocale].position.y}) scale(${UI_SCALE})`">
-        <rect x="-120" y="-100" width="240" :height="40 + Math.max(1, unitsAtLocale.length) * 22" fill="white" stroke="#2c3e50" stroke-width="2" rx="8" />
-        <text x="0" y="-80" text-anchor="middle" font-weight="bold" font-size="14" fill="#2c3e50">{{ t('map.locale') }} {{ selectedLocale }} · {{ t('map.capacity') }} {{ LOCALES[selectedLocale].capacity }}</text>
+      <g v-if="store.historyHighlights.approaches.length" class="historyApproaches" aria-hidden="true">
+        <line v-for="id in store.historyHighlights.approaches" :key="'history-approach-' + id" :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="historyApproachLine" />
+      </g>
 
-        <g v-for="(unit, idx) in unitsAtLocale" :key="unit.id"
-           :transform="`translate(0, ${-60 + idx * 22})`"
-           class="unitRow"
-           @click.stop="toggleUnit(unit)">
-          <rect x="-110" y="-8" width="220" height="18" :fill="isSelectedUnit(unit) ? '#fff3cd' : (unit.side === 'ALLIED' ? '#fadbd8' : '#d6eaf8')"
-                :stroke="isSelectedUnit(unit) ? '#f39c12' : 'none'" stroke-width="2" rx="3" />
-          <text x="-100" y="4" font-size="11" :fill="unit.side === 'ALLIED' ? '#c0392b' : '#1b4f72'">
-            {{ view.getUnitDisplayName(unit) }}
-          </text>
-          <text x="80" y="4" font-size="10" text-anchor="end" fill="#7f8c8d">
-            Str: {{ unit.strength }} {{ unit.revealed ? '' : '(?)' }}
-          </text>
+      <!-- Setup: the focused corps can stand in reserve (its home locale) or block one of its approaches -->
+      <g v-if="setupApproaches.length" class="approaches setupApproaches">
+        <g
+          v-for="id in setupApproaches"
+          :key="'setup-' + id"
+          class="approachTarget setupApproach" :class="{ chosen: setupFocusApproach === id }" tabindex="0" role="button" :aria-label="t('setup.stand') + ' ' + approachName(id)"
+          @click.stop="pickSetupApproach(id)" @keydown.enter.prevent="pickSetupApproach(id)" @keydown.space.prevent="pickSetupApproach(id)"
+        >
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachHit" />
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachLine" />
+          <title>{{ approachName(id) }}</title>
+        </g>
+      </g>
+
+      <!-- Blocks and commanders: own faces open, the enemy's hidden (the plain back of the block) unless shown -->
+      <g class="pieces">
+        <g
+          v-for="group in groups" :key="group.key" class="group" :class="{ selected: groupSelected(group), detached: group.detached }" :transform="group.transform"
+          tabindex="0" role="button" :aria-label="group.name + ' · ' + localeName(Number(group.locale))"
+          @click.stop="pickGroup(group)" @keydown.enter.prevent="pickGroup(group)" @keydown.space.prevent="pickGroup(group)" @focus="store.inspected = group.ids"
+        >
+          <title>{{ group.name }} · {{ localeName(Number(group.locale)) }}</title>
+          <g :transform="scaleTransform(group)">
+            <rect class="groupHit" :x="group.hit.x" :y="group.hit.y" :width="group.hit.w" :height="group.hit.h" rx="4" />
+            <g v-for="bar in group.bars" :key="bar.piece.id" class="unit" @click.stop="pick(group, bar.piece)">
+              <rect class="bar" :class="{ selected: isSelected(bar.piece), picked: isPicked(bar.piece), attackPick: isEligible(bar.piece), attackPicked: isEligible(bar.piece) && isPicked(bar.piece), historyGlow: store.historyHighlights.unitIds.includes(bar.piece.id) }" :x="bar.x - FILL_W / 2" :y="bar.y - BAR_H / 2" :width="FILL_W" :height="BAR_H" rx="1.5" :fill="colourOf(bar.piece)" />
+              <circle v-if="bar.piece.moved" class="markMoved" :cx="bar.x" :cy="bar.y - 22" r="4.5" />
+              <circle v-if="isRevealed(bar.piece)" class="markRevealed" :cx="bar.x" :cy="bar.y" r="4.5" />
+              <rect v-if="bar.piece.fixed" class="markFixed" :x="bar.x - FILL_W / 2" :y="bar.y + BAR_H / 2 - 11" :width="FILL_W" height="10" rx="2" />
+            </g>
+            <circle v-for="commander in group.commanders" :key="commander.piece.id" class="commander" :class="{ selected: isSelected(commander.piece), attackPick: isEligible(commander.piece), attackPicked: isEligible(commander.piece) && isPicked(commander.piece), historyGlow: store.historyHighlights.commanderIds.includes(commander.piece.id) }" :cx="commander.x" :cy="commander.y" r="11" :fill="colourOf(commander.piece)" @click.stop="pick(group, commander.piece)"><title>{{ nameOf({ commander: commander.piece }) }}</title></circle>
+            <text v-for="label in group.labels" :key="label.text + label.y" class="groupName" :class="{ detachedName: label.detached }" :transform="`translate(${label.x} ${label.y}) rotate(-90)`" text-anchor="middle" :fill="view.getMoraleColor(label.side.toLowerCase())">{{ label.text }}</text>
+          </g>
+        </g>
+      </g>
+
+      <line v-if="attackLine" class="attackLine" :x1="attackLine[0][0]" :y1="attackLine[0][1]" :x2="attackLine[1][0]" :y2="attackLine[1][1]" />
+
+      <!-- Threats lie over the blocks: a gun on the approach would cover the middle of the line -->
+      <g class="approaches">
+        <g
+          v-for="id in threats"
+          :key="'t' + id"
+          class="approachTarget threat" :class="{ chosen: store.selection.threat === id }" tabindex="0" role="button" :aria-label="t('map.threatHere') + ' ' + approachName(id)"
+          @click.stop="pickThreat(id)" @keydown.enter.prevent="pickThreat(id)" @keydown.space.prevent="pickThreat(id)"
+        >
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachHit" />
+          <line :x1="approachLine(id)[0][0]" :y1="approachLine(id)[0][1]" :x2="approachLine(id)[1][0]" :y2="approachLine(id)[1][1]" class="approachLine" />
+          <title>{{ approachName(id) }}</title>
         </g>
       </g>
     </svg>
-
-    <div class="mapLegend">
-      <div class="legendItem"><span class="colorBox allied"></span>{{ t('map.allied') }}</div>
-      <div class="legendItem"><span class="colorBox french"></span>{{ t('map.french') }}</div>
+    <div v-if="!inSetup" class="mapLegend" aria-hidden="true">
+      <span><i class="swatch move"></i>{{ t('map.legendMove') }}</span>
+      <span><i class="swatch road"></i>{{ t('map.legendRoad') }}</span>
+      <span><i class="swatch block"></i>{{ t('map.legendBlock') }}</span>
+      <span><i class="swatch threat"></i>{{ t('map.legendThreat') }}</span>
     </div>
   </div>
 </template>
@@ -179,90 +444,125 @@ const transform = computed(() => `translate(${panZoom.value.x}px, ${panZoom.valu
 .mapContainer {
   position: relative;
   width: 100%;
-  height: 700px;
+  height: var(--map-height);
   background: #d4eafd;
   overflow: hidden;
   border: 1px solid #bdc3c7;
 }
+/* the printed board's grey edge, kept when zoomed in */
+.mapContainer::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px #a9a9ab; pointer-events: none; }
+.mapContainer.pannable { cursor: grab; }
+.mapContainer.pannable:active { cursor: grabbing; }
 
-.mapControls {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  gap: 4px;
-  background: white;
-  padding: 6px;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-  z-index: 10;
-}
-
-.controlBtn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #bdc3c7;
-  border-radius: 3px;
-  background: white;
-  cursor: pointer;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.controlBtn:hover { background: #f0f4f8; }
-
-.zoomLevel {
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  font-size: 0.8rem;
-  color: #2c3e50;
-  font-family: monospace;
-}
-
-.mapSvg {
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-  touch-action: none;
-}
-
-.mapSvg:active { cursor: grabbing; }
+.mapSvg { width: 100%; height: 100%; cursor: default; }
+.mapImage { filter: saturate(.58) brightness(1.05) contrast(.96); }
 
 .locale {
   fill: transparent;
   stroke: transparent;
-  stroke-width: 8;
-  cursor: pointer;
+  pointer-events: none;
 }
+.locale:hover { stroke: none; }
 
-.locale:hover, .locale:focus { fill: rgba(243, 156, 18, 0.12); outline: none; }
-.locale.selected { fill: rgba(243, 156, 18, 0.2); stroke: #f39c12; stroke-width: 14; }
+/* Outlines are thin, solid and the same on screen at any zoom; only hover/focus tints, so printed names stay readable. */
+.locale.moveTarget, .locale.roadTarget, .locale.setupLocale { stroke-width: calc(2 * var(--px)); }
+.locale.moveTarget { stroke: #1e8449; cursor: pointer; pointer-events: all; }
+.locale.roadTarget { stroke: #1f6fa5; stroke-dasharray: calc(9 * var(--px)) calc(5 * var(--px)); cursor: pointer; pointer-events: all; } /* road march: dashed; move: solid; threat: dotted red line */
+.locale.retreatTarget { stroke: #8e44ad; cursor: pointer; pointer-events: all; }
+.locale.retreatChosen { stroke-width: calc(4 * var(--px)); fill: rgba(142, 68, 173, 0.22); }
+.locale.setupLocale { stroke: #b76400; stroke-width: calc(1.5 * var(--px)); pointer-events: all; cursor: pointer; }
+.locale.setupLocale:hover { fill: rgba(183, 100, 0, 0.12); }
+.locale.setupFocusedLocale { stroke-width: calc(3 * var(--px)); fill: rgba(183, 100, 0, 0.08); }
+.setupApproach .approachLine { stroke: #b76400; stroke-width: calc(5 * var(--px)); stroke-dasharray: calc(12 * var(--px)) calc(6 * var(--px)); stroke-linecap: butt; }
+.setupApproach .approachLine { pointer-events: none; }
+.setupApproach.chosen .approachLine { stroke: #7a4300; }
+.locale.moveTarget:hover, .locale.moveTarget:focus { fill: rgba(30, 132, 73, 0.18); }
+.locale.roadTarget:hover, .locale.roadTarget:focus { fill: rgba(31, 111, 165, 0.18); }
+.locale.retreatTarget:hover, .locale.retreatTarget:focus { fill: rgba(142, 68, 173, 0.18); }
+.locale:focus { outline: none; stroke: #000; stroke-width: calc(3 * var(--px)); }
+.localeLabel { font-family: Arial, sans-serif; font-size: calc(11 * var(--px) * 1px); font-weight: bold; fill: #1c1c1c; paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-width: calc(3.5 * var(--px)); stroke-linejoin: round; pointer-events: none; }
 
-.approachLine { stroke: #f39c12; stroke-linecap: round; opacity: 0.8; pointer-events: none; }
+.approachTarget { cursor: pointer; }
+.approachTarget:focus { outline: none; }
+.approachHit { stroke: transparent; stroke-width: calc(18 * var(--px)); stroke-linecap: round; }
+.approachLine { fill: none; stroke-width: calc(2.5 * var(--px)); stroke-linecap: round; pointer-events: none; }
+.approachTarget.block .approachLine { stroke: #0b4d27; stroke-width: calc(5 * var(--px)); stroke-dasharray: calc(14 * var(--px)) calc(6 * var(--px)); stroke-linecap: butt; }
+.approachTarget.threat .approachLine { stroke: #c0392b; stroke-dasharray: 0.1 calc(10 * var(--px)); stroke-width: calc(6 * var(--px)); }
+.approachTarget.threat.chosen .approachLine { stroke: #000; stroke-width: calc(3.5 * var(--px)); }
+.attackLine { stroke: #c0392b; stroke-width: calc(4 * var(--px)); stroke-linecap: round; pointer-events: none; }
+.approachTarget:focus .approachLine { stroke: #000; stroke-width: calc(3.5 * var(--px)); }
+.group { cursor: pointer; }
+.group:focus { outline: none; }
+.groupHit { fill: transparent; stroke: transparent; stroke-width: calc(2.5 * var(--gpx)); }
+.group.detached .groupHit { fill: rgba(255, 255, 255, 0.35); stroke: #222; stroke-width: calc(2.5 * var(--gpx)); stroke-dasharray: calc(7 * var(--gpx)) calc(5 * var(--gpx)); }
+.group.selected .groupHit { stroke: #e67e22; stroke-width: calc(3.2 * var(--gpx)); stroke-dasharray: none; }
+.group:focus .groupHit { stroke: #000; }
+.bar { stroke: rgba(18, 18, 18, .82); stroke-width: calc(1.3 * var(--gpx)); filter: drop-shadow(0 calc(1 * var(--gpx)) calc(1.2 * var(--gpx)) rgba(0, 0, 0, .45)); }
+.bar.selected { stroke: #ff9f1a; stroke-width: calc(3 * var(--gpx)); }
+.bar.picked { stroke: #8e44ad; stroke-width: calc(3 * var(--gpx)); }
+.bar.attackPick { stroke: rgba(255, 255, 255, .98); stroke-width: calc(4 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #ffd400); }
+.bar.attackPicked { stroke: #ffd400; stroke-width: calc(5 * var(--gpx)); }
+.commander { stroke: #fff; stroke-width: calc(1.8 * var(--gpx)); filter: drop-shadow(0 calc(1 * var(--gpx)) calc(1.2 * var(--gpx)) rgba(0, 0, 0, .45)); }
+.commander.selected { stroke: #ff9f1a; stroke-width: calc(3 * var(--gpx)); }
+.commander.attackPick { stroke: #fff; stroke-width: calc(4 * var(--gpx)); filter: drop-shadow(0 0 calc(2.5 * var(--gpx)) #ffd400); }
+.commander.attackPicked { stroke: #ffd400; stroke-width: calc(5 * var(--gpx)); }
+.groupName { font-family: Georgia, serif; font-style: italic; font-weight: bold; font-size: 20px; pointer-events: none; paint-order: stroke; stroke: rgba(255, 255, 255, .92); stroke-width: calc(3.2 * var(--gpx)); stroke-linejoin: round; }
+.groupName.detachedName { font-style: normal; font-weight: bold; font-size: 26px; stroke-width: calc(4 * var(--gpx)); }
+.markMoved { fill: #111; stroke: #fff; stroke-width: calc(1 * var(--gpx)); }
+.markRevealed { fill: #fff; stroke: #111; stroke-width: calc(1.2 * var(--gpx)); }
+.markFixed { fill: #f3d36a; stroke: #111; stroke-width: calc(1 * var(--gpx)); }
 
-.unitBadges { pointer-events: none; }
-
-.unitRow { cursor: pointer; }
+.locale.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(4 * var(--px));
+  animation: historyGlow 0.6s infinite alternate;
+}
+.historyApproachLine {
+  fill: none;
+  stroke: #ffd700;
+  stroke-width: calc(5 * var(--px));
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: historyGlow 0.6s infinite alternate;
+}
+.bar.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(3 * var(--gpx));
+  animation: historyGlow 0.6s infinite alternate;
+}
+.commander.historyGlow {
+  stroke: #ffd700;
+  stroke-width: calc(3 * var(--gpx));
+  animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+  to {
+    opacity: 0.3;
+  }
+}
 
 .mapLegend {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
+  left: 6px;
+  bottom: 6px;
   display: flex;
-  gap: 12px;
-  background: white;
-  padding: 8px 12px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-width: calc(100% - 12px);
+  padding: 3px 6px;
+  border: 1px solid rgba(170, 155, 119, .75);
   border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-  font-size: 0.75rem;
-  z-index: 10;
+  background: rgba(255, 249, 233, .88);
+  color: #302f27;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+  pointer-events: none;
 }
-
-.legendItem { display: flex; align-items: center; gap: 4px; color: #2c3e50; }
-.colorBox { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #bdc3c7; }
-.colorBox.allied { background: #e74c3c; }
-.colorBox.french { background: #3498db; }
+.mapLegend span { display: inline-flex; align-items: center; gap: 3px; }
+.swatch { display: inline-block; width: 14px; height: 0; border-top: 3px solid; }
+.swatch.move { border-color: #1e8449; }
+.swatch.road { border-color: #1f6fa5; border-top-style: dashed; }
+.swatch.block { border-color: #0b4d27; border-top-style: dashed; border-top-width: 4px; }
+.swatch.threat { border-color: #c0392b; border-top-style: dotted; }
 </style>

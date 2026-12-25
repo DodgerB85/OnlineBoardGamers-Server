@@ -67,20 +67,21 @@
       }
     }
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDEBUG %}
       <script type="module" src="http://localhost:3030/static/@vite/client"></script>
       <script type="module" src="http://localhost:3030/static/main.js"></script>
     {% else %}
-      <link href="{% static 'KFW/KFWvuedist/main.css' %}?" rel="stylesheet" />
+      <link href="{% static 'KFW/KFWvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'KFW/KFWvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'KFW/KFWvuedist/main.js' %}"></script>
     {% endif %}
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
@@ -95,7 +96,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
   var initData = {};
   initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
 

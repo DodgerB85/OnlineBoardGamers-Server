@@ -8,10 +8,31 @@ from django.urls import reverse
 from django.utils.translation import gettext
 
 import Lobby.sharedFunctions.constants as rf
+from Lobby.bugReports import create_report
 from Lobby.models import Game, Profile
 from Lobby.sharedFunctions.db_mutex import db_mutex
-from Lobby.sharedFunctions.permissions import is_game_admin
+from Lobby.sharedFunctions.permissions import is_game_admin, is_super_user
 from Lobby.sharedFunctions.rateLimit import is_rate_limited
+
+
+def _bg_stats_human_seat(gp):
+    if not gp.player or gp.is_ai:
+        return False
+    username = gp.player.username
+    if username in rf.SHADOW_USERNAMES or username.startswith(("LBRAI", "PPFAI", "RowAI")):
+        return False
+    if username.endswith("Bot") or username == "TGT Bot":
+        return False
+    return True
+
+
+def bg_stats_enabled(game, presenter, profile):
+    if not profile or not profile.bgStatsEnabled:
+        return False
+    if presenter.isTrainingGame():
+        return False
+    humans = sum(1 for gp in game.players.all() if _bg_stats_human_seat(gp))
+    return humans > 1
 
 
 def build_show_game_data(
@@ -114,7 +135,7 @@ def build_show_game_data(
     is_in_all = user_id in all_player_ids
     is_missing = user_gp.is_missing if user_gp else False
     involvedPlayer = is_in_all and not is_missing
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         involvedPlayer = True
 
     chatData = currentGame.chatData
@@ -153,7 +174,7 @@ def build_show_game_data(
         "nextURL": nextURL,
         "chatNotification": chatNotification,
         # 1/0 rather than a bool: the templates drop this straight into JS.
-        "bgStatsEnabled": 1 if user_profile.bgStatsEnabled else 0,
+        "bgStatsEnabled": 1 if bg_stats_enabled(currentGame, presenter, user_profile) else 0,
     }
 
     if not involvedPlayer:
@@ -174,9 +195,9 @@ def build_show_game_data(
 
     # --- Involved player ---
     pov = presenter.seatPosition(username)
-    # A game admin observing (no seat, or a missing one) views as -1; a seated
-    # admin keeps their own seat so they can still play.
-    if is_game_admin(request.user) and (pov < 0 or is_missing):
+    # A game admin/super user observing (no seat, or a missing one) views as -1;
+    # a seated one keeps their own seat so they can still play.
+    if (is_game_admin(request.user) or is_super_user(request.user)) and (pov < 0 or is_missing):
         pov = -1
 
     secondsToNextKickout = presenter.getSecondsToNextKickout()
@@ -270,7 +291,7 @@ def shared_save_zoom(request, game_code):
                 zoomLevels[playerNumber] = int(jsonData["zoomLevel"])
 
         currentGame.zoomLevels = json.dumps(zoomLevels)
-        currentGame.save()
+        currentGame.save(update_fields=["zoomLevels"])
         return JsonResponse({"response": "ok"})
 
     return HttpResponse(status=204)
@@ -308,14 +329,20 @@ def shared_bug_entry(request, game_code, extra_info_fn=None):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    jsonData = json.loads(request.body)
-    gameID = jsonData["gameID"]
-
     if is_rate_limited(f"bugEntry:{request.user.id}", 5, 600):
         return JsonResponse({"error": gettext("Too many bug reports. Please try again later.")}, status=429)
 
+    is_form = request.content_type == "multipart/form-data"
+    try:
+        jsonData = request.POST if is_form else json.loads(request.body)
+        if not isinstance(jsonData, dict):
+            raise ValueError("Report must be an object")
+        gameID = int(jsonData["gameID"])
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": gettext("Invalid bug report.")}, status=400)
+
     description = jsonData.get("description", "")
-    if len(description) > 5000:
+    if not isinstance(description, str) or len(description) > 5000:
         return JsonResponse({"error": gettext("Bug description is too long.")}, status=400)
 
     try:
@@ -324,6 +351,9 @@ def shared_bug_entry(request, game_code, extra_info_fn=None):
         raise Http404(gettext("Game does not exist")) from None
 
     extra_info = extra_info_fn(currentGame) if extra_info_fn else ""
+
+    if is_form:
+        return create_report(request, currentGame, extra_info)
 
     async_task("Lobby.sharedFunctions.sharedNotifications.SN_sendBugReportEmail",
         request.user.username,

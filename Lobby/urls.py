@@ -19,7 +19,7 @@ from django.urls import path
 from django.views.generic import RedirectView, TemplateView
 
 from . import views
-from .extraStats import extra_stats
+from . import bugReports
 from .momentumViews import game_momentum, nudge_player
 from .views import ActivateAccount, registerView
 
@@ -28,6 +28,9 @@ from .views import ActivateAccount, registerView
 app_name = ""
 
 urlpatterns = [
+    path("bugReports/options/", bugReports.report_options, name="bugReportOptions"),
+    path("bugReports/images/<uuid:image_id>.webp", bugReports.report_image, name="bugReportImage"),
+    path("bugReports/<uuid:report_id>/snapshot/", bugReports.report_snapshot, name="bugReportSnapshot"),
     path("", views.index, name="index"),
     path("index/<str:listType>/", views.indexListType, name="indexListType"),
     path("indexSpecialRedirect/", views.indexSpecialRedirect, name="indexSpecialRedirect"),
@@ -36,6 +39,9 @@ urlpatterns = [
     path("profile/", views.profile, name="profile"),
     path("profileAQY/", views.profileAQY, name="profileAQY"),
     path("profileIND/", views.profileIND, name="profileIND"),
+    path("profilePPF/", views.profilePPF, name="profilePPF"),
+    path("profileROW/", views.profileROW, name="profileROW"),
+    path("profileLBR/", views.profileLBR, name="profileLBR"),
     path("profileRNB/", views.profileRNB, name="profileRNB"),
     path("register/", registerView.as_view(), name="register"),
     path("register/check-email/", views.check_email, name="check_email"),
@@ -92,7 +98,7 @@ urlpatterns = [
     ),
     path(
         "createURRminiTournament/",
-        views.createURRminiTournament,
+        views.createMiniTournamentWithStandardOptions,
         name="createURRminiTournament",
     ),
     path("createINDpage/", views.createINDpage, name="createINDpage"),
@@ -119,6 +125,15 @@ urlpatterns = [
     ),
     path("createLBRpage/", views.createLBRpage, name="createLBRpage"),
     path("createLBRpage/<int:gameID>/", views.createLBRpage, name="createLBRpage"),
+    path(
+        "createLBRminiTournament/",
+        views.createLBRminiTournament,
+        name="createLBRminiTournament",
+    ),
+    path("createPPFpage/", views.createPPFpage, name="createPPFpage"),
+    path("createPPFpage/<int:gameID>/", views.createPPFpage, name="createPPFpage"),
+    path("createJCSpage/", views.createJCSpage, name="createJCSpage"),
+    path("createJCSpage/<int:gameID>/", views.createJCSpage, name="createJCSpage"),
     path("createNTRpage/", views.createNTRpage, name="createNTRpage"),
     path("createNTRpage/<int:gameID>/", views.createNTRpage, name="createNTRpage"),
     path(
@@ -137,8 +152,11 @@ urlpatterns = [
     path("createURRpage/<int:gameID>/", views.createURRpage, name="createURRpage"),
     path("createDDLpage/", views.createDDLpage, name="createDDLpage"),
     path("createDDLpage/<int:gameID>/", views.createDDLpage, name="createDDLpage"),
+    path("createROWminiTournament/", views.createMiniTournamentWithStandardOptions, {"game_code": "ROW"}, name="createROWminiTournament"),
     path("createROWpage/", views.createROWpage, name="createROWpage"),
     path("createROWpage/<int:gameID>/", views.createROWpage, name="createROWpage"),
+    path("createUNDpage/", views.createUNDpage, name="createUNDpage"),
+    path("createUNDpage/<int:gameID>/", views.createUNDpage, name="createUNDpage"),
     path("FCMmapEditor/", views.FCMmapEditor, name="FCMmapEditor"),
     path("TGZmapEditor/", views.TGZmapEditor, name="TGZmapEditor"),
     path("AQYmapEditor/", views.AQYmapEditor, name="AQYmapEditor"),
@@ -152,8 +170,6 @@ urlpatterns = [
     path("contact/", views.contact, name="contact"),
     path("feedback/", views.feedback, name="feedback"),
     path("stats/", views.stats, name="stats"),
-    path("extraStats", extra_stats, name="extraStats"),
-    path("extraStats/", extra_stats),
     path("gameMomentum/<int:game_id>/", game_momentum, name="gameMomentum"),
     path("nudgePlayer/<int:game_id>/", nudge_player, name="nudgePlayer"),
     path("AllTournaments/", views.AllTournaments, name="AllTournaments"),
@@ -228,6 +244,7 @@ urlpatterns = [
     path("deleteWebhook/", views.deleteWebhook, name="deleteWebhook"),
     path("BGH_API/<str:options>/", views.BGH_API),
     path("dataCheck/", views.dataCheck),
+    path("lobbyFragment/", views.lobbyFragment, name="lobbyFragment"),
     path("setStopEmails/", views.setStopEmails),
     path("sendMTchatMessage/", views.sendMTchatMessage, name="sendMTchatMessage"),
     path("reloadMTchatData/", views.reloadMTchatData, name="reloadMTchatData"),

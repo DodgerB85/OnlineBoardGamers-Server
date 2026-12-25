@@ -44,7 +44,7 @@ const personal = usePersonalStore()
 // Create a local reference that the template can bind to
 //const globalRoadNetworks = computes.globalRoadNetworks
 
-import { ref, computed, onMounted } from "vue"
+import { ref, computed, onMounted, watch } from "vue"
 import * as productionSetup from "../js/RNBproductionSetup.js"
 //import WonderScreen from "./WonderScreen.vue"
 //const showErrorPopup = ref(false)
@@ -220,13 +220,39 @@ const shouldShowPlaneModeBubbles = computed(() => {
 	return store.context.planeModeSelectionActive
 })
 
-// Planes & Aeroports: show Land bubble when plane is in flight
-const shouldShowLandBubble = computed(() => {
+// Planes & Aeroports: the in-flight hint can be dismissed until the next takeoff
+const planeFlightInfoDismissed = ref(false)
+watch(
+	() => store.context.planeInFlight,
+	(inFlight) => {
+		if (!inFlight) planeFlightInfoDismissed.value = false
+	}
+)
+
+// Planes & Aeroports: in-flight info bubble (replaces the old Land button)
+const shouldShowPlaneInFlightInfo = computed(() => {
 	if (!rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)) return false
 	if (store.context.selectedTransporterIDforTM === -1) return false
 	const transporterObj = model.getTransporterByID(store.context.selectedTransporterIDforTM)
 	if (!transporterObj || transporterObj.type !== rf.PLANE) return false
-	return store.context.planeInFlight
+	return store.context.planeInFlight && !planeFlightInfoDismissed.value
+})
+
+// Planes & Aeroports: anchor the info bubble above the plane's top edge
+const planeFlightInfoPosition = computed(() => {
+	if (!shouldShowPlaneInFlightInfo.value) return null
+	const transporterObj = model.getTransporterByID(store.context.selectedTransporterIDforTM)
+	const svg = document.getElementById("hexSVG")
+	const container = document.getElementById("hexDIV")
+	if (!svg || !container || !transporterObj) return null
+	const stats = rf.getTransporterStats(transporterObj.type)
+	const pt = svg.createSVGPoint()
+	pt.x = transporterObj.rawTransporterXY[0] + (stats.width * store.RATIO) / 2
+	// Goods on a plane are drawn above the plane's top edge; clear them too.
+	pt.y = transporterObj.rawTransporterXY[1] - ((rf.DEFAULT_RES_HEIGHT * 5) / 6) * store.RATIO / 2
+	const screenPos = pt.matrixTransform(svg.getScreenCTM())
+	const containerRect = container.getBoundingClientRect()
+	return { x: screenPos.x - containerRect.left, y: screenPos.y - containerRect.top }
 })
 
 // Bombs: show a target bubble per non-strengthened building on the selected
@@ -248,13 +274,6 @@ const bombBubbleInfo = computed(() => {
 
 const shouldShowBombBubble = computed(() => bombBubbleInfo.value !== null)
 
-// Trains: offer the ride when a land transporter sits on a live track
-const shouldShowTrainBubble = computed(() => {
-	if (!rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)) return false
-	if (store.context.selectedTransporterIDforTM === -1) return false
-	return store.context.trainModeSelectionActive
-})
-
 // Planes & Aeroports: check if taxi is disabled (plane carrying goods)
 const isTaxiDisabled = computed(() => {
 	if (store.context.selectedTransporterIDforTM === -1) return false
@@ -265,7 +284,7 @@ const isTaxiDisabled = computed(() => {
 
 const transporterScreenPosition = computed(() => {
 	if (store.context.selectedTransporterIDforTM === -1 && !shouldShowAtelierRecipeBubbles.value) return null
-	if (!shouldShowResearchBubbles.value && !shouldShowBuildingOptions.value && !shouldShowPickupSelectBubbles.value && !shouldShowAtelierRecipeBubbles.value && !shouldShowPlaneModeBubbles.value && !shouldShowLandBubble.value && !shouldShowBombBubble.value && !shouldShowTrainBubble.value) return null
+	if (!shouldShowResearchBubbles.value && !shouldShowBuildingOptions.value && !shouldShowPickupSelectBubbles.value && !shouldShowAtelierRecipeBubbles.value && !shouldShowPlaneModeBubbles.value && !shouldShowPlaneInFlightInfo.value && !shouldShowBombBubble.value) return null
 	let transporterObj
 	if (shouldShowAtelierRecipeBubbles.value) transporterObj = model.getTransporterByID(store.context.atelierTransporterID)
 	else if (shouldShowPickupSelectBubbles.value) transporterObj = model.getTransporterByID(store.context.selectedTransporterIDforPickupOrSelection)
@@ -384,27 +403,9 @@ function getPlaneModeBubblePosition(type) {
 	return { transform: `translate(${x}px, ${y}px)` }
 }
 
-// Planes & Aeroports: position Land bubble (single bubble, above plane)
-function getLandBubblePosition() {
-	return { transform: `translate(0px, -60px)` }
-}
-
 // Bombs: position the bomb bubble above the transporter
 function getBombBubblePosition() {
 	return { transform: `translate(0px, -70px)` }
-}
-
-// Trains: position the Train bubble above the transporter
-function getTrainBubblePosition() {
-	return { transform: `translate(0px, -60px)` }
-}
-
-// Trains: click to start picking the good, click again (or Cancel) to back out -
-// backing out moves nothing, the good stays where it was
-function handleTrainModeClick() {
-	if (store.context.selectedTrainFareResID !== -1) store.context.selectedTrainFareResID = -1
-	else store.context.selectedTrainMode = !store.context.selectedTrainMode
-	highlight.updateAllHighlightsForTransporterMode()
 }
 
 // Bombs: with a single target, blow it up directly; with several (a city), highlight
@@ -440,27 +441,6 @@ function handleTakeoffModeClick() {
 		if (flightPos) transporterObj.rawTransporterXY = flightPos
 	}
 	highlight.updateAllHighlightsForTransporterMode()
-}
-
-// Planes & Aeroports: handle Land mode - validate landing and execute
-function handleLandClick() {
-	const transporterObj = model.getTransporterByID(store.context.selectedTransporterIDforTM)
-	if (!transporterObj) return
-	// Validate landing using canPlaneLandOnTile on current location
-	if (!model.canPlaneLandOnTile(transporterObj, transporterObj.location)) {
-		rf.doAdminAlrt('Planes can only land on empty tiles (no buildings, no unattended geese)')
-		return
-	}
-	// Exit flight mode - plane lands where it is. Landing ends its movement, so a
-	// takeoff followed by an immediate land can never be turned into a taxi move.
-	transporterObj.remainingMoves = 0
-	store.context.planeInFlight = false
-	store.context.selectedPlaneMode = rf.MOVE_TAXI
-	context.resetContextAndHighlights()
-	store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
-	store.context.selectedTransporterIDforTM = transporterObj.id
-	highlight.updateAllHighlightsForTransporterMode()
-	context.createUndoPoint()
 }
 
 // Art & The Atelier: gfx for a recipe bubble (artwork res image, or caravan transporter)
@@ -696,6 +676,7 @@ function getAtelierRecipeName(recipeIdx) {
 					<!-- HOME MARKERS -->
 					<g v-if="store.mapData.displaySettings.showHomeMakres">
 						<g v-for="(homeMarker, idx2) in hex.homeMarkerGfxs" :key="idx2">
+							<title v-if="homeMarker.isExhibitionHome">{{ $t("exhibition.neutralHome") }}</title>
 							<rect
 								class="homeMarkerRect noClick"
 								:x="vec.scaleBy(store.RATIO, vec.sum(homeMarker.pos, vec.scaleBy(-0.5, [homeMarker.width, homeMarker.height])))[0]"
@@ -776,7 +757,7 @@ function getAtelierRecipeName(recipeIdx) {
 										strokeWidth: store.context.resourceIDsToHighlight.includes(resGfx.id) ? 20 * store.RATIO : 5 * store.RATIO,
 									}"
 									:class="[store.context.resourceIDsToHighlight.includes(resGfx.id) ? 'resHighlight' : 'resNormal']"
-									@click="map.clickedRes($event, hex.hexID, resGfx.id)"
+									@click="resGfx.id >= 0 && map.clickedRes($event, hex.hexID, resGfx.id)"
 									:x="getResGfxPos(resGfx, 0)"
 									:y="getResGfxPos(resGfx, 1)"
 									:width="resGfx.width * store.RATIO"
@@ -904,7 +885,7 @@ function getAtelierRecipeName(recipeIdx) {
     ${store.hexStyle === rf.FLAT ? 'rotate(30 0 0)' : ''}
   `"
 						@click="map.clickedBridgeOption(entry)"
-						:d="view.getBridgeSVGpath(entry[0], entry[1], true, false).bridgeD"
+						:d="view.getBridgeHighlightSVG(entry, false)"
 						class="bridgeOptionPath"
 						:stroke-width="40 * store.RATIO" />
 				</g>
@@ -1145,14 +1126,12 @@ function getAtelierRecipeName(recipeIdx) {
 				</div>
 			</transition>
 
-			<!-- Planes & Aeroports: Land Bubble -->
+			<!-- Planes & Aeroports: info while the plane is in flight -->
 			<transition name="fade">
-				<div v-if="shouldShowLandBubble && transporterScreenPosition" class="researchBubblesOverlay" :style="{ left: transporterScreenPosition.x + 'px', top: transporterScreenPosition.y + 'px' }">
-					<div class="researchBubble" @click="handleLandClick" :style="getLandBubblePosition()">
-						<div class="researchBubbleContent">
-							<img :src="view.getImage('plane_land')" class="researchBubbleImg" />
-							<span class="researchBubbleText">Land</span>
-						</div>
+				<div v-if="shouldShowPlaneInFlightInfo && planeFlightInfoPosition" class="researchBubblesOverlay" :style="{ left: planeFlightInfoPosition.x + 'px', top: planeFlightInfoPosition.y + 'px' }">
+					<div class="planeFlightInfo">
+						<button type="button" class="planeFlightInfoClose" :aria-label="$t('common.close')" @click.stop="planeFlightInfoDismissed = true">&times;</button>
+						{{ $t("action.planeSelectToLand") }}<br />{{ $t("action.planeDropGoodAnywhere") }}
 					</div>
 				</div>
 			</transition>
@@ -1172,22 +1151,10 @@ function getAtelierRecipeName(recipeIdx) {
 				</div>
 			</transition>
 
-			<!-- Trains: Take Train Bubble -->
-			<transition name="fade">
-				<div v-if="shouldShowTrainBubble && transporterScreenPosition" class="researchBubblesOverlay" :style="{ left: transporterScreenPosition.x + 'px', top: transporterScreenPosition.y + 'px' }">
-					<div class="researchBubble" @click="handleTrainModeClick" :style="getTrainBubblePosition()">
-						<div class="researchBubbleContent">
-							<span class="researchBubbleImg trainBubbleIcon">&#128642;</span>
-							<span class="researchBubbleText">{{ store.context.selectedTrainFareResID !== -1 ? "Cancel" : "Select Good to Take Train" }}</span>
-						</div>
-					</div>
-				</div>
-			</transition>
-
 			<!-- Building Options Card -->
 			<BuildingOptionsCard v-if="store.context.eligibleBuildingsToBuild.length > 0 && store.context.selectedTransporterIDforTM !== -1" :position="transporterScreenPosition" />
 		</div>
-		<ReplayArea v-if="store.viewSettings.replayAtBottom" />
+		<ReplayArea v-if="store.viewSettings.replayAtBottom && !store.viewSettings.generatingReplay" />
 	</div>
 </template>
 
@@ -1277,11 +1244,45 @@ function getAtelierRecipeName(recipeIdx) {
 	pointer-events: none;
 }
 
-/* Trains: the bubble uses a text glyph, no train image asset exists */
-.trainBubbleIcon {
-	font-size: 24px;
-	line-height: 35px;
+.planeFlightInfo {
+	position: absolute;
+	transform: translate(-50%, calc(-100% - 8px));
+	box-sizing: border-box;
+	width: 200px;
+	background: rgba(255, 255, 255, 0.95);
+	border: 3px solid yellow;
+	border-radius: 8px;
+	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+	padding: 6px 10px;
+	font-size: 12px;
+	font-weight: bold;
+	line-height: 1.3;
 	text-align: center;
+	pointer-events: none;
+}
+
+.planeFlightInfoClose {
+	position: absolute;
+	top: -12px;
+	right: -12px;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: white;
+	border: 2px solid yellow;
+	border-radius: 50%;
+	font-size: 15px;
+	font-weight: bold;
+	line-height: 1;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.planeFlightInfoClose:hover {
+	border-color: lightgreen;
 }
 
 .researchBubbleText {

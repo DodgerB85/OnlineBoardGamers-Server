@@ -14,12 +14,13 @@ class StaticSitemap(Sitemap):
         return "www.onlineboardgamers.com"
 
     def items(self):
-        return [
+        items = [
             "index",
             "lobbyHelp",
             "helpTournaments",
             "helpTournamentsMini",
             "FCM:FCMhelp",
+            "FCM:FCMrulingsHelp",
             "FCM:coffeeHelp",
             "FCM:FCMchinaHelp",
             "FCM:fanExpansionsHelp",
@@ -34,6 +35,10 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp",
             "RNB:RNBmapHelp",
             "URR:URRhelp",
+            "ROW:ROWhelp",
+            "UND:UNDhelp",
+            "NTR:NTRhelp",
+            "LBR:LBRhelp",
             "about",
             "contact",
             "donate",
@@ -41,6 +46,15 @@ class StaticSitemap(Sitemap):
             "terms",
             "changelog",
         ]
+        if "NTR" in settings.GAMES_IN_DEV:
+            items.remove("NTR:NTRhelp")
+        if "ROW" in settings.GAMES_IN_DEV:
+            items.remove("ROW:ROWhelp")
+        if "UND" in settings.GAMES_IN_DEV:
+            items.remove("UND:UNDhelp")
+        if "LBR" in settings.GAMES_IN_DEV:
+            items.remove("LBR:LBRhelp")
+        return items
 
     def location(self, obj):
         url = reverse(obj)
@@ -56,6 +70,7 @@ class StaticSitemap(Sitemap):
             "helpTournaments": 0.7,
             "helpTournamentsMini": 0.7,
             "FCM:FCMhelp": 0.8,
+            "FCM:FCMrulingsHelp": 0.8,
             "FCM:coffeeHelp": 0.8,
             "FCM:FCMchinaHelp": 0.8,
             "FCM:fanExpansionsHelp": 0.8,
@@ -70,6 +85,10 @@ class StaticSitemap(Sitemap):
             "RNB:RNBhelp": 0.8,
             "RNB:RNBmapHelp": 0.6,
             "URR:URRhelp": 0.8,
+            "ROW:ROWhelp": 0.8,
+            "UND:UNDhelp": 0.8,
+            "NTR:NTRhelp": 0.8,
+            "LBR:LBRhelp": 0.8,
             "about": 0.7,
             "contact": 0.3,
             "donate": 0.2,

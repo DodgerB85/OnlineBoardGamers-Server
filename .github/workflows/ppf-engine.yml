@@ -1,0 +1,48 @@
+name: PPF engine
+
+# Compile the pinned Rust engine and run its tests on pull requests.
+# PR checks only: the main image build compiles the engine already, so running
+# this on main would compile PPF a second time.
+on:
+  pull_request:
+    paths:
+      - "PPF/engine/**"
+      - "Dockerfile.prod"
+      - ".github/workflows/ppf-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      # A Dockerfile.prod change for another engine must not build this one.
+      - id: scope
+        name: Are the PPF stages of Dockerfile.prod affected?
+        run: |
+          if sh tools/changed_engine_stage.sh ppf-engine "${{ github.event.pull_request.base.sha }}" ||
+             sh tools/changed_engine_stage.sh ppf-tests "${{ github.event.pull_request.base.sha }}"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.scope.outputs.run == 'true'
+
+      - name: Build and test the engine
+        if: steps.scope.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          target: ppf-tests
+          cache-from: type=gha,scope=ppf-engine
+          cache-to: type=gha,mode=max,scope=ppf-engine

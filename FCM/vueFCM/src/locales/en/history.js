@@ -10,6 +10,7 @@
       oldestFirst: "Oldest First",
       newestFirst: "Newest First",
       replayMode: "Replay Mode - click an entry to jump to that point in time",
+    	findCurrent: "Find current move",
     },
 
     // Shared bits

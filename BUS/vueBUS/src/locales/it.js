@@ -57,6 +57,7 @@ export default {
 		clickEntryReplay: "Clicca una voce per saltare a quel punto del replay",
 		clickEntryHighlight: "Clicca Linee / Edifici / VRROOOMM per evidenziare il tabellone",
 		none: "Nessuno",
+		findCurrent: "Trova la mossa attuale",
 	},
 	playerInfo: {
 		player: "Giocatore",
@@ -251,12 +252,13 @@ export default {
 		stepAria: "Passo replay",
 		copyThisGame: "Copia questa partita",
 		toNewGame: "A nuova partita",
-		copyUrl: "Copia l'URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copiedToClipboard: "{url} copiato negli appunti",
 		gameCreated: "Partita creata:",
 		copyGameError: "Impossibile creare la partita di pratica.",
 		backToMyLastMove: "Torna alla mia ultima mossa",
-		exitReplayMode: "Esci dalla modalità replay",
+		exitReplayMode: "Esci dalla replica",
+		moveUi: "Sposta la barra della replica in alto o in basso",
 	},
 	io: {
 		zeroToLength: "L'ORDINE DI TURNO È VUOTO",

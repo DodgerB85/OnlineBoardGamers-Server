@@ -1,5 +1,9 @@
 from typing import Final
 
+# Accounts allowed to act for any seat. Keep in step with
+# Lobby/static/Lobby/common/superUsers.js.
+SUPER_USERNAMES = {"BotKickStarter", "mihai_dev"}
+
 # Ordered list of shadow player usernames (used when creating training games)
 SHADOW_PLAYER_NAMES = ["SHADOW", "SHADOW_2", "SHADOW_3", "SHADOW_4", "SHADOW_5"]
 # Full set of bot/shadow usernames for membership checks (is-my-move, kickout, etc.)
@@ -20,15 +24,30 @@ RESERVED_USERNAMES = {
     "HlcBot",
     "IndBot",
     "KfwBot",
+    "LBR AI",
+    "LBR Bot",
+    "LbrBot",
+    "LBRAI",
+    "LBRAI2",
+    "LBRAI3",
+    "LBRAI4",
+    "PPFAI",
+    "PPFAI2",
+    "PPFAI3",
+    "PPFAI4",
+    "PPFAI5",
     "NtrBot",
+    "PaxBot",
     "RnbBot",
     "RowAI",
     "RowBot",
+    "UndBot",
     "TGZtourneyAdmin",
     "TgzBot",
     "UrBot",
     "WebBot",
     "admin",
+    "mihai_dev",
 }
 RESERVED_USERNAMES_CASEFOLD = {name.casefold() for name in RESERVED_USERNAMES}
 DELETE_VOTE_TOPIC: Final = "delete_game_votes"

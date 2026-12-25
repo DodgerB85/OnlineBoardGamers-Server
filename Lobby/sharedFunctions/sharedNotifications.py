@@ -6,12 +6,17 @@ import random
 # from django.core.mail import get_connection, EmailMessage
 import smtplib
 import time
+try:
+    import fcntl
+except ImportError:  # Windows development
+    fcntl = None
 import urllib.parse
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 import requests
 from decouple import config
+from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
 from django.template.loader import render_to_string
 
@@ -26,9 +31,9 @@ import Lobby.sharedFunctions.constants as rf
 # from django.core.mail import get_connection, EmailMessage
 # from django.urls import reverse
 # from django.http import HttpResponseRedirect
-from Lobby.models import Game, Profile, User
+from Lobby.models import Game, GameWebhook, Profile, User
 from Lobby.sharedFunctions.hotStreaks import get_turn_nudge_message
-from Lobby.sharedFunctions.sharedRefs import DISCORD, SLACK, SR_valid_webhook_url
+from Lobby.sharedFunctions.sharedRefs import DISCORD, OTHER, SLACK, SR_currentTurnString, SR_valid_webhook_url
 
 # Website Bots / AI / Shadow
 USERNAMES_NOT_TO_NOTIFY = [
@@ -46,6 +51,16 @@ USERNAMES_NOT_TO_NOTIFY = [
     "WebBot",
     "KfwBot",
     "RowAI",
+    "UndBot",
+    "LBRAI",
+    "LBRAI2",
+    "LBRAI3",
+    "LBRAI4",
+    "PPFAI",
+    "PPFAI2",
+    "PPFAI3",
+    "PPFAI4",
+    "PPFAI5",
     "SHADOW",
     # Shadows
     "SHADOW_2",
@@ -278,6 +293,63 @@ def getGameStrings(game):
             "tournmentOpenSubject": gettext("UR: 1830 BC - Tournament Open for Signup"),
             "MTinviteSubject": gettext("UR: 1830 BC - Mini Tournament Invitation Received"),
         }
+    elif game == "NTR":
+        return {
+            "boxName": gettext("Napoleon's Triumph"),
+            "finishedSubject": gettext("Your Napoleon's Triumph game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Napoleon's Triumph"),
+            "clickHereToPlayText": gettext("Click here to play Napoleon's Triumph"),
+            "bugReportSubject": gettext("NTR Bug Report"),
+            "inviteSubject": gettext("Napoleon's Triumph - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Napoleon's Triumph - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Napoleon's Triumph - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Napoleon's Triumph - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Napoleon's Triumph - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Napoleon's Triumph game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Napoleon's Triumph"),
+            "lessThan2hoursSubject": gettext("Napoleon's Triumph - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Napoleon's Triumph - Turn Expired"),
+            "tournmentOpenSubject": gettext("Napoleon's Triumph - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Napoleon's Triumph - Mini Tournament Invitation Received"),
+        }
+    elif game == "ROW":
+        return {
+            "boxName": gettext("Ranchers of the Old West"),
+            "finishedSubject": gettext("Your Ranchers of the Old West game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Ranchers of the Old West"),
+            "clickHereToPlayText": gettext("Click here to play Ranchers of the Old West"),
+            "bugReportSubject": gettext("ROW Bug Report"),
+            "inviteSubject": gettext("Ranchers of the Old West - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Ranchers of the Old West - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Ranchers of the Old West - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Ranchers of the Old West - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Ranchers of the Old West - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Ranchers of the Old West game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Ranchers of the Old West"),
+            "lessThan2hoursSubject": gettext("Ranchers of the Old West - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Ranchers of the Old West - Turn Expired"),
+            "tournmentOpenSubject": gettext("Ranchers of the Old West - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Ranchers of the Old West - Mini Tournament Invitation Received"),
+        }
+    elif game == "UND":
+        return {
+            "boxName": gettext("Undaunted Normandy"),
+            "finishedSubject": gettext("Your Undaunted Normandy game has finished"),
+            "yourTurnSubject": gettext("It is your turn in Undaunted Normandy"),
+            "clickHereToPlayText": gettext("Click here to play Undaunted Normandy"),
+            "bugReportSubject": gettext("UND Bug Report"),
+            "inviteSubject": gettext("Undaunted Normandy - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Undaunted Normandy - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Undaunted Normandy - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Undaunted Normandy - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Undaunted Normandy - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Undaunted Normandy game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Undaunted Normandy"),
+            "lessThan2hoursSubject": gettext("Undaunted Normandy - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Undaunted Normandy - Turn Expired"),
+            "tournmentOpenSubject": gettext("Undaunted Normandy - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Undaunted Normandy - Mini Tournament Invitation Received"),
+        }
     elif game == "DDL":
         return {
             "boxName": gettext("Duck Dealer"),
@@ -296,6 +368,66 @@ def getGameStrings(game):
             "turnExpiredSubject": gettext("Duck Dealer - Turn Expired"),
             "tournmentOpenSubject": gettext("Duck Dealer - Tournament Open for Signup"),
             "MTinviteSubject": gettext("Duck Dealer - Mini Tournament Invitation Received"),
+        }
+
+    elif game == "LBR":
+        return {
+            "boxName": gettext("Land Between Rivers"),
+            "finishedSubject": gettext("Your Land Between Rivers game has finished"),
+            "yourTurnSubject": gettext("It is your turn at Land Between Rivers"),
+            "clickHereToPlayText": gettext("Click here to play LBR"),
+            "bugReportSubject": gettext("LBR Bug Report"),
+            "inviteSubject": gettext("Land Between Rivers - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Land Between Rivers - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Land Between Rivers - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Land Between Rivers - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Land Between Rivers - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Land Between Rivers game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for LBR"),
+            "lessThan2hoursSubject": gettext("Land Between Rivers - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Land Between Rivers - Turn Expired"),
+            "tournmentOpenSubject": gettext("Land Between Rivers - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Land Between Rivers - Mini Tournament Invitation Received"),
+        }
+
+    elif game == "PPF":
+        return {
+            "boxName": gettext("Pax Pamir"),
+            "finishedSubject": gettext("Your Pax Pamir game has finished"),
+            "yourTurnSubject": gettext("It is your turn at Pax Pamir"),
+            "clickHereToPlayText": gettext("Click here to play Pax Pamir"),
+            "bugReportSubject": gettext("Pax Pamir Bug Report"),
+            "inviteSubject": gettext("Pax Pamir - Invitation Received"),
+            "tournamentGameStartSubject": gettext("Pax Pamir - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("Pax Pamir - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("Pax Pamir - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("Pax Pamir - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your Pax Pamir game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for Pax Pamir"),
+            "lessThan2hoursSubject": gettext("Pax Pamir - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("Pax Pamir - Turn Expired"),
+            "tournmentOpenSubject": gettext("Pax Pamir - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("Pax Pamir - Mini Tournament Invitation Received"),
+        }
+
+    elif game == "JCS":
+        return {
+            "boxName": gettext("John Company"),
+            "finishedSubject": gettext("Your John Company game has finished"),
+            "yourTurnSubject": gettext("It is your turn at John Company"),
+            "clickHereToPlayText": gettext("Click here to play John Company"),
+            "bugReportSubject": gettext("John Company Bug Report"),
+            "inviteSubject": gettext("John Company - Invitation Received"),
+            "tournamentGameStartSubject": gettext("John Company - Tournament Game Started"),
+            "miniTournamentGameStartSubject": gettext("John Company - Mini Tournament Game Started"),
+            "tournamentWinSubject": gettext("John Company - Tournament Won!"),
+            "miniTournamentWinSubject": gettext("John Company - Mini Tournament Won!"),
+            "gameStartSubject": gettext("Your John Company game has started"),
+            "gameDeclineSubject": gettext("A player has declined your invitation for John Company"),
+            "lessThan2hoursSubject": gettext("John Company - Less than 2 hours to move"),
+            "turnExpiredSubject": gettext("John Company - Turn Expired"),
+            "tournmentOpenSubject": gettext("John Company - Tournament Open for Signup"),
+            "MTinviteSubject": gettext("John Company - Mini Tournament Invitation Received"),
         }
 
     # Provide a default return
@@ -408,9 +540,37 @@ def shouldSendEmail(emailType, username, profile, currentGamePace):
     # Final return
     return True
 
+
+def SN_localizedPositionText(posText):
+    """Translate a final-position label in the recipient's language at send time."""
+    if posText == "1st - Congratulations!":
+        return gettext("1st") + " - " + gettext("Congratulations!")
+    if posText == "Joint 1st - Congratulations!":
+        return gettext("Joint") + " " + gettext("1st") + " - " + gettext("Congratulations!")
+    if posText == "Runner Up":
+        return gettext("2nd")
+    if posText == "Joint Runner Up":
+        return gettext("Joint") + " " + gettext("2nd")
+    if posText == "Last":
+        return gettext("Last place")
+    if posText == "Left":
+        return gettext("Left")
+    if posText in ("Joint 2nd", "Joint 3rd", "Joint 4th", "Joint 5th"):
+        return gettext("Joint") + " " + gettext(posText.split(" ", 1)[1])
+    if posText in ("2nd", "3rd", "4th", "5th", "6th", "Draw", "Out to sea", "Trapped in a dot matrix", "Lost in Antiquity", "Lost in Antiquity (POS ERROR)"):
+        return gettext(posText)
+    return posText
+
+
 # This is async
 def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, currentGamePace, currentGameName, excludeUsername=None):
-    # originalLang = get_language()
+    originalLang = get_language()
+
+    from Lobby.models import Game
+
+    game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+    if game and game.presenter().isPracticeOrAiGame():
+        return
 
     # Pre-fetch users and profiles to avoid N+1 queries
     usernames = [entry[0] for entry in finalPositions]
@@ -430,7 +590,7 @@ def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, curren
 
             activate(profile.profileLanguage)
 
-            posText = entry[1]
+            posText = SN_localizedPositionText(entry[1])
 
             gameStrings = getGameStrings(gameCode)
 
@@ -485,7 +645,7 @@ def SN_M_sendEndGameNotificationAnyGame(gameCode, finalPositions, gameID, curren
         #    # Reset to system default so the next user starts clean
         #    deactivate()
 
-    # activate(originalLang)
+    activate(originalLang)
 
 # This is async schedule
 def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, gameName, expected_latestUpdate, expected_turn, expected_phase, expected_players, oldLatestUpdate, notification_kind=None):
@@ -496,6 +656,9 @@ def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, game
         try:
             current_game = Game.objects.get(id=gameID, gameCode=gameCode)
         except Game.DoesNotExist:
+            return
+
+        if current_game.presenter().isPracticeOrAiGame():
             return
 
         # 2. Early Exit: Validate state before doing any player logic
@@ -513,15 +676,15 @@ def SN_sendNextTurnNotificationWithValidation(gameCode, playerList, gameID, game
 
         # 5. Final Notification
         if newPlayerList:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendNextTurnNotification(gameCode, newPlayerList, gameID, gameName, turn_string, current_game.gamePace, oldLatestUpdate, notification_kind)
+            SN_sendNextTurnNotification(gameCode, newPlayerList, gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace, oldLatestUpdate, notification_kind)
 
     except Exception as e:
         print(f"Error in SN_sendNextTurnNotificationWithValidation: {e}")
 
 
 # This is used by the function above to ACTUALY send the notification
-def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurnString, currentGamePace, oldLatestUpdate=0, notification_kind=None):
+def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, currentGamePace, oldLatestUpdate=0, notification_kind=None):
+    originalLang = get_language()
     # Pre-fetch users and profiles to avoid N+1 queries
     valid_players = [player for player in playerList if player not in USERNAMES_NOT_TO_NOTIFY]
     users = User.objects.filter(username__in=valid_players).select_related('profile')
@@ -535,6 +698,7 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
         try:
             profile = user.profile
             activate(profile.profileLanguage)
+            turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
             # Set up language vars
 
             gameStrings = getGameStrings(gameCode)
@@ -543,11 +707,11 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
 
             if notification_kind == "factory_phase":
                 subject = gettext("Horseless Carriage - Build Factory is in progress")
-                messageText = user.username + ": " + gettext("Build Factory is in progress at OnlineBoardGamers - Horseless Carriage\n%(gameName)s - %(currentTurnString)s\nYou can submit your factory now, even if you are not first in Engineering Order. If your factory becomes the one blocking the queue, you will be alerted when your move time starts.") % {"gameName": gameName, "currentTurnString": currentGameTurnString}
+                messageText = user.username + ": " + gettext("Build Factory is in progress at OnlineBoardGamers - Horseless Carriage\n%(gameName)s - %(currentTurnString)s\nYou can submit your factory now, even if you are not first in Engineering Order. If your factory becomes the one blocking the queue, you will be alerted when your move time starts.") % {"gameName": gameName, "currentTurnString": turn_string}
                 emailTemplate = "HLC/yourTurnEmailFactoryStart.html"
             else:
                 subject = gameStrings["yourTurnSubject"]
-                messageText = user.username + ": " + gettext("Your turn at OnlineBoardGamers") + " - " + boxName + "\n" + gameName + " - " + currentGameTurnString
+                messageText = user.username + ": " + gettext("Your turn at OnlineBoardGamers") + " - " + boxName + "\n" + gameName + " - " + turn_string
                 emailTemplate = "Lobby/gameEmails/yourTurnEmail.html"
 
             # SEND EMAIL
@@ -561,7 +725,7 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
                             "domain": "www.onlineboardgamers.com",
                             "gameID": gameID,
                             "gameName": gameName,
-                            "currentTurnString": currentGameTurnString,
+                            "currentTurnString": turn_string,
                             "boxName": boxName,
                         },
                     )
@@ -607,6 +771,8 @@ def SN_sendNextTurnNotification(gameCode, playerList, gameID, gameName, currentG
         except Exception as e:
             print(f"{player} /// ended the turn. SF {gameCode} sendNextTurnNotification.  Error no profile/other error trying to email /// {player} // {e}")
 
+    activate(originalLang)
+
 # This is async schedule
 def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, gameName, expected_latestUpdate, expected_turn, expected_phase):
     try:
@@ -616,6 +782,9 @@ def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, g
         try:
             current_game = Game.objects.get(id=gameID, gameCode=gameCode)
         except Game.DoesNotExist:
+            return
+
+        if current_game.presenter().isPracticeOrAiGame():
             return
 
         # 2. Early Exit: Validate state before doing any player logic
@@ -630,14 +799,13 @@ def SN_sendFixNextTurnNotificationWithValidation(gameCode, playerName, gameID, g
 
         # 5. Final Notification
         if playerName:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendFixNextTurnNotification(gameCode, [playerName], gameID, gameName, turn_string, current_game.gamePace)
+            SN_sendFixNextTurnNotification(gameCode, [playerName], gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_sendFixNextTurnNotificationWithValidation: {e}")
 
 # Used by above function to ACTUALLY send notifiation
-def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, turn_string, gamePace):
+def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, gamePace):
     originalLang = get_language()
 
     # Pre-fetch users and profiles to avoid N+1 queries
@@ -653,6 +821,7 @@ def SN_sendFixNextTurnNotification(gameCode, playerList, gameID, gameName, turn_
         try:
             profile = user.profile
             activate(profile.profileLanguage)
+            turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
             # Set up language vars
 
             gameStrings = getGameStrings(gameCode)
@@ -709,6 +878,9 @@ def SN_sendPendingRNBturnNotificationWithValidation(gameCode, playerList, gameID
         except Game.DoesNotExist:
             return
 
+        if current_game.presenter().isPracticeOrAiGame():
+            return
+
         # 2. Early Exit: Validate state before doing any player logic
         if not (expected_latestUpdate == current_game.latestUpdate and expected_turn == current_game.turn and expected_phase == current_game.phase):
             print(f"{gameCode}: {gameID} has mismatched state. latestUpdate: {expected_latestUpdate!r} vs {current_game.latestUpdate!r}, turn: {expected_turn!r} vs {current_game.turn!r}, phase: {expected_phase!r} vs {current_game.phase!r}. Skipping.")
@@ -724,15 +896,15 @@ def SN_sendPendingRNBturnNotificationWithValidation(gameCode, playerList, gameID
 
         # 5. Final Notification
         if newPlayerList:
-            turn_string = current_game.presenter().currentTurnString()
-            SN_sendPendingRNBturnNotification(gameCode, newPlayerList, gameID, gameName, turn_string, current_game.gamePace)
+            SN_sendPendingRNBturnNotification(gameCode, newPlayerList, gameID, gameName, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_sendPendingRNBturnNotificationWithValidation: {e}")
 
 
 # Used by above function to ACTUALLY send notifiation
-def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, turn_string, gamePace):
+def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, currentGameTurn, currentGamePhase, gamePace):
+    originalLang = get_language()
     for player in playerList:
         if player not in USERNAMES_NOT_TO_NOTIFY:
             try:
@@ -746,6 +918,7 @@ def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, tu
             try:
                 profile = Profile.objects.get(user=user)
                 activate(profile.profileLanguage)
+                turn_string = SR_currentTurnString(gameCode, currentGameTurn, currentGamePhase)
                 # Set up language vars
 
                 gameStrings = getGameStrings(gameCode)
@@ -789,7 +962,7 @@ def SN_sendPendingRNBturnNotification(gameCode, playerList, gameID, gameName, tu
             except Exception as e:
                 print(f"{user.username} /// ended the turn. SF {gameCode} sendNextTurnPENDINGNotification. Error no profile/other error trying to email. Player: {player}. Error: {e}")
 
-    # activate(originalLang)
+    activate(originalLang)
 
 
 def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_username):
@@ -805,6 +978,9 @@ def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_us
         except Game.DoesNotExist:
             return
 
+        if current_game.presenter().isPracticeOrAiGame():
+            return
+
         # Recovery already happened — nothing to do
         if current_game.transactionID != expected_transaction_id:
             return
@@ -812,15 +988,14 @@ def SN_notifyStuckRNBTransaction(game_id, expected_transaction_id, submitting_us
         if not submitting_username or submitting_username in USERNAMES_NOT_TO_NOTIFY:
             return
 
-        turn_string = current_game.presenter().currentTurnString()
         game_name = current_game.presenter().getGameName()
-        _SN_sendStuckTransactionNotification(submitting_username, game_id, game_name, turn_string, current_game.gamePace)
+        _SN_sendStuckTransactionNotification(submitting_username, game_id, game_name, current_game.turn, current_game.phase, current_game.gamePace)
 
     except Exception as e:
         print(f"Error in SN_notifyStuckRNBTransaction: {e}")
 
 
-def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_string, game_pace):
+def _SN_sendStuckTransactionNotification(username, game_id, game_name, currentGameTurn, currentGamePhase, game_pace):
     if username in USERNAMES_NOT_TO_NOTIFY:
         return
     try:
@@ -828,9 +1003,11 @@ def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_stri
     except User.DoesNotExist:
         print(f"Error: could not find user in _SN_sendStuckTransactionNotification: {username}")
         return
+    originalLang = get_language()
     try:
         profile = user.profile
         activate(profile.profileLanguage)
+        turn_string = SR_currentTurnString("RNB", currentGameTurn, currentGamePhase)
         gameStrings = getGameStrings("RNB")
         subject = gettext("Your previous move may not have saved correctly")
         urlText = gameStrings["clickHereToPlayText"]
@@ -867,11 +1044,12 @@ def _SN_sendStuckTransactionNotification(username, game_id, game_name, turn_stri
             SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
     except Exception as e:
         print(f"_SN_sendStuckTransactionNotification error for {username}: {e}")
+    activate(originalLang)
 
 
 # TODO async
 def SN_sendFactoryAlertNotification(request, player, gameID, currentGame):
-    if player in USERNAMES_NOT_TO_NOTIFY:
+    if player in USERNAMES_NOT_TO_NOTIFY or currentGame.presenter().isPracticeOrAiGame():
         return
 
     originalLang = get_language()
@@ -945,10 +1123,10 @@ def SN_sendInviteNotifications(playerNames, _gameName, _maxPlayers, _gameCode):
         if not user:
             print(f"Error: could not find user object in SN_sendInviteNotifications: {player}")
             continue
+        originalLang = get_language()
         try:
             profile = user.profile
 
-            originalLang = get_language()
             activate(profile.profileLanguage)
 
             gameStrings = getGameStrings(_gameCode)
@@ -982,10 +1160,9 @@ def SN_sendInviteNotifications(playerNames, _gameName, _maxPlayers, _gameCode):
             if profile.discord_id != "" and profile.discord_id is not None:
                 SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
-            activate(originalLang)
-
         except Exception as e:
             print(player + ": Error sending invite. Game: " + _gameName + "  Player: " + player + " " + str(e))
+        activate(originalLang)
 
 
 # This is async
@@ -999,10 +1176,10 @@ def SN_sendMiniTournamentInvite(playerNames, _gameCode, _MTname, _MTdescription,
         except Exception as e:
             print(f"Error: could not find user object {player} in SN_sendInviteNotifications" + str(e))
             continue
+        originalLang = get_language()
         try:
             profile = Profile.objects.get(user=user)
 
-            originalLang = get_language()
             activate(profile.profileLanguage)
 
             gameStrings = getGameStrings(_gameCode)
@@ -1053,10 +1230,9 @@ def SN_sendMiniTournamentInvite(playerNames, _gameCode, _MTname, _MTdescription,
             if profile.discord_id != "" and profile.discord_id is not None:
                 SN_sendDiscordDM(profile.discord_id, messageText, urlText, urlRaw)
 
-            activate(originalLang)
-
         except Exception as e:
             print(player + ": Error sending Mini Tournament invite. Game: " + _gameCode + "  Player: " + player + " " + str(e))
+        activate(originalLang)
 
 
 def SN_M_T_sendTournamentWinNotification(tournamentCategory, tournamentName, _playerName, _gameCode):
@@ -1120,6 +1296,10 @@ def SN_M_sendGameStartNotification(playerListToNotify, message_data):
     maxPlayers = message_data["maxPlayers"]
     relatedMainTournamentID = message_data["relatedMainTournamentID"]
     relatedMiniTournamentID = message_data["relatedMiniTournamentID"]
+
+    game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+    if game and game.presenter().isPracticeOrAiGame():
+        return
 
     originalLang = get_language()
 
@@ -1339,11 +1519,7 @@ def SN_model_dump(obj):
     return rows
 
 
-# This is async
-def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
-    subject = getGameStrings(gameCode)["bugReportSubject"]
-    adminUser = User.objects.get(username="admin")
-
+def build_bug_report_email(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
     try:
         currentGame = Game.objects.get(id=gameID, gameCode=gameCode)
     except Game.DoesNotExist:
@@ -1378,13 +1554,24 @@ def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gam
             "sentAt": timezone.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         },
     )
+    return message
+
+
+# This is async
+def SN_sendBugReportEmail(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap):
+    subject = getGameStrings(gameCode)["bugReportSubject"]
+    adminUser = User.objects.get(username="admin")
+    message = build_bug_report_email(reporterUsername, reporterEmail, gameCode, gameID, gameData, bugDescription, rewindData, startingMap)
+    the_url = f"https://www.OnlineBoardGamers.com/{gameCode}/{gameID}/show/"
     bug_message = (
         f"BUG REPORT for game {gameCode} (ID: {gameID}).\n"
         f"User: {reporterUsername}\n"
-        f"Bug Description: {bugDescription}\n"
+        f"Bug Description: {bugDescription[:1700]}\n"  # Discord rejects messages over 2000; the email has it all
         f"URL: <{the_url}>"
     )
-    SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
+    game_webhook = GameWebhook.objects.filter(gameCode=gameCode).first()
+    if not (game_webhook and SN_sendAdminErrorMessage(bug_message, webhook_url=game_webhook.url)):
+        SN_sendAdminErrorMessage(bug_message, webhook_key="WEBHOOK_BUG_REPORTS")
     try:
         adminUser.email_user(subject, message)
     except Exception as e:
@@ -1402,6 +1589,10 @@ def SN_sendReminderEmail(playerName, gameCode, gameID, gameName, flexiTimeString
             return
         except Exception as e:
             print(f"Error: could not find user object {playerName} in SN_sendReminderEmail" + str(e))
+            return
+
+        game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+        if game and game.presenter().isPracticeOrAiGame():
             return
 
         try:
@@ -1462,6 +1653,10 @@ def SN_sendReminderExpiredEmail(playerName, gameCode, gameID, gameName, flexiTim
             print(f"Error: could not find user object {playerName} in SN_sendReminderExpiredEmail" + str(e))
             return
 
+        game = Game.objects.filter(id=gameID, gameCode=gameCode).first()
+        if game and game.presenter().isPracticeOrAiGame():
+            return
+
         try:
             profile = Profile.objects.get(user=user)
             activate(profile.profileLanguage)
@@ -1512,6 +1707,13 @@ def SN_sendReminderExpiredEmail(playerName, gameCode, gameID, gameName, flexiTim
 
 # This is not async, but is only run from a script
 def SN_send24HourTimedOutReminderEmail(user_obj, profile_obj, allPlayerMyMoveGamesList):
+    allPlayerMyMoveGamesList = [
+        (game, days_since_last_move)
+        for game, days_since_last_move in allPlayerMyMoveGamesList
+        if not game.presenter().isPracticeOrAiGame()
+    ]
+    if not allPlayerMyMoveGamesList:
+        return
     username = user_obj.username
     originalLang = get_language()
     try:
@@ -1572,16 +1774,7 @@ def SN_send24HourTimedOutReminderEmail(user_obj, profile_obj, allPlayerMyMoveGam
 
 # This is not async, but is only run from a script
 def SN_sendTournamentOpen(new_tournament, gameCode):
-    tournament_type_string = "Rounds"
-    if new_tournament.tournamentType == "KO":
-        tournament_type_string = "Knockout"
-    elif new_tournament.tournamentType == "TL":
-        tournament_type_string = "Two Lives"
-    elif new_tournament.tournamentType == "PT":
-        tournament_type_string = "Points"
-    elif new_tournament.tournamentType == "RR":
-        tournament_type_string = "Rounds"
-
+    originalLang = get_language()
     allUsers = User.objects.all()
     for _count, user in enumerate(allUsers, 1):
         try:
@@ -1589,9 +1782,18 @@ def SN_sendTournamentOpen(new_tournament, gameCode):
 
             activate(profile.profileLanguage)
 
+            if new_tournament.tournamentType == "KO":
+                tournament_type_string = gettext("Knockout")
+            elif new_tournament.tournamentType == "TL":
+                tournament_type_string = gettext("Two Lives")
+            elif new_tournament.tournamentType == "PT":
+                tournament_type_string = gettext("Points")
+            else:
+                tournament_type_string = gettext("Rounds")
+
             gameStrings = getGameStrings(gameCode)
             box_name = gameStrings["boxName"]
-            urlText = "Click here to view Tournaments"
+            urlText = gettext("Click here to view Tournaments")
 
             # SEND EMAIL
             if shouldSendEmail("tournamentOpen", user.username, profile, -1):
@@ -1624,6 +1826,8 @@ def SN_sendTournamentOpen(new_tournament, gameCode):
 
         except Exception as e:
             print(f"{user.username} Error. SN_sendTournamentAnnounce. Notifying {user.username}. Error: {e}")
+
+    activate(originalLang)
 
 
 def SN_sendEmail(emailTypeFlag, subject, message, toEmail):
@@ -1696,13 +1900,20 @@ def SN_sendEmail(emailTypeFlag, subject, message, toEmail):
             # Use absolute path to ensure file is found regardless of working directory
             counter_file_path = os.path.join(os.path.dirname(__file__), "emailCounter.txt")
             with open(counter_file_path, "r+") as file:
-                counter = int(file.read())
+                # qcluster runs several workers; serialize the read/write so one
+                # worker cannot read the file while another is truncating it.
+                if fcntl is not None:
+                    fcntl.flock(file.fileno(), fcntl.LOCK_EX)
+                raw = file.read().strip()
+                counter = int(raw) if raw else 0
                 counter += 1
                 if counter > 1600:
                     counter = 0
                 file.seek(0)  # Move the file cursor to the beginning
                 file.write(str(counter))
                 file.truncate()  # Truncate any extra characters in the file
+                if fcntl is not None:
+                    fcntl.flock(file.fileno(), fcntl.LOCK_UN)
         except Exception as e:
             print("SN_sendEmail counter Exception: " + str(e))
             counter = random.randint(0, 1600)
@@ -1759,7 +1970,7 @@ def SN_sendEmail(emailTypeFlag, subject, message, toEmail):
 
 
 def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
-    if profile.webhooks == "" or profile.webhooks is None or profile.webhooks == "[]":
+    if settings.DEBUG or profile.webhooks == "" or profile.webhooks is None or profile.webhooks == "[]":
         return
 
     # THERE IS NOTHING TO STOP LOCAL COPIES OF LIVE DB SENDING OUT REAL WEBHOOKS.
@@ -1792,7 +2003,7 @@ def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
             w_url = webhookData[1]
             w_id = webhookData[2]
 
-            if w_type in (DISCORD, SLACK) and not SR_valid_webhook_url(w_type, w_url):
+            if w_type in (DISCORD, SLACK, OTHER) and not SR_valid_webhook_url(w_type, w_url):
                 continue
 
             try:
@@ -1812,6 +2023,17 @@ def SN_sendWebhooks(profile, messageText, urlText, urlRaw):
                     mention = f"<@{w_id}>\n" if w_id else ""
                     payload = {"text": f"{mention}{messageText}\n<{urlRaw}|{urlText}>"}
                     session.post(w_url, json=payload, timeout=10)
+
+                # Generic webhook (plain text, e.g. https://ntfy.sh/<topic>)
+                elif w_type == OTHER:
+                    body = f"{messageText}\n{urlText}: {urlRaw}"
+                    session.post(
+                        w_url,
+                        data=body.encode("utf-8"),
+                        headers={"Content-Type": "text/plain; charset=utf-8"},
+                        timeout=10,
+                        allow_redirects=False,
+                    )
 
                 # Telegram
                 elif w_type == "TG":
@@ -1874,9 +2096,12 @@ def is_admin_message_noise(message):
     return any(all(part in message for part in parts) for parts in ADMIN_MESSAGE_NOISE)
 
 
-def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
+def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS", webhook_url=None, mention_user_id=None):
     if is_admin_message_noise(message):
         print("Admin message silenced: " + message[:300])
+        return True
+
+    if settings.DEBUG:
         return True
 
     # Never reach Discord from the test suite. Several error paths call this on
@@ -1893,13 +2118,18 @@ def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
     except Exception:
         pass
 
-    webhook = config(webhook_key, default="")
-    if not webhook:
-        return False
+    if not webhook_url:
+        webhook = config(webhook_key, default="")
+        if not webhook:
+            return False
+        webhook_url = f"https://discord.com/api/webhooks/{webhook}"
+    allowed_mentions = {"parse": []}
+    if mention_user_id and str(mention_user_id).isascii() and str(mention_user_id).isdigit():
+        allowed_mentions["users"] = [str(mention_user_id)]
     try:
         response = requests.post(
-            f"https://discord.com/api/webhooks/{webhook}",
-            data={"content": message},
+            webhook_url,
+            json={"content": message, "allowed_mentions": allowed_mentions},
             timeout=5,
         )
         return response.ok
@@ -1910,7 +2140,7 @@ def SN_sendAdminErrorMessage(message, webhook_key="WEBHOOK_ALL_ADMIN_REPORTS"):
 
 def SN_sendMomentumNotification(game, user, message, subject, is_streak=False):
     profile = user.profile
-    if user.username in USERNAMES_NOT_TO_NOTIFY:
+    if user.username in USERNAMES_NOT_TO_NOTIFY or game.presenter().isPracticeOrAiGame():
         return
     if is_streak and (not profile.hotStreakEnabled or not profile.hotStreakReminders):
         return
@@ -1935,7 +2165,7 @@ def SN_sendMomentumNotification(game, user, message, subject, is_streak=False):
 
 def SN_sendHotStreakReminder(game_id, last_move_date):
     game = Game.objects.filter(pk=game_id, gameStatus="ACTIVE", streakLastMoveDate=last_move_date).first()
-    if game is None:
+    if game is None or game.presenter().isPracticeOrAiGame():
         return
     today = timezone.now().date()
     if game.streakLastMoveDate != today - timedelta(days=1):
@@ -1948,7 +2178,7 @@ def SN_sendHotStreakReminder(game_id, last_move_date):
 
 def SN_sendTurnNudge(game_id, target_id, sender_name, expected_update, nudged_at):
     game = Game.objects.filter(pk=game_id, gameStatus="ACTIVE", latestUpdate=expected_update).first()
-    if game is None or game.presenter().kickoutRequired() == 0:
+    if game is None or game.presenter().isPracticeOrAiGame() or game.presenter().kickoutRequired() == 0:
         return
     gp = game.players.filter(player_id=target_id, is_current=True, is_kicked=False, is_missing=False, lastNudgedAt=nudged_at).select_related("player__profile").first()
     if gp is None:

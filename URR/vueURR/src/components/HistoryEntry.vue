@@ -190,18 +190,17 @@ function startWaterPlayback(advancing, showIrrigated = false) {
 	}
 }
 function jumpToEntry() {
-	if (!store.viewSettings.showReplay) return
-	store.replayStep.index = props.index
-	// Set up map highlights for this history entry (like RNB)
+	// Set up map highlights for this history entry (also outside replay)
 	const action = historyAction(props.entry)
 	if (action) setupHistoryHighlight(action, props.entry[3], {}, props.index)
+	if (store.viewSettings.showReplay) store.replayStep.index = props.index
 }
 </script>
 
 <template>
 	<div class="historyGroup">
 		<div v-if="phaseHeading" class="phaseHeading">{{ phaseHeading }}</div>
-		<div class="log" :class="{ selectableHistory: store.viewSettings.showReplay, currentReplay: isCurrentReplay, automaticStep: isAutomaticStep, separator: entry[0] === rf.HIST_NEW_GAME || isGameEnd }" :aria-current="isCurrentReplay ? 'step' : undefined" :role="store.viewSettings.showReplay ? 'button' : undefined" :tabindex="store.viewSettings.showReplay ? 0 : undefined" @click="jumpToEntry" @keydown.enter.prevent="jumpToEntry" @keydown.space.prevent="jumpToEntry">
+		<div class="log" :class="{ selectableHistory: true, currentReplay: isCurrentReplay, automaticStep: isAutomaticStep, separator: entry[0] === rf.HIST_NEW_GAME || isGameEnd }" :aria-current="isCurrentReplay ? 'step' : undefined" role="button" tabindex="0" @click="jumpToEntry" @keydown.enter.prevent="jumpToEntry" @keydown.space.prevent="jumpToEntry">
 			<div class="historyTimestamp">{{ entry.historyTime != null ? funcs.timestampToString(entry.historyTime) : $t("history.timeNotRecorded") }}</div>
 			<span v-if="isCurrentReplay" class="replayPosition">{{ $t("history.currentReplay") }}</span>
 			<template v-if="entry.administration">

@@ -11,42 +11,9 @@ const t = (key, named) => i18n.global.t(key, named)
 import { useModelStore } from "../stores/WEBstore.js"
 import { usePersonalStore } from "../stores/WEBpersonal.js"
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["BotKickStarter", "admin"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.viewSettings.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/WEB/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportWEBmodel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = t("io.bugSubmitted")
-			store.viewSettings.showLoader = false
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = t("io.bugError")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = t("io.bugError")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export async function simpleSave() {
 	const store = useModelStore()
@@ -250,6 +217,7 @@ export async function reloadGameData() {
 		window.initData.latestUpdate = data.latestUpdate
 		window.initData.secondsToNextKickout = data.secondsToNextKickout
 		window.initData.finishedGame = data.finishedGame
+		if (data.finishedGame !== undefined) personal.finishedGame = data.finishedGame
 		window.initData.gameData = data.gameData
 
 		store.viewSettings.showLoader = false
@@ -386,8 +354,8 @@ export async function loadRewind() {
 			window.initData.latestUpdate = data.latestUpdate
 
 			if (hiddenInfoRevealed && !currentParam.includes(personal.pov)) currentParam.push(personal.pov)
-			if (personal.name !== "BotKickStarter") model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
-			else model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			if (rf.SUPER_USERS.includes(personal.name)) model.addHistory(rf.HIST_REWIND, -1, 0, [...currentParam])
+			else model.addHistory(rf.HIST_REWIND, personal.pov, 0, [...currentParam])
 
 			// Re kick booted players
 			for (let i = 0; i < data.missingPlayers.length; i++) {
@@ -547,6 +515,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 
@@ -565,7 +534,8 @@ export async function kickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			store.viewSettings.showLoader = false
 			return data
 		}

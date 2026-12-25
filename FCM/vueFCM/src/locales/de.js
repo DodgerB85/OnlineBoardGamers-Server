@@ -239,7 +239,7 @@ export default {
 		"firstMarketingTraineeDesc": "Holen Sie sich einen kostenlosen Küchenlehrling und einen Laufburschen",
 		"firstCampaignManager": "Erster Kampagnenmanager",
 		"firstCampaignManagerTitle": "Erster eingesetzter Kampagnenmanager",
-		"firstCampaignManagerDesc": "In dieser Runde darf 1 Marketingplättchen (gleiche Dauer, Art und Reichweite) platziert werden.",
+		"firstCampaignManagerDesc": "In dieser Runde darf 1 Marketingplättchen (gleiche Dauer, Art und Ware) platziert werden.",
 		"firstBrandManager": "Erster Markenmanager",
 		"firstBrandManagerTitle": "Erster Markenmanager im Einsatz",
 		"firstBrandManagerDesc": "In dieser Runde darf man 2 verschiedene Waren auf einer Ebene platzieren",
@@ -679,7 +679,8 @@ export default {
 		"tab": {
 			"oldestFirst": "Älteste zuerst",
 			"newestFirst": "Das Neueste zuerst",
-			"replayMode": "Wiedergabemodus – Klicken Sie auf einen Eintrag, um zu diesem Zeitpunkt zu springen"
+			"replayMode": "Wiedergabemodus – Klicken Sie auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
+			findCurrent: "Aktuellen Zug finden",
 		},
 		"system": "System",
 		"admin": "Administrator",
@@ -974,8 +975,10 @@ export default {
 		"copyThisGame": "Kopieren Sie dieses Spiel in ein neues Spiel",
 		"arrowsHint": "Benutze die Pfeile, um durch das Spiel zu navigieren. Das aktuelle Spiel wird dadurch in keiner Weise verändert",
 		"stepAria": "Wiedergabeschritt",
-		"copyUrlToClipboard": "Kopieren Sie die URL dazu und verschieben Sie sie in die Zwischenablage",
-		"copiedToClipboard": "{url} In die Zwischenablage kopiert"
+		"copyUrlToClipboard": "URL zu diesem Zug kopieren",
+		"copiedToClipboard": "{url} In die Zwischenablage kopiert",
+		moveUi: "Wiedergabeleiste nach oben oder unten verschieben",
+		exitReplay: "Wiedergabe beenden",
 	},
 	"alerts": {
 		"missingPhase": "Bitte kontaktieren Sie den Administrator: fehlende Phase: Fehlercode: {phase}",

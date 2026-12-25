@@ -1,6 +1,7 @@
 /**
- * Live update websocket. The client also polls via reloadFromServer, so
- * updates still arrive if the socket drops.
+ * Live update websocket. The socket is the live path; ROW reloads once when it
+ * opens/reconnects and broadcasts the saved version after each write, matching
+ * FCM/RNB.
  */
 
 import { usePersonalStore } from "../stores/ROWpersonal"
@@ -12,13 +13,16 @@ let retryCount = 0
 const MAX_RETRIES = 13
 const BASE_RETRY_DELAY = 2000
 
-/**
- * Message handler registered once by the caller. It is (re)attached to every new
- * socket in `startWebSocket`, so a reconnect does not lose live updates.
- */
 let onMessageHandler = null
+let onOpenHandler = null
+
 export function setOnMessage(handler) {
 	onMessageHandler = handler
+}
+
+/** Called after every successful (re)connect so the client can catch up. */
+export function setOnOpen(handler) {
+	onOpenHandler = handler
 }
 
 export async function startWebSocket() {
@@ -31,28 +35,35 @@ export async function startWebSocket() {
 	}
 
 	connectionPromise = new Promise((resolve) => {
-		const connectionTimeout = setTimeout(() => {
-			cleanup()
-			if (ROWwebSocket) ROWwebSocket.close()
-			handleFailure()
-			resolve(null)
-		}, 4000)
+		let settled = false
+		let connectionTimeout = null
 
 		const cleanup = () => {
-			clearTimeout(connectionTimeout)
+			if (connectionTimeout) clearTimeout(connectionTimeout)
+			connectionTimeout = null
 			connectionPromise = null
+		}
+
+		const finish = (socket) => {
+			if (settled) return
+			settled = true
+			cleanup()
+			resolve(socket)
 		}
 
 		const handleFailure = () => {
 			retryCount++
-			personal.liveWS = false
+			personal.WSstatus = retryCount < MAX_RETRIES ? "WSconnecting" : "WSdisconnected"
 			if (retryCount < MAX_RETRIES) {
-				personal.WSstatus = "WSconnecting"
 				setTimeout(() => void startWebSocket(), BASE_RETRY_DELAY * Math.pow(2, retryCount - 1))
-			} else {
-				personal.WSstatus = "WSdisconnected"
 			}
 		}
+
+		connectionTimeout = setTimeout(() => {
+			finish(null)
+			if (ROWwebSocket) ROWwebSocket.close()
+			else handleFailure()
+		}, 4000)
 
 		try {
 			if (ROWwebSocket) ROWwebSocket.close()
@@ -61,40 +72,59 @@ export async function startWebSocket() {
 				if (onMessageHandler) onMessageHandler(evt)
 			}
 			ROWwebSocket.onopen = () => {
-				cleanup()
+				if (settled) {
+					ROWwebSocket.close()
+					return
+				}
 				retryCount = 0
 				personal.WSstatus = "WSconnected"
-				personal.liveWS = true
-				resolve(ROWwebSocket ?? null)
+				finish(ROWwebSocket)
+				if (onOpenHandler) onOpenHandler()
 			}
 			ROWwebSocket.onclose = () => {
-				cleanup()
+				finish(null)
 				handleFailure()
-				resolve(null)
 			}
 			ROWwebSocket.onerror = () => {
-				cleanup()
-				handleFailure()
-				resolve(null)
+				personal.WSstatus = "WSdisconnected"
+				if (ROWwebSocket) ROWwebSocket.close()
 			}
 		} catch {
-			cleanup()
+			finish(null)
 			handleFailure()
-			resolve(null)
 		}
 	})
 
 	return connectionPromise
 }
 
-export function broadcastGameUpdate() {
-	const personal = usePersonalStore()
-	if (!personal.liveWS || !ROWwebSocket || ROWwebSocket.readyState !== 1) return
-	ROWwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+function canUseLiveUpdates(personal) {
+	return (
+		personal.gameID >= 0 &&
+		!personal.trainingGame &&
+		!(typeof window !== "undefined" && window.initData?.spoilerFree)
+	)
 }
 
-export function broadcastChatUpdate() {
+/** Send a version notice. Await the connection so a save still notifies when our socket was down. */
+export async function broadcastGameUpdate() {
 	const personal = usePersonalStore()
-	if (!personal.liveWS || !ROWwebSocket || ROWwebSocket.readyState !== 1) return
-	ROWwebSocket.send("NEWCHATTS" + String(personal.gameID))
+	if (!canUseLiveUpdates(personal)) return
+	try {
+		const socket = await startWebSocket()
+		if (socket && socket.readyState === 1) socket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+	} catch {
+		/* the next save or reconnect will try again */
+	}
+}
+
+export async function broadcastChatUpdate() {
+	const personal = usePersonalStore()
+	if (!canUseLiveUpdates(personal)) return
+	try {
+		const socket = await startWebSocket()
+		if (socket && socket.readyState === 1) socket.send("NEWCHATTS" + String(personal.gameID))
+	} catch {
+		/* chat will refresh on the next connect */
+	}
 }

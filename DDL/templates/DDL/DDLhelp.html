@@ -64,7 +64,7 @@
         <li>{% translate "Mines produce one primary good per trade energy. Factories convert input goods into their product. Consumer sites buy the printed good for 3, 10 or 30 points. A spaceyard sells ship gear." %}</li>
         <li>{% translate "Each trade use costs one trade energy, plus the goods shown. Three build energy lets you claim a privilege on a mine, factory, spaceyard or consumer site: the first trade there costs one trade energy and further uses that turn are free." %}</li>
         <li>{% translate "Cargo holds hold two goods each; the built-in small hold holds one. While on a planet you may carry any amount, but you must discard down to capacity before moving or ending your turn." %}</li>
-        <li>{% translate "Goods can be traded freely with players whose ships are on the same planet. Use the Trade panel to propose an offer; the other player can accept or decline." %}</li>
+        <li>{% translate "Goods can be traded freely with players whose ships are on the same planet. Click the other player's ship on the board (or their trade control) to propose an offer; the other player can accept or decline." %}</li>
       </ul>
     </div>
   </div>
@@ -77,15 +77,27 @@
   </div>
 
   <div class="card section">
+    <h2>{% translate "Playing online" %}</h2>
+    <div class="help-qa">
+      <ul>
+        <li>{% translate "The board is the main input: during your turn, legal targets such as road dots, reachable planets, planet tiles and your ship are highlighted. Click a highlighted target to act; short follow-up choices open next to the target or in the action strip on the left." %}</li>
+        <li>{% translate "The action strip on the left shows the current instruction and only the actions that have no board target, such as Undo, Redo, Restart turn, Stop moving, End turn and Resign. While you wait for another player, it also holds trade offers and timeout controls." %}</li>
+        <li>{% translate "Setup: bid in the starting auction if enabled, choose your playing position, click a highlighted starting planet on the board, and fill the three starting ship-gear slots in the gear picker." %}</li>
+        <li>{% translate "History records every action, Replay steps through saved positions without changing the game, and Rewind returns the table to an earlier position for everyone. Practice games rewind immediately; in multiplayer games the Rewind panel asks for courtesy and offers the stats/delete votes." %}</li>
+        <li>{% translate "If a player runs out of regular time, their remaining flex-time counts down in the header. The table can then skip their turn, keep them in the game, or vote to kick them out." %}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card section">
     <h2>{% translate "Using this site" %}</h2>
     <div class="help-qa">
       <ul>
-        <li>{% translate "The board shows your ship, all highways, planet mines and sites, and the two consumer columns." %}</li>
-        <li>{% translate "The left panel shows the current player's ship, gear, energy and cargo. The right panel contains the action buttons." %}</li>
+        <li>{% translate "The board shows your ship, all highways, planet mines and sites, and the two consumer columns. Player ships sit on the planets they occupy." %}</li>
+        <li>{% translate "The left column holds the active player's ship placard and the action strip; the status banner above the board restates whose turn it is and what the current decision asks for." %}</li>
         <li>{% translate "Hover a planet to read its mine, factory and site in words. Starting planets show their spaceyard gear as NAV (navigator), BLD (builder), MER (merchant) or CGO (cargo hold)." %}</li>
         <li>{% translate "Info opens the goods reference: which goods each factory needs and produces, which consumer buys them, and which spaceyard sits on each starting planet." %}</li>
-        <li>{% translate "History records every action. Replay steps through saved positions. Rewind restores an earlier position for all players; use it courteously." %}</li>
-        <li>{% translate "If a player times out, the other players can vote to kick them out and skip their turn." %}</li>
+        <li>{% translate "The top menu holds Chat, Bug reports, Notes, Info, History, Replay and Rewind, plus the connection indicator and zoom controls in the header." %}</li>
       </ul>
     </div>
   </div>

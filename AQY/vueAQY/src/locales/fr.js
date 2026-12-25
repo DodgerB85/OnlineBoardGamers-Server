@@ -190,12 +190,14 @@ export default {
 		toBottom: "vers le bas",
 		toTop: "vers le haut",
 		useArrows: "Utilisez les flèches pour parcourir la partie. Cela ne modifiera en rien la partie en cours",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
+		exitReplay: "Quitter la relecture",
 	},
 	historyTab: {
 		oldestFirst: "Plus ancien en premier",
 		newestFirst: "Plus récent en premier",
 		replayMode: "Mode rejeu - cliquez sur une entrée pour revenir à ce moment",
+		findCurrent: "Trouver le coup actuel",
 	},
 	turnNudge: {
 		loadError: "Impossible de charger les rappels de tour.",
@@ -466,6 +468,7 @@ export default {
 		famineLevel: "Niveau de famine : {level}",
 		pollution: "- Pollution :",
 		gravesCount: "- Tombes :",
+		cathedralGraveWarning: "Attention : avec des tombes sur votre cathédrale, vous perdez votre pouvoir de saint et ne pouvez pas non plus gagner la partie",
 		countrysideCosts: "Coûts à la campagne : Bûcheron : W, Mine : W, Pêcherie : W, Ferme : Semence, Ville : W+S+F+2DL, Auberge : F",
 	},
 

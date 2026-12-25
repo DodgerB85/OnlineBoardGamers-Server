@@ -1,84 +1,125 @@
-// NTRreplay.js - Replay functionality
+// NTRreplay.js - Replay: positions are rebuilt in memory from the opening state and the saved actions, never stored.
 
+import { watch } from 'vue'
 import { useModelStore } from '../stores/NTRstore'
+import { t } from '../i18n'
+import { diffPositions, openingState, rebuildPositions, rebuildPositionsWithProgress } from './NTRsave'
 
-let replayMode = false
-let replayIndex = -1
-let replayHistory = []
+let positions = [] // positions[i] is the position after the first i actions; positions[0] is the opening one
+let liveCache = null // lazy rebuilt positions for history clicks outside replay: { key, positions }
+let generation = 0
 
-export function startReplay() {
-  const store = useModelStore()
-  if (store.history.length === 0) return false
-
-  replayMode = true
-  replayHistory = [...store.history].reverse() // Chronological order
-  replayIndex = 0
-  store.viewSettings.showReplay = true
-  store.viewSettings.generatingReplay = true
-
-  applyReplayStep(0)
-  store.viewSettings.generatingReplay = false
-  return true
+async function yieldForPaint() {
+  if (typeof requestAnimationFrame !== 'undefined') await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+  else await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-export function exitReplay() {
+// The menu and the replay panel only flip showReplay; build or drop the positions when it changes.
+export function initReplay() {
   const store = useModelStore()
-  replayMode = false
-  replayIndex = -1
-  store.viewSettings.showReplay = false
-  // Restore current game state
-  applyReplayStep(replayHistory.length - 1)
+  watch(() => store.viewSettings.showReplay, (on) => (on ? startReplay() : exitReplay()), { immediate: true })
+}
+
+async function startReplay() {
+  const store = useModelStore()
+  const token = ++generation
+  store.viewSettings.generatingReplay = true
+  store.viewSettings.replayProgress = 0
+  positions = []
+  store.replayState = null
+  store.replayIndex = -1
+  store.clearHistoryHighlights()
+  try {
+    await yieldForPaint()
+    const opened = openingState(store.scenario, store.gameID)
+    const built = await rebuildPositionsWithProgress(opened, store.actions, (progress) => {
+      if (token === generation) store.viewSettings.replayProgress = progress
+    })
+    if (token !== generation) return
+    positions = built
+    const last = positions.length - 1
+    const requested = window.initData?.spoilerFree ? Math.floor(Number(window.initData.replayStep)) : NaN
+    const index = Number.isFinite(requested) && requested > 0 ? Math.min(requested - 1, last) : last
+    jumpTo(index)
+  } catch {
+    // A record that does not replay from its opening position: stay on the live game.
+    if (token !== generation) return
+    store.gameMessages.errorText = t('replay.failed')
+    store.viewSettings.showReplay = false
+    store.viewSettings.generatingReplay = false
+    positions = []
+  } finally {
+    if (token === generation) {
+      store.viewSettings.generatingReplay = false
+      store.viewSettings.replayProgress = 0
+    }
+  }
+}
+
+function exitReplay() {
+  generation++
+  const store = useModelStore()
+  positions = []
+  store.replayState = null
+  store.replayIndex = -1
+  store.clearHistoryHighlights()
+  store.viewSettings.generatingReplay = false
+  store.viewSettings.replayProgress = 0
 }
 
 export function performStep(direction) {
   const store = useModelStore()
-  if (!replayMode || replayHistory.length === 0) return
+  if (store.replayState) jumpTo(store.replayIndex + direction)
+}
 
-  const newIndex = replayIndex + direction
-  if (newIndex < 0 || newIndex >= replayHistory.length) return
-
-  replayIndex = newIndex
-  applyReplayStep(replayIndex)
-  store.replayIndex = replayIndex
+function applyHighlights(diff) {
+  const store = useModelStore()
+  store.clearHistoryHighlights()
+  store.historyHighlights.unitIds.push(...diff.unitIds)
+  store.historyHighlights.commanderIds.push(...diff.commanderIds)
+  store.historyHighlights.locales.push(...diff.locales)
+  store.historyHighlights.approaches.push(...diff.approaches)
 }
 
 export function jumpTo(index) {
-  if (index < 0 || index >= replayHistory.length) return
-  replayIndex = index
-  applyReplayStep(replayIndex)
-}
-
-function applyReplayStep(index) {
   const store = useModelStore()
-  const entry = replayHistory[index]
-
-  if (!entry) return
-
-  // Restore game state to this point in history
-  // This would need full state snapshots in history entries
-  // For now, just update the display
-  store.turn = entry.turn
-  store.phase = entry.phase
-
-  // If we have board state in entry, restore it
-  if (entry.board) {
-    store.board = { ...store.board, ...entry.board }
-  }
+  if (!positions.length) return
+  const next = Math.max(0, Math.min(positions.length - 1, Math.trunc(Number(index)) || 0))
+  store.replayIndex = next
+  store.replayState = positions[next]
+  applyHighlights(next > 0 ? diffPositions(positions[next - 1], positions[next]) : { unitIds: [], commanderIds: [], locales: [], approaches: [] })
 }
 
-export function recordHistoryEntry(entry) {
+function positionsForHistory() {
   const store = useModelStore()
-  store.addHistoryEntry(entry)
-}
-
-export function getReplayInfo() {
-  return {
-    mode: replayMode,
-    index: replayIndex,
-    total: replayHistory.length,
+  if (positions.length) return positions
+  const key = `${store.gameID}|${store.scenario}|${store.actions.length}`
+  if (!liveCache || liveCache.key !== key) {
+    liveCache = { key, positions: rebuildPositions(openingState(store.scenario, store.gameID), store.actions) }
   }
+  return liveCache.positions
 }
 
-export function isReplayMode() {
-  return replayMode
+/** Highlight one history entry out of replay without changing the live position. */
+export function highlightHistoryEntry(historyIndex) {
+  if (!Number.isFinite(historyIndex) || historyIndex < 0) return
+  const built = positionsForHistory()
+  applyHighlights(diffPositions(built[historyIndex], built[historyIndex + 1]))
+}
+
+export function goToHistoryStep(historyIndex) {
+  const store = useModelStore()
+  if (!store.viewSettings.showReplay || !store.replayState || historyIndex < 0) return
+  jumpTo(historyIndex + 1)
+}
+
+// Position after the player's last own action before the current position.
+export function previousOwnMoveIndex() {
+  const store = useModelStore()
+  if (store.pov < 0 || !store.replayState) return null
+  const current = store.replayIndex
+  for (let actionIndex = current - 2; actionIndex >= 0; actionIndex--) {
+    if (Number(store.actions[actionIndex]?.playerId) === store.pov) return actionIndex + 1
+  }
+  return null
 }

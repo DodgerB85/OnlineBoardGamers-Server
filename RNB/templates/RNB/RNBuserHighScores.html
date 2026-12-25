@@ -54,14 +54,12 @@
         <script type="module" src="http://localhost:3042/static/@vite/client"></script>
         <script type="module" src="http://localhost:3042/static/main.js"></script>
     {% else %}
-        <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
+        <link href="{% static 'RNB/RNBvuedist/main.css' %}" rel="stylesheet" />
         <script type="module"
                 crossorigin=""
-                src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+                data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
     {% endif %}
-    {% compress js %}
-        <script src="{% static 'RNB/userHighscores.js' %}"></script>
-    {% endcompress %}
+    <script data-cfasync="false" src="{% static 'RNB/userHighscores.js' %}"></script>
 {% endblock head %}
 {% block body %}
     <div class="page">
@@ -102,7 +100,7 @@
            style="display: none">{% translate "No highscores recorded for this player yet." %}</p>
     </div>
     {% block script %}
-        <script>
+        <script data-cfasync="false">
         document.addEventListener('DOMContentLoaded', function () {
             // Load user scores when page loads
             loadUserScores('{{ username }}');

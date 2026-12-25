@@ -442,6 +442,7 @@ var View = function (model) {
 							width: "34px",
 							height: "20px",
 						})
+						imgDiv.attr("id","demand-"+i+"-"+String(j - 3))
 						imgDiv.append(img)
 						numDiv = $("<div></div>")
 						numDiv.css({
@@ -1133,7 +1134,7 @@ var View = function (model) {
 
 		$("#wholeMarketScreenDiv").hide()
 		$("#eligibleComponentsDiv").hide()
-		if (global.name !== "BotKickStarter") $("#finishTurnButton").hide()
+		if (!SUPER_USERS.includes(global.name)) $("#finishTurnButton").hide()
 		$("#SSD").empty()
 
 		if (!Rules.isSimulPhase() && this.model.players[this.model.gameFlow.turnOrder[0]] === player) $("#eligibleComponentsDiv").show()
@@ -1143,7 +1144,7 @@ var View = function (model) {
 			}
 		}
 		if (M.trainingGame) $("#eligibleComponentsDiv").show()
-		if (global.name === "BotKickStarter") $("#eligibleComponentsDiv").show()
+		if (SUPER_USERS.includes(global.name)) $("#eligibleComponentsDiv").show()
 
 		if (Rules.canPlay() && global.currentPlayers.indexOf(player.name) > -1 && this.model.gameFlow.turn !== 0) {
 			// show sell summary Div
@@ -2844,7 +2845,7 @@ var View = function (model) {
 		$(".marketSelectable").remove()
 		// Now you have an eligible div, so place it into the model
 		M.placeDealershipWindowIntoModel(index, dealership, MWsize)
-		C.enableSellingForDealership(dealership, true)
+		C.enableSellingForDealership(dealership)
 	}
 
 	this.componentMouseOnHighlight = function (e) {
@@ -3271,6 +3272,24 @@ var View = function (model) {
 		)
 	}
 
+	this.highlightEligibleCars = function (detailedEligibilities) {
+		_.each(
+			detailedEligibilities,
+			function (detailedEligibility) {
+				//highlight the cars !
+				var space = detailedEligibility[0]
+				var carType = detailedEligibility[1]
+				$("#demand-" + space + "-" + carType + " img")
+					.css({ filter: "drop-shadow(2px 2px 0 green) drop-shadow(-2px -2px 0 green) drop-shadow(2px -2px 0 green) drop-shadow(-2px 2px 0 green)" })
+					.addClass("marketEligible")
+			}
+		)
+	}
+
+	this.removeEligibleCarsHighlight = function () {
+		$(".marketEligible").removeClass("marketEligible").css({ filter: "none" })
+	}
+
 	this.getAvailableCardsDiv = function (colour, cards, reserve) {
 		var div = $("<div></div>")
 		for (var i = 0; i < cards.length; i++) {
@@ -3542,7 +3561,7 @@ var View = function (model) {
 			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership }, C.clickedOnDealership)
 		} else {
 			this.addHighlightsOnMouseOverToElement(dealershipSellingDiv, 3, false)
-			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks }, C.clickedOnDealershipOther)
+			dealershipSellingDiv.on("click", { /*this: C,*/ dealership: dealership, stocks: stocks, playerIndex: playerIndex }, C.clickedOnDealershipOther)
 		}
 
 		dealershipSellingDiv.append(stocksDiv)
@@ -4023,7 +4042,8 @@ var View = function (model) {
 
 	this.renderKickoutCountdown = function () {
 		var currentPlayer = getHeaderCurrentPlayer()
-		if (global.secondsToNextKickout == undefined || currentPlayer === null || M.workflow?.phase == PHASE_GAME_END_CHECK || M.trainingGame) {
+		if (M.gameEnded > 0) global.finishedGame = true
+		if (global.finishedGame || global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
 			$("#kickoutTimerSpan").hide()
 			$("#flexiTimerSpan").hide()
 			if (global.kickoutCountdownIntervalTimer != undefined) clearInterval(global.kickoutCountdownIntervalTimer)
@@ -4037,14 +4057,14 @@ var View = function (model) {
 		global.kickoutCountdownIntervalTimer = setInterval(this.kickoutTimeFunction, 1000)
 	}
 	this.kickoutTimeFunction = function () {
-		if (global.secondsToNextKickout != undefined) global.secondsToNextKickout--
 		var currentPlayer = getHeaderCurrentPlayer()
-		if (currentPlayer === null || M.workflow?.phase == PHASE_GAME_END_CHECK || M.trainingGame) {
+		if (global.finishedGame || global.secondsToNextKickout == undefined || currentPlayer === null || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK || M.trainingGame) {
 			$("#kickoutTimerSpan").hide()
 			$("#flexiTimerSpan").hide()
 			if (global.kickoutCountdownIntervalTimer != undefined) clearInterval(global.kickoutCountdownIntervalTimer)
 			return
 		}
+		global.secondsToNextKickout--
 		updateHeaderTimers()
 	}
 
@@ -4171,16 +4191,13 @@ var View = function (model) {
 	}
 
 	function closeBugReport() {
-		$("#bugReport").hide()
+		$("#bugReport").stop(true, true).slideUp(200)
 		$("#menuButtonBug").removeClass("highlighted")
 	}
 
 	function displayHistory() {
 		closeChat.call(this)
 		$("body").addClass("history")
-		var b = $("#footer").position().top
-		var a = $("#top").outerHeight() + 2
-		$("#history").css({ top: a + "px", "max-height": parseInt(b - a) + "px" })
 		$("#history").fadeIn(400)
 	}
 
@@ -4188,10 +4205,6 @@ var View = function (model) {
 		// WS starts anyway now
 		$("body").addClass("chat")
 		closeHistory.call(this)
-
-		var b = $("#footer").position().top
-		var a = $("#top").outerHeight() + 2
-		$("#wholeChat").css({ top: a + "px", "max-height": parseInt(b - a) + "px" })
 
 		$("#wholeChat").fadeIn(400)
 
@@ -4278,31 +4291,61 @@ var View = function (model) {
 		closeHistory.call(this)
 		closeNotes.call(this)
 
-		$("#bugReport #submitBug")
-			.off()
-			.on("click", { view: this }, function (e) {
-				var v = e.data.view
-				var desc = $("#bugContent").val()
+		var bugForm = document.getElementById("bugReportForm")
+		var submitButton = bugForm.querySelector("#submitBug")
+		function syncBugSubmitState() {
+			var ready = bugForm.elements.description.value.trim() !== "" && bugForm.elements.publicConsent.checked
+			submitButton.setAttribute("aria-disabled", String(!ready))
+		}
+		$(bugForm).off("input.bug change.bug").on("input.bug change.bug", syncBugSubmitState)
+		syncBugSubmitState()
 
-				if (desc != undefined && desc.length > 0) {
-					IO.bugEntry(desc, returnFromBugSubmit, v)
+		$("#bugReportForm")
+			.off("submit")
+			.on("submit", { view: this }, function (e) {
+				e.preventDefault()
+				var v = e.data.view
+				var form = this
+				var errorNode = form.querySelector("#bugError")
+				errorNode.textContent = ""
+				if (submitButton.disabled) return
+				if (!form.elements.description.value.trim()) {
+					errorNode.textContent = gettext("Enter a public description.")
+					form.elements.description.focus()
+					return
 				}
+				if (!form.elements.publicConsent.checked) {
+					errorNode.textContent = gettext("Tick the box confirming your description may be posted on GitHub and Discord.")
+					form.elements.publicConsent.focus()
+					return
+				}
+				form.dataset.submissionId ||= crypto.randomUUID()
+				var report = new FormData(form)
+				report.set("submissionID", form.dataset.submissionId)
+				report.set("publicConsent", String(form.elements.publicConsent.checked))
+				report.set("mentionReporter", String(!!form.elements.mentionReporter?.checked))
+				submitButton.disabled = true
+				IO.bugEntry(report, returnFromBugSubmit, v).finally(() => { submitButton.disabled = false })
 			})
 
 		$("#bugReport #resetBug")
 			.off()
 			.on("click", function () {
 				$("#bugContent").val("")
+				$("#bugError").text("")
 				closeBugReport.call(this)
 			})
 
-		$("#bugReport").show()
+		$("#bugReport").stop(true, true).slideDown(200)
 	}
 
 	function returnFromBugSubmit(data) {
-		$("#bugContent").val("")
+		var form = document.getElementById("bugReportForm")
+		form.reset()
+		document.getElementById("submitBug").setAttribute("aria-disabled", "true")
+		delete form.dataset.submissionId
 		closeBugReport.call(this)
-		alert(gettext("Your bug report has been submitted"))
+		alert(gettext("Your bug report has been submitted") + "\n" + data.reportReference)
 	}
 
 	this.refreshChat = function () {

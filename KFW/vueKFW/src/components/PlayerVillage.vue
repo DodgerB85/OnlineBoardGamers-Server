@@ -367,6 +367,10 @@ function isAddingExtensionAllowed(tile) {
 	return true
 }
 
+function isHighlightedTile(tile) {
+	return store.historyHelpers.histTileIDsToHighlight.some((id) => tile.tileID?.includes(id))
+}
+
 const computedVillageTiles = computed(() => {
 	// First, copy the tiles
 	let computedVillageTiles = JSON.parse(JSON.stringify(store.players[props.playerIndexProp].villageTiles))
@@ -717,7 +721,7 @@ function getScoringPathStroke(newTile_id) {
 				backgroundColor: view.hexToRgba(personal.getCorrectedColourHex(store.players[playerIndexProp].colour), 0.5),
 			}">
 			<!-- Available Hexes to Place -->
-			<div v-for="(tile, idx) in store.players[props.playerIndexProp].pendingVillageTiles" :key="idx" class="newSingleHexDiv">
+			<div v-for="(tile, idx) in store.players[props.playerIndexProp].pendingVillageTiles" :key="idx" class="newSingleHexDiv" :class="{ historyGlowTile: isHighlightedTile(tile) }">
 				<svg class="newSingleHexagonSVG" viewBox="-400 -400 800 800" xmlns="http://www.w3.org/2000/svg">
 					<defs>
 						<pattern :id="tile.gfx[tile.upgraded]" height="100%" width="100%" patternContentUnits="objectBoundingBox">
@@ -754,6 +758,7 @@ function getScoringPathStroke(newTile_id) {
 	<!-- PLAYER VILLAGE -->
 	<div
 		id="playerVillageDiv"
+		:class="{ playerVillageHistory: store.historyHelpers.histPlayerIndexesToHighlight.includes(playerIndexProp) }"
 		:style="{
 			width: store.players[playerIndexProp].villageCanvasSize[0] + 'px',
 			height: store.players[playerIndexProp].villageCanvasSize[1] + 'px',
@@ -818,9 +823,9 @@ function getScoringPathStroke(newTile_id) {
 					:points="map.getHexPointsForPlayerIndex(playerIndexProp, false, 0.965)"
 					:transform="hexCenter(tile.coord, false)"
 					class="tileOutline"
-					:class="[{ tileOutlineYellow: tile.addHighlightOutlineYellow, tileOutlineGreen: tile.addHighlightOutlineGreen }, { tileOutlineRed: tile.addHighlightOutlineRed }]"
+					:class="[{ tileOutlineYellow: tile.addHighlightOutlineYellow, tileOutlineGreen: tile.addHighlightOutlineGreen }, { tileOutlineRed: tile.addHighlightOutlineRed }, { tileOutlineHistory: isHighlightedTile(tile) }]"
 					:style="{
-						strokeWidth: tile.addHighlightOutline ? 40 * canvasRef : 20 * canvasRef,
+						strokeWidth: tile.addHighlightOutline || isHighlightedTile(tile) ? 40 * canvasRef : 20 * canvasRef,
 					}"></polygon>
 
 				<!-- Meeples on the tile -->
@@ -1122,6 +1127,26 @@ function getScoringPathStroke(newTile_id) {
 }
 .tileOutlineOrange {
 	stroke: orange;
+}
+.tileOutlineHistory {
+	stroke: #ffd700;
+	animation: historyPulse 0.6s infinite alternate;
+}
+.playerVillageHistory {
+	animation: historyPanelGlow 0.6s infinite alternate;
+}
+.historyGlowTile {
+	animation: historyPulse 0.6s infinite alternate;
+}
+@keyframes historyPulse {
+	to {
+		opacity: 0.3;
+	}
+}
+@keyframes historyPanelGlow {
+	to {
+		box-shadow: inset 0 0 0 4px rgba(255, 215, 0, 0.45);
+	}
 }
 
 .hexPlaceErrorPopup {

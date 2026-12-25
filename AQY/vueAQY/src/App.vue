@@ -114,12 +114,13 @@ async function initGame() {
 		personal.liveWS = true
 		personal.pov = window.initData.pov
 
+		personal.finishedGame = Boolean(window.initData.finishedGame)
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
 		personal.myStatsExcludeConsent = window.initData.myStatsExcludeConsent
 		personal.statsExcludedGame = window.initData.statsExcludedGame
 
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200 && !personal.trainingGame) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200 && !personal.trainingGame) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 
 		// KICKOUT REQUIRED
 		if (window.initData.kickoutRequired > 0) {
@@ -145,21 +146,13 @@ async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		} // END KICKOUT REQUIRED
 		personal.notes = funcs.htmlUnescape(window.initData.notes)
 	} // end involved player
 	if (window.initData.chatNotification) {
 		store.topMenuViews.showChat = true
-		setTimeout(function () {
-			var el = document.getElementById("wholeChat")
-			if (!el) return
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
-		}, 500)
 	}
 
 	// Set AQY options
@@ -271,6 +264,13 @@ async function initGame() {
 
 initGame()
 
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
+
 store.wholeTestResetData = funcs.simpleExportWholeModel()
 
 /********************************* */
@@ -328,9 +328,9 @@ document.addEventListener("keyup", function (event) {
 	} else if (event.key === "?") {
 		window.open("/AQY/help/", "_blank")
 	} else if (event.key == "ArrowLeft") {
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 </script>
@@ -477,7 +477,7 @@ document.addEventListener("keyup", function (event) {
 								<CityArea :playerIndexProp="store.topMenuViews.showingPlayerIndex" />
 							</template>
 
-							<ReplayArea v-if="store.topMenuViews.replayAtBottom" />
+							<ReplayArea v-if="store.topMenuViews.replayAtBottom && !store.topMenuViews.generatingReplay" />
 
 							<DebugArea v-if="IO.DEBUG_USERS.includes(personal.name)" />
 						</div>

@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as IO from "../backend/IND_IO"
 import * as view from "../js/INDview"
 import * as rf from "../js/INDreference"
@@ -19,8 +20,6 @@ import i18n from "../i18n"
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 
 function getFlexiTimeString(playerName) {
 	let KickoutFlexiDataArray = window.initData.KickoutFlexiDataArray
@@ -120,19 +119,6 @@ function loadRewind() {
 	}, 500)
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		submittingBug.value = false
-		return
-	}
-	await IO.submitBug(bugReportText.value)
-	submittingBug.value = false
-}
 
 async function clickedReserveEraCard(cardID) {
 	store.context.selectedReserveEraCard = cardID
@@ -209,25 +195,7 @@ function localCastVote(topic) {
 	<!-- BUG REPORT -->
 	<transition name="slideBug">
 		<div id="bugReport" v-if="store.topMenuViews.showBug">
-			<h1>{{ $t('topMenuViews.bugReportTitle') }}</h1>
-			<p>
-				{{ $t('topMenuViews.bugIntro') }}
-				<br />
-				{{ $t('topMenuViews.bugData') }}
-				<br />
-				{{ $t('topMenuViews.discordInvite') }}
-				<a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t('topMenuViews.here') }}</a>
-				{{ $t('topMenuViews.toJoin') }}
-			</p>
-
-			<div><textarea cols="150" rows="10" name="bugContent" id="bugContent" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" id="submitBug" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t('topMenuViews.submittingBug') }}</span>
-					<span v-else>{{ $t('topMenuViews.submit') }}</span>
-				</button>
-				<button class="actionsLineButton" id="resetBug" @click="toggleBug">{{ $t('topMenuViews.cancel') }}</button>
-			</div>
+			<BugReportForm game-code="IND" :game-id="personal.gameID" :get-game-data="() => funcs.exportModel(true)" @close="toggleBug" />
 		</div>
 	</transition>
 
@@ -374,7 +342,7 @@ function localCastVote(topic) {
 			</template>
 
 			<!-- FLEXI-TIMES -->
-			<div id="timesDiv">
+			<div v-if="!personal.finishedGame" id="timesDiv">
 				{{ $t('topMenuViews.flexiTimes') }}
 				<span v-for="(player, idx) in store.players" :key="idx">{{ player.displayName }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
 				&nbsp;&nbsp;&nbsp;
@@ -444,13 +412,17 @@ function localCastVote(topic) {
 
 .slideBug-enter-active,
 .slideBug-leave-active {
-	transition: all 0.2s ease-in-out;
-	height: 300px;
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
 	overflow: hidden;
+	max-height: 2000px;
 }
 
 .slideBug-enter-from,
-.slideBug-leave-to,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
+
 .slideNotes-enter-from,
 .slideNotes-leave-to {
 	opacity: 0;
@@ -466,10 +438,12 @@ function localCastVote(topic) {
 
 #wholeChat {
 	/*display: none;*/
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 62px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

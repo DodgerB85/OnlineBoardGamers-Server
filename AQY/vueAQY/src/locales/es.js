@@ -186,12 +186,14 @@ export default {
 		toBottom: "al final",
 		toTop: "al principio",
 		useArrows: "Use las flechas para recorrer la partida. Esto no alterará la partida actual de ninguna manera",
-		copyUrl: "Copiar al portapapeles la URL de este movimiento",
+		copyUrl: "Copiar URL de esta jugada",
+		exitReplay: "Salir de la repetición",
 	},
 	historyTab: {
 		oldestFirst: "Más antiguo primero",
 		newestFirst: "Más reciente primero",
 		replayMode: "Modo repetición: haga clic en una entrada para saltar a ese momento",
+		findCurrent: "Buscar jugada actual",
 	},
 	turnNudge: {
 		loadError: "No se pueden cargar los recordatorios de turno.",
@@ -449,6 +451,7 @@ export default {
 		famineLevel: "Nivel de hambruna: {level}",
 		pollution: "- Contaminación:",
 		gravesCount: "- Tumbas:",
+		cathedralGraveWarning: "Atención: con tumbas en su catedral pierde su poder de santo y tampoco puede ganar la partida",
 		countrysideCosts: "Costes del campo: Leñador: W, Mina: W, Pesquería: W, Granja: Semilla, Ciudad: W+S+F+2DL, Posada: F",
 	},
 

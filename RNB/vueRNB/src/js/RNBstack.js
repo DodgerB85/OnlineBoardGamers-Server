@@ -17,6 +17,7 @@ import * as hd from "./RNBhex.js"
 import * as train from "./RNBtrain.js"
 import * as electricity from "./RNBelectricity.js"
 import * as productionSetup from "./RNBproductionSetup.js"
+import * as teams from "./RNBteams.js"
 //import * as IO from "../backend/RNB_IO.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -919,8 +920,14 @@ export function addItemToStack(newItem) {
 	//console.log(`actionstack store: ${JSON.stringify(store.actionStack)} newitem: ${JSON.stringify(newItem)}`)
 	if (newItem == null || newItem.historyEntry.some((e) => e == null)) rf.doAdminAlrt("SEND TO ADMIN: ERROR CODE 9 - error adding to stack")
 	if (!reversedAction && !combinedAction) store.actionStack.push(newItem)
-	// Match the history with the stack
-	idx = Math.max(0, store.history.length - 1)
+	syncStackHistory()
+}
+
+// Match the history with the stack
+export function syncStackHistory() {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	const idx = Math.max(0, store.history.length - 1)
 
 	// Map the stack to get an array of historyEntry values
 	const historyEntries = store.actionStack.map((subArr) => subArr.historyEntry)
@@ -1728,10 +1735,11 @@ export function verifySingleStackAction(stackActionData) {
 		const transporterObj = model.getTransporterByID(transporterID)
 		const validLocations = loc.getEligibleLocationsForInteractionWithinHexFromSingleLocation(transporterObj.location, false, "sbb")
 		let bridgeReachable = util.includesArray(validLocations, [rf.LOCATION_LAND_VERTEX, hexID, bridgeArr[0]]) || util.includesArray(validLocations, [rf.LOCATION_LAND_VERTEX, hexID, bridgeArr[1]])
-		// CITY: a moat bridge may also be built from a neighbouring hex facing the crossing
+		// CITY: a moat bridge may also be built from a neighbouring hex facing the
+		// crossing (including another city - a city-city edge is one centre bridge per city)
 		if (!bridgeReachable && hexObj.hexTerrainID === rf.CITY && loc.isAnyHexLocation(transporterObj.location)) {
 			const transHex = model.getHexByID(transporterObj.location[1])
-			if (transHex && transHex.hexTerrainID !== rf.CITY) {
+			if (transHex) {
 				for (const side of util.indexArray(6)) {
 					if (transHex.hexLookup[side] !== hexID) continue
 					const citySide = (side + 3) % 6
@@ -1740,7 +1748,9 @@ export function verifySingleStackAction(stackActionData) {
 						bridgeReachable = true
 						break
 					}
-					// bank bridge: the transporter must be on the aligned bank
+					// bank bridge only from a non-city (river) neighbour: the
+					// transporter must be on the aligned bank
+					if (transHex.hexTerrainID === rf.CITY) continue
 					const bankNodes = map.cityBankNodesForSide(hexObj, citySide)
 					const bankIdx = bridgeArr[1] === bankNodes[0] ? 0 : bridgeArr[1] === bankNodes[1] ? 1 : -1
 					if (bankIdx === -1) continue
@@ -1759,12 +1769,13 @@ export function verifySingleStackAction(stackActionData) {
 		// CITY: a moat bridge may not be built on a side facing sea or void
 		if (hexObj.hexTerrainID === rf.CITY && !map.cityBridgeSideIsBuildable(hexObj, bridgeArr)) return 5
 		// CITY: centre bridges only on sides without a river, bank bridges only on
-		// sides joined to a river (never a centre bridge across a river side)
+		// sides joined to a river (never a centre bridge across a river side).
+		// Another city is a land edge with a centre bridge, not a river side.
 		if (hexObj.hexTerrainID === rf.CITY) {
 			const citySide = map.citySideOfBridge(hexObj, bridgeArr)
 			if (citySide >= 0) {
 				const neighbour = model.getHexByID(hexObj.hexLookup[citySide])
-				const sideIsRiver = neighbour.sideRiverVertexIds[(citySide + 3) % 6] >= 0
+				const sideIsRiver = neighbour.hexTerrainID !== rf.CITY && neighbour.sideRiverVertexIds[(citySide + 3) % 6] >= 0
 				const isCentre = util.arraysEqual(hexObj.cornerNodeIds[citySide], bridgeArr)
 				if (isCentre && sideIsRiver) return 5
 				if (!isCentre && !sideIsRiver) return 5
@@ -1794,8 +1805,9 @@ export function verifySingleStackAction(stackActionData) {
 		let currentWallLevel = edgeEntry.wall[0]
 		let currentWallOwner = edgeEntry.wall[1]
 		const transporterOwnerIndex = transporterObj.ownerIndex
-		// If you don't own the wall, you cannot build it
-		if (currentWallLevel > 0 && currentWallOwner !== -1 && currentWallOwner !== transporterOwnerIndex) return 2
+		const sameWallTeamOrNeutral = teams.wallAllowsPlayer(currentWallOwner, transporterOwnerIndex)
+		// If it is another team's wall, you cannot build it
+		if (currentWallLevel > 0 && !sameWallTeamOrNeutral) return 2
 		// If the current level isn't correct, fail the move
 		if (currentWallLevel !== newLevel - 1) return 3
 
@@ -1817,8 +1829,8 @@ export function verifySingleStackAction(stackActionData) {
 			requiredResources = [rf.RES_STONE]
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
-		// Else if you own it, OR are building up a demolished wall, need lvl+1 stone
-		else if (currentWallOwner === transporterOwnerIndex || currentWallOwner === -1) {
+		// Else if you own it (or your teammate does), OR are building up a demolished wall, need lvl+1 stone
+		else if (sameWallTeamOrNeutral) {
 			for (let i = 0; i <= currentWallLevel; i++) requiredResources.push(rf.RES_STONE)
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
@@ -1843,8 +1855,8 @@ export function verifySingleStackAction(stackActionData) {
 		let currentWallLevel = edgeEntry.wall[0]
 		let currentWallOwner = edgeEntry.wall[1]
 		const transporterOwnerIndex = transporterObj.ownerIndex
-		// If you own the wall, you cannot demolish it
-		if (currentWallOwner === transporterOwnerIndex) return 2
+		// If you own the wall (or it is your team's wall), you cannot demolish it
+		if (teams.wallIsOwnOrTeam(currentWallOwner, transporterOwnerIndex)) return 2
 		// If it is already demolished, you cannot demolish it
 		if (currentWallOwner === -1) return 3
 		// If the levels don't match, fail the move
@@ -2097,6 +2109,13 @@ export function verifySingleStackAction(stackActionData) {
 		// The bridge must be a valid, unbuilt city bridge
 		if (!util.includesArray(cityHex.bridges, bridgeArr)) return 2
 		if (util.includesArray(cityHex.builtBridges, bridgeArr)) return 3
+		// CITY: on a city-city edge the bridge must be the centre one, and the road also needs the other city's bridge
+		const citySide = map.citySideOfBridge(cityHex, bridgeArr)
+		const neighbourID = citySide === -1 ? -1 : cityHex.hexLookup[citySide]
+		const otherCityBridge = map.getOtherCityBridge(cityHexID, bridgeArr)
+		if (neighbourID !== -1 && model.getHexByID(neighbourID).hexTerrainID === rf.CITY) {
+			if (!otherCityBridge || !util.includesArray(model.getHexByID(otherCityBridge.cityHexID).builtBridges, otherCityBridge.bridgeArr)) return 4
+		}
 		// Must have 2 stone (bridge + road)
 		let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], true)
 		if (errorFlag > 0) return errorFlag + 10
@@ -2152,7 +2171,7 @@ export function verifySingleStackAction(stackActionData) {
  * Most actions we can defer to eg pickupRes_core to handle the action
  * But MOVING trans is recreated here to skip out the waypoints along the way.
  */
-export function performSingleStackAction(stackActionData, swapIDs, moveData = null) {
+export function performSingleStackAction(stackActionData, swapIDs, moveData = null, preview = false) {
 	const store = useModelStore()
 
 	// Always try to swapIDs, if possible?
@@ -2163,7 +2182,7 @@ export function performSingleStackAction(stackActionData, swapIDs, moveData = nu
 	const stackPlayerIndex = stackActionData.playerIndex
 
 	if (action === rf.STACK_PRODUCTION_SETUP) {
-		productionSetup.performSetupStackAction(stackAction, stackPlayerIndex, moveData)
+		productionSetup.performSetupStackAction(stackAction, stackPlayerIndex, moveData, preview)
 		return
 	}
 
@@ -2809,7 +2828,7 @@ export function performSingleStackAction(stackActionData, swapIDs, moveData = nu
 			researchResources.push(rf.RES_GOOSE)
 		}
 		model.removeResourcesFromGameUsingTransporter(transporterID, researchResources, false)
-		playerObj.RnD[RND_IDX] = 1
+		teams.grantResearch(playerIndex, RND_IDX)
 	}
 	//
 	else if (action === rf.STACK_UPGRADE_BUILDING) {
@@ -3001,7 +3020,7 @@ export function attemptToLoadWholeCurrentMoveStack(currentMoveData, historyPhase
 			// As this is only loading the stack from the current phase, but out of order, we KNOW all pre-prod and mines
 			// have been done. Therefore, we are ok to swap ID's
 			// EXCEPT MAYBE TRANSPORTERS ????
-			performSingleStackAction(stack[i], true, currentMoveData)
+			performSingleStackAction(stack[i], true, currentMoveData, true)
 			context.createUndoPoint()
 		}
 	}
@@ -3049,7 +3068,7 @@ export function getResIDtoUse(resObj) {
 	// Pre-moves, always use unique
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return resObj.uniqueID
 	// Not a pre-move, and we are not first player, use uniqueID
-	if (store.gameflow.turnOrder[0] === personal.pov) return resObj.id
+	if (store.gameflow.turnOrder[0] === personal.pov || (teams.isTeamGame() && teams.canPovPlayActive(personal.pov, store.gameflow.turnOrder[0], store.gameflow.phase))) return resObj.id
 
 	return resObj.uniqueID
 }
@@ -3066,7 +3085,7 @@ export function getTransIDtoUse(transObj) {
 	// Pre-moves, always use unique
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return transObj.uniqueID
 	// Not a pre-move, and we are not first player, use uniqueID
-	if (store.gameflow.turnOrder[0] === personal.pov) return transObj.id
+	if (store.gameflow.turnOrder[0] === personal.pov || (teams.isTeamGame() && teams.canPovPlayActive(personal.pov, store.gameflow.turnOrder[0], store.gameflow.phase))) return transObj.id
 
 	return transObj.uniqueID
 }
@@ -3083,7 +3102,7 @@ export function getBldgIDtoUse(bldgObj) {
 	// Pre-moves, always use unique
 	if (rf.ALL_PRE_PHASE_MAIN_PHASES.includes(store.gameflow.phase)) return bldgObj.uniqueID
 	// Not a pre-move, and we are not first player, use uniqueID
-	if (store.gameflow.turnOrder[0] === personal.pov) return bldgObj.id
+	if (store.gameflow.turnOrder[0] === personal.pov || (teams.isTeamGame() && teams.canPovPlayActive(personal.pov, store.gameflow.turnOrder[0], store.gameflow.phase))) return bldgObj.id
 
 	return bldgObj.uniqueID //|| bldgObj.id
 }

@@ -43,6 +43,7 @@ import * as produce from "./RNBproduce"
 import * as atelier from "./RNBatelier"
 import * as train from "./RNBtrain"
 import * as productionSetup from "./RNBproductionSetup.js"
+import * as teams from "./RNBteams.js"
 import i18n from "../i18n"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -1075,6 +1076,16 @@ export function clickedBridgeOption(entry) {
 		addRoadBridgeToMap(hexID, entry[1])
 		return
 	}
+	// CITY: Double Bridge - build both cities' moat bridges together
+	if (store.context.action === rf.ACT_BUILD_DOUBLE_BRIDGE_SELECT) {
+		addDoubleBridgeToMap(hexID, entry[1])
+		return
+	}
+	// CITY: Double Bridge & Road - both moat bridges, then the road between the cities
+	if (store.context.action === rf.ACT_BUILD_DOUBLE_BRIDGE_ROAD_SELECT) {
+		addDoubleBridgeRoadToMap(hexID, entry[1])
+		return
+	}
 	// Add a bridge
 	if (store.context.action === rf.ACT_TM_BUILD_SELECT_BRIDGE_ROAD_WALL_BUILDING_RES_PICKUP_DROP) {
 		addBridgeToMap(hexID, entry[1], true)
@@ -1126,7 +1137,9 @@ export function getCityBridgeOptions(cityHexID) {
 		const neighbour = model.getHexByID(neighbourID)
 		if (neighbour.hexTerrainID === rf.TERR_VOID || neighbour.currentTerrain === rf.TERR_SEA) continue
 		const innerGate = cityHex.cornerNodeIds[side][0]
-		if (neighbour.sideRiverVertexIds[(side + 3) % 6] >= 0) {
+		// CITY: an adjacent city is a single land edge (centre bridge on each city),
+		// not a river split into banks - don't treat the neighbour's moat as a river.
+		if (neighbour.hexTerrainID !== rf.CITY && neighbour.sideRiverVertexIds[(side + 3) % 6] >= 0) {
 			for (const bankNode of cityBankNodesForSide(cityHex, side)) {
 				const bridgeArr = [innerGate, bankNode]
 				if (!util.includesArray(cityHex.builtBridges, bridgeArr)) res.push({ cityHexID, side, bridgeArr, isBankBridge: true })
@@ -1160,8 +1173,8 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 		if (edge && (edge.hasRoad.length === 1 ? edge.hasRoad[0] : edge.hasRoad.some((r) => r))) continue
 		// River side flowing into the moat: one bank bridge per river bank, aligned
 		// with the bank the builder stands on (25% node pairs with river corner[1],
-		// 75% node with corner[0])
-		if (neighbourHex.sideRiverVertexIds[side] >= 0) {
+		// 75% node with corner[0]). An adjacent city is a plain land edge, not a river.
+		if (neighbourHex.hexTerrainID !== rf.CITY && neighbourHex.sideRiverVertexIds[side] >= 0) {
 			const bankNodes = cityBankNodesForSide(cityHex, citySide)
 			for (const [bankIdx, bankNode] of bankNodes.entries()) {
 				const bridgeArr = [cityHex.cornerNodeIds[citySide][0], bankNode]
@@ -1176,7 +1189,9 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 		// The road of a bridge+road enters at the neighbour's side node; river exit
 		// sides have none (-1), so no bridge+road can be built from there
 		if (neighbourHex.sideNodeIds[side] === -1) continue
-		res.push({ neighborHexID: neighbourHexID, cityHexID, side, citySide, bridgeArr: [...cityHex.cornerNodeIds[citySide]], bankIdx: -1 })
+		const bridgeArr = [...cityHex.cornerNodeIds[citySide]]
+		if (util.includesArray(cityHex.builtBridges, bridgeArr)) continue
+		res.push({ neighborHexID: neighbourHexID, cityHexID, side, citySide, bridgeArr, bankIdx: -1 })
 	}
 	return res
 }
@@ -1184,36 +1199,86 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 // CITY: list of unbuilt moat bridges on a city itself, for building a bridge+road
 // FROM the city out to a neighbouring hex (mirror of getEligibleCityNeighbourBridges).
 // River-neighbour sides return one option per bank (bankIdx 0/1); other sides one
-// option with bankIdx -1. Sea neighbours are never offered.
+// option with bankIdx -1. Sea neighbours are never offered. On a city-city edge
+// it is offered only when exactly one centre bridge is built, and builds the other:
+// the road needs both bridges, and Double Bridge covers the edge with none.
 export function getEligibleCityExitBridges(cityHexID) {
 	const store = useModelStore()
 	const cityHex = model.getHexByID(cityHexID)
 	if (cityHex.hexTerrainID !== rf.CITY) return []
 	let res = []
-	for (const option of getCityBridgeOptions(cityHexID)) {
-		const citySide = option.side
+	const cityBridgeOptions = getCityBridgeOptions(cityHexID)
+	for (const citySide of util.indexArray(6)) {
 		const neighbourHexID = cityHex.hexLookup[citySide]
+		if (neighbourHexID === -1) continue
 		const neighbourHex = model.getHexByID(neighbourHexID)
+		if (neighbourHex.hexTerrainID === rf.TERR_VOID || neighbourHex.currentTerrain === rf.TERR_SEA) continue
 		const edge = store.mapData.edgeData[cityHex.edgeLookup[citySide]]
 		const neighbourSide = (citySide + 3) % 6
-		if (option.isBankBridge) {
-			const bankIdx = option.bridgeArr[1] === cityBankNodesForSide(cityHex, citySide)[0] ? 0 : 1
-			const cityIdx = edge.edgeHexIDs[0] === cityHexID ? 0 : 1
-			// this bank's road slot
-			if (edge.hasRoad[(bankIdx + cityIdx) % 2]) continue
-			// the bank node aligns with the river corner one index over
-			const corner = neighbourHex.cornerNodeIds[neighbourSide][(bankIdx + 1) % 2]
-			if (corner === -1) continue
-			const toBucket = neighbourHex.bucketIdsInitial[neighbourHex.nodeBucketIds[corner]]
-			res.push({ cityHexID, citySide, bridgeArr: [...option.bridgeArr], bankIdx, toHexID: neighbourHexID, toBucketId: toBucket })
-		} else {
-			// Don't offer if this edge already has a road
+		if (neighbourHex.hexTerrainID === rf.CITY) {
 			if (edge.hasRoad.length === 1 ? edge.hasRoad[0] : edge.hasRoad.some((r) => r)) continue
-			const node = neighbourHex.sideNodeIds[neighbourSide]
+			const ownBridgeArr = cityHex.cornerNodeIds[citySide]
+			const neighbourBridgeArr = neighbourHex.cornerNodeIds[neighbourSide]
+			const ownBuilt = util.includesArray(cityHex.builtBridges, ownBridgeArr)
+			const neighbourBuilt = util.includesArray(neighbourHex.builtBridges, neighbourBridgeArr)
+			// none built: Double Bridge instead; both built: plain Road instead
+			if (ownBuilt === neighbourBuilt) continue
+			const bridgeHexID = ownBuilt ? neighbourHexID : cityHexID
+			const bridgeSide = ownBuilt ? neighbourSide : citySide
+			const bridgeArr = ownBuilt ? [...neighbourBridgeArr] : [...ownBridgeArr]
+			const targetHexID = ownBuilt ? cityHexID : neighbourHexID
+			const targetSide = ownBuilt ? citySide : neighbourSide
+			const targetHex = model.getHexByID(targetHexID)
+			const node = targetHex.sideNodeIds[targetSide]
 			if (node === -1) continue
-			const toBucket = neighbourHex.bucketIdsInitial[neighbourHex.nodeBucketIds[node]]
-			res.push({ cityHexID, citySide, bridgeArr: [...option.bridgeArr], bankIdx: -1, toHexID: neighbourHexID, toBucketId: toBucket })
+			const toBucket = targetHex.bucketIdsInitial[targetHex.nodeBucketIds[node]]
+			res.push({ cityHexID: bridgeHexID, citySide: bridgeSide, bridgeArr, bankIdx: -1, toHexID: targetHexID, toBucketId: toBucket })
+			continue
 		}
+		for (const bridgeOption of cityBridgeOptions.filter((o) => o.side === citySide)) {
+			if (bridgeOption.isBankBridge) {
+				const bankIdx = bridgeOption.bridgeArr[1] === cityBankNodesForSide(cityHex, citySide)[0] ? 0 : 1
+				const cityIdx = edge.edgeHexIDs[0] === cityHexID ? 0 : 1
+				// this bank's road slot
+				if (edge.hasRoad[(bankIdx + cityIdx) % 2]) continue
+				// the bank node aligns with the river corner one index over
+				const corner = neighbourHex.cornerNodeIds[neighbourSide][(bankIdx + 1) % 2]
+				if (corner === -1) continue
+				const toBucket = neighbourHex.bucketIdsInitial[neighbourHex.nodeBucketIds[corner]]
+				res.push({ cityHexID, citySide, bridgeArr: [...bridgeOption.bridgeArr], bankIdx, toHexID: neighbourHexID, toBucketId: toBucket })
+			} else {
+				// Don't offer if this edge already has a road
+				if (edge.hasRoad.length === 1 ? edge.hasRoad[0] : edge.hasRoad.some((r) => r)) continue
+				const node = neighbourHex.sideNodeIds[neighbourSide]
+				if (node === -1) continue
+				const toBucket = neighbourHex.bucketIdsInitial[neighbourHex.nodeBucketIds[node]]
+				res.push({ cityHexID, citySide, bridgeArr: [...bridgeOption.bridgeArr], bankIdx: -1, toHexID: neighbourHexID, toBucketId: toBucket })
+			}
+		}
+	}
+	return res
+}
+
+// CITY: city-city edges where both centre moat bridges are still unbuilt, for
+// the combined Double Bridge action (both bridges together, 2 stone).
+export function getEligibleCityDoubleBridges(cityHexID) {
+	const store = useModelStore()
+	const cityHex = model.getHexByID(cityHexID)
+	if (cityHex.hexTerrainID !== rf.CITY) return []
+	let res = []
+	for (const citySide of util.indexArray(6)) {
+		const neighbourHexID = cityHex.hexLookup[citySide]
+		if (neighbourHexID === -1) continue
+		const neighbourHex = model.getHexByID(neighbourHexID)
+		if (neighbourHex.hexTerrainID !== rf.CITY) continue
+		const edge = store.mapData.edgeData[cityHex.edgeLookup[citySide]]
+		if (edge && (edge.hasRoad.length === 1 ? edge.hasRoad[0] : edge.hasRoad.some((r) => r))) continue
+		const neighbourSide = (citySide + 3) % 6
+		const bridgeArr = [...cityHex.cornerNodeIds[citySide]]
+		const otherBridgeArr = [...neighbourHex.cornerNodeIds[neighbourSide]]
+		if (bridgeArr[0] === -1 || otherBridgeArr[0] === -1) continue
+		if (util.includesArray(cityHex.builtBridges, bridgeArr) || util.includesArray(neighbourHex.builtBridges, otherBridgeArr)) continue
+		res.push({ cityHexID, citySide, bridgeArr, otherCityHexID: neighbourHexID, otherCitySide: neighbourSide, otherBridgeArr })
 	}
 	return res
 }
@@ -1232,7 +1297,9 @@ export function getCityBridgesBuildableFrom(hexID, bucketIds) {
 		const cityHex = model.getHexByID(cityHexID)
 		if (cityHex.hexTerrainID !== rf.CITY) continue
 		const citySide = (side + 3) % 6
-		if (hex.sideRiverVertexIds[side] >= 0) {
+		// A river side flowing into the moat: align the bank bridge with the builder's
+		// bank. An adjacent city is a plain land edge (centre bridge), not a river.
+		if (hex.hexTerrainID !== rf.CITY && hex.sideRiverVertexIds[side] >= 0) {
 			const bankNodes = cityBankNodesForSide(cityHex, citySide)
 			for (const [bankIdx, bankNode] of bankNodes.entries()) {
 				const bridgeArr = [cityHex.cornerNodeIds[citySide][0], bankNode]
@@ -1247,6 +1314,12 @@ export function getCityBridgesBuildableFrom(hexID, bucketIds) {
 		const bridgeArr = cityHex.cornerNodeIds[citySide]
 		if (!bridgeArr || bridgeArr[0] === -1) continue
 		if (util.includesArray(cityHex.builtBridges, bridgeArr)) continue
+		// City-city: the bridge on the neighbouring city is only the next option
+		// after this city's own centre bridge on that side is already built.
+		if (hex.hexTerrainID === rf.CITY) {
+			const ownBridgeArr = hex.cornerNodeIds[side]
+			if (ownBridgeArr[0] !== -1 && !util.includesArray(hex.builtBridges, ownBridgeArr)) continue
+		}
 		const sideNodes = [hex.sideNodeIds[side], ...hex.cornerNodeIds[side]]
 		const touches = sideNodes.some((n) => n >= 0 && bucketIds.includes(hex.bucketIdsInitial[hex.nodeBucketIds[n]]))
 		if (!touches) continue
@@ -1287,9 +1360,27 @@ export function cityEdgeHasBridge(cityHexID, edge) {
 	return bankBridged || util.includesArray(cityHex.builtBridges, cityHex.cornerNodeIds[citySide])
 }
 
+// CITY: on a city-city edge each city has its own centre moat bridge meeting at
+// the tile edge; returns the matching bridge on the neighbouring city, or null.
+export function getOtherCityBridge(cityHexID, bridgeArr) {
+	const cityHex = model.getHexByID(cityHexID)
+	if (cityHex.hexTerrainID !== rf.CITY) return null
+	const citySide = citySideOfBridge(cityHex, bridgeArr)
+	if (citySide === -1) return null
+	if (!util.arraysEqual(cityHex.cornerNodeIds[citySide], bridgeArr)) return null
+	const neighbourID = cityHex.hexLookup[citySide]
+	if (neighbourID === -1) return null
+	const neighbour = model.getHexByID(neighbourID)
+	if (neighbour.hexTerrainID !== rf.CITY) return null
+	const otherBridgeArr = neighbour.cornerNodeIds[(citySide + 3) % 6]
+	if (!otherBridgeArr || otherBridgeArr[0] === -1) return null
+	return { cityHexID: neighbourID, bridgeArr: [...otherBridgeArr] }
+}
+
 // CITY: build a bridge across a city moat plus the road into the city, for 2 stone.
 // A bank bridge (25%/75%) roads to the aligned bank of a neighbouring river; the
-// centre bridge roads to the neighbouring side node.
+// centre bridge roads to the neighbouring side node. On a city-city edge the other
+// city's bridge must already be built (see getEligibleCityExitBridges).
 export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 	const store = useModelStore()
 	const transporterID = store.context.selectedTransporterIDforTM
@@ -1300,6 +1391,7 @@ export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 		rf.doAdminAlrt("addRoadBridgeToMap: bridge not found on city")
 		return
 	}
+	if (util.includesArray(cityHex.builtBridges, bridgeArr)) return
 	const neighbourHexID = cityHex.hexLookup[citySide]
 	if (neighbourHexID === -1) {
 		rf.doAdminAlrt("addRoadBridgeToMap: no neighbouring tile to build the road onto")
@@ -1367,6 +1459,67 @@ export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 	// Reset the context
 	highlight.updateAllHighlightsForTransporterMode()
 	context.createUndoPoint()
+}
+
+// CITY: build both cities' centre moat bridges together on a city-city edge
+// (2 stone, no road). The road itself can then be built as usual (1 stone).
+export function addDoubleBridgeToMap(cityHexID, bridgeArr) {
+	if (!buildDoubleBridge(cityHexID, bridgeArr, 2)) return
+	highlight.updateAllHighlightsForTransporterMode()
+	context.createUndoPoint()
+}
+
+// CITY: Double Bridge & Road - both centre moat bridges plus the road between the
+// two cities, for 3 stone. Recorded as the usual bridge and road stack actions.
+export function addDoubleBridgeRoadToMap(cityHexID, bridgeArr) {
+	const store = useModelStore()
+	const transporterHexID = model.getTransporterByID(store.context.selectedTransporterIDforTM).location[1]
+	const otherCityBridge = getOtherCityBridge(cityHexID, bridgeArr)
+	if (!buildDoubleBridge(cityHexID, bridgeArr, 3)) return
+	// A city's land is a single bucket (0); the road runs from the transporter's city
+	const otherHexID = transporterHexID === cityHexID ? otherCityBridge.cityHexID : cityHexID
+	addRoadToMap([transporterHexID, 0], [otherHexID, 0], true)
+}
+
+// Builds both centre bridges of a city-city edge (2 stone) once stoneNeeded stone is
+// reachable, and records them. Returns false, changing nothing, if it can't.
+// stoneNeeded only gates the check; 2 stone are deducted here and the caller deducts the rest.
+function buildDoubleBridge(cityHexID, bridgeArr, stoneNeeded) {
+	const store = useModelStore()
+	const transporterID = store.context.selectedTransporterIDforTM
+	const transporterObj = model.getTransporterByID(transporterID)
+	const cityHex = model.getHexByID(cityHexID)
+	const otherCityBridge = getOtherCityBridge(cityHexID, bridgeArr)
+	if (!otherCityBridge) {
+		rf.doAdminAlrt("addDoubleBridgeToMap: not a city-city centre bridge")
+		return false
+	}
+	const otherCityHex = model.getHexByID(otherCityBridge.cityHexID)
+	if (![cityHexID, otherCityBridge.cityHexID].includes(transporterObj.location[1])) return false
+	if (util.includesArray(cityHex.builtBridges, bridgeArr) || util.includesArray(otherCityHex.builtBridges, otherCityBridge.bridgeArr)) return false
+	let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, Array(stoneNeeded).fill(rf.RES_STONE), true)
+	if (errorFlag !== 0) return false
+	// Deduct 2 stone (one bridge for each city)
+	model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], false)
+
+	const bridges = [
+		[cityHexID, bridgeArr],
+		[otherCityBridge.cityHexID, otherCityBridge.bridgeArr],
+	]
+	for (const [hexID, arr] of bridges) addBridgeToMap_core(hexID, transporterID, arr, false)
+	// Record one STACK_BUILD_BRIDGE per bridge so existing replay/verify handles each
+	const transUID = stack.getTransIDtoUse(transporterObj)
+	for (const [hexID, arr] of bridges) {
+		const hex = model.getHexByID(hexID)
+		const bridgeIdx = hex.bridges.findIndex((b) => util.arraysEqual(b, arr))
+		let stackAction = bridgeIdx <= 0 ? [rf.STACK_BUILD_BRIDGE, transUID, hexID] : [rf.STACK_BUILD_BRIDGE, transUID, hexID, bridgeIdx]
+		stack.addItemToStack({
+			action: rf.STACK_BUILD_BRIDGE,
+			historyEntry: stackAction,
+			playerIndex: controller.currentPlayerIndex(),
+		})
+	}
+	return true
 }
 
 export function clickedBombOption(buildingID) {
@@ -1454,6 +1607,17 @@ export function addBridgeToMap(hexID, bridgeArr, deductResources) {
 export function addBridgeToMap_core(hexID, transporterID, bridgeArr, deductResources) {
 	const store = useModelStore()
 	const hex = model.getHexByID(hexID)
+	// CITY: games from before Dec 2026 hold a bank bridge on a city-city side (the
+	// neighbouring moat counted as a river). That side's bridge is now the centre one.
+	if (hex.hexTerrainID === rf.CITY) {
+		const side = citySideOfBridge(hex, bridgeArr)
+		const isBankBridge = side !== -1 && !util.arraysEqual(hex.cornerNodeIds[side], bridgeArr)
+		if (isBankBridge && hex.hexLookup[side] !== -1 && model.getHexByID(hex.hexLookup[side]).hexTerrainID === rf.CITY) {
+			bridgeArr = [...hex.cornerNodeIds[side]]
+			// Old games could hold both bank bridges on that side: keep one centre bridge
+			if (util.includesArray(hex.builtBridges, bridgeArr)) return
+		}
+	}
 	// First make sure you can deduct the resources. This flag can be set false for map creation / debug
 	if (deductResources) {
 		let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE], false)
@@ -1798,13 +1962,14 @@ export function addWallToMap_core(transporterID, hex1ID, hex2ID, playerIndex, de
 		if (loc.isWaterVertexLocation(transporterLocation)) resIncreaseDueBuildingFromWater = 2
 		let requiredResources = []
 		let stoneUsed = true
+		const sameWallTeam = teams.wallAllowsPlayer(currentOwner, playerIndex)
 		// At level 0, you are building the first wall
 		if (currentLevel === 0) {
 			requiredResources = [rf.RES_STONE]
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
-		// Else if you own it, OR are building up a demolished wall, need lvl+1 stone
-		else if (currentOwner === playerIndex || currentOwner === -1) {
+		// Else if you own it (or your teammate does), OR are building up a demolished wall, need lvl+1 stone
+		else if (sameWallTeam) {
 			for (let i = 0; i <= currentLevel; i++) requiredResources.push(rf.RES_STONE)
 			for (let i = 0; i < resIncreaseDueBuildingFromWater; i++) requiredResources.push(rf.RES_STONE)
 		}
@@ -1821,9 +1986,11 @@ export function addWallToMap_core(transporterID, hex1ID, hex2ID, playerIndex, de
 			return
 		}
 	}
-	// If it is level 0, or you own it, OR FORCE BUILD (eg map editor) add a level
-	if (currentLevel === 0 || currentOwner === playerIndex || currentOwner === -1 || forceBuild === true) {
-		edgeEntry.wall[1] = playerIndex
+	// If it is level 0, or you/your teammate own it, OR FORCE BUILD (eg map editor) add a level
+	if (currentLevel === 0 || teams.wallAllowsPlayer(currentOwner, playerIndex) || forceBuild === true) {
+		// Keep the first builder's colour when a teammate adds a level to the shared wall.
+		if (currentLevel === 0 || currentOwner === -1 || !teams.isSameTeam(currentOwner, playerIndex)) edgeEntry.wall[1] = playerIndex
+		else if (!teams.isTeamGame()) edgeEntry.wall[1] = playerIndex
 		edgeEntry.wall[0]++
 		let shiftedBoatIDs = []
 		// Now check for docked boats on that edge (during resource deduction, ie live builds SHOULD move shift)
@@ -1884,8 +2051,11 @@ export function allLandVertexBucketsWithoutRoadsAdjacentTo(hexID, bucketIds) {
 		const otherHex = model.getHexByID(otherHexId)
 		const otherSide = (side + 3) % 6
 		// CITY: a city side joined to a river side is gated per bank (each road slot
-		// needs that bank's moat bridge); other city sides need the centre bridge
-		const cityRiverEdge = (hex.hexTerrainID === rf.CITY && otherHex.sideRiverVertexIds[otherSide] >= 0) || (otherHex.hexTerrainID === rf.CITY && hex.sideRiverVertexIds[side] >= 0)
+		// needs that bank's moat bridge); other city sides need the centre bridge.
+		// A city-city edge is a single land edge, not a river.
+		const cityRiverEdge =
+			(hex.hexTerrainID === rf.CITY && otherHex.hexTerrainID !== rf.CITY && otherHex.sideRiverVertexIds[otherSide] >= 0) ||
+			(otherHex.hexTerrainID === rf.CITY && hex.hexTerrainID !== rf.CITY && hex.sideRiverVertexIds[side] >= 0)
 		if (!cityRiverEdge) {
 			if (hex.hexTerrainID === rf.CITY && !util.includesArray(hex.builtBridges, hex.cornerNodeIds[side])) continue
 			if (otherHex.hexTerrainID === rf.CITY && !util.includesArray(otherHex.builtBridges, otherHex.cornerNodeIds[otherSide])) continue
@@ -1944,8 +2114,11 @@ export function allVertexBucketsWithoutPowerLinesAdjacentTo(hexID, bucketIds) {
 		if (!rf.TERR_ANY.includes(hex.currentTerrain) || !rf.TERR_ANY.includes(otherHex.currentTerrain)) continue
 		const otherSide = (side + 3) % 6
 		// CITY: a city side joined to a river side is gated per bank (each power line
-		// slot needs that bank's moat bridge); other city sides need the centre bridge
-		const cityRiverEdge = (hex.hexTerrainID === rf.CITY && otherHex.sideRiverVertexIds[otherSide] >= 0) || (otherHex.hexTerrainID === rf.CITY && hex.sideRiverVertexIds[side] >= 0)
+		// slot needs that bank's moat bridge); other city sides need the centre bridge.
+		// A city-city edge is a single land edge, not a river.
+		const cityRiverEdge =
+			(hex.hexTerrainID === rf.CITY && otherHex.hexTerrainID !== rf.CITY && otherHex.sideRiverVertexIds[otherSide] >= 0) ||
+			(otherHex.hexTerrainID === rf.CITY && hex.hexTerrainID !== rf.CITY && hex.sideRiverVertexIds[side] >= 0)
 		if (!cityRiverEdge) {
 			if (hex.hexTerrainID === rf.CITY && !util.includesArray(hex.builtBridges, hex.cornerNodeIds[side])) continue
 			if (otherHex.hexTerrainID === rf.CITY && !util.includesArray(otherHex.builtBridges, otherHex.cornerNodeIds[otherSide])) continue
@@ -1986,6 +2159,7 @@ export function allVertexBucketsWithoutPowerLinesAdjacentTo(hexID, bucketIds) {
 export function clickedRes(event, _hexID, resID) {
 	const store = useModelStore()
 	if (store.context.action === rf.ACT_CONFIRM_END_TURN) return
+	if (resID < 0) return
 
 	// Find the resource
 	let resObj = model.getResByID(resID)
@@ -2225,10 +2399,7 @@ export function clickedBuilding(buildingID, forcedInputGoods = []) {
 	// recipes are feasible, defer to the recipe bubble choice.
 	if (building.type === rf.BLDG_ATELIER) {
 		const feasibleRecipes = atelier.findFeasibleRecipeIndices(transporterID)
-		if (feasibleRecipes.length === 0) {
-			rf.doAdminAlrt("Atelier: no feasible recipe")
-			return
-		}
+		if (feasibleRecipes.length === 0) return
 		if (feasibleRecipes.length === 1) {
 			const recipeIdx = feasibleRecipes[0]
 			inputResources = [...bldgStats.inputRes[recipeIdx]]
@@ -2648,6 +2819,20 @@ export function executePickupTransporter(transporterID) {
 	context.createUndoPoint()
 }
 
+// Planes & Aeroports: land the plane where it is. Landing ends its movement, so a
+// takeoff followed by an immediate land can never be turned into a taxi move.
+function landPlane(transporterObj) {
+	const store = useModelStore()
+	transporterObj.remainingMoves = 0
+	store.context.planeInFlight = false
+	store.context.selectedPlaneMode = rf.MOVE_TAXI
+	context.resetContextAndHighlights()
+	store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
+	store.context.selectedTransporterIDforTM = transporterObj.id
+	highlight.updateAllHighlightsForTransporterMode()
+	context.createUndoPoint()
+}
+
 export function clickedTransporter(transporterID) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
@@ -2714,25 +2899,19 @@ export function clickedTransporter(transporterID) {
 		highlight.updateAllHighlightsForTransporterMode()
 		return
 	}
+	let transporterObj = model.getTransporterByID(transporterID)
+	if (loc.isAnyHexLocation(transporterObj.location)) store.mapData.zoomData.hexID = transporterObj.location[1]
+
+	// Planes & Aeroports: clicking the plane in flight lands it where it is
+	if (transporterObj.type === rf.PLANE && store.context.planeInFlight) {
+		landPlane(transporterObj)
+		return
+	}
+
 	// Firstly, if the current transporter is NOT highlighted,
 	// ASSUME you want to select it for TM. So reset store.context.selectedTransporterIDforTM to -1
 	if (!store.context.transporterIDsToHighlight.includes(transporterID)) {
 		store.context.selectedTransporterIDforTM = -1
-	}
-	let transporterObj = model.getTransporterByID(transporterID)
-	if (loc.isAnyHexLocation(transporterObj.location)) store.mapData.zoomData.hexID = transporterObj.location[1]
-
-	// Planes & Aeroports: if a plane in flight is clicked, show the Land bubble
-	if (transporterObj.type === rf.PLANE && store.context.planeInFlight && store.context.selectedTransporterIDforTM === transporterID) {
-		// Highlight carried goods so they can be airdropped, then click Land to finish.
-		// The plane must stay in flight while dropping; it may not load anything anymore.
-		context.resetContextAndHighlights()
-		store.context.action = rf.ACT_TM_SELECT_PICKUP_DROP_MOVE
-		store.context.selectedTransporterIDforTM = transporterID
-		store.context.planeInFlight = true
-		store.context.selectedPlaneMode = rf.MOVE_FLY
-		highlight.highlightEligibleItemsForTransporterDrop(transporterID)
-		return
 	}
 
 	// If there is no transporter selected, select a transport

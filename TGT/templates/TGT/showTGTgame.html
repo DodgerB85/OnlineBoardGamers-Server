@@ -1,0 +1,28 @@
+{% load i18n static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1460, interactive-widget=resizes-content">
+  <title>{% translate "TGT" %}</title>
+  <style>
+    body { margin: 0; background-color: #d4eafd; color: #302f27; font-family: Arial, sans-serif; }
+    #loadingText { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 30px; }
+  </style>
+  <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+  {% if init_data.settingsDebug %}
+    <script type="module" data-cfasync="false" src="http://localhost:3007/static/@vite/client"></script>
+    <script type="module" data-cfasync="false" src="http://localhost:3007/static/main.js"></script>
+  {% else %}
+    <link href="{% static 'TGT/TGTvuedist/main.css' %}" rel="stylesheet" />
+    <script type="module" crossorigin="" data-cfasync="false" src="{% static 'TGT/TGTvuedist/main.js' %}"></script>
+  {% endif %}
+  <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
+</head>
+<body>
+  <div id="app"><div id="loadingText">{% translate "Loading TGT..." %}</div></div>
+  <div hidden>{% csrf_token %}</div>
+  {{ init_data|json_script:"init-data" }}
+  <script>window.initData = JSON.parse(document.getElementById("init-data").textContent);</script>
+</body>
+</html>

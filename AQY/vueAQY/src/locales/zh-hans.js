@@ -190,12 +190,14 @@ export default {
 		toBottom: "到底部",
 		toTop: "到顶部",
 		useArrows: "使用箭头逐步浏览棋局。这不会对当前游戏产生任何改变",
-		copyUrl: "将此步的 URL 复制到剪贴板",
+		copyUrl: "复制此步骤的 URL",
+		exitReplay: "退出回放",
 	},
 	historyTab: {
 		oldestFirst: "最早优先",
 		newestFirst: "最新优先",
 		replayMode: "回放模式 - 点击某条记录可跳转到该时间点",
+		findCurrent: "定位当前步骤",
 	},
 	turnNudge: {
 		loadError: "无法加载回合提醒。",
@@ -466,6 +468,7 @@ export default {
 		famineLevel: "饥荒等级：{level}",
 		pollution: "- 污染：",
 		gravesCount: "- 坟墓：",
+		cathedralGraveWarning: "注意：如果大教堂上有坟墓，你将失去圣徒能力，也无法赢得游戏",
 		countrysideCosts: "乡村费用：伐木工：W，矿场：W，渔场：W，农场：种子，城市：W+S+F+2DL，旅店：F",
 	},
 

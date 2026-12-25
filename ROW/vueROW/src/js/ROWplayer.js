@@ -2,7 +2,8 @@
  * ROW player helpers. Mirrors the role of FCMplayer / RNB player modules.
  */
 import { isCattleCard, isObjectiveCard } from "./ROWcore"
-import { ActionType } from "./ROWreference"
+import { displayColour } from "./ROWview"
+import { ActionType, SUPER_USERS } from "./ROWreference"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 
@@ -13,7 +14,7 @@ export function playerState(name) {
 export function playerColour(name) {
 	const g = useModelStore().game
 	const p = g?.state.players.find((pl) => pl.name === name)
-	return p ? p.color.toLowerCase() : "red"
+	return displayColour(p)
 }
 
 /** Order players for the board stack.
@@ -27,10 +28,11 @@ export function boardPlayersOrder() {
 	const order = g.state.playerOrder.length ? g.state.playerOrder : g.state.players.map((p) => p.name)
 	if (personal.trainingGame) {
 		const current = g.currentPlayer ?? order[0]
-		return [current, ...order.filter((n) => n !== current)]
+		return [current, ...g.state.players.map(p => p.name).filter(n => n !== current)]
 	}
-	const me = order.find((n) => n === personal.name) ?? order[0]
-	return [me, ...order.filter((n) => n !== me)]
+	const selected = SUPER_USERS.includes(personal.name) ? window.initData?.playerNames?.[personal.pov] : personal.name
+	const me = g.state.players.some(p => p.name === selected) ? selected : order[0]
+	return [me, ...g.state.players.map(p => p.name).filter(n => n !== me)]
 }
 
 /** Whether a card can be selected with the currently chosen card action. */

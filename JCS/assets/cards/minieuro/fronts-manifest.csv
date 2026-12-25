@@ -1,0 +1,167 @@
+page,row,col,file,duplicate_of,title,copies_in_group
+1,1,1,p01-r1c1.webp,,A £ 2 Atlas £ 1 SHIP YA RD,1
+1,1,2,p01-r1c2.webp,,B £ 2 Britannia £ 1 SHIP YA RD,1
+1,1,3,p01-r1c3.webp,,C £ 2 Constant Friend £ 1 SHIP YA RD,1
+1,1,4,p01-r1c4.webp,,D £ 2 Diligence £ 1 SHIP YA RD,1
+1,2,1,p01-r2c1.webp,,E £ 2 Eliza £ 1 SHI PYARD,1
+1,2,2,p01-r2c2.webp,,F £ 2 Fortitude £ 1 SHI PYARD,1
+1,2,3,p01-r2c3.webp,,G £ 2 Ganges £ 1 SHI PYARD,1
+1,2,4,p01-r2c4.webp,,H £ 2 Hampshire £ 1 SHI PYARD,1
+1,3,1,p01-r3c1.webp,,I £ 2 Indefatigable £ 1 SHI PYAR D,1
+1,3,2,p01-r3c2.webp,,J £ 2 James £ 1 SHI PYAR D,1
+1,3,3,p01-r3c3.webp,,K £ 2 King £ George 1 SHI PYAR D,1
+1,3,4,p01-r3c4.webp,,L £ 2 Lady £ 1 Flora SHI PYAR D,1
+1,4,1,p01-r4c1.webp,,N £ 2 Neptune £ 1 SH IP YAR D,1
+1,4,2,p01-r4c2.webp,,O £ 2 Obra £ 1 SH Dinn IP YAR,1
+1,4,3,p01-r4c3.webp,,Q £ 2 Charlotte Queen £ 1 SH IP YAR,1
+1,4,4,p01-r4c4.webp,,R £ 2 Recovery £ 1 SH IP YAR D,1
+2,1,1,p02-r1c1.webp,,S £ 2 Samaritan £ 1 SHIP YA RD,1
+2,1,2,p02-r1c2.webp,,T £ 2 Th istleworth £ 1 SHIP YA RD,1
+2,1,3,p02-r1c3.webp,,U £ 2 Union £ 1 SHIP YA RD,1
+2,1,4,p02-r1c4.webp,,W £ 2 Walpole £ 1 SHIP YA RD,1
+2,2,1,p02-r2c1.webp,,Y £ 2 York £ 1 SHI PYARD,1
+2,2,2,p02-r2c2.webp,,Z £ 2 Zenobia £ 1 SHI PYARD,1
+2,2,3,p02-r2c3.webp,,£ 4 LUXURY 2,10
+2,2,4,p02-r2c3.webp,p02-r2c3.webp,£ 4 LUXURY 2,10
+2,3,1,p02-r2c3.webp,p02-r2c3.webp,£ 4 LUXURY 2,10
+2,3,2,p02-r2c3.webp,p02-r2c3.webp,£ 4 LUXURY 2,10
+2,3,3,p02-r2c3.webp,p02-r2c3.webp,£ 4 LUXURY 2,10
+2,3,4,p02-r2c3.webp,p02-r2c3.webp,£ 4 LUXURY 2,10
+2,4,1,p02-r2c3.webp,p02-r2c3.webp,£ 4 L U XU RY 2,10
+2,4,2,p02-r2c3.webp,p02-r2c3.webp,£ 4 L U XU RY 2,10
+2,4,3,p02-r2c3.webp,p02-r2c3.webp,£ 4 L U XU RY 2,10
+2,4,4,p02-r2c3.webp,p02-r2c3.webp,£ 4 L U XU RY 2,10
+3,1,1,p03-r1c1.webp,,£ 4 LU XU RY 2,5
+3,1,2,p03-r1c1.webp,p03-r1c1.webp,£ 4 LU XU RY 2,5
+3,1,3,p03-r1c1.webp,p03-r1c1.webp,£ 4 LU XU RY 2,5
+3,2,1,p03-r1c1.webp,p03-r1c1.webp,£ 4 LUXURY 2,5
+3,2,2,p03-r1c1.webp,p03-r1c1.webp,£ 4 LUXURY 2,5
+3,1,4,p03-r1c4.webp,,£ 4 LU XU RY 2,1
+3,2,3,p03-r2c3.webp,,£ £ 5 1 WO RKSHOP IF 1 FAIL,2
+3,2,4,p03-r2c3.webp,p03-r2c3.webp,£ £ 5 1 WO RKSHOP IF 1 FAIL,2
+3,3,1,p03-r3c1.webp,,£ £ 5 1 WORKSHO P I F 1 FA,3
+3,3,2,p03-r3c1.webp,p03-r3c1.webp,£ £ 5 1 WORKSHO P I F 1 FA,3
+3,3,3,p03-r3c1.webp,p03-r3c1.webp,£ £ 5 1 WORKSHO P I F 1 FA,3
+3,3,4,p03-r3c4.webp,,£ £ 5 1 WORKSHO P I F 1 FA,1
+3,4,1,p03-r4c1.webp,,£ £ 5 1 W O RKSHO P I F,3
+3,4,2,p03-r4c1.webp,p03-r4c1.webp,£ £ 5 1 W O RKSHO P I F,3
+3,4,3,p03-r4c1.webp,p03-r4c1.webp,£ £ 5 1 W O RKSHO P I F,3
+3,4,4,p03-r4c4.webp,,£ £ 5 1 W O RKSHO P I F,1
+4,1,1,p04-r1c1.webp,,£ £ 5 1 WO RKSHO P IF 1 FAIL,6
+4,1,2,p04-r1c1.webp,p04-r1c1.webp,£ £ 5 1 WO RKSHO P IF 1 FAIL,6
+4,1,3,p04-r1c1.webp,p04-r1c1.webp,£ £ 5 1 WO RKSHO P IF 1 FAIL,6
+4,2,1,p04-r1c1.webp,p04-r1c1.webp,£ £ 5 1 WO RKSHOP IF 1 FAIL,6
+4,2,2,p04-r1c1.webp,p04-r1c1.webp,£ £ 5 1 WO RKSHOP IF 1 FAIL,6
+4,2,3,p04-r1c1.webp,p04-r1c1.webp,£ £ 5 1 WO RKSHOP IF 1 FAIL,6
+4,1,4,p04-r1c4.webp,,£ £ 5 1 WO RKSHO P IF 1 FAIL,2
+4,2,4,p04-r1c4.webp,p04-r1c4.webp,£ £ 5 1 WO RKSHOP IF 1 FAIL,2
+4,3,1,p04-r3c1.webp,,£ £ 5 1 WORKSHO P I F 1 FA,2
+4,3,2,p04-r3c1.webp,p04-r3c1.webp,£ £ 5 1 WORKSHO P I F 1 FA,2
+4,3,3,p04-r3c3.webp,,My Larkins consent G UA RA NT E for E,1
+4,3,4,p04-r3c4.webp,,London Larkins,1
+4,4,1,p04-r4c1.webp,,Take Larkins GUA £2 R or ANT less E E,1
+4,4,2,p04-r4c2.webp,,Larkins officeholder’s GUA R,1
+4,4,3,p04-r4c3.webp,,Vote Larkins as if GUA with you R ANT my,1
+4,4,4,p04-r4c4.webp,,My Hastings consent GUA R ANT E for E D,1
+5,1,1,p05-r1c1.webp,,London Hastings,1
+5,1,2,p05-r1c2.webp,,Take Hastings G £2 UAR or AN T less E,1
+5,1,3,p05-r1c3.webp,,Hastings officeholder’s G UAR,1
+5,1,4,p05-r1c4.webp,,Vote Hastings as if G with UAR you AN my,1
+5,2,1,p05-r2c1.webp,,My Walsh consent G UAR A NT Family E for,1
+5,2,2,p05-r2c2.webp,,London,1
+5,2,3,p05-r2c3.webp,,Take Walsh G £2 UAR or A NT Family less,1
+5,2,4,p05-r2c4.webp,,officeholder’s Walsh G UAR,1
+5,3,1,p05-r3c1.webp,,Vote as Walsh if G with UA you RA NT,1
+5,3,2,p05-r3c2.webp,,My Benyon consent G UA RA NT E for E,1
+5,3,3,p05-r3c3.webp,,London Benyon,1
+5,3,4,p05-r3c4.webp,,Take Benyon G £2 UA RA or NT less E,1
+5,4,1,p05-r4c1.webp,,Benyon officeholder’s GUA R,1
+5,4,2,p05-r4c2.webp,,Vote Benyon as if GUA with you R ANT my,1
+5,4,3,p05-r4c3.webp,,My Sykes consent GUA R ANT Family E for E,1
+5,4,4,p05-r4c4.webp,,London,1
+6,1,1,p06-r1c1.webp,,Take Sykes G £2 UAR or AN T Family less,1
+6,1,2,p06-r1c2.webp,,officeholder’s Sykes G UAR,1
+6,1,3,p06-r1c3.webp,,Vote as Sykes if G with UAR you AN my,1
+6,1,4,p06-r1c4.webp,,My Paxton consent G UAR AN T E for Family,1
+6,2,1,p06-r2c1.webp,,London,1
+6,2,2,p06-r2c2.webp,,Take Paxton G £2 UAR or A NT less E,1
+6,2,3,p06-r2c3.webp,,Paxton officeholder’s G UAR,1
+6,2,4,p06-r2c4.webp,,Vote as Paxton if G with UAR you A NT,1
+6,3,1,p06-r3c1.webp,,1710 EARLY COMPAN Y a a CHAIRMAN 1 £ a,1
+6,3,2,p06-r3c2.webp,,1710 EARLY COMPAN Y a a MANAGER OF SHIPPING 2,1
+6,3,3,p06-r3c3.webp,,1710 EARLY COMPAN Y a a PRESIDENT OF BENGAL a,1
+6,3,4,p06-r3c4.webp,,1710 EARLY COMPAN Y a a PRESIDENT OF MADRAS 1,1
+6,4,1,p06-r4c1.webp,,1710 EARLY COMPAN Y a a PRESIDENT OF BOMBAY 1,1
+6,4,2,p06-r4c2.webp,,1710 EARLY COMPAN Y a a PRIME MINISTER RANDOM BLACKMAIL,1
+6,4,3,p06-r4c3.webp,,1710 EARLY COMPAN Y a a & place ship in,1
+6,4,4,p06-r4c4.webp,,1710 EARLY COMPAN Y a a COMMANDER OF THE ARMY,1
+7,1,1,p07-r1c1.webp,,EARLY COMPAN Y a a COMMANDER OF THE ARMY OF,2
+7,1,2,p07-r1c1.webp,p07-r1c1.webp,EARLY COMPAN Y a a COMMANDER OF THE ARMY OF,2
+7,1,3,p07-r1c3.webp,,EARLY COMPAN Y a a DIRECTOR OF TRADE & place,1
+7,1,4,p07-r1c4.webp,,EARLY COMPAN Y a a MILITARY AFFAIRS & place ship,1
+7,2,1,p07-r2c1.webp,,1710 Extra EARLY COMPAN Y a a 2 £ a,1
+7,2,2,p07-r2c2.webp,,1710 Extra EARLY COMPAN Y a a (both unfi tted),1
+7,2,3,p07-r2c3.webp,,1710 Extra EARLY COMPAN Y a a RANDOM BLACKMAIL CARD,2
+7,3,2,p07-r2c3.webp,p07-r2c3.webp,1710 Extra EARLY COMPAN Y a a RANDOM BLACKMAIL CARD,2
+7,2,4,p07-r2c4.webp,,1710 Extra EARLY COMPAN Y a a 3 £ a,1
+7,3,1,p07-r3c1.webp,,1710 Extra EARLY COMPAN Y a a 2 £ a,1
+7,3,3,p07-r3c3.webp,,1758 COMPAN Y UNDER SIEGE a a CHAIRMAN 3 £,1
+7,3,4,p07-r3c4.webp,,1758 COMPAN Y UNDER SIEGE a a MANAGER OF SHIPPING,1
+7,4,1,p07-r4c1.webp,,1758 COMPAN Y UNDER SIEGE a a PRESIDENT OF BENGAL,1
+7,4,2,p07-r4c2.webp,,1758 COMPAN Y UNDER SIEGE a a PRESIDENT OF MADRAS,1
+7,4,3,p07-r4c3.webp,,1758 COMPAN Y UNDER SIEGE a a PRESIDENT OF BOMBAY,1
+7,4,4,p07-r4c4.webp,,1758 COMPAN Y UNDER SIEGE a a PRIME RANDOM MINISTER,1
+8,1,1,p08-r1c1.webp,,COMPAN Y UNDER SIEGE a a GOVERNOR OF BENGAL &,1
+8,1,2,p08-r1c2.webp,,COMPAN Y UNDER SIEGE a a COMMANDER in Bombay OF,1
+8,1,3,p08-r1c3.webp,,COMPAN Y UNDER SIEGE a a COMMANDER in Madras OF,1
+8,1,4,p08-r1c4.webp,,COMPAN Y UNDER SIEGE a a COMMANDER in Bengal OF,1
+8,2,1,p08-r2c1.webp,,1758 COMPAN Y UNDER SIEGE a a DIRECTOR OF TRADE,1
+8,2,2,p08-r2c2.webp,,1758 COMPAN Y UNDER SIEGE a a MILITARY AFFAIRS &,1
+8,2,3,p08-r2c3.webp,,1758 Extra COMPAN Y UNDER SIEGE a a a a,1
+8,2,4,p08-r2c4.webp,,1758 Extra COMPAN Y UNDER SIEGE a a a a,2
+8,3,3,p08-r2c4.webp,p08-r2c4.webp,1758 Extra COMPAN Y UNDER SIEGE a a a a,2
+8,3,1,p08-r3c1.webp,,1758 Extra COMPAN Y UNDER SIEGE a a RANDOM BLACKMAIL,1
+8,3,2,p08-r3c2.webp,,1758 Extra COMPAN Y UNDER SIEGE a a (unfi tted),1
+8,3,4,p08-r3c4.webp,,1758 Extra COMPAN Y UNDER SIEGE a a RANDOM BLACKMAIL,1
+8,4,1,p08-r4c1.webp,,1813 POS T MONOPOLY a a CHAIRMAN 2 2 £,1
+8,4,2,p08-r4c2.webp,,1813 POS T MONOPOLY a a MANAGER OF SHIPPING 2,1
+8,4,3,p08-r4c3.webp,,1813 POS T MONOPOLY a a PRESIDENT OF BENGAL 3,1
+8,4,4,p08-r4c4.webp,,1813 POS T MONOPOLY a a PRESIDENT OF MADRAS 3,1
+9,1,1,p09-r1c1.webp,,POS T MONOPOLY a a PRESIDENT OF BOMBAY 2 Prize,1
+9,1,2,p09-r1c2.webp,,POS T MONOPOLY a a PRIME MINISTER RANDOM BLACKMAIL CARD,1
+9,1,3,p09-r1c3.webp,,POS T MONOPOLY a a GOVERNOR GENERAL & place ship,1
+9,1,4,p09-r1c4.webp,,POS T MONOPOLY a a in Madras MILITARY Presidency AFFAIRS,1
+9,2,1,p09-r2c1.webp,,1813 POS T MONOPOLY a a in Bengal Presidency in,1
+9,2,2,p09-r2c2.webp,,1813 POS T MONOPOLY a a COMMANDER in Bombay OF,1
+9,2,3,p09-r2c3.webp,,1813 POS T MONOPOLY a a a a,1
+9,2,4,p09-r2c4.webp,,1813 POS T MONOPOLY a a TRADE S. OF IN,1
+9,3,1,p09-r3c1.webp,,1813 Extra POS T MONOPOLY a a (unfi tted) 3,1
+9,3,2,p09-r3c2.webp,,1813 Extra POS T MONOPOLY a a (both unfi tted),1
+9,3,3,p09-r3c3.webp,,1813 Extra POS T MONOPOLY a a 2 £ a,1
+9,3,4,p09-r3c4.webp,,1813 Extra POS T MONOPOLY a a 2 £ a,1
+9,4,1,p09-r4c1.webp,,1813 Extra POS T MONOPOLY a a a a,1
+9,4,2,p09-r4c2.webp,,1813 Extra POS T MONOPOLY a a TWO RANDOM BLACKMAIL,1
+9,4,3,p09-r4c3.webp,,Hastings & Co. Firm Strategy Sailing in the West Indian,1
+9,4,4,p09-r4c4.webp,,Hastings & Co. Firm Strategy Sailing in the East Indian,1
+10,1,1,p10-r1c1.webp,,Hastings & Co. Firm Strategy Sailing in the South Indian,1
+10,1,2,p10-r1c2.webp,,Hastings & Co. Firm Strategy HOBNOB  e fi rm,1
+10,1,3,p10-r1c3.webp,,Benyon & Co. Firm Strategy Sailing in the West Indian,1
+10,1,4,p10-r1c4.webp,,Benyon & Co. Firm Strategy Sailing in the East Indian,1
+10,2,1,p10-r2c1.webp,,Benyon & Co. Firm Strategy Sailing in the South Indian,1
+10,2,2,p10-r2c2.webp,,Benyon & Co. Firm Strategy HOBNOB  e fi rm,1
+10,2,3,p10-r2c3.webp,,Paxton & Co. Firm Strategy Sailing in the West Indian,1
+10,2,4,p10-r2c4.webp,,Paxton & Co. Firm Strategy Sailing in the East Indian,1
+10,3,1,p10-r3c1.webp,,Paxton & Co. Firm Strategy Sailing in the South Indian,1
+10,3,2,p10-r3c2.webp,,Paxton & Co. Firm Strategy HOBNOB  e fi rm,1
+10,3,3,p10-r3c3.webp,,Larkins & Co. Firm Strategy Sailing in the West Indian,1
+10,3,4,p10-r3c4.webp,,Larkins & Co. Firm Strategy Sailing in the East Indian,1
+10,4,1,p10-r4c1.webp,,Larkins & Co. Firm Strategy Sailing in the South Indian,1
+10,4,2,p10-r4c2.webp,,Larkins & Co. Firm Strategy HOBNOB  e fi rm,1
+10,4,3,p10-r4c3.webp,,Walsh & Co. Firm Strategy Sailing in the West Indian,1
+10,4,4,p10-r4c4.webp,,Walsh & Co. Firm Strategy Sailing in the East Indian,1
+11,1,1,p11-r1c1.webp,,Walsh & Co. Firm Strategy Sailing in the South Indian,1
+11,1,2,p11-r1c2.webp,,Walsh & Co. Firm Strategy HOBNOB  e fi rm,1
+11,1,3,p11-r1c3.webp,,Sykes & Co. Firm Strategy Sailing in the West Indian,1
+11,1,4,p11-r1c4.webp,,Sykes & Co. Firm Strategy Sailing in the East Indian,1
+11,2,1,p11-r2c1.webp,,Sykes & Co. Firm Strategy Sailing in the South Indian,1
+11,2,2,p11-r2c2.webp,,Sykes & Co. Firm Strategy HOBNOB  e fi rm,1

@@ -2,8 +2,8 @@ import { milestoneDescription, employeeDescription } from './milestoneNightBalan
 import i18n from '../i18n'
 const t = i18n.global.t; // Shortcut
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["admin", "BotKickStarter"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["admin", "BotKickStarter", "mihai_dev"]
 
 export const FRIED_GEESE_DONKEY = 0
 export const GLUTTONY_INC = 1

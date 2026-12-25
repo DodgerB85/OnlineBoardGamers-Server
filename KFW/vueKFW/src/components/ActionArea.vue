@@ -67,7 +67,7 @@ function currentKickoutTarget() {
 	return controller.currentPlayerObj().name
 }
 function myKickoutVote() {
-	return store.kickoutVotesData[personal.name]
+	return personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false
 }
 function canKickoutNow() {
 	const target = currentKickoutTarget()
@@ -100,6 +100,11 @@ function isLastVoteRequired() {
 }
 const soloKickoutCountdown = ref("")
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
 		soloKickoutCountdown.value = ""
@@ -117,7 +122,7 @@ function updateSoloKickoutCountdown() {
 	}
 }
 watch(
-	() => store.kickoutVotesData[personal.name],
+	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
 		updateSoloKickoutCountdown()
 		if (soloKickoutCountdown.value !== "") {
@@ -327,7 +332,7 @@ function shouldShowIntroText() {
 		</template>-->
 
 		<!-- KICKOUT INFO -->
-		<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+		<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 			<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 				{{ $t("action.kickoutUsedAllTime", { name: controller.currentPlayerObj().name }) }}
 				<br />

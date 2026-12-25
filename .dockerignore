@@ -13,9 +13,13 @@ node_modules
 staticfiles
 scratchpad
 Private
+private
 live.sql
 db.sqlite3
 .ruff_cache
 .pytest_cache
 siteUtils/creds4.txt
 siteUtils/client_secrets.json
+**/target
+LBR/engine/lbr-web/out
+**/*vuedist

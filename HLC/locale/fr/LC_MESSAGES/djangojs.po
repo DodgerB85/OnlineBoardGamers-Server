@@ -288,6 +288,10 @@ msgstr "Choisissez un concessionnaire, placez une fenêtre de marché, puis si "
 msgid "No sales possible"
 msgstr "Aucune vente possible"
 
+#: .\static\HLC\JS\HLCcontroller.js:1067
+msgid "Pick a niche to sell a car to"
+msgstr "Choisissez une niche pour vendre une voiture"
+
 #: .\static\HLC\JS\HLCcontroller.js:1062 .\static\HLC\JS\HLCcontroller.js:1124
 msgid "End turn"
 msgstr "Fin du tour"

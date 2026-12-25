@@ -57,6 +57,7 @@ export default {
 		clickEntryReplay: "Klicke auf einen Eintrag, um zu diesem Punkt in der Wiedergabe zu springen",
 		clickEntryHighlight: "Klicke auf Linien / Gebäude / VRROOOMM, um das Spielbrett hervorzuheben",
 		none: "Keiner",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	playerInfo: {
 		player: "Spieler",
@@ -251,12 +252,13 @@ export default {
 		stepAria: "Wiedergabeschritt",
 		copyThisGame: "Dieses Spiel kopieren",
 		toNewGame: "Zu neuem Spiel",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
 		gameCreated: "Spiel erstellt:",
 		copyGameError: "Das Übungsspiel konnte nicht erstellt werden.",
 		backToMyLastMove: "Zurück zu meinem letzten Zug",
-		exitReplayMode: "Wiedergabemodus beenden",
+		exitReplayMode: "Wiedergabe beenden",
+		moveUi: "Wiedergabeleiste nach oben oder unten verschieben",
 	},
 	io: {
 		zeroToLength: "ZUGREIHENFOLGE IST LEER",

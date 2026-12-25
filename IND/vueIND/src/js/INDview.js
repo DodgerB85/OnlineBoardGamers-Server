@@ -21,7 +21,7 @@ import i18n from "../i18n"
 export function kickoutTimerTicker() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (personal.trainingGame || store.historyOnly || store.gameflow.phase === rf.PHASE_GAME_OVER) {
+	if (personal.finishedGame || personal.trainingGame || store.historyOnly || store.gameflow.phase === rf.PHASE_GAME_OVER) {
 		clearInterval(personal.kickoutCountdownIntervalTimer)
 		return
 	}
@@ -36,7 +36,7 @@ export function kickoutTimerTicker() {
 export function kickoutFlexiTimerTicker() {
 	const personal = usePersonalStore()
 
-	if (personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200 || personal.canPlay()) {
+	if (personal.finishedGame || personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200) {
 		clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
 		return
 	}

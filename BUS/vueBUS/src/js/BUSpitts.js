@@ -15,12 +15,11 @@ export function getDesignerStatusJunction(status) {
 }
 
 // The junction a designer can be transported from. While parked (500+, e.g. on a building or the
-// convention-centre spot) a designer cannot be transported at all; an attended designer who has
-// returned to the convention junction (17) at round end is transported from there
+// convention-centre spot) a designer cannot be transported at all; otherwise the status stores the
+// junction they are on (plus 100 after attending Splotter Con)
 export function getDesignerTransportJunction(status) {
 	if (status < 0 || status >= rf.DESIGNER_ON_BUILDING_FLAG) return -1
-	if (status >= rf.DESIGNER_CON_FLAG) return rf.PITTS_CONVENTION_JUNCTION
-	return status
+	return status % rf.DESIGNER_CON_FLAG
 }
 
 export function hasDesignerAttendedCon(status) {

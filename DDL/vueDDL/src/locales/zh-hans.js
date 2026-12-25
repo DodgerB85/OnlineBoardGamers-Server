@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer 是一款由 Jeroen Doumen 和 Joris Wiersinga 设计、由以下出版社出版的桌游：",
-		permissions: "已获授权。菜单图标来自",
+		credit: "Duck Dealer 是一款由 Jeroen Doumen 和 Joris Wiersinga 设计、由以下出版社出版的桌游：{publisher}。",
+		permissions: "已获授权。菜单图标来自 {icons}。",
 	},
 	action: {
 		chooseTurn: "收集能量或执行你的行动回合",
@@ -272,17 +272,21 @@ export default {
 		anotherPlayer: "另一位玩家",
 		turn: "回合 {turn}",
 		title: "历史",
+		findCurrent: "定位当前步骤",
+		replayMode: "回放模式 - 点击条目跳转到该时间点",
 	},
 	replay: {
 		title: "回放",
 		stepAria: "回放步骤",
 		copyThisGame: "复制本局游戏",
 		toNewGame: "到新游戏",
-		copyUrl: "复制此步骤的链接到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "{url} 已复制到剪贴板",
 		gameCreated: "游戏已创建：",
 		copyGameError: "无法创建练习游戏。",
 		exit: "退出回放",
+		backToMyLastMove: "回到我的上一步",
+		moveUi: "将回放栏移到顶部或底部",
 	},
 	map: {
 		chooseStart: "在地图上选择高亮的起始星球。",
@@ -353,9 +357,10 @@ export default {
 			send: "发送",
 		},
 		rewind: {
-			intro: "任何玩家都可以随时回退游戏。",
+			intro: "任何玩家都可以将游戏回退到较早的位置。",
 			courtesy: "请保持礼貌，仅在绝对必要时回退——发送聊天消息通知其他玩家。",
-			warning: "回退将删除所有预设动作<br />回退时请保持礼貌",
+			hiddenInfo: "隐藏信息可能已经公开，回退可能会撤销看到这些信息后所走的步骤。",
+			warning: "回退会删除自回退点之后所走的步骤<br />回退时请保持礼貌",
 			statsIntro: "如果所有玩家同意，此游戏可以从统计中排除。",
 			votesPlayers: "票数：{votes} - 玩家：{players}",
 			voteExclude: "投票将游戏从统计中排除",
@@ -473,7 +478,6 @@ export default {
 		goodsUnavailable: "货物已不再可用。",
 		maxFourEnergy: "最多保留四个能量标记。",
 		discardToCapacity: "弃置货物，直到不超过货舱容量。",
-		notCollectTurn: "当前不是收集能量的回合。",
 	},
 	nudge: {
 		loadError: "无法加载回合提醒。",

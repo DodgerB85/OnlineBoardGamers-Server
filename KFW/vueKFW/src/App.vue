@@ -52,7 +52,7 @@ import * as IO from "./backend/KFW_IO"
 import * as model from "./js/KFWmodel"
 import * as rf from "./js/KFWreference"
 
-import { computed, watchEffect } from "vue"
+import { computed, watch, watchEffect } from "vue"
 import * as controller from "./js/KFWcontroller"
 import * as view from "./js/KFWview"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
@@ -105,6 +105,13 @@ if (window.initData.startingOptions.includes(8)) store.hiddenInformationKnowledg
 if (window.initData.startingOptions.includes(5)) store.hiddenInformationKnowledge = 7
 if (window.initData.startingOptions.includes(6)) store.hiddenInformationKnowledge = 8
 if (window.initData.startingOptions.includes(9)) store.hiddenInformationKnowledge = 9
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
+
 model.initGame().then(() => {
 	if (window.initData.spoilerFree) replay.generateReplayData(true).catch((error) => console.error("KFW replay generation failed", error))
 })
@@ -130,12 +137,14 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
 	if (store.viewSettings.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.viewSettings.showReplay) replay.performStep(-1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.viewSettings.showReplay) replay.performStep(1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
 	}
 })
 

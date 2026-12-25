@@ -12,8 +12,8 @@ import { usePersonalStore } from "../stores/AQYpersonal.js"
 
 import i18n from "../i18n"
 
-export const SUPER_USERS = ["BotKickStarter"]
-export const DEBUG_USERS = ["BotKickStarter", "admin"]
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
+export const DEBUG_USERS = ["BotKickStarter", "mihai_dev", "admin"]
 
 export async function copyGameToNewPracticeGame() {
 	const store = useModelStore()
@@ -51,36 +51,6 @@ export async function copyGameToNewPracticeGame() {
 	}
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.topMenuViews.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/AQY/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportModel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) store.gameMessages.successText = i18n.global.t("io.bugReportSubmitted")
-		else store.gameMessages.errorText = i18n.global.t("io.bugErrorHtml")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("io.bugErrorHtml")
-	}
-	store.topMenuViews.showLoader = false
-}
 
 export async function saveGame(saveRewind, saveContext = false, deleteMoves = false) {
 	const store = useModelStore()
@@ -150,6 +120,7 @@ export async function saveGame(saveRewind, saveContext = false, deleteMoves = fa
 		postData.finalPositions = finalPositions
 	}
 
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 	if (personal.removeCurrentFlexTime) {
 		personal.removeCurrentFlexTime = false
 		postData.checkName = personal.removeCurrentFlexTimeName
@@ -1102,6 +1073,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 

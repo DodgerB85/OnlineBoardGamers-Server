@@ -35,7 +35,7 @@ function put(url, body) {
 
 export function compress(data) {
 	const json = JSON.stringify(data)
-	const bytes = gzipSync(strToU8(json))
+	const bytes = gzipSync(strToU8(json), { level: 9, mtime: 0 })
 	let binary = ""
 	for (const b of bytes) binary += String.fromCharCode(b)
 	return btoa(binary)
@@ -54,17 +54,26 @@ export async function saveGame(payload) {
 		action: "saveGame",
 		gameID: payload.gameID,
 		latestUpdate: payload.latestUpdate,
-		gameData: JSON.stringify(payload.gameData),
+		gameData: payload.gameData,
+		hiddenData: payload.hiddenData,
 		turn: payload.turn,
 		phase: payload.phase,
 		status: payload.status,
+		finalReveal: payload.finalReveal ?? false,
 		allIsCurrentPlayers: payload.allIsCurrentPlayers,
 		allRemainingPlayersInTurnOrder: payload.allRemainingPlayersInTurnOrder,
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,
 		allRemainingPlayerSeats: payload.allRemainingPlayerSeats,
 		saveRewind: payload.saveRewind ?? true,
+		midTurnSave: payload.midTurnSave ?? false,
+		gameStart: payload.gameStart ?? false,
+		checkName: payload.actor,
 		winnerUsername: payload.winner,
+		winnerSeat: payload.winnerSeat,
+		winnerSeats: payload.winnerSeats ?? payload.finalPositionsSeats?.[0] ?? payload.finalPositions?.[0],
 		finalPositions: payload.finalPositions,
+		finalPositionsSeats: payload.finalPositionsSeats,
+		tournamentData: payload.tournamentData,
 	}
 	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) throw new Error("Network response was not ok")
@@ -112,6 +121,13 @@ export async function loadRewind(gameID, latestUpdate) {
 	return response.json()
 }
 
+/** Reveal all seats' hidden state to the current player so final scoring can run. */
+export async function loadFinalReveal(gameID, latestUpdate) {
+	const response = await post("/ROW/data/4/", { gameID, latestUpdate })
+	if (!response.ok) throw new Error("Network response was not ok")
+	return response.json()
+}
+
 export async function updateDataFromLoadRewind(payload) {
 	const response = await post("/ROW/processROWturn/", {
 		action: "updateDataFromLoadRewind",
@@ -119,7 +135,8 @@ export async function updateDataFromLoadRewind(payload) {
 		latestUpdate: payload.latestUpdate,
 		turn: payload.turn,
 		phase: payload.phase,
-		gameData: JSON.stringify(payload.gameData),
+		gameData: payload.gameData,
+		hiddenData: payload.hiddenData,
 		allIsCurrentPlayers: payload.allIsCurrentPlayers,
 		allRemainingPlayersInTurnOrder: payload.allRemainingPlayersInTurnOrder,
 		allIsCurrentPlayerSeats: payload.allIsCurrentPlayerSeats,
@@ -129,9 +146,20 @@ export async function updateDataFromLoadRewind(payload) {
 	return response.json()
 }
 
-export async function resign(gameID, latestUpdate) {
-	const response = await post("/ROW/processROWturn/", { action: "resign", gameID, latestUpdate })
+export async function resign(gameID, latestUpdate, seat = null) {
+	const body = { action: "resign", gameID, latestUpdate }
+	if (Number.isInteger(seat) && seat >= 0) body.seat = seat
+	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) throw new Error("Network response was not ok")
+	return response.json()
+}
+
+export async function passKickout(gameID, latestUpdate) {
+	const response = await post("/ROW/processROWturn/", { action: "passKickout", gameID, latestUpdate })
+	if (!response.ok) {
+		const errorBody = await response.json().catch(() => ({}))
+		throw new Error(errorBody.error || "Network response was not ok")
+	}
 	return response.json()
 }
 
@@ -143,18 +171,13 @@ export async function castVote(gameID, topic, choice = true) {
 }
 
 /** Vote to kick out (or actually kick out) the timed-out player. */
-export async function kickout(gameID, kickedName, latestUpdate, kickedSeat) {
-	const response = await post("/ROW/processROWturn/", { action: "kickout", gameID, kickedName, kickedSeat, latestUpdate })
+export async function kickout(gameID, kickedName, latestUpdate, kickedSeat, voterSeat = null) {
+	const body = { action: "kickout", gameID, kickedName, kickedSeat, latestUpdate }
+	if (Number.isInteger(voterSeat) && voterSeat >= 0) body.seat = voterSeat
+	const response = await post("/ROW/processROWturn/", body)
 	if (!response.ok) {
-		const body = await response.json().catch(() => ({}))
-		throw new Error(body.error || "Network response was not ok")
+		const errorBody = await response.json().catch(() => ({}))
+		throw new Error(errorBody.error || "Network response was not ok")
 	}
 	return response.json()
-}
-
-export async function submitBug(gameID, description, gameData) {
-	const response = await post("/ROW/bugEntry/", { action: "bugentry", gameID, description, gameData: JSON.stringify(gameData) })
-	if (!response.ok) throw new Error("Network response was not ok")
-	const data = await response.json()
-	return !!data.bugEntrySuccess
 }

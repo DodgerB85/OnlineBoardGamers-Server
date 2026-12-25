@@ -1,0 +1,3171 @@
+{
+ "artillery-pair-alone-in-a-corps-on-a-wide-approach": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "artillery-pair-detached-on-a-wide-approach": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "artillery-pair-in-a-corps-on-a-wide-approach": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "artillery-pair-on-a-narrow-approach": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "id": "miloradovich",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 246,
+     "locale": 72
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 246,
+     "locale": 72
+    }
+   }
+  ]
+ },
+ "big-battle-after-the-retreat": {
+  "actions": [
+   "ThreatenAttack",
+   "DeclareDefense",
+   "PressAttack",
+   "LeadDefense",
+   "DeclareAttack",
+   "CounterAttack",
+   "Retreat"
+  ],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "id": "langeron",
+    "playerId": "Allied",
+    "position": {
+     "locale": 105
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "defendedApproach": 327,
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 107
+    }
+   },
+   {
+    "commandsThisTurn": 1,
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": [
+    94
+   ]
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 19,
+    "moraleLost": 8,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 1,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 1,
+     "type": "Infantry"
+    },
+    "id": "A04",
+    "playerId": "Allied",
+    "position": {
+     "locale": 105
+    },
+    "retreatedAfterCombat": true,
+    "shown": {
+     "strength": 1,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 1,
+     "type": "Infantry"
+    },
+    "id": "A06",
+    "playerId": "Allied",
+    "position": {
+     "locale": 107
+    },
+    "retreatedAfterCombat": true,
+    "shown": {
+     "strength": 1,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "enteredReserveThisTurn": true,
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F01",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 94
+    },
+    "shown": {
+     "strength": 2,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "enteredReserveThisTurn": true,
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F02",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 94
+    },
+    "shown": {
+     "strength": 3,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "enteredReserveThisTurn": true,
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "enteredReserveThisTurn": true,
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "F04",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F05",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "big-battle-at-the-retreat": {
+  "actions": [
+   "ThreatenAttack",
+   "DeclareDefense",
+   "PressAttack",
+   "LeadDefense",
+   "DeclareAttack",
+   "CounterAttack"
+  ],
+  "active": [
+   "Allied"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "id": "langeron",
+    "playerId": "Allied",
+    "position": {
+     "approach": 328,
+     "locale": 94
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "defendedApproach": 327,
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "approach": 327,
+     "locale": 94
+    }
+   },
+   {
+    "commandsThisTurn": 1,
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": [
+    94
+   ]
+  },
+  "machineState": "Retreating",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 24,
+    "moraleLost": 3,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 1,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "approach": 328,
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 1,
+     "type": "Infantry"
+    },
+    "id": "A04",
+    "playerId": "Allied",
+    "position": {
+     "approach": 328,
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 1,
+     "type": "Infantry"
+    },
+    "id": "A05",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A06",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "A07",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F01",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    },
+    "shown": {
+     "strength": 2,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F02",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    },
+    "shown": {
+     "strength": 3,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "F04",
+    "movesThisTurn": 1,
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F05",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "bombardment-then-assault-across-one-approach": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "id": "miloradovich",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 246,
+     "locale": 72
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 246,
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F04",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F05",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   }
+  ]
+ },
+ "cavalry-still-riding-at-the-end-of-the-turn": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "id": "murat",
+    "playerId": "French",
+    "position": {
+     "locale": 52
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 63
+    }
+   },
+   {
+    "commanderId": "murat",
+    "face": {
+     "strength": 3,
+     "type": "Cavalry"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "locale": 52
+    }
+   },
+   {
+    "commanderId": "murat",
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "locale": 52
+    }
+   }
+  ]
+ },
+ "guns-resting-on-a-crowded-front": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "id": "kollowrath",
+    "playerId": "Allied",
+    "position": {
+     "locale": 72
+    }
+   },
+   {
+    "id": "langeron",
+    "playerId": "Allied",
+    "position": {
+     "locale": 95
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "id": "legrand",
+    "playerId": "French",
+    "position": {
+     "approach": 288,
+     "locale": 83
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "id": "miloradovich",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "approach": 286,
+     "locale": 83
+    }
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [
+    245
+   ],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {
+     "244": 1,
+     "252": 1
+    },
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {
+     "245": 2,
+     "253": 1,
+     "286": 1
+    },
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 3,
+  "units": [
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "approach": 252,
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "A04",
+    "playerId": "Allied",
+    "position": {
+     "approach": 244,
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "kollowrath",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A05",
+    "playerId": "Allied",
+    "position": {
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "kollowrath",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A06",
+    "playerId": "Allied",
+    "position": {
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A07",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A08",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A09",
+    "playerId": "Allied",
+    "position": {
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A10",
+    "playerId": "Allied",
+    "position": {
+     "locale": 95
+    }
+   },
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A11",
+    "playerId": "Allied",
+    "position": {
+     "locale": 95
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 253,
+     "locale": 83
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "approach": 253,
+     "locale": 83
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "approach": 245,
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F04",
+    "playerId": "French",
+    "position": {
+     "approach": 286,
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F05",
+    "playerId": "French",
+    "position": {
+     "approach": 286,
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F06",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F07",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "legrand",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F08",
+    "playerId": "French",
+    "position": {
+     "approach": 288,
+     "locale": 83
+    }
+   }
+  ]
+ },
+ "guns-that-fired-last-round": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "id": "miloradovich",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {
+     "246": 0
+    },
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 2,
+  "units": [
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 74
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 246,
+     "locale": 72
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 72
+    }
+   }
+  ]
+ },
+ "guns-that-fired-last-round-from-a-hill": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "id": "miloradovich",
+    "playerId": "Allied",
+    "position": {
+     "locale": 38
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 25
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {
+     "62": 0
+    },
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 2,
+  "units": [
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 38
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 38
+    }
+   },
+   {
+    "commanderId": "miloradovich",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 38
+    }
+   },
+   {
+    "face": {
+     "strength": 1,
+     "type": "Artillery"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 62,
+     "locale": 25
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 25
+    }
+   }
+  ]
+ },
+ "objective-stars-held": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "id": "bagration",
+    "playerId": "Allied",
+    "position": {
+     "locale": 62
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "id": "lannes",
+    "playerId": "French",
+    "position": {
+     "locale": 126
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "id": "murat",
+    "playerId": "French",
+    "position": {
+     "locale": 128
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "prebyshevsky",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "st-hilaire",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 4,
+  "units": [
+   {
+    "commanderId": "bagration",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 62
+    }
+   },
+   {
+    "commanderId": "bagration",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 62
+    }
+   },
+   {
+    "commanderId": "lannes",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "locale": 126
+    }
+   },
+   {
+    "commanderId": "lannes",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "locale": 126
+    }
+   },
+   {
+    "commanderId": "murat",
+    "face": {
+     "strength": 3,
+     "type": "Cavalry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 128
+    }
+   },
+   {
+    "commanderId": "murat",
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "F04",
+    "playerId": "French",
+    "position": {
+     "locale": 128
+    }
+   }
+  ]
+ },
+ "retreat-before-combat-with-retreat-losses": {
+  "actions": [
+   "ThreatenAttack",
+   "Retreat"
+  ],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "id": "langeron",
+    "playerId": "Allied",
+    "position": {
+     "locale": 105
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "legrand",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "locale": 83
+    }
+   },
+   {
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "vandamme",
+    "playerId": "French"
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Occupying",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 22,
+    "moraleLost": 5,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "locale": 83
+    },
+    "shown": {
+     "strength": 2,
+     "type": "Infantry"
+    }
+   },
+   {
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "locale": 83
+    },
+    "shown": {
+     "strength": 2,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "langeron",
+    "face": {
+     "strength": 1,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "locale": 105
+    },
+    "shown": {
+     "strength": 1,
+     "type": "Infantry"
+    }
+   },
+   {
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A05",
+    "playerId": "Allied",
+    "position": {
+     "locale": 106
+    },
+    "shown": {
+     "strength": 2,
+     "type": "Infantry"
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "approach": 326,
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Cavalry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ]
+ },
+ "second-attack-after-a-repulse-or-feint": {
+  "actions": [],
+  "active": [
+   "French"
+  ],
+  "commanders": [
+   {
+    "eliminated": true,
+    "id": "bagration",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "bernadotte",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "bessieres",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "constantine",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "davout",
+    "playerId": "French"
+   },
+   {
+    "eliminated": true,
+    "id": "dokhturov",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kienmayer",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "kollowrath",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "langeron",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "lannes",
+    "playerId": "French"
+   },
+   {
+    "id": "legrand",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   },
+   {
+    "eliminated": true,
+    "id": "liechtenstein",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "miloradovich",
+    "playerId": "Allied"
+   },
+   {
+    "eliminated": true,
+    "id": "murat",
+    "playerId": "French"
+   },
+   {
+    "id": "prebyshevsky",
+    "playerId": "Allied",
+    "position": {
+     "approach": 327,
+     "locale": 94
+    }
+   },
+   {
+    "id": "st-hilaire",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "id": "vandamme",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   }
+  ],
+  "limits": {
+   "bombardedApproaches": [],
+   "closedApproaches": [],
+   "marchedLocales": [],
+   "stormedLocales": []
+  },
+  "machineState": "Commanding",
+  "players": [
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 27,
+    "moraleLost": 0,
+    "side": "Allied"
+   },
+   {
+    "artilleryFire": {},
+    "corpsCommandsUsed": 0,
+    "guardAttackForfeited": false,
+    "guardCommitted": false,
+    "heavyCavalryCommitted": false,
+    "independentCommandsUsed": 0,
+    "morale": 23,
+    "moraleLost": 0,
+    "side": "French"
+   }
+  ],
+  "round": 1,
+  "units": [
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "A01",
+    "playerId": "Allied",
+    "position": {
+     "approach": 327,
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A02",
+    "playerId": "Allied",
+    "position": {
+     "approach": 327,
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "prebyshevsky",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "A03",
+    "playerId": "Allied",
+    "position": {
+     "approach": 327,
+     "locale": 94
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F01",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "st-hilaire",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F02",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F03",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "vandamme",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F04",
+    "playerId": "French",
+    "position": {
+     "locale": 93
+    }
+   },
+   {
+    "commanderId": "legrand",
+    "face": {
+     "strength": 3,
+     "type": "Infantry"
+    },
+    "id": "F05",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   },
+   {
+    "commanderId": "legrand",
+    "face": {
+     "strength": 2,
+     "type": "Infantry"
+    },
+    "id": "F06",
+    "playerId": "French",
+    "position": {
+     "locale": 83
+    }
+   }
+  ]
+ }
+}

@@ -597,6 +597,9 @@ export function checkWinningCondition(playerIndex) {
 
 	if (currentPlayer.saint === rf.SAINT_NONE) {
 		return false
+	} else if (!city.hasWorkingUniqueBuilding(playerIndex, rf.BLDG_CATHEDRAL)) {
+		// A graved cathedral loses its saint, as cityArea.cathedralGraveWarning tells the player
+		return false
 	} else if (currentPlayer.saint === rf.SAINT_NICOLO) {
 		return status_nicolo_20houses(playerIndex)
 	} else if (currentPlayer.saint === rf.SAINT_BARBARA) {
@@ -923,6 +926,7 @@ export function endGame_core() {
 	const personal = usePersonalStore()
 
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 	let res = []
 
 	// Check for last man standing game over here
@@ -938,7 +942,7 @@ export function endGame_core() {
 		const winnerIndex = store.players.findIndex((player) => player === nonBotPlayers[0])
 		// Single winner, 1 player left
 		// First check if this is due to someone busting on graves
-		if (store.history[store.history.length - 1][0] === rf.GAME_WIN_LAST_UNGRAVED) {
+		if (store.history[store.history.length - 1][0] === rf.HIST_GRAVE_GAME_OVER) {
 			return [rf.GAME_WIN_LAST_UNGRAVED, [winnerIndex]]
 		}
 		return [rf.GAME_WIN_LAST_MAN_STANING, [winnerIndex]]

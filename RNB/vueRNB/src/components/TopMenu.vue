@@ -15,6 +15,7 @@ import * as replay from "../components/History/RNBreplay"
 import * as context from "../js/RNBcontext"
 import * as highlight from "../js/RNBhighlight"
 import * as atelier from "../js/RNBatelier"
+import * as teams from "../js/RNBteams"
 //import * as model from "../js/RNBmodel"
 
 import { useModelStore } from "../stores/RNBstore.js"
@@ -32,6 +33,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.viewSettings.generatingReplay) return
 	if (!store.viewSettings.showReplay) {
 		// Art & The Atelier: a show waiting on its arrival animation must be recorded
 		// before the replay snapshot is taken, or it would be lost on exit
@@ -64,13 +66,6 @@ function toggleChat() {
 	if (store.viewSettings.showChat) store.viewSettings.showChat = false
 	else {
 		store.viewSettings.showChat = true
-		setTimeout(function () {
-			var el = document.getElementById("wholeChat")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
-		}, 50)
 	}
 	// WS.StartRNBSocket()
 }
@@ -84,11 +79,6 @@ function toggleHistory() {
 	} else {
 		store.viewSettings.showHistory = true
 		setTimeout(function () {
-			var el = document.getElementById("history")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
 			var offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)
@@ -239,7 +229,7 @@ function debugButton() {
 			</span>
 			<div class="playerLineDiv">
 				<template v-for="(playerIndex, idx) in store.gameflow.turnOrder" :key="idx">
-					<span v-if="playerIndex !== -1" class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ store.players[playerIndex].displayName }}</span>
+					<span v-if="playerIndex !== -1" class="mainEntryPlayer turnOrderSpan" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[playerIndex].colour)">{{ teams.playerLabel(playerIndex) }}</span>
 				</template>
 			</div>
 		</div>
@@ -250,7 +240,7 @@ function debugButton() {
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />
 
-				<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+				<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 						{{ $t("topMenu.timeToNextKickout") }}
 						<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>

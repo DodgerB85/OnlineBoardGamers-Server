@@ -139,11 +139,12 @@ export function canReachBuildingFromJunction(startJunction, player, store, token
 	// - a designer on one of your junctions can ride to their matching convention-centre spot when that
 	//   destination type is currently desired, as long as they have not yet attended the Splotter Con;
 	//   they stay parked on their convention pub/office spot like a delivered passenger
-	// - after attending the Splotter Con, a designer transported from the convention junction (17) can be
-	//   flown to the Airport during a later Vrroooomm! action, when the desired type matches theirs
-	//   (Jeroen - pubs, Joris - offices) and a bus route to the Airport exists
-	// - passengers only highlight when a regular (non convention-centre) desired building is in the network;
-	//   when the convention centre is the only desired stop, only the matching designer who has not yet visited it is an option
+	// - after attending the Splotter Con, a designer only travels back to the Airport during a later
+	//   Vrroooomm! action, when the desired type matches theirs (Jeroen - pubs, Joris - offices) and a
+	//   bus route to the Airport exists; they no longer make regular building deliveries
+	// - passengers and designers who have not attended the Con only highlight when a regular
+	//   (non convention-centre) desired building is in the network; when the convention centre is the
+	//   only desired stop, only the matching designer who has not yet visited it is an option
 	if (personal.selectedBoard === rf.BOARD_PITTS) {
 		const jeroenHere = pitts.getDesignerTransportJunction(store.jeroenStatus) === startJunction && store.jeroenStatus !== rf.DESIGNER_REMOVED
 		const jorisHere = pitts.getDesignerTransportJunction(store.jorisStatus) === startJunction && store.jorisStatus !== rf.DESIGNER_REMOVED
@@ -151,12 +152,21 @@ export function canReachBuildingFromJunction(startJunction, player, store, token
 		const jorisAllowed = tokenIdx === undefined || tokenIdx === rf.DESIGNER_JORIS
 		const jeroenAttendedHere = jeroenHere && pitts.hasDesignerAttendedCon(store.jeroenStatus)
 		const jorisAttendedHere = jorisHere && pitts.hasDesignerAttendedCon(store.jorisStatus)
-		if (jeroenAllowed && jeroenHere && !pitts.hasDesignerAttendedCon(store.jeroenStatus) && store.desiredBuilding === rf.DESIGNER_JEROEN_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_CONVENTION_JUNCTION, player, store)) return true
-		if (jorisAllowed && jorisHere && !pitts.hasDesignerAttendedCon(store.jorisStatus) && store.desiredBuilding === rf.DESIGNER_JORIS_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_CONVENTION_JUNCTION, player, store)) return true
+		if (jeroenAllowed && jeroenHere && !jeroenAttendedHere && store.desiredBuilding === rf.DESIGNER_JEROEN_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_CONVENTION_JUNCTION, player, store)) return true
+		if (jorisAllowed && jorisHere && !jorisAttendedHere && store.desiredBuilding === rf.DESIGNER_JORIS_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_CONVENTION_JUNCTION, player, store)) return true
 		// Returning to the Netherlands: only after attending the Splotter Con, with the matching desired type,
 		// can a designer be transported back to the Airport, following the normal passenger transport rules
 		if (jeroenAllowed && jeroenAttendedHere && store.desiredBuilding === rf.DESIGNER_JEROEN_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_AIRPORT_JUNCTION, player, store)) return true
 		if (jorisAllowed && jorisAttendedHere && store.desiredBuilding === rf.DESIGNER_JORIS_BUILDING_TYPE && reachableByBus(startJunction, rf.PITTS_AIRPORT_JUNCTION, player, store)) return true
+		// Regular buildings are for passengers and for designers still visiting Pittsburgh; a designer
+		// who has attended the Con only has the Airport ride left
+		const hasPax = store.junctions[startJunction][rf.paxIdx] > 0
+		let regularAllowed
+		if (tokenIdx === null) regularAllowed = hasPax
+		else if (tokenIdx === rf.DESIGNER_JEROEN) regularAllowed = jeroenHere && !jeroenAttendedHere
+		else if (tokenIdx === rf.DESIGNER_JORIS) regularAllowed = jorisHere && !jorisAttendedHere
+		else regularAllowed = hasPax || (jeroenHere && !jeroenAttendedHere) || (jorisHere && !jorisAttendedHere)
+		if (!regularAllowed) return false
 		if (!playerHasRegularDesiredBuilding(player, store)) return false
 	}
 

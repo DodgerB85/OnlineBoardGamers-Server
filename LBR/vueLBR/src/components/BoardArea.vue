@@ -1,22 +1,24 @@
 <script setup>
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, leaderSpriteIndex, monumentSpriteIndex, tileSpriteIndex, colourName } from "../js/LBRview.js";
+import { cellName, colourName, getImage, leaderSpriteIndex, monumentSpriteIndex, tileSpriteIndex } from "../js/LBRview.js";
 import { BOARD_WIDTH, CELLS, CELL_W, CODE_COLOUR, COLS, MAP_H, MAP_LEFT, MAP_TOP, MAP_W, PITCH, colOf, getMap, rowOf } from "../js/LBRreference.js";
 
 const store = useModelStore();
+const { t } = useI18n();
 
 // The board is one SVG in map units, so artwork, pieces and hit targets scale together.
 const mapSrc = computed(() => {
 	const name = store.game?.map || "default";
-	return name === "default" ? "/static/LBR/images/map.jpg" : `/static/LBR/images/map-${name}.jpg`;
+	return getImage(name === "default" ? "map" : `map-${name}`);
 });
-const tileSheet = "/static/LBR/images/tiles.png";
-const leaderSheet = "/static/LBR/images/leaders.png";
-const monumentSheet = "/static/LBR/images/monuments.png";
+const tileSheet = getImage("tiles");
+const leaderSheet = getImage("leaders");
+const monumentSheet = getImage("monuments");
 
 // The map keeps its 950px size when there is room and shrinks to fit a narrow
 // page; zooming in past the fit overflows and scrolls as before.
@@ -81,19 +83,26 @@ function cellY(pos) {
 }
 
 function label(pos) {
+	const cell = cellName(pos);
 	const tile = store.game.tiles[pos];
 	const leader = store.game.leaders[pos];
-	if (leader) return `${cellName(pos)}, ${colourName(leader.c)} leader of ${model.seatName(leader.s)}`;
-	if (store.game.catastrophes[pos]) return `${cellName(pos)}, catastrophe`;
-	if (tile === 5) return `${cellName(pos)}, monument`;
-	if (tile) return `${cellName(pos)}, ${colourName(CODE_COLOUR[tile])} tile${store.game.treasures[pos] ? " with treasure" : ""}`;
-	if (store.game.treasures[pos]) return `${cellName(pos)}, treasure`;
-	if (store.game.unification === pos) return `${cellName(pos)}, unification tile`;
-	return `${cellName(pos)}, empty`;
+	if (leader) return t("board.leaderOf", { cell, colour: colourName(leader.c), name: model.seatName(leader.s) });
+	if (store.game.catastrophes[pos]) return t("board.catastrophe", { cell });
+	if (tile === 5) return t("board.monument", { cell });
+	if (tile) return t(store.game.treasures[pos] ? "board.tileWithTreasure" : "board.tile", { cell, colour: colourName(CODE_COLOUR[tile]) });
+	if (store.game.treasures[pos]) return t("board.treasure", { cell });
+	if (store.game.unification === pos) return t("board.unification", { cell });
+	return t("board.empty", { cell });
 }
 
 function isKeep(pos) {
 	return store.game.pending?.kind === "treasure" && store.game.pending.keepOptions.includes(pos);
+}
+
+function isTarget(pos) {
+	if (legal.value.has(pos)) return model.isMyTurn();
+	const leader = store.game.leaders[pos];
+	return !!leader && leader.s === model.mySeat() && model.isMyTurn() && !store.game.pending;
 }
 
 function isOwnLeader(pos) {
@@ -105,7 +114,7 @@ function isOwnLeader(pos) {
 <template>
 	<div class="board-wrap">
 		<div v-if="store.game" class="board" :style="boardStyle">
-			<svg class="map" :viewBox="viewBox" role="group" aria-label="Land Between Rivers board">
+			<svg class="map" :viewBox="viewBox" role="group" :aria-label="$t('board.label')">
 				<defs>
 					<radialGradient id="lbr-treasure" cx="30%" cy="30%" r="75%">
 						<stop offset="0" stop-color="#fff6d8" />
@@ -177,12 +186,32 @@ function isOwnLeader(pos) {
 					</svg>
 
 					<rect
-						v-if="store.viewSettings.historyHover != null"
-						:x="cellX(store.viewSettings.historyHover)"
-						:y="cellY(store.viewSettings.historyHover)"
+						v-for="pos in store.viewSettings.historyHover || []"
+						:key="`hover-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
 						:width="CELL_W"
 						:height="PITCH"
 						class="history-hover"
+					/>
+					<rect
+						v-for="pos in store.viewSettings.historySelected?.cells || []"
+						:key="`selected-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
+						:width="CELL_W"
+						:height="PITCH"
+						class="history-selected"
+					/>
+					<rect
+						v-for="pos in store.viewSettings.aiHighlight"
+						:key="`ai-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
+						:width="CELL_W"
+						:height="PITCH"
+						rx="0.5"
+						class="ai-highlight"
 					/>
 				</g>
 
@@ -195,19 +224,19 @@ function isOwnLeader(pos) {
 					:y="cellY(pos)"
 					:width="CELL_W"
 					:height="PITCH"
-					:class="{ legal: legal.has(pos), keep: isKeep(pos) }"
-					role="button"
-					tabindex="0"
+					:class="{ legal: legal.has(pos), keep: isKeep(pos), target: isTarget(pos) }"
+					:role="isTarget(pos) ? 'button' : undefined"
+					:tabindex="isTarget(pos) ? 0 : undefined"
 					:aria-label="label(pos)"
-					@click="controller.clickCell(pos)"
-					@keydown.enter.prevent="controller.clickCell(pos)"
-					@keydown.space.prevent="controller.clickCell(pos)"
+					@click="isTarget(pos) && controller.clickCell(pos)"
+					@keydown.enter.prevent="isTarget(pos) && controller.clickCell(pos)"
+					@keydown.space.prevent="isTarget(pos) && controller.clickCell(pos)"
 				>
 				</rect>
 			</svg>
 		</div>
 		<div v-else class="waiting">
-			Waiting for the opening position.
+			{{ $t("board.waiting") }}
 		</div>
 	</div>
 </template>
@@ -234,11 +263,15 @@ function isOwnLeader(pos) {
 
 .cell {
 	fill: transparent;
+	pointer-events: none;
+}
+
+.cell.target {
 	pointer-events: all;
 	cursor: pointer;
 }
 
-.cell:hover {
+.cell.target:hover {
 	fill: rgba(255, 255, 255, 0.22);
 }
 
@@ -273,6 +306,33 @@ function isOwnLeader(pos) {
 	fill: rgba(251, 242, 54, 0.22);
 	stroke: #fbf236;
 	stroke-width: 0.8;
+	pointer-events: none;
+}
+.history-selected {
+	fill: rgba(251, 242, 54, 0.32);
+	stroke: #ffd700;
+	stroke-width: 1.2;
+	pointer-events: none;
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		opacity: 0.3;
+	}
+}
+.ai-highlight {
+	fill: rgba(144, 238, 144, 0.34);
+	stroke: #90ee90;
+	stroke-width: 1;
+	pointer-events: none;
+	filter: drop-shadow(0 0 0.9px #90ee90);
+	animation: aiGlow 0.8s ease-in-out infinite alternate;
+}
+@keyframes aiGlow {
+	to {
+		fill: rgba(144, 238, 144, 0.55);
+		stroke: #b8ffb8;
+	}
 }
 
 .treasure {

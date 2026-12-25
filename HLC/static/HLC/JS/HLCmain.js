@@ -14,7 +14,8 @@ function appendNudgeButton() {
 
 function getMyKickoutVote() {
 	if (global.kickoutVotesData == undefined) return undefined
-	return global.kickoutVotesData[global.name]
+	var voter = global.pov >= 0 && M && M.players[global.pov] ? M.players[global.pov].originalName : global.name
+	return global.kickoutVotesData[voter]
 }
 
 function hasSoloKickoutRight(targetName) {
@@ -85,6 +86,7 @@ function updateSoloKickoutCountdown() {
 
 function buildKickoutActions() {
 	var playerToKickName = global.playerToKickName
+	if (global.pov >= 0 && M.players[global.pov] && M.players[global.pov].originalName === playerToKickName) return
 	$("#actions").empty()
 	if (global.kickoutRequired === 1) {
 		$("#actions").html(interpolate(gettext("Player <b>%(playerToKickName)s</b> has used all the standard kickout time."), { playerToKickName: playerToKickName }, true))
@@ -114,7 +116,7 @@ function buildKickoutActions() {
 		global.remainingFlexiSeconds = remainingFlexSecondsBeforeThisMove + global.secondsToNextKickout
 
 		if (global.kickoutFlexiCountdownIntervalTimer != undefined) clearInterval(global.kickoutFlexiCountdownIntervalTimer)
-		global.kickoutFlexiCountdownIntervalTimer = setInterval(V.kickoutFlexiTimeFunction, 1000)
+		if (!global.finishedGame) global.kickoutFlexiCountdownIntervalTimer = setInterval(V.kickoutFlexiTimeFunction, 1000)
 
 		if (global.remainingFlexiSeconds < 0) global.remainingFlexiSeconds = 0
 		let hoursToGo = String(Math.floor(global.remainingFlexiSeconds / 60 / 60))
@@ -178,7 +180,7 @@ function buildKickoutActions() {
 			} else {
 				$("#actions").append(interpolate(gettext("You have voted to kick out <b>%(playerToKickName)s</b><br/>If the other players do not also vote, you will be able to kick them out directly in <span id='soloKickoutCountdownSpan'></span>"), { playerToKickName: playerToKickName }, true))
 				if (global.kickoutSoloCountdownIntervalTimer != undefined) clearInterval(global.kickoutSoloCountdownIntervalTimer)
-				global.kickoutSoloCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
+				if (!global.finishedGame) global.kickoutSoloCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
 				updateSoloKickoutCountdown()
 				$("#actions").append("<br/><br/>")
 				var cancelButtonSpan = $("<BR/><span><button class='actionsLineButton' id='cancelKickoutButton'>" + gettext("Not now - allow more time") + "</button>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>")
@@ -258,7 +260,7 @@ function init() {
 
 	// BotKickStarter repairs the queue itself; the generic no-current kickstart
 	// would discard a factory queue the client can still rebuild from its model.
-	if (global.name === "BotKickStarter" && !global.openReplay) {
+	if (SUPER_USERS.includes(global.name) && !global.openReplay) {
 		IO.loadGame(C).then(function () {
 			IO.repairStuckGame()
 		})
@@ -448,8 +450,7 @@ function init() {
 	}
 
 	$("#loggedInDiv").click(function () {
-		if (global.name === "BotKickStarter") {
-			global.superuser = true
+		if (SUPER_USERS.includes(global.name)) {
 			var wasSpectator = global.pov == undefined || global.pov < 0
 			if (wasSpectator) global.pov = 0
 			else global.pov = (global.pov + 1) % M.players.length
@@ -459,6 +460,7 @@ function init() {
 
 			V.render()
 			C.startActions()
+			if (global.kickoutRequired > 0) buildKickoutActions()
 			$("#actions").prepend("P: " + String(global.pov) + " N: " + M.players[global.pov].name)
 
 			// First move from spectator to a seat: refresh, then repair.
@@ -476,7 +478,7 @@ function init() {
 		}
 	})
 
-	if (global.name === "admin" || global.name === "BotKickStarter") {
+	if (global.name === "admin" || SUPER_USERS.includes(global.name)) {
 		// Create the buttons
 		let button1 = $("<button>").text("Raw Save")
 		let button2 = $("<button>").text("Button 2")

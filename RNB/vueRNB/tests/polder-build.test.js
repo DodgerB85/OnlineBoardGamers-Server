@@ -179,12 +179,18 @@ for (const [name, terrain] of [
 	})
 }
 
-// Shoreline buildings ignore the terrain list and only need shore, so they already
-// worked on a polder even before this fix - a land-locked polder is not shore.
-test("only a polder that touches water is shore enough for the clay pit and raft factory", { skip: skip }, () => {
-	const landLocked = setup(rf.POLDER_1, rf.TERR_POLDER_DRY, false).store.context.eligibleBuildingsToBuild
-	assert.ok(!landLocked.includes(rf.BLDG_CLAY_PIT), "no clay pit on a land-locked polder")
-	assert.ok(!landLocked.includes(rf.BLDG_RAFT_FACTORY), "no raft factory on a land-locked polder")
+// &c Polders may host shoreline buildings even when land-locked, and any land tile
+// adjacent to a polder is shore. Shoreline buildings ignore the terrain list and only
+// need isShore; a polder is shore for both drained and flooded states.
+test("a land-locked polder is shore enough for the clay pit and raft factory", { skip: skip }, () => {
+	for (const [name, terrain] of [
+		["drained", rf.TERR_POLDER_DRY],
+		["flooded", rf.TERR_POLDER_WET],
+	]) {
+		const options = setup(rf.POLDER_1, terrain, false).store.context.eligibleBuildingsToBuild
+		assert.ok(options.includes(rf.BLDG_CLAY_PIT), `clay pit is offered on a land-locked ${name} polder`)
+		assert.ok(options.includes(rf.BLDG_RAFT_FACTORY), `raft factory is offered on a land-locked ${name} polder`)
+	}
 
 	const shore = setup(rf.POLDER_1, rf.TERR_POLDER_DRY, true).store.context.eligibleBuildingsToBuild
 	assert.ok(shore.includes(rf.BLDG_CLAY_PIT), "clay pit is offered on a polder next to the sea")
@@ -202,12 +208,12 @@ test("a land tile next to a polder is shore", { skip: skip }, () => {
 	assert.ok(store.context.eligibleBuildingsToBuild.includes(rf.BLDG_RAFT_FACTORY), "raft factory on land next to a drained polder")
 })
 
-test("MBA (Coast) may be built on a polder that is shore, but not a land-locked one", { skip: skip }, () => {
+test("MBA (Coast) may be built on a polder, land-locked or shore", { skip: skip }, () => {
 	const landLocked = setup(rf.POLDER_1, rf.TERR_POLDER_DRY, false)
 	landLocked.store.gameOptions.useManagement = true
 	landLocked.store.internalStartingOptions.push(rf.SO_MANAGEMENT)
 	build.setEligibleItemsToBuild(0, 0)
-	assert.ok(!landLocked.store.context.eligibleBuildingsToBuild.includes(rf.BLDG_MBA_COAST), "no Coast MBA on a land-locked polder")
+	assert.ok(landLocked.store.context.eligibleBuildingsToBuild.includes(rf.BLDG_MBA_COAST), "Coast MBA on a land-locked polder")
 
 	const shore = setup(rf.POLDER_1, rf.TERR_POLDER_DRY, true)
 	shore.store.gameOptions.useManagement = true

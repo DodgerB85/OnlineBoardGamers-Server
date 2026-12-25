@@ -12,9 +12,8 @@ import { ROAD_CELLS, JUNCTION_CELLS } from "./DDLroadCells.js"
 
 const t = i18n.global.t
 
-// Automated accounts only. A human or administrator here would bypass the turn
-// check and submit actions for whichever seat is active.
-export const SUPER_USERS = ["BotKickStarter"]
+// Accounts allowed to act for any seat. Server rights come from Profile.is_game_admin.
+export { SUPER_USERS } from "../../../../Lobby/static/Lobby/common/superUsers.js"
 export const DEBUG_USERS = []
 export const BOT_NAME = "DdlBot"
 
@@ -39,10 +38,16 @@ export const ALL_PHASES = [PHASE_SETUP, PHASE_MAIN, PHASE_GAME_OVER]
 
 // Starting options (mirror DDLconstants.py)
 export const SO_AUCTION = 1
+export const SO_TRAINING_GAME = 102
+
+// Starting piece counts (mirror DDLrules.createInitialState)
+export const STARTING_CUBES = 30
+export const STARTING_PRIVILEGES = 10
 
 // Turn states, local only (not saved in gameflow.phase)
 export const TURN_SETUP_AUCTION = "AUCTION"
 export const TURN_SETUP_TIEBREAK = "TIEBREAK"
+export const TURN_SETUP_POSITION = "SETUP_POSITION"
 export const TURN_SETUP_GEAR = "SETUP_GEAR"
 export const TURN_SETUP_PLANET = "SETUP_PLANET"
 export const TURN_CHOOSE = "CHOOSE"
@@ -59,19 +64,89 @@ export const ACT_PATHWAY = 5
 export const ACT_EXPLORE = 6
 export const ACT_TRADE_OFFER = 7
 
-// History event types
+// History system events (0-15). Actions use actionCode(ActionType) from HIST_ACTION_BASE.
 export const HIST_NEW_GAME = 0
-export const HIST_ENERGY = 1
-export const HIST_ACTION_START = 2
-export const HIST_HIGHWAY = 3
-export const HIST_MOVE = 4
-export const HIST_BUILD = 5
-export const HIST_TRADE = 6
-export const HIST_PATHWAY = 7
-export const HIST_TRADE_OFFER = 8
-export const HIST_END_TURN = 9
-export const HIST_GAME_END = 10
-export const HIST_AUCTION = 11
+export const HIST_END_TURN = 1
+export const HIST_SKIP_TURN = 2
+export const HIST_GAME_END = 3
+export const HIST_AUCTION = 4
+export const HIST_MISSING = 5
+export const HIST_REWIND = 6
+
+export const HIST_ACTION_BASE = 16
+export const ActionType = Object.freeze({
+	SETUP_GEAR: "SETUP_GEAR",
+	SETUP_PLANET: "SETUP_PLANET",
+	SETUP_POSITION: "SETUP_POSITION",
+	COLLECT_ENERGY: "COLLECT_ENERGY",
+	ACTION_START: "ACTION_START",
+	PLACE_HIGHWAY: "PLACE_HIGHWAY",
+	MOVE: "MOVE",
+	EXPLORE: "EXPLORE",
+	PLACE_PATHWAYS: "PLACE_PATHWAYS",
+	USE_PATHWAY: "USE_PATHWAY",
+	BUILD_FACTORY: "BUILD_FACTORY",
+	BUILD_SITE: "BUILD_SITE",
+	CLAIM_PRIVILEGE: "CLAIM_PRIVILEGE",
+	TRADE_MINE: "TRADE_MINE",
+	TRADE_FACTORY: "TRADE_FACTORY",
+	TRADE_CONSUMER: "TRADE_CONSUMER",
+	BUY_GEAR: "BUY_GEAR",
+	PROPOSE_TRADE: "PROPOSE_TRADE",
+	ACCEPT_TRADE: "ACCEPT_TRADE",
+	DECLINE_TRADE: "DECLINE_TRADE",
+	DISCARD_CARGO: "DISCARD_CARGO",
+	DISCARD_ENERGY: "DISCARD_ENERGY",
+	START_MOVEMENT: "START_MOVEMENT",
+	STOP_MOVEMENT: "STOP_MOVEMENT",
+	QUEUE_ADD: "QUEUE_ADD",
+	QUEUE_REMOVE: "QUEUE_REMOVE",
+	QUEUE_CLEAR: "QUEUE_CLEAR",
+})
+export const ACTION_VALUES = Object.values(ActionType)
+export const ACTION_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]))
+export const ACTION_BY_CODE = Object.fromEntries(ACTION_VALUES.map((action, index) => [action, HIST_ACTION_BASE + index]).map(([action, code]) => [code, action]))
+export function actionCode(action) {
+	return ACTION_CODE[action]
+}
+export function actionTypeByCode(code) {
+	return ACTION_BY_CODE[code] ?? null
+}
+
+/** Fixed parameter order for compact history actions. Append only; the stored mask is a bitmask of these indexes. */
+export const ACTION_PARAM_KEYS = [
+	"gear",
+	"planet",
+	"position",
+	"turn",
+	"colour",
+	"count",
+	"shortage",
+	"gains",
+	"fromQueue",
+	"reuseHighwayNode",
+	"node",
+	"free",
+	"path",
+	"from",
+	"column",
+	"tile",
+	"pathways",
+	"factory",
+	"points",
+	"randomGood",
+	"gearSlot",
+	"kind",
+	"sourcePlanet",
+	"sourceKind",
+	"good",
+	"to",
+	"give",
+	"receive",
+	"tradeId",
+	"index",
+]
+export const ACTION_PARAM_BIT = Object.fromEntries(ACTION_PARAM_KEYS.map((key, index) => [key, 1 << index]))
 
 // Vote topics (mirror Lobby.sharedFunctions.constants)
 export const DELETE_VOTE_TOPIC = "delete_game_votes"
@@ -344,6 +419,143 @@ export const ROUTES_BY_ID = Object.fromEntries(ROUTES.map((r) => [r.id, r]))
 export const ROUTE_DOTS = Object.fromEntries(Object.entries(ROAD_CELLS).map(([id, cells]) => [id, cells.map(cellCentre)]))
 export { ROAD_CELLS, JUNCTION_CELLS }
 
+// Compact export contract ---------------------------------------------------
+// Alpha: saves use only the current compact format; there is no legacy reader.
+// Envelope: [EXPORT_VERSION, compactState, compactHistory, turn, opening, displayNames]
+export const EXPORT_VERSION = 2
+export const EXPORT_STATE = 1
+export const EXPORT_HISTORY = 2
+export const EXPORT_TURN = 3
+export const EXPORT_OPENING = 4
+export const EXPORT_DISPLAY_NAMES = 5
+export const EXPORT_LENGTH = 6
+
+// Opening forms: a setup recipe keyed by seed, or a compact state snapshot for
+// copied/custom positions whose opening a seed alone cannot reproduce.
+export const SETUP_RECIPE = -1
+export const SETUP_RECIPE_SEED = 1
+export const SETUP_RECIPE_PLAYERS = 2
+export const SETUP_RECIPE_AUCTION = 3
+export const OPENING_COMPACT = 0
+
+// Compact state root slots.
+export const STATE_PLAYERS = 0
+export const STATE_BOARD = 1
+export const STATE_GAMEFLOW = 2
+export const STATE_FOR_GAME_OVER = 3
+
+// Player tuple slots. Essential final-score fields come first so a finished-game
+// export can trim everything after them.
+export const PS_NAME = 0
+export const PS_DISPLAY_NAME = 1
+export const PS_COLOUR = 2
+export const PS_SCORE = 3
+export const PS_AUCTION_BID = 4
+export const PS_MISSING = 5
+export const PS_ENERGY = 6
+export const PS_VIRTUAL = 7
+export const PS_GOODS = 8
+export const PS_GEAR = 9
+export const PS_SHIP = 10
+export const PS_CUBES = 11
+export const PS_PRIVILEGES = 12
+export const PS_PATHWAYS = 13
+export const PS_FREE_TRADE_TILES = 14
+export const PS_COLLECT_QUEUE = 15
+export const PS_EXTRA = 16
+
+// Board tuple slots.
+export const BOARD_PLANETS = 0
+export const BOARD_CONSUMER_SLOTS = 1
+export const BOARD_FACTORY_STOCK = 2
+export const BOARD_TRADES = 3
+export const BOARD_TURN_CUBES = 4
+export const BOARD_HIGHWAYS = 5
+export const BOARD_ENERGY_STOCK = 6
+export const BOARD_EXTRA = 7
+
+// Planet tuple slots.
+export const PLANET_ID = 0
+export const PLANET_START = 1
+export const PLANET_MINE = 2
+export const PLANET_SITE = 3
+export const PLANET_FACTORY = 4
+export const PLANET_PRIVILEGES = 5
+export const PLANET_PATHWAYS = 6
+export const PLANET_EXTRA = 7
+
+export const SITE_KIND = 0
+export const SITE_TILE_ID = 1
+export const SITE_BUILT = 2
+export const SITE_EXTRA = 3
+
+export const FACTORY_TYPE_ID = 0
+export const FACTORY_EXTRA = 1
+
+export const PATHWAY_OWNER = 0
+export const PATHWAY_DIR = 1
+export const PATHWAY_EXTRA = 2
+
+// Trade tuple slots.
+export const TRADE_ID = 0
+export const TRADE_FROM = 1
+export const TRADE_TO = 2
+export const TRADE_GIVE = 3
+export const TRADE_RECEIVE = 4
+export const TRADE_PLANET_ID = 5
+export const TRADE_STATUS = 6
+export const TRADE_CREATED_TURN = 7
+export const TRADE_EXTRA = 8
+
+// Gameflow tuple slots.
+export const FLOW_TURN = 0
+export const FLOW_PHASE = 1
+export const FLOW_TURN_ORDER = 2
+export const FLOW_FULL_TURN_ORDER = 3
+export const FLOW_SETUP = 4
+export const FLOW_ACTION_TURN = 5
+export const FLOW_TURN_TYPE = 6
+export const FLOW_ACTION_STAGE = 7
+export const FLOW_FREE_ACTION_TURN = 8
+export const FLOW_FREE_HIGHWAYS_LEFT = 9
+export const FLOW_MOVEMENT = 10
+export const FLOW_PENDING_EXPLORE = 11
+export const FLOW_FINAL_POSITIONS = 12
+export const FLOW_WINNER_NAMES = 13
+export const FLOW_END_REASON = 14
+export const FLOW_EXTRA = 15
+
+// gameflow.setup tuple slots.
+export const SETUP_AUCTION = 0
+export const SETUP_STAGE = 1
+export const SETUP_GEAR_DONE = 2
+export const SETUP_PLANET_DONE = 3
+export const SETUP_AUCTION_BIDS = 4
+export const SETUP_AUCTION_ORDER = 5
+export const SETUP_AUCTION_POSITIONS = 6
+export const SETUP_TIEBREAK_PLAYERS = 7
+export const SETUP_AUCTION_RESOLVED = 8
+export const SETUP_EXTRA = 9
+
+// Enum tables: compact state stores indexes into these, not strings.
+export const TURN_TYPE_VALUES = [TURN_CHOOSE, TURN_ACTION, TURN_GAME_OVER]
+export const SETUP_STAGE_VALUES = [TURN_SETUP_AUCTION, TURN_SETUP_TIEBREAK, TURN_SETUP_POSITION, TURN_SETUP_GEAR, TURN_SETUP_PLANET, "DONE"]
+export const TRADE_STATUS_VALUES = ["pending", "accepted", "declined", "expired"]
+export const SITE_KIND_VALUES = ["consumer", "spaceyard"]
+export const PATHWAY_DIR_VALUES = ["in", "out"]
+export const PRIVILEGE_KIND_VALUES = ["mine", "site", "factory"]
+export const MISSING_REASON_VALUES = ["missing", "resign", "kickout", "timeout"]
+export const GEAR_VALUES = GEAR_TYPES.map((gear) => gear.key)
+export const END_REASON_VALUES = ["actionTrack", "notEnoughPlayers", "admin", "resign", "kickout", "missing", "timeout", "turnLimit", "lastPlayer"]
+
+// Static board node table: P0..P15, J0/J1, then every printed road-dot node.
+export const NODE_VALUES = [
+	...PLANETS.map((planet) => "P" + planet.id),
+	...JUNCTIONS.map((junction) => junction.id),
+	...ROUTES.flatMap((route) => Array.from({ length: route.length - 1 }, (_, index) => `S${route.id}:${index + 1}`)),
+]
+export const NODE_INDEX = Object.fromEntries(NODE_VALUES.map((node, index) => [node, index]))
+
 export function nodeCoord(nodeId) {
 	return NODE_COORDS[nodeId] || [0, 0]
 }
@@ -355,22 +567,6 @@ export function planetByNode(nodeId) {
 
 export function isPlanetNode(nodeId) {
 	return typeof nodeId === "string" && nodeId.startsWith("P")
-}
-
-// History / UI helpers ----------------------------------------------------
-export const HISTORY_LABELS = {
-	[HIST_NEW_GAME]: "New game",
-	[HIST_ENERGY]: "Collect energy",
-	[HIST_ACTION_START]: "Start action turn",
-	[HIST_HIGHWAY]: "Build highway",
-	[HIST_MOVE]: "Move",
-	[HIST_BUILD]: "Build",
-	[HIST_TRADE]: "Trade",
-	[HIST_PATHWAY]: "Place Schr\u00f6dinger pathway",
-	[HIST_TRADE_OFFER]: "Player trade",
-	[HIST_END_TURN]: "End turn",
-	[HIST_GAME_END]: "Game end",
-	[HIST_AUCTION]: "Starting auction",
 }
 
 export function doAdminAlrt(msg) {

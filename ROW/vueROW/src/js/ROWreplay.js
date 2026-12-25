@@ -3,223 +3,208 @@
  * position, snapshot each step, then restore the live position on exit.
  */
 import * as model from "./ROWmodel"
-import { deserializeGame, serializeGame } from "./ROWfuncs"
-import { JavaRandom, isCattleCard, isObjectiveCard, shuffle as shuffleArray } from "./ROWcore"
-import { OBJECTIVE_CARD_TYPES } from "./ROWdata"
-import { PHASE_GAME_OVER, PHASE_MAIN } from "./ROWreference"
+import { deserializeGame, expandAction, expandHistoryAction, serializeGame } from "./ROWfuncs"
+import { expandGameState, expandSetupRecipe } from "./ROWserialize"
+import { JavaRandom, HIDDEN_INFO_ACTIONS } from "./ROWcore"
+import * as rf from "./ROWreference"
 import i18n from "../i18n"
 import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
+import { applyAdminChanges } from "./ROWadmin"
+import { highlightHistoryEntry } from "./ROWhistory"
 
 function clone(value) {
 	return JSON.parse(JSON.stringify(value))
 }
 
-/**
- * A copy becomes a training game, so replace every hidden card belonging to
- * another seat and every hidden deck. The copier's own hand and objectives are
- * kept; the total card multiset is preserved.
- */
-export function sanitizeCopyFrame(frame, playerName, rng = new JavaRandom(Math.floor(Math.random() * 2 ** 48))) {
-	const copy = clone(frame)
-	const playerStates = copy?.playerStates
-	if (!playerStates) return copy
-
-	const names = Object.keys(playerStates)
-	const keepName = names.includes(playerName) ? playerName : null
-	const isCattle = (card) => !!card && typeof card === "object" && isCattleCard(card)
-	const isObjective = (card) => !!card && (typeof card === "string" || (typeof card === "object" && isObjectiveCard(card)))
-	const cattlePool = []
-	const objectiveIds = []
-	const objectiveCards = new Map()
-	const addObjective = (card) => {
-		const id = typeof card === "string" ? card : card?.id
-		if (!id) return
-		objectiveIds.push(id)
-		if (card && typeof card === "object") objectiveCards.set(id, clone(card))
-		else if (!objectiveCards.has(id) && OBJECTIVE_CARD_TYPES[id]) objectiveCards.set(id, clone(OBJECTIVE_CARD_TYPES[id]))
-	}
-	const cardForId = (id) => {
-		const card = objectiveCards.get(id) ?? OBJECTIVE_CARD_TYPES[id]
-		return card ? clone(card) : { id }
-	}
-
-	const slots = []
-	for (const name of names) {
-		const ps = playerStates[name]
-		if (name === keepName) {
-			if (ps.drawStack?.length > 1) shuffleArray(ps.drawStack, rng)
-			continue
-		}
-		const cattleHand = []
-		const objectiveHand = []
-		ps.hand = (ps.hand ?? []).map((card, index) => {
-			if (isCattle(card)) {
-				cattlePool.push(card)
-				cattleHand.push(index)
-				return null
-			}
-			if (isObjective(card)) {
-				addObjective(card)
-				objectiveHand.push(index)
-				return null
-			}
-			return card
-		})
-		let cattleDraw = 0
-		let objectiveDraw = 0
-		for (const card of ps.drawStack ?? []) {
-			if (isCattle(card)) {
-				cattlePool.push(card)
-				cattleDraw++
-			} else if (isObjective(card)) {
-				addObjective(card)
-				objectiveDraw++
-			}
-		}
-		ps.drawStack = []
-		const objectiveCount = (ps.objectives ?? []).length
-		for (const id of ps.objectives ?? []) addObjective(id)
-		ps.objectives = []
-		slots.push({ ps, cattleHand, objectiveHand, cattleDraw, objectiveDraw, objectiveCount })
-	}
-
-	let cattleMarketDraw = 0
-	for (const card of copy.cattleMarket?.drawStack ?? []) {
-		if (isCattle(card)) {
-			cattlePool.push(card)
-			cattleMarketDraw++
-		}
-	}
-	if (copy.cattleMarket) copy.cattleMarket.drawStack = []
-
-	let objectiveDrawCount = 0
-	for (const card of copy.objectiveCards?.drawStack ?? []) {
-		addObjective(card)
-		objectiveDrawCount++
-	}
-	if (copy.objectiveCards) copy.objectiveCards.drawStack = []
-
-	let startingObjectiveCount = 0
-	for (const card of copy.startingObjectiveCards ?? []) {
-		addObjective(card)
-		startingObjectiveCount++
-	}
-	if (copy.startingObjectiveCards) copy.startingObjectiveCards = []
-
-	shuffleArray(cattlePool, rng)
-	shuffleArray(objectiveIds, rng)
-	const takeCattle = () => cattlePool.pop()
-	const takeObjectiveId = () => objectiveIds.pop()
-
-	for (const slot of slots) {
-		for (const index of slot.cattleHand) {
-			const card = takeCattle()
-			if (card) slot.ps.hand[index] = card
-		}
-		for (const index of slot.objectiveHand) {
-			const id = takeObjectiveId()
-			if (id) slot.ps.hand[index] = cardForId(id)
-		}
-		for (let i = 0; i < slot.cattleDraw; i++) {
-			const card = takeCattle()
-			if (card) slot.ps.drawStack.push(card)
-		}
-		for (let i = 0; i < slot.objectiveDraw; i++) {
-			const id = takeObjectiveId()
-			if (id) slot.ps.drawStack.push(cardForId(id))
-		}
-		if (slot.ps.drawStack.length > 1) shuffleArray(slot.ps.drawStack, rng)
-		for (let i = 0; i < slot.objectiveCount; i++) {
-			const id = takeObjectiveId()
-			if (id) slot.ps.objectives.push(id)
-		}
-	}
-
-	if (copy.cattleMarket) {
-		for (let i = 0; i < cattleMarketDraw; i++) {
-			const card = takeCattle()
-			if (card) copy.cattleMarket.drawStack.push(card)
-		}
-		if (copy.cattleMarket.drawStack.length > 1) shuffleArray(copy.cattleMarket.drawStack, rng)
-	}
-	if (copy.objectiveCards) {
-		for (let i = 0; i < objectiveDrawCount; i++) {
-			const id = takeObjectiveId()
-			if (id) copy.objectiveCards.drawStack.push(cardForId(id))
-		}
-		if (copy.objectiveCards.drawStack.length > 1) shuffleArray(copy.objectiveCards.drawStack, rng)
-	}
-	if (copy.startingObjectiveCards) {
-		for (let i = 0; i < startingObjectiveCount; i++) {
-			const id = takeObjectiveId()
-			if (id) copy.startingObjectiveCards.push(id)
-		}
-		if (copy.startingObjectiveCards.length > 1) shuffleArray(copy.startingObjectiveCards, rng)
-	}
-	for (const pile of copy.kcSupply?.piles ?? []) if (pile.length > 1) shuffleArray(pile, rng)
-
-	copy.rngState = rng.getState()
-	return copy
+async function yieldForPaint() {
+	if (typeof requestAnimationFrame !== "undefined") await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+	else await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/**
- * Pure replay builder so the action history can be tested without the store.
- * `history` is newest-first, matching the stored history log.
- */
-export function buildReplayFrames(initial, history) {
-	if (!initial || initial.v !== 1) return []
-	const frames = [clone(initial)]
-	for (const entry of [...(history ?? [])].reverse()) {
-		if (!entry || typeof entry !== "object") continue
-		if (entry.type === "UNDO") {
-			if (frames.length > 1) frames.pop()
+function* replayHistorySteps(initial, history) {
+	const frames = []
+	const historyIndices = []
+	if (!initial || initial.v !== 1) return { frames, historyIndices }
+	frames.push(clone(initial))
+	historyIndices.push(-1)
+	let turnStart = frames[0]
+	const missing = []
+	const seats = initial.playerOrder ?? initial.players?.map((player) => player.name) ?? []
+	const playerName = (index) => seats[index] ?? null
+	const entries = history ?? []
+	for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+		const entry = entries[entryIndex]
+		if (!Array.isArray(entry)) { yield entryIndex; continue }
+		const [event, playerIndex, , params] = entry
+		const player = playerName(playerIndex)
+		const actionType = rf.actionTypeByCode(event)
+		if (event === rf.HIST_UNDO) {
+			if (frames.length > 1) { frames.pop(); historyIndices.pop() }
+			yield entryIndex
 			continue
 		}
-		if (entry.type === "RESET_WHOLE_TURN") {
-			if (entry.snapshot?.v === 1) frames.push(clone(entry.snapshot))
+		if (event === rf.HIST_RESET_WHOLE_TURN) {
+			frames.push(clone(turnStart))
+			historyIndices.push(entryIndex)
+			yield entryIndex
 			continue
 		}
 		const current = frames[frames.length - 1]
 		if (!current) break
 		const rng = new JavaRandom(0)
 		if (current.rngState) rng.setState(current.rngState)
-		const game = deserializeGame(clone(current))
+		const game = deserializeGame(current)
 		try {
-			if (entry.action) game.perform(entry.player, entry.action, rng)
-			else if (entry.type === "END_TURN") game.endTurn(entry.player, rng)
-			else if (entry.type === "SKIP") game.skip(entry.player)
-			else continue
+			if (event === rf.HIST_ADMIN_EDIT) applyAdminChanges(game, player, params ?? [])
+			else if (event === rf.HIST_END_TURN) {
+				game.endTurn(player, rng)
+				model.skipMissingTurns(game, missing, rng)
+			}
+			else if (event === rf.HIST_KICKOUT || event === rf.HIST_RESIGN) {
+				missing.push(player)
+				model.skipMissingTurns(game, missing, rng)
+			}
+			else if (event === rf.HIST_REWIND) {
+				frames.push(current)
+				historyIndices.push(entryIndex)
+				yield entryIndex
+				continue
+			}
+			else if (event === rf.HIST_SKIP) game.skip(player)
+			else if (actionType) {
+				// The event is the action code; params[0] holds only its extra fields.
+				game.perform(player, expandHistoryAction(event, params?.[0]), rng)
+				// Automatic follow-ups (e.g. a delivery's exchange token) share their
+				// triggering action's frame, so one undo still removes the whole step.
+				for (const followup of params?.slice(1) ?? []) game.perform(player, expandAction(followup), rng)
+			}
+			else { yield entryIndex; continue }
 		} catch {
 			// Stop at the first action this version cannot rebuild rather than
 			// showing a replay that silently diverges from the live game.
 			break
 		}
-		frames.push(clone(serializeGame(game, rng)))
+		const frame = clone(serializeGame(game, rng))
+		if (event === rf.HIST_END_TURN || HIDDEN_INFO_ACTIONS.has(actionType) || frame.currentPlayer !== current.currentPlayer || frame.status !== current.status) turnStart = frame
+		frames.push(frame)
+		historyIndices.push(entryIndex)
+		yield entryIndex
 	}
-	return frames
+	return { frames, historyIndices }
+}
+
+/**
+ * Pure replay builder so the action history can be tested without the store.
+ * `history` is oldest-first; each row is [event, playerIndex, time, params].
+ */
+export function buildReplayFrames(initial, history) {
+	const iterator = replayHistorySteps(initial, history)
+	let result = iterator.next()
+	while (!result.done) result = iterator.next()
+	return result.value.frames
+}
+
+async function buildReplayFramesWithProgress(initial, history, onProgress) {
+	const iterator = replayHistorySteps(initial, history)
+	let result = iterator.next()
+	let lastYield = performance.now()
+	const total = Math.max(1, (history ?? []).length)
+	while (!result.done) {
+		const entryIndex = result.value
+		if (performance.now() - lastYield > 50) {
+			onProgress(Math.round(((entryIndex + 1) / total) * 100))
+			await yieldForPaint()
+			lastYield = performance.now()
+		}
+		result = iterator.next()
+	}
+	onProgress(100)
+	return result.value
+}
+
+/** First frame of the viewer's previous turn before `currentFrame`. */
+export function previousOwnTurnIndex(frames, playerName, currentFrame) {
+	if (!Array.isArray(frames) || !playerName) return null
+	for (let frame = Math.min(currentFrame, frames.length) - 1; frame > 0; frame--) {
+		if (frames[frame]?.currentPlayer === playerName && frames[frame - 1]?.currentPlayer !== playerName) return frame
+	}
+	return null
+}
+
+/** History row shown for the current frame. */
+export function currentFrameHistoryIndex() {
+	const store = useModelStore()
+	return store.replayFrameHistory[store.replayIndex] ?? -1
+}
+
+/** Nearest frame at or before a history row, for jumping from the history panel. */
+export function frameIndexForHistory(historyIndex) {
+	const store = useModelStore()
+	let best = 0
+	for (let index = 0; index < store.replayFrameHistory.length; index++) {
+		if (store.replayFrameHistory[index] <= historyIndex) best = index
+	}
+	return best
+}
+
+export function goToHistoryStep(historyIndex) {
+	const store = useModelStore()
+	if (!store.viewSettings.showReplay) return
+	goToReplayStep(frameIndexForHistory(historyIndex))
 }
 
 /** Enter read-only replay: view the most recent recorded position. */
-export function enterReplay() {
+export async function enterReplay() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (store.viewSettings.showReplay) return
+	if (store.viewSettings.showReplay || store.viewSettings.generatingReplay) return
 	const g = store.game
-	store.liveBeforeReplay = g ? clone(serializeGame(g, model.getRng())) : null
+	if (!g) return
+	store.viewSettings.generatingReplay = true
+	store.viewSettings.replayProgress = 0
+	try {
+		await yieldForPaint()
+		store.liveBeforeReplay = clone(serializeGame(g, model.getRng()))
 
-	if (store.replayInitial && !personal.automaGame) {
-		const rebuilt = buildReplayFrames(store.replayInitial, store.history)
-		if (rebuilt.length > 1) store.replayFrames = rebuilt
-	}
-	if (store.replayFrames.length <= 1) {
+		if (!store.replayInitial && store.replayOpening) {
+			const opening = store.replayOpening
+			const recipe = Array.isArray(opening) && opening[0] === rf.SETUP_RECIPE
+			store.replayInitial = recipe ? expandSetupRecipe(opening, store.state) : expandGameState(opening)
+			store.setupSeed = recipe ? Number(opening[rf.SETUP_RECIPE_SEED]) : null
+			store.setupPlayers = recipe
+				? (opening[rf.SETUP_RECIPE_PLAYERS] ?? []).map((index) => store.state?.players?.[index]).filter(Boolean).map((player) => ({ ...player }))
+				: null
+		}
+		let builtNew = false
+		if (store.replayInitial && !personal.automaGame) {
+			const built = await buildReplayFramesWithProgress(store.replayInitial, store.history, (progress) => {
+				store.viewSettings.replayProgress = progress
+			})
+			if (built.frames.length > 1) {
+				store.replayFrames = built.frames
+				store.replayFrameHistory = built.historyIndices
+				builtNew = true
+			}
+		}
+		if (!builtNew) store.replayFrameHistory = store.replayFrames.map((_, index) => index)
+		if (store.replayFrames.length <= 1) {
+			store.gameMessages.errorText = i18n.global.t("error.noReplayData")
+			store.liveBeforeReplay = null
+			return
+		}
+		store.viewSettings.showReplay = true
+		const requested = window.initData?.spoilerFree ? Math.floor(Number(window.initData.replayStep)) : NaN
+		store.replayIndex = Number.isFinite(requested) && requested > 0 ? Math.min(requested - 1, store.replayFrames.length - 1) : store.replayFrames.length - 1
+		viewFrame()
+	} catch (error) {
+		console.error("ROW replay failed", error)
 		store.gameMessages.errorText = i18n.global.t("error.noReplayData")
-		return
+		store.liveBeforeReplay = null
+	} finally {
+		store.viewSettings.generatingReplay = false
+		store.viewSettings.replayProgress = 0
 	}
-	store.viewSettings.showReplay = true
-	const requested = window.initData?.spoilerFree ? Number(window.initData.replayStep) : NaN
-	store.replayIndex = Number.isInteger(requested) && requested >= 0 ? Math.min(requested, store.replayFrames.length - 1) : store.replayFrames.length - 1
-	viewFrame()
 }
 
 /** Jump to a frame (used by the replay slider). */
@@ -246,49 +231,12 @@ function viewFrame() {
 	const frame = store.replayFrames[store.replayIndex]
 	if (frame) {
 		model.restoreRng(frame)
-		store.setGame(deserializeGame(clone(frame)))
+		store.setGame(deserializeGame(frame))
 	}
 	store.touch()
-}
-
-/** Copy the visible replay frame into a new practice game. */
-export async function copyGameToNewPracticeGame() {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-	const frame = store.replayFrames[store.replayIndex]
-	if (!frame) return null
-
-	// Start the copy at the visible frame, with no earlier history to replay.
-	// Finished games are already public; mid-game copies keep only the copier's
-	// own private cards and re-randomise every other hidden zone.
-	const playerName = personal.name || store.state?.players?.[personal.pov]?.name || ""
-	const snapshot = store.game?.isEnded() ? clone(frame) : sanitizeCopyFrame(frame, playerName)
-	const data = { ...snapshot, history: [], replayInitial: snapshot, turn: store.turn }
-	let csrftoken = ""
-	for (const cookie of document.cookie.split(";")) {
-		const [key, ...rest] = cookie.trim().split("=")
-		if (key === "csrftoken") csrftoken = decodeURIComponent(rest.join("="))
-	}
-
-	try {
-		const response = await fetch("/createGameCopy/", {
-			method: "POST",
-			body: JSON.stringify({
-				action: "copyGame",
-				gameID: personal.gameID,
-				pov: personal.pov,
-				turn: store.turn,
-				phase: store.game?.isEnded() ? PHASE_GAME_OVER : PHASE_MAIN,
-				data: JSON.stringify(data),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		return await response.json()
-	} catch (error) {
-		console.error("Error copying ROW game:", error)
-		return null
-	}
+	const historyIndex = store.replayFrameHistory[store.replayIndex] ?? -1
+	if (historyIndex >= 0) highlightHistoryEntry(historyIndex)
+	else store.clearHistoryHighlights()
 }
 
 /** Leave replay and restore the live position. */
@@ -296,12 +244,15 @@ export function exitReplay() {
 	const store = useModelStore()
 	if (!store.viewSettings.showReplay) return
 	store.viewSettings.showReplay = false
+	store.viewSettings.generatingReplay = false
+	store.viewSettings.replayProgress = 0
 	store.replayIndex = -1
+	store.clearHistoryHighlights()
 	if (store.liveBeforeReplay) {
 		const snap = store.liveBeforeReplay
 		store.liveBeforeReplay = null
 		model.restoreRng(snap)
-		store.setGame(deserializeGame(clone(snap)))
+		store.setGame(deserializeGame(snap))
 	}
 	store.touch()
 }

@@ -43,6 +43,24 @@
         <li>{% translate "Web" %}</li>
         <li>{% translate "Roads &amp; Boats" %}</li>
         <li>{% translate "UR: 1830 BC" %}</li>
+        {% if "NTR" not in hidden_game_codes %}
+        <li><a href="{% url 'NTR:NTRhelp' %}">{% translate "Napoleon's Triumph" %}</a></li>
+        {% endif %}
+        {% if "ROW" not in hidden_game_codes %}
+        <li><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a></li>
+        {% endif %}
+        {% if "UND" not in hidden_game_codes %}
+        <li><a href="{% url 'UND:UNDhelp' %}">{% translate "Undaunted Normandy" %}</a></li>
+        {% endif %}
+        {% if "LBR" not in hidden_game_codes %}
+        <li><a href="{% url 'LBR:LBRhelp' %}">{% translate "Land Between Rivers" %}</a></li>
+        {% endif %}
+        {% if "PPF" not in hidden_game_codes %}
+        <li><a href="{% url 'PPF:PPFhelp' %}">{% translate "Pax Pamir" %}</a></li>
+        {% endif %}
+        {% if "DDL" not in hidden_game_codes %}
+        <li><a href="{% url 'DDL:DDLhelp' %}">{% translate "Duck Dealer" %}</a></li>
+        {% endif %}
       </ul>
     </div>
     <div class="card section">
@@ -109,6 +127,9 @@
         </div>
         <div class="credits-row">
           <span class="credits-label">{% translate "FCM - Fried Chicken &amp; Stadium modules" %}</span><span class="credits-value">jstur</span>
+        </div>
+        <div class="credits-row">
+          <span class="credits-label">{% translate "Ranchers of the Old West Chief Playtester" %}</span><span class="credits-value">Ettariel</span>
         </div>
       </div>
       <div style="padding-top:16px; font-size:14px; line-height:1.6;">

@@ -5,6 +5,7 @@
 ## Game rules and help
 
 - [Food Chain Magnate](https://www.onlineboardgamers.com/FCM/help/): Rules, interface help and common questions for playing Food Chain Magnate online.
+- [Food Chain Magnate official rulings](https://www.onlineboardgamers.com/FCM/rulingsHelp/): Designer rulings and FAQ answers from BoardGameGeek for the base game and Ketchup expansion.
 - [Food Chain Magnate coffee rules](https://www.onlineboardgamers.com/FCM/coffeeHelp/): How coffee tokens, pricing and reserves work.
 - [Food Chain Magnate China expansion](https://www.onlineboardgamers.com/FCM/chinaHelp/): Rules for the China expansion.
 - [Food Chain Magnate fan expansions](https://www.onlineboardgamers.com/FCM/fanExpansionsHelp/): Fan expansion rules.
@@ -18,7 +19,13 @@
 - [Bus](https://www.onlineboardgamers.com/BUS/help/): Rules and gameplay help for Bus.
 - [Roads & Boats](https://www.onlineboardgamers.com/RNB/help/): Rules and gameplay help for Roads & Boats.
 - [UR: 1830 BC](https://www.onlineboardgamers.com/URR/help/): Rules and gameplay help for UR: 1830 BC.
-
+- [Ranchers of the Old West](https://www.onlineboardgamers.com/ROW/help/): Rules and gameplay help for Ranchers of the Old West.
+{% if "UND" not in hidden_game_codes %}- [Undaunted Normandy](https://www.onlineboardgamers.com/UND/help/): Rules and gameplay help for Undaunted Normandy.
+{% endif %}
+{% if "PPF" not in hidden_game_codes %}- [Pax Pamir](https://www.onlineboardgamers.com/PPF/help/): Rules and gameplay help for Pax Pamir.
+{% endif %}
+{% if "NTR" not in hidden_game_codes %}- [Napoleon's Triumph](https://www.onlineboardgamers.com/NTR/help/): Rules and gameplay help for Napoleon's Triumph.
+{% endif %}
 ## Site information
 
 - [All game help](https://www.onlineboardgamers.com/help/): Index of rules and help pages for every game.

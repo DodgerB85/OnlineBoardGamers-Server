@@ -52,6 +52,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.topMenuViews.generatingReplay) return
 	if (!store.topMenuViews.showReplay) {
 		store.replayResetData = funcs.exportModel(true) // FIZ
 		store.topMenuViews.showReplay = true
@@ -71,18 +72,12 @@ function toggleNotes() {
 	store.topMenuViews.showNotes = !store.topMenuViews.showNotes
 }
 function toggleChat() {
+	if (store.topMenuViews.showHistory) store.clearHistoryHelpers()
 	store.topMenuViews.showHistory = false
 	document.getElementById("boardContainer").classList.remove("slideRight")
 	if (store.topMenuViews.showChat) store.topMenuViews.showChat = false
 	else {
 		store.topMenuViews.showChat = true
-		setTimeout(function () {
-			var el = document.getElementById("wholeChat")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
-		}, 50)
 	}
 	WS.StartWebSocket().catch(() => {
 		console.log("WebSocket background task initialized.")
@@ -98,11 +93,6 @@ function toggleHistory() {
 	} else {
 		store.topMenuViews.showHistory = true
 		setTimeout(function () {
-			var el = document.getElementById("history")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
 			var offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)
@@ -227,7 +217,7 @@ function toggleReserve() {
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />
 
-				<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+				<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 						{{ $t("topMenu.timeToNextKickout") }}
 						<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>

@@ -1,0 +1,1135 @@
+//! Presidency operations: Trade, Commander (Deploy), Governors (Administer), and firm order filling.
+
+use crate::action::*;
+use crate::blackmail::BmWindow;
+use crate::crown::Favor;
+use crate::data::*;
+use crate::flow::{Chk, Roll};
+use crate::state::*;
+
+const TRADE: u32 = 1000;
+const COMMANDER: u32 = 1001;
+/// Queue entry for the Company; any other value is a firm manager seat.
+const COMPANY: u32 = 0xFFFF;
+/// The Company token: an order filled with no writer.
+pub(crate) const TOKEN: u8 = 255;
+
+impl Unit {
+    /// The pieces it counts as: a Local Alliance counts as its strength.
+    pub(crate) fn value(self) -> u32 {
+        match self {
+            Unit::Ally(i) => data().allies[i as usize].strength,
+            _ => 1,
+        }
+    }
+}
+
+impl State {
+    pub(crate) fn pres_treasury(&self, p: u8) -> u32 {
+        self.treasury[Office::President(p).ix()]
+    }
+
+    pub(crate) fn op_presidency(&mut self, p: u8) -> bool {
+        let pres = Office::President(p);
+        loop {
+            match self.ctx.j {
+                0 => {
+                    if self.firms_reveal(p) {
+                        return false; // `ph_operation` runs the Connection window, then calls again
+                    }
+                    let mut pos: Vec<u32> = vec![];
+                    if self.president_seat(p).is_some() {
+                        pos.push(TRADE);
+                    }
+                    if self.armies[p as usize].commander.is_some() {
+                        pos.push(COMMANDER);
+                    }
+                    for r in 0..REGIONS as u8 {
+                        if self.regions[r as usize].ctrl == Some(p)
+                            && self.holder(Office::Governor(r)).is_some()
+                        {
+                            pos.push(r as u32);
+                        }
+                    }
+                    self.ctx.pos = pos;
+                    self.ctx.j = 1;
+                }
+                1 => {
+                    // No Dead Actions: drop positions that could do nothing right now
+                    let live: Vec<u32> = (self.ctx.pos.iter().copied())
+                        .filter(|&x| match x {
+                            TRADE => self.trade_feasible(p),
+                            COMMANDER => {
+                                self.legal_ally_buy().len() > 1 || self.legal_deploy_target().len() > 1
+                            }
+                            _ => true,
+                        })
+                        .collect();
+                    self.ctx.pos = live;
+                    if self.ctx.pos.is_empty() {
+                        self.ctx.j = 60;
+                        continue;
+                    }
+                    let decider = self.president_seat(p).or(self.chairman());
+                    match (self.ctx.pos.len(), decider) {
+                        (1, _) | (_, None) => {
+                            let pos = self.ctx.pos.remove(0);
+                            self.start_pos(pos, p);
+                        }
+                        (_, Some(d)) => {
+                            self.decide(d, Kind::PresOrder);
+                            return true;
+                        }
+                    }
+                }
+                // ---- Trade
+                10 => {
+                    if !self.trade_feasible(p) {
+                        self.ctx.j = 1;
+                        continue;
+                    }
+                    let s = self.president_seat(p).unwrap();
+                    self.decide(s, Kind::TradeDeclare);
+                    return true;
+                }
+                11 => {
+                    let s = self.president_seat(p).unwrap();
+                    self.decide(s, Kind::TradeSpend);
+                    return true;
+                }
+                // ---- order filling queue (Company and firms)
+                12 => {
+                    if self.ctx.amounts.is_empty() {
+                        if self.ctx.queue.is_empty() {
+                            self.ctx.j = 1;
+                            continue;
+                        }
+                        let low = self.ctx.queue.iter().map(|e| e.0).min().unwrap();
+                        let tied: Vec<(i32, u32)> = self
+                            .ctx
+                            .queue
+                            .iter()
+                            .filter(|e| e.0 == low)
+                            .copied()
+                            .collect();
+                        if tied.len() == 1 {
+                            self.next_filler(tied[0].1);
+                            continue;
+                        }
+                        let d = self.tie_decider(p);
+                        self.decide(d, Kind::FillOrder);
+                        return true;
+                    }
+                    let who = self.ctx.amounts[0];
+                    if who == COMPANY {
+                        if self.ctx.flag {
+                            // finished placing
+                            self.company_fill_done(p);
+                            self.ctx.amounts.remove(0);
+                            self.ctx.flag = false;
+                            continue;
+                        }
+                        let s = self.president_seat(p).unwrap();
+                        let opts = self.place_options(p);
+                        if self.ctx.k == 0 || opts.is_empty() {
+                            self.ctx.flag = true;
+                            continue;
+                        }
+                        // a single possible placement is forced
+                        if opts.len() == 1 {
+                            self.do_place(opts[0].clone());
+                            continue;
+                        }
+                        self.decide(s, Kind::TradePlace);
+                        return true;
+                    }
+                    if self.firm_fill_wait(p) {
+                        return true;
+                    }
+                }
+                // ---- Commander
+                20 => {
+                    let c = self.armies[p as usize].commander.unwrap();
+                    if self.legal_ally_buy().len() > 1 {
+                        self.decide(c, Kind::AllyBuy);
+                        return true;
+                    }
+                    self.ctx.j = 22;
+                }
+                21 => {
+                    let pr = self.president_seat(p).unwrap();
+                    self.decide(pr, Kind::AllyApprove);
+                    return true;
+                }
+                22 => {
+                    let Some(c) = self.armies[p as usize].commander else {
+                        self.ctx.j = 1;
+                        continue;
+                    };
+                    if self.legal_deploy_target().len() > 1 {
+                        self.decide(c, Kind::DeployTarget);
+                        return true;
+                    }
+                    self.ctx.j = 1;
+                }
+                23 => {
+                    let Some(c) = self.armies[p as usize].commander else {
+                        self.ctx.j = 1;
+                        continue;
+                    };
+                    self.decide(c, Kind::DeployExhaust);
+                    return true;
+                }
+                // ---- Governor
+                30 => {
+                    let r = self.ctx.target;
+                    let Some(g) = self.holder(Office::Governor(r)) else {
+                        self.ctx.j = 1;
+                        continue;
+                    };
+                    if self.ctx.pool == 0 {
+                        self.ctx.j = 1;
+                        continue;
+                    }
+                    self.decide(g, Kind::Administer);
+                    return true;
+                }
+                31 => {
+                    let g = self.holder(Office::Governor(self.ctx.target)).unwrap();
+                    self.decide(g, Kind::AdministerChoose);
+                    return true;
+                }
+                // ---- finish
+                60 => {
+                    // firms fill after the Commander and Governors when the Company did not trade
+                    if self.ctx.flag2 {
+                        self.ctx.flag2 = false;
+                        let q = self.firm_queue(p);
+                        if !q.is_empty() {
+                            self.ctx.queue = q;
+                            self.ctx.j = 12;
+                            continue;
+                        }
+                    }
+                    self.ctx.i += 1;
+                    let i = self.ctx.i;
+                    self.ctx = Ctx::default();
+                    self.ctx.i = i;
+                    self.ctx.j = 90;
+                    self.ctx.office = Some(pres);
+                    return false;
+                }
+                _ => {
+                    self.ctx.j = 1;
+                }
+            }
+        }
+    }
+
+    fn start_pos(&mut self, pos: u32, p: u8) {
+        // the Crown Handbook favors bought for one position end with it
+        self.ctx.tried.retain(|(_, a)| !matches!(a, Action::BuyFavor { .. }));
+        match pos {
+            TRADE => {
+                self.ctx.list.clear();
+                self.ctx.j = 10;
+            }
+            COMMANDER => self.ctx.j = 20,
+            r => {
+                self.ctx.target = r as u8;
+                self.ctx.pool = self.governor_pool(r as u8);
+                self.ctx.prev_fail = false;
+                self.ctx.taxes = 0;
+                self.ctx.j = 30;
+            }
+        }
+        let _ = p;
+    }
+
+    /// The dice a Governor starts each turn with.
+    pub(crate) fn governor_pool(&self, r: u8) -> u32 {
+        let printed = data().office_def(&Office::Governor(r).name()).initial_dice_pool;
+        printed.unwrap_or(3) + self.law_on("zamindar_taxes") as u32
+    }
+
+    pub(crate) fn legal_pres_order(&self) -> Vec<Action> {
+        self.ctx
+            .pos
+            .iter()
+            .map(|&p| match p {
+                TRADE => Action::Act(PresPos::Trade),
+                COMMANDER => Action::Act(PresPos::Commander),
+                r => Action::Act(PresPos::Governor(r as u8)),
+            })
+            .collect()
+    }
+
+    pub(crate) fn do_pres_order(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        let Action::Act(pos) = a else { return };
+        let code = match pos {
+            PresPos::Trade => TRADE,
+            PresPos::Commander => COMMANDER,
+            PresPos::Governor(r) => r as u32,
+        };
+        self.ctx.pos.retain(|&x| x != code);
+        self.start_pos(code, p);
+    }
+
+    pub(crate) fn pres_in_progress(&self) -> u8 {
+        self.ctx.i as u8 - 4
+    }
+
+    // ============================================================ Trade
+
+    pub(crate) fn home_ok(&self, p: u8) -> bool {
+        let region = PRES_REGION[p as usize];
+        let hp = data().home_port(region).unwrap();
+        !self.orders[hp].closed && self.order_empty_for_company(hp)
+    }
+
+    fn order_empty_for_company(&self, o: usize) -> bool {
+        self.orders[o].writer.is_none() && self.orders[o].filled != 1
+    }
+
+    fn trade_feasible(&self, p: u8) -> bool {
+        let s = self.president_seat(p);
+        s.is_some()
+            && !self.traded[p as usize]
+            && self.pres_treasury(p) > 0
+            && self.ships_in_zone(p) > 0
+            && self.home_ok(p)
+    }
+
+    /// Regions where orders could be filled, given the declared set.
+    pub(crate) fn reachable(&self, p: u8, declared: &[u32]) -> Vec<usize> {
+        let home = PRES_REGION[p as usize];
+        let hp = data().home_port(home).unwrap();
+        let allowed = |r: u8| r == home || declared.contains(&(r as u32));
+        let mut seen = vec![hp];
+        let mut i = 0;
+        while i < seen.len() {
+            let o = seen[i];
+            i += 1;
+            for &c in &data().orders[o].conn {
+                let c = c as usize;
+                let r = data().orders[c].region;
+                if !seen.contains(&c)
+                    && allowed(r)
+                    && !self.orders[c].closed
+                    && self.order_empty_for_company(c)
+                {
+                    seen.push(c);
+                }
+            }
+        }
+        seen
+    }
+
+    fn trade_regions_ok(&self, p: u8) -> Vec<u8> {
+        let home = PRES_REGION[p as usize];
+        (0..REGIONS as u8)
+            .filter(|&r| r != home && !PRES_REGION.contains(&r))
+            .filter(|&r| {
+                let mut d = self.ctx.list.clone();
+                if !d.contains(&(r as u32)) {
+                    d.push(r as u32);
+                }
+                self.reachable(p, &d)
+                    .iter()
+                    .any(|&o| data().orders[o].region == r)
+            })
+            .collect()
+    }
+
+    pub(crate) fn legal_trade_declare(&self) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let mut v = vec![Action::No];
+        if self.pres_treasury(p) as usize > self.ctx.list.len() {
+            v.push(Action::Yes);
+        }
+        let ok = self.trade_regions_ok(p);
+        for r in ok {
+            v.push(Action::Region(r));
+        }
+        for &r in &self.ctx.list {
+            if !v.contains(&Action::Region(r as u8)) {
+                v.push(Action::Region(r as u8));
+            }
+        }
+        v
+    }
+
+    pub(crate) fn do_trade_declare(&mut self, a: Action) {
+        match a {
+            Action::Region(r) => {
+                if let Some(pos) = self.ctx.list.iter().position(|&x| x == r as u32) {
+                    self.ctx.list.remove(pos);
+                } else {
+                    self.ctx.list.push(r as u32);
+                }
+            }
+            Action::Yes => self.ctx.j = 11,
+            _ => self.ctx.j = 1,
+        }
+    }
+
+    pub(crate) fn legal_trade_spend(&self) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let pen = self.ctx.list.len() as u32;
+        ((pen + 1)..=self.pres_treasury(p))
+            .map(Action::Amount)
+            .collect()
+    }
+
+    pub(crate) fn do_trade_spend(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        let Action::Amount(n) = a else { return };
+        let ix = Office::President(p).ix();
+        self.treasury[ix] -= n;
+        let dice = n - self.ctx.list.len() as u32;
+        let roll = self.roll_check(dice, "trade");
+        self.checked(false, p, dice, roll);
+    }
+
+    /// A check was rolled: open the Connection window if someone holds the card, else resolve.
+    pub(crate) fn checked(&mut self, deploy: bool, pres: u8, dice: u32, roll: Roll) {
+        let card = data().card_ix(if deploy {
+            "diplomatic_connection"
+        } else {
+            "mercantile_connection"
+        });
+        if matches!(self.card_loc[card], CardLoc::Hand(_)) {
+            self.pending_roll = Some(PendingRoll {
+                deploy,
+                pres,
+                dice,
+                roll,
+                firm: None,
+            });
+        } else {
+            self.resolve_check(deploy, pres, roll);
+        }
+    }
+
+    /// The pending check stands (no Connection played): apply its result.
+    pub(crate) fn finish_check(&mut self) -> bool {
+        if self.bm_window(BmWindow::Reroll) {
+            return true;
+        }
+        let c = self.pending_roll.take().unwrap();
+        match c.firm {
+            Some(m) => self.firm_rolled(m, c.roll),
+            None => self.resolve_check(c.deploy, c.pres, c.roll),
+        }
+        false
+    }
+
+    pub(crate) fn resolve_check(&mut self, deploy: bool, p: u8, r: Roll) {
+        if deploy {
+            return self.deploy_result(p, r.kind);
+        }
+        match r.kind {
+            Chk::Success => {
+                self.traded[p as usize] = true;
+                let ships = self.ships_in_zone(p);
+                let init = ships as i32 - r.successes as i32;
+                self.ctx.queue = self.firm_queue_with_company(p, init);
+                self.ctx.amounts.clear();
+                self.ctx.k = ships;
+                self.ctx.cards.clear();
+                self.ctx.flag = false;
+                self.ctx.n = 0;
+                self.ctx.j = 12;
+            }
+            // the failed Trade may be tried again now or after the other positions
+            Chk::Failure => {
+                self.ctx.pos.push(TRADE);
+                self.ctx.j = 1;
+            }
+            Chk::Catastrophe => {
+                self.vacate(Office::President(p));
+                self.ctx.j = 1;
+            }
+        }
+        if r.kind == Chk::Success {
+            self.ctx.flag2 = false;
+        }
+    }
+
+    /// Fillers with their initiative: the Company (it traded) and the firms of this zone.
+    fn firm_queue_with_company(&mut self, p: u8, init: i32) -> Vec<(i32, u32)> {
+        let mut q = self.firm_queue(p);
+        q.push((init, COMPANY));
+        q
+    }
+
+    /// Firms of this Presidency's zone that traded, with their initiative.
+    fn firm_queue(&mut self, p: u8) -> Vec<(i32, u32)> {
+        (0..self.n())
+            .filter_map(|s| {
+                let f = self.firms[s as usize].as_ref()?;
+                let i = f
+                    .initiative
+                    .filter(|_| f.strategy.is_some_and(|st| st.zone == Some(p)))?;
+                Some((i, s as u32))
+            })
+            .collect()
+    }
+
+    /// Ties in initiative: the operating President decides; if the President is vacant
+    /// or did not trade, the Chairman marker does (rulebook, Filling Orders as a Firm).
+    pub(crate) fn tie_decider(&self, p: u8) -> u8 {
+        match self.president_seat(p) {
+            Some(s) if self.traded[p as usize] => s,
+            _ => self.chair_seat(),
+        }
+    }
+
+    fn next_filler(&mut self, who: u32) {
+        let pos = self.ctx.queue.iter().position(|e| e.1 == who).unwrap();
+        self.ctx.queue.remove(pos);
+        self.ctx.amounts.push(who);
+    }
+
+    pub(crate) fn legal_fill_order(&self) -> Vec<Action> {
+        let low = self.ctx.queue.iter().map(|e| e.0).min().unwrap();
+        self.ctx
+            .queue
+            .iter()
+            .filter(|e| e.0 == low)
+            .map(|e| Action::Select(if e.1 == COMPANY { TOKEN } else { e.1 as u8 }))
+            .collect()
+    }
+
+    pub(crate) fn do_fill_order(&mut self, a: Action) {
+        if let Action::Select(x) = a {
+            self.next_filler(if x == TOKEN { COMPANY } else { x as u32 });
+        }
+    }
+
+    /// Writer placement options for the Company.
+    pub(crate) fn place_options(&self, p: u8) -> Vec<Action> {
+        let home = PRES_REGION[p as usize];
+        let declared = &self.ctx.list;
+        let allowed = |r: u8| r == home || declared.contains(&(r as u32));
+        let mut orders: Vec<usize> = vec![];
+        if self.ctx.cards.is_empty() {
+            let hp = data().home_port(home).unwrap();
+            if !self.orders[hp].closed && self.order_empty_for_company(hp) {
+                orders.push(hp);
+            }
+        } else {
+            for &placed in &self.ctx.cards {
+                for &c in &data().orders[placed as usize].conn {
+                    let c = c as usize;
+                    if !orders.contains(&c)
+                        && !self.ctx.cards.contains(&(c as u8))
+                        && allowed(data().orders[c].region)
+                        && !self.orders[c].closed
+                        && self.order_empty_for_company(c)
+                    {
+                        orders.push(c);
+                    }
+                }
+            }
+        }
+        let mut owners: Vec<u8> = self.writers[p as usize].clone();
+        owners.sort();
+        owners.dedup();
+        if owners.is_empty() {
+            owners.push(TOKEN);
+        }
+        let mut v = vec![];
+        for &o in &orders {
+            for &w in &owners {
+                v.push(Action::Place {
+                    owner: w,
+                    order: o as u8,
+                });
+            }
+        }
+        v
+    }
+
+    pub(crate) fn legal_trade_place(&self) -> Vec<Action> {
+        self.place_options(self.pres_in_progress())
+    }
+
+    pub(crate) fn do_place(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        let Action::Place { owner, order } = a else {
+            return;
+        };
+        let o = order as usize;
+        let value = self.fill_value(o);
+        if owner == TOKEN {
+            self.orders[o].filled = 1;
+        } else {
+            let pos = self.writers[p as usize]
+                .iter()
+                .position(|&x| x == owner)
+                .unwrap();
+            self.writers[p as usize].remove(pos);
+            self.orders[o].writer = Some((owner, p));
+            // writers pay at the end (see company_fill_done)
+            self.ctx.units.push(Unit::Officer(owner));
+            if Some(owner) == self.crown {
+                self.favor(self.president_seat(p).unwrap(), Favor::CrownWriter, 1);
+            }
+        }
+        self.balance += value as i32;
+        self.ctx.cards.push(order);
+        self.ctx.k -= 1;
+        self.ctx.n += 1;
+    }
+
+    fn company_fill_done(&mut self, p: u8) {
+        let filled = self.ctx.n;
+        let pres = self.president_seat(p);
+        // President: £1 per order filled (or to the Balance with Trade Regulations)
+        if self.law_on("trade_regulations") {
+            self.balance += filled as i32;
+        } else if let Some(s) = pres {
+            self.bonus(Office::President(p), s, filled);
+        }
+        // Writers' owners
+        let per = if self.law_on("writer_privileges") {
+            2
+        } else {
+            1
+        };
+        let writers: Vec<u8> = self
+            .ctx
+            .units
+            .iter()
+            .filter_map(|u| {
+                if let Unit::Officer(o) = u {
+                    Some(*o)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for w in writers {
+            if self.law_on("writer_graft_reform") {
+                self.balance += 1;
+            } else {
+                self.gain(w, per);
+            }
+        }
+        self.ctx.units.clear();
+        self.ctx.cards.clear();
+        self.ctx.k = 0;
+        self.ctx.n = 0;
+    }
+
+    // ============================================================ Commander
+
+    pub(crate) fn legal_ally_buy(&self) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let mut v = vec![Action::Done];
+        if self.president_seat(p).is_none() {
+            return v;
+        }
+        for (i, a) in data().allies.iter().enumerate() {
+            if self.ally_army(i) == p && self.ally_active[i] == 0 && self.pres_treasury(p) >= a.cost
+            {
+                v.push(Action::BuyAlly(i as u8));
+            }
+        }
+        v
+    }
+
+    fn buy_ally(&mut self, a: u8) {
+        let p = self.pres_in_progress();
+        let cost = data().allies[a as usize].cost;
+        self.treasury[Office::President(p).ix()] -= cost;
+        self.ally_active[a as usize] = 1;
+    }
+
+    pub(crate) fn do_ally_buy(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        match a {
+            Action::BuyAlly(i) => {
+                let pres = self.president_seat(p);
+                // handbook p.11: a President who paid for one "must give consent" to them all
+                let consented = self.alliance_payers().any(|seat| Some(seat) == pres);
+                if pres == self.armies[p as usize].commander || consented {
+                    self.buy_ally(i);
+                } else {
+                    self.ctx.target = i;
+                    self.ctx.j = 21;
+                }
+            }
+            _ => self.ctx.j = 22,
+        }
+    }
+
+    pub(crate) fn legal_ally_approve(&self) -> Vec<Action> {
+        vec![Action::Yes, Action::No]
+    }
+
+    pub(crate) fn do_ally_approve(&mut self, a: Action) {
+        if a == Action::Yes {
+            self.buy_ally(self.ctx.target);
+            let p = self.pres_in_progress();
+            if self.armies[p as usize].commander == self.crown {
+                self.favor(self.president_seat(p).unwrap(), Favor::CrownAlliance, 1);
+            }
+        }
+        self.ctx.j = 20;
+    }
+
+    /// Deploy targets (rulebook "Deploy" step 1).
+    pub(crate) fn legal_deploy_target(&self) -> Vec<Action> {
+        let p = self.pres_in_progress();
+        let mut v = vec![Action::Done];
+        let home = PRES_REGION[p as usize];
+        let mut assoc: Vec<u8> = vec![home];
+        for r in 0..REGIONS as u8 {
+            if self.regions[r as usize].ctrl == Some(p) && !assoc.contains(&r) {
+                assoc.push(r);
+            }
+        }
+        let mut targets: Vec<u8> = assoc.clone();
+        for &a in &assoc {
+            for &n in &data().regions[a as usize].adj {
+                if !targets.contains(&n) {
+                    targets.push(n);
+                }
+            }
+        }
+        targets.sort();
+        let potential = self.active_dice(p);
+        for r in targets {
+            if PRES_REGION.contains(&r) && r != home {
+                continue;
+            }
+            let reg = &self.regions[r as usize];
+            if let Some(c) = reg.ctrl {
+                if c != p {
+                    continue;
+                }
+                let closed = self.region_orders(r).any(|o| self.orders[o].closed);
+                if !closed && reg.unrest == 0 {
+                    continue;
+                }
+            }
+            if potential > self.empire_strength(r) {
+                v.push(Action::Region(r));
+            }
+        }
+        v
+    }
+
+    /// The pieces of Army `p` that are not exhausted, like ones together.
+    pub(crate) fn ready_units(&self, p: u8) -> Vec<Unit> {
+        let army = &self.armies[p as usize];
+        let officers = army.officers.iter().filter(|o| !o.1).map(|o| Unit::Officer(o.0));
+        let regiments = (0..army.regiments).map(|_| Unit::Regiment);
+        let allies = (0..7)
+            .filter(|&i| self.ally_army(i) == p && self.ally_active[i] == 1)
+            .map(|i| Unit::Ally(i as u8));
+        let mut units: Vec<Unit> = officers.chain(regiments).chain(allies).collect();
+        units.sort();
+        units
+    }
+
+    pub(crate) fn active_dice(&self, p: u8) -> u32 {
+        self.ready_units(p).into_iter().map(Unit::value).sum()
+    }
+
+    pub(crate) fn do_deploy_target(&mut self, a: Action) {
+        match a {
+            Action::Region(r) => {
+                // officers of failed attempts there share the loot
+                if r != self.ctx.target {
+                    self.ctx.used_other = 0;
+                    self.ctx.survivors.clear();
+                }
+                self.ctx.target = r;
+                self.ctx.cur = 0;
+                self.ctx.amounts.clear();
+                self.ctx.j = 23;
+            }
+            _ => self.ctx.j = 1,
+        }
+    }
+
+    pub(crate) fn legal_deploy_exhaust(&self) -> Vec<Action> {
+        let mut v = vec![Action::Done];
+        let mut units = self.ready_units(self.pres_in_progress());
+        units.dedup();
+        v.extend(units.into_iter().map(Action::Exhaust));
+        let pen = self.empire_strength(self.ctx.target);
+        if self.ctx.cur > pen {
+            v.push(Action::Roll);
+        }
+        v
+    }
+
+    pub(crate) fn do_deploy_exhaust(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        // the pieces of this attempt, which players may pay the Crown to exchange
+        match a {
+            Action::Exhaust(unit) => self.ctx.units.push(unit),
+            _ => self.ctx.units.clear(),
+        }
+        match a {
+            Action::Exhaust(Unit::Officer(o)) => {
+                let pos = self.armies[p as usize]
+                    .officers
+                    .iter()
+                    .position(|x| x.0 == o && !x.1)
+                    .unwrap();
+                self.armies[p as usize].officers[pos].1 = true;
+                self.ctx.amounts.push(o as u32);
+                self.ctx.cur += 1;
+            }
+            Action::Exhaust(Unit::Regiment) => {
+                self.armies[p as usize].regiments -= 1;
+                self.armies[p as usize].exhausted_regiments += 1;
+                self.ctx.used_other += 1;
+                self.ctx.cur += 1;
+            }
+            Action::Exhaust(Unit::Ally(i)) => {
+                self.ally_active[i as usize] = 2;
+                self.ctx.used_other += 1;
+                self.ctx.cur += data().allies[i as usize].strength;
+            }
+            Action::Roll => self.deploy_roll(p),
+            _ => self.ctx.j = 1,
+        }
+    }
+
+    /// Handbook p.12: ready pieces exhausted for this attempt, and exhaust others instead.
+    pub(crate) fn exchange_units(&mut self, ready: Vec<Unit>, exhaust: Vec<Unit>) {
+        let p = self.pres_in_progress();
+        let army = &mut self.armies[p as usize];
+        for unit in ready {
+            let pos = self.ctx.units.iter().position(|&u| u == unit).unwrap();
+            self.ctx.units.remove(pos);
+            self.ctx.cur -= unit.value();
+            match unit {
+                Unit::Officer(o) => {
+                    army.officers.iter_mut().find(|x| **x == (o, true)).unwrap().1 = false;
+                    let pos = self.ctx.amounts.iter().position(|&x| x == o as u32).unwrap();
+                    self.ctx.amounts.remove(pos);
+                }
+                Unit::Regiment => {
+                    army.regiments += 1;
+                    army.exhausted_regiments -= 1;
+                    self.ctx.used_other -= 1;
+                }
+                Unit::Ally(i) => {
+                    self.ally_active[i as usize] = 1;
+                    self.ctx.used_other -= 1;
+                }
+            }
+        }
+        for unit in exhaust {
+            self.do_deploy_exhaust(Action::Exhaust(unit));
+        }
+    }
+
+    pub(crate) fn deploy_roll(&mut self, p: u8) {
+        let r = self.ctx.target;
+        let dice = self.ctx.cur - self.empire_strength(r);
+        self.ctx.cur = 0;
+        let roll = self.roll_check(dice, "deploy");
+        self.checked(true, p, dice, roll);
+    }
+
+    fn deploy_result(&mut self, p: u8, kind: Chk) {
+        let (r, cmd) = (self.ctx.target, self.armies[p as usize].commander.unwrap());
+        let exhausted = &self.ctx.amounts;
+        let crown_officers = self.crown.is_some_and(|c| exhausted.contains(&(c as u32)));
+        // 3. check for losses after every attempt, whatever its result
+        self.deploy_losses(p);
+        match kind {
+            // the Crown looks for a target again; a player may retry this one
+            Chk::Failure if Some(cmd) == self.crown => self.ctx.j = 22,
+            Chk::Failure => {}
+            Chk::Catastrophe => {
+                self.trophies_lose_half(cmd);
+                self.armies[p as usize].commander = None;
+                self.ctx.j = 1;
+            }
+            Chk::Success => {
+                // handbook p.11, before the region changes hands
+                match self.regions[r as usize].ctrl {
+                    None if crown_officers => self.favor(cmd, Favor::DeployCrownOfficers, 1),
+                    Some(q) if self.crown_presides(q) && self.crown_writers(q) > 0 => {
+                        self.favor(cmd, Favor::DeployCrownRegion, 1)
+                    }
+                    _ => {}
+                }
+                self.deploy_success(p, r, cmd);
+                self.ctx.j = 22;
+            }
+        }
+    }
+
+    /// Roll a die per officer exhausted in this attempt (never regiments): a 6 returns
+    /// the officer to its owner's supply. Survivors are kept for the loot.
+    pub(crate) fn deploy_losses(&mut self, p: u8) {
+        for o in std::mem::take(&mut self.ctx.amounts)
+            .into_iter()
+            .map(|x| x as u8)
+        {
+            if self.die() == 6 {
+                if let Some(pos) = self.armies[p as usize]
+                    .officers
+                    .iter()
+                    .position(|x| x.0 == o && x.1)
+                {
+                    self.armies[p as usize].officers.remove(pos);
+                }
+            } else {
+                self.ctx.survivors.push(o);
+            }
+        }
+    }
+
+    pub(crate) fn deploy_success(&mut self, p: u8, r: u8, cmd: u8) {
+        let survivors = std::mem::take(&mut self.ctx.survivors);
+        // 1. divide loot
+        let reg = self.regions[r as usize];
+        let mut loot = reg.tower as u32 * 4
+            + if reg.loot_up {
+                data().regions[r as usize].loot_token.value
+            } else {
+                0
+            };
+        loot = loot.max(survivors.len() as u32 + 1);
+        self.note(serde_json::json!({"note": "loot", "region": r, "amount": loot, "toBalance": self.law_on("treasure_reform")}));
+        if self.law_on("treasure_reform") {
+            self.balance += loot as i32;
+        } else {
+            self.divide_loot(cmd, loot, &survivors, self.ctx.used_other);
+        }
+        // 2. trophies
+        self.players[cmd as usize].trophies += reg.tower as u32;
+        self.remove_dome(r);
+        // 3. impose order
+        for o in self.region_orders(r) {
+            self.orders[o].closed = false;
+        }
+        self.regions[r as usize].unrest = 0;
+        // 4. form governorship
+        if self.regions[r as usize].ctrl.is_none() {
+            self.regions[r as usize].ctrl = Some(p);
+            self.regions[r as usize].loot_up = false;
+            if !self.in_play(Office::GovernorGeneral) {
+                self.offices[Office::Governor(r).ix()].in_play = true;
+            }
+            if self.elephant.tail == r && self.elephant.head.is_some() {
+                self.elephant.head = None;
+            }
+        }
+        self.ctx.amounts.clear();
+        self.ctx.used_other = 0;
+    }
+
+    /// Rulebook "Dividing Loot".
+    pub(crate) fn divide_loot(&mut self, cmd: u8, mut loot: u32, officers: &[u8], others: u32) {
+        let order = self.clockwise(cmd);
+        while loot > 0 {
+            for &s in &order {
+                let due = officers.iter().filter(|&&o| o == s).count() as u32 + (s == cmd) as u32;
+                let pay = due.min(loot);
+                self.gain(s, pay);
+                loot -= pay;
+                if loot == 0 {
+                    return;
+                }
+            }
+            loot -= others.min(loot);
+        }
+    }
+
+    /// Remove tower and dome; if it was a capital remove all matching flags.
+    pub(crate) fn remove_dome(&mut self, r: u8) {
+        let flag = self.regions[r as usize].flag;
+        let cap = self.is_capital(r);
+        let reg = &mut self.regions[r as usize];
+        reg.tower = 0;
+        reg.dome = false;
+        reg.flag = None;
+        if let Some(f) = flag {
+            if cap {
+                for x in self.regions.iter_mut() {
+                    if x.flag == Some(f) {
+                        x.flag = None;
+                    }
+                }
+                self.cap[f as usize] = None;
+            } else {
+                self.empire_decline(f);
+            }
+        }
+    }
+
+    /// An empire reduced to its capital alone loses its flag.
+    pub(crate) fn empire_decline(&mut self, f: u8) {
+        let members: Vec<usize> = (0..REGIONS)
+            .filter(|&x| self.regions[x].flag == Some(f))
+            .collect();
+        if members.len() <= 1 {
+            for x in members {
+                self.regions[x].flag = None;
+            }
+            self.cap[f as usize] = None;
+        }
+    }
+
+    // ============================================================ Governors
+
+    pub(crate) fn legal_administer(&self) -> Vec<Action> {
+        vec![Action::Administer, Action::Done]
+    }
+
+    pub(crate) fn do_administer(&mut self, a: Action) {
+        let r = self.ctx.target;
+        if a != Action::Administer {
+            self.ctx.pool = 0;
+            return;
+        }
+        let g = self.holder(Office::Governor(r)).unwrap();
+        let roll = self.roll_check(self.ctx.pool, "administer");
+        let fail_unrest = if self.law_on("zamindar_taxes") { 2 } else { 1 };
+        self.ctx.pool -= 1;
+        match roll.kind {
+            Chk::Success => {
+                self.bonus(
+                    Office::Governor(r),
+                    g,
+                    if self.ctx.prev_fail { 2 } else { 1 },
+                );
+                self.ctx.prev_fail = false;
+                self.ctx.j = 31;
+            }
+            Chk::Failure => {
+                self.regions[r as usize].unrest += fail_unrest;
+                self.ctx.prev_fail = true;
+            }
+            Chk::Catastrophe => {
+                self.regions[r as usize].unrest += fail_unrest;
+                self.vacate(Office::Governor(r));
+                self.ctx.pool = 0;
+            }
+        }
+    }
+
+    pub(crate) fn legal_administer_choose(&self) -> Vec<Action> {
+        let mut v = vec![
+            Action::Tax { to_company: true },
+            Action::Tax { to_company: false },
+        ];
+        if self.total_ship_pieces() < SHIP_PIECES {
+            v.push(Action::BuildShip);
+        }
+        if self.regiments_in_play() < REGIMENTS as u32 {
+            v.push(Action::Regiment);
+        }
+        v
+    }
+
+    pub(crate) fn do_administer_choose(&mut self, a: Action) {
+        let p = self.pres_in_progress();
+        let r = self.ctx.target;
+        let governor = self.holder(Office::Governor(r)).unwrap();
+        let crown_presidency = self.crown_presides(p);
+        match a {
+            Action::BuildShip => {
+                if self.regions[r as usize].ship {
+                    self.regions[r as usize].ship = false;
+                    self.company_ships[p as usize] += 1;
+                    if crown_presidency {
+                        self.favor(governor, Favor::ShipToCrown, 1);
+                    }
+                } else {
+                    self.regions[r as usize].ship = true;
+                }
+            }
+            Action::Regiment => {
+                self.armies[p as usize].regiments += 1;
+                self.foundry_bonus();
+                if crown_presidency {
+                    self.governor_favor(governor, a, Favor::RegimentToCrown);
+                }
+            }
+            Action::Tax { to_company } => {
+                if to_company {
+                    self.balance += 2;
+                } else {
+                    self.treasury[Office::President(p).ix()] += 2;
+                    if crown_presidency {
+                        self.governor_favor(governor, a, Favor::MoneyToCrown);
+                    }
+                }
+                self.ctx.taxes += 1;
+                if self.ctx.taxes > 1 {
+                    self.regions[r as usize].unrest += 1;
+                }
+            }
+            _ => {}
+        }
+        self.ctx.j = 30;
+    }
+
+    /// Handbook p.10: a Governor's Tax and Regiment favors are made once per turn per Presidency.
+    fn governor_favor(&mut self, governor: u8, a: Action, favor: Favor) {
+        let made = self.ctx.tried.iter().any(|(_, x)| *x == a);
+        if made || Some(governor) == self.crown {
+            return;
+        }
+        self.ctx.tried.push((governor, a));
+        self.favor(governor, favor, 1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn madras_turn() -> State {
+        let mut s = State::new(Config { players: 4, scenario: Scenario::S1710, seed: 3, ..Config::default() }).unwrap();
+        for r in s.regions.iter_mut() {
+            r.ctrl = None;
+        }
+        s.ctx = Ctx::default();
+        s.ctx.i = 5; // Madras
+        s.offices[Office::President(1).ix()].holder = Some(0);
+        s
+    }
+
+    #[test]
+    fn deploy_targets_are_home_assoc_and_their_neighbours() {
+        // Deploy step 1: never another President's home; Madras borders only Hyderabad and Mysore
+        let s = madras_turn();
+        let t: Vec<Action> = s.legal_deploy_target();
+        for a in t {
+            if let Action::Region(r) = a {
+                assert!([MADRAS, HYDERABAD, MYSORE].contains(&r), "region {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn dead_trade_and_commander_are_not_offered() {
+        // No Dead Actions: a £0 treasury and no dice leave nothing to choose
+        let mut s = madras_turn();
+        s.treasury[Office::President(1).ix()] = 0;
+        s.armies[1].commander = Some(1);
+        s.armies[1].officers.clear();
+        s.armies[1].regiments = 0;
+        s.ctx.pos = vec![TRADE, COMMANDER];
+        s.ctx.j = 1;
+        s.op_presidency(1);
+        assert_ne!(s.decision.kind, Kind::PresOrder);
+        assert_ne!(s.decision.kind, Kind::TradeDeclare);
+        assert_ne!(s.decision.kind, Kind::DeployTarget);
+    }
+}

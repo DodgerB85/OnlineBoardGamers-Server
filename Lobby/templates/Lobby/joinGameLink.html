@@ -35,7 +35,7 @@
     {% endif %}
 {% endblock canonical %}
 {% block head %}
-    <link href="{% static 'Lobby/CSS/lobby_new.css' %}?v=13" rel="stylesheet" />
+    <link href="{% static 'Lobby/CSS/lobby_new.css' %}" rel="stylesheet" />
 {% endblock head %}
 {% block body %}
     {% compress js %}
@@ -64,6 +64,7 @@
                         class="buttonDiv Leave learningGameConfirmButtons">{% translate "Cancel" %}</button>
             </div>
             {% include "Lobby/joinWarningDiv.html" %}
+            {% include "Lobby/betaGameConfirmDiv.html" %}
         {% endif %}
         <div class="page-header">
             {% if user.is_authenticated %}

@@ -21,6 +21,13 @@ IF ERRORLEVEL 1 (
 
 echo Virtual environment activated.
 
+REM LBR runs its rules in a native Rust module; without it every LBR move fails.
+if not exist "%OBG_HOME%LBR\lbr_rules.pyd" echo WARNING: LBR rules module missing. Run LBR\Compile_Engine.cmd.
+
+REM PPF does the same; without it its moves fail.
+if not exist "%OBG_HOME%PPF\ppf_engine.pyd" echo WARNING: PPF rules module missing. Run PPF\Compile_Engine.cmd.
+if not exist "%OBG_HOME%JCS\jcs_engine.pyd" echo WARNING: JCS rules module missing. Run JCS\Compile_Engine.cmd.
+
 REM --- Set Local Environment Variables for Django-decouple ---
 REM These values will override any existing .env file settings when Django runs.
 REM Add any other variables you need here:
@@ -81,8 +88,17 @@ echo NTR server started.
 start "Vue ROW" /D "%OBG_HOME%\ROW\vueROW" cmd /c "call npm run dev"
 echo ROW server started.
 
+start "Vue UND" /D "%OBG_HOME%\UND\vueUND" cmd /c "call npm run dev"
+echo UND server started.
+
 start "Vue LBR" /D "%OBG_HOME%\LBR\vueLBR" cmd /c "call npm run dev"
 echo LBR server started.
+
+start "Vue PPF" /D "%OBG_HOME%\PPF\vuePPF" cmd /c "call npm run dev"
+echo PPF server started.
+
+start "Vue JCS" /D "%OBG_HOME%\JCS\vueJCS" cmd /c "call npm run dev"
+echo JCS server started.
 
 echo.
 echo ==================================================

@@ -46,13 +46,6 @@ function toggleChat() {
 	if (store.topMenuViews.showChat) store.topMenuViews.showChat = false
 	else {
 		store.topMenuViews.showChat = true
-		setTimeout(function () {
-			var el = document.getElementById("wholeChat")
-			var cs = getComputedStyle(el)
-			var b = document.getElementById("footer").getBoundingClientRect().top
-			var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
-		}, 50)
 	}
 
 	WS.StartWebSocket().catch(() => {
@@ -76,11 +69,6 @@ function toggleHistory() {
 		store.topMenuViews.showHistory = true
 		setTimeout(function () {
 			//document.getElementById('boardContainer').classList.add('slideRight');
-			let el = document.getElementById("history")
-			let cs = getComputedStyle(el)
-			let b = document.getElementById("footer").getBoundingClientRect().top
-			let a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-			el.style["max-height"] = String(parseInt(b - a)) + "px"
 			let offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)
@@ -99,7 +87,7 @@ function loadRewind() {
 }
 
 function clickedLoggedInDiv() {
-	if (personal.name === "BotKickStarter") {
+	if (rf.SUPER_USERS.includes(personal.name)) {
 		personal.pov++
 		if (personal.pov === store.players.length) personal.pov = 0
 		store.gameName = personal.pov
@@ -240,7 +228,7 @@ function canEditPlayers() {
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />
 
-				<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+				<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 						{{ $t('topMenu.timeToNextKickout') }}
 						<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>

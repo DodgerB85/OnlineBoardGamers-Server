@@ -1,116 +1,225 @@
 <script setup>
-import { useModelStore } from '../stores/NTRstore'
-import { t } from '../i18n'
-import { ref, computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { useModelStore } from "../stores/NTRstore.js"
+import * as view from "../js/NTRview"
+import * as replay from "../js/NTRreplay"
+import { approachName, localeName } from "../js/NTRui"
+import { t } from "../i18n"
+import UnitBlock from "./UnitBlock.vue"
 
 const store = useModelStore()
+const newestFirst = ref(true)
+const toggleNewestFirst = ref(true)
+let sortTimer = null
+const historyPanel = ref(null)
+let previousFocus = null
 
-const expanded = ref(true)
+const sideLabel = (seat) => (Number(seat) === 0 ? t("map.allied") : t("map.french"))
+const sideName = (seat) => (Number(seat) === 0 ? "allied" : "french")
 
-function toggleHistory() {
-  expanded.value = !expanded.value
+function formatWhen(at) {
+  if (!Number.isFinite(Number(at))) return ""
+  const d = new Date(Number(at))
+  const pad = (n) => String(n).padStart(2, "0")
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const displayHistory = computed(() => {
-  if (!expanded.value) return []
-  return store.history.slice(0, 20)
+function detailOf(raw) {
+  if (!raw) return ""
+  if (raw.type === "Move" && raw.to?.locale !== undefined) return `→ ${localeName(Number(raw.to.locale))}`
+  if (raw.type === "ThreatenAttack" && raw.approach !== undefined) return `→ ${approachName(Number(raw.approach))}`
+  return ""
+}
+
+const historyRows = computed(() =>
+  store.history.map((entry, index) => ({
+    ...entry,
+    index,
+    when: formatWhen(entry.at),
+    detail: detailOf(entry.raw),
+  })),
+)
+
+const finalRows = computed(() => {
+  if (!store.isGameOver) return []
+  const state = store.engineState
+  return [0, 1].map((seat) => ({
+    seat,
+    side: sideName(seat),
+    name: store.players[seat]?.name ?? store.playerNames[seat] ?? "",
+    morale: state?.players?.[seat]?.morale ?? store.board.morale[sideName(seat)] ?? 0,
+    winner: store.victory?.winner === (seat === 0 ? "ALLIED" : "FRENCH") || store.winnerSeats?.[0] === seat,
+  }))
 })
 
-function formatTime(timestamp) {
-  const date = new Date(timestamp)
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const entries = computed(() => {
+  const list = [{ welcome: true }, ...historyRows.value]
+  if (store.isGameOver) list.push({ final: true })
+  return newestFirst.value ? list.toReversed() : list
+})
+
+watch(newestFirst, () => historyPanel.value?.scrollTo({ top: 0 }), { flush: "post" })
+watch(toggleNewestFirst, (value) => {
+  clearTimeout(sortTimer)
+  sortTimer = setTimeout(() => { newestFirst.value = value }, 400)
+})
+watch(() => store.viewSettings.showHistory, (isOpen) => {
+  if (!isOpen) {
+    store.clearHistoryHighlights()
+    return
+  }
+  previousFocus = document.activeElement
+  historyPanel.value?.focus({ preventScroll: true })
+}, { flush: "post" })
+
+function close() {
+  store.viewSettings.showHistory = false
+  store.clearHistoryHighlights()
+  nextTick(() => { if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true }) })
 }
 
-function getSideClass(side) {
-  return side === 'ALLIED' ? 'allied' : 'french'
+function seek(entry) {
+  if (entry.welcome || entry.final || entry.index === undefined) return
+  if (store.viewSettings.showReplay) {
+    if (!store.viewSettings.generatingReplay && store.replayState) replay.goToHistoryStep(entry.index)
+    return
+  }
+  replay.highlightHistoryEntry(entry.index)
+}
+
+onBeforeUnmount(() => store.clearHistoryHighlights())
+
+function isCurrent(entry) {
+  return entry.index !== undefined && store.viewSettings.showReplay && store.replayState && store.replayIndex === entry.index + 1
+}
+
+function findReplayPosition() {
+  historyPanel.value?.querySelector(".currentReplay")?.scrollIntoView({ block: "center" })
 }
 </script>
 
 <template>
-  <div id="historyTab" class="historyPanel">
-    <div class="historyHeader" @click="toggleHistory">
-      <span>{{ t('history.title') }}</span>
-      <span class="expandIcon">{{ expanded.value ? '▼' : '▲' }}</span>
-    </div>
-    <transition name="slideHistory">
-      <div v-show="expanded.value" class="historyContent">
-        <div v-for="(entry, idx) in displayHistory" :key="idx" class="historyEntry" :class="getSideClass(entry.side)">
-          <span class="time">{{ formatTime(entry.timestamp) }}</span>
-          <span class="round">R{{ entry.turn }}</span>
-          <span class="player">{{ entry.player }}</span>
-          <span class="action">{{ entry.action }}</span>
-        </div>
-        <div v-if="store.history.length === 0" class="noHistory">{{ t('history.empty') }}</div>
-        <div v-if="store.history.length > 20" class="moreHistory">
-          ... {{ store.history.length - 20 }} {{ t('history.more') }}
+  <transition name="fade">
+    <div id="history" ref="historyPanel" v-if="store.viewSettings.showHistory" tabindex="-1" :aria-label="t('historyTab.aria')" @keydown.esc.stop.prevent="close">
+      <div class="historyControls">
+        <div id="historyToggleDiv">
+          <span>{{ t("historyTab.oldestFirst") }}</span>
+          <label class="switch"><input type="checkbox" v-model="toggleNewestFirst" :aria-label="t('historyTab.newestFirst')" /><span class="slider round"></span></label>
+          <span>{{ t("historyTab.newestFirst") }}</span>
         </div>
       </div>
-    </transition>
-  </div>
+      <p v-if="store.viewSettings.showReplay" class="replayHint">
+        <span>{{ t("history.replayMode") }}</span>
+        <button type="button" @click="findReplayPosition">{{ t("history.findCurrent") }}</button>
+      </p>
+      <div id="historyMainDiv">
+        <template v-for="entry in entries" :key="entry.welcome ? 'welcome' : entry.final ? 'final' : 'action-' + entry.index">
+          <div v-if="entry.welcome" class="welcomeCard">
+            <div class="welcomeTitle">{{ t("history.welcome") }}</div>
+            <div class="welcomePlayers">
+              <span v-for="(player, seat) in store.players" :key="seat" class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(sideName(seat)) }">{{ player.name || player.username }}</span>
+            </div>
+          </div>
+
+          <div v-else-if="entry.final" class="finalCard">
+            <div class="finalTitle">{{ t("history.finalScore") }}</div>
+            <div v-for="row in finalRows" :key="row.seat" class="finalRow" :class="{ winner: row.winner }">
+              <span class="sideDot" :style="{ backgroundColor: view.getMoraleColor(row.side) }"></span>
+              <span class="finalName">{{ row.name }}</span>
+              <span class="finalSide">{{ t("map." + row.side) }}</span>
+              <b class="finalMorale">{{ row.morale }}</b>
+            </div>
+          </div>
+
+          <div
+            v-else
+            class="log"
+            :class="{ currentReplay: isCurrent(entry), selectableReplay: true, turnRow: entry.action === 'EndTurn' }"
+            role="button"
+            tabindex="0"
+            :aria-current="isCurrent(entry) ? 'step' : undefined"
+            @click="seek(entry)"
+            @keydown.enter.prevent="seek(entry)"
+            @keydown.space.prevent="seek(entry)"
+          >
+            <div class="logMain">
+              <span class="historyPlayerName" :style="{ backgroundColor: view.getMoraleColor(entry.side.toLowerCase()) }">{{ entry.player }}</span>
+              <span class="actionText">{{ t("history.actions." + entry.action) }}</span>
+              <span v-if="entry.detail" class="locationHint">{{ entry.detail }}</span>
+              <span v-if="entry.when" class="historyTimestamp">{{ entry.when }}</span>
+            </div>
+
+            <div v-if="entry.report" class="historyReport">
+              <div v-if="entry.report.leaders?.length" class="reportLine">
+                <span>{{ t("history.report.leadersLabel") }}</span>
+                <UnitBlock v-for="(face, i) in entry.report.leaders" :key="'l' + i" :face="face" :side="sideName(entry.report.attacker)" size="sm" />
+              </div>
+              <div v-if="entry.report.counter?.length" class="reportLine">
+                <span>{{ t("history.report.counterLabel") }}</span>
+                <UnitBlock v-for="(face, i) in entry.report.counter" :key="'c' + i" :face="face" :side="sideName(1 - entry.report.attacker)" size="sm" />
+              </div>
+              <div v-if="entry.report.finalResult !== undefined" class="reportLine">
+                {{ t("history.report.final", { result: entry.report.finalResult, side: sideLabel(entry.report.attackerWon ? entry.report.attacker : 1 - entry.report.attacker) }) }}
+              </div>
+              <div v-else-if="entry.report.initialResult !== undefined" class="reportLine">{{ t("cost.initial") }}: {{ entry.report.initialResult }}</div>
+              <template v-for="seat in [0, 1]" :key="'loss' + seat">
+                <div v-if="entry.report.losses?.some((loss) => loss.seat === seat)" class="reportLine">
+                  <span>{{ sideLabel(seat) }} {{ t("history.report.lossesLabel") }}</span>
+                  <span v-for="(loss, i) in entry.report.losses.filter((item) => item.seat === seat)" :key="i" class="lossItem">
+                    <UnitBlock :face="loss.face" :side="sideName(seat)" size="sm" />
+                    <span>−{{ loss.steps }}</span>
+                  </span>
+                </div>
+                <div v-if="entry.report.morale?.[seat]" class="reportLine">{{ t("history.report.morale", { side: sideLabel(seat), change: entry.report.morale[seat] }) }}</div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </transition>
 </template>
 
 <style scoped>
-.historyPanel {
-  background: white;
-  border: 1px solid #d0d8e0;
-  border-radius: 4px;
-  margin: 8px;
-  font-size: 0.75rem;
-  max-height: 300px;
-  overflow: hidden;
-}
-
-.historyHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 10px;
-  background: #f0f4f8;
-  border-bottom: 1px solid #d0d8e0;
-  cursor: pointer;
-  font-weight: bold;
-  color: #2c3e50;
-}
-
-.historyContent {
-  max-height: 250px;
-  overflow-y: auto;
-}
-
-.historyEntry {
-  display: flex;
-  gap: 8px;
-  padding: 4px 10px;
-  border-bottom: 1px solid #f0f0f0;
-  font-family: monospace;
-}
-
-.historyEntry:last-child { border-bottom: none; }
-
-.historyEntry.allied { border-left: 3px solid #e74c3c; }
-.historyEntry.french { border-left: 3px solid #3498db; }
-
-.time { color: #7f8c8d; min-width: 60px; }
-.round { color: #2c3e50; min-width: 35px; }
-.player { font-weight: bold; min-width: 80px; }
-.action { color: #34495e; flex: 1; }
-
-.noHistory, .moreHistory {
-  padding: 10px;
-  text-align: center;
-  color: #95a5a6;
-  font-style: italic;
-}
-
-.slideHistory-enter-active,
-.slideHistory-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slideHistory-enter-from,
-.slideHistory-leave-to {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-}
+#history { position: fixed; padding-top: 5px; left: 2px; top: var(--game-panel-top, 60px); width: 420px; max-width: calc(100vw - 4px); max-height: calc(100vh - var(--game-panel-top, 60px) - 12px); box-sizing: border-box; z-index: 9999; border: 2px solid black; background-color: #d4eafd; overflow-y: auto; text-align: center; outline: none; scroll-padding-bottom: 8px; font-size: 14px; font-weight: 400; }
+.historyControls { background: #d4eafd; position: sticky; top: 0; z-index: 1; }
+#historyToggleDiv { display: flex; align-items: center; justify-content: center; padding: 4px; background: #d4eafd; font-size: 14px; font-weight: 400; }
+.switch { position: relative; display: inline-block; width: 50px; height: 28px; margin: 0 8px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; inset: 0; background-color: #2196f3; transition: .4s; border-radius: 34px; }
+.slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+input:checked + .slider:before { transform: translateX(22px); }
+input:focus-visible + .slider { outline: 2px solid black; outline-offset: 2px; }
+#historyMainDiv { display: flex; flex-direction: column; gap: 4px; padding: 4px 5px 8px; }
+.welcomeCard { margin: 0; padding: 8px; border: 1px solid #8aa9bd; border-radius: 3px; background: #edf6fd; text-align: center; }
+.welcomeTitle { font-weight: bold; margin-bottom: 4px; }
+.welcomePlayers { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.log { direction: ltr; margin: 0; border: 1px solid #667; border-radius: 3px; text-align: left; padding: 4px 6px; background-color: #edf6fd; cursor: pointer; line-height: 1.35; }
+.log:hover { border-color: #177daf; background: #e3f1fb; }
+.log.turnRow { background: #333; border-color: #333; color: #fff; }
+.log.turnRow .actionText { font-weight: normal; }
+.log.turnRow .historyTimestamp { color: #ddd; }
+.log.currentReplay { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
+.logMain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.actionText { font-weight: 500; }
+.locationHint { color: #355; font-size: 12px; }
+.historyTimestamp { margin-left: auto; color: #556; font-size: 11px; white-space: nowrap; }
+.historyPlayerName { display: inline-block; flex-shrink: 0; white-space: nowrap; color: white; border: 1px solid black; padding: 0 5px; font-size: 12px; line-height: 1.4; }
+.historyReport { margin-top: 3px; padding-top: 3px; border-top: 1px solid #c8d8e4; display: flex; flex-direction: column; gap: 2px; }
+.reportLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: #334; }
+.lossItem { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }
+.finalCard { border: 2px solid #333; border-radius: 4px; background: #fff9e9; padding: 6px 8px; text-align: left; }
+.finalTitle { font-weight: bold; margin-bottom: 4px; }
+.finalRow { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.finalRow.winner { font-weight: bold; }
+.sideDot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #222; }
+.finalName { flex: 1; }
+.finalSide { color: #555; font-size: 12px; }
+.finalMorale { min-width: 2em; text-align: right; }
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 0; padding: 4px 8px; font-size: 13px; }
+.replayHint button { font: inherit; padding: 3px 6px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.selectableReplay { cursor: pointer; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease-in-out; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+@media (max-width: 1050px) { .switch { height: 32px; }.slider { top: 2px; bottom: 2px; } }
 </style>

@@ -34,16 +34,17 @@
       color: black;
     }
     </style>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3048/static/@vite/client"></script>
       <script type="module" src="http://localhost:3048/static/main.js"></script>
     {% else %}
-      <link href="{% static 'FCM/FCMvuedist/main.css' %}?" rel="stylesheet" />
+      <link href="{% static 'FCM/FCMvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'FCM/FCMvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'FCM/FCMvuedist/main.js' %}"></script>
     {% endif %}
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
@@ -61,7 +62,7 @@
     gameData = "" makes the app take its fresh-game branch and build the model
     in the browser; the server is never written to (personal.tutorial guards IO).
   -->
-  <script>
+  <script data-cfasync="false">
   var initData = {};
   initData.locale = "{{ LANGUAGE_CODE|default:'en-gb' }}";
   initData.tutorial = true;

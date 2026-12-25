@@ -26,8 +26,8 @@
             .coffee { background-color: #a1cfa8; }
         </style>
     </head>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
-    <script src="{% static 'Lobby/common/lz-string.min.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/lz-string.min.js' %}"></script>
     {% csrf_token %}
     <body>
     <br />
@@ -76,7 +76,7 @@
     </body>
 </html>
 
-<script type="text/javascript">
+<script type="text/javascript" data-cfasync="false">
     function buttonBusChat() {
         var inputData = document.getElementById("BusChatDataInput").value;
         var outputData = LZString.decompressFromEncodedURIComponent(inputData);
@@ -164,5 +164,5 @@
     <script type="module" src="http://localhost:3048/static/@vite/client"></script>
     <script type="module" src="http://localhost:3048/static/admin.js"></script>
 {% else %}
-    <script type="module" src="{% static 'FCM/FCMvuedist/admin.js' %}"></script>
+    <script type="module" data-cfasync="false" src="{% static 'FCM/FCMvuedist/admin.js' %}"></script>
 {% endif %}

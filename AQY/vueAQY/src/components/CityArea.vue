@@ -755,6 +755,10 @@ function clickedManOnBuilding(bldg) {
 					<span>{{ city.getTotalGravesToPlace(playerIndexProp) }}</span>
 				</span>
 				<br />
+				<template v-if="city.hasGraveOnCathedral(playerIndexProp)">
+					<span id="cathedralGraveWarning">{{ $t("cityArea.cathedralGraveWarning") }}</span>
+					<br />
+				</template>
 				<CityNewBuildingArea :playerIndexProp="store.topMenuViews.showingPlayerIndex" />
 
 				<div id="housesDiv">
@@ -1053,6 +1057,12 @@ function clickedManOnBuilding(bldg) {
 }
 #famineSpan {
 	font-size: 20px;
+}
+
+#cathedralGraveWarning {
+	color: red;
+	font-size: 20px;
+	font-weight: bolder;
 }
 
 .countryCostResImg {

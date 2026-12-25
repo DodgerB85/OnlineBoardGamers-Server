@@ -107,3 +107,9 @@ class Handler404StatusTests(TestCase):
     def test_unknown_game_id_returns_404(self):
         response = self.client.get(reverse("FCM:showFCMgame", args=[999999]))
         self.assertEqual(response.status_code, 404)
+
+    def test_missing_static_file_is_not_redirected(self):
+        """A 301 here would be cached forever and outlive the next deploy."""
+        response = self.client.get("/static/Lobby/CSS/does-not-exist.css")
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn("Location", response)

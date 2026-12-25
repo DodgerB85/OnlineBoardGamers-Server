@@ -15,12 +15,14 @@ export const usePersonalStore = defineStore("personal", () => {
 	var gameCreationTimestamp = 0
 	var finishedGame = false
 	var trainingGame = false
+	var trainingOwner = false
 	var liveWS = true
 	var name = "NAME"
 	var latestUpdate = 0
 	var pov = -99
 	var secondsToNextKickout = 99999
 	var kickoutRequired = 0
+	var kickoutFlexiData = []
 	var notes = ""
 	var yourTurnAudioType = 0
 	var chatNotification = false
@@ -38,12 +40,14 @@ export const usePersonalStore = defineStore("personal", () => {
 	// Local only: when the player last touched their collect-energy pre-order,
 	// which holds the auto-collect back for a moment after each edit.
 	var collectQueueTouched = 0
+	// Local only: an action interrupted by a discard modal, resumed when the
+	// player has discarded down to the legal limits and confirms Done.
+	var pendingAction = null
 
 	function hasTurnControl() {
 		if (store.viewSettings.showReplay) return false
 		if (store.gameflow.phase === rf.PHASE_GAME_OVER) return false
 		if (this.pov < 0) return false
-		if (rf.SUPER_USERS.includes(this.name)) return true
 		if (this.trainingGame) return true
 		const current = store.gameflow.turnOrder[0]
 		return this.pov === current
@@ -78,12 +82,14 @@ export const usePersonalStore = defineStore("personal", () => {
 		gameCreationTimestamp,
 		finishedGame,
 		trainingGame,
+		trainingOwner,
 		liveWS,
 		name,
 		latestUpdate,
 		pov,
 		secondsToNextKickout,
 		kickoutRequired,
+		kickoutFlexiData,
 		notes,
 		yourTurnAudioType,
 		chatNotification,
@@ -97,6 +103,7 @@ export const usePersonalStore = defineStore("personal", () => {
 		myTradeOffers,
 		redoStack,
 		collectQueueTouched,
+		pendingAction,
 		hasTurnControl,
 		canPlay,
 		canBid,

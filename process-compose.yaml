@@ -66,6 +66,18 @@ processes:
     command: "npm run dev"
     working_dir: "ROW/vueROW"
 
+  und:
+    command: "npm run dev"
+    working_dir: "UND/vueUND"
+
   lbr:
     command: "npm run dev"
     working_dir: "LBR/vueLBR"
+
+  ppf:
+    command: "npm run dev"
+    working_dir: "PPF/vuePPF"
+
+  jcs:
+    command: "npm run dev"
+    working_dir: "JCS/vueJCS"

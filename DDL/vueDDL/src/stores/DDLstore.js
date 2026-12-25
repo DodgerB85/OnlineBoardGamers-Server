@@ -44,6 +44,7 @@ function emptyGameflow() {
 		pendingExplore: null,
 		finalPositions: [],
 		winnerNames: [],
+		endReason: null,
 	}
 }
 
@@ -55,6 +56,7 @@ export const useModelStore = defineStore("store", () => {
 	const gameflow = reactive(emptyGameflow())
 	const chatData = reactive([])
 	const history = reactive([])
+	const opening = ref(null)
 
 	const context = reactive({
 		action: rf.ACT_NONE,
@@ -71,6 +73,9 @@ export const useModelStore = defineStore("store", () => {
 		selectedPathwayOut: -1,
 		exploreColumn: -1,
 		highwayCostsEnergy: false,
+		reuseHighwayNode: null,
+		freeHighwaysFinished: false,
+		panel: null,
 		errorText: "",
 	})
 
@@ -89,6 +94,9 @@ export const useModelStore = defineStore("store", () => {
 		context.selectedPathwayOut = -1
 		context.exploreColumn = -1
 		context.highwayCostsEnergy = false
+		context.reuseHighwayNode = null
+		context.freeHighwaysFinished = false
+		context.panel = null
 	}
 
 	const viewSettings = reactive({
@@ -101,6 +109,7 @@ export const useModelStore = defineStore("store", () => {
 		showRewindPanel: false,
 		performingRewind: false,
 		showReplay: false,
+		replayAtBottom: false,
 		showAuction: false,
 		showTrade: false,
 		showDiscardCargo: false,
@@ -133,8 +142,24 @@ export const useModelStore = defineStore("store", () => {
 	const replayData = reactive([])
 	const replayStep = ref(0)
 
+	const historyHelpers = reactive({
+		planets: [],
+		ships: [],
+		highways: [],
+		turns: [],
+		pathways: [],
+		cards: [],
+		player: -1,
+	})
+
 	function clearHistoryHelpers() {
-		// reserved for history highlights
+		historyHelpers.planets.splice(0)
+		historyHelpers.ships.splice(0)
+		historyHelpers.highways.splice(0)
+		historyHelpers.turns.splice(0)
+		historyHelpers.pathways.splice(0)
+		historyHelpers.cards.splice(0)
+		historyHelpers.player = -1
 	}
 
 	function replaceBoard(newBoard) {
@@ -158,6 +183,7 @@ export const useModelStore = defineStore("store", () => {
 		gameflow,
 		chatData,
 		history,
+		opening,
 		context,
 		viewSettings,
 		gameMessages,
@@ -167,6 +193,7 @@ export const useModelStore = defineStore("store", () => {
 		kickoutVoteThreshold,
 		replayData,
 		replayStep,
+		historyHelpers,
 		resetContext,
 		clearMessages,
 		clearHistoryHelpers,

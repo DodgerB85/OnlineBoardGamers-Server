@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 //import * as constants from '../constants'
 import * as view from "../js/RNBview"
 import * as rf from "../js/RNBreference"
@@ -8,6 +9,7 @@ import * as wonder from "../js/RNBwonder"
 import * as controller from "../js/RNBcontroller"
 import * as model from "../js/RNBmodel"
 import * as loc from "../js/RNBlocation"
+import * as teams from "../js/RNBteams"
 import i18n from "../i18n"
 //import HistoryEntry from './HistoryEntry.vue'
 
@@ -24,8 +26,6 @@ const personal = usePersonalStore()
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const bugReportText = ref("")
-const submittingBug = ref(false)
 
 function getFlexiTimeString(playerName) {
 	let KickoutFlexiDataArray = window.initData.KickoutFlexiDataArray
@@ -163,19 +163,6 @@ function loadRewind() {
 	}, 500)
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-
-	if (bugReportText.value.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		submittingBug.value = false
-		return
-	}
-	await IO.submitBug(bugReportText.value)
-	submittingBug.value = false
-}
 
 const pointstAvaialableForPickup = computed(() => {
 	const playerIndex = personal.trainingGame ? controller.currentPlayerIndex() : personal.pov
@@ -224,6 +211,9 @@ const heldResourcesBreakdown = computed(() => {
 		.filter((entry) => entry.score > 0) // Only show if carrying items
 })
 
+// Solo scenarios can set their own length in the map editor (TL in the map setup data)
+const customTurnLimit = computed(() => (store.players.length === 1 ? store.mapData.setupData.TL || 0 : 0))
+
 function getStatsExcludeVotes(returnPlayers = false) {
 	let votes = 0
 	let players = i18n.global.t("common.none")
@@ -265,33 +255,7 @@ function localCastVote(topic) {
 	<!-- BUG REPORT -->
 	<transition name="slideBug">
 		<div id="bugReport" v-if="store.viewSettings.showBug">
-			<h1>{{ $t("topMenuViews.bugReport") }}</h1>
-
-			<p>
-				{{ $t("topMenuViews.bugIntro") }}
-				<br />
-				{{ $t("topMenuViews.bugData") }}
-				<br />
-				<i18n-t keypath="topMenuViews.bugDiscord" tag="span" scope="global">
-					<template #here><a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t("topMenuViews.here") }}</a></template>
-				</i18n-t>
-			</p>
-			<div>
-				<b><u>{{ $t("topMenuViews.bugRemember") }}</u></b>
-				<ul>
-					<li>{{ $t("topMenuViews.bugTipDesert") }}</li>
-					<li>{{ $t("topMenuViews.bugTipTransporters") }}</li>
-				</ul>
-			</div>
-
-			<div><textarea cols="150" rows="10" name="bugContent" id="bugContent" v-model="bugReportText"></textarea></div>
-			<div>
-				<button class="actionsLineButton" id="submitBug" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t("topMenuViews.bugSubmitting") }}</span>
-					<span v-else>{{ $t("topMenuViews.bugSubmit") }}</span>
-				</button>
-				<button class="actionsLineButton" id="resetBug" @click="toggleBug">{{ $t("common.cancel") }}</button>
-			</div>
+			<BugReportForm game-code="RNB" :game-id="personal.gameID" :get-game-data="() => funcs.simpleExportWholeRNBmodel()" @close="toggleBug" />
 		</div>
 	</transition>
 
@@ -410,7 +374,14 @@ function localCastVote(topic) {
 			<h3 class="mapDescriptionH">{{ personal.mapDescription }}</h3>
 			<div class="moduleIcons">
 				<img v-for="[value, name, icon] in rf.MODULES.filter((m) => store.gameOptions[m[3]])" :key="value" :src="rf.moduleIconUrl(icon)" :title="name" :alt="name" />
+				<img
+					v-if="customTurnLimit && customTurnLimit !== rf.NORMAL_SOLO_TURNS"
+					:src="rf.moduleIconUrl(customTurnLimit > rf.NORMAL_SOLO_TURNS ? 'RNB_moreTurns' : 'RNB_fewerTurns')"
+					:title="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+					:alt="$t('topMenuViews.turnLimit', { turns: customTurnLimit })"
+				/>
 			</div>
+			<div v-if="customTurnLimit" class="turnLimitText">{{ $t("topMenuViews.turnLimit", { turns: customTurnLimit }) }}</div>
 			<!-- &c Jumpstart preset piles from the map -->
 			<div v-if="store.gameOptions.useJumpStart && store.mapData.setupData.JS" class="jsMapPiles">
 				<div v-for="(pile, pileIdx) in store.mapData.setupData.JS" :key="pileIdx" class="jsMapPile">
@@ -424,9 +395,9 @@ function localCastVote(topic) {
 			</template>
 
 			<!-- FLEXI-TIMES -->
-			<div id="timesDiv">
+			<div v-if="!personal.finishedGame" id="timesDiv">
 				{{ $t("topMenuViews.flexiTimes") }}
-				<span v-for="(player, idx) in store.players" :key="idx">{{ player.displayName }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
+				<span v-for="(player, idx) in store.players" :key="idx">{{ teams.playerLabel(idx) }}: {{ getFlexiTimeString(player.name) }}&nbsp;&nbsp;&nbsp;</span>
 				&nbsp;&nbsp;&nbsp;
 			</div>
 		</div>
@@ -458,6 +429,9 @@ function localCastVote(topic) {
 .moduleIcons img {
 	width: 32px;
 	height: 32px;
+}
+.turnLimitText {
+	text-align: center;
 }
 .singleHexDiv {
 	position: relative;
@@ -527,13 +501,17 @@ function localCastVote(topic) {
 
 .slideBug-enter-active,
 .slideBug-leave-active {
-	transition: all 0.2s ease-in-out;
-	height: 300px;
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
 	overflow: hidden;
+	max-height: 2000px;
 }
 
 .slideBug-enter-from,
-.slideBug-leave-to,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
+
 .slideNotes-enter-from,
 .slideNotes-leave-to {
 	opacity: 0;
@@ -553,10 +531,12 @@ function localCastVote(topic) {
 
 #wholeChat {
 	/*display: none;*/
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 62px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

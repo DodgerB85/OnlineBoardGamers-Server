@@ -122,7 +122,7 @@ async function HLCwebSocketOnInfo(IncomingInfo) {
 	}
 
 	// UNCOMMENT ONCE RESIGN IS FIXED
-	if (global.pov != undefined && M.players[global.pov].name == "HcBot" && global.name !== "BotKickStarter" && M.gameFlow.phase != PHASE_GAME_END_CHECK) {
+	if (global.pov != undefined && M.players[global.pov].name == "HcBot" && !SUPER_USERS.includes(global.name) && M.gameFlow.phase != PHASE_GAME_END_CHECK) {
 		$("#actions").html("")
 		return
 	}

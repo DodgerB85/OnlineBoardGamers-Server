@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="height:128px;width:128px">
+  <defs>
+    <filter id="outline" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="dilated"/>
+      <feFlood flood-color="#1b1b1b" result="color"/>
+      <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+      <feMerge>
+        <feMergeNode in="outline"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#87c2c8"/>
+  <g filter="url(#outline)" fill="#ffffff">
+    <path d="M176 160Q256 110 336 160L346 300Q346 390 256 420Q166 390 166 300Z"/>
+    <path d="M186 170Q126 100 86 150Q140 145 166 195Z"/>
+    <path d="M326 170Q386 100 426 150Q372 145 346 195Z"/>
+    <ellipse cx="150" cy="240" rx="28" ry="45" transform="rotate(25 150 240)"/>
+    <ellipse cx="362" cy="240" rx="28" ry="45" transform="rotate(-25 362 240)"/>
+  </g>
+  <circle cx="214" cy="260" r="18" fill="#87c2c8"/>
+  <circle cx="298" cy="260" r="18" fill="#87c2c8"/>
+  <rect x="184" y="310" width="144" height="90" rx="40" fill="#87c2c8"/>
+  <circle cx="228" cy="355" r="10" fill="#ffffff"/>
+  <circle cx="284" cy="355" r="10" fill="#ffffff"/>
+</svg>

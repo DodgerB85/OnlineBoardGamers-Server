@@ -82,6 +82,7 @@ export default {
 		bgStatsCopy: "Copy link",
 		bgStatsCopied: "Link copied",
 		bgStatsQr: "QR code",
+		bgStatsSettings: "BG Stats settings",
 		allCigarsUsed: "All Cigars Used",
 		allTilesUsed: "All Tiles Used",
 		onePlayerRemaining: "One Player Remaining",
@@ -212,6 +213,7 @@ export default {
 		addsLinks: "Adds {count} Link | Adds {count} Links",
 		movesLinks: "Moves {count} Link | Moves {count} Links",
 		addsAndMovesLink: "Adds a Link and Moves a Link",
+		findCurrent: "Find current move",
 	},
 	playerTable: {
 		player: "Player",
@@ -256,8 +258,9 @@ export default {
 		toBottom: "to Bottom",
 		toTop: "to Top",
 		useArrows: "Use the arrows to step through the game. This will not alter the current game in any way",
-		copyUrl: "Copy URL to this move to clipboard",
+		copyUrl: "Copy URL to this move",
 		copiedToClipboard: "{url} Copied to Clipboard",
+		exitReplay: "Exit Replay",
 	},
 	footer: {
 		gameBy: "Cannes is a board game by Jeroen Doumen and Joris Wiersinga, published by {publisher}.",

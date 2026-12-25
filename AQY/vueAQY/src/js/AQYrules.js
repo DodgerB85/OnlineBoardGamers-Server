@@ -23,5 +23,5 @@ export function actingPlayerIndex(trainingGame, pov, currentPlayerIndex) {
 
 // A player who left before placing a city has an empty ZoC and must not count for San Giorgio.
 export function countsForSanGiorgioWin(isGone, zocSize) {
-	return !isGone || zocSize >= 37
+	return !isGone || zocSize > 0
 }

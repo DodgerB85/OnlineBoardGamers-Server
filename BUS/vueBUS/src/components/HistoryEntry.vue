@@ -27,44 +27,6 @@ function addHighlight(e, entering, id) {
 	else e.target.classList.remove("highlightHistDiv")
 }
 
-function historyHighlightBuildings(buildingsObj, index) {
-	if (store.topMenuViews.showReplay) {
-		clickedEntry(index)
-		return
-	}
-	store.clearHistoryHelpers()
-	store.historyHelpers.buildingsToHighlight = [...buildingsObj]
-}
-function historyHighlightLines(buildingsObj, index) {
-	if (store.topMenuViews.showReplay) {
-		clickedEntry(index)
-		return
-	}
-	store.clearHistoryHelpers()
-	store.historyHelpers.linesToHighlight = [...buildingsObj]
-}
-
-function historyHighlightVroms(entry3, index) {
-	if (store.topMenuViews.showReplay) {
-		clickedEntry(index)
-		return
-	}
-	store.clearHistoryHelpers()
-	let junctions = []
-	let buildings = []
-
-	for (let i = 0; i < entry3.length; i++) {
-		if (entry3[i].length > 1) {
-			junctions.push(entry3[i][0])
-			// Splotter Designer move [origin, junction, destination, designerIdx] - highlight the destination instead
-			if (entry3[i].length > 3) junctions.push(entry3[i][1])
-			else buildings.push([-1, entry3[i][1], entry3[i][2]])
-		}
-	}
-	historyHighlightBuildings(buildings)
-	store.historyHelpers.junctionsToHighlight = [...junctions]
-}
-
 function isBridgeEntry(entry3) {
 	if (entry3.length === 0) return false
 	return getBridgeCount(entry3) === entry3.length
@@ -184,10 +146,13 @@ function geVromText(entry3) {
 }
 
 function clickedEntry(index) {
-	if (store.topMenuViews.showReplay === false) return
-	// for entry in replay area
 	if (index === -1) return
-	replay.goToReplayStep(index)
+	if (store.topMenuViews.showReplay) {
+		replay.goToReplayStep(index)
+		return
+	}
+	const entry = store.history[index]
+	if (entry) replay.setupHistoryHighlight(entry[0], entry[3])
 }
 </script>
 
@@ -264,7 +229,7 @@ function clickedEntry(index) {
 	<template v-else-if="entry[0] >= 10 && entry[0] < 20">
 		<!-- ADD BLDG -->
 		<template v-if="entry[0] === rf.HIST_ADD_BLDG && entry[3].length > 0">
-			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="historyHighlightBuildings(entry[3], entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
+			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="clickedEntry(entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
 				<div class="header">
 					<span>
 						{{ funcs.timestampToString((personal.gameCreationTimestamp + entry[2]) * 1000) }}
@@ -292,7 +257,7 @@ function clickedEntry(index) {
 
 		<!-- ADD LINE -->
 		<template v-if="entry[0] === rf.HIST_ADD_LINE && entry[3].length > 0">
-			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="historyHighlightLines(entry[3], entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
+			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="clickedEntry(entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
 				<div class="header">
 					<span>
 						{{ funcs.timestampToString((personal.gameCreationTimestamp + entry[2]) * 1000) }}
@@ -416,7 +381,7 @@ function clickedEntry(index) {
 		<!-- VROM WITH HIGHLIGHTS -->
 		<template v-if="entry[0] === rf.HIST_VROM && entry[3][0] != undefined && entry[3][0].length > 1">
 			<!-- && entry[3][0] != undefined -->
-			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="historyHighlightVroms(entry[3], entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
+			<div class="log mainEntry" :id="'logEntry' + String(entry_ID)" @click="clickedEntry(entry_ID)" @mouseover="addHighlight($event, true, entry_ID)" @mouseleave="addHighlight($event, false, entry_ID)">
 				<div class="header">
 					<span>
 						{{ funcs.timestampToString((personal.gameCreationTimestamp + entry[2]) * 1000) }}

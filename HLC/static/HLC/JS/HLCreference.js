@@ -21,6 +21,8 @@ REWIND_CONSENT_VOTE_TOPIC = "rewind_consent_votes"
 KICKOUT_VOTE_TOPIC = "kickout_player_votes"
 KICKOUT_SOLO_DELAY_MS = 2 * 24 * 60 * 60 * 1000
 
+var SUPER_USERS = ["BotKickStarter", "mihai_dev"]
+
 var RED = 0
 var GREEN = 1
 var PURPLE = 2

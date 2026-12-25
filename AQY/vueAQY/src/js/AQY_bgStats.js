@@ -15,14 +15,15 @@ export function buildBgStatsUrl() {
 	// [reason, winnerIndices, runnerUpIndices?]. Winners share the first group,
 	// runners-up the second; some endings have no runners-up at all.
 	const groups = []
+	const outPlayers = store.players.filter((player) => player.displayName === rf.BOT_NAME && player.name !== rf.BOT_NAME).map((player) => player.name)
 	for (const indices of [result[1], result[2]]) {
 		if (!indices) continue
 		const group = []
 		for (const playerIndex of indices) {
 			const player = store.players[playerIndex]
 			// Only the AqyBot account is a bot seat: a seat renamed AqyBot is a
-			// human who resigned or was kicked, and keeps their own name.
-			if (player.name === rf.BOT_NAME) continue
+			// human who resigned or was kicked, and is exported under their own name.
+			if (player.name === rf.BOT_NAME || player.displayName === rf.BOT_NAME) continue
 			// Antiquity has no score: only the finishing order is exported.
 			group.push({ name: player.name })
 		}
@@ -37,5 +38,6 @@ export function buildBgStatsUrl() {
 		playDate: (personal.gameCreationTimestamp + gameEnd[2]) * 1000,
 		noPoints: true,
 		groups,
+		outPlayers,
 	})
 }

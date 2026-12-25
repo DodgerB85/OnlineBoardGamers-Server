@@ -29,7 +29,8 @@ export function generatePaydayDefaultMove(playerIndex) {
 	const playerObj = store.players[playerIndex]
 	const due = rules.salary(playerIndex)
 
-	if (due === 0) return [[-8], [-9]]
+	if (due === 0) return [[-8], []]
+	if (plyr.hasMilestone(playerIndex, rf.FIRST_TRAINER_USED) && due > playerObj.money) return [[-5], []]
 
 	let unitarySalary = plyr.unitarySalary(playerIndex)
 	let fired = []
@@ -48,20 +49,26 @@ export function generatePaydayDefaultMove(playerIndex) {
 	const savedEmployees = playerObj.employees
 	playerObj.employees = [...savedEmployees]
 
-	while (remaining > playerObj.money && playerObj.employees.length > 0) {
-		let emp = playerObj.employees.pop()
-		if (emp !== rf.BLANK_EMPLOYEE_SPACE && !rf.NON_FIREABLE_EMPLOYEES.includes(emp)) {
-			fired.push(emp)
-			const normalAfterFood = Math.max(rules.baseSalary(playerIndex) - (plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD) ? playerObj.resources.filter((r) => r !== rf.COFFEE).length * unitarySalary : 0), 0)
-			remaining = rules.headhuntSalaryDue(playerIndex) + normalAfterFood
+	while (remaining > playerObj.money) {
+		let fireIndex = -1
+		for (let i = playerObj.employees.length - 1; i >= 0; i--) {
+			const emp = playerObj.employees[i]
+			if (rf.REQUIRE_SALARY.includes(emp) && !rf.NON_FIREABLE_EMPLOYEES.includes(emp)) {
+				fireIndex = i
+				break
+			}
 		}
+		if (fireIndex === -1) break
+		fired.push(playerObj.employees.splice(fireIndex, 1)[0])
+		const normalAfterFood = Math.max(rules.baseSalary(playerIndex) - (plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD) ? playerObj.resources.filter((r) => r !== rf.COFFEE).length * unitarySalary : 0), 0)
+		remaining = rules.headhuntSalaryDue(playerIndex) + normalAfterFood
 	}
 
 	playerObj.employees = savedEmployees
 
-	if (fired.length > 0) return [fired, [-9]]
-	if (plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD)) return [[-4], [-9]]
-	return [[-8], [-9]]
+	if (fired.length > 0) return [fired, []]
+	if (plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD)) return [[-4], []]
+	return [[-8], []]
 }
 
 export function generateCleanupDefaultMove(playerIndex) {
@@ -146,12 +153,12 @@ export async function actionPlayerKickout(targetIndex) {
 	const timedOutPlayerIndex = claimant >= 0 ? claimant : Number.isInteger(targetIndex) && targetIndex >= 0 ? targetIndex : store.gameflow.turnOrder[0]
 	if (personal.kickoutRequired !== 2 || !Number.isInteger(timedOutPlayerIndex) || !store.players[timedOutPlayerIndex]) return
 
-	personal.kickoutRequired = 0
 	const player = store.players[timedOutPlayerIndex]
 	// A recorded vote or a failed request is not a kick: never mark the seat
 	// bot-like or write kickout history until the server confirms it.
 	const result = await IO.kickout(timedOutPlayerIndex)
 	if (!result || result.voteCast) return
+	personal.kickoutRequired = 0
 	model.addHistory(rf.HIST_KICKOUT, [timedOutPlayerIndex, personal.pov], personal.pov, 0)
 	makeBot(player)
 

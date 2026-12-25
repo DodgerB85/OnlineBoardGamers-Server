@@ -1,10 +1,12 @@
 import json
+import uuid
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from decouple import config
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models.signals import post_save
@@ -15,11 +17,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 from Lobby.sharedFunctions.sharedRefs import (
+    DISCORD,
     SR_GAME_STATUS_CHOICES,
+    SR_GAMES_CODES_AND_NAMES_CHOICES,
     SR_TOURNAMENT_STATUS_CHOICES,
     SR_TOURNAMENT_TYPE_CHOICES,
     SR_getTimeNow,
     SR_getTournamentWinnerHTML,
+    SR_valid_webhook_url,
 )
 
 from .presenters import (
@@ -33,10 +38,14 @@ from .presenters import (
     INDpresenter,
     KFWpresenter,
     LBRpresenter,
+    PPFpresenter,
+    JCSpresenter,
     NTRpresenter,
     RNBpresenter,
     ROWpresenter,
     TGZpresenter,
+    TGTpresenter,
+    UNDpresenter,
     URRpresenter,
     WEBpresenter,
 )
@@ -54,6 +63,7 @@ from .sharedFunctions.sharedRefs import (
     SR_getRNBstartingOptionsHTML,
     SR_getROWstartingOptionsHTML,
     SR_getTGZstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getWEBstartingOptionsHTML,
 )
 
@@ -124,8 +134,11 @@ class Profile(models.Model):
 
     preferredAQYoptions = models.CharField(max_length=30, blank=True)
     preferredINDoptions = models.CharField(max_length=30, blank=True)
+    preferredPPFoptions = models.CharField(max_length=30, blank=True)
     preferredKFWoptions = models.CharField(max_length=30, blank=True)
     preferredWEBoptions = models.CharField(max_length=30, blank=True)
+    preferredROWoptions = models.CharField(max_length=30, blank=True)
+    preferredLBRoptions = models.CharField(max_length=30, blank=True)
     preferredRNBoptions = models.CharField(max_length=30, blank=True)
     preferredURRoptions = models.CharField(max_length=30, blank=True)
 
@@ -145,7 +158,8 @@ class Profile(models.Model):
     is_site_admin = models.BooleanField(default=False)
     is_game_admin = models.BooleanField(default=False)
     showAssistance = models.BooleanField(default=True)
-    # Opt-in "Post to BG Stats" button on the game end screen.
+    # "Post to BG Stats" button on the game end screen (on by default; set on
+    # profile creation so changing the default needs no migration).
     bgStatsEnabled = models.BooleanField(default=False)
 
     profileLanguage = models.CharField(max_length=10, choices=settings.LANGUAGES, default=settings.LANGUAGE_CODE)
@@ -161,7 +175,7 @@ class Profile(models.Model):
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
-        Profile.objects.create(user=instance)
+        Profile.objects.create(user=instance, bgStatsEnabled=True)
         instance.profile.save()
 
 
@@ -176,6 +190,21 @@ class changelog(models.Model):
 
     def __str__(self):
         return f"{self.timestamp}: {self.update}"
+
+
+def validate_discord_webhook(url):
+    if not SR_valid_webhook_url(DISCORD, url):
+        raise ValidationError(gettext_lazy("Enter a Discord webhook URL."))
+
+
+class GameWebhook(models.Model):
+    """Discord channel that receives a game's in-game bug reports."""
+
+    gameCode = models.CharField(max_length=3, choices=SR_GAMES_CODES_AND_NAMES_CHOICES, unique=True)
+    url = models.URLField(validators=[validate_discord_webhook])
+
+    def __str__(self):
+        return self.gameCode
 
 
 class Tournament(models.Model):
@@ -221,7 +250,7 @@ class Tournament(models.Model):
         related_name="tournament_creator_relName",
     )
 
-    startingOptions = models.CharField(max_length=255, blank=True, default="")
+    startingOptions = models.CharField(max_length=1024, blank=True, default="")
     startingMap = models.TextField(blank=True, default="")
     startingPlayers = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
@@ -288,6 +317,8 @@ class Tournament(models.Model):
             startingOptionsHTML = SR_getWEBstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "ROW":
             startingOptionsHTML = SR_getROWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
+        if self.gameCode == "UND":
+            startingOptionsHTML = SR_getUNDstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "KFW":
             startingOptionsHTML = SR_getKFWstartingOptionsHTML(json.loads(self.startingOptions) if self.startingOptions else [])
         if self.gameCode == "TGZ":
@@ -393,10 +424,10 @@ class BaseGame(models.Model):
     # Change to JSON field?
     startingMap = models.TextField(blank=True, default="")
 
-    # 255 leaves room for random-module exclusions (up to 25 extra codes).
+    # 1024 leaves room for all 27 random-module include/exclude codes plus the other options.
     # IN ANY CASE THIS SHOULD BE REMODELED INTO A JSONFIELD AS IT SHOULD ONLY CONTAIN A JSON DUMPED
     # ARRAY OF INTS / SUBARRS. (Except legacy FCM games perhaps).
-    startingOptions = models.CharField(max_length=255, blank=True)
+    startingOptions = models.CharField(max_length=1024, blank=True)
 
     class Meta:
         abstract = True
@@ -470,8 +501,8 @@ class Game(BaseGame):
     # FCM-specific fields
     FCMnotificationSuppression = models.CharField(max_length=30, blank=False, default="000000")
 
-    # KFW-specific fields
-    KFWserverData = models.TextField(blank=True, default=json.dumps([[40, 40, 40, 0], [16, 16, 16]]))
+    # Per-game hidden/server state (KFW bag contents, future games' hidden decks).
+    serverData = models.TextField(blank=True, default="")
 
     tournamentGame = models.BooleanField(blank=False, default=False)
     externalTournamentGame = models.BooleanField(blank=False, default=False)
@@ -491,9 +522,13 @@ class Game(BaseGame):
         "URR": URRpresenter,
         "DDL": DDLpresenter,
         "ROW": ROWpresenter,
+        "UND": UNDpresenter,
         "HLC": HLCpresenter,
         "KFW": KFWpresenter,
         "LBR": LBRpresenter,
+        "PPF": PPFpresenter,
+        "JCS": JCSpresenter,
+        "TGT": TGTpresenter,
         "NTR": NTRpresenter,
     }
 
@@ -535,6 +570,10 @@ class GamePlayer(models.Model):
     has_chat_notification = models.BooleanField(default=False)
     is_pending_finish = models.BooleanField(default=False)
 
+    # Team number for RNB team games (two players per team). Null in every other game.
+    # Plain SmallIntegerField: a positive-only field adds a MySQL CHECK constraint that can collide with existing ones.
+    teamNumber = models.SmallIntegerField(null=True, blank=True, default=None)
+
     seat_order = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # Position in the current turn-order queue (1..N), or null when the player is
@@ -542,6 +581,10 @@ class GamePlayer(models.Model):
     remainingTurnOrder = models.PositiveSmallIntegerField(null=True, blank=True, default=None)
 
     moveDataJSON = models.JSONField(default=list, null=True, blank=True)
+
+    # Per-seat hidden information. Opaque to the server: the game's client owns
+    # the format, and only this seat (or a training/admin viewer) receives it.
+    hiddenData = models.JSONField(default=None, null=True, blank=True)
 
     # Per-player votes: {topic: choice}. A kickout choice is
     # [target GamePlayer id, vote_time_ms]. Cleared when the game ends.
@@ -563,3 +606,39 @@ class GamePlayer(models.Model):
     class Meta:
         ordering = ["seat_order"]
         constraints = [models.UniqueConstraint(fields=["game", "player"], name="unique_game_player")]
+
+
+class BugReport(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    game_code = models.CharField(max_length=3)
+    game_id = models.PositiveBigIntegerField()
+    stage = models.CharField(max_length=10)
+    kind = models.CharField(max_length=10)
+    title = models.CharField(max_length=150)
+    description = models.TextField()
+    mention_reporter = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    github_url = models.URLField(blank=True)
+    email_sent = models.BooleanField(default=False)
+    discord_sent = models.BooleanField(default=False)
+    # Game facts (and beta game data) published in the GitHub issue.
+    public_details = models.TextField(blank=True, default="")
+    # Full private diagnostics, for site admins only.
+    snapshot = models.TextField(blank=True, default="")
+
+    def __str__(self):
+        return self.title
+
+
+class BugReportCounter(models.Model):
+    """Last issue number used per game; kept apart so deleting a report never frees its number."""
+
+    game_code = models.CharField(max_length=3, primary_key=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+
+class BugReportImage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(BugReport, on_delete=models.CASCADE, related_name="images")
+    data = models.BinaryField()

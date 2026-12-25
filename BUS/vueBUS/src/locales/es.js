@@ -57,6 +57,7 @@ export default {
 		clickEntryReplay: "Haz clic en una entrada para saltar a ese punto de la repetición",
 		clickEntryHighlight: "Haz clic en Líneas / Edificios / VRROOOMM para resaltar el tablero",
 		none: "Ninguno",
+		findCurrent: "Buscar jugada actual",
 	},
 	playerInfo: {
 		player: "Jugador",
@@ -251,12 +252,13 @@ export default {
 		stepAria: "Paso de repetición",
 		copyThisGame: "Copiar esta partida",
 		toNewGame: "A un nuevo juego",
-		copyUrl: "Copiar la URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
 		gameCreated: "Partida creada:",
 		copyGameError: "No se pudo crear la partida de práctica.",
 		backToMyLastMove: "Volver a mi último movimiento",
-		exitReplayMode: "Salir del modo repetición",
+		exitReplayMode: "Salir de la repetición",
+		moveUi: "Mover la barra de repetición arriba o abajo",
 	},
 	io: {
 		zeroToLength: "EL ORDEN DE TURNO ESTÁ VACÍO",

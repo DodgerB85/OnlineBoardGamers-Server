@@ -26,15 +26,22 @@ Notes:
 - The suite uses whatever `settings.py` points at (the MySQL mirror on the server, sqlite locally); expect the harmless `django_q.Task: models.W037` warning at startup.
 - A full run takes a few minutes.
 
-## Momentum and extra statistics
+## Momentum
 
 - `tests/test_momentum.py`: shared UTC streak boundaries and resets, duplicate-day credit, practice exclusions, reminders, opt-outs, participant access, stale versions, expired-turn checks and nudge cooldowns. Queueing and delivery are mocked, so these tests do not send messages.
 - `tests/test_urr_kickout.py`: timeout/flex-time eligibility, participant and target restrictions, stale kickout requests, polling votes without a game version change, majority and two-day solo kickouts, and rewind cleanup with seat indexes preserved.
-- `tests/test_extra_stats.py`: absolute, relative and delta histories, HLC offsets, missing DDL timestamps, lobby/play/final-gap separation, action sample weighting, exclusions and the unlisted page.
 
-Run on Linux with `.venv/bin/python manage.py test tests.test_momentum tests.test_extra_stats --keepdb` (Windows uses `.venv/Scripts/python`).
+Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb` (Windows uses `.venv/Scripts/python`).
 
 ## Conventions
+
+- `tests/test_bug_reports.py`: publication consent, per-game issue numbers,
+  public game data by stage, snapshot access, image limits, 30-day cleanup, image validation and metadata
+  removal, duplicate submissions, queue rollback, GitHub labels/recovery,
+  Discord mentions, independent delivery failures and DEBUG delivery guards.
+- `tests/test_webhook_urls.py` / `tests/test_webhooks.py`: Discord/Slack URL
+  checks, generic (ntfy-style) HTTPS webhook validation and SSRF guards, adding
+  and testing a webhook from the profile, and plain-text delivery.
 
 - `django.test.TestCase` / `SimpleTestCase`, no fixtures — data is created in `setUp` with `User.objects.create_user` etc.
 - View tests use `self.client.force_login(...)` + `reverse()`; validation-error messages are asserted via `get_messages(response.wsgi_request)`.
@@ -59,18 +66,105 @@ Run `npm test` from `AQY/vueAQY/`. It uses Node's built-in test runner (no extra
 
 Run `npm test` from `KFW/vueKFW/`. The Vitest suite covers the Farmers expansion: field regions and the union of fields across grass edges (roads block, boat tiles never join another boat tile), placing animals, the purple marker's animal/wheat declaration, breeding (including the mixed-field rule of boat 5a), and spending wheat for a move.
 
+## ROW frontend tests
+
+Run `npm test` from `ROW/vueROW/` (Vitest). The suites cover the engine, setup
+parity, actions, rulebook/audit fixes, map helpers, automa, replay fixtures,
+compact export/import round-trips, finished-game full-state exports, hidden
+state and final reveal, history art ids and replay, colour preferences,
+chat, kickout/timer handling, BG Stats export, top-menu panels, shared
+panel-top offset and keyboard semantics. Backend ROW coverage is in
+`manage.py test tests.test_row_game tests.test_row_hidden tests.test_row_rewind`.
+
+## NTR checks
+
+Run `npm test` from `NTR/vueNTR/` (Vitest: rules engine, save/replay and UI helpers). Backend NTR coverage is in `manage.py test tests.test_ntr_setup`.
+
+## DDL checks
+
+Run `python manage.py test tests.test_ddl` for creation/join/start, tied results,
+turn permissions, stale saves and rewind completion, immutable sealed bids,
+coordinator-owned tie-break rosters, and validated chat from authenticated
+spectators with server-assigned senders.
+
+Focused Vitest runs from `DDL/vueDDL/`:
+
+- `npm test -- src/js/DDLhistory.test.js src/js/DDLreplay.test.js src/js/DDLcontroller.test.js`: compact opening-plus-event reconstruction, reload, undo/redo/reset boundaries, movement energy, separate exploration/discard steps, trade identities, long histories and replay exit/navigation.
+- `npm test -- src/backend/DDL_IO.test.js`: rewind versions and history ordering, stale/network failures, resignation results, failed saves and tie-break registration.
+- `npm test -- src/components/DDLcontrols.test.js src/components/MapArea.test.js`: action controls, quantities, resignation confirmation and map interaction.
+- `npm test -- src/js/DDLrules.test.js src/js/DDLmap.test.js`: setup, finite energy, movement, construction, trading, scoring and the printed road graph.
+
 ## RNB frontend tests
 
 Run `npm test` from `RNB/vueRNB/`. It runs both suites:
 
 - Vitest (`src/js/*.test.js`): production-setup preset draws, explicit carried fuel selection, and style-2 track offsets.
-- Node's test runner (`tests/*.test.js`): city and polder building, trains, presets, exhibitions/art, research, map thumbnails, and the transaction/preview regressions.
+- Node's test runner (`tests/*.test.js`): city and polder building, trains, presets, exhibitions/art, research, map thumbnails, pre-placed scenario map elements, resetting one transporter mid-turn, manager doubling across production reloads, solo custom turn limits, and the transaction/preview regressions.
 
-To run only the Node suite: `node --test tests`.
+To run only the Node suite: `node --test tests/*.test.js`. Pass the glob rather than the `tests` directory: on Windows, Node 21+ treats a bare directory as a path and fails.
 
-## LBR frontend checks
+## LBR checks
 
-Run `node --test LBR/vueLBR/src/js/LBRrules.test.js LBR/vueLBR/src/js/LBRview.test.js` from the repo root. The rules test covers the rulebook setup, tile scoring, revolts, wars (including support and protected temples), treasure priority, monuments, catastrophes, leader eviction, the three-player attacker order, both game-end conditions, and a seeded random playout that must finish with valid leader bookkeeping. The view test covers hand selection for swapping tiles (each tile is picked on its own and clicking it again puts only it back, up to six), the "Need" colours (lowest scores after treasure cubes, all four when level), and history lines (tile/leader icon parts and the evicted leader's owner).
+Initialise the engine submodule (`git submodule update --init LBR/engine`).
+Build the native binding with `LBR/engine/lbr-web/build_native.sh`, or
+`LBR/Compile_Engine.cmd` on Windows (it writes `LBR/lbr_rules.pyd`). The rules
+are the donor engine's tests (`cd LBR/engine && cargo test --lib`). The
+JSON/binding adapter tests are in `LBR/engine/lbr-web` (`cargo test`); together
+they cover the rulebook cases, leaderless groups in placement and scoring,
+draws, replay and the per-seat projection.
+
+Run `npm --prefix LBR/vueLBR test` from the repo root. The Wasm suite covers the
+same rules through the browser facade, plus hand selection, final-score
+ordering with gold allocations, taken-gold and removed-leader history highlights,
+history naming, pending-decision board targets, server replay, live updates,
+kickout history, and BG Stats export.
+The Django tests cover server-authoritative moves, stale and retried batches,
+the private deal, visibility by seat, anonymous public data, superuser seat
+projection and moves, the final standings with departed seats, and AI hand
+delivery:
+`manage.py test tests.test_lbr_setup tests.test_lbr_ai`. `tests.test_lbr_parity`
+applies the same position and actions through the native and Wasm bindings and
+compares the result.
+
+## PPF checks
+
+Build the native binding first: `PPF/engine/build_native.sh`, or
+`PPF/Compile_Engine.cmd` on Windows (it writes `PPF/ppf_engine.pyd`). The dev
+and production images run the `.sh` in a `ppf-engine` stage; Alpine needs
+`RUSTFLAGS=-C target-feature=-crt-static`. `cd PPF/engine && cargo test` covers
+the public API through setup, living-rules actions, expansion decisions, revised Nation Building and deterministic expanded 2–5 player playthroughs with supply/privacy invariants. Run
+`npm --prefix PPF/vuePPF test` for option targets, defending-army highlights,
+context and placement labels, history lines, regional lead, replay helpers, utility-panel focus behavior and the shared bug-report form validation.
+`manage.py test tests.test_ppf_setup` covers the server deal, engine-applied
+batches, wrong-seat and stale rejection, spectator and per-seat projections, the
+departed-seat pass, hotseat previews, resign, kickout, rewind, replay, the market and money changes in history rows, and display preferences.
+It also replays a legal Confidence Failure fixture through an off-turn private discard, opaque preview, blocked batch crossing, reload and replay projections.
+`manage.py test tests.test_ppf_options` covers canonical Khyber Knives/Nation Building/Wazirs options, crafted creation, rematch restoration, option labels and tied VP results.
+
+## JCS checks
+
+Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
+which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
+covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions, promise cube trades, automatic and bought favors, component
+limits, illegal-action immutability, determinism, and the Django binding
+(batch boundaries, hotseat, projections, replay of every prefix).
+`npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
+links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
+scenario, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
+rejection, spectator projections, the departed-seat pass and replay.
+
+## UND checks
+
+`manage.py test tests.test_und_game tests.test_und_hidden tests.test_und_rewind`
+covers creation and practice start, join/start, show/data projection and cache
+headers, saves and final reveal, resign/kickout end snapshots, rewind points
+and history, chat/notes/zoom/votes/bug entry and superuser selected seats.
+The Vue client is in `UND/vueUND/`: `npm test` runs its Vitest suites and
+`npm run build` builds into gitignored `UND/static/UND/UNDvuedist/`.
+For UI changes, `npm test -- src/js/UNDinteraction.test.js src/js/UNDcomponents.test.js`
+covers card availability, reversible selection, inspection, the collapsible Cards
+reserve and Bolster flow, mission objectives/progress, combat feedback and pre-turn
+instructions alongside the existing shell controls.
 
 ## URR frontend checks
 

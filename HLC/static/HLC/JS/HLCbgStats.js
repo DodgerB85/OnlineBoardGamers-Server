@@ -7,15 +7,21 @@
  */
 
 function buildHLCBgStatsUrl() {
-	if (!global.bgStatsEnabled) return undefined
+	if (!global.bgStatsEnabled || M.trainingGame) return undefined
+	if (!global.players || !global.players.includes(global.name)) return undefined
 
 	// turnOrder is money-sorted when the game ends, so this is the final standings
 	var turnOrder = M.gameFlow.turnOrder
 	var groups = []
+	var outPlayers = []
 	for (var i = 0; i < turnOrder.length; i++) {
 		var player = M.players[turnOrder[i]]
-		// autoplay marks a bot seat, including a player who was kicked out
-		if (player.autoplay === true || player.name === "HcBot") continue
+		// autoplay marks a bot seat, including a player who was kicked out or resigned
+		if (player.autoplay === true || player.name === "HcBot" || player.name === "HlcBot") {
+			var departed = player.originalName
+			if (departed && departed !== "HcBot" && departed !== "HlcBot") outPlayers.push(departed)
+			continue
+		}
 		var score = player.money
 		var last = groups.length > 0 ? groups[groups.length - 1] : null
 		if (last != null && last[0].score === score) last.push({ name: player.name, score: score })
@@ -39,6 +45,7 @@ function buildHLCBgStatsUrl() {
 		sourcePlayId: global.gameID,
 		playDate: playDate,
 		groups: groups,
+		outPlayers: outPlayers,
 	})
 }
 
@@ -58,6 +65,7 @@ function appendBgStatsActions() {
 	var link = $("<a target='_blank' rel='noopener'></a>").attr("href", url).text(gettext("Post to BG Stats"))
 	var copyButton = $("<button type='button' class='actionsLineButton'></button>").text(gettext("Copy link"))
 	var qrButton = $("<button type='button' class='actionsLineButton'></button>").text(gettext("QR code"))
+	var settingsLink = $("<a></a>").attr("href", "/profile/#bgStatsEnabled").text(gettext("BG Stats settings"))
 
 	// Clipboard permission can be refused; the QR code beside it is the fallback
 	copyButton.on("click", function () {
@@ -73,6 +81,6 @@ function appendBgStatsActions() {
 		qrDiv.toggle()
 	})
 
-	div.append(link).append("<br/><br/>").append(copyButton).append(" ").append(qrButton).append(qrDiv)
+	div.append(link).append("<br/><br/>").append(copyButton).append(" ").append(qrButton).append("<br/><br/>").append(settingsLink).append(qrDiv)
 	$("#actions").append("<BR/><BR/>").append(div)
 }

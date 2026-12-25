@@ -11365,11 +11365,10 @@ msgstr ""
 #: .\RNB\templates\RNB\RNBhelp.html:15
 msgid ""
 "&c Rules Available <a class=\"linkOther\" "
-"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a> "
-"(coming SOON&trade;)"
+"href=\"/static/RNB/help/&C_Rules.pdf\" target=\"_blank\" download>here</a>"
 msgstr ""
 "&c 规则见 <a class=\"linkOther\" href=\"/static/RNB/help/&C_Rules.pdf\" "
-"target=\"_blank\" download>此处</a>（即将推出&trade;）"
+"target=\"_blank\" download>此处</a>"
 
 #: .\RNB\templates\RNB\RNBhelp.html:18
 msgid ""
