@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 8;
+pub const RULES_VERSION: u32 = 9;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
