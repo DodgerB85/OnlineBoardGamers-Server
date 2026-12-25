@@ -48,12 +48,18 @@ export function getTrackBucketsInHex(hexID) {
 	const hex = model.getHexByID(hexID)
 	const buckets = []
 	if (!hex || !hex.edgeHasTrainTrack) return buckets
+	const addNodeBucket = (node) => {
+		const bucketID = hex.bucketIdsCurrent[hex.nodeBucketIds[node]]
+		if (!buckets.includes(bucketID)) buckets.push(bucketID)
+	}
 	for (let i = 0; i < hex.nodeEdges.length; i++) {
 		if (!hex.edgeHasTrainTrack[i]) continue
-		for (const node of hex.nodeEdges[i]) {
-			const bucketID = hex.bucketIdsCurrent[hex.nodeBucketIds[node]]
-			if (!buckets.includes(bucketID)) buckets.push(bucketID)
-		}
+		for (const node of hex.nodeEdges[i]) addNodeBucket(node)
+	}
+	// A terminal mountain track has no internal edge (no centre node), so read the entry node too.
+	const entryPoints = map.existingTrainTrackEntryPoints(hexID)
+	for (let node = 0; node < entryPoints.length; node++) {
+		if (entryPoints[node]) addNodeBucket(node)
 	}
 	return buckets
 }

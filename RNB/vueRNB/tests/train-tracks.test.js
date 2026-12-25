@@ -294,6 +294,46 @@ test("track network, destinations and fare", { skip: skip }, () => {
 	assert.equal(train.canTransporterUseTrain(0), false, "without a fare the ride is unavailable")
 })
 
+test("a track ending on a mountain tile reaches that tile", { skip: skip }, () => {
+	setActivePinia(createPinia())
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	personal.soloGame = false
+	personal.trainingGame = true
+	personal.pov = 0
+	store.players.splice(0)
+	store.players.push({ name: "A", displayName: "", colour: 0, RnD: [0, 0, 0, 0, 0, 0, 0, 0] })
+	store.players.push({ name: "B", displayName: "", colour: 1, RnD: [0, 0, 0, 0, 0, 0, 0, 0] })
+	store.gameflow.turn = 1
+	store.gameflow.phase = rf.PHASE_MOVEMENT_TO
+	store.gameflow.turnOrder = [0, 1]
+	store.gameflow.fullTurnOrder = [0, 1]
+	store.mapData.hexData.splice(0)
+	store.mapData.edgeData.splice(0)
+	store.ALL_RESOURCES.splice(0)
+	store.ALL_BUILDINGS.splice(0)
+	store.ALL_TRANSPORTERS.splice(0)
+	store.actionStack.splice(0)
+	store.history.splice(0)
+	const plain = hd.createActualHex([0, 0, 0], 0, rf.PASTURE_1)
+	plain.hexID = 0
+	const mountain = hd.createActualHex([0, 1, -1], 0, rf.MOUNTAIN_1)
+	mountain.hexID = 1
+	store.mapData.hexData.push(plain, mountain)
+	map.addNewEdge([0, 1])
+	hd.updateAllHexRawXY()
+	assert.equal(map.addTrainTrackToMap_core([0, 0], [1, 0]), true, "track builds into the mountain tile")
+
+	const startBucket = train.getTrackBucketsInHex(0)[0]
+	model.addTransporterToGame(0, rf.DONKEY, [rf.LOCATION_BUCKET, 0, startBucket], true)
+	model.addResourceToGame_core(rf.RES_BOARDS, [rf.LOCATION_BUCKET, 0, startBucket], 9)
+	assert.deepEqual(train.getTrackBucketsInHex(1), [0], "the terminal mountain tile's bucket is on the track")
+	assert.ok(train.getTrainDestinations(0).some(([hexID, bucketID]) => hexID === 1 && bucketID === 0), "the terminal mountain tile is a destination")
+	const fare = train.findTrainFare(0)
+	train.takeTrain(0, 1, 0, fare)
+	assert.equal(model.getTransporterByID(0).location[1], 1, "the donkey reaches the terminal mountain tile")
+})
+
 test("a goose on the tile can pay the train fare", { skip: skip }, () => {
 	const { startBucket } = setupTrainRideMap()
 	model.addResourceToGame_core(rf.RES_GOOSE, [rf.LOCATION_BUCKET, 0, startBucket], 9)
