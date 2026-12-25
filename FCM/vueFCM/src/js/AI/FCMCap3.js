@@ -10,8 +10,28 @@ import * as model from "../FCMmodel"
 import * as player from "../FCMplayer"
 import * as rf from "../FCMreference"
 import * as rules from "../FCMrules"
+import netWorkerSource from "./fcmNet.worker.js?raw"
 
 let inFlight = false
+let netWorker = null
+
+// The net plays in this browser: the server only hands over the position it checked.
+function netTurn({ position, assets }) {
+	// A Blob worker runs on the page's origin, also when the dev server serves the source.
+	netWorker ||= new Worker(URL.createObjectURL(new Blob([netWorkerSource], { type: "text/javascript" })), { type: "module" })
+	const absolute = Object.fromEntries(Object.entries(assets).map(([name, path]) => [name, new URL(path, location.href).href]))
+	return new Promise((resolve, reject) => {
+		const fail = message => {
+			// A crashed engine cannot be trusted with the retry
+			netWorker.terminate()
+			netWorker = null
+			reject(new Error(message))
+		}
+		netWorker.onmessage = ({ data }) => data.error ? fail(data.error) : resolve(data)
+		netWorker.onerror = event => fail(event.message || "FCM net worker failed")
+		netWorker.postMessage({ position, assets: absolute })
+	})
+}
 
 const finishSubphases = new Map([
 	[700000, [rf.SUBPHASE_HIRING]],
@@ -372,7 +392,7 @@ export async function runCap3Turn(seat) {
 				},
 			}),
 		})
-		const plan = await response.json()
+		let plan = await response.json()
 		if (response.status === 409) {
 			if (latestUpdate === personal.latestUpdate && simultaneous && String(plan.latestUpdate) === latestUpdate) {
 				store.gameflow.turnOrder = store.gameflow.turnOrder.filter(other => other !== seat)
@@ -383,6 +403,7 @@ export async function runCap3Turn(seat) {
 			}
 		} else {
 			if (!response.ok) throw new Error(plan.error)
+			if (plan.position) plan = await netTurn(plan)
 			if (latestUpdate === personal.latestUpdate && seat === cap3Seat()) await applyCap3Turn(plan)
 			keepHalted = personal.haltPlay && Boolean(store.gameMessages.errorText)
 			refreshTurn = latestUpdate !== personal.latestUpdate || (simultaneous && cap3Seat() !== seat)

@@ -16,7 +16,7 @@ from Lobby.sharedFunctions.sharedFunctions import SF_getGameCreationJsonReturn
 from Lobby.sharedFunctions.sharedRefs import SR_getTimeNow
 
 from . import FCMconstants as rfFCM
-from .cap3 import cap3_available, cap3_options_supported, net_available
+from .cap3 import cap3_available, cap3_options_supported
 
 if TYPE_CHECKING:
     from Lobby.presenters import FCMpresenter
@@ -383,7 +383,7 @@ def create_fcm_game(
                 return HttpResponseRedirect(reverse("createFCMpage"))
             policy = request.POST.get("fcmCap3Policy", "obg")
             # The net was trained on 2-5 players only.
-            if policy == "net" and net_available() and max_players <= 5:
+            if policy == "net" and max_players <= 5:
                 starting_options.append(rfFCM.SO_CAP3_NET)
             elif policy != "obg":
                 messages.error(request, gettext("Choose a valid FCM AI policy."))

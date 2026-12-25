@@ -3,7 +3,8 @@ import gzip
 import json
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.contrib.staticfiles import finders
+from django.test import TestCase
 from django.urls import reverse
 
 from FCM import FCMconstants as rf
@@ -219,20 +220,17 @@ class FcmCap3Test(TestCase):
         self.assertEqual(json.loads(run.call_args.kwargs["input"])["metadata"]["starting_options"], ["22", "21"])
 
     @patch("FCM.common.cap3_available", return_value=True)
-    def test_net_bot_is_refused_unless_configured_and_limited_to_five_players(self, _available):
+    def test_net_bot_is_limited_to_five_players(self, _available):
         route = reverse("FCM:createFCMgame")
         setup = {"gameName": "Net", "gameDescription": "", "pace": "1", "mapData": "", "trainingGame": "102", "fcmCap3": "2", "fcmCap3Policy": "net"}
         User.objects.create_user("SHADOW_3")
-        self.client.post(route, {**setup, "playerNumber": "4"})
-        with patch("FCM.common.net_available", return_value=True):
-            self.client.post(route, {**setup, "playerNumber": "6"})
-            self.assertFalse(Game.objects.exists())
-            self.client.post(route, {**setup, "playerNumber": "5"})
+        self.client.post(route, {**setup, "playerNumber": "6"})
+        self.assertFalse(Game.objects.exists())
+        self.client.post(route, {**setup, "playerNumber": "5"})
         self.assertIn(rf.SO_CAP3_NET, json.loads(Game.objects.get().startingOptions))
 
-    @override_settings(FCM_NET_BIN="net-runner", FCM_NET_MODEL="net.jt", FCM_NET_DEVICE="cpu")
     @patch("FCM.cap3.subprocess.run")
-    def test_net_game_runs_the_net_runner_or_reports_it_unavailable(self, run):
+    def test_net_game_hands_the_browser_the_position(self, run):
         game = self.active_game(rf.PHASE_SETUP_RESTAURANT1)
         game.startingOptions = json.dumps([rf.SO_CAP3_AI, rf.SO_CAP3_NET])
         game.save(update_fields=["startingOptions"])
@@ -245,10 +243,9 @@ class FcmCap3Test(TestCase):
                 "availableMarketingCampaigns": [], "availableMilestones": [], "bankruptPlayers": [],
             },
         }
-        self.assertEqual(self.client.post(route, payload, content_type="application/json").status_code, 503)
+        answer = self.client.post(route, payload, content_type="application/json").json()
         run.assert_not_called()
-        run.return_value.stdout = json.dumps({"seat": 1, "phase": 0, "steps": [{"actions": [161000]}]})
-        with patch("FCM.cap3.net_available", return_value=True):
-            self.assertEqual(self.client.post(route, payload, content_type="application/json").status_code, 200)
-        self.assertEqual(run.call_args.args[0], ["net-runner", "--net", "net.jt", "--model-device", "cpu"])
-        self.assertEqual(json.loads(run.call_args.kwargs["input"])["metadata"]["starting_options"], [])
+        self.assertEqual(answer["position"]["state"][2][2], [1, 2, 3, 0])
+        self.assertEqual(answer["position"]["metadata"]["starting_options"], [])
+        for path in answer["assets"].values():
+            self.assertIsNotNone(finders.find(path.removeprefix("/static/")), path)

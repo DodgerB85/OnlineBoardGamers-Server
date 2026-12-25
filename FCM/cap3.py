@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.templatetags.static import static
 from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
@@ -37,16 +38,6 @@ def cap3_available():
         bool(settings.FCM_CAP3_BIN)
         and Path(settings.FCM_CAP3_BIN).is_file()
         and os.access(settings.FCM_CAP3_BIN, os.X_OK)
-    )
-
-
-def net_available():
-    return (
-        bool(settings.FCM_NET_BIN)
-        and Path(settings.FCM_NET_BIN).is_file()
-        and os.access(settings.FCM_NET_BIN, os.X_OK)
-        and bool(settings.FCM_NET_MODEL)
-        and Path(settings.FCM_NET_MODEL).is_file()
     )
 
 
@@ -82,7 +73,7 @@ def cap3_turn(request, game_id):
     if not game.players.filter(player=request.user, is_missing=False, is_kicked=False).exists():
         return JsonResponse({"error": gettext("You are not a player in this game.")}, status=403)
     use_net = rf.SO_CAP3_NET in json.loads(game.startingOptions or "[]")
-    if not (net_available() if use_net else cap3_available()):
+    if not use_net and not cap3_available():
         return JsonResponse({"error": gettext("Deep-Fry Bot is currently unavailable.")}, status=503)
     try:
         if len(request.body) > 262144:
@@ -136,13 +127,20 @@ def cap3_turn(request, game_id):
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         return JsonResponse({"error": gettext("Invalid Cap3 position.")}, status=400)
 
+    if use_net:
+        # The net searches in the player's browser (fcmNet.worker.js), as the other games' AIs do.
+        return JsonResponse({
+            "position": {"state": state, "metadata": metadata},
+            "assets": {
+                "glue": static("FCM/ai/fcm_rollout.mjs"),
+                "wasm": static("FCM/ai/fcm_rollout.wasm"),
+                "weights": static("FCM/ai/net.bin"),
+            },
+        })
+
     try:
-        command = (
-            [settings.FCM_NET_BIN, "--net", settings.FCM_NET_MODEL, "--model-device", settings.FCM_NET_DEVICE]
-            if use_net else [settings.FCM_CAP3_BIN, "--obg"]
-        )
         completed = subprocess.run(
-            command,
+            [settings.FCM_CAP3_BIN, "--obg"],
             input=json.dumps({"state": state, "metadata": metadata}), text=True, capture_output=True,
             check=True, timeout=120,
         )
