@@ -56,7 +56,6 @@ function initGameCreation(fillData, setupData = {}) {
 		}
 		const policy = document.getElementById("fcmCap3Policy")
 		if (policy && startingOptions.includes("504")) policy.value = "net"
-		selectPlayers(true)
 
 		// Check and enable map data if necessary
 		if (setupData.startingMap != "") {
@@ -169,6 +168,7 @@ function initGameCreation(fillData, setupData = {}) {
 	}
 	if (fillData && !setupData.scenarioUsed) document.getElementById("milestoneNightBalance").checked = startingOptions.includes("54")
 	syncMilestoneNightBalanceUI()
+	selectPlayers(true)
 }
 
 function show_Options(listType) {
@@ -722,6 +722,8 @@ function hasUnsupportedBotModules() {
 }
 
 function selectPlayers(preservePracticeNames = false) {
+	// The mini tournament page has no seats
+	if (global.MT_Creation) return
 	showSeats(preservePracticeNames)
 	const cap3Seats = document.getElementById("cap3SeatsRow")
 	if (cap3Seats) {
