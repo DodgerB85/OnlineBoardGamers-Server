@@ -55,7 +55,7 @@ function initGameCreation(fillData, setupData = {}) {
 			if (box) box.checked = true
 		}
 		const policy = document.getElementById("fcmCap3Policy")
-		if (policy && startingOptions.includes("502")) policy.value = "full"
+		if (policy && startingOptions.includes("504")) policy.value = "net"
 		selectPlayers(true)
 
 		// Check and enable map data if necessary
