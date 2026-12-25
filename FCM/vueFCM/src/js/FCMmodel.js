@@ -121,7 +121,7 @@ export function setupNewGame(opts = {}) {
 		else if (init.startingOptions?.includes(rf.SO_DEEPFRY_VS_AI) && store.players[i].name === init.name) {
 			store.players[i].displayName = rf.AI_NAME
 		} else if (init.startingOptions?.includes(rf.SO_CAP3_AI) && rf.CAP3_AI_NAMES.includes(store.players[i].name)) {
-			store.players[i].displayName = `Deep-Fry Bot (Seat ${i + 1})`
+			store.players[i].displayName = `${init.startingOptions.includes(rf.SO_CAP3_NET) ? "Neural Bot" : "Deep-Fry Bot"} (Seat ${i + 1})`
 		} else store.players[i].displayName = store.players[i].name
 	}
 

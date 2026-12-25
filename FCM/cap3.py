@@ -40,6 +40,16 @@ def cap3_available():
     )
 
 
+def net_available():
+    return (
+        bool(settings.FCM_NET_BIN)
+        and Path(settings.FCM_NET_BIN).is_file()
+        and os.access(settings.FCM_NET_BIN, os.X_OK)
+        and bool(settings.FCM_NET_MODEL)
+        and Path(settings.FCM_NET_MODEL).is_file()
+    )
+
+
 def cap3_options_supported(options):
     return UNSUPPORTED_BOT_OPTIONS.isdisjoint(options)
 
@@ -71,7 +81,8 @@ def cap3_turn(request, game_id):
     game = get_object_or_404(Game, id=game_id, gameCode="FCM")
     if not game.players.filter(player=request.user, is_missing=False, is_kicked=False).exists():
         return JsonResponse({"error": gettext("You are not a player in this game.")}, status=403)
-    if not cap3_available():
+    use_net = rf.SO_CAP3_NET in json.loads(game.startingOptions or "[]")
+    if not (net_available() if use_net else cap3_available()):
         return JsonResponse({"error": gettext("Deep-Fry Bot is currently unavailable.")}, status=503)
     try:
         if len(request.body) > 262144:
@@ -111,7 +122,7 @@ def cap3_turn(request, game_id):
         engine_options = [
             option for option in options
             if option not in {
-                rf.SO_CAP3_AI, rf.SO_CAP3_FULL_ROLLOUT,
+                rf.SO_CAP3_AI, rf.SO_CAP3_FULL_ROLLOUT, rf.SO_CAP3_NET,
                 rf.SO_AUTO_ENABLE_REWINDS, rf.SO_DRAFT_MODULE_BREAKER,
             }
         ]
@@ -126,8 +137,12 @@ def cap3_turn(request, game_id):
         return JsonResponse({"error": gettext("Invalid Cap3 position.")}, status=400)
 
     try:
+        command = (
+            [settings.FCM_NET_BIN, "--net", settings.FCM_NET_MODEL, "--model-device", settings.FCM_NET_DEVICE]
+            if use_net else [settings.FCM_CAP3_BIN, "--obg"]
+        )
         completed = subprocess.run(
-            [settings.FCM_CAP3_BIN, "--full-rollout"],
+            command,
             input=json.dumps({"state": state, "metadata": metadata}), text=True, capture_output=True,
             check=True, timeout=120,
         )

@@ -627,6 +627,15 @@
                 </div>
               </div>
             </div>
+            {% if cap3_enabled and net_enabled %}
+              <div class="form-row">
+                <label class="form-label" for="fcmCap3Policy">{% translate "Bot brain" %}</label>
+                <select id="fcmCap3Policy" name="fcmCap3Policy">
+                  <option value="obg">{% translate "Deep-Fry Bot" %}</option>
+                  <option value="net">{% translate "Neural Bot (experimental, 2-5 players)" %}</option>
+                </select>
+              </div>
+            {% endif %}
             {% if cap3_enabled %}
               <div class="form-row" id="cap3SeatsRow" style="display:none">
                 <span class="form-label">{% translate "Deep-Fry Bot" %}</span>

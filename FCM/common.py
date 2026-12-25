@@ -16,7 +16,7 @@ from Lobby.sharedFunctions.sharedFunctions import SF_getGameCreationJsonReturn
 from Lobby.sharedFunctions.sharedRefs import SR_getTimeNow
 
 from . import FCMconstants as rfFCM
-from .cap3 import cap3_available, cap3_options_supported
+from .cap3 import cap3_available, cap3_options_supported, net_available
 
 if TYPE_CHECKING:
     from Lobby.presenters import FCMpresenter
@@ -381,11 +381,13 @@ def create_fcm_game(
             if not cap3_options_supported(starting_options):
                 messages.error(request, gettext("Deep-Fry Bot is unavailable with China Expansion or fan-made modules."))
                 return HttpResponseRedirect(reverse("createFCMpage"))
-            policy = request.POST.get("fcmCap3Policy", "full")
-            if policy != "full":
+            policy = request.POST.get("fcmCap3Policy", "obg")
+            # The net was trained on 2-5 players only.
+            if policy == "net" and net_available() and max_players <= 5:
+                starting_options.append(rfFCM.SO_CAP3_NET)
+            elif policy != "obg":
                 messages.error(request, gettext("Choose a valid FCM AI policy."))
                 return HttpResponseRedirect(reverse("createFCMpage"))
-            starting_options.append(rfFCM.SO_CAP3_FULL_ROLLOUT)
             if deep_fry_vs_ai:
                 starting_options.append(rfFCM.SO_DEEPFRY_VS_AI)
             stats_excluded_game = True

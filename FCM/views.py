@@ -433,7 +433,7 @@ def createFCMspinoff(request):
     # A practice copy replaces the other seats with hotseat players.
     startingOptions = [
         option for option in startingOptions
-        if option not in {rfFCM.SO_CAP3_AI, rfFCM.SO_CAP3_FULL_ROLLOUT}
+        if option not in {rfFCM.SO_CAP3_AI, rfFCM.SO_CAP3_FULL_ROLLOUT, rfFCM.SO_CAP3_NET}
     ]
     # Practice games resolve Payday/Clean-up in the client's turn-ordered path,
     # which is only enabled when SO_STRICT_PAYDAY_FRIDGE is also set.

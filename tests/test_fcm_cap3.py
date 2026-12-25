@@ -3,7 +3,7 @@ import gzip
 import json
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from FCM import FCMconstants as rf
@@ -111,14 +111,14 @@ class FcmCap3Test(TestCase):
     def test_regular_game_pins_cap3_when_the_last_player_joins(self, _page_available, _available):
         self.client.post(reverse("FCM:createFCMgame"), {
             "gameName": "Cap3 test", "gameDescription": "", "pace": "1",
-            "mapData": "", "playerNumber": "4", "fcmCap3": ["2", "4"], "fcmCap3Policy": "full",
+            "mapData": "", "playerNumber": "4", "fcmCap3": ["2", "4"], "fcmCap3Policy": "obg",
         })
         regular = Game.objects.get()
         self.assertEqual(regular.gameStatus, "AVAILABLE")
         self.assertEqual(regular.players.count(), 3)
         self.assertEqual(regular.players.get(player=self.ai).seat_order, 1)
         self.assertNotIn(102, json.loads(regular.startingOptions))
-        self.assertIn(rf.SO_CAP3_FULL_ROLLOUT, json.loads(regular.startingOptions))
+        self.assertNotIn(rf.SO_CAP3_NET, json.loads(regular.startingOptions))
 
         join_route = reverse("joinGame", args=["FCM"])
         self.client.force_login(User.objects.create_user("joiner"))
@@ -207,7 +207,7 @@ class FcmCap3Test(TestCase):
         self.assertEqual(request_data["state"][3][2][0], 1)
         self.assertEqual(request_data["metadata"]["turn"], 0)
         self.assertEqual(request_data["metadata"]["starting_options"], ["22", "21"])
-        self.assertEqual(run.call_args.args[0][1:], ["--full-rollout"])
+        self.assertEqual(run.call_args.args[0][1:], ["--obg"])
 
         game.startingOptions = json.dumps([
             rf.SO_CAP3_AI, rf.SO_CAP3_FULL_ROLLOUT, rf.SO_LOBBYISTS, rf.SO_NEW_MS,
@@ -215,5 +215,40 @@ class FcmCap3Test(TestCase):
         game.save(update_fields=["startingOptions"])
         response = self.client.post(route, payload, content_type="application/json")
         self.assertEqual(response.json(), expected)
-        self.assertEqual(run.call_args.args[0][1:], ["--full-rollout"])
+        self.assertEqual(run.call_args.args[0][1:], ["--obg"])
         self.assertEqual(json.loads(run.call_args.kwargs["input"])["metadata"]["starting_options"], ["22", "21"])
+
+    @patch("FCM.common.cap3_available", return_value=True)
+    def test_net_bot_is_refused_unless_configured_and_limited_to_five_players(self, _available):
+        route = reverse("FCM:createFCMgame")
+        setup = {"gameName": "Net", "gameDescription": "", "pace": "1", "mapData": "", "trainingGame": "102", "fcmCap3": "2", "fcmCap3Policy": "net"}
+        User.objects.create_user("SHADOW_3")
+        self.client.post(route, {**setup, "playerNumber": "4"})
+        with patch("FCM.common.net_available", return_value=True):
+            self.client.post(route, {**setup, "playerNumber": "6"})
+            self.assertFalse(Game.objects.exists())
+            self.client.post(route, {**setup, "playerNumber": "5"})
+        self.assertIn(rf.SO_CAP3_NET, json.loads(Game.objects.get().startingOptions))
+
+    @override_settings(FCM_NET_BIN="net-runner", FCM_NET_MODEL="net.jt", FCM_NET_DEVICE="cpu")
+    @patch("FCM.cap3.subprocess.run")
+    def test_net_game_runs_the_net_runner_or_reports_it_unavailable(self, run):
+        game = self.active_game(rf.PHASE_SETUP_RESTAURANT1)
+        game.startingOptions = json.dumps([rf.SO_CAP3_AI, rf.SO_CAP3_NET])
+        game.save(update_fields=["startingOptions"])
+        route = reverse("FCM:cap3_turn", args=[game.pk])
+        payload = {
+            "latestUpdate": "1000", "cap3Seat": 1,
+            "state": [[[["player"]], [["FcmAI"]], [["C"]], [["D"]]], 200, [[0, 1, 2, 3], 0, [1, 2, 3, 0]]],
+            "metadata": {
+                "starting_map": [0] * 32, "subphase": 0, "availableEmployees": [],
+                "availableMarketingCampaigns": [], "availableMilestones": [], "bankruptPlayers": [],
+            },
+        }
+        self.assertEqual(self.client.post(route, payload, content_type="application/json").status_code, 503)
+        run.assert_not_called()
+        run.return_value.stdout = json.dumps({"seat": 1, "phase": 0, "steps": [{"actions": [161000]}]})
+        with patch("FCM.cap3.net_available", return_value=True):
+            self.assertEqual(self.client.post(route, payload, content_type="application/json").status_code, 200)
+        self.assertEqual(run.call_args.args[0], ["net-runner", "--net", "net.jt", "--model-device", "cpu"])
+        self.assertEqual(json.loads(run.call_args.kwargs["input"])["metadata"]["starting_options"], [])

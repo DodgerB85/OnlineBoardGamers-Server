@@ -72,7 +72,7 @@ import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
 from FCM import FCMconstants as rfFCM
-from FCM.cap3 import cap3_available
+from FCM.cap3 import cap3_available, net_available
 import ROW.ROWconstants as rfROW
 import UND.UNDconstants as rfUND
 from FCM.common import buildFCMstartingOptions
@@ -3305,7 +3305,7 @@ def createFCMpage(request, gameID=None):
     cap3_enabled = cap3_available()
 
     if request.method != "POST" and gameID is None:
-        return render(request, "Lobby/createFCM.html", {"experienced": experienced, "cap3_enabled": cap3_enabled})
+        return render(request, "Lobby/createFCM.html", {"experienced": experienced, "cap3_enabled": cap3_enabled, "net_enabled": net_available()})
     elif request.method != "POST" and gameID is not None:
         # Extract the data from gameID and return template with all data
         try:
@@ -3366,6 +3366,7 @@ def createFCMpage(request, gameID=None):
                 "startingMap": currentGame.startingMap,
                 "experienced": experienced,
                 "cap3_enabled": cap3_enabled,
+                "net_enabled": net_available(),
                 "cap3_seats": cap3_seats,
             },
         )
@@ -3374,7 +3375,7 @@ def createFCMpage(request, gameID=None):
         return render(
             request,
             "Lobby/createFCM.html",
-            {"experienced": experienced, "cap3_enabled": cap3_enabled, "mapData": request.POST["mapData"]},
+            {"experienced": experienced, "cap3_enabled": cap3_enabled, "net_enabled": net_available(), "mapData": request.POST["mapData"]},
         )
 
 
