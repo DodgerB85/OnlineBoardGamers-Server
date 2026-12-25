@@ -509,6 +509,16 @@ impl State {
 
     fn apply_setup_item(&mut self, seat: u8, item: &Value, blackmail: &mut Vec<u8>) {
         let obj = item.as_object().expect("setup item");
+        // ship_placed carries sea_zone in the same object; its keys sort sea_zone first.
+        if let Some(count) = obj.get("ship_placed").and_then(Value::as_u64) {
+            let zone = zone_ix(obj["sea_zone"].as_str().expect("ship sea zone"));
+            for _ in 0..count {
+                if let Some(i) = self.take_shipyard(seat) {
+                    self.ships[i].loc = ShipLoc::Zone(zone);
+                }
+            }
+            return;
+        }
         let (key, val) = obj.iter().next().expect("setup key");
         let num = val.as_u64().unwrap_or(0) as u32;
         match key.as_str() {
@@ -528,12 +538,6 @@ impl State {
                 }
             }
             "cash" => self.players[seat as usize].cash += num,
-            "ship_placed" => {
-                let zone = zone_ix(obj["sea_zone"].as_str().unwrap());
-                if let Some(i) = self.take_shipyard(seat) {
-                    self.ships[i].loc = ShipLoc::Zone(zone);
-                }
-            }
             "unfitted_ship" => {
                 for _ in 0..num {
                     self.take_shipyard(seat);

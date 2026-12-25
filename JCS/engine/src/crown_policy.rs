@@ -1499,6 +1499,7 @@ mod tests {
         for ship in s.ships.iter_mut() {
             ship.loc = ShipLoc::Yard;
         }
+        s.sy_owner = [None; SHIPYARDS];
         s.company_ships = [0; ZONES];
         s.extra_ships = [0; ZONES];
         s
@@ -1883,6 +1884,7 @@ mod tests {
         let mut s = voting(None, -1);
         s.climate = BULL;
         s.players[2].cash = 10;
+        s.sy_owner[0] = Some(2);
         let enterprises = enterprise_votes(&s) as i32;
         assert!(enterprises > 0, "the Crown votes in the first round");
         s.crown_vote(); // already failing: no purchase

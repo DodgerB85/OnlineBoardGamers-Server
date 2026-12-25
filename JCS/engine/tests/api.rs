@@ -74,6 +74,30 @@ fn setup_1710_gives_every_army_a_commander_and_every_presidency_a_writer() {
 }
 
 #[test]
+fn setup_places_starting_ships_in_their_sea_zones() {
+    for (sc, expected) in [
+        (Scenario::S1710, [1u32, 1, 1]),
+        (Scenario::Long1710, [1, 1, 1]),
+        (Scenario::S1758, [1, 1, 3]),
+        (Scenario::S1813, [2, 1, 2]),
+    ] {
+        for players in 3..=6 {
+            for seed in 0..20 {
+                let s = State::new(cfg(players, sc, seed)).unwrap();
+                let mut zones = [0u32; 4];
+                for (i, ship) in s.ships.iter().enumerate() {
+                    if let ShipLoc::Zone(z) = ship.loc {
+                        zones[z as usize] += 1;
+                        assert!(s.sy_owner[i].is_some(), "{sc:?} {players}p seed {seed}: ship {i} unowned");
+                    }
+                }
+                assert_eq!(&zones[..3], &expected, "{sc:?} {players}p seed {seed}");
+            }
+        }
+    }
+}
+
+#[test]
 fn illegal_action_does_not_mutate() {
     let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
     let before = serde_json::to_string(&s).unwrap();
