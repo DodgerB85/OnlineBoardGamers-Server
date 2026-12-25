@@ -15,16 +15,14 @@ function historyIndexForEntry(index1) {
 	return store.history.length - visibleHistoryLength + index1 - 1
 }
 
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
+}
+
 function historyToggle() {
 	setTimeout(function () {
 		if (document.getElementById("historyMainDiv").classList.contains("reverseHistory")) document.getElementById("historyMainDiv").classList.remove("reverseHistory")
 		else document.getElementById("historyMainDiv").classList.add("reverseHistory")
-
-		var el = document.getElementById("history")
-		var cs = getComputedStyle(el)
-		var b = document.getElementById("footer").getBoundingClientRect().top
-		var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-		el.style["max-height"] = String(parseInt(b - a)) + "px"
 	}, 400)
 }
 </script>
@@ -42,10 +40,15 @@ function historyToggle() {
 				</label>
 				<label class="textLabel">{{ $t("history.newestFirst") }}</label>
 			</div>
-			<div v-if="store.viewSettings.showReplay"><b>{{ $t("history.replayMode") }}</b></div>
+			<div v-if="store.viewSettings.showReplay" class="replayHint">
+				<b>{{ $t("history.replayMode") }}</b>
+				<button type="button" @click="findReplayPosition">{{ $t("history.findCurrent") }}</button>
+			</div>
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, index1) in store.computedHistory" :key="index1">
-					<HistoryEntry :entry="entry" :entry_ID="historyIndexForEntry(index1)" />
+					<div :class="{ replayCurrent: store.viewSettings.showReplay && historyIndexForEntry(index1) === store.replayStep }">
+						<HistoryEntry :entry="entry" :entry_ID="historyIndexForEntry(index1)" />
+					</div>
 				</template>
 			</div>
 
@@ -70,11 +73,13 @@ function historyToggle() {
 }
 
 #history {
-	position: absolute;
+	position: fixed;
 	padding-top: 5px;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 8888;
 	border: 2px solid black;
 	background-color: #d4eafd;
@@ -86,6 +91,10 @@ function historyToggle() {
 	display: flex;
 	flex-direction: column-reverse;
 }
+
+.replayHint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 8px; font-size: 15px; }
+.replayHint button { font: inherit; font-weight: normal; padding: 5px 8px; border: 1px solid #177daf; border-radius: 3px; background: #edf6fd; cursor: pointer; }
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
 
 /* The switch - the box around the slider */
 #historyToggleDiv .switch {

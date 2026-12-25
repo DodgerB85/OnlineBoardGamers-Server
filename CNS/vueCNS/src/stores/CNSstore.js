@@ -132,6 +132,8 @@ export const useModelStore = defineStore('store', () => {
     mapInspectorMode: false,
     mapInspectorEshu: false,
     generatingReplay: false,
+    replayProgress: 0,
+    replayAtBottom: false,
     replaySeedIndex: 0,
     showStatsExcludeDropdown: false,
     showWholeTable: false,

@@ -2,7 +2,7 @@
 
 <tr class="row09 clickableGameRow" id="{{ game.gameCode }}gamesRow{{ game.gameID }}"
     onclick="window.location.href='/{{ game.gameCode }}/{{ game.gameID }}/show/';">
-  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}</td>
+  <td class="col-icon">{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode=game.gameCode %}{% include 'Lobby/gameDisplay/betaRibbon.html' with gameCode=game.gameCode %}</td>
   <td class="col-game" data-label="{% translate "Game Name" %}">
     {% if game.chatNotification %}<img class="startingOption" alt="{% translate "Chat" %}" width="20" height="20" src="{% static "Lobby/images/icon-chat-lobby.svg" %}" title="{% translate "New Chat Message" %}">{% endif %}
     <a href="/{{ game.gameCode }}/{{ game.gameID }}/show/"><strong class="col-game-name">{{ game.gameName }}</strong></a>

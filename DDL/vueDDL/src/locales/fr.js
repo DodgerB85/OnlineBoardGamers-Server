@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer est un jeu de société de Jeroen Doumen et Joris Wiersinga, édité par",
-		permissions: "Avec autorisation. Icônes de menu de",
+		credit: "Duck Dealer est un jeu de société de Jeroen Doumen et Joris Wiersinga, édité par {publisher}.",
+		permissions: "Avec autorisation. Icônes de menu de {icons}.",
 	},
 	action: {
 		chooseTurn: "Collecter de l'énergie ou jouer votre tour d'action",
@@ -272,17 +272,21 @@ export default {
 		anotherPlayer: "un autre joueur",
 		turn: "tour {turn}",
 		title: "Historique",
+		findCurrent: "Trouver le coup actuel",
+		replayMode: "Mode relecture – cliquez sur une entrée pour sauter à ce moment",
 	},
 	replay: {
 		title: "Replay",
 		stepAria: "Étape de relecture",
 		copyThisGame: "Copier cette partie",
 		toNewGame: "Vers un nouveau jeu",
-		copyUrl: "Copier l'URL de ce coup dans le presse-papiers",
+		copyUrl: "Copier l'URL de ce coup",
 		copiedToClipboard: "{url} copié dans le presse-papiers",
 		gameCreated: "Partie créée :",
 		copyGameError: "Impossible de créer la partie d'entraînement.",
-		exit: "Quitter le replay",
+		exit: "Quitter la relecture",
+		backToMyLastMove: "Retour à mon dernier coup",
+		moveUi: "Déplacer la barre de relecture en haut ou en bas",
 	},
 	map: {
 		chooseStart: "Choisissez une planète de départ en surbrillance sur la carte.",
@@ -353,9 +357,10 @@ export default {
 			send: "Envoyer",
 		},
 		rewind: {
-			intro: "N'importe quel joueur peut rembobiner la partie à tout moment.",
+			intro: "N'importe quel joueur peut rembobiner la partie à une position antérieure.",
 			courtesy: "Soyez courtois et ne rembobinez que si c'est absolument nécessaire - envoyez un message de chat pour prévenir les autres joueurs.",
-			warning: "LE REMBOBINAGE SUPPRIMERA TOUS LES COUPS PRÉDÉFINIS<br />SOYEZ COURTOIS LORS DU REMBOBINAGE",
+			hiddenInfo: "Des informations cachées ont peut-être déjà été révélées, et un rembobinage peut annuler des coups joués après les avoir vues.",
+			warning: "Le rembobinage supprime les coups joués depuis le point de sauvegarde.<br />Soyez courtois lors du rembobinage.",
 			statsIntro: "Si tous les joueurs sont d'accord, cette partie peut être exclue des statistiques.",
 			votesPlayers: "Votes : {votes} - Joueurs : {players}",
 			voteExclude: "Voter pour exclure la partie des statistiques",
@@ -473,7 +478,6 @@ export default {
 		goodsUnavailable: "Les marchandises ne sont plus disponibles.",
 		maxFourEnergy: "Gardez au maximum quatre marqueurs d'énergie.",
 		discardToCapacity: "Défaussez des marchandises jusqu'à votre capacité de cargaison.",
-		notCollectTurn: "Ce n'est pas un tour de collecte d'énergie.",
 	},
 	nudge: {
 		loadError: "Impossible de charger les rappels de tour.",

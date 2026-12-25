@@ -10,39 +10,6 @@ import { useModelStore } from "../stores/CNSstore.js"
 
 import { usePersonalStore } from "../stores/CNSpersonal.js"
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.topMenuViews.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/CNS/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportModel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = i18n.global.t("io.bugSubmitted")
-			store.topMenuViews.showLoader = false
-			store.topMenuViews.showBug = false
-		} else store.gameMessages.errorText = i18n.global.t("io.bugError")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("io.bugError")
-	}
-	store.topMenuViews.showLoader = false
-}
 
 export async function saveGame(saveRewind, saveContext) {
 	const store = useModelStore()
@@ -103,6 +70,7 @@ export async function saveGame(saveRewind, saveContext) {
 		postData.finalPositionsSeats = finalPositionsSeats
 	}
 
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 	if (personal.removeCurrentFlexTime) {
 		personal.removeCurrentFlexTime = false
 		postData.checkName = personal.removeCurrentFlexTimeName
@@ -193,7 +161,10 @@ export async function reloadGameData() {
 			throw new Error("Network response was not ok")
 		}
 		const data = await response.json()
-		if (data.finishedGame) window.initData.finishedGame = true
+		if (data.finishedGame) {
+			window.initData.finishedGame = true
+			personal.finishedGame = true
+		}
 		if (data.seatPlayerNames) window.initData.seatPlayerNames = data.seatPlayerNames
 		if (data.myName) window.initData.name = data.myName
 		funcs.importModel(data.gameData, false)
@@ -427,6 +398,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 

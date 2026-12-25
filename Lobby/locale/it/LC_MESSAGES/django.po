@@ -14457,10 +14457,10 @@ msgstr ""
 #: .\RNB\templates\RNB\RNBhelp.html:21
 msgid ""
 "&c Rules Available <a class=\"linkOther\" href=\"/static/RNB/help/"
-"&C_Rules.pdf\" target=\"_blank\" download>here</a> (coming SOON&trade;)"
+"&C_Rules.pdf\" target=\"_blank\" download>here</a>"
 msgstr ""
 "&c Regole disponibili <a class=\"linkOther\" href=\"/static/RNB/help/"
-"&C_Rules.pdf\" target=\"_blank\" download>qui</a> (disponibile PRESTO™)"
+"&C_Rules.pdf\" target=\"_blank\" download>qui</a>"
 
 #: .\RNB\templates\RNB\RNBhelp.html:24
 msgid ""

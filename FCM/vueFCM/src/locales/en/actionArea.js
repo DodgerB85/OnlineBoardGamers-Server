@@ -70,6 +70,7 @@
     bgStatsCopy: "Copy link",
     bgStatsCopied: "Link copied",
     bgStatsQr: "QR code",
+    bgStatsSettings: "BG Stats settings",
 
     // Second Bailout mod
     bailoutTitle: "The city bails the bank out!",

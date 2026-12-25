@@ -107,6 +107,7 @@ function toggleBug() {
 }
 
 async function toggleReplay() {
+	if (store.viewSettings.generatingReplay) return
 	if (!store.viewSettings.showReplay) {
 		store.replayResetData = funcs.simpleExportWholeFCMmodel()
 		store.viewSettings.showReplay = true
@@ -134,9 +135,6 @@ function toggleChat() {
 	if (store.viewSettings.showChat) store.viewSettings.showChat = false
 	else {
 		store.viewSettings.showChat = true
-		setTimeout(function () {
-			view.fitHeightToFooter(document.getElementById("wholeChat"))
-		}, 50)
 	}
 }
 
@@ -150,7 +148,6 @@ function toggleHistory() {
 	} else {
 		store.viewSettings.showHistory = true
 		setTimeout(function () {
-			view.fitHeightToFooter(document.getElementById("history"))
 			var offsets = document.getElementById("boardContainer").getBoundingClientRect()
 			if (offsets.left < 460) document.getElementById("boardContainer").classList.add("slideRight")
 		}, 50)
@@ -307,7 +304,7 @@ function getCurrentPlayerNames() {
 				<div id="WSstatus" v-if="personal.pov >= 0" :class="personal.WSstatus"></div>
 				<br />
 
-				<template v-if="personal.pov >= 0 && !personal.trainingGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+				<template v-if="personal.pov >= 0 && !personal.trainingGame && !personal.finishedGame && personal.secondsToNextKickout <= 1200 && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 					<span id="kickoutTimerSpan" :class="{ kickoutTimerBlink: personal.secondsToNextKickout < 60 }">
 						{{ $t('topMenu.timeToNextKickout') }}
 						<span id="kickoutTimerTimer">{{ getKickoutTImerText() }}</span>

@@ -14,8 +14,8 @@ from django.db.models import Q
 DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(
@@ -29,7 +29,7 @@ if DEBUG:
     )
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))
@@ -60,15 +60,47 @@ GAME_WIN_ONLY_SAINT_WINNER = 1
 GAME_WIN_ONLY_POLLUTION_WINNER = 2
 GAME_WIN_TIE = 4
 
+HIST_CITY_BUILD = 11
+
+SAINT_STAT_KEYS = ("saint_stats", "first_saint_stats")
+SWITCH_STAT_FIELDS = ("won_with_first_saint", "won_after_switching", "switched")
+SAINT_NAMES = [
+    "San Giorgio",  # NB_GIORGIO",
+    "Santa Barbara",  # NB_BARBARA",
+    "San Christofori",  # NB_CHRISTOFORI",
+    "San Nicolo",  # NB_NICOLO",
+    "Santa Maria",
+    "None",
+]
+
 
 ##### UTILS
+def get_first_saint(history, player_index, final_saint):
+    """First saint chosen in history; falls back to the final saint for old games without a recorded pick."""
+    for entry in history:
+        if (
+            entry[0] == HIST_CITY_BUILD
+            and entry[1] == player_index
+            and len(entry) > 3
+            and len(entry[3]) > 5
+            and entry[3][5] != -1
+        ):
+            return entry[3][5]
+    return final_saint if final_saint != -1 else SAINT_NONE
+
+
 def merge_player_counts(data_dict, keys_to_combine, new_key):
     # Initialize the structure based on the format of your data
-    combined = {"finishedGamesCount": 0, "avg_turns_overall": 0, "saint_stats": {}}
+    combined = {
+        "finishedGamesCount": 0,
+        "avg_turns_overall": 0,
+        "saint_stats": {},
+        "first_saint_stats": {},
+    }
 
     total_weighted_turns = 0
     # Dictionary to keep track of total turns for won games per saint to calculate weighted avg
-    saint_won_turns_accumulator = {}
+    saint_won_turns_accumulator = {stats_key: {} for stats_key in SAINT_STAT_KEYS}
 
     for k in keys_to_combine:
         if k not in data_dict:
@@ -81,47 +113,57 @@ def merge_player_counts(data_dict, keys_to_combine, new_key):
         # Accumulate total turns (avg * count) to find the true weighted mean later
         total_weighted_turns += source.get("avg_turns_overall", 0) * count
 
-        for saint, stats in source.get("saint_stats", {}).items():
-            if saint not in combined["saint_stats"]:
-                # Initialize saint entry
-                combined["saint_stats"][saint] = {
-                    "available": 0,
-                    "picked": 0,
-                    "picked_game_ids": [],
-                    "won": 0,
-                    "won_game_ids": [],
-                    "lost": 0,
-                    "lost_game_ids": [],
-                    "not_picked": 0,
-                    "not_picked_game_ids": [],
-                    "picked_percentage": 0,
-                    "won_percentage": 0,
-                    "won_when_picked_percentage": 0,
-                    "bar_chart_data": [0, 0, 0],
-                    "avg_turns_when_won": 0,
-                }
-                saint_won_turns_accumulator[saint] = 0
+        for stats_key in SAINT_STAT_KEYS:
+            for saint, stats in source.get(stats_key, {}).items():
+                if saint not in combined[stats_key]:
+                    # Initialize saint entry
+                    combined[stats_key][saint] = {
+                        "available": 0,
+                        "picked": 0,
+                        "picked_game_ids": [],
+                        "won": 0,
+                        "won_game_ids": [],
+                        "lost": 0,
+                        "lost_game_ids": [],
+                        "not_picked": 0,
+                        "not_picked_game_ids": [],
+                        "picked_percentage": 0,
+                        "won_percentage": 0,
+                        "won_when_picked_percentage": 0,
+                        "bar_chart_data": [0, 0, 0],
+                        "avg_turns_when_won": 0,
+                    }
+                    if stats_key == "first_saint_stats":
+                        for field in SWITCH_STAT_FIELDS:
+                            combined[stats_key][saint][field] = 0
+                            combined[stats_key][saint][f"{field}_game_ids"] = []
+                            combined[stats_key][saint][f"{field}_percentage"] = 0
+                    saint_won_turns_accumulator[stats_key][saint] = 0
 
-            target = combined["saint_stats"][saint]
+                target = combined[stats_key][saint]
 
-            # Weighted turns for this saint's wins: (avg_turns * number_of_wins)
-            wins = stats.get("won", 0)
-            saint_won_turns_accumulator[saint] += (
-                stats.get("avg_turns_when_won", 0) * wins
-            )
+                # Weighted turns for this saint's wins: (avg_turns * number_of_wins)
+                wins = stats.get("won", 0)
+                saint_won_turns_accumulator[stats_key][saint] += (
+                    stats.get("avg_turns_when_won", 0) * wins
+                )
 
-            # Aggregate totals
-            target["available"] += stats.get("available", 0)
-            target["picked"] += stats.get("picked", 0)
-            target["won"] += stats.get("won", 0)
-            target["lost"] += stats.get("lost", 0)
-            target["not_picked"] += stats.get("not_picked", 0)
+                # Aggregate totals
+                target["available"] += stats.get("available", 0)
+                target["picked"] += stats.get("picked", 0)
+                target["won"] += stats.get("won", 0)
+                target["lost"] += stats.get("lost", 0)
+                target["not_picked"] += stats.get("not_picked", 0)
 
-            # Merge ID lists
-            target["picked_game_ids"].extend(stats.get("picked_game_ids", []))
-            target["won_game_ids"].extend(stats.get("won_game_ids", []))
-            target["lost_game_ids"].extend(stats.get("lost_game_ids", []))
-            target["not_picked_game_ids"].extend(stats.get("not_picked_game_ids", []))
+                # Merge ID lists
+                target["picked_game_ids"].extend(stats.get("picked_game_ids", []))
+                target["won_game_ids"].extend(stats.get("won_game_ids", []))
+                target["lost_game_ids"].extend(stats.get("lost_game_ids", []))
+                target["not_picked_game_ids"].extend(stats.get("not_picked_game_ids", []))
+                if stats_key == "first_saint_stats":
+                    for field in SWITCH_STAT_FIELDS:
+                        target[field] += stats.get(field, 0)
+                        target[f"{field}_game_ids"].extend(stats.get(f"{field}_game_ids", []))
 
     # 1. Finalize Overall Average Turns
     if combined["finishedGamesCount"] > 0:
@@ -130,21 +172,25 @@ def merge_player_counts(data_dict, keys_to_combine, new_key):
         )
 
     # Recalculate percentages and bar_chart_data for the new combined entry
-    for saint, stats in combined["saint_stats"].items():
-        # Avoid division by zero
-        avail = stats["available"] if stats["available"] > 0 else 1
-        pick = stats["picked"] if stats["picked"] > 0 else 1
-        wins = stats["won"] if stats["won"] > 0 else 1
+    for stats_key in SAINT_STAT_KEYS:
+        for saint, stats in combined[stats_key].items():
+            # Avoid division by zero
+            avail = stats["available"] if stats["available"] > 0 else 1
+            pick = stats["picked"] if stats["picked"] > 0 else 1
+            wins = stats["won"] if stats["won"] > 0 else 1
 
-        stats["picked_percentage"] = round((stats["picked"] / avail) * 100)
-        stats["won_percentage"] = round((stats["won"] / avail) * 100)
-        stats["won_when_picked_percentage"] = round((stats["won"] / pick) * 100)
-        stats["bar_chart_data"] = [stats["won"], stats["lost"], stats["not_picked"]]
+            stats["picked_percentage"] = round((stats["picked"] / avail) * 100)
+            stats["won_percentage"] = round((stats["won"] / avail) * 100)
+            stats["won_when_picked_percentage"] = round((stats["won"] / pick) * 100)
+            stats["bar_chart_data"] = [stats["won"], stats["lost"], stats["not_picked"]]
+            if stats_key == "first_saint_stats":
+                for field in SWITCH_STAT_FIELDS:
+                    stats[f"{field}_percentage"] = round(stats[field] / pick * 100)
 
-        # Calculate weighted average for wins: (Total Won Turns / Total Wins)
-        stats["avg_turns_when_won"] = round(
-            saint_won_turns_accumulator[saint] / wins, 2
-        )
+            # Calculate weighted average for wins: (Total Won Turns / Total Wins)
+            stats["avg_turns_when_won"] = round(
+                saint_won_turns_accumulator[stats_key][saint] / wins, 2
+            )
 
     data_dict[new_key] = combined
 
@@ -183,9 +229,6 @@ def fetch_games_to_analyse():
     return rows_by_player_count
 
 
-FETCHED_GAMES = fetch_games_to_analyse()
-
-
 def analyze_games(player_count_index):
     """Analyzes game data for a given player count."""
     NUM_SAINT_OPTIONS = 6
@@ -196,6 +239,14 @@ def analyze_games(player_count_index):
     SAINTS_WON_TURNS: dict[int, list[int]] = {
         i: [] for i in range(6)
     }  # Track turns for wins
+    FIRST_SAINTS_PICKED: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_WON: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_LOST: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_NOT_PICKED: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_WON_TURNS: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_WON_WITH_SAINT: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_WON_AFTER_SWITCHING: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
+    FIRST_SAINTS_SWITCHED: dict[int, list[int]] = {i: [] for i in range(NUM_SAINT_OPTIONS)}
     total_turns_list = []
 
     playerCount = player_count_index
@@ -214,6 +265,7 @@ def analyze_games(player_count_index):
 
         # TRACK WHICH SAINTS ARE PICKED IN THIS SPECIFIC GAME
         saints_picked_in_this_game = set()
+        first_saints_picked_in_this_game = set()
 
         total_turns_list.append(game_turn)
         playerData = raw_data[1]
@@ -239,6 +291,13 @@ def analyze_games(player_count_index):
             SAINTS_PICKED[player_saint].append(game_id)
             saints_picked_in_this_game.add(player_saint)
 
+            first_saint = get_first_saint(history, playedIdx, player[3])
+            FIRST_SAINTS_PICKED[first_saint].append(game_id)
+            first_saints_picked_in_this_game.add(first_saint)
+            switched = first_saint != player_saint
+            if switched:
+                FIRST_SAINTS_SWITCHED[first_saint].append(game_id)
+
             # print(f"{player_name} picked saint {player_saint} winners_arr {winners_arr} player_name in winners_arr {player_name in winners_arr}")
             is_winner = playedIdx in winners_arr
 
@@ -246,12 +305,21 @@ def analyze_games(player_count_index):
             if is_winner:
                 SAINTS_WON[player_saint].append(game_id)
                 SAINTS_WON_TURNS[player_saint].append(game_turn)
+                FIRST_SAINTS_WON[first_saint].append(game_id)
+                FIRST_SAINTS_WON_TURNS[first_saint].append(game_turn)
+                if switched:
+                    FIRST_SAINTS_WON_AFTER_SWITCHING[first_saint].append(game_id)
+                else:
+                    FIRST_SAINTS_WON_WITH_SAINT[first_saint].append(game_id)
             else:
                 SAINTS_LOST[player_saint].append(game_id)
+                FIRST_SAINTS_LOST[first_saint].append(game_id)
 
         for s_id in range(NUM_SAINT_OPTIONS):
             if s_id not in saints_picked_in_this_game:
                 SAINTS_NOT_PICKED[s_id].append(game_id)
+            if s_id not in first_saints_picked_in_this_game:
+                FIRST_SAINTS_NOT_PICKED[s_id].append(game_id)
 
     # if player_count_index == 3:
     #    print(finishedGamesCount)
@@ -272,6 +340,14 @@ def analyze_games(player_count_index):
         # seat_wins_4pT_ids,
         total_turns_list,
         SAINTS_WON_TURNS,
+        FIRST_SAINTS_NOT_PICKED,
+        FIRST_SAINTS_PICKED,
+        FIRST_SAINTS_WON,
+        FIRST_SAINTS_LOST,
+        FIRST_SAINTS_WON_TURNS,
+        FIRST_SAINTS_WON_WITH_SAINT,
+        FIRST_SAINTS_WON_AFTER_SWITCHING,
+        FIRST_SAINTS_SWITCHED,
     )
 
 
@@ -288,15 +364,6 @@ def calculate_stats(
     SAINTS_WON_TURNS,
 ):
     """Calculates statistics based on the game data."""
-    SAINT_NAMES = [
-        "San Giorgio",  # NB_GIORGIO",
-        "Santa Barbara",  # NB_BARBARA",
-        "San Christofori",  # NB_CHRISTOFORI",
-        "San Nicolo",  # NB_NICOLO",
-        "Santa Maria",
-        "None",
-    ]
-
     # Calculate overall average for this player count
     avg_turns_overall = (
         sum(total_turns_list) / len(total_turns_list) if total_turns_list else 0
@@ -388,6 +455,14 @@ def generate_stats_data():
             # seat_wins_4pT_ids,
             total_turns_list,
             SAINTS_WON_TURNS,
+            FIRST_SAINTS_NOT_PICKED,
+            FIRST_SAINTS_PICKED,
+            FIRST_SAINTS_WON,
+            FIRST_SAINTS_LOST,
+            FIRST_SAINTS_WON_TURNS,
+            FIRST_SAINTS_WON_WITH_SAINT,
+            FIRST_SAINTS_WON_AFTER_SWITCHING,
+            FIRST_SAINTS_SWITCHED,
         ) = analyze_games(playerCountIndex)
 
         SAINT_STATS_DATA, avg_turns_overall = calculate_stats(
@@ -403,10 +478,34 @@ def generate_stats_data():
             SAINTS_WON_TURNS,
         )
 
+        FIRST_SAINT_STATS_DATA, _ = calculate_stats(
+            FIRST_SAINTS_NOT_PICKED,
+            FIRST_SAINTS_PICKED,
+            FIRST_SAINTS_WON,
+            FIRST_SAINTS_LOST,
+            finishedGamesCount,
+            playerCount,
+            total_turns_list,
+            FIRST_SAINTS_WON_TURNS,
+        )
+
+        for i, saint_name in enumerate(SAINT_NAMES):
+            saint_stats = FIRST_SAINT_STATS_DATA[saint_name]
+            picked = saint_stats["picked"]
+            for field, game_ids in (
+                ("won_with_first_saint", FIRST_SAINTS_WON_WITH_SAINT[i]),
+                ("won_after_switching", FIRST_SAINTS_WON_AFTER_SWITCHING[i]),
+                ("switched", FIRST_SAINTS_SWITCHED[i]),
+            ):
+                saint_stats[field] = len(game_ids)
+                saint_stats[f"{field}_game_ids"] = game_ids
+                saint_stats[f"{field}_percentage"] = round(len(game_ids) / picked * 100) if picked else 0
+
         player_data = {
             "finishedGamesCount": finishedGamesCount,
             "avg_turns_overall": avg_turns_overall,
             "saint_stats": SAINT_STATS_DATA,
+            "first_saint_stats": FIRST_SAINT_STATS_DATA,
             # "spec_stats": S_STATS_DATA,
         }
 
@@ -426,15 +525,21 @@ def generate_stats_data():
     return ALL_DATA
 
 
-# Generate regular stats
-ALL_DATA = generate_stats_data()
+if __name__ == "__main__":
+    FETCHED_GAMES = fetch_games_to_analyse()
 
-file_path = BASE_DIR / "AQY" / "AQYstats" / "AQY_stats.json"
+    # Generate regular stats
+    ALL_DATA = generate_stats_data()
 
-with open(file_path, mode="w") as filehandle:
-    json.dump(ALL_DATA, filehandle, indent=4)
+    file_path = BASE_DIR / "AQY" / "AQYstats" / "AQY_stats.json"
 
-# Calculate and print execution time
-calc_time = time.perf_counter() - start_calc_time
-if PRINT_TIME:
-    print("****** calc time: " + str(calc_time))
+    # Write then swap in, so AQYstats never reads a half-written file.
+    tmp_path = file_path.with_name(file_path.name + ".tmp")
+    with open(tmp_path, mode="w") as filehandle:
+        json.dump(ALL_DATA, filehandle, indent=4)
+    os.replace(tmp_path, file_path)
+
+    # Calculate and print execution time
+    calc_time = time.perf_counter() - start_calc_time
+    if PRINT_TIME:
+        print("****** calc time: " + str(calc_time))

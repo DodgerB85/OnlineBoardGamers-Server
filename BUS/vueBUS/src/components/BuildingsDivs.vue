@@ -826,6 +826,7 @@ function getBuildingRadius() {
 	z-index: 100;
 	background-color: yellow;
 	opacity: 0.5;
+	animation: historyGlow 0.6s infinite alternate;
 }
 
 .history_buildingSpotDiv_orig {
@@ -833,6 +834,7 @@ function getBuildingRadius() {
 	z-index: 100;
 	background-color: yellow;
 	opacity: 0.5;
+	animation: historyGlow 0.6s infinite alternate;
 }
 
 .ghostImg {
@@ -865,6 +867,13 @@ function getBuildingRadius() {
 	border-color: yellow;
 	background-color: yellow;
 	opacity: 0.5;
+	animation: historyGlow 0.6s infinite alternate;
+}
+
+@keyframes historyGlow {
+	to {
+		opacity: 0.2;
+	}
 }
 
 .paxJuncOption:hover {

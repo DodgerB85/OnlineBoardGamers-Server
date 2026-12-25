@@ -73,6 +73,7 @@ const computedZoomData = computed(() => {
 	computedData.rawchitLocations = computedData.chitLocations
 
 	// Process bucket data
+	const resources = model.resourcesOnHex(hexID).concat(productionSetup.getPendingSetupMineGoods().filter((res) => res.location[1] === hexID))
 	model.hexVertexBucketsCurrent(hexID).forEach((bucketId) => {
 		const bucket = { id: bucketId, transporters: [], resources: [], buildings: [] }
 
@@ -112,7 +113,7 @@ const computedZoomData = computed(() => {
 			})
 
 		// Resources in bucket
-		bucket.resources = model.getAllInGameResources().filter((r) => loc.isBucketLocation(r.location) && r.location[1] === hexID && r.location[2] === bucketId)
+		bucket.resources = resources.filter((r) => loc.isBucketLocation(r.location) && r.location[2] === bucketId)
 
 		// buildings in bucket
 		bucket.buildings = model.getAllInGameBuildings().filter((b) => loc.isBucketLocation(b.location) && b.location[1] === hexID && b.location[2] === bucketId)
@@ -993,7 +994,7 @@ const computedMaxNeutralBricks = computed(() => {
 					<g :transform="`rotate(${store.hexStyle === rf.FLAT ? 30 : 0} 0 0)`">
 						<!-- BRIDGE OPTIONS -->
 						<g v-for="(entry, idx) in computedZoomData.eligibleBridgesToBuild" :key="idx">
-							<path @click="map.clickedBridgeOption(entry)" :d="view.getBridgeSVGpath(entry[0], entry[1], true, false, true, false).bridgeD" class="bridgeOptionPath" :stroke-width="40" />
+							<path @click="map.clickedBridgeOption(entry)" :d="view.getBridgeHighlightSVG(entry, true)" class="bridgeOptionPath" :stroke-width="40" />
 						</g>
 
 						<!-- HEX PIECES TO Highlight -->

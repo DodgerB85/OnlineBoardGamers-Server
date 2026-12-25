@@ -77,6 +77,39 @@ describe("Rails to the North: New York City bonus station master", () => {
         expect(game.getRailroadTrack().stationMasters).not.toContain(tile);
     });
 });
+describe("Rails to the North: San Francisco through a branchlet", () => {
+    it("delivers to San Francisco from its big town branchlet", () => {
+        const game = Game.start(players(2), defaultOptions(Edition.FIRST, { railsToTheNorth: true }), new JavaRandom(7));
+        const player = game.currentPlayer;
+        const ps = game.currentPlayerState();
+        ps.hand = [
+            { type: CattleType.TEXAS_LONGHORN, points: 5, value: 5 },
+            { type: CattleType.WEST_HIGHLAND, points: 3, value: 4 },
+            { type: CattleType.HOLSTEIN, points: 1, value: 3 },
+            { type: CattleType.BROWN_SWISS, points: 2, value: 3 },
+            { type: CattleType.AYRSHIRE, points: 3, value: 3 },
+            { type: CattleType.GUERNSEY, points: 0, value: 2 },
+        ];
+        game.getRailroadTrack().branchlets.SFO = [player];
+        game.getTrail().movePlayer(player, "KANSAS_CITY");
+        game.state.actionStack = ActionStack.initial([PossibleAction.mandatory(ActionType.DELIVER_TO_CITY)]);
+        expect(game.possibleDeliveries().map((d) => d.city)).toContain(City.SAN_FRANCISCO);
+        expect(() => game.perform(player, { type: ActionType.DELIVER_TO_CITY, city: City.SAN_FRANCISCO, certificates: 0 }, new JavaRandom(8))).not.toThrow();
+        expect(game.getRailroadTrack().cities[City.SAN_FRANCISCO]).toContain(player);
+    });
+});
+describe("Rails to the North delivery exchange token", () => {
+    it("queues the paired-city bonus as a mandatory action", () => {
+        const game = Game.start(players(2), defaultOptions(Edition.SECOND, { railsToTheNorth: true }), new JavaRandom(22));
+        const player = game.currentPlayer;
+        game.getRailroadTrack().cities[City.ST_LOUIS] = [player];
+        game.state.actionStack = new ActionStack([], game.deliveryActions(City.COLUMBIA));
+        expect(game.pendingMandatoryAction()).toBe(ActionType.GAIN_EXCHANGE_TOKEN);
+        game.perform(player, { type: ActionType.GAIN_EXCHANGE_TOKEN }, new JavaRandom(23));
+        expect(game.currentPlayerState().exchangeTokens).toBe(2);
+        expect(game.pendingMandatoryAction()).toBe(null);
+    });
+});
 describe("Player order (OBG server is master)", () => {
     it("keeps the incoming seat order when playerOrder is not RANDOMIZED", () => {
         const roster = players(4);

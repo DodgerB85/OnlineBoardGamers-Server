@@ -17,6 +17,8 @@ import { usePersonalStore } from "../stores/KFWpersonal.js"
 const personal = usePersonalStore()
 
 const props = defineProps(["tileProp", "innerIndex"])
+const isHistoryHighlighted = computed(() => store.historyHelpers.histTileIDsToHighlight.some((id) => props.tileProp.tileID?.includes(id)))
+
 
 function localClickedtileArea(area, highlighted, canUse) {
 	// Check to reopen popup
@@ -369,6 +371,7 @@ function hidePopup() {
 <template>
 	<div
 		class="availableTileDiv"
+		:class="{ historyGlowTile: isHistoryHighlighted }"
 		:style="{
 			width: computedTileProp.season === rf.SEASON_BOAT_TILE ? '167px' : '200px',
 			height: computedTileProp.season === rf.SEASON_BOAT_TILE ? '145px' : '200px',
@@ -494,6 +497,15 @@ function hidePopup() {
 	display: inline-block;
 	vertical-align: middle;
 }
+.availableTileDiv.historyGlowTile {
+	animation: historyPulse 0.6s infinite alternate;
+}
+@keyframes historyPulse {
+	to {
+		opacity: 0.3;
+	}
+}
+
 
 .availableTileSVG {
 	width: 100%;

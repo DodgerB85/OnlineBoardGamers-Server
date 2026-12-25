@@ -119,6 +119,9 @@ describe("Reset whole turn (turn-start snapshot)", () => {
         const restored = deserializeGame(snapshot);
         expect(restored.currentPlayerState().player).toBe(game.currentPlayer);
         expect(restored.currentPlayerState().balance).toBe(startBalance);
+        // Playing on after a reset must not rewrite the snapshot through shared state.
+        restored.getTrail().movePlayer(restored.currentPlayer, "A");
+        expect(snapshot.trail.playerLocations).toEqual({});
         expect(game.currentPlayerState().balance).toBe(startBalance + 5);
     });
 });

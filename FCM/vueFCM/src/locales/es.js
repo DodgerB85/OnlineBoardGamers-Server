@@ -239,7 +239,7 @@ export default {
 		"firstMarketingTraineeDesc": "Consigue gratis un aprendiz de cocina y un chico de los recados",
 		"firstCampaignManager": "Primer director de campaña",
 		"firstCampaignManagerTitle": "Primer administrador de campaña utilizado",
-		"firstCampaignManagerDesc": "Este turno, puede colocar 1 ficha de marketing (misma duración, tipo y rango)",
+		"firstCampaignManagerDesc": "Este turno, puede colocar 1 ficha de marketing (misma duración, tipo y mercancía)",
 		"firstBrandManager": "Primer gerente de marca",
 		"firstBrandManagerTitle": "Primer administrador de marca utilizado",
 		"firstBrandManagerDesc": "Este turno, se pueden colocar 2 mercancías diferentes en 1 plano.",
@@ -679,7 +679,8 @@ export default {
 		"tab": {
 			"oldestFirst": "El más viejo primero",
 			"newestFirst": "Lo más nuevo primero",
-			"replayMode": "Modo de reproducción: haga clic en una entrada para saltar a ese momento"
+			"replayMode": "Modo de reproducción: haga clic en una entrada para saltar a ese momento",
+			findCurrent: "Buscar jugada actual",
 		},
 		"system": "Sistema",
 		"admin": "administración",
@@ -974,8 +975,10 @@ export default {
 		"copyThisGame": "Copiar este juego<br />a un juego nuevo",
 		"arrowsHint": "Usa las flechas para avanzar en el juego. Esto no alterará el juego actual de ninguna manera.",
 		"stepAria": "Paso de repetición",
-		"copyUrlToClipboard": "Copiar la URL de este movimiento al portapapeles",
-		"copiedToClipboard": "{url} Copiado al Portapapeles"
+		"copyUrlToClipboard": "Copiar URL de esta jugada",
+		"copiedToClipboard": "{url} Copiado al Portapapeles",
+		moveUi: "Mover la barra de repetición arriba o abajo",
+		exitReplay: "Salir de la repetición",
 	},
 	"alerts": {
 		"missingPhase": "Comuníquese con el administrador: fase faltante: código de error: {phase}",

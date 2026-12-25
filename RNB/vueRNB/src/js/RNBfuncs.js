@@ -22,6 +22,7 @@ import * as context from "./RNBcontext"
 import i18n from "../i18n"
 import * as wonder from "./RNBwonder"
 import * as electricity from "./RNBelectricity"
+import * as teams from "./RNBteams.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
 import { usePersonalStore } from "../stores/RNBpersonal.js"
@@ -248,22 +249,32 @@ export function importStartingMap(inputArr) {
 				})
 			})
 		}
+		addMapExhibitionHomes(true)
 	}
 
+	applyMapScenarioElements()
+}
+
+// Apply the scenario elements stored in the map setup data. Used on game start and
+// after the map editor rebuilds its hex list.
+export function applyMapScenarioElements() {
+	const store = useModelStore()
+	const setup = store.mapData.setupData
+
 	// RX = [[resType, [loc]], ....]
-	if (store.mapData.setupData.RX) {
-		for (const inputRes of store.mapData.setupData.RX) {
+	if (setup.RX) {
+		for (const inputRes of setup.RX) {
 			const resType = inputRes[0]
 			const resLoc = inputRes[1]
 			const bucketLocation = stack.decompressLocation(resLoc)
 			model.addResourceToGame_core(resType, bucketLocation, 9)
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_RESOURCE, ...store.mapData.setupData.RX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_RESOURCE, ...setup.RX]])
 	}
 
 	// BX = [[bldgType, [loc]], ....]
-	if (store.mapData.setupData.BX) {
-		for (const inputBldg of store.mapData.setupData.BX) {
+	if (setup.BX) {
+		for (const inputBldg of setup.BX) {
 			const bldgType = inputBldg[0]
 			const bldgLoc = inputBldg[1]
 			const bucketLocation = stack.decompressLocation(bldgLoc)
@@ -274,20 +285,57 @@ export function importStartingMap(inputArr) {
 				store.ALL_BUILDINGS[store.ALL_BUILDINGS.length - 1].remainingMineContent = [...remainingMineContent]
 			}
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BUILDING, ...store.mapData.setupData.BX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BUILDING, ...setup.BX]])
 	}
 
 	// TX = [[transPlayer, transType, [loc]], ....]
 	// This must come after the map setting calcs
-	if (store.mapData.setupData.TX) {
-		for (const inputTrans of store.mapData.setupData.TX) {
+	if (setup.TX) {
+		for (const inputTrans of setup.TX) {
 			const playerIndex = inputTrans[0]
 			const transType = inputTrans[1]
 			const transLoc = inputTrans[2]
 			const bucketLocation = stack.decompressLocation(transLoc)
 			model.addTransporterToGame(playerIndex, transType, bucketLocation, true)
 		}
-		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_TRANSPORTER, ...store.mapData.setupData.TX]])
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_TRANSPORTER, ...setup.TX]])
+	}
+
+	// BR = [[hexID, nodeA, nodeB], ....]
+	if (setup.BR) {
+		for (const [hexID, nodeA, nodeB] of setup.BR) {
+			map.addBridgeToMap_core(hexID, -1, [nodeA, nodeB], false)
+			model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[rf.CUSTOM_ADD_BRIDGE, hexID, [nodeA, nodeB]]])
+		}
+	}
+
+	// RD / PL = [[[fromHex, fromBucket?], [toHex, toBucket?]], ....]
+	for (const [key, customCode, addFunction] of [
+		["RD", rf.CUSTOM_ADD_ROAD, map.addRoadToMap_core],
+		["PL", rf.CUSTOM_ADD_POWER_LINE, map.addPowerLineToMap_core],
+	]) {
+		if (!setup[key]) continue
+		for (const [fromLoc, toLoc] of setup[key]) {
+			const fromLocation = stack.decompressLocation(fromLoc)
+			const toLocation = stack.decompressLocation(toLoc)
+			addFunction([fromLocation[1], fromLocation[2]], [toLocation[1], toLocation[2]], -1, false)
+		}
+		model.addHistory(rf.HIST_ADD_CUSTOM_SCENARIO_ELEMENTS, -1, 0, [[customCode, ...setup[key]]])
+	}
+}
+
+export function addMapExhibitionHomes(forMapPreview = false) {
+	const store = useModelStore()
+	if (!forMapPreview && (store.players.length !== 1 || !store.gameOptions.useArt)) return
+	const markers = store.mapData.setupData.EH
+	if (!Array.isArray(markers)) return
+	for (const marker of markers) {
+		if (!Array.isArray(marker) || marker.length < 1 || marker.length > 2 || !marker.every(Number.isInteger)) continue
+		const hex = store.mapData.hexData[marker[0]]
+		if (!hex || hex.baseTerrain === rf.TERR_VOID || hex.baseTerrain === rf.TERR_SEA) continue
+		const location = stack.decompressLocation(marker)
+		if (!hex.bucketIdsInitial.includes(location[2]) || model.homeMarkersOnHex(hex.hexID).length > 0) continue
+		model.addExhibitionHomeMarker(location)
 	}
 }
 
@@ -809,6 +857,9 @@ export function exportRNBmodel(forGameOver) {
 		temp.push(JSON.parse(JSON.stringify(tempOngoingvars)))
 	}
 
+	const teamTail = teams.buildTeamExportTail(forGameOver)
+	if (teamTail !== undefined) temp[8] = teamTail
+
 	let step1 = JSON.stringify(temp)
 
 	// eslint-disable-next-line no-undef
@@ -898,6 +949,9 @@ export function importRNBmodel(input, forGameOver) {
 	// 1 - Wonder Bricks
 	store.wonderBricks.splice(0)
 	Object.assign(store.wonderBricks, inputModel[1])
+
+	// Team roster (optional tail entry; absent in normal games)
+	teams.importTeamRoster(inputModel)
 
 	// Sync polder state to match the loaded wonder brick count (must be before transporters are positioned)
 	wonder.syncPoldersToBrickCount()
@@ -997,12 +1051,13 @@ export function importRNBmodel(input, forGameOver) {
 		// Repair legacy conflict arrays that can carry -1 placeholders
 		// (players dropped from the turn order during an earlier conflict without praying)
 		const repairMissingPlayerIndexes = (arr) => {
-			if (arr.length !== store.players.length) return arr
+			const unitSeats = teams.isTeamGame() ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
+			if (arr.length !== unitSeats.length) return arr
 			const result = [...arr]
-			for (let i = 0; i < store.players.length; i++) {
-				if (!result.includes(i)) {
+			for (const seat of unitSeats) {
+				if (!result.includes(seat)) {
 					const emptyPos = result.indexOf(-1)
-					if (emptyPos !== -1) result[emptyPos] = i
+					if (emptyPos !== -1) result[emptyPos] = seat
 				}
 			}
 			return result
@@ -1011,9 +1066,10 @@ export function importRNBmodel(input, forGameOver) {
 		store.gameflow.fullTurnOrder = repairMissingPlayerIndexes(store.gameflow.fullTurnOrder)
 		// During praying, any player not yet prayed and not in the turn order should still get their pray turn
 		if (rf.PHASE_CONFLICT_PRAYINGS.includes(store.gameflow.phase)) {
+			const unitSeats = teams.isTeamGame() ? teams.allUnitSeats() : store.players.map((_p, idx) => idx)
 			const prayedSoFar = new Set(store.gameflow.newWonderPrayingOrder.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length))
-			for (let i = 0; i < store.players.length; i++) {
-				if (!prayedSoFar.has(i) && !store.gameflow.turnOrder.includes(i)) store.gameflow.turnOrder.push(i)
+			for (const seat of unitSeats) {
+				if (!prayedSoFar.has(seat) && !store.gameflow.turnOrder.includes(seat)) store.gameflow.turnOrder.push(seat)
 			}
 		}
 
@@ -1023,12 +1079,32 @@ export function importRNBmodel(input, forGameOver) {
 		store.gameflow.turn = 1
 		store.gameflow.phase = rf.PHASE_GAME_OVER
 
-		store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
-		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
-		store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder] //.reverse()
-		store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
-		store.gameflow.newWonderTurnOrder = []
-		store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		if (teams.isTeamGame()) {
+			const tail = inputModel[8]
+			const savedFinalOrder = Array.isArray(tail) && Array.isArray(tail[1]) ? tail[1].filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < store.players.length) : []
+			if (savedFinalOrder.length === store.players.length) {
+				store.gameflow.fullTurnOrder = [...savedFinalOrder]
+				store.gameflow.turnOrder = [...savedFinalOrder]
+				store.gameflow.wonderPrayingOrder = teams.teamOrderFromPlayerOrder(savedFinalOrder)
+				store.gameflow.wonderTurnOrder = [...store.gameflow.wonderPrayingOrder]
+				store.gameflow.newWonderTurnOrder = []
+				store.gameflow.newWonderPrayingOrder = Array(store.gameflow.wonderPrayingOrder.length).fill(-1)
+			} else {
+				store.gameflow.wonderPrayingOrder = teams.allUnitSeats()
+				store.gameflow.wonderTurnOrder = [...store.gameflow.wonderPrayingOrder]
+				store.gameflow.newWonderTurnOrder = []
+				store.gameflow.newWonderPrayingOrder = Array(store.gameflow.wonderPrayingOrder.length).fill(-1)
+				store.gameflow.fullTurnOrder = teams.expandTeamOrder(store.gameflow.wonderPrayingOrder)
+				store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+			}
+		} else {
+			store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
+			store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+			store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder] //.reverse()
+			store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
+			store.gameflow.newWonderTurnOrder = []
+			store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		}
 	}
 
 	context.resetContextAndHighlights()
@@ -1172,7 +1248,7 @@ export function importRNBmodel(input, forGameOver) {
 					}
 					if (stackAction[0] === rf.STACK_DO_RESEARCH) {
 						const researchIdx = stackAction[2]
-						store.players[entry[1]].RnD[researchIdx] = 1
+						teams.grantResearch(entry[1], researchIdx)
 					}
 				}
 			}
@@ -1182,6 +1258,7 @@ export function importRNBmodel(input, forGameOver) {
 	for (const homeEntry of newHomeMarkers) {
 		model.addHomeMarkerToGame(homeEntry[0], homeEntry[1])
 	}
+	addMapExhibitionHomes()
 	store.ALL_BUILDINGS.splice(0)
 	for (const bldgEntry of newBuildings) {
 		if (bldgEntry[0] !== -1) map.addBuildingToMap_core(bldgEntry[0], bldgEntry[1], false, -1, rf.MINE_NORMAL, bldgEntry[2], bldgEntry[3])
@@ -1224,20 +1301,8 @@ export function importRNBmodel(input, forGameOver) {
 		model.getBuildingByID(bldgID).remainingMineContent = [...remainingMineContent]
 	}
 
-	// Use conversions of building if this is produciton phase
-	if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) {
-		let histIdx = store.history.length - 1
-		while (store.history[histIdx][0] === rf.HIST_STACK_ACTIONS && rf.PHASE_PRODUCTIONS.includes(store.history[histIdx][3][0])) {
-			for (const stackAction of store.history[histIdx][3].slice(1)) {
-				if (stackAction[0] === rf.STACK_MANUAL_PRODUCTION) {
-					const bldgID = stackAction[1]
-					const bldgObj = model.getBuildingByID(bldgID)
-					bldgObj.remainingConversions--
-				}
-			}
-			histIdx--
-		}
-	}
+	// Restore per-turn secondary capacities (manager doubling and spent conversions) mid-production.
+	if (rf.PHASE_PRODUCTIONS.includes(store.gameflow.phase)) model.restoreProductionCapacitiesForImport()
 
 	// Power plants working this turn (buildings exist only now)
 	if (!forGameOver && inputModel[6]?.length > 8) {
@@ -1251,6 +1316,9 @@ export function importRNBmodel(input, forGameOver) {
 		store.context.powerPlantsFueledTurn = fueledTurn
 		electricity.computePoweredStateFromActivePlants()
 	}
+
+	// Team games preserve moved markers between the two members of a team turn.
+	teams.restoreTeamMovedLocks(inputModel)
 
 	// Finally, check if deserts need to be converted
 	if (store.wonderBricks.length >= 45) wonder.convertDesertsToPastures()

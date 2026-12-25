@@ -14,9 +14,8 @@ DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
 # Configure Django settings based on environment
-# This gets the folder containing the current file, then goes 2 levels up
-# Because the live and dev servers are in different folder names, we need to go up one from that
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     # CAREFUL! AN ONLINE MIRROR DB COULD NOTIFY EVERYONE. MAKE SURE DEBUG TRUE SUPRESSES WEBHOOKS
@@ -31,7 +30,7 @@ if DEBUG:
     )
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-sys.path.append(os.path.join(BASE_DIR, "OnlineBoardGamers"))
+sys.path.append(str(BASE_DIR))
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
     "OnlineBoardGamers.settings",
@@ -49,7 +48,7 @@ from Lobby.sharedFunctions.sharedNotifications import (
     SN_send24HourTimedOutReminderEmail,
 )  # noqa: E402
 
-GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
+GAME_CODES = ["FCM", "HLC", "Bus", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB", "LBR", "ROW", "UND", "PPF", "NTR"]
 
 start_calc_time = time.perf_counter()
 email_counter = 0
@@ -108,6 +107,8 @@ allActiveGames = list(
 user_to_games_map = {}
 
 for game in allActiveGames:
+    if game.presenter().isPracticeOrAiGame():
+        continue
     days_elapsed = daysSinceLastMove(game.latestUpdate)
 
     if 1 <= days_elapsed <= 6:
@@ -116,7 +117,7 @@ for game in allActiveGames:
         current_game_usernames = [
             name
             for name in game.presenter().getArrayOfIsCurrentPlayers()
-            if name not in ["SHADOW", "FcmAI"]
+            if name not in ["SHADOW", "FcmAI"] and not name.startswith(("LBRAI", "PPFAI"))
         ]
 
         for username in current_game_usernames:

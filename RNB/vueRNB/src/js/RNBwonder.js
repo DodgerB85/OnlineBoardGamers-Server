@@ -13,6 +13,7 @@ import * as stack from "./RNBstack.js"
 import * as Bot from "./RNBbot.js"
 import * as atelier from "./RNBatelier.js"
 import * as jumpstart from "./RNBjumpstart.js"
+import * as teams from "./RNBteams.js"
 
 import { useModelStore } from "../stores/RNBstore.js"
 import { usePersonalStore } from "../stores/RNBpersonal.js"
@@ -41,10 +42,10 @@ export function cashInPraying_core(playerIndex) {
 	if (firstEmptyIndex !== -1) {
 		store.gameflow.newWonderPrayingOrder[firstEmptyIndex] = playerIndex
 	} else rf.doAdminAlrt(`No empty slot found in newWonderPrayingOrder CI: ${playerIndex}, order: ${store.gameflow.newWonderPrayingOrder}`)
-	// If there is only 1 player left, check there is only 1 empty spot, and put them there
+	// If there is only 1 unit left, check there is only 1 empty spot, and put them there
 	if (store.gameflow.newWonderPrayingOrder.filter((x) => x === -1).length === 1) {
-		// Make an array of 0 to num players
-		const requiredNumbers = Array.from({ length: store.players.length }, (_, i) => i)
+		// Make an array of unit seats (one per team, or one per player in normal games)
+		const requiredNumbers = teams.isTeamGame() ? teams.allUnitSeats() : Array.from({ length: store.players.length }, (_, i) => i)
 		// find the number not in the array yet
 		const missingNumber = requiredNumbers.find((x) => !store.gameflow.newWonderPrayingOrder.includes(x))
 		const lastEmptyIndex = store.gameflow.newWonderPrayingOrder.lastIndexOf(-1)
@@ -79,10 +80,10 @@ export function keepPraying_core(playerIndex) {
 		store.gameflow.newWonderPrayingOrder[lastEmptyIndex] = playerIndex
 	} else rf.doAdminAlrt("No empty slot found in newWonderPrayingOrder KP: ${playerIndex}, order: ${store.gameflow.newWonderPrayingOrder}")
 
-	// If there is only 1 player left, check there is only 1 empty spot, and put them there
+	// If there is only 1 unit left, check there is only 1 empty spot, and put them there
 	if (store.gameflow.newWonderPrayingOrder.filter((x) => x === -1).length === 1) {
-		// Make an array of 0 to num players
-		const requiredNumbers = Array.from({ length: store.players.length }, (_, i) => i)
+		// Make an array of unit seats (one per team, or one per player in normal games)
+		const requiredNumbers = teams.isTeamGame() ? teams.allUnitSeats() : Array.from({ length: store.players.length }, (_, i) => i)
 		// find the number not in the array yet
 		const missingNumber = requiredNumbers.find((x) => !store.gameflow.newWonderPrayingOrder.includes(x))
 		const lastEmptyIndex = store.gameflow.newWonderPrayingOrder.lastIndexOf(-1)
@@ -112,10 +113,10 @@ export function setNewTurnOrderPosition(playerIndex, idx, goEarliest = false, go
 export function setNewTurnOrderPosition_core(_playerIndex, idx) {
 	const store = useModelStore()
 	store.gameflow.wonderTurnOrder[idx] = controller.currentPlayerIndex()
-	// If there is only 1 player left, check there is only 1 empty spot, and put them there
+	// If there is only 1 unit left, check there is only 1 empty spot, and put them there
 	if (store.gameflow.wonderTurnOrder.filter((x) => x === -1).length === 1) {
-		// Make an array of 0 to num players
-		const requiredNumbers = Array.from({ length: store.players.length }, (_, i) => i)
+		// Make an array of unit seats (one per team, or one per player in normal games)
+		const requiredNumbers = teams.isTeamGame() ? teams.allUnitSeats() : Array.from({ length: store.players.length }, (_, i) => i)
 		// find the number not in the array yet
 		const missingNumber = requiredNumbers.find((x) => !store.gameflow.wonderTurnOrder.includes(x))
 		const lastEmptyIndex = store.gameflow.wonderTurnOrder.lastIndexOf(-1)
@@ -179,7 +180,7 @@ export function addBrickToWonder_core(playerIndex, resIDsToDeduct) {
 	const newBrickCount = store.wonderBricks.length
 	if (newBrickCount >= 45) convertDesertsToPastures()
 	if (store.CUSTOM_RULES.includes(rf.CR_START_2_DONKEY_3RD_ON_WONDER_BRICK_27) && newBrickCount === 27) {
-		const homeTileLocation = store.ALL_HOME_MARKERS[0].location
+		const homeTileLocation = model.getPlayersHomeMarkerLocation(0)
 		model.addTransporterToGame(0, rf.DONKEY, homeTileLocation, true)
 	}
 	if (store.gameOptions.usePolders) {
@@ -274,7 +275,7 @@ function ejectDockedBoatFromWalledWaterNeighbour(boat) {
 	const edgeId = hex.edgeLookup[location[2]]
 	if (edgeId === undefined || edgeId < 0) return
 	const edge = store.mapData.edgeData[edgeId]
-	if ([boat.ownerIndex, -1].includes(edge.wall[1])) return
+	if (teams.wallAllowsPlayer(edge.wall[1], boat.ownerIndex)) return
 	if (!placeBoatOnWaterHex(boat, otherHexID)) rf.doAdminAlrt(`No free water vertex to move docked transporter ${boat.id} off wall onto flooded hex ${otherHexID}`)
 }
 
@@ -320,11 +321,31 @@ export function resolveAllTransportersForCurrentTerrain() {
 }
 
 
+function countTeamWonderBricksThisPhase(playerIndex) {
+	const store = useModelStore()
+	const members = teams.teamMembers(teams.teamOf(playerIndex))
+	let count = 0
+	for (let i = store.history.length - 1; i >= 0; i--) {
+		const entry = store.history[i]
+		if (entry[0] === rf.HIST_NEW_TURN) break
+		if (entry[0] !== rf.HIST_STACK_ACTIONS || !entry[3] || entry[3][0] !== rf.PHASE_WONDER_TO) continue
+		if (!members.includes(entry[1])) continue
+		for (let j = 1; j < entry[3].length; j++) {
+			if (entry[3][j][0] === rf.STACK_ADD_WONDER_BRICKS) count += entry[3][j].length - 1
+		}
+	}
+	return count
+}
+
 export function requiredResourcesForWonderBrick(playerIndex, extraBricks = 0) {
 	const store = useModelStore()
 	let baseResRequired = 1
 	const bricksInWonder = store.wonderBricks.length + extraBricks
 	if (bricksInWonder >= 17) baseResRequired = 2
+	if (teams.isTeamGame()) {
+		// Team members share the rising cost, but each brick is still paid by one member.
+		return baseResRequired + extraBricks + countTeamWonderBricksThisPhase(playerIndex)
+	}
 	let justBuiltBricks = 0 + extraBricks
 	let idx = store.history.length - 1
 	while (idx >= 0 && rf.ENTRIES_TO_IGNORE.includes(store.history[idx][0])) idx--
@@ -361,6 +382,10 @@ export function getHeldResourcesScore(playerIndex) {
 // Total score = wonder points + held-resource points + Art & The Atelier artwork points - &c Jumpstart bid
 export function getPlayerTotalScore(playerIndex) {
 	return getPlayerWonderPoints(playerIndex) + getHeldResourcesScore(playerIndex) + atelier.scoreArtwork(playerIndex) - jumpstart.bidForPlayer(playerIndex)
+}
+
+export function getTeamTotalScore(teamNumber) {
+	return teams.teamMembers(teamNumber).reduce((sum, seat) => sum + getPlayerTotalScore(seat), 0)
 }
 
 export function getPlayerWonderPoints(playerIndex) {
@@ -427,11 +452,21 @@ export function getPlayerWonderPoints(playerIndex) {
 	return totalScore
 }
 
-export function checkAndPerformEndGame(fromStack = false) {
+export function checkAndPerformEndGame(fromStack = false, atTurnEnd = false) {
 	// Game ends with 33 neutral bricks, OR any brick on the "game end" brick space
 	// length 45 is the desert spot
 	const store = useModelStore()
 	const personal = usePersonalStore()
+	// A solo scenario's custom turn limit replaces every normal end trigger: the game
+	// only ends at the end of the chosen turn, never before and never mid-turn.
+	const customTurnLimit = store.players.length === 1 ? store.mapData.setupData.TL || 0 : 0
+	if (customTurnLimit > 0) {
+		if (!atTurnEnd || store.gameflow.turn < customTurnLimit) return
+		setFullTurnOrderForGameover()
+		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.phase = rf.PHASE_GAME_OVER
+		return
+	}
 	let gameOver = false
 	let gameOverDueToWonderBrick = false
 	let gameOverDueToNeutralBrick = false
@@ -469,11 +504,18 @@ export function checkAndPerformEndGame(fromStack = false) {
 		gameOverDueToNeutralBrick = true
 	}
 
-	// Check only 1 player left IF not solo
+	// Check only 1 player/team left IF not solo
 	if (!personal.soloGame) {
-		let nbNonPlayers = 0
-		for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) nbNonPlayers++
-		if (nbNonPlayers >= store.players.length - 1) gameOver = true
+		if (teams.isTeamGame()) {
+			const teamsWithHumans = new Set()
+			for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName !== rf.BOT_NAME) teamsWithHumans.add(teams.teamOf(i))
+			// A team is only out when both members have left; then there is no team game left to play.
+			if (teamsWithHumans.size < teams.teamNumbersList().length) gameOver = true
+		} else {
+			let nbNonPlayers = 0
+			for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) nbNonPlayers++
+			if (nbNonPlayers >= store.players.length - 1) gameOver = true
+		}
 	}
 
 	if (gameOver) {
@@ -499,6 +541,20 @@ export function checkAndPerformEndGame(fromStack = false) {
 
 export function setFullTurnOrderForGameover() {
 	const store = useModelStore()
+	if (teams.isTeamGame()) {
+		const order = store.gameflow.wonderPrayingOrder
+		const teamOrder = teams.teamNumbersList()
+		teamOrder.sort((a, b) => {
+			const scoreDiff = getTeamTotalScore(b) - getTeamTotalScore(a)
+			if (scoreDiff !== 0) return scoreDiff
+			// Tie-breaker: the team whose praying figure is closest to the temple
+			const ia = order.indexOf(teams.leaderOfTeam(a))
+			const ib = order.indexOf(teams.leaderOfTeam(b))
+			return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)
+		})
+		store.gameflow.fullTurnOrder = teamOrder.flatMap((team) => teams.teamMembers(team))
+		return
+	}
 	// Before changing the phase, alter the TO / fullTO to result
 	store.gameflow.fullTurnOrder.sort((x, y) => {
 		// 1. Calculate Primary Score

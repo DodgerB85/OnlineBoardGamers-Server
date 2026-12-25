@@ -1,6 +1,6 @@
 services:
   db:
-    image: mysql:9.5
+    image: mysql:8.4
     volumes:
       - data:/var/lib/mysql
     environment:
@@ -15,6 +15,8 @@ services:
   obs:
     build:
       context: .
+    # One image for obs and worker; worker reuses this tag instead of building its own.
+    image: onlineboardgamers-app
     working_dir: /app
     volumes:
       - .:/app
@@ -39,8 +41,9 @@ services:
       - .env
 
   worker:
-    build:
-      context: .
+    image: onlineboardgamers-app
+    # Built by obs: never pull it from a registry.
+    pull_policy: never
     working_dir: /app
     volumes:
       - .:/app
@@ -99,6 +102,8 @@ services:
     volumes:
       - ./DDL/vueDDL/src:/app/src
       - ./DDL/static/DDL:/static/DDL
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3044:3044"
 
@@ -145,10 +150,46 @@ services:
     volumes:
       - ./LBR/vueLBR/src:/app/src
       - ./LBR/static/LBR:/static/LBR
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     environment:
       VITE_DJANGO_URL: http://obs:8000
     ports:
       - "3069:3069"
+
+  ppf:
+    build:
+      context: ./PPF/vuePPF
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./PPF/vuePPF/src:/app/src
+      - ./PPF/static/PPF:/static/PPF
+      - ./PPF/assets:/assets:ro
+      - ./PPF/Pax_Pamir_Rules_5.1.2015.pdf:/Pax_Pamir_Rules_5.1.2015.pdf:ro
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3072:3072"
+
+  jcs:
+    build:
+      context: ./JCS/vueJCS
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./JCS/vueJCS/src:/app/src
+      - ./JCS/static/JCS:/static/JCS
+      - ./JCS/assets:/assets:ro
+      - "./JCS/John Company Rules.pdf:/John Company Rules.pdf:ro"
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3073:3073"
 
   ntr:
     build:
@@ -184,6 +225,21 @@ services:
       VITE_DJANGO_URL: http://obs:8000
     ports:
       - "3060:3060"
+
+  und:
+    build:
+      context: ./UND/vueUND
+      dockerfile: ../../vue.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./UND/vueUND/src:/app/src
+      - ./UND/static/UND:/static/UND
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
+    environment:
+      VITE_DJANGO_URL: http://obs:8000
+    ports:
+      - "3074:3074"
 
   tgz:
     build:

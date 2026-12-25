@@ -51,6 +51,25 @@ class RegistrationFlowTests(TestCase):
         message = send_mail.call_args.args[1]
         self.assertIn("next=/join/FCM1/", message)
 
+    @patch("Lobby.views.send_mail")
+    def test_honeypot_returns_fake_success_without_creating_user(self, send_mail):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "honeypotbot",
+                "email": "bot@example.com",
+                "password1": "VeryStrongPass123",
+                "password2": "VeryStrongPass123",
+                "obg_extra": "http://spam.example",
+            },
+        )
+
+        self.assertRedirects(response, reverse("check_email"), fetch_redirect_response=False)
+        self.assertFalse(User.objects.filter(username="honeypotbot").exists())
+        send_mail.assert_not_called()
+        page = self.client.get(reverse("check_email"))
+        self.assertContains(page, "We have sent a confirmation link to")
+
     def test_registration_form_uses_email_input_and_autocomplete(self):
         response = self.client.get(reverse("register"))
 

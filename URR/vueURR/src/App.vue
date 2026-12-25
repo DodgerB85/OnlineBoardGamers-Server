@@ -102,6 +102,12 @@ watch(() => store.viewSettings.showReplay, stickPanels, { flush: "post" })
 model.initGame()
 if (window.initData?.spoilerFree) store.viewSettings.showReplay = true
 controller.startPlayerTurn()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER && !store.viewSettings.showReplay) personal.finishedGame = true
+	}
+)
 let updateTimer = null
 let kickoutTimer = null
 onMounted(() => {
@@ -111,11 +117,21 @@ onMounted(() => {
 	window.addEventListener("resize", resizeBoard)
 	if (personal.gameID === undefined || personal.pov < -9) return
 	// A game left with fewer than two players before this rule existed finishes on load, so persist it once.
-	if (!personal.haltPlay && personal.pov >= 0 && store.gameflow.phase === rf.PHASE_GAME_OVER && !personal.finishedGame) IO.saveGame(false)
+	if (!personal.haltPlay && personal.pov >= 0 && store.gameflow.phase === rf.PHASE_GAME_OVER && !personal.finishedGame) {
+		personal.finishedGame = true
+		IO.saveGame(false)
+	}
 	WS.StartWebSocket()
-	kickoutTimer = window.setInterval(() => {
-		if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
-	}, 1000)
+	if (!personal.finishedGame) {
+		kickoutTimer = window.setInterval(() => {
+			if (personal.finishedGame) {
+				window.clearInterval(kickoutTimer)
+				kickoutTimer = null
+				return
+			}
+			if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
+		}, 1000)
+	}
 	updateTimer = window.setInterval(() => {
 		if (!document.hidden && store.gameflow.phase !== rf.PHASE_GAME_OVER) IO.checkForLatestData()
 	}, 10000)

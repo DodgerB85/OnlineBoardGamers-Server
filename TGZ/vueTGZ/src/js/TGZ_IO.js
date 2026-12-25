@@ -201,6 +201,7 @@ export async function saveGame(saveRewind) {
 			postData.tournamentData = [...tournamentData]
 		}
 	}
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov].name
 	if (personal.removeCurrentFlexTime) {
 		personal.removeCurrentFlexTime = false
 		postData.checkName = personal.removeCurrentFlexTimeName
@@ -548,6 +549,7 @@ export async function kickout() {
 		gameID: personal.gameID,
 		kickedName: controller.currentPlayerObj().name,
 		kickedSeat: controller.currentPlayerIndex(),
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 	}
 
@@ -566,7 +568,8 @@ export async function kickout() {
 			return
 		}
 		if (data.voteCast) {
-			store.kickoutVotesData = data.votesData
+			store.kickoutVotesData = typeof data.votesData === "string" ? JSON.parse(data.votesData || "{}") : data.votesData || {}
+			if (data.threshold) store.kickoutVoteThreshold = data.threshold
 			store.topMenuViews.showLoader = false
 			return data
 		}
@@ -641,38 +644,6 @@ export async function saveZoom(zoomLevel) {
 	}
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-
-	store.topMenuViews.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/TGZ/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportModel(true),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) store.gameMessages.successText = t("io.bugReportSubmitted")
-		else alert(t("io.webmasterProblem"))
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		alert(t("io.webmasterProblem"))
-	}
-
-	store.topMenuViews.showLoader = false
-	store.topMenuViews.showBug = false
-}
 
 export async function copyGameToNewPracticeGame(_replayStep) {
 	const store = useModelStore()

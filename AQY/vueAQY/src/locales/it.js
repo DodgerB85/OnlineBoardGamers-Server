@@ -190,12 +190,14 @@ export default {
 		toBottom: "in fondo",
 		toTop: "in cima",
 		useArrows: "Usi le frecce per scorrere la partita. Questo non modificherà in alcun modo la partita attuale",
-		copyUrl: "Copia negli appunti l'URL di questa mossa",
+		copyUrl: "Copia URL di questa mossa",
+		exitReplay: "Esci dalla replica",
 	},
 	historyTab: {
 		oldestFirst: "Prima i più vecchi",
 		newestFirst: "Prima i più recenti",
 		replayMode: "Modalità replay - clicchi una voce per saltare a quel momento",
+		findCurrent: "Trova la mossa attuale",
 	},
 	turnNudge: {
 		loadError: "Impossibile caricare i promemoria del turno.",
@@ -466,6 +468,7 @@ export default {
 		famineLevel: "Livello di carestia: {level}",
 		pollution: "- Inquinamento:",
 		gravesCount: "- Tombe:",
+		cathedralGraveWarning: "Attenzione: con tombe sulla sua Cattedrale perde il Potere del Santo e non può nemmeno vincere la partita",
 		countrysideCosts: "Costi campagna: Taglialegna: W, Miniera: W, Pescheria: W, Fattoria: Seme, Città: W+S+F+2DL, Locanda: F",
 	},
 

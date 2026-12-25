@@ -7,6 +7,7 @@ import * as hd from "../../js/RNBhex"
 import * as controller from "../../js/RNBcontroller.js"
 import * as model from "../../js/RNBmodel"
 import * as loc from "../../js/RNBlocation"
+import * as teams from "../../js/RNBteams"
 //import * as loc from "../../js/RNBlocation"
 
 import { useModelStore } from "../../stores/RNBstore.js"
@@ -272,10 +273,10 @@ function shouldShowUnableToDropGeeseText(transporterID) {
 			</template>
 			<!-- HOME MARKERS ON HEX (only for bucket)-->
 			<template v-if="type === 'bucket' && homeMarkers.length > 0">
-				<template v-for="marker in homeMarkers" :key="marker.id">
-					<img class="homeMarkerSummaryImg" :src="view.getImage(`home_${personal.getCorrectedColour(store.players[marker.ownerIndex].colour)}`)" />
+				<template v-for="marker in homeMarkers" :key="marker.ownerIndex">
+					<img class="homeMarkerSummaryImg" :src="view.getImage(`home_${marker.ownerIndex < -1 ? marker.colour : personal.getCorrectedColour(marker.colour)}`)" :title="marker.ownerIndex < -1 ? $t('exhibition.neutralHome') : undefined" />
 					<template v-if="store.gameOptions.useArt">
-						<div v-for="[stagerIndex, beauty] in atelier.showsAtTarget(marker.ownerIndex)" :key="'show' + stagerIndex" class="showBadge" :title="$t('history.showAtTile', { name: store.players[stagerIndex].displayName, beauty })">
+						<div v-for="[stagerIndex, beauty] in atelier.showsAtTarget(marker.ownerIndex)" :key="'show' + stagerIndex" class="showBadge" :title="$t('history.showAtTile', { name: teams.playerLabel(stagerIndex), beauty })">
 							<img class="showBadgeImg" :src="view.getImage('transporter_' + rf.EXHIBITION_TRANSPORTER + '_' + personal.getCorrectedColour(store.players[stagerIndex].colour))" />
 							<span class="showBadgeNum">{{ beauty }}</span>
 						</div>
@@ -286,7 +287,7 @@ function shouldShowUnableToDropGeeseText(transporterID) {
 			<!-- RESOURCES ON HEX (only for bucket) -->
 			<template v-if="type === 'bucket' && resources.length > 0">
 				<template v-for="(res, index) in sortedResources" :key="res.id">
-					<div class="resOnHexSummaryDiv" :class="{ resOnHexSummaryDivHighlighted: store.context.resourceIDsToHighlight.includes(res.id) }" @click="map.clickedRes($event, res.location, res.id)">
+					<div class="resOnHexSummaryDiv" :class="{ resOnHexSummaryDivHighlighted: store.context.resourceIDsToHighlight.includes(res.id) }" @click="res.id >= 0 && map.clickedRes($event, res.location, res.id)">
 						<img class="resOnHexSummaryImg" :src="view.getImage(res.gfx)" />
 
 						<div v-if="res.movedTransporterID !== -1" class="triangle-overlay">

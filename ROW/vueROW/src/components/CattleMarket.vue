@@ -1,16 +1,16 @@
 <script setup>
 /**
  * Cattle market, ported from the boardgamefiesta GWT cattle-market.component
- * (GPL-3.0, Tom Wetjens): market cards as artwork, click-to-select and confirm
- * a buy (single or pair), plus a draw-stack placeholder.
+ * (GPL-3.0, Tom Wetjens): market cards as artwork, click-to-buy (a lone card
+ * instantly; a pair by clicking two of one value), plus a draw-stack card back.
  */
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
+import * as map from "../js/ROWmap"
 import * as view from "../js/ROWview"
 import { CattleType } from "../js/ROWcore"
-import { CATTLE_COSTS } from "../js/ROWdata"
 import { useModelStore } from "../stores/ROWstore.js"
 import CardView from "./CardView.vue"
 
@@ -54,8 +54,9 @@ function marketOrder(a, b) {
 const displayMarket = computed(() => [...market.value].sort(marketOrder))
 const drawStackSize = computed(() => (game.value ? g().getCattleMarket().drawStack.length : 0))
 const actable = computed(() => controller.canAct())
-const buying = computed(() => actable.value && store.actions.includes(ActionType.BUY_CATTLE))
-const takingThree = computed(() => actable.value && store.actions.includes(ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD))
+const focusedActions = computed(() => (game.value ? map.focusedActions(game.value, store.actions, store.focusedBuildingAction) : []))
+const buying = computed(() => actable.value && focusedActions.value.includes(ActionType.BUY_CATTLE))
+const takingThree = computed(() => actable.value && focusedActions.value.includes(ActionType.TAKE_BREEDING_VALUE_3_CATTLE_CARD))
 
 const possibleBuys = computed(() => {
 	if (!game.value || !buying.value) return []
@@ -64,67 +65,70 @@ const possibleBuys = computed(() => {
 })
 
 /** DRAW_2_CATTLE_CARDS lives on the draw pile: 1 cowboy for 2 cards, repeatable. */
-const drawingTwo = computed(() => actable.value && store.actions.includes(ActionType.DRAW_2_CATTLE_CARDS))
+const drawingTwo = computed(() => actable.value && focusedActions.value.includes(ActionType.DRAW_2_CATTLE_CARDS))
 
-const selected = ref([])
-const selectedCostIndex = ref(0)
+/** A card picked for the "buy it singly or pair it" choice; null when nothing is picked. */
+const selected = ref(null)
 watch(actable, (can) => {
-	if (!can) {
-		selected.value = []
-		selectedCostIndex.value = 0
-	}
+	if (!can) selected.value = null
 })
 
-const availableCosts = computed(() => {
-	if (!selected.value.length) return []
-	const value = selected.value[0].value
-	const pair = selected.value.length === 2
+/** True when some market value can be bought as a discounted pair right now. */
+const pairBuying = computed(() => possibleBuys.value.some((o) => o.pair))
+
+/** Cheapest affordable single buy for a breeding value, or null when nobody can buy it singly. */
+function singleCostFor(value) {
 	return possibleBuys.value
-		.filter((o) => o.breedingValue === value && o.pair === pair)
-		.sort((a, b) => a.dollars - b.dollars || a.cowboys - b.cowboys)
-})
-const chosenCost = computed(() => availableCosts.value[selectedCostIndex.value] ?? availableCosts.value[0] ?? null)
+		.filter((o) => !o.pair && o.breedingValue === value)
+		.sort((a, b) => a.dollars - b.dollars || a.cowboys - b.cowboys)[0] ?? null
+}
+/** The discounted pair buy for a breeding value, or null when it cannot be paired. */
+function pairCostFor(value) {
+	return possibleBuys.value.find((o) => o.pair && o.breedingValue === value) ?? null
+}
 
 const hint = computed(() => {
 	if (!actable.value) return ""
 	if (takingThree.value) return t("row.cattleMarket.takeThree")
-	if (buying.value) return possibleBuys.value.length ? t("row.cattleMarket.selectToBuy") : t("row.cattleMarket.notEnough")
+	if (buying.value) {
+		if (!possibleBuys.value.length) return t("row.cattleMarket.notEnough")
+		if (selected.value) return t("row.cattleMarket.buySelectedHint")
+		return pairBuying.value ? t("row.cattleMarket.selectToBuy") : t("row.cattleMarket.selectSingleToBuy")
+	}
 	return t("row.cattleMarket.drawTwoHint", { cowboys: g().currentPlayerState().cowboysRemaining() })
 })
 
 function drawTwo() {
 	if (!drawingTwo.value) return
-	selected.value = []
-	selectedCostIndex.value = 0
+	selected.value = null
 	controller.perform({ type: ActionType.DRAW_2_CATTLE_CARDS })
 }
 
-function canBuySingle(breedingValue) {
-	return possibleBuys.value.some((o) => o.breedingValue === breedingValue && !o.pair)
-}
-/** Price tag on a market card: the cheapest single buy the remaining cowboys can pay for; a dash when none can. */
-function priceOf(card) {
-	const singles = (CATTLE_COSTS[card.value] ?? []).filter((c) => !c.pair)
-	if (!singles.length) return null
-	const cows = g().currentPlayerState().cowboysRemaining()
-	const withinCowboys = singles.filter((c) => c.cowboys <= cows)
-	return withinCowboys.length ? `$${Math.min(...withinCowboys.map((c) => c.dollars))}` : "—"
-}
-/** Whether any single buy of this card can be paid for right now. */
-function canAfford(card) {
+/** Price tag on a market card: cheapest single buy the remaining cowboys can pay for; a dash when none can. */
+function priceInfo(card) {
 	const ps = g().currentPlayerState()
-	return (CATTLE_COSTS[card.value] ?? []).some((c) => !c.pair && c.cowboys <= ps.cowboysRemaining() && c.dollars <= ps.balance)
-}
-function canBuyPair(breedingValue) {
-	return possibleBuys.value.some((o) => o.breedingValue === breedingValue && o.pair)
+	return map.cattlePrice(card, ps.cowboysRemaining(), ps.balance)
 }
 function canSelectCard(card) {
 	if (!actable.value) return false
 	if (takingThree.value) return card.value === 3
-	return buying.value && canBuySingle(card.value)
+	return buying.value && (!!singleCostFor(card.value) || !!pairCostFor(card.value))
 }
 function isSelected(card) {
-	return selected.value.includes(card)
+	return selected.value === card
+}
+
+function buySingle(card) {
+	const cost = singleCostFor(card.value)
+	if (!cost) return
+	controller.perform({ type: ActionType.BUY_CATTLE, cattleCards: [card], cowboys: cost.cowboys, dollars: cost.dollars })
+	selected.value = null
+}
+function buyPair(a, b) {
+	const cost = pairCostFor(a.value)
+	if (!cost) return
+	controller.perform({ type: ActionType.BUY_CATTLE, cattleCards: [a, b], cowboys: cost.cowboys, dollars: cost.dollars })
+	selected.value = null
 }
 
 function selectCard(card) {
@@ -133,35 +137,13 @@ function selectCard(card) {
 		return
 	}
 	if (!canSelectCard(card)) return
-
-	const idx = selected.value.indexOf(card)
-	if (idx >= 0) {
-		selected.value.splice(idx, 1)
-		selectedCostIndex.value = 0
-		return
-	}
-	if (selected.value.length === 2) selected.value.splice(0, 1)
-	if (selected.value.length > 0 && (selected.value[0].value !== card.value || !canBuyPair(card.value))) {
-		selected.value = []
-	}
-	selected.value.push(card)
-	selectedCostIndex.value = 0
-}
-
-const canConfirm = computed(() => {
-	if (!actable.value || selected.value.length === 0) return false
-	return !!chosenCost.value
-})
-
-function confirm() {
-	if (!actable.value) return
-	const option = chosenCost.value
-	if (!option) return
-	// The selected entries are the live market cards; pass them through so a pair of
-	// identical cards resolves to two distinct cards.
-	controller.perform({ type: ActionType.BUY_CATTLE, cattleCards: [...selected.value], cowboys: option.cowboys, dollars: option.dollars })
-	selected.value = []
-	selectedCostIndex.value = 0
+	// A card whose value cannot join a discounted pair buys the moment it is clicked.
+	if (!pairCostFor(card.value)) { buySingle(card); return }
+	// Clicking the picked card again cancels the pick.
+	if (selected.value === card) { selected.value = null; return }
+	// A second card of the same value takes the discounted pair.
+	if (selected.value && selected.value.value === card.value) { buyPair(selected.value, card); return }
+	selected.value = card
 }
 </script>
 
@@ -169,29 +151,31 @@ function confirm() {
 	<div id="cattleMarket" v-if="game">
 		<div v-if="buying || takingThree || drawingTwo" class="hint">
 			<span>{{ hint }}</span>
-			<select v-if="buying && availableCosts.length > 1" v-model.number="selectedCostIndex" class="costSelect">
-				<option v-for="(opt, i) in availableCosts" :key="i" :value="i">
-					{{ opt.cowboys }} × {{ t('row.cattleMarket.cowboyCost') }} — ${{ opt.dollars }}
-				</option>
-			</select>
-			<button v-if="buying" class="actionsLineButton buy" :disabled="!canConfirm" @click="confirm">{{ t('row.cattleMarket.confirmBuy') }}</button>
+			<button v-if="selected" class="actionsLineButton buy" :disabled="!singleCostFor(selected.value)" @click="buySingle(selected)">{{ t('row.cattleMarket.confirmBuy') }}</button>
 		</div>
-		<div class="cards" :class="{ buying: buying || takingThree, selecting: selected.length > 0 }">
+		<div class="cards" :class="{ buying: buying || takingThree, selecting: !!selected }">
 			<CardView
 				v-for="(card, i) in displayMarket"
 				:key="i"
 				class="marketCard"
+				zoom
 				:class="{ selectable: canSelectCard(card), disabled: !canSelectCard(card), selected: isSelected(card) }"
 				:card="card"
+				:clickable="canSelectCard(card)"
+				:label="`${card.type} ${card.value}`"
 				@click="selectCard(card)"
 			>
-				<em v-if="priceOf(card) !== null" class="price" :class="{ cant: !canAfford(card) }">{{ priceOf(card) }}</em>
+				<em v-if="buying && priceInfo(card)" class="price" :class="{ cant: !priceInfo(card).affordable, affordable: priceInfo(card).affordable }">{{ priceInfo(card).text }}</em>
 			</CardView>
 			<div
 				class="drawStack"
 				:class="{ empty: drawStackSize === 0, selectable: drawingTwo }"
+				:role="drawingTwo ? 'button' : undefined"
+				:tabindex="drawingTwo ? 0 : undefined"
 				:title="drawingTwo ? t('row.cattleMarket.drawTwoTitle') : t('row.cattleMarket.drawPileTitle', { count: drawStackSize })"
 				@click="drawTwo"
+				@keydown.enter.prevent="drawTwo"
+				@keydown.space.prevent="drawTwo"
 			>
 				<img :src="view.cardBackImage()" alt="" draggable="false" />
 				<em class="stackLabel">{{ drawingTwo ? t('row.cattleMarket.drawTwo') : t('app.draw') }}</em>
@@ -205,7 +189,6 @@ function confirm() {
 <style scoped>
 #cattleMarket { margin: 8px; }
 .hint { margin-bottom: 4px; font-size: 13px; }
-.hint .costSelect { margin-left: 8px; }
 .hint .buy { margin: 4px 0 4px 8px; }
 .hint .buy:disabled { opacity: 0.4; cursor: default; }
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -226,6 +209,7 @@ function confirm() {
 }
 .drawStack.empty { border: none; }
 .drawStack.selectable { cursor: pointer; border-width: 5px; border-color: #ffd400; }
+.drawStack:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; }
 .drawStack.selectable:hover { border-color: #90ee90; }
 .drawStack img { width: 100%; height: 100%; display: block; }
 .drawStack .stackLabel {
@@ -282,5 +266,6 @@ function confirm() {
 	text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
 	pointer-events: none;
 }
+.price.affordable { color: #90ee90; }
 .price.cant { color: #ff5252; }
 </style>

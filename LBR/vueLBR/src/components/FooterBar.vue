@@ -1,14 +1,19 @@
 <script setup>
-const cover = "/static/LBR/images/lbr_icon.png";
+import { getImage } from "../js/LBRview.js";
+
+const cover = getImage("lbr_icon");
 </script>
 
 <template>
 	<div id="footer">
 		<div class="content">
-			<img :src="cover" class="cover" alt="Land Between Rivers" />
-			<p>Land Between Rivers is based on <i>Tigris &amp; Euphrates</i>, designed by Reiner Knizia.</p>
-			<p>Online Board Gamers implementation by Mihai &amp; DodgerB. Board and piece artwork by Mihai.</p>
-			<p>Menu icons and tile symbols from <a href="http://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc and Delapouite, CC BY 3.0).</p>
+			<img :src="cover" class="cover" :alt="$t('footer.alt')" />
+			<p>{{ $t("footer.implementation") }}</p>
+			<p>
+				<i18n-t keypath="footer.menuIcons" tag="span" scope="global">
+					<template #link><a href="http://game-icons.net" target="_blank" rel="noopener">game-icons.net</a></template>
+				</i18n-t>
+			</p>
 		</div>
 	</div>
 </template>
@@ -21,6 +26,7 @@ const cover = "/static/LBR/images/lbr_icon.png";
 	min-height: 125px;
 	height: fit-content;
 	padding: 10px;
+	min-width: 1310px;
 	position: relative;
 	flex-shrink: 0;
 }

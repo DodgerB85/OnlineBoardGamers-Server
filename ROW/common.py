@@ -13,6 +13,7 @@ import Lobby.sharedFunctions.constants as rf
 from Lobby.models import Game, GamePlayer, User
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_getGameCreationJsonReturn,
+    SF_hasRequiredExperience,
     SF_setupTrainingGameShadows,
     SF_validatePlayers,
 )
@@ -24,6 +25,33 @@ if TYPE_CHECKING:
     from Lobby.presenters import ROWpresenter
 
 from . import ROWconstants as rfROW
+
+
+def row_starting_options(post):
+    """Map ROW create-page fields to the stored starting-option codes."""
+    options = []
+    edition = post.get("edition", "FIRST")
+    if edition == "SECOND":
+        options.append(rfROW.SO_SECOND_EDITION)
+        if post.get("simmental"):
+            options.append(rfROW.SO_SIMMENTAL)
+    elif edition == "FIRST_RTTN":
+        options.append(rfROW.SO_RTTN)
+    if post.get("mode") == "STRATEGIC":
+        options.append(rfROW.SO_MODE_STRATEGIC)
+    if post.get("buildings") == "BEGINNER":
+        options.append(rfROW.SO_BUILDINGS_BEGINNER)
+    if post.get("playerOrder") == "BIDDING":
+        options.append(rfROW.SO_PLAYER_ORDER_BIDDING)
+    if post.get("variant") == "BALANCED":
+        options.append(rfROW.SO_VARIANT_BALANCED)
+    if post.get("stationMasterPromos"):
+        options.append(rfROW.SO_STATION_MASTER_PROMOS)
+    if edition != "SECOND" and post.get("building11"):
+        options.append(rfROW.SO_BUILDING_11)
+    if edition != "SECOND" and post.get("building13"):
+        options.append(rfROW.SO_BUILDING_13)
+    return options
 
 
 @login_required()
@@ -46,19 +74,11 @@ def create_row_game(
     if not is_main_tournament and not is_mini_tournament and request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    def get_max_players(post_data):
-        """Determine max players based on playerNumber or tournament."""
-        if "playerNumber" in post_data:
-            return int(post_data.get("playerNumber", 2))
-        if tournamentObj is not None and (is_main_tournament or is_mini_tournament):
-            return tournamentObj.maxGamePlayers
-        return 2
-
     #############################################
     #
     # Regular game creation
     #
-    ###############################################
+    #############################################
     game_name = ""
     game_description = ""
     creator = None
@@ -77,15 +97,7 @@ def create_row_game(
     all_players = []
     invited_usernames_objs = []
     isTrainingGame = False
-    isAutomaGame = "rowAI" in request.POST
-
-    max_players = get_max_players(request.POST)
-    # ROW supports 2-4 players; clamp in case the lobby posts a larger number.
-    if max_players > 4:
-        max_players = 4
-    # A Garth automa game is a fixed 2-player (human + computer) game.
-    if isAutomaGame:
-        max_players = 2
+    isAutomaGame = not tournamentObj and "rowAI" in request.POST
 
     if is_main_tournament or is_mini_tournament:
         if not tournamentObj or not tournamentGameName:
@@ -98,8 +110,18 @@ def create_row_game(
         starting_options = json.loads(tournamentObj.startingOptions) if tournamentObj.startingOptions != "" else []
         game_status = "ACTIVE"
         all_players = [User.objects.get(username=username) for username in (current_players_usernames or []) if username]
-        usernames_to_notify = [username for username in (current_players_usernames or []) if username]
+        max_players = len(all_players)
+        usernames_to_notify = [player.username for player in all_players]
     else:
+        try:
+            max_players = min(int(request.POST.get("playerNumber", 2)), 4)
+        except ValueError:
+            return JsonResponse({"error": gettext("Invalid player count.")}, status=400)
+        if max_players < 1:
+            return JsonResponse({"error": gettext("Invalid player count.")}, status=400)
+        if isAutomaGame:
+            max_players = 2
+
         game_name = request.POST.get("gameName", "")
         game_description = request.POST.get("gameDescription", "")
         creator = request.user
@@ -108,10 +130,16 @@ def create_row_game(
         kickout_duration = request.POST.get("kickoutDuration", 100)
         invited_usernames = [request.POST.get(f"player{i}") for i in range(2, 5) if request.POST.get(f"player{i}")]
 
-        if "trainingGame" in request.POST:
-            isTrainingGame = True
-        if max_players == 1:
-            isTrainingGame = True
+        isTrainingGame = "trainingGame" in request.POST or max_players == 1
+        learning = "learningGame" in request.POST
+        experienced = "experiencedGame" in request.POST
+        private = "privateGame" in request.POST
+        if sum((isTrainingGame, isAutomaGame, learning, experienced)) > 1 or (private and (isTrainingGame or isAutomaGame)):
+            return JsonResponse({"error": gettext("These game options cannot be combined.")}, status=400)
+        if experienced and not SF_hasRequiredExperience(request, "ROW", Game):
+            return JsonResponse({"error": gettext("You do not have enough experience.")}, status=400)
+        if private:
+            starting_options.append(rfROW.SO_PRIVATE)
 
         if not isTrainingGame and not isAutomaGame:
             invited_usernames_objs = SF_validatePlayers(request, invited_usernames, max_players, allow_creator=False)
@@ -135,28 +163,9 @@ def create_row_game(
         elif "experiencedGame" in request.POST:
             starting_options.append(rf.SO_EXPERIENCED_GAME)
 
-        # ROW-specific options.
-        if request.POST.get("edition", "FIRST") == "SECOND":
-            starting_options.append(rfROW.SO_SECOND_EDITION)
-            # Java's GWT2Provider is the only one that reads the simmental flag.
-            if request.POST.get("simmental"):
-                starting_options.append(rfROW.SO_SIMMENTAL)
-        if request.POST.get("railsToTheNorth"):
-            starting_options.append(rfROW.SO_RTTN)
-        if request.POST.get("mode") == "STRATEGIC":
-            starting_options.append(rfROW.SO_MODE_STRATEGIC)
-        if request.POST.get("buildings") == "BEGINNER":
-            starting_options.append(rfROW.SO_BUILDINGS_BEGINNER)
-        if request.POST.get("playerOrder") == "BIDDING":
-            starting_options.append(rfROW.SO_PLAYER_ORDER_BIDDING)
-        if request.POST.get("variant") == "BALANCED":
-            starting_options.append(rfROW.SO_VARIANT_BALANCED)
-        if request.POST.get("stationMasterPromos"):
-            starting_options.append(rfROW.SO_STATION_MASTER_PROMOS)
-        if request.POST.get("building11"):
-            starting_options.append(rfROW.SO_BUILDING_11)
-        if request.POST.get("building13"):
-            starting_options.append(rfROW.SO_BUILDING_13)
+        # ROW-specific options. Rails to the North is a first-edition expansion,
+        # so the edition dropdown is the only way to pick it.
+        starting_options.extend(row_starting_options(request.POST))
 
         all_players.append(request.user)
 
@@ -193,7 +202,7 @@ def create_row_game(
             startingOptions=json.dumps(starting_options),
             playerOrderSeed=player_order_seed,
         )
-        if "privateGame" in request.POST:
+        if rfROW.SO_PRIVATE in starting_options and not tournamentObj:
             new_game.gameStatus = "PRIVATE"
 
         if is_main_tournament:

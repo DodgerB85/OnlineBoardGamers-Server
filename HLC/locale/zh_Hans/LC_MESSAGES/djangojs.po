@@ -273,6 +273,10 @@ msgstr "选择1个经销商，放置市场窗口，然后如果有可能的话�
 msgid "No sales possible"
 msgstr "无法销售"
 
+#: .\static\HLC\JS\HLCcontroller.js:1067
+msgid "Pick a niche to sell a car to"
+msgstr "选择一个要销售汽车的利基市场"
+
 #: .\static\HLC\JS\HLCcontroller.js:1062 .\static\HLC\JS\HLCcontroller.js:1124
 msgid "End turn"
 msgstr "回合结束"

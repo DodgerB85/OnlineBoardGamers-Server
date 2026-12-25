@@ -28,7 +28,10 @@ const confirmTournamentReplacement = ref(false)
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER
 		? buildBgStatsUrl()
 		: undefined
 )
@@ -420,6 +423,15 @@ function clickedSpecialistChoice(spec) {
 		store.context.actionError = t("actionArea.paySpecCost", { name: rf.SPEC_NAMES[spec] })
 		return
 	}
+	// A chosen specialist must be used this turn, so it can't be chosen once its tiles run out
+	if (spec === rf.SHAMAN && !model.resourceTilesLeft()) {
+		store.context.actionError = t("model.noMoreResources")
+		return
+	}
+	if (spec === rf.RAIN_CEREMONY && store.remainingItems[rf.WATER_TILE] <= 0) {
+		store.context.actionError = t("model.noMoreWater")
+		return
+	}
 
 	store.context.itemBeingAdded = spec
 }
@@ -549,7 +561,7 @@ function currentKickoutTarget() {
 	return controller.currentPlayerObj().name
 }
 function myKickoutVote() {
-	return store.kickoutVotesData[personal.name]
+	return personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false
 }
 function canKickoutNow() {
 	const target = currentKickoutTarget()
@@ -582,6 +594,11 @@ function isLastVoteRequired() {
 }
 const soloKickoutCountdown = ref("")
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
 		soloKickoutCountdown.value = ""
@@ -599,7 +616,7 @@ function updateSoloKickoutCountdown() {
 	}
 }
 watch(
-	() => store.kickoutVotesData[personal.name],
+	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
 		updateSoloKickoutCountdown()
 		if (soloKickoutCountdown.value !== "") {
@@ -726,7 +743,7 @@ function failedToJustPlaceCraftsmanFlag() {
 		</template>
 	</template>
 
-	<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 		<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 			{{ $t("actionArea.kickoutStandardUsed", { name: controller.currentPlayerObj().name }) }}
 			<br />
@@ -1040,6 +1057,8 @@ function failedToJustPlaceCraftsmanFlag() {
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 					{{ $t("actionArea.bgStatsQr") }}
 				</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t("actionArea.bgStatsSettings") }}</a>
 				<div
 					v-if="showBgStatsQr"
 					class="bgStatsQr"

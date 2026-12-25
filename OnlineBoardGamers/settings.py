@@ -11,11 +11,12 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 """
 
 import os
+import re
 import sys
 from os.path import join
 from pathlib import Path
 
-from decouple import config
+from decouple import Csv, config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -24,6 +25,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = config("DEBUG", default=False, cast=bool)
 LOCAL_USER = config("LOCAL_USER", default=False, cast=bool)
 LOCAL_USER_SQLITE3 = config("LOCAL_USER_SQLITE3", default=False, cast=bool)
+SHOW_IN_DEV_GAME_TO = frozenset(config("SHOW_IN_DEV_GAME_TO", default="", cast=Csv()))
+BUG_REPORT_GITHUB_REPO = config("BUG_REPORT_GITHUB_REPO", default="")
+BUG_REPORT_GITHUB_TOKEN = config("BUG_REPORT_GITHUB_TOKEN", default="")
 
 # The test runner turns DEBUG off, which would make the hashed static storage
 # below demand a collected staticfiles.json. Tests render pages without it.
@@ -52,7 +56,7 @@ if not DEBUG:
         origin.strip()
         for origin in config(
             "CSRF_TRUSTED_ORIGINS",
-            default="https://www.onlineboardgamers.com,https://onlineboardgamers.com,https://webapp-1380192.pythonanywhere.com",
+            default="https://www.onlineboardgamers.com,https://onlineboardgamers.com",
         ).split(",")
         if origin.strip()
     ]
@@ -72,12 +76,12 @@ LOGIN_URL = "myLogin"
 if LOCAL_USER and DEBUG:
     ALLOWED_HOSTS = ["localhost", "192.168.1.2", "127.0.0.1", "obs"]
 else:
-    # PythonAnywhere values are the defaults; a VPS stack sets these in .env.
+    # Host-specific values come from .env in production.
     ALLOWED_HOSTS = [
         host.strip()
         for host in config(
             "ALLOWED_HOSTS",
-            default="www.onlineboardgamers.com,onlineboardgamers.com,webapp-1380192.pythonanywhere.com",
+            default="www.onlineboardgamers.com,onlineboardgamers.com",
         ).split(",")
         if host.strip()
     ]
@@ -141,14 +145,33 @@ INSTALLED_APPS = [
     "IND",
     "KFW",
     "PPF",
+    "JCS",
+    "TGT",
     "WEB",
     "RNB",
     "URR",
     "DDL",
     "ROW",
+    "UND",
     "statici18n",
     "i18n",
 ]
+
+
+def game_stage(game_dir):
+    """ALPHA, BETA or RELEASED from the game's .in-dev.txt; a missing or unreadable status is ALPHA (hidden)."""
+    try:
+        text = (game_dir / ".in-dev.txt").read_text()
+    except FileNotFoundError:
+        return "ALPHA"
+    match = re.search(r"^STATUS=(ALPHA|BETA|RELEASED)\s*$", text.upper(), re.MULTILINE)
+    return match[1] if match else "ALPHA"
+
+
+# Game apps are the ones named by their three-letter game code.
+GAME_STAGES = {app: game_stage(BASE_DIR / app) for app in INSTALLED_APPS if len(app) == 3 and app.isupper()}
+# Hidden from public lists; beta games still show in the lobby and in their own create-page section.
+GAMES_IN_DEV = frozenset(code for code, stage in GAME_STAGES.items() if stage != "RELEASED")
 
 APPEND_SLASH = True
 
@@ -156,6 +179,7 @@ MIDDLEWARE = [
     # This MUST come first
     # 1. Always let security handle SSL/headers first
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "Lobby.middleware.AuthPageHeadersMiddleware",
     "Lobby.middleware.ForceTrailingSlashMiddleware",
     "Lobby.middleware.AdminLoginThrottleMiddleware",
@@ -190,6 +214,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "Lobby.sharedFunctions.gameVisibility.game_visibility_context",
             ],
             "loaders": [
                 (
@@ -222,24 +247,9 @@ if DEBUG:
     COMPRESS_OFFLINE = False
 # END JS Minifier settings
 
-# LBR AI seats. The policy engine is vendored in LBR/ai-service (see
-# LBR/ai/README.md) and runs as a one-shot subprocess from the Django-Q worker;
-# node runs LBRrules.js headlessly to validate and apply its decisions.
-# LBR_AI_URL optionally replaces the local binary with a remote service that
-# answers {"state", "seat"} with {"action"}.
-LBR_AI_URL = config("LBR_AI_URL", default="")
-LBR_AI_BIN = config("LBR_AI_BIN", default=str(BASE_DIR / "LBR" / "ai-service" / "bin" / "lbr-policy"))
-LBR_AI_MODEL = config("LBR_AI_MODEL", default=str(BASE_DIR / "LBR" / "ai-service" / "models" / "best.bin"))
+# The browser searches; Django applies the submitted action with the Rust rules engine.
 LBR_AI_SIMS = config("LBR_AI_SIMS", default=2000, cast=int)
 LBR_AI_ALPHA = config("LBR_AI_ALPHA", default=0.7, cast=float)
-LBR_AI_TIMEOUT = config("LBR_AI_TIMEOUT", default=30, cast=int)
-LBR_AI_NODE = config("LBR_AI_NODE", default="node")
-LBR_AI_STEP_TIMEOUT = config("LBR_AI_STEP_TIMEOUT", default=30, cast=int)
-LBR_AI_RETRY_SECONDS = config("LBR_AI_RETRY_SECONDS", default=60, cast=int)
-LBR_AI_MAX_ATTEMPTS = config("LBR_AI_MAX_ATTEMPTS", default=2, cast=int)
-# A crashed worker must not wedge a seat: a claim older than this is abandoned.
-# It must outlast a pending retry, or a poll starts a second retry chain.
-LBR_AI_CLAIM_SECONDS = config("LBR_AI_CLAIM_SECONDS", default=LBR_AI_RETRY_SECONDS + 30, cast=int)
 
 FCM_CAP3_BIN = config("FCM_CAP3_BIN", default=str(BASE_DIR / "FCM" / "ai-service" / "bin" / "fcm_ai_runner"))
 
@@ -298,17 +308,14 @@ elif LOCAL_USER:
         }
     }
 else:
-    # PythonAnywhere values are the defaults; the Docker stack overrides them.
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
-            "NAME": config("PRODUCTION_DB_NAME", default="OnlineGaming$default"),
-            "USER": config("PRODUCTION_DB_USER", default="OnlineGaming"),
+            "NAME": config("PRODUCTION_DB_NAME"),
+            "USER": config("PRODUCTION_DB_USER"),
             "PASSWORD": config("PRODUCTION_DB_PWD"),
-            "HOST": config(
-                "PRODUCTION_DB_HOST",
-                default="OnlineGaming.mysql.pythonanywhere-services.com",
-            ),
+            "HOST": config("PRODUCTION_DB_HOST"),
+            "PORT": config("PRODUCTION_DB_PORT", default="3306"),
             "OPTIONS": {
                 "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
                 "charset": "utf8mb4",
@@ -406,10 +413,13 @@ STORAGES = {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
             if TESTING
-            else "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         ),
     },
 }
+
+# Hashed static files never change, so cache them for a year.
+WHITENOISE_MAX_AGE = 31536000
 
 
 # Keep i18n if needed
@@ -496,6 +506,12 @@ LOGGING = {
             "handlers": ["general_log_file", "console"],
             "level": "DEBUG",
             "propagate": False,  # Prevent propagation to root logger
+        },
+        # The root logger drops INFO, so the one-time node path report needs this.
+        "LBR.ai_submission": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
         },
         "FCM.views": {
             "handlers": ["fcm_file", "console"],

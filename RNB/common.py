@@ -131,6 +131,8 @@ def create_rnb_game(
     player_order_seed = random.randint(1000, 32767)
     all_players = []
     invited_usernames_objs = []
+    use_team_game = False
+    team_for_username = {}
 
     max_players = get_max_players(request.POST)
 
@@ -176,6 +178,17 @@ def create_rnb_game(
         if max_players == 1:
             isTrainingGame = True
 
+        if "useTeams" in request.POST:
+            if max_players not in (4, 6) or isTrainingGame or "learningGame" in request.POST:
+                messages.error(request, gettext("Team games need 4 or 6 players and cannot be training or learning games."))
+                return HttpResponseRedirect(reverse("createRNBpage"))
+            if "useJumpStart" in request.POST:
+                messages.error(request, gettext("Jump Start cannot be combined with a team game."))
+                return HttpResponseRedirect(reverse("createRNBpage"))
+            use_team_game = True
+            stats_exclude = True
+            starting_options.append(rfRNB.SO_TEAM_GAME)
+
         if not isTrainingGame:
             invited_usernames_objs = SF_validatePlayers(request, invited_usernames, max_players, allow_creator=False)
             # If no invited playerrs, get []. If error, get None
@@ -218,6 +231,21 @@ def create_rnb_game(
                 starting_options.append(option_value)
 
         all_players.append(request.user)
+
+        if use_team_game:
+            team_for_username[request.user.username] = 0
+            for slot in range(2, max_players + 1):
+                slot_username = request.POST.get(f"player{slot}", "")
+                if slot_username:
+                    team_for_username[slot_username] = (slot - 1) // 2
+            # Invited players only get a GamePlayer when they accept, so remember their team slot on the game.
+            for username, team_number in team_for_username.items():
+                if username != request.user.username:
+                    starting_options.append(f"rnbteam:{team_number}:{username}")
+            base_name = game_name.strip() or f"{request.user.username}'s Game"
+            if not base_name.startswith("[Team]"):
+                base_name = "[Team] " + base_name
+            game_name = base_name[:200]
 
     starting_map = normalize_rnb_map(starting_map)
     if starting_map is None:
@@ -278,6 +306,7 @@ def create_rnb_game(
             GamePlayer.objects.create(
                 game=new_game,
                 player=player,
+                teamNumber=team_for_username.get(player.username, idx // 2) if use_team_game else None,
                 seat_order=idx,
                 notes=shadowNameNotes if player == request.user else "",
             )

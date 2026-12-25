@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "Älteste zuerst",
 		newestFirst: "Neueste zuerst",
 		clickEntryReplay: "Wiedergabemodus - klicke auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
+		findCurrent: "Aktuellen Zug finden",
 	},
 	playerTable: {
 		newEra: "Neue Ära",
@@ -369,6 +370,7 @@ export default {
 		companyRemoved: "Unternehmen entfernt - kein Platz zum Starten",
 		finalIncomeDoubled: "Das Einkommen der letzten Runde ist verdoppelt",
 		gains: "erhält {amount}",
+		gainsAnother: "erhält noch einmal {amount}",
 		buildsCityIn: "baut eine Stadt in",
 		using: "mit",
 		cannotPlaceCity: "kann keine Stadt platzieren.",
@@ -472,7 +474,7 @@ export default {
 		moveUiToTop: "UI nach oben verschieben",
 		useArrows: "Verwende die Pfeile, um durch das Spiel zu navigieren. Das aktuelle Spiel wird dadurch nicht verändert",
 		jumpToStep: "Zu Schritt {step} von {total} springen",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
 		cannotCopyHidden: "Du kannst ein Spiel mit verstecktem Geld nicht kopieren, bevor es beendet ist",
 		cannotCopyBeforeCities: "Du kannst ein Spiel nicht kopieren, bevor die ersten Städte alle platziert sind",
@@ -480,6 +482,8 @@ export default {
 		errorCreating: "Fehler beim Erstellen eines neuen Spiels",
 		gameCreated: "Spiel erstellt. Im Lobby ansehen oder klicke",
 		here: "Hier",
+		exitReplay: "Wiedergabe beenden",
+		moveUi: "Wiedergabeleiste nach oben oder unten verschieben",
 	},
 	io: {
 		olderVersion: "Es scheint, du hast eine ältere Version des Spiels. Bitte lade die Seite neu",

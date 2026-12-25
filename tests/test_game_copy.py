@@ -71,6 +71,14 @@ class GameCopyTest(TestCase):
         seats = list(new_game.players.order_by("seat_order").values_list("player__username", "seat_order"))
         self.assertEqual(seats, [("SHADOW", 0), ("copycat", 1), ("SHADOW_2", 2)])
 
+    def test_und_copies_are_blocked(self):
+        self.client.force_login(self.player)
+        self.game.gameCode = "UND"
+        self.game.save(update_fields=["gameCode"])
+        response = self.post()
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("UND game copies are not available yet", response.json()["error"])
+
     def test_only_a_player_can_copy(self):
         self.client.force_login(self.other)
         self.assertEqual(self.post().status_code, 403)
@@ -87,6 +95,7 @@ class GameCopyTest(TestCase):
             "DDL:showDDLreplayStep",
             "RNB:showRNBreplayStep",
             "ROW:showROWreplayStep",
+            "UND:showUNDreplayStep",
             "URR:showURRreplayStep",
             "WEB:showWEBreplayStep",
         ):

@@ -66,7 +66,7 @@ export function initGame() {
 		personal.votedToDelete = store.deleteVotesData[personal.name]
 		//store.refSize = 400
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200 && window.initData.kickoutRequired > 0) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200 && window.initData.kickoutRequired > 0) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
@@ -89,7 +89,7 @@ export function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		}
 
@@ -650,10 +650,10 @@ export function getVromBuildings() {
 	let ret = []
 	const selectedDesigner = store.context.selectedDesignerToVrom
 	const selectedDesignerStatus = selectedDesigner === rf.DESIGNER_JEROEN ? store.jeroenStatus : selectedDesigner === rf.DESIGNER_JORIS ? store.jorisStatus : -1
-	// A designer parked on a building or on the convention-centre spot cannot move this turn,
-	// so no regular building destinations are offered to them
-	const designerParkedAtCon = selectedDesignerStatus >= rf.DESIGNER_ON_BUILDING_FLAG
-	if (!designerParkedAtCon) {
+	// A designer parked on a building/convention spot or already back from Splotter Con cannot be
+	// delivered to a regular building, so no regular building destinations are offered to them
+	const designerCannotVisitBuilding = selectedDesignerStatus >= rf.DESIGNER_CON_FLAG
+	if (!designerCannotVisitBuilding) {
 		// Pittsburgh: buildings on the far side of bridges added to the player's network are targets,
 		// but only if reachable from the selected pax (respecting one-way streets)
 		let networkJunctions = [...controller.currentPlayerObj().playerJunctions]

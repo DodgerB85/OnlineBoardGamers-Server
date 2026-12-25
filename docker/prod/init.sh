@@ -6,3 +6,9 @@ set -e
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 python manage.py compress --force
+
+# The app containers run as UID 1000, so hand the shared volumes back to them.
+# This init service runs as root to repair volumes created by older root-run images.
+if [ "$(id -u)" = "0" ]; then
+    chown -R obg:obg /app/staticfiles /app/logs
+fi

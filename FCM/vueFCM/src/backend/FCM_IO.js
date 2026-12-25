@@ -39,6 +39,7 @@ function restartKickoutTimers() {
 	const personal = usePersonalStore()
 	clearInterval(personal.kickoutCountdownIntervalTimer)
 	clearInterval(personal.flexiKickoutCountdownIntervalTimer)
+	if (personal.finishedGame) return
 	if (personal.secondsToNextKickout <= 1200) {
 		personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 	}
@@ -1037,6 +1038,7 @@ export async function kickout(kickedPlayerIndex) {
 		gameID: personal.gameID,
 		kickedName: kickedName,
 		kickedSeat: kickedPlayerIndex,
+		seat: personal.pov,
 		latestUpdate: personal.latestUpdate,
 		supportsVoting: true,
 	}
@@ -1303,7 +1305,7 @@ export async function updateDataFromLoadRewind() {
 	let nextPlayerSeats = [controller.currentPlayerIndex()]
 	let phase = store.gameflow.phase
 	// Simul Next Player
-	if (phase == rf.PHASE_SETUP_RESERVE || phase == rf.PHASE_RESTRUCTURING || ((phase == rf.PHASE_CLEAN_UP || phase == rf.PHASE_PAYDAY) && !store.startingOptions.strictPaydayFridge)) {
+	if (phase == rf.PHASE_SETUP_RESERVE || phase == rf.PHASE_RESTRUCTURING || ((phase == rf.PHASE_CLEAN_UP || phase == rf.PHASE_PAYDAY) && !store.startingOptions.strictPaydayFridge && !personal.trainingGame)) {
 		nextPlayer = []
 		nextPlayerSeats = store.players.map((_, index) => index)
 		//let u = _.uniq(store.gameflow.ready);
@@ -1420,45 +1422,6 @@ export async function copyGameToNewPracticeGame() {
 	return response.json()
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-	store.viewSettings.showGameLoader = true
-
-	let csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/FCM/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportFCMmodel(false, false),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = i18n.global.t("FCM_IO.bugReportSubmitted")
-			store.viewSettings.showBug = false
-			store.viewSettings.showGameLoader = false
-			return true
-		} else {
-			store.gameMessages.errorText = i18n.global.t("FCM_IO.bugErrorHtml")
-			store.viewSettings.showGameLoader = false
-			return false
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("FCM_IO.bugErrorHtml")
-		store.viewSettings.showGameLoader = false
-		return false
-	}
-}
 
 export async function sendChatMessage(newEntry) {
 	const store = useModelStore()
@@ -1686,27 +1649,29 @@ export async function castVote(topic, choice) {
 	}
 }
 
+// Cash still owed once these employees are fired and this food is paid in.
+// Firing a recruiter can cost a salary discount, so fire for real, read the bill, then undo.
+function paydayDueAfterFiring(playerIndex, fireTokens, food) {
+	const fired = fireTokens.filter((fireToken) => plyr.fireEmployee(playerIndex, fireToken))
+	const foodCount = plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD) ? food.length : 0
+	// Food pays base salary only; job-switch salary is cash-only
+	const due = Math.max(rules.baseSalary(playerIndex) - plyr.unitarySalary(playerIndex) * foodCount, 0) + rules.headhuntSalaryDue(playerIndex)
+	fired.reverse().forEach((fireToken) => plyr.restoreFiredEmployee(playerIndex, fireToken))
+	return due
+}
+
 // Cash still owed at payday after a player's move - mirrors checkPaydayDataValid
 export function paydayDueForGuard(playerIndex, paydayMove) {
 	// paydayMove = [[flagOrFires], [paidInFood]]
-	const flags = paydayMove[0]
+	const flags = paydayMove[0] || []
 	const food = paydayMove[1] || []
 	// First Trainer Used: never insolvent. The bust rule (rules.paySalaries)
 	// takes all their cash, keeps every employee and never goes negative - this
 	// covers both the -5 pre-move and the in-payday manual keep-all move (-8)
 	if (plyr.hasMilestone(playerIndex, rf.FIRST_TRAINER_USED)) return 0
-	let due = rules.salary(playerIndex)
-	const unitarySalary = plyr.unitarySalary(playerIndex)
-	if (flags.length >= 1 && flags[0] >= 0) {
-		// Fired move: each salaried fire reduces the due
-		for (let i = 0; i < flags.length; i++) {
-			if (rules.doesEmployeeRequireSalary(playerIndex, flags[i]) === true) due -= unitarySalary
-		}
-	} else if ((flags.length === 1 && flags[0] === -4) || (plyr.hasMilestone(playerIndex, rf.FIRST_BEER_SOLD) && food.length > 0)) {
-		// Food pays base salary only; job-switch salary is cash-only
-		due = Math.max(rules.baseSalary(playerIndex) - unitarySalary * food.length, 0) + rules.headhuntSalaryDue(playerIndex)
-	}
-	return Math.max(due, 0)
+	// -4 pays with everything the player holds; the stored move does not list it
+	if (flags[0] === -4) return paydayDueAfterFiring(playerIndex, [], useModelStore().players[playerIndex].resources.filter((item) => item !== rf.COFFEE))
+	return paydayDueAfterFiring(playerIndex, flags.filter((flag) => flag >= 0), food)
 }
 
 // Returns true if play was halted (insolvent player(s) found and reset)
@@ -1717,10 +1682,11 @@ async function resetInsolventPaydayPlayers(moveDataRaw) {
 	const insolvent = []
 	for (let i = 0; i < decompressedData.length; i++) {
 		if (store.players[i].displayName === rf.BOT_NAME) continue
-		if (rules.salary(i) === 0) continue
 		// Blank entry (deleted/scaffolded) — no move to check
-		if (!decompressedData[i][3] || decompressedData[i][3].length === 0) continue
-		const paydayMove = decompressedData[i][3][0]
+		if (!decompressedData[i][3]?.[0]) continue
+		let paydayMove = decompressedData[i][3][0]
+		// The current player's firing is done in real time - do not count it twice
+		if (i === personal.pov && paydayMove[0]?.[0] >= 0) paydayMove = [[-8], paydayMove[1]]
 		if (store.players[i].money >= paydayDueForGuard(i, paydayMove)) continue
 		insolvent.push(i)
 	}
@@ -2110,18 +2076,10 @@ export function checkPaydayDataValid(playerIndex, paydayData) {
 
 	// Finally, it must be a fired move. So check can pay salary
 	if (paydayData[0][0] >= 0) {
-		let due = rules.salary(playerIndex)
-
 		// Make sure any paid in food is still valid
 		if (paydayData[1].length > 0) paydayData[1] = model.checkAllResourcesOwned(playerObj.resources, paydayData[1])
 
-		// Now take off salary for each fired employee
-		for (let i = 0; i < paydayData[0].length; i++) {
-			let unitarySalary = 5
-			if (plyr.hasMilestone(playerIndex, rf.FIRST_WAITRESS_USED)) unitarySalary = 3
-			if (rules.doesEmployeeRequireSalary(playerIndex, paydayData[0][i]) === true) due -= unitarySalary
-		}
-		if (playerObj.money >= due) return 1
+		if (playerObj.money >= paydayDueAfterFiring(playerIndex, paydayData[0], paydayData[1])) return 1
 		else return 9
 	}
 }

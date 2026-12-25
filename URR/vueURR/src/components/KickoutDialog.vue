@@ -18,7 +18,8 @@ const now = ref(Date.now())
 let timer
 const target = computed(() => controller.timedOutPlayerObj().name)
 const voters = computed(() => Object.entries(store.kickoutVotesData).filter(([name, vote]) => name !== target.value && vote[0] === target.value).map(([name]) => name))
-const myVote = computed(() => store.kickoutVotesData[personal.name]?.[0] === target.value ? store.kickoutVotesData[personal.name] : null)
+const myName = computed(() => (personal.pov >= 0 ? store.players[personal.pov]?.name : personal.name))
+const myVote = computed(() => store.kickoutVotesData[myName.value]?.[0] === target.value ? store.kickoutVotesData[myName.value] : null)
 const soloSeconds = computed(() => myVote.value ? Math.max(0, Math.ceil((myVote.value[1] + rf.KICKOUT_SOLO_DELAY_MS - now.value) / 1000)) : 0)
 const canKickoutNow = computed(() => store.kickoutVoteThreshold <= 1 || (myVote.value && soloSeconds.value === 0))
 const isLastVote = computed(() => !myVote.value && voters.value.length + 1 >= store.kickoutVoteThreshold)
@@ -42,12 +43,18 @@ watch(() => [personal.latestUpdate, personal.kickoutRequired, target.value], () 
 	isDismissed.value = false
 	isConfirming.value = false
 })
-onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 1000) })
+onMounted(() => {
+	if (personal.finishedGame) return
+	timer = setInterval(() => {
+		if (personal.finishedGame) { clearInterval(timer); return }
+		now.value = Date.now()
+	}, 1000)
+})
 onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-	<div v-if="personal.kickoutRequired > 0 && personal.pov >= 0 && !store.players[personal.pov]?.isMissing && !controller.timedOutPlayerObj().isMissing && !personal.trainingGame && !personal.canPlay() && !store.viewSettings.showReplay && store.gameflow.phase !== rf.PHASE_GAME_OVER && !isDismissed" class="kickoutDialog">
+	<div v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !store.players[personal.pov]?.isMissing && !controller.timedOutPlayerObj().isMissing && !personal.trainingGame && !personal.canPlay() && !store.viewSettings.showReplay && store.gameflow.phase !== rf.PHASE_GAME_OVER && !isDismissed" class="kickoutDialog">
 		<template v-if="personal.kickoutRequired === 1">
 			<p>{{ $t("kickout.player") }} <PlayerMarker :index="view.playerIndexByName(store, target)" /> {{ $t("kickout.usedStandardTime") }}</p>
 			<p :class="{ kickoutTimerBlink: flexSeconds < 60 }">{{ $t("kickout.remainingFlex", { time: duration(flexSeconds) }) }}</p>

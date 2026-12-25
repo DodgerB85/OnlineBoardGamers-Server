@@ -1,83 +1,75 @@
 <script setup>
-import { ref } from "vue";
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
-const bugReportText = ref("");
-const submittingBug = ref(false);
+const personal = usePersonalStore();
+const { t } = useI18n();
+const canVote = computed(() => personal.pov >= 0 && !personal.trainingGame && store.game && !store.game.gameOver && !store.finishedGame && store.replayIndex < 0);
 
-async function submitBug() {
-	if (!bugReportText.value.trim()) {
-		store.gameMessages.errorText = "Please describe the bug.";
-		return;
-	}
-	submittingBug.value = true;
-	store.gameMessages.errorText = "";
-	store.gameMessages.successText = "";
-	try {
-		await IO.submitBug(bugReportText.value);
-		bugReportText.value = "";
-	} catch {
-		store.gameMessages.errorText = "Could not send the bug report.";
-	} finally {
-		submittingBug.value = false;
-	}
-}
+
 
 async function confirmRewind() {
 	await controller.doRewind();
 	if (!store.gameMessages.errorText) store.viewSettings.showRewindPanel = false;
 }
 
-async function confirmResign() {
-	await controller.doResign();
-	store.viewSettings.showResignPanel = false;
+function voteCount(data) {
+	return Object.values(data || {}).filter(Boolean).length;
+}
+
+function voteNames(data) {
+	return Object.entries(data || {})
+		.filter(([, voted]) => voted)
+		.map(([name]) => name)
+		.join(", ");
+}
+
+async function castVote(topic) {
+	try {
+		await IO.castVote(topic);
+	} catch {
+		store.gameMessages.errorText = t("error.voteFailed");
+	}
 }
 </script>
 
 <template>
 	<!-- BUG REPORT -->
-	<div id="bugReport" v-if="store.viewSettings.showBug">
-		<h1>Report a bug</h1>
-		<p>
-			Describe what went wrong. The current position is sent with your report.
-			<br />
-			Please mention whether the problem was a wrong rule, a display error or a save failure.
-		</p>
-		<div><textarea cols="150" rows="10" v-model="bugReportText" aria-label="Bug description"></textarea></div>
-		<div>
-			<button type="button" class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-				{{ submittingBug ? "Sending..." : "Send report" }}
-			</button>
-			<button type="button" class="actionsLineButton" @click="store.viewSettings.showBug = false">Cancel</button>
+	<transition name="slideBug">
+		<div id="bugReport" v-if="store.viewSettings.showBug">
+			<BugReportForm game-code="LBR" :game-id="store.gameID" :get-game-data="() => JSON.stringify(store.game || {})" @close="store.viewSettings.showBug = false" />
 		</div>
-	</div>
+	</transition>
 
 	<!-- REWIND -->
 	<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel">
 		<div class="utilityHeading">
-			<b>Rewind</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" aria-label="Close rewind panel">×</button>
+			<b>{{ $t("panel.rewindTitle") }}</b>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" :aria-label="$t('common.close')">×</button>
 		</div>
-		<p>Return to the position before the last saved decision. This cannot be undone.</p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">Rewind</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showRewindPanel = false">Cancel</button>
+		<p>{{ $t("panel.rewindIntro") }}</p>
+		<p>{{ $t("panel.rewindCaution") }}</p>
+		<p>{{ $t("panel.rewindHidden") }}</p>
+		<p>{{ $t("panel.rewindUndo") }}</p>
+		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">{{ $t("panel.rewindTitle") }}</button>
+		<template v-if="canVote">
+			<hr />
+			<p>{{ $t("panel.statsExcludeIntro") }}</p>
+			<p class="voteLine">{{ $t("panel.votes", { votes: voteCount(store.statsExcludeVotesData), players: voteNames(store.statsExcludeVotesData) || $t("panel.none") }) }}</p>
+			<button v-if="!personal.votedToExclude" type="button" class="actionsLineButton" @click="castVote('stats_exclude_votes')">{{ $t("panel.voteExclude") }}</button>
+			<p>{{ $t("panel.deleteIntro") }}</p>
+			<p class="voteLine">{{ $t("panel.votes", { votes: voteCount(store.deleteVotesData), players: voteNames(store.deleteVotesData) || $t("panel.none") }) }}</p>
+			<button v-if="!personal.votedToDelete" type="button" class="actionsLineButton" @click="castVote('delete_game_votes')">{{ $t("panel.voteDelete") }}</button>
+		</template>
 	</div>
 
-	<!-- RESIGN -->
-	<div id="resignPanel" v-if="store.viewSettings.showResignPanel">
-		<div class="utilityHeading">
-			<b>Resign</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showResignPanel = false" aria-label="Close resign panel">×</button>
-		</div>
-		<p>Resign from this game? Your seat will be handed to the AI.</p>
-		<p><b>This cannot be undone.</b></p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmResign">Resign</button>
-		<button type="button" class="actionsLineButton" @click="store.viewSettings.showResignPanel = false">Cancel</button>
-	</div>
 </template>
 
 <style scoped>
@@ -88,28 +80,46 @@ async function confirmResign() {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
+.slideBug-enter-active,
+.slideBug-leave-active {
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
+	overflow: hidden;
+	max-height: 2000px;
+}
+.slideBug-enter-from,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
 #bugReport {
+	width: min(900px, calc(100vw - 4px));
+	margin: 0 auto 10px;
+	box-sizing: border-box;
 	text-align: center;
-	margin-bottom: 10px;
 	border: 2px solid black;
 	background-color: lightblue;
 }
 #bugReport textarea { max-width: 90%; box-sizing: border-box; }
-#rewindPanel, #resignPanel {
+#rewindPanel {
 	position: fixed;
 	background-color: black;
 	border: 1px solid white;
 	padding: 5px;
 	width: 400px;
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 20px);
+	max-width: calc(100vw - 4px);
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
 	overflow-y: auto;
-	top: calc(var(--lbr-menu-height, 60px) + 4px);
-	left: 440px;
-	font-size: 18px;
+	top: calc(var(--game-panel-top, 60px) + 4px);
+	left: 10px;
+	font-size: 16px;
 	z-index: 10000;
 	color: white;
 }
+#rewindPanel hr {
+	border: 0;
+	border-top: 1px solid white;
+}
 .utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }
-@media (max-width: 1050px) { .utilityHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
+.voteLine { font-size: 14px; }
 </style>

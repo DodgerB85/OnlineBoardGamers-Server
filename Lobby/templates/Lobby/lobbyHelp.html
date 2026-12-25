@@ -17,46 +17,104 @@
   <div class="card section">
     <h2>{% translate "Game Help Pages" %}</h2>
     <div class="help-pills">
+      {% if "FCM" not in hidden_game_codes %}
       <a class="button button-sm" href="{% url 'FCM:FCMhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="FCM" %}
       Food Chain Magnate</a>
+      {% endif %}
+      {% if "HLC" not in hidden_game_codes %}
       <a class="button button-sm" href="{% url 'HLC:HLChelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="HLC" %}
       Horseless Carriage</a>
+      {% endif %}
+      {% if "BUS" not in hidden_game_codes %}
       <a class="button button-sm" href="{% url 'BUS:BUShelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="BUS" %}
       Bus</a>
+      {% endif %}
+      {% if "TGZ" not in hidden_game_codes %}
       <a class="button button-sm" href="{% url 'TGZ:TGZhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="TGZ" %}
       The Great Zimbabwe</a>
+      {% endif %}
+      {% if "CNS" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'CNS:CNShelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="CNS" %}
       Cannes</a>
+      {% endif %}
+      {% if "AQY" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'AQY:AQYhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="AQY" %}
       Antiquity</a>
+      {% endif %}
+      {% if "IND" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'IND:INDhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="IND" %}
       Indonesia</a>
+      {% endif %}
+      {% if "KFW" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'KFW:KFWhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="KFW" %}
       Keyflower</a>
+      {% endif %}
+      {% if "WEB" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'WEB:WEBhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="WEB" %}
       Web</a>
+      {% endif %}
+      {% if "RNB" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'RNB:RNBhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="RNB" %}
       Roads &amp; Boats</a>
+      {% endif %}
+      {% if "URR" not in hidden_game_codes %}
       <a class="button button-sm help-pill-wide"
          href="{% url 'URR:URRhelp' %}">
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %}
       UR: 1830 BC</a>
+      {% endif %}
+    {% if "ROW" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'ROW:ROWhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %}
+      {% translate "Ranchers of the Old West" %}</a>
+    {% endif %}
+    {% if "UND" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'UND:UNDhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="UND" %}
+      {% translate "Undaunted Normandy" %}</a>
+    {% endif %}
+    {% if "NTR" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'NTR:NTRhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="NTR" %}
+      {% translate "Napoleon's Triumph" %}</a>
+    {% endif %}
+    {% if "LBR" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'LBR:LBRhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %}
+      {% translate "Land Between Rivers" %}</a>
+    {% endif %}
+    {% if "PPF" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'PPF:PPFhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="PPF" %}
+      {% translate "Pax Pamir" %}</a>
+    {% endif %}
+    {% if "DDL" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'DDL:DDLhelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %}
+      {% translate "Duck Dealer" %}</a>
+    {% endif %}
     </div>
   </div>
   <div class="card section">
@@ -274,6 +332,42 @@
             <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="URR" %} {% translate "UR: 1830 BC" %}</td>
             <td>2</td>
           </tr>
+          {% if "ROW" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="ROW" %} {% translate "Ranchers of the Old West" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
+          {% if "UND" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="UND" %} {% translate "Undaunted Normandy" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
+          {% if "NTR" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="NTR" %} {% translate "Napoleon's Triumph" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
+          {% if "LBR" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="LBR" %} {% translate "Land Between Rivers" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
+          {% if "PPF" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="PPF" %} {% translate "Pax Pamir" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
+          {% if "DDL" not in hidden_game_codes %}
+          <tr>
+            <td>{% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %} {% translate "Duck Dealer" %}</td>
+            <td>2</td>
+          </tr>
+          {% endif %}
         </tbody>
       </table>
       <p>
@@ -368,6 +462,13 @@
           paste the link in to your profile on Online Board Gamers.
           For details on each step,
           <a href="https://api.slack.com/messaging/webhooks" target="_blank">click here</a>.
+        {% endblocktranslate %}
+      </p>
+      <b><u>{% translate "How can I add another webhook, such as ntfy?" %}</u></b>
+      <p>
+        {% blocktranslate trimmed %}
+          Choose "Other" in the webhook type list and paste a public HTTPS URL. The message is posted as plain text,
+          so ntfy works: create a hard-to-guess topic and use its URL, for example https://ntfy.sh/my-private-topic.
         {% endblocktranslate %}
       </p>
       <b><u>{% translate "How can I add a Telegram Notification?" %}</u></b>
@@ -483,6 +584,36 @@
       <p>
         <b>UR: 1830 BC:</b> {% translate "You can resign during your own settlement turn." %}
       </p>
+      {% if "ROW" not in hidden_game_codes %}
+      <p>
+        <b>Ranchers of the Old West:</b> {% translate "You can resign from the action bar during your own turn." %}
+      </p>
+      {% endif %}
+      {% if "UND" not in hidden_game_codes %}
+      <p>
+        <b>Undaunted Normandy:</b> {% translate "You can resign from the action area during your own turn in a PvP game. Resigning is disabled in practice games, and the last active player cannot resign." %}
+      </p>
+      {% endif %}
+      {% if "NTR" not in hidden_game_codes %}
+      <p>
+        <b>Napoleon's Triumph:</b> {% translate "You can resign at any time before the game ends, except in practice games." %}
+      </p>
+      {% endif %}
+      {% if "LBR" not in hidden_game_codes %}
+      <p>
+        <b>Land Between Rivers:</b> {% translate "You can resign during your own turn." %}
+      </p>
+      {% endif %}
+      {% if "PPF" not in hidden_game_codes %}
+      <p>
+        <b>Pax Pamir:</b> {% translate "You can resign during your own turn." %}
+      </p>
+      {% endif %}
+      {% if "DDL" not in hidden_game_codes %}
+      <p>
+        <b>Duck Dealer:</b> {% translate "You can resign during your own turn, except in practice games." %}
+      </p>
+      {% endif %}
       <b><u>{% translate "What is the penalty for Resigning?" %}</u></b>
       <p>
         {% blocktranslate trimmed %}

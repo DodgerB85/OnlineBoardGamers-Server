@@ -1,17 +1,31 @@
 // Display helpers shared by the LBR components.
-import { COLOUR_CODE, COLS, COLOUR_NAMES, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
+import { COLOUR_CODE, COLS, HISTORY_FIELDS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
 import { scoresAfterTreasures } from "./LBRrules.js";
+import i18n from "../i18n.js";
+
+const STATIC_IMAGES = "/static/LBR/images/";
 
 export function getImage(image) {
-	if (image === "icon-house") return new URL(`../../../static/LBR/images/icon-house.svg`, import.meta.url).href;
-	if (image === "icon-chat") return new URL(`../../../static/LBR/images/icon-chat.svg`, import.meta.url).href;
-	if (image === "icon-stop") return new URL(`../../../static/LBR/images/icon-stop.svg`, import.meta.url).href;
-	if (image === "icon-nextGame") return new URL(`../../../static/LBR/images/icon-nextGame.svg`, import.meta.url).href;
-	if (image === "icon-rulebook") return new URL(`../../../static/LBR/images/icon-rulebook.svg`, import.meta.url).href;
-	if (image === "icon-notebook") return new URL(`../../../static/LBR/images/icon-notebook.svg`, import.meta.url).href;
-	if (image === "icon-scroll") return new URL(`../../../static/LBR/images/icon-scroll.svg`, import.meta.url).href;
-	if (image === "icon-rewind") return new URL(`../../../static/LBR/images/icon-rewind.svg`, import.meta.url).href;
-	if (image === "resign") return "/static/LBR/images/resign.jpg";
+	const fixed = {
+		"icon-house": "icon-house.svg",
+		"icon-chat": "icon-chat.svg",
+		"icon-stop": "icon-stop.svg",
+		"icon-nextGame": "icon-nextGame.svg",
+		"icon-rulebook": "icon-rulebook.svg",
+		"icon-notebook": "icon-notebook.svg",
+		"icon-scroll": "icon-scroll.svg",
+		"icon-rewind": "icon-rewind.svg",
+		"icon-replay": "icon-replay.svg",
+		lbr_icon: "lbr_icon.png",
+		resign: "resign.jpg",
+		map: "map.jpg",
+		tiles: "tiles.png",
+		leaders: "leaders.png",
+		dynasties: "dynasties.png",
+		monuments: "monuments.png",
+	};
+	if (fixed[image]) return `${STATIC_IMAGES}${fixed[image]}`;
+	if (typeof image === "string" && image.startsWith("map-")) return `${STATIC_IMAGES}${image}.jpg`;
 	return "";
 }
 
@@ -22,13 +36,13 @@ export function cellName(pos) {
 }
 
 export function colourName(colour) {
-	return COLOUR_NAMES[colour] || colour;
+	return ["R", "B", "G", "K"].includes(colour) ? i18n.global.t(`colour.${colour}`) : colour;
 }
 
 export function monumentName(type) {
 	return type
 		.split("")
-		.map((c) => COLOUR_NAMES[c] || c)
+		.map((c) => colourName(c))
 		.join("/");
 }
 
@@ -57,21 +71,13 @@ export function leaderSpriteIndex(seat, colour) {
 	return row * 4 + col;
 }
 
-export function handTiles(hand) {
-	const out = [];
-	for (const colour of ["R", "B", "G", "K"]) {
-		for (let i = 0; i < hand[colour]; i++) out.push(colour);
-	}
-	return out;
-}
-
 // A hand tile drawn at any width, keeping the 12:13 sprite proportions.
 function sheetStyle(index, width) {
 	const scale = width / 12;
 	return {
 		width: `${width}px`,
 		height: `${Math.round(13 * scale)}px`,
-		backgroundImage: "url(/static/LBR/images/tiles.png)",
+		backgroundImage: `url(${getImage("tiles")})`,
 		backgroundSize: `${84 * scale}px ${13 * scale}px`,
 		backgroundPosition: `${-index * width}px 0`,
 	};
@@ -91,7 +97,7 @@ export function leaderStyle(seat, colour, size = 24) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/leaders.png)",
+		backgroundImage: `url(${getImage("leaders")})`,
 		backgroundSize: `${4 * size}px ${4 * size}px`,
 		backgroundPosition: `${-(index % 4) * size}px ${-Math.floor(index / 4) * size}px`,
 	};
@@ -103,7 +109,7 @@ export function dynastyStyle(seat, size = 44) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/dynasties.png)",
+		backgroundImage: `url(${getImage("dynasties")})`,
 		backgroundSize: `${size}px ${4 * size}px`,
 		backgroundPosition: `0 ${-seatMarkRow(seat) * size}px`,
 	};
@@ -115,7 +121,7 @@ export function monumentStyle(type, size = 40) {
 	return {
 		width: `${size}px`,
 		height: `${size}px`,
-		backgroundImage: "url(/static/LBR/images/monuments.png)",
+		backgroundImage: `url(${getImage("monuments")})`,
 		backgroundSize: `${6 * size}px ${size}px`,
 		backgroundPosition: `${-index * size}px 0`,
 	};
@@ -136,50 +142,284 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 
 // History lines are split into text and sprite parts so the panel can draw
 // tile, leader and monument icons inline instead of naming colours.
-export function historyParts(entry, seatNames) {
-	const name = entry.s >= 0 ? seatNames[entry.s] || `Seat ${entry.s + 1}` : "";
+export function historyParts(entry, seatNames, includeName = true) {
+	const t = i18n.global.t;
+	const name = entry.s >= 0 ? seatNames[entry.s] || i18n.global.t("common.seat", { seat: entry.s + 1 }) : "";
+	const who = includeName && name ? `${name} ` : "";
+	const loser = entry.l >= 0 ? seatNames[entry.l] || i18n.global.t("common.seat", { seat: entry.l + 1 }) : "";
 	const tile = (colour) => ({ tile: colour });
 	const leader = (seat, colour) => ({ leader: { seat, colour } });
+	const catastrophe = () => ({ catastrophe: true });
+	const treasure = () => ({ treasure: true });
+	// "War" / "Revolt" when the placement opened a conflict.
+	const started = { war: "War", revolt: "Revolt" }[entry.x] || "";
+	// Newer conflict rows list the removed cells; they also name the loser's leader.
+	const removed = (kind) => [
+		{ text: t("history.wonThe", { who }) },
+		tile(entry.c),
+		{ text: t(`history.${kind}Removing`, { loser }) },
+		leader(entry.l, entry.c),
+		{ text: entry.n === 0 ? t("history.removedLeaderOnly") : entry.n === 1 ? t("history.removedOneTile") : t("history.removedTiles", { count: entry.n }) },
+	];
 	switch (entry.a) {
 		case "start":
-			return [{ text: `Game started with ${entry.n} players.` }];
-		case "tile":
-			return [{ text: `${name} placed a ` }, tile(entry.c), { text: ` tile at ${cellName(entry.p)}.` }];
-		case "leader":
-			return [{ text: `${name} moved the ` }, leader(entry.s, entry.c), { text: ` leader to ${cellName(entry.p)}.` }];
+			return [{ text: t("history.start", { count: entry.n }) }];
+		case "tile": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.placedPrefix", { who }) }, tile(entry.c), { text: t(`history.placedSuffix${started}`, { cell }) }];
+		}
+		case "leader": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.movedPrefix", { who }) }, leader(entry.s, entry.c), { text: t(`history.movedSuffix${started}`, { cell }) }];
+		}
 		case "withdraw":
-			return [{ text: `${name} withdrew the ` }, leader(entry.s, entry.c), { text: ` leader.` }];
-		case "cat":
-			return [{ text: `${name} played a catastrophe at ${cellName(entry.p)}.` }];
-		case "swap":
-			return [{ text: `${name} swapped ${entry.n} tiles.` }];
+			return [{ text: t("history.withdrewPrefix", { who }) }, leader(entry.s, entry.c), { text: t("history.withdrewSuffix") }];
+		case "cat": {
+			const cell = cellName(entry.p);
+			return [{ text: t("history.catastrophePrefix", { who }) }, catastrophe(), { text: t("history.catastropheSuffix", { cell }) }];
+		}
+		case "swap": {
+			const parts = [{ text: t("history.swapPrefix", { who, count: entry.n }) }];
+			for (const colour of ["R", "B", "G", "K"]) {
+				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push(tile(colour));
+			}
+			parts.push({ text: "." });
+			return parts;
+		}
 		case "pass":
-			return [{ text: `${name} passed an action.` }];
-		case "end":
-			return [{ text: `${name} ended their turn.` }];
+			return [{ text: t("history.passed", { who }) }];
+		case "endTurn":
+			return [{ text: t("history.endedTurn", { who }) }];
 		case "support":
-			return [{ text: `${name} sent ${entry.n} ` }, tile(entry.c), { text: ` tile(s).` }];
+			return [{ text: t("history.supportPrefix", { who, count: entry.n }) }, tile(entry.c), { text: t("history.supportSuffix") }];
 		case "war":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` war and destroyed ${entry.n} tile(s).` }];
+			if (entry.cells) return removed("war");
+			return [
+				{ text: t("history.wonThe", { who }) },
+				tile(entry.c),
+				{ text: t(loser ? "history.warSuffixAgainst" : "history.warSuffix", { loser, count: entry.n }) },
+			];
 		case "revolt":
-			return [{ text: `${name} won the ` }, tile(entry.c), { text: ` revolt.` }];
-		case "treasure":
-			return [{ text: `${name} took ${entry.n} treasure(s), keeping the one at ${cellName(entry.keep)}.` }];
+			if (entry.cells) return removed("revolt");
+			return [
+				{ text: t("history.wonThe", { who }) },
+				tile(entry.c || "R"),
+				{ text: t(loser ? "history.revoltSuffixAgainst" : "history.revoltSuffix", { loser }) },
+			];
+		case "treasure": {
+			const cell = cellName(entry.keep);
+			return [{ text: t("history.treasurePrefix", { who, count: entry.n }) }, treasure(), { text: t("history.treasureSuffix", { cell }) }];
+		}
 		case "monument":
-			return [{ text: `${name} built the ` }, { monument: entry.t }, { text: ` monument.` }];
+			return [{ text: t("history.builtMonumentPrefix", { who }) }, { monument: entry.t }, { text: t("history.monumentSuffix") }];
 		case "declineMonument":
-			return [{ text: `${name} declined a monument.` }];
+			return [{ text: t("history.declinedMonument", { who }) }];
+		case "warOrder":
+			return [{ text: t("history.warOrder", { who }) }];
+		case "refresh":
+			return [{ text: t("history.refresh") }];
+		case "kick":
+			return [{ text: t("history.kicked", { who }) }];
+		case "leave":
+			return [{ text: t("history.resigned", { who }) }];
+		case "rewind":
+			return [{ text: entry.s >= 0 ? t("history.rewound", { name: seatNames[entry.s] || t("common.seat", { seat: entry.s + 1 }) }) : t("history.rewoundAdmin") }];
 		case "evict": {
 			// Older saves did not record whose leader was evicted.
-			if (entry.c == null || entry.o == null) return [{ text: "A leader left the board (no adjacent temple)." }];
-			const owner = entry.o >= 0 ? seatNames[entry.o] || `Seat ${entry.o + 1}` : "An unknown player";
-			return [{ text: `${owner}'s ` }, leader(entry.o, entry.c), { text: ` leader left the board (no adjacent temple).` }];
+			if (entry.c == null || entry.o == null) return [{ text: t("history.evictedUnknown") }];
+			const owner = entry.o >= 0 ? seatNames[entry.o] || t("common.seat", { seat: entry.o + 1 }) : t("history.unknownPlayer");
+			return [{ text: t("history.evictedPrefix", { name: owner }) }, leader(entry.o, entry.c), { text: t("history.evictedLeaderLeft") }];
 		}
-		case "over":
-			return [{ text: `Game over (${entry.r === "bag" ? "the bag is empty" : "only two treasures remain"}).` }];
+		case "over": {
+			const reasons = {
+				bag: t("history.overBag"),
+				treasures: t("history.overTreasures"),
+				lastPlayer: t("history.overLastPlayer"),
+			};
+			return [{ text: t("history.over", { reason: reasons[entry.r] || entry.r }) }];
+		}
 		default:
 			return [{ text: entry.a }];
 	}
+}
+
+// Board cells whose visible contents changed between two positions; used to
+// glow the cells an AI action touched.
+export function boardChanges(before, after) {
+	const changed = new Set();
+	if (!before || !after) return [];
+	for (const field of ["tiles", "treasures", "catastrophes"]) {
+		const old = before[field] || [];
+		const next = after[field] || [];
+		for (let pos = 0; pos < Math.max(old.length, next.length); pos++) {
+			if ((old[pos] ?? 0) !== (next[pos] ?? 0)) changed.add(pos);
+		}
+	}
+	const oldLeaders = before.leaders || [];
+	const nextLeaders = after.leaders || [];
+	for (let pos = 0; pos < Math.max(oldLeaders.length, nextLeaders.length); pos++) {
+		const old = oldLeaders[pos];
+		const next = nextLeaders[pos];
+		if (!old !== !next || (old && (old.s !== next.s || old.c !== next.c))) changed.add(pos);
+	}
+	const monuments = (state) => new Map((state.monuments || []).map((monument) => [monument.at, monument.t]));
+	const oldMonuments = monuments(before);
+	const nextMonuments = monuments(after);
+	for (const [at, type] of oldMonuments) if (nextMonuments.get(at) !== type) changed.add(at);
+	for (const at of nextMonuments.keys()) if (!oldMonuments.has(at)) changed.add(at);
+	if (before.unification !== after.unification) {
+		for (const pos of [before.unification, after.unification]) {
+			if (Number.isInteger(pos) && pos >= 0) changed.add(pos);
+		}
+	}
+	return [...changed].sort((a, b) => a - b);
+}
+
+// Older treasure rows have no taken cells; their kept treasure must not be marked.
+export function historyCells(entry) {
+	const cells = entry.cells ?? [];
+	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
+}
+
+// One-line instruction key for every decision kind; the action strip and
+// tests share the mapping so no decision is left without guidance.
+export function decisionInstructionKey(pending, mode, monumentTypeChosen = false) {
+	if (pending) {
+		switch (pending.kind) {
+			case "treasure":
+				return "action.keepTreasureInstruction";
+			case "warOrder":
+				return "action.chooseFirstConflict";
+			case "warSupport":
+			case "revoltSupport":
+				return "action.supportInstruction";
+			case "monument":
+				return monumentTypeChosen ? "action.monumentTypeInstruction" : "action.monumentInstruction";
+		}
+	}
+	if (mode === "tile") return "action.tileInstruction";
+	if (mode === "leader") return "action.leaderInstruction";
+	if (mode === "swap") return "action.swapInstruction";
+	if (mode === "catastrophe") return "action.catastropheInstruction";
+	return "action.turnInstruction";
+}
+
+// Stored rows plus a synthetic welcome card; storage keeps only the real rows.
+export function historyRows(history, seatNames, welcomeTitle) {
+	const rows = [];
+	let fallbackTurn = 1;
+	for (let index = 0; index < history.length; index++) {
+		const entry = history[index];
+		const action = entry[HISTORY_FIELDS.action];
+		if (action !== "start") {
+			rows.push({
+				index,
+				seat: entry[HISTORY_FIELDS.seat],
+				parts: historyTokens(entry),
+				title: historyTitle(entry, seatNames),
+				cells: historyCells(entry),
+				// Older rows of this build used `t`, which collides with swap/monument
+				// payloads; keep only a numeric legacy value.
+				time: entry[HISTORY_FIELDS.time] ?? (typeof entry[HISTORY_FIELDS.legacyTime] === "number" ? entry[HISTORY_FIELDS.legacyTime] : null),
+				turn: entry[HISTORY_FIELDS.turn] ?? fallbackTurn,
+				boundary: action === "endTurn" || action === "over",
+			});
+		}
+		// Last resort for saves that cannot be replayed.
+		if (action === "endTurn") fallbackTurn += 1;
+	}
+	if (!welcomeTitle) return rows;
+	return [
+		{ index: -1, welcome: true, seat: -1, parts: [], title: welcomeTitle, cells: [], time: null, turn: 0, boundary: false },
+		...rows,
+	];
+}
+
+// Compact art/count tokens for the history panel; the row title keeps the
+// full translated sentence and location for tooltips and screen readers.
+export function historyTokens(entry) {
+	const t = i18n.global.t;
+	const cell = (pos) => ({ cell: pos });
+	const conflict = entry.x === "war"
+		? { text: t("action.war") }
+		: entry.x === "revolt" ? { text: t("action.revolt") } : null;
+	const loserLeader = (colour) => (entry.l >= 0 ? [{ leader: { seat: entry.l, colour } }] : []);
+	const count = (n) => ({ text: `×${n ?? 0}` });
+	switch (entry.a) {
+		case "tile":
+			return [{ tile: entry.c }, cell(entry.p), ...(conflict ? [conflict] : [])];
+		case "leader":
+			return [{ leader: { seat: entry.s, colour: entry.c } }, cell(entry.p), ...(conflict ? [conflict] : [])];
+		case "withdraw":
+			return [{ leader: { seat: entry.s, colour: entry.c } }];
+		case "cat":
+			return [{ catastrophe: true }, cell(entry.p)];
+		case "swap": {
+			const parts = [];
+			for (const colour of ["R", "B", "G", "K"]) {
+				for (let i = 0; i < (entry.t?.[colour] || 0); i++) parts.push({ tile: colour });
+			}
+			return parts;
+		}
+		case "pass":
+			return [{ text: t("history.shortPass") }];
+		case "endTurn":
+			return [{ text: t("history.shortEndTurn") }];
+		case "support":
+			return [{ tile: entry.c || "R" }, count(entry.n)];
+		case "war":
+			return [{ tile: entry.c }, ...loserLeader(entry.c), count(entry.n)];
+		case "revolt": {
+			const colour = entry.c || "R";
+			return [{ tile: colour }, ...loserLeader(colour), count(entry.n)];
+		}
+		case "treasure": {
+			const parts = [{ treasure: true }];
+			if ((entry.n ?? 0) > 1) parts.push(count(entry.n));
+			if (entry.keep != null && entry.keep >= 0) parts.push(cell(entry.keep));
+			return parts;
+		}
+		case "monument": {
+			const parts = [{ monument: entry.t }];
+			if (entry.p != null && entry.p >= 0) parts.push(cell(entry.p));
+			return parts;
+		}
+		case "declineMonument":
+			return [{ text: t("history.shortDeclined") }];
+		case "warOrder":
+			return [{ text: t("history.shortOrder") }];
+		case "refresh":
+			return [{ text: t("history.shortRefresh") }];
+		case "kick":
+			return [{ text: t("history.shortKick") }];
+		case "leave":
+			return [{ text: t("history.shortLeave") }];
+		case "rewind":
+			return [{ text: entry.s >= 0 ? t("history.shortRewind") : t("history.shortRewindAdmin") }];
+		case "evict":
+			if (entry.c == null || entry.o == null) return [{ text: t("history.evictedUnknown") }];
+			return [{ leader: { seat: entry.o, colour: entry.c } }, ...(entry.p != null && entry.p >= 0 ? [cell(entry.p)] : [])];
+		case "over":
+			return [{ text: t("history.shortOver") }];
+		default:
+			return entry.a ? [{ text: entry.a }] : [];
+	}
+}
+
+export function historyTitle(entry, seatNames) {
+	return historyParts(entry, seatNames, true)
+		.map((part) => part.text || "")
+		.join(" ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+// Sort by the final totals, keeping the gold allocation visible.
+export function scoreBreakdown(player) {
+	const totals = scoresAfterTreasures(player);
+	return ["R", "B", "G", "K"]
+		.map((colour) => ({ colour, value: player.score[colour], treasures: totals[colour] - player.score[colour], total: totals[colour] }))
+		.sort((a, b) => a.total - b.total || b.treasures - a.treasures);
 }
 
 export function scoreRows(score) {

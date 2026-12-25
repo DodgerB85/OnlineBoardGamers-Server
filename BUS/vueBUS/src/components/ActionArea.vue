@@ -22,7 +22,10 @@ const personal = usePersonalStore()
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.gameEnded > 0 ? buildBgStatsUrl() : undefined
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.gameEnded > 0 ? buildBgStatsUrl() : undefined
 )
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
@@ -108,7 +111,9 @@ function getActionText() {
 
 	if (store.gameflow.phase === rf.PHASE_VROM) {
 		phaseStr = t("actionArea.phaseChooseDestination")
-		phaseStr += "<br/>" + t("actionArea.phaseRemainingMoves", { count: store.context.remainingVroms })
+		// On Pittsburgh an empty eligible list means there is no legal move left, even if unused buses
+		// remain; don't claim a move is still available next to the no-reach message
+		if (personal.selectedBoard !== rf.BOARD_PITTS || store.context.eligibleJunctionsToVromPitts.length > 0) phaseStr += "<br/>" + t("actionArea.phaseRemainingMoves", { count: store.context.remainingVroms })
 	}
 	if (store.gameflow.phase === rf.PHASE_CHANGE_START_PLAYER) phaseStr = t("actionArea.phaseChangeStartPlayer") // GE check, if no more bldg spots
 	if (store.gameflow.phase === rf.PHASE_GAME_END_CHECK) phaseStr = t("actionArea.phaseGameEndCheck") // bldg spots, only 1 player with action markers
@@ -207,7 +212,7 @@ function currentKickoutTarget() {
 	return controller.currentPlayerObj().name
 }
 function myKickoutVote() {
-	return store.kickoutVotesData[personal.name]
+	return personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false
 }
 function winnerDisplayName() {
 	const winner = model.getWinnerPlayer()
@@ -252,6 +257,11 @@ function isLastVoteRequired() {
 }
 const soloKickoutCountdown = ref("")
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
 		soloKickoutCountdown.value = ""
@@ -269,7 +279,7 @@ function updateSoloKickoutCountdown() {
 	}
 }
 watch(
-	() => store.kickoutVotesData[personal.name],
+	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
 		updateSoloKickoutCountdown()
 		if (soloKickoutCountdown.value !== "") {
@@ -481,12 +491,14 @@ onUnmounted(() => {
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 					{{ $t('actionArea.bgStatsQr') }}
 				</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t('actionArea.bgStatsSettings') }}</a>
 				<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('actionArea.bgStats')" v-html="bgStatsQrSvg"></div>
 			</div>
 		</div>
 	</template>
 
-	<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 		<div v-if="personal.kickoutRequired === 1" id="kickoutDiv">
 			{{ $t('actionArea.kickoutStandardUsed', { name: controller.currentPlayerObj().name }) }}
 			<br />

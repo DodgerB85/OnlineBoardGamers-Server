@@ -37,7 +37,10 @@ const { t } = useI18n()
 // BG Stats export is opt-in per user (profile.bgStatsEnabled) and only makes
 // sense for someone who actually sat at the table.
 const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 && store.gameflow.phase === rf.PHASE_GAME_OVER ? buildBgStatsUrl() : undefined
+	window.initData.bgStatsEnabled === 1 &&
+	!personal.trainingGame &&
+	(window.initData?.playerNames ?? []).includes(personal.name) &&
+	store.gameflow.phase === rf.PHASE_GAME_OVER ? buildBgStatsUrl() : undefined
 )
 const showBgStatsQr = ref(false)
 const bgStatsCopied = ref(false)
@@ -76,7 +79,7 @@ function currentKickoutTarget() {
 // Returns my vote entry [target, time] if I have voted to kick out the current player
 function myKickoutVote() {
 	if (personal.pov < 0) return null
-	const vote = store.kickoutVotesData[personal.name]
+	const vote = store.kickoutVotesData[store.players[personal.pov]?.name]
 	if (!vote || !Array.isArray(vote) || vote[0] !== currentKickoutTarget()) return null
 	return vote
 }
@@ -124,6 +127,12 @@ const soloKickoutCountdown = ref("")
 let soloKickoutCountdownTimer = null
 
 function updateSoloKickoutCountdown() {
+	if (personal.finishedGame) {
+		if (soloKickoutCountdownTimer != null) clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
+		soloKickoutCountdown.value = ""
+		return
+	}
 	const myVote = myKickoutVote()
 	if (!myVote || store.kickoutVoteThreshold <= 1) {
 		soloKickoutCountdown.value = ""
@@ -144,7 +153,7 @@ function updateSoloKickoutCountdown() {
 }
 
 watch(
-	() => personal.pov >= 0 ? store.kickoutVotesData[personal.name] : undefined,
+	() => personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : undefined,
 	() => {
 		if (personal.pov < 0) return
 		updateSoloKickoutCountdown()
@@ -791,7 +800,7 @@ function flatmapResourceArray(array) {
 	</template>
 
 	<!-- KICKOUT-->
-	<template v-if="personal.kickoutRequired > 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
+	<template v-if="personal.kickoutRequired > 0 && !personal.finishedGame && personal.pov >= 0 && !personal.canPlay() && store.gameflow.phase !== rf.PHASE_GAME_OVER">
 		<div v-if="personal.kickoutRequired == 1" id="kickoutDiv">
 			<i18n-t keypath="mapActionArea.playerUsedAllKickoutTime" tag="span" scope="global">
 				<template #name><b>{{ controller.currentPlayerObj().name }}</b></template>
@@ -1068,6 +1077,8 @@ function flatmapResourceArray(array) {
 				<button type="button" class="actionsLineButton" @click="showBgStatsQr = !showBgStatsQr">
 					{{ $t("mapActionArea.bgStatsQr") }}
 				</button>
+				<br />
+				<a href="/profile/#bgStatsEnabled">{{ $t("mapActionArea.bgStatsSettings") }}</a>
 				<div v-if="showBgStatsQr" class="bgStatsQr" role="img" :aria-label="$t('mapActionArea.bgStats')" v-html="bgStatsQrSvg"></div>
 			</div>
 		</div>

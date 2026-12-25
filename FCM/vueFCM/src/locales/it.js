@@ -241,7 +241,7 @@ export default {
 		"firstMarketingTraineeDesc": "Ottieni un apprendista di cucina gratuito e un fattorino",
 		"firstCampaignManager": "Primo responsabile della campagna",
 		"firstCampaignManagerTitle": "Primo gestore della campagna utilizzato",
-		"firstCampaignManagerDesc": "In questo turno, puoi posizionare 1 tessera marketing (stessa durata, tipo e intervallo)",
+		"firstCampaignManagerDesc": "In questo turno, puoi posizionare 1 tessera marketing (stessa durata, tipo e merce)",
 		"firstBrandManager": "Primo direttore del marchio",
 		"firstBrandManagerTitle": "Primo brand manager utilizzato",
 		"firstBrandManagerDesc": "In questo turno puoi posizionare 2 merci diverse su 1 piano",
@@ -681,7 +681,8 @@ export default {
 		"tab": {
 			"oldestFirst": "Prima il più vecchio",
 			"newestFirst": "Prima il più recente",
-			"replayMode": "Modalità Replay: fai clic su una voce per passare a quel punto nel tempo"
+			"replayMode": "Modalità Replay: fai clic su una voce per passare a quel punto nel tempo",
+			findCurrent: "Trova la mossa attuale",
 		},
 		"system": "Sistema",
 		"admin": "amministratore",
@@ -976,8 +977,10 @@ export default {
 		"copyThisGame": "Copia questo gioco in un nuovo gioco",
 		"arrowsHint": "Usa le frecce per avanzare nel gioco. Ciò non modificherà in alcun modo il gioco corrente",
 		"stepAria": "Passo replay",
-		"copyUrlToClipboard": "Copia l'URL di questo spostamento negli appunti",
-		"copiedToClipboard": "{url} Copiato negli appunti"
+		"copyUrlToClipboard": "Copia URL di questa mossa",
+		"copiedToClipboard": "{url} Copiato negli appunti",
+		moveUi: "Sposta la barra della replica in alto o in basso",
+		exitReplay: "Esci dalla replica",
 	},
 	"alerts": {
 		"missingPhase": "Si prega di contattare l'amministratore: fase mancante: codice errore: {phase}",

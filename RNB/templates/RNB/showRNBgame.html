@@ -251,21 +251,22 @@
     }
 
     </style>
-    <script src="{% static 'Lobby/common/msgPack.js' %}"></script>
-    <script src="{% static 'Lobby/common/pakoLib.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/msgPack.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/pakoLib.js' %}"></script>
     {% if bgStatsEnabled %}
-    <script src="{% static 'Lobby/common/qrcode.js' %}"></script>
-    <script src="{% static 'Lobby/common/bgStats.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/qrcode.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/bgStats.js' %}"></script>
     {% endif %}
     {% if settingsDebug %}
       <script type="module" src="http://localhost:3042/static/@vite/client"></script>
       <script type="module" src="http://localhost:3042/static/main.js"></script>
     {% else %}
-      <link href="{% static 'RNB/RNBvuedist/main.css' %}?" rel="stylesheet" />
+      <link href="{% static 'RNB/RNBvuedist/main.css' %}" rel="stylesheet" />
       <script type="module"
               crossorigin=""
-              src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
+              data-cfasync="false" src="{% static 'RNB/RNBvuedist/main.js' %}"></script>
     {% endif %}
+    <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
   </head>
   <body>
     <noscript>
@@ -362,7 +363,7 @@
     </div>
   <div hidden>{% csrf_token %}</div>
   </body>
-  <script>
+  <script data-cfasync="false">
   /*const yearElement = document.getElementById('year');
 
   //const startYear = new Date().getFullYear();
@@ -404,9 +405,10 @@
   initData.gameDataB64  = '{{ gameDataB64 | escapejs }}';
   initData.gameCreationTimestamp = {{ gameCreationTimestamp }};
   initData.myZoomLevel = {{ myZoomLevel }};
-  initData.startingOptions = {{startingOptions}};
+  initData.startingOptions = {{ startingOptions|script_json }};
   initData.KickoutFlexiDataArray = {{KickoutFlexiDataArray|script_json}};
   initData.playerNames = {{ allPlayerListBySeat |script_json }};
+  initData.teamNumbers = {{ teamNumbers |script_json }};
   initData.currentPlayers = {{ currentPlayers |script_json }};
   initData.preferredRNBoptions = {{ preferredRNBoptions }};
   initData.statsExcludeVotesData = {{ statsExcludeVotesData |script_json }};

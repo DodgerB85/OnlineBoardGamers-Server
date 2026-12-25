@@ -41,7 +41,7 @@ import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/status
 
 import i18n from "./i18n"
 
-import { computed, watchEffect } from "vue"
+import { computed, watch, watchEffect } from "vue"
 
 import { usePersonalStore } from "./stores/INDpersonal.js"
 const personal = usePersonalStore()
@@ -67,14 +67,6 @@ const statusBanner = computed(() => {
 if (window.initData.historyOnly === true) {
 	store.historyOnly = true
 	store.topMenuViews.showHistory = true
-	setTimeout(function () {
-		var el = document.getElementById("history")
-		if (!el) return
-		var cs = getComputedStyle(el)
-		var b = document.getElementById("footer").getBoundingClientRect().top
-		var a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-		el.style["max-height"] = String(parseInt(b - a)) + "px"
-	}, 500)
 }
 
 watchEffect(() => {
@@ -186,6 +178,12 @@ store.mapData.seaNeighbours = dataSet.sea
 store.mapData.landWithExpansionRestrictionsNeighbours = dataSet.landWithExpansionRestrictionsNeighbours
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 /* // 17 rice ships
 let data = 
@@ -216,12 +214,14 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
 	if (store.topMenuViews.showChat) return
+	const target = event.target
+	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	else if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.topMenuViews.showReplay) replay.performStep(-1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
 		// right arrow
-		if (store.topMenuViews.showReplay) replay.performStep(1)
+		if (store.topMenuViews.showReplay && !store.topMenuViews.generatingReplay) replay.performStep(1)
 	}
 })
 function getWholeMiddleAreaClass() {
@@ -551,7 +551,7 @@ function getWholeMiddleAreaClass() {
 										<MapArea />
 									</div>
 								</transition>
-								<ReplayArea v-if="store.topMenuViews.replayAtBottom" />
+								<ReplayArea v-if="store.topMenuViews.replayAtBottom && !store.topMenuViews.generatingReplay" />
 								<div id="mapLegend" v-if="!store.historyOnly">
 									<span class="legendTitle">{{ $t('map.legend') }}</span>
 									<span v-for="size in [1, 2, 3]" :key="'legend-city-' + size" class="legendItem">

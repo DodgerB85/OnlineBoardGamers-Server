@@ -225,6 +225,28 @@ class URRMiniTournament(Tournament):
         return super().get_queryset(request).filter(gameCode="URR", tournamentCategory="Mini")
 
 
+class ROWMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "ROW"
+        verbose_name = "ROW Mini Tournament"
+        verbose_name_plural = "ROW Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="ROW", tournamentCategory="Mini")
+
+
+class LBRMiniTournament(Tournament):
+    class Meta:
+        proxy = True
+        app_label = "LBR"
+        verbose_name = "LBR Mini Tournament"
+        verbose_name_plural = "LBR Mini Tournaments"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(gameCode="LBR", tournamentCategory="Mini")
+
+
 ################### Register Tournament objects when MINI to specific app
 
 
@@ -368,6 +390,33 @@ class ROWgame(Game):
         app_label = "ROW"
         verbose_name = "ROW_Game"
         verbose_name_plural = "ROW_Games"
+
+
+# UND
+class UNDgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "UND"
+        verbose_name = "UND_Game"
+        verbose_name_plural = "UND_Games"
+
+
+# PPF
+class PPFgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "PPF"
+        verbose_name = "PPF_Game"
+        verbose_name_plural = "PPF_Games"
+
+
+# JCS
+class JCSgame(Game):
+    class Meta(Game.Meta):
+        proxy = True
+        app_label = "JCS"
+        verbose_name = "JCS_Game"
+        verbose_name_plural = "JCS_Games"
 
 
 # LBR

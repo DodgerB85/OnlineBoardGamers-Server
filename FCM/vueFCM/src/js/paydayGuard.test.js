@@ -83,4 +83,40 @@ describe("payday insolvency guard", () => {
 		useModelStore().players[0].money = 1
 		expect(IO.paydayDueForGuard(0, [[rf.BURGER_COOK], []])).toBe(0)
 	})
+
+	it("counts the salary discount lost by firing a recruiting manager", () => {
+		const store = useModelStore()
+		const staff = [rf.RECRUITING_MANAGER, rf.BURGER_COOK, rf.PIZZA_COOK, rf.BURGER_COOK]
+		store.players[0].employees = [...staff]
+		store.players[0].money = 10
+		store.history.push([rf.HIST_HIRE, 0, 0, []])
+		expect(rules.salary(0)).toBe(10)
+
+		const fireManager = [[rf.RECRUITING_MANAGER], []]
+		expect(IO.paydayDueForGuard(0, fireManager)).toBe(15)
+		expect(IO.checkPaydayDataValid(0, fireManager)).toBe(9)
+		expect(IO.checkPaydayDataValid(0, [[rf.BURGER_COOK], []])).toBe(1)
+
+		// Checking a move must not change the player
+		expect(store.players[0].employees).toEqual(staff)
+		expect(store.players[0].beach).toEqual([])
+		expect(store.context.firedFrom).toEqual([])
+	})
+
+	it("counts food paid in together with a firing", () => {
+		const store = useModelStore()
+		store.players[0].employees = [rf.BURGER_COOK, rf.PIZZA_COOK]
+		store.players[0].milestones = [rf.FIRST_BEER_SOLD]
+		store.players[0].resources = [rf.PIZZA]
+		expect(IO.paydayDueForGuard(0, [[rf.BURGER_COOK], [rf.PIZZA]])).toBe(0)
+		expect(IO.checkPaydayDataValid(0, [[rf.BURGER_COOK], [rf.PIZZA]])).toBe(1)
+	})
+
+	it("counts all food held for the pay-with-food-first preset", () => {
+		const store = useModelStore()
+		store.players[0].milestones = [rf.FIRST_BEER_SOLD]
+		store.players[0].resources = [rf.PIZZA, rf.COFFEE]
+		expect(IO.paydayDueForGuard(0, [[-4], []])).toBe(0)
+		expect(store.players[0].resources).toEqual([rf.PIZZA, rf.COFFEE])
+	})
 })

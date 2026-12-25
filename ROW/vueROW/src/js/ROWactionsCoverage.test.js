@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ActionStack, ActionType, CattleType, Edition, Game, Hand, HazardType, JavaRandom, PossibleAction, Unlockable, defaultOptions } from "./ROWindex";
+import { ActionStack, ActionType, CattleType, Edition, Game, Hand, HazardType, JavaRandom, PossibleAction, Unlockable, Worker, defaultOptions } from "./ROWindex";
 
 /**
  * Drives a batch of commands the replay corpus does not reach, so `coverage.test.js`
@@ -64,6 +64,15 @@ describe("Coverage: money / certificate gains", () => {
 	G(ActionType.GAIN_2_CERTIFICATES_AND_2_DOLLARS_PER_TEEPEE_PAIR);
 	G(ActionType.MAX_CERTIFICATES);
 	G(ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL);
+	G(ActionType.GAIN_1_CERTIFICATE_PER_BELL);
+	it("gains one certificate per cleared bell", () => {
+		const game = freshGame(1);
+		const ps = game.currentPlayerState();
+		ps.branchlets = 6;
+		arm(game, ActionType.GAIN_1_CERTIFICATE_PER_BELL);
+		run(game, { type: ActionType.GAIN_1_CERTIFICATE_PER_BELL });
+		expect(ps.tempCertificates).toBe(3);
+	});
 });
 
 describe("Coverage: draw actions", () => {
@@ -105,7 +114,8 @@ describe("Coverage: objective actions", () => {
 	it(`performs ${ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND}`, () => {
 		const game = freshGame(2);
 		arm(game, ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND);
-		expect(() => run(game, { type: ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND })).not.toThrow();
+		const card = game.getObjectiveCards().available[0];
+		expect(() => run(game, { type: ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND, objectiveCard: card })).not.toThrow();
 	});
 	it(`performs ${ActionType.DISCARD_1_OBJECTIVE_CARD_TO_GAIN_2_CERTIFICATES}`, () => {
 		const game = freshGame(2);
@@ -124,6 +134,41 @@ describe("Coverage: objective actions", () => {
 });
 
 describe("Coverage: hiring and unlocks", () => {
+	it("does not offer the second engineer's Jersey bonus when no Jersey is in hand", () => {
+		const game = freshGame(2);
+		const ps = game.currentPlayerState();
+		ps.balance = 50;
+		ps.workers[Worker.ENGINEER] = 1;
+		setHand(game, [cattle(CattleType.GUERNSEY, 2)]);
+		const jm = game.getJobMarket();
+		jm.rows[0].workers = ["ENGINEER"];
+		jm.currentRowIndex = 1;
+		game.state.actionStack = ActionStack.initial([
+			PossibleAction.anyActions([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2]),
+		]);
+		run(game, { type: ActionType.HIRE_WORKER, row: 0, worker: "ENGINEER" });
+		expect(ps.workers[Worker.ENGINEER]).toBe(2);
+		expect(game.possibleActions().has(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)).toBe(false);
+		// The follow-up hire that was blocked by the impossible bonus is available.
+		expect(game.possibleActions().has(ActionType.HIRE_WORKER_PLUS_2)).toBe(true);
+	});
+	it("offers the second engineer's Jersey bonus when a Jersey is in hand", () => {
+		const game = freshGame(2);
+		const ps = game.currentPlayerState();
+		ps.balance = 50;
+		ps.workers[Worker.ENGINEER] = 1;
+		setHand(game, [cattle(CattleType.JERSEY, 1)]);
+		const jm = game.getJobMarket();
+		jm.rows[0].workers = ["ENGINEER"];
+		jm.currentRowIndex = 1;
+		game.state.actionStack = ActionStack.initial([
+			PossibleAction.anyActions([ActionType.HIRE_WORKER, ActionType.HIRE_WORKER_PLUS_2]),
+		]);
+		run(game, { type: ActionType.HIRE_WORKER, row: 0, worker: "ENGINEER" });
+		expect(ps.workers[Worker.ENGINEER]).toBe(2);
+		expect(game.possibleActions().has(ActionType.DISCARD_1_JERSEY_TO_GAIN_1_CERTIFICATE)).toBe(true);
+		expect(game.canSkip()).toBe(true);
+	});
 	for (const [type, discount] of [[ActionType.HIRE_WORKER_MINUS_1, -1], [ActionType.HIRE_WORKER_MINUS_2, -2]]) {
 		it(`performs ${type}`, () => {
 			const game = freshGame(2);

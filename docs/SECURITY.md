@@ -11,17 +11,24 @@ accepted. It is not a claim that every game is cheat-proof.
 - The server owns persistence, identity, permissions, turn coordination,
   kickouts, notifications and the page shell.
 - Game rules, move generation, legality and replay are client-side by design
-  (see `AGENTS.md`). The server enforces who may write, stale-version checks and
-  payload limits; it does not try to prove that every move follows the rules.
-- Production currently runs on PythonAnywhere behind Cloudflare. The Docker
+  (see `AGENTS.md`) for every game except LBR, PPF and JCS. The server enforces who
+  may write, stale-version checks and payload limits; it does not try to prove
+  that every move follows the rules. LBR, PPF and JCS are the exceptions: their Rust
+  engines validate every submitted action batch server-side and return a
+  per-viewer projection of the private position. ROW stores its hidden data in
+  `Game.serverData` / `GamePlayer.hiddenData` and projects it per viewer; a
+  malicious client can still fabricate its own hidden state, which is accepted
+  under the client-rules model.
+- NTR hidden blocks are hidden by the UI only: every player's browser receives all unit faces (owner decision).
+- Production runs the prebuilt Docker image behind Cloudflare. The Docker
   Compose stack, `QuickSetup.bat` and `setup_linux.sh` are development paths,
-  not production.
+  not production. Host-specific operator details live outside this repository.
 
-## Production HTTPS (PythonAnywhere + Cloudflare)
+## Production HTTPS (Cloudflare + reverse proxy)
 
-Use one HTTPS redirect layer, and make it Cloudflare. PythonAnywhere's own
-documentation warns that combining Cloudflare with PythonAnywhere's "Force
-HTTPS" option or Django's `SECURE_SSL_REDIRECT` causes redirect loops.
+Cloudflare terminates the public TLS connection; the origin serves HTTPS behind
+its reverse proxy. Use one public redirect layer and trust the proxy's scheme
+header.
 
 ### Cloudflare
 
@@ -33,31 +40,17 @@ HTTPS" option or Django's `SECURE_SSL_REDIRECT` causes redirect loops.
    that redirects visitors from `http://` to `https://`.
 3. Optional: **Automatic HTTPS Rewrites: on**.
 
-### PythonAnywhere
+### Origin
 
-1. Web tab -> the web app -> Security -> HTTPS certificate: upload a
-   **Cloudflare Origin Certificate** (Cloudflare: SSL/TLS -> Origin Server ->
-   Create Certificate). PythonAnywhere's auto-renewed Let's Encrypt certificate
-   is not the supported setup when Cloudflare is proxying the domain.
-   The "Common Name mismatch" warning is expected with a Cloudflare Origin
-   Certificate and can be ignored.
-2. **Force HTTPS: off.** Cloudflare already redirects; two redirect layers
-   fight each other.
-3. Reload the web app.
-
-### Django
-
-`OnlineBoardGamers/settings.py` currently derives `SECURE_SSL_REDIRECT` from
-`not TESTING`. For PythonAnywhere + Cloudflare this must resolve to **False**:
-set it to `False` (or gate it behind an environment flag that defaults to
-false) before deploying there. PythonAnywhere's proxy may present the request
-to Django as HTTP even when Cloudflare connected over HTTPS, so Django would
-redirect again and create a loop.
-
-Keep `SECURE_PROXY_SSL_HEADER` as configured. Enable
-`SECURE_SSL_REDIRECT` only on a host where Django itself terminates TLS, or
-where a trusted reverse proxy forwards the original scheme and strips any
-client-supplied `X-Forwarded-Proto` header.
+- The origin certificate is installed in the host's reverse proxy and is not
+  auto-renewed; replace it before expiry. Cloudflare must reach the origin over
+  HTTPS.
+- The reverse proxy terminates TLS and forwards `X-Forwarded-Proto: https`.
+- `OnlineBoardGamers/settings.py` keeps
+  `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` and
+  `SECURE_SSL_REDIRECT = not TESTING`: a direct plain-HTTP origin hit redirects
+  while Cloudflare remains the public redirect layer.
+- Only trust this header when the proxy overwrites any client-supplied value.
 
 ### Verify
 
@@ -70,16 +63,16 @@ curl -IL https://www.onlineboardgamers.com/      # at most one redirect, then 20
 If a browser has cached an old redirect, test in a private window and clear
 site data. Purge the Cloudflare cache if a bad redirect was cached at the edge.
 
-The Docker production stack binds its bundled nginx to `127.0.0.1` only and
-forwards `X-Forwarded-Proto: https` to Django. The host reverse proxy must still
+The bundled production compose stack binds nginx to `127.0.0.1` only and
+forwards `X-Forwarded-Proto: https` to Django. A host reverse proxy must still
 terminate TLS and must not expose that loopback port.
 
 ## Health checks
 
 This repository has no HTTP health check. `docker-compose.yml` is the
 development stack and has no `healthcheck:`. `docker-compose.prod.yml`
-healthchecks MySQL and gates app startup on migrations and static collection;
-PythonAnywhere does not use Docker health checks.
+healthchecks MySQL and gates app startup on migrations and static collection.
+The production image relies on the host platform's container checks.
 
 Check whatever runs outside the repo:
 
@@ -194,9 +187,15 @@ the new environment value is loaded. If they differ, Telegram messages stop.
 - `latest_update_ok` permits the magic `9999999999999` value only on the first
   save of an empty game, or for a game admin.
 - Rate limits cover registration, password reset, feedback, 404/admin alerts,
-  tournament nudges, extra stats and the authenticated admin-message endpoint.
+  tournament nudges, extra stats, webhook tests and the authenticated admin-message endpoint.
   Activation-email resends have a 60-second cooldown, 3/hour per email address,
   5/hour per IP and a 50/hour global send cap.
+- Generic ("Other") webhook URLs are user-supplied outbound POST targets.
+  `SR_valid_webhook_url` requires HTTPS on port 443 with no credentials in the
+  URL and resolves the hostname, rejecting private, loopback, link-local and
+  reserved addresses. The check runs again before every test and notification
+  send, and redirects are disabled. DNS rebinding between the validation lookup
+  and the connection remains an accepted limitation.
 
 ## Deliberate exceptions
 
@@ -206,11 +205,12 @@ These are owner decisions, not bugs. Do not change them without asking.
 |---|---|---|
 | Chat is open to any authenticated user, including spectators and non-members of a tournament. | Social/spectator use; the owner wants anyone to be able to chat. | Entry shape and length validation, a 500-entry cap and normal authentication. |
 | A private game can be joined by anyone with the link; "private" means unlisted, not invite-only. | The owner wants link sharing to work without an invite check. | Games in `ACTIVE` or `FINISHED` state reject joins; capacity and stale-write checks still apply. The join-link preview is public and noindex so shared links keep game-specific previews; joining still requires an authenticated account. |
-| Registration says when an email is already registered; login says when an account is inactive. | The owner wants clear account-status messages. | Registration is rate-limited per IP; login failures are rate-limited; password reset remains generic. |
+| Registration says when an email is already registered; login says when an account is inactive. | The owner wants clear account-status messages. | Registration is rate-limited per IP and silently hands bots that fill the hidden honeypot field a fake success page; login failures are rate-limited; password reset remains generic. |
 | Existing short or weak passwords are not forcibly reset. | Avoid disrupting existing accounts. | New passwords must meet the current policy; users are upgraded when they next change or reset. |
 | `TELEGRAM_WEBHOOK_SECRET` may be empty. | The secret is optional for deployments that have not registered one. | The path is unguessable and the check is recommended. If the variable is set, the header check is enforced. |
 | Quick setup creates `admin` / `password`, development users, SQLite and local servers. | It is a local onboarding path, not production. | Never expose it publicly; production must use the live `.env` with `DEBUG=False` and `LOCAL_USER=False`. |
-| Game rules and move legality are client-side. | The project is deliberately a "dumb server"; moving rules server-side is a separate project. | Server keeps identity, permission, mutex, stale-write and payload checks. Do not treat client state as trusted for authorisation. |
+| Game rules and move legality are client-side. | The project is deliberately a "dumb server"; moving rules server-side is a separate project. | Server keeps identity, permission, mutex, stale-write and payload checks. Do not treat client state as trusted for authorisation. LBR, PPF and JCS are the exceptions: their Rust engines validate each action batch and project hidden information by seat; LBR's also owns the deal and draws. |
+| LBR's browser AI policy receives the full game position (hands, bag, seed/RNG) while an AI seat is acting. | LBR AI games are solo (one human plus AI seats) and cheating in one's own solo game is accepted; the policy needs the real hidden state for its search. | Normal game-page responses, live updates and replay still project per viewer. The fetch is limited to an eligible human participant or superuser while the game is active and an AI seat is acting; a missing or kicked human seat never becomes an AI seat. |
 
 Webhook URLs are credentials. Admin messages and logs from the main
 Discord/Slack/Telegram send paths now contain the webhook type and username
@@ -221,8 +221,10 @@ new ones.
 ## Production checklist
 
 - Cloudflare: Full (Strict), Always Use HTTPS on.
-- PythonAnywhere: Cloudflare Origin Certificate, Force HTTPS off.
-- Django: `SECURE_SSL_REDIRECT` false on PythonAnywhere + Cloudflare.
+- Origin: proxy-managed TLS certificate; the proxy forwards
+  `X-Forwarded-Proto: https`.
+- Django: `SECURE_PROXY_SSL_HEADER` set; `SECURE_SSL_REDIRECT` on only behind
+  that trusted proxy.
 - `.env`: `DEBUG=False`, `LOCAL_USER=False`, long random
   `SECRET_KEY_PRODUCTION`.
 - `.env`: `TELEGRAM_WEBHOOK_SECRET` set and registered with Telegram, or
@@ -234,11 +236,10 @@ new ones.
 
 ## References
 
-- PythonAnywhere: <https://help.pythonanywhere.com/pages/Cloudflare/>
-- PythonAnywhere HTTPS certificates:
-  <https://help.pythonanywhere.com/pages/HTTPSSetup>
-- PythonAnywhere forcing HTTPS:
-  <https://help.pythonanywhere.com/pages/ForcingHTTPS>
+- Cloudflare SSL modes:
+  <https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/>
+- Cloudflare Always Use HTTPS:
+  <https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/>
 - Django deployment checklist:
   <https://docs.djangoproject.com/en/stable/howto/deployment/checklist/>
 - Cloudflare SSL modes:

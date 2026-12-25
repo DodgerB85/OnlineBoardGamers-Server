@@ -9,7 +9,7 @@ beforeAll(async()=>{
 beforeEach(()=>{
  setActivePinia(createPinia()); const s=useModelStore()
  Object.assign(s.startingOptions,{milestoneNightBalance:true,newMilestones:true,useMilestones:true,nightShift:true})
- s.players=[{name:'A',displayName:'A',money:100,employees:[6,0,0,-1,-1,-1],beach:[],marketers:[],milestones:[],resources:[],ceoSlots:3,ceoAction:rf.CEO_ACTION_HIRE_1}]
+ s.players=[{name:'A',displayName:'A',money:100,employees:[6,0,0,-1,-1,-1],beach:[],marketers:[],milestones:[],resources:[],restaurants:[],ceoSlots:3,ceoAction:rf.CEO_ACTION_HIRE_1}]
  Object.assign(s.gameflow,{turnOrder:[0],phase:rf.PHASE_WORKING_DAY,subphase:rf.SUBPHASE_HIRING}); usePersonalStore().pov=0
  s.availableEmployees=[...rf.ORIGINAL_AVAILABLE_EMPLOYEES]; s.availableEmployees[47]=1
 })

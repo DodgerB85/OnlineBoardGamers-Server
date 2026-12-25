@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as refFuncs from "../js/TGZfuncs"
 import * as IO from "../js/TGZ_IO"
 import * as view from "../js/TGZview"
@@ -21,26 +22,12 @@ const t = i18n.global.t
 const chatMessage = ref("")
 const sendingChat = ref(false)
 const chatErrorText = ref("")
-const submittingBug = ref(false)
 
 function toggleBug() {
 	store.topMenuViews.showNotes = false
 	store.topMenuViews.showBug = !store.topMenuViews.showBug
 }
 
-async function submitBug() {
-	submittingBug.value = true
-	store.gameMessages.successText = ""
-	store.gameMessages.errorText = ""
-	let bugContent = document.getElementById("bugContent").value
-	if (bugContent.length === 0) {
-		store.gameMessages.errorText = t("topMenuViews.bugErrorRequired")
-		submittingBug.value = false
-		return
-	}
-	IO.submitBug(bugContent)
-	submittingBug.value = false
-}
 
 function toggleNotes() {
 	store.topMenuViews.showBug = false
@@ -263,26 +250,7 @@ function localCastVote(topic) {
 	<!-- BUG REPORT -->
 	<transition name="slideBug">
 		<div id="bugReport" v-if="store.topMenuViews.showBug">
-			<h2>{{ $t("topMenuViews.bugReport") }}</h2>
-			<p>
-				{{ $t("topMenuViews.bugIntro") }}
-				<br />
-				{{ $t("topMenuViews.bugData") }}
-				<br />
-				{{ $t("topMenuViews.discordReport") }}
-				<a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t("topMenuViews.here") }}</a>
-				{{ $t("topMenuViews.toJoin") }}
-			</p>
-
-			<div><textarea cols="150" rows="10" name="bugContent" id="bugContent"></textarea></div>
-			<div>
-				<button class="actionsLineButton" @click="submitBug" :disabled="submittingBug">
-					<span v-if="submittingBug">{{ $t("topMenuViews.submittingBug") }}</span>
-					<span v-else>{{ $t("topMenuViews.submit") }}</span>
-				</button>
-				&nbsp;&nbsp;&nbsp;&nbsp;
-				<button class="actionsLineButton" @click="toggleBug">{{ $t("topMenuViews.cancel") }}</button>
-			</div>
+			<BugReportForm game-code="TGZ" :game-id="personal.gameID" :get-game-data="() => refFuncs.exportModel(true)" @close="toggleBug" />
 		</div>
 	</transition>
 
@@ -496,7 +464,7 @@ function localCastVote(topic) {
 
 			</template>
 
-			<div id="timesDiv">
+			<div v-if="!personal.finishedGame" id="timesDiv">
 				{{ $t("topMenuViews.flexiTimes") }}
 				<span v-for="(player, idx) in store.players" :key="idx">{{ player.name }}: {{
 					getFlexiTimeString(player.name)
@@ -540,13 +508,17 @@ function localCastVote(topic) {
 
 .slideBug-enter-active,
 .slideBug-leave-active {
-	transition: all 0.2s ease-in-out;
-	height: 329px;
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
 	overflow: hidden;
+	max-height: 2000px;
 }
 
 .slideBug-enter-from,
-.slideBug-leave-to,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
+
 .slideNotes-enter-from,
 .slideNotes-leave-to,
 .slideC-enter-from,
@@ -668,10 +640,12 @@ function localCastVote(topic) {
 
 #wholeChat {
 	/*display: none;*/
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 123px;
+	top: var(--game-panel-top, 120px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 120px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

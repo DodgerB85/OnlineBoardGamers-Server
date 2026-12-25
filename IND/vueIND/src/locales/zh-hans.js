@@ -58,6 +58,7 @@ export default {
 		oldestFirst: "最早优先",
 		newestFirst: "最新优先",
 		clickEntryReplay: "回放模式 - 点击记录可跳转到该时间点",
+		findCurrent: "定位当前步骤",
 	},
 	playerTable: {
 		newEra: "新时代",
@@ -369,6 +370,7 @@ export default {
 		companyRemoved: "公司已移除 - 没有空间开始",
 		finalIncomeDoubled: "最后一回合收入翻倍",
 		gains: "获得 {amount}",
+		gainsAnother: "再获得 {amount}",
 		buildsCityIn: "在以下位置建造城市：",
 		using: "使用",
 		cannotPlaceCity: "无法放置城市。",
@@ -472,7 +474,7 @@ export default {
 		moveUiToTop: "将界面移到顶部",
 		useArrows: "使用箭头逐步浏览游戏。这不会以任何方式改变当前游戏",
 		jumpToStep: "跳到第 {step} 步，共 {total} 步",
-		copyUrl: "复制此行动的 URL 到剪贴板",
+		copyUrl: "复制此步骤的 URL",
 		copiedToClipboard: "{url} 已复制到剪贴板",
 		cannotCopyHidden: "隐藏金钱的游戏结束前无法复制",
 		cannotCopyBeforeCities: "在第一批城市全部放置之前无法复制游戏",
@@ -480,6 +482,8 @@ export default {
 		errorCreating: "创建新游戏时出错",
 		gameCreated: "游戏已创建。在大厅查看或点击",
 		here: "这里",
+		exitReplay: "退出回放",
+		moveUi: "将回放栏移到顶部或底部",
 	},
 	io: {
 		olderVersion: "你似乎使用的是旧版游戏。请刷新页面",

@@ -1,0 +1,270 @@
+{% load static i18n %}
+            <!-- Available (square view — kept for Lobby.js; hidden via CSS) -->
+            <div id="availableGamesListSquares" class="panel-hidden">
+                {% if availableGamesList %}
+                    {% for game in availableGamesList %}
+                        {% include "Lobby/gameDisplay/availableGameSq.html" with game=game %}
+                    {% endfor %}
+                {% endif %}
+            </div>
+            <!-- Available (list view) -->
+            <div id="availableGamesListView">
+                {% if availableGamesList or available_MT %}
+                    {% if availableGamesList %}
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Game Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for game in availableGamesList %}
+                                        {% include "Lobby/gameDisplay/availableGameRow.html" with game=game %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="empty">{% translate "No Available Games" %}</p>
+                    {% endif %}
+                    {% if available_MT %}
+                        <p class="section-label">{% translate "Available Mini Tournaments" %}</p>
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Game Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Format" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for Mini_Tournament in available_MT %}
+                                        {% include "Lobby/gameDisplay/general_MT_row.html" with Mini_Tournament=Mini_Tournament %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="empty">{% translate "No Available Mini Tournaments" %}</p>
+                    {% endif %}
+                {% else %}
+                    {% include "Lobby/empty.html" with message=_("No available games or mini tournaments right now.") showNewGame=True %}
+                {% endif %}
+            </div>
+            <!-- Current -->
+            <div id="currentGamesListView">
+                {% if currentGamesList or current_MT %}
+                    {% if currentGamesList %}
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table current-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th class="col-game" colspan="2">{% translate "Game Name" %}</th>
+                                        <th>{% translate "Current player" %}</th>
+                                        <th>{% translate "Current Turn" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Last Move" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for game in currentGamesList %}
+                                        {% include "Lobby/gameDisplay/currentGameRow.html" with game=game showCurrentTurnColumn=True %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            {% if myMoveGamesData|length > 0 %}
+                                <button id="openAllMyMoveGamesButton"
+                                        class="open-all-btn openAllMyMoveGamesButton">
+                                    {% translate "Open All Games (My Turn)" %}
+                                </button>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <p class="empty">{% translate "No Current Games" %}</p>
+                    {% endif %}
+                    {% if current_MT %}
+                        <p class="section-label">{% translate "Current Mini Tournaments" %}</p>
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Game Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Format" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for Mini_Tournament in current_MT %}
+                                        {% include "Lobby/gameDisplay/general_MT_row.html" with Mini_Tournament=Mini_Tournament %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    {% include "Lobby/empty.html" with message=_("No current games or mini tournaments.") showNewGame=True %}
+                {% endif %}
+                <div class="colour-guide colourGuideDiv">
+                    <strong class="colour-guide-title">{% translate "Colour Guide" %}</strong>
+                    <div class="colour-guide-grid">
+                        <span class="colour-guide-item myMove">{% translate "It is your move" %}</span>
+                        <span class="colour-guide-item">{% translate "Waiting for other players to move" %}</span>
+                        <span class="colour-guide-item myMove kickoutRequired1">{% translate "Need to move - using Flexi-Time" %}</span>
+                        <span class="colour-guide-item myMove kickoutRequired2">{% translate "Need to move - could be kicked out" %}</span>
+                        <span class="colour-guide-item kickoutRequired1">{% translate "Current Player is using Flexi-Time" %}</span>
+                        <span class="colour-guide-item kickoutRequired2">{% translate "Enter game to kickout inactive player" %}</span>
+                        <span class="colour-guide-item pendingFinish">{% translate "Finished - result not yet viewed" %}</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Waiting -->
+            <div id="waitingGamesListView">
+                {% if waitingGamesList or waiting_MT %}
+                    {% if waitingGamesList %}
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for game in waitingGamesList %}
+                                        {% include "Lobby/gameDisplay/waitingGameRow.html" with game=game %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if waitingGameIsAvailableForOthers %}
+                            <p class="" style="margin-top:8px;padding:0 14px 14px;">
+                                {% translate "Public games you have created that are waiting for players appear here for you, but will show in the Available Games list for others." %}
+                            </p>
+                        {% endif %}
+                    {% endif %}
+                    {% if waiting_MT %}
+                        <p class="section-label">{% translate "Waiting Mini Tournaments" %}</p>
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Format" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for Mini_Tournament in waiting_MT %}
+                                        {% include "Lobby/gameDisplay/general_MT_row.html" with Mini_Tournament=Mini_Tournament %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    {% include "Lobby/empty.html" with message=_("No waiting games.") %}
+                {% endif %}
+            </div>
+            <!-- Invitations -->
+            <div id="invitationGamesListView">
+                {% if invitaionsGamesList or invitations_MT %}
+                    {% if invitaionsGamesList %}
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Status" %}</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for game in invitaionsGamesList %}
+                                        {% include "Lobby/gameDisplay/invitationGameRow.html" with game=game %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                    {% if invitations_MT %}
+                        <p class="section-label">{% translate "Invited Mini Tournaments" %}</p>
+                        <div class="table-wrap">
+                            <table class="table gamesTable lobby-games-table">
+                                <thead>
+                                    <tr class="headingRow">
+                                        <th></th>
+                                        <th>{% translate "Name" %}</th>
+                                        <th>{% translate "Players" %}</th>
+                                        <th>{% translate "Options" %}</th>
+                                        <th>{% translate "Format" %}</th>
+                                        <th>{% translate "Created" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for Mini_Tournament in invitations_MT %}
+                                        {% include "Lobby/gameDisplay/general_MT_row.html" with Mini_Tournament=Mini_Tournament %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    {% include "Lobby/empty.html" with message=_("No invitations.") %}
+                {% endif %}
+            </div>
+            <!-- Finished -->
+            <div id="finishedGamesListView">
+                {% if finishedGamesList %}
+                    <div class="table-wrap">
+                        <table class="table gamesTable lobby-games-table finished-games-table">
+                            <thead>
+                                <tr class="headingRow">
+                                    <th></th>
+                                    <th>{% translate "Game Name" %}</th>
+                                    <th>{% translate "Players" %}</th>
+                                    <th>{% translate "Options" %}</th>
+                                    <th>{% translate "Last Activity" %}</th>
+                                    <th>{% translate "Winner" %}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for game in finishedGamesList %}
+                                    {% include "Lobby/gameDisplay/finishedGameRow.html" with game=game %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="help-note">
+                        {% url "playerInfo" user.username as the_url %}
+                        {% blocktranslate trimmed %}
+                            Check your <a href="{{ the_url }}">Game Profile</a> to see all of your finished games
+                        {% endblocktranslate %}
+                    </p>
+                {% else %}
+                    {% include "Lobby/empty.html" with message=_("No finished games.") %}
+                {% endif %}
+            </div>

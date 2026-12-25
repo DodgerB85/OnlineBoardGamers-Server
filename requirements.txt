@@ -1,21 +1,23 @@
-asgiref==3.13.0
-certifi==2026.10.23
-charset-normalizer==3.5.2
+asgiref==3.14.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
 config==0.5.1
-# Django 6.1+ requires MySQL 8.4; PythonAnywhere accounts may still be on MySQL 8.0
-Django==6.0.10
+# Django 6.x requires MySQL 8.4; the compose stacks ship MySQL 8.4
+Django==6.1.4
 django-user-visit==2.3
 gunicorn==27.0.1
-idna==3.20
-mysqlclient==2.3.1
+whitenoise==6.12.0
+idna==3.22
+mysqlclient==2.3.2
 python-decouple==3.8
 requests==2.34.2
+Pillow==13.0.0
 six==1.17.0
 sqlparse==0.6.1
 tzdata==2026.6
 ua-parser==1.0.2
 ua-parser-builtins==202610
-urllib3==2.8.0
+urllib3==2.8.1
 user-agents==2.2.0
 django-statici18n 
 lzstring
@@ -23,5 +25,7 @@ djlint
 django-compressor>=4.7.0
 jsmin>=3.0.1
 django-q2
+# `manage.py qinfo` uses blessed for its terminal output
+blessed==1.53.0
 python-telegram-bot[webhooks,ext]
 msgpack

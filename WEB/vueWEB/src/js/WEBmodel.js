@@ -106,7 +106,7 @@ export async function initGame() {
 
 	personal.pov = window.initData.pov
 	// Set up Involved Player data
-	if (personal.pov >= 0) {
+	if (personal.pov >= 0 || rf.SUPER_USERS.includes(personal.name)) {
 		personal.liveWS = true
 
 		personal.secondsToNextKickout = window.initData.secondsToNextKickout
@@ -115,7 +115,7 @@ export async function initGame() {
 
 		// Set up kickout timer / kickout options
 		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-		if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+		if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 		if (window.initData.kickoutRequired > 0) {
 			personal.kickoutRequired = window.initData.kickoutRequired
 			if (personal.kickoutRequired === 1) {
@@ -138,17 +138,17 @@ export async function initGame() {
 				let remainingFlexSecondsBeforeThisMove = secondsIn24Hours - playerSeconds
 				personal.flexiSecondsToNextKickout = remainingFlexSecondsBeforeThisMove + personal.secondsToNextKickout
 
-				personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+				if (!personal.finishedGame) personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 			}
 		} // END kickout settings
 
-		personal.notes = funcs.htmlUnescape(window.initData.notes)
+		personal.notes = funcs.htmlUnescape(window.initData.notes || "")
 
 		if (window.initData.chatNotification) store.viewSettings.showChat = true
 		personal.yourTurnAudioType = window.initData.yourTurnAudioType
 
 		// Set up and save new game if there's no data
-		if (window.initData.gameData === "") {
+		if (window.initData.gameData === "" && personal.pov >= 0) {
 			/************************* SETUP GAME *************************/
 
 			let COLOURS = funcs.shuffle([rf.BLACK, rf.BLUE, rf.WHITE, rf.YELLOW])
@@ -513,7 +513,9 @@ export function revealedHiddenInformationForRewind() {
 
 export function endGame() {
 	const store = useModelStore()
+	const personal = usePersonalStore()
 	store.gameflow.phase = rf.PHASE_GAME_OVER
+	personal.finishedGame = true
 	endGame_core()
 	IO.saveGame(false, false)
 }

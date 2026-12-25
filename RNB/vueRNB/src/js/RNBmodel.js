@@ -52,6 +52,7 @@ import * as stack from "./RNBstack.js"
 import * as highlight from "./RNBhighlight.js"
 import * as view from "./RNBview.js"
 import * as jumpstart from "./RNBjumpstart.js"
+import * as teams from "./RNBteams.js"
 import i18n from "../i18n"
 
 export async function initGame() {
@@ -95,6 +96,11 @@ export async function initGame() {
 	}
 	if (store.internalStartingOptions.includes(rf.SO_JUMP_START)) {
 		store.gameOptions.useJumpStart = true
+	}
+	if (store.internalStartingOptions.includes(rf.SO_TEAM_GAME)) {
+		store.gameOptions.useTeams = true
+		store.teamNumbers.splice(0)
+		if (Array.isArray(window.initData.teamNumbers)) store.teamNumbers.push(...window.initData.teamNumbers)
 	}
 
 	// Set up all Data
@@ -285,17 +291,32 @@ export async function initNewGame() {
 	}
 
 	// Initialize workflow structures and initial map layouts
-	store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
-	store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+	if (store.gameOptions.useTeams) {
+		if (store.teamNumbers.length !== store.players.length) {
+			store.teamNumbers.splice(0)
+			for (let i = 0; i < store.players.length; i++) store.teamNumbers.push(Math.floor(i / 2))
+		}
+		const teamUnits = teams.allUnitSeats()
+		store.gameflow.fullTurnOrder = [...teamUnits]
+		store.gameflow.turnOrder = teams.expandTeamOrder(teamUnits)
+		store.gameflow.wonderPrayingOrder = [...teamUnits]
+		store.gameflow.wonderTurnOrder = [...teamUnits]
+		store.gameflow.newWonderPrayingOrder = Array(teamUnits.length).fill(-1)
+		store.gameflow.newWonderTurnOrder = []
+	} else {
+		store.gameflow.fullTurnOrder = store.players.map((_player, index) => index)
+		store.gameflow.turnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
+		store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
+		store.gameflow.newWonderTurnOrder = []
+	}
 	store.gameflow.phase = rf.PHASE_CHOOSE_HOME_TILE
-	store.gameflow.wonderPrayingOrder = [...store.gameflow.fullTurnOrder]
-	store.gameflow.wonderTurnOrder = [...store.gameflow.fullTurnOrder]
-	store.gameflow.newWonderPrayingOrder = Array(store.players.length).fill(-1)
-	store.gameflow.newWonderTurnOrder = []
 
 	personal.haltPlay = true
 	store.mapData.externalMapData = [...window.initData.startingMap]
 	funcs.importStartingMap(window.initData.startingMap)
+	funcs.addMapExhibitionHomes()
 	jumpstart.setupJumpstart()
 
 	if (store.mapData.setupData.RS) {
@@ -338,7 +359,7 @@ export async function initLoadGame(gameDataB64) {
 	personal.secondsToNextKickout = window.initData.secondsToNextKickout
 	// Set up kickout timer / kickout options
 	clearInterval(personal.kickoutCountdownIntervalTimer)
-	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (!personal.finishedGame && personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 
 	if (window.initData.kickoutRequired > 0) {
 		personal.kickoutRequired = window.initData.kickoutRequired
@@ -767,6 +788,8 @@ export function getHexShoreSides(hexId) {
 
 export function isHexIDshore(hexId) {
 	let hex = getHexByID(hexId)
+	// &c rule: shoreline buildings are allowed on polders whether flooded or not.
+	if (rf.TERR_IS_POLDER.includes(hex.currentTerrain)) return true
 	return hex.riverType !== rf.RIVER_NONE || getHexShoreSides(hexId).length > 0
 }
 
@@ -815,6 +838,16 @@ export function addHomeMarkerToGame(playerIndex, bucketLocation) {
 		ownerIndex: playerIndex,
 		colour: store.players[playerIndex].colour,
 		location: [...bucketLocation],
+	})
+}
+
+export function addExhibitionHomeMarker(location) {
+	const store = useModelStore()
+	store.ALL_HOME_MARKERS.push({
+		// Negative IDs below -1 keep each exhibition destination distinct from player seats.
+		ownerIndex: -2 - location[1],
+		colour: rf.GREY,
+		location: [...location],
 	})
 }
 
@@ -947,24 +980,45 @@ export function isCarriedManagerSwitchedOff(transporter) {
 		&& !getManagerActivation(transporter.ownerIndex, transporter.location[1])
 }
 
-export function isManagerActiveOnHex(hexID) {
+// Ruling: capacity is fixed at the start of production (BGG 3758406); a manager
+// produced during production does not double a tile until the next turn.
+function managerWasPresentAtProductionStart(resource) {
+	const store = useModelStore()
+	return Number(String(resource.uniqueID || "").slice(3, -5)) !== store.gameflow.turn
+}
+
+export function isManagerActiveOnHex(hexID, atProductionStart = false) {
+	const counts = (r) => r.type === rf.RES_MANAGER && (!atProductionStart || managerWasPresentAtProductionStart(r))
 	// Managers placed directly on the tile (bucket / vertex / docked / river)
-	const managersOnTile = getAllInGameResources().filter((r) => r.type === rf.RES_MANAGER && loc.isSpecificHexLocation(r.location, hexID))
+	const managersOnTile = getAllInGameResources().filter((r) => counts(r) && loc.isSpecificHexLocation(r.location, hexID))
 	if (managersOnTile.length > 0) return true
 
 	// Managers carried inside transporters that are on the tile - active unless the
 	// transporter owner announced otherwise for this turn.
 	const transportersOnTile = getAllInGameTransporters().filter((t) => loc.isSpecificHexLocation(t.location, hexID))
 	for (const t of transportersOnTile) {
-		const carriedManager = resourcesOnTransport(t.id).find((r) => r.type === rf.RES_MANAGER)
+		const carriedManager = resourcesOnTransport(t.id).find(counts)
 		if (carriedManager && getManagerActivation(t.ownerIndex, hexID)) return true
 	}
 	return false
 }
 
 // Doubles secondary producer capacity on a tile when a manager is active there.
-export function getManagerProductionMultiplierForHex(hexID) {
-	return isManagerActiveOnHex(hexID) ? 2 : 1
+export function getManagerProductionMultiplierForHex(hexID, atProductionStart = false) {
+	return isManagerActiveOnHex(hexID, atProductionStart) ? 2 : 1
+}
+
+// Move each secondary producer's remaining capacity by the multiplier difference,
+// preserving conversions already used this phase.
+function updateSecondaryCapacityForManagerChange(hexID, oldMultiplier) {
+	const newMultiplier = getManagerProductionMultiplierForHex(hexID)
+	if (oldMultiplier === newMultiplier) return
+	for (const bldg of getAllInGameBuildings().filter((b) => b.location[1] === hexID && isSecondaryProducer(b))) {
+		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
+		const used = bldgStats.maxConversions * oldMultiplier - bldg.remainingConversions
+		bldg.managerMultiplier = newMultiplier
+		bldg.remainingConversions = Math.max(0, bldgStats.maxConversions * newMultiplier - used)
+	}
 }
 
 // Record a manager choice and move each secondary producer's remaining capacity by the
@@ -979,14 +1033,7 @@ export function setManagerActivation(playerIndex, hexID, active) {
 	if (!decisions.managers) decisions.managers = {}
 	const oldMultiplier = getManagerProductionMultiplierForHex(hexID)
 	decisions.managers[hexID] = active
-	const newMultiplier = getManagerProductionMultiplierForHex(hexID)
-	if (oldMultiplier === newMultiplier) return
-	for (const bldg of getAllInGameBuildings().filter((b) => b.location[1] === hexID && isSecondaryProducer(b))) {
-		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
-		const used = bldgStats.maxConversions * oldMultiplier - bldg.remainingConversions
-		bldg.managerMultiplier = newMultiplier
-		bldg.remainingConversions = Math.max(0, bldgStats.maxConversions * newMultiplier - used)
-	}
+	updateSecondaryCapacityForManagerChange(hexID, oldMultiplier)
 }
 
 export function resetBuildingsAfterProduction() {
@@ -998,6 +1045,38 @@ export function resetBuildingsAfterProduction() {
 		const capacityMultiplier = isSecondaryProducer(bldg) ? getManagerProductionMultiplierForHex(bldg.location[1]) : 1
 		bldg.managerMultiplier = capacityMultiplier
 		bldg.remainingConversions = bldgStats.maxConversions * capacityMultiplier
+	}
+}
+
+// A mid-production reload rebuilds buildings from history without their per-turn
+// capacity: restore the production-start manager multiplier, then subtract the
+// conversions this turn's automatic and manual production already spent.
+export function restoreProductionCapacitiesForImport() {
+	const store = useModelStore()
+	for (const bldg of getAllInGameBuildings()) {
+		const bldgStats = getBuildingStatsFromBuildingID(bldg.id)
+		const capacityMultiplier = isSecondaryProducer(bldg) ? getManagerProductionMultiplierForHex(bldg.location[1], true) : 1
+		bldg.managerMultiplier = capacityMultiplier
+		bldg.remainingConversions = bldgStats.maxConversions * capacityMultiplier
+	}
+	const spendConversion = (buildingID) => {
+		const bldg = getBuildingByID(buildingID)
+		if (bldg && bldg.remainingConversions > 0) bldg.remainingConversions--
+	}
+	let historyTurn = 1
+	for (const entry of store.history) {
+		if (entry[0] === rf.HIST_NEW_TURN) {
+			historyTurn = entry[3][0]
+			continue
+		}
+		if (historyTurn !== store.gameflow.turn) continue
+		if (entry[0] === rf.HIST_PRE_PRODUCTION) {
+			for (const secondary of entry[3]?.[2] || []) spendConversion(secondary[0])
+		} else if (entry[0] === rf.HIST_STACK_ACTIONS && rf.PHASE_PRODUCTIONS.includes(entry[3]?.[0])) {
+			for (const stackAction of entry[3].slice(1)) {
+				if (stackAction?.[0] === rf.STACK_MANUAL_PRODUCTION) spendConversion(stackAction[1])
+			}
+		}
 	}
 }
 

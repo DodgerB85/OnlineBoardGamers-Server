@@ -16,10 +16,11 @@ import TopMenuViews from "./components/TopMenuViews.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
 import FooterBar from "./components/FooterBar.vue"
-import DebugArea from "./components/DebugArea.vue"
+import KickoutArea from "./components/KickoutArea.vue"
 import MapArea from "./components/MapArea.vue"
 import ActionArea from "./components/ActionArea.vue"
 import PlayerTable from "./components/PlayerTable.vue"
+import InspectorPanel from "./components/InspectorPanel.vue"
 
 import { computed, onMounted, onUnmounted } from "vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
@@ -33,23 +34,25 @@ import { usePersonalStore } from "./stores/NTRpersonal.js"
 const personal = usePersonalStore()
 
 import * as model from "./js/NTRmodel"
-import * as controller from "./js/NTRcontroller"
-import * as rf from "./js/NTRreference"
 import * as view from "./js/NTRview"
-import * as funcs from "./js/NTRfuncs"
 import * as IO from "./backend/NTR_IO"
+import { socketOpen, startWebSocket } from "./backend/NTRwebsocket"
 import * as replay from "./js/NTRreplay"
+import { stepKey } from "./js/NTRui"
 
+store.displayNames = JSON.parse(window.initData.startingMap || "{}").displayNames ?? {}
+store.winnerSeats = window.initData.winnerSeats
+store.kickoutFlexiData = window.initData.KickoutFlexiDataArray
 model.initGame()
+replay.initReplay()
 
-// Poll for other players' moves. The game has no websocket, so this is the
-// only way an opponent's save reaches this tab.
 const statusBanner = computed(() => {
-	const names = store.currentPlayers.join(", ")
+	const names = store.activeSeats.map((seat) => store.players[seat].name).join(", ")
 	const isGameOver = store.isGameOver
 	return {
 		labels: getStatusBannerLabels(window.initData.locale, { turn: store.turn }),
-		phase: i18n.global.t(store.phase === rf.PHASE_ALLIED_TURN ? "phases.alliedTurn" : store.phase === rf.PHASE_FRENCH_TURN ? "phases.frenchTurn" : "phases.gameOver"),
+		phase: view.phaseLabel(store.phase),
+		action: store.engineState ? i18n.global.t(stepKey(store.engineState)) : "",
 		isMyTurn: store.myMove,
 		isGameOver,
 		isReplay: store.viewSettings.showReplay,
@@ -57,24 +60,46 @@ const statusBanner = computed(() => {
 	}
 })
 
+// vueWEB's page colours: light blue normally, grey while watching a replay or waiting for another player's move.
+const waitingForTurn = computed(() => store.viewSettings.showReplay || (store.pov >= 0 && !store.practice && !store.isGameOver && !store.myMove))
+const hasUnsavedTurn = () => !store.isGameOver && !store.viewSettings.showReplay && store.actions.length > store.savedActions
+const warnUnsaved = (event) => {
+  if (!hasUnsavedTurn()) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
 let pollTimer = null
 let kickoutTimer = null
 onMounted(() => {
+  startWebSocket()
+  window.addEventListener('beforeunload', warnUnsaved)
+  // Other players' moves arrive over the socket; poll only while it is down.
   pollTimer = setInterval(() => {
-    if (!document.hidden) IO.checkForLatestData()
+    if (!document.hidden && !socketOpen()) IO.checkForLatestData()
   }, IO.POLL_INTERVAL_MS)
-  kickoutTimer = setInterval(() => {
-    if (store.secondsToNextKickout > 0) store.secondsToNextKickout--
-  }, 1000)
+  if (!store.isGameOver) {
+    kickoutTimer = setInterval(() => {
+      if (store.isGameOver) {
+        clearInterval(kickoutTimer)
+        kickoutTimer = null
+        return
+      }
+      store.secondsToNextKickout--
+      // The deadline passed while watching (live games allow 10 seconds more): ask the server whether a kickout is due.
+      if (store.secondsToNextKickout === -12 && store.pov >= 0 && !store.practice) IO.checkForLatestData()
+    }, 1000)
+  }
 })
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
   if (kickoutTimer) clearInterval(kickoutTimer)
+  window.removeEventListener('beforeunload', warnUnsaved)
 })
 
 /********************************* */
 
-if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal.name)) {
+if (!IO.SUPER_USERS.includes(personal.name)) {
   window.addEventListener("contextmenu", (e) => {
     e.preventDefault()
     e.stopPropagation()
@@ -85,169 +110,116 @@ if (!IO.SUPER_USERS.includes(personal.name) && !IO.DEBUG_USERS.includes(personal
 
 document.addEventListener("keyup", function (event) {
   if (store.viewSettings.showChat) return
+  const target = event.target
+  if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
   else if (event.key == "ArrowLeft") {
-    if (store.viewSettings.showReplay) replay.performStep(-1)
+    if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
   } else if (event.key == "ArrowRight") {
-    if (store.viewSettings.showReplay) replay.performStep(1)
+    if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
   }
 })
 </script>
 
 <template>
-  <GameMessages />
-  <TopMenu />
-  <GameStatusBanner v-bind="statusBanner" />
-  <div
-    id="wholeMiddleArea"
-    :class="store.viewSettings.showReplay ? 'greyBackground' : 'normalBackground'"
-    :style="{
-      'min-width': (store.players.length === 2 ? '500' : '900') + 'px',
-    }">
-    <transition name="fadeMainArea">
-      <div id="boardContainer" v-if="!store.viewSettings.performingRewind">
-        <div id="middle">
-          <TopMenuViews />
-          <HistoryTab />
-          <div class="topContainer">
-            <PlayerTable />
-          </div>
+	<GameMessages top="calc(var(--ntr-menu-height, 60px) + 4px)" />
+	<TopMenu />
+	<GameStatusBanner v-bind="statusBanner" />
+	<div id="wholeMiddleArea" :class="{ historyOpen: store.viewSettings.showHistory, greyBackground: waitingForTurn, normalBackground: !waitingForTurn }">
+		<TopMenuViews />
+		<HistoryTab />
+		<div id="gameArea">
+			<KickoutArea />
+			<ReplayArea />
+			<div id="mainAreaLessHistory">
+				<ActionArea />
+				<div class="mapColumn"><MapArea /></div>
+				<div class="sideColumn">
+					<PlayerTable />
+					<InspectorPanel />
+				</div>
+			</div>
+		</div>
+	</div>
+	<FooterBar />
 
-          <ReplayArea v-if="store.viewSettings.generatingReplay || !store.viewSettings.replayAtBottom" />
-          <template v-if="!store.viewSettings.generatingReplay">
-            <div id="mainAreaLessHistory">
-              <div v-if="store.viewSettings.showLoader" id="fLoadingBar">
-                <img :src="view.getImage('loading-bar-black')" />
-              </div>
-
-              <ActionArea />
-              <div class="mapAndControlPanelContainer">
-                <MapArea />
-              </div>
-              <ReplayArea v-if="store.viewSettings.replayAtBottom" />
-
-              <DebugArea v-if="IO.DEBUG_USERS.includes(personal.name)" />
-            </div>
-          </template>
-        </div>
-      </div>
-    </transition>
-  </div>
-
-  <FooterBar />
+	<div id="loaderOverlay" v-if="store.viewSettings.showLoader" role="status">
+		<div id="loadingText">{{ $t("app.loading") }}<br /><img :src="view.getImage('loading-bar-black')" alt="" /></div>
+	</div>
 </template>
 
 <style>
 body {
-  margin: 0px !important;
-  background-color: #d4eafd;
-  font-family: Arial, sans-serif;
-  font-size: 16px;
+	margin: 0px !important;
+	background-color: #d4eafd;
+	font-family: Arial, sans-serif;
+	font-size: 16px;
 }
 
-.topContainer {
-  display: flex;
-  flex-wrap: nowrap;
-  width: fit-content;
-  margin-top: 2px;
-  gap: 5px;
-  justify-content: flex-start;
-  margin: auto;
-}
-
-#boardContainer {
-  margin-top: 0px;
-  margin-right: auto;
-  margin-bottom: 0px;
-  align-items: center;
-  transition: all 0.2s ease-in-out;
-}
-
-.slideRight {
-  margin: 0px auto 0px 460px !important;
-  transition: all 0.2s ease-in-out;
-}
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+#app > #footer { flex-shrink: 0; }
 
 #wholeMiddleArea {
-  width: 100%;
-  min-width: 1400px;
-  text-align: center;
-  min-height: 500px;
+	flex: 1 0 auto;
+	width: 100%;
+	text-align: center;
+	min-height: 500px;
 }
+
+.normalBackground { background-color: #d4eafd; transition: background-color 1s ease-in-out; }
+.greyBackground { background-color: lightgray; transition: background-color 1s ease-in-out; }
+
+#gameArea { width: 100%; transition: margin-left .5s ease-in-out; }
+.historyOpen #gameArea { margin-left: 462px; width: calc(100% - 462px); }
 
 #mainAreaLessHistory {
-  min-height: 60px;
-  min-width: 620px;
+	/* the whole board (5100 x 6600) fills the window height; the footer follows below */
+	--map-height: clamp(480px, calc(100vh - 104px), 1000px);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 10px;
+	box-sizing: border-box;
+	margin: 0 auto;
+	padding: 8px 12px 12px;
 }
 
-.greyBackground {
-  background-color: lightgray;
-  transition: background-color 1s ease-in-out;
+.mapColumn { flex: none; width: calc(var(--map-height) * 0.7727); }
+
+.sideColumn { flex: 0 1 290px; min-width: 230px; width: 290px; display: flex; flex-direction: column; gap: 10px; }
+
+#loaderOverlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(255, 255, 255, 0.6);
+	z-index: 9999;
 }
 
-.normalBackground {
-  background-color: #d4eafd;
-  transition: background-color 1s ease-in-out;
+#loaderOverlay #loadingText {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	font-size: 36px;
 }
 
-.fadeMainArea-enter-active,
-.fadeMainArea-leave-active {
-  transition: opacity 0.5s ease-in-out;
-}
-
-.fadeMainArea-enter-from,
-.fadeMainArea-leave-to {
-  opacity: 0;
-}
-
-#fLoadingBar {
-  width: 100%;
-  text-align: center;
-}
-
-/** UNSCOPED CSS */
-.mainEntryPlayer {
-  color: white;
-  font-weight: bolder;
-  padding: 2px;
-  border: 1px solid black;
-  margin-right: 3px;
-  display: inline-block;
-  margin-top: 1px;
-}
-.mainEntryPlayerNewTurn {
-  color: white;
-  font-weight: bolder;
-  padding: 2px;
-  display: inline-block;
-  margin: 0px;
-}
-
-.mainEntryPlayer0 { background-color: #000000; }
-.mainEntryPlayer1 { background-color: #3474a9; }
-.mainEntryPlayer2 { background-color: #f5f5f5; color: black; }
-.mainEntryPlayer3 { background-color: #c28727; }
-.mainEntryPlayer4 { background-color: #8b0000; }
-.mainEntryPlayer5 { background-color: #228b22; }
-.mainEntryPlayer6 { background-color: #4b0082; color: white; }
-.mainEntryPlayer7 { background-color: #b8860b; }
+/* Panel controls keep URR's compact site look; :where() keeps the base rule below component-specific classes. */
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton)) { box-sizing: border-box; min-height: 34px; padding: 5px 8px; border: 1px solid #998a67; border-radius: 3px; background: #fffdf4; color: #302f27; font-family: Arial, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.2; opacity: 1; cursor: pointer; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):hover:enabled) { background: #f1e9d7; border-color: #756440; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):focus-visible) { outline: 2px solid #177daf; outline-offset: 2px; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):is([aria-pressed=true], [aria-current], .current, .selected)) { background: #e1edf5; border-color: #177daf; }
+:where(#app, dialog) :where(button:not(.topMenuItem):not(.actionsLineButton):disabled) { opacity: .45; cursor: default; }
 
 .actionsLineButton {
-  margin: 10px;
-  width: fit-content;
-  border: 2px solid green;
-  border-radius: 5px;
-  font-weight: bolder;
-  padding: 5px;
+	margin: 10px;
+	width: fit-content;
+	border: 2px solid green;
+	border-radius: 5px;
+	font-weight: bolder;
+	padding: 5px;
+	color: #302f27;
 }
-.actionsLineButton:hover { background-color: lightgrey; }
+.actionsLineButton:disabled { opacity: .45; cursor: default; }
+.actionsLineButton:hover:enabled { background-color: lightgrey; }
 .actionsLineButton:active { background-color: darkgrey; }
-
-.mapAndControlPanelContainer {
-  display: flex;
-  justify-content: flex-start;
-  margin: auto;
-  width: fit-content;
-  align-items: flex-start;
-  gap: 20px;
-}
 </style>

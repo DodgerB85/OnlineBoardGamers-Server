@@ -2,7 +2,7 @@ import datetime
 from unittest.mock import patch
 
 import requests
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from Lobby.sharedFunctions.tournyGenerator import _compute_game_groups
 from siteUtils.auto_tournament_helpers import (
@@ -11,7 +11,8 @@ from siteUtils.auto_tournament_helpers import (
     is_pending_creation_day,
     should_start_open_tournament,
 )
-from Lobby.models import Tournament, User, changelog
+from django.utils import timezone
+from Lobby.models import Game, Tournament, User, changelog
 from Lobby.views import BGH_API
 
 
@@ -42,6 +43,53 @@ class BGHAPIParsingTests(SimpleTestCase):
         response = BGH_API.__wrapped__(request, "3,2,F,F,F,fcmmgapi4829")
 
         self.assertEqual(response.status_code, 502)
+
+@override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
+class LobbyFragmentTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("fragment-user", password="pw")
+        self.client.force_login(self.user)
+
+    def test_fragment_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("lobbyFragment"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_fragment_matches_lobby_and_fingerprint_is_stable(self):
+        lobby = self.client.get(reverse("index"))
+        first = self.client.get(reverse("lobbyFragment"))
+        self.assertEqual(first.status_code, 200)
+        data = first.json()
+        self.assertEqual(data["fingerprint"], lobby.context["lobbyFingerprint"])
+        self.assertEqual(data["counts"]["current"], lobby.context["currentCount"])
+        self.assertEqual(data["title"], "Online Board Gamers")
+        self.assertIn('id="current"', data["tabs"])
+        self.assertIn('id="currentGamesListView"', data["panels"])
+        second = self.client.get(reverse("lobbyFragment")).json()
+        self.assertEqual(second["fingerprint"], data["fingerprint"])
+
+    def test_fragment_fingerprint_changes_when_available_game_added(self):
+        before = self.client.get(reverse("lobbyFragment")).json()["fingerprint"]
+        other = User.objects.create_user("fragment-other", password="pw")
+        now = str(int(timezone.now().timestamp() * 1000))
+        Game.objects.create(
+            gameCode="FCM",
+            gameName="Fragment test game",
+            creator=other,
+            host=other,
+            gameStatus="AVAILABLE",
+            maxPlayers=2,
+            created=now,
+            latestUpdate=now,
+        )
+        after = self.client.get(reverse("lobbyFragment")).json()
+        self.assertNotEqual(after["fingerprint"], before)
+        self.assertIn("Fragment test game", after["panels"])
+        self.assertIn('class="icon-stack-label">Food Chain Magnate</span>', after["panels"])
+        self.assertEqual(after["counts"]["available"], 1)
+        again = self.client.get(reverse("lobbyFragment")).json()
+        self.assertEqual(again["fingerprint"], after["fingerprint"])
+
 
 class ChangelogWebhookFailureTests(TestCase):
     def test_update_saved_when_discord_webhook_times_out(self):
@@ -214,3 +262,75 @@ class TournamentSchedulerQueryTests(TestCase):
         result = find_pending_tournament_to_open("TGZ", "June 26 TGZ Tournament")
 
         self.assertIsNone(result)
+
+
+class TournamentSignupLeaveTests(TestCase):
+    tournament_views = (
+        ("Mini", "MiniTournament", "Mini_Tournament_id"),
+        ("Main", "MainTournament", "Main_Tournament_id"),
+    )
+
+    def setUp(self):
+        self.player = User.objects.create_user(username="tournament-leaver", password="pw")
+        self.client.force_login(self.player)
+
+    def _make_tournament(self, category):
+        tournament = Tournament.objects.create(
+            tournamentCategory=category,
+            tournamentStatus="OP",
+            gameCode="URR",
+            tournamentName="Leave Test",
+            maxTournamentPlayers=8,
+            maxGamePlayers=4,
+            tournamentType="RR",
+        )
+        tournament.startingPlayers.add(self.player)
+        return tournament
+
+    def test_signed_up_player_can_leave_with_confirmation(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_without_confirmation_is_rejected(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_is_rejected_after_tournament_started(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                tournament.tournamentStatus = "IP"
+                tournament.save(update_fields=["tournamentStatus"])
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())
+
+    def test_leave_is_rejected_when_tournament_is_full(self):
+        for category, view, id_kwarg in self.tournament_views:
+            with self.subTest(category=category):
+                tournament = self._make_tournament(category)
+                tournament.maxTournamentPlayers = tournament.startingPlayers.count()
+                tournament.save(update_fields=["maxTournamentPlayers"])
+                response = self.client.post(
+                    reverse(view, kwargs={id_kwarg: tournament.id}),
+                    {"leaveTournament": "true", "confirm_leave": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(tournament.startingPlayers.filter(pk=self.player.pk).exists())

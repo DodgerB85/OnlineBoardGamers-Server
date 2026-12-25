@@ -1,0 +1,22 @@
+<svg style="height: 128px; width: 128px;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <filter id="outline" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="7" result="dilated"/>
+      <feFlood flood-color="#1b1b1b" result="color"/>
+      <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+      <feMerge>
+        <feMergeNode in="outline"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <g id="meeple">
+      <circle cx="0" cy="-150" r="52"/>
+      <path d="M-26-104C-58-84-112-62-128-24C-138 2-112 24-90 8L-56-18L-56 116C-56 138-28 138-28 116L-28 36L28 36L28 116C28 138 56 138 56 116L56-18L90 8C112 24 138 2 128-24C112-62 58-84 26-104Z"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" fill="#87c2c8"/>
+  <g filter="url(#outline)">
+    <use href="#meeple" transform="translate(138 270) scale(0.86)" fill="#ffffff"/>
+    <use href="#meeple" transform="translate(374 270) scale(0.86)" fill="#ffe066"/>
+  </g>
+</svg>

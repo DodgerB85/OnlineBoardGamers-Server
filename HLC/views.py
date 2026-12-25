@@ -20,7 +20,7 @@ from Lobby.gameViewHelpers import (
     shared_save_notes,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, latest_update_ok
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_super_user, latest_update_ok, resolve_kickout_voter, validated_actor_name
 from Lobby.sharedFunctions.sharedFunctions import (
     SF_updateFlexiTime,
 )
@@ -173,6 +173,10 @@ def _processHLCturn(request):
     elif jsonData["action"] == "resign":
         # Always do this
         _missingPlayer = User.objects.get(username=request.user.username)
+        if is_super_user(request.user) and isinstance(jsonData.get("seat"), int):
+            _resign_gp = presenter.resolveGamePlayer(seat=jsonData["seat"])
+            if _resign_gp and _resign_gp.player:
+                _missingPlayer = _resign_gp.player
         presenter.addMissingPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
         # The queue changed even though the game data did not, so bump the
@@ -187,10 +191,16 @@ def _processHLCturn(request):
             safe=False,
         )
     elif jsonData["action"] == "saveFactoryWithoutEndingTurn":
-        presenter.saveFactoryWithoutEndingTurn(request.user.username, jsonData["data"])
+        presenter.saveFactoryWithoutEndingTurn(validated_actor_name(request, jsonData.get("name"), currentGame), jsonData["data"])
         return JsonResponse({"savedFac": True}, safe=False)
 
     elif jsonData["action"] == "saveFactoryMove":
+        # Only the build phase accepts a factory submission. A stale tab can
+        # otherwise overwrite the factory after the game has moved on, which
+        # rewrites mainline stock and adds expansion tiles after the fact.
+        if currentGame.phase != 3:
+            return JsonResponse({"syncError": True}, safe=False)
+
         # If there is a kickout, we need to check the first player in the loop
         useTheFirst = False
         if jsonData["useTheFirst"]:
@@ -199,9 +209,9 @@ def _processHLCturn(request):
         # There is incoming data. The server has the CORRECT player order.
         LZS = lzstring.LZString()
         name = jsonData["name"]
-        if name == "BotKickStarter":
-            name = jsonData["BKSN"]
-        if name != request.user.username and not is_game_admin(request.user):
+        if is_super_user(request.user):
+            name = jsonData.get("BKSN") or jsonData["name"]
+        if name != request.user.username and not (is_game_admin(request.user) or is_super_user(request.user)):
             target_gp = currentGame.players.filter(player__username=name).first()
             if not target_gp or not (target_gp.is_missing or target_gp.is_kicked):
                 name = request.user.username
@@ -449,10 +459,10 @@ def _processHLCturn(request):
     ##################################################
 
     elif jsonData["action"] == "adminRepair":
-        # BotKickStarter-only queue repair: the client reconciles its bot seats
+        # Super-user-only queue repair: the client reconciles its bot seats
         # and sends the repaired model/queue; the server drops the live seats
         # that the game data already treats as bots.
-        if request.user.username != "BotKickStarter":
+        if request.user.username not in ("BotKickStarter", "mihai_dev"):
             return JsonResponse({"error": gettext("Not allowed")}, status=403)
         if not latest_update_ok(request, jsonData["latestUpdate"], currentGame.latestUpdate, currentGame.gameData):
             return JsonResponse({"syncError": True}, safe=False)
@@ -521,12 +531,13 @@ def _processHLCturn(request):
 
         # Use for rewind save check
         # elapsedTotalSeconds = int(time.time()) - int(currentGame.latestUpdate)//1000
+        actor_name = validated_actor_name(request, jsonData.get("BKSN"), currentGame)
 
         SF_updateFlexiTime(
             currentGame,
             currentGame.latestUpdate,
             int(time.time()) * 1000,
-            request.user.username,
+            actor_name,
             currentGame.kickoutDuration,
         )
 
@@ -534,7 +545,7 @@ def _processHLCturn(request):
         newVer = (int(currentGame.latestUpdate) % 1000) + 1
         currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
+        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["nextPlayer"], acting_username=actor_name, old_latest_update=oldVer, current_player_seats=jsonData.get("nextPlayerSeats"))
 
         currentGame.save()
 
@@ -768,11 +779,14 @@ def _processHLCturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        kickout_vote_result = presenter.processKickoutVote(request.user, target_gp)
+        kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
             return JsonResponse(kickout_vote_result, safe=False)
@@ -797,6 +811,9 @@ def _processHLCturn(request):
 
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
         _missingPlayer = target_gp.player
         presenter.addMissingPlayer(_missingPlayer)

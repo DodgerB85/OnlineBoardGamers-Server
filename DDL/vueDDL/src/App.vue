@@ -1,6 +1,6 @@
 <script setup>
 import GameMessages from "./components/GameMessages.vue"
-import { computed, onMounted, onUnmounted } from "vue"
+import { computed, onMounted, onUnmounted, watch } from "vue"
 import * as model from "./js/DDLmodel"
 import * as controller from "./js/DDLcontroller"
 import * as IO from "./backend/DDL_IO"
@@ -20,6 +20,7 @@ import ActionPanel from "./components/ActionPanel.vue"
 import DebugArea from "./components/DebugArea.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
+import GameOverPanel from "./components/GameOverPanel.vue"
 import AuctionModal from "./components/AuctionModal.vue"
 import TradeModal from "./components/TradeModal.vue"
 import DiscardModal from "./components/DiscardModal.vue"
@@ -30,32 +31,72 @@ import { usePersonalStore } from "./stores/DDLpersonal.js"
 const store = useModelStore()
 const personal = usePersonalStore()
 
+const OFFLINE_POLL_MS = 15000
+const POLL_TICK_MS = 5000
+
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 if (window.initData?.spoilerFree) store.viewSettings.showReplay = true
 controller.startPlayerTurn()
 
 let pollTimer = null
 let kickoutTimer = null
+let lastDataPoll = 0
+
+const isPracticeGame = computed(() => !!(personal.trainingGame || personal.trainingOwner === true))
+
+function isSocketConnected() {
+	return personal.WSstatus === "WSconnected" && personal.liveWS !== false
+}
+
 function poll() {
 	// A queued collect keeps the game moving while this page is open, so the
 	// pre-order is checked on the same clock as the data poll.
 	controller.maybeRunCollectQueue()
 	if (personal.pov < 0 || personal.finishedGame || personal.haltPlay || store.viewSettings.showReplay) return
-	if (store.gameflow.phase === 0 && store.gameflow.setup.auction && !store.gameflow.setup.auctionResolved) {
+	if (store.gameflow.phase === rf.PHASE_SETUP && store.gameflow.setup.auction && !store.gameflow.setup.auctionResolved) {
 		controller.pollAuction()
 		return
 	}
+	// The websocket pushes updates and catches up on open/reconnect; HTTP
+	// polling is only a slow fallback while the socket is offline.
+	if (isSocketConnected()) return
+	const now = Date.now()
+	if (lastDataPoll && now - lastDataPoll < OFFLINE_POLL_MS) return
+	lastDataPoll = now
 	IO.checkForLatestData()
 }
 
+watch(
+	() => personal.WSstatus,
+	(status) => {
+		if (status === "WSconnected") lastDataPoll = 0
+	}
+)
+
 onMounted(() => {
-	// Anonymous spectators have no account to save or poll with; the page they
-	// loaded already holds the state.
-	if (personal.pov >= -9) WS.StartWebSocket()
-	pollTimer = setInterval(poll, 5000)
-	kickoutTimer = setInterval(() => {
-		if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
-	}, 1000)
+	// Anonymous spectators (pov -99) have no account to save or poll with; the
+	// page they loaded already holds the state. Practice games skip the socket
+	// and fall back to the slow offline poll.
+	if (personal.pov >= -9 && !isPracticeGame.value && !window.initData?.spoilerFree) WS.StartWebSocket()
+	pollTimer = setInterval(poll, POLL_TICK_MS)
+	if (!personal.finishedGame) {
+		kickoutTimer = setInterval(() => {
+			if (personal.finishedGame) {
+				clearInterval(kickoutTimer)
+				kickoutTimer = null
+				return
+			}
+			// Keep counting below zero: flex-time countdowns continue past the
+			// regular kickout timer's zero until the next player moves.
+			if (typeof personal.secondsToNextKickout === "number") personal.secondsToNextKickout -= 1
+		}, 1000)
+	}
 })
 onUnmounted(() => {
 	if (pollTimer) clearInterval(pollTimer)
@@ -63,7 +104,7 @@ onUnmounted(() => {
 })
 
 function showDebug() {
-	return personal.name === "admin" || personal.name === "BotKickStarter"
+	return personal.name === "admin" || rf.SUPER_USERS.includes(personal.name)
 }
 
 // Grey while a seated player waits for another player's turn and while replaying.
@@ -75,13 +116,22 @@ const waitingForTurn = computed(() => {
 	return personal.pov !== store.gameflow.turnOrder[0]
 })
 
+const isGameOverView = computed(() => store.gameflow.phase === rf.PHASE_GAME_OVER && !store.viewSettings.showReplay)
+
+const actionTitleText = computed(() => {
+	const title = view.actionTitle(store)
+	if (typeof title === "string") return title
+	if (title && typeof title === "object") return title.title || title.instruction || ""
+	return ""
+})
+
 const statusBanner = computed(() => {
 	const playerObj = controller.currentPlayerObj()
 	const isMyTurn = personal.hasTurnControl()
 	return {
 		labels: getStatusBannerLabels(window.initData.locale, { turn: store.gameflow.turn }),
 		phase: view.phaseStr(store.gameflow.phase),
-		action: view.actionTitle(store),
+		action: actionTitleText.value,
 		isMyTurn,
 		isGameOver: store.gameflow.phase === rf.PHASE_GAME_OVER,
 		isReplay: store.viewSettings.showReplay,
@@ -94,23 +144,26 @@ const statusBanner = computed(() => {
 	<GameMessages />
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
-	<div id="wholeMiddleArea" :class="{ greyBackground: waitingForTurn }">
+	<div id="wholeMiddleArea" :class="{ greyBackground: waitingForTurn, gameOverBackground: isGameOverView }">
 		<TopMenuViews />
 		<HistoryTab />
 		<ReplayArea v-if="store.viewSettings.showReplay" />
-		<div id="mainAreaLessHistory">
-			<PlayerTable />
-			<div class="gameArea">
-				<div class="boardRow">
-					<div class="turnColumn">
-						<ShipPanel />
-						<ActionPanel />
-					</div>
-					<div class="boardColumn">
-						<MapArea />
+		<div id="mainAreaLessHistory" :class="{ slideRight: store.viewSettings.showHistory, gameOverMode: isGameOverView }">
+			<GameOverPanel v-if="isGameOverView" />
+			<template v-else>
+				<PlayerTable />
+				<div class="gameArea">
+					<div class="boardRow">
+						<div class="turnColumn">
+							<ShipPanel />
+							<ActionPanel v-if="store.gameflow.phase !== rf.PHASE_GAME_OVER" />
+						</div>
+						<div class="boardColumn">
+							<MapArea />
+						</div>
 					</div>
 				</div>
-			</div>
+			</template>
 			<DebugArea v-if="showDebug()" />
 		</div>
 	</div>
@@ -142,9 +195,17 @@ body {
 	transition: background-color 1s;
 }
 #wholeMiddleArea.greyBackground { background-color: lightgray; }
+#wholeMiddleArea.gameOverBackground { background-color: #e7f2fc; }
 #mainAreaLessHistory {
 	min-height: 60px;
-	min-width: 620px;
+	transition: margin-left .2s, width .2s;
+}
+#mainAreaLessHistory.gameOverMode { padding-top: 10px; box-sizing: border-box; }
+@media (min-width: 1150px) {
+	#mainAreaLessHistory.slideRight { margin-left: 370px; width: calc(100% - 370px); }
+}
+@media (prefers-reduced-motion: reduce) {
+	#mainAreaLessHistory, #wholeMiddleArea { transition: none; }
 }
 .gameArea {
 	display: flex;

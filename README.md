@@ -25,29 +25,31 @@ Pick one of the routes below; both quick routes run Django plus every game's Vit
 
 Requirements:
 - Git.
-- Python 3.12+ (Django 6) and Node.js 22.12+ (Vite) on your PATH for the non-Docker routes.
+- Python 3.12+ (Django 6) and Node.js 22.22+ or 24.15+ (Vite) on your PATH for the non-Docker routes.
 - Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux) for the Docker route.
 
-The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 9 in a container.
+The quick routes use SQLite, so you don't need a MySQL server. The Docker route runs MySQL 8.4 in a container.
 
 ## Quick setup (Windows)
 
 1. Clone the repo and open a terminal in its root:
 
    ```bat
-   git clone https://github.com/DodgerB85/OnlineBoardGamers-Server
+   git clone --recurse-submodules https://github.com/DodgerB85/OnlineBoardGamers-Server
    cd OnlineBoardGamers-Server
    ```
 
+   If the repo is already cloned, run `git submodule update --init` once; LBR builds its Rust rules from `LBR/engine`.
+
 2. Run `QuickSetup.bat` from the repo root (double-click it, or run it in cmd/PowerShell). It creates `.venv_local`, installs the Python and npm dependencies for every game, writes `.env` from `.env.docker` (switched to SQLite), runs the migrations, creates the `admin` superuser, and loads the development users.
-3. Run `QuickRun.bat` from the repo root. It starts Django, the Django-Q worker, and all 14 game Vite servers in separate windows.
+3. Run `QuickRun.bat` from the repo root. It starts Django, the Django-Q worker, and all 15 game Vite servers in separate windows.
 4. Open http://127.0.0.1:8000/ and log in as `admin` / `password` (or `user1` / `password`).
 
 Python edits reload automatically; Vue edits hot-reload from `<GAME>/vue<GAME>/src`. If Windows Firewall prompts for the Vite processes, allow them on private networks. Re-run `QuickSetup.bat` after pulling changes that touch `requirements*.txt` or a `package.json`. If you already have a `.env`, it is left alone; copy any new keys across from `.env.docker`.
 
 `initial_users.json` ships placeholder password hashes, so it is safe to load in production; the setup copies the admin hash onto those users in the local database.
 
-LBR AI seats on Windows need WSL: set `LBR_AI_BIN` to `LBR/ai-service/bin/lbr-policy.cmd` in `.env` (see [LBR/ai/README.md](LBR/ai/README.md)). Everything else works without it.
+LBR AI seats search in the browser while an eligible player has the game open. Django applies each move with the Rust rules engine in the LBR engine submodule; no Node runtime is needed. [LBR AI setup](LBR/ai/README.md)
 
 ## Quick setup (Linux / Ubuntu)
 
@@ -71,7 +73,7 @@ Useful commands (or use the TUI directly):
 
 ## Docker (development)
 
-This stack is for local development: it runs all 14 Vite servers with hot reload. For a server, use the [Docker production stack](#docker-production-stack).
+This stack is for local development: it runs all 15 Vite servers with hot reload. For a server, use the [Docker production stack](#docker-production-stack).
 
 1. Install Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux).
 2. Clone the repo and open a terminal in its root.
@@ -82,7 +84,7 @@ This stack is for local development: it runs all 14 Vite servers with hot reload
    docker compose up --build -d
    ```
 
-   The first build installs the Python dependencies and all 14 games' npm dependencies, so give it a few minutes.
+   The first build installs the Python dependencies and all 15 games' npm dependencies, so give it a few minutes.
 5. First run only, after the containers are up, run the DB setup inside the web container:
 
    ```bash
@@ -97,15 +99,22 @@ Everyday use:
 - `docker compose down` — stop it (the MySQL volume is kept)
 - `docker compose down -v` — stop it and delete the MySQL volume
 
-Everything runs in source-code mode: the game pages load their JS from the matching Vite container (ports 3000-3069), and `obs` serves Django on 8000. Vue edits hot-reload. After changing a game's `package.json` or `vite.config.js`, rebuild just that service, e.g. `docker compose up -d --build fcm`.
+Everything runs in source-code mode: the game pages load their JS from the matching Vite container (ports 3000-3072), and `obs` serves Django on 8000. Vue edits hot-reload. After changing a game's `package.json` or `vite.config.js`, rebuild just that service, e.g. `docker compose up -d --build fcm`.
+
+`obs` builds the shared app image; `worker` reuses it. To start only the worker
+with an up-to-date image, run `docker compose build obs` before
+`docker compose up -d worker`. Adding `--build` to the worker command alone does
+not rebuild the app. Other services with their own `build`, such as `fcm`, still
+build independently. The development app image needs the checkout mounted at
+`/app`, as Compose does; it does not contain the code or `start.sh`.
 
 MySQL is published on 3307 if you want to connect a client.
 
 ## Tests
-Backend tests use Django's unittest runner: `python manage.py test tests.test_<name>`. The Vue clients for FCM, IND, ROW, KFW and RNB have frontend tests: run `npm test` in the game's `vue<GAME>` folder. See [docs/UNIT_TESTS.md](docs/UNIT_TESTS.md) for details.
+Backend tests use Django's unittest runner: `python manage.py test tests.test_<name>`. Several Vue clients have frontend tests: run `npm test` in the game's `vue<GAME>` folder. See [docs/UNIT_TESTS.md](docs/UNIT_TESTS.md) for the list and what each suite covers.
 
 ## Deployment
-Production currently runs on PythonAnywhere; deployments there are done manually with a batch script (git pull / collectstatic / etc).
+Production runs a prebuilt Docker image built by CI on `main`; deploys are a manual operator step. The maintainer runbook is in `private/deployment/README.md` (gitignored). The compose stack below is an alternative self-hosted setup.
 
 ### Docker production stack
 
@@ -126,16 +135,27 @@ To move an existing database, start only the database (`docker compose -f docker
 
 Updates are `git pull` followed by `docker compose -f docker-compose.prod.yml up -d --build`. Follow logs with `docker compose -f docker-compose.prod.yml logs -f obs worker web`.
 
-The deploy image uses the committed `*vuedist` bundles. After changing a game's Vue source, run `npm run build` in its `vue<GAME>` folder, delete the stray `images/` output (RNB also leaves `help/`), and commit the regenerated dist.
+`obs` builds the shared production image used by `init` and `worker`. Before
+starting either of those services on its own, build the image explicitly:
+
+```bash
+docker compose -f docker-compose.prod.yml build obs
+docker compose -f docker-compose.prod.yml up -d init
+```
+
+Use the same build command before starting only `worker`. Adding `--build` when
+starting only `init` or `worker` does not rebuild the app; they use the
+existing image, or fail if it is missing. Prefer the whole-stack update command
+above for deployments so migrations and the app stay in sync.
+
+The deploy image builds every Vue client from source (`node tools/build_vue.mjs --ci`). The `*vuedist` bundles are gitignored build output; never commit them. Locally run `node tools/build_vue.mjs` after changing Vue source.
 
 ## Production
-PA runs the Django server; there's a qcluster for async tasks (not currently used due technical limitations on PA that I'm in the process of working around), and the scripts in ./siteUtils generally run once a day to perform upkeep / notification emails.
-
-Production is PythonAnywhere behind Cloudflare. Security, secrets, HTTPS and accepted risks are documented in [docs/SECURITY.md](docs/SECURITY.md). The critical deployment points:
+Production is the prebuilt image behind Cloudflare. `qcluster` runs as a second process, and the `siteUtils/` scripts run once a day for upkeep and notification emails. Security, secrets, HTTPS and accepted risks are documented in [docs/SECURITY.md](docs/SECURITY.md). The critical points:
 
 - Cloudflare SSL/TLS mode is **Full (Strict)**, with **Always Use HTTPS** on.
-- PythonAnywhere uses a Cloudflare Origin Certificate and has **Force HTTPS off**.
-- Django must **not** enforce `SECURE_SSL_REDIRECT` on PythonAnywhere + Cloudflare; Cloudflare is the single redirect layer. See the doc before deploying the current setting.
+- The origin terminates TLS in its reverse proxy and forwards `X-Forwarded-Proto: https`; keep `SECURE_PROXY_SSL_HEADER` set and do not use Cloudflare's *Flexible* mode.
+- `SECURE_SSL_REDIRECT` is on in production because the origin proxy is trusted; do not add a second public redirect layer.
 - Health checks and uptime monitors must use `https://`, not `http://`.
 - The live `.env` needs `DEBUG=False`, `LOCAL_USER=False`, a long random `SECRET_KEY_PRODUCTION`, and (recommended) a registered `TELEGRAM_WEBHOOK_SECRET`.
 

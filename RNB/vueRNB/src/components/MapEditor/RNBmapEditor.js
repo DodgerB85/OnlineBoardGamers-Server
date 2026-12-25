@@ -1,12 +1,17 @@
 /**MAP CODES:
  * ST: 1 - Set style to FLAT top
  * HM: Home marker locations
+ * EH: Solo exhibition home locations
  * CR: Custom Rules
  * TN: [x1, y1, x2, y2, lane] - train track lanes
  * RS: [res idx's already researched]
  * RX: [res on map]
  * BX: [bldgs on map]
  * TX: [transp on map]
+ * BR: [[hexID, nodeA, nodeB]] - pre-built bridges
+ * RD: [[[fromHex, fromBucket?], [toHex, toBucket?]]] - pre-built roads
+ * PL: same as RD - pre-built power lines
+ * TL: Solo custom turn limit
  *
  */
 
@@ -27,8 +32,33 @@ export function clickedHighlight(entry) {
 		clickedTrainTrackArea(entry)
 		return
 	}
+	if (store.context.action === rf.ACT_ADMIN_ADD_RES) {
+		addScenarioResource(entry)
+		return
+	}
+	if (store.context.action === rf.ACT_ADMIN_ADD_BLDG) {
+		addScenarioBuilding(entry)
+		return
+	}
+	if (store.context.action === rf.ACT_ADMIN_ADD_TRANSPORTER) {
+		addScenarioTransporter(entry)
+		return
+	}
+	if (store.context.action === rf.ACT_BUILD_ROAD) {
+		clickedScenarioRoadOrPowerLine(entry, "RD", map.allLandVertexBucketsWithoutRoadsAdjacentTo, map.addRoadToMap_core)
+		return
+	}
+	if (store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE) {
+		clickedScenarioRoadOrPowerLine(entry, "PL", map.allVertexBucketsWithoutPowerLinesAdjacentTo, map.addPowerLineToMap_core)
+		return
+	}
 	const hexID = entry[0]
 	const bucketIds = entry[1]
+	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME) {
+		model.addExhibitionHomeMarker([rf.LOCATION_BUCKET, hexID, bucketIds[0]])
+		context.resetContextAndHighlights()
+		return
+	}
 	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_HOME_MARKER) {
 		let bucketID = bucketIds[0]
 		// We need any vertex in this bucketID
@@ -57,9 +87,10 @@ export function clickedHighlight(entry) {
 	}
 }
 
-export function setupAddHomeMarker() {
+export function setupAddHomeMarker(forExhibition = false) {
 	const store = useModelStore()
-	if (store.context.action === rf.ACT_MAP_EDITOR_ADD_HOME_MARKER) {
+	const action = forExhibition ? rf.ACT_MAP_EDITOR_ADD_EXHIBITION_HOME : rf.ACT_MAP_EDITOR_ADD_HOME_MARKER
+	if (store.context.action === action) {
 		context.resetContextAndHighlights()
 		store.context.action = rf.ACT_NONE
 		return
@@ -72,12 +103,13 @@ export function setupAddHomeMarker() {
 		const hexID = hex.hexID
 		if (store.ALL_HOME_MARKERS.some((marker) => marker.location[1] === hexID)) continue
 		if (hex.baseTerrain === rf.TERR_VOID) continue
+		if (forExhibition && hex.baseTerrain === rf.TERR_SEA) continue
 
 		for (const bucketId of util.uniqueOnly(hex.bucketIdsCurrent)) {
 			context.addHexPieceToHighlight([hexID, model.hexCurrentBucketToInitial(hexID, bucketId)])
 		}
 	}
-	store.context.action = rf.ACT_MAP_EDITOR_ADD_HOME_MARKER
+	store.context.action = action
 }
 
 export function setupRemoveHomeMarker() {
@@ -139,7 +171,192 @@ export function clickedTrainTrackArea(entry) {
 	context.setHexPiecesToHighlight(map.allVertexBucketsWithoutTrainTracksAdjacentTo(entry[0], entry[1]))
 }
 
-export function compressMapForDB() {
+/*** SCENARIO ELEMENTS (goods, buildings, transporters, bridges, roads, power lines) */
+
+function scenarioSetupArray(key) {
+	const store = useModelStore()
+	if (!Array.isArray(store.mapData.setupData[key])) store.mapData.setupData[key] = []
+	return store.mapData.setupData[key]
+}
+
+function highlightAllScenarioBuckets(forRoadsOnly) {
+	const store = useModelStore()
+	for (const hex of store.mapData.hexData) {
+		if (forRoadsOnly && !rf.TERR_ANY_LAND.includes(hex.currentTerrain)) continue
+		for (const bucketId of hex.bucketIdsInitial) context.addHexPieceToHighlight([hex.hexID, [bucketId]])
+	}
+}
+
+function toggleScenarioTool(action) {
+	const store = useModelStore()
+	if (store.context.action === action) {
+		context.resetContextAndHighlights()
+		store.context.action = rf.ACT_NONE
+		return
+	}
+	context.resetContextAndHighlights()
+	store.context.action = action
+}
+
+function addScenarioResource(entry) {
+	const store = useModelStore()
+	const bucketLocation = [rf.LOCATION_BUCKET, entry[0], entry[1][0]]
+	model.addResourceToGame_core(store.adminCheatMoveData.selectedRes, bucketLocation, 9)
+	scenarioSetupArray("RX").push([store.adminCheatMoveData.selectedRes, stack.compressLocation(bucketLocation)])
+}
+
+function addScenarioBuilding(entry) {
+	const store = useModelStore()
+	const bucketLocation = [rf.LOCATION_BUCKET, entry[0], entry[1][0]]
+	map.addBuildingToMap_core(store.adminCheatMoveData.selectedBldg, bucketLocation, false, -1, -1, 9)
+	scenarioSetupArray("BX").push([store.adminCheatMoveData.selectedBldg, stack.compressLocation(bucketLocation)])
+}
+
+function addScenarioTransporter(entry) {
+	const store = useModelStore()
+	const playerIndex = store.adminCheatMoveData.selectedTransportPlayerIndex
+	if (!store.players[playerIndex]) return
+	const bucketLocation = [rf.LOCATION_BUCKET, entry[0], entry[1][0]]
+	model.addTransporterToGame(playerIndex, store.adminCheatMoveData.selectedTransporter, bucketLocation, true)
+	scenarioSetupArray("TX").push([playerIndex, store.adminCheatMoveData.selectedTransporter, stack.compressLocation(bucketLocation)])
+}
+
+function clickedScenarioRoadOrPowerLine(entry, key, getAdjacentBuckets, addFunction) {
+	const store = useModelStore()
+	if (store.context.newRoadInfo.length === 0) {
+		store.context.newRoadInfo = [entry]
+		context.setHexPiecesToHighlight(getAdjacentBuckets(entry[0], entry[1]))
+		return
+	}
+	const fromEntry = store.context.newRoadInfo[0]
+	const fromBucket = fromEntry[1][0]
+	const toBucket = entry[1][0]
+	if (fromEntry[0] === entry[0] && fromBucket === toBucket) return
+	addFunction([fromEntry[0], fromBucket], [entry[0], toBucket], -1, false)
+	scenarioSetupArray(key).push([[fromEntry[0], fromBucket], [entry[0], toBucket]].map(([hexID, bucketId]) => stack.compressLocation([rf.LOCATION_BUCKET, hexID, bucketId])))
+	// Ready to draw the next segment
+	store.context.newRoadInfo = []
+	context.clearAllHighlights()
+	highlightAllScenarioBuckets(key === "RD")
+}
+
+function fillScenarioBridgeOptions() {
+	const store = useModelStore()
+	const eligibleBridges = []
+	for (const hex of store.mapData.hexData) {
+		for (const bridge of hex.bridges) {
+			if (!util.includesArray(hex.builtBridges, bridge)) eligibleBridges.push([hex.hexID, [...bridge]])
+		}
+	}
+	store.context.eligibleBridgesToBuild = eligibleBridges
+}
+
+export function setupAddScenarioResource() {
+	const store = useModelStore()
+	toggleScenarioTool(rf.ACT_ADMIN_ADD_RES)
+	if (store.context.action === rf.ACT_ADMIN_ADD_RES) highlightAllScenarioBuckets(false)
+}
+
+export function setupAddScenarioBuilding() {
+	const store = useModelStore()
+	toggleScenarioTool(rf.ACT_ADMIN_ADD_BLDG)
+	if (store.context.action === rf.ACT_ADMIN_ADD_BLDG) highlightAllScenarioBuckets(false)
+}
+
+export function setupAddScenarioTransporter() {
+	const store = useModelStore()
+	toggleScenarioTool(rf.ACT_ADMIN_ADD_TRANSPORTER)
+	if (store.context.action === rf.ACT_ADMIN_ADD_TRANSPORTER) highlightAllScenarioBuckets(false)
+}
+
+export function setupAddScenarioRoad() {
+	toggleScenarioTool(rf.ACT_BUILD_ROAD)
+	const store = useModelStore()
+	if (store.context.action === rf.ACT_BUILD_ROAD) {
+		store.context.newRoadInfo = []
+		highlightAllScenarioBuckets(true)
+	}
+}
+
+export function setupAddScenarioPowerLine() {
+	toggleScenarioTool(rf.ACT_ADMIN_ADD_POWER_LINE)
+	const store = useModelStore()
+	if (store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE) {
+		store.context.newRoadInfo = []
+		highlightAllScenarioBuckets(false)
+	}
+}
+
+export function setupAddScenarioBridge() {
+	const store = useModelStore()
+	if (store.context.action === rf.ACT_BUILD_BRIDGE) {
+		context.resetContextAndHighlights()
+		store.context.action = rf.ACT_NONE
+		store.context.eligibleBridgesToBuild.splice(0)
+		return
+	}
+	context.resetContextAndHighlights()
+	store.context.action = rf.ACT_BUILD_BRIDGE
+	fillScenarioBridgeOptions()
+}
+
+export function clickedScenarioBridge(entry) {
+	const store = useModelStore()
+	if (store.context.action !== rf.ACT_BUILD_BRIDGE) return
+	map.addBridgeToMap_core(entry[0], -1, entry[1], false)
+	scenarioSetupArray("BR").push([entry[0], entry[1][0], entry[1][1]])
+	// Ready to draw the next bridge
+	fillScenarioBridgeOptions()
+}
+
+// Hex IDs shift when the editor rebuilds the map. Re-point every stored scenario
+// location at the rebuilt hex list, dropping items on hexes that no longer exist.
+export function remapScenarioSetupToHexData(hexCoordByOldID, newHexData) {
+	const store = useModelStore()
+	const setup = store.mapData.setupData
+	const newHexByCoord = new Map(newHexData.map((hex) => [hex.coord.join(","), hex]))
+
+	function remapLocation(compressedLocation) {
+		const decoded = stack.decompressLocation(compressedLocation)
+		const oldCoord = hexCoordByOldID[decoded[1]]
+		const newHex = oldCoord ? newHexByCoord.get(oldCoord.join(",")) : null
+		if (!newHex) return null
+		return stack.compressLocation([rf.LOCATION_BUCKET, newHex.hexID, decoded[2]])
+	}
+	function remapEntries(key, mapEntry) {
+		if (!Array.isArray(setup[key])) return
+		const remapped = setup[key].map(mapEntry).filter(Boolean)
+		if (remapped.length > 0) setup[key] = remapped
+		else delete setup[key]
+	}
+
+	remapEntries("RX", (entry) => {
+		const location = remapLocation(entry[1])
+		return location && [entry[0], location]
+	})
+	remapEntries("BX", (entry) => {
+		const location = remapLocation(entry[1])
+		return location && [entry[0], location, ...entry.slice(2)]
+	})
+	remapEntries("TX", (entry) => {
+		const location = remapLocation(entry[2])
+		return location && [entry[0], entry[1], location]
+	})
+	remapEntries("BR", (entry) => {
+		const oldCoord = hexCoordByOldID[entry[0]]
+		const newHex = oldCoord ? newHexByCoord.get(oldCoord.join(",")) : null
+		return newHex && [newHex.hexID, entry[1], entry[2]]
+	})
+	for (const key of ["RD", "PL"]) {
+		remapEntries(key, (entry) => {
+			const from = remapLocation(entry[0])
+			const to = remapLocation(entry[1])
+			return from && to && [from, to]
+		})
+	}
+}
+
+export function compressMapForDB(playerCount) {
 	const store = useModelStore()
 	let res = []
 
@@ -158,21 +375,28 @@ export function compressMapForDB() {
 	// Next, define optional components as a single Object
 	let additionalData = {}
 
-	// Home Markers
-	let homeMarkerLocations = []
-	for (let i = 0; i < store.ALL_HOME_MARKERS.length; i++) {
-		const marker = store.ALL_HOME_MARKERS[i]
-		homeMarkerLocations.push(stack.compressLocation(marker.location))
-	}
-
-	if (homeMarkerLocations.length > 0) {
-		additionalData.HM = homeMarkerLocations
+	for (const marker of store.ALL_HOME_MARKERS) {
+		const key = marker.ownerIndex < -1 ? "EH" : "HM"
+		additionalData[key] ??= []
+		additionalData[key].push(stack.compressLocation(marker.location))
 	}
 
 	// Custom Rules
 	if (store.CUSTOM_RULES.length > 0) {
 		additionalData.CR = [...store.CUSTOM_RULES]
 	}
+
+	// Scenario elements (compact location keys)
+	for (const key of ["RX", "BX", "TX", "BR", "RD", "PL"]) {
+		let entries = store.mapData.setupData[key]
+		if (!entries?.length) continue
+		// A transporter cannot belong to a seat the map does not have
+		if (key === "TX") entries = entries.filter((entry) => entry[0] < playerCount)
+		if (entries.length) additionalData[key] = JSON.parse(JSON.stringify(entries))
+	}
+
+	// Solo scenarios may set a custom turn limit (multiplayer games keep the normal end triggers)
+	if (playerCount === 1 && store.mapData.setupData.TL > 0) additionalData.TL = store.mapData.setupData.TL
 
 	// Add default style if flat
 	if (store.hexStyle === rf.FLAT) {
@@ -201,7 +425,7 @@ export function compressMapForDB() {
 
 export async function replaceMapInDB(mapId, mapName, mapDescription, playerCount, isVerified) {
 	const store = useModelStore()
-	const mapData = compressMapForDB()
+	const mapData = compressMapForDB(playerCount)
 
 	store.viewSettings.showLoader = true
 
@@ -240,7 +464,7 @@ export async function replaceMapInDB(mapId, mapName, mapDescription, playerCount
 
 export async function saveMapToDB(mapName, mapDescription, playerCount, isVerified) {
 	const store = useModelStore()
-	const mapData = compressMapForDB()
+	const mapData = compressMapForDB(playerCount)
 
 	store.viewSettings.showLoader = true
 

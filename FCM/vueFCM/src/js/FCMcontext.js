@@ -100,6 +100,7 @@ export function resetContext() {
 	store.context.headhunterActionsUsed = 0
 	store.context.justHeadhunted.splice(0)
 	store.context.temporaryMarketer = false
+	store.context.firedFrom = []
 	// NB: justFired is NOT cleared here — it is cleared in startPlayerTurn (payday)
 	// and the strict payday path of endPlayerTurn. Clearing it here would destroy
 	// the player's firing decisions before endPlayerTurn can read them for simul payday.

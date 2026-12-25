@@ -8,12 +8,17 @@ import {
 	canPlaceCatastrophe,
 	canPlaceLeader,
 	canPlaceTile,
-	currentActor,
-	kingdomAt,
-	boardTreasureCount,
 	computeStandings,
+	conflictStanding,
+	currentActor,
+	initEngine,
+	legalCells,
 	playerScore,
 } from "./LBRrules.js";
+
+await initEngine();
+
+const boardTreasureCount = (state) => state.treasures.filter(Boolean).length;
 
 // A blank board with the rulebook's bag and no starting temples, so each test
 // can build the exact position it needs.
@@ -131,6 +136,47 @@ test("a tile joining two kingdoms scores nothing", () => {
 	assert.equal(s.players[1].score.R, 0);
 });
 
+test("a tile joining a kingdom to leaderless groups still scores", () => {
+	for (const colour of ["G", "K"]) {
+		let s = blank();
+		put(s, 3, 5, 1);
+		put(s, 3, 7, 3);
+		put(s, 2, 6, 1);
+		leader(s, 1, colour, 4, 5);
+		s = act(s, 0, { type: "placeTile", colour: "G", pos: idx(3, 6) });
+		assert.equal(s.players[1].score.G, 1);
+		assert.equal(s.players[0].score.G, 0);
+		assert.equal(s.pending, null);
+	}
+});
+
+test("a leader may join leaderless groups but cannot join two kingdoms", () => {
+	for (let kingdoms = 0; kingdoms <= 2; kingdoms++) {
+		let s = blank();
+		put(s, 3, 5, 1);
+		put(s, 3, 7, 1);
+		if (kingdoms >= 1) leader(s, 1, "R", 4, 5);
+		if (kingdoms >= 2) leader(s, 1, "B", 4, 7);
+		const pos = idx(3, 6);
+		assert.equal(canPlaceLeader(s, 0, "G", pos), kingdoms < 2 ? null : "joinTwoKingdoms");
+		assert.equal(legalCells(s, 0, "leader", "G").includes(pos), kingdoms < 2);
+		if (kingdoms < 2) {
+			s = act(s, 0, { type: "placeLeader", colour: "G", pos });
+			assert.deepEqual(s.leaders[pos], { s: 0, c: "G" });
+		}
+	}
+});
+
+test("joining a leaderless group and a rival kingdom still starts a revolt", () => {
+	let s = blank();
+	put(s, 3, 5, 1);
+	put(s, 3, 7, 1);
+	leader(s, 1, "G", 4, 5);
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(3, 6) });
+	assert.equal(s.pending.kind, "revoltSupport");
+	assert.equal(s.revolt.defender, 1);
+});
+
 test("a revolt tie goes to the defender", () => {
 	let s = blank();
 	put(s, 1, 10, 1);
@@ -143,6 +189,22 @@ test("a revolt tie goes to the defender", () => {
 	assert.equal(s.players[1].score.R, 1);
 	assert.equal(s.leaders[idx(1, 9)].s, 1);
 	assert.equal(s.leaders[idx(2, 9)], null);
+	assert.equal(s.history.find((entry) => entry.a === "revolt").p, idx(2, 9));
+});
+
+test("a revolt shows the leader colour that rose, not the temple support colour", () => {
+	let s = blank();
+	put(s, 2, 7, 1);
+	put(s, 3, 7, 3);
+	put(s, 3, 8, 3);
+	put(s, 3, 9, 3);
+	leader(s, 1, "G", 2, 9);
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(2, 8) });
+	assert.equal(s.pending.kind, "revoltSupport");
+	assert.equal(s.pending.colour, "R");
+	const standing = conflictStanding(s, s.pending);
+	assert.equal(standing.colour, "R"); // red temples are sent
+	assert.equal(standing.leaderColour, "G"); // green leaders are fighting
 });
 
 test("a war winner scores the colour and destroys the loser's tiles", () => {
@@ -164,27 +226,47 @@ test("a war winner scores the colour and destroys the loser's tiles", () => {
 	assert.equal(s.leaders[idx(0, 9)], null);
 	assert.equal(s.tiles[idx(0, 10)], 0); // attacker's supporting temple destroyed
 	assert.equal(s.tiles[idx(1, 9)], 1); // the joining tile remains
+	assert.equal(s.history.find((entry) => entry.a === "war").p, idx(0, 9));
+});
+
+test("war support strength counts the colour tiles in each kingdom", () => {
+	let s = blank();
+	// Left kingdom: one temple. Right kingdom: two temples, plus a temple in
+	// a separate kingdom that must not be counted.
+	put(s, 0, 10, 1);
+	leader(s, 0, "R", 0, 9);
+	put(s, 1, 8, 1);
+	put(s, 1, 7, 1);
+	leader(s, 1, "R", 1, 6);
+	put(s, 2, 5, 1);
+	s = act(s, 0, { type: "placeTile", colour: "R", pos: idx(1, 9) });
+	assert.equal(s.pending.kind, "warSupport");
+	const standing = conflictStanding(s, s.pending);
+	assert.equal(standing.attackerBase, 1);
+	assert.equal(standing.defenderBase, 2);
+	assert.equal(standing.attackerTotal, 1);
+	assert.equal(standing.defenderTotal, 2);
 });
 
 test("treasures are taken by the trader, keeping one farthest from the edge", () => {
 	let s = blank();
 	put(s, 0, 10, 1);
 	treasure(s, 0, 10);
-	leader(s, 0, "G", 0, 9);
 	put(s, 1, 9, 1);
 	treasure(s, 1, 9);
 	put(s, 1, 10, 1);
 	treasure(s, 1, 10);
 	put(s, 2, 9, 1);
 	treasure(s, 2, 9);
-	// A quiet catastrophe triggers the end-of-action treasure check.
-	s = act(s, 0, { type: "catastrophe", pos: idx(5, 5) });
+	// Placing the green trader into the kingdom ends an action with 4 treasures.
+	s = act(s, 0, { type: "placeLeader", colour: "G", pos: idx(0, 9) });
 	assert.equal(s.pending.kind, "treasure");
 	assert.deepEqual(s.pending.keepOptions, [idx(2, 9)]);
 	s = act(s, 0, { type: "treasure", keep: idx(2, 9) });
 	assert.equal(s.players[0].treasures, 3);
 	assert.equal(boardTreasureCount(s), 1);
 	assert.equal(s.treasures[idx(2, 9)], true);
+	assert.deepEqual(s.history.find((entry) => entry.a === "treasure").cells, [idx(0, 10), idx(1, 9), idx(1, 10)]);
 });
 
 test("four like tiles may become a monument, and it scores at turn end", () => {
@@ -246,13 +328,18 @@ test("scores after treasures use the lowest colour", () => {
 	assert.deepEqual(standings.winners, [0]);
 });
 
-test("kingdom membership follows connectable cells only", () => {
-	const s = blank();
-	put(s, 3, 3, 1);
-	leader(s, 0, "R", 3, 4);
-	const k = kingdomAt(s, idx(3, 3));
-	assert.equal(k.map.has(idx(3, 4)), true);
-	assert.equal(k.hasLeader, true);
+test("standings compare each sphere from lowest up and share exact ties", () => {
+	const s = blank(3);
+	s.players[0].score = { R: 4, B: 4, G: 4, K: 4 };
+	s.players[0].treasures = 2; // 4/4/5/5
+	s.players[1].score = { R: 4, B: 4, G: 5, K: 5 }; // 4/4/5/5
+	s.players[2].score = { R: 4, B: 5, G: 5, K: 5 }; // 4/5/5/5
+	let standings = computeStandings(s);
+	assert.deepEqual(standings.winners, [2]);
+	assert.deepEqual(standings.rows.map((row) => row.seat), [2, 0, 1]);
+	s.players[2].score = { R: 4, B: 4, G: 5, K: 5 };
+	standings = computeStandings(s);
+	assert.deepEqual(standings.winners, [0, 1, 2]);
 });
 
 function mulberry32(seed) {
@@ -285,10 +372,11 @@ test("two treasures left at the end of a turn finish the game", () => {
 	treasure(s, 0, 10);
 	put(s, 0, 11, 1);
 	treasure(s, 0, 11);
+	s.players[0].score = { R: 1, B: 1, G: 1, K: 1 };
 	s = act(s, 0, { type: "endTurn" });
 	assert.equal(s.gameOver, true);
 	assert.equal(s.standings.rows.length, 2);
-	assert.equal(s.standings.winners.length >= 1, true);
+	assert.deepEqual(s.standings.winners, [0]);
 });
 
 test("an empty bag ends the game when a hand refreshes", () => {
@@ -317,18 +405,12 @@ test("random legal play always reaches a finished game", () => {
 		} else {
 			const moves = [];
 			for (const colour of ["R", "B", "G", "K"]) {
-				for (let pos = 0; pos < 176; pos++) {
-					if (canPlaceTile(s, seat, colour, pos) === null) moves.push({ type: "placeTile", colour, pos });
-				}
+				for (const pos of legalCells(s, seat, "tile", colour)) moves.push({ type: "placeTile", colour, pos });
 			}
 			for (const colour of ["R", "B", "G", "K"]) {
-				for (let pos = 0; pos < 176; pos++) {
-					if (canPlaceLeader(s, seat, colour, pos) === null) moves.push({ type: "placeLeader", colour, pos });
-				}
+				for (const pos of legalCells(s, seat, "leader", colour)) moves.push({ type: "placeLeader", colour, pos });
 			}
-			for (let pos = 0; pos < 176; pos++) {
-				if (canPlaceCatastrophe(s, seat, pos) === null) moves.push({ type: "catastrophe", pos });
-			}
+			for (const pos of legalCells(s, seat, "catastrophe", "")) moves.push({ type: "catastrophe", pos });
 			moves.push({ type: "pass" });
 			if (s.players[seat].treasures > 0) moves.push({ type: "endTurn" });
 			const r = rng();

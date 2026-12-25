@@ -26,16 +26,27 @@ document.addEventListener("DOMContentLoaded", function () {
 	// Profile tabs: one section visible at a time, reusing the lobby tab strip.
 	const profileTabs = document.querySelectorAll(".profile-tabs [data-profile-tab]")
 	const profilePanels = document.querySelectorAll(".profile-tab-panel")
-	profileTabs.forEach((tab) => {
-		tab.addEventListener("click", () => {
-			profileTabs.forEach((other) => {
-				const active = other === tab
-				other.classList.toggle("active", active)
-				other.setAttribute("aria-selected", active)
-			})
-			profilePanels.forEach((panel) => panel.classList.toggle("active", panel.id === "profile-" + tab.dataset.profileTab))
+	function showProfileTab(name) {
+		profileTabs.forEach((tab) => {
+			const active = tab.dataset.profileTab === name
+			tab.classList.toggle("active", active)
+			tab.setAttribute("aria-selected", active)
 		})
-	})
+		profilePanels.forEach((panel) => panel.classList.toggle("active", panel.id === "profile-" + name))
+	}
+	profileTabs.forEach((tab) => tab.addEventListener("click", () => showProfileTab(tab.dataset.profileTab)))
+
+	// Game-end links point at /profile/#bgStatsEnabled: open the owning tab, then scroll to it.
+	function openProfileHash() {
+		const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+		const panel = target?.closest(".profile-tab-panel")
+		if (!panel) return
+		showProfileTab(panel.id.replace(/^profile-/, ""))
+		const section = target.closest(".form-row") || target
+		section.scrollIntoView({ block: "center" })
+	}
+	openProfileHash()
+	window.addEventListener("hashchange", openProfileHash)
 
 	let stopEmailsButton = document.querySelector("#stopEmailsButton")
 	if (global.stopEmailsUntil >= 0) {
@@ -315,10 +326,10 @@ function changeWebhookType(selectedValue) {
 			telegramInfos[i].style.display = "block"
 		}
 	} else if (selectedValue === "OT") {
-		document.getElementById("webhookURL").placeholder = "Webhook URL"
+		document.getElementById("webhookURL").placeholder = "EG https://ntfy.sh/my-private-topic"
 		document.getElementById("webhookURL").disabled = false
-		document.getElementById("webhookUserID").placeholder = "User ID"
-		document.getElementById("webhookUserID").disabled = false
+		document.getElementById("webhookUserID").placeholder = "Not used for other webhooks"
+		document.getElementById("webhookUserID").disabled = true
 		let telegramInfos = document.getElementsByClassName("telegramInfo")
 		for (let i = 0; i < telegramInfos.length; i++) {
 			telegramInfos[i].style.display = "none"

@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer es un juego de mesa de Jeroen Doumen y Joris Wiersinga, publicado por",
-		permissions: "Permisos concedidos. Iconos del menú de",
+		credit: "Duck Dealer es un juego de mesa de Jeroen Doumen y Joris Wiersinga, publicado por {publisher}.",
+		permissions: "Permisos concedidos. Iconos del menú de {icons}.",
 	},
 	action: {
 		chooseTurn: "Recoger energía o hacer tu turno de acción",
@@ -272,17 +272,21 @@ export default {
 		anotherPlayer: "otro jugador",
 		turn: "turno {turn}",
 		title: "Historial",
+		findCurrent: "Buscar jugada actual",
+		replayMode: "Modo repetición: haz clic en una entrada para saltar a ese momento",
 	},
 	replay: {
 		title: "Repetición",
 		stepAria: "Paso de repetición",
 		copyThisGame: "Copiar esta partida",
 		toNewGame: "A un nuevo juego",
-		copyUrl: "Copiar la URL de este movimiento al portapapeles",
+		copyUrl: "Copiar URL de esta jugada",
 		copiedToClipboard: "{url} copiado al portapapeles",
 		gameCreated: "Partida creada:",
 		copyGameError: "No se pudo crear la partida de práctica.",
 		exit: "Salir de la repetición",
+		backToMyLastMove: "Volver a mi última jugada",
+		moveUi: "Mover la barra de repetición arriba o abajo",
 	},
 	map: {
 		chooseStart: "Elige un planeta inicial resaltado en el mapa.",
@@ -353,9 +357,10 @@ export default {
 			send: "Enviar",
 		},
 		rewind: {
-			intro: "Cualquier jugador puede rebobinar la partida en cualquier momento.",
+			intro: "Cualquier jugador puede rebobinar la partida a una posición anterior.",
 			courtesy: "Sé amable y rebobina solo si es absolutamente necesario; envía un mensaje de chat para avisar a los demás jugadores.",
-			warning: "REBOBINAR ELIMINARÁ TODOS LOS MOVIMIENTOS PREESTABLECIDOS<br />SÉ AMABLE AL REBOBINAR",
+			hiddenInfo: "Es posible que ya se haya revelado información oculta, y rebobinar puede deshacer movimientos hechos después de verla.",
+			warning: "Rebobinar elimina los movimientos hechos desde el punto de rebobinado.<br />Sé amable al rebobinar.",
 			statsIntro: "Si todos los jugadores están de acuerdo, esta partida puede excluirse de las estadísticas.",
 			votesPlayers: "Votos: {votes} - Jugadores: {players}",
 			voteExclude: "Votar para excluir la partida de las estadísticas",
@@ -473,7 +478,6 @@ export default {
 		goodsUnavailable: "Las mercancías ya no están disponibles.",
 		maxFourEnergy: "Conserva como máximo cuatro marcadores de energía.",
 		discardToCapacity: "Descarta mercancías hasta tu capacidad de carga.",
-		notCollectTurn: "No es un turno de recoger energía.",
 	},
 	nudge: {
 		loadError: "No se pudieron cargar los recordatorios de turno.",

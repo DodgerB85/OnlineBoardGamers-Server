@@ -47,6 +47,12 @@ import ActionArea from "./components/ActionArea.vue"
 const personal = usePersonalStore()
 
 model.initGame()
+watch(
+	() => store.gameflow.phase,
+	(phase) => {
+		if (phase === rf.PHASE_GAME_OVER) personal.finishedGame = true
+	}
+)
 
 const statusBanner = computed(() => {
 	const playerIndex = store.gameflow.turnOrder[0]
@@ -82,9 +88,9 @@ document.addEventListener("keyup", function (event) {
 	if (target instanceof HTMLElement && (target.closest("input, textarea, select, [contenteditable='true']") || target.isContentEditable)) return
 	if (event.key == "ArrowLeft") {
 		// left arrow
-		if (store.viewSettings.showReplay) replay.performStep(-1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(-1)
 	} else if (event.key == "ArrowRight") {
-		if (store.viewSettings.showReplay) replay.performStep(1)
+		if (store.viewSettings.showReplay && !store.viewSettings.generatingReplay) replay.performStep(1)
 	}
 })
 </script>
@@ -118,7 +124,7 @@ document.addEventListener("keyup", function (event) {
 								<DebugArea />
 							</template>
 						</div>
-						<ReplayArea v-if="store.viewSettings.replayAtBottom" />
+						<ReplayArea v-if="store.viewSettings.replayAtBottom && !store.viewSettings.generatingReplay" />
 					</template>
 				</div>
 			</div>

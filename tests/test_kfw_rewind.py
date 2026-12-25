@@ -20,14 +20,14 @@ class KfwRewindHiddenDataTests(TestCase):
             phase=4,
             maxPlayers=2,
             startingOptions="[]",
-            KFWserverData=json.dumps([[0, 0, 0, 0], [0, 0, 0]]),
+            serverData=json.dumps([[0, 0, 0, 0], [0, 0, 0]]),
         )
         self.gp_alice = GamePlayer.objects.create(game=self.game, player=self.alice, seat_order=0, is_current=True)
         self.gp_bob = GamePlayer.objects.create(game=self.game, player=self.bob, seat_order=1)
-        self.gp_alice.moveDataJSON = {"hidden": [[1, 2, 3, 4], [1, 2, 3], [["h1"]]]}
-        self.gp_bob.moveDataJSON = {"hidden": [[4, 3, 2, 1], [3, 2, 1], []]}
-        self.gp_alice.save(update_fields=["moveDataJSON"])
-        self.gp_bob.save(update_fields=["moveDataJSON"])
+        self.gp_alice.hiddenData = [[1, 2, 3, 4], [1, 2, 3], [["h1"]]]
+        self.gp_bob.hiddenData = [[4, 3, 2, 1], [3, 2, 1], []]
+        self.gp_alice.save(update_fields=["hiddenData"])
+        self.gp_bob.save(update_fields=["hiddenData"])
         self.client.force_login(self.alice)
         self.url = reverse("KFW:processKFWturn")
 
@@ -59,8 +59,8 @@ class KfwRewindHiddenDataTests(TestCase):
     def test_rewind_restores_hidden_data_on_game_players(self):
         latest_update = self._save_rewind()
 
-        self.gp_alice.moveDataJSON = {"hidden": [[9, 9, 9, 9], [9, 9, 9], []]}
-        self.gp_alice.save(update_fields=["moveDataJSON"])
+        self.gp_alice.hiddenData = [[9, 9, 9, 9], [9, 9, 9], []]
+        self.gp_alice.save(update_fields=["hiddenData"])
 
         response = self._post(
             {
@@ -71,7 +71,7 @@ class KfwRewindHiddenDataTests(TestCase):
         )
 
         self.gp_alice.refresh_from_db()
-        self.assertEqual(self.gp_alice.moveDataJSON["hidden"], [[1, 2, 3, 4], [1, 2, 3], [["h1"]]])
+        self.assertEqual(self.gp_alice.hiddenData, [[1, 2, 3, 4], [1, 2, 3], [["h1"]]])
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameData, "STATE-1")
         self.assertEqual(
@@ -85,8 +85,8 @@ class KfwRewindHiddenDataTests(TestCase):
         self.gp_alice.refresh_from_db()
         self.assertEqual(self.gp_alice.currentMoveData, "pending")
 
-        self.gp_alice.moveDataJSON = {"hidden": [[9, 9, 9, 9], [9, 9, 9], []]}
-        self.gp_alice.save(update_fields=["moveDataJSON"])
+        self.gp_alice.hiddenData = [[9, 9, 9, 9], [9, 9, 9], []]
+        self.gp_alice.save(update_fields=["hiddenData"])
 
         self._post(
             {
@@ -99,4 +99,4 @@ class KfwRewindHiddenDataTests(TestCase):
         self.gp_alice.refresh_from_db()
         self.assertEqual(self.gp_alice.currentMoveData, "")
         self.assertEqual(self.gp_alice.currentMoveTime, "")
-        self.assertEqual(self.gp_alice.moveDataJSON["hidden"], [[1, 2, 3, 4], [1, 2, 3], [["h1"]]])
+        self.assertEqual(self.gp_alice.hiddenData, [[1, 2, 3, 4], [1, 2, 3], [["h1"]]])

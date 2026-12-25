@@ -1,5 +1,7 @@
 """The canonical FCM game URL serves the Vue page; the raw-JS page is gone."""
 import json
+import os
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -22,10 +24,16 @@ class FcmShowRouteTest(TestCase):
 
     def test_show_route_serves_the_vue_page(self):
         self.client.force_login(self.player)
-        response = self.client.get(reverse("FCM:showFCMgame", args=[self.game.id]))
+        with patch.dict(os.environ, {"FCM_USE_SOURCE_CODE": "false"}):
+            response = self.client.get(reverse("FCM:showFCMgame", args=[self.game.id]))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "FCM/showFCMgame.html")
-        self.assertIn('<div id="app">', response.content.decode())
+        html = response.content.decode()
+        self.assertIn('<div id="app">', html)
+        # Cloudflare Rocket Loader must not rewrite the module bundle or reorder
+        # the inline init script (see docs/ADDING_A_NEW_GAME.md).
+        self.assertRegex(html, r'<script type="module"[^>]*data-cfasync="false"[^>]*src="[^"]*FCMvuedist/main\.js')
+        self.assertIn('<script data-cfasync="false">', html)
 
     def test_preferred_resto_colour_reaches_the_page(self):
         # 0 is the falsy case the bare `default` filter used to swallow.

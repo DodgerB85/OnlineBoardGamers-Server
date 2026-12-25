@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -14,13 +15,13 @@ const props = defineProps({
 
 const store = useModelStore();
 const personal = usePersonalStore();
+const { t } = useI18n();
 
 const allSeats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (_, i) => i));
 const shownSeats = computed(() => props.seats ?? allSeats.value);
 const mySeat = computed(() => model.mySeat());
 const mode = computed(() => store.viewSettings.mode);
 const selectedColour = computed(() => store.viewSettings.selectedColour);
-const swapCount = computed(() => controller.swapTotal());
 
 function seatPlayer(seat) {
 	return store.game.players[seat];
@@ -41,7 +42,7 @@ function ownsHand(seat) {
 }
 
 function canPick(seat) {
-	return model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
+	return store.replayIndex < 0 && model.isMyTurn() && isMine(seat) && !store.game.pending && !store.viewSettings.saving;
 }
 
 function visible(seat) {
@@ -66,11 +67,6 @@ function leaderSelected(colour) {
 	return mode.value === "leader" && selectedColour.value === colour;
 }
 
-// A leader picked from the map (the card only shows the ones off the board).
-function leaderOnBoard(seat) {
-	return mode.value === "leader" && leaderPos(seat, selectedColour.value) != null;
-}
-
 function tileSelected(colour) {
 	return mode.value === "tile" && selectedColour.value === colour;
 }
@@ -80,13 +76,11 @@ function isPicked(colour, i) {
 }
 
 function leaderTitle(colour) {
-	return `${colourName(colour)} leader off the board`;
+	return t("player.leaderOffBoard", { colour: colourName(colour) });
 }
 
 function handTitle(colour) {
-	return mode.value === "swap"
-		? `Pick ${colourName(colour).toLowerCase()} tiles to exchange`
-		: `Place a ${colourName(colour).toLowerCase()} tile`;
+	return t(mode.value === "swap" ? "player.pickTiles" : "player.placeTile", { colour: colourName(colour).toLowerCase() });
 }
 
 function clickTile(colour, index) {
@@ -106,57 +100,43 @@ function chooseLeader(colour) {
 			v-for="seat in shownSeats"
 			:key="seat"
 			class="seat"
-			:class="{ active: current(seat), mine: isMine(seat) }"
+			:class="{ active: current(seat), mine: isMine(seat), historyGlow: store.viewSettings.historySelected?.seat === seat && !store.viewSettings.historySelected?.cells?.length }"
 		>
 			<div class="seat-head">
 				<span class="avatar" :style="dynastyStyle(seat, 72)" aria-hidden="true"></span>
 				<div class="identity">
-					<div class="name">
+					<div class="name" :style="{ color: model.seatColour(seat) }">
 						{{ model.seatName(seat) }}
-						<span v-if="seat === personal.pov && !model.isAiSeat(seat)" class="you">(you)</span>
+						<span v-if="seat === personal.pov && !model.isAiSeat(seat)" class="you">{{ $t("player.you") }}</span>
 					</div>
 					<div class="tags">
-						<span v-if="current(seat)" class="current">● playing</span>
+						<span v-if="current(seat)" class="current">● {{ $t("player.playing") }}</span>
 						<span v-if="current(seat) && !store.game.pending && !store.game.gameOver" class="actions-left">
-							{{ 2 - store.game.actionsUsed }} action(s) left
+							{{ $t("player.actionsLeft", { count: 2 - store.game.actionsUsed }) }}
 						</span>
-						<span v-if="model.isAiSeat(seat)" class="missing">AI</span>
-						<span v-if="model.isMissing(seat)" class="missing">missing</span>
+						<span v-if="model.isAiSeat(seat)" class="missing">{{ $t("player.ai") }}</span>
+						<span v-if="model.isMissing(seat)" class="missing">{{ $t("player.missing") }}</span>
 						<span class="mark">{{ model.markForSeat(seat) }}</span>
 					</div>
 				</div>
 			</div>
 
-			<div v-if="offBoardLeaders(seat).length" class="leader-row" aria-label="Leaders off the board">
-				<button
-					v-for="colour in offBoardLeaders(seat)"
-					:key="colour"
-					type="button"
-					class="leader-slot pieceButton"
-					:class="{ selected: leaderSelected(colour) }"
-					:disabled="!canPick(seat)"
-					:aria-pressed="leaderSelected(colour)"
-					:aria-label="leaderTitle(colour)"
-					@click="chooseLeader(colour)"
-				>
-					<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
-				</button>
-			</div>
-
-			<div class="card-controls" v-if="isMine(seat) && !store.game.gameOver">
-				<template v-if="mode === 'swap'">
-					<button type="button" :disabled="!canPick(seat) || swapCount <= 0" @click="controller.swapSelected">
-						Confirm swap ({{ swapCount }}/6)
+			<div v-if="offBoardLeaders(seat).length" class="leader-row" :aria-label="$t('player.leadersOffBoard')">
+				<template v-for="colour in offBoardLeaders(seat)" :key="colour">
+					<button
+						v-if="canPick(seat)"
+						type="button"
+						class="leader-slot pieceButton"
+						:class="{ selected: leaderSelected(colour) }"
+						:aria-pressed="leaderSelected(colour)"
+						:aria-label="leaderTitle(colour)"
+						@click="chooseLeader(colour)"
+					>
+						<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
 					</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
-				</template>
-				<template v-else>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.selectSwapMode">Swap tiles</button>
-					<button v-if="leaderOnBoard(seat)" type="button" :disabled="!canPick(seat)" @click="controller.withdrawLeader(selectedColour)">
-						Withdraw leader
-					</button>
-					<button v-if="mode !== 'idle'" type="button" :disabled="!canPick(seat)" @click="controller.resetSelection">Cancel</button>
-					<button type="button" :disabled="!canPick(seat)" @click="controller.endTurn">Pass &amp; End Turn</button>
+					<span v-else class="leader-slot pieceInfo" :title="leaderTitle(colour)">
+						<span class="leader-disc" :style="leaderStyle(seat, colour, 44)"></span>
+					</span>
 				</template>
 			</div>
 
@@ -166,12 +146,11 @@ function chooseLeader(colour) {
 					{{ seatPlayer(seat).treasures }}
 				</span>
 				<button
-					v-if="isMine(seat)"
+					v-if="isMine(seat) && canPick(seat) && seatPlayer(seat).catastrophes > 0"
 					type="button"
 					class="stat catastrophe-button pieceButton"
 					:aria-pressed="mode === 'catastrophe'"
-					:disabled="!canPick(seat) || seatPlayer(seat).catastrophes <= 0"
-					aria-label="Place a catastrophe"
+					:aria-label="$t('player.placeCatastrophe')"
 					@click="controller.selectCatastrophe"
 				>
 					<span class="catastrophe" :style="catastropheStyle(48)" aria-hidden="true"></span>
@@ -183,15 +162,15 @@ function chooseLeader(colour) {
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="score-row" aria-label="Victory points">
+			<div v-if="visible(seat)" class="score-row" :aria-label="$t('player.victoryPoints')">
 				<span v-for="row in scoreRows(seatPlayer(seat).score)" :key="row.colour" class="score-cube" :class="`c-${row.colour}`">
 					{{ row.value }}
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="need-row" aria-label="Needed colours">
-				<span class="need-label">Need:</span>
-				<span v-if="need(seat).length === 4" class="need-any">any</span>
+			<div v-if="visible(seat)" class="need-row" :aria-label="$t('player.neededColours')">
+				<span class="need-label">{{ $t("player.needLabel") }}</span>
+				<span v-if="need(seat).length === 4" class="need-any">{{ $t("player.any") }}</span>
 				<template v-else>
 					<span
 						v-for="colour in need(seat)"
@@ -202,20 +181,21 @@ function chooseLeader(colour) {
 				</template>
 			</div>
 
-			<div v-if="ownsHand(seat)" class="hand" :class="{ swapping: mode === 'swap' }" aria-label="Hand">
+			<div v-if="ownsHand(seat)" class="hand" :class="{ swapping: mode === 'swap' }" :aria-label="$t('player.hand')">
 				<template v-for="colour in COLOURS" :key="colour">
-					<button
-						v-for="i in seatPlayer(seat).hand[colour]"
-						:key="`${colour}${i}`"
-						type="button"
-						class="hand-tile pieceButton"
-						:class="{ selected: tileSelected(colour), picked: isPicked(colour, i) }"
-						:style="tileStyle(colour, 44)"
-						:disabled="!canPick(seat)"
-						:aria-pressed="tileSelected(colour) || isPicked(colour, i)"
-						:aria-label="handTitle(colour)"
-						@click="clickTile(colour, i)"
-					></button>
+					<template v-for="i in seatPlayer(seat).hand[colour]" :key="`${colour}${i}`">
+						<button
+							v-if="canPick(seat)"
+							type="button"
+							class="hand-tile pieceButton"
+							:class="{ selected: tileSelected(colour), picked: isPicked(colour, i) }"
+							:style="tileStyle(colour, 44)"
+							:aria-pressed="tileSelected(colour) || isPicked(colour, i)"
+							:aria-label="handTitle(colour)"
+							@click="clickTile(colour, i)"
+						></button>
+						<span v-else class="hand-tile tileInfo" :style="tileStyle(colour, 44)" :title="handTitle(colour)"></span>
+					</template>
 				</template>
 			</div>
 		</div>
@@ -294,13 +274,6 @@ function chooseLeader(colour) {
 	font-weight: bold;
 }
 
-.card-controls {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin: 9px 0;
-}
-
 .missing {
 	color: #8b1d1d;
 }
@@ -320,6 +293,10 @@ function chooseLeader(colour) {
 	background: transparent;
 	font: inherit;
 	cursor: pointer;
+}
+
+.pieceInfo {
+	cursor: default;
 }
 
 .leader-slot:hover:enabled {
@@ -458,12 +435,17 @@ function chooseLeader(colour) {
 }
 
 .hand-tile {
+	display: inline-block;
 	border: 0;
 	padding: 0;
 	background-color: transparent;
 	background-repeat: no-repeat;
 	border-radius: 3px;
 	cursor: pointer;
+}
+
+.tileInfo {
+	cursor: default;
 }
 
 .hand-tile:disabled {
@@ -483,18 +465,13 @@ function chooseLeader(colour) {
 	outline-offset: 1px;
 }
 
-/* The rails sit under the board on narrow screens, so the seat cards share a row. */
-@media (max-width: 1300px) {
-	.player-cards {
-		display: flex;
-		flex: 1;
-		flex-wrap: wrap;
-		gap: 8px;
-		min-width: 0;
-	}
-
-	.seat {
-		flex: 1 1 260px;
+.seat.historyGlow {
+	box-shadow: 0 0 0 3px #ffd700;
+	animation: historySeatGlow 0.6s infinite alternate;
+}
+@keyframes historySeatGlow {
+	to {
+		box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.25);
 	}
 }
 </style>

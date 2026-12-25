@@ -101,6 +101,8 @@ export const useModelStore = defineStore("model", () => {
 		selectingBoard: false,
 		showReplay: false,
 		generatingReplay: false,
+		replayProgress: 0,
+		replayAtBottom: false,
 		showStatsExcludeDropdown: false,
 		retryAction: null,
 	})

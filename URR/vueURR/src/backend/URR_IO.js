@@ -92,6 +92,7 @@ export async function saveGame(saveRewind = true) {
 		allIsCurrentPlayerSeats: allIsCurrentPlayerSeats,
 		allRemainingPlayerSeats: allRemainingPlayerSeats,
 	}
+	if (personal.pov >= 0) postData.checkName = store.players[personal.pov]?.name
 
 	console.log("Saving data....")
 
@@ -379,6 +380,7 @@ export async function kickout() {
 				gameID: personal.gameID,
 				kickedName: kickedPlayerObj.name,
 				kickedSeat: kickedPlayerIndex,
+				seat: personal.pov,
 				latestUpdate: personal.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
@@ -474,28 +476,6 @@ export async function checkForLatestData() {
 	}
 }
 
-export async function submitBug(bugContent) {
-	const store = useModelStore()
-	const personal = usePersonalStore()
-	store.viewSettings.showLoader = true
-	try {
-		const response = await fetch("/URR/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({ gameID: personal.gameID, action: "bugentry", description: bugContent, gameData: funcs.exportURRmodel() }),
-			headers: { "X-CSRFToken": funcs.getCookie("csrftoken") },
-		})
-		if (!response.ok) throw new Error("Network response was not ok")
-		const data = await response.json()
-		if (data.bugEntrySuccess) {
-			store.gameMessages.successText = t("io.bugSubmitted")
-			store.viewSettings.showBug = false
-		} else store.gameMessages.errorText = t("io.notesWebmaster")
-	} catch (error) {
-		console.error("Error submitting bug:", error)
-		store.gameMessages.errorText = t("io.notesWebmaster")
-	}
-	store.viewSettings.showLoader = false
-}
 
 export async function loadRewind() {
 	const store = useModelStore()

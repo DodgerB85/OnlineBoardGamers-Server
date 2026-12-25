@@ -1,19 +1,25 @@
 <script setup>
+import { isObjectiveCard, unlockableLabel } from "../js/ROWcore"
+import { OBJECTIVE_CARD_TYPES } from "../js/ROWdata"
 /**
  * Player table, ported from the boardgamefiesta GWT player-board.component
  * (GPL-3.0, Tom Wetjens): player_board_{color}.jpg backdrop, positioned worker
- * tiles, temporary-certificate markers, auxiliary-action squares and unlock
+ * tiles, temporary-certificate markers, auxiliary-action circles and unlock
  * discs with the same coordinates as the original SVG.
  */
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import * as rf from "../js/ROWreference"
 import * as controller from "../js/ROWcontroller"
 import * as map from "../js/ROWmap"
+import { SUPER_USERS } from "../js/ROWreference"
 import * as view from "../js/ROWview"
+import { useZoomPreview } from "../js/ROWzoom"
 import { useModelStore } from "../stores/ROWstore.js"
 import { usePersonalStore } from "../stores/ROWpersonal.js"
+import PlayedObjectiveCard from "./PlayedObjectiveCard.vue"
 import CardView from "./CardView.vue"
+import ZoomOverlay from "./ZoomOverlay.vue"
 
 const props = defineProps({ playerName: { type: String, default: "" } })
 
@@ -34,6 +40,7 @@ const readonly = computed(() => {
 	const g = game.value
 	if (!g) return true
 	if (personal.trainingGame) return false
+	if (SUPER_USERS.includes(personal.name)) return props.playerName !== window.initData?.playerNames?.[personal.pov]
 	if (!personal.name) return true
 	return props.playerName !== personal.name
 })
@@ -43,7 +50,7 @@ const readonly = computed(() => {
 const interactive = computed(() => {
 	const g = game.value
 	if (!g) return false
-	if (personal.trainingGame) return props.playerName === g.currentPlayer
+	if (personal.trainingGame || SUPER_USERS.includes(personal.name)) return props.playerName === g.currentPlayer
 	return !!personal.name && props.playerName === personal.name
 })
 const actable = computed(() => interactive.value && controller.canAct())
@@ -58,12 +65,15 @@ const ps = computed(() => {
 })
 const color = computed(() => {
 	const g = game.value
-	return g && ps.value ? g.state.players.find((p) => p.name === ps.value.player)?.color?.toLowerCase() ?? "red" : "red"
+	return view.displayColour(g?.state.players.find((p) => p.name === ps.value?.player))
 })
 const playerCount = computed(() => game.value?.state.players.length ?? 2)
 
 const edition = computed(() => game.value?.edition ?? "FIRST")
 const SECOND = computed(() => edition.value === "SECOND")
+const rttn = computed(() => !!game.value?.isRailsToTheNorth())
+/** Direct station upgrade: clicking an eligible player-board disc pays and places it in one step. */
+const stationUpgradeOffer = computed(() => (actable.value && game.value ? map.stationUpgradeByDisc(game.value, store.actions) : null))
 
 // Worker tiles: the reference draws count-1 tiles (the last one is the "free" worker).
 const cowboys = computed(() => Math.max(0, (ps.value?.getNumberOfCowboys() ?? 0) - 1))
@@ -93,6 +103,14 @@ function discUnlockAction(d) {
 	return null
 }
 
+function stationUpgradeDisc(d) {
+	return map.stationUpgradeDiscAction(game.value, stationUpgradeOffer.value, d)
+}
+
+function discSelectable(d) {
+	return !!(discUnlockAction(d) || stationUpgradeDisc(d))
+}
+
 function unlocked(u, atLeast = 1) {
 	return (ps.value?.unlocked[u] ?? 0) >= atLeast
 }
@@ -106,20 +124,42 @@ const AUX_ROW_DEFS = [
 	{ id: "aux-move-engine-backwards", y: 204, single: ActionType.PAY_1_DOLLAR_AND_MOVE_ENGINE_1_BACKWARDS_TO_GAIN_1_CERTIFICATE, double: ActionType.PAY_2_DOLLARS_AND_MOVE_ENGINE_2_BACKWARDS_TO_GAIN_2_CERTIFICATES },
 	{ id: "aux-move-engine-forward", y: 288, single: ActionType.PAY_1_DOLLAR_TO_MOVE_ENGINE_1_FORWARD, double: ActionType.PAY_2_DOLLARS_TO_MOVE_ENGINE_2_FORWARD },
 ]
+const DRAW_ACTIONS = new Set([
+	ActionType.DRAW_UP_TO_CARD,
+	ActionType.DRAW_CARD,
+	ActionType.DRAW_2_CARDS,
+	ActionType.DRAW_3_CARDS,
+	ActionType.DRAW_4_CARDS,
+	ActionType.DRAW_5_CARDS,
+	ActionType.DRAW_6_CARDS,
+])
+
+// The two printed helper circles: left = single action, right = double action.
+const AUX_CIRCLE_X = { single: 38, double: 138 }
+const AUX_CIRCLE_R = 27
 
 const auxRows = computed(() => [...AUX_ROW_DEFS, {
 	id: "aux-remove-card",
 	y: 368,
 	single: auxRemoveCardAction.value,
 	double: auxRemoveCard2Action.value,
-}].map((row) => ({
-	...row,
-	action: store.actions.includes(row.double) ? row.double : row.single,
-})))
+}].map((row) => ({ ...row, cy: row.y + 27 })))
+
+/** Aux wrapper from a multi-action building waits for its printed region click. */
+const waitingBuildingActions = computed(() => {
+	const g = game.value
+	if (!g) return []
+	return map.unfocusedBuildingActions(g, store.actions, store.focusedBuildingAction)
+})
+/** Live actions whose targets/choices may light up now. */
+const focusedActions = computed(() => store.actions.filter((a) => !waitingBuildingActions.value.includes(a)))
 
 const auxWrapper = computed(() => {
 	if (!actable.value) return null
-	return [ActionType.SINGLE_AUXILIARY_ACTION, ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION].find((a) => store.actions.includes(a)) ?? null
+	const wrapper = [ActionType.SINGLE_AUXILIARY_ACTION, ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION].find((a) => store.actions.includes(a)) ?? null
+	if (!wrapper) return null
+	if (waitingBuildingActions.value.includes(wrapper)) return null
+	return wrapper
 })
 
 /** Actions the live single/double auxiliary wrapper still offers. */
@@ -133,10 +173,9 @@ function auxOfferedActions() {
 	return out
 }
 
-function auxRowAvailable(row) {
+function auxActionAvailable(action) {
 	if (!actable.value || !auxWrapper.value) return false
-	const offered = auxOfferedActions()
-	return offered.has(row.double) || offered.has(row.single)
+	return auxOfferedActions().has(action)
 }
 
 function runAuxiliaryAction(action) {
@@ -144,16 +183,65 @@ function runAuxiliaryAction(action) {
 		store.selectAction(action)
 		return
 	}
-	controller.perform({ type: action })
+	controller.perform(DRAW_ACTIONS.has(action) ? { type: action, upTo: true } : { type: action })
 }
 
-function activateAuxiliaryAction(row) {
-	if (!actable.value || !auxWrapper.value) return
-	// The wrapper only opens the choice; picking the row's best action is the player's click.
+const hoveredAuxRow = ref(null)
+
+function activateAuxiliaryAction(action) {
+	if (!actable.value || !auxWrapper.value || !auxActionAvailable(action)) return
+	const needed = map.auxiliaryCardsToRemove(action)
+	if (needed > hand.value.length) {
+		store.gameMessages.errorText = t("row.errors.NO_CARDS_TO_REMOVE")
+		return
+	}
+	hoveredAuxRow.value = null
+	// The wrapper only opens the choice; the clicked circle is the player's pick.
 	if (!controller.perform({ type: auxWrapper.value })) return
-	const after = store.actions.includes(row.double) ? row.double : store.actions.includes(row.single) ? row.single : null
-	if (after) runAuxiliaryAction(after)
+	runAuxiliaryAction(action)
 }
+
+/** RttN's extra auxiliary circle only opens the wrapper; the next click is a 2-value card. */
+const branchletAction = ActionType.DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET
+const branchletCards = computed(() => {
+	const cards = ps.value?.hand ?? []
+	return cards.filter((card) => map.cardActionsFor(card, cards, [branchletAction]).length > 0)
+})
+const branchletSingleAvailable = computed(
+	() =>
+		actable.value &&
+		!!auxWrapper.value &&
+		(ps.value?.branchlets ?? 0) > 0 &&
+		branchletCards.value.length > 0 &&
+		auxActionAvailable(branchletAction),
+)
+const branchletDoubleAvailable = computed(() =>
+	branchletSingleAvailable.value &&
+	auxWrapper.value === ActionType.SINGLE_OR_DOUBLE_AUXILIARY_ACTION &&
+	(ps.value?.hasAllUnlocked(Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET) ?? false),
+)
+
+function openBranchletAux(double = false) {
+	if (!branchletSingleAvailable.value || (double && !branchletDoubleAvailable.value)) return
+	controller.perform({ type: auxWrapper.value })
+}
+
+// The five printed bell spaces in player_rttn_*.jpg. Setup puts three branchlet
+// tokens on each; the leftmost occupied space is emptied first.
+const RTTN_BELL_X = [378, 446.5, 515, 583, 652]
+const branchletTokens = computed(() => {
+	const left = Math.max(0, Math.min(15, ps.value?.branchlets ?? 0))
+	const occupied = Math.ceil(left / 3)
+	const first = RTTN_BELL_X.length - occupied
+	return RTTN_BELL_X.flatMap((cx, i) => {
+		if (i < first) return []
+		const count = i === first ? left - 3 * (occupied - 1) : 3
+		return Array.from({ length: count }, (_, k) => ({ cx, cy: 120 - k * 16 }))
+	})
+})
+
+// The extra player disc sits on the 2x action until its unlock is bought.
+const RTTN_DISC = { u: Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET, cx: 269, cy: 110, black: false, nth: 2 }
 
 // Unlock discs: [unlockable, cx, cy, color] (white = first disc of a pair).
 const DISCS = [
@@ -186,6 +274,11 @@ function onWorker(kind) {
 }
 
 function unlock(d) {
+	const upgrade = stationUpgradeDisc(d)
+	if (upgrade) {
+		controller.perform({ type: upgrade.type }, { type: upgrade.unlock, unlock: d.u })
+		return
+	}
 	const type = discUnlockAction(d)
 	if (!type) return
 	controller.perform({ type, unlock: d.u })
@@ -201,7 +294,7 @@ const PAIR_ACTIONS = new Set([ActionType.DISCARD_PAIR_TO_GAIN_3_DOLLARS, ActionT
 
 function applicableCardActions(card) {
 	if (!actable.value || !card) return []
-	const actions = map.cardActionsFor(card, hand.value, store.actions)
+	const actions = map.cardActionsFor(card, hand.value, focusedActions.value)
 	// A building hotspot may have armed one specific action: keep the table focused on it.
 	if (store.selectedAction) return actions.filter((a) => a === store.selectedAction)
 	if (actions.length || !auxWrapper.value) return actions
@@ -232,16 +325,30 @@ const pairToDiscard = computed(() => {
 // Personal collections + card stacks (public info; shown on every board).
 const drawStackSize = computed(() => ps.value?.drawStack.length ?? 0)
 const discardSize = computed(() => ps.value?.discardPile.length ?? 0)
-const showStack = ref(null) // "draw" | "discard"
+const drawDiscard = computed(() => (actable.value && game.value ? game.value.getDrawDiscardState?.() ?? null : null))
+const drawsLeft = computed(() => drawDiscard.value?.drawsLeft ?? 0)
+const discardsNeeded = computed(() => drawDiscard.value?.discardsNeeded ?? 0)
+const showStack = ref(null) // "draw" | "discard" | "objectives" | "buildings"
+const playedObjectives = computed(() => (ps.value?.objectives ?? []).map((id) => OBJECTIVE_CARD_TYPES[id]).filter(Boolean))
+/** Private buildings still in this player's supply, in their own color. */
+const buildings = computed(() => (ps.value?.buildings ?? []).map((name) => ({ name, img: view.buildingImage(edition.value, name, color.value) })))
+const objectiveOutcomes = computed(() => game.value?.isEnded() ? game.value.scoreObjectives(ps.value).objectives : [])
+
+// ---- building zoom: hover shows the tile at twice its size, a tap or click pins it ----
+const { zoom: zoomedBuilding, enterZoom, leaveZoom, pinZoom, closeZoom } = useZoomPreview()
+// Closing the tray must not leave a pinned zoom floating over the board.
+watch(showStack, (stack) => {
+	if (stack !== "buildings") closeZoom()
+})
 /** Display copy only: sorted by value so the pile's real order can never leak. */
 function displayOrder(a, b) {
 	return (a.value ?? 0) - (b.value ?? 0) || String(a.type).localeCompare(String(b.type)) || (a.points ?? 0) - (b.points ?? 0)
 }
 const viewedCards = computed(() => {
 	const p = ps.value
-	if (!p) return []
-	if (showStack.value === "draw") return [...p.drawStack].sort(displayOrder)
-	if (showStack.value === "discard") return [...p.discardPile]
+	if (!p || readonly.value) return []
+	if (showStack.value === "draw") return [...p.drawStack].filter(Boolean).sort(displayOrder)
+	if (showStack.value === "discard") return [...p.discardPile].filter(Boolean)
 	return []
 })
 function toggleStack(which) {
@@ -279,21 +386,14 @@ const CERT_GAINS = new Set([
 	ActionType.MAX_CERTIFICATES,
 	ActionType.GAIN_2_CERTIFICATES_AND_2_DOLLARS_PER_TEEPEE_PAIR,
 	ActionType.GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL,
-])
-const DRAW_ACTIONS = new Set([
-	ActionType.DRAW_CARD,
-	ActionType.DRAW_2_CARDS,
-	ActionType.DRAW_3_CARDS,
-	ActionType.DRAW_4_CARDS,
-	ActionType.DRAW_5_CARDS,
-	ActionType.DRAW_6_CARDS,
+	ActionType.GAIN_1_CERTIFICATE_PER_BELL,
 ])
 const EXCHANGE_ACTIONS = new Set([ActionType.GAIN_EXCHANGE_TOKEN, ActionType.USE_EXCHANGE_TOKEN])
 
-const liveDollarGains = computed(() => store.actions.filter((a) => DOLLAR_GAINS.has(a)))
-const liveCertGains = computed(() => store.actions.filter((a) => CERT_GAINS.has(a)))
-const liveDraws = computed(() => store.actions.filter((a) => DRAW_ACTIONS.has(a)))
-const liveExchange = computed(() => store.actions.filter((a) => EXCHANGE_ACTIONS.has(a)))
+const liveDollarGains = computed(() => focusedActions.value.filter((a) => DOLLAR_GAINS.has(a)))
+const liveCertGains = computed(() => focusedActions.value.filter((a) => CERT_GAINS.has(a)))
+const liveDraws = computed(() => focusedActions.value.filter((a) => DRAW_ACTIONS.has(a)))
+const liveExchange = computed(() => focusedActions.value.filter((a) => EXCHANGE_ACTIONS.has(a)))
 const canCollectDollars = computed(() => actable.value && liveDollarGains.value.length > 0)
 const canCollectCerts = computed(() => actable.value && liveCertGains.value.length > 0)
 const canDraw = computed(() => actable.value && liveDraws.value.length > 0)
@@ -320,14 +420,31 @@ function collectCerts() {
 	if (actable.value) performLive(liveCertGains.value)
 }
 function clickExchange() {
-	if (actable.value) performLive(liveExchange.value)
+	if (!actable.value) return
+	const action = liveExchange.value[0]
+	const use = (a) => controller.perform(a === ActionType.USE_EXCHANGE_TOKEN ? { type: a, upTo: true } : { type: a })
+	if (liveExchange.value.length === 1) use(action)
+	else if (liveExchange.value.length > 1) menu.value = liveExchange.value.map((a) => ({ label: view.humanizeAction(a), run: () => use(a) }))
+}
+function performDraw(action) {
+	controller.perform({ type: action, upTo: true })
 }
 function clickDrawPile() {
+	if (readonly.value) return
 	if (!actable.value || !liveDraws.value.length) {
 		toggleStack("draw")
 		return
 	}
-	performLive(liveDraws.value)
+	// The draw-up-to flow draws one card per click; a setup action starts it.
+	if (liveDraws.value.includes(ActionType.DRAW_UP_TO_CARD)) {
+		controller.perform({ type: ActionType.DRAW_UP_TO_CARD })
+		return
+	}
+	if (liveDraws.value.length === 1) {
+		performDraw(liveDraws.value[0])
+		return
+	}
+	menu.value = liveDraws.value.map((a) => ({ label: view.humanizeAction(a), run: () => performDraw(a) }))
 }
 
 function isCattle(card) {
@@ -373,44 +490,67 @@ function selectCard(card) {
 </script>
 
 <template>
-	<div v-if="ps" id="playerBoard" :style="{ borderColor: color }">
+	<div v-if="ps" id="playerBoard" :class="{ historyGlow: !!store.historyHighlights.playerName && (store.historyHighlights.playerName === props.playerName || store.historyHighlights.playerName === ps.player) }" :style="{ borderColor: color }">
 		<div class="header">
-			<span class="balance" :class="{ selectable: canCollectDollars }" @click="collectDollars">${{ ps.balance }}</span>
-			<span v-if="ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
-			<span :class="{ selectable: canCollectCerts }" @click="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
+			<strong :style="{ color }">{{ view.displayName(ps.player) }}</strong>
+			<span class="balance" :class="{ selectable: canCollectDollars }" :role="canCollectDollars ? 'button' : undefined" :tabindex="canCollectDollars ? 0 : undefined" @click="collectDollars" @keydown.enter.prevent="collectDollars" @keydown.space.prevent="collectDollars">${{ ps.balance }}</span>
+			<span v-if="!readonly && ps.handValue()">{{ t('row.playerTable.handValue', { value: ps.handValue() }) }}</span>
+			<span :class="{ selectable: canCollectCerts }" :role="canCollectCerts ? 'button' : undefined" :tabindex="canCollectCerts ? 0 : undefined" @click="collectCerts" @keydown.enter.prevent="collectCerts" @keydown.space.prevent="collectCerts">{{ t('row.playerTable.certs', { temp: ps.tempCertificates, total: ps.tempCertificates + ps.permanentCertificates() }) }}</span>
 			<span>{{ t('row.playerTable.engine', { space: store.game?.getRailroadTrack().currentSpace(ps.player) }) }}</span>
 		</div>
 		<div class="collections">
-			<span class="stack" :class="{ drawable: canDraw }" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile">
+			<span class="stack" :class="{ drawable: canDraw }" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="canDraw ? t('row.actionArea.clickHighlighted') : t('row.playerTable.drawPileTitle', { count: drawStackSize })" @click="clickDrawPile" @keydown.enter.prevent="clickDrawPile" @keydown.space.prevent="clickDrawPile">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ drawStackSize }}</b><em class="stackLabel">{{ t('app.draw') }}</em>
+				<span v-if="drawsLeft" class="drawLeft" :title="t('row.actionArea.drawsLeft', { count: drawsLeft })">{{ drawsLeft }}</span>
 			</span>
-			<span class="stack discard" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="toggleStack('discard')">
+			<span class="stack discard" :role="!readonly ? 'button' : undefined" :tabindex="!readonly ? 0 : undefined" :title="t('row.playerTable.discardPileTitle', { count: discardSize })" @click="!readonly && toggleStack('discard')" @keydown.enter.prevent="!readonly && toggleStack('discard')" @keydown.space.prevent="!readonly && toggleStack('discard')">
 				<img :src="view.cardBackGreyImage()" alt="" /><b>{{ discardSize }}</b><em class="stackLabel">{{ t('app.discard') }}</em>
 			</span>
-			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect" :src="m.img" :title="view.humanizeAction(m.name)" alt="" />
-			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :title="t('row.popover.exchangeTokens')" @click="clickExchange">
+			<button type="button" class="objectiveStack" :class="{ selected: showStack === 'objectives' }" :aria-label="t('row.playerTable.playedObjectives') + ': ' + playedObjectives.length" :title="t('row.playerTable.playedObjectives') + ' (' + playedObjectives.length + ')'" :aria-expanded="showStack === 'objectives'" @click="toggleStack('objectives')">
+				<img :src="view.getImage('icon-objectives')" alt="" /><b>{{ playedObjectives.length }}</b>
+			</button>
+			<button type="button" class="objectiveStack houseStack" :class="{ selected: showStack === 'buildings' }" :aria-label="t('row.buildingsDialog') + ': ' + buildings.length" :title="t('row.buildingsDialog') + ' (' + buildings.length + ')'" :aria-expanded="showStack === 'buildings'" @click="toggleStack('buildings')">
+				<img :src="view.getImage('icon-house')" alt="" /><b>{{ buildings.length }}</b>
+			</button>
+			<img v-for="m in collections.masters" :key="'sm' + m.name" class="collect zoomable" :src="m.img" :title="view.humanizeAction(m.name)" alt="" @mouseenter="enterZoom($event, m)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, m)" />
+			<span v-if="exchangeEdition && (collections.exchangeTokens > 0 || canUseExchange)" class="collect exchange" :class="{ selectable: canUseExchange }" :role="canUseExchange ? 'button' : undefined" :tabindex="canUseExchange ? 0 : undefined" :title="t('row.popover.exchangeTokens')" @click="clickExchange" @keydown.enter.prevent="clickExchange" @keydown.space.prevent="clickExchange">
 				<img :src="view.exchangeTokenImage()" alt="" /><b>{{ collections.exchangeTokens }}</b>
 			</span>
 			<img v-for="(h, i) in collections.hazards" :key="'hz' + i" class="collect" :src="h.img" :title="h.label" alt="" />
 			<img v-for="(tp, i) in collections.teepees" :key="'tp' + i" class="collect" :src="tp.img" :title="tp.label" alt="" />
 			<img v-if="collections.token" class="collect" :src="view.jobMarketTokenImage()" :title="t('row.playerTable.jobMarketToken')" alt="" />
 		</div>
+		<section v-if="showStack === 'objectives'" class="tray" :aria-label="t('row.playerTable.playedObjectives')" @keydown.esc.stop="showStack = null">
+			<header><span>{{ t('row.playerTable.playedObjectives') }} · {{ playedObjectives.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
+			<div class="trayCards"><PlayedObjectiveCard v-for="(card, i) in playedObjectives" :key="i" :card="card" :outcome="objectiveOutcomes.find(outcome => outcome.index === i)" /><span v-if="!playedObjectives.length" class="empty">{{ t('app.empty') }}</span></div>
+		</section>
+		<section v-if="showStack === 'buildings'" class="tray" :aria-label="t('row.buildingsDialog')" @keydown.esc.stop="showStack = null">
+			<header><span>{{ t('row.buildingsDialog') }} · {{ buildings.length }}</span><button class="trayClose" :aria-label="t('panels.close')" :title="t('panels.close')" @click="showStack = null">×</button></header>
+			<div class="trayBuildings" :class="{ secondEdition: SECOND }"><figure v-for="b in buildings" :key="b.name" class="buildingTile"><img :src="b.img" :alt="b.name" :title="b.name" @mouseenter="enterZoom($event, b)" @mouseleave="leaveZoom" @pointerup="pinZoom($event, b)" /><figcaption>{{ b.name }}</figcaption></figure><span v-if="!buildings.length" class="empty">{{ t('app.empty') }}</span></div>
+		</section>
+		<ZoomOverlay :zoom="zoomedBuilding" :img="zoomedBuilding?.subject.img ?? ''" @close="closeZoom" />
 		<div class="hand">
+			<span v-if="drawDiscard" class="handHint">{{ t('row.actionArea.drawDiscardSummary', { draws: drawsLeft, discards: discardsNeeded }) }}</span>
 			<template v-if="!readonly">
-				<CardView
-					v-for="(card, i) in hand"
-					:key="i"
-					class="handCard"
-					:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
-					:card="card"
-					:tabindex="canSelectCard(card) ? 0 : undefined"
-					role="button"
-					@mouseenter="hoveredCard = i"
-					@mouseleave="hoveredCard = null"
-					@click="selectCard(card)"
-					@keydown.enter.prevent="selectCard(card)"
-					@keydown.space.prevent="selectCard(card)"
-				/>
+				<template v-for="(card, i) in hand" :key="i">
+					<div v-if="!card" class="handCard back"><img :src="view.cardBackGreyImage()" alt="" draggable="false" /></div>
+					<CardView
+						v-else
+						class="handCard"
+						:zoom="!canSelectCard(card) || isObjectiveCard(card)"
+						:pin="!canSelectCard(card)"
+						:class="{ selectable: canSelectCard(card), pair: pairToDiscard.has(i), dimmed: !!store.selectedAction && !canSelectCard(card) }"
+						:card="card"
+						:tabindex="canSelectCard(card) ? 0 : undefined"
+						:role="canSelectCard(card) ? 'button' : undefined"
+						:aria-label="card.id || card.type"
+						@mouseenter="hoveredCard = i"
+						@mouseleave="hoveredCard = null"
+						@click="selectCard(card)"
+						@keydown.enter.prevent="selectCard(card)"
+						@keydown.space.prevent="selectCard(card)"
+					/>
+				</template>
 			</template>
 			<template v-else>
 				<div v-for="i in hand.length" :key="i" class="handCard back">
@@ -426,67 +566,143 @@ function selectCard(card) {
 			<!-- workers (count-1 like the original; the last one is on deck) -->
 			<g v-for="i in cowboys" :key="'c' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('COWBOY')" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'cowboy') }" :tabindex="workerEligible(i - 1, 'cowboy') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('cowboy')" @keydown.enter.prevent="onWorker('cowboy')" @keydown.space.prevent="onWorker('cowboy')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="71" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'cowboy') }" :tabindex="workerEligible(i - 1, 'cowboy') ? 0 : undefined" :role="workerEligible(i - 1, 'cowboy') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('cowboy')" @keydown.enter.prevent="onWorker('cowboy')" @keydown.space.prevent="onWorker('cowboy')" />
 			</g>
 			<g v-for="i in craftsmen" :key="'k' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('CRAFTSMAN')" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'craftsman') }" :tabindex="workerEligible(i - 1, 'craftsman') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('craftsman')" @keydown.enter.prevent="onWorker('craftsman')" @keydown.space.prevent="onWorker('craftsman')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="113" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'craftsman') }" :tabindex="workerEligible(i - 1, 'craftsman') ? 0 : undefined" :role="workerEligible(i - 1, 'craftsman') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('craftsman')" @keydown.enter.prevent="onWorker('craftsman')" @keydown.space.prevent="onWorker('craftsman')" />
 			</g>
 			<g v-for="i in engineers" :key="'e' + i" transform="scale(2.2,2.2)">
 				<image :href="view.workerImage('ENGINEER')" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" />
-				<rect class="worker" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'engineer') }" :tabindex="workerEligible(i - 1, 'engineer') ? 0 : undefined" role="button" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('engineer')" @keydown.enter.prevent="onWorker('engineer')" @keydown.space.prevent="onWorker('engineer')" />
+				<rect class="worker" :x="122 + (i - 1) * 36.7" y="155" width="33" height="39" rx="6" ry="6" :class="{ selectable: workerEligible(i - 1, 'engineer') }" :tabindex="workerEligible(i - 1, 'engineer') ? 0 : undefined" :role="workerEligible(i - 1, 'engineer') ? 'button' : undefined" :aria-label="view.humanizeAction(ActionType.APPOINT_STATION_MASTER)" @click="onWorker('engineer')" @keydown.enter.prevent="onWorker('engineer')" @keydown.space.prevent="onWorker('engineer')" />
 			</g>
 
 			<!-- temporary certificates -->
-			<rect v-for="m in certMarkers" v-show="tempCertificates === m.n" :key="'cert' + m.n" class="marker" x="744" :y="m.y" width="30" height="30" />
+			<g v-for="m in certMarkers" v-show="tempCertificates === m.n" :key="'cert' + m.n" class="certificateMarker" aria-hidden="true">
+				<rect x="744" :y="m.y" width="30" height="30" rx="4" />
+				<text x="759" :y="m.y + 15" text-anchor="middle" dominant-baseline="central">{{ m.n }}</text>
+			</g>
 
-			<!-- Choose one auxiliary row. If its double action is available, select that by default. -->
-			<rect
-				v-for="row in auxRows"
-				:key="row.id"
-				class="action"
-				x="13"
-				:y="row.y"
-				rx="4"
-				ry="4"
-				width="155"
-				height="54"
-				:class="{ selectable: auxRowAvailable(row), disabled: !auxRowAvailable(row) }"
-				:tabindex="auxRowAvailable(row) ? 0 : undefined"
-				role="button"
-				:aria-label="view.humanizeAction(row.action)"
-				@click="activateAuxiliaryAction(row)"
-				@keydown.enter.prevent="activateAuxiliaryAction(row)"
-				@keydown.space.prevent="activateAuxiliaryAction(row)"
-			>
-				<title>{{ view.humanizeAction(row.action) }}</title>
-			</rect>
+			<!-- Auxiliary rows: left circle = single action, right circle = double. -->
+			<g v-for="row in auxRows" :key="row.id">
+				<circle
+					class="action"
+					:class="{ selectable: auxActionAvailable(row.single), disabled: !auxActionAvailable(row.single), linked: hoveredAuxRow === row.id }"
+					:cx="AUX_CIRCLE_X.single"
+					:cy="row.cy"
+					:r="AUX_CIRCLE_R"
+					:tabindex="auxActionAvailable(row.single) ? 0 : undefined"
+					:role="auxActionAvailable(row.single) ? 'button' : undefined"
+					:aria-label="view.humanizeAction(row.single)"
+					@click="activateAuxiliaryAction(row.single)"
+					@keydown.enter.prevent="activateAuxiliaryAction(row.single)"
+					@keydown.space.prevent="activateAuxiliaryAction(row.single)"
+				>
+					<title>{{ view.humanizeAction(row.single) }}</title>
+				</circle>
+				<circle
+					class="action"
+					:class="{ selectable: auxActionAvailable(row.double), disabled: !auxActionAvailable(row.double) }"
+					:cx="AUX_CIRCLE_X.double"
+					:cy="row.cy"
+					:r="AUX_CIRCLE_R"
+					:tabindex="auxActionAvailable(row.double) ? 0 : undefined"
+					:role="auxActionAvailable(row.double) ? 'button' : undefined"
+					:aria-label="view.humanizeAction(row.double)"
+					@mouseenter="hoveredAuxRow = auxActionAvailable(row.double) ? row.id : null"
+					@mouseleave="hoveredAuxRow = null"
+					@click="activateAuxiliaryAction(row.double)"
+					@keydown.enter.prevent="activateAuxiliaryAction(row.double)"
+					@keydown.space.prevent="activateAuxiliaryAction(row.double)"
+				>
+					<title>{{ view.humanizeAction(row.double) }}</title>
+				</circle>
+			</g>
 
 			<!-- unlock discs -->
 			<circle
 				v-for="(d, i) in DISCS"
 				:key="'d' + i"
 				class="disc"
-				:class="[`${d.u}_todo_${d.nth}`, unlocked(d.u, d.nth) ? 'unlocked' : '', discUnlockAction(d) ? 'selectable' : 'disabled']"
+				:class="[`${d.u}_todo_${d.nth}`, unlocked(d.u, d.nth) ? 'unlocked' : '', discSelectable(d) ? 'selectable' : 'disabled']"
 				:cx="d.cx"
 				:cy="d.cy"
 				r="25"
-				:tabindex="discUnlockAction(d) ? 0 : undefined"
-				role="button"
-				:aria-label="d.u"
+				:tabindex="discSelectable(d) ? 0 : undefined"
+				:role="discSelectable(d) ? 'button' : undefined"
+				:aria-label="unlockableLabel(d.u, d.nth)"
 				@click="unlock(d)"
 				@keydown.enter.prevent="unlock(d)"
 				@keydown.space.prevent="unlock(d)"
 			>
-				<title>{{ d.u }}</title>
+				<title>{{ unlockableLabel(d.u, d.nth) }}</title>
 			</circle>
 
 			<!-- cowboys remaining, when a cowboy-spending action is active -->
-			<g v-if="store.actions.includes(ActionType.DRAW_2_CATTLE_CARDS) || store.actions.includes(ActionType.BUY_CATTLE)">
+			<g v-if="focusedActions.includes(ActionType.DRAW_2_CATTLE_CARDS) || focusedActions.includes(ActionType.BUY_CATTLE)">
 				<text x="222" y="224" text-anchor="middle" class="cowboysRemaining">{{ ps.cowboysRemaining() }}/{{ ps.getNumberOfCowboys() }}</text>
 			</g>
 		</svg>
-		<div v-if="showStack" class="stackDialog">
+		<!-- Rails to the North player-board extension: 1x/2x branchlet auxiliary action. -->
+		<svg v-if="rttn" class="player-rttn-board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 204">
+			<image :href="`/static/ROW/images/row/player_rttn_${color}.jpg`" x="0" y="0" width="700" height="204" />
+			<circle
+				class="action"
+				:class="{ selectable: branchletSingleAvailable, disabled: !branchletSingleAvailable }"
+				cx="62"
+				cy="110"
+				r="48"
+				:tabindex="branchletSingleAvailable ? 0 : undefined"
+				:role="branchletSingleAvailable ? 'button' : undefined"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(false)"
+				@keydown.enter.prevent="openBranchletAux(false)"
+				@keydown.space.prevent="openBranchletAux(false)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<circle
+				class="action"
+				:class="{ selectable: branchletDoubleAvailable, disabled: !branchletDoubleAvailable }"
+				cx="269"
+				cy="110"
+				r="48"
+				:tabindex="branchletDoubleAvailable ? 0 : undefined"
+				:role="branchletDoubleAvailable ? 'button' : undefined"
+				:aria-label="view.humanizeAction(branchletAction)"
+				@click="openBranchletAux(true)"
+				@keydown.enter.prevent="openBranchletAux(true)"
+				@keydown.space.prevent="openBranchletAux(true)"
+			>
+				<title>{{ view.humanizeAction(branchletAction) }}</title>
+			</circle>
+			<!-- branchlet supply: house-shaped tokens covering the printed bells -->
+			<path
+				v-for="(b, i) in branchletTokens"
+				:key="'blt' + i"
+				class="branchletToken"
+				:transform="`translate(${b.cx},${b.cy})`"
+				d="M0 -11 L12 -3 L12 9 L-12 9 L-12 -3 Z"
+			/>
+			<circle
+				v-if="!unlocked(RTTN_DISC.u, 2)"
+				class="disc rttnDisc"
+				:class="[discSelectable(RTTN_DISC) ? 'selectable' : 'disabled']"
+				:style="{ fill: color }"
+				:cx="RTTN_DISC.cx"
+				:cy="RTTN_DISC.cy"
+				r="44"
+				:tabindex="discSelectable(RTTN_DISC) ? 0 : undefined"
+				:role="discSelectable(RTTN_DISC) ? 'button' : undefined"
+				:aria-label="unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth)"
+				@click="unlock(RTTN_DISC)"
+				@keydown.enter.prevent="unlock(RTTN_DISC)"
+				@keydown.space.prevent="unlock(RTTN_DISC)"
+			>
+				<title>{{ unlockableLabel(RTTN_DISC.u, RTTN_DISC.nth) }}</title>
+			</circle>
+		</svg>
+		<div v-if="showStack === 'draw' || showStack === 'discard'" class="stackDialog">
 			<div class="stackDialogHead">
 				{{ showStack === "draw" ? t('row.playerTable.drawPileValueOrder') : t('row.playerTable.discardPile') }} ({{ showStack === "draw" ? drawStackSize : discardSize }})
 				<button class="actionsLineButton" @click="showStack = null">{{ t('panels.close') }}</button>
@@ -509,8 +725,11 @@ function selectCard(card) {
 .header .balance { font-weight: bold; color: #0a6c0a; }
 .header .selectable { cursor: pointer; outline: 2px solid #ffd400; border-radius: 3px; }
 .header .selectable:hover { outline-color: #90ee90; }
+.header [role="button"]:focus-visible,
+.collections [role="button"]:focus-visible { outline: 2px solid #177daf; outline-offset: 2px; border-radius: 3px; }
 .collections { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; min-height: 64px; }
 .collections .collect { width: 26px; height: 30px; border: 1px solid #fff; border-radius: 4px; background: #fff; }
+.collections .collect.zoomable { cursor: zoom-in; }
 .collections .collect.exchange { position: relative; box-sizing: border-box; cursor: default; }
 .collections .collect.exchange.selectable { cursor: pointer; border-color: #ffd400; box-shadow: 0 0 0 2px #ffd400; }
 .collections .collect.exchange.selectable:hover { border-color: #90ee90; box-shadow: 0 0 0 2px #90ee90; }
@@ -522,6 +741,21 @@ function selectCard(card) {
 .collections .stack img { width: 100%; height: 100%; display: block; }
 .collections .stack.discard img { filter: grayscale(0.6); }
 .collections .stack b { position: absolute; right: 1px; bottom: 0; color: #fff; font-size: 13px; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+.collections .stack .drawLeft {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	min-width: 20px;
+	padding: 1px 4px;
+	border-radius: 10px;
+	background: #ffd400;
+	color: #000;
+	font-size: 12px;
+	font-weight: bold;
+	text-align: center;
+	line-height: 16px;
+}
 .collections .stack .stackLabel {
 	position: absolute;
 	left: 0;
@@ -536,7 +770,32 @@ function selectCard(card) {
 	background: rgba(0, 0, 0, 0.55);
 	text-shadow: -1px -1px 0 #000, 1px 1px 0 #000;
 }
-.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; min-height: 58px; }
+.objectiveStack { position: relative; flex: none; width: 52px; height: 60px; padding: 3px; border: 2px solid #ffd400; border-radius: 4px; background: #fffde8; cursor: pointer; }
+.objectiveStack img { width: 100%; height: 100%; object-fit: contain; }
+.objectiveStack b { position: absolute; right: 1px; bottom: 0; min-width: 15px; border-radius: 3px; background: #332b20; color: white; font-size: 13px; }
+.objectiveStack:hover, .objectiveStack.selected { border-color: #90ee90; box-shadow: 0 0 0 2px #90ee90; }
+.objectiveStack:focus-visible, .trayClose:focus-visible { outline: 3px solid #235ba1; outline-offset: 2px; }
+/* The house icon is white, so this tile keeps the dark backdrop it is drawn for. */
+.houseStack { background: #332b20; }
+.houseStack img { box-sizing: border-box; padding: 6px; }
+.houseStack b { background: #fffde8; color: #332b20; }
+.tray { position: relative; z-index: 30; margin: 6px 0 10px; border-top: 1px solid #0004; border-bottom: 1px solid #0004; background: #ffffff70; }
+.tray header { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; color: #333; font-size: 12px; }
+.trayClose { width: 30px; height: 30px; border: 0; border-radius: 3px; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
+.trayClose:hover { background: #0001; }
+.trayCards { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 10px; max-height: 280px; overflow-y: auto; }
+.buildingTile { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; width: 88px; }
+.buildingTile img { box-sizing: border-box; width: 88px; height: 88px; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 3px 3px 3px rgb(0, 0, 0, 0.45); background: #ffffff; object-fit: cover; cursor: zoom-in; }
+.buildingTile figcaption { font-size: 12px; font-weight: bold; line-height: 1; text-align: center; color: #332b20; }
+.trayBuildings { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; width: 480px; max-width: 100%; margin: 0 auto; padding: 4px 8px 10px; }
+.trayBuildings.secondEdition { box-sizing: border-box; width: 594px; }
+.secondEdition .buildingTile { width: min(88px, calc((100% - 50px) / 6)); }
+.secondEdition .buildingTile img { width: 100%; height: auto; aspect-ratio: 1; }
+
+/* The trays and the hand sit above a pinned zoom's dismiss layer, so tapping
+   another card or tile switches the zoom instead of only closing it. */
+.hand { position: relative; z-index: 30; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; min-height: 58px; }
+.handHint { flex-basis: 100%; text-align: center; font-weight: bold; color: #000; background: #ffd400; border-radius: 4px; padding: 2px 6px; }
 .handCard { cursor: default; }
 .handCard.back { width: 80px; height: 115px; border: 1px solid #ffffff; border-radius: 5px; overflow: hidden; flex: none; }
 .handCard.back img { width: 100%; height: 100%; display: block; }
@@ -574,18 +833,38 @@ function selectCard(card) {
 	background-color: #7b706f;
 	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
 }
+.player-rttn-board {
+	width: 100%;
+	height: auto;
+	display: block;
+	margin-top: -1px;
+	box-shadow: 4px 4px 4px rgb(0, 0, 0, 0.75);
+}
+.branchletToken { fill: #2f4fa3; stroke: #101c3d; stroke-width: 1.2; }
 
-.action,
-.marker {
+.certificateMarker { pointer-events: none; }
+.certificateMarker rect { fill: #ffd400; stroke: #242424; stroke-width: 3; }
+.certificateMarker text { fill: #242424; font-size: 24px; font-weight: bold; }
+
+.action {
 	stroke-opacity: 1;
 	stroke: #ffffff;
 	stroke-width: 2;
 	fill: rgb(0, 0, 0, 0.01);
 }
-.action.selectable { cursor: pointer; stroke: #ffd400; stroke-width: 4; }
-.action.selectable:hover { stroke: #90ee90; stroke-width: 6; }
+.action.selectable {
+	cursor: pointer;
+	stroke: #ffd400;
+	stroke-width: 4;
+	/* The auxiliary circles are printed yellow; the dark halo keeps the yellow
+	   highlight visible on the yellow player board. */
+	filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.action.selectable:hover,
+.action.selectable.linked { stroke: #90ee90; stroke-width: 6; }
 .action.selectable:focus-visible { stroke: #177daf; stroke-width: 6; }
 .action.disabled { stroke: none; }
+.action:not(.selectable), .disc:not(.selectable), .worker:not(.selectable) { pointer-events: none; }
 
 .disc {
 	fill: #b58b6f; /* replaced by color per disc variant below */
@@ -618,5 +897,14 @@ function selectCard(card) {
 	fill: white;
 	stroke: black;
 	stroke-width: 1;
+}
+
+#playerBoard.historyGlow {
+	animation: historyGlow 0.6s infinite alternate;
+}
+@keyframes historyGlow {
+	to {
+		box-shadow: 0 0 14px 4px #ffd700;
+	}
 }
 </style>

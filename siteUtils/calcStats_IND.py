@@ -15,8 +15,8 @@ from django.db.models import Q
 DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="password", cast=str))
@@ -24,7 +24,7 @@ if DEBUG:
     os.environ["LOCAL_DB_PWD"] = str(config("LOCAL_DB_PWD", default="password", cast=str))
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 sys.path.append(str(BASE_DIR))
 
@@ -398,8 +398,11 @@ if __name__ == "__main__":
 
     file_path = BASE_DIR / "IND" / "INDstats" / "IND_stats.json"
 
-    with open(file_path, mode="w") as filehandle:
+    # Write then swap in, so INDstats never reads a half-written file.
+    tmp_path = file_path.with_name(file_path.name + ".tmp")
+    with open(tmp_path, mode="w") as filehandle:
         json.dump(ALL_DATA, filehandle, indent=4)
+    os.replace(tmp_path, file_path)
 
     # Calculate and print execution time
     calc_time = time.perf_counter() - start_calc_time

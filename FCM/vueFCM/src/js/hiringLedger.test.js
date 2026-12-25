@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PAKO_FILE = path.join(__dirname, "..", "..", "..", "..", "Lobby", "static", "Lobby", "common", "pakoLib.js")
 
-let controller, rf, rules, useModelStore
+let controller, rf, rules, useModelStore, usePersonalStore
 
 beforeAll(async () => {
 	if (!globalThis.pako) {
@@ -27,6 +27,7 @@ beforeAll(async () => {
 	rf = await import("./FCMreference.js")
 	rules = await import("./FCMrules.js")
 	;({ useModelStore } = await import("../stores/FCMstore.js"))
+	;({ usePersonalStore } = await import("../stores/FCMpersonal.js"))
 })
 
 function makePlayer() {
@@ -49,13 +50,19 @@ function makePlayer() {
 beforeEach(() => {
 	setActivePinia(createPinia())
 	const store = useModelStore()
+	const personal = usePersonalStore()
 	store.players.push(makePlayer())
 	store.gameflow.turn = 1
 	store.gameflow.turnOrder = [0]
+	store.gameflow.fullTurnOrder = [0]
 	store.gameflow.phase = rf.PHASE_WORKING_DAY
 	store.gameflow.subphase = rf.SUBPHASE_HIRING
 	store.availableEmployees = [...rf.ORIGINAL_AVAILABLE_EMPLOYEES]
 	store.history.push([rf.HIST_NEW_TURN, -1, 0, [1, 200, [0]]])
+	personal.pov = 0
+	personal.name = "A"
+	personal.latestUpdate = "1"
+	personal.haltPlay = false
 })
 
 describe("hiring ledger", () => {
@@ -123,6 +130,44 @@ describe("hiring ledger", () => {
 		expect(controller.undoHireEmployee(rf.TRAINER)).toBe(false)
 		expect(store.players[0].beach).toEqual([rf.TRAINER])
 		expect(store.context.justHired).toEqual([rf.TRAINER])
+	})
+
+	it("a reload through startPlayerTurn keeps the restored ledger and the hire log", () => {
+		const store = useModelStore()
+		expect(controller.hireEmployee(rf.TRAINER)).toBe(true)
+
+		// Full load path: importFCMmodel resets context, then startPlayerTurn(false) rebuilds it.
+		store.context.justHired.length = 0
+		store.context.endOfDaySummaryData.hire.hired.length = 0
+		controller.startPlayerTurn(false)
+
+		expect(store.context.justHired).toEqual([rf.TRAINER])
+		expect(controller.hireEmployee(rf.TRAINER)).toBe(false)
+		controller.endWorkingDaySubphase()
+		expect(store.history.find((h) => h[0] === rf.HIST_HIRE)[3]).toEqual([rf.TRAINER])
+		expect(store.players[0].beach).toEqual([rf.TRAINER])
+	})
+
+	it("a turn started mid-phase still has a working turn reset snapshot", () => {
+		const store = useModelStore()
+		store.wholeTurnResetData = ""
+		controller.startPlayerTurn(true)
+		expect(store.wholeTurnResetData).not.toBe("")
+		expect(store.context.justHired).toEqual([])
+	})
+
+	it("a failed reset snapshot cannot lose the hire or allow a second", () => {
+		const store = useModelStore()
+		store.wholeTurnResetData = ""
+		expect(controller.hireEmployee(rf.TRAINER)).toBe(true)
+
+		controller.resetWholeTurn()
+
+		expect(store.context.justHired).toEqual([rf.TRAINER])
+		expect(controller.hireEmployee(rf.TRAINER)).toBe(false)
+		controller.endWorkingDaySubphase()
+		expect(store.history.find((h) => h[0] === rf.HIST_HIRE)[3]).toEqual([rf.TRAINER])
+		expect(store.players[0].beach).toEqual([rf.TRAINER])
 	})
 
 	it("a stale undo click cannot remove a different card", () => {

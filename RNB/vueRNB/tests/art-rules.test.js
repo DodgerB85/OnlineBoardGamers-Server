@@ -309,6 +309,24 @@ test("a powered quarry produces one marble, then a normal stone", skip, () => {
 	assert.equal(onHex.filter((r) => r.type === rf.RES_STONE).length, 4, "the 3 stones plus one normal stone")
 })
 
+test("a powered quarry with two stone produces one stone, then one marble", skip, () => {
+	const { store, bucketID } = setupArtMap()
+	const quarryLocation = [rf.LOCATION_BUCKET, 0, bucketID]
+	store.ALL_BUILDINGS.push({ id: 0, type: rf.BLDG_QUARRY, location: quarryLocation, remainingConversions: 1, uniqueID: "quarry" })
+	for (let i = 0; i < 2; i++) model.addResourceToGame_core(rf.RES_STONE, quarryLocation, 9)
+
+	store.gameOptions.useElectricity = true
+	store.context.poweredBucketKeys = [`0:${bucketID}`]
+	produce.doPrimaryProduction(false)
+
+	const onHex = store.ALL_RESOURCES.filter((r) => r.location[1] === 0)
+	assert.equal(onHex.filter((r) => r.type === rf.RES_MARBLE).length, 1, "one marble")
+	assert.equal(onHex.filter((r) => r.type === rf.RES_STONE).length, 3, "the 2 stones plus one normal stone")
+	const entry = store.context.historyObj[0].find((e) => e[0] === 0)
+	assert.equal(entry[2], -3, "powered marker")
+	assert.equal(entry[3], -5, "second good was marble")
+})
+
 test("shows are rebuilt from the history on load, not from the player export", skip, () => {
 	setActivePinia(createPinia())
 	const store = useModelStore()
@@ -344,6 +362,21 @@ test("every atelier recipe output has a bubble name", skip, () => {
 	}
 	assert.equal(rf.ALL_RES_STRINGS[rf.RES_WOOD_CARVING], "Wood Carving")
 	assert.equal(rf.ALL_TRANSPORTER_STRINGS[rf.EXHIBITION_TRANSPORTER - rf.DONKEY], "Exhibition Caravan")
+})
+
+test("an atelier is only selectable when a recipe is feasible", skip, () => {
+	const { store, bucketID } = setupArtMap()
+	const atelierLocation = [rf.LOCATION_BUCKET, 0, bucketID]
+	store.ALL_BUILDINGS.push({ id: 0, type: rf.BLDG_ATELIER, location: atelierLocation, remainingConversions: 1, uniqueID: "atelier" })
+	addTransporter(store, 0, rf.WAGON, [rf.LOCATION_LAND_VERTEX, 0, 0])
+
+	highlight.highlightEligibleSecondaryBuildingsForManualProduction(-1, false, 0)
+	assert.ok(!store.context.buildingIDsToHighlight.includes(0), "no recipe inputs: not selectable")
+
+	// Three trunks make the wood-carving recipe feasible
+	for (let i = 0; i < 3; i++) model.addResourceToGame_core(rf.RES_TRUNKS, [rf.LOCATION_BUCKET, 0, bucketID], 9)
+	highlight.highlightEligibleSecondaryBuildingsForManualProduction(-1, false, 0)
+	assert.ok(store.context.buildingIDsToHighlight.includes(0), "three trunks: selectable")
 })
 
 test("artwork scores 20 each, multiplied by one plus the number of tiles shown", skip, () => {

@@ -3,7 +3,7 @@ import GameMessages from "./components/GameMessages.vue"
 /**
  * main app file. Initialise the store/model here.
  */
-import { computed, onMounted, onUnmounted } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import * as model from "./js/ROWmodel"
@@ -14,7 +14,6 @@ import * as replay from "./js/ROWreplay"
 
 import TopMenu from "./components/TopMenu.vue"
 import TopMenuViews from "./components/TopMenuViews.vue"
-import ResignPanel from "./components/ResignPanel.vue"
 import ActionArea from "./components/ActionArea.vue"
 import MapArea from "./components/MapArea.vue"
 import BiddingArea from "./components/BiddingArea.vue"
@@ -24,7 +23,6 @@ import CattleMarket from "./components/CattleMarket.vue"
 import ObjectivesMarket from "./components/ObjectivesMarket.vue"
 import HistoryTab from "./components/HistoryTab.vue"
 import ReplayArea from "./components/ReplayArea.vue"
-import EndedDialog from "./components/EndedDialog.vue"
 import DebugArea from "./components/DebugArea.vue"
 import FooterBar from "./components/FooterBar.vue"
 
@@ -37,6 +35,24 @@ import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanne
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 model.initGame()
+watch(
+	() => !!store.game?.isEnded?.(),
+	(ended) => { if (ended) personal.finishedGame = true },
+)
+const historySlide = ref(false)
+watch(
+	() => store.viewSettings.showHistory,
+	(open) => {
+		if (!open) {
+			historySlide.value = false
+			return
+		}
+		nextTick(() => {
+			const board = document.getElementById("boardContainer")
+			historySlide.value = !!board && board.getBoundingClientRect().left < 505
+		})
+	},
+)
 
 const { t } = useI18n()
 const boardPlayers = computed(() => player.boardPlayersOrder())
@@ -44,7 +60,7 @@ const showDebug = computed(() => rf.DEBUG_USERS.includes(personal.name))
 const waitingForTurn = computed(() => {
 	if (store.viewSettings.showReplay) return true
 	if (store.game?.isEnded()) return false
-	if (personal.trainingGame || personal.pov < 0) return false
+	if (personal.canPlay(store.currentPlayer) || personal.pov < 0) return false
 	return store.currentPlayer !== personal.name
 })
 const myTurn = computed(() => personal.canPlay(store.currentPlayer) && !store.viewSettings.showReplay && !store.viewSettings.performingRewind && !store.game?.isEnded())
@@ -65,15 +81,22 @@ const statusBanner = computed(() => ({
 	isMyTurn: myTurn.value,
 	isGameOver: !store.viewSettings.showReplay && !!store.game?.isEnded(),
 	isReplay: store.viewSettings.showReplay,
-	player: !myTurn.value && actingPlayer.value ? { name: actingPlayer.value.name, background: actingPlayer.value.color } : null,
+	player: !myTurn.value && actingPlayer.value ? { name: view.displayName(actingPlayer.value.name), background: view.displayColour(actingPlayer.value) } : null,
 }))
 
 let kickoutTimer = null
 onMounted(() => {
 	if (window.initData?.spoilerFree) replay.enterReplay()
-	kickoutTimer = setInterval(() => {
-		if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
-	}, 1000)
+	if (!personal.finishedGame && !store.game?.isEnded?.()) {
+		kickoutTimer = setInterval(() => {
+			if (personal.finishedGame || store.game?.isEnded?.()) {
+				clearInterval(kickoutTimer)
+				kickoutTimer = null
+				return
+			}
+			if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
+		}, 1000)
+	}
 })
 onUnmounted(() => {
 	if (kickoutTimer) clearInterval(kickoutTimer)
@@ -84,16 +107,15 @@ onUnmounted(() => {
 	<GameMessages />
 	<TopMenu />
 	<GameStatusBanner v-bind="statusBanner" />
-	<ResignPanel />
 
-	<div id="wholeMiddleArea" :class="waitingForTurn ? 'greyBackground' : 'normalBackground'">
+	<div id="wholeMiddleArea" :class="[waitingForTurn ? 'greyBackground' : 'normalBackground']">
 		<transition name="fadeMainArea">
-			<div id="boardContainer" v-if="!store.viewSettings.performingRewind">
+			<div id="boardContainer" :class="{ slideRight: historySlide }" v-if="!store.viewSettings.performingRewind">
 				<div id="middle">
 					<TopMenuViews />
 					<HistoryTab />
 
-					<ReplayArea v-if="store.viewSettings.showReplay" />
+					<ReplayArea v-if="store.viewSettings.showReplay || store.viewSettings.generatingReplay" />
 
 					<div id="mainAreaLessHistory" :style="{ zoom: personal.zoom / 16 }">
 						<BiddingArea />
@@ -118,7 +140,6 @@ onUnmounted(() => {
 		</transition>
 	</div>
 
-	<EndedDialog />
 	<FooterBar />
 </template>
 
@@ -171,19 +192,23 @@ body {
 #wholeMiddleArea {
 	flex: 1 0 auto;
 	width: 100%;
-	min-width: 1050px;
 	min-height: 500px;
 	text-align: center;
+	box-sizing: border-box;
+	transition: background-color 1s ease-in-out;
 }
 
 #boardContainer {
-	margin: 0 auto;
-	transition: all 0.2s ease-in-out;
+	margin: 0 auto 0 0;
+	transition: margin-left 0.2s ease-in-out;
+}
+
+#boardContainer.slideRight {
+	margin-left: 505px;
 }
 
 #mainAreaLessHistory {
 	min-height: 100px;
-	min-width: 1050px;
 }
 
 #rowBoard {
@@ -213,17 +238,24 @@ body {
 
 .greyBackground {
 	background-color: lightgray;
-	transition: background-color 1s ease-in-out;
 }
 
 .normalBackground {
 	background-color: #d4eafd;
-	transition: background-color 1s ease-in-out;
 }
 
 .fadeMainArea-enter-active,
 .fadeMainArea-leave-active {
 	transition: opacity 0.5s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wholeMiddleArea {
+		transition: background-color 1s;
+	}
+	#boardContainer {
+		transition: none;
+	}
 }
 
 .fadeMainArea-enter-from,

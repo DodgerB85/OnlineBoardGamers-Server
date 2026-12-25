@@ -21,11 +21,11 @@
           <h2>{% translate "Per-Game Stats" %}</h2>
           <p>{% translate "Detailed game-by-game stats:" %}</p>
           <div class="row-flex">
-            <a class="button button-sm" href="{% url 'FCM:FCMstats' %}">{% translate "Food Chain Magnate" %}</a>
-            <a class="button button-sm" href="{% url 'TGZ:TGZstats' %}">{% translate "The Great Zimbabwe" %}</a>
-            <a class="button button-sm" href="{% url 'AQY:AQYstats' %}">{% translate "Antiquity" %}</a>
-            <a class="button button-sm" href="{% url 'IND:INDstats' %}">{% translate "Indonesia" %}</a>
-            <a class="button button-sm" href="{% url 'BUS:BUSstats' %}">{% translate "Bus" %}</a>
+            {% if "FCM" not in hidden_game_codes %}<a class="button button-sm" href="{% url 'FCM:FCMstats' %}">{% translate "Food Chain Magnate" %}</a>{% endif %}
+            {% if "TGZ" not in hidden_game_codes %}<a class="button button-sm" href="{% url 'TGZ:TGZstats' %}">{% translate "The Great Zimbabwe" %}</a>{% endif %}
+            {% if "AQY" not in hidden_game_codes %}<a class="button button-sm" href="{% url 'AQY:AQYstats' %}">{% translate "Antiquity" %}</a>{% endif %}
+            {% if "IND" not in hidden_game_codes %}<a class="button button-sm" href="{% url 'IND:INDstats' %}">{% translate "Indonesia" %}</a>{% endif %}
+            {% if "BUS" not in hidden_game_codes %}<a class="button button-sm" href="{% url 'BUS:BUSstats' %}">{% translate "Bus" %}</a>{% endif %}
           </div>
         </div>
         <div class="card section">
@@ -85,8 +85,8 @@
           </div>
         
         <!-- FAIR PLAY -->
-        {% for game in fairPlayArr %}
-          <div id="fairPlayDiv{{ forloop.counter0 }}"
+        {% for game_code, game in fairPlayArr.items %}
+          <div id="fairPlayDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -122,8 +122,8 @@
         {% endfor %}
         <!-- END FAIR PLAY -->
         <!-- ALL PLAYERS -->
-        {% for game in winArr %}
-          <div id="winTotalsTotalDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr.items %}
+          <div id="winTotalsTotalDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -178,8 +178,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr %}
-          <div id="winTotalsThreeMonthsDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr.items %}
+          <div id="winTotalsThreeMonthsDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -234,8 +234,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr %}
-          <div id="winTotalsMonthDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr.items %}
+          <div id="winTotalsMonthDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -292,8 +292,8 @@
         {% endfor %}
         <!-- END ALL PLAYERS -->
         <!-- 2 PLAYERS -->
-        {% for game in winArr2p %}
-          <div id="winTotalsTotal2pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr2p.items %}
+          <div id="winTotalsTotal2pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -348,8 +348,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr2p %}
-          <div id="winTotalsThreeMonths2pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr2p.items %}
+          <div id="winTotalsThreeMonths2pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -404,8 +404,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr2p %}
-          <div id="winTotalsMonth2pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr2p.items %}
+          <div id="winTotalsMonth2pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -462,8 +462,8 @@
         {% endfor %}
         <!-- END 2 PLAYERS -->
         <!-- 3 PLAYERS -->
-        {% for game in winArr3p %}
-          <div id="winTotalsTotal3pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr3p.items %}
+          <div id="winTotalsTotal3pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -518,8 +518,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr3p %}
-          <div id="winTotalsThreeMonths3pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr3p.items %}
+          <div id="winTotalsThreeMonths3pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -574,8 +574,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr3p %}
-          <div id="winTotalsMonth3pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr3p.items %}
+          <div id="winTotalsMonth3pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -632,8 +632,8 @@
         {% endfor %}
         <!-- END 3 PLAYERS -->
         <!-- 4 PLAYERS -->
-        {% for game in winArr4p %}
-          <div id="winTotalsTotal4pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr4p.items %}
+          <div id="winTotalsTotal4pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -688,8 +688,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr4p %}
-          <div id="winTotalsThreeMonths4pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr4p.items %}
+          <div id="winTotalsThreeMonths4pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -744,8 +744,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr4p %}
-          <div id="winTotalsMonth4pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr4p.items %}
+          <div id="winTotalsMonth4pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -802,8 +802,8 @@
         {% endfor %}
         <!-- END 4 PLAYERS -->
         <!-- 5 PLAYERS -->
-        {% for game in winArr5p %}
-          <div id="winTotalsTotal5pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr5p.items %}
+          <div id="winTotalsTotal5pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -858,8 +858,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr5p %}
-          <div id="winTotalsThreeMonths5pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr5p.items %}
+          <div id="winTotalsThreeMonths5pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -914,8 +914,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr5p %}
-          <div id="winTotalsMonth5pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr5p.items %}
+          <div id="winTotalsMonth5pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -972,8 +972,8 @@
         {% endfor %}
         <!-- END 5 PLAYERS -->
         <!-- 6 PLAYERS -->
-        {% for game in winArr6p %}
-          <div id="winTotalsTotal6pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in winArr6p.items %}
+          <div id="winTotalsTotal6pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -1028,8 +1028,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win3mArr6p %}
-          <div id="winTotalsThreeMonths6pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win3mArr6p.items %}
+          <div id="winTotalsThreeMonths6pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">
@@ -1084,8 +1084,8 @@
             </p>
           </div>
         {% endfor %}
-        {% for game in win1mArr6p %}
-          <div id="winTotalsMonth6pDiv{{ forloop.counter0 }}"
+        {% for game_code, game in win1mArr6p.items %}
+          <div id="winTotalsMonth6pDiv{{ game_code }}"
                class="statsDiv stats-section">
             <div class="playerStatsContainer">
               <div class="playerStatsDiv">

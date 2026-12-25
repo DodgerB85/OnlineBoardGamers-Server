@@ -1,4 +1,5 @@
 <script setup>
+import BugReportForm from "../../../../Lobby/static/Lobby/common/BugReportForm.vue"
 import * as rf from "../js/BUSreference.js"
 import * as funcs from "../js/BUSfuncs.js"
 import * as IO from "../backend/BUS_IO"
@@ -14,7 +15,7 @@ const personal = usePersonalStore()
 
 import i18n from "../i18n"
 
-import { onMounted, onUnmounted, ref } from "vue"
+import { ref } from "vue"
 
 const chatMessage = ref("")
 const sendingChat = ref(false)
@@ -25,41 +26,6 @@ function toggleBug() {
 	store.topMenuViews.showBug = !store.topMenuViews.showBug
 }
 
-async function submitBug() {
-	let bugContent = document.getElementById("bugContent").value
-	if (bugContent.length === 0) {
-		store.gameMessages.errorText = i18n.global.t("topMenuViews.bugErrorRequired")
-		return
-	}
-
-	store.topMenuViews.showLoader = true
-	var csrftoken = funcs.getCookie("csrftoken")
-
-	try {
-		const response = await fetch("/BUS/bugEntry/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				action: "bugentry",
-				description: bugContent,
-				gameData: funcs.exportBUSmodel(false),
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.bugEntrySuccess) store.gameMessages.successText = i18n.global.t("io.bugReportSubmitted")
-		else store.gameMessages.errorText = i18n.global.t("io.webmasterProblem")
-	} catch (error) {
-		console.error("Error fetching data:", error)
-		store.gameMessages.errorText = i18n.global.t("io.webmasterProblem")
-	}
-
-	store.topMenuViews.showLoader = false
-	store.topMenuViews.showBug = false
-}
 
 function toggleNotes() {
 	store.topMenuViews.showBug = false
@@ -84,13 +50,8 @@ function playerMarkerSrc(name) {
 	return index < 0 ? "" : view.getImage("bus" + personal.getCorrectedColour(store.players[index].colour))
 }
 
-function updateHistoryHeight() {
-	const el = document.getElementById("history")
-	if (!el) return
-	const cs = getComputedStyle(el)
-	const footerTop = document.getElementById("footer").getBoundingClientRect().top
-	const historyTop = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-	el.style["max-height"] = String(Math.max(0, parseInt(footerTop - historyTop))) + "px"
+function findReplayPosition() {
+	document.getElementById("history")?.querySelector(".replayCurrent .log")?.scrollIntoView({ block: "center" })
 }
 
 function historyToggle() {
@@ -98,16 +59,8 @@ function historyToggle() {
 		const mainDiv = document.getElementById("historyMainDiv")
 		if (mainDiv.classList.contains("reverseHistory")) mainDiv.classList.remove("reverseHistory")
 		else mainDiv.classList.add("reverseHistory")
-		updateHistoryHeight()
 	}, 400)
 }
-
-function resizeHistory() {
-	if (store.topMenuViews.showHistory) updateHistoryHeight()
-}
-
-onMounted(() => window.addEventListener("resize", resizeHistory))
-onUnmounted(() => window.removeEventListener("resize", resizeHistory))
 
 async function sendChatMessage() {
 	const message = chatMessage.value.trim()
@@ -186,25 +139,11 @@ function localCastVote(topic) {
 
 <template>
 	<!-- BUG REPORT -->
-	<div id="bugReport" v-if="store.topMenuViews.showBug">
-		<h2>{{ $t('topMenuViews.bugReportTitle') }}</h2>
-		<p>
-			{{ $t('topMenuViews.bugIntro') }}
-			<br />
-			{{ $t('topMenuViews.bugData') }}
-			<br />
-			{{ $t('topMenuViews.discordInvite') }}
-			<a href="https://discord.gg/hCU7Fr77yV" class="linkOther" target="_blank">{{ $t('topMenuViews.here') }}</a>
-			{{ $t('topMenuViews.toJoin') }}
-		</p>
-
-		<div><textarea cols="150" rows="10" name="bugContent" id="bugContent"></textarea></div>
-		<div>
-			<button class="actionsLineButton" id="submitBug" @click="submitBug()">{{ $t('topMenuViews.submit') }}</button>
-			&nbsp;&nbsp;&nbsp;&nbsp;
-			<button class="actionsLineButton" id="resetBug" @click="toggleBug()">{{ $t('topMenuViews.cancel') }}</button>
+	<transition name="slideBug">
+		<div id="bugReport" v-if="store.topMenuViews.showBug">
+			<BugReportForm game-code="BUS" :game-id="personal.gameID" :get-game-data="() => funcs.exportBUSmodel(false)" @close="toggleBug" />
 		</div>
-	</div>
+	</transition>
 
 	<!-- NOTES -->
 	<div id="notesBox" v-if="store.topMenuViews.showNotes">
@@ -297,10 +236,13 @@ function localCastVote(topic) {
 				<br />
 				<span v-if="store.topMenuViews.showReplay">{{ $t('topMenuViews.clickEntryReplay') }}</span>
 				<span v-else>{{ $t('topMenuViews.clickEntryHighlight') }}</span>
+				<button v-if="store.topMenuViews.showReplay" type="button" class="actionsLineButton" @click="findReplayPosition">{{ $t('topMenuViews.findCurrent') }}</button>
 			</div>
 			<div id="historyMainDiv" class="reverseHistory">
 				<template v-for="(entry, index) in store.history" v-bind:key="index">
-					<HistoryEntry :entry="entry" :entry_-i-d="index" />
+					<div :class="{ replayCurrent: store.topMenuViews.showReplay && store.replayStep === index }">
+						<HistoryEntry :entry="entry" :entry_-i-d="index" />
+					</div>
 				</template>
 			</div>
 			<div id="historyButtonDiv"></div>
@@ -314,6 +256,21 @@ function localCastVote(topic) {
 	flex-direction: column-reverse;
 }
 
+.replayCurrent :deep(.log) { box-shadow: inset 3px 0 #177daf; background: #e5f3ff; }
+
+.slideBug-enter-active,
+.slideBug-leave-active {
+	transition: all 0.2s ease-in-out, opacity 0.2s ease-in-out;
+	overflow: hidden;
+	max-height: 2000px;
+}
+
+.slideBug-enter-from,
+.slideBug-leave-to {
+	opacity: 0;
+	max-height: 0;
+}
+
 #bugReport,
 #notesBox {
 	/*display: none;*/
@@ -323,10 +280,12 @@ function localCastVote(topic) {
 
 #wholeChat {
 	/*display: none;*/
-	position: absolute;
+	position: fixed;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;
@@ -448,11 +407,13 @@ function localCastVote(topic) {
 }
 
 #history {
-	position: absolute;
+	position: fixed;
 	padding-top: 5px;
 	left: 2px;
-	top: 60px;
+	top: var(--game-panel-top, 60px);
 	width: 450px;
+	max-height: calc(100vh - var(--game-panel-top, 60px));
+	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
 	background-color: #d4eafd;

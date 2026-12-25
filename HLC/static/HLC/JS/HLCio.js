@@ -18,11 +18,12 @@ var IO = {
 		try {
 			const response = await fetch("/HLC/processHLCturn/", {
 				method: "POST",
-				// None of this is used - the player actioning the API must be the one resigning
+				// A super user resigns as the seat they are viewing.
 				body: JSON.stringify({
 					gameID: global.gameID,
 					action: "resign",
 					user: player,
+					seat: global.pov,
 				}),
 				headers: { "X-CSRFToken": csrftoken },
 			})
@@ -77,29 +78,22 @@ var IO = {
 		}
 	},
 
-	bugEntry: function (desc, callback, context) {
+	bugEntry: async function (report, callback, context) {
 		showLoader()
-		if (global != undefined && global.name != undefined) {
-			var csrftoken = getCookie("csrftoken")
-			fetch("/HLC/bugEntry/", {
-				method: "POST",
-				body: JSON.stringify({
-					gameID: global.gameID,
-					action: "bugentry",
-					user: global.name,
-					description: desc,
-					gameData: compressObjectToDB(M.export()),
-				}),
-				headers: { "X-CSRFToken": csrftoken },
+		try {
+			report.set("gameID", global.gameID)
+			report.set("gameData", compressObjectToDB(M.export()))
+			const response = await fetch("/HLC/bugEntry/", {
+				method: "POST", body: report, headers: { "X-CSRFToken": getCookie("csrftoken") },
 			})
-				.then((response) => response.json())
-				.then((result) => {
-					hideLoader()
-					callback.call(context)
-				})
-				.catch((error) => {
-					console.log("Error:", error)
-				})
+			const result = await response.json()
+			if (!response.ok || !result.bugEntrySuccess) throw new Error(result.error || gettext("The report could not be sent. Please try again."))
+			callback.call(context, result)
+		} catch (error) {
+			console.error("Error sending report:", error)
+			alert(error.message)
+		} finally {
+			hideLoader()
 		}
 	},
 
@@ -169,6 +163,7 @@ var IO = {
 		var callData = {
 			action: "save", // USED
 			latestUpdate: global.latestUpdate, // USED
+			BKSN: global.pov >= 0 && model.players[global.pov] ? model.players[global.pov].originalName : global.name,
 			data: compressObjectToDB(model.export()), // USED
 			turn: turn, // USED
 			nextPlayer: nextPlayer, // USED > goes to currentPlayers
@@ -245,7 +240,7 @@ var IO = {
 					global.haltPlay = false
 					C.startActions()
 				}
-				if (model.players[global.pov].name == "HcBot" && model.gameFlow.phase != PHASE_GAME_END_CHECK && global.name !== "BotKickStarter") $("#actions").html("")
+				if (model.players[global.pov].name == "HcBot" && model.gameFlow.phase != PHASE_GAME_END_CHECK && !SUPER_USERS.includes(global.name)) $("#actions").html("")
 			})
 			.catch((error) => {
 				console.log("Error:", error)
@@ -285,7 +280,7 @@ var IO = {
 	// apart when a resignation/kickout only reached one of them. Reconcile the
 	// bot seats, drop bots from the live queue, and persist the result.
 	repairStuckGame: async function () {
-		if (global.name !== "BotKickStarter" || global.openReplay || IO.repairing) return false
+		if (!SUPER_USERS.includes(global.name) || global.openReplay || IO.repairing) return false
 		if (M.trainingGame || M.gameEnded > 0 || M.gameFlow.phase === PHASE_GAME_END_CHECK) return false
 
 		IO.repairing = true
@@ -465,7 +460,7 @@ var IO = {
 		if (_useTheFirst) useTheFirst = true
 		var idxToUse = global.currentPlayers.indexOf(global.name)
 		if (idxToUse === -1) idxToUse = global.currentPlayers.indexOf(M.players[global.pov].name)
-		if (idxToUse === -1 && global.name === "BotKickStarter") idxToUse = 0
+		if (idxToUse === -1 && SUPER_USERS.includes(global.name)) idxToUse = 0
 
 		showLoader()
 
@@ -615,6 +610,7 @@ var IO = {
 				gameID: global.gameID,
 				kickedName: global.playerToKickName,
 				kickedSeat: M.players.map((item) => item.originalName).indexOf(global.playerToKickName),
+				seat: global.pov,
 				latestUpdate: global.latestUpdate,
 			}),
 			headers: { "X-CSRFToken": csrftoken },
@@ -660,6 +656,7 @@ var IO = {
 			gameID: global.gameID,
 			kickedName: kickedName,
 			kickedSeat: model.players.map((item) => item.originalName).indexOf(kickedName),
+			seat: global.pov,
 			latestUpdate: global.latestUpdate,
 			status: "ACTIVE",
 		}

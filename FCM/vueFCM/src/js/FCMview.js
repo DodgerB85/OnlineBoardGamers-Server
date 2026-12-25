@@ -34,7 +34,7 @@ export function getFlexiKickoutTImerText() {
 
 export function kickoutTimerTicker() {
 	const personal = usePersonalStore()
-	if (personal.trainingGame || personal.secondsToNextKickout == undefined || personal.secondsToNextKickout > 1200) {
+	if (personal.finishedGame || personal.trainingGame || personal.secondsToNextKickout == undefined || personal.secondsToNextKickout > 1200) {
 		clearInterval(personal.kickoutCountdownIntervalTimer)
 		return
 	}
@@ -43,18 +43,11 @@ export function kickoutTimerTicker() {
 
 export function kickoutFlexiTimerTicker() {
 	const personal = usePersonalStore()
-	if (personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200 || personal.canPlay()) {
+	if (personal.finishedGame || personal.kickoutRequired !== 1 || personal.secondsToNextKickout > 1200) {
 		clearInterval(personal.flexiKickoutCountdownIntervalTimer)
 		return
 	}
 	personal.flexiSecondsToNextKickout = Math.max(0, personal.flexiSecondsToNextKickout - 1)
-}
-
-export function fitHeightToFooter(el) {
-	const cs = getComputedStyle(el)
-	const b = document.getElementById("footer").getBoundingClientRect().top
-	const a = el.getBoundingClientRect().top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-	el.style["max-height"] = String(parseInt(b - a)) + "px"
 }
 
 function phaseLabel(key) {

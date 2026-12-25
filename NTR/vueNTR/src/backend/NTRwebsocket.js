@@ -1,78 +1,53 @@
-// NTRwebsocket.js - WebSocket connection for real-time updates (optional)
-// Currently not used - polling via NTR_IO.js is sufficient
+// Live updates from the shared socket service, one channel per game, as in the other games.
+// App.vue polls while the socket is down.
+import { useModelStore } from '../stores/NTRstore'
+import { checkForLatestData, loadChat } from './NTR_IO'
 
-export class NTRWebSocket {
-  constructor(gameID, onMessage, onClose, onError) {
-    this.gameID = gameID
-    this.onMessage = onMessage
-    this.onClose = onClose
-    this.onError = onError
-    this.ws = null
-    this.reconnectAttempts = 0
-    this.maxReconnectAttempts = 5
-    this.reconnectDelay = 3000
+const WS_URL = 'wss://wss.s3.sitereview.io/ws/HomeNTRchannel'
+const BASE_RETRY_DELAY = 2000
+const MAX_RETRY_DELAY = 60000
+
+let socket = null
+let retryCount = 0
+
+export const socketOpen = () => socket?.readyState === 1
+
+// Not for practice games (nobody else to tell), shared replays, or visitors, who cannot fetch the update.
+export function startWebSocket() {
+  const store = useModelStore()
+  if (store.practice || window.initData.spoilerFree || !window.initData.name) return
+  socket = new WebSocket(`${WS_URL}${store.gameID}/`)
+  socket.onopen = () => {
+    retryCount = 0
+    store.connected = true
+    checkForLatestData()
+    // A move saved while the socket was down has not been announced yet.
+    broadcastGameUpdate()
   }
-
-  connect() {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const host = window.location.host
-    const url = `${protocol}//${host}/ws/NTR/${this.gameID}/`
-
-    try {
-      this.ws = new WebSocket(url)
-      this.ws.onopen = () => {
-        console.log('NTR WebSocket connected')
-        this.reconnectAttempts = 0
-      }
-      this.ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data)
-          this.onMessage(data)
-        } catch (e) {
-          console.error('WebSocket message parse error:', e)
-        }
-      }
-      this.ws.onclose = () => {
-        console.log('NTR WebSocket disconnected')
-        this.attemptReconnect()
-      }
-      this.ws.onerror = (error) => {
-        console.error('NTR WebSocket error:', error)
-        this.onError?.(error)
-      }
-    } catch (e) {
-      console.error('Failed to create WebSocket:', e)
-      this.attemptReconnect()
-    }
-  }
-
-  attemptReconnect() {
-    if (this.reconnectAttempts < this.maxReconnectAttempts) {
-      this.reconnectAttempts++
-      console.log(`Reconnecting... attempt ${this.reconnectAttempts}`)
-      setTimeout(() => this.connect(), this.reconnectDelay * this.reconnectAttempts)
-    } else {
-      console.log('Max reconnect attempts reached. Falling back to polling.')
-      this.onClose?.()
-    }
-  }
-
-  send(data) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(data))
-    }
-  }
-
-  disconnect() {
-    if (this.ws) {
-      this.ws.close()
-      this.ws = null
-    }
-  }
+  socket.onclose = () => setTimeout(startWebSocket, Math.min(BASE_RETRY_DELAY * 2 ** retryCount++, MAX_RETRY_DELAY))
+  socket.onmessage = receive
 }
 
-export function createNTRWebSocket(gameID, callbacks) {
-  const ws = new NTRWebSocket(gameID, callbacks.onMessage, callbacks.onClose, callbacks.onError)
-  ws.connect()
-  return ws
+export function broadcastGameUpdate() {
+  const store = useModelStore()
+  if (socketOpen()) socket.send(`NEWDATATS${store.gameID}${store.latestUpdate}`)
+}
+
+export function broadcastChatUpdate() {
+  if (socketOpen()) socket.send(`NEWCHATTS${useModelStore().gameID}`)
+}
+
+function receive({ data }) {
+  if (typeof data !== 'string') return
+  const store = useModelStore()
+  if (data === `NEWCHATTS${store.gameID}`) {
+    // Loading the chat clears the unread mark, so only for a player who has it open.
+    if (store.viewSettings.showChat) loadChat(store.gameID)
+    return
+  }
+  if (data.slice(0, 9) !== 'NEWDATATS' || data.slice(9, -13) !== String(store.gameID)) return
+  const version = Number(data.slice(-13))
+  // Fetch a newer version, tell a client that has an older one; equal versions stop the exchange.
+  if (version > Number(store.latestUpdate)) checkForLatestData()
+  else if (version < Number(store.latestUpdate)) broadcastGameUpdate()
 }

@@ -6,10 +6,12 @@ import * as highlight from "./RNBhighlight.js"
 import * as stack from "./RNBstack.js"
 import * as model from "./RNBmodel.js"
 import * as loc from "./RNBlocation.js"
+import * as util from "./RNButil.js"
 
 export function clearDataForGameReload() {
 	const store = useModelStore()
 	resetContextAndHighlights()
+	store.clearHistoryHelpers()
 	store.clearMessages()
 	store.undoPoints.splice(0)
 	store.actionStack.splice(0)
@@ -28,6 +30,7 @@ export function clearDataForGameReload() {
 export function resetWholeTurn() {
 	const store = useModelStore()
 	resetContextAndHighlights()
+	store.clearHistoryHelpers()
 	store.clearMessages()
 	store.undoPoints.splice(0)
 	store.actionStack.splice(0)
@@ -66,6 +69,56 @@ export function undoLastAction() {
 			store.mapData.zoomData.hexID = transporterObj.location[1]
 		}
 	}
+}
+
+const TWO_TRANSPORTER_ACTIONS = [rf.STACK_PICKUP_TRANSPORTER, rf.STACK_DROP_TRANSPORTER, rf.STACK_DROP_TRANSPORTER_JUST_PICKED_UP, rf.STACK_STEAL_RES]
+
+// Stack entries that involve the transporter. Merges in addItemToStack never mix transporters, so this set is exact.
+// Movement actions always name their transporter in historyEntry[1] (second transporter in [2]).
+// This is only true there: production/building actions such as STACK_MANUAL_PRODUCTION and
+// STACK_UPGRADE_BUILDING put a building ID in [1], so matching in another phase could delete an
+// unrelated action whose building ID happens to equal the transporter ID.
+export function stackEntriesForTransporter(transporterObj) {
+	const store = useModelStore()
+	if (!rf.PHASE_MOVEMENTS.includes(store.gameflow.phase)) return []
+	const id = stack.getTransIDtoUse(transporterObj)
+	return store.actionStack.filter((e) => e.historyEntry[1] === id || (TWO_TRANSPORTER_ACTIONS.includes(e.action) && e.historyEntry[2] === id))
+}
+
+// Reset one transporter: replay the turn without its stack entries, using the same checks as turn processing.
+// Returns [] on success, or the blocking history entry (and leaves the game untouched) if a later action depended on it
+export function resetTransporter(transporterObj) {
+	const store = useModelStore()
+	const removed = stackEntriesForTransporter(transporterObj)
+	if (removed.length === 0) return []
+	const kept = util.deepCloneValue(store.actionStack.filter((e) => !removed.includes(e)))
+
+	const before = funcs.simpleExportWholeRNBmodel()
+	const undoBefore = [...store.undoPoints]
+
+	resetWholeTurn()
+	// An interrupted pre-set leaves its already-performed actions inside wholeTurnResetData.
+	// Replaying the kept entries on top of that model would apply them a second time, so refuse instead.
+	if (store.actionStack.length > 0) {
+		const blockingEntry = util.deepCloneValue(store.actionStack[0].historyEntry)
+		funcs.simpleImportWholeRNBmodel(before)
+		store.undoPoints.splice(0, Infinity, ...undoBefore)
+		return blockingEntry
+	}
+	createUndoPoint()
+	for (const entry of kept) {
+		if (stack.verifySingleStackAction(entry) !== 0) {
+			funcs.simpleImportWholeRNBmodel(before)
+			store.undoPoints.splice(0, Infinity, ...undoBefore)
+			return util.deepCloneValue(entry.historyEntry)
+		}
+		stack.performSingleStackAction(entry, true)
+		// keep stack + history in step so each undo point matches what a live action would have left
+		store.actionStack.push(entry)
+		stack.syncStackHistory()
+		createUndoPoint()
+	}
+	return []
 }
 
 export function clearAllHighlights() {
@@ -139,7 +192,6 @@ export function resetContext() {
 	// Trains vars
 	context.selectedTrainMode = false
 	context.selectedTrainFareResID = -1
-	context.trainModeSelectionActive = false
 
 	// Building Vars
 	context.selectedBuildingToBuild = -1

@@ -18,8 +18,8 @@ from django.db.models import Prefetch, Q
 DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(
@@ -33,7 +33,7 @@ if DEBUG:
     )
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))
@@ -1018,8 +1018,12 @@ returnData = {
 # print(returnData)
 file_path = BASE_DIR / "FCM" / "FCMstats" / "FCM_stats.json"
 
-with open(file_path, mode="w") as filehandle:
+# Write then swap in, so FCMstats never reads a half-written file if this run
+# is interrupted (or the view hits while we are writing).
+tmp_path = file_path.with_name(file_path.name + ".tmp")
+with open(tmp_path, mode="w") as filehandle:
     json.dump(returnData, filehandle)
+os.replace(tmp_path, file_path)
 
 print(f"DB hits: {len(connection.queries)}")
 

@@ -116,6 +116,7 @@ export default {
 		oldestFirst: "Prima i più vecchi",
 		newestFirst: "Prima i più recenti",
 		replayMode: "Modalità replay: clicca su una voce per saltare a quel momento",
+		findCurrent: "Trova la mossa attuale",
 	},
 	history: {
 		welcome: "Benvenuto in Web!",
@@ -152,8 +153,9 @@ export default {
 		copyGameError: "Impossibile creare la partita di pratica.",
 		backToMyLastMove: "Torna alla mia ultima mossa",
 		useArrows: "Usa le frecce per scorrere la partita. Questo non modificherà in alcun modo la partita attuale",
-		copyUrl: "Copia URL di questa mossa negli appunti",
+		copyUrl: "Copia URL di questa mossa",
 		copied: "{url} copiato negli appunti",
+		exitReplay: "Esci dalla replica",
 	},
 	footer: {
 		gameBy: "Web è un gioco da tavolo di Jeroen Doumen e Joris Wiersinga, pubblicato da {publisher}.",

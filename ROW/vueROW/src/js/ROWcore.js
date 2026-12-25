@@ -135,6 +135,31 @@ export const UNLOCKABLE_INFO = {
     [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: { count: 2, discColor: DiscColor.WHITE, cost: 0 },
     [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: { count: 2, discColor: DiscColor.WHITE, cost: 2 },
 };
+/** Brief English tooltip for each unlock disc. */
+export const UNLOCKABLE_LABELS = {
+    [Unlockable.CERT_LIMIT_4]: "Certificate limit +1 (to 4)",
+    [Unlockable.CERT_LIMIT_6]: "Certificate limit +1 (to 6)",
+    [Unlockable.EXTRA_STEP_DOLLARS]: "Step limit +1 ($3 space)",
+    [Unlockable.EXTRA_STEP_POINTS]: "Step limit +1 (3 VP space)",
+    [Unlockable.EXTRA_CARD]: "Hand limit +1 ($5 space)",
+    [Unlockable.AUX_GAIN_DOLLAR]: "Auxiliary: gain $1",
+    [Unlockable.AUX_DRAW_CARD_TO_DISCARD_CARD]: "Auxiliary: draw 1 card, then discard 1",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_GAIN_CERT]: "Auxiliary: pay $1, move engine back 1, gain 1 certificate",
+    [Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]: "Auxiliary: pay $1, move engine forward 1",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: "Auxiliary: move engine back 1, remove 1 card",
+    [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: "Auxiliary: discard a 2-value cattle card to place a branchlet",
+};
+const UNLOCKABLE_UPGRADE_LABELS = {
+    [Unlockable.AUX_GAIN_DOLLAR]: "Auxiliary: gain $2 instead",
+    [Unlockable.AUX_DRAW_CARD_TO_DISCARD_CARD]: "Auxiliary: draw up to 2 cards, then discard the same number",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_GAIN_CERT]: "Auxiliary: pay $2, move engine back 2, gain 2 certificates",
+    [Unlockable.AUX_PAY_TO_MOVE_ENGINE_FORWARD]: "Auxiliary: pay $2, move engine forward 2",
+    [Unlockable.AUX_MOVE_ENGINE_BACKWARDS_TO_REMOVE_CARD]: "Auxiliary: move engine back 2, remove 2 cards",
+    [Unlockable.AUX_DISCARD_CATTLE_CARD_TO_PLACE_BRANCHLET]: "Auxiliary: discard up to 2 cattle cards to place up to 2 branchlets",
+};
+export function unlockableLabel(unlockable, level = 1) {
+    return (level > 1 && UNLOCKABLE_UPGRADE_LABELS[unlockable]) || UNLOCKABLE_LABELS[unlockable] || unlockable;
+}
 export var ScoreCategory;
 (function (ScoreCategory) {
     ScoreCategory["DOLLARS"] = "DOLLARS";
@@ -211,6 +236,8 @@ export var ActionType;
     ActionType["DRAW_4_CARDS"] = "DRAW_4_CARDS";
     ActionType["DRAW_5_CARDS"] = "DRAW_5_CARDS";
     ActionType["DRAW_6_CARDS"] = "DRAW_6_CARDS";
+    ActionType["DRAW_UP_TO_COWBOYS"] = "DRAW_UP_TO_COWBOYS";
+    ActionType["DRAW_UP_TO_CARD"] = "DRAW_UP_TO_CARD";
     ActionType["DRAW_2_CATTLE_CARDS"] = "DRAW_2_CATTLE_CARDS";
     ActionType["GAIN_1_DOLLAR"] = "GAIN_1_DOLLAR";
     ActionType["GAIN_2_DOLLARS"] = "GAIN_2_DOLLARS";
@@ -305,6 +332,7 @@ export var ActionType;
     ActionType["GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL"] = "GAIN_1_CERTIFICATE_AND_1_DOLLAR_PER_BELL";
     ActionType["DISCARD_1_JERSEY_FOR_SINGLE_AUXILIARY_ACTION"] = "DISCARD_1_JERSEY_FOR_SINGLE_AUXILIARY_ACTION";
     // The following are second-edition / Rails to the North only (not exercised by first-edition scope):
+    ActionType["GAIN_1_CERTIFICATE_PER_BELL"] = "GAIN_1_CERTIFICATE_PER_BELL";
     ActionType["UPGRADE_SIMMENTAL"] = "UPGRADE_SIMMENTAL";
     ActionType["GAIN_EXCHANGE_TOKEN"] = "GAIN_EXCHANGE_TOKEN";
     ActionType["USE_EXCHANGE_TOKEN"] = "USE_EXCHANGE_TOKEN";
@@ -313,6 +341,25 @@ export var ActionType;
     ActionType["UPGRADE_STATION_TOWN"] = "UPGRADE_STATION_TOWN";
     ActionType["TAKE_BONUS_STATION_MASTER"] = "TAKE_BONUS_STATION_MASTER";
 })(ActionType || (ActionType = {}));
+/** Draw-or-discard actions: legacy fixed draws and the new draw-up-to flow. */
+export const DRAW_DISCARD_ACTION_TYPES = new Set([
+    ActionType.DISCARD_CARD,
+    ActionType.DRAW_CARD,
+    ActionType.DRAW_2_CARDS,
+    ActionType.DRAW_3_CARDS,
+    ActionType.DRAW_4_CARDS,
+    ActionType.DRAW_5_CARDS,
+    ActionType.DRAW_6_CARDS,
+    ActionType.DRAW_UP_TO_COWBOYS,
+    ActionType.DRAW_UP_TO_CARD,
+]);
+/** Actions that reveal a card from a hidden deck; the reset point moves past them. */
+export const HIDDEN_INFO_ACTIONS = new Set([
+    ActionType.DRAW_UP_TO_CARD,
+    ActionType.DRAW_2_CATTLE_CARDS,
+    ActionType.TAKE_OBJECTIVE_CARD,
+    ActionType.ADD_1_OBJECTIVE_CARD_TO_HAND,
+]);
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
@@ -382,6 +429,7 @@ export var ROWError;
     ROWError["ALREADY_PLACED_BRANCHLET"] = "ALREADY_PLACED_BRANCHLET";
     ROWError["NOT_ENOUGH_EXCHANGE_TOKENS"] = "NOT_ENOUGH_EXCHANGE_TOKENS";
     ROWError["NO_BRANCHLETS"] = "NO_BRANCHLETS";
+    ROWError["NO_DISC_AVAILABLE"] = "NO_DISC_AVAILABLE";
     ROWError["NO_SUCH_TOWN"] = "NO_SUCH_TOWN";
     ROWError["STATION_MASTER_NOT_AVAILABLE"] = "STATION_MASTER_NOT_AVAILABLE";
     ROWError["TOWN_NOT_ACCESSIBLE"] = "TOWN_NOT_ACCESSIBLE";
@@ -520,9 +568,9 @@ export class PossibleAction {
             case "choice":
                 return new ChoiceAction((obj.actions ?? []).map(PossibleAction.deserialize));
             case "repeat":
-                return new Repeat(obj.atLeast ?? 0, obj.atMost ?? 0, PossibleAction.deserialize(obj.repeatingAction), obj.current ? PossibleAction.deserialize(obj.current) : null);
+                return new Repeat(obj.atLeast ?? 0, obj.atMost ?? 0, PossibleAction.deserialize(obj.repeatingAction), obj.current ? PossibleAction.deserialize(obj.current) : null, !!obj.started);
             case "whenThen":
-                return new WhenThen(obj.atLeast ?? 0, obj.atMost ?? 0, obj.when, obj.then, obj.thens ?? 0, obj.current ? PossibleAction.deserialize(obj.current) : null);
+                return new WhenThen(obj.atLeast ?? 0, obj.atMost ?? 0, obj.when, obj.then, obj.thens ?? 0, obj.current ? PossibleAction.deserialize(obj.current) : null, !!obj.started);
         }
     }
     static mandatory(action) {
@@ -660,14 +708,16 @@ class ChoiceAction extends AnyAction {
     }
 }
 class Repeat extends PossibleAction {
-    constructor(atLeast, atMost, action, current = null) {
+    constructor(atLeast, atMost, action, current = null, started = false) {
         super();
         this.atLeast = atLeast;
         this.atMost = atMost;
         this.repeatingAction = action;
         this.current = current;
+        this.started = started;
     }
     perform(action) {
+        this.started = true;
         if (this.current === null) {
             if (this.atMost === 0)
                 throw new ROWException(ROWError.CANNOT_PERFORM_ACTION);
@@ -703,7 +753,7 @@ class Repeat extends PossibleAction {
         return this.atMost > 0 ? this.repeatingAction.getPossibleActions() : new Set();
     }
     clone() {
-        return new Repeat(this.atLeast, this.atMost, this.repeatingAction, this.current);
+        return new Repeat(this.atLeast, this.atMost, this.repeatingAction, this.current, this.started);
     }
     serialize() {
         return {
@@ -712,12 +762,13 @@ class Repeat extends PossibleAction {
             atMost: this.atMost,
             repeatingAction: this.repeatingAction.serialize(),
             current: this.current ? this.current.serialize() : null,
+            started: this.started,
         };
     }
 }
 class WhenThen extends Repeat {
-    constructor(atLeast, atMost, when, then, thens, current = null) {
-        super(atLeast, atMost, PossibleAction.optionalAction(when), current);
+    constructor(atLeast, atMost, when, then, thens, current = null, started = false) {
+        super(atLeast, atMost, PossibleAction.optionalAction(when), current, started);
         this.when = when;
         this.then = then;
         this.thens = thens;
@@ -730,6 +781,8 @@ class WhenThen extends Repeat {
         else if (action === this.then) {
             if (this.thens === 0)
                 throw new ROWException(ROWError.CANNOT_PERFORM_ACTION);
+            // Once the player starts discarding, the draw loop is closed.
+            this.atMost = 0;
             this.thens--;
         }
     }
@@ -737,6 +790,9 @@ class WhenThen extends Repeat {
         if (this.thens > 0)
             throw new ROWException(ROWError.CANNOT_SKIP_ACTION);
         super.skip();
+    }
+    canSkip() {
+        return this.thens === 0 && super.canSkip();
     }
     isFinal() {
         return this.thens === 0 && super.isFinal();
@@ -755,7 +811,7 @@ class WhenThen extends Repeat {
         return super.getPossibleActions();
     }
     clone() {
-        return new WhenThen(this.atLeast, this.atMost, this.when, this.then, this.thens, this.current);
+        return new WhenThen(this.atLeast, this.atMost, this.when, this.then, this.thens, this.current, this.started);
     }
     serialize() {
         return {
@@ -767,12 +823,39 @@ class WhenThen extends Repeat {
             when: this.when,
             then: this.then,
             thens: this.thens,
+            started: this.started,
         };
     }
 }
 // ---------------------------------------------------------------------------
 // ActionStack (port of ActionStack.java)
 // ---------------------------------------------------------------------------
+/** True when a repeatable local action has already started and is not finished. */
+function hasStartedRepeat(possible) {
+    if (possible instanceof Repeat)
+        return possible.started || possible.current !== null || hasStartedRepeat(possible.current);
+    if (possible instanceof AnyAction)
+        return possible.actions.some(hasStartedRepeat);
+    return false;
+}
+/** The live draw-up-to-then-discard counters, if that flow is on the stack. */
+function drawDiscardState(possible) {
+    if (possible instanceof WhenThen && possible.when === ActionType.DRAW_UP_TO_CARD && !possible.isFinal())
+        return { drawsLeft: possible.atMost, discardsNeeded: possible.thens };
+    if (possible instanceof AnyAction) {
+        for (const a of possible.actions) {
+            const state = drawDiscardState(a);
+            if (state)
+                return state;
+        }
+    }
+    if (possible instanceof Repeat && possible.current) {
+        const state = drawDiscardState(possible.current);
+        if (state)
+            return state;
+    }
+    return null;
+}
 export class ActionStack {
     constructor(actions = [], immediateActions = []) {
         // Java uses a Deque with peek() at the head; we treat index 0 as the head.
@@ -854,6 +937,24 @@ export class ActionStack {
     hasImmediate() {
         return this.immediateActions.length > 0;
     }
+    /** True while a repeatable action (e.g. Buy Cattle) is between repetitions. */
+    hasStartedRepeat() {
+        return [...this.immediateActions, ...this.actions].some(hasStartedRepeat);
+    }
+    /** Remaining draws and owed discards for the live draw-up-to flow. */
+    getDrawDiscardState() {
+        for (const possible of [...this.immediateActions, ...this.actions]) {
+            const state = drawDiscardState(possible);
+            if (state)
+                return state;
+        }
+        return null;
+    }
+    /** The next pending action type when it is mandatory, otherwise null. */
+    pendingMandatoryAction() {
+        const next = this.immediateActions.length > 0 ? this.immediateActions[0] : this.actions[0];
+        return next instanceof Mandatory ? next.action : null;
+    }
     /** Pushes immediate actions on top, keeping relative order (Java addFirst loop). */
     addImmediateActions(immediate) {
         for (let i = immediate.length - 1; i >= 0; i--)
@@ -880,10 +981,10 @@ export class ActionStack {
     }
 }
 export function isCattleCard(card) {
-    return card.value !== undefined;
+    return card?.value !== undefined;
 }
 export function isObjectiveCard(card) {
-    return card.tasks !== undefined;
+    return card?.tasks !== undefined;
 }
 export function defaultOptions(edition = Edition.FIRST, extra = {}) {
     return {

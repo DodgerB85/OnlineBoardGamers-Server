@@ -221,9 +221,8 @@ export function endWorkingDaySubphase() {
 		if (store.context.justHired.length >= 3) {
 			plyr.awardMilestone(playerIndex, rf.FIRST_HIRE_3)
 		}
-		// A hire already wrote this entry; only turns with no hires still need it.
-		if (hireEntryThisTurn(playerIndex)) syncHireEntry(playerIndex)
-		else model.addHistory(rf.HIST_HIRE, [...store.context.justHired], playerIndex, 0)
+		// Hires already write this entry as they change; only turns with no entry need it.
+		if (!hireEntryThisTurn(playerIndex)) model.addHistory(rf.HIST_HIRE, [...store.context.justHired], playerIndex, 0)
 
 		store.gameflow.subphase = rf.SUBPHASE_TRAINING
 		store.context.justTrained.length = 0
@@ -1340,6 +1339,7 @@ export function resetMarketingSelection() {
 	store.context.marketerSelectionMilestones.length = 0
 	store.context.campaign = -1
 	store.context.campaigns.splice(0)
+	store.context.secondCampaignManager = false
 	store.context.double = false
 	store.context.secondGood = -1
 	store.context.refusePlaneDouble = false
@@ -1420,7 +1420,7 @@ export function selectMarketer(marketer, nightShift, temporary = false) {
 export function chooseCampaign(campaign) {
 	if (phone.pending()) return
 	const store = useModelStore()
-	if (phone.modern() && (!Number.isInteger(campaign) || !store.context.campaigns.includes(campaign))) return
+	if (!Number.isInteger(campaign) || !store.context.campaigns.includes(campaign)) return
 	const newType = rf.MARKETING_CAMPAIGNS[campaign]?.type
 	const wasPlane = rf.MARKETING_CAMPAIGNS[store.context.campaign]?.type === rf.AIRPLANE
 	store.context.campaign = campaign
@@ -1444,6 +1444,7 @@ export function chooseCampaign(campaign) {
 export function chooseGood(good) {
 	if (phone.pending()) return
 	const store = useModelStore()
+	if (store.context.secondCampaignManager || store.context.mediaLineSecondCall) return
 	store.context.good = good
 
 	// Keep the second good distinct from the main one
@@ -1462,8 +1463,9 @@ export function chooseSecondGood(good) {
 
 export function chooseDuration(duration) {
 	if (phone.pending()) return
-	if (phone.modern() && phone.isPhone(useModelStore().context.campaign) && (!Number.isInteger(duration) || duration < 1 || duration > 3)) return
 	const store = useModelStore()
+	if (store.context.secondCampaignManager || store.context.mediaLineSecondCall) return
+	if (phone.modern() && phone.isPhone(store.context.campaign) && (!Number.isInteger(duration) || duration < 1 || duration > 3)) return
 	store.context.duration = duration
 }
 
@@ -2067,7 +2069,7 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 	// Check for last man standing game over here
 	let numNonPlayers = 0
 	for (let i = 0; i < store.players.length; i++) if (store.players[i].displayName === rf.BOT_NAME) numNonPlayers++
-	if (numNonPlayers === store.players.length - 1 || (personal.trainingGame && numNonPlayers > 0 && personal.name !== "admin" && personal.name !== "BotKickStarter")) {
+	if (numNonPlayers === store.players.length - 1 || (personal.trainingGame && numNonPlayers > 0 && !rf.DEBUG_USERS.includes(personal.name))) {
 		model.endGame()
 		return
 	}
@@ -2125,7 +2127,9 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 	} else if (store.gameflow.phase === rf.PHASE_CHOOSE_CEO_BONUS) {
 		model.addHistory(rf.HIST_CEO_BONUS_CHOSEN, [currentPlayerObj().ceoAction], currentPlayerIndex(), 0)
 	} else if (store.gameflow.phase === rf.PHASE_PAYDAY) {
-		if (store.startingOptions.strictPaydayFridge) {
+		// Training games are always turn-ordered; old practice copies may lack
+		// SO_STRICT_PAYDAY_FRIDGE even though they use this path.
+		if (store.startingOptions.strictPaydayFridge || personal.trainingGame) {
 			let histo = []
 			let paidItems = 0
 			const normalDue = rules.baseSalary(playerIndex)
@@ -2154,16 +2158,13 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 			}
 
 			model.addHistory(rf.HIST_FIRE, [...store.context.justFired], currentPlayerIndex(), 0)
-			// re add firees to the reserve
-			store.context.justFired.forEach((returnee) => {
-				store.availableEmployees[rf.decodeFiredEmployee(returnee)]++
-			})
+			// Each card went back to the reserve when it was fired
 			store.context.justFired.splice(0)
 			model.addHistory(rf.HIST_SALARY_STRICT, [...histo], currentPlayerIndex(), 0)
 			rules.clearHeadhuntSalaries(playerIndex)
 		}
 	} else if (store.gameflow.phase === rf.PHASE_CLEAN_UP) {
-		if (store.startingOptions.strictPaydayFridge) model.addHistory(rf.HIST_FRIDGE_RESOURCES, [...currentPlayerObj().resources], currentPlayerIndex(), 0)
+		if (store.startingOptions.strictPaydayFridge || personal.trainingGame) model.addHistory(rf.HIST_FRIDGE_RESOURCES, [...currentPlayerObj().resources], currentPlayerIndex(), 0)
 	}
 
 	// END NON SIMUL TURN
@@ -2377,11 +2378,12 @@ export async function endCurrentPhase() {
 
 		// A pass in round 1 starts round 2. Round 2 is played in turn order
 		// and cannot be passed; every unplaced player must place.
+		// fullTurnOrder still runs last to first here, as round 1 needs.
 		if (store.gameflow.phase === rf.PHASE_SETUP_RESTAURANT1) {
 			store.gameflow.phase = rf.PHASE_SETUP_RESTAURANT2
 		}
 		store.gameflow.turnOrder.length = 0
-		store.gameflow.fullTurnOrder.forEach((idx) => {
+		;[...store.gameflow.fullTurnOrder].reverse().forEach((idx) => {
 			if (store.players[idx].restaurants.length === 0 && store.players[idx].displayName !== rf.BOT_NAME) {
 				store.gameflow.turnOrder.push(idx)
 			}
@@ -2626,6 +2628,17 @@ export function startPlayerTurn(startingMidPhase, preparingCap3 = false) {
 	if (!personal.canPlay() && !tutorialAlwaysPrepare && !preparingCap3) {
 		return
 	}
+	// Clear before setup so a working-day restore can rebuild justHired from history.
+	if (!startingMidPhase) {
+		store.context.justHired.splice(0)
+		store.context.justCoffeeShopped.splice(0)
+		store.context.justMarketed.splice(0)
+		context.resetJustProduced()
+		store.context.justBuilt.splice(0)
+		store.context.justLobbied.splice(0)
+		store.context.justOpened.splice(0)
+	}
+	const startingWorkingDayHiring = store.gameflow.phase === rf.PHASE_WORKING_DAY && store.gameflow.subphase === rf.SUBPHASE_HIRING
 	if (store.gameflow.phase === rf.PHASE_URBAN_PLANNING) {
 		if (store.startingOptions.urbanPlanningPlus) {
 			let minus2idx = store.mapData.tiles.indexOf(-2)
@@ -2705,15 +2718,11 @@ export function startPlayerTurn(startingMidPhase, preparingCap3 = false) {
 		const idx = currentPlayerIndex()
 		if (rules.needFiringMarketers(idx) && !plyr.hasMilestone(idx, rf.FIRST_TRAINER_USED)) {
 			const playerObj = currentPlayerObj()
-store.context.justFired.push(
-				...playerObj.employees.filter((e) => rf.REQUIRE_SALARY.indexOf(e) > -1 && !rf.NON_FIREABLE_EMPLOYEES.includes(e)),
-				...playerObj.beach.filter((e) => rf.REQUIRE_SALARY.indexOf(e) > -1 && !rf.NON_FIREABLE_EMPLOYEES.includes(e))
-			)			
-			playerObj.employees = playerObj.employees.filter((e) => rf.REQUIRE_SALARY.indexOf(e) === -1 || rf.NON_FIREABLE_EMPLOYEES.includes(e))
-			playerObj.beach = playerObj.beach.filter((e) => rf.REQUIRE_SALARY.indexOf(e) === -1 || rf.NON_FIREABLE_EMPLOYEES.includes(e))
-
-			store.context.justFired.forEach((fired) => {
-				store.availableEmployees[fired]++
+			const mustFire = [...playerObj.employees, ...playerObj.beach].filter((e) => rf.REQUIRE_SALARY.includes(e) && !rf.NON_FIREABLE_EMPLOYEES.includes(e))
+			mustFire.forEach((employee) => {
+				plyr.fireEmployee(idx, employee)
+				store.availableEmployees[employee]++
+				store.context.justFired.push(employee)
 			})
 
 			// Compensating EVP hire if you have the recruiting girl milestone
@@ -2726,17 +2735,7 @@ store.context.justFired.push(
 		store.context.justBinned.splice(0)
 	}
 
-	if (!startingMidPhase) {
-		store.context.justHired.splice(0)
-		store.context.justCoffeeShopped.splice(0)
-		store.context.justMarketed.splice(0)
-		context.resetJustProduced()
-		store.context.justBuilt.splice(0)
-		store.context.justLobbied.splice(0)
-		store.context.justOpened.splice(0)
-	}
-
-	if (!startingMidPhase) store.wholeTurnResetData = funcs.exportFCMmodel(false, false)
+	if (!startingMidPhase || startingWorkingDayHiring) store.wholeTurnResetData = funcs.exportFCMmodel(false, false)
 	store.subphaseResetData = funcs.simpleExportWholeFCMmodel()
 }
 

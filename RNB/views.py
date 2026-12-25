@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, cast
 
 from decouple import config
 
-# from django.contrib import messages
-# from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Max
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
-from django.shortcuts import render  # get_object_or_404,
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from django_q.tasks import schedule
@@ -29,7 +29,7 @@ from Lobby.gameViewHelpers import (
     shared_save_zoom,
 )
 from Lobby.models import Game, User
-from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_site_admin, validated_actor_name
+from Lobby.sharedFunctions.permissions import can_act_in_game, is_game_admin, is_site_admin, is_super_user, resolve_kickout_voter, validated_actor_name
 
 # from django.urls import reverse
 # from django.db.models import Q
@@ -75,6 +75,62 @@ def index(request):
 
 def RNBhelp(request):
     return render(request, "RNB/RNBhelp.html")
+
+
+def RNBteamHelp(request):
+    return render(request, "RNB/RNBteamHelp.html")
+
+
+@login_required
+def RNBteamSetup(request, game_id):
+    currentGame = get_object_or_404(Game, id=game_id, gameCode="RNB")
+    presenter = cast("RNBpresenter", currentGame.presenter())
+
+    if currentGame.host_id != request.user.id or not presenter.isRNBTeamHostSetupEligible():
+        messages.error(request, gettext("Only the host can set teams before the game starts."))
+        return redirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+    if currentGame.gameStatus not in ("WAITING", "AVAILABLE", "PRIVATE"):
+        return redirect(reverse("RNB:showRNBgame", kwargs={"game_id": currentGame.id}))
+
+    players = list(currentGame.players.filter(player__isnull=False, is_kicked=False, is_missing=False).select_related("player").order_by("seat_order"))
+    if len(players) != currentGame.maxPlayers:
+        messages.error(request, gettext("All players must join before teams can be set."))
+        return redirect(reverse("indexListType", kwargs={"listType": "waiting"}))
+
+    team_count = currentGame.maxPlayers // 2
+    team_options = [(i, "Team " + chr(65 + i)) for i in range(team_count)]
+    submitted = {gp.id: gp.teamNumber if gp.teamNumber is not None and 0 <= gp.teamNumber < team_count else idx // 2 for idx, gp in enumerate(players)}
+
+    if request.method == "POST":
+        counts = [0] * team_count
+        for gp in players:
+            try:
+                team_number = int(request.POST.get(f"team_{gp.id}", "-1"))
+            except (TypeError, ValueError):
+                team_number = -1
+            submitted[gp.id] = team_number
+            if 0 <= team_number < team_count:
+                counts[team_number] += 1
+        if all(count == 2 for count in counts) and all(0 <= submitted[gp.id] < team_count for gp in players):
+            with transaction.atomic():
+                for gp in players:
+                    if gp.teamNumber != submitted[gp.id]:
+                        gp.teamNumber = submitted[gp.id]
+                        gp.save(update_fields=["teamNumber"])
+                presenter.startGame(request, preserve_team_order=True)
+            return redirect(reverse("RNB:showRNBgame", kwargs={"game_id": currentGame.id}))
+        messages.error(request, gettext("Each team must have exactly two players."))
+
+    player_rows = [{"gp": gp, "username": gp.player.username, "teamNumber": submitted[gp.id]} for gp in players]
+    return render(
+        request,
+        "RNB/RNBteamSetup.html",
+        {
+            "gameName": presenter.getGameName(),
+            "player_rows": player_rows,
+            "team_options": team_options,
+        },
+    )
 
 
 def RNBnotBugs(request):
@@ -223,6 +279,7 @@ def showRNBgame(request, game_id=1, spoilerFree=False, replayStep=1):
             "mapName": mapName,
             "mapDescription": mapDescription,
             "preferredRNBoptions": [-1, 1],
+            "teamNumbers": presenter.getRNBTeamNumbers(),
         }
     )
 
@@ -308,6 +365,21 @@ def _processRNBturn(request):
     if not can_act_in_game(request.user, currentGame):
         return JsonResponse({"error": gettext("You are not a player in this game")}, status=403)
 
+    if jsonData["action"] in ("saveStackMove", "saveConflictMove"):
+        skip_target = jsonData.get("checkName")
+        nameToUse = validated_actor_name(request, skip_target or jsonData.get("BKSN"), currentGame)
+        if skip_target and skip_target != nameToUse:
+            current_players = presenter.getArrayOfIsCurrentPlayers()
+            # The keep-player button may act only for the current timed-out seat.
+            if (
+                latest_update != str(currentGame.latestUpdate)
+                or not currentGame.players.filter(player=request.user).exists()
+                or not current_players or skip_target != current_players[0]
+                or presenter.kickoutRequired() != 2
+            ):
+                return JsonResponse({"syncError": True})
+            nameToUse = skip_target
+
     #    if jsonData["action"] == "simpleSave":
     #        # Check if old version is older than DB version, and if so, return
     #        if str(jsonData["latestUpdate"]) != str(currentGame.latestUpdate):
@@ -358,8 +430,6 @@ def _processRNBturn(request):
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
 
-        nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
-
         # Remove flex time
         SF_updateFlexiTime(
             currentGame,
@@ -396,7 +466,7 @@ def _processRNBturn(request):
         # If the client and server both agree that this person is first, then the browser will only allow valid moves
         # So it must be a valid move. So update the game with the ALREADY PROCESSED game data, and move on
         current_players = presenter.getRemainingTurnOrderNames()
-        if jsonData["isCurrent"] and (current_players and current_players[0] == nameToUse and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"])):
+        if jsonData["isCurrent"] and (current_players and presenter.rnbCanActForQueueHead(current_players[0], nameToUse) and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"])):
             # Perform most of a normal save
             db_latest_update = currentGame.latestUpdate
             latest_update = jsonData.get("latestUpdate", 0)
@@ -502,7 +572,7 @@ def _processRNBturn(request):
         # But if you are the current player on the SERVER, thenn proceed for immediate processing
         # If you are current player on SERVER, the client must have missed an update
         # So return the mvoe for immediate client-side verification
-        if current_players and current_players[0] == nameToUse and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"]):
+        if current_players and presenter.rnbCanActForQueueHead(current_players[0], nameToUse) and int(currentGame.latestUpdate) == int(jsonData["latestUpdate"]):
             # First save the move in case the return somehow fails
             newMoveEntry = {
                 "turn": jsonData["turn"],
@@ -568,7 +638,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         # First, ALWAYS add the conflict preset move
@@ -633,8 +703,6 @@ def _processRNBturn(request):
             message = f"RNB saveConflictMove turn/phase Error: DB turn: {currentGame.turn}/{currentGame.phase} >> later than >> {savingTurn}/{savingPhase} Game: RNB id: {currentGame.id}, save -- user: {request.user.username}"
             SN_sendAdminErrorMessage(message)
             return JsonResponse({"syncError": True}, safe=False)
-
-        nameToUse = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
 
         # Remove flex time
         SF_updateFlexiTime(
@@ -849,7 +917,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         conflictPresetMove = PdecompressData(jsonData["conflictPresetData"])
@@ -890,7 +958,7 @@ def _processRNBturn(request):
             currentGame.transactionID = ""
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         gameDataB64 = jsonData["gameDataB64"]
@@ -1019,7 +1087,7 @@ def _processRNBturn(request):
             return JsonResponse({"syncError": True}, safe=False)
 
         nameToUse = request.user.username
-        if is_game_admin(request.user):
+        if is_game_admin(request.user) or is_super_user(request.user):
             nameToUse = jsonData["BKSN"]
 
         presenter.cancelPreMovesForPlayer(nameToUse, jsonData["startingTurn"], jsonData["startingPhase"])
@@ -1039,11 +1107,13 @@ def _processRNBturn(request):
         presenter.addMissingPlayer(_missingPlayer)
         presenter.checkForHostChange(_missingPlayer)
 
+        newVer = (int(currentGame.latestUpdate) % 1000) + 1
+        currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
         currentGame.save()
-        # Response not used
         return JsonResponse(
             {
                 "latestUpdate": currentGame.latestUpdate,
+                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
             },
             safe=False,
         )
@@ -1204,15 +1274,13 @@ def _processRNBturn(request):
         target_gp = presenter.resolveGamePlayer(seat=jsonData.get("kickedSeat"), username=jsonData.get("kickedName"))
         if target_gp is None or target_gp.player is None:
             return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
+        voter, voter_gp = resolve_kickout_voter(request, presenter, jsonData)
+        if target_gp.player == request.user or (voter_gp and target_gp.pk == voter_gp.pk):
+            return JsonResponse({"error": gettext("Invalid kickout target")}, status=400)
 
         # Voting layer: 3p+ games need a majority vote to kick, unless the
         # requester's own vote for this target is more than 2 days old.
         # If the vote is only recorded, return straight away without kicking.
-        # A super-user (BotKickStarter) votes as the seat it is currently POV-ing
-        voter = request.user
-        if is_game_admin(request.user):
-            pov_name = jsonData.get("BKSN", request.user.username)
-            voter = currentGame.players.filter(player__username=pov_name).first() or request.user
         kickout_vote_result = presenter.processKickoutVote(voter, target_gp)
         if kickout_vote_result["voteCast"]:
             currentGame.save()
@@ -1429,9 +1497,23 @@ def _processRNBtrade(request):
     return HttpResponse(status=204)
 
 
+def _rnb_trade_team_number(currentGame, player_index):
+    """Team number for a seat in an RNB team game, else None."""
+    gps = list(currentGame.players.order_by("seat_order"))
+    if 0 <= player_index < len(gps):
+        return gps[player_index].teamNumber
+    return None
+
+
+def _rnb_same_team(currentGame, player_a, player_b):
+    team_a = _rnb_trade_team_number(currentGame, player_a)
+    team_b = _rnb_trade_team_number(currentGame, player_b)
+    return team_a is not None and team_b is not None and team_a == team_b
+
+
 def _handle_rnb_propose_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     proposer_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1447,6 +1529,9 @@ def _handle_rnb_propose_trade(request, currentGame, presenter, raw_data, trade_d
 
     if proposer_idx == target_idx:
         return JsonResponse({"tradeError": "Cannot trade with yourself"}, safe=False)
+
+    if _rnb_same_team(currentGame, proposer_idx, target_idx):
+        return JsonResponse({"tradeError": "Cannot trade with your teammate"}, safe=False)
 
     if currentGame.phase != rfRNB.PHASE_WONDER_TO:
         return JsonResponse({"tradeError": "Trade only allowed during wonder phase"}, safe=False)
@@ -1504,7 +1589,7 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
         return JsonResponse({"syncError": True}, safe=False)
 
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     acceptor_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1527,6 +1612,12 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
     proposer_idx = trade_entry[0]
     offered_res_ids = trade_entry[2]  # proposer offered these
     requested_res_ids = trade_entry[3]  # acceptor gives these
+
+    if _rnb_same_team(currentGame, proposer_idx, acceptor_idx):
+        _remove_matching_trades(trade_data, proposer_idx, acceptor_idx, offered_res_ids, requested_res_ids)
+        currentGame.playerTradeData = _compress_rnb_trade_data(trade_data)
+        currentGame.save()
+        return JsonResponse({"tradeError": "Cannot trade with your teammate"}, safe=False)
 
     matching_trades = [
         t
@@ -1606,7 +1697,7 @@ def _handle_rnb_accept_trade(request, currentGame, presenter, raw_data, trade_da
 
 def _handle_rnb_reject_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     rejector_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1635,7 +1726,7 @@ def _handle_rnb_reject_trade(request, currentGame, presenter, raw_data, trade_da
 
 def _handle_rnb_cancel_trade(request, currentGame, presenter, raw_data, trade_data, jsonData):
     nameToUse = request.user.username
-    if is_game_admin(request.user):
+    if is_game_admin(request.user) or is_super_user(request.user):
         nameToUse = jsonData.get("BKSN", nameToUse)
 
     canceller_idx = _get_player_idx_from_name(presenter, nameToUse)
@@ -1758,7 +1849,7 @@ def performSaveGame(request, currentGame, jsonData):
     currentGame.turn = jsonData["turn"]
     currentGame.phase = jsonData["phase"]
 
-    check_name = validated_actor_name(request, jsonData.get("checkName"), currentGame)
+    check_name = validated_actor_name(request, jsonData.get("checkName") or jsonData.get("BKSN"), currentGame)
     SF_updateFlexiTime(
         currentGame,
         db_latest_update,
@@ -1770,7 +1861,7 @@ def performSaveGame(request, currentGame, jsonData):
     newVer = (int(db_latest_update) % 1000) + 1
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
-    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=request.user.username, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
+    presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=check_name, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
     presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
 
     # SAVE BEFORE NOTIFICATIONS
@@ -2055,13 +2146,10 @@ def replaceRNBmap(request):
 def deleteRNBmap(request):
     """
     Delete an RNB map from the database.
-    Only admin can delete maps.
+    The creator can delete their own unverified maps; only admin can delete anything else.
     """
     if request.method != "POST":
         return JsonResponse({"error": "POST method required"}, status=405)
-
-    if not is_site_admin(request.user):
-        return JsonResponse({"error": "Only admin can delete maps"}, status=403)
 
     try:
         data = json.loads(request.body)
@@ -2069,6 +2157,10 @@ def deleteRNBmap(request):
 
         # Find the existing map
         existing_map = RNBmap.objects.get(id=map_id)
+
+        if not is_site_admin(request.user) and (existing_map.creator != request.user or existing_map.isVerified):
+            return JsonResponse({"error": "Only the map creator can delete an unverified map"}, status=403)
+
         map_name = existing_map.name
 
         # Delete the map
@@ -2116,6 +2208,7 @@ def getRNBmaps(request):
                     "isVerified": map_obj.isVerified,
                     "hexData": map_obj.hexData,
                     "canReplace": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
+                    "canDelete": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
                 }
             )
 

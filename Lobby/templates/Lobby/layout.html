@@ -51,11 +51,11 @@
         <meta property="og:site_name" content="Online Board Gamers">
         {% block description %}
             <meta name="description"
-                  content="{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe and more Splotter board games online for free with friends or solo." %}">
+content="{% if "ROW" in hidden_game_codes %}{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe and more Splotter board games online for free with friends or solo." %}{% else %}{% translate "Play Food Chain Magnate, Horseless Carriage, The Great Zimbabwe, Ranchers of the Old West and more board games online for free with friends or solo." %}{% endif %}{% if "LBR" not in hidden_game_codes %} {% translate "Includes Land Between Rivers." %}{% endif %}{% if "PPF" not in hidden_game_codes %} {% translate "Includes Pax Pamir." %}{% endif %}{% if "UND" not in hidden_game_codes %} {% translate "Includes Undaunted Normandy." %}{% endif %}{% if "DDL" not in hidden_game_codes %} {% translate "Includes Duck Dealer." %}{% endif %}">
         {% endblock %}
         <meta name="keywords"
-              content="Food,Chain,Magnate,Online,Play,Board,Game,Games,Gamers,Horseless,Carriage,Bus,Great,Zimbabwe,Cannes,Antiquity,UR,1830,BC,Indonesia,Keyflower,Web">
-        {% block robots %}<meta name="robots" content="index, follow">{% endblock %}
+              content="Food,Chain,Magnate,Online,Play,Board,Game,Games,Gamers,Horseless,Carriage,Bus,Great,Zimbabwe,Cannes,Antiquity,UR,1830,BC,Indonesia,Keyflower,Web{% if "NTR" not in hidden_game_codes %},Napoleon's Triumph{% endif %}{% if "ROW" not in hidden_game_codes %},Ranchers of the Old West{% endif %}{% if "UND" not in hidden_game_codes %},Undaunted,Normandy{% endif %}{% if "LBR" not in hidden_game_codes %},Land,Between,Rivers{% endif %}{% if "PPF" not in hidden_game_codes %},Pax,Pamir{% endif %}{% if "DDL" not in hidden_game_codes %},Duck,Dealer{% endif %}">
+      {% block robots %}<meta name="robots" content="index, follow">{% endblock %}
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
         <meta name="language" content="English">
         <meta name="revisit-after" content="2 days">
@@ -65,24 +65,24 @@
         <link rel="icon"
               type="image/png"
               sizes="32x32"
-              href="{% static 'Lobby/favicons/favicon-32x32.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon-32x32.png' %}" />
         <link rel="icon"
               type="image/png"
               sizes="16x16"
-              href="{% static 'Lobby/favicons/favicon-16x16.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon-16x16.png' %}" />
         <link rel="icon"
-              href="{% static 'Lobby/favicons/favicon.ico' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/favicon.ico' %}" />
         <!-- Apple/Mobile Icons -->
         <link rel="apple-touch-icon"
               sizes="180x180"
-              href="{% static 'Lobby/favicons/apple-touch-icon.png' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/apple-touch-icon.png' %}" />
         <link rel="manifest"
-              href="{% static 'Lobby/favicons/site.webmanifest' %}?v=20261022b" />
+              href="{% static 'Lobby/favicons/site.webmanifest' %}" />
         <meta name="theme-color" content="#19343c">
         <!-- Social Media (Open Graph) -->
         {% block og_image %}
         <meta property="og:image"
-              content="https://www.onlineboardgamers.com{% static 'Lobby/favicons/web-app-manifest-512x512.png' %}?v=20261022b" />
+              content="https://www.onlineboardgamers.com{% static 'Lobby/favicons/web-app-manifest-512x512.png' %}" />
         {% endblock og_image %}
         <meta property="og:type" content="website">
         {% if request.path|slice:":7" != "/reset/" and request.path|slice:":10" != "/activate/" %}
@@ -94,7 +94,7 @@
               as="font"
               type="font/woff2"
               crossorigin>
-        <link href="{% static 'Lobby/CSS/components.css' %}?v=33"
+        <link href="{% static 'Lobby/CSS/components.css' %}"
               rel="stylesheet">
         <link href="{% static 'Lobby/CSS/layout_new.css' %}" rel="stylesheet">
         {% block head %}{% endblock %}
@@ -333,6 +333,24 @@
                         Keyflower designed and published by <a href="https://uk.linkedin.com/in/richard-breese-34153b13"
     target="_blank">R&D Games</a>. Permission Provided.
                     {% endblocktranslate %}
+                    {% if "NTR" not in hidden_game_codes %}
+                    <br><a href="{% url 'NTR:NTRhelp' %}">{% translate "Napoleon's Triumph" %}</a> &ndash; Bowen Simmons, Simmons Games
+                    {% endif %}
+                    {% if "ROW" not in hidden_game_codes %}
+                    <br><a href="{% url 'ROW:ROWhelp' %}">{% translate "Ranchers of the Old West" %}</a>
+                    {% endif %}
+                    {% if "UND" not in hidden_game_codes %}
+                    <br><a href="{% url 'UND:UNDhelp' %}">{% translate "Undaunted Normandy" %}</a>
+                    {% endif %}
+                    {% if "LBR" not in hidden_game_codes %}
+                    <br><a href="{% url 'LBR:LBRhelp' %}">{% translate "Land Between Rivers" %}</a>
+                    {% endif %}
+                    {% if "PPF" not in hidden_game_codes %}
+                    <br><a href="{% url 'PPF:PPFhelp' %}">{% translate "Pax Pamir" %}</a>
+                    {% endif %}
+                    {% if "DDL" not in hidden_game_codes %}
+                    <br><a href="{% url 'DDL:DDLhelp' %}">{% translate "Duck Dealer" %}</a> &ndash; {% translate "Jeroen Doumen and Joris Wiersinga, Splotter Spellen" %}
+                    {% endif %}
                 </p>
                 <p class="footer-text">
                     Summary icons from <a href="https://game-icons.net/">game-icons.net</a>
@@ -354,7 +372,7 @@
                  data-create-confirm="{% translate 'Create this game now with the options below? Defaults are already selected. Choose Cancel to change the options first.' %}"
                  data-practice-confirm="{% translate 'Create this practice game now with the options below? Defaults are already selected. Choose Cancel to change the options first.' %}"
                  data-review="{% translate 'Review options first' %}"></div>
-            <script src="{% static 'Lobby/js/createActions.js' %}?v=1"></script>
+            <script src="{% static 'Lobby/js/createActions.js' %}"></script>
         {% endif %}
         <script>
         document.addEventListener('DOMContentLoaded', function () {

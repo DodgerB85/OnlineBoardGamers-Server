@@ -17,8 +17,8 @@ from django.http import HttpRequest
 DEBUG = config("DEBUG", default=False, cast=bool)
 PRINT_TIME = True
 
-# Because the live and dev servers are in different folder names, we need to go up one from that
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# Repo root (siteUtils/..); works in this repo and in Docker's /app.
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 if DEBUG:
     os.environ["LOCAL_DB_NAME"] = str(config("LOCAL_DB_NAME", default="password", cast=str))
@@ -26,7 +26,7 @@ if DEBUG:
     os.environ["LOCAL_DB_PWD"] = str(config("LOCAL_DB_PWD", default="password", cast=str))
     os.environ["LOCAL_DB_HOST"] = "127.0.0.1"
 
-BASE_DIR = ROOT_DIR / "OnlineBoardGamers"
+BASE_DIR = ROOT_DIR
 
 # 3. Now sys.path.append is much cleaner
 sys.path.append(str(BASE_DIR))
@@ -338,13 +338,16 @@ for tournament in TOURNAMENT_SCHEDULE:
 
 
 #GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "CNS", "AQY", "IND", "KFW", "WEB", "RNB"]
-GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "AQY", "IND"]
+GAME_CODES = ["FCM", "HLC", "BUS", "TGZ", "AQY", "IND", "ROW", "NTR", "LBR"]
 
 # for model, config in TOURNAMENT_CONFIG.items():
 for gameCode in GAME_CODES:
     # 1. OPTIMIZATION: Filter for "OP" status immediately in the DB.
     # If no open tournament exists, this returns None and skips the rest of the hits.
-    newTourny = Tournament.objects.filter(tournamentStatus=OPEN, gameCode=gameCode).order_by("-id").first()
+    open_tournaments = Tournament.objects.filter(tournamentStatus=OPEN, gameCode=gameCode)
+    if gameCode in ("ROW", "NTR", "LBR"):
+        open_tournaments = open_tournaments.filter(tournamentCategory="Main")
+    newTourny = open_tournaments.order_by("-id").first()
 
     # 2. Add an early exit check for dayNumber
     if not newTourny or dayNumber < 7:

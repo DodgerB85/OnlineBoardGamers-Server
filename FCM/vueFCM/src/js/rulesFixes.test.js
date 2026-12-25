@@ -5,13 +5,20 @@
  * - the Dumplings CEO price action counts for First Discount Manager Used
  * - round 1 of starting restaurants leads into round 2
  * - a CFO on the beach is fired by First to have $100
+ * - round 2 of starting restaurants runs in turn order
+ * - swapping out a manager never overwrites another card
+ * - firing a used recruiter keeps the unused managers' salary discount
+ * - un-firing puts an employee back where they were
+ * - a doubled radio stays doubled after its marketeer is fired
  */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
+import fs from "node:fs"
 
 let controller, IO, mapMod, model, plyr, rf, rules, useModelStore
 
 beforeAll(async () => {
+	if (!globalThis.pako) (0, eval)(fs.readFileSync(new URL("../../../../Lobby/static/Lobby/common/pakoLib.js", import.meta.url), "utf8"))
 	globalThis.alert = () => {}
 	globalThis.window = globalThis.window || {}
 	globalThis.window.performance = performance
@@ -107,6 +114,38 @@ describe("starting restaurant rounds", () => {
 
 		expect(store.gameflow.phase).toBe(rf.PHASE_SETUP_RESTAURANT2)
 		expect(store.gameflow.turnOrder).toEqual([1])
+	})
+
+	it("plays round 2 in turn order, the reverse of round 1", async () => {
+		const store = useModelStore()
+		store.players.push(makePlayer(0), makePlayer(1), makePlayer(2, { restaurants: [{ index: 1, rotation: 0, open: true }] }), makePlayer(3))
+		store.gameflow.phase = rf.PHASE_SETUP_RESTAURANT1
+		store.gameflow.fullTurnOrder = [0, 1, 2, 3]
+
+		await controller.endCurrentPhase()
+
+		expect(store.gameflow.turnOrder).toEqual([3, 1, 0])
+		expect(store.gameflow.fullTurnOrder).toEqual([0, 1, 2, 3])
+	})
+
+	it("selects first-turn order positions from the reversed setup order", async () => {
+		const store = useModelStore()
+		store.players.push(
+			makePlayer(0, { restaurants: [{ index: 1, rotation: 0, open: true }] }),
+			makePlayer(1, { restaurants: [{ index: 2, rotation: 0, open: true }] }),
+			makePlayer(2, { restaurants: [{ index: 3, rotation: 0, open: true }] }),
+			makePlayer(3, { restaurants: [{ index: 4, rotation: 0, open: true }] })
+		)
+		store.gameflow.phase = rf.PHASE_SETUP_RESTAURANT2
+		store.gameflow.fullTurnOrder = [0, 1, 2, 3]
+
+		await controller.endCurrentPhase()
+		expect(store.gameflow.phase).toBe(rf.PHASE_SETUP_RESERVE)
+		expect(store.gameflow.turnOrder).toEqual([3, 2, 1, 0])
+
+		await controller.endCurrentPhase()
+		expect(store.gameflow.phase).toBe(rf.PHASE_TURN_ORDER)
+		expect(store.gameflow.turnOrder).toEqual([3, 2, 1, 0])
 	})
 
 	it("goes to reserve cards once every player has placed", async () => {
@@ -305,5 +344,122 @@ describe("First to have $100 with a CFO on the beach", () => {
 		expect(store.players[0].beach).not.toContain(rf.CFO)
 		expect(store.availableEmployees[rf.CFO]).toBe(supplyBefore + 1)
 		expect(store.players[0].milestones).toContain(rf.FIRST_100_DOL)
+	})
+})
+
+describe("swapping out a manager during restructuring", () => {
+	it("keeps every card when there is an empty CEO slot before the manager", () => {
+		const store = useModelStore()
+		const blank = rf.BLANK_EMPLOYEE_SPACE
+		store.players.push(makePlayer(0, { employees: [blank, blank, rf.MANAGEMENT_TRAINEE, rf.WAITRESS, rf.TRAINER], beach: [rf.ERRAND_BOY] }))
+
+		plyr.setEmployeeInIndex(0, rf.ERRAND_BOY, 2)
+
+		expect(store.players[0].employees).toEqual([rf.ERRAND_BOY, rf.WAITRESS, rf.TRAINER])
+		expect(store.players[0].beach).toEqual([rf.MANAGEMENT_TRAINEE])
+	})
+})
+
+describe("salary discount after firing a recruiter", () => {
+	const staff = () => [rf.RECRUITING_GIRL, rf.RECRUITING_MANAGER, rf.BURGER_COOK, rf.PIZZA_COOK]
+
+	function setupHiringTurn() {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, { employees: staff() }))
+		store.history.push([rf.HIST_NEW_TURN, -1, 0, [5, 200, [0]]])
+		store.history.push([rf.HIST_CHOOSE_STRUCTURE, 0, 0, [staff(), []]])
+		store.history.push([rf.HIST_HIRE, 0, 0, [rf.TRAINER, rf.WAITRESS]])
+	}
+
+	it("firing the used recruiting girl keeps the recruiting manager's $10 discount", () => {
+		setupHiringTurn()
+		expect(rules.salary(0)).toBe(5)
+		plyr.fireEmployee(0, rf.RECRUITING_GIRL)
+		expect(rules.salary(0)).toBe(5)
+	})
+
+	it("firing the recruiting manager still gives up its discount", () => {
+		setupHiringTurn()
+		plyr.fireEmployee(0, rf.RECRUITING_MANAGER)
+		expect(rules.salary(0)).toBe(10)
+	})
+})
+
+describe("un-firing an employee", () => {
+	it("puts a recruiting manager back to work, keeping the salary discount", () => {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, { employees: [rf.BURGER_COOK, rf.RECRUITING_MANAGER, rf.PIZZA_COOK, rf.BURGER_COOK] }))
+		store.history.push([rf.HIST_HIRE, 0, 0, []])
+		expect(rules.salary(0)).toBe(10)
+
+		plyr.fireEmployee(0, rf.RECRUITING_MANAGER)
+		plyr.restoreFiredEmployee(0, rf.RECRUITING_MANAGER)
+
+		expect(store.players[0].employees).toEqual([rf.BURGER_COOK, rf.RECRUITING_MANAGER, rf.PIZZA_COOK, rf.BURGER_COOK])
+		expect(store.players[0].beach).toEqual([])
+		expect(rules.salary(0)).toBe(10)
+	})
+
+	it("restores identical cards to the beach and to work", () => {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, { employees: [rf.RECRUITING_MANAGER], beach: [rf.RECRUITING_MANAGER] }))
+
+		plyr.fireEmployee(0, rf.RECRUITING_MANAGER)
+		plyr.fireEmployee(0, rf.RECRUITING_MANAGER)
+		plyr.restoreFiredEmployee(0, rf.RECRUITING_MANAGER)
+		expect(store.players[0].employees).toEqual([rf.RECRUITING_MANAGER])
+		expect(store.players[0].beach).toEqual([])
+		plyr.restoreFiredEmployee(0, rf.RECRUITING_MANAGER)
+		expect(store.players[0].beach).toEqual([rf.RECRUITING_MANAGER])
+	})
+
+	it("puts a busy marketeer back on their campaign", () => {
+		const store = useModelStore()
+		const busy = { marketer: rf.BRAND_DIRECTOR, campaign: 1 }
+		store.players.push(makePlayer(0, { marketers: [{ ...busy }] }))
+
+		plyr.fireEmployee(0, rf.BRAND_DIRECTOR)
+		plyr.restoreFiredEmployee(0, rf.BRAND_DIRECTOR)
+
+		expect(store.players[0].marketers).toEqual([busy])
+		expect(store.players[0].beach).toEqual([])
+	})
+})
+
+describe("First Radio Campaign after the marketeer is fired", () => {
+	const RADIO_NUMBER = 1
+	let house
+
+	function setupFiredRadio(history) {
+		const store = useModelStore()
+		store.players.push(makePlayer(0, { milestones: [rf.FIRST_RADIO_CAMPAIGN] }))
+		store.mapData.tiles = mapMod.generateRandomMap(2)
+		mapMod.initCoords()
+		// Place the radio on a house square, so it certainly reaches that house
+		const index = store.mapData.coords.findIndex((square) => square > rf.HOUSE && square < rf.HOUSE_ENC_MAX && square !== rf.GARDEN)
+		const campaign = { number: RADIO_NUMBER, index, rotated: false, good: rf.BURGER, duration: 3 }
+		house = rules.housesAffectedByMarketingCampaign(campaign)[0]
+		store.campaigns = [campaign]
+		store.history.push(history)
+	}
+
+	const demand = () => useModelStore().needs.find((n) => n.number === house).needs
+
+	it("still places two goods per house", () => {
+		setupFiredRadio([rf.HIST_START_MARKETING_CAMPAIGN, 0, 0, [RADIO_NUMBER, 0, rf.BURGER, 3]])
+		rules.doMarketingCampaigns()
+		expect(demand()).toHaveLength(2)
+	})
+
+	it("leaves the free pizza radio at one good per house", () => {
+		setupFiredRadio([rf.HIST_PIZZA_BOMB, 0, 0, [0]])
+		rules.doMarketingCampaigns()
+		expect(demand()).toHaveLength(1)
+	})
+
+	it("replays the number of goods that was recorded", () => {
+		setupFiredRadio([rf.HIST_START_MARKETING_CAMPAIGN, 0, 0, [RADIO_NUMBER, 0, rf.BURGER, 3]])
+		rules.doMarketingCampaigns(true, true, [[RADIO_NUMBER, [house], rf.BURGER]])
+		expect(demand()).toHaveLength(1)
 	})
 })

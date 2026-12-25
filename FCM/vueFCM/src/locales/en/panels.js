@@ -142,7 +142,9 @@
     copyThisGame: "Copy This Game<br />To Practice Game",
     arrowsHint: "Use the arrows to step through the game. This will not alter the current game in any way",
     stepAria: "Replay step",
-    copyUrlToClipboard: "Copy URL to this move to clipboard",
+    copyUrlToClipboard: "Copy URL to this move",
     copiedToClipboard: "{url} Copied to Clipboard",
+  	moveUi: "Move replay bar to top or bottom",
+  	exitReplay: "Exit Replay",
   },
 }

@@ -3,11 +3,13 @@ import * as rf from "../../js/RNBreference"
 import * as funcs from "../../js/RNBfuncs"
 import * as view from "../../js/RNBview"
 import * as history from "./RNBhistory"
+import * as replay from "./RNBreplay"
 import * as model from "../../js/RNBmodel.js"
 import * as loc from "../../js/RNBlocation"
 import * as stack from "../../js/RNBstack"
 import * as atelier from "../../js/RNBatelier"
 import * as jumpstart from "../../js/RNBjumpstart"
+import * as teams from "../../js/RNBteams"
 import i18n from "../../i18n"
 //import * as map from "../../js/RNBmap"
 
@@ -36,6 +38,26 @@ const props = defineProps({
 	},
 })
 
+const teamFinalEntries = computed(() => {
+	if (!teams.isTeamGame() || !props.entry || props.entry[0] !== rf.HIST_GAME_END) return []
+	const seen = new Set()
+	const result = []
+	for (const finalEntry of props.entry[3] || []) {
+		const seat = finalEntry[0]
+		const teamNumber = teams.teamOf(seat)
+		if (teamNumber < 0 || seen.has(teamNumber)) continue
+		seen.add(teamNumber)
+		const members = (props.entry[3] || []).filter((e) => teams.teamOf(e[0]) === teamNumber)
+		result.push({
+			teamNumber,
+			label: teams.teamLabel(teamNumber),
+			names: teams.teamMemberNames(teamNumber).join(" & "),
+			score: members.reduce((sum, e) => sum + e[1], 0),
+		})
+	}
+	return result
+})
+
 function getRewindName(num) {
 	if (num >= 0) return store.players[num].name
 	return "admin"
@@ -45,7 +67,10 @@ function clickedHistoryEntry(action, entry3, computedEntry3, entry_id) {
 	// If not replay, or if clicking on the replay entry, just do highlights
 	if (!store.viewSettings.showReplay || entry_id === -1) history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
 	// Otherwise, you are clicking in history during replay
-	//else history.goToReplayStep(entry_id)
+	else {
+		replay.goToHistoryStep(entry_id)
+		history.setupHistoryHighlight(action, entry3, computedEntry3, entry_id)
+	}
 }
 
 function clickedStackEntry(action, hexPiecesToHighlight = [], riversToHighlight = [], shoresToHighlight = [], halfShoresToHighlight = [], bridgeHighlight = [], wallsToHighlight = [], buildingsToHighlight = []) {
@@ -214,9 +239,11 @@ const computedEntry3 = computed(() => {
 			priEntry.outputResourcesGfx = []
 			// ELECTRICITY: a -3 marker at index 2 means this primary was powered/doubled
 			priEntry.powered = priHistEntry.length > 2 && priHistEntry[2] === -3
-			// Art & The Atelier: a -4 marker means the quarry produced marble. It follows the
-			// -3 marker when the quarry was powered, and takes its slot when it was not.
+			// Art & The Atelier: a -4 marker means the quarry's first good was marble;
+			// -5 means its powered second good was marble. They follow the -3 powered
+			// marker when the quarry was powered and take its slot when it was not.
 			priEntry.producedMarble = priHistEntry.includes(-4)
+			priEntry.producedMarbleExtra = priHistEntry.includes(-5)
 			if (buildingType === rf.BLDG_POWER_PLANT) {
 				// ELECTRICITY: powered power plant. Entry: [bldgID, loc, fuelType, -3]
 				priEntry.isPowerPlant = true
@@ -233,8 +260,9 @@ const computedEntry3 = computed(() => {
 				}
 			}
 			// ELECTRICITY: the second good of a powered primary. A powered marble quarry's
-			// first good is marble, its second is a normal stone (a marble is now on the tile).
-			priEntry.poweredExtraResourcesGfx = priEntry.powered ? (priEntry.producedMarble ? bldgStats.outputRes.map((r) => "res_" + String(r)) : [...priEntry.outputResourcesGfx]) : []
+			// second good is marble when the first stone brought the tile to 3 stone, and
+			// otherwise a normal stone.
+			priEntry.poweredExtraResourcesGfx = priEntry.powered ? bldgStats.outputRes.map((r) => "res_" + String(priEntry.producedMarbleExtra ? rf.RES_MARBLE : r)) : []
 			Object.assign(priEntry, getHighlightData([fullLocation]))
 			priEntry.isMine = buildingType === rf.BLDG_MINE
 			ret.primaryProductions.push(priEntry)
@@ -1074,7 +1102,11 @@ const computedEntry3 = computed(() => {
 				// A show has 5 elements; a no-show carries its reason as the 6th
 				thisStepHist.reason = stackAction.length > 5 ? stackAction[5] : null
 				thisStepHist.reasonText = view.exhibitionReasonText(thisStepHist.reason)
-				thisStepHist.targetName = personal.getHistoryName(thisStepHist.targetIdx)
+				if (thisStepHist.targetIdx < -1) thisStepHist.targetName = i18n.global.t("exhibition.neutralHome")
+				else {
+					thisStepHist.targetName = personal.getHistoryName(thisStepHist.targetIdx)
+					thisStepHist.targetClass = "mainEntryPlayer" + personal.getCorrectedColour(store.players[thisStepHist.targetIdx].colour)
+				}
 			}
 			thisStepHist.singleStackEntryID = i - 1
 			ret.stackSteps.push(thisStepHist)
@@ -1098,7 +1130,7 @@ const computedEntry3 = computed(() => {
 				{{ $t("history.welcome") }}
 				<br />
 				<div v-for="(player, idx) in store.players" :key="idx" class="playerScoreSummaryDiv">
-					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ store.players[idx].name }}</span>
+					<span class="mainEntryPlayerNewTurn" :class="'mainEntryPlayer' + personal.getCorrectedColour(player.colour)">{{ teams.playerLabel(idx) }}</span>
 				</div>
 			</div>
 		</div>
@@ -1115,15 +1147,26 @@ const computedEntry3 = computed(() => {
 				<br />
 				<br />
 				<!--<template v-if="store.context.finalPositions.length === 1">
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ store.players[store.context.finalPositions[0]].displayName }}</span>
+					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[store.context.finalPositions[0]].colour)">{{ teams.playerLabel(store.context.finalPositions[0]) }}</span>
 					wins as King of the Hill
 				</template>
 				<template v-else>-->
-				<template v-for="(finalEntry, idx) in entry[3]" :key="idx">
-					{{ view.getOrdinal(idx + 1) }}:
-					<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[finalEntry[0]].colour)">{{ personal.getHistoryName(finalEntry[0]) }}</span>
-					{{ $t("history.total", { score: finalEntry[1] }) }}
-					<br />
+				<template v-if="teamFinalEntries.length > 0">
+					<template v-for="(finalTeam, idx) in teamFinalEntries" :key="finalTeam.teamNumber">
+						{{ view.getOrdinal(idx + 1) }}:
+						<b>{{ finalTeam.label }}</b>
+						— {{ finalTeam.names }}
+						{{ $t("history.total", { score: finalTeam.score }) }}
+						<br />
+					</template>
+				</template>
+				<template v-else>
+					<template v-for="(finalEntry, idx) in entry[3]" :key="idx">
+						{{ view.getOrdinal(idx + 1) }}:
+						<span class="mainEntryPlayer" :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[finalEntry[0]].colour)">{{ personal.getHistoryName(finalEntry[0]) }}</span>
+						{{ $t("history.total", { score: finalEntry[1] }) }}
+						<br />
+					</template>
 				</template>
 				<br />
 			</div>
@@ -1844,17 +1887,17 @@ const computedEntry3 = computed(() => {
 						<div class="flexContainer stackEntryDiv">
 							<i18n-t v-if="stackEntry.beauty > 0" keypath="history.stagedExhibition" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 								<template #beauty>{{ stackEntry.beauty }}</template>
 							</i18n-t>
 							<i18n-t v-else-if="stackEntry.reasonText" keypath="history.exhibitionNoShow" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 								<template #reason>{{ stackEntry.reasonText }}</template>
 							</i18n-t>
 							<i18n-t v-else keypath="history.caravanArrived" tag="span" scope="global">
 								<template #name><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.stagerIdx].colour)">{{ personal.getHistoryName(stackEntry.stagerIdx) }}</span></template>
-								<template #target><span :class="'mainEntryPlayer' + personal.getCorrectedColour(store.players[stackEntry.targetIdx].colour)">{{ stackEntry.targetName }}</span></template>
+								<template #target><span :class="stackEntry.targetClass">{{ stackEntry.targetName }}</span></template>
 							</i18n-t>
 						</div>
 					</template>

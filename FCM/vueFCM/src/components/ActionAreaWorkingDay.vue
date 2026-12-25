@@ -146,7 +146,7 @@ const eodIsLastOrShort = computed(() => store.gameflow.turnOrder.length === 1 ||
 const eodTriButton = computed(() => {
 	if (store.gameflow.turn === 1 && eodCurrentSalary.value === 0) return false
 	if (eodIsLastOrShort.value) return false
-	if ((eodCurrentSalary.value === 0 && store.gameflow.turn <= 2) || store.startingOptions.strictPaydayFridge) return false
+	if ((eodCurrentSalary.value === 0 && store.gameflow.turn <= 2) || store.startingOptions.strictPaydayFridge || personal.trainingGame) return false
 	return eodPlayerMoney.value >= eodCurrentSalary.value && !eodHasBeerMS.value
 })
 

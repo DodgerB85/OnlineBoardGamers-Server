@@ -1,10 +1,12 @@
 <script setup>
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
+const { t } = useI18n();
 const text = ref(store.notes || "");
 const saving = ref(false);
 const saved = ref(false);
@@ -20,7 +22,7 @@ async function save() {
 		store.notes = text.value;
 		saved.value = true;
 	} catch {
-		error.value = "Could not save the notes.";
+		error.value = t("notes.failed");
 	} finally {
 		saving.value = false;
 	}
@@ -35,25 +37,33 @@ function clearNotes() {
 <template>
 	<div id="notesBox">
 		<div class="utilityHeading">
-			<h2>Private notes</h2>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showNotes = false" aria-label="Close notes">×</button>
+			<h2>{{ $t("panel.notes") }}</h2>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showNotes = false" :aria-label="$t('common.close')">×</button>
 		</div>
-		<p>Only you can see these notes. They are saved with the game.</p>
+		<p>{{ $t("notes.hint") }}</p>
 		<p v-if="error" class="errorText" role="alert">{{ error }}</p>
-		<div><textarea v-model="text" rows="10" maxlength="5000" aria-label="Private notes"></textarea></div>
+		<div><textarea v-model="text" rows="10" maxlength="5000" :aria-label="$t('notes.aria')"></textarea></div>
 		<div>
-			<button type="button" class="actionsLineButton" :disabled="saving" @click="save">{{ saving ? "Saving..." : "Save" }}</button>
-			<button type="button" class="actionsLineButton" :disabled="saving" @click="clearNotes">Clear</button>
-			<button type="button" class="actionsLineButton" @click="store.viewSettings.showNotes = false">Close</button>
+			<button type="button" class="actionsLineButton" :disabled="saving" @click="save">{{ saving ? $t("notes.saving") : $t("notes.save") }}</button>
+			<button type="button" class="actionsLineButton" :disabled="saving" @click="clearNotes">{{ $t("notes.clear") }}</button>
+			<button type="button" class="actionsLineButton" @click="store.viewSettings.showNotes = false">{{ $t("notes.close") }}</button>
 		</div>
-		<p v-if="saved" class="ok" role="status">Saved.</p>
+		<p v-if="saved" class="ok" role="status">{{ $t("notes.saved") }}</p>
 	</div>
 </template>
 
 <style scoped>
 #notesBox {
+	position: fixed;
+	top: calc(var(--game-panel-top, 60px) + 4px);
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(900px, calc(100vw - 4px));
+	max-height: calc(100vh - var(--game-panel-top, 60px) - 20px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	z-index: 10000;
 	text-align: center;
-	margin-bottom: 10px;
 	border: 2px solid black;
 	background-color: lightblue;
 }
@@ -72,5 +82,4 @@ function clearNotes() {
 	color: #275d02;
 	font-size: 14px;
 }
-@media (max-width: 1050px) { .utilityHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>

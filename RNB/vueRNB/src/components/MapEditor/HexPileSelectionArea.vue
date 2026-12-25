@@ -59,6 +59,11 @@ const messageType = ref("") // "success" or "error"
 const existingMaps = ref([])
 const selectedMapId = ref("")
 
+const canDeleteSelectedMap = computed(() => {
+	const selectedMap = existingMaps.value.find((m) => m.id === parseInt(selectedMapId.value))
+	return !!selectedMap && selectedMap.canDelete
+})
+
 function clickedNewHexOption(hexIndex) {
 	clearMessages() // Clear messages when clicking hex options
 	store.context.action = rf.ACT_PLACE_HEX
@@ -244,7 +249,7 @@ async function loadMap() {
 	try {
 		funcs.importStartingMap(selectedMap.hexData)
 		store.CUSTOM_RULES = store.mapData.setupData.CR ? [...store.mapData.setupData.CR] : []
-		if (store.CUSTOM_RULES.length > 0) emit("showCustomRules")
+		if (store.CUSTOM_RULES.length > 0 || store.mapData.setupData.TL) emit("showCustomRules")
 		mapName.value = selectedMap.name
 		mapDescription.value = selectedMap.description
 		isVerified.value = selectedMap.isVerified || false
@@ -346,7 +351,7 @@ const errorText = computed(() => {
 		}
 	}
 	// Must have no home markers, or at least enough for player count
-	const allHomeMarkers = store.ALL_HOME_MARKERS.length
+	const allHomeMarkers = store.ALL_HOME_MARKERS.filter((marker) => marker.ownerIndex >= -1).length
 	if (allHomeMarkers > 0 && allHomeMarkers < props.playerCount) return t("mapEditor.notEnoughHomeMarkers")
 	// Need a map title
 	if (!mapName.value) return t("mapEditor.enterMapName")
@@ -452,9 +457,9 @@ const errorText = computed(() => {
 				<label for="isVerified">{{ $t("mapEditor.verifiedMap") }}</label>
 			</div>
 
-			<!-- Admin-only delete map button -->
-			<div v-if="personal.name === 'admin'" class="deleteMapButtonContainer">
-				<button @click="deleteMap" class="deleteMapButton" :disabled="!selectedMapId" :title="$t('mapEditor.deleteMap')">
+			<!-- Delete map button: creator for unverified maps, admin for any map -->
+			<div v-if="canDeleteSelectedMap" class="deleteMapButtonContainer">
+				<button @click="deleteMap" class="deleteMapButton" :title="$t('mapEditor.deleteMap')">
 					<span class="deleteMapX">×</span>
 				</button>
 			</div>

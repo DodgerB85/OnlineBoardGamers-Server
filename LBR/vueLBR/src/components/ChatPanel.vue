@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
@@ -13,18 +14,19 @@ const text = ref("");
 const sending = ref(false);
 const chatErrorText = ref("");
 
-const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
-
-const canSend = computed(() => personal.pov >= 0 || personal.isAdmin);
+const { t } = useI18n();
+// The welcome message is local, never stored, and always the oldest entry.
+const messages = computed(() => [...store.chatMessages, ["WelcomeBot", Number(personal.gameCreationTimestamp), t("panel.welcomeChat")]]);
 
 onMounted(() => {
 	IO.loadChat().catch(() => {});
 });
 
-function time(ts) {
-	if (!ts) return "";
-	const date = new Date(ts);
-	return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+function time(seconds) {
+	if (!seconds) return "";
+	const date = new Date(seconds > 1e12 ? seconds : seconds * 1000);
+	const pad = (n) => String(n).padStart(2, "0");
+	return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function playerSeat(name) {
@@ -34,7 +36,7 @@ function playerSeat(name) {
 function playerStyle(name) {
 	const seat = playerSeat(name);
 	if (seat < 0) return {};
-	return { backgroundColor: SEAT_COLOURS[seat] || "#555555", color: "white", padding: "0 4px", border: "1px solid black" };
+	return { backgroundColor: model.seatColour(seat), color: "white", padding: "0 4px", border: "1px solid black" };
 }
 
 async function send() {
@@ -46,7 +48,7 @@ async function send() {
 		await IO.sendChat(message);
 		text.value = "";
 	} catch {
-		chatErrorText.value = "Could not send the message.";
+		chatErrorText.value = t("chat.failed");
 	} finally {
 		sending.value = false;
 	}
@@ -54,22 +56,19 @@ async function send() {
 </script>
 
 <template>
-	<div id="wholeChat" role="region" aria-label="Game chat">
+	<div id="wholeChat" role="region" :aria-label="$t('chat.title')">
 		<div class="chatHeading">
 			<span class="chatUser">{{ personal.name }}</span>
-			<h2>Chat</h2>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" aria-label="Close chat">×</button>
+			<h2>{{ $t("panel.chat") }}</h2>
+			<button type="button" class="utilityClose" @click="store.viewSettings.showChat = false" :aria-label="$t('common.close')">×</button>
 		</div>
 		<div id="chatBox">
 			<p v-if="chatErrorText" class="errorText" role="alert">{{ chatErrorText }}</p>
-			<template v-if="canSend">
-				<div><textarea rows="6" v-model="text" aria-label="Chat message"></textarea></div>
-				<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? "Sending…" : "Send" }}</button></div>
-			</template>
-			<p v-else class="spectatorNote">Spectators can read the chat but cannot send messages.</p>
+			<div><textarea rows="6" v-model="text" :aria-label="$t('chat.textarea')"></textarea></div>
+			<div><button type="button" class="actionsLineButton" :disabled="sending || !text.trim()" @click="send">{{ sending ? $t("chat.sending") : $t("chat.send") }}</button></div>
 		</div>
 		<div id="messageList">
-			<div class="chatentry" v-for="(message, index) in store.chatMessages" :key="index">
+			<div class="chatentry" v-for="(message, index) in messages" :key="index">
 				<div class="header">
 					<span class="author" :style="playerStyle(message[0])">{{ message[0] }}</span>
 					<span v-if="playerSeat(message[0]) >= 0" class="chatMarker" :style="dynastyStyle(playerSeat(message[0]), 20)" :title="model.seatName(playerSeat(message[0]))"></span>
@@ -77,7 +76,6 @@ async function send() {
 				</div>
 				<div class="messageBody">{{ message[2] }}</div>
 			</div>
-			<p v-if="!store.chatMessages.length" class="empty">No messages yet.</p>
 		</div>
 	</div>
 </template>
@@ -86,10 +84,11 @@ async function send() {
 #wholeChat {
 	position: fixed;
 	left: 2px;
-	top: calc(var(--lbr-menu-height, 60px) + 2px);
+	top: var(--game-panel-top, 60px);
+	margin: 0;
 	width: 450px;
 	max-width: calc(100vw - 4px);
-	max-height: calc(100vh - var(--lbr-menu-height, 60px) - 4px);
+	max-height: calc(100vh - var(--game-panel-top, 60px));
 	box-sizing: border-box;
 	z-index: 9999;
 	border: 2px solid black;
@@ -117,7 +116,6 @@ async function send() {
 .chatentry .author { font-weight: bold; line-height: 1.2; }
 .chatentry .header .date { font-size: 0.7em; font-style: italic; float: none; margin-left: auto; }
 .chatentry .messageBody { overflow: auto; white-space: pre-wrap; }
-.spectatorNote, .empty { font-size: 14px; opacity: 0.8; }
 .errorText {
 	width: 100%;
 	font-weight: bolder;
@@ -125,5 +123,4 @@ async function send() {
 	background-color: lightgoldenrodyellow;
 	color: darkred;
 }
-@media (max-width: 1050px) { .chatHeading button { min-width: 44px; min-height: 44px; box-sizing: border-box; } }
 </style>

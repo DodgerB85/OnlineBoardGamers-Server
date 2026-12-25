@@ -28,8 +28,6 @@ export function actionAnyBotMooves() {
 export async function actionPlayerKickout() {
 	const personal = usePersonalStore()
 	if (personal.kickoutRequired === 2) {
-		personal.kickoutRequired = 0
-
 		// Ask the server first: 3p+ games need a majority vote to kick,
 		// so this may only record a vote rather than actually kick.
 		// A confirmed kick is actioned locally inside saveGameDataAfterKickout -

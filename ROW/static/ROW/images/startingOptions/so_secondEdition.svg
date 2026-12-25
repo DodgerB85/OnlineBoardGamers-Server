@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="height:128px;width:128px">
+  <defs>
+    <filter id="outline" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="dilated"/>
+      <feFlood flood-color="#1b1b1b" result="color"/>
+      <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+      <feMerge>
+        <feMergeNode in="outline"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#87c2c8"/>
+  <g filter="url(#outline)">
+    <rect x="136" y="96" width="240" height="320" rx="18" fill="#ffffff"/>
+  </g>
+  <rect x="176" y="112" width="8" height="288" rx="4" fill="#87c2c8"/>
+  <text x="280" y="280" font-family="Arial, Helvetica, sans-serif" font-size="140" font-weight="700" text-anchor="middle" fill="#000000">2E</text>
+</svg>

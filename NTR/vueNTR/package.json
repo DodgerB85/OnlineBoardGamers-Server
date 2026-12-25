@@ -8,11 +8,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --fix",
-    "format": "prettier --write \"src/\""
+    "format": "prettier --write \"src/\"",
+    "test": "vitest run"
   },
   "dependencies": {
     "pako": "^3.0.1",
-    "pinia": "^3.0.3",
+    "pinia": "^4.1.0",
     "vue": "^3.5.18",
     "vue-i18n": "^11.3.1"
   },
@@ -21,11 +22,12 @@
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/eslint-config-prettier": "^10.2.0",
     "eslint": "^10.14.0",
-    "eslint-plugin-vue": "~10.12.1",
+    "eslint-plugin-vue": "~10.13.0",
     "globals": "^17.14.0",
     "prettier": "^3.6.2",
-    "vite": "^7.0.6",
-    "vite-plugin-vue-devtools": "^8.0.0"
+    "vite": "^8.4.1",
+    "vite-plugin-vue-devtools": "^8.0.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "minimatch": "^11.0.1"

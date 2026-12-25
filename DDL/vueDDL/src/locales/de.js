@@ -106,8 +106,8 @@ export default {
 
 	},
 	footer: {
-		credit: "Duck Dealer ist ein Brettspiel von Jeroen Doumen und Joris Wiersinga, erschienen bei",
-		permissions: "Mit freundlicher Genehmigung. Menüsymbole von",
+		credit: "Duck Dealer ist ein Brettspiel von Jeroen Doumen und Joris Wiersinga, erschienen bei {publisher}.",
+		permissions: "Mit freundlicher Genehmigung. Menüsymbole von {icons}.",
 	},
 	action: {
 		chooseTurn: "Energie sammeln oder Aktionszug machen",
@@ -272,17 +272,21 @@ export default {
 		anotherPlayer: "einen anderen Spieler",
 		turn: "Zug {turn}",
 		title: "Verlauf",
+		findCurrent: "Aktuellen Zug finden",
+		replayMode: "Wiedergabemodus – klicke auf einen Eintrag, um zu diesem Zeitpunkt zu springen",
 	},
 	replay: {
 		title: "Wiederholung",
 		stepAria: "Wiedergabeschritt",
 		copyThisGame: "Dieses Spiel kopieren",
 		toNewGame: "Zu neuem Spiel",
-		copyUrl: "URL zu diesem Zug in die Zwischenablage kopieren",
+		copyUrl: "URL zu diesem Zug kopieren",
 		copiedToClipboard: "{url} in die Zwischenablage kopiert",
 		gameCreated: "Spiel erstellt:",
 		copyGameError: "Das Übungsspiel konnte nicht erstellt werden.",
-		exit: "Wiederholung verlassen",
+		exit: "Wiedergabe beenden",
+		backToMyLastMove: "Zurück zu meinem letzten Zug",
+		moveUi: "Wiedergabeleiste nach oben oder unten verschieben",
 	},
 	map: {
 		chooseStart: "Wähle einen hervorgehobenen Startplaneten auf der Karte.",
@@ -353,9 +357,10 @@ export default {
 			send: "Senden",
 		},
 		rewind: {
-			intro: "Jeder Spieler kann das Spiel jederzeit zurückspulen.",
+			intro: "Jeder Spieler kann das Spiel zu einer früheren Position zurückspulen.",
 			courtesy: "Bitte sei rücksichtsvoll und spule nur zurück, wenn es unbedingt nötig ist - sende eine Chatnachricht, um die anderen Spieler zu informieren.",
-			warning: "ZURÜCKSPULEN ENTFERNT ALLE VORHER FESTGELEGTEN ZÜGE<br />BITTE SEI RÜCKSICHTSVOLL BEIM ZURÜCKSPULEN",
+			hiddenInfo: "Verborgene Informationen wurden möglicherweise bereits enthüllt, und ein Zurückspulen kann Züge rückgängig machen, die nach dem Einsehen gemacht wurden.",
+			warning: "Zurückspulen entfernt Züge, die seit dem gespeicherten Punkt gemacht wurden.<br />Bitte sei beim Zurückspulen rücksichtsvoll.",
 			statsIntro: "Wenn alle Spieler zustimmen, kann dieses Spiel von der Statistik ausgeschlossen werden.",
 			votesPlayers: "Stimmen: {votes} - Spieler: {players}",
 			voteExclude: "Für Ausschluss aus der Statistik stimmen",
@@ -473,7 +478,6 @@ export default {
 		goodsUnavailable: "Die Waren sind nicht mehr verfügbar.",
 		maxFourEnergy: "Behalte höchstens vier Energiemarker.",
 		discardToCapacity: "Wirf Waren ab, bis du deine Frachtkapazität erreichst.",
-		notCollectTurn: "Kein Energie-Sammelzug.",
 	},
 	nudge: {
 		loadError: "Turn-Erinnerungen konnten nicht geladen werden.",

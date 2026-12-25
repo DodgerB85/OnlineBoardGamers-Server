@@ -6,12 +6,17 @@ from django.test import TestCase
 
 import FCM.FCMconstants as rfFCM
 import RNB.RNBconstants as rfRNB
+import ROW.ROWconstants as rfROW
+import UND.UNDconstants as rfUND
 from Lobby.sharedFunctions.sharedRefs import (
     SR_gamePaceString,
     SR_getFCMstartingOptionsHTML,
     SR_getKFWstartingOptionsHTML,
     SR_getPointsForPosition,
     SR_getRNBstartingOptionsHTML,
+    SR_getRNBturnLimitOptionHTML,
+    SR_getROWstartingOptionsHTML,
+    SR_getUNDstartingOptionsHTML,
     SR_getTimeNow,
     SR_getTournamentTypeDisplay,
     SR_getTournamentWinnerHTML,
@@ -106,11 +111,69 @@ class TestSRgetRNBstartingOptionsHTML(TestCase):
         self.assertEqual(SR_getRNBstartingOptionsHTML([999]), "")
 
 
+class TestSRgetRNBturnLimitOptionHTML(TestCase):
+    def test_no_custom_limit_returns_empty_html(self):
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(""), "")
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {}])), "")
+        self.assertEqual(SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 20}])), "")
+
+    def test_longer_custom_limit_renders_more_turns_icon(self):
+        result = SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 25}]))
+        self.assertIn("RNB_moreTurns.svg", result)
+        self.assertIn("Turn limit: 25 turns", result)
+
+    def test_shorter_custom_limit_renders_fewer_turns_icon(self):
+        result = SR_getRNBturnLimitOptionHTML(json.dumps([[0, 0, 0], {"TL": 15}]))
+        self.assertIn("RNB_fewerTurns.svg", result)
+        self.assertIn("Turn limit: 15 turns", result)
+
+
 class TestSRgetKFWstartingOptionsHTML(TestCase):
     def test_farmers_option_renders_icon(self):
         result = SR_getKFWstartingOptionsHTML([3])
         self.assertIn("so_farmers.svg", result)
         self.assertIn("Use Farmers Expansion", result)
+
+
+class TestSRgetROWstartingOptionsHTML(TestCase):
+    def test_empty_options_return_empty_html(self):
+        self.assertEqual(SR_getROWstartingOptionsHTML([]), "")
+
+    def test_each_option_renders_its_icon(self):
+        options = [
+            (rfROW.SO_SECOND_EDITION, "so_secondEdition.svg", "Second edition"),
+            (rfROW.SO_RTTN, "so_railsToTheNorth.svg", "Rails to the North"),
+            (rfROW.SO_SIMMENTAL, "so_simmental.svg", "Simmental cattle"),
+            (rfROW.SO_MODE_STRATEGIC, "so_strategic.svg", "Strategic mode"),
+            (rfROW.SO_BUILDINGS_BEGINNER, "so_beginnerBuildings.svg", "Beginner buildings"),
+            (rfROW.SO_PLAYER_ORDER_BIDDING, "so_bidding.svg", "Bidding for player order"),
+            (rfROW.SO_VARIANT_BALANCED, "so_balanced.svg", "Balanced variant"),
+            (rfROW.SO_STATION_MASTER_PROMOS, "so_stationMasterPromos.svg", "Station master promos"),
+            (rfROW.SO_BUILDING_11, "so_building11.svg", "Building 11"),
+            (rfROW.SO_BUILDING_13, "so_building13.svg", "Building 13"),
+            (rfROW.SO_AUTOMA_EASY, "so_garth.svg", "Garth automa"),
+        ]
+        for option, filename, title in options:
+            with self.subTest(option=option):
+                result = SR_getROWstartingOptionsHTML([option])
+                self.assertIn(filename, result)
+                self.assertIn(title, result)
+
+
+class TestSRgetUNDstartingOptionsHTML(TestCase):
+    def test_empty_options_return_empty_html(self):
+        self.assertEqual(SR_getUNDstartingOptionsHTML([]), "")
+
+    def test_common_option_icons(self):
+        self.assertIn("so_learningGame.svg", SR_getUNDstartingOptionsHTML([110]))
+        self.assertIn("so_experiencedGame.svg", SR_getUNDstartingOptionsHTML([120]))
+
+    def test_scenario_renders_label(self):
+        result = SR_getUNDstartingOptionsHTML([rfUND.SO_SCENARIO_BASE + 14])
+        self.assertIn("Scenario 14", result)
+
+    def test_training_and_private_have_no_icon(self):
+        self.assertEqual(SR_getUNDstartingOptionsHTML([102, 1]), "")
 
 
 class TestSRgetTournamentTypeDisplay(TestCase):
