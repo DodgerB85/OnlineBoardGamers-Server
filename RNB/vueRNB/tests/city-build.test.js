@@ -567,6 +567,39 @@ test("combined bridge+road from a neighbouring hex still works (regression)", { 
 	assert.ok(arrEq(cityHex.builtBridges, [3, 9]), "bridge built from the neighbour side too")
 })
 
+test("after a standalone bridge to a city, only the plain road is offered, not bridge+road again", { skip: skip }, () => {
+	const { store } = setupCityMap()
+
+	store.ALL_TRANSPORTERS.push({
+		id: 1,
+		type: rf.DONKEY,
+		uniqueID: "00031000001",
+		location: [rf.LOCATION_LAND_VERTEX, 1, 3],
+		remainingMoves: 2,
+		ownerIndex: 0,
+		movedThisTurn: false,
+		justPickedUpFromLocation: [],
+	})
+	for (let i = 0; i < 3; i++) model.addResourceToGame_core(rf.RES_STONE, [rf.LOCATION_BUCKET, 1, 0], 0)
+	store.context.selectedTransporterIDforTM = 1
+
+	map.addBridgeToMap(0, [3, 9], true)
+	assert.ok(arrEq(store.mapData.hexData[0].builtBridges, [3, 9]), "standalone moat bridge built")
+
+	build.setEligibleItemsToBuild(0, 1)
+	const options = store.context.eligibleBuildingsToBuild
+	assert.ok(!options.includes(rf.BLDG_PSEUDO_ROAD_BRIDGE), "bridge+road not offered over an existing bridge")
+	assert.ok(options.includes(rf.BLDG_PSEUDO_ROAD), "plain road still offered")
+	assert.deepEqual(map.getEligibleCityNeighbourBridges(1), [], "no bridge+road target left")
+
+	// A stale click must not double-charge or add the bridge twice
+	const stonesAfterBridge = store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length
+	map.addRoadBridgeToMap(0, [3, 9])
+	assert.equal(store.mapData.hexData[0].builtBridges.length, 1, "bridge not duplicated")
+	assert.equal(edgeBetween(store, 0, 1).hasRoad[0], false, "stale click builds no road")
+	assert.equal(store.ALL_RESOURCES.filter((r) => r.type === rf.RES_STONE && r.location[0] !== rf.LOCATION_OOB).length, stonesAfterBridge, "no extra stone spent")
+})
+
 test("on a city: after the bridge+road a land transporter can move out onto the neighbour", { skip: skip }, () => {
 	const { store } = setupCityMap()
 

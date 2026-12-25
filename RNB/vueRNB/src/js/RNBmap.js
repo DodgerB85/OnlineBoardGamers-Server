@@ -1189,7 +1189,9 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 		// The road of a bridge+road enters at the neighbour's side node; river exit
 		// sides have none (-1), so no bridge+road can be built from there
 		if (neighbourHex.sideNodeIds[side] === -1) continue
-		res.push({ neighborHexID: neighbourHexID, cityHexID, side, citySide, bridgeArr: [...cityHex.cornerNodeIds[citySide]], bankIdx: -1 })
+		const bridgeArr = [...cityHex.cornerNodeIds[citySide]]
+		if (util.includesArray(cityHex.builtBridges, bridgeArr)) continue
+		res.push({ neighborHexID: neighbourHexID, cityHexID, side, citySide, bridgeArr, bankIdx: -1 })
 	}
 	return res
 }
@@ -1389,6 +1391,7 @@ export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 		rf.doAdminAlrt("addRoadBridgeToMap: bridge not found on city")
 		return
 	}
+	if (util.includesArray(cityHex.builtBridges, bridgeArr)) return
 	const neighbourHexID = cityHex.hexLookup[citySide]
 	if (neighbourHexID === -1) {
 		rf.doAdminAlrt("addRoadBridgeToMap: no neighbouring tile to build the road onto")
