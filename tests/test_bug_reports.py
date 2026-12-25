@@ -243,6 +243,7 @@ class BugReportTests(TestCase):
         self.assertIn("https://github.com/owner/repo/issues/1", mail.outbox[0].body)
         message = discord.call_args.args[0]
         self.assertNotIn("PRIVATE-", message)
+        self.assertIn(f"https://www.onlineboardgamers.com/FCM/{self.game.id}/show/", message)
         self.assertIn("<@123456789012345678>", message)
         self.assertEqual(discord.call_args.kwargs["mention_user_id"], self.user.profile.discord_id)
         deliver_report(str(report.id), "PRIVATE-EMAIL-DIAGNOSTICS")
