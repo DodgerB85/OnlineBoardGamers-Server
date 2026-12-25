@@ -285,7 +285,12 @@ def deliver_report(report_id, email_body):
             if not (discord_id and discord_id.isascii() and discord_id.isdigit()):
                 discord_id = None
             author = f"<@{discord_id}>" if discord_id else "a player"
-            message = f"BUG REPORT · {report.game_code} · {report.stage} · {report.kind}\n{report.title}\nReported by {author}\n{report.description[:900]}\n{issue_line}"
+            message = (
+                f"BUG REPORT · {report.game_code} · {report.stage} · {report.kind}\n"
+                f"{report.title}\nReported by {author}\n"
+                f"Game: https://www.onlineboardgamers.com/{report.game_code}/{report.game_id}/show/\n"
+                f"{report.description[:900]}\n{issue_line}"
+            )
             for image in report.images.all():
                 message += image_url(image) + "\n"
             webhook = GameWebhook.objects.filter(gameCode=report.game_code).first()
