@@ -4,9 +4,10 @@ import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
-import { cellName, getImage, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { cellName, getImage, historyTitle, historyTokens, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
+import HistoryLine from "./HistoryLine.vue";
 import TurnNudge from "./utils/TurnNudge.vue";
 
 const store = useModelStore();
@@ -29,6 +30,7 @@ const canUndo = computed(() => myTurn.value && !saving.value && store.undoStack.
 const canReset = computed(() => myTurn.value && !saving.value && !!store.turnStart);
 const canResign = computed(() => myTurn.value && !personal.trainingGame && !store.finishedGame);
 const resignOpen = computed(() => store.viewSettings.showResignPanel && canResign.value && !pending.value);
+const showAiPause = computed(() => store.canPlayAi && store.aiSeats.length > 0);
 
 watch(canResign, (value) => {
 	if (!value) store.viewSettings.showResignPanel = false;
@@ -44,6 +46,13 @@ const supportChoices = computed(() => Array.from({ length: supportMax.value + 1 
 const monumentAt = computed(() => store.viewSettings.pendingMonumentAt);
 const monumentOffer = computed(() => (pending.value?.offers || []).find((offer) => offer.at === monumentAt.value) || null);
 const instruction = computed(() => (myTurn.value ? model.actionPanelTitle() : ""));
+const aiAction = computed(() => store.viewSettings.aiAction);
+const aiActionParts = computed(() => (aiAction.value ? historyTokens(aiAction.value) : []));
+const aiActionTitle = computed(() => {
+	if (!aiAction.value) return "";
+	const labels = store.playerNames.map((_, seat) => model.historyName(seat));
+	return historyTitle(aiAction.value, labels);
+});
 
 function sendSupport(count) {
 	controller.sendSupport(count);
@@ -177,6 +186,23 @@ function cancelResign() {
 					</button>
 				</template>
 			</template>
+			<label v-if="showAiPause" class="ai-pause">
+				<input v-model="store.viewSettings.pauseOnAi" type="checkbox" />
+				{{ $t("action.pauseOnAi") }}
+			</label>
+			<button
+				v-if="showAiPause && store.viewSettings.aiPaused"
+				type="button"
+				class="actionsLineButton"
+				:disabled="saving"
+				@click="store.viewSettings.aiPaused = false"
+			>
+				{{ $t("action.continueAi") }}
+			</button>
+			<span v-if="aiAction" class="ai-action" :title="aiActionTitle">
+				<span class="ai-action-name" :style="{ backgroundColor: model.seatColour(aiAction.s) }">{{ model.historyName(aiAction.s) }}</span>
+				<HistoryLine :parts="aiActionParts" />
+			</span>
 		</div>
 		<TurnNudge
 			v-if="store.gameID > 0 && personal.pov >= 0 && !personal.trainingGame && !store.finishedGame && store.replayIndex < 0 && !resignOpen"
@@ -360,6 +386,39 @@ function cancelResign() {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+}
+
+.ai-pause {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0 6px;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.ai-pause input {
+	margin: 0;
+}
+
+.ai-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0 6px;
+	font-size: 15px;
+}
+
+.ai-action-name {
+	display: inline-block;
+	max-width: 120px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	padding: 0 4px;
+	border: 1px solid black;
+	color: #fff;
+	font-size: 14px;
 }
 
 </style>

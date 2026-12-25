@@ -4,6 +4,7 @@ import { ungzip } from "pako";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { RULES_VERSION } from "../js/LBRrules.js";
+import { boardChanges } from "../js/LBRview.js";
 import i18n from "../i18n.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
@@ -127,11 +128,24 @@ function parseVotes(value) {
 function importPosition(store, data, { preserveDraft = false } = {}) {
 	const personal = usePersonalStore();
 	if (data.gameData !== undefined) {
+		const previous = store.game;
 		const position = data.gameData ? JSON.parse(data.gameData) : null;
 		// A response already in flight can arrive after the replay opens.
 		if (store.replayIndex >= 0) store.liveGame = position;
 		else store.game = position;
 		if (!preserveDraft) {
+			const added = position?.history?.slice(previous?.history?.length || 0) || [];
+			const lastSeat = added[0]?.s;
+			const lastPlayer = lastSeat >= 0 ? store.playerNames[lastSeat] : "";
+			const botMove = lastSeat >= 0 && (store.aiSeats.includes(lastSeat) || (lastPlayer && store.missingPlayers.includes(lastPlayer)));
+			store.viewSettings.aiHighlight = store.replayIndex < 0 && previous && position && botMove ? boardChanges(previous, position) : [];
+			store.viewSettings.aiAction = store.replayIndex < 0 && previous && position && botMove ? added[0] || null : null;
+			// Hold after each bot action while another bot move is due: the next
+			// action is decided only when the player continues.
+			const nextSeat = position?.pending ? position.pending.seat : position?.activeSeat;
+			if (botMove && store.canPlayAi && store.viewSettings.pauseOnAi && store.replayIndex < 0 && !position?.gameOver && store.aiSeats.includes(nextSeat)) {
+				store.viewSettings.aiPaused = true;
+			}
 			store.viewSettings.mode = "idle";
 			store.viewSettings.selectedColour = null;
 			store.viewSettings.pendingMonumentAt = null;

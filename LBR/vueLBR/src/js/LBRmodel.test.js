@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { actionPanelTitle, historyName, isAiSeat, isMissing, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatColour, seatName } from "./LBRmodel.js";
+import { actionPanelTitle, historyName, isAiSeat, isMissing, isSoloAiGame, kickoutFlexiSeconds, kickoutVoteState, markForSeat, seatColour, seatName } from "./LBRmodel.js";
 import { KICKOUT_SOLO_DELAY_MS, SEAT_COLOURS } from "./LBRreference.js";
 import { legalCells } from "./LBRcontroller.js";
 
@@ -84,6 +84,21 @@ test("pending decisions expose their board targets", () => {
 
 	store.game = { pending: { kind: "monument", offers: [{ at: 3, types: ["RG"] }, { at: 4, types: ["KB"] }] } };
 	assert.deepEqual([...legalCells()], [3, 4]);
+});
+
+test("a solo AI game is one human seat with AI seats filling the rest", () => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	personal.pov = 0;
+	store.game = { numSeats: 3 };
+	store.aiSeats = [1, 2];
+	assert.equal(isSoloAiGame(), true);
+	store.aiSeats = [1];
+	assert.equal(isSoloAiGame(), false, "another human seat means it is not solo AI");
+	store.aiSeats = [1, 2];
+	personal.pov = -1;
+	assert.equal(isSoloAiGame(), false, "a spectator is not playing a solo AI game");
 });
 
 test("the status banner title matches the action panel", () => {

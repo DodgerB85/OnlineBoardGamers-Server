@@ -91,6 +91,8 @@ function commit(action) {
 		return false;
 	}
 	store.gameMessages.errorText = "";
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
 	const turnEnded = result.state.gameOver || result.state.activeSeat !== before.activeSeat;
 	const handedToOtherSeat = currentActor(result.state) !== seat;
 	const needsDraw = action.type === "swap";
@@ -120,6 +122,8 @@ export function undoLastAction() {
 	if (store.replayIndex >= 0 || store.viewSettings.saving || !store.undoStack.length) return false;
 	store.game = store.undoStack.pop();
 	store.pendingActions.pop();
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
 	resetSelection();
 	return true;
 }
@@ -130,6 +134,8 @@ export function resetTurn() {
 	store.game = cloneState(store.turnStart);
 	store.undoStack = [];
 	store.pendingActions = [];
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
 	resetSelection();
 	return true;
 }

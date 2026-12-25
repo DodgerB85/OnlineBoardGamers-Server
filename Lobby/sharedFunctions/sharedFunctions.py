@@ -231,6 +231,10 @@ def SF_serializeGame(game, user, player_context):
         and any(gp.is_ai for gp in all_game_players)
         and sum(1 for gp in all_game_players if gp.player and not gp.is_ai) == 1
     )
+    if game_code == "LBR" and is_solo_ai_game and game.gameStatus == "ACTIVE" and user and is_involved:
+        # The solo human runs the browser AI, so its turns are still their game to open.
+        if any(gp.player_id == user.id and not gp.is_ai and not gp.is_kicked for gp in all_game_players):
+            is_my_move = True
     is_deleteable = (is_training_game or is_solo_ai_game) and (user == game.creator if user else False)
 
     creator = game.creator.username if game.creator else "Unknown Creator"

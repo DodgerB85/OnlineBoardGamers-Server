@@ -203,6 +203,16 @@ function isOwnLeader(pos) {
 						:height="PITCH"
 						class="history-selected"
 					/>
+					<rect
+						v-for="pos in store.viewSettings.aiHighlight"
+						:key="`ai-${pos}`"
+						:x="cellX(pos)"
+						:y="cellY(pos)"
+						:width="CELL_W"
+						:height="PITCH"
+						rx="0.5"
+						class="ai-highlight"
+					/>
 				</g>
 
 				<!-- Hit targets sit on top so a piece never swallows a click. -->
@@ -308,6 +318,20 @@ function isOwnLeader(pos) {
 @keyframes historyGlow {
 	to {
 		opacity: 0.3;
+	}
+}
+.ai-highlight {
+	fill: rgba(144, 238, 144, 0.34);
+	stroke: #90ee90;
+	stroke-width: 1;
+	pointer-events: none;
+	filter: drop-shadow(0 0 0.9px #90ee90);
+	animation: aiGlow 0.8s ease-in-out infinite alternate;
+}
+@keyframes aiGlow {
+	to {
+		fill: rgba(144, 238, 144, 0.55);
+		stroke: #b8ffb8;
 	}
 }
 

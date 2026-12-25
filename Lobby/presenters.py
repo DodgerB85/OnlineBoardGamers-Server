@@ -218,7 +218,9 @@ class GamePresenter:
         """A filled LBR or PPF game with one human and AI seats only."""
         if self.gameObj.gameCode not in ("LBR", "PPF") or self.gameObj.invitedPlayers.exists():
             return False
-        players = self.gameObj.players.all()
+        from Lobby.models import GamePlayer
+
+        players = GamePlayer.objects.filter(game=self.gameObj)
         return (
             players.count() == self.gameObj.maxPlayers
             and players.filter(is_ai=True).exists()
@@ -229,9 +231,12 @@ class GamePresenter:
         """Training/solo games and games with any AI or shadow seat never notify."""
         if self.gameObj.maxPlayers <= 1 or self.isTrainingGame():
             return True
+        from Lobby.models import GamePlayer
+
+        # Query directly: a filtered prefetch of current players hides the AI seats.
         return any(
             is_ai or (username and (username in rf.SHADOW_USERNAMES or username == "RowAI" or username.startswith("LBRAI")))
-            for is_ai, username in self.gameObj.players.values_list("is_ai", "player__username")
+            for is_ai, username in GamePlayer.objects.filter(game=self.gameObj).values_list("is_ai", "player__username")
         )
 
     # KICKOUT STUFF
@@ -4213,6 +4218,15 @@ class NTRpresenter(GamePresenter):
 
 
 class LBRpresenter(GamePresenter):
+    def quickIsMyMove(self, loggedInPlayerUsername=None):
+        if super().quickIsMyMove(loggedInPlayerUsername):
+            return True
+        if self.gameObj.gameStatus != "ACTIVE" or not loggedInPlayerUsername or not self.isSoloAiGame():
+            return False
+        return self.gameObj.players.filter(
+            player__username=loggedInPlayerUsername, is_ai=False, is_missing=False, is_kicked=False
+        ).exists()
+
     def startGame(self, request):
         from Lobby.models import GamePlayer
 

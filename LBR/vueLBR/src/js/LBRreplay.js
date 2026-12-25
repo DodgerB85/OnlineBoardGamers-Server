@@ -40,6 +40,8 @@ export async function startReplay(step = 0) {
 	}
 	if (!data || !data.positions.length) return false;
 	store.liveGame = store.game;
+	store.viewSettings.aiHighlight = [];
+	store.viewSettings.aiAction = null;
 	store.replayPoints = data.positions.map((position) => ({ ...position, history: data.history }));
 	goToStep(step);
 	return true;
