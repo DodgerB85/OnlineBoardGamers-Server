@@ -77,8 +77,8 @@ Only the opted-in reporter's configured Discord ID is allowed to ping;
 Discord's channel access and notification settings still apply.
 
 GitHub failure does not block email or Discord. Those messages include the
-report reference and say the issue was not published. If GitHub succeeds on a
-later retry, already-sent messages are not resent. Inspect failed tasks in the
+game link and report reference and say the issue was not published. If GitHub
+succeeds on a later retry, already-sent messages are not resent. Inspect failed tasks in the
 Django Q admin after the retry limit; retry their original arguments to retain
 the private diagnostic snapshot. If both GitHub variables are empty, submissions
 continue by email and Discord. A partially configured integration fails visibly
