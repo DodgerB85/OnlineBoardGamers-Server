@@ -111,7 +111,9 @@ impl FavorStep {
     fn is_consent(self) -> bool {
         matches!(
             self,
-            Self::Decision(Kind::HireConsent | Kind::FirmConsent | Kind::DebtConsent)
+            Self::Decision(
+                Kind::HireConsent | Kind::FirmConsent | Kind::DebtConsent | Kind::AllyApprove
+            )
         )
     }
 }
@@ -126,6 +128,36 @@ fn instead_of(
     others
         .map(|a| (PaidFavor::Choose(Box::new(a.clone())), price(a)))
         .collect()
+}
+
+/// Each different one of `units`, with every set of `others` that counts as many pieces.
+fn same_value(units: &[Unit], others: &[Unit]) -> Vec<(Unit, Vec<Unit>)> {
+    let mut different = units.to_vec();
+    different.dedup();
+    let mut v = vec![];
+    for unit in different {
+        let mut sets = units_worth(others, unit.value());
+        sets.retain(|set| !set.contains(&unit));
+        v.extend(sets.into_iter().map(|set| (unit, set)));
+    }
+    v
+}
+
+/// Every different set of `units` that counts as exactly `value` pieces.
+fn units_worth(units: &[Unit], value: u32) -> Vec<Vec<Unit>> {
+    let Some((&first, rest)) = units.split_first() else {
+        return if value == 0 { vec![vec![]] } else { vec![] };
+    };
+    let mut sets = units_worth(rest, value);
+    if let Some(left) = value.checked_sub(first.value()) {
+        for others in units_worth(rest, left) {
+            let set = [vec![first], others].concat();
+            if !sets.contains(&set) {
+                sets.push(set);
+            }
+        }
+    }
+    sets
 }
 
 impl State {
@@ -324,6 +356,13 @@ impl State {
         self.bought().filter(|(_, f)| *f == favor).count() as u32
     }
 
+    /// The players who paid for one of the Crown Commander's Local Alliances (handbook p.11).
+    pub(crate) fn alliance_payers(&self) -> impl Iterator<Item = u8> {
+        self.bought()
+            .filter(|(_, favor)| matches!(favor, PaidFavor::Choose(_) | PaidFavor::AnotherAlly(_)))
+            .map(|(seat, _)| seat)
+    }
+
     /// The two players, `first` before the other.
     fn both_players(&self, first: Option<u8>) -> Vec<u8> {
         let mut seats: Vec<u8> = self.player_seats().collect();
@@ -480,17 +519,7 @@ impl State {
                 })
             }
             Kind::EnvoyMove | Kind::MilitaryMove => self.transfer_favors(kind),
-            Kind::GovernSpend => {
-                let dice = self.crown_govern_dice();
-                let mut v = vec![];
-                if dice <= self.treasury[Office::Trade.ix()] {
-                    v.push((MoreDice, 1));
-                }
-                if dice > 1 {
-                    v.push((LessDice, 1));
-                }
-                v
-            }
+            Kind::GovernSpend | Kind::ChinaTrade => self.dice_favors(kind, seat),
             // one result for every region, so only before the first
             Kind::GovernChoose if self.ctx.k == 0 => {
                 use GovernResult::*;
@@ -507,8 +536,166 @@ impl State {
                 let own = self.crown_assign_officer();
                 instead_of(&own, &self.legal_military_assign(), |_| 1)
             }
+            // p.10: the position that acts next
+            Kind::PresOrder => {
+                let legal = self.legal_pres_order();
+                instead_of(&self.crown_pres_order(&legal), &legal, |_| 1)
+            }
+            Kind::Administer => {
+                let mut v = self.dice_favors(kind, seat);
+                // "take no Administer actions" is all or nothing
+                if self.ctx.pool == self.governor_pool(self.ctx.target) {
+                    v.extend(instead_of(&self.crown_administer(), &[Action::Done], |_| 3));
+                }
+                v
+            }
+            Kind::AdministerChoose => {
+                let mut results = self.legal_administer_choose();
+                results.retain(|a| !matches!(a, Action::Tax { .. }) || *a == self.crown_tax());
+                instead_of(&self.crown_administer_choose(&results), &results, |_| 2)
+            }
+            // p.11: free in the other climates, where the Crown agrees (`crown_choices`)
+            Kind::AllyApprove
+                if matches!(self.climate, BULL | STAG | LION)
+                    && self.armies[self.pres_in_progress() as usize].commander == Some(seat) =>
+            {
+                vec![(Consent, by_climate([2, 2, 1, 0, 0]))]
+            }
+            Kind::AllyBuy => self.ally_favors(),
+            Kind::DeployTarget => self.deploy_favors(seat),
+            Kind::DeployExhaust => self.exchange_favors(),
+            // one purchase for the whole attempt: before the first region is declared
+            Kind::TradeDeclare if self.ctx.list.is_empty() => self.dice_favors(kind, seat),
+            // p.13: on the order the Crown fills next
+            Kind::TradePlace => {
+                let legal = self.legal_trade_place();
+                let mut own = self.crown_place_writer(&legal);
+                self.keep_button_holders(&mut own);
+                let Some(&Action::Place { order, .. }) = own.first() else { return vec![] };
+                let theirs = Action::Place { owner: seat, order };
+                instead_of(&own, legal.contains(&theirs).then_some(theirs).as_slice(), |_| 1)
+            }
+            // p.14: before the first dividend
+            Kind::Dividends if self.ctx.k == 0 => {
+                let goal = self.crown_dividend_goal();
+                let mut v = vec![];
+                if goal < self.balance as u32 / self.total_shares() {
+                    v.push((MoreDividends, by_climate([1, 1, 2, 2, 2])));
+                }
+                if goal > 0 {
+                    v.push((LessDividends, by_climate([2, 2, 1, 1, 1])));
+                }
+                v
+            }
+            Kind::FirmEmergency
+                if self.ctx.list[self.ctx.i] == seat as u32
+                    && self.crown_emergency_investment(seat).is_some() =>
+            {
+                vec![(Invest, 4)]
+            }
+            // p.15: the law just drawn, or another one
+            Kind::ChooseLaw => {
+                let legal = self.legal_choose_law();
+                let own = self.crown_choose_law(&legal);
+                let last = Action::Select(*self.vote.drawn.last().unwrap());
+                let other = [last, Action::DrawLaw].into_iter().filter(|a| legal.contains(a));
+                instead_of(&own, &other.collect::<Vec<_>>(), |_| 2)
+            }
+            Kind::PickPolicy => {
+                instead_of(&self.crown_policy(kind), &self.legal_pick_policy(), |_| 4)
+            }
+            Kind::NewPm => instead_of(&self.crown_policy(kind), &self.legal_new_pm(), |_| 4),
             _ => vec![],
         }
+    }
+
+    /// p.7, p.10, p.12 and p.13: one more or one less die before the Crown acts, while `seat` has
+    /// the cubes to change what it does.
+    fn dice_favors(&self, kind: Kind, seat: u8) -> Vec<(PaidFavor, u8)> {
+        let usual = self.crown_dice_plan(kind);
+        let matters = |favor: &PaidFavor| {
+            let mut s = self.clone();
+            (0..self.cubes[seat as usize]).any(|_| {
+                let bought = Action::BuyFavor { favor: favor.clone(), cubes: 1 };
+                s.ctx.tried.push((seat, bought));
+                s.crown_dice_plan(kind) != usual
+            })
+        };
+        let favors = [PaidFavor::MoreDice, PaidFavor::LessDice];
+        favors.into_iter().filter(matters).map(|favor| (favor, 1)).collect()
+    }
+
+    /// p.11: while the Crown Commander has a Local Alliance to buy, a dearer (lion) or cheaper
+    /// (bear, peacock) one instead, or none if the Crown is President; after that, additional ones.
+    fn ally_favors(&self) -> Vec<(PaidFavor, u8)> {
+        let climate = self.climate as usize;
+        let legal = self.legal_ally_buy();
+        let own = self.crown_ally_buy(&legal);
+        let cost = |ally: u8| data().allies[ally as usize].cost;
+        let Action::BuyAlly(pick) = own[0] else {
+            let additional = |a: &Action| match *a {
+                Action::BuyAlly(i) => Some((PaidFavor::AnotherAlly(i), [2, 2, 2, 1, 1][climate])),
+                _ => None,
+            };
+            return legal.iter().filter_map(additional).collect();
+        };
+        let mut instead = legal;
+        instead.retain(|a| match *a {
+            // its own is the cheapest (lion) or the dearest (bear, peacock)
+            Action::BuyAlly(i) => cost(i) != cost(pick),
+            _ => self.crown_presides(self.pres_in_progress()),
+        });
+        instead_of(&own, &instead, |a| match a {
+            Action::Done => [0, 0, 1, 2, 2][climate],
+            _ => 1,
+        })
+    }
+
+    /// p.12: once the Crown would stop, another Deploy; before that, the dice it needs, another
+    /// region it can roll them against, or (bear, peacock) no second Deploy.
+    fn deploy_favors(&self, seat: u8) -> Vec<(PaidFavor, u8)> {
+        let legal = self.legal_deploy_target();
+        if self.crown_deployed_enough() {
+            let price = if self.climate == LION { 1 } else { 2 };
+            let again = Action::BuyFavor { favor: PaidFavor::DeployAgain, cubes: price };
+            let mut paid = self.clone();
+            paid.ctx.tried.push((seat, again));
+            paid.cubes[seat as usize] = self.cubes[seat as usize].saturating_sub(price);
+            // the pieces left are often too few until `seat` also pays for less dice
+            let deploys = paid.crown_region(&legal).is_some()
+                || !paid.dice_favors(Kind::DeployTarget, seat).is_empty();
+            return if deploys { vec![(PaidFavor::DeployAgain, price)] } else { vec![] };
+        }
+        let own = self.crown_deploy_target(&legal);
+        let regions = self.crown_deploy_regions(&legal).into_iter().map(Action::Region);
+        let mut v = self.dice_favors(Kind::DeployTarget, seat);
+        v.extend(instead_of(&own, &regions.collect::<Vec<_>>(), |_| 2));
+        if self.crown_deploys() > 0 && matches!(self.climate, BEAR | PEACOCK) {
+            v.extend(instead_of(&own, &[Action::Done], |_| 1));
+        }
+        v
+    }
+
+    /// p.12, when the Crown is about to roll: exchange one exhausted piece for ready ones of the
+    /// same value, or the reverse, for that many cubes. Larger exchanges are made of these.
+    fn exchange_favors(&self) -> Vec<(PaidFavor, u8)> {
+        if self.crown_deploy_exhaust(&self.legal_deploy_exhaust()) != [Action::Roll] {
+            return vec![];
+        }
+        let mut exhausted = self.ctx.units.clone();
+        exhausted.sort();
+        let ready = self.ready_units(self.pres_in_progress());
+        let mut v = vec![];
+        for (one, set) in same_value(&exhausted, &ready) {
+            v.push((PaidFavor::Exchange { ready: vec![one], exhaust: set }, one.value() as u8));
+        }
+        for (one, set) in same_value(&ready, &exhausted) {
+            // one for one is in the list already
+            if set.len() > 1 {
+                v.push((PaidFavor::Exchange { ready: set, exhaust: vec![one] }, one.value() as u8));
+            }
+        }
+        v
     }
 
     /// p.6 and p.9 "Transfers": prevent the Crown's next one, or pick one it would not make.
@@ -618,6 +805,12 @@ impl State {
             }
             PaidFavor::Allocate { office, amount } => self.allocate(office.ix(), amount as u32),
             PaidFavor::Consent => self.crown_answers(step, Action::Yes),
+            PaidFavor::AnotherAlly(ally) => self.crown_answers(step, Action::BuyAlly(ally)),
+            PaidFavor::Exchange { ready, exhaust } => self.exchange_units(ready, exhaust),
+            PaidFavor::Invest if step == FavorStep::Decision(Kind::FirmEmergency) => {
+                let investment = self.crown_emergency_investment(seat).unwrap();
+                self.crown_answers(step, investment);
+            }
             PaidFavor::Invest => {
                 // nobody to ask: the manager agreed by paying for it
                 self.firm_prop = Some((self.crown_investment(seat).unwrap(), crown));
@@ -650,7 +843,7 @@ impl State {
         let scarce = matches!(
             favor,
             TakeCash | TakePrestige(_) | TakeBlackmail | Bribe | Support | Hire
-                | Choose(_) | Prevent(_) | Fit | SendShip(_)
+                | Choose(_) | Prevent(_) | Fit | SendShip(_) | AnotherAlly(_)
         );
         let waiting =
             |&s: &u8| s != seat && !self.favors_skipped.contains(&s) && self.could_buy(offer.step, s, favor);
@@ -662,11 +855,14 @@ impl State {
 
     /// `seat` could buy `wanted`, or another answer to the same decision of the Crown's.
     fn could_buy(&self, step: FavorStep, seat: u8, wanted: &PaidFavor) -> bool {
-        // all that is sold at such a decision answers it
-        let any = matches!(wanted, PaidFavor::Choose(_) | PaidFavor::Prevent(_));
-        self.paid_favors(step, seat)
-            .iter()
-            .any(|a| matches!(a, Action::BuyFavor { favor, .. } if any || favor == wanted))
+        use PaidFavor::*;
+        let answers = |f: &PaidFavor| matches!(f, Choose(_) | Prevent(_) | AnotherAlly(_));
+        self.paid_favors(step, seat).iter().any(|a| match a {
+            Action::BuyFavor { favor, .. } => {
+                favor == wanted || (answers(favor) && answers(wanted))
+            }
+            _ => false,
+        })
     }
 
     /// The Crown gives its answer, or the one a player paid for, which spends the offer.

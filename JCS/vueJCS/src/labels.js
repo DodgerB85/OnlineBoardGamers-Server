@@ -104,7 +104,9 @@ const operating = (view) => (view?.phase === "operation" && view.ctx.i >= 4 && v
 const dice = (n) => (n === 1 ? t("1 die") : f("%s dice", n));
 const cubes = (n) => (n === 1 ? t("1 promise cube") : f("%s promise cubes", n));
 // The Crown's decision that the favors on offer change (engine FavorStep), if it is one.
-const crownDecision = (view) => view?.ctx?.offer?.step?.decision;
+export const crownDecision = (view) => view?.ctx?.offer?.step?.decision;
+// The position as if the Crown were answering that decision: a bought choice reads and is clicked there.
+const crownView = (view) => view && { ...view, decision: { ...view.decision, kind: crownDecision(view) } };
 
 // The latest passed law that grants an extra family action (only that one counts), and what the action is.
 const EXTRA = [["buy a workshop", "buy a workshop for £5"], ["enlist an officer", "enlist an officer (no cost)"], ["seek a share", "buy a Company share"],
@@ -139,11 +141,14 @@ const allyAsk = (view, who) => {
 // The title of a Crown favor: the proposal that needs the Crown's consent, or what the Crown is about to do.
 function favorTitle(view, who) {
 	const deal = consent(view, who), nep = nepotism(view, who), decision = crownDecision(view);
+	const ally = decision === "allyApprove" && allyAsk(view, who);
 	if (deal) return f("%s proposes: %s. Buy the Crown's consent?", deal.who, deal.text);
 	if (nep) return f("%s wants to hire their %s as %s. Buy the Crown's consent?", nep.hirer, nep.piece, nep.as);
+	if (ally) return f("%s wants to buy the ally %s for £%s. Buy the Crown's consent?", ally.commander, ally.name, ally.cost);
 	if (decision === "debtConsent") return t("The Chairman asks for one more Company Debt advance. Buy the Crown's consent?");
 	if (view?.ctx?.office != null) return f("Hiring the %s: buy a favor from the Crown?", office(view.ctx.office));
 	if (["envoyMove", "militaryMove"].includes(decision)) return f("Buy a favor before the Crown makes transfer %s of 2", view.ctx.k + 1);
+	if (decision === "deployExhaust") return f("Buy a favor before the Crown rolls to deploy into %s", REGIONS[view.ctx.target]);
 	return decision && f("Buy a favor before the Crown decides: %s", decisionTitle(decision, view, who));
 }
 
@@ -233,24 +238,42 @@ function crownTrade(v, who) {
 	return f("Give %s to the Crown for %s", ent(item), price);
 }
 
+// Pieces a Commander exhausts (engine Unit), like ones counted together.
+function unitsText(units, who) {
+	const texts = uniqueBy(units, JSON.stringify).map((unit) => {
+		const [kind, i] = entry(unit), n = units.filter((other) => JSON.stringify(other) === JSON.stringify(unit)).length;
+		if (kind === "ally") return f("ally %s", ALLIES[i]);
+		if (kind === "officer") return n > 1 ? f("%s of %s's officers", n, who(i)) : f("%s's officer", who(i));
+		return n > 1 ? f("%s regiments", n) : t("a regiment");
+	});
+	return texts.join(` ${t("and")} `);
+}
+
 // A Crown Handbook favor bought with promise cubes (engine PaidFavor).
 const favorPrice = (n) => (n ? cubes(n) : t("free"));
+// What it means to have the Crown choose "done".
+const CROWN_DONE = { envoy: "Have the Crown send no more Special Envoys", administer: "Have the Crown take no Administer action",
+	allyBuy: "Have the Crown buy no ally", deployTarget: "Stop the Crown from deploying again" };
 function buyFavor({ favor, cubes: n }, who, _kind, view) {
-	const [kind, item] = entry(favor);
-	const crownChoice = () => describeOption(item, who, crownDecision(view), view);
+	const [kind, item] = entry(favor), decision = crownDecision(view);
+	const crownChoice = () => describeOption(item, who, decision, crownView(view));
 	const what = {
-		choose: () => f("Have the Crown choose “%s”", crownChoice()), prevent: () => f("Stop the Crown from choosing “%s”", crownChoice()),
+		choose: () => (item === "done" && CROWN_DONE[decision] ? t(CROWN_DONE[decision]) : f("Have the Crown choose “%s”", crownChoice())),
+		prevent: () => f("Stop the Crown from choosing “%s”", crownChoice()),
 		takeCash: () => t("Take £1 from the Crown"), takePrestige: () => f("Take %s from the Crown", LONDON[item]),
 		takeBlackmail: () => t("Take one of the Crown's blackmail cards at random"), consent: () => t("Buy the Crown's consent"),
 		invest: () => t("Have the Crown invest in your firm"), bribe: () => t("Bribe the Crown to elect you Chairman"),
 		support: () => (n > 1 ? f("Have %s Crown shares support you as Chairman", n) : t("Have 1 Crown share support you as Chairman")),
 		hire: () => t("Make the Crown's hiring decision yourself"), moreDebt: () => t("Have the Crown raise 1 more Company debt"),
 		lessDebt: () => t("Have the Crown raise 1 less Company debt"), allocate: () => f("Have the Crown allocate £%s to the %s", item.amount, office(item.office)),
-		moreDice: () => t("Have the Crown Govern with 1 more die"), lessDice: () => t("Have the Crown Govern with 1 less die"),
+		moreDice: () => t("Have the Crown need 1 more die"), lessDice: () => t("Have the Crown need 1 less die"),
 		govern: () => f("Have the Crown choose %s for every Company region", t({ tax: "Tax", ships: "a Company ship", regiments: "a regiment" }[item])),
 		fit: () => t("Have the Crown fit one of your ships first"), leaveUnspent: () => t("Have the Crown leave £2 unspent"),
 		companyShips: () => (item === 1 ? t("Have the Crown buy 1 Company ship") : f("Have the Crown buy %s Company ships", item || t("no"))),
 		sendShip: () => f("Have the Crown place 1 ship in the %s sea", ZONES[item]),
+		anotherAlly: () => f("Have the Crown also buy ally %s", ALLIES[item]), deployAgain: () => t("Have the Crown deploy again"),
+		exchange: () => f("Have the Crown exhaust %s instead of %s", unitsText(item.exhaust, who), unitsText(item.ready, who)),
+		moreDividends: () => t("Have the Crown pay 1 more dividend"), lessDividends: () => t("Have the Crown pay 1 less dividend"),
 	}[kind]();
 	return f("%s for %s", what, favorPrice(n));
 }
@@ -303,10 +326,10 @@ const ACTIONS = {
 	assign: (v) => f("Assign to the %s army", PRESIDENCIES[v.army]),
 	appoint: (v, who, kind) => f(kind === "warOfficers" ? "Lose %s's officer from the %s army" : "Appoint %s to the %s army", who(v.seat), PRESIDENCIES[v.army]),
 	declare: (v) => f("Declare %s", v),
-	exhaust: (v, who) => { const [k, i] = entry(v); return k === "ally" ? f("Exhaust ally %s", ALLIES[i]) : k === "officer" ? f("Exhaust %s's officer", who(i)) : t("Exhaust a regiment"); },
+	exhaust: (v, who) => f("Exhaust %s", unitsText([v], who)),
 	buyAlly: (v) => f("Buy ally %s", ALLIES[v]),
 	place: (v, who) => (v.owner === 255 ? f("Fill %s with the Company's token", ORDERS[v.order]) : f("Fill %s with %s's writer", ORDERS[v.order], who(v.owner))),
-	tax: (v) => (v.to_company ? t("Tax: £2 to the Company") : t("Tax: £2 to your Presidency")),
+	tax: (v) => t(v.to_company ? "Tax: £2 to the Company" : "Tax: £2 to the Presidency"),
 	cast: (v, who, kind, view) => castText(v.dir, v.cash, view),
 	useVoter: (v, who, kind, view) => f("Vote %s %s with %s", t(v[0] === "for" ? "for" : "against"), voted(view), ent(v[1].ent)),
 	coalition: (v, who, kind, view) => f("Back %s's votes against %s with %s", who(v.to), voted(view), cashText(v.cash, view)),
@@ -411,7 +434,9 @@ export function optionTarget(option, view) {
 		const [favor, item] = entry(value.favor);
 		if (favor === "takePrestige") return `london:${item}`;
 		if (favor === "sendShip") return `zone:${item}`;
-		if (["choose", "prevent"].includes(favor)) return optionTarget(item, view); // clicked where the Crown would make the choice
+		if (favor === "anotherAlly") return `ally:${item}`;
+		// clicked where the Crown would make the choice; amounts, laws and policies are buttons, which show the price
+		if (["choose", "prevent"].includes(favor)) return (item.amount ?? item.select ?? item.policy) == null ? optionTarget(item, crownView(view)) : null;
 		if (favor !== "allocate") return null;
 		return `office:${item.office === "trade" && view?.offices?.[7].in_play ? 7 : officeIndex(item.office)}`; // a Governor General uses the Director of Trade's treasury
 	}
@@ -494,8 +519,8 @@ const moveChip = ({ piece, from }, who) => {
 const SHORT = {
 	buyFavor: ({ favor: { allocate, choose, prevent }, cubes: n }, who, _kind, view) => {
 		if (allocate) return { text: `£${allocate.amount}` };
-		if (!choose && !prevent) return undefined;
-		const { seat, text } = shortOption(choose ?? prevent, who, crownDecision(view), view);
+		if (choose === "done" || !(choose ?? prevent)) return undefined;
+		const { seat, text } = shortOption(choose ?? prevent, who, crownDecision(view), crownView(view));
 		return { seat, text: f(choose ? "%s · %s" : "Stop: %s · %s", text, favorPrice(n)) };
 	},
 	hire: (v, who) => ({ seat: v.from.owner, text: who(v.from.owner) }),
@@ -506,7 +531,6 @@ const SHORT = {
 	fitShip: (v, who, kind, view) => ({ seat: v.owner, text: f("Fit out %s's ship · £%s", who(v.owner), lawOn(view, "ship_subsidy") ? 2 : 3) }), // engine fit_cost
 	leaseShip: () => ({ text: t("Lease · £2") }),
 	buyCompanyShip: () => ({ text: t("Buy a Company ship · £5") }),
-	tax: (v) => ({ text: t(v.to_company ? "Tax: £2 to the Company" : "Tax: £2 to the Presidency") }),
 	invest: (v) => ({ text: f("Invest: %s", FIRM_SOURCE(v.with)) }),
 	firmShip: (v, who) => ({ seat: v.owner, text: f("Fit a ship from %s's yard", who(v.owner)) }),
 	buyback: (v) => ({ text: f("Buy back ship %s", SHIPS[v.ship]) }),
@@ -550,7 +574,7 @@ export function pickQuestion(options, who, kind, view) {
 	const ofKey = { hire: "", playHiringPreference: t("Hiring Preference: ") }[key];
 	if (ofKey != null) { const as = view?.ctx?.office != null ? f(" as %s", office(view.ctx.office)) : ""; return ofKey + f("Hire whose %s%s?", t(PIECE_NOUN[entry(v.from.from)[0]] ?? "piece"), as); }
 	const bought = v.favor?.choose ?? v.favor?.prevent; // a choice bought or stopped for the Crown asks what the choice asks
-	if (bought) return pickQuestion([bought], who, crownDecision(view), view);
+	if (bought) return pickQuestion([bought], who, crownDecision(view), crownView(view));
 	if (kind === "warOfficers" && ["appoint", "army"].includes(key)) return f("Lose what from the %s army?", PRESIDENCIES[key === "army" ? v : v.army]);
 	if (key === "appoint") return f("Appoint whom Commander of the %s army?", PRESIDENCIES[v.army]);
 	if (key === "move") { const to = ["writer"].includes(entry(v.piece)[0]) ? PRESIDENCIES[v.to] : ["officer", "regiment"].includes(entry(v.piece)[0]) ? f("the %s army", PRESIDENCIES[v.to]) : f("the %s sea", ZONES[v.to]); return f("Move what to %s?", to); }

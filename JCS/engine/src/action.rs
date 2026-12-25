@@ -112,9 +112,9 @@ pub enum Trade {
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PaidFavor {
-    /// The Crown makes this choice instead of its own: p.6 the money for a Special Envoy action
-    /// (Done: this one and any later one are skipped), the order it opens, or trade with China;
-    /// p.6 and p.9 one of its two transfers; p.9 an officer's Army.
+    /// The Crown makes this choice instead of its own. Done: it sends no more Special Envoys (p.6),
+    /// takes no Administer action (p.10), buys no Local Alliance (p.11) or does not deploy again
+    /// (p.12).
     Choose(Box<Action>),
     /// p.2 London Season: take £1 from the Crown's family treasury.
     TakeCash,
@@ -123,9 +123,9 @@ pub enum PaidFavor {
     /// p.2 Prestige Cards: take one of the Crown's blackmail cards, unseen.
     TakeBlackmail,
     /// The Crown gives the consent it is asked for: p.3 fitting a Crown ship, buying back a
-    /// Crown ship, a hostile takeover, Nepotism; p.4 more Company Debt.
+    /// Crown ship, a hostile takeover, Nepotism; p.4 more Company Debt; p.11 a Local Alliance.
     Consent,
-    /// p.3, bull and stag: the Crown makes one investment in your firm.
+    /// The Crown makes one investment in your firm: p.3, bull and stag; p.14 in an emergency.
     Invest,
     /// p.3: the Crown, about to elect itself Chairman, elects you.
     Bribe,
@@ -141,9 +141,10 @@ pub enum PaidFavor {
     Allocate { office: Office, amount: u8 },
     /// p.6 and p.9: the Crown does not make this transfer, which still counts as one of its two.
     Prevent(Box<Action>),
-    /// p.7: the Crown needs one more die to attempt a Govern action.
+    /// The Crown needs one more die to act: p.7 Govern, p.10 Administer, p.12 Deploy, p.13 Trade
+    /// and Trade in China.
     MoreDice,
-    /// p.7: the Crown needs one less die to attempt a Govern action.
+    /// The Crown needs one less die to act.
     LessDice,
     /// p.7: the result of the Crown's successful Govern action.
     Govern(GovernResult),
@@ -155,6 +156,17 @@ pub enum PaidFavor {
     LeaveUnspent,
     /// p.8: one of the ships the Crown fits, buys or leases goes to this sea zone (or China).
     SendShip(u8),
+    /// p.11: the Crown Commander buys this Local Alliance besides its own.
+    AnotherAlly(u8),
+    /// p.12: the Crown Commander may deploy once more.
+    DeployAgain,
+    /// p.12: before its Deploy roll, the Crown readies these pieces and exhausts others of the
+    /// same value.
+    Exchange { ready: Vec<Unit>, exhaust: Vec<Unit> },
+    /// p.14: the Crown Chairman pays one more dividend.
+    MoreDividends,
+    /// p.14: the Crown Chairman pays one less dividend.
+    LessDividends,
 }
 
 /// What a Crown Governor General does with a successful Govern action (handbook p.7).
@@ -203,7 +215,7 @@ pub enum PresPos {
 }
 
 /// A unit a Commander (or stand-in) exhausts.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Unit {
     Officer(u8),

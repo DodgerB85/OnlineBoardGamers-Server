@@ -40,8 +40,7 @@ Cards and gaps:
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
   family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`), and offers the
-  favors players buy (`PaidFavor`) from London Season to Military Affairs. Not yet: the paid favors of the
-  later handbook sections (Presidency operations to Parliament), solo mode, the draft variant.
+  favors players buy (`PaidFavor`). Not yet: solo mode, the draft variant.
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
@@ -76,7 +75,9 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   region priority breaking ties (shortcut); among equally good orders, "most southerly" compares orders
   within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
   otherwise to the Company Balance. Bull, stag and lion Crown Commanders roll one Deploy a turn; bear and
-  peacock keep deploying while they can roll the required dice.
+  peacock keep deploying while they can roll the required dice, and pick the region again after a failed
+  roll. The Crown exhausts a Local Alliance stronger than the dice it still needs only when its other pieces
+  are too few. A bear or peacock Crown President consents to a player's Local Alliance for free.
   The Crown votes without a decision. On a law it votes first, everything at once (its treasury votes are
   free and need no cash), and players may still play vote promises after it. On Deregulation it votes last
   in every round and spends at most once. It never calls another voting round. Climate Shift happens in
@@ -172,6 +173,16 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Bought Govern dice last the Governor General's whole turn, and a bought result applies to every region. "Fit
   a specific ship" is for the buyer's own ship, before any other. The Crown sends one ship to each zone
   bought, in the order it fits, buys and leases them. The £2 left unspent limits only leasing.
+- Crown favors from Presidency Operations to Parliament: a change in the order of operations picks the
+  position that acts next. Bought dice last that Governor's or Commander's whole turn, or one attempt to
+  trade. "Take no Administer actions" is sold before the first roll, and a bought Tax goes where the Crown's
+  own would. An additional Local Alliance is sold once the Crown is done with its own; if the other player is
+  President and refuses it, the cubes stay spent. A President who paid for one of the Crown's alliances is not
+  asked for consent again, and earns no cube for it. A chosen region must be one the Crown has the dice for.
+  "Exchange X value pieces" is sold one piece at a time, for any others of the same value. "The Crown places
+  your writer" is asked before each writer, for the order the Crown fills next. Dividends are added or removed
+  before the first one, down to none. Only the manager buys an emergency investment. "The alternative policy"
+  is also sold when a Crown that becomes Prime Minister moves the policy one space.
 - Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
   is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
 
