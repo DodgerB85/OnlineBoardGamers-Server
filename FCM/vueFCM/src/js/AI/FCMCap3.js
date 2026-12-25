@@ -331,7 +331,7 @@ export async function applyCap3Turn(plan) {
 export function cap3Seat() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (!window.initData.startingOptions?.includes(rf.SO_CAP3_AI) || personal.pov < 0 || store.viewSettings.showReplay ||
+	if (!window.initData?.startingOptions?.includes(rf.SO_CAP3_AI) || personal.pov < 0 || store.viewSettings.showReplay ||
 		store.players.length < 2 || store.players.length > 6 || store.gameflow.phase === rf.PHASE_GAME_OVER) return -1
 	const order = store.gameflow.turnOrder
 	const eligible = controller.isSimulPhase() ? order : order.slice(0, 1)
