@@ -5,6 +5,7 @@ import logging
 
 import Lobby.sharedFunctions.constants as rf
 from LBR import LBRconstants as rfLBR
+from LBR import history as lbr_history
 from LBR import rules_engine
 
 logger = logging.getLogger(__name__)
@@ -36,12 +37,6 @@ def can_view_practice_hands(game, user):
 
 def round_number(seat_turn, num_seats):
     return (seat_turn - 1) // num_seats + 1
-
-
-def project_history_rounds(history, num_seats):
-    for entry in history:
-        if "turn" in entry:
-            entry["turn"] = round_number(entry["turn"], num_seats)
 
 
 def passive_action(state):
@@ -161,10 +156,10 @@ def projection(game, pov, user):
         # The stored standings are derived data from the build that finished
         # the game; recompute so old saves show the current tiebreak winner.
         over = next(
-            (entry for entry in reversed(state.get("history", [])) if entry.get("a") == "over"),
+            (entry for entry in reversed(state.get("history", [])) if lbr_history.event_name(entry) == "over"),
             None,
         )
-        if over and over.get("r") == "lastPlayer":
+        if over and lbr_history.over_reason(over) == "lastPlayer":
             # A surviving human wins regardless of score; with no human left,
             # rank the remaining AI seats by score.
             humans = list(
@@ -178,7 +173,6 @@ def projection(game, pov, user):
             projected["standings"] = final_standings(state, game)
     # Rust tracks seat turns for move processing. The table counts full rounds.
     projected["turnNumber"] = round_number(state["turnNumber"], state["numSeats"])
-    project_history_rounds(projected["history"], state["numSeats"])
     return json.dumps(projected, separators=(",", ":"))
 
 
@@ -193,8 +187,6 @@ def replay_data(game, pov, user):
         reveal_scores=practice,
     )
     history = replay["history"]
-    project_history_rounds(history, state["numSeats"])
-    for position, entry in zip(replay["positions"], history):
-        position["turnNumber"] = entry.get("turn", 1)
-        position["history"] = history
+    for position, turn in zip(replay["positions"], lbr_history.derive_turns(history, state["numSeats"])):
+        position["turnNumber"] = turn
     return replay

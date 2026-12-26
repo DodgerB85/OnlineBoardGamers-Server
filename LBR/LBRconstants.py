@@ -5,6 +5,48 @@ PHASE_GAME_OVER = 1
 
 MAIN_PHASES = [PHASE_TURN]
 
+# Compact history event codes: system events 0-15, actions/outcomes from 16.
+# Keep in step with LBR/vueLBR/src/js/LBRreference.js and LBR/history.py.
+HIST_START = 0
+HIST_REFRESH = 1
+HIST_KICK = 2
+HIST_LEAVE = 3
+HIST_REWIND = 4
+HIST_OVER = 5
+HIST_ACTION_BASE = 16
+HISTORY_ACTION_NAMES = [
+    "tile",
+    "leader",
+    "withdraw",
+    "cat",
+    "swap",
+    "pass",
+    "endTurn",
+    "treasure",
+    "warOrder",
+    "support",
+    "monument",
+    "declineMonument",
+    "war",
+    "revolt",
+    "evict",
+]
+HISTORY_ACTION_CODES = {
+    name: HIST_ACTION_BASE + index for index, name in enumerate(HISTORY_ACTION_NAMES)
+}
+HISTORY_SYSTEM_CODES = {
+    "start": HIST_START,
+    "refresh": HIST_REFRESH,
+    "kick": HIST_KICK,
+    "leave": HIST_LEAVE,
+    "rewind": HIST_REWIND,
+    "over": HIST_OVER,
+}
+HISTORY_EVENT_NAMES = {
+    **{code: name for name, code in HISTORY_SYSTEM_CODES.items()},
+    **{code: name for name, code in HISTORY_ACTION_CODES.items()},
+}
+
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
 

@@ -2,13 +2,16 @@
 
 The donor engine in ``LBR/engine`` is the single rules source. The thin
 ``lbr-web`` adapter is compiled for Django as ``LBR/lbr_rules.so`` and for the
-browser as WebAssembly.
+browser as WebAssembly. History rows use the compact storage shape at this
+boundary; the adapter keeps its older keyed-object shape internally.
 """
 
 import json
 import secrets
 
 from django.utils.translation import gettext
+
+from LBR import history as lbr_history
 
 try:
     from . import lbr_rules as _native
@@ -56,6 +59,19 @@ def load(state_json):
     return state
 
 
+def _engine_state(state):
+    history = state.get("history")
+    if not isinstance(history, list):
+        return state
+    return {**state, "history": lbr_history.decode_history(history)}
+
+
+def _compact_state(state):
+    if isinstance(state, dict) and isinstance(state.get("history"), list):
+        state["history"] = lbr_history.encode_history(state["history"])
+    return state
+
+
 def new_state(num_seats, map_name, finish_round, display_names=None):
     raw = _extension().new_game(
         int(num_seats),
@@ -67,16 +83,17 @@ def new_state(num_seats, map_name, finish_round, display_names=None):
     state = load(raw)
     if "error" in state:
         raise EngineError(state["error"])
+    _compact_state(state)
     if display_names:
         state["displayNames"] = display_names
     return state
 
 
 def apply_actions(state, seat, actions):
-    result = load(_extension().apply_actions(json.dumps(state), int(seat), json.dumps(actions)))
+    result = load(_extension().apply_actions(json.dumps(_engine_state(state)), int(seat), json.dumps(actions)))
     if "error" in result:
         raise EngineError(result["error"])
-    return result["state"]
+    return _compact_state(result["state"])
 
 
 def visible_seats(pov, ai_seats, can_play_ai):
@@ -90,26 +107,29 @@ def visible_seats(pov, ai_seats, can_play_ai):
 
 def project(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
     seats = visible_seats(pov, ai_seats, can_play_ai)
-    raw = _extension().project(json.dumps(state), int(pov), json.dumps(seats), bool(reveal_scores))
+    raw = _extension().project(json.dumps(_engine_state(state)), int(pov), json.dumps(seats), bool(reveal_scores))
     projected = load(raw)
     if "error" in projected:
         raise EngineError(projected["error"])
-    return projected
+    return _compact_state(projected)
 
 
 def replay(state, pov, ai_seats=(), can_play_ai=False, reveal_scores=False):
     seats = visible_seats(pov, ai_seats, can_play_ai)
-    raw = load(_extension().replay(json.dumps(state), int(pov), json.dumps(seats), bool(reveal_scores)))
+    raw = load(_extension().replay(json.dumps(_engine_state(state)), int(pov), json.dumps(seats), bool(reveal_scores)))
     if "error" in raw:
         raise EngineError(raw["error"])
+    _compact_state(raw)
+    for position in raw.get("positions", []):
+        position.pop("history", None)
     return raw
 
 
 def finish(state, reason="lastPlayer"):
-    finished = load(_extension().finish(json.dumps(state), reason))
+    finished = load(_extension().finish(json.dumps(_engine_state(state)), reason))
     if "error" in finished:
         raise EngineError(finished["error"])
-    return finished
+    return _compact_state(finished)
 
 
 def standings(state):

@@ -1,5 +1,7 @@
 import { defineStore } from "pinia";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
+
+import { buildComputedHistory } from "../js/LBRview.js";
 
 export const useModelStore = defineStore("model", () => {
 	const game = ref(null);
@@ -57,8 +59,19 @@ export const useModelStore = defineStore("model", () => {
 		historySelected: null,
 	});
 	const selectedSwap = reactive({ R: {}, B: {}, G: {}, K: {} });
+	const computedHistory = computed(() =>
+		game.value
+			? buildComputedHistory(game.value.history || [], {
+					playerNames: playerNames.value,
+					displayNames: displayNames.value,
+					missingPlayers: missingPlayers.value,
+					numSeats: game.value.numSeats || 1,
+				})
+			: [],
+	);
 
 	return {
+		computedHistory,
 		game,
 		gameID,
 		gameName,

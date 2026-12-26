@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { idx } from "./LBRreference.js";
+import { decodeHistory } from "./LBRhistory.js";
 import {
 	createInitialState,
 	applyAction,
@@ -189,7 +190,7 @@ test("a revolt tie goes to the defender", () => {
 	assert.equal(s.players[1].score.R, 1);
 	assert.equal(s.leaders[idx(1, 9)].s, 1);
 	assert.equal(s.leaders[idx(2, 9)], null);
-	assert.equal(s.history.find((entry) => entry.a === "revolt").p, idx(2, 9));
+	assert.equal(decodeHistory(s.history).find((entry) => entry.a === "revolt").p, idx(2, 9));
 });
 
 test("a revolt shows the leader colour that rose, not the temple support colour", () => {
@@ -226,7 +227,7 @@ test("a war winner scores the colour and destroys the loser's tiles", () => {
 	assert.equal(s.leaders[idx(0, 9)], null);
 	assert.equal(s.tiles[idx(0, 10)], 0); // attacker's supporting temple destroyed
 	assert.equal(s.tiles[idx(1, 9)], 1); // the joining tile remains
-	assert.equal(s.history.find((entry) => entry.a === "war").p, idx(0, 9));
+	assert.equal(decodeHistory(s.history).find((entry) => entry.a === "war").p, idx(0, 9));
 });
 
 test("war support strength counts the colour tiles in each kingdom", () => {
@@ -266,7 +267,7 @@ test("treasures are taken by the trader, keeping one farthest from the edge", ()
 	assert.equal(s.players[0].treasures, 3);
 	assert.equal(boardTreasureCount(s), 1);
 	assert.equal(s.treasures[idx(2, 9)], true);
-	assert.deepEqual(s.history.find((entry) => entry.a === "treasure").cells, [idx(0, 10), idx(1, 9), idx(1, 10)]);
+	assert.deepEqual(decodeHistory(s.history).find((entry) => entry.a === "treasure").cells, [idx(0, 10), idx(1, 9), idx(1, 10)]);
 });
 
 test("four like tiles may become a monument, and it scores at turn end", () => {

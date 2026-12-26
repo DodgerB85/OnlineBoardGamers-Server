@@ -18,10 +18,14 @@ A Rust backend keeps the canonical position on the server and projects it per
 viewer, so these client-owned rules from
 [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md) do not apply. LBR is the example:
 
-- **History rows** are keyed objects written by the engine and by
-  `append_history_event` in `LBR/views.py` (`{a, s, ts, turn, ...}`), not the
-  compact `[event, playerIndex, secondsSincePrevious, params]` rows. The client
-  and server share one field list; keep a test that loads a server-appended row.
+- **History rows** use the compact `[event, playerIndex, secondsSincePrevious, params]`
+  shape, with numeric event codes and positional params (`LBR/history.py` and
+  `LBR/vueLBR/src/js/LBRhistory.js`; keep the two codecs and
+  `LBR/LBRconstants.py` in step). The Rust adapter keeps its older keyed-row
+  shape internally, and `rules_engine.py` / `LBRrules.js` translate at the
+  boundary. Server-appended rows (`append_history_event` in `LBR/views.py`) are
+  written compact; redaction still strips hidden `h`/`d` fields from
+  projections. Keep a test that loads a server-appended row.
 - **Hidden-state tiers** (`Game.serverData` / `GamePlayer.hiddenData`), the
   final-reveal request and hidden-blob save permissions: the client never holds
   or sends the hidden position, so there is nothing to split or permit.

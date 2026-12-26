@@ -5,6 +5,7 @@ import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
 import * as model from "../js/LBRmodel.js";
 import { cellName, getImage, historyTitle, historyTokens, leaderStyle, monumentName, monumentStyle, tileStyle } from "../js/LBRview.js";
+import { historySeat } from "../js/LBRhistory.js";
 import { conflictStanding } from "../js/LBRrules.js";
 import GameOverPanel from "./GameOverPanel.vue";
 import HistoryLine from "./HistoryLine.vue";
@@ -200,7 +201,7 @@ function cancelResign() {
 				{{ $t("action.continueAi") }}
 			</button>
 			<span v-if="aiAction" class="ai-action" :title="aiActionTitle">
-				<span class="ai-action-name" :style="{ backgroundColor: model.seatColour(aiAction.s) }">{{ model.historyName(aiAction.s) }}</span>
+				<span class="ai-action-name" :style="{ backgroundColor: model.seatColour(historySeat(aiAction)) }">{{ model.historyName(historySeat(aiAction)) }}</span>
 				<HistoryLine :parts="aiActionParts" />
 			</span>
 		</div>
