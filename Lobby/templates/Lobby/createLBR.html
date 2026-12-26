@@ -108,10 +108,11 @@
                             <option value="long-bend">{% translate "Long Bend" %}</option>
                             <option value="the-fork">{% translate "The Fork" %}</option>
                         </select>
+                        <button type="button" class="lbrMapChoice" id="boardPreviewButton" title="{% translate "Click to View Map" %}" aria-label="{% translate "Click to View Map" %}">
+                            <img class="startingOption lbrMapIcon" src="{% static 'LBR/images/startingOptions/so_lbrMap.svg' %}" alt="">
+                            <span class="lbrMapPreview"><img id="boardPreview" src="{% static 'LBR/images/map.jpg' %}" alt=""></span>
+                        </button>
                         <div class="form-help" style="padding-left:0">{% translate "All boards use the same rules." %}</div>
-                        <div class="form-help" style="padding-left:0">
-                            <img id="boardPreview" src="{% static 'LBR/images/map.jpg' %}" alt="" style="display:block;width:100%;max-width:240px;border-radius:var(--radius-sm)">
-                        </div>
                     </div>
                     <div class="check-list">
                         {% if not MT_Creation %}
@@ -125,22 +126,30 @@
                         <div id="aiOptions" class="ai-suboptions" hidden>
                             <div class="form-row">
                                 <label class="form-label" for="aiLevel">{% translate "AI strength" %}</label>
-                                <select name="aiLevel" id="aiLevel">
+                                <select name="aiLevel" id="aiLevel" onchange="updateAiBadge()">
                                     <option value="easy">{% translate "Easy" %}</option>
                                     <option value="hard" selected="selected">{% translate "Hard" %}</option>
                                 </select>
+                                <span class="lbrAiChoice" id="aiPreview" aria-hidden="true">
+                                    <img class="lbrAiIcon" src="{% static 'LBR/images/startingOptions/so_lbrAI.svg' %}" alt="">
+                                    <span class="lbrAiBadge lbrAiLevel hard" id="aiPreviewLevel">H</span>
+                                    <span class="lbrAiBadge lbrAiMod lbrAiImpulsive" id="aiPreviewImpulsive" hidden>!</span>
+                                    <span class="lbrAiBadge lbrAiMod lbrAiForgetful" id="aiPreviewForgetful" hidden>?</span>
+                                </span>
                                 <div class="form-help" style="padding-left:0">{% translate "How long the AI thinks before each move." %}</div>
                             </div>
                             <label class="check-label">
-                                <input type="checkbox" class="myCheckbox" id="aiWeaker" name="aiWeaker" value="1">
+                                <input type="checkbox" class="myCheckbox" id="aiWeaker" name="aiWeaker" value="1" onchange="updateAiBadge()">
                                 <div>
                                     <div>{% translate "Impulsive" %}</div>
+                                    <div class="opt-help">{% translate "Sometimes picks the AI's second-choice move." %}</div>
                                 </div>
                             </label>
                             <label class="check-label">
-                                <input type="checkbox" class="myCheckbox" id="aiForget" name="aiForget" value="1">
+                                <input type="checkbox" class="myCheckbox" id="aiForget" name="aiForget" value="1" onchange="updateAiBadge()">
                                 <div>
                                     <div>{% translate "Forgetful" %}</div>
+                                    <div class="opt-help">{% translate "Searches as if no tiles had left the bag." %}</div>
                                 </div>
                             </label>
                         </div>
