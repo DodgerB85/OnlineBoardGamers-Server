@@ -2056,7 +2056,12 @@ def FCMdata(request, dataType):
     if request.method != "POST":
         return JsonResponse({"error": "POST request required."}, status=400)
 
-    jsonData = json.loads(request.body)
+    try:
+        jsonData = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+    if not isinstance(jsonData, dict):
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     try:
         currentGame = Game.objects.get(id=jsonData["gameID"], gameCode="FCM")
