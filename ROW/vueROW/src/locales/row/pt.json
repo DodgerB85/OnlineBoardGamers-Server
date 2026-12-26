@@ -709,6 +709,7 @@
       "skip": "Pular",
       "resign": "Desistir",
       "adminEdit": "O admin alterou o estado do jogo:",
+      "bank": "Banco",
       "resetWholeTurn": "Repor todo o turno"
     },
     "map": {

@@ -119,6 +119,29 @@ it("turns history actions into picture tokens", () => {
 	for (const type of Object.values(ActionType)) expect(Array.isArray(historyActionTokens({ type }))).toBe(true)
 })
 
+it("shows the full move path and tolls paid to other players", () => {
+	setup()
+	const eArt = rf.TRAIL_ART_NEUTRAL_BASE + rf.TRAIL_ART_NEUTRAL_VALUES.indexOf("E")
+	const floodArt = rf.TRAIL_ART_HAZARD_BASE
+	const fArt = rf.TRAIL_ART_NEUTRAL_BASE + rf.TRAIL_ART_NEUTRAL_VALUES.indexOf("F")
+	const action = { type: ActionType.MOVE, from: "E", steps: ["FLOOD-1", "F"], playerFees: { Two: 4 }, bankFees: 2 }
+	const params = actionHistoryParams(action, [], "E", { fromArt: eArt, stepArts: [floodArt, fArt], toArt: fArt })
+	const restored = expandHistoryAction(rf.actionCode(ActionType.MOVE), params[0])
+	expect(restored).toEqual({ ...action, fromArt: eArt, stepArts: [floodArt, fArt], toArt: fArt })
+	expect(historyActionTokens(restored).map((t) => t.chip ?? t.text ?? (t.disc ? "disc" : t.img))).toEqual([
+		"/static/ROW/images/row/e.jpg",
+		"disc",
+		"→",
+		"/static/ROW/images/row/flood_green.jpg",
+		"→",
+		"/static/ROW/images/row/f.jpg",
+		"Two",
+		"+4$",
+		"Bank",
+		"+2$",
+	])
+})
+
 it("names a departed human with their own name and the loser mark", () => {
 	const store = setup()
 	store.missingPlayers = ["Two"]

@@ -8,7 +8,7 @@ Paths are under `ROW/vueROW/src` unless they start with `ROW/`.
 - Entry: `[eventCode, playerIndex, secondsSincePrevious, params?, [dDollars, dCertificates, newCertTotal?]?]` (`js/ROWmodel.js` `addHistory`).
   - The optional 5th element is the actor's non-zero change in dollars and certificates (temporary + permanent) across that action and its auto follow-ups; when certificates changed, the third number is the new certificate total after the action. The controller passes the pre-action values as `before`. Hidden actions keep it too (money/certificates are public); old entries have none. `params` is `null` when only the delta exists. The server (`append_row_history`, `ROWreplay.js`) only reads indexes 0-3 and copies entries whole, so the extra element is safe.
   - `playerIndex` is -1 for admin.
-  - `params[0]` is the compact action (`js/ROWserialize.js:665`). `params[1..]` are auto-run follow-up actions. Action params use the `ACTION_PARAM_KEYS` bitmask and value tables (including `choice`, with engine destinations stored numerically and `upTo` as 0/1).
+  - `params[0]` is the compact action (`js/ROWserialize.js:665`). `params[1..]` are auto-run follow-up actions. Action params use the `ACTION_PARAM_KEYS` bitmask and value tables (including `choice`, with engine destinations stored numerically and `upTo` as 0/1). Trail moves also record `stepArts` (art id per step), `bankFees` (dollars paid to hazards/teepees) and, when other players were paid, `playerFees` (`{ recipientName: dollars }`).
   - `ADMIN_EDIT` params are compact `[fieldIndex, from, to]` tuples (`compactAdminChanges` in `ROWadmin.js`); object-shaped rows still load.
   - On load, older fallback/object-shaped rows are re-compacted in memory and saved in the compact numeric form (`normalizeHistoryEntry` / `normalizeHistoryParams` in `ROWfuncs.js`).
 - Event codes:
@@ -30,7 +30,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 | RESET_WHOLE_TURN | `:333` | own compact row; label `row.history.resetWholeTurn` (added in all locales) |
 | ADMIN_EDIT | `:208` | label plus `field from → to`, built in code (`ROWview.js:450`) |
 | RESIGN / KICKOUT / REWIND | server (REWIND via `append_row_history` in the rewind handler, `views.py` ~654) | icon and text label; KICKOUT with a recorded kicker shows kicker chip ⚠ → kicked-out chip |
-| Move | `:127` | from, disc, →, to. Intermediate steps and fees appear only in the hover title. |
+| Move | `:127` | from, disc, then every step in order with its recorded art; each other player paid shows their chip and `+N$`, and bank tolls show a Bank chip and `+N$`. The hover title lists the full path and fees. |
 | PLACE_BID | | VP and points |
 | BUY_CATTLE | | cards, $ and cowboys. Points and value are not shown. |
 | DELIVER_TO_CITY | | locomotive → city, and certificates. Income is not shown. |
@@ -58,7 +58,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 - Position numbers (engine and station spaces) use the `historySpace` box style so they do not read as quantities.
 - Start-of-game and final-scores boundary rows remain; the final row shows each player's chip and score.
 - Cities, Kansas City and the start space have no artwork, so they show a crop of the board (`historyPlace` in `ROWview.js`); towns still fall back to a text box.
-- trail art ids (`fromArt`/`toArt`/`locationArt`) already fixed the old "images read the current board" problem for new rows.
+- trail art ids (`fromArt`/`toArt`/`stepArts`/`locationArt`) fixed the old "images read the current board" problem for new rows; rows saved before `stepArts` fall back to the current board for intermediate steps.
 - The newest/oldest toggle reverses rows (turns).
 - `ReplayArea.vue` renders the same tokens through `HistoryTokens.vue` instead of a text join.
 - The panel is a 500px overlay at z-index 9999. All rows are rendered and recomputed on every `store.version` change.
@@ -66,7 +66,7 @@ Labels come from `HISTORY_LABELS` (`js/ROWview.js:155`) or `humanizeAction` (`:1
 
 ## Why it was inadequate (original review; status in brackets)
 
-1. **Not clear.** [partly closed: spend/gain deltas, nested follow-ups, distinct position style; per-action costs such as fees paid to others and objective score are still not shown] Gains and costs are missing for most actions: income, wages, building cost, fees paid to other players, objective score. Follow-ups merge into the main action. The ↑ glyph and bare numbers are ambiguous.
+1. **Not clear.** [partly closed: spend/gain deltas, nested follow-ups, distinct position style, trail move path, bank tolls and fees paid to other players; other per-action costs such as objective score are still not shown] Gains and costs are missing for most actions: income, wages, building cost, objective score. Follow-ups merge into the main action. The ↑ glyph and bare numbers are ambiguous.
 2. **Not language-independent.** [partly closed: RESET_WHOLE_TURN label added; location names, the admin detail and the hover `label — time` are still built in code]
    - RESET_WHOLE_TURN, the ADMIN_EDIT detail, location names (title-cased keys) and the `label — time` hover are English or built in code.
    - Many actions fall back to a text label because they have no tokens.

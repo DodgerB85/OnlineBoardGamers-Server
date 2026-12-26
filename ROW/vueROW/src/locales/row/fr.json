@@ -709,6 +709,7 @@
       "skip": "Passer",
       "resign": "Abandonner",
       "adminEdit": "L'admin a modifié l'état de la partie :",
+      "bank": "Banque",
       "resetWholeTurn": "Réinitialiser tout le tour"
     },
     "map": {

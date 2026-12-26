@@ -711,6 +711,7 @@
       "skip": "Salta",
       "resign": "Abbandonare",
       "adminEdit": "L'admin ha modificato lo stato della partita:",
+      "bank": "Banca",
       "resetWholeTurn": "Reimposta l'intero turno"
     },
     "map": {

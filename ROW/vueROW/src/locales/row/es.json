@@ -709,6 +709,7 @@
       "skip": "Saltar",
       "resign": "Rendirse",
       "adminEdit": "El admin modificó el estado de la partida:",
+      "bank": "Banco",
       "resetWholeTurn": "Reiniciar todo el turno"
     },
     "map": {

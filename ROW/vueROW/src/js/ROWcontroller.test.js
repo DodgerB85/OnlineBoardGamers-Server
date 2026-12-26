@@ -183,6 +183,47 @@ describe("hidden-information checkpoints", () => {
 		expect(restored.toArt).toBeGreaterThan(0)
 	})
 
+	it("records the whole path and tolls paid to another player on a trail move", () => {
+		const trail = game.getTrail()
+		trail.movePlayer(game.currentPlayer, "A")
+		trail.getLocation("A-1").building = { name: "4b", player: "Two" }
+		const own = game.currentPlayerState().balance
+		const other = game.playerState("Two").balance
+		arm(ActionType.MOVE)
+		expect(controller.submit({ type: ActionType.MOVE, steps: ["A-1"] })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.MOVE), store.history.at(-1)[3][0])
+		expect(restored.steps).toEqual(["A-1"])
+		expect(restored.stepArts).toHaveLength(1)
+		expect(restored.playerFees).toEqual({ Two: 2 })
+		expect(game.currentPlayerState().balance).toBe(own - 2)
+		expect(game.playerState("Two").balance).toBe(other + 2)
+	})
+
+	it("records bank tolls paid on hazards", () => {
+		const trail = game.getTrail()
+		trail.movePlayer(game.currentPlayer, "A")
+		for (const name of ["FLOOD-1", "FLOOD-2", "FLOOD-3"]) trail.getLocation(name).hazard = { type: "FLOOD", hand: "GREEN", points: 1 }
+		game.currentPlayerState().balance = 30
+		arm(ActionType.MOVE)
+		expect(controller.submit({ type: ActionType.MOVE, steps: ["FLOOD-1", "FLOOD-2", "FLOOD-3"] })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.MOVE), store.history.at(-1)[3][0])
+		expect(restored.bankFees).toBe(6)
+		expect(restored.playerFees).toBeUndefined()
+		expect(game.currentPlayerState().balance).toBe(24)
+	})
+
+	it("records bank tolls paid on teepees", () => {
+		const trail = game.getTrail()
+		trail.movePlayer(game.currentPlayer, "TEEPEE-1")
+		trail.getLocation("TEEPEE-2").teepee = "GREEN"
+		game.currentPlayerState().balance = 30
+		arm(ActionType.MOVE)
+		expect(controller.submit({ type: ActionType.MOVE, steps: ["TEEPEE-2"] })).toBe(true)
+		const restored = expandHistoryAction(rf.actionCode(ActionType.MOVE), store.history.at(-1)[3][0])
+		expect(restored.bankFees).toBe(2)
+		expect(game.currentPlayerState().balance).toBe(28)
+	})
+
 	it("resets the kickout state and flexi bank from the save response", async () => {
 		personal.kickoutRequired = 1
 		personal.secondsToNextKickout = -60

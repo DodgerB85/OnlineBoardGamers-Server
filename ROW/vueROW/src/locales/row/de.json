@@ -709,6 +709,7 @@
       "skip": "Überspringen",
       "resign": "Aufgeben",
       "adminEdit": "Admin hat den Spielstand geändert:",
+      "bank": "Bank",
       "resetWholeTurn": "Gesamten Zug zurücksetzen"
     },
     "map": {

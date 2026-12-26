@@ -709,6 +709,7 @@
       "skip": "跳过",
       "resign": "认输",
       "adminEdit": "管理员更改了游戏状态：",
+      "bank": "银行",
       "resetWholeTurn": "重置整个回合"
     },
     "map": {

@@ -95,7 +95,12 @@ const rows = computed(() => {
 		const label = view.humanizeAction(eventName)
 		let detail = ""
 		if (event === rf.HIST_ADMIN_EDIT) detail = view.describeAdminChanges(params ?? [])
-		else if (action?.steps?.length) detail = [action.from, ...action.steps].filter(Boolean).map(view.locationLabel).join(" → ")
+		else if (action?.steps?.length) {
+			detail = [action.from, ...action.steps].filter(Boolean).map(view.locationLabel).join(" → ")
+			const fees = Object.entries(action.playerFees ?? {}).map(([player, fee]) => t("row.map.playerFee", { fee, player: view.historyName(player) }))
+			if (action.bankFees) fees.push(t("row.map.playerFee", { fee: action.bankFees, player: t("row.history.bank") }))
+			if (fees.length) detail += ` (${fees.join(", ")})`
+		}
 		else if (action?.location) detail = view.locationLabel(action.location)
 		else if (action?.city) detail = view.locationLabel(action.city)
 		else if (action?.town) detail = view.locationLabel(action.town)
@@ -339,7 +344,7 @@ onBeforeUnmount(() => {
 	line-height: 20px;
 }
 .historyParts { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 0; flex: 1; min-width: 0; }
-.historySegment { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-left: 1px solid #9cb6cc; }
+.historySegment { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; padding: 0 5px; border-left: 1px solid #9cb6cc; }
 .historySegment:first-child { border-left: 0; }
 .historyNested { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding-left: 4px; border-left: 2px dotted #4d6f8b; opacity: 0.85; }
 .entry3Div { flex-basis: 100%; width: 100%; margin-top: 2px; font-family: monospace; font-size: 11px; line-height: 1.25; color: #333; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
