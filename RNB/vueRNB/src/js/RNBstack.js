@@ -2406,10 +2406,10 @@ export function performSingleStackAction(stackActionData, swapIDs, moveData = nu
 			const resFollowing = model.resourcesFollowingTransporter(transporterObj.id)
 			for (let i = 0; i < resFollowing.length; i++) {
 				if (loc.isSeaVertexLocation(toLocation)) {
-					resFollowing[i].location = loc.setBucketLocation(toLocation, 0)
+					resFollowing[i].location = loc.setBucketLocation(toLocation[1], 0)
 				} else if (loc.isLandVertexLocation(toLocation)) {
 					const bucketID = loc.getBucketIDfromAnyHexIDandVertex(toLocation[1], toLocation[2])
-					resFollowing[i].location = loc.setBucketLocation(toLocation, bucketID)
+					resFollowing[i].location = loc.setBucketLocation(toLocation[1], bucketID)
 				} else if (loc.isDockedLocation(toLocation)) {
 					const eligibleLocations = loc.getEligibleLocationsForInteractionWithinHexFromSingleLocation(toLocation, false)
 					const bucketLocation = eligibleLocations.find((l) => l[0] === rf.LOCATION_BUCKET)
