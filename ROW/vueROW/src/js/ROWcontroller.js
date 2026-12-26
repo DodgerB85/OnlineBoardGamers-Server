@@ -112,15 +112,23 @@ export function submit(action, followup = null) {
 	const wealth = [own.balance, own.tempCertificates + own.permanentCertificates()]
 	const from = action.steps?.length ? g.getTrail().currentLocation(g.currentPlayer) : null
 	const to = action.steps?.length ? action.steps[action.steps.length - 1] : null
-	const art = {}
-	if (from) art.fromArt = view.trailArtId(from)
-	if (to) art.toArt = view.trailArtId(to)
-	else if (action.location && !action.building) art.locationArt = view.trailArtId(action.location)
+	const extra = {}
+	if (from) extra.fromArt = view.trailArtId(from)
+	if (to) extra.toArt = view.trailArtId(to)
+	else if (action.location && !action.building) extra.locationArt = view.trailArtId(action.location)
+	if (action.steps?.length) {
+		extra.stepArts = action.steps.map((name) => view.trailArtId(name))
+		if (from && action.type !== ActionType.MOVE_3_FORWARD_WITHOUT_FEES) {
+			const { cost, playerFees } = g.getTrail().buildMove(from, action.steps, g.currentPlayer, own.balance, g.state.players.length)
+			if (cost) extra.bankFees = cost
+			if (Object.keys(playerFees).length) extra.playerFees = playerFees
+		}
+	}
 	if (action.type.startsWith("CHOOSE_FORESIGHT")) {
 		// Record the chosen Kansas City tile: it leaves the board, so history cannot look it up later.
 		const tile = g.getForesights().choices(Number(action.type.slice(-1)) - 1)[action.choice]
-		if (tile && "worker" in tile) art.worker = tile.worker
-		else if (tile) art.locationArt = view.foresightArtId(tile)
+		if (tile && "worker" in tile) extra.worker = tile.worker
+		else if (tile) extra.locationArt = view.foresightArtId(tile)
 	}
 	// Collect simple no-choice gains without making the player click again. Keep
 	// them in the same history entry as the action that triggered them, so one
@@ -159,7 +167,7 @@ export function submit(action, followup = null) {
 		rf.actionCode(action.type),
 		model.playerIndexByName(g.currentPlayer),
 		0,
-		model.actionHistoryParams(action, followups, from, art),
+		model.actionHistoryParams(action, followups, from, extra),
 		rf.HIDDEN_HISTORY_ACTIONS.has(action.type),
 		wealth,
 	)
