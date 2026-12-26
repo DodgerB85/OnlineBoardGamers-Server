@@ -6,6 +6,7 @@ import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
 import { bgStatsAllowed, buildBgStatsUrl } from "../js/LBR_bgStats.js";
 import { colourName, scoreBreakdown } from "../js/LBRview.js";
+import { historyEvent, overReason } from "../js/LBRhistory.js";
 
 const store = useModelStore();
 const personal = usePersonalStore();
@@ -13,10 +14,11 @@ const personal = usePersonalStore();
 const standings = computed(() => store.game?.standings || { rows: [], winners: [] });
 
 const reason = computed(() => {
-	const over = store.game?.history?.filter((entry) => entry.a === "over").pop();
+	const over = (store.game?.history || []).filter((entry) => historyEvent(entry) === "over").pop();
 	if (!over) return "";
-	if (over.r === "bag") return "gameOver.reasonBag";
-	if (over.r === "lastPlayer") return standings.value.winners.length ? "gameOver.reasonLastPlayer" : "gameOver.reasonNoPlayers";
+	const why = overReason(over);
+	if (why === "bag") return "gameOver.reasonBag";
+	if (why === "lastPlayer") return standings.value.winners.length ? "gameOver.reasonLastPlayer" : "gameOver.reasonNoPlayers";
 	return "gameOver.reasonTreasures";
 });
 

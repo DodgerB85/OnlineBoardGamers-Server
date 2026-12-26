@@ -3,6 +3,7 @@
 // The engine is the same crate Django uses to apply every submitted move.
 // The browser calls it for legal highlighting, local previews and AI
 // validation; a rejected action never changes the state.
+import { decodeHistory, encodeHistory } from "./LBRhistory.js";
 
 let engine = null;
 
@@ -54,7 +55,7 @@ export function cloneState(state) {
 export function createInitialState(numSeats, rng = Math.random, options = {}) {
 	const seed = typeof rng === "function" ? Number(options.seed) || 1 : Number(rng) || 1;
 	const hands = options.hands ? JSON.stringify(options.hands) : "";
-	return parse(
+	const state = parse(
 		native().newGame(
 			numSeats,
 			options.map || "default",
@@ -63,6 +64,8 @@ export function createInitialState(numSeats, rng = Math.random, options = {}) {
 			hands,
 		),
 	);
+	state.history = encodeHistory(state.history);
+	return state;
 }
 
 export function currentActor(state) {
@@ -70,10 +73,13 @@ export function currentActor(state) {
 }
 
 export function applyAction(state, seat, action) {
+	const engineState = { ...state, history: decodeHistory(state.history || []) };
 	const result = JSON.parse(
-		native().applyActions(JSON.stringify(state), seat, JSON.stringify([action])),
+		native().applyActions(JSON.stringify(engineState), seat, JSON.stringify([action])),
 	);
-	return result.error ? { error: result.error } : { state: result.state };
+	if (result.error) return { error: result.error };
+	result.state.history = encodeHistory(result.state.history);
+	return { state: result.state };
 }
 
 function check(state, seat, kind, colour, pos) {

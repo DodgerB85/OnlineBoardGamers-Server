@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
-import { dynastyStyle, historyRows } from "../js/LBRview.js";
+import { dynastyStyle } from "../js/LBRview.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import HistoryLine from "./HistoryLine.vue";
@@ -16,12 +16,7 @@ const newestFirst = ref(true);
 const visibleCount = ref(60);
 const panel = ref(null);
 
-const labels = computed(() => store.playerNames.map((_, seat) => model.historyName(seat)));
-
-const rows = computed(() => {
-	if (!store.game) return [];
-	return historyRows(store.game.history, labels.value, t("history.welcome"));
-});
+const rows = computed(() => store.computedHistory);
 
 const orderedRows = computed(() => {
 	const ordered = newestFirst.value ? [...rows.value].reverse() : rows.value;

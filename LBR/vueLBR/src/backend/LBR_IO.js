@@ -4,6 +4,7 @@ import { ungzip } from "pako";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { RULES_VERSION } from "../js/LBRrules.js";
+import { historySeat } from "../js/LBRhistory.js";
 import { boardChanges } from "../js/LBRview.js";
 import i18n from "../i18n.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
@@ -135,7 +136,7 @@ function importPosition(store, data, { preserveDraft = false } = {}) {
 		else store.game = position;
 		if (!preserveDraft) {
 			const added = position?.history?.slice(previous?.history?.length || 0) || [];
-			const lastSeat = added[0]?.s;
+			const lastSeat = added[0] ? historySeat(added[0]) : -1;
 			const lastPlayer = lastSeat >= 0 ? store.playerNames[lastSeat] : "";
 			const botMove = lastSeat >= 0 && (store.aiSeats.includes(lastSeat) || (lastPlayer && store.missingPlayers.includes(lastPlayer)));
 			store.viewSettings.aiHighlight = store.replayIndex < 0 && previous && position && botMove ? boardChanges(previous, position) : [];

@@ -2,16 +2,9 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { currentActor } from "./LBRrules.js";
-import { colourName, decisionInstructionKey } from "./LBRview.js";
-import { BOT_NAME, KICKOUT_SOLO_DELAY_MS, PASS_BOT_NAME, SEAT_COLOURS } from "./LBRreference.js";
+import { colourName, decisionInstructionKey, historyNameFor } from "./LBRview.js";
+import { AI_LABELS, BOT_NAME, KICKOUT_SOLO_DELAY_MS, PASS_BOT_NAME, SEAT_COLOURS } from "./LBRreference.js";
 import i18n from "../i18n.js";
-
-const AI_LABELS = {
-	LBRAI: BOT_NAME,
-	LBRAI2: `${BOT_NAME} 2`,
-	LBRAI3: `${BOT_NAME} 3`,
-	LBRAI4: `${BOT_NAME} 4`,
-};
 
 export function initGame() {
 	const store = useModelStore();
@@ -111,11 +104,7 @@ export function seatName(seat) {
 // History and final scores keep a departed human's real name, marked as the loser.
 export function historyName(seat) {
 	const store = useModelStore();
-	const username = store.playerNames[seat];
-	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
-	if (AI_LABELS[username]) return AI_LABELS[username];
-	const name = store.displayNames[username] || username;
-	return isMissing(seat) ? `${name} ${i18n.global.t("player.loser")}` : name;
+	return historyNameFor(seat, store);
 }
 
 export function isAiSeat(seat) {
