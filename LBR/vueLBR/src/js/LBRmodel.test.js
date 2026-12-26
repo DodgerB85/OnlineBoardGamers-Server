@@ -109,6 +109,8 @@ test("the status banner title matches the action panel", () => {
 	store.playerNames = ["Ann", "Bob"];
 	store.game = { activeSeat: 0, pending: null, numSeats: 2, actionsUsed: 0, history: [] };
 	assert.equal(actionPanelTitle(), "Choose a tile or leader in your hand, or place a catastrophe.");
+	store.game = { activeSeat: 1, pending: null, numSeats: 2, actionsUsed: 0, history: [] };
+	assert.equal(actionPanelTitle(), "");
 	store.game = { activeSeat: 1, pending: { kind: "treasure", seat: 1, keepOptions: [1] }, numSeats: 2, actionsUsed: 0, history: [] };
 	assert.equal(actionPanelTitle(), "Waiting for Bob to keep a treasure.");
 });

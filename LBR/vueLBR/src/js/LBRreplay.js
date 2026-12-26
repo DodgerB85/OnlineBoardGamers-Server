@@ -4,11 +4,17 @@ import { useModelStore } from "../stores/LBRstore.js";
 import { historyCells } from "./LBRview.js";
 import * as IO from "../backend/LBR_IO.js";
 
-// Replay jumps land on the first position of the viewer's previous turn.
+// First replay frame of the seat's previous turn before `beforeStep`, using
+// the deciding seat (pending overrides active) and including the opening frame.
 export function previousOwnTurnStep(points, seat, beforeStep) {
 	if (!Array.isArray(points) || seat < 0) return null;
-	for (let step = Math.min(beforeStep, points.length) - 1; step > 0; step--) {
-		if (points[step]?.activeSeat === seat && points[step - 1]?.activeSeat !== seat) return step;
+	const own = (step) => {
+		const point = points[step];
+		return !!point && (point.pending?.seat ?? point.activeSeat) === seat;
+	};
+	for (let step = Math.min(beforeStep, points.length) - 1; step >= 0; step--) {
+		if (!own(step)) continue;
+		if (step === 0 || !own(step - 1)) return step;
 	}
 	return null;
 }
