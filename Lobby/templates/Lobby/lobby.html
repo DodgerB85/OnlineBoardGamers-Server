@@ -3,9 +3,9 @@
 {% block head %}
     <link href="{% static 'Lobby/CSS/lobby_new.css' %}" rel="stylesheet" />
     <style>
-        /* Ranchers of the Old West launch link */
+        /* Land Between Rivers release teaser - remove after launch */
         .new-game-teaser { text-align: center; margin-bottom: 14px; }
-        .new-game-teaser-box { position: relative; display: inline-block; line-height: 0; border-radius: 8px; overflow: hidden; }
+        .new-game-teaser-box { position: relative; display: inline-block; line-height: 0; }
         .new-game-teaser-box img {
             height: 300px;
             max-width: 90vw;
@@ -13,9 +13,14 @@
             object-fit: cover;
             border-radius: 8px;
         }
-        .new-game-teaser-box:hover img { filter: brightness(1.08); }
-        .new-game-teaser-box:focus-visible { outline: 3px solid #177daf; outline-offset: 3px; }
-        .new-game-teaser-text {
+        .new-game-teaser-box::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            border-radius: 8px;
+        }
+        .new-game-teaser-timer {
             position: absolute;
             inset: 0;
             z-index: 1;
@@ -25,12 +30,12 @@
             box-sizing: border-box;
             padding: 0 10px;
             color: #fff;
-            font-size: 28px;
+            font-size: 24px;
             font-weight: 700;
             line-height: 1.2;
             text-align: center;
             overflow-wrap: anywhere;
-            text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
+            text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000;
         }
     </style>
 {% endblock head %}
@@ -142,12 +147,15 @@
         </div>
         <!-- hidden map editor forms (required by Lobby.js) -->
         {% include 'Lobby/map_editor_forms.html' %}
-        <!-- Ranchers of the Old West launch link -->
+        <!-- Land Between Rivers countdown - remove after launch -->
         <div class="new-game-teaser">
-            <a class="new-game-teaser-box" href="{% url 'createROWpage' %}" aria-label="{% translate 'Click here to Play! Ranchers of the Old West' %}">
-                <img src="{% static 'ROW/images/row/box.jpg' %}" alt="" />
-                <span class="new-game-teaser-text">{% translate "Click here to Play!" %}</span>
-            </a>
+            <div class="new-game-teaser-box">
+                <img src="{% static 'LBR/images/box.webp' %}"
+                     alt="Land Between Rivers" />
+                <span class="new-game-teaser-timer"
+                      id="newGameCountdown"
+                      data-done="{% translate "Coming Soon...." %}"></span>
+            </div>
         </div>
         <div class="tabs" id="lobbyTabs">
             {% include "Lobby/lobby_tabs.html" %}
@@ -179,6 +187,30 @@
     <!-- end lobby -->
     {% block script %}
         <script>
+        /* Land Between Rivers countdown - remove after launch */
+        (function () {
+            var el = document.getElementById("newGameCountdown");
+            if (!el) return;
+            var release = Date.UTC(2027, 0, 1, 10, 0, 0); /* 1 Jan 2027, 18:00 Hong Kong (UTC+8) */
+            var timer;
+            function tick() {
+                var distance = release - Date.now();
+                if (distance <= 0) {
+                    el.textContent = el.dataset.done;
+                    clearInterval(timer);
+                    return;
+                }
+                var s = Math.floor(distance / 1000);
+                var days = Math.floor(s / 86400);
+                var hours = Math.floor((s % 86400) / 3600);
+                var minutes = Math.floor((s % 3600) / 60);
+                var seconds = s % 60;
+                el.textContent = (days > 0 ? days + "d " : "") + hours + "h " + minutes + "m " + seconds + "s";
+            }
+            timer = setInterval(tick, 1000);
+            tick();
+        })();
+
         /* The start card should select the Available tab and scroll to the games,
            rather than reloading the lobby. */
         (function () {
