@@ -173,6 +173,14 @@ class LBRCreationTests(TestCase):
         self.assertEqual(response.url, reverse("createLBRpage"))
         self.assertFalse(Game.objects.filter(gameCode="LBR").exists())
 
+    def test_lobby_shows_the_land_between_rivers_countdown(self):
+        lobby = self.client.get(reverse("index"))
+        self.assertContains(lobby, "newGameCountdown")
+        self.assertContains(lobby, "LBR/images/box.webp")
+        self.assertContains(lobby, "Coming Soon....")
+        self.assertContains(lobby, "Date.UTC(2027, 0, 1, 10, 0, 0)")
+        self.assertNotContains(lobby, "Click here to Play!")
+
     @override_settings(STORAGES=TEST_STORAGES)
     def test_create_and_show_pages_render(self):
         response = self.client.get(reverse("createLBRpage"))
