@@ -462,6 +462,36 @@ export async function replaceMapInDB(mapId, mapName, mapDescription, playerCount
 	}
 }
 
+export async function updateMapDetailsInDB(mapId, mapName, mapDescription) {
+	const store = useModelStore()
+	store.viewSettings.showLoader = true
+
+	let csrftoken = funcs.getCookie("csrftoken")
+
+	let postData = {
+		mapId: mapId,
+		mapName: mapName,
+		mapDescription: mapDescription,
+	}
+
+	try {
+		const response = await fetch("/RNB/updateRNBmapDetails/", {
+			method: "POST",
+			body: JSON.stringify(postData),
+			headers: { "X-CSRFToken": csrftoken },
+		})
+		store.viewSettings.showLoader = false
+		if (!response.ok) return false
+		const data = await response.json()
+		return !!data.success
+	} catch (error) {
+		store.viewSettings.showLoader = false
+		console.error("Error updating map details:", error)
+		store.gameMessages.errorText = i18n.global.t("mapEditor.mapDetailsSaveError")
+		return false
+	}
+}
+
 export async function saveMapToDB(mapName, mapDescription, playerCount, isVerified) {
 	const store = useModelStore()
 	const mapData = compressMapForDB(playerCount)

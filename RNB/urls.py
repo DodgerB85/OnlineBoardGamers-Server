@@ -28,6 +28,7 @@ urlpatterns = [
     path("saveZoomRNB/", views.saveZoomRNB, name="saveZoomRNB"),
     path("saveRNBmap/", views.saveRNBmap, name="saveRNBmap"),
     path("replaceRNBmap/", views.replaceRNBmap, name="replaceRNBmap"),
+    path("updateRNBmapDetails/", views.updateRNBmapDetails, name="updateRNBmapDetails"),
     path("deleteRNBmap/", views.deleteRNBmap, name="deleteRNBmap"),
     path("getRNBmaps/", views.getRNBmaps, name="getRNBmaps"),
     path("highscores/", views.RNBhighScores, name="RNBhighScores"),
