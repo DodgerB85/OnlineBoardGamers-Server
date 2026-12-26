@@ -28,7 +28,7 @@ const selectedLeaderOnBoard = computed(() => {
 });
 const canUndo = computed(() => myTurn.value && !saving.value && store.undoStack.length > 0);
 const canReset = computed(() => myTurn.value && !saving.value && !!store.turnStart);
-const canResign = computed(() => myTurn.value && !personal.trainingGame && !store.finishedGame);
+const canResign = computed(() => myTurn.value && !personal.trainingGame && !model.isSoloAiGame() && !store.finishedGame);
 const resignOpen = computed(() => store.viewSettings.showResignPanel && canResign.value && !pending.value);
 const showAiPause = computed(() => store.canPlayAi && store.aiSeats.length > 0);
 
