@@ -63,12 +63,13 @@ export function actionParams(action) {
 		.map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
 }
 
-/** Replay payload as compact action tuples, without repeating the action code. `from` and
- * the compact artwork ids are recorded for history so the row keeps its original tiles. */
-export function actionHistoryParams(action, followups = [], from = null, art = {}) {
+/** Replay payload as compact action tuples, without repeating the action code. `from`, the
+ * compact artwork ids and toll recipients are recorded for history so the row keeps its
+ * original tiles and payments. */
+export function actionHistoryParams(action, followups = [], from = null, extra = {}) {
 	const recorded = { ...action }
 	if (from) recorded.from = from
-	for (const [key, value] of Object.entries(art ?? {})) {
+	for (const [key, value] of Object.entries(extra ?? {})) {
 		if (value !== undefined) recorded[key] = value
 	}
 	const first = compactHistoryActionParams(recorded)

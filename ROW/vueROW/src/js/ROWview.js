@@ -208,6 +208,12 @@ const historyImage = (name, cls = "historyImg") => {
 const historyText = (text, cls = "historyText") => (text == null ? null : { text: String(text), cls })
 const historyArrow = (arrow = "→") => historyText(arrow, "historyArrow")
 const historyDisc = (colour) => ({ disc: true, colour })
+const historyPlayerChip = (name) => {
+	const player = (useModelStore().state?.players ?? []).find((p) => p.name === name)
+	const colour = player ? displayColour(player) : "red"
+	return { chip: historyName(name), style: { backgroundColor: colour, color: colour === "yellow" || colour === "white" ? "black" : "white" } }
+}
+const historyBankChip = () => ({ chip: i18n.global.t("row.history.bank"), style: { backgroundColor: "#6b7280", color: "white" } })
 
 /** Compact trail-spot artwork id captured in history (0 = no artwork). */
 export function trailArtId(name) {
@@ -347,8 +353,15 @@ export function historyActionTokens(action, colour = "red") {
 	const edition = useModelStore().game?.edition ?? "FIRST"
 
 	if (action.steps?.length) {
-		const to = action.steps[action.steps.length - 1]
-		push(action.from && historyLoc(action.from, action.fromArt), historyDisc(colour), historyArrow(), historyLoc(to, action.toArt))
+		push(action.from && historyLoc(action.from, action.fromArt), historyDisc(colour))
+		action.steps.forEach((step, index) => {
+			const art = action.stepArts?.[index] ?? (index === action.steps.length - 1 ? action.toArt : undefined)
+			push(historyArrow(), historyLoc(step, art))
+		})
+		for (const [player, fee] of Object.entries(action.playerFees ?? {})) {
+			push(historyPlayerChip(player), historyText(`+${fee}$`, "historyGain"))
+		}
+		if (action.bankFees) push(historyBankChip(), historyText(`+${action.bankFees}$`, "historyGain"))
 		return done()
 	}
 
