@@ -1211,15 +1211,23 @@ def SR_getLBRstartingOptionsHTML(startingOptionsArr):
         "map:long-bend": gettext("Long Bend"),
         "map:the-fork": gettext("The Fork"),
     }
+    mapImages = {
+        "map:default": "/static/LBR/images/map.jpg",
+        "map:twin-bends": "/static/LBR/images/map-twin-bends.jpg",
+        "map:long-bend": "/static/LBR/images/map-long-bend.jpg",
+        "map:the-fork": "/static/LBR/images/map-the-fork.jpg",
+    }
     startingOptionsHTML = ""
     for option in startingOptionsArr:
         if option in mapNames:
+            label = escape(mapNames[option])
+            title = escape(gettext("Click to View Map"))
             startingOptionsHTML += (
-                "<span class='startingOption startingOptionText' title='"
-                + gettext("Board")
-                + "'>"
-                + mapNames[option]
-                + "</span>"
+                f"<button type='button' class='lbrMapChoice' title='{title}' aria-label='{label}' "
+                "onclick='event.stopPropagation()'>"
+                "<img class='startingOption lbrMapIcon' src='/static/LBR/images/startingOptions/so_lbrMap.svg' alt=''>"
+                f"<span class='lbrMapPreview'><img src='{mapImages[option]}' alt='{label}'></span>"
+                "</button>"
             )
         if option == "finishRound":
             startingOptionsHTML += (
@@ -1233,14 +1241,31 @@ def SR_getLBRstartingOptionsHTML(startingOptionsArr):
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_learningGame.svg' title='" + gettext("Learning Game") + "'>"
         if option == rf.SO_EXPERIENCED_GAME:
             startingOptionsHTML += "<img class ='startingOption' src='/static/Lobby/images/startingOptions/so_experiencedGame.svg' title='" + gettext("Experienced Game") + "'>"
-    if any(isinstance(option, str) and option.startswith("ai:") for option in startingOptionsArr):
-        label = escape(gettext("Play against the LBR AI"))
+    ai_level = next(
+        (option[3:] for option in startingOptionsArr if isinstance(option, str) and option.startswith("ai:")),
+        "",
+    )
+    if ai_level:
+        easy = ai_level == "easy"
+        parts = [gettext("Easy AI") if easy else gettext("Hard AI")]
+        if "aiWeaker" in startingOptionsArr:
+            parts.append(gettext("Impulsive"))
+        if "aiForget" in startingOptionsArr:
+            parts.append(gettext("Forgetful"))
+        label = escape(", ".join(parts))
+        level = "easy" if easy else "hard"
+        badges = (
+            f"<span class='lbrAiBadge lbrAiLevel {level}' aria-hidden='true'>"
+            f"{'E' if easy else 'H'}</span>"
+        )
+        if "aiWeaker" in startingOptionsArr:
+            badges += "<span class='lbrAiBadge lbrAiMod lbrAiImpulsive' aria-hidden='true'>!</span>"
+        if "aiForget" in startingOptionsArr:
+            badges += "<span class='lbrAiBadge lbrAiMod lbrAiForgetful' aria-hidden='true'>?</span>"
         startingOptionsHTML += (
-            "<img class='startingOption' src='/static/LBR/images/startingOptions/so_lbrAI.svg' alt='"
-            + label
-            + "' title='"
-            + label
-            + "'>"
+            f"<span class='mod-wrap lbrAiChoice' role='img' aria-label='{label}' data-label='{label}'>"
+            "<img class='lbrAiIcon' src='/static/LBR/images/startingOptions/so_lbrAI.svg' alt=''>"
+            f"{badges}</span>"
         )
     return startingOptionsHTML
 

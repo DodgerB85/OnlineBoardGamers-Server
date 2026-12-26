@@ -54,6 +54,7 @@ function initGameCreation(fillData, setupData = {}) {
 		if (aiLevel) document.getElementById("aiLevel").value = aiLevel.slice(3)
 		document.getElementById("aiWeaker").checked = startingOptions.includes("aiWeaker")
 		document.getElementById("aiForget").checked = startingOptions.includes("aiForget")
+		updateAiBadge()
 	}
 }
 
@@ -91,9 +92,13 @@ function toggleLBRai() {
 	selectPlayers()
 }
 
-// Board thumbnail under the board picker; the game page builds the same paths.
+// Board thumbnail in the map icon popover; the game page builds the same paths.
 function showBoardPreview() {
-	document.getElementById("boardPreview").src = global.boardImages[document.getElementById("mapName").value]
+	var select = document.getElementById("mapName")
+	var preview = document.getElementById("boardPreview")
+	if (!select || !preview) return
+	preview.src = global.boardImages[select.value]
+	preview.alt = select.options[select.selectedIndex].textContent
 }
 
 function syncAiSeats() {
@@ -114,4 +119,21 @@ function syncAiSeats() {
 		input.disabled = aiGame
 		input.style.opacity = aiGame ? 0.5 : 1
 	}
+	updateAiBadge()
+}
+
+// Mirror the selected strength and handicaps onto the shared AI icon.
+function updateAiBadge() {
+	var levelSelect = document.getElementById("aiLevel")
+	var badge = document.getElementById("aiPreviewLevel")
+	if (!levelSelect || !badge) return
+	var easy = levelSelect.value == "easy"
+	badge.textContent = easy ? "E" : "H"
+	badge.className = "lbrAiBadge lbrAiLevel " + (easy ? "easy" : "hard")
+	var weaker = document.getElementById("aiWeaker")
+	var forget = document.getElementById("aiForget")
+	var weakerBadge = document.getElementById("aiPreviewImpulsive")
+	var forgetBadge = document.getElementById("aiPreviewForgetful")
+	if (weakerBadge && weaker) weakerBadge.hidden = !weaker.checked
+	if (forgetBadge && forget) forgetBadge.hidden = !forget.checked
 }

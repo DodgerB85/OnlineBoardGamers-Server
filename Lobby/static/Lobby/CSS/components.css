@@ -533,6 +533,130 @@ button {
     display: inline-block;
 }
 
+/* LBR fixed-board icon: hover or focus/tap shows the actual map miniature. */
+.lbrMapChoice {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    line-height: 0;
+    vertical-align: middle;
+}
+.lbrMapChoice:focus-visible {
+    outline: 2px solid var(--color-accent-strong, #177daf);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm, 4px);
+}
+.lbrMapChoice .lbrMapIcon {
+    width: 40px;
+    height: 40px;
+    display: block;
+}
+.lbrMapChoice .lbrMapPreview {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 240px;
+    padding: 4px;
+    border: 2px solid var(--color-ink, #333);
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 100;
+    line-height: 0;
+    transition: opacity 0.12s;
+}
+.lbrMapChoice .lbrMapPreview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+}
+.lbrMapChoice:hover .lbrMapPreview,
+.lbrMapChoice:focus .lbrMapPreview,
+.lbrMapChoice:active .lbrMapPreview {
+    opacity: 1;
+    visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+    .lbrMapChoice .lbrMapPreview {
+        transition: none;
+    }
+}
+
+/* LBR AI icon: one robot with small modifier badges (E/H level, ! impulsive, ? forgetful). */
+.lbrAiChoice {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    vertical-align: middle;
+    line-height: 0;
+}
+.lbrAiChoice > img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    box-sizing: border-box;
+    border-radius: var(--radius-sm, 4px);
+    background: var(--color-surface-soft, #f3f4f6);
+}
+.lbrAiChoice .lbrAiBadge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid #333;
+    border-radius: 50%;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    font-weight: 700;
+    line-height: 1;
+    z-index: 1;
+}
+.lbrAiChoice .lbrAiBadge[hidden] {
+    display: none;
+}
+.lbrAiChoice .lbrAiLevel {
+    right: -3px;
+    bottom: -3px;
+    width: 17px;
+    height: 17px;
+    font-size: 11px;
+    background: #ac3232;
+}
+.lbrAiChoice .lbrAiLevel.easy {
+    background: #388900;
+}
+.lbrAiChoice .lbrAiMod {
+    width: 15px;
+    height: 15px;
+    font-size: 11px;
+}
+.lbrAiChoice .lbrAiImpulsive {
+    top: -3px;
+    left: -3px;
+    background: #c47a00;
+}
+.lbrAiChoice .lbrAiForgetful {
+    bottom: -3px;
+    left: -3px;
+    background: #5b6ee1;
+}
+.icon-cell .lbrAiChoice {
+    flex: 0 0 auto;
+}
+
 /* Text badge variant for starting options without dedicated artwork. */
 .startingOptionText {
     width: auto;
