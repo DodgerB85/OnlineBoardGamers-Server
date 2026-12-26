@@ -8,6 +8,7 @@ import {
 	historyCells,
 	historyParts,
 	historyRows,
+	historyTitle,
 	historyTokens,
 	neededColours,
 	scoreBreakdown,
@@ -174,6 +175,15 @@ test("server-appended history rows keep their timestamp and turn", () => {
 	assert.equal(kick.turn, 2);
 	const legacy = historyRows([{ s: 0, a: "pass", t: 12, turn: 1 }], ["Ann"], "")[0];
 	assert.equal(legacy.time, 12);
+});
+
+test("history titles name icon-only colours and monuments", () => {
+	const names = ["Ann", "Bob"];
+	assert.equal(historyTitle({ s: 0, a: "tile", c: "G", p: 0 }, names), "Ann placed a Market tile at A1.");
+	assert.equal(historyTitle({ s: 0, a: "leader", c: "R", p: 0 }, names), "Ann moved the Temple leader to A1.");
+	assert.equal(historyTitle({ s: 0, a: "monument", t: "RB", p: 0 }, names), "Ann built the Temple/Farm monument.");
+	assert.equal(historyTitle({ s: 0, a: "treasure", keep: 7, n: 2 }, names), "Ann took 2 treasure, keeping the one at H1.");
+	assert.equal(historyTitle({ s: 0, a: "swap", n: 2, t: { R: 1, B: 1 } }, names), "Ann swapped 2 tiles: Temple Farm.");
 });
 
 test("history tokens use art and counts instead of prose", () => {

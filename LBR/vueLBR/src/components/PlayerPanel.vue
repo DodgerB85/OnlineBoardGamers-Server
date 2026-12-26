@@ -141,7 +141,13 @@ function chooseLeader(colour) {
 			</div>
 
 			<div class="stats">
-				<span v-if="ownsHand(seat)" class="stat">
+				<span
+					v-if="ownsHand(seat)"
+					class="stat"
+					role="img"
+					:title="$t('player.treasures')"
+					:aria-label="$t('player.treasuresCount', { count: seatPlayer(seat).treasures })"
+				>
 					<span class="nugget" aria-hidden="true"></span>
 					{{ seatPlayer(seat).treasures }}
 				</span>
@@ -150,25 +156,40 @@ function chooseLeader(colour) {
 					type="button"
 					class="stat catastrophe-button pieceButton"
 					:aria-pressed="mode === 'catastrophe'"
+					:title="$t('player.catastrophes')"
 					:aria-label="$t('player.placeCatastrophe')"
 					@click="controller.selectCatastrophe"
 				>
 					<span class="catastrophe" :style="catastropheStyle(48)" aria-hidden="true"></span>
 					{{ seatPlayer(seat).catastrophes }}
 				</button>
-				<span v-else class="stat">
+				<span
+					v-else
+					class="stat"
+					role="img"
+					:title="$t('player.catastrophes')"
+					:aria-label="$t('player.catastrophesCount', { count: seatPlayer(seat).catastrophes })"
+				>
 					<span class="catastrophe" :style="catastropheStyle(48)" aria-hidden="true"></span>
 					{{ seatPlayer(seat).catastrophes }}
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="score-row" :aria-label="$t('player.victoryPoints')">
-				<span v-for="row in scoreRows(seatPlayer(seat).score)" :key="row.colour" class="score-cube" :class="`c-${row.colour}`">
+			<div v-if="visible(seat)" class="score-row" role="group" :aria-label="$t('player.victoryPoints')">
+				<span
+					v-for="row in scoreRows(seatPlayer(seat).score)"
+					:key="row.colour"
+					class="score-cube"
+					:class="`c-${row.colour}`"
+					role="img"
+					:title="colourName(row.colour)"
+					:aria-label="$t('player.scoreOf', { colour: colourName(row.colour), value: row.value })"
+				>
 					{{ row.value }}
 				</span>
 			</div>
 
-			<div v-if="visible(seat)" class="need-row" :aria-label="$t('player.neededColours')">
+			<div v-if="visible(seat)" class="need-row" role="group" :aria-label="$t('player.neededColours')">
 				<span class="need-label">{{ $t("player.needLabel") }}</span>
 				<span v-if="need(seat).length === 4" class="need-any">{{ $t("player.any") }}</span>
 				<template v-else>
@@ -177,6 +198,9 @@ function chooseLeader(colour) {
 						:key="colour"
 						class="score-cube need-cube"
 						:class="`c-${colour}`"
+						role="img"
+						:title="colourName(colour)"
+						:aria-label="colourName(colour)"
 					></span>
 				</template>
 			</div>
