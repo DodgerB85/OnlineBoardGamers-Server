@@ -338,6 +338,7 @@ export async function finishLastPlayer() {
 		gameID: store.gameID,
 		latestUpdate: store.latestUpdate,
 		actionID: newActionId(),
+		...seatBody(),
 	}, { redirectOnForbidden: false });
 	if (!data) return null;
 	if (data.syncError) {

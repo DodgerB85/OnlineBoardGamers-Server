@@ -4,7 +4,8 @@ import test from "node:test";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useModelStore } from "../stores/LBRstore.js";
-import { buildBgStatsUrl } from "./LBR_bgStats.js";
+import { usePersonalStore } from "../stores/LBRpersonal.js";
+import { bgStatsAllowed, buildBgStatsUrl } from "./LBR_bgStats.js";
 
 const OBGBgStats = createRequire(import.meta.url)("../../../../Lobby/static/Lobby/common/bgStats.js");
 
@@ -26,4 +27,35 @@ test("BG Stats shares tied ranks, skips actual bots and leaves departed players 
 	assert.deepEqual(play.players.map(({ name, rank, winner, score }) => [name, rank, winner, score]), [
 		["alice", 1, true, 7], ["bob", 1, true, 7], ["carol", 3, false, 0],
 	]);
+});
+
+test("BG Stats is hidden for practice, AI-only and non-seated viewers", () => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	const personal = usePersonalStore();
+	personal.name = "alice";
+	personal.pov = 0;
+	store.playerNames = ["alice", "bob"];
+	store.game = { numSeats: 2, gameOver: true, standings: { rows: [], winners: [] } };
+	const initData = { bgStatsEnabled: 1 };
+
+	assert.equal(bgStatsAllowed(store, personal, initData), true);
+
+	personal.trainingGame = true;
+	assert.equal(bgStatsAllowed(store, personal, initData), false);
+	personal.trainingGame = false;
+
+	store.aiSeats = [1];
+	assert.equal(bgStatsAllowed(store, personal, initData), false);
+	store.aiSeats = [];
+
+	personal.name = "spectator";
+	assert.equal(bgStatsAllowed(store, personal, initData), false);
+	personal.name = "alice";
+
+	store.replayIndex = 0;
+	assert.equal(bgStatsAllowed(store, personal, initData), false);
+	store.replayIndex = -1;
+
+	assert.equal(bgStatsAllowed(store, personal, { bgStatsEnabled: 0 }), false);
 });

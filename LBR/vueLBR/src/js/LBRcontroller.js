@@ -319,8 +319,8 @@ export async function doResign() {
 		store.gameMessages.errorText = "";
 		await IO.resign();
 		return !store.gameMessages.errorText;
-	} catch {
-		store.gameMessages.errorText = i18n.global.t("error.couldNotResign");
+	} catch (error) {
+		store.gameMessages.errorText = error?.message || i18n.global.t("error.couldNotResign");
 		return false;
 	}
 }

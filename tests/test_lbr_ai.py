@@ -34,13 +34,16 @@ class LBRAISeatCreationTests(TestCase):
         self.client.force_login(self.creator)
 
     def test_ai_game_fills_every_other_seat_and_starts(self):
-        self.client.post(
+        response = self.client.post(
             reverse("LBR:createLBRgame"),
             base_post(playerNumber="3", aiGame="1", player3="invited"),
+            follow=True,
         )
         game = Game.objects.get(gameCode="LBR")
 
         self.assertEqual(game.gameStatus, "ACTIVE")
+        self.assertTrue(game.statsExcludedGame)
+        self.assertContains(response, "Your game against the AI has started")
         self.assertTrue(game.gameData)
         self.assertEqual(game.maxPlayers, 3)
         self.assertEqual(game.invitedPlayers.count(), 0)

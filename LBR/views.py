@@ -109,6 +109,9 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
+    if request.user.is_authenticated and request.user.username == "admin":
+        # Admin-only debug payload: raw Game.gameData as stored in the DB.
+        returnData["debugDBGameData"] = currentGame.gameData
     returnData["trainingGame"] = gameplay.can_view_practice_hands(currentGame, request.user)
     returnData.update(
         {
@@ -264,7 +267,7 @@ def _processLBRturn(request):
     if action == "move":
         return perform_move(request, currentGame, jsonData, presenter, selected_seat)
     if action == "finish":
-        return perform_last_player_finish(request, currentGame, jsonData, presenter)
+        return perform_last_player_finish(request, currentGame, jsonData, presenter, selected_seat)
     if action == "passKickout":
         return perform_pass_kickout(request, currentGame, jsonData, presenter, selected_seat)
     if action == "resign":
@@ -562,24 +565,25 @@ def perform_pass_kickout(request, currentGame, jsonData, presenter, selected_sea
     )
 
 
-def perform_last_player_finish(request, currentGame, jsonData, presenter):
+def perform_last_player_finish(request, currentGame, jsonData, presenter, selected_seat=None):
     if str(jsonData.get("latestUpdate")) != str(currentGame.latestUpdate):
         return JsonResponse({"syncError": True})
     if currentGame.gameStatus != "ACTIVE":
         return JsonResponse({"error": gettext("This game is not active.")}, status=400)
-    humans = currentGame.players.filter(
+    live_humans = currentGame.players.filter(
         player__isnull=False, is_ai=False, is_missing=False, is_kicked=False,
-    ).exclude(player=request.user)
-    seated = currentGame.players.filter(
-        player=request.user, is_ai=False, is_missing=False, is_kicked=False,
-    ).exists()
-    if not seated or humans.exists():
+    )
+    if selected_seat is not None and is_super_user(request.user):
+        survivor_gp = live_humans.filter(seat_order=selected_seat).first()
+    else:
+        survivor_gp = live_humans.filter(player=request.user).first()
+    if survivor_gp is None or live_humans.exclude(pk=survivor_gp.pk).exists():
         return JsonResponse({"error": gettext("Only the last player can end the game.")}, status=403)
 
     state = gameplay.ensure_state(currentGame)
     if state.get("gameOver"):
-        return move_response(request, currentGame, presenter)
-    survivor = currentGame.players.filter(player=request.user).values_list("seat_order", flat=True).first()
+        return move_response(request, currentGame, presenter, selected_seat)
+    survivor = survivor_gp.seat_order
     new_state = rules_engine.finish(state, "lastPlayer")
     action_id = jsonData.get("actionID")
     if not isinstance(action_id, str) or not action_id:
@@ -591,8 +595,9 @@ def perform_last_player_finish(request, currentGame, jsonData, presenter):
         state,
         new_state,
         action_id,
-        request.user.username,
+        survivor_gp.player.username if survivor_gp.player else request.user.username,
         winner_seats=[survivor],
+        selected_seat=selected_seat,
     )
 
 

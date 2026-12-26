@@ -52,6 +52,7 @@ def create_lbr_game(
     game_pace = 30
     created_time = SR_getTimeNow()
     starting_options = []
+    ai_seats = set()
     max_players = 2
     game_status = "AVAILABLE"
     kickout_duration = 100
@@ -75,13 +76,22 @@ def create_lbr_game(
         max_players = len(current_players_usernames) if is_mini_tournament and current_players_usernames else tournamentObj.maxGamePlayers
         all_players = [(User.objects.get(username=username), False) for username in (current_players_usernames or []) if username]
     else:
-        game_description = request.POST["gameDescription"]
+        game_description = request.POST.get("gameDescription", "")
         creator = request.user
         host = request.user
-        game_name = request.POST["gameName"]
-        game_pace = request.POST["pace"]
-        kickout_duration = request.POST["kickoutDuration"]
-        max_players = int(request.POST.get("playerNumber", "2"))
+        game_name = request.POST.get("gameName", "")
+        try:
+            game_pace = int(request.POST.get("pace", 30))
+        except (TypeError, ValueError):
+            game_pace = 30
+        try:
+            kickout_duration = int(request.POST.get("kickoutDuration", 100))
+        except (TypeError, ValueError):
+            kickout_duration = 100
+        try:
+            max_players = int(request.POST.get("playerNumber", "2"))
+        except (TypeError, ValueError):
+            max_players = 0
         if max_players < rfLBR.MIN_PLAYERS or max_players > rfLBR.MAX_PLAYERS:
             messages.error(request, gettext("Land Between Rivers is for 2 to 4 players"))
             return HttpResponseRedirect(reverse("createLBRpage"))
@@ -90,6 +100,8 @@ def create_lbr_game(
         # An AI game puts the AI in every seat below the creator's; practice
         # games are hotseat and use the SHADOW seats instead.
         ai_seats = set(range(2, max_players + 1)) if "aiGame" in request.POST and not is_training_game else set()
+        if ai_seats:
+            stats_exclude = True
 
         if is_training_game:
             starting_options.append(rf.SO_TRAINING_GAME)
@@ -201,6 +213,10 @@ def create_lbr_game(
             max_players,
             "LBR",
         )
+
+    if ai_seats:
+        messages.success(request, gettext("Your game against the AI has started"))
+        return HttpResponseRedirect(reverse("indexListType", kwargs={"listType": "current"}))
 
     if "trainingGame" in request.POST:
         messages.success(request, gettext("Your Practice game has started"))

@@ -407,12 +407,25 @@ export function historyTokens(entry) {
 	}
 }
 
+function historyPartText(part) {
+	if (part.text) return part.text;
+	if (part.tile) return colourName(part.tile);
+	if (part.leader) return colourName(part.leader.colour);
+	if (part.monument) return monumentName(part.monument);
+	if (part.treasure) return i18n.global.t("history.treasureWord");
+	if (part.cell != null && part.cell >= 0) return cellName(part.cell);
+	return "";
+}
+
 export function historyTitle(entry, seatNames) {
-	return historyParts(entry, seatNames, true)
-		.map((part) => part.text || "")
-		.join(" ")
-		.replace(/\s+/g, " ")
-		.trim();
+	let title = "";
+	for (const part of historyParts(entry, seatNames, true)) {
+		const text = historyPartText(part);
+		if (!text) continue;
+		if (title && !/\s$/.test(title) && !/^\s/.test(text) && !/^[,.;:!?)]/.test(text)) title += " ";
+		title += text;
+	}
+	return title.replace(/\s+/g, " ").trim();
 }
 
 // Sort by the final totals, keeping the gold allocation visible.

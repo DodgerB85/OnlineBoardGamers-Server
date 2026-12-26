@@ -157,7 +157,7 @@ class LBRCreationTests(TestCase):
         self.assertNotIn("finishRound", options)
 
     def test_player_count_outside_two_to_four_is_rejected(self):
-        for count in ["1", "5"]:
+        for count in ["1", "5", "abc"]:
             with self.subTest(count=count):
                 Game.objects.filter(gameCode="LBR").delete()
                 response = self.client.post(reverse("LBR:createLBRgame"), base_post(playerNumber=count))
@@ -457,6 +457,44 @@ class LBRTurnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(json.loads(self.game.gameData)["actionsUsed"], 1)
+
+    def test_admin_show_page_exposes_raw_db_state_for_console_debug(self):
+        User.objects.create_user(username="admin", password="pw")
+        self.client.force_login(User.objects.get(username="admin"))
+        response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
+        self.assertEqual(response.context["debugDBGameData"], self.game.gameData)
+        self.assertContains(response, "initData.debugDBGameData")
+
+        self.client.force_login(self.creator)
+        response = self.client.get(reverse("LBR:showLBRgame", args=[self.game.id]))
+        self.assertNotContains(response, "initData.debugDBGameData")
+
+    def test_super_user_can_finish_as_the_last_seat(self):
+        User.objects.create_user(username="mihai_dev", password="pw")
+        self.game.players.filter(player=self.creator).update(is_missing=True, is_kicked=True, is_current=False)
+        survivor = self.game.players.get(player=self.other)
+        survivor.is_current = True
+        survivor.save(update_fields=["is_current"])
+        self.game.save()
+        self.client.force_login(User.objects.get(username="mihai_dev"))
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "finish",
+                "gameID": self.game.id,
+                "latestUpdate": self.game.latestUpdate,
+                "actionID": "finish-super",
+                "seat": survivor.seat_order,
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "FINISHED")
+        self.assertTrue(self.game.players.get(pk=survivor.pk).winner)
+        self.assertEqual(response.json()["finishedGame"], True)
 
     def test_a_move_applies_a_batch_and_hands_the_turn_over(self):
         self.act_as(self.seat)
@@ -1170,6 +1208,23 @@ class LBRSiteWiringTests(TestCase):
 
         self.assertContains(response, "Alice")
         self.assertContains(response, "Bob")
+
+    def test_main_tournament_trophy_slot_exists(self):
+        from Lobby.sharedFunctions.sharedFunctions import (
+            SF_addTournamentTrophy,
+            TOURNAMENT_TROPHY_GAME_INDEX,
+        )
+
+        self.assertEqual(TOURNAMENT_TROPHY_GAME_INDEX["LBR"], 11)
+        user = User.objects.create_user(username="lbr-trophy", password="pw")
+        profile = user.profile
+        profile.FCMtournamentTrophies = "[[0,0,0]]"
+        profile.save(update_fields=["FCMtournamentTrophies"])
+        SF_addTournamentTrophy(profile, "LBR", 0)
+        profile.refresh_from_db()
+        rows = json.loads(profile.FCMtournamentTrophies)
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(rows[11], [1, 0, 0])
 
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
