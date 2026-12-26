@@ -51,7 +51,7 @@
       <p>
         {% blocktranslate trimmed %}
           Only the map creator (or the admin) can replace or update an unverified map.
-          Once a map is verified, only the admin can modify it to protect the official map collection.
+          Once a map is verified, only the admin can change its layout; the map creator can still update its name and description.
         {% endblocktranslate %}
       </p>
       <p>
@@ -413,6 +413,7 @@
               {% blocktranslate trimmed %}
                 <b>Save Map / Replace Map</b> - <b>Save Map</b> saves the map as a new unverified map.
                 <b>Replace Map</b> appears when you have loaded a map you are allowed to update and overwrites that map.
+                For your own verified maps, <b>Save Name &amp; Description</b> appears and updates only the name and description.
                 If a validation rule fails, the reason is shown instead of the buttons (see Map Validation Rules below).
               {% endblocktranslate %}
             </td>

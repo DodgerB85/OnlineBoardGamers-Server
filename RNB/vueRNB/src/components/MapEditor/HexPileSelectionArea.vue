@@ -52,8 +52,13 @@ const hexTerrainIDs = ref([])
 const mapName = ref("")
 const mapDescription = ref("")
 const isVerified = ref(false)
+const canEditDetails = ref(false)
+const loadedMapId = ref(null)
 const saveMessage = ref("")
 const messageType = ref("") // "success" or "error"
+
+// Verified maps owned by the creator expose a name/description-only save
+const canSaveDetails = computed(() => canEditDetails.value && !effectiveCanReplaceMap.value)
 
 // Load map state
 const existingMaps = ref([])
@@ -130,6 +135,8 @@ function saveMap() {
 				mapName.value = ""
 				mapDescription.value = ""
 				isVerified.value = false
+				canEditDetails.value = false
+				loadedMapId.value = null
 				fetchExistingMaps()
 			} else {
 				saveMessage.value = t("mapEditor.mapSaveFailed")
@@ -139,6 +146,33 @@ function saveMap() {
 		.catch((error) => {
 			console.error("Save error:", error)
 			saveMessage.value = t("mapEditor.mapSaveError")
+			messageType.value = "error"
+		})
+}
+
+function saveDetails() {
+	clearMessages()
+
+	if (!loadedMapId.value) {
+		saveMessage.value = t("mapEditor.noMapSelectedDetails")
+		messageType.value = "error"
+		return
+	}
+
+	ME.updateMapDetailsInDB(loadedMapId.value, mapName.value, mapDescription.value)
+		.then((success) => {
+			if (success) {
+				saveMessage.value = t("mapEditor.mapDetailsSaved")
+				messageType.value = "success"
+				fetchExistingMaps()
+			} else {
+				saveMessage.value = t("mapEditor.mapDetailsSaveFailed")
+				messageType.value = "error"
+			}
+		})
+		.catch((error) => {
+			console.error("Save details error:", error)
+			saveMessage.value = t("mapEditor.mapDetailsSaveError")
 			messageType.value = "error"
 		})
 }
@@ -196,6 +230,8 @@ function deleteMap() {
 				mapName.value = ""
 				mapDescription.value = ""
 				isVerified.value = false
+				canEditDetails.value = false
+				loadedMapId.value = null
 			} else {
 				saveMessage.value = t("mapEditor.mapDeleteFailed")
 				messageType.value = "error"
@@ -253,6 +289,8 @@ async function loadMap() {
 		mapName.value = selectedMap.name
 		mapDescription.value = selectedMap.description
 		isVerified.value = selectedMap.isVerified || false
+		canEditDetails.value = selectedMap.canEditDetails || false
+		loadedMapId.value = selectedMap.id
 		emit("update:playerCount", selectedMap.playerCount)
 		emit("update:canReplaceMap", selectedMap.canReplace || personal.name === "admin")
 		saveMessage.value = t("mapEditor.mapLoaded")
@@ -269,6 +307,8 @@ fetchExistingMaps()
 
 function resetIsVerified() {
 	isVerified.value = false
+	canEditDetails.value = false
+	loadedMapId.value = null
 }
 
 // Expose function to parent component
@@ -435,7 +475,7 @@ const errorText = computed(() => {
 			<div
 				id="saveMapDiv"
 				:style="{
-					width: effectiveCanReplaceMap ? '190px' : '120px',
+					width: effectiveCanReplaceMap || canSaveDetails ? '190px' : '120px',
 				}">
 				<span v-if="errorText !== ''" class="mapErrorText">{{ errorText }}</span>
 				<div v-else class="saveButtonsRow">
@@ -446,6 +486,7 @@ const errorText = computed(() => {
 						<img :src="view.getImage('saveMap')" class="saveIcon" :alt="$t('mapEditor.saveMap')" />
 					</button>
 				</div>
+				<button v-if="canSaveDetails && errorText === ''" @click="saveDetails" class="mapDetailsButton" :title="$t('mapEditor.saveDetailsHint')">{{ $t("mapEditor.saveDetails") }}</button>
 				<template v-if="effectiveCanReplaceMap && errorText === ''">
 					<span>{{ $t("mapEditor.replaceOrSaveNew") }}</span>
 				</template>
@@ -792,6 +833,19 @@ const errorText = computed(() => {
 .saveIcon {
 	width: 40px;
 	height: 40px;
+}
+
+.mapDetailsButton {
+	padding: 2px 6px;
+	font-size: 11px;
+	cursor: pointer;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	background-color: #f8f9fa;
+}
+
+.mapDetailsButton:hover {
+	border-color: #007bff;
 }
 
 .selectedHexagonSVG {
