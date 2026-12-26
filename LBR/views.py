@@ -268,6 +268,10 @@ def _processLBRturn(request):
     if action == "passKickout":
         return perform_pass_kickout(request, currentGame, jsonData, presenter, selected_seat)
     if action == "resign":
+        if gameplay.is_training(currentGame):
+            return JsonResponse({"error": gettext("Players cannot leave a seat in a practice game.")}, status=403)
+        if presenter.isSoloAiGame():
+            return JsonResponse({"error": gettext("You cannot resign a game against the AI. Delete it from the lobby instead.")}, status=403)
         if selected_seat is not None and is_super_user(request.user):
             target_gp = currentGame.players.filter(seat_order=selected_seat, is_missing=False, is_kicked=False).first()
         else:
