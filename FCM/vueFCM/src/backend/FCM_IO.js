@@ -17,12 +17,12 @@ import { usePersonalStore } from "../stores/FCMpersonal.js"
 
 //import { usePersonalStore } from "../stores/FCMpersonal.js"
 
-function isDeepFryVsAI() {
+export function isDeepFryVsAI() {
 	return window.initData.startingOptions?.includes(rf.SO_DEEPFRY_VS_AI) === true
 }
 
 // The DeepFry VS AI preset puts the old in-browser FcmAI in the creator's seat
-// and the server-side Deep-Fry Bot in the other; the creator's tab drives both.
+// and the Deep-Fry Bot in the other; the creator's tab drives both.
 export function runDeepFryVsAITurn() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
@@ -764,8 +764,10 @@ export async function saveGameNormal(saveRewind, restartAnySimulPhase, isPointle
 
 		if (personal.liveWS) WS.broadcastGameUpdate()
 
-		if (isDeepFryVsAI()) runDeepFryVsAITurn()
-		else if (window.initData.startingOptions?.includes(rf.SO_CAP3_AI)) controller.startPlayerTurn(false)
+		if (isDeepFryVsAI()) {
+			// runCap3Turn starts the next turn itself, once its own cleanup is done
+			if (extraPostData?.cap3Seat == null) runDeepFryVsAITurn()
+		} else if (window.initData.startingOptions?.includes(rf.SO_CAP3_AI)) controller.startPlayerTurn(false)
 		else if (controller.currentPlayerObj().name === rf.AI_NAME && store.gameflow.phase != rf.PHASE_GAME_OVER) makeAImove()
 		return true
 	} catch (error) {

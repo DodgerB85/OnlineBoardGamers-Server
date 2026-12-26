@@ -2194,6 +2194,8 @@ export async function endPlayerTurn(forced, isPointlessMove = false, extraPostDa
 			personal.haltPlay = true
 			return
 		}
+		// The save or runCap3Turn starts the next bot's turn; a second start would race it
+		if (IO.isDeepFryVsAI()) return
 		// In case it is your turn again right away, run startPlayerTurn
 		// If it isn't then you get returned from that function anyway
 		if (rf.SUPER_USERS.includes(personal.name)) personal.pov = -1

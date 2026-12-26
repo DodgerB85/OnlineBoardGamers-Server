@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs"
-import { execFileSync } from "node:child_process"
 import { beforeEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
@@ -13,7 +12,7 @@ import * as rf from "../FCMreference"
 import { useModelStore } from "../../stores/FCMstore"
 import { usePersonalStore } from "../../stores/FCMpersonal"
 
-vi.mock("../../backend/FCM_IO", () => ({ saveGameNormal: vi.fn(async () => true) }))
+vi.mock("../../backend/FCM_IO", () => ({ saveGameNormal: vi.fn(async () => true), isDeepFryVsAI: () => false }))
 
 const startingMap = [14, 2, 16, 0, 13, 1, 15, 0, 9, 2, 17, 0, 1, 3, 7, 0, 0, 3, 8, 0, 12, 2, 10, 3, 18, 1, 4, 3, 11, 1, 5, 2]
 const startingOptions = [101, 102, rf.SO_CAP3_AI]
@@ -89,22 +88,29 @@ async function playGame(options, stopRound, choose) {
 	expect(phases.has(rf.PHASE_RESTRUCTURING)).toBe(true)
 }
 
-it.runIf(process.env.FCM_CAP3_BIN).each([
+// The files the page loads
+async function loadEngine() {
+	const { default: create } = await import(/* @vite-ignore */ asset("fcm_rollout.mjs").href)
+	return create({ wasmBinary: readFileSync(asset("fcm_rollout.wasm")) })
+}
+const asset = name => new URL(`../../../../static/FCM/ai/${name}`, import.meta.url)
+
+it.each([
 	["base game to completion", startingOptions, Infinity],
 	["Ketchup, Coffee, Lobbyists and New Milestones through 15 rounds", ketchup, 16],
 ])(
-	"plays a four-seat practice game (%s) through the native policy and Vue rules",
-	(_name, options, stopRound) => playGame(options, stopRound, input =>
-		execFileSync(process.env.FCM_CAP3_BIN, ["--obg"], { input, encoding: "utf8", timeout: 20000 })),
+	"plays a four-seat practice game (%s) through the browser's Deep-Fry Bot and Vue rules",
+	async (_name, options, stopRound) => {
+		const engine = await loadEngine()
+		await playGame(options, stopRound, input => engine.chooseObgTurn(input))
+	},
 	120000,
 )
 
 it(
 	"plays the first rounds with Ketchup modules through the browser's net and Vue rules",
 	async () => {
-		const asset = name => new URL(`../../../../static/FCM/ai/${name}`, import.meta.url)
-		const { default: create } = await import(/* @vite-ignore */ asset("fcm_rollout.mjs").href)
-		const engine = await create({ wasmBinary: readFileSync(asset("fcm_rollout.wasm")) })
+		const engine = await loadEngine()
 		expect(engine.loadNet(readFileSync(asset("net.bin")))).toBe("")
 		await playGame(ketchup, 4, input => engine.chooseNetTurn(input))
 	},

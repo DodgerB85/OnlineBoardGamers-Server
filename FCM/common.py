@@ -16,7 +16,7 @@ from Lobby.sharedFunctions.sharedFunctions import SF_getGameCreationJsonReturn
 from Lobby.sharedFunctions.sharedRefs import SR_getTimeNow
 
 from . import FCMconstants as rfFCM
-from .cap3 import cap3_available, cap3_options_supported
+from .cap3 import cap3_options_supported
 
 if TYPE_CHECKING:
     from Lobby.presenters import FCMpresenter
@@ -353,9 +353,6 @@ def create_fcm_game(
 
         cap3_choices = [choice for choice in request.POST.getlist("fcmCap3") if choice]
         if cap3_choices:
-            if not cap3_available():
-                messages.error(request, gettext("Deep-Fry Bot is currently unavailable."))
-                return HttpResponseRedirect(reverse("createFCMpage"))
             max_bots = min(len(rf.FCM_CAP3_USERNAMES), max_players - 1)
             valid_seats = {str(s) for s in range(1, max_players + 1)}
             if (
