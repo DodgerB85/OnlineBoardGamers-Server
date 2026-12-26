@@ -288,6 +288,8 @@ if LOCAL_USER_SQLITE3:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": config("SQLITE3_DB_PATH", default=BASE_DIR / "db.sqlite3"),
+            # A bot turn and a human save can land together; without this SQLite answers "database is locked"
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
         }
     }
 elif LOCAL_USER:
