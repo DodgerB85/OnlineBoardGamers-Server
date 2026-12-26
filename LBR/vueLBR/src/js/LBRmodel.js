@@ -235,7 +235,7 @@ export function actionPanelTitle() {
 		}
 		return t(key);
 	}
-	if (!pending) return turnText();
+	if (!pending) return "";
 	const name = seatName(pending.seat);
 	if (pending.kind === "treasure") return t("action.waitingTreasure", { name });
 	if (pending.kind === "warOrder") return t("action.waitingFirstConflict", { name });

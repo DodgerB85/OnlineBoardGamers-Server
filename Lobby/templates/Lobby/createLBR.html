@@ -223,7 +223,8 @@
     setupData.playerNumber = {{ playerNumber }};
     setupData.playerNames = {{ playerNames |script_json }};
     setupData.aiGame = {{ aiGame|script_json }};
-    setupData.startingOptions = {{ startingOptions }};
+    setupData.privateGame = {{ privateGame|script_json }};
+    setupData.startingOptions = {{ startingOptions|script_json }};
     initGameCreation(true, setupData);
     {% else %}
     initGameCreation(false);

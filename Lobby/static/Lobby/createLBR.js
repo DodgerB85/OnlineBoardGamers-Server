@@ -24,14 +24,21 @@ function initGameCreation(fillData, setupData = {}) {
 
 		document.getElementById("kickoutDuration").value = setupData.kickoutDuration
 		if (document.getElementById("kickoutDuration").value == "") document.getElementById("kickoutDuration").selectedIndex = "0"
+		document.getElementById("privateGame").checked = Boolean(setupData.privateGame)
 
 		var startingOptions = setupData.startingOptions
 		if (startingOptions.includes(102)) {
 			document.getElementById("trainingGame").checked = true
 			validateOptions("trainingGame")
 		}
-		if (startingOptions.includes(110)) document.getElementById("learningGame").checked = true
-		if (startingOptions.includes(120)) document.getElementById("experiencedGame").checked = true
+		if (startingOptions.includes(110)) {
+			document.getElementById("learningGame").checked = true
+			validateOptions("learningGame")
+		}
+		if (startingOptions.includes(120)) {
+			document.getElementById("experiencedGame").checked = true
+			validateOptions("experiencedGame")
+		}
 		if (!startingOptions.includes(102)) document.getElementById("aiGame").checked = setupData.aiGame
 		for (var i = 0; i < setupData.playerNames.length; i++) {
 			document.getElementById("player" + (i + 2)).value = setupData.playerNames[i]
@@ -58,7 +65,12 @@ function validateOptions(change) {
 			selectPlayers()
 		}
 	} else if (GAME_TYPE_OPTIONS.indexOf(change) !== -1) {
+		const isChecked = document.getElementById(change).checked
+		if (isChecked && ["learningGame", "experiencedGame"].includes(change)) {
+			document.getElementById("aiGame").checked = false
+		}
 		validateGameType(change, ["aiGame"])
+		syncAiSeats()
 	}
 }
 

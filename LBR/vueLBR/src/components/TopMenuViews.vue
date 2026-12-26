@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as controller from "../js/LBRcontroller.js";
+import * as view from "../js/LBRview.js";
 import * as IO from "../backend/LBR_IO.js";
 
 const store = useModelStore();
@@ -50,15 +51,14 @@ async function castVote(topic) {
 
 	<!-- REWIND -->
 	<div id="rewindPanel" v-if="store.viewSettings.showRewindPanel">
-		<div class="utilityHeading">
-			<b>{{ $t("panel.rewindTitle") }}</b>
-			<button type="button" class="utilityClose" @click="store.viewSettings.showRewindPanel = false" :aria-label="$t('common.close')">×</button>
-		</div>
 		<p>{{ $t("panel.rewindIntro") }}</p>
 		<p>{{ $t("panel.rewindCaution") }}</p>
 		<p>{{ $t("panel.rewindHidden") }}</p>
 		<p>{{ $t("panel.rewindUndo") }}</p>
-		<button type="button" class="actionsLineButton" :disabled="store.viewSettings.saving" @click="confirmRewind">{{ $t("panel.rewindTitle") }}</button>
+		<button type="button" class="topMenuItem" :disabled="store.viewSettings.saving" @click="confirmRewind">
+			<img :src="view.getImage('icon-rewind')" alt="" />
+			<span>{{ $t("panel.rewindTitle") }}</span>
+		</button>
 		<template v-if="canVote">
 			<hr />
 			<p>{{ $t("panel.statsExcludeIntro") }}</p>
@@ -119,7 +119,26 @@ async function castVote(topic) {
 	border: 0;
 	border-top: 1px solid white;
 }
-.utilityHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.utilityHeading button { border: 0; background: none; color: inherit; font-size: 26px; cursor: pointer; }
+.topMenuItem {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 62px;
+	height: 58px;
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-align: center;
+}
+.topMenuItem:hover:enabled { color: lightblue; }
+.topMenuItem:disabled { opacity: 0.45; cursor: default; }
+.topMenuItem:focus-visible { outline: 2px solid lightblue; outline-offset: 2px; }
+.topMenuItem img { width: 38px; height: 38px; }
+.topMenuItem span { display: block; font-size: 14px; font-weight: bold; }
 .voteLine { font-size: 14px; }
 </style>

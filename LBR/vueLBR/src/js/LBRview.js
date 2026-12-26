@@ -17,6 +17,7 @@ export function getImage(image) {
 		"icon-rewind": "icon-rewind.svg",
 		"icon-replay": "icon-replay.svg",
 		lbr_icon: "lbr_icon.png",
+		lbr_box: "box.webp",
 		resign: "resign.jpg",
 		map: "map.jpg",
 		tiles: "tiles.png",

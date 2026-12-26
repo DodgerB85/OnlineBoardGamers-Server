@@ -173,6 +173,22 @@ class LBRCreationTests(TestCase):
         self.assertEqual(response.url, reverse("createLBRpage"))
         self.assertFalse(Game.objects.filter(gameCode="LBR").exists())
 
+    def test_private_rematch_restores_the_private_checkbox(self):
+        response = self.client.post(
+            reverse("LBR:createLBRgame"),
+            base_post(playerNumber="2", player2="invited", privateGame="1"),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        game = Game.objects.get(gameCode="LBR")
+        self.assertEqual(game.gameStatus, "PRIVATE")
+
+        rematch = self.client.get(reverse("createLBRpage", args=[game.id]))
+
+        self.assertEqual(rematch.status_code, 200)
+        self.assertTrue(rematch.context["privateGame"])
+        self.assertContains(rematch, "setupData.privateGame = true;")
+
     def test_lobby_shows_the_land_between_rivers_countdown(self):
         lobby = self.client.get(reverse("index"))
         self.assertContains(lobby, "newGameCountdown")
@@ -827,6 +843,46 @@ class LBRTurnTests(TestCase):
         self.assertEqual(json.loads(self.game.gameData)["activeSeat"], other_gp.seat_order)
         self.assertEqual(response.json()["kickoutRequired"], 0)
         self.assertIn("pass", [entry["a"] for entry in json.loads(self.game.gameData)["history"]])
+
+    def test_spectator_cannot_pass_a_timed_out_turn(self):
+        state = json.loads(self.game.gameData)
+        actor_seat = state["activeSeat"]
+        self.game.kickoutDuration = 10
+        self.game.latestUpdate = str(int(time.time() * 1000) - 20 * 60 * 1000)
+        self.game.save(update_fields=["kickoutDuration", "latestUpdate"])
+        self.game.refresh_from_db()
+        before = self.game.gameData
+        latest_update = self.game.latestUpdate
+        self.client.force_login(User.objects.get(username="outsider"))
+
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {
+                "action": "passKickout",
+                "gameID": self.game.id,
+                "latestUpdate": latest_update,
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameData, before)
+        self.assertEqual(self.game.latestUpdate, latest_update)
+        self.assertEqual(json.loads(self.game.gameData)["activeSeat"], actor_seat)
+
+    def test_all_departed_finish_still_has_a_winner(self):
+        state = rules_engine.finish(json.loads(self.game.gameData), "lastPlayer")
+        self.game.players.update(is_missing=True, is_kicked=True)
+        standings = gameplay.final_standings(state, self.game)
+        self.assertTrue(standings["winners"])
+
+        state["standings"] = standings
+        self.game.gameStatus = "FINISHED"
+        self.game.gameData = json.dumps(state, separators=(",", ":"))
+        self.game.save(update_fields=["gameStatus", "gameData"])
+        projected = json.loads(gameplay.projection(self.game, self.seat, self.creator))
+        self.assertTrue(projected["standings"]["winners"])
 
     def test_a_rules_finish_saves_standings_and_marks_winners(self):
         self.act_as(self.seat)

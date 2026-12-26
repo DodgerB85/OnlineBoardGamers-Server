@@ -31,6 +31,19 @@ test("replay finds the first step of the viewer's previous turn", () => {
 	assert.equal(previousOwnTurnStep(points, 2, 4), null);
 });
 
+test("replay uses the pending decision seat and includes the opening frame", () => {
+	const pendingSeat = [
+		{ activeSeat: 1 },
+		{ activeSeat: 1, pending: { seat: 0 } },
+		{ activeSeat: 1, pending: { seat: 0 } },
+		{ activeSeat: 1 },
+	];
+	assert.equal(previousOwnTurnStep(pendingSeat, 0, 3), 1);
+
+	const openingFrame = [{ activeSeat: 0 }, { activeSeat: 0 }, { activeSeat: 1 }];
+	assert.equal(previousOwnTurnStep(openingFrame, 0, 3), 0);
+});
+
 test("saves with only the opening deal are not replayable", () => {
 	const state = createInitialState(2, rng(3), {});
 	state.history = [{ s: -1, a: "start", n: 2 }];
