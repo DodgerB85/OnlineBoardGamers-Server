@@ -1,7 +1,6 @@
 import base64
 import gzip
 import json
-from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
 from django.test import TestCase
@@ -21,8 +20,7 @@ class FcmCap3Test(TestCase):
         User.objects.create_user("SHADOW_2")
         self.client.force_login(self.human)
 
-    @patch("FCM.common.cap3_available", return_value=True)
-    def test_cap3_occupies_the_selected_opening_seat_in_practice(self, _available):
+    def test_cap3_occupies_the_selected_opening_seat_in_practice(self):
         route = reverse("FCM:createFCMgame")
         setup = {
             "gameName": "Cap3 test", "gameDescription": "", "pace": "1",
@@ -68,8 +66,7 @@ class FcmCap3Test(TestCase):
                     ["First shadow", "Second shadow"],
                 )
 
-    @patch("FCM.common.cap3_available", return_value=True)
-    def test_deep_fry_vs_ai_starts_the_two_seat_preset(self, _available):
+    def test_deep_fry_vs_ai_starts_the_two_seat_preset(self):
         self.client.post(reverse("FCM:createFCMgame"), {
             "gameName": "DeepFry vs AI", "gameDescription": "", "pace": "40",
             "mapData": "", "deepFryVsAI": "1", "player2": "SHADOW",
@@ -87,8 +84,7 @@ class FcmCap3Test(TestCase):
         self.assertIn(rf.SO_DEEPFRY_VS_AI, options)
         self.assertTrue(game.statsExcludedGame)
 
-    @patch("FCM.common.cap3_available", return_value=True)
-    def test_three_cap3_opponents_start_with_expansions_in_regular_and_practice_games(self, _available):
+    def test_three_cap3_opponents_start_with_expansions_in_regular_and_practice_games(self):
         setup = {
             "gameName": "Cap3 test", "gameDescription": "", "pace": "1",
             "mapData": "", "playerNumber": "4", "fcmCap3": ["1", "2", "4"],
@@ -107,9 +103,7 @@ class FcmCap3Test(TestCase):
                 self.assertEqual(game.presenter().isTrainingGame(), practice)
                 self.assertEqual(SF_fastSerializeGame(game, self.human)["deleteableGame"], practice)
 
-    @patch("FCM.common.cap3_available", return_value=True)
-    @patch("Lobby.views.cap3_available", return_value=True)
-    def test_regular_game_pins_cap3_when_the_last_player_joins(self, _page_available, _available):
+    def test_regular_game_pins_cap3_when_the_last_player_joins(self):
         self.client.post(reverse("FCM:createFCMgame"), {
             "gameName": "Cap3 test", "gameDescription": "", "pace": "1",
             "mapData": "", "playerNumber": "4", "fcmCap3": ["2", "4"], "fcmCap3Policy": "obg",
@@ -175,9 +169,7 @@ class FcmCap3Test(TestCase):
         response = self.client.post(route, move, content_type="application/json")
         self.assertTrue(response.json()["syncError"])
 
-    @patch("FCM.cap3.subprocess.run")
-    @patch("FCM.cap3.cap3_available", return_value=True)
-    def test_only_current_four_seat_cap3_positions_reach_the_policy(self, _available, run):
+    def test_only_current_four_seat_cap3_positions_reach_the_policy(self):
         game = self.active_game(rf.PHASE_SETUP_RESTAURANT1)
         route = reverse("FCM:cap3_turn", args=[game.pk])
         payload = {
@@ -190,37 +182,25 @@ class FcmCap3Test(TestCase):
             },
         }
         self.assertEqual(self.client.post(route, payload, content_type="application/json").status_code, 409)
-        run.assert_not_called()
 
         payload["latestUpdate"] = "1000"
         game.startingOptions = json.dumps([rf.SO_CAP3_AI, rf.SO_LOBBYISTS, rf.SO_NEW_MS])
         game.save(update_fields=["startingOptions"])
         payload["state"].insert(0, [])
         self.assertEqual(self.client.post(route, {**payload, "cap3Seat": 2}, content_type="application/json").status_code, 409)
-        run.assert_not_called()
 
-        expected = {"seat": 1, "phase": 0, "steps": [{"actions": [161000]}]}
-        run.return_value.stdout = json.dumps(expected)
-        response = self.client.post(route, payload, content_type="application/json")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), expected)
-        request_data = json.loads(run.call_args.kwargs["input"])
-        self.assertEqual(request_data["state"][3][2][0], 1)
-        self.assertEqual(request_data["metadata"]["turn"], 0)
-        self.assertEqual(request_data["metadata"]["starting_options"], ["22", "21"])
-        self.assertEqual(run.call_args.args[0][1:], ["--obg"])
+        for legacy in ([], [rf.SO_CAP3_FULL_ROLLOUT]):
+            game.startingOptions = json.dumps([rf.SO_CAP3_AI, *legacy, rf.SO_LOBBYISTS, rf.SO_NEW_MS])
+            game.save(update_fields=["startingOptions"])
+            response = self.client.post(route, payload, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            answer = response.json()
+            self.assertEqual(answer["position"]["state"][3][2][0], 1)
+            self.assertEqual(answer["position"]["metadata"]["turn"], 0)
+            self.assertEqual(answer["position"]["metadata"]["starting_options"], ["22", "21"])
+            self.assertEqual(set(answer["assets"]), {"glue", "wasm"})
 
-        game.startingOptions = json.dumps([
-            rf.SO_CAP3_AI, rf.SO_CAP3_FULL_ROLLOUT, rf.SO_LOBBYISTS, rf.SO_NEW_MS,
-        ])
-        game.save(update_fields=["startingOptions"])
-        response = self.client.post(route, payload, content_type="application/json")
-        self.assertEqual(response.json(), expected)
-        self.assertEqual(run.call_args.args[0][1:], ["--obg"])
-        self.assertEqual(json.loads(run.call_args.kwargs["input"])["metadata"]["starting_options"], ["22", "21"])
-
-    @patch("FCM.common.cap3_available", return_value=True)
-    def test_net_bot_is_limited_to_five_players(self, _available):
+    def test_net_bot_is_limited_to_five_players(self):
         route = reverse("FCM:createFCMgame")
         setup = {"gameName": "Net", "gameDescription": "", "pace": "1", "mapData": "", "trainingGame": "102", "fcmCap3": "2", "fcmCap3Policy": "net"}
         User.objects.create_user("SHADOW_3")
@@ -229,8 +209,7 @@ class FcmCap3Test(TestCase):
         self.client.post(route, {**setup, "playerNumber": "5"})
         self.assertIn(rf.SO_CAP3_NET, json.loads(Game.objects.get().startingOptions))
 
-    @patch("FCM.cap3.subprocess.run")
-    def test_net_game_hands_the_browser_the_position(self, run):
+    def test_net_game_hands_the_browser_the_position(self):
         game = self.active_game(rf.PHASE_SETUP_RESTAURANT1)
         game.startingOptions = json.dumps([rf.SO_CAP3_AI, rf.SO_CAP3_NET])
         game.save(update_fields=["startingOptions"])
@@ -244,8 +223,8 @@ class FcmCap3Test(TestCase):
             },
         }
         answer = self.client.post(route, payload, content_type="application/json").json()
-        run.assert_not_called()
         self.assertEqual(answer["position"]["state"][2][2], [1, 2, 3, 0])
         self.assertEqual(answer["position"]["metadata"]["starting_options"], [])
+        self.assertEqual(set(answer["assets"]), {"glue", "wasm", "weights"})
         for path in answer["assets"].values():
             self.assertIsNotNone(finders.find(path.removeprefix("/static/")), path)

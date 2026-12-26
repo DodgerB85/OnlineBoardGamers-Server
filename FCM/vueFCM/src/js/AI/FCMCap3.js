@@ -10,26 +10,26 @@ import * as model from "../FCMmodel"
 import * as player from "../FCMplayer"
 import * as rf from "../FCMreference"
 import * as rules from "../FCMrules"
-import netWorkerSource from "./fcmNet.worker.js?raw"
+import botWorkerSource from "./fcmBot.worker.js?raw"
 
 let inFlight = false
-let netWorker = null
+let botWorker = null
 
-// The net plays in this browser: the server only hands over the position it checked.
-function netTurn({ position, assets }) {
+// The bots play in this browser: the server only hands over the position it checked.
+function botTurn({ position, assets }) {
 	// A Blob worker runs on the page's origin, also when the dev server serves the source.
-	netWorker ||= new Worker(URL.createObjectURL(new Blob([netWorkerSource], { type: "text/javascript" })), { type: "module" })
+	botWorker ||= new Worker(URL.createObjectURL(new Blob([botWorkerSource], { type: "text/javascript" })), { type: "module" })
 	const absolute = Object.fromEntries(Object.entries(assets).map(([name, path]) => [name, new URL(path, location.href).href]))
 	return new Promise((resolve, reject) => {
 		const fail = message => {
 			// A crashed engine cannot be trusted with the retry
-			netWorker.terminate()
-			netWorker = null
+			botWorker.terminate()
+			botWorker = null
 			reject(new Error(message))
 		}
-		netWorker.onmessage = ({ data }) => data.error ? fail(data.error) : resolve(data)
-		netWorker.onerror = event => fail(event.message || "FCM net worker failed")
-		netWorker.postMessage({ position, assets: absolute })
+		botWorker.onmessage = ({ data }) => data.error ? fail(data.error) : resolve(data)
+		botWorker.onerror = event => fail(event.message || "FCM bot worker failed")
+		botWorker.postMessage({ position, assets: absolute })
 	})
 }
 
@@ -403,7 +403,7 @@ export async function runCap3Turn(seat) {
 			}
 		} else {
 			if (!response.ok) throw new Error(plan.error)
-			if (plan.position) plan = await netTurn(plan)
+			plan = await botTurn(plan)
 			if (latestUpdate === personal.latestUpdate && seat === cap3Seat()) await applyCap3Turn(plan)
 			keepHalted = personal.haltPlay && Boolean(store.gameMessages.errorText)
 			refreshTurn = latestUpdate !== personal.latestUpdate || (simultaneous && cap3Seat() !== seat)
@@ -421,5 +421,5 @@ export async function runCap3Turn(seat) {
 		personal.haltPlay = keepHalted
 	}
 	if (reload) await IO.loadGame()
-	else if (refreshTurn) controller.startPlayerTurn(false)
+	else if (refreshTurn) IO.isDeepFryVsAI() ? IO.runDeepFryVsAITurn() : controller.startPlayerTurn(false)
 }

@@ -1,10 +1,5 @@
 import json
-import logging
-import os
-import subprocess
-from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -30,15 +25,6 @@ FAN_OPTIONS = {
 UNSUPPORTED_BOT_OPTIONS = CHINA_OPTIONS | FAN_OPTIONS | {
     rf.SO_INCLUDED_MODULE_BASE + mod for mod in range(40, 55)
 }
-logger = logging.getLogger(__name__)
-
-
-def cap3_available():
-    return (
-        bool(settings.FCM_CAP3_BIN)
-        and Path(settings.FCM_CAP3_BIN).is_file()
-        and os.access(settings.FCM_CAP3_BIN, os.X_OK)
-    )
 
 
 def cap3_options_supported(options):
@@ -72,9 +58,6 @@ def cap3_turn(request, game_id):
     game = get_object_or_404(Game, id=game_id, gameCode="FCM")
     if not game.players.filter(player=request.user, is_missing=False, is_kicked=False).exists():
         return JsonResponse({"error": gettext("You are not a player in this game.")}, status=403)
-    use_net = rf.SO_CAP3_NET in json.loads(game.startingOptions or "[]")
-    if not use_net and not cap3_available():
-        return JsonResponse({"error": gettext("Deep-Fry Bot is currently unavailable.")}, status=503)
     try:
         if len(request.body) > 262144:
             raise ValueError("position too large")
@@ -127,30 +110,8 @@ def cap3_turn(request, game_id):
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         return JsonResponse({"error": gettext("Invalid Cap3 position.")}, status=400)
 
-    if use_net:
-        # The net searches in the player's browser (fcmNet.worker.js), as the other games' AIs do.
-        return JsonResponse({
-            "position": {"state": state, "metadata": metadata},
-            "assets": {
-                "glue": static("FCM/ai/fcm_rollout.mjs"),
-                "wasm": static("FCM/ai/fcm_rollout.wasm"),
-                "weights": static("FCM/ai/net.bin"),
-            },
-        })
-
-    try:
-        completed = subprocess.run(
-            [settings.FCM_CAP3_BIN, "--obg"],
-            input=json.dumps({"state": state, "metadata": metadata}), text=True, capture_output=True,
-            check=True, timeout=120,
-        )
-        plan = json.loads(completed.stdout)
-        if plan["seat"] != seat or plan["phase"] != game.phase or not plan["steps"]:
-            raise ValueError("policy returned a turn for the wrong position")
-    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as error:
-        logger.warning("Cap3 failed for FCM game %s: %s", game.id, error)
-        return JsonResponse({"error": gettext("Deep-Fry Bot could not complete its move. Try again.")}, status=502)
-
-    if not Game.objects.filter(pk=game.pk, latestUpdate=game.latestUpdate).exists():
-        return JsonResponse({"stale": True}, status=409)
-    return JsonResponse(plan)
+    # The bots play in the player's browser (fcmBot.worker.js), as the other games' AIs do.
+    assets = {"glue": static("FCM/ai/fcm_rollout.mjs"), "wasm": static("FCM/ai/fcm_rollout.wasm")}
+    if rf.SO_CAP3_NET in options:
+        assets["weights"] = static("FCM/ai/net.bin")
+    return JsonResponse({"position": {"state": state, "metadata": metadata}, "assets": assets})
