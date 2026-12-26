@@ -41,6 +41,14 @@ class FcmPermissionsTest(TestCase):
         data = json.loads(gzip.decompress(base64.b64decode(self.game.chatData)).decode("utf-8"))
         self.assertEqual(data[0][0], self.outsider.username)
 
+    def test_malformed_data_poll_returns_400(self):
+        self.client.force_login(self.player)
+        url = reverse("FCM:FCMdata", args=[3])
+        for body in ("", "not json", "[]"):
+            with self.subTest(body=body):
+                response = self.client.post(url, data=body, content_type="application/json")
+                self.assertEqual(response.status_code, 400)
+
     def test_outsider_cannot_zoom(self):
         response = self._post(self.outsider, reverse("FCM:changeAssistance"), {"action": "zoom", "playerNumber": 0, "zoomLevel": "100", "allPlayers": True}, method="put")
         self.assertEqual(response.status_code, 403)
