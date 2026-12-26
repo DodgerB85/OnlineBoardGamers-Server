@@ -3626,6 +3626,7 @@ def playerInfo(request, usernameToProfile):
         8: "/static/WEB/images/web_icon.png",
         9: "/static/ROW/images/row_icon.svg",
         10: "/static/NTR/images/ntr_icon.svg",
+        11: "/static/LBR/images/lbr_icon.png",
     }
 
     trophy_rows = [

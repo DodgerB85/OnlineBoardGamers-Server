@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
-import { buildBgStatsUrl } from "../js/LBR_bgStats.js";
+import { bgStatsAllowed, buildBgStatsUrl } from "../js/LBR_bgStats.js";
 import { colourName, scoreBreakdown } from "../js/LBRview.js";
 
 const store = useModelStore();
@@ -33,18 +33,7 @@ const winnerNames = computed(() => standings.value.winners.map((seat) => model.h
 const iWon = computed(() => standings.value.winners.includes(personal.pov));
 
 const rematchLink = computed(() => (store.gameID ? `/createLBRpage/${store.gameID}/` : ""));
-const bgStatsUrl = computed(() =>
-	window.initData.bgStatsEnabled === 1 &&
-	!personal.trainingGame &&
-	store.aiSeats.length < (store.game?.numSeats ?? 0) - 1 &&
-	store.replayIndex < 0 &&
-	!store.viewSettings.saving &&
-	store.game?.gameOver &&
-	store.game.standings &&
-	store.playerNames.includes(personal.name)
-		? buildBgStatsUrl()
-		: undefined,
-);
+const bgStatsUrl = computed(() => (bgStatsAllowed(store, personal, window.initData) ? buildBgStatsUrl() : undefined));
 const showBgStatsQr = ref(false);
 const bgStatsCopied = ref(false);
 const bgStatsQr = computed(() => showBgStatsQr.value && bgStatsUrl.value ? window.OBGQR.toSvg(bgStatsUrl.value) : "");

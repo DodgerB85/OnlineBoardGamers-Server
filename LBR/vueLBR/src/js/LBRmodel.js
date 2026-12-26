@@ -63,6 +63,16 @@ export function initGame() {
 			store.game = null;
 		}
 	}
+
+	if (personal.name === "admin" && data.debugDBGameData) {
+		try {
+			const dbGame = JSON.parse(data.debugDBGameData);
+			console.log("LBR DB history:", JSON.stringify(dbGame.history));
+			console.log("LBR DB gameData:", JSON.stringify(dbGame));
+		} catch (error) {
+			console.error("Could not parse LBR DB gameData", error);
+		}
+	}
 }
 
 export function seatUsername(seat) {
