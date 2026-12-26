@@ -225,6 +225,20 @@ class LBRTrainingMoveTests(TestCase):
         )
         self.game = Game.objects.get(gameCode="LBR")
 
+    def test_resigning_a_practice_game_is_refused(self):
+        old_latest_update = self.game.latestUpdate
+        response = self.client.post(
+            reverse("LBR:processLBRturn"),
+            {"action": "resign", "gameID": self.game.id, "latestUpdate": old_latest_update},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("practice game", response.json()["error"])
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+        self.assertEqual(self.game.latestUpdate, old_latest_update)
+        self.assertFalse(self.game.players.filter(winner=True).exists())
+
     def test_the_creator_acts_for_the_current_hotseat(self):
         state = json.loads(self.game.gameData)
         current = (state["activeSeat"] + 1) % state["numSeats"]
@@ -639,35 +653,23 @@ class LBRTurnTests(TestCase):
             [self.game.players.get(player=self.other).seat_order],
         )
 
-    def test_only_human_can_end_a_game_against_ai_by_resigning(self):
+    def test_resigning_an_ai_game_is_refused(self):
         self.game.players.update(is_current=False)
         self.game.players.filter(player=self.creator).update(is_current=True)
         self.game.players.filter(player=self.other).update(is_ai=True)
         self.game.save()
+        old_latest_update = self.game.latestUpdate
         response = self.client.post(
             reverse("LBR:processLBRturn"),
             {"action": "resign", "gameID": self.game.id, "latestUpdate": self.game.latestUpdate},
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 403)
         self.game.refresh_from_db()
-        self.assertEqual(self.game.gameStatus, "FINISHED")
-        ai_seat = self.game.players.get(player=self.other).seat_order
-        self.assertEqual(
-            list(self.game.players.filter(winner=True).values_list("player__username", flat=True)),
-            [self.other.username],
-        )
-        state = json.loads(self.game.gameData)
-        self.assertEqual(len(state["standings"]["rows"]), 2)
-        self.assertEqual(state["standings"]["winners"], [ai_seat])
-        projected = json.loads(
-            gameplay.projection(
-                self.game,
-                self.game.players.get(player=self.creator).seat_order,
-                self.creator,
-            )
-        )
-        self.assertEqual(projected["standings"]["winners"], [ai_seat])
+        self.assertEqual(self.game.gameStatus, "ACTIVE")
+        self.assertEqual(self.game.latestUpdate, old_latest_update)
+        self.assertFalse(self.game.players.filter(is_missing=True).exists())
+        self.assertFalse(self.game.players.filter(winner=True).exists())
 
     def test_kickout_marks_the_overdue_current_player_missing(self):
         self.game.kickoutDuration = 10

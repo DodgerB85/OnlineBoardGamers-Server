@@ -2143,6 +2143,41 @@ def replaceRNBmap(request):
 
 
 @login_required
+def updateRNBmapDetails(request):
+    """Update only a map's name and description (creator or admin)."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST method required"}, status=405)
+
+    try:
+        data = json.loads(request.body)
+        map_id = data.get("mapId")
+        map_name = data.get("mapName", "")
+        map_description = data.get("mapDescription", "")
+
+        if not isinstance(map_name, str) or not isinstance(map_description, str):
+            return JsonResponse({"error": "Invalid map name or description"}, status=400)
+        if not map_name.strip() or not map_description.strip():
+            return JsonResponse({"error": "Map name and description are required"}, status=400)
+        if len(map_name) > RNBmap._meta.get_field("name").max_length:
+            return JsonResponse({"error": "Map name is too long"}, status=400)
+
+        existing_map = RNBmap.objects.get(id=map_id)
+        if existing_map.creator != request.user and not is_site_admin(request.user):
+            return JsonResponse({"error": "Only the map creator can update this map"}, status=403)
+
+        existing_map.name = map_name
+        existing_map.description = map_description
+        existing_map.save()
+
+        return JsonResponse({"success": True, "message": f'Map "{map_name}" updated successfully'})
+
+    except RNBmap.DoesNotExist:
+        return JsonResponse({"error": "Map not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": f"Server error: {str(e)}"}, status=500)
+
+
+@login_required
 def deleteRNBmap(request):
     """
     Delete an RNB map from the database.
@@ -2209,6 +2244,7 @@ def getRNBmaps(request):
                     "hexData": map_obj.hexData,
                     "canReplace": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
                     "canDelete": (map_obj.creator == request.user and not map_obj.isVerified) or is_site_admin(request.user),
+                    "canEditDetails": map_obj.creator == request.user,
                 }
             )
 
