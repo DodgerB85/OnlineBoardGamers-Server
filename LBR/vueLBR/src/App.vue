@@ -95,7 +95,7 @@ const statusBanner = computed(() => {
 		isMyTurn: isMyTurn && !isReplay,
 		isReplay,
 		isGameOver: isGameOver && !isReplay,
-		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 ? { name: model.seatName(actor), background: model.seatColour(actor) } : null,
+		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 && !store.game?.pending ? { name: model.seatName(actor), background: model.seatColour(actor) } : null,
 	};
 });
 

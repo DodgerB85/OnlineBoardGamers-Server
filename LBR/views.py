@@ -540,6 +540,9 @@ def perform_pass_kickout(request, currentGame, jsonData, presenter, selected_sea
     ).select_related("player").first()
     if actor_gp is None or actor_gp.player is None:
         return JsonResponse({"error": gettext("This player has not timed out.")}, status=400)
+    participant = currentGame.players.filter(player=request.user, is_missing=False, is_kicked=False).exists()
+    if not participant and not (is_game_admin(request.user) or is_super_user(request.user)):
+        return JsonResponse({"error": gettext("Only an active player can keep a timed-out player.")}, status=403)
     if actor_gp.player_id == request.user.id and not is_super_user(request.user):
         return JsonResponse({"error": gettext("Only another player can keep this turn.")}, status=403)
     new_state = state

@@ -129,6 +129,7 @@ test("history highlights taken gold and removed leaders as well as tiles", () =>
 
 test("assets resolve through the view helper", () => {
 	assert.equal(getImage("lbr_icon"), "/static/LBR/images/lbr_icon.png");
+	assert.equal(getImage("lbr_box"), "/static/LBR/images/box.webp");
 	assert.equal(getImage("resign"), "/static/LBR/images/resign.jpg");
 	assert.equal(getImage("map"), "/static/LBR/images/map.jpg");
 	assert.equal(getImage("map-twin-bends"), "/static/LBR/images/map-twin-bends.jpg");

@@ -2794,6 +2794,7 @@ def createLBRpage(request, gameID=0):
                 "playerNumber": currentGame.maxPlayers,
                 "playerNames": playerNames,
                 "aiGame": aiGame,
+                "privateGame": currentGame.gameStatus == "PRIVATE",
                 "aiNames": rfLBR.AI_USERNAMES[1:],
                 "kickoutDuration": currentGame.kickoutDuration,
                 "startingOptions": loadedStartingOptions,

@@ -112,7 +112,7 @@ def final_standings(state, game, extra_departed=(), winner_seats=None):
     highest. The top live row wins, and every live row matching it on all four
     shares the victory. A departure finish passes a surviving human seat
     instead: the last human wins. With no human left, the best live (AI) seat(s)
-    win by score.
+    win by score; if every seat departed, the top-departed seat(s) keep a winner.
     """
     standings = rules_engine.standings(state)
     departed = set(extra_departed)
@@ -130,6 +130,9 @@ def final_standings(state, game, extra_departed=(), winner_seats=None):
         if live:
             best = sorted(live[0]["scores"].values())
             winners = [row["seat"] for row in live if sorted(row["scores"].values()) == best]
+        elif rows:
+            best = sorted(rows[0]["scores"].values())
+            winners = [row["seat"] for row in rows if sorted(row["scores"].values()) == best]
         else:
             winners = []
     live_rows = [row for row in rows if row["seat"] not in departed]
