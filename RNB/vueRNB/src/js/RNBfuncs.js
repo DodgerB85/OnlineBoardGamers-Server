@@ -1416,6 +1416,8 @@ export function exportResLocation(inputLocation) {
 
 export function importResLocation(inputLocation) {
 	if (inputLocation.length === 0) return [rf.LOCATION_OOB]
+	// Repair old saves from the STACK_MOVE_WATER goose-drop bug, where the hexID was stored as a full location
+	else if (Array.isArray(inputLocation[0])) return loc.convertLocationToBucket(inputLocation[0])
 	else if (inputLocation.length === 2 && inputLocation[0] === -1) return [rf.LOCATION_TRANSPORTER, inputLocation[1]]
 	else if (inputLocation.length === 2 && inputLocation[0] === -2) return [rf.LOCATION_FOLLOWER, inputLocation[1]]
 	else if (inputLocation.length === 1) return [rf.LOCATION_BUCKET, inputLocation[0], 0]
