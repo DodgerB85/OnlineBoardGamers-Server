@@ -7,7 +7,8 @@ import { usePersonalStore } from "../stores/LBRpersonal.js";
 import * as model from "../js/LBRmodel.js";
 import * as replay from "../js/LBRreplay.js";
 import * as IO from "../backend/LBR_IO.js";
-import { historyRows, historyTokens } from "../js/LBRview.js";
+import { historyTokens } from "../js/LBRview.js";
+import { historySeat } from "../js/LBRhistory.js";
 import HistoryLine from "./HistoryLine.vue";
 
 const store = useModelStore();
@@ -21,7 +22,7 @@ const total = computed(() => Math.max(0, store.replayPoints.length - 1));
 const index = computed(() => Math.max(0, store.replayIndex));
 
 const stepEntry = computed(() => store.game?.history?.[index.value] ?? null);
-const stepSeat = computed(() => stepEntry.value?.s ?? -1);
+const stepSeat = computed(() => (stepEntry.value ? historySeat(stepEntry.value) : -1));
 const stepParts = computed(() => {
 	const entry = stepEntry.value;
 	return entry ? historyTokens(entry) : [];

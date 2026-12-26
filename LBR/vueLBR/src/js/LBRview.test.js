@@ -14,6 +14,7 @@ import {
 	scoreBreakdown,
 	toggleSwapPick,
 } from "./LBRview.js";
+import { HIST_KICK, HIST_REFRESH, HIST_REWIND, HIST_START, HISTORY_ACTION_CODES } from "./LBRreference.js";
 import en from "../locales/en.js";
 
 test("swap tiles are picked one at a time and only the clicked one goes back", () => {
@@ -158,21 +159,29 @@ test("history rows synthesize the welcome card and mark turn and game boundaries
 	assert.equal(rows[4].boundary, true);
 });
 
-test("server-appended history rows keep their timestamp and turn", () => {
+test("compact history rows derive timestamps and turns from deltas and refreshes", () => {
+	const pass = HISTORY_ACTION_CODES.pass;
 	const history = [
-		{ s: -1, a: "start", n: 2, turn: 1 },
-		{ s: 0, a: "pass", turn: 1 },
-		{ s: 0, a: "rewind", ts: 321, turn: 2 },
-		{ s: 1, a: "kick", b: 0, ts: 400, turn: 2 },
+		[HIST_START, -1, 0, [2]],
+		[pass, 0, 10],
+		[HIST_REFRESH, -1, 5],
+		[pass, 1, 20],
+		[HIST_REFRESH, -1, 10],
+		[HIST_REWIND, 0, 321],
+		[HIST_KICK, 1, 400, [0]],
 	];
-	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!");
-	const rewind = rows.find((row) => row.index === 2);
-	const kick = rows.find((row) => row.index === 3);
-	assert.equal(rewind.time, 321);
+	const rows = historyRows(history, ["Ann", "Bob"], "Welcome!", 2);
+	const rewind = rows.find((row) => row.index === 5);
+	const kick = rows.find((row) => row.index === 6);
+	assert.equal(rewind.time, 366);
 	assert.equal(rewind.turn, 2);
 	assert.equal(kick.seat, 1);
-	assert.equal(kick.time, 400);
+	assert.equal(kick.time, 766);
 	assert.equal(kick.turn, 2);
+	assert.deepEqual(rewind.parts, [{ text: en.history.shortRewind }]);
+	assert.equal(historyTitle(history[5], ["Ann", "Bob"]), "Ann rewound the game to here.");
+	assert.deepEqual(kick.parts, [{ text: en.history.shortKick }]);
+	assert.equal(rows[0].welcome, true);
 	const legacy = historyRows([{ s: 0, a: "pass", t: 12, turn: 1 }], ["Ann"], "")[0];
 	assert.equal(legacy.time, 12);
 });

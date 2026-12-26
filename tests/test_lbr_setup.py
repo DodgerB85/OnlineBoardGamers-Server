@@ -8,7 +8,7 @@ from django.urls import reverse
 
 import Lobby.sharedFunctions.constants as rf
 import LBR.LBRconstants as rfLBR
-from LBR import gameplay, rules_engine
+from LBR import gameplay, history as lbr_history, rules_engine
 from Lobby.models import Game, User
 
 TEST_STORAGES = {
@@ -523,7 +523,19 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.turn, 2)
         projected = json.loads(response.json()["gameData"])
         self.assertEqual(projected["turnNumber"], 2)
-        self.assertEqual([entry["turn"] for entry in projected["history"] if entry["a"] == "pass"], [1, 1, 1, 1])
+        pass_code = rfLBR.HISTORY_ACTION_CODES["pass"]
+        self.assertTrue(all(isinstance(entry, list) for entry in projected["history"]))
+        self.assertEqual(
+            [
+                turn
+                for turn, entry in zip(
+                    lbr_history.derive_turns(projected["history"], projected["numSeats"]),
+                    projected["history"],
+                )
+                if entry[0] == pass_code
+            ],
+            [1, 1, 1, 1],
+        )
 
         replay = self.client.post(
             reverse("LBR:LBRreplayData"), {"gameID": self.game.id}, content_type="application/json",
@@ -593,8 +605,14 @@ class LBRTurnTests(TestCase):
         self.assertEqual(retry.status_code, 200)
         self.game.refresh_from_db()
         self.assertEqual(self.game.gameData, committed)
+        projected_history = json.loads(retry.json()["gameData"])["history"]
         self.assertEqual(json.loads(retry.json()["gameData"])["players"][self.seat]["hand"], first_hand)
-        self.assertNotIn("d", json.loads(retry.json()["gameData"])["history"][-1])
+        swap_code = rfLBR.HISTORY_ACTION_CODES["swap"]
+        projected_swap = next(entry for entry in reversed(projected_history) if entry[0] == swap_code)
+        self.assertEqual(len(projected_swap[3]), 4)
+        stored_history = json.loads(committed)["history"]
+        stored_swap = next(entry for entry in reversed(stored_history) if entry[0] == swap_code)
+        self.assertEqual(len(stored_swap[3]), 8)
         self.assertEqual(self.game.rewindData, "")
 
         # A rewind point from before this change cannot cross the draw either.
@@ -659,7 +677,7 @@ class LBRTurnTests(TestCase):
                 self.assertEqual(actor.is_kicked, action == "kickout")
                 self.assertEqual(json.loads(response.json()["aiSeats"]), [])
                 self.assertEqual(response.json()["missingPlayers"], [actor.player.username])
-                history = json.loads(game.gameData)["history"]
+                history = lbr_history.decode_history(json.loads(game.gameData)["history"])
                 self.assertTrue(any(entry["a"] == ("leave" if action == "resign" else "kick") and entry["s"] == actor.seat_order for entry in history))
                 self.assertEqual(game.rewindData, "")
                 state = json.loads(game.gameData)
@@ -702,7 +720,7 @@ class LBRTurnTests(TestCase):
                 self.game.players.get(player=self.creator).seat_order,
             ],
         )
-        self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
+        self.assertEqual([entry[0] for entry in state["history"]][-2:], [rfLBR.HIST_LEAVE, rfLBR.HIST_OVER])
         projected = json.loads(
             gameplay.projection(
                 self.game,
@@ -764,7 +782,7 @@ class LBRTurnTests(TestCase):
         self.assertTrue(self.game.players.get(player__username=voter).winner)
         self.assertEqual(response.json()["missingPlayers"], [target])
         history = json.loads(response.json()["gameData"])["history"]
-        self.assertIn("kick", [entry["a"] for entry in history[-3:]])
+        self.assertIn(rfLBR.HIST_KICK, [entry[0] for entry in history[-3:]])
 
     def test_kickout_can_repair_a_current_player_already_missing_and_kicked(self):
         self.game.kickoutDuration = 10
@@ -880,7 +898,7 @@ class LBRTurnTests(TestCase):
         self.assertEqual(self.game.gameStatus, "ACTIVE")
         self.assertEqual(json.loads(self.game.gameData)["activeSeat"], other_gp.seat_order)
         self.assertEqual(response.json()["kickoutRequired"], 0)
-        self.assertIn("pass", [entry["a"] for entry in json.loads(self.game.gameData)["history"]])
+        self.assertIn(rfLBR.HISTORY_ACTION_CODES["pass"], [entry[0] for entry in json.loads(self.game.gameData)["history"]])
 
     def test_spectator_cannot_pass_a_timed_out_turn(self):
         state = json.loads(self.game.gameData)
@@ -945,7 +963,7 @@ class LBRTurnTests(TestCase):
         winners = set(finished["standings"]["winners"])
         marked = set(self.game.players.filter(winner=True).values_list("seat_order", flat=True))
         self.assertEqual(marked, winners)
-        self.assertEqual([entry["a"] for entry in finished["history"]][-2:], ["refresh", "over"])
+        self.assertEqual([entry[0] for entry in finished["history"]][-2:], [rfLBR.HIST_REFRESH, rfLBR.HIST_OVER])
 
     def test_rewind_restores_the_previous_private_position(self):
         self.act_as(self.seat)
@@ -972,8 +990,8 @@ class LBRTurnTests(TestCase):
         rewound = json.loads(self.game.gameData)
         self.assertEqual(rewound["actionsUsed"], 0)
         self.assertEqual(self.game.turn, 1)
-        self.assertEqual(rewound["history"][-1]["a"], "rewind")
-        self.assertEqual(rewound["history"][-1]["s"], self.seat)
+        self.assertEqual(rewound["history"][-1][0], rfLBR.HIST_REWIND)
+        self.assertEqual(rewound["history"][-1][1], self.seat)
         self.assertTrue(self.game.players.get(player__username=self.seat_names[self.seat]).is_current)
 
     def test_move_and_poll_responses_include_kickout_state(self):
@@ -1139,7 +1157,8 @@ class LBRTurnTests(TestCase):
         self.assertNotIn("seed", projected)
         self.assertEqual(sum(projected["bag"].values()), 0)
         self.assertGreater(projected["bagCount"], 0)
-        self.assertNotIn("h", projected["history"][0])
+        self.assertEqual(projected["history"][0][0], rfLBR.HIST_START)
+        self.assertEqual(projected["history"][0][3], [self.game.maxPlayers])
 
         self.client.force_login(User.objects.get(username="outsider"))
         response = self.client.post(
@@ -1163,7 +1182,9 @@ class LBRTurnTests(TestCase):
         self.assertEqual(len(data["positions"]), len(data["history"]))
         self.assertEqual(sum(data["positions"][0]["players"][0]["hand"].values()), 6)
         self.assertEqual(sum(data["positions"][0]["players"][1]["hand"].values()), 0)
-        self.assertNotIn("h", data["history"][0])
+        self.assertEqual(data["history"][0][0], rfLBR.HIST_START)
+        self.assertEqual(data["history"][0][3], [self.game.maxPlayers])
+        self.assertNotIn("history", data["positions"][0])
 
 
 @override_settings(GAMES_IN_DEV=set(), SHOW_IN_DEV_GAME_TO=set())
@@ -1226,15 +1247,68 @@ class LBRSiteWiringTests(TestCase):
         self.assertEqual(len(rows), 12)
         self.assertEqual(rows[11], [1, 0, 0])
 
+    def test_compact_history_codec_and_derived_turns(self):
+        rows = lbr_history.encode_history([
+            {"s": -1, "a": "start", "n": 2, "h": [{"R": 2, "B": 3, "G": 0, "K": 1}, {"R": 1, "B": 1, "G": 2, "K": 2}]},
+            {"s": 0, "a": "tile", "c": "G", "p": 7},
+            {"s": 0, "a": "swap", "t": {"R": 1, "B": 0, "G": 1, "K": 0}, "d": {"R": 2, "B": 0, "G": 0, "K": 0}},
+            {"s": -1, "a": "refresh", "d": [{"R": 1, "B": 0, "G": 0, "K": 0}, {"R": 0, "B": 0, "G": 0, "K": 0}]},
+        ])
+        self.assertEqual(rows, [
+            [rfLBR.HIST_START, -1, 0, [2, 2, 3, 0, 1, 1, 1, 2, 2]],
+            [rfLBR.HISTORY_ACTION_CODES["tile"], 0, 0, [2, 7]],
+            [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, [1, 0, 1, 0, 2, 0, 0, 0]],
+            [rfLBR.HIST_REFRESH, -1, 0, [1, 0, 0, 0, 0, 0, 0, 0]],
+        ])
+        decoded = lbr_history.decode_history(rows)
+        self.assertEqual(decoded[0]["h"], [{"R": 2, "B": 3, "G": 0, "K": 1}, {"R": 1, "B": 1, "G": 2, "K": 2}])
+        self.assertEqual((decoded[1]["c"], decoded[1]["p"]), ("G", 7))
+        self.assertEqual(decoded[2]["d"], {"R": 2, "B": 0, "G": 0, "K": 0})
+        projected = lbr_history.encode_history([
+            {**row, "h": None, "d": None} if index == 0 else {key: value for key, value in row.items() if key != "d"}
+            for index, row in enumerate(decoded)
+        ])
+        self.assertEqual(projected[0], [rfLBR.HIST_START, -1, 0, [2]])
+        self.assertEqual(projected[2], [rfLBR.HISTORY_ACTION_CODES["swap"], 0, 0, [1, 0, 1, 0]])
+        self.assertEqual(projected[3], [rfLBR.HIST_REFRESH, -1, 0])
+
+        pass_code = rfLBR.HISTORY_ACTION_CODES["pass"]
+        history = [
+            [rfLBR.HIST_START, -1, 0, [2]],
+            [pass_code, 0, 0],
+            [rfLBR.HIST_REFRESH, -1, 0],
+            [pass_code, 1, 0],
+            [rfLBR.HIST_REFRESH, -1, 0],
+            [pass_code, 0, 0],
+            [rfLBR.HIST_REFRESH, -1, 0],
+            [rfLBR.HIST_OVER, -1, 0, [0]],
+        ]
+        self.assertEqual(lbr_history.derive_turns(history, 2), [1, 1, 1, 1, 2, 2, 2, 2])
+
+    def test_projection_redacts_hidden_refresh_draws(self):
+        state = rules_engine.new_state(2, "default", False)
+        seat = state["activeSeat"]
+        state["players"][seat]["hand"] = {"R": 0, "B": 0, "G": 0, "K": 0}
+        played = rules_engine.apply_actions(state, seat, [{"type": "pass"}, {"type": "pass"}])
+        refresh = next(row for row in reversed(played["history"]) if row[0] == rfLBR.HIST_REFRESH)
+        self.assertEqual(len(refresh), 4)
+        projected = rules_engine.project(played, 0, (), False)
+        projected_refresh = next(row for row in reversed(projected["history"]) if row[0] == rfLBR.HIST_REFRESH)
+        self.assertEqual(projected_refresh, [rfLBR.HIST_REFRESH, -1, 0])
+
     def test_history_event_is_appended_to_the_saved_state(self):
         from LBR.views import append_history_event
 
-        game = Game(turn=2, gameData=json.dumps({
+        game = Game(turn=2, created="999000", gameData=json.dumps({
             "history": [{"s": -1, "a": "start", "n": 2}], "turnNumber": 3, "v": 1,
         }))
-        append_history_event(game, {"s": 0, "a": "kick", "b": 1})
+        with patch("LBR.history.time.time", return_value=1000):
+            append_history_event(game, {"s": 0, "a": "kick", "b": 1})
         saved = json.loads(game.gameData)
-        self.assertEqual(saved["history"][-1], {"s": 0, "a": "kick", "b": 1, "ts": 0, "turn": 3})
+        self.assertEqual(saved["history"], [
+            [rfLBR.HIST_START, -1, 0, [2]],
+            [rfLBR.HIST_KICK, 0, 1, [1]],
+        ])
         self.assertEqual(saved["v"], 1)
 
     @override_settings(GAMES_IN_DEV={"LBR"}, SHOW_IN_DEV_GAME_TO={"dev"})

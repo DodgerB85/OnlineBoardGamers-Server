@@ -39,16 +39,21 @@ function monumentOfferAt(game, pos) {
 	return (game.pending?.offers || []).find((offer) => offer.at === pos) || null;
 }
 
-// New history rows get an elapsed-seconds stamp at the moment they are saved,
-// so the panel can show when each decision happened without storing prose.
+// New compact history rows get the delta since the previous row at the moment
+// they are added, so the panel can show timestamps without storing absolute ones.
 function stampNewHistory(game, startIndex) {
 	const personal = usePersonalStore();
 	const base = Number(personal.gameCreationTimestamp) || Date.now();
 	const elapsed = Math.max(0, Math.floor((Date.now() - base) / 1000));
+	let used = 0;
+	for (let index = 0; index < startIndex; index++) {
+		const entry = game.history[index];
+		if (Array.isArray(entry)) used += Number(entry[2]) || 0;
+	}
+	const delta = Math.max(0, elapsed - used);
 	for (let index = startIndex; index < game.history.length; index++) {
 		const entry = game.history[index];
-		if (entry.ts === undefined) entry.ts = elapsed;
-		if (entry.turn === undefined) entry.turn = game.turnNumber;
+		if (Array.isArray(entry)) entry[2] = index === startIndex ? delta : 0;
 	}
 }
 

@@ -2,6 +2,7 @@
 // recorded draws, then projects each step for this viewer.
 import { useModelStore } from "../stores/LBRstore.js";
 import { historyCells } from "./LBRview.js";
+import { historySeat } from "./LBRhistory.js";
 import * as IO from "../backend/LBR_IO.js";
 
 // First replay frame of the seat's previous turn before `beforeStep`, using
@@ -61,7 +62,7 @@ export function goToStep(step) {
 	store.replayIndex = index;
 	store.game = store.replayPoints[index];
 	const entry = store.game?.history?.[index];
-	store.viewSettings.historySelected = entry ? { index, cells: historyCells(entry), seat: entry.s ?? -1 } : null;
+	store.viewSettings.historySelected = entry ? { index, cells: historyCells(entry), seat: historySeat(entry) } : null;
 }
 
 export function stopReplay() {

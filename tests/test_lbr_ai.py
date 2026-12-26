@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from LBR import gameplay, rules_engine
+from LBR import LBRconstants as rfLBR
 from Lobby.models import Game, User
 from Lobby.sharedFunctions import sharedNotifications
 from Lobby.sharedFunctions.sharedFunctions import SF_buildGamePlayerContext, SF_serializeGame
@@ -339,7 +340,7 @@ class LBRAITakeoverTests(TestCase):
         self.assertEqual(response.json()["missingPlayers"], [self.other.username])
         state = json.loads(self.game.gameData)
         self.assertEqual(len(state["history"]), len(old_history) + 2)
-        self.assertEqual([entry["a"] for entry in state["history"]][-2:], ["leave", "over"])
+        self.assertEqual([entry[0] for entry in state["history"]][-2:], [rfLBR.HIST_LEAVE, rfLBR.HIST_OVER])
         self.assertNotEqual(str(self.game.latestUpdate), str(old_latest_update))
 
     def test_resigned_player_becomes_a_spectator_and_cannot_move(self):

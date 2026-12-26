@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 
 from LBR import gameplay, rules_engine
+from LBR import history as lbr_history
 from LBR import LBRconstants as rfLBR
 from LBR.LBRconstants import PHASE_GAME_OVER, PHASE_TURN
 
@@ -156,7 +157,7 @@ def showLBRgame(request, game_id=1, spoilerFree=False, replayStep=1):
 
 
 def append_history_event(current_game, entry):
-    """Append a display-only history row (leave/kick/rewind) to the saved state.
+    """Append a compact display-only history row (leave/kick/rewind) to the saved state.
 
     These events are recorded by the server paths that perform them, so the row
     survives the next move.
@@ -168,27 +169,29 @@ def append_history_event(current_game, entry):
     history = game_data.get("history")
     if not isinstance(history, list):
         return
-    if "ts" not in entry:
-        try:
-            entry["ts"] = max(0, int(time.time()) - int(int(current_game.created) / 1000))
-        except (TypeError, ValueError):
-            pass
-    entry.setdefault("turn", game_data["turnNumber"])
-    history.append(entry)
+    history = lbr_history.encode_history(history)
+    row = lbr_history.encode_entry(entry, 0)
+    if row is None:
+        return
+    row[2] = lbr_history.elapsed_delta(history, current_game.created)
+    history.append(row)
+    game_data["history"] = history
     current_game.gameData = json.dumps(game_data, separators=(",", ":"))
 
 
-def stamp_new_history_entries(game_data, start_index, created, old_turn=1, new_turn=1):
-    """Give server-generated history rows the elapsed-time and turn stamps the UI reads."""
+def stamp_new_history_entries(game_data, start_index, created):
+    """Give new compact history rows their delta seconds since the previous row."""
     try:
         data = json.loads(game_data)
         history = data.get("history")
         if not isinstance(history, list):
             return game_data
-        elapsed = max(0, int(time.time()) - int(int(created) / 1000))
-        for entry in history[start_index:]:
-            entry.setdefault("ts", 0 if entry.get("a") == "start" else elapsed)
-            entry.setdefault("turn", new_turn if entry.get("a") == "refresh" else old_turn)
+        history = lbr_history.encode_history(history)
+        delta = lbr_history.elapsed_delta(history, created, start_index)
+        for offset, entry in enumerate(history[start_index:]):
+            if isinstance(entry, list) and len(entry) > 2:
+                entry[2] = delta if offset == 0 else 0
+        data["history"] = history
         return json.dumps(data, separators=(",", ":"))
     except (TypeError, ValueError):
         return game_data
@@ -629,16 +632,10 @@ def commit_state(
     final_positions = [row["seat"] for row in standings.get("rows", [])] if finished else []
 
     old_history_len = len(old_state.get("history", []))
-    old_turn = old_state.get("turnNumber", 1)
-    old_data = json.dumps(old_state, separators=(",", ":"))
+    old_rewind_state = {**old_state, "history": lbr_history.encode_history(old_state.get("history", []))}
+    old_data = json.dumps(old_rewind_state, separators=(",", ":"))
     game_data = json.dumps(new_state, separators=(",", ":"))
-    game_data = stamp_new_history_entries(
-        game_data,
-        old_history_len,
-        currentGame.created,
-        old_turn,
-        new_state.get("turnNumber", old_turn),
-    )
+    game_data = stamp_new_history_entries(game_data, old_history_len, currentGame.created)
     drew_tiles = old_state["bag"] != new_state["bag"]
     is_training = gameplay.is_training(currentGame)
     if drew_tiles and not is_training:
@@ -688,16 +685,15 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         # so a legacy row can still claim the turn; clear it explicitly.
         target_gp.is_current = False
         target_gp.save(update_fields=["is_current"])
-        event.update(a="kick", b=voter_gp.seat_order if voter_gp else presenter.seatPosition(request.user.username))
+        event.update(
+            a="kick",
+            b=voter_gp.seat_order if voter_gp else presenter.seatPosition(request.user.username),
+        )
 
     if final_position is None:
         state = gameplay.ensure_state(currentGame)
-        old_turn = state.get("turnNumber", 1)
-        elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
-        event.setdefault("ts", elapsed)
-        event.setdefault("turn", old_turn)
-        history = list(state.get("history", []))
-        history.append(event)
+        history = lbr_history.encode_history(state.get("history", []))
+        history.append(lbr_history.encode_entry(event, 0))
         state = {**state, "history": history}
         start_index = len(history) - 1
         steps = 0
@@ -720,9 +716,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             next_seats = [state_actor(state)]
             next_players = presenter.namesForSeats(next_seats)
         game_data = json.dumps(state, separators=(",", ":"))
-        game_data = stamp_new_history_entries(
-            game_data, start_index, currentGame.created, old_turn, state.get("turnNumber", old_turn),
-        )
+        game_data = stamp_new_history_entries(game_data, start_index, currentGame.created)
         # A departed seat cannot be brought back by rewinding past the departure.
         currentGame.rewindData = ""
         currentGame.rewindTempData = ""
@@ -745,14 +739,16 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
             request=request,
         )
     else:
-        elapsed = max(0, int(time.time()) - int(int(currentGame.created) / 1000))
-        event.setdefault("ts", elapsed)
         seat_turn = final_position["turnNumber"]
-        event.setdefault("turn", seat_turn)
-        final_position["history"].insert(-1, event)
-        for entry in final_position["history"][-2:]:
-            entry.setdefault("ts", elapsed)
-            entry.setdefault("turn", seat_turn)
+        history = lbr_history.encode_history(final_position.get("history", []))
+        history.insert(-1, lbr_history.encode_entry(event, 0))
+        final_position["history"] = history
+        start_index = len(history) - 2
+        game_data = stamp_new_history_entries(
+            json.dumps(final_position, separators=(",", ":")),
+            start_index,
+            currentGame.created,
+        )
         winner_seats = final_position["standings"]["winners"]
         actor_name = (
             voter_gp.player.username if voter_gp and voter_gp.player
@@ -762,7 +758,7 @@ def apply_departure(request, currentGame, presenter, target_gp, action, final_po
         save_lbr_state(
             currentGame,
             presenter,
-            game_data=json.dumps(final_position, separators=(",", ":")),
+            game_data=game_data,
             turn=gameplay.round_number(seat_turn, final_position["numSeats"]),
             phase=PHASE_GAME_OVER,
             next_player_usernames=[],

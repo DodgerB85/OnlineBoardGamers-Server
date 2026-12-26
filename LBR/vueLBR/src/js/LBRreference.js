@@ -31,20 +31,60 @@ export const MONUMENT_TYPES = ["RB", "KG", "KB", "KR", "GB", "RG"];
 // Seat colours for turn-order chips and names.
 export const SEAT_COLOURS = ["#8a5a2b", "#4a6fa5", "#b08a2e", "#3f7d4f"];
 
-// Shared history-row field names written by the Rust engine, the client and
-// LBR/views.py::append_history_event. Keep them in one place.
-export const HISTORY_FIELDS = {
-	seat: "s",
-	action: "a",
-	time: "ts",
-	turn: "turn",
-	legacyTime: "t",
+// Compact history: oldest-first [event, playerIndex, deltaSeconds, params?].
+// Event codes and parameter layouts are mirrored in LBR/history.py and
+// LBR/LBRconstants.py; append new actions only.
+export const HIST_START = 0;
+export const HIST_REFRESH = 1;
+export const HIST_KICK = 2;
+export const HIST_LEAVE = 3;
+export const HIST_REWIND = 4;
+export const HIST_OVER = 5;
+export const HIST_ACTION_BASE = 16;
+export const HISTORY_ACTION_NAMES = [
+	"tile",
+	"leader",
+	"withdraw",
+	"cat",
+	"swap",
+	"pass",
+	"endTurn",
+	"treasure",
+	"warOrder",
+	"support",
+	"monument",
+	"declineMonument",
+	"war",
+	"revolt",
+	"evict",
+];
+export const HISTORY_SYSTEM_CODES = {
+	start: HIST_START,
+	refresh: HIST_REFRESH,
+	kick: HIST_KICK,
+	leave: HIST_LEAVE,
+	rewind: HIST_REWIND,
+	over: HIST_OVER,
 };
+export const HISTORY_ACTION_CODES = Object.fromEntries(
+	HISTORY_ACTION_NAMES.map((name, index) => [name, HIST_ACTION_BASE + index]),
+);
+export const HISTORY_EVENT_NAMES = {
+	...Object.fromEntries(Object.entries(HISTORY_SYSTEM_CODES).map(([name, code]) => [code, name])),
+	...Object.fromEntries(HISTORY_ACTION_NAMES.map((name, index) => [HIST_ACTION_BASE + index, name])),
+};
+export const OVER_REASONS = ["bag", "treasures", "lastPlayer"];
 
 // Display names: real AI seats play the trained policy; a departed seat is
 // replaced by the pass-only bot.
 export const BOT_NAME = "LBR AI";
 export const PASS_BOT_NAME = "LBR Bot";
+export const AI_LABELS = {
+	LBRAI: BOT_NAME,
+	LBRAI2: `${BOT_NAME} 2`,
+	LBRAI3: `${BOT_NAME} 3`,
+	LBRAI4: `${BOT_NAME} 4`,
+};
 
 // Board layouts from the donor engine. Row 0 is the top; x = river, t =
 // starting temple + treasure. Every board keeps the 16-column storage stride;

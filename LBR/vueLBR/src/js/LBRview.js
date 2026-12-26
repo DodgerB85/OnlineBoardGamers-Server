@@ -1,7 +1,16 @@
 // Display helpers shared by the LBR components.
-import { COLOUR_CODE, COLS, HISTORY_FIELDS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
+import { AI_LABELS, COLOUR_CODE, COLS, LEADER_COL, MONUMENT_TYPES, seatMarkRow } from "./LBRreference.js";
 import { scoresAfterTreasures } from "./LBRrules.js";
+import { decodeEntry, deriveHistoryTurns, historyDelta, historyEvent, historySeat } from "./LBRhistory.js";
 import i18n from "../i18n.js";
+
+export function historyNameFor(seat, { playerNames = [], displayNames = {}, missingPlayers = [] } = {}) {
+	const username = playerNames[seat];
+	if (!username) return i18n.global.t("common.seat", { seat: seat + 1 });
+	if (AI_LABELS[username]) return AI_LABELS[username];
+	const name = displayNames[username] || username;
+	return missingPlayers.includes(username) ? `${name} ${i18n.global.t("player.loser")}` : name;
+}
 
 const STATIC_IMAGES = "/static/LBR/images/";
 
@@ -143,7 +152,8 @@ export function toggleSwapPick(selected, index, totalSelected, max = 6) {
 
 // History lines are split into text and sprite parts so the panel can draw
 // tile, leader and monument icons inline instead of naming colours.
-export function historyParts(entry, seatNames, includeName = true) {
+export function historyParts(rawEntry, seatNames, includeName = true) {
+	const entry = decodeEntry(rawEntry);
 	const t = i18n.global.t;
 	const name = entry.s >= 0 ? seatNames[entry.s] || i18n.global.t("common.seat", { seat: entry.s + 1 }) : "";
 	const who = includeName && name ? `${name} ` : "";
@@ -277,7 +287,8 @@ export function boardChanges(before, after) {
 }
 
 // Older treasure rows have no taken cells; their kept treasure must not be marked.
-export function historyCells(entry) {
+export function historyCells(rawEntry) {
+	const entry = decodeEntry(rawEntry);
 	const cells = entry.cells ?? [];
 	return entry.p != null && !cells.includes(entry.p) ? [...cells, entry.p] : cells;
 }
@@ -305,29 +316,33 @@ export function decisionInstructionKey(pending, mode, monumentTypeChosen = false
 	return "action.turnInstruction";
 }
 
-// Stored rows plus a synthetic welcome card; storage keeps only the real rows.
-export function historyRows(history, seatNames, welcomeTitle) {
+// Stored compact rows plus a synthetic welcome card; turn numbers and elapsed
+// times are derived here, never saved.
+export function historyRows(history, seatNames, welcomeTitle, numSeats = 1) {
 	const rows = [];
-	let fallbackTurn = 1;
+	const turns = deriveHistoryTurns(history, numSeats);
+	let elapsed = 0;
 	for (let index = 0; index < history.length; index++) {
-		const entry = history[index];
-		const action = entry[HISTORY_FIELDS.action];
+		const raw = history[index];
+		if (Array.isArray(raw)) elapsed += historyDelta(raw);
+		else if (raw && typeof raw === "object") {
+			if (raw._dt !== undefined) elapsed += historyDelta(raw);
+			else if (typeof raw.ts === "number") elapsed = raw.ts;
+			else if (typeof raw.t === "number") elapsed = raw.t;
+		}
+		const action = historyEvent(raw);
 		if (action !== "start") {
 			rows.push({
 				index,
-				seat: entry[HISTORY_FIELDS.seat],
-				parts: historyTokens(entry),
-				title: historyTitle(entry, seatNames),
-				cells: historyCells(entry),
-				// Older rows of this build used `t`, which collides with swap/monument
-				// payloads; keep only a numeric legacy value.
-				time: entry[HISTORY_FIELDS.time] ?? (typeof entry[HISTORY_FIELDS.legacyTime] === "number" ? entry[HISTORY_FIELDS.legacyTime] : null),
-				turn: entry[HISTORY_FIELDS.turn] ?? fallbackTurn,
+				seat: historySeat(raw),
+				parts: historyTokens(raw),
+				title: historyTitle(raw, seatNames),
+				cells: historyCells(raw),
+				time: elapsed,
+				turn: turns[index] ?? 1,
 				boundary: action === "endTurn" || action === "over",
 			});
 		}
-		// Last resort for saves that cannot be replayed.
-		if (action === "endTurn") fallbackTurn += 1;
 	}
 	if (!welcomeTitle) return rows;
 	return [
@@ -336,9 +351,15 @@ export function historyRows(history, seatNames, welcomeTitle) {
 	];
 }
 
+export function buildComputedHistory(history, { playerNames = [], displayNames = {}, missingPlayers = [], numSeats = 1, welcomeTitle = null } = {}) {
+	const labels = playerNames.map((_, seat) => historyNameFor(seat, { playerNames, displayNames, missingPlayers }));
+	return historyRows(history, labels, welcomeTitle ?? i18n.global.t("history.welcome"), numSeats || 1);
+}
+
 // Compact art/count tokens for the history panel; the row title keeps the
 // full translated sentence and location for tooltips and screen readers.
-export function historyTokens(entry) {
+export function historyTokens(rawEntry) {
+	const entry = decodeEntry(rawEntry);
 	const t = i18n.global.t;
 	const cell = (pos) => ({ cell: pos });
 	const conflict = entry.x === "war"
