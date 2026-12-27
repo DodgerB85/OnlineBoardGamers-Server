@@ -16,7 +16,11 @@ import { usePersonalStore } from "../stores/RNBpersonal.js"
 const personal = usePersonalStore()
 
 //const props = defineProps(["vertexProp", "hexProp"])
-const props = defineProps(["transporterObjProp"])
+const props = defineProps({
+	transporterObjProp: { type: Object, required: true },
+	eraseMode: { type: Boolean, default: false },
+})
+const emit = defineEmits(["erase"])
 
 import { ref, computed, watch } from "vue"
 
@@ -277,7 +281,7 @@ updateToFinalPosition("RAW")
 
 		<!-- THE MAIN TRANSPORTER IMAGE -->
 		<image
-			@click="map.clickedTransporter(transporterObjProp.id)"
+			@click="eraseMode ? emit('erase', transporterObjProp.id) : map.clickedTransporter(transporterObjProp.id)"
 			:transform="planeImageTransform"
 			:width="imgWidth"
 			@mouseover="isHovered = true"

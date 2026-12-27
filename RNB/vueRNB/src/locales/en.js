@@ -722,6 +722,9 @@ export default {
 		addBridge: "Bridge",
 		addRoad: "Road",
 		addPowerLine: "Power Line",
+		trainTracks: "Train tracks",
+		erase: "Erase",
+		eraseHint: "Erase: click an item of the selected type to remove it",
 	},
 	io: {
 		olderVersion: "It appears you have an older version of the game. Please refresh the page",

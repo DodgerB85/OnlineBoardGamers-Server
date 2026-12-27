@@ -294,6 +294,23 @@ export function updateHexInternalPowerLines(hexId, nodeIds) {
 	}
 }
 
+// Rebuild a hex's internal road/power/track paths from the edges that are still connected to it.
+export function recomputeHexInternalPaths(hexId) {
+	const hex = model.getHexByID(hexId)
+	if (!hex) return
+	const nodeCount = hex.nodeEdges.length
+	hex.edgeHasRoad = util.makeArrayOfSizeWithFill(nodeCount, false)
+	hex.edgeHasPowerLine = util.makeArrayOfSizeWithFill(nodeCount, false)
+	hex.edgeHasTrainTrack = util.makeArrayOfSizeWithFill(nodeCount, false)
+
+	const entryNodes = (entryPoints) => util.boolFilter(util.indexArray(entryPoints.length), entryPoints)
+	updateHexInternalRoads(hexId, entryNodes(existingEntryPoints(hexId)))
+	updateHexInternalPowerLines(hexId, entryNodes(existingPowerLineEntryPoints(hexId)))
+	const trackNodes = entryNodes(existingTrainTrackEntryPoints(hexId))
+	if (trackNodes.length > 0) updateHexInternalTrainTracks(hexId, trackNodes)
+	refreshUseTrainsFlag()
+}
+
 export function existingTrainTrackEntryPoints(hexId) {
 	const store = useModelStore()
 	const hex = model.getHexByID(hexId)
@@ -851,6 +868,23 @@ export function addRoadToMap_core([fromHexID, fromBucketId], [toHexID, toBucketI
 	}
 }
 
+export function removeRoadFromMap_core(edgeID, lane) {
+	return removeEdgeLaneFromMap(edgeID, lane, "hasRoad")
+}
+
+export function removePowerLineFromMap_core(edgeID, lane) {
+	return removeEdgeLaneFromMap(edgeID, lane, "hasPowerLine")
+}
+
+function removeEdgeLaneFromMap(edgeID, lane, key) {
+	const store = useModelStore()
+	const edge = store.mapData.edgeData[edgeID]
+	if (!edge || !edge[key] || !edge[key][lane]) return false
+	edge[key][lane] = false
+	for (const hexID of edge.edgeHexIDs) if (hexID >= 0) recomputeHexInternalPaths(hexID)
+	return true
+}
+
 export function addPowerLineToMap([fromHexID, fromBucketId], [toHexID, toBucketId], deductResources) {
 	const store = useModelStore()
 
@@ -974,6 +1008,10 @@ export function addTrainTrackToMap_core([fromHexID, fromBucketId], [toHexID, toB
 	updateHexInternalTrainTracks(toHexID, [getTrainTrackEntryNode(toHex, toHexSide, lane, laneCount, edgeData)])
 	refreshUseTrainsFlag()
 	return true
+}
+
+export function removeTrainTrackFromMap_core(edgeID, lane) {
+	return removeEdgeLaneFromMap(edgeID, lane, "hasTrainTrack")
 }
 
 // Which tile areas can the chain continue to from this tile area?
@@ -1631,6 +1669,7 @@ export function addBridgeToMap_core(hexID, transporterID, bridgeArr, deductResou
 	hex.nodeEdges.push(bridgeArr)
 	hex.edgeHasRoad.push(false)
 	hex.edgeHasPowerLine.push(false)
+	hex.edgeHasTrainTrack.push(false)
 	hex.builtBridges.push(bridgeArr)
 	let a = hex.bucketIdsCurrent[hex.nodeBucketIds[bridgeArr[0]]]
 	let b = hex.bucketIdsCurrent[hex.nodeBucketIds[bridgeArr[1]]]
@@ -1664,6 +1703,34 @@ export function addBridgeToMap_core(hexID, transporterID, bridgeArr, deductResou
 	// Re-draw internal power line segments too - bridges are power line entry points
 	const isPowerLineEntryPoint = existingPowerLineEntryPoints(hexID)
 	updateHexInternalPowerLines(hexID, util.boolFilter(util.indexArray(isPowerLineEntryPoint.length), isPowerLineEntryPoint))
+}
+
+export function removeBridgeFromMap_core(hexID, bridgeArr) {
+	const hex = model.getHexByID(hexID)
+	if (!hex) return false
+	const builtIndex = hex.builtBridges.findIndex((bridge) => util.arraysEqual(bridge, bridgeArr))
+	if (builtIndex === -1) return false
+	hex.builtBridges.splice(builtIndex, 1)
+
+	// Bridge edges are appended to nodeEdges when built; remove the last matching one.
+	for (let i = hex.nodeEdges.length - 1; i >= 0; i--) {
+		if (!util.arraysEqual(hex.nodeEdges[i], bridgeArr)) continue
+		hex.nodeEdges.splice(i, 1)
+		break
+	}
+
+	// Rebuild the remaining bucket merges from the initial buckets.
+	hex.bucketIdsCurrent = [...hex.bucketIdsInitial]
+	for (const bridge of hex.builtBridges) {
+		const a = hex.bucketIdsCurrent[hex.nodeBucketIds[bridge[0]]]
+		const b = hex.bucketIdsCurrent[hex.nodeBucketIds[bridge[1]]]
+		const minVal = Math.min(a, b)
+		const maxVal = Math.max(a, b)
+		if (minVal === maxVal) continue
+		hex.bucketIdsCurrent = hex.bucketIdsCurrent.map((id) => (id === maxVal ? minVal : id))
+	}
+	recomputeHexInternalPaths(hexID)
+	return true
 }
 
 export function checkAddingBuildingToMap(bldgNum) {
