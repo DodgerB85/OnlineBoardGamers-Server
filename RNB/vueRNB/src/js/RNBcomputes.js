@@ -111,6 +111,15 @@ function trainTrackSegmentsToPath(segments, scale, free) {
 	return chains
 }
 
+function isMountainRingHex(hex) {
+	return rf.GROUP_MOUNTAIN.includes(hex.hexTerrainID)
+}
+
+function addMountainTrackSpoke(hex, entryNode, segments) {
+	if (!isMountainRingHex(hex) || entryNode < 0) return
+	segments.push([[0, 0], hex.vertices[entryNode]])
+}
+
 export const computedHexes = computed(() => {
 	const store = useModelStore()
 	const personal = usePersonalStore()
@@ -140,7 +149,8 @@ export const computedHexes = computed(() => {
 		const hex = computedHexes[i]
 		computedHexes[i].roadSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasRoad).map((arr) => arr.map((a) => hex.vertices[a]))
 		computedHexes[i].powerLineSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasPowerLine).map((arr) => arr.map((a) => hex.vertices[a]))
-		computedHexes[i].trainTrackSegments = util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasTrainTrack || []).map((arr) => arr.map((a) => hex.vertices[a]))
+		// Mountain tiles route roads around their ring, but trains should run straight through the centre like normal hexes.
+		computedHexes[i].trainTrackSegments = isMountainRingHex(hex) ? [] : util.boolFilter(computedHexes[i].nodeEdges, computedHexes[i].edgeHasTrainTrack || []).map((arr) => arr.map((a) => hex.vertices[a]))
 		const resourcesOnHex = model.resourcesOnHex(hex.hexID).concat(pendingMineGoods.filter((res) => res.location[1] === hex.hexID))
 		let buildingsOnHex = model.buildingsOnHex(hex.hexID)
 		let homeMarkersOnHex = model.homeMarkersOnHex(hex.hexID)
@@ -374,7 +384,10 @@ export const computedHexes = computed(() => {
 					const hex = hexes[j]
 					const side = hexSides[j]
 					const entryNode = hex.sideNodeIds[side]
-					if (entryNode !== -1) hex.trainTrackSegments.push([hex.nodeVertexDefinitions[entryNode], coord.relative([side, 0.5, 0])].map((c) => toXY(c, true)))
+					if (entryNode !== -1) {
+						hex.trainTrackSegments.push([hex.nodeVertexDefinitions[entryNode], coord.relative([side, 0.5, 0])].map((c) => toXY(c, true)))
+						addMountainTrackSpoke(hex, entryNode, hex.trainTrackSegments)
+					}
 				}
 			}
 		} else {
@@ -395,6 +408,7 @@ export const computedHexes = computed(() => {
 					hex.trainTrackSegments.push(
 						[hex.nodeVertexDefinitions[cityEntryNode], coord.relative([side, rf.ROAD_SIDE_ALIGNMENT + (1 - 2 * rf.ROAD_SIDE_ALIGNMENT) * lr, 0])].map((c) => toXY(c, true))
 					)
+					addMountainTrackSpoke(hex, cityEntryNode, hex.trainTrackSegments)
 				}
 			}
 		}

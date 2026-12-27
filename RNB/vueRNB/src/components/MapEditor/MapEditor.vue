@@ -54,6 +54,65 @@ const customRuleOptions = [
 	{ value: rf.CR_ONLY_START_WITH_1_DONKEY, labelKey: "mapEditor.customRuleOnly1Donkey" },
 ]
 
+const eraseTypeOptions = [
+	{ value: "goods", labelKey: "mapEditor.scenarioGoods" },
+	{ value: "buildings", labelKey: "mapEditor.scenarioBuilding" },
+	{ value: "transporters", labelKey: "mapEditor.scenarioTransporter" },
+	{ value: "bridges", labelKey: "mapEditor.addBridge" },
+	{ value: "roads", labelKey: "mapEditor.addRoad" },
+	{ value: "powerLines", labelKey: "mapEditor.addPowerLine" },
+	{ value: "trainTracks", labelKey: "mapEditor.trainTracks" },
+]
+
+function erasing(type) {
+	return store.context.action === rf.ACT_MAP_EDITOR_ERASE && store.context.mapEditorEraseType === type
+}
+
+const edgeEraseKeyByType = { roads: "hasRoad", powerLines: "hasPowerLine", trainTracks: "hasTrainTrack" }
+
+// Clickable overlays along each existing road/power/track boundary side in erase mode.
+const eraseEdgeOverlays = computed(() => {
+	const key = edgeEraseKeyByType[store.context.mapEditorEraseType]
+	if (store.context.action !== rf.ACT_MAP_EDITOR_ERASE || !key) return []
+	const angle = store.hexStyle === rf.FLAT ? Math.PI / 6 : 0
+	const cos = Math.cos(angle)
+	const sin = Math.sin(angle)
+	const corners = store.VERTICES_POINTY_EXT
+	const toSvg = (hex, p) => {
+		const x = p[0] * store.RATIO
+		const y = p[1] * store.RATIO
+		return [hex.rawXY[0] + x * cos - y * sin, hex.rawXY[1] + x * sin + y * cos]
+	}
+	const overlays = []
+	for (const edge of store.mapData.edgeData) {
+		const lanes = edge[key] || []
+		const hex = model.getHexByID(edge.edgeHexIDs[0])
+		if (!hex) continue
+		const side = edge.joiningSides[0]
+		const a = corners[side]
+		const b = corners[(side + 1) % 6]
+		const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+		for (let lane = 0; lane < lanes.length; lane++) {
+			if (!lanes[lane]) continue
+			let p1 = a
+			let p2 = b
+			if (lanes.length > 1) {
+				let node
+				if (hex.hexTerrainID === rf.CITY) node = map.cityBankNodeForEdgeSlot(hex, side, edge, lane)
+				else node = hex.cornerNodeIds[side][lane]
+				const nodePos = node >= 0 ? hex.vertices[node] : null
+				const nearA = !nodePos || Math.hypot(nodePos[0] - a[0], nodePos[1] - a[1]) <= Math.hypot(nodePos[0] - b[0], nodePos[1] - b[1])
+				p1 = nearA ? a : mid
+				p2 = nearA ? mid : b
+			}
+			const [x1, y1] = toSvg(hex, p1)
+			const [x2, y2] = toSvg(hex, p2)
+			overlays.push({ key: `${edge.edgeID}-${lane}`, edgeID: edge.edgeID, lane, d: `M${x1} ${y1} L${x2} ${y2}` })
+		}
+	}
+	return overlays
+})
+
 // Solo scenarios can override the normal 20-turn length (TL saved with the map setup data)
 const customTurnLimit = computed(() => store.mapData.setupData.TL || 0)
 const hasCustomTurnLimit = computed(() => customTurnLimit.value > 0)
@@ -613,6 +672,14 @@ store.refSize = 2400
 			<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE }" @click="ME.setupAddScenarioPowerLine()">
 				{{ store.context.action === rf.ACT_ADMIN_ADD_POWER_LINE ? "×" : $t("mapEditor.addPowerLine") }}
 			</button>
+			<span class="scenarioTool">
+				<select v-model="store.context.mapEditorEraseType" class="scenarioSelect" :title="$t('mapEditor.erase')" @change="ME.refreshEraseHighlights()">
+					<option v-for="option in eraseTypeOptions" :key="option.value" :value="option.value">{{ $t(option.labelKey) }}</option>
+				</select>
+				<button class="actionsLineButton" :class="{ scenarioToolActive: store.context.action === rf.ACT_MAP_EDITOR_ERASE }" @click="ME.setupEraseScenarioElement()" :title="$t('mapEditor.eraseHint')">
+					{{ store.context.action === rf.ACT_MAP_EDITOR_ERASE ? "×" : $t("mapEditor.erase") }}
+				</button>
+			</span>
 		</div>
 		<div
 			id="hexMapEditorDIV"
@@ -664,7 +731,7 @@ store.refSize = 2400
 						<!-- BRIDGES -->
 						<g v-if="store.mapData.displaySettings.showBridges">
 							<g v-for="(bridgeEntry, bridgeIdx) in hex.builtBridges" :key="bridgeIdx">
-								<path :transform="store.hexStyle === rf.FLAT ? 'rotate(0 0 0)' : ''" :d="view.getBridgeSVGpath(hex.hexID, bridgeEntry, false, false).bridgeD" stroke="black" :stroke-width="40 * store.RATIO" fill="none" />
+								<path :transform="store.hexStyle === rf.FLAT ? 'rotate(0 0 0)' : ''" :d="view.getBridgeSVGpath(hex.hexID, bridgeEntry, false, false).bridgeD" stroke="black" :stroke-width="40 * store.RATIO" fill="none" :class="{ eraseTargetPath: erasing('bridges') }" @click="erasing('bridges') ? ME.eraseBridge(hex.hexID, bridgeEntry) : null" />
 							</g>
 						</g>
 						<!-- TRAIN TRACKS (style 1) - roads draw over them -->
@@ -718,7 +785,7 @@ store.refSize = 2400
 						<g v-for="(bldg, idx2) in hex.buildingGfxs" :key="idx2">
 							<rect
 								:class="highlight.shouldHighlightItem(rf.ITEM_BUILT_BUILDING, bldg.id) ? 'bldgHighlight' : 'bldgNormal'"
-								@click="map.clickedBuilding(bldg.id)"
+								@click="erasing('buildings') ? ME.eraseBuilding(bldg.id) : map.clickedBuilding(bldg.id)"
 								:x="vec.scaleBy(store.RATIO, vec.sum(bldg.pos, vec.scaleBy(-0.5, [bldg.width, bldg.height])))[0]"
 								:y="vec.scaleBy(store.RATIO, vec.sum(bldg.pos, vec.scaleBy(-0.5, [bldg.width, bldg.height])))[1]"
 								:width="bldg.width * store.RATIO"
@@ -729,8 +796,8 @@ store.refSize = 2400
 								}" />
 						</g>
 						<!-- MINE -->
-						<g v-if="hex.mineData.length > 0">
-							<circle class="mineSVGcircle" :cx="hex.mineData[1][0] * store.RATIO" :cy="hex.mineData[1][1] * store.RATIO" :r="115 * store.RATIO" fill="gray" stroke="#734A36" :stroke-width="50 * store.RATIO" />
+						<g v-if="hex.mineData.length > 0" @click="erasing('buildings') ? ME.eraseBuilding(hex.mineData[0]) : null">
+							<circle class="mineSVGcircle" :class="{ bldgHighlight: erasing('buildings') && store.context.buildingIDsToHighlight.includes(hex.mineData[0]) }" :cx="hex.mineData[1][0] * store.RATIO" :cy="hex.mineData[1][1] * store.RATIO" :r="115 * store.RATIO" fill="gray" stroke="#734A36" :stroke-width="50 * store.RATIO" />
 							<!-- Iron Number -->
 							<text
 								:x="hex.mineData[1][0] * store.RATIO - 40 * store.RATIO"
@@ -772,7 +839,7 @@ store.refSize = 2400
 										strokeWidth: store.context.resourceIDsToHighlight.includes(resGfx.id) ? 20 * store.RATIO : 5 * store.RATIO,
 									}"
 									:class="[store.context.resourceIDsToHighlight.includes(resGfx.id) ? 'resHighlight' : 'resNormal']"
-									@click="map.clickedRes($event, hex.hexID, resGfx.id)"
+									@click="erasing('goods') ? ME.eraseResource(resGfx.id) : map.clickedRes($event, hex.hexID, resGfx.id)"
 									:x="getResGfxPos(resGfx, 0)"
 									:y="getResGfxPos(resGfx, 1)"
 									:width="resGfx.width * store.RATIO"
@@ -813,6 +880,11 @@ store.refSize = 2400
 						fill="#E74C3C"
 						stroke="#1C2526"
 						:stroke-width="Math.max(2, 4 * store.RATIO)" />
+				</g>
+
+				<!-- ERASE TARGETS: roads, power lines, train tracks -->
+				<g v-if="eraseEdgeOverlays.length">
+					<path v-for="overlay in eraseEdgeOverlays" :key="overlay.key" :d="overlay.d" class="eraseEdgePath" :style="{ strokeWidth: 56 * store.RATIO + 'px' }" @click="ME.eraseEdgeLane(overlay.edgeID, overlay.lane)" />
 				</g>
 
 				<!-- MAP EDITOR BUTTONS-->
@@ -926,10 +998,10 @@ store.refSize = 2400
 					</transition-group>
 				-->
 					<g v-for="transporterObj in model.getAllInGameTransporters()" :key="transporterObj.id">
-						<TransporterSVGimg v-if="!loc.isOnAnyTransporter(transporterObj.location)" :transporterObjProp="transporterObj" />
+						<TransporterSVGimg v-if="!loc.isOnAnyTransporter(transporterObj.location)" :transporterObjProp="transporterObj" :eraseMode="erasing('transporters')" @erase="ME.eraseTransporter" />
 					</g>
 					<g v-for="transporterObj in model.getAllInGameTransporters()" :key="transporterObj.id">
-						<TransporterSVGimg v-if="loc.isOnAnyTransporter(transporterObj.location)" :transporterObjProp="transporterObj" />
+						<TransporterSVGimg v-if="loc.isOnAnyTransporter(transporterObj.location)" :transporterObjProp="transporterObj" :eraseMode="erasing('transporters')" @erase="ME.eraseTransporter" />
 					</g>
 				</g>
 
@@ -1257,6 +1329,28 @@ store.refSize = 2400
 	opacity: 0.8;
 	fill: lightgreen;
 	stroke: lightgreen;
+}
+
+.eraseTargetPath {
+	stroke: #e74c3c;
+	cursor: pointer;
+}
+
+.eraseTargetPath:hover {
+	stroke: lightgreen;
+}
+
+.eraseEdgePath {
+	fill: none;
+	stroke: #e74c3c;
+	stroke-opacity: 0.85;
+	stroke-linecap: round;
+	cursor: pointer;
+}
+
+.eraseEdgePath:hover {
+	stroke: lightgreen;
+	stroke-opacity: 1;
 }
 
 .bridgeOptionPath {
