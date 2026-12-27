@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 10;
+pub const RULES_VERSION: u32 = 11;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -54,6 +54,9 @@ pub struct Config {
     /// Replay a pre-RULES_VERSION-10 save whose setup omitted starting ships.
     #[serde(skip)]
     pub legacy_setup: bool,
+    /// Replay a pre-RULES_VERSION-11 save whose rules treated Military Affairs as a treasury.
+    #[serde(skip)]
+    pub legacy_treasury: bool,
 }
 
 /// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
@@ -75,6 +78,7 @@ impl Default for Config {
             seed: 1,
             difficulty: Difficulty::Normal,
             legacy_setup: false,
+            legacy_treasury: false,
         }
     }
 }

@@ -101,7 +101,8 @@ test("history rows use the same wording", () => {
 
 test("amounts, firm actions and policies name what they do", () => {
 	const view = { ctx: { n: 3, list: ["a", "b"] }, decision: { seat: 0 }, ships: [{ fatigued: true }], dial: 13, vote: { law: 0 } };
-	assert.equal(describeOption({ amount: 3 }, who, "chairmanAllocate", view), "Allocate £3 to President of Bombay");
+	assert.equal(describeOption({ amount: 3 }, who, "chairmanAllocate", view), "Allocate £3 to President of Madras");
+	assert.equal(describeOption({ amount: 3 }, who, "chairmanAllocate", { ...view, ctx: { n: 0, office: { president: 0 } } }), "Allocate £3 to President of Bombay");
 	assert.equal(describeOption({ amount: 5 }, who, "tradeSpend", view), "Spend £5 on trade (3 dice)");
 	assert.equal(label("done", "firmsAct"), "Finish firm actions");
 	assert.match(describeOption({ dissolve: { manager: 0 } }, who, "firmsAct", view), /^Dissolve your firm/);
