@@ -377,6 +377,11 @@ export async function saveModuleSelection(moduleIndex) {
 	if (pLen === 4 && draftedModules.length >= 4) nextPhase = true
 	if (pLen === 5 && draftedModules.length >= 5) nextPhase = true
 	if (pLen === 6 && draftedModules.length >= 6) nextPhase = true
+	// Everyone passing in a row means nobody wants another module: end the draft
+	if (!nextPhase && SM === 999 && pLen > 0) {
+		const lastChoices = store.externalStartingOptions.slice(-pLen)
+		if (lastChoices.length === pLen && lastChoices.every((option) => option === 999)) nextPhase = true
+	}
 
 	if (nextPhase) {
 		let index300 = store.externalStartingOptions.indexOf(300)
