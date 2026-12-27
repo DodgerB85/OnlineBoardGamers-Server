@@ -256,6 +256,7 @@ export const useModelStore = defineStore("store", () => {
 
 		newRoadInfo: [],
 		newTrainTrackInfo: [],
+		mapEditorEraseType: "roads",
 		transporterMoveInfo: [],
 		resIDbeingMoved: -1,
 		transporterIDbeingDropped: -1,

@@ -334,6 +334,34 @@ test("a track ending on a mountain tile reaches that tile", { skip: skip }, () =
 	assert.equal(model.getTransporterByID(0).location[1], 1, "the donkey reaches the terminal mountain tile")
 })
 
+test("train tracks run straight through a mountain tile with a junction", { skip: skip }, () => {
+	setActivePinia(createPinia())
+	const store = useModelStore()
+	store.mapData.hexData.splice(0)
+	store.mapData.edgeData.splice(0)
+
+	const mountain = hd.createActualHex([0, 0, 0], 0, rf.MOUNTAIN_1)
+	mountain.hexID = 0
+	store.mapData.hexData.push(mountain)
+	for (const coord of [[0, 1, -1], [0, -1, 1], [1, 0, -1]]) {
+		const hex = hd.createActualHex(coord, 0, rf.PASTURE_1)
+		hex.hexID = store.mapData.hexData.length
+		store.mapData.hexData.push(hex)
+		map.addNewEdge([0, hex.hexID])
+	}
+	hd.updateAllHexRawXY()
+	for (const hexID of [1, 2, 3]) {
+		assert.equal(map.addTrainTrackToMap_core([hexID, 0], [0, 0]), true, `track joins mountain and tile ${hexID}`)
+	}
+
+	const rendered = computes.computedHexes.value.find((h) => h.hexID === 0)
+	assert.equal(rendered.fullTrainTrackPathZP.length, 3, "three tracks radiate from the centre")
+	for (const chain of rendered.fullTrainTrackPathZP) {
+		assert.match(chain.d, /^M0 0 /, "each chain starts at the tile centre, not on the road ring")
+		assert.ok(!chain.d.includes("L"), "the mainline is straight rather than following the ring")
+	}
+})
+
 test("a goose on the tile can pay the train fare", { skip: skip }, () => {
 	const { startBucket } = setupTrainRideMap()
 	model.addResourceToGame_core(rf.RES_GOOSE, [rf.LOCATION_BUCKET, 0, startBucket], 9)

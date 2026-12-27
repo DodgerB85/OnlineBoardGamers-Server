@@ -190,3 +190,74 @@ test("the map editor tools write the compact setup keys", skip, () => {
 	assert.ok(!store.mapData.edgeData[0].hasTrainTrack.some(Boolean), "the power line tool must not add train tracks")
 	assert.equal(store.mapData.hexData[0].builtBridges.length, 1)
 })
+
+test("map editor erase tools remove scenario elements from the model and setup data", skip, () => {
+	const { store, river } = setupMap()
+	store.mapData.setupData = {}
+	const edge = store.mapData.edgeData[0]
+
+	ME.setupAddScenarioResource()
+	ME.clickedHighlight([0, [0]])
+	ME.setupAddScenarioBuilding()
+	ME.clickedHighlight([1, [0]])
+	ME.setupAddScenarioTransporter()
+	ME.clickedHighlight([0, [0]])
+	ME.setupAddScenarioRoad()
+	ME.clickedHighlight([0, [0]])
+	ME.clickedHighlight([1, [0]])
+	ME.setupAddScenarioPowerLine()
+	ME.clickedHighlight([0, [0]])
+	ME.clickedHighlight([1, [0]])
+	ME.setupAddScenarioBridge()
+	ME.clickedScenarioBridge([0, river.bridges[0]])
+	const pasture2 = hd.createActualHex([0, 2, -2], 0, rf.PASTURE_1)
+	pasture2.hexID = store.mapData.hexData.length
+	store.mapData.hexData.push(pasture2)
+	map.addNewEdge([1, 2])
+	assert.equal(map.addTrainTrackToMap_core([1, 0], [2, 0]), true, "track added")
+	const trackEdge = store.mapData.edgeData.find((e) => e.hasTrainTrack?.some(Boolean))
+	assert.ok(trackEdge, "tracked edge found")
+
+	store.context.mapEditorEraseType = "goods"
+	ME.setupEraseScenarioElement()
+	assert.ok(store.context.resourceIDsToHighlight.includes(store.ALL_RESOURCES[0].id), "erase mode highlights goods")
+	ME.eraseResource(store.ALL_RESOURCES[0].id)
+	assert.equal(store.ALL_RESOURCES[0].location[0], rf.LOCATION_OOB, "good erased from the map")
+	assert.equal(store.mapData.setupData.RX, undefined, "good erased from setup data")
+
+	store.context.mapEditorEraseType = "buildings"
+	ME.refreshEraseHighlights()
+	ME.eraseBuilding(store.ALL_BUILDINGS[0].id)
+	assert.equal(store.ALL_BUILDINGS[0].location[0], rf.LOCATION_OOB, "building erased from the map")
+	assert.equal(store.mapData.setupData.BX, undefined, "building erased from setup data")
+
+	store.context.mapEditorEraseType = "transporters"
+	ME.refreshEraseHighlights()
+	ME.eraseTransporter(store.ALL_TRANSPORTERS[0].id)
+	assert.equal(store.ALL_TRANSPORTERS[0].location[0], rf.LOCATION_OOB, "transporter erased from the map")
+	assert.equal(store.mapData.setupData.TX, undefined, "transporter erased from setup data")
+
+	store.context.mapEditorEraseType = "bridges"
+	ME.eraseBridge(0, river.bridges[0])
+	assert.equal(river.builtBridges.length, 0, "bridge erased from the hex")
+	assert.equal(store.mapData.setupData.BR, undefined, "bridge erased from setup data")
+
+	store.context.mapEditorEraseType = "roads"
+	const roadLane = edge.hasRoad.indexOf(true)
+	ME.eraseEdgeLane(edge.edgeID, roadLane)
+	assert.ok(!edge.hasRoad.some(Boolean), "road lane erased")
+	assert.equal(store.mapData.setupData.RD, undefined, "road erased from setup data")
+
+	store.context.mapEditorEraseType = "powerLines"
+	const powerLane = edge.hasPowerLine.indexOf(true)
+	ME.eraseEdgeLane(edge.edgeID, powerLane)
+	assert.ok(!edge.hasPowerLine.some(Boolean), "power line lane erased")
+	assert.equal(store.mapData.setupData.PL, undefined, "power line erased from setup data")
+
+	store.context.mapEditorEraseType = "trainTracks"
+	const trackLane = trackEdge.hasTrainTrack.indexOf(true)
+	ME.eraseEdgeLane(trackEdge.edgeID, trackLane)
+	assert.ok(!trackEdge.hasTrainTrack.some(Boolean), "train track lane erased")
+	assert.equal(store.gameOptions.useTrains, false, "the map flag clears when the last track is erased")
+	assert.ok(!store.mapData.hexData.some((hex) => hex.edgeHasTrainTrack.some(Boolean)), "internal track geometry is rebuilt")
+})
