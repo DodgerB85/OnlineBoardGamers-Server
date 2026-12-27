@@ -21,16 +21,21 @@ fn rules_version() -> u32 {
     RULES_VERSION
 }
 
-fn opening_with(config_json: &str, legacy_setup: bool) -> Result<State, Value> {
+fn opening_with(
+    config_json: &str,
+    legacy_setup: bool,
+    legacy_treasury: bool,
+) -> Result<State, Value> {
     let mut config: Config =
         serde_json::from_str(config_json).map_err(|e| json!({"error": format!("config: {e}")}))?;
     config.legacy_setup = legacy_setup;
+    config.legacy_treasury = legacy_treasury;
     State::new(config).map_err(|e| json!({"error": e.to_string()}))
 }
 
 #[cfg(test)]
 fn opening(config_json: &str) -> Result<State, Value> {
-    opening_with(config_json, false)
+    opening_with(config_json, false, false)
 }
 
 fn apply(state: &mut State, seat: u8, action: &Action) -> Result<(), Value> {
@@ -79,8 +84,9 @@ fn replay_with(
     config_json: &str,
     log: &[(u8, Action)],
     legacy_setup: bool,
+    legacy_treasury: bool,
 ) -> Result<(State, usize, usize), Value> {
-    let mut state = opening_with(config_json, legacy_setup)?;
+    let mut state = opening_with(config_json, legacy_setup, legacy_treasury)?;
     let (mut last_reveal, mut last_handoff) = (0, 0);
     for (index, (seat, action)) in log.iter().enumerate() {
         let (revealed, handoff) = transition(&mut state, *seat, action)?;
@@ -94,14 +100,24 @@ fn replay_with(
     Ok((state, last_reveal, last_handoff))
 }
 
-/// Replay the fixed setup first; pre-10 logs whose decisions depended on missing ships fall back.
+/// The current rules first, then the legacy combinations older logs were saved under.
+const LEGACY_MODES: [(bool, bool); 4] = [(false, false), (false, true), (true, true), (true, false)];
+
 fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Value> {
     let log: Vec<(u8, Action)> =
         serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
-    match replay_with(config_json, &log, false) {
-        Ok(result) => Ok(result),
-        Err(first_error) => replay_with(config_json, &log, true).map_err(|_| first_error),
+    let mut first_error = None;
+    for (legacy_setup, legacy_treasury) in LEGACY_MODES {
+        match replay_with(config_json, &log, legacy_setup, legacy_treasury) {
+            Ok(result) => return Ok(result),
+            Err(error) => {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+            }
+        }
     }
+    Err(first_error.unwrap())
 }
 
 /// The choice a departed seat makes: Done, else No, else the first option.
@@ -340,11 +356,18 @@ fn timeline(
     admin: bool,
     all: bool,
 ) -> Result<Value, Value> {
-    match timeline_with(config, entries, viewer, admin, all, false) {
-        Ok(value) => Ok(value),
-        Err(first_error) => timeline_with(config, entries, viewer, admin, all, true)
-            .map_err(|_| first_error),
+    let mut first_error = None;
+    for (legacy_setup, legacy_treasury) in LEGACY_MODES {
+        match timeline_with(config, entries, viewer, admin, all, legacy_setup, legacy_treasury) {
+            Ok(value) => return Ok(value),
+            Err(error) => {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+            }
+        }
     }
+    Err(first_error.unwrap())
 }
 
 fn timeline_with(
@@ -354,8 +377,9 @@ fn timeline_with(
     admin: bool,
     all: bool,
     legacy_setup: bool,
+    legacy_treasury: bool,
 ) -> Result<Value, Value> {
-    let initial = opening_with(config, legacy_setup)?;
+    let initial = opening_with(config, legacy_setup, legacy_treasury)?;
     let mut state = initial.clone();
     let mut log: Vec<(u8, Action)> = Vec::new();
     let mut rows = vec![json!({"kind": "start", "step": 0})];
@@ -557,6 +581,36 @@ mod tests {
         ))
         .unwrap();
         assert!(result.get("error").is_none(), "{result}");
+    }
+
+    #[test]
+    fn old_logs_fall_back_to_legacy_treasury_when_the_military_allocation_shrank() {
+        let config = r#"{"players":3,"scenario":"1710","seed":7}"#;
+        let mut old = opening_with(config, false, true).unwrap();
+        let mut log = Vec::new();
+        let mut saw_allocate = false;
+        for _ in 0..600 {
+            if old.is_over() {
+                break;
+            }
+            if old.decision.kind == crate::action::Kind::ChairmanAllocate {
+                saw_allocate = true;
+            }
+            let Some(action) = passive(&old) else { break };
+            let seat = old.decision.seat.unwrap();
+            apply(&mut old, seat, &action).unwrap();
+            log.push(json!([seat, action]));
+            if saw_allocate && old.decision.kind != crate::action::Kind::ChairmanAllocate {
+                break;
+            }
+        }
+        assert!(saw_allocate);
+        assert_eq!(old.treasury[crate::action::Office::Military.ix()], 3);
+        let (state, _, _) = replay(config, &json!(log).to_string()).unwrap();
+        assert_eq!(
+            serde_json::to_value(old.view(None)).unwrap(),
+            serde_json::to_value(state.view(None)).unwrap()
+        );
     }
 
     #[test]

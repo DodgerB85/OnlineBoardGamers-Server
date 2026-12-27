@@ -98,6 +98,28 @@ fn setup_places_starting_ships_in_their_sea_zones() {
 }
 
 #[test]
+fn military_affairs_has_no_treasury() {
+    for (sc, pounds) in [
+        (Scenario::S1710, 3u32),
+        (Scenario::Long1710, 3),
+        (Scenario::S1758, 4),
+        (Scenario::S1813, 3),
+    ] {
+        let s = State::new(cfg(3, sc, 7)).unwrap();
+        assert_eq!(s.treasury[Office::Military.ix()], 0, "{sc:?}");
+        for o in [
+            Office::Trade,
+            Office::Shipping,
+            Office::President(0),
+            Office::President(1),
+            Office::President(2),
+        ] {
+            assert_eq!(s.treasury[o.ix()], pounds, "{sc:?} {o:?}");
+        }
+    }
+}
+
+#[test]
 fn illegal_action_does_not_mutate() {
     let s = State::new(cfg(4, Scenario::S1710, 3)).unwrap();
     let before = serde_json::to_string(&s).unwrap();

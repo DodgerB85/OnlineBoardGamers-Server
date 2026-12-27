@@ -321,8 +321,9 @@ impl State {
         for o in Office::all() {
             if matches!(
                 o,
-                Office::Trade | Office::Shipping | Office::Military | Office::President(_)
-            ) {
+                Office::Trade | Office::Shipping | Office::President(_)
+            ) || (config.legacy_treasury && o == Office::Military)
+            {
                 s.treasury[o.ix()] = p.treasury;
             }
         }
