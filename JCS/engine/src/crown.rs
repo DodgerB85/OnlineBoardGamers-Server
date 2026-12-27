@@ -400,10 +400,11 @@ impl State {
                     v.push((TakeBlackmail, 4));
                 }
             }
-            // the six treasuries; a Governor General uses the Director of Trade's
+            // the Company treasuries; a Governor General uses the Director of Trade's
             FavorStep::Allocate => {
                 let most = self.balance.clamp(0, 3) as u8;
-                for office in (1..=6).map(Office::from_ix) {
+                for &ix in self.allocation_offices() {
+                    let office = Office::from_ix(ix);
                     v.extend((1..=most).map(|amount| (Allocate { office, amount }, 1)));
                 }
             }

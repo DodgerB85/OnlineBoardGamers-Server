@@ -2496,7 +2496,7 @@ mod tests {
             buy(PaidFavor::Allocate { office, amount }, 1)
         };
         assert_eq!(asked(&mut s, FavorStep::Allocate), Some(0));
-        assert_eq!(s.legal_actions().len(), 20, "£1 to £3 for six treasuries, or pass or skip");
+        assert_eq!(s.legal_actions().len(), 17, "£1 to £3 for five treasuries, or pass or skip");
         s.step(to_trade(1));
         s.step(to_trade(3));
         assert_eq!((s.treasury[Office::Trade.ix()], s.balance), (4, 1));

@@ -513,6 +513,19 @@ fn governor_generals_tax_puts_unrest_in_a_different_region_each_time() {
 }
 
 #[test]
+fn chairman_allocates_to_the_five_company_treasuries() {
+    let mut s = game();
+    s.treasury = Default::default();
+    s.balance = 10;
+    s.ctx = Ctx::default();
+    s.ctx.n = 2;
+    s.do_allocate(Action::Amount(5));
+    assert_eq!(s.treasury[Office::President(0).ix()], 5);
+    assert_eq!(s.treasury[Office::Military.ix()], 0);
+    assert_eq!(s.ctx.n, 3);
+}
+
+#[test]
 fn chairman_may_take_debt_between_allocations() {
     // rulebook Chairman: "increase Debt as they allocate"; the first three steps need no consent
     let mut s = game();

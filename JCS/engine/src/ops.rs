@@ -9,6 +9,9 @@ use crate::state::*;
 
 /// Handbook p.4: what a player Chairman allocates to a Crown office for each cube, by climate.
 const ALLOCATE_FAVOR: [u32; 5] = [3, 4, 4, 4, 5];
+/// Company treasuries the Chairman allocates to, in ribbon order. Military Affairs has none.
+const ALLOCATION_OFFICES: [usize; 5] = [1, 2, 4, 5, 6];
+const LEGACY_ALLOCATION_OFFICES: [usize; 6] = [1, 2, 3, 4, 5, 6];
 
 impl State {
     pub(crate) fn op_next(&mut self) {
@@ -303,7 +306,7 @@ impl State {
                 false
             }
             2 => {
-                let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
+                let offices = self.allocation_offices();
                 if self.balance > 0 && self.crown == Some(ch) {
                     if self.crown_allocate() {
                         return true;
@@ -315,10 +318,11 @@ impl State {
                 }
                 if self.ctx.n as usize >= offices.len() - 1 {
                     // the last treasury takes whatever is left
-                    self.allocate(offices[5], self.balance as u32);
+                    self.allocate(offices[offices.len() - 1], self.balance as u32);
                     self.chairman_done();
                     return false;
                 }
+                self.ctx.office = Some(Office::from_ix(offices[self.ctx.n as usize]));
                 self.decide(ch, Kind::ChairmanAllocate);
                 true
             }
@@ -409,10 +413,18 @@ impl State {
             }
         }
         if let Action::Amount(n) = a {
-            let offices: [usize; 6] = [1, 2, 3, 4, 5, 6];
+            let offices = self.allocation_offices();
             let idx = self.ctx.n as usize;
             self.allocate(offices[idx], n);
             self.ctx.n += 1;
+        }
+    }
+
+    pub(crate) fn allocation_offices(&self) -> &'static [usize] {
+        if self.config.legacy_treasury {
+            &LEGACY_ALLOCATION_OFFICES
+        } else {
+            &ALLOCATION_OFFICES
         }
     }
 

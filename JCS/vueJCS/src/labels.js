@@ -213,7 +213,7 @@ function blackmailTarget(n) {
 	return f("Swap %s and %s", TOKENS[a], TOKENS[b]);
 }
 const AMOUNT = {
-	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, officeName(view.ctx.n + 1)) : f("Allocate £%s", n),
+	chairmanAllocate: (n, view) => view ? f("Allocate £%s to %s", n, officeName(allocationOffice(view))) : f("Allocate £%s", n),
 	chairmanDebt: (n) => (n ? f("Raise Company debt by %s", n) : t("No new debt")),
 	tradeSpend: (n, view) => view ? f("Spend £%s on trade (%s)", n, dice(n - view.ctx.list.length)) : f("Spend £%s on trade", n),
 	envoy: (n) => f("Spend £%s on the envoy (%s)", n, dice(n)),
@@ -469,10 +469,14 @@ export function optionTarget(option, view) {
 // Amounts with a place on the board: Debt track spaces (value = steps), chips beside an office box (up to 6 amounts) or one spend popover on the box.
 // The others (firm dividend, London treasury share, defence allies, blackmail targets) have no anchor and stay in the strip.
 const SPEND_OFFICE = { envoy: 1, tradeSpend: 1, governSpend: 7 };
+// Chairman allocation order: Director of Trade, Manager of Shipping, the three Presidencies.
+// The engine names the treasury being funded in ctx.office; the index fallback serves older views.
+const ALLOCATION_OFFICES = [1, 2, 4, 5, 6];
+const allocationOffice = (view) => (view?.ctx?.office != null ? officeIndex(view.ctx.office) : ALLOCATION_OFFICES[view?.ctx?.n ?? 0] ?? 6);
 export const CHIP_MAX = 6;
 export function amountOffice(view) {
 	const kind = view?.decision?.kind;
-	return kind === "chairmanAllocate" ? view.ctx.n + 1 : SPEND_OFFICE[kind];
+	return kind === "chairmanAllocate" ? allocationOffice(view) : SPEND_OFFICE[kind];
 }
 function amountTarget(n, view) {
 	if (view?.decision?.kind === "chairmanDebt") return `debt:${n}`; // 0 = stay: the pawn's own space
@@ -751,7 +755,7 @@ export function decisionHint(kind, view, keys = [], who = String) {
 	const extra = extraAction(view), asked = consent(view, who), ally = kind === "allyApprove" && allyAsk(view, who), nep = nepotism(view, who);
 	const hints = {
 		shipping: () => f("Click a highlighted sea zone to fit, lease or buy a ship there · treasury £%s, spend until £2 or less remains", view.treasury[2]),
-		chairmanAllocate: () => f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName((view.ctx?.n ?? 0) + 1)),
+		chairmanAllocate: () => f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName(allocationOffice(view))),
 		familyExtra: () => extra && f("Granted by %s (only the latest such law counts): {Y} will %s. It does not move your opportunity marker. {N} ends your family phase.", extra.law, extra.what),
 		firmConsent: () => asked && t("This deal needs your consent. {Y} lets it go ahead; {N} blocks it."),
 		allyApprove: () => ally && f("%s wants the local ally %s (strength %s) for £%s from your Presidency's treasury. {Y}: the ally joins their army and you pay. {N}: no purchase.", ally.commander, ally.name, ally.strength, ally.cost),
