@@ -37,4 +37,35 @@ describe("turn order", () => {
 		}
 		expect(played).toEqual(["P1", "P2", "P3", "P4", "P1", "P2", "P3", "P4"])
 	})
+
+	it("keeps the other seats when the server reports only the current player", () => {
+		const rng = new JavaRandom(5)
+		const game = Game.start(
+			["Alice", "Bob"].map((name) => ({ name, color: "RED", type: "HUMAN" })),
+			{ ...defaultOptions("SECOND", {}), playerOrder: "FIXED" },
+			rng,
+		)
+		const store = useModelStore()
+		store.game = game
+		alignToCurrentPlayers(["Alice"])
+		expect(game.state.playerOrder).toEqual(["Alice", "Bob"])
+		game.forceEndTurn("Alice", rng)
+		expect(game.currentPlayer).toBe("Bob")
+	})
+
+	it("repairs a saved player order that lost a seat", () => {
+		const rng = new JavaRandom(5)
+		const game = Game.start(
+			["Alice", "Bob"].map((name) => ({ name, color: "RED", type: "HUMAN" })),
+			{ ...defaultOptions("SECOND", {}), playerOrder: "FIXED" },
+			rng,
+		)
+		const store = useModelStore()
+		store.game = game
+		game.state.playerOrder = ["Alice"]
+		alignToCurrentPlayers(["Alice"])
+		expect(game.state.playerOrder).toEqual(["Alice", "Bob"])
+		game.forceEndTurn("Alice", rng)
+		expect(game.currentPlayer).toBe("Bob")
+	})
 })

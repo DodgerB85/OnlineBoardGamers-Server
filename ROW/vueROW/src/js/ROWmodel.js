@@ -276,11 +276,23 @@ export function alignToCurrentPlayers(order) {
 	if (!order?.length) return false
 	const valid = order.filter((n) => g.state.playerStates[n])
 	if (valid.length === 0) return false
-	const liveOrder = turnQueue(g.state.playerOrder, g.currentPlayer)
-	const same = valid.length === liveOrder.length && valid.every((name, index) => name === liveOrder[index])
+	// Keep every known seat in the cycle. A server read during a save can
+	// briefly list only the current player; dropping the rest ends the game
+	// for them (and their turns loop back to the current player).
+	const cycle = [...(g.state.playerOrder ?? [])]
+	for (const player of g.state.players) {
+		if (!cycle.includes(player.name) && g.state.playerStates[player.name]) cycle.push(player.name)
+	}
+	const aligned = [...valid, ...cycle.filter((name) => !valid.includes(name))]
+	const liveOrder = turnQueue(cycle, g.currentPlayer)
+	const same =
+		g.currentPlayer === aligned[0] &&
+		aligned.length === liveOrder.length &&
+		aligned.every((name, index) => name === liveOrder[index]) &&
+		aligned.length === (g.state.playerOrder ?? []).length
 	if (same) return false
-	g.state.playerOrder = valid
-	g.state.currentPlayer = valid[0]
+	g.state.playerOrder = aligned
+	g.state.currentPlayer = aligned[0]
 	g.beginTurn(false)
 	store.touch()
 	snapshotTurn()

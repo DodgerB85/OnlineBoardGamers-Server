@@ -6,6 +6,7 @@ import zlib
 from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.translation import gettext
@@ -405,8 +406,11 @@ def _promoteNextCurrentPlayer(currentGame, presenter):
         currentGame.serverCurrentPlayerNamesInTurnOrder = []
         currentGame.save()
         return
-    presenter.setCurrentPlayersFromArrInTurnOrder([names[0]])
-    presenter.setServerCurrentPlayerNamesInTurnOrder(names)
+    # Both save the Game row; commit together so a concurrent ROWdata read never
+    # sees a queue with only the current seat or a mismatched gameData/queue pair.
+    with transaction.atomic():
+        presenter.setCurrentPlayersFromArrInTurnOrder([names[0]])
+        presenter.setServerCurrentPlayerNamesInTurnOrder(names)
 
 
 def processROWturn(request):
@@ -682,9 +686,10 @@ def _processROWturn(request):
             return JsonResponse({"syncError": True}, safe=False)
         currentGame.turn = jsonData["turn"]
         currentGame.phase = jsonData["phase"]
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
-        presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
         currentGame.gameData = jsonData["gameData"]
+        with transaction.atomic():
+            presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
+            presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
         # Keep the redo anchor in the same representation as the loaded model.
         if currentGame.rewindTempData:
             currentGame.rewindTempData = json.dumps([currentGame.gameData, _row_server_data(currentGame), _row_all_player_hidden(currentGame)])
@@ -763,8 +768,11 @@ def performSaveROWGame(request, currentGame, jsonData):
     currentGame.latestUpdate = str((int(time.time()) * 1000) + newVer)
 
     if not mid_turn_save:
-        presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=nameToUse, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
-        presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
+        # Both save the Game row; commit together so a concurrent ROWdata read never
+        # sees a queue with only the current seat or a mismatched gameData/queue pair.
+        with transaction.atomic():
+            presenter.setCurrentPlayersFromArrInTurnOrder(jsonData["allIsCurrentPlayers"], acting_username=nameToUse, old_latest_update=oldVer, current_player_seats=jsonData.get("allIsCurrentPlayerSeats"))
+            presenter.setServerCurrentPlayerNamesInTurnOrder(jsonData["allRemainingPlayersInTurnOrder"], seats=jsonData.get("allRemainingPlayerSeats"))
 
     # SAVE BEFORE NOTIFICATIONS
     currentGame.save()
