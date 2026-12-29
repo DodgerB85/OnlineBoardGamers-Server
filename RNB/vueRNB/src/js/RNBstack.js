@@ -966,6 +966,29 @@ export function syncStackHistory() {
  */
 
 // Currently, this ONLY comes from processing stacks, from IO, AFTER you've saved, so must ALWAYS use store.gameflow.turnOrder[0]
+function cityBridgeMatchesAction(entry, cityHexID, bridgeArr) {
+	if (!entry || entry.action !== rf.STACK_BUILD_BRIDGE) return false
+	const stackAction = entry.historyEntry
+	if (stackAction[2] !== cityHexID) return false
+	const hex = model.getHexByID(cityHexID)
+	const bridgeIdx = stackAction.length > 3 ? stackAction[3] : 0
+	return !!(hex && util.arraysEqual(hex.bridges[bridgeIdx], bridgeArr))
+}
+
+function isPairedCityBridgeAction(stack, index) {
+	const entry = stack[index]
+	if (!entry || entry.action !== rf.STACK_BUILD_BRIDGE) return false
+	const stackAction = entry.historyEntry
+	const hex = model.getHexByID(stackAction[2])
+	if (!hex || hex.hexTerrainID !== rf.CITY) return false
+	const bridgeIdx = stackAction.length > 3 ? stackAction[3] : 0
+	const bridgeArr = hex.bridges[bridgeIdx]
+	if (!bridgeArr) return false
+	const otherBridge = map.getOtherCityBridge(stackAction[2], bridgeArr)
+	if (!otherBridge) return false
+	return stack.some((otherEntry, j) => j !== index && cityBridgeMatchesAction(otherEntry, otherBridge.cityHexID, otherBridge.bridgeArr))
+}
+
 export function verifyAndPerformStack(stack, processingFirstPlayer, moveData) {
 	const store = useModelStore()
 
@@ -981,7 +1004,7 @@ export function verifyAndPerformStack(stack, processingFirstPlayer, moveData) {
 	// If any of them are invalid, return false
 	// If all of them are valid, return true
 	for (let i = 0; i < stack.length; i++) {
-		let errorCode = verifySingleStackAction(stack[i])
+		let errorCode = verifySingleStackAction(stack[i], isPairedCityBridgeAction(stack, i))
 		if (errorCode !== 0) {
 			//console.log(`Error verifying entry: ${i} -- Error: ${errorCode} - ${JSON.stringify(stack[i])}`)
 			return {
@@ -1042,7 +1065,7 @@ function resolvePseudoResourceID(resID) {
 	return resID
 }
 
-export function verifySingleStackAction(stackActionData) {
+export function verifySingleStackAction(stackActionData, allowPairedCityBridge = false) {
 	const store = useModelStore()
 
 	const action = stackActionData.action
@@ -1786,6 +1809,14 @@ export function verifySingleStackAction(stackActionData) {
 		if (!reachableResources.some((res) => res.type === rf.RES_STONE)) return 2
 		// Check there isn't already a bridge there
 		if (hexObj.builtBridges.some((b) => b[0] === bridgeArr[0] && b[1] === bridgeArr[1])) return 3
+		// CITY: between two cities both moat bridges must be built together (Double
+		// Bridge); a lone half bridge is only allowed when the other city's bridge
+		// already stands (legacy saves) or this action is paired in the same stack.
+		const otherCityBridge = map.getOtherCityBridge(hexID, bridgeArr)
+		if (otherCityBridge && !allowPairedCityBridge) {
+			const otherBuilt = util.includesArray(model.getHexByID(otherCityBridge.cityHexID).builtBridges, otherCityBridge.bridgeArr)
+			if (!otherBuilt) return 6
+		}
 		return 0
 	}
 	//
@@ -1818,6 +1849,8 @@ export function verifySingleStackAction(stackActionData) {
 		const hex2IsPolder = rf.TERR_IS_POLDER.includes(hex2.currentTerrain)
 		if (hex1IsPolder && hex2IsPolder) return 5
 		if ((hex1IsPolder || hex2IsPolder) && (hex1.currentTerrain === rf.TERR_SEA || hex2.currentTerrain === rf.TERR_SEA)) return 6
+		// CITY: a wall built from a city needs a moat bridge on that side (so never from a city shore towards the sea)
+		if (hex1.hexTerrainID === rf.CITY && !map.cityEdgeHasBridge(transporterHexID, edgeEntry)) return 7
 
 		const transporterLocation = transporterObj.location
 		let resIncreaseDueBuildingFromWater = 0
@@ -2109,13 +2142,10 @@ export function verifySingleStackAction(stackActionData) {
 		// The bridge must be a valid, unbuilt city bridge
 		if (!util.includesArray(cityHex.bridges, bridgeArr)) return 2
 		if (util.includesArray(cityHex.builtBridges, bridgeArr)) return 3
-		// CITY: on a city-city edge the bridge must be the centre one, and the road also needs the other city's bridge
+		// CITY: city-city crossings use Double Bridge & Road, never Road & Bridge
 		const citySide = map.citySideOfBridge(cityHex, bridgeArr)
 		const neighbourID = citySide === -1 ? -1 : cityHex.hexLookup[citySide]
-		const otherCityBridge = map.getOtherCityBridge(cityHexID, bridgeArr)
-		if (neighbourID !== -1 && model.getHexByID(neighbourID).hexTerrainID === rf.CITY) {
-			if (!otherCityBridge || !util.includesArray(model.getHexByID(otherCityBridge.cityHexID).builtBridges, otherCityBridge.bridgeArr)) return 4
-		}
+		if (neighbourID !== -1 && model.getHexByID(neighbourID).hexTerrainID === rf.CITY) return 4
 		// Must have 2 stone (bridge + road)
 		let errorFlag = model.removeResourcesFromGameUsingTransporter(transporterID, [rf.RES_STONE, rf.RES_STONE], true)
 		if (errorFlag > 0) return errorFlag + 10
@@ -3003,7 +3033,7 @@ export function attemptToLoadWholeCurrentMoveStack(currentMoveData, historyPhase
 			rf.doAdminAlrt("Emptry Stack. Error code 3")
 			return
 		}
-		let errorCode = verifySingleStackAction(stack[i])
+		let errorCode = verifySingleStackAction(stack[i], isPairedCityBridgeAction(stack, i))
 		//console.log(`Error code: ${errorCode} - ${JSON.stringify(stack[i])} i=${i}`)
 
 		// If an error is found, stop the stack there, and display the error
