@@ -60,6 +60,9 @@ pub struct Config {
     /// `RULES_VERSION` when the game started. Missing in games from before it was saved.
     #[serde(default)]
     pub version: Option<u32>,
+    /// Old saves: Madras and China were skipped for actions before this log index.
+    #[serde(default)]
+    pub legacy_skip_before: Option<usize>,
 }
 
 /// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
@@ -83,11 +86,17 @@ impl Default for Config {
             legacy_setup: false,
             legacy_treasury: false,
             version: Some(RULES_VERSION),
+            legacy_skip_before: None,
         }
     }
 }
 
 impl Config {
+    pub(crate) fn skips_madras_and_china(&self, action_index: usize) -> bool {
+        self.version.is_none()
+            && self.legacy_skip_before.is_none_or(|before| action_index < before)
+    }
+
     pub fn validate(&self) -> R {
         if !(2..=6).contains(&self.players) {
             return Err(Illegal("players must be 2..=6"));
@@ -355,6 +364,11 @@ pub struct VoteS {
 pub struct State {
     pub version: u32,
     pub config: Config,
+    /// Old saves: skip Madras and China until the configured log index.
+    #[serde(skip)]
+    pub(crate) legacy_skip: bool,
+    #[serde(skip)]
+    pub(crate) applied: usize,
     pub(crate) rng: u64,
     pub turn: u8,
     pub last_turn: u8,

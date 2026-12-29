@@ -33,6 +33,19 @@ def _extension():
     return _native
 
 
+def _with_legacy_skip_switch(state, log_length):
+    """Old saves skipped Madras and China; use the fixed order from their saved point on."""
+    config = state["config"]
+    if not isinstance(config, dict) or config.get("version") is not None:
+        return state
+    before = config.get("legacySkipBefore")
+    if before is None:
+        before = log_length
+    elif before <= log_length:
+        return state
+    return {**state, "config": {**config, "legacySkipBefore": before}}
+
+
 def load(state_json):
     try:
         state = json.loads(state_json) if isinstance(state_json, str) else state_json
@@ -41,7 +54,7 @@ def load(state_json):
     if not isinstance(state, dict) or "config" not in state:
         raise EngineError("The saved position is not a position.")
     if "log" in state:
-        return state
+        return _with_legacy_skip_switch(state, len(state["log"]))
     if "timeline" not in state:
         raise EngineError("The saved position has no log.")
     log = []
@@ -50,7 +63,7 @@ def load(state_json):
             log.append(entry[:2])
         elif entry["kind"] == "rewind":
             del log[entry["to"]:]
-    return {**state, "log": log}
+    return _with_legacy_skip_switch({**state, "log": log}, len(log))
 
 
 def timeline(state):

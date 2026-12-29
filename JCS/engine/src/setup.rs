@@ -156,9 +156,12 @@ impl State {
             loot_up: true,
             ship: false,
         };
+        let legacy_skip = config.skips_madras_and_china(0);
         let mut s = State {
             version: RULES_VERSION,
             config,
+            legacy_skip,
+            applied: 0,
             rng: config.seed ^ 0x4A43_535F_454E_4749,
             turn: first,
             last_turn: last,

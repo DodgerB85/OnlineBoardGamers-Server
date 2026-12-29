@@ -162,6 +162,22 @@ class JCSTurnTests(TestCase):
         self.assertEqual(data["views"][0]["log"], [])
 
 
+class JCSLegacySkipTests(TestCase):
+    def test_old_save_switches_to_the_fixed_order_after_its_saved_log(self):
+        old = {
+            "config": {"players": 3, "scenario": "1710", "seed": 1},
+            "timeline": [[0, "done", 1], [1, "done", 2], {"kind": "rewind", "to": 1}],
+        }
+        state = rules_engine.load(old)
+        self.assertEqual(state["config"]["legacySkipBefore"], 1)
+        self.assertEqual(state["log"], [[0, "done"]])
+        # A rewind clamps the switch to the new end of the log.
+        state["config"]["legacySkipBefore"] = 3
+        self.assertEqual(rules_engine.load(state)["config"]["legacySkipBefore"], 1)
+        # New games use the fixed order from the start and need no switch.
+        self.assertNotIn("legacySkipBefore", rules_engine.load(rules_engine.new_state(3, "1710"))["config"])
+
+
 class JCSFinalScoreTests(TestCase):
     def test_finished_view_itemises_the_final_scoring(self):
         import random
