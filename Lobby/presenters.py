@@ -4449,16 +4449,20 @@ class JCSpresenter(GamePresenter):
         for idx, gp in enumerate(game_players):
             gp.seat_order = idx
             gp.remainingTurnOrder = idx + 1
-            gp.is_current = idx == 0
+            gp.is_current = False
 
         GamePlayer.objects.bulk_update(game_players, ["seat_order", "is_current", "remainingTurnOrder"])
 
         self.gameObj.save()
 
         # The server owns the opening deal and the private deck order.
+        from JCS import rules_engine
         from JCS.gameplay import ensure_state
 
-        ensure_state(self.gameObj)
+        state = ensure_state(self.gameObj)
+        actor = rules_engine.run(state, -1)["actor"]
+        if actor is not None:
+            self.setCurrentPlayersFromArrInTurnOrder(self.namesForSeats([actor]), current_player_seats=[actor])
 
         if not self.gameObj.players.filter(player__username="SHADOW").exists():
             playerListToNotify = [
