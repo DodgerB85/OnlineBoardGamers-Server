@@ -145,6 +145,8 @@ impl State {
             if s.decision.seat.is_some() && s.legal_actions().is_empty() {
                 return Err(Illegal("finish the current decision first"));
             }
+            s.applied += 1;
+            s.legacy_skip = s.config.skips_madras_and_china(s.applied);
             return Ok(s);
         }
         if self.decision.seat != Some(seat) {
@@ -162,6 +164,8 @@ impl State {
             s.pass_button();
         }
         s.advance();
+        s.applied += 1;
+        s.legacy_skip = s.config.skips_madras_and_china(s.applied);
         Ok(s)
     }
 

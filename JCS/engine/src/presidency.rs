@@ -212,8 +212,8 @@ impl State {
                         }
                     }
                     self.op_done(pres);
-                    // games without a version were played with Madras and China skipped
-                    if self.config.version.is_none() {
+                    // old saves skipped Madras and China before their migration point
+                    if self.legacy_skip {
                         self.ctx.i += 1;
                     }
                     return false;
