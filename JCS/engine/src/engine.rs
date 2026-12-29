@@ -340,6 +340,10 @@ impl State {
                 || (self.decision.kind == Kind::Prestige && self.decision.seat == Some(s))
                 || (self.phase == Phase::Prestige && self.ctx.n == s as u32 + 1)
         });
+        // the card whose target is being chosen can still be taken back unplayed
+        if self.decision.seat != seat {
+            v.bm_card = None;
+        }
         v.bm_counts = vec![0; self.players.len()];
         for i in 0..10 {
             if let CardLoc::Hand(o) = v.card_loc[i] {

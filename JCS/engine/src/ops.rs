@@ -920,8 +920,11 @@ impl State {
                     v.push(Action::FitShip { owner: o, zone: z });
                 }
             }
-            let yards_clear = !self.rules_v13()
-                || self.ships.iter().all(|ship| ship.loc != ShipLoc::Yard);
+            let yards_clear = if self.rules_v13() {
+                self.ships.iter().all(|ship| ship.loc != ShipLoc::Yard)
+            } else {
+                self.unfitted_owned().is_empty()
+            };
             if t >= 5 && pieces < SHIP_PIECES && yards_clear {
                 v.push(Action::BuyCompanyShip(z));
             }

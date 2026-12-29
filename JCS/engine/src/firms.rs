@@ -235,7 +235,8 @@ impl State {
         }
         let ask = self.firm_consent_seats(&a, s);
         if !ask.is_empty()
-            || matches!(a, Action::Merge { .. } | Action::MergeMany { .. })
+            || (self.rules_v13()
+                && matches!(a, Action::Merge { .. } | Action::MergeMany { .. }))
         {
             self.ctx.tried.push((s, a.clone()));
         }

@@ -879,10 +879,12 @@ impl State {
             }
             Action::Roll => self.deploy_roll(p),
             _ => {
-                self.ctx.cur = 0;
-                self.ctx.amounts.clear();
-                self.ctx.used_other = 0;
-                self.ctx.survivors.clear();
+                if self.rules_v13() {
+                    self.ctx.cur = 0;
+                    self.ctx.amounts.clear();
+                    self.ctx.used_other = 0;
+                    self.ctx.survivors.clear();
+                }
                 self.ctx.j = 1;
             }
         }

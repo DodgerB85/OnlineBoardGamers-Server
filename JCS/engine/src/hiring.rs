@@ -364,6 +364,9 @@ impl State {
                 {
                     self.ctx.i += 1;
                 }
+            } else if !self.pool(self.ctx.office.unwrap()).contains(&from) {
+                // transfers made while the cancel was asked took the candidate away
+                self.card_loc[lc] = CardLoc::Hand(from.owner);
             } else {
                 let o = self.ctx.office.unwrap();
                 self.card_loc[lc] = CardLoc::Played(from.owner);

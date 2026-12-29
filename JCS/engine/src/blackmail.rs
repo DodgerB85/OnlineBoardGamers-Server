@@ -260,6 +260,11 @@ impl State {
         self.start_attempt(c, s, x);
     }
 
+    /// v13: a card being played, while Man on the Inside is asked, has left its player's hand.
+    fn being_played(&self, card: u8) -> bool {
+        self.rules_v13() && self.bm_attempt.is_some_and(|(c, _, _)| c == card)
+    }
+
     fn start_attempt(&mut self, c: u8, s: u8, target: u32) {
         self.bm_attempt = Some((c, s, target));
         self.bm_cancel = 0;
@@ -365,7 +370,10 @@ impl State {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
                     return Err(Illegal("bad seat"));
                 }
-                if card >= 10 || self.card_loc[card as usize] != CardLoc::Hand(from) {
+                if card >= 10
+                    || self.card_loc[card as usize] != CardLoc::Hand(from)
+                    || self.being_played(card)
+                {
                     return Err(Illegal("not a facedown blackmail card of the giver"));
                 }
                 if self.has_spouse(to, "esther_summerson") {
@@ -719,6 +727,7 @@ impl State {
             let blackmail_ok = !self.has_spouse(to, "esther_summerson");
             for card in (0..10u8)
                 .filter(|&c| blackmail_ok && self.card_loc[c as usize] == CardLoc::Hand(seat))
+                .filter(|&c| !self.being_played(c))
             {
                 v.push(Action::GiveBlackmail {
                     from: seat,

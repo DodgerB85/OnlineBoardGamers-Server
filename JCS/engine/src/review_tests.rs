@@ -1176,7 +1176,11 @@ fn man_on_the_inside_may_cancel_letters_in_the_london_season() {
         let action = s
             .legal_retire()
             .into_iter()
-            .find(|a| matches!(a, Action::Retire { letters: true, .. }))
+            .filter(|a| matches!(a, Action::Retire { letters: true, .. }))
+            .max_by_key(|a| match a {
+                Action::Retire { prize, .. } => PRIZES[*prize as usize].0,
+                _ => 0,
+            })
             .expect("Letters available");
         s.do_retire(action);
         (s, seat, man_holder)
@@ -1193,6 +1197,18 @@ fn man_on_the_inside_may_cancel_letters_in_the_london_season() {
     assert_eq!(canceled.card_loc[data().card_ix("man_on_the_inside")], CardLoc::Played(man_holder));
     assert!(canceled.pensioners.contains(&seat));
     assert!(canceled.prizes.iter().flatten().all(|&x| x != seat));
+    // While it is being played the card cannot be given away, and cash given away in the meantime
+    // takes the retirement back instead of driving the cash below zero.
+    let letters = data().card_ix("letters_of_introduction");
+    let give = Action::GiveBlackmail { from: seat, to: man_holder, card: letters as u8 };
+    assert!(asked.apply(seat, &give).is_err());
+    assert!(!asked.legal_transfers(seat).contains(&give));
+    let cash = asked.players[seat as usize].cash;
+    let broke = asked.apply(seat, &Action::GiveCash { from: seat, to: man_holder, amount: cash }).unwrap();
+    let broke = broke.apply(man_holder, &Action::No).unwrap();
+    assert_eq!(broke.players[seat as usize].cash, 0);
+    assert_eq!(broke.card_loc[letters], CardLoc::Hand(seat));
+    assert!(broke.pensioners.contains(&seat));
     // Let it stand: Letters applies and the retirement happens.
     let stood = asked.apply(man_holder, &Action::No).unwrap();
     assert_eq!(stood.card_loc[data().card_ix("letters_of_introduction")], CardLoc::Played(seat));
@@ -1684,4 +1700,51 @@ fn war_against_france_officers_exclude_commanders() {
     assert!(!legal.contains(&Action::Appoint { army: 0, seat: 2 }));
     s.do_war_pieces(Action::Appoint { army: 0, seat: 1 });
     assert_eq!(s.armies[0].commander, Some(2), "the Commander stays");
+}
+
+#[test]
+fn version_11_saves_keep_the_shipping_deploy_and_merger_rules_they_were_played_under() {
+    let at = |version| {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        s.config.version = Some(version);
+        s
+    };
+    for (version, legacy) in [(11, true), (18, false)] {
+        // a player's unfitted ship blocks buying Company ships
+        let mut s = at(version);
+        s.treasury[2] = 20;
+        s.sy_owner[0] = Some(0);
+        s.ships[0].loc = ShipLoc::Yard;
+        assert!(!s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
+        // stopping a Deploy leaves its counters, which later decisions of old saves depend on
+        let mut s = at(version);
+        s.stack.push((Phase::Operation, Ctx::default()));
+        s.ctx.i = 4; // the first Presidency
+        s.ctx.cur = 2;
+        s.do_deploy_exhaust(Action::Done);
+        assert_eq!(s.ctx.cur, if legacy { 2 } else { 0 });
+        // a merger nobody else had to consent to could be proposed again
+        let mut s = at(version);
+        s.decide(0, Kind::FirmsAct);
+        let firm = Firm {
+            shares: vec![0],
+            value: 1,
+            london: 0,
+            india: 0,
+            ships: vec![],
+            dividend: None,
+            strategy: None,
+            initiative: None,
+            has_traded: false,
+        };
+        s.firms = vec![Some(firm.clone()), Some(firm), None];
+        s.do_firms_act(Action::Merge { with: 1 });
+        assert_eq!(s.ctx.tried.is_empty(), legacy);
+    }
 }

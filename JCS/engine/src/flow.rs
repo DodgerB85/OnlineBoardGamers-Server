@@ -454,6 +454,12 @@ impl State {
         }
     }
 
+    fn retire_cost_with_letters(&self, seat: u8, prize: u8) -> u32 {
+        let others: u32 =
+            (0..self.n()).filter(|&o| o != seat).map(|o| self.spouse_discount(o)).sum();
+        PRIZES[prize as usize].0.saturating_sub(self.discount_left[seat as usize] + others)
+    }
+
     fn apply_retire_effects(&mut self, seat: u8, prize: u8, from: RetireFrom, letters: bool) {
         let s = seat as usize;
         if letters {
@@ -504,7 +510,12 @@ impl State {
                 let canceled = !matches!(self.card_loc[lc], CardLoc::Played(p) if p == seat);
                 self.ctx.a = None;
                 if !canceled {
-                    self.apply_retire_effects(seat, prize, from, true);
+                    // transfers made while the cancel was asked may have spent the cash
+                    if self.retire_cost_with_letters(seat, prize) <= self.players[seat as usize].cash {
+                        self.apply_retire_effects(seat, prize, from, true);
+                    } else {
+                        self.card_loc[lc] = CardLoc::Hand(seat);
+                    }
                 }
             }
         }

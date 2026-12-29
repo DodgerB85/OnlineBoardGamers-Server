@@ -201,9 +201,10 @@ fn redact_public_options(state: &State) -> Vec<Action> {
                     Action::DiscardCard(card)
                 })
             }
-            Action::Play(_) if state.decision.kind == Kind::BlackmailWindow && state.bm_card.is_none() => {
-                None
-            }
+            // which cards the player holds, or the targets of the one it is about to play
+            Action::Done => Some(Action::Done),
+            _ if state.decision.kind == Kind::BlackmailWindow => None,
+            Action::Retire { letters: true, .. } => None,
             other => Some(other),
         })
         .collect()
@@ -1010,6 +1011,7 @@ mod tests {
 #[cfg(test)]
 mod hidden_tests {
     use super::{decision_row, passive};
+    use serde_json::{Value, json};
     use crate::action::*;
     use crate::state::*;
 
@@ -1111,6 +1113,24 @@ mod hidden_tests {
         let public: Vec<Action> =
             serde_json::from_value(seat_view(&bm, 1)["publicOptions"].clone()).unwrap();
         assert_eq!(public, vec![Action::Done], "hand blackmail card is not leaked");
+        // nor once it is chosen: its targets would tell, and Done still takes it back
+        bm.bm_card = Some(ear);
+        assert_eq!(seat_view(&bm, 0)["bm_card"], json!(ear));
+        let other = seat_view(&bm, 1);
+        assert_eq!((&other["bm_card"], &other["publicOptions"]), (&Value::Null, &json!(["done"])));
+
+        // nor by the prizes only Letters of Introduction makes affordable
+        let card = |id| crate::data::data().card_ix(id);
+        let mut retire = state_for(3);
+        retire.phase = Phase::Retire;
+        retire.ctx = Ctx::default();
+        retire.pensioners = vec![0];
+        retire.players[0].cash = 10;
+        retire.card_loc[card("letters_of_introduction")] = CardLoc::Hand(0);
+        retire.card_loc[card("mr_rochester")] = CardLoc::Hand(1);
+        retire.decision = Decision { seat: Some(0), kind: Kind::Retire, proxy: None };
+        assert!(seat_view(&retire, 0)["options"].to_string().contains("\"letters\":true"));
+        assert!(!seat_view(&retire, 1)["publicOptions"].to_string().contains("\"letters\":true"));
     }
 
     #[test]
