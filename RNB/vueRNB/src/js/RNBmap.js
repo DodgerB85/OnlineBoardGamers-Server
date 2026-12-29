@@ -1164,7 +1164,8 @@ export function citySideOfBridge(cityHex, bridgeArr) {
 
 // CITY: every bridge currently buildable on this city (1 stone each): the centre
 // bridge on plain sides, one per river bank on sides joined to a river. Never on
-// sides facing sea/void, never the centre bridge on a river side.
+// sides facing sea/void or another city (city-city needs Double Bridge), never the
+// centre bridge on a river side.
 export function getCityBridgeOptions(cityHexID) {
 	const cityHex = model.getHexByID(cityHexID)
 	if (cityHex.hexTerrainID !== rf.CITY) return []
@@ -1174,6 +1175,8 @@ export function getCityBridgeOptions(cityHexID) {
 		if (neighbourID === -1) continue
 		const neighbour = model.getHexByID(neighbourID)
 		if (neighbour.hexTerrainID === rf.TERR_VOID || neighbour.currentTerrain === rf.TERR_SEA) continue
+		// CITY: city-city edges require both moat bridges together (Double Bridge), no half bridges.
+		if (neighbour.hexTerrainID === rf.CITY) continue
 		const innerGate = cityHex.cornerNodeIds[side][0]
 		// CITY: an adjacent city is a single land edge (centre bridge on each city),
 		// not a river split into banks - don't treat the neighbour's moat as a river.
@@ -1199,6 +1202,8 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 	const neighbourHex = model.getHexByID(neighbourHexID)
 	// CITY: no bridge or road is built from sea into a city
 	if (neighbourHex.currentTerrain === rf.TERR_SEA) return []
+	// CITY: city-city crossings use Double Bridge / Double Bridge & Road, never Road & Bridge
+	if (neighbourHex.hexTerrainID === rf.CITY) return []
 	let res = []
 	for (const side of util.indexArray(6)) {
 		const cityHexID = neighbourHex.hexLookup[side]
@@ -1237,9 +1242,8 @@ export function getEligibleCityNeighbourBridges(neighbourHexID, reachableBucketI
 // CITY: list of unbuilt moat bridges on a city itself, for building a bridge+road
 // FROM the city out to a neighbouring hex (mirror of getEligibleCityNeighbourBridges).
 // River-neighbour sides return one option per bank (bankIdx 0/1); other sides one
-// option with bankIdx -1. Sea neighbours are never offered. On a city-city edge
-// it is offered only when exactly one centre bridge is built, and builds the other:
-// the road needs both bridges, and Double Bridge covers the edge with none.
+// option with bankIdx -1. Sea neighbours are never offered. City-city edges use
+// Double Bridge & Road instead, never Road & Bridge.
 export function getEligibleCityExitBridges(cityHexID) {
 	const store = useModelStore()
 	const cityHex = model.getHexByID(cityHexID)
@@ -1251,28 +1255,9 @@ export function getEligibleCityExitBridges(cityHexID) {
 		if (neighbourHexID === -1) continue
 		const neighbourHex = model.getHexByID(neighbourHexID)
 		if (neighbourHex.hexTerrainID === rf.TERR_VOID || neighbourHex.currentTerrain === rf.TERR_SEA) continue
+		if (neighbourHex.hexTerrainID === rf.CITY) continue
 		const edge = store.mapData.edgeData[cityHex.edgeLookup[citySide]]
 		const neighbourSide = (citySide + 3) % 6
-		if (neighbourHex.hexTerrainID === rf.CITY) {
-			if (edge.hasRoad.length === 1 ? edge.hasRoad[0] : edge.hasRoad.some((r) => r)) continue
-			const ownBridgeArr = cityHex.cornerNodeIds[citySide]
-			const neighbourBridgeArr = neighbourHex.cornerNodeIds[neighbourSide]
-			const ownBuilt = util.includesArray(cityHex.builtBridges, ownBridgeArr)
-			const neighbourBuilt = util.includesArray(neighbourHex.builtBridges, neighbourBridgeArr)
-			// none built: Double Bridge instead; both built: plain Road instead
-			if (ownBuilt === neighbourBuilt) continue
-			const bridgeHexID = ownBuilt ? neighbourHexID : cityHexID
-			const bridgeSide = ownBuilt ? neighbourSide : citySide
-			const bridgeArr = ownBuilt ? [...neighbourBridgeArr] : [...ownBridgeArr]
-			const targetHexID = ownBuilt ? cityHexID : neighbourHexID
-			const targetSide = ownBuilt ? citySide : neighbourSide
-			const targetHex = model.getHexByID(targetHexID)
-			const node = targetHex.sideNodeIds[targetSide]
-			if (node === -1) continue
-			const toBucket = targetHex.bucketIdsInitial[targetHex.nodeBucketIds[node]]
-			res.push({ cityHexID: bridgeHexID, citySide: bridgeSide, bridgeArr, bankIdx: -1, toHexID: targetHexID, toBucketId: toBucket })
-			continue
-		}
 		for (const bridgeOption of cityBridgeOptions.filter((o) => o.side === citySide)) {
 			if (bridgeOption.isBankBridge) {
 				const bankIdx = bridgeOption.bridgeArr[1] === cityBankNodesForSide(cityHex, citySide)[0] ? 0 : 1
@@ -1323,11 +1308,14 @@ export function getEligibleCityDoubleBridges(cityHexID) {
 
 // CITY: unbuilt moat bridges of adjacent city hexes, buildable (bridge only, 1 stone)
 // from hexID. On river sides only the bank bridge aligned with the builder's bank
-// is offered; on plain sides any touch on the facing side suffices.
+// is offered; on plain sides any touch on the facing side suffices. City-city
+// edges are not offered here: Double Bridge builds both bridges together.
 export function getCityBridgesBuildableFrom(hexID, bucketIds) {
 	const hex = model.getHexByID(hexID)
 	// CITY: no bridge or road is built from sea into a city
 	if (hex.currentTerrain === rf.TERR_SEA) return []
+	// CITY: no single half bridge between two cities
+	if (hex.hexTerrainID === rf.CITY) return []
 	let res = []
 	for (const side of util.indexArray(6)) {
 		const cityHexID = hex.hexLookup[side]
@@ -1337,7 +1325,7 @@ export function getCityBridgesBuildableFrom(hexID, bucketIds) {
 		const citySide = (side + 3) % 6
 		// A river side flowing into the moat: align the bank bridge with the builder's
 		// bank. An adjacent city is a plain land edge (centre bridge), not a river.
-		if (hex.hexTerrainID !== rf.CITY && hex.sideRiverVertexIds[side] >= 0) {
+		if (hex.sideRiverVertexIds[side] >= 0) {
 			const bankNodes = cityBankNodesForSide(cityHex, citySide)
 			for (const [bankIdx, bankNode] of bankNodes.entries()) {
 				const bridgeArr = [cityHex.cornerNodeIds[citySide][0], bankNode]
@@ -1352,12 +1340,6 @@ export function getCityBridgesBuildableFrom(hexID, bucketIds) {
 		const bridgeArr = cityHex.cornerNodeIds[citySide]
 		if (!bridgeArr || bridgeArr[0] === -1) continue
 		if (util.includesArray(cityHex.builtBridges, bridgeArr)) continue
-		// City-city: the bridge on the neighbouring city is only the next option
-		// after this city's own centre bridge on that side is already built.
-		if (hex.hexTerrainID === rf.CITY) {
-			const ownBridgeArr = hex.cornerNodeIds[side]
-			if (ownBridgeArr[0] !== -1 && !util.includesArray(hex.builtBridges, ownBridgeArr)) continue
-		}
 		const sideNodes = [hex.sideNodeIds[side], ...hex.cornerNodeIds[side]]
 		const touches = sideNodes.some((n) => n >= 0 && bucketIds.includes(hex.bucketIdsInitial[hex.nodeBucketIds[n]]))
 		if (!touches) continue
@@ -1388,11 +1370,16 @@ export function cityBankNodeForEdgeSlot(cityHex, citySide, edge, k) {
 // CITY: a wall on a city's edge may only be built on a side that already has a moat
 // bridge across to it (the wall stands on a built-up gate, not on the water). Per the
 // rules a bridge alone is a usable crossing, so the road is not required. A river side
-// has only bank bridges (see getCityBridgeOptions), never a centre one.
+// has only bank bridges (see getCityBridgeOptions), never a centre one. A city-sea
+// edge can never have a bridge, so no wall can be built from the city towards the sea.
 export function cityEdgeHasBridge(cityHexID, edge) {
 	const cityHex = model.getHexByID(cityHexID)
 	const sideIdx = edge.edgeHexIDs[0] === cityHexID ? 0 : 1
 	const citySide = edge.joiningSides[sideIdx]
+	const neighbourID = cityHex.hexLookup[citySide]
+	if (neighbourID === -1) return false
+	const neighbour = model.getHexByID(neighbourID)
+	if (neighbour.hexTerrainID === rf.TERR_VOID || neighbour.currentTerrain === rf.TERR_SEA) return false
 	const innerGate = cityHex.cornerNodeIds[citySide][0]
 	const bankBridged = cityBankNodesForSide(cityHex, citySide).some((node) => util.includesArray(cityHex.builtBridges, [innerGate, node]))
 	return bankBridged || util.includesArray(cityHex.builtBridges, cityHex.cornerNodeIds[citySide])
@@ -1436,6 +1423,10 @@ export function addRoadBridgeToMap(cityHexID, bridgeArr) {
 		return
 	}
 	const neighbourHex = model.getHexByID(neighbourHexID)
+	if (neighbourHex.hexTerrainID === rf.CITY) {
+		rf.doAdminAlrt("addRoadBridgeToMap: city-city crossings use Double Bridge & Road")
+		return
+	}
 	// The transporter must be on the neighbouring tile or on the city itself
 	if (![neighbourHexID, cityHexID].includes(transporterObj.location[1])) return
 	// Need 2 stone (1 for the bridge, 1 for the road)
@@ -1617,6 +1608,11 @@ export function clickedStrengthenOption(buildingID) {
 // Adds a bridge to the hex, and recalculates the nodeBucketIdsCurrent according to all bridges
 export function addBridgeToMap(hexID, bridgeArr, deductResources) {
 	const store = useModelStore()
+	const cityHex = model.getHexByID(hexID)
+	if (cityHex && cityHex.hexTerrainID === rf.CITY && getOtherCityBridge(hexID, bridgeArr)) {
+		rf.doAdminAlrt("City-city bridges must be built together with Double Bridge")
+		return
+	}
 	addBridgeToMap_core(hexID, store.context.selectedTransporterIDforTM, bridgeArr, deductResources)
 
 	// Add to the stack
