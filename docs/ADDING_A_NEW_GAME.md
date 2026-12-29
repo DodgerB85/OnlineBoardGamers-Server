@@ -55,7 +55,7 @@ Then add the create page:
 
 Add `class XYZpresenter(GamePresenter):` in `Lobby/presenters.py` and register it in `PRESENTER_MAP`. Start by overriding only what differs:
 
-- `startGame(self, request)` — copy the per-game pattern (set `ACTIVE`, shuffle seats by `playerOrderSeed`, set `is_current`, `serverCurrentPlayerNamesInTurnOrder`, then `_sendStartGameNotification`).
+- `startGame(self, request)` — copy the per-game pattern (set `ACTIVE`, shuffle seats by `playerOrderSeed`, set `is_current` to the seat that actually makes the opening decision, `serverCurrentPlayerNamesInTurnOrder`, then `_sendStartGameNotification`). Do not blindly mark seat 0 current: for server-dealt/engine games deal (`ensure_state`) first and ask the engine who is acting (`rules_engine.run(state, -1)["actor"]`, as `JCSpresenter.startGame` does) before calling `setCurrentPlayersFromArrInTurnOrder`. Shuffled Prime Ministers, setup drafts, blackmail windows or simultaneous setup can make another seat act first; marking seat 0 makes the home page show the wrong player as orange/"your turn" while the game is waiting for someone else. Cover it with a test that the opening decision seat is the one with `is_current=True`.
 - End-game handling: `XYZpresenter` implements the end-of-game submission branch (winners, stats, `SN_M_sendEndGameNotificationAnyGame`).
 - Skip inherited notification/voting behaviour unless the game needs it — the base `GamePresenter` covers invites, your-turn notifications, kickout timing and votes.
 
