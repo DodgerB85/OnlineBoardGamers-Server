@@ -56,8 +56,9 @@ fn every_scenario_and_player_count_plays() {
 
 #[test]
 fn bad_player_count_rejected() {
-    assert!(State::new(cfg(1, Scenario::S1710, 1)).is_err());
+    assert!(State::new(cfg(0, Scenario::S1710, 1)).is_err());
     assert!(State::new(cfg(7, Scenario::S1710, 1)).is_err());
+    assert!(State::new(cfg(1, Scenario::S1710, 1)).is_ok());
 }
 
 #[test]

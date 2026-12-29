@@ -1,10 +1,13 @@
 # jcs-engine
 
-Rust rules engine for John Company, 2nd edition (2-6 players). Same shape as `PPF/engine`:
+Rust rules engine for John Company, 2nd edition (1-6 players; 1 solo against the Crown). Same shape as `PPF/engine`:
 `State::new(config)`, `legal_actions()`, `apply(seat, &action)` (returns a new state or an error,
 never mutates; only the deciding seat, or the `from` of a transfer, may act), `view(seat)` (hides the
 RNG seed, deck orders and facedown blackmail: others' hands show as `bm_counts`, a facedown display
-card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. The wasm API is
+card is `OPAQUE + slot` and `apply` accepts that id), optional `wasm` feature. Every Python view also
+carries `publicOptions`: the deciding seat's legal actions redacted for read-only off-turn target
+highlighting (facedown display cards as `OPAQUE + slot`, no setup-draft cards, no `Play` of a hidden
+blackmail hand card); `options` stays deciding-seat only. The wasm API is
 stateless over views: `legalActions(viewJson)`, `legalTransfers(viewJson, seat)`; the server applies
 actions to the full state. Seeded splitmix64 RNG; the engine rolls dice and shuffles.
 
@@ -18,6 +21,16 @@ or merger rules when needed. Later moves use the corrected rules, and appending 
 extends the boundary. Rewind derives the surviving historical prefix from the original
 timeline boundary. A legacy merger already awaiting post-merger share returns may finish
 those pending choices. Historical outcomes are preserved rather than rewritten.
+Version 16 gates the optional dividend chain, Stock Broker permission, the broader
+any-time blackmail phase windows and multi-firm mergers; older saves keep their v15 rules.
+Version 17 adds solo mode (one human against the Crown, Crown seat 1), the 3-6 player setup
+draft variant (`Config.setupDraft`, `new_state(..., setup_draft=True)`), and the solo Crown
+favors and scoring below; older saves keep their previous rules.
+Version 18 gates the remaining Crown Handbook fixes: 0-cube gains are not offered, Governorship
+formation order, connected trade-route valuation and look-ahead declarations, the extra-action
+chart swap, £2 retirement ranking, automatic `crownDecision` history notes, Tax Collectors'
+proposed-policy window tax clearing on failure, emergency-investment value timing, emergency
+merger dividend timing and DebtConsent share polling. Older saves keep their previous rules.
 A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
@@ -31,7 +44,12 @@ final retirement or failure card, tie-breaks), binding transfers and blackmail w
 
 Cards and gaps:
 - Blackmail: the Mercantile Connection applies to a President's Trade check and a firm's strategy roll;
-  the Diplomatic Connection to a Deploy check.
+  the Diplomatic Connection to a Deploy check. From v16, The Prime Minister's Ear is offered before
+  Family and the Envoy to the Mughals before Events in every applicable phase (including London
+  Attrition, New Shares, Firms, Firm Strategy, Hiring, Operation, Bonuses and Revenue); the scandals
+  are offered after Revenue in Events, Parliament and Upkeep as well as when taken from the display
+  and at the end of Revenue. Windows stay once per phase (`bm_seen`), and declining in one phase
+  still offers the card later in the turn. Older saves keep the narrower v15 gates.
 - Promise cards: "consent to nepotism" (`HirePromise`), "take 2 pounds or less" (`CallPromise`, any
   time, any seat) and "vote with my enterprises" (against only, spent after the vote) are wired.
   "Take my London card" is asked of its holder at the guarantor's slot in the last London step
@@ -39,13 +57,63 @@ Cards and gaps:
   before any vote is cast; "take my officeholder's bonus" claims the cash the guarantor's office
   just earned (President order bonus, Governor Administer, Governor General, China), never loot.
   Coalition votes: against only, for a seat that has not voted for (it is then locked to against), and it must consent.
-- Mergers: the proposer plans any excess-share returns before every other shareholder consents;
-  the full plan is visible in the consent decision. Refusal or cancellation leaves the firms untouched.
-  In an emergency merger, the same agreement precedes payments: the partner pays its own expenses
+- Mergers: firm managers can merge any number of firms (`MergeMany` for two or more other firms,
+  while `Merge` remains for pairwise proposals and replay). The highest-value firm is primary; a tie
+  asks the proposer to choose among all tied highest-value firms (`MergePrimary`). The proposer plans
+  all excess-share returns across the combined firms (`MergeDrop`, total over ten) before every other
+  shareholder and every partner manager consents (a partner manager is asked even with no shares;
+  the proposer consents by proposing); the full plan is visible in the consent decision. Refusal or
+  cancellation leaves all firms untouched. Consolidation moves every secondary firm's treasury,
+  ships and shares into the primary and flips the secondary firms back. In an emergency merger, only
+  one other firm merges and the same agreement precedes payments: the partner pays its own expenses
   first, then the failing firm's outstanding expenses, before the firms consolidate.
+- Firm dividends (v16): the manager chooses `Dividend` or `Done`; each distinct shareholder is then
+  asked in ascending seat order how many shares to forgo (`FirmDividendForgo`, `Amount(n)` = shares
+  forgone); every distinct shareholder is asked, even when there is only one, because the manager
+  may also want to forgo their own shares. A non-manager shareholder forgoing anything needs the manager's consent
+  (`FirmDividendConsent`, Yes/No); the manager's own forgoing needs no separate consent. The firm
+  pays only actual shares paid plus £1 manager per dividend, and the dividend cube records that
+  actual cash. A forgo that would leave even the normal dividend unaffordable is not legal; when the
+  manager refuses and the normal dividend cannot be afforded, only Yes is legal. Older saves keep
+  the v15 full-dividend action without prompts.
+- Stock Broker (v16): when a seat without the card seeks shares and another (non-Crown) seat holds
+  it, the holder is asked (`StockBrokerConsent`, Yes/No) for that one purchase. Yes makes every
+  Exchange space cost £1 for the purchase; No uses the normal Exchange prices. The Share family
+  action is offered if a slot is affordable normally or at £1 with a permission-capable holder; if
+  permission is refused and no slot is affordable at normal prices, the game returns to `FamilyPick`
+  without consuming the family action (and restores the opportunity marker). A refusal also stops
+  re-asking that holder this turn. The Crown always refuses permissions (`crown_policy.rs`). Older
+  saves keep the v15 rule where only the holder uses the card's £1 price.
+  Views expose the pending decisions as `dividend` (`manager`, `holders`, `forgo` as `[seat, count]`
+  pairs, `consent`) and `stock_broker` (`requester`, `holder`, `granted`).
 - Firm strategy privacy: other managers' bids stay sealed until every manager commits, and their
   strategy cards stay hidden until the associated Presidency reveals them. Non-owner strategy action
   rows remain generic; live views, history and replay preserve the public information at each step.
+- Solo games (`Config.players == 1`, v17) add the Crown as seat 1 (36 family pieces, no
+  opportunity marker, Player Button always with the soloist, AI deck and climate). Cubes are 6/6
+  on Easy/Normal and 2/10 on Hard/Expert. Expert gives the Crown 3 unused setup extras. With
+  `setupDraft` false the setup cards are dealt randomly (4 to the soloist, 8 to the Crown); with
+  `setupDraft` true the soloist drafts 4 rounds of 3 cards, keeping 1 and giving 2 to the Crown
+  (`Action::Card(c)` names the kept card in solo, while in 2-player it still names the card given
+  to the Crown). In solo the Crown takes two chart family actions per turn before its
+  extra-action law, and its free writer enlistment still comes first. Solo-only favors: Deny the
+  Crown's investment (cost = firm value in cubes; the Crown will not make a solo investment that
+  would leave it with more firm shares than the manager) and the Upkeep `+1` for writers in a
+  Crown Presidency with none returning from an order in that Presidency. Solo nepotism consent:
+  the soloist must say Yes to the Crown hiring its own family when the Crown has 2 or more
+  promise cubes. Final Scoring in solo awards only first place in the Power Award (a tie for most
+  gives no power award) and, when the Company failed, adjusts seat 0 by the handbook table (1710
+  1-8: -5..0; 1758 3-7: -5..-1; 1813 5-8: -4..-1), logged as `score_log` kind `soloFailure`.
+  The winner is still the highest VP (the Crown can win solo). Solo games are not 2-player games:
+  2P-only favors (support when the Crown lacks a majority, hostile takeover consent for the
+  Button holder, both-candidates nepotism) are not offered.
+- 3-6 player setup draft (`Config.setupDraft`, v17): the normal setup cards (including the 5/6
+  player extras) are dealt into private hands; each player in clockwise seat order from seat 0
+  picks one card, and after every full round the remaining hands pass to the player on their left
+  (clockwise in the ring) until no cards remain. Views expose `draft.hands` (each seat's remaining
+  hand, 255 for other viewers), `draft.drawn` (the current picker's hand, 255 for others),
+  `draft.pool` (255) and `draft.dealt` (cards kept so far, other seats 255); the deciding seat's
+  `options` are `{card: id}` from that hand and `publicOptions` stays empty for `SetupDraft`.
 - 2-player games add the Crown as seat 2 (setup draft, cubes, Player Button, AI deck, climate). The Crown
   decides by the Crown Handbook (`crown_policy.rs`); tied options, and decisions the handbook has no rule for,
   go to the Player Button holder (`Decision.proxy`, limited to `crown_tie`). Handbook sections done: London
@@ -54,11 +122,16 @@ Cards and gaps:
   Revenue, Parliament (Voting Plan, Prime Minister, Climate Shift), the Vote to Deregulate, Royal
   Privilege, Upkeep. Players trade promise cubes and the Player Button, and make the favors on the Crown's
   family board. The engine makes the handbook's automatic favors (`Favor` in `crown.rs`), and offers the
-  favors players buy (`PaidFavor`). Not yet: solo mode, the draft variant.
+  favors players buy (`PaidFavor`). Solo play and the 3-6 player setup draft variant are implemented
+  in v17 (see above).
 
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
-blackmail, plus random playouts for all scenarios and 2-6 players that check component limits,
+blackmail (including v16 phase coverage and legacy v15 gates), optional dividends with consent/
+refusal/legacy replay, Stock Broker permissions and refusal fallback, multi-firm mergers with tied
+primary and share-return plans, War Against France excluding Commanders, publicOptions redaction,
+plus random playouts for all scenarios, 2-6 players and solo, setup draft privacy and determinism,
+and solo scoring/favors that check component limits,
 illegal-action immutability and determinism. Focused regressions also cover sealed strategies through
 history/replay, mature and immature share gifts, firm-share gifts, pre-consent merger return plans,
 and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) and
@@ -69,10 +142,13 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   choice between players, but not after a decision a player bought. An empty AI deck reshuffles every card
   except the faceup one. "Fitted Ships" counts ships out of the Shipyard. Expert gives the Crown 3 unused
   setup extras before the draft (shortcut).
-  The Crown's £2 retirement "earns a card" when fewer seats have retired this season than there are
-  display cards (shortcut). With one family action, the Crown takes its chart's first viable action and then
-  always the extra action; the handbook's "treat that action as an extra action" swap is not modelled.
-  The Crown backs itself in a Chairman election; with no viable chart action, the Button holder picks.
+  The Crown's £2 retirement "earns a card" in v18 when, ranking the Crown among seats already retired
+  this season (cash spent, windows, Prime Minister order) with the projected £2 retirement cost, it
+  would be within the number of display cards; seats that will retire later are unknown and not
+  counted. Older saves keep the seat-count shortcut. In v18, when the latest passed extra-action law
+  is on the current climate's chart, the Crown instead gets an extra chart action (2P one becomes
+  two, solo two becomes three) and the normal extra-action offer is skipped. The Crown backs itself
+  in a Chairman election; with no viable chart action, the Button holder picks.
   The Crown ignores spouse text (it keeps their VP and discounts) and has no opportunity marker. In the
   firms round its turn is skipped, without counting as a pass, until every player has passed in a row;
   then it acts, wherever it sits in the order.
@@ -86,21 +162,29 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   Military Oversight), it selects the Button holder's, and the Button passes (rulebook "Player Button"), so
   a run of such choices alternates; the holder picks among their own. A "majority of pieces" in an Army
   counts officers and the Commander, not regiments. The Crown places all the ships of one Shipping turn in
-  the same sea zone, unless players pay for another. Crown Presidents run Governors
-  in region order, not order of formation (shortcut). A Crown President values a trade route as the best
-  orders its ships could fill, connected or not, and declares regions greedily, one at a time, the AI card's
-  region priority breaking ties (shortcut); among equally good orders, "most southerly" compares orders
-  within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
+  the same sea zone, unless players pay for another. In v18 Crown Presidents run Governors in
+  governorship formation order (earliest first; setup scenario-controlled regions use setup order and
+  Deploy appends newly formed ones; legacy v17 keeps region order). A Crown President values a trade
+  route in v18 as the best connected set of open/empty orders from the home port within its ships
+  (half value for firm-filled orders), and declares regions with look-ahead over all subsets of the
+  declarable regions (at most 8) that remain affordable, preferring the highest route value, fewer
+  declared regions, then AI-card region priority; legacy v17 keeps the unconnected, greedy
+  shortcut. Among equally good orders, "most southerly" still compares orders within a region only. A Crown Governor's Tax goes to its Presidency when the Crown is President there,
   otherwise to the Company Balance. Bull, stag and lion Crown Commanders roll one Deploy a turn; bear and
   peacock keep deploying while they can roll the required dice, and pick the region again after a failed
   roll. The Crown exhausts a Local Alliance stronger than the dice it still needs only when its other pieces
   are too few. A bear or peacock Crown President consents to a player's Local Alliance for free.
   The Crown votes without a decision. On a law it votes first, everything at once (its treasury votes are
   free and need no cash), and players may still play vote promises after it. On Deregulation it votes last
-  in every round and spends at most once. It never calls another voting round. Climate Shift happens in
+  in every round and spends at most once. From v15, a Crown Prime Minister's "keep voting" choice goes
+  to the Player Button holder (older saves still never call another round). Climate Shift happens in
   every 2-player game, whoever is Prime Minister. "Choose randomly" (Old Ideas, an all-Crown impeachment)
   uses the game's dice. In a Policy choice, a space's affected entities are those its target taxes or pays,
-  plus windows for a window tax. Royal Privilege covers the Crown's taxes, window taxes and upkeep from the
+  plus windows for a window tax. In v18 "Relief Demanded for Indian Famine" votes by the Crown count those
+  same affected entities including window-tax windows (and any proposed Tax Collectors extra window).
+  "Presidencies with >=2 Crown Writers" counts writers in the Presidency box and on its orders in v18;
+  "Seas with >=2 Ships" still counts only the three sea zones, not China (its ships count as Eastern for
+  storms, expenses, events and laws, not climate). Royal Privilege covers the Crown's taxes, window taxes and upkeep from the
   Company Balance, with emergency loans (as for Company expenses) when the Balance is short. The Crown
   Governor General's lion zones and bear/peacock armies are tied: the Button holder picks.
 - Empty Court: the "former Chairman" who must fill the Chairman slot is the Chairman marker holder, or the
@@ -118,6 +202,8 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
 - Local alliances: once per turn; every alliance returns to its Army box at Upkeep.
 - Sepoy Recruitment: regiments are free of expenses, and each unrest counts twice in attacks (confirmed by owner).
 - A repeat family action with nothing left to buy is skipped.
+- War Against France: Commanders are not officers (rulebook p.451), so its three
+  officers/regiments exclude Commanders.
 - Events: the event location is the region on the back of the new top tile; if the stack is empty
   the discards are reshuffled. Before each attack on the Company in Events, the acting Commander (vacant: Military Affairs, then the
   Chairman) is asked (`DefenceChoice`, a bitmask of allies) when more than one ally set would meet the
@@ -142,8 +228,9 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   Debtor's Prison pieces are -1 VP each; a power tie for most gives the lower award to each tied player.
 - Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
-  The manager chooses how much of the expenses come from the London treasury. Each proposer may
-  make a given consent proposal once per Firms phase (this ends consent loops). For a merger over
+  The manager chooses how much of the expenses come from the London treasury. A proposer may
+  make a given takeover, merger or dissolution proposal once per Firms phase (this ends consent
+  loops); investment and firm ship fits may repeat, each asking consent again. For a merger over
   ten shares, `MergeDrop` first builds the proposer's return plan in `merge_returns`; every other
   shareholder then consents to that exact plan before consolidation or share removal. Pending
   historical post-merger `MergeDrop` decisions retain their old completion flow.
@@ -157,9 +244,25 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   the manager; shareholder gifts pause while that firm's merger, takeover or dissolution consent is pending.
   A player who has declared support cannot give a share away until every player has declared. The
   others vote with the shares they hold on their turn.
+- Solo (v17): the Crown's seat is 1 and the soloist's Button always stays with seat 0; a Crown tie
+  or free choice goes to the soloist. Solo setup's `setupDraft=false` is the rulebook's random-deal
+  variant and `setupDraft=true` is the rulebook's 4-round draft (the flag selects the draft
+  procedure). The two family chart actions re-read the chart after each action (the first viable
+  action each time), then the existing extra-action law runs. Solo `crown_investment` also refuses
+  an investment that would give the Crown more shares than the firm's manager. The Upkeep favor is
+  checked before writers return: a Crown Presidency where the soloist has a writer in its box and
+  no soloist writer returning from an order of that Presidency. Solo Power Award ties get nothing;
+  solo failure adjustment is logged even though the winner is still highest VP.
 - Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through favors.
   Those on its family board run from the Firms phase to the end of Revenue. A gain is capped by the cubes the
-  Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. On Easy, the
+  Crown has left, a payment is made in full, and a prestige enterprise cannot be taken back. In v18 a
+  positive-gain trade is not offered when the Crown has 0 cubes (older saves keep the 0-gain offer).
+  In v18 an automatic Crown decision (Retire, Prestige, Policy, allocation and other non-trivial choices)
+  is recorded in `State.log` as `{"note":"crownDecision","kind":"<camelCase Kind>","seat":<crown>,
+  "action":<Action JSON or summary>}` (facedown blackmail take/discard is `"takeBlackmail"`/
+  `"discardBlackmail"`; allocation uses `{"office":<index>,"amount":<pounds>}` and kind
+  `"chairmanAllocate"`); it surfaces through `lastNotes` and history row `notes`. Trivial Done/Yes/No
+  answers are not noted. Automatic favors keep their existing `favor` note. On Easy, the
   promise card a player removes may be any card they hold, their own or the other player's; it returns to
   its guarantor, out of play. The Player Button may be given at any time: a choice its holder is answering
   for the Crown goes with it, and the Button then passes on from whoever answers.
@@ -211,6 +314,12 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   is also sold when a Crown that becomes Prime Minister moves the policy one space.
 - Crown trades in the Hiring phase (£1, giving or taking a Company share): made while a decision of that phase
   is pending. When the Crown votes first for Chairman, players who could trade are asked before it does.
+- v18 firm/parliament fixes: Tax Collectors' extra window tax on a proposed policy is cleared when that
+  law fails (the new Prime Minister's Tax Collectors card may add its own); a firm receiving emergency
+  investments has its value lowered only after expenses are checked and paid; an emergency merger whose
+  surviving firm already took its Revenue turn skips a second dividend phase and keeps its dividend cube;
+  a DebtConsent poll counts the current shares of the Chairman and Yes voters once each, even when shares
+  move mid-poll.
 
 ## Data TODOs
 - Elephant tail/head reading of the setup art.

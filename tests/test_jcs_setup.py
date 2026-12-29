@@ -177,6 +177,45 @@ class JCSTurnTests(TestCase):
         self.assertEqual(data["views"][0]["lastRolls"], [])
         self.assertEqual(data["views"][0]["log"], [])
 
+    def test_poll_and_position_include_flexi_and_kickout_vote_fields(self):
+        self.login_seat(0)
+        for data_type in (1, 3):
+            response = self.client.post(
+                reverse("JCS:JCSdata", kwargs={"dataType": data_type}),
+                {"gameID": self.game.id, "latestUpdate": self.game.latestUpdate},
+                content_type="application/json",
+            )
+            data = response.json()
+            self.assertIn("KickoutFlexiDataArray", data)
+            self.assertIn("kickoutVotesData", data)
+            self.assertIn("kickoutVoteThreshold", data)
+
+    def test_help_page_is_public(self):
+        response = self.client.get(reverse("JCS:JCShelp"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "John Company")
+        self.assertContains(response, "Crown Handbook")
+
+    def test_spoiler_free_replay_stops_at_the_requested_step(self):
+        result = self.view()
+        self.login_seat(result["actor"])
+        self.submit([result["passive"]])
+        page = self.client.get(
+            reverse("JCS:showJCSreplayStep", kwargs={"game_id": self.game.id, "replayStep": 2})
+        )
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "initData.replayStep = 2;")
+        data = self.client.post(
+            reverse("JCS:JCSreplayData"), {"gameID": self.game.id, "maxStep": 0}, content_type="application/json"
+        ).json()
+        self.assertEqual((data["last"], len(data["views"]), len(data["rows"])), (0, 1, 1))
+
+    def test_rematch_create_page_prefills_valid_starting_options(self):
+        User.objects.get_or_create(username="SHADOW")
+        response = self.client.get(reverse("createJCSpage", kwargs={"gameID": self.game.id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'setupData.startingOptions = ["1758"];')
+
 
     def request_transfer(self, operation, **data):
         return self.submit([], action="transferRequest", operation=operation, **data)
@@ -314,3 +353,210 @@ class JCSCrownSetupTests(TestCase):
         self.assertEqual(len(view["players"]), 3)
         self.assertEqual(view["crown"], 2)
         self.assertEqual(view["cubes"], [2, 2, 8])
+
+
+class JCSPracticeTests(TestCase):
+    def setUp(self):
+        for target in ("django_q.tasks.async_task", "django_q.tasks.schedule"):
+            patcher = patch(target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.creator = User.objects.create_user(username="practicecreator", password="pw")
+        for name in ("SHADOW", "SHADOW_2"):
+            User.objects.create_user(username=name, password="pw")
+        self.client.force_login(self.creator)
+        response = self.client.post(
+            reverse("JCS:createJCSgame"),
+            {
+                "playerNumber": "3",
+                "gameName": "Practice Game",
+                "gameDescription": "",
+                "pace": "40",
+                "kickoutDuration": "100",
+                "scenario": "1710",
+                "trainingGame": "on",
+                "player2": "Alice",
+                "player3": "Bob",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.game = Game.objects.get(gameCode="JCS", gameName="Practice Game")
+        self.creator_gp = self.game.players.get(player=self.creator)
+
+    def test_practice_aliases_live_in_hidden_data_not_notes(self):
+        self.assertEqual(self.creator_gp.notes, "")
+        self.assertEqual(
+            self.creator_gp.hiddenData,
+            {"practiceDisplayNames": {"SHADOW": "Alice", "SHADOW_2": "Bob"}},
+        )
+        self.assertEqual(gameplay.practice_display_names(self.game), {"SHADOW": "Alice", "SHADOW_2": "Bob"})
+        page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, '"Alice"')
+        self.assertContains(page, '"Bob"')
+        self.assertNotContains(page, '["SHADOW","SHADOW_2"]')
+
+    def test_legacy_aliases_in_notes_are_migrated_out(self):
+        self.creator_gp.hiddenData = None
+        self.creator_gp.notes = '["Alice","Bob"]'
+        self.creator_gp.save(update_fields=["hiddenData", "notes"])
+        self.assertEqual(gameplay.practice_display_names(self.game), {"SHADOW": "Alice", "SHADOW_2": "Bob"})
+        self.creator_gp.refresh_from_db()
+        self.assertEqual(self.creator_gp.notes, "")
+        self.assertEqual(self.creator_gp.hiddenData["practiceDisplayNames"], {"SHADOW": "Alice", "SHADOW_2": "Bob"})
+
+    def test_practice_game_can_rewind_after_a_handoff(self):
+        state = rules_engine.load(self.game.gameData)
+        first_actor = rules_engine.run(state, -1)["actor"]
+        for _ in range(100):
+            result = rules_engine.run(state, -1)
+            if result["over"] or result["actor"] != first_actor:
+                break
+            state["log"].append([result["actor"], result["passive"]])
+        self.assertNotEqual(rules_engine.run(state, -1)["actor"], first_actor)
+        self.game.gameData = rules_engine.dump(state)
+        self.game.rewindData = json.dumps([[json.dumps({"to": 0})]])
+        self.game.save(update_fields=["gameData", "rewindData"])
+        response = self.client.post(
+            reverse("JCS:processJCSturn"),
+            {
+                "action": "loadRewind",
+                "gameID": self.game.id,
+                "latestUpdate": self.game.latestUpdate,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotIn("errorMessage", response.json())
+        self.game.refresh_from_db()
+        self.assertEqual(len(rules_engine.load(self.game.gameData)["log"]), 0)
+
+    def test_finished_practice_game_loads_and_replays_without_crashing(self):
+        state = rules_engine.load(self.game.gameData)
+        options = rules_engine.run(state, -1)["view"]["options"]
+        # finish the small practice game quickly by following the passive line
+        for _ in range(500):
+            result = rules_engine.run(state, -1)
+            if result["over"]:
+                break
+            seat = result["actor"]
+            legal = rules_engine.run(state, seat)["view"]["options"]
+            state["log"].append([seat, "done" if "done" in legal else legal[0]])
+        self.assertTrue(rules_engine.run(state, -1)["over"])
+        self.game.gameData = rules_engine.dump(state)
+        self.game.gameStatus = "FINISHED"
+        self.game.phase = 1
+        self.game.save(update_fields=["gameData", "gameStatus", "phase"])
+        page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "initData.pov = -2;")
+        replay = self.client.get(
+            reverse("JCS:showJCSreplayStep", kwargs={"game_id": self.game.id, "replayStep": 1})
+        )
+        self.assertEqual(replay.status_code, 200)
+        self.assertContains(replay, "initData.pov = -2;")
+
+
+class JCSSoloSetupTests(TestCase):
+    def setUp(self):
+        for target in ("django_q.tasks.async_task", "django_q.tasks.schedule"):
+            patcher = patch(target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        seed_patcher = patch("JCS.rules_engine.secrets", new=SimpleNamespace(randbits=lambda _: 424242424243))
+        seed_patcher.start()
+        self.addCleanup(seed_patcher.stop)
+        self.creator = User.objects.create_user(username="solocreator", password="pw")
+        self.client.force_login(self.creator)
+
+    def create_solo(self, **overrides):
+        data = {
+            "playerNumber": "1",
+            "gameName": "Solo Game",
+            "gameDescription": "",
+            "pace": "40",
+            "kickoutDuration": "100",
+            "scenario": "1710",
+            "difficulty": "normal",
+        }
+        data.update(overrides)
+        response = self.client.post(reverse("JCS:createJCSgame"), data)
+        self.assertEqual(response.status_code, 302)
+        return Game.objects.get(gameCode="JCS", gameName=data["gameName"])
+
+    def test_solo_game_starts_immediately_with_the_crown(self):
+        game = self.create_solo(difficulty="hard")
+        self.assertEqual((game.gameStatus, game.maxPlayers), ("ACTIVE", 1))
+        self.assertEqual(list(game.players.values_list("player__username", "seat_order")), [(self.creator.username, 0)])
+        options = json.loads(game.startingOptions)
+        self.assertIn("1710", options)
+        self.assertIn("hard", options)
+        state = rules_engine.load(game.gameData)
+        self.assertEqual(state["config"]["players"], 1)
+        self.assertEqual(state["config"]["difficulty"], "hard")
+        self.assertFalse(state["config"]["setupDraft"])
+        self.assertEqual(state["config"]["version"], rules_engine.RULES_VERSION)
+        result = rules_engine.run(state, -1)
+        view = result["view"]
+        self.assertEqual(len(view["players"]), 2)
+        self.assertEqual(view["crown"], 1)
+        self.assertEqual(view["cubes"], [2, 10])
+        self.assertEqual(view["button"], 0)
+        self.assertEqual(result["actor"], 0)
+        self.assertTrue(game.players.get(seat_order=0).is_current)
+        self.assertEqual(game.presenter().getArrayOfIsCurrentPlayers(), [self.creator.username])
+        page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": game.id}))
+        self.assertEqual(page.status_code, 200)
+
+    def test_solo_setup_draft_option_runs_the_card_draft(self):
+        game = self.create_solo(gameName="Solo Draft", setupDraft="on")
+        state = rules_engine.load(game.gameData)
+        self.assertTrue(state["config"]["setupDraft"])
+        result = rules_engine.run(state, 0)
+        self.assertEqual(result["actor"], 0)
+        self.assertEqual(result["view"]["decision"]["kind"], "setupDraft")
+        self.assertEqual(len(result["view"]["draft"]["drawn"]), 3)
+        self.assertEqual(len(result["view"]["options"]), 3)
+
+    def test_setup_draft_option_is_read_for_multiplayer_games(self):
+        self.client.post(
+            reverse("JCS:createJCSgame"),
+            {
+                "playerNumber": "3",
+                "gameName": "Draft Table",
+                "gameDescription": "",
+                "pace": "40",
+                "kickoutDuration": "100",
+                "scenario": "1710",
+                "setupDraft": "true",
+            },
+        )
+        game = Game.objects.get(gameCode="JCS", gameName="Draft Table")
+        state = gameplay.ensure_state(game)
+        self.assertTrue(state["config"]["setupDraft"])
+        self.assertEqual(state["config"]["players"], 3)
+
+    def test_presenter_maps_crown_seat_and_names_for_solo(self):
+        game = self.create_solo()
+        presenter = game.presenter()
+        self.assertEqual(presenter._crown_seat(), 1)
+        self.assertEqual(presenter.namesForSeats([1]), [self.creator.username])
+
+    def test_presenter_endgame_places_solo_player_second_when_crown_wins(self):
+        from types import SimpleNamespace
+        from django_q.tasks import async_task
+
+        game = self.create_solo()
+        presenter = game.presenter()
+        request = SimpleNamespace(user=self.creator)
+        with self.captureOnCommitCallbacks(execute=True):
+            presenter.endGame(request, [], [0], game.id, winnerSeats=[1])
+        game.refresh_from_db()
+        self.assertEqual(game.gameStatus, "FINISHED")
+        end_calls = [
+            call for call in async_task.call_args_list
+            if call.args and call.args[0] == "Lobby.sharedFunctions.sharedNotifications.SN_M_sendEndGameNotificationAnyGame"
+        ]
+        self.assertTrue(end_calls)
+        positions = end_calls[0].args[2]
+        self.assertEqual(positions, [[self.creator.username, "2nd", 0]])

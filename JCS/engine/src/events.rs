@@ -750,6 +750,7 @@ impl State {
         reg.ship = false;
         reg.unrest = 0;
         reg.ctrl = None;
+        self.gov_order.retain(|&x| x != r);
         reg.dome = true;
         reg.tower = atk.tower.unwrap_or(1);
         reg.flag = flag;

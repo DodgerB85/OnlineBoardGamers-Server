@@ -6,27 +6,30 @@ import {
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
-import { aiCardText, CLIMATES, readable, seatColours, targetName } from "../labels.js";
+import { aiCardText, CLIMATES, londonCardName, readable, seatColours, targetName } from "../labels.js";
 import { t } from "../protocol.js";
 import vpIcon from "../../../assets/icons/victory-point.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
 
-const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, glow: { type: Array, default: () => [] }, you: { type: Number, default: -1 } });
+const props = defineProps({ view: Object, playerName: Function, missing: Array, finished: Boolean, targets: Object, previewTargets: { type: Array, default: () => [] }, glow: { type: Array, default: () => [] }, you: { type: Number, default: -1 } });
 const emit = defineEmits(["pick"]);
 
 const legal = (key) => props.targets?.has(key);
+const preview = (key) => !legal(key) && props.previewTargets.includes(key);
 const isGlow = (key) => props.glow?.includes(key);
 const pick = (key) => emit("pick", key);
 // Same aria-label as the board's hit shape for this key: "<name>: <options>".
-const hit = (key, name) => ({
-	class: { legalTarget: legal(key), historyGlow: isGlow(key) },
+const hit = (key, name, inspect = false) => ({
+	class: { legalTarget: legal(key), previewTarget: preview(key), historyGlow: isGlow(key) },
 	title: name,
 	"aria-label": legal(key) ? targetName(name, props.targets.get(key).map(({ label }) => label)) : name,
 	role: legal(key) ? "button" : null,
-	tabindex: legal(key) ? 0 : null,
+	tabindex: legal(key) || inspect ? 0 : null,
 	onClick: legal(key) ? (e) => { e.stopPropagation(); pick(key); } : null,
 	onKeydown: legal(key) ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); pick(key); } } : null,
 });
+// Every mini card is inspectable by keyboard; target cards keep their button semantics.
+const cardHit = (card) => card.attrs ? { ...card.attrs, tabindex: 0 } : hit(card.target, card.name, true);
 
 const count = (list, seat) => list.filter((x) => x === seat).length;
 const owned = (list, seat) => list.map((o, i) => (o === seat ? i : null)).filter((i) => i !== null);
@@ -42,7 +45,7 @@ const hiddenBlackmail = (seat) => Math.max(0, (props.view.bm_counts[seat] ?? 0)
 	- london(seat).filter((c) => c.id < 10 && !c.played).length);
 // A card traded to the Crown (Easy) stays with its guarantor, out of play.
 const removed = (owner, kind) => props.view.removed_promises.some(([g, k]) => g === owner && k === kind);
-const promisesHeld = (seat) => props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat && !removed(owner, kind) ? { owner, kind } : null))).filter(Boolean);
+const promisesHeld = (seat) => seat === props.view.crown ? [] : props.view.promises.flatMap((row, owner) => row.map((holder, kind) => (holder === seat && !removed(owner, kind) ? { owner, kind } : null))).filter(Boolean);
 const decks = computed(() => {
 	const v = props.view;
 	return [
@@ -93,7 +96,7 @@ const groups = (seat) => {
 		[t("AI cards"), props.view.crown === seat && props.view.aiCard ? aiCards(props.view) : []],
 		[t("Offices"), heldOffices(seat).map((ix) => ({ key: `o${ix}`, target: `office:${ix}`, name: OFFICES[ix].name, art: officeCard(ix), fatigue: props.view.offices[ix].fatigue }))],
 		[t("London cards"), [
-			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: cardName(t("London card"), c.id), art: londonCard(c.id), played: c.played })),
+			...london(seat).map((c) => ({ key: `l${c.id}`, target: `london:${c.id}`, name: londonCardName(c.id), art: londonCard(c.id), played: c.played })),
 			...Array.from({ length: hiddenBlackmail(seat) }, (_, n) => ({ key: `blk${n}`, attrs: labelled(t("Blackmail")), art: back("blackmail") })),
 		]],
 		[t("Promises"), promisesHeld(seat).map((p) => ({ key: `p${p.owner}-${p.kind}`, attrs: labelled(`${t("Promise")} ${props.playerName(p.owner)}`), art: promiseCard(p.owner, p.kind) }))],
@@ -113,10 +116,10 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 		<div class="shared">
 			<h3>{{ t("Supply") }}</h3>
 			<div class="supplyCards">
-				<div v-for="d in decks" :key="d.name" class="deck" :title="d.n != null ? `${d.name}: ${d.n}` : d.name" :aria-label="d.n != null ? `${d.name}: ${d.n}` : d.name" role="img" @mouseenter="peek = d" @mouseleave="peek = null">
+				<div v-for="d in decks" :key="d.name" class="deck" :title="d.n != null ? `${d.name}: ${d.n}` : d.name" :aria-label="d.n != null ? `${d.name}: ${d.n}` : d.name" role="img" tabindex="0" @mouseenter="peek = d" @mouseleave="peek = null" @focusin="peek = d" @focusout="peek = null">
 					<img :src="d.art" alt="" /><b v-if="d.n != null">{{ d.n }}</b>
 				</div>
-				<div v-for="c in voteCards" :key="c.id" class="deck" v-bind="hit(`law:${c.id}`, cardName(t('Law'), c.id))">
+				<div v-for="c in voteCards" :key="c.id" class="deck" v-bind="hit(`law:${c.id}`, cardName(t('Law'), c.id), true)" @mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
 					<img :src="c.art" alt="" />
 				</div>
 			</div>
@@ -148,8 +151,8 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 					<p v-if="view.firms[seat].strategy" class="strategyBid">{{ view.firms[seat].strategy.zone === 255 && !view.strategyBidsRevealed ? t("Bid sealed") : t("Trade bid") + ': £' + view.firms[seat].strategy.cash }}</p>
 				</div>
 				<div class="cards" :class="{ fan: g.fan }">
-					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="c.attrs ?? hit(c.target, c.name)"
-						:tabindex="g.fan ? 0 : undefined" @mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
+					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="cardHit(c)"
+						@mouseenter="peek = c" @mouseleave="peek = null" @focusin="peek = c" @focusout="peek = null">
 						<img :src="c.art" alt="" />
 						<span v-if="c.fatigue" class="fatigue" role="img" v-bind="labelled(`${t('fatigue')}: ${c.fatigue}`)"><i v-for="n in c.fatigue" :key="n"></i></span>
 					</div>
@@ -205,6 +208,8 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .fan:hover::before, .fan:focus-within::before { content: ""; position: absolute; left: -4px; top: -4px; width: 236px; height: 108px; background: #edf5fc; border: 1px solid #9ab; border-radius: 4px; box-shadow: 0 3px 10px #0005; }
 .fan:hover .miniCard, .fan:focus-within .miniCard { left: calc(var(--c) * 76px); top: calc(var(--r) * 52px); }
 .legalTarget { cursor: pointer; outline: 2px solid #f2c200; box-shadow: 0 0 6px 2px #f2c200; }
+.previewTarget { outline: 3px dashed #1f78b4; outline-offset: 1px; box-shadow: 0 0 8px 1px #6ec6ff; }
+.deck:focus-visible, .miniCard:focus-visible { outline: 3px solid #16649a; outline-offset: 2px; }
 .historyGlow { outline: 3px solid #ffd700; outline-offset: 1px; box-shadow: 0 0 10px 2px #ffd700; animation: historyGlow 0.6s infinite alternate; }
 @keyframes historyGlow { to { opacity: .35; } }
 .playerCard.legalTarget { outline-offset: 1px; }

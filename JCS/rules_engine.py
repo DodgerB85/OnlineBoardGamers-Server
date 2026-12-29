@@ -113,12 +113,13 @@ def decode_result(response):
     return result
 
 
-def new_state(num_players, scenario, difficulty="normal"):
+def new_state(num_players, scenario, difficulty="normal", setup_draft=False):
     config = {
         "players": int(num_players),
         "scenario": scenario,
         "seed": secrets.randbits(63),
         "difficulty": difficulty,
+        "setupDraft": bool(setup_draft),
         "version": RULES_VERSION,
         "legacyRulesBefore": 0,
         "legacyRulesTimelineBefore": 0,

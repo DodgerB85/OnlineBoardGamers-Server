@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 12;
+pub const RULES_VERSION: u32 = 18;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -16,6 +16,8 @@ pub const REGIMENTS: u8 = 20;
 pub const TOWERS: u32 = 20;
 /// In a view, a facedown display card is `OPAQUE + slot`.
 pub const OPAQUE: u8 = 250;
+/// An empty fixed slot in the London Season display (v15 keeps removed slots empty).
+pub const DISPLAY_EMPTY: u8 = 255;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Illegal(pub &'static str);
@@ -48,9 +50,12 @@ pub struct Config {
     pub players: u8,
     pub scenario: Scenario,
     pub seed: u64,
-    /// Crown difficulty (2-player games only).
+    /// Crown difficulty (solo and 2-player games only).
     #[serde(default)]
     pub difficulty: Difficulty,
+    /// v17: the Setup draft variant (3-6 players; for a solo game the rulebook draft instead of random deal).
+    #[serde(default)]
+    pub setup_draft: bool,
     /// Replay a pre-RULES_VERSION-10 save whose setup omitted starting ships.
     #[serde(skip)]
     pub legacy_setup: bool,
@@ -95,6 +100,7 @@ impl Default for Config {
             scenario: Scenario::S1710,
             seed: 1,
             difficulty: Difficulty::Normal,
+            setup_draft: false,
             legacy_setup: false,
             legacy_treasury: false,
             version: Some(RULES_VERSION),
@@ -114,8 +120,11 @@ impl Config {
     }
 
     pub fn validate(&self) -> R {
-        if !(2..=6).contains(&self.players) {
-            return Err(Illegal("players must be 2..=6"));
+        if !(1..=6).contains(&self.players) {
+            return Err(Illegal("players must be 1..=6"));
+        }
+        if self.players == 1 && !self.version.is_some_and(|v| v >= 17) {
+            return Err(Illegal("solo games need rules version 17"));
         }
         Ok(())
     }
@@ -258,15 +267,21 @@ pub struct Strat {
     pub revealed: bool,
 }
 
-/// 2-player setup-card draft: each player draws 3, keeps 2 and gives 1 to the Crown, twice.
+/// Setup-card draft. 2-player: each player draws 3, keeps 2 and gives 1 to the Crown, twice.
+/// Solo: 4 rounds of drawing 3, keeping 1 and giving 2 to the Crown.
+/// 3-6 player draft variant (v17): private hands, pick one and pass the rest clockwise (left).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Draft {
     /// Undrawn setup cards (indexes into `data().setup`), top card last.
     pub pool: Vec<usize>,
-    /// The 3 cards the deciding player drew (hidden from the others in views).
+    /// The cards the deciding player drew, or (multi-player draft) their current hand.
+    /// Hidden from the others in views.
     pub drawn: Vec<usize>,
-    /// Cards handed out so far, in the order they will be resolved: (seat, card).
+    /// Cards kept/assigned so far, in the order they will be resolved: (seat, card).
     pub dealt: Vec<(u8, usize)>,
+    /// v17 multi-player draft: each seat's private remaining hand (hidden from other seats).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hands: Vec<Vec<usize>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -336,6 +351,52 @@ pub struct Ctx {
     /// 2 players: the Crown Handbook favors on offer at this step.
     #[serde(default)]
     pub offer: Option<Offer>,
+    /// Crown Commander: additional Local Alliances still to buy this turn.
+    #[serde(default)]
+    pub ally_queue: Vec<u8>,
+    /// Chairman election: (voter, candidate) pairs declared in the support step.
+    #[serde(default)]
+    pub supporters: Vec<(u8, u8)>,
+    /// Family action opportunity marker before the current FamilyPick choice.
+    #[serde(default)]
+    pub marker_prev: Option<FamAct>,
+    #[serde(default)]
+    pub marker_saved: bool,
+    /// v17 solo Crown: chart family actions chosen this turn (0..=2).
+    #[serde(default)]
+    pub fam_chart_actions: u8,
+    /// v17 solo Crown: the once-per-turn optional extra writer has been accepted.
+    #[serde(default)]
+    pub fam_writer_extra: bool,
+    /// v18: number of emergency investments this firm received in the current Revenue step.
+    #[serde(default)]
+    pub firm_emergency_investments: u8,
+    /// v18: the surviving firm already had its Revenue turn this phase (skip a second dividend).
+    #[serde(default)]
+    pub firm_turn_done: bool,
+    /// v18 DebtConsent poll: seats that have consented Yes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub debt_yes: Vec<u32>,
+}
+
+/// A firm dividend in progress: who must choose their forgoes, and the manager's consent.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct DividendS {
+    pub manager: u8,
+    pub holders: Vec<u8>,
+    /// (seat, shares forgone) in the order the shareholders answered.
+    pub forgo: Vec<(u8, u8)>,
+    /// The manager's answer to a non-manager forgoing shares.
+    pub consent: Option<bool>,
+}
+
+/// Stock Broker permission for one share purchase.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct StockBrokerS {
+    pub requester: u8,
+    pub holder: u8,
+    /// None while the holder is being asked; Some(true) allows the £1 price for this purchase.
+    pub granted: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -397,7 +458,10 @@ pub struct State {
     pub players: Vec<Player>,
     /// Seats in clockwise order around the table (0, 1, 2, … except with the Crown).
     pub ring: Vec<u8>,
-    /// The Crown's seat in a 2-player game.
+    /// v18: Company-controlled regions' governorship formation order (earliest first).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gov_order: Vec<u8>,
+    /// The Crown's seat in a solo or 2-player game.
     pub crown: Option<u8>,
     /// Crown promise cubes held by each seat (12 in all).
     pub cubes: Vec<u8>,
@@ -489,6 +553,9 @@ pub struct State {
     pub failure_card: Option<u8>,
     /// Blackmail window scratch: seat cursor, card being targeted, card being cancelled.
     pub bm_cursor: u8,
+    /// The window currently offered (v16 uses it to list legal plays).
+    #[serde(default)]
+    pub(crate) bm_win: Option<crate::blackmail::BmWindow>,
     pub bm_card: Option<u8>,
     pub bm_attempt: Option<(u8, u8, u32)>,
     pub bm_cancel: u8,
@@ -496,6 +563,15 @@ pub struct State {
     /// Phases of this turn whose "any time" blackmail window was already offered.
     #[serde(default)]
     pub bm_seen: Vec<Phase>,
+    /// v16: a firm dividend awaiting shareholder forgoes / manager consent.
+    #[serde(default)]
+    pub dividend: Option<DividendS>,
+    /// v16: Stock Broker permission for the current share purchase.
+    #[serde(default)]
+    pub stock_broker: Option<StockBrokerS>,
+    /// v16: seats whose Stock Broker permission was refused this turn.
+    #[serde(default)]
+    pub stock_broker_denied: Vec<u8>,
     /// Cash earned as an officeholder's bonus this turn: (office, seat, amount).
     #[serde(default)]
     pub bonus_log: Vec<(u8, u8, u32)>,
@@ -509,6 +585,9 @@ pub struct State {
     /// Share owners whose returns are included in the pending binding merger proposal.
     #[serde(default)]
     pub merge_returns: Vec<u8>,
+    /// Primary manager chosen by the players for an equal-value pending merger.
+    #[serde(default)]
+    pub merge_primary: Option<u8>,
     /// Out-of-pieces takes waiting for the owner to pick the prize box: (seat, box taken from so far).
     #[serde(default)]
     pub pending_take: Vec<(u8, u8)>,
@@ -564,6 +643,51 @@ impl State {
 
     pub fn n(&self) -> u8 {
         self.players.len() as u8
+    }
+
+    /// Rules fixes from RULES_VERSION 13, kept off for replaying older saved games.
+    pub(crate) fn rules_v13(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 13)
+    }
+
+    /// Rules fixes from RULES_VERSION 14, kept off for replaying older saved games.
+    pub(crate) fn rules_v14(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 14)
+    }
+
+    /// Rules fixes from RULES_VERSION 15, kept off for replaying older saved games.
+    pub(crate) fn rules_v15(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 15)
+    }
+
+    /// Rules fixes from RULES_VERSION 16, kept off for replaying older saved games.
+    pub(crate) fn rules_v16(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 16)
+    }
+
+    /// Rules fixes and new modes from RULES_VERSION 17, kept off for replaying older saved games.
+    pub(crate) fn rules_v17(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 17)
+    }
+
+    /// Rules fixes from RULES_VERSION 18, kept off for replaying older saved games.
+    pub(crate) fn rules_v18(&self) -> bool {
+        self.config.version.is_some_and(|v| v >= 18)
+    }
+
+    /// Solo game: one human against the Crown (Crown seat 1).
+    pub(crate) fn is_solo(&self) -> bool {
+        self.config.players == 1 && self.rules_v17()
+    }
+
+    /// v17 Setup draft variant for 3-6 players (Crown absent).
+    pub(crate) fn is_multi_draft(&self) -> bool {
+        self.crown.is_none() && self.config.players >= 3 && self.config.setup_draft && self.rules_v17()
+    }
+
+    /// Cards still in the London Season display (fixed slots may contain `DISPLAY_EMPTY`).
+    pub(crate) fn display_cards(&self) -> usize {
+        self.display.iter().filter(|&&c| c != DISPLAY_EMPTY).count()
     }
 
     /// Seats clockwise starting at `from`.

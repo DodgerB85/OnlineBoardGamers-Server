@@ -120,7 +120,12 @@ impl State {
                 }
                 // scandals and the Envoy to the Mughals, before Events in India
                 _ => {
-                    if self.bm_window(BmWindow::AfterRevenue) {
+                    let window = if self.rules_v16() {
+                        BmWindow::Scandals
+                    } else {
+                        BmWindow::AfterRevenue
+                    };
+                    if self.bm_window(window) {
                         return true;
                     }
                     return self.go(Phase::Events);
@@ -137,9 +142,20 @@ impl State {
             loans += 1;
         }
         self.debt = (self.debt as u32 + loans).min(DEBT_MAX as u32) as u8;
-        self.loans_this_turn = loans as u8;
         self.balance = 0;
-        self.set_standing(if loans >= 3 { -2 } else { -1 });
+        if self.rules_v15() {
+            // Public Embarrassment counts all emergency loans taken this turn (rulebook p.738).
+            let before = self.loans_this_turn;
+            self.loans_this_turn = before.saturating_add(loans as u8);
+            let penalty = |n: u8| if n == 0 { 0 } else if n >= 3 { -2 } else { -1 };
+            let delta = penalty(self.loans_this_turn) - penalty(before);
+            if delta != 0 {
+                self.set_standing(delta);
+            }
+        } else {
+            self.loans_this_turn = loans as u8;
+            self.set_standing(if loans >= 3 { -2 } else { -1 });
+        }
     }
 
     pub(crate) fn legal_royal_protection(&self) -> Vec<Action> {

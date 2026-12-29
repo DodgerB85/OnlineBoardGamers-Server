@@ -141,8 +141,12 @@ fn plan(s: Scenario) -> Plan {
 impl State {
     pub fn new(config: Config) -> Result<State, Illegal> {
         config.validate()?;
-        // the Crown takes the third seat in a 2-player game
-        let crown = (config.players == 2).then_some(2);
+        // the Crown sits after the humans: seat 1 in a solo game, seat 2 in a 2-player game
+        let crown = match config.players {
+            1 => Some(1),
+            2 => Some(2),
+            _ => None,
+        };
         let n = config.players as usize + crown.is_some() as usize;
         let d = data();
         let p = plan(config.scenario);
@@ -177,6 +181,7 @@ impl State {
             deregulated: config.scenario == Scenario::S1813,
             players: vec![Player::default(); n],
             ring: (0..n as u8).collect(),
+            gov_order: vec![],
             crown,
             cubes: vec![0; n],
             button: None,
@@ -258,17 +263,22 @@ impl State {
             lost_governors: vec![],
             failure_card: None,
             bm_cursor: 0,
+            bm_win: None,
             bm_card: None,
             bm_attempt: None,
             bm_cancel: 0,
             bm_family_done: false,
             bm_seen: vec![],
+            dividend: None,
+            stock_broker: None,
+            stock_broker_denied: vec![],
             bonus_log: vec![],
             firm_prop: None,
             firm_ask: vec![],
             firm_yes: 0,
             merge_excess: None,
             merge_returns: vec![],
+            merge_primary: None,
             pending_take: vec![],
             defence_ask: None,
             defence_answers: vec![],
@@ -312,6 +322,9 @@ impl State {
             reg.loot_up = false;
             if config.scenario == Scenario::S1758 {
                 s.offices[Office::Governor(r).ix()].in_play = true;
+            }
+            if s.rules_v18() && !s.gov_order.contains(&r) {
+                s.gov_order.push(r);
             }
         }
         for id in p.closed {
@@ -361,7 +374,16 @@ impl State {
         s.law_deck = laws;
         if s.crown.is_some() {
             s.divide_cubes();
-            s.start_draft();
+            if s.is_solo() && !s.config.setup_draft {
+                s.deal_solo_setup_cards();
+                s.crown_begin_play();
+                s.begin_play();
+            } else {
+                s.start_draft();
+                s.advance();
+            }
+        } else if s.is_multi_draft() {
+            s.start_multi_draft();
             s.advance();
         } else {
             s.deal_setup_cards();
@@ -437,10 +459,27 @@ impl State {
         self.apply_setup_cards(&dealt);
     }
 
-    // ------------------------------------------------------------ 2-player draft
+    /// Solo random-deal variant: 4 setup cards to the soloist and 8 to the Crown.
+    /// Expert still gives the Crown 3 unused setup extras.
+    fn deal_solo_setup_cards(&mut self) {
+        let (main, mut unused) = self.shuffled_setup_cards();
+        let crown = self.crown.unwrap();
+        let mut dealt = vec![];
+        if self.config.difficulty == Difficulty::Expert {
+            dealt.extend(unused.drain(..3).map(|card| (crown, card)));
+        }
+        for (k, card) in main.into_iter().enumerate() {
+            let to = if k < 4 { 0 } else { crown };
+            dealt.push((to, card));
+        }
+        self.apply_setup_cards(&dealt);
+    }
 
-    /// Rulebook "Finishing Setup with Two Players": each player draws 3 setup cards, keeps 2
-    /// and gives 1 to the Crown, twice.
+    // ------------------------------------------------------------ Crown setup draft
+
+    /// Rulebook "Finishing Setup as a Solo Player": 4 rounds of drawing 3, keeping 1 and giving
+    /// 2 to the Crown. "Finishing Setup with Two Players": each player draws 3, keeps 2 and gives
+    /// 1 to the Crown, twice.
     fn start_draft(&mut self) {
         let (pool, mut unused) = self.shuffled_setup_cards();
         let mut dealt = vec![];
@@ -454,22 +493,67 @@ impl State {
             pool,
             drawn: vec![],
             dealt,
+            hands: vec![],
+        });
+        self.phase = Phase::Setup;
+    }
+
+    /// v17 Setup draft variant for 3-6 players: deal the normal setup cards into private hands,
+    /// then each player picks one and passes the remainder to the player on their left
+    /// (clockwise in the ring) until there are no cards left.
+    fn start_multi_draft(&mut self) {
+        let (main, _) = self.shuffled_setup_cards();
+        let n = self.n() as usize;
+        let mut hands = vec![vec![]; n];
+        for (k, card) in main.into_iter().enumerate() {
+            hands[k % n].push(card);
+        }
+        self.draft = Some(Draft {
+            pool: vec![],
+            drawn: vec![],
+            dealt: vec![],
+            hands,
         });
         self.phase = Phase::Setup;
     }
 
     pub(crate) fn ph_setup(&mut self) -> bool {
+        if self.is_multi_draft() {
+            let n = self.n() as usize;
+            let done = self
+                .draft
+                .as_ref()
+                .is_some_and(|d| d.hands.iter().all(Vec::is_empty));
+            if done {
+                let dealt = self.draft.take().unwrap().dealt;
+                self.apply_setup_cards(&dealt);
+                self.begin_play();
+                return true;
+            }
+            let seat = (self.draft.as_ref().unwrap().dealt.len() % n) as u8;
+            let hand = self.draft.as_ref().unwrap().hands[seat as usize].clone();
+            self.draft.as_mut().unwrap().drawn = hand;
+            self.decide(seat, Kind::SetupDraft);
+            return true;
+        }
+        let solo = self.is_solo();
         let draft = self.draft.as_mut().unwrap();
         if draft.pool.is_empty() {
             let dealt = self.draft.take().unwrap().dealt;
             self.apply_setup_cards(&dealt);
-            self.crown_begin_play();
+            if self.crown.is_some() {
+                self.crown_begin_play();
+            }
             // begin_turn runs the game on to its first decision
             self.begin_play();
             return true;
         }
-        // seats 0 and 1 draw in turn: 12 cards make 2 rounds of 3 each
-        let seat = (draft.dealt.iter().filter(|d| Some(d.0) != self.crown).count() / 2 % 2) as u8;
+        // 2 players: seats 0 and 1 draw in turn; solo: seat 0 draws 4 times.
+        let seat = if solo {
+            0
+        } else {
+            (draft.dealt.iter().filter(|d| Some(d.0) != self.crown).count() / 2 % 2) as u8
+        };
         let at = draft.pool.len() - 3;
         draft.drawn = draft.pool.split_off(at);
         self.decide(seat, Kind::SetupDraft);
@@ -481,14 +565,44 @@ impl State {
         draft.drawn.iter().map(|&c| Action::Card(c as u8)).collect()
     }
 
-    /// The card given to the Crown; the other two are kept.
+    /// 2 players: the card names the one given to the Crown (other two kept).
+    /// Solo: the card names the one kept (other two given to the Crown).
+    /// 3-6 player draft variant: the card names the one picked from the private hand.
     pub(crate) fn do_setup_draft(&mut self, a: Action) {
-        let Action::Card(given) = a else { return };
+        let Action::Card(chosen) = a else { return };
         let seat = self.actor();
+        if self.is_multi_draft() {
+            let n = self.n() as usize;
+            let next: Vec<usize> = (0..n).map(|s| self.cw(s as u8, 1) as usize).collect();
+            let draft = self.draft.as_mut().unwrap();
+            let hand = &mut draft.hands[seat as usize];
+            if let Some(pos) = hand.iter().position(|&c| c == chosen as usize) {
+                hand.remove(pos);
+                draft.dealt.push((seat, chosen as usize));
+            }
+            draft.drawn.clear();
+            if draft.dealt.len() % n == 0 {
+                let old = std::mem::take(&mut draft.hands);
+                let mut passed = vec![vec![]; n];
+                for (from, cards) in old.into_iter().enumerate() {
+                    passed[next[from]] = cards;
+                }
+                draft.hands = passed;
+            }
+            return;
+        }
         let crown = self.crown.unwrap();
+        let keep_chosen = self.is_solo();
+        let chosen = chosen as usize;
         let draft = self.draft.as_mut().unwrap();
         for card in std::mem::take(&mut draft.drawn) {
-            let to = if card == given as usize { crown } else { seat };
+            let to = if keep_chosen {
+                if card == chosen { seat } else { crown }
+            } else if card == chosen {
+                crown
+            } else {
+                seat
+            };
             draft.dealt.push((to, card));
         }
     }
@@ -603,17 +717,22 @@ impl State {
             }
             "company_ship" => self.company_ships[CHINA as usize] += 1,
             "private_firm" => {
-                self.firms[seat as usize] = Some(Firm {
-                    shares: vec![seat],
-                    value: 1,
-                    london: val["treasury_cash"].as_u64().unwrap_or(0) as u32,
-                    india: 0,
-                    ships: vec![],
-                    dividend: None,
-                    strategy: None,
-                    initiative: None,
-                    has_traded: false,
-                });
+                if self.rules_v13() && Some(seat) == self.crown {
+                    self.players[seat as usize].cash +=
+                        val["cash_if_dealt_to_crown"].as_u64().unwrap_or(0) as u32;
+                } else {
+                    self.firms[seat as usize] = Some(Firm {
+                        shares: vec![seat],
+                        value: 1,
+                        london: val["treasury_cash"].as_u64().unwrap_or(0) as u32,
+                        india: 0,
+                        ships: vec![],
+                        dividend: None,
+                        strategy: None,
+                        initiative: None,
+                        has_traded: false,
+                    });
+                }
             }
             _ => {}
         }
@@ -622,4 +741,62 @@ impl State {
 
 fn flag_used(p: &Plan) -> bool {
     p.towers.iter().any(|t| t.1.is_some())
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn setup_initialises_gov_order_for_scenario_controlled_regions() {
+        let s1813 = State::new(Config {
+            players: 4,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(s1813.gov_order, vec![BOMBAY, MADRAS, BENGAL]);
+        let s1758 = State::new(Config {
+            players: 4,
+            scenario: Scenario::S1758,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        assert_eq!(s1758.gov_order, vec![BENGAL]);
+        let mut old = Config {
+            players: 4,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        };
+        old.version = Some(17);
+        let s17 = State::new(old).unwrap();
+        assert!(s17.gov_order.is_empty(), "legacy saves do not track v18 gov_order");
+    }
+
+    #[test]
+    fn private_firm_setup_card_dealt_to_crown_gives_cash_not_a_firm() {
+        let config = Config {
+            players: 2,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        };
+        let mut s = State::new(config).unwrap();
+        let crown = s.crown.unwrap();
+        s.firms = vec![None; 3];
+        s.players[crown as usize].cash = 0;
+        let item = json!({"private_firm": {
+            "company_shares": 1,
+            "treasury_cash": 8,
+            "cash_if_dealt_to_crown": 3
+        }});
+        let mut bm: Vec<u8> = (0..10).collect();
+        s.apply_setup_item(crown, &item, &mut bm);
+        assert!(s.firms[crown as usize].is_none());
+        assert_eq!(s.players[crown as usize].cash, 3);
+    }
 }

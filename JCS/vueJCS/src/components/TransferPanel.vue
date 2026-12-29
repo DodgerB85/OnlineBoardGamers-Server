@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import coinIcon from "../../../assets/icons/coin.webp?url";
 import shareIcon from "../../../assets/icons/company-share.webp?url";
 import { familyPiece, londonCard, luxuryCard, promiseCard, shipyardCard, workshopCard } from "../cardArt.js";
@@ -12,9 +12,35 @@ const props = defineProps({ transfers: Array, label: Function, playerName: Funct
 const emit = defineEmits(["give", "ask"]);
 
 const open = ref(false);
+const root = ref(null);
+const toggle = ref(null);
+const pop = ref(null);
 const to = ref(null);
 const asking = ref(false);
+let restoreFocus = true;
 const unavailable = computed(() => props.disabled || (asking.value && props.requestDisabled));
+function close(restore = true) {
+	if (!open.value) return;
+	restoreFocus = restore;
+	open.value = false;
+}
+const onOutside = (event) => {
+	if (open.value && !root.value?.contains(event.target)) close(false);
+};
+onMounted(() => document.addEventListener("pointerdown", onOutside));
+onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutside));
+watch(open, async (isOpen, wasOpen) => {
+	if (isOpen) {
+		await nextTick();
+		pop.value?.querySelector("button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]")?.focus();
+	} else if (wasOpen) {
+		if (restoreFocus) {
+			await nextTick();
+			toggle.value?.focus();
+		}
+		restoreFocus = true;
+	}
+});
 const options = computed(() => asking.value ? props.requestOptions : props.transfers);
 const amounts = ref({ giveCash: 1, giveCubes: 1 });
 
@@ -64,14 +90,14 @@ const groups = computed(() => [[asking.value ? t("Ask for") : t("Give"), cards.v
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 function give(option) {
 	emit(asking.value ? "ask" : "give", option);
-	open.value = false;
+	close();
 }
 </script>
 
 <template>
-	<span class="transferPanel">
-		<button type="button" class="actionsLineButton" :aria-expanded="open" @click="open = !open">{{ t("Give / ask…") }}</button>
-		<div v-if="open" class="transferPop" role="group" :aria-label="t('Binding transfers')" @keydown.esc="open = false">
+	<span ref="root" class="transferPanel" @keydown.esc.stop.prevent="close()">
+		<button ref="toggle" type="button" class="actionsLineButton" :aria-expanded="open" aria-controls="transferPop" @click="open ? close() : (open = true)">{{ open ? t("Close") : t("Give / ask…") }}</button>
+		<div v-if="open" id="transferPop" ref="pop" class="transferPop" role="group" :aria-label="t('Binding transfers')">
 			<div class="transferMode" role="group" :aria-label="t('Negotiation')">
 				<button type="button" class="actionsLineButton" :aria-pressed="!asking" @click="asking = false">{{ t("Give") }}</button>
 				<button type="button" class="actionsLineButton" :aria-pressed="asking" @click="asking = true">{{ t("Ask for") }}</button>

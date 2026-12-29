@@ -79,6 +79,7 @@ impl State {
                 return true;
             }
         }
+        self.solo_upkeep_favor();
         self.turns_played += 1;
         if self.turn >= self.last_turn {
             self.end_game(false);
@@ -143,6 +144,9 @@ impl State {
                     self.ctx.j = 2;
                     if self.deregulated {
                         self.final_special_only = true;
+                        if self.rules_v13() {
+                            self.prepare_retirements();
+                        }
                         self.start_final_retire();
                         return false;
                     }
@@ -158,7 +162,11 @@ impl State {
                         self.ctx.j = 5;
                     } else {
                         self.roll_attrition();
-                        self.prepare_retirements();
+                        // In a deregulated game Final Scoring already initialised spouse
+                        // discounts for the special retirement; they stay used/spent here.
+                        if !self.deregulated || !self.rules_v13() {
+                            self.prepare_retirements();
+                        }
                         self.ctx.j = 4;
                         self.start_final_retire();
                         return false;
@@ -180,7 +188,9 @@ impl State {
     }
 
     fn start_final_retire(&mut self) {
-        self.prepare_retirements();
+        if !self.rules_v13() {
+            self.prepare_retirements();
+        }
         self.push(Phase::Retire);
         self.ctx.flag2 = true;
     }
@@ -240,6 +250,13 @@ impl State {
         let pw: Vec<i32> = (0..self.n()).map(|s| self.power_of(s)).collect();
         let top = *pw.iter().max().unwrap();
         let leaders: Vec<usize> = (0..pw.len()).filter(|&i| pw[i] == top).collect();
+        if self.is_solo() {
+            // Solo: only first place is awarded; a tie for most gives no power award.
+            if leaders.len() == 1 {
+                self.award(leaders[0], "power", first);
+            }
+            return;
+        }
         if leaders.len() > 1 {
             for i in leaders {
                 self.award(i, "power", second);
@@ -314,6 +331,41 @@ impl State {
                 }
             }
             _ => {}
+        }
+        if self.is_solo() {
+            self.solo_failure_adjustment();
+        }
+    }
+
+    /// Handbook p.15 Game End table: the soloist (seat 0) adjusts their VP when the Company failed.
+    fn solo_failure_adjustment(&mut self) {
+        let delta = match self.config.scenario {
+            Scenario::S1710 | Scenario::Long1710 => match self.turn {
+                1 => -5,
+                2 => -4,
+                3 => -3,
+                4 => -2,
+                5 => -1,
+                _ => 0,
+            },
+            Scenario::S1758 => match self.turn {
+                3 => -5,
+                4 => -4,
+                5 => -3,
+                6 => -2,
+                7 => -1,
+                _ => 0,
+            },
+            Scenario::S1813 => match self.turn {
+                5 => -4,
+                6 => -3,
+                7 => -2,
+                8 => -1,
+                _ => 0,
+            },
+        };
+        if delta != 0 {
+            self.award(0, "soloFailure", delta);
         }
     }
 
@@ -397,6 +449,84 @@ mod tests {
         assert!(s.orders[0].writer.is_none() && s.orders[0].filled == 0);
         assert_eq!(s.armies[0].exhausted_regiments, 0);
         assert!(s.armies[0].officers.iter().all(|o| !o.1));
+    }
+
+    fn solo_game(scenario: Scenario) -> State {
+        State::new(Config {
+            players: 1,
+            scenario,
+            seed: 2,
+            ..Config::default()
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn solo_power_award_only_gives_first_place() {
+        let mut s = solo_game(Scenario::S1710);
+        s.turn = 4; // first place 5, second 2
+        for p in s.players.iter_mut() {
+            p.vp = 0;
+        }
+        s.players[0].trophies = 100;
+        s.power_award();
+        assert_eq!((s.players[0].vp, s.players[1].vp), (5, 0));
+        // A tie for most gets no solo power award (second place is not awarded).
+        let mut t = solo_game(Scenario::S1710);
+        t.turn = 4;
+        for p in t.players.iter_mut() {
+            p.vp = 0;
+        }
+        t.players[0].trophies = 0;
+        t.players[1].trophies = 0;
+        let diff = t.power_of(1) - t.power_of(0);
+        if diff >= 0 {
+            t.players[0].trophies = diff as u32;
+        } else {
+            t.players[1].trophies = (-diff) as u32;
+        }
+        assert_eq!(t.power_of(0), t.power_of(1));
+        t.power_award();
+        assert_eq!((t.players[0].vp, t.players[1].vp), (0, 0));
+        // The Crown can be the unique leader. It is not a human second place.
+        let mut c = solo_game(Scenario::S1710);
+        c.turn = 4;
+        for p in c.players.iter_mut() {
+            p.vp = 0;
+        }
+        c.players[1].trophies = 100;
+        c.power_award();
+        assert_eq!((c.players[0].vp, c.players[1].vp), (0, 5));
+    }
+
+    #[test]
+    fn solo_failure_adjusts_the_soloists_vp_and_logs_it() {
+        let cases = [
+            (Scenario::S1710, 1, -5),
+            (Scenario::S1710, 5, -1),
+            (Scenario::Long1710, 8, 0),
+            (Scenario::S1758, 3, -5),
+            (Scenario::S1758, 7, -1),
+            (Scenario::S1813, 5, -4),
+            (Scenario::S1813, 8, -1),
+        ];
+        for (scenario, turn, delta) in cases {
+            let mut s = solo_game(scenario);
+            s.turn = turn;
+            s.players[0].vp = 0;
+            s.solo_failure_adjustment();
+            assert_eq!(s.players[0].vp, delta, "{scenario:?} turn {turn}");
+            let logged: Vec<_> = s
+                .score_log
+                .iter()
+                .filter(|(seat, kind, _)| *seat == 0 && kind == "soloFailure")
+                .collect();
+            if delta == 0 {
+                assert!(logged.is_empty(), "{scenario:?} turn {turn}");
+            } else {
+                assert_eq!(logged, vec![&(0u8, "soloFailure".to_string(), delta)]);
+            }
+        }
     }
 
     #[test]

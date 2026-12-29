@@ -137,8 +137,34 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
 }
 
 /// The choice a departed seat makes: Done, else No, else the first option.
+/// Hidden-card decisions are encoded as opaque slots so this published field leaks nothing.
 fn passive(state: &State) -> Option<Action> {
     let legal = state.legal_actions();
+    if state.decision.kind == crate::action::Kind::Prestige {
+        if let Some(action) = legal.first() {
+            match *action {
+                Action::TakeCard(c) | Action::DiscardCard(c) => {
+                    if let Some(slot) = state.display.iter().position(|&x| x == c) {
+                        return Some(if matches!(*action, Action::TakeCard(_)) {
+                            Action::TakeCard(crate::state::OPAQUE + slot as u8)
+                        } else {
+                            Action::DiscardCard(crate::state::OPAQUE + slot as u8)
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if state.decision.kind == crate::action::Kind::SetupDraft {
+        if let Some(draft) = state.draft.as_ref() {
+            if let Some(&card) = draft.drawn.first() {
+                if let Some(slot) = draft.drawn.iter().position(|&x| x == card) {
+                    return Some(Action::Card(crate::state::OPAQUE + slot as u8));
+                }
+            }
+        }
+    }
     [Action::Done, Action::No]
         .into_iter()
         .find(|a| legal.contains(a))
@@ -147,11 +173,52 @@ fn passive(state: &State) -> Option<Action> {
 
 /// The view for one seat, with its options: decision answers while it decides,
 /// and the binding transfers it may make at any time.
+/// The deciding seat's legal actions, with hidden information replaced by public placeholders.
+fn redact_public_options(state: &State) -> Vec<Action> {
+    use crate::action::Kind;
+    if state.decision.kind == Kind::SetupDraft {
+        return vec![];
+    }
+    state
+        .legal_actions()
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::TakeCard(c) | Action::DiscardCard(c) => {
+                let card = if c < 10 || c >= crate::state::OPAQUE {
+                    // A facedown display card is shown as OPAQUE + its slot, as in view.display.
+                    let slot = if c >= crate::state::OPAQUE {
+                        (c - crate::state::OPAQUE) as usize
+                    } else {
+                        state.display.iter().position(|&x| x == c)?
+                    };
+                    crate::state::OPAQUE + slot as u8
+                } else {
+                    c
+                };
+                Some(if matches!(action, Action::TakeCard(_)) {
+                    Action::TakeCard(card)
+                } else {
+                    Action::DiscardCard(card)
+                })
+            }
+            Action::Play(_) if state.decision.kind == Kind::BlackmailWindow && state.bm_card.is_none() => {
+                None
+            }
+            other => Some(other),
+        })
+        .collect()
+}
+
 fn seat_view(state: &State, seat: u8) -> Value {
     let mut view = json!(state.view(Some(seat)));
     let deciding = state.decision.seat == Some(seat);
     let seated = usize::from(seat) < state.players.len() && !state.is_over();
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
+    view["publicOptions"] = json!(if state.decision.seat.is_some() {
+        redact_public_options(state)
+    } else {
+        vec![]
+    });
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
     // Only public holdings may be requested; another family's blackmail stays hidden.
     let requests: Vec<Action> = if seated {
@@ -366,10 +433,28 @@ enum Entry {
 fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Option<u64>) -> Value {
     // Blackmail cards change hands facedown: only the two parties see which.
     let private = matches!(action, Action::GiveBlackmail { from, to, .. } if viewer != *from && viewer != *to);
+    // Facedown London display cards and private setup-draft cards stay hidden from others.
+    let hidden_card = viewer != seat
+        && match action {
+            Action::TakeCard(c) | Action::DiscardCard(c) => {
+                *c < 10 || *c >= crate::state::OPAQUE
+            }
+            _ => false,
+        };
+    let hidden_setup = viewer != seat
+        && state.decision.kind == crate::action::Kind::SetupDraft
+        && matches!(action, Action::Card(_));
     let choice = if matches!(action, Action::Strategy { .. }) && viewer != seat {
         json!("strategy")
     } else if private {
         json!("giveBlackmail")
+    } else if hidden_setup {
+        json!("setupDraft")
+    } else if hidden_card {
+        match action {
+            Action::TakeCard(_) => json!("takeCard"),
+            _ => json!("discardCard"),
+        }
     } else {
         json!(action)
     };
@@ -401,6 +486,7 @@ fn step_view(state: &State, viewer: i32, finish: &Option<(Option<u8>, &String)>)
         view["over"] = json!(true);
         view["winner"] = json!(winner);
         view["endReason"] = json!(reason);
+        view["publicOptions"] = json!([]);
     }
     view
 }
@@ -918,5 +1004,198 @@ mod tests {
         let view = seat_view(&state, seat);
         assert!(view["lastRolls"].as_array().unwrap().is_empty());
         assert!(view["lastNotes"].as_array().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    use super::{decision_row, passive};
+    use crate::action::*;
+    use crate::state::*;
+
+    fn state_for(players: u8) -> State {
+        State::new(Config {
+            players,
+            scenario: Scenario::S1710,
+            seed: 7,
+            ..Config::default()
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn passive_encodes_hidden_cards_as_opaque_slots() {
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.card_loc[c as usize] = CardLoc::Display;
+        s.display = vec![c];
+        s.phase = Phase::Prestige;
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::Prestige,
+            proxy: None,
+        };
+        s.ctx = Ctx::default();
+        let a = passive(&s).unwrap();
+        assert_eq!(a, Action::TakeCard(OPAQUE));
+        let next = s.apply(0, &a).unwrap();
+        assert_eq!(next.card_loc[c as usize], CardLoc::Hand(0));
+
+        let s = state_for(2);
+        assert_eq!(s.decision.kind, Kind::SetupDraft);
+        let seat = s.decision.seat.unwrap();
+        let a = passive(&s).unwrap();
+        assert_eq!(a, Action::Card(OPAQUE));
+        let first = s.draft.as_ref().unwrap().drawn[0];
+        let next = s.apply(seat, &a).unwrap();
+        assert!(next
+            .draft
+            .as_ref()
+            .is_some_and(|d| d.dealt.iter().any(|&(_, card)| card == first)));
+    }
+
+    #[test]
+    fn public_options_redact_hidden_cards_and_setup_drafts() {
+        use super::{redact_public_options, seat_view, SPECTATOR};
+        use crate::action::*;
+        use crate::state::*;
+
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.display = vec![c, 22u8];
+        s.card_loc[c as usize] = CardLoc::Display;
+        s.card_loc[22] = CardLoc::Display;
+        s.phase = Phase::Prestige;
+        s.decision = Decision { seat: Some(0), kind: Kind::Prestige, proxy: None };
+        s.ctx = Ctx::default();
+        let actor = seat_view(&s, 0);
+        let actor_options: Vec<Action> =
+            serde_json::from_value(actor["options"].clone()).unwrap();
+        assert!(actor_options.contains(&Action::TakeCard(c)), "actor options unchanged");
+        assert!(!actor["options"].as_array().unwrap().is_empty());
+        let other = seat_view(&s, 1);
+        assert!(other["options"].as_array().unwrap().is_empty());
+        let public: Vec<Action> =
+            serde_json::from_value(other["publicOptions"].clone()).unwrap();
+        assert!(public.contains(&Action::TakeCard(OPAQUE)), "{public:?}");
+        assert!(public.contains(&Action::DiscardCard(OPAQUE)), "{public:?}");
+        assert!(!public.iter().any(|a| matches!(a, Action::TakeCard(3) | Action::DiscardCard(3))));
+        assert!(public.contains(&Action::TakeCard(22)), "faceup cards stay public");
+        assert_eq!(other["display"][0], serde_json::json!(OPAQUE));
+        for viewer in [1, SPECTATOR] {
+            assert!(!seat_view(&s, viewer)["publicOptions"].as_array().unwrap().is_empty());
+        }
+
+        // Setup draft cards are hidden from everyone.
+        let draft = state_for(2);
+        assert_eq!(draft.decision.kind, Kind::SetupDraft);
+        let seat = draft.decision.seat.unwrap();
+        assert!(redact_public_options(&draft).is_empty());
+        for viewer in [seat, 1 - seat, SPECTATOR] {
+            assert!(seat_view(&draft, viewer)["publicOptions"].as_array().unwrap().is_empty());
+        }
+
+        // Hand blackmail cards are omitted while choosing whether to play one.
+        let mut bm = state_for(3);
+        let ear = crate::data::data().card_ix("the_prime_ministers_ear") as u8;
+        bm.card_loc[ear as usize] = CardLoc::Hand(0);
+        bm.phase = Phase::TurnStart;
+        bm.bm_seen.clear();
+        bm.bm_win = None;
+        bm.decision = Decision { seat: Some(0), kind: Kind::BlackmailWindow, proxy: None };
+        bm.ctx = Ctx::default();
+        let actor = seat_view(&bm, 0);
+        let actor_options: Vec<Action> =
+            serde_json::from_value(actor["options"].clone()).unwrap();
+        assert!(actor_options.contains(&Action::Play(ear)));
+        let public: Vec<Action> =
+            serde_json::from_value(seat_view(&bm, 1)["publicOptions"].clone()).unwrap();
+        assert_eq!(public, vec![Action::Done], "hand blackmail card is not leaked");
+    }
+
+    #[test]
+    fn history_hides_blackmail_takes_and_private_setup_drafts() {
+        let mut s = state_for(3);
+        let c = 3u8;
+        s.display = vec![c];
+        s.phase = Phase::Prestige;
+        s.decision = Decision {
+            seat: Some(0),
+            kind: Kind::Prestige,
+            proxy: None,
+        };
+        s.ctx = Ctx::default();
+        assert_eq!(
+            decision_row(&s, 0, &Action::TakeCard(c), 0, None)["choice"],
+            serde_json::json!({"takeCard": c})
+        );
+        for viewer in [1, 2, 255] {
+            assert_eq!(
+                decision_row(&s, 0, &Action::TakeCard(c), viewer, None)["choice"],
+                serde_json::json!("takeCard")
+            );
+            assert_eq!(
+                decision_row(&s, 0, &Action::DiscardCard(c), viewer, None)["choice"],
+                serde_json::json!("discardCard")
+            );
+        }
+
+        let s = state_for(2);
+        let seat = s.decision.seat.unwrap();
+        let first = s.draft.as_ref().unwrap().drawn[0] as u8;
+        assert_eq!(
+            decision_row(&s, seat, &Action::Card(first), seat, None)["choice"],
+            serde_json::json!({"card": first})
+        );
+        assert_eq!(
+            decision_row(&s, seat, &Action::Card(first), 1 - seat, None)["choice"],
+            serde_json::json!("setupDraft")
+        );
+    }
+}
+
+
+#[cfg(test)]
+mod v18_tests {
+    use super::*;
+
+    #[test]
+    fn history_rows_surface_automatic_crown_decisions_in_notes() {
+        let config = r#"{"players":2,"scenario":"1710","seed":7,"version":18}"#;
+        let mut state = opening(config).unwrap();
+        let mut entries: Vec<Value> = vec![];
+        let mut found_at = None;
+        for _ in 0..4000 {
+            if state.is_over() {
+                break;
+            }
+            let Some(action) = passive(&state) else { break };
+            let seat = state.decision.seat.unwrap();
+            let before = state.log.len();
+            let next = state.apply(seat, &action).unwrap();
+            let notes = notes_since(&next, before);
+            if notes
+                .iter()
+                .any(|n| n.get("note").and_then(|v| v.as_str()) == Some("crownDecision"))
+            {
+                found_at = Some(entries.len() + 1);
+            }
+            entries.push(json!([seat, action, 1]));
+            state = next;
+            if found_at.is_some() {
+                break;
+            }
+        }
+        let step = found_at.expect("an automatic Crown decision was logged");
+        let parsed: Vec<Entry> = serde_json::from_value(Value::Array(entries)).unwrap();
+        let result = timeline(config, &parsed, -1, false, false).unwrap();
+        let row = &result["rows"][step];
+        let notes = row["notes"].as_array().expect("history row notes");
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.get("note").and_then(|v| v.as_str()) == Some("crownDecision")),
+            "row {step} notes: {notes:?}"
+        );
     }
 }

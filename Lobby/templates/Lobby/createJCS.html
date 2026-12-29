@@ -165,7 +165,7 @@
     setupData.kickoutDuration = "{{ kickoutDuration }}";
     setupData.playerNumber = {{ playerNumber }};
     setupData.playerNames = {{ playerNames |script_json }};
-    setupData.startingOptions = {{ startingOptions }};
+    setupData.startingOptions = {{ startingOptions|script_json }};
     initGameCreation(true, setupData);
     {% else %}
     initGameCreation(false);

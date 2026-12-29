@@ -164,7 +164,7 @@ impl State {
                     v.push(Action::Office(Office::Governor(r)));
                 }
             }
-            if self.armies[p as usize].commander.is_some() {
+            if !self.rules_v15() && self.armies[p as usize].commander.is_some() {
                 v.push(Action::Army(p));
             }
         }
@@ -180,8 +180,8 @@ impl State {
     pub(crate) fn do_board_of_control(&mut self, a: Action) {
         match a {
             Action::Office(o) => self.vacate(o),
-            // the Commander's piece returns to its supply
-            Action::Army(p) => self.armies[p as usize].commander = None,
+            // Legacy saves could still have a Commander target; v15 only removes officeholders.
+            Action::Army(p) if !self.rules_v15() => self.armies[p as usize].commander = None,
             _ => {}
         }
         self.boc_used |= a != Action::No;
@@ -366,6 +366,7 @@ impl State {
             if a == Action::Yes {
                 self.ctx.cur = self.ctx.cur.saturating_sub(1); // a Crown Chairman's bought requests
                 self.ctx.flag = true;
+                self.ctx.debt_yes.clear();
                 self.ctx.k = self.shares_of(ch);
                 self.ctx.list = (0..self.n())
                     .filter(|&s| s != ch && self.shares_of(s) > 0)
@@ -377,7 +378,17 @@ impl State {
             return;
         }
         let s = self.ctx.list.remove(0) as u8;
-        if a == Action::Yes {
+        if self.rules_v18() {
+            if a == Action::Yes && !self.ctx.debt_yes.contains(&(s as u32)) {
+                self.ctx.debt_yes.push(s as u32);
+            }
+            // count the shares currently held by the Chairman and Yes voters once each
+            let mut seats: Vec<u8> = vec![ch];
+            seats.extend(self.ctx.debt_yes.iter().map(|&s| s as u8));
+            seats.sort();
+            seats.dedup();
+            self.ctx.k = seats.into_iter().map(|x| self.shares_of(x)).sum();
+        } else if a == Action::Yes {
             self.ctx.k += self.shares_of(s);
         }
     }
@@ -404,6 +415,7 @@ impl State {
                 self.ctx.flag2 = true;
                 self.ctx.flag = true;
                 let ch = self.chairman().unwrap();
+                self.ctx.debt_yes.clear();
                 self.ctx.k = self.shares_of(ch);
                 self.ctx.list = (0..self.n())
                     .filter(|&s| s != ch && self.shares_of(s) > 0)
@@ -826,13 +838,16 @@ impl State {
             .any(|r| !self.ctx.list.contains(&(*r as u32)));
         if free {
             v.push(Action::Tax { to_company: true });
-            for o in [
-                Office::Shipping,
-                Office::Military,
+            let mut treasuries = vec![Office::Shipping];
+            if !self.rules_v13() {
+                treasuries.push(Office::Military);
+            }
+            treasuries.extend([
                 Office::President(0),
                 Office::President(1),
                 Office::President(2),
-            ] {
+            ]);
+            for o in treasuries {
                 v.push(Action::Office(o));
             }
         }
@@ -905,7 +920,9 @@ impl State {
                     v.push(Action::FitShip { owner: o, zone: z });
                 }
             }
-            if t >= 5 && pieces < SHIP_PIECES && self.unfitted_owned().is_empty() {
+            let yards_clear = !self.rules_v13()
+                || self.ships.iter().all(|ship| ship.loc != ShipLoc::Yard);
+            if t >= 5 && pieces < SHIP_PIECES && yards_clear {
                 v.push(Action::BuyCompanyShip(z));
             }
         }
@@ -1226,5 +1243,59 @@ impl State {
             }
         }
         self.ctx.j = 1;
+    }
+}
+
+
+#[cfg(test)]
+mod v18_tests {
+    use super::*;
+
+    fn debt_state(version: u32) -> State {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 5,
+            ..Config::default()
+        })
+        .unwrap();
+        s.config.version = Some(version);
+        s.offices[Office::Chairman.ix()].holder = Some(0);
+        s.court = vec![0, 1, 2];
+        s.ctx = Ctx::default();
+        s.ctx.flag = true;
+        s.ctx.list = vec![1, 2];
+        s.ctx.k = s.shares_of(0);
+        s
+    }
+
+    #[test]
+    fn debt_consent_poll_counts_transferred_shares_once_in_v18() {
+        for (version, yes_shares) in [(Some(17u32), 3u32), (Some(18), 2)] {
+            let mut s = debt_state(version.unwrap());
+            s.do_debt_consent(Action::Yes); // seat 1: +1 share; its share moves to seat 2
+            assert_eq!(s.ctx.debt_yes, if version == Some(18) { vec![1] } else { vec![] });
+            s.transfer(&Action::GiveShare { from: 1, to: 2 }).unwrap();
+            s.do_debt_consent(Action::No); // seat 2 declines; seat 1 now has 0 shares
+            assert_eq!(s.ctx.k, yes_shares, "version {version:?}");
+            if version == Some(18) {
+                assert!(!(s.ctx.k * 2 > s.total_shares()), "no majority after the transfer");
+            }
+        }
+    }
+
+    #[test]
+    fn debt_consent_poll_does_not_double_count_a_share_between_yes_voters() {
+        let mut s = debt_state(18);
+        s.do_debt_consent(Action::Yes);
+        s.transfer(&Action::GiveShare { from: 1, to: 2 }).unwrap();
+        s.do_debt_consent(Action::Yes);
+        assert_eq!(s.ctx.k, s.total_shares(), "all four shares counted once");
+        s.config.version = Some(17);
+        let mut old = debt_state(17);
+        old.do_debt_consent(Action::Yes);
+        old.transfer(&Action::GiveShare { from: 1, to: 2 }).unwrap();
+        old.do_debt_consent(Action::Yes);
+        assert_eq!(old.ctx.k, 5, "legacy double-counted past total shares");
     }
 }

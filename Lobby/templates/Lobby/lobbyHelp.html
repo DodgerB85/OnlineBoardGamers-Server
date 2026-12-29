@@ -115,6 +115,12 @@
         {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="DDL" %}
       {% translate "Duck Dealer" %}</a>
     {% endif %}
+    {% if "JCS" not in hidden_game_codes %}
+    <a class="button button-sm help-pill-wide"
+         href="{% url 'JCS:JCShelp' %}">
+        {% include 'Lobby/gameDisplay/gameIcons.html' with gameCode="JCS" %}
+      {% translate "John Company" %}</a>
+    {% endif %}
     </div>
   </div>
   <div class="card section">

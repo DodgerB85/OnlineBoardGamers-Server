@@ -294,19 +294,27 @@ fn failure_ends_the_game_at_once() {
     let mut s = game();
     s.phase = Phase::Bonuses;
     s.ctx = Ctx::default();
+    s.bm_seen.push(Phase::Bonuses);
     s.failed_pending = true;
     s.advance();
     assert_eq!(s.ending, Some(Ending::Failed));
 }
 
 #[test]
-fn failure_ends_the_game_even_with_a_decision_pending() {
-    // rulebook "Revenue"/"Parliament": Standing on the leftmost space goes to Final Scoring immediately
+fn failure_waits_for_the_vote_to_finish_before_ending_the_game() {
+    // rulebook "Legislated Company Failure": finish resolving the vote, then perform Final Scoring
     let mut s = game();
     s.phase = Phase::Vote;
     s.ctx = Ctx::default();
     s.ctx.j = 10; // the new Prime Minister's policy move is pending
+    s.bm_seen.push(Phase::Vote);
     s.failed_pending = true;
+    s.advance();
+    assert_eq!(s.ending, None);
+    assert_eq!(s.decision.kind, Kind::NewPm);
+    // once the vote has returned to Parliament, the failure ends the game at once
+    s.phase = Phase::Parliament;
+    s.bm_seen.push(Phase::Parliament);
     s.advance();
     assert_eq!(s.ending, Some(Ending::Failed));
 }
@@ -356,8 +364,9 @@ fn conquest_recentres_an_elephant_in_or_behind_the_region_only() {
 }
 
 #[test]
-fn board_of_control_reaches_governors_and_commanders() {
-    // law text: after any office except the Chairman has acted, the PM may remove its officeholder
+fn board_of_control_reaches_governors_but_not_commanders() {
+    // law text: after any office except the Chairman has acted, the PM may remove its officeholder.
+    // Commanders have no office card and are not officeholders.
     let mut s = game();
     s.regions[BOMBAY as usize].ctrl = Some(0);
     s.offices[Office::Governor(BOMBAY).ix()].holder = Some(1);
@@ -365,14 +374,56 @@ fn board_of_control_reaches_governors_and_commanders() {
     s.ctx.office = Some(Office::President(0));
     let t = s.boc_targets(Office::President(0));
     assert!(t.contains(&Action::Office(Office::Governor(BOMBAY))));
-    assert!(t.contains(&Action::Army(0)));
+    assert!(!t.contains(&Action::Army(0)));
     assert!(
         !s.boc_targets(Office::Chairman)
             .contains(&Action::Office(Office::Chairman))
     );
     s.do_board_of_control(Action::Army(0));
-    assert_eq!(s.armies[0].commander, None);
+    assert_eq!(s.armies[0].commander, Some(2), "not a v15 target");
+    s.do_board_of_control(Action::Office(Office::Governor(BOMBAY)));
     assert!(s.boc_used);
+    assert_eq!(s.holder(Office::Governor(BOMBAY)), None);
+
+    // Older saves keep the old behaviour.
+    let mut old = game();
+    old.config.version = Some(14);
+    old.regions[BOMBAY as usize].ctrl = Some(0);
+    old.armies[0].commander = Some(2);
+    old.ctx.office = Some(Office::President(0));
+    assert!(old.boc_targets(Office::President(0)).contains(&Action::Army(0)));
+    old.do_board_of_control(Action::Army(0));
+    assert_eq!(old.armies[0].commander, None);
+}
+
+#[test]
+fn emergency_loan_embarrassment_accumulates_loans_in_one_turn() {
+    let mut s = game();
+    s.loans_this_turn = 0;
+    s.balance = 0;
+    let standing = s.standing;
+    s.take_loans(5);
+    assert_eq!(s.standing, standing - 1);
+    s.balance = 0;
+    s.take_loans(5);
+    assert_eq!(s.standing, standing - 1, "two loans remain one step");
+    s.balance = 0;
+    s.take_loans(5);
+    assert_eq!(s.standing, standing - 2, "third loan makes two steps total");
+    s.balance = 0;
+    s.take_loans(5);
+    assert_eq!(s.standing, standing - 2, "fourth loan does not stack again");
+
+    // Legacy saves applied the penalty once per batch.
+    let mut old = game();
+    old.config.version = Some(14);
+    old.loans_this_turn = 0;
+    old.balance = 0;
+    let standing = old.standing;
+    old.take_loans(5);
+    old.balance = 0;
+    old.take_loans(5);
+    assert_eq!(old.standing, standing - 2);
 }
 
 #[test]
@@ -463,6 +514,7 @@ fn london_promise_lets_the_holder_pick_in_the_guarantors_slot() {
     s.phase = Phase::Prestige;
     s.ctx = Ctx::default();
     s.ctx.list = vec![0];
+    s.bm_seen.push(Phase::Prestige);
     s.advance();
     assert_eq!(
         s.decision,
@@ -763,6 +815,7 @@ fn the_london_promise_holder_may_peek_at_the_display() {
     s.phase = Phase::Prestige;
     s.ctx = Ctx::default();
     s.ctx.list = vec![0];
+    s.bm_seen.push(Phase::Prestige);
     s.advance();
     assert_eq!(s.decision.kind, Kind::LondonPromise);
     assert_eq!(s.view(Some(2)).display, vec![c]);
@@ -831,4 +884,782 @@ fn old_save_legacy_skip_stops_after_its_switch_index() {
         s = s.apply(s.decision.seat.unwrap(), &action).unwrap();
         assert_eq!(s.legacy_skip, still_legacy);
     }
+}
+
+// ---- Front-half rules fixes (2026-12-29 review)
+
+fn empty_seat(s: &mut State, seat: u8) {
+    for o in s.offices.iter_mut() {
+        if o.holder == Some(seat) {
+            o.holder = None;
+        }
+    }
+    for a in s.armies.iter_mut() {
+        a.officers.retain(|&(w, _)| w != seat);
+        if a.commander == Some(seat) {
+            a.commander = None;
+        }
+    }
+    for w in s.writers.iter_mut() {
+        w.retain(|&x| x != seat);
+    }
+    s.training.retain(|&x| x != seat);
+    s.pensioners.retain(|&x| x != seat);
+    for p in s.prizes.iter_mut() {
+        p.retain(|&x| x != seat);
+    }
+    for x in s.exchange.iter_mut() {
+        if *x == Some(seat) {
+            *x = None;
+        }
+    }
+    for o in s.orders.iter_mut() {
+        if matches!(o.writer, Some((w, _)) if w == seat) {
+            o.writer = None;
+        }
+    }
+    s.prison.retain(|&x| x != seat);
+    for f in s.firms.iter_mut() {
+        if let Some(firm) = f {
+            firm.shares.retain(|&x| x != seat);
+            if firm.shares.is_empty() {
+                *f = None;
+            }
+        }
+    }
+    s.court.retain(|&x| x != seat);
+}
+
+#[test]
+fn firms_fill_orders_when_the_president_is_vacant_or_does_not_trade() {
+    for vacant in [true, false] {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        })
+        .unwrap();
+        s.offices[Office::President(0).ix()].holder = if vacant { None } else { Some(0) };
+        s.arms_clear_for_presidency(0);
+        s.ctx = Ctx::default();
+        s.ctx.i = 4; // Bombay
+        s.phase = Phase::Operation;
+        s.bm_seen.push(Phase::Operation);
+        s.firms = vec![None; 3];
+        let mut f = firm(vec![0], Some(0));
+        f.value = 1;
+        f.ships = vec![0];
+        f.has_traded = true;
+        f.strategy = Some(crate::state::Strat {
+            zone: Some(0),
+            cash: 0,
+            revealed: true,
+        });
+        s.firms[0] = Some(f);
+        s.treasury[Office::President(0).ix()] = 0; // a present President cannot Trade
+        s.advance();
+        assert_eq!(
+            (s.decision.kind, s.decision.seat),
+            (Kind::FirmFill, Some(0)),
+            "vacant={vacant}: firms must fill after the non-trading Presidency"
+        );
+        // Fill the allowed orders and see the India treasury grow.
+        for _ in 0..4 {
+            if s.decision.kind != Kind::FirmFill {
+                break;
+            }
+            let fill = s.legal_actions().into_iter().find(|a| matches!(a, Action::Fill(_)));
+            let Some(fill) = fill else { break };
+            s = s.apply(0, &fill).unwrap();
+        }
+        assert!(
+            s.firms[0].as_ref().unwrap().india > 0,
+            "vacant={vacant}: the firm actually filled an order"
+        );
+    }
+}
+
+trait ArmsClear {
+    fn arms_clear_for_presidency(&mut self, p: u8);
+}
+
+impl ArmsClear for State {
+    fn arms_clear_for_presidency(&mut self, p: u8) {
+        self.armies[p as usize].commander = None;
+        for r in 0..REGIONS as u8 {
+            if self.regions[r as usize].ctrl == Some(p) {
+                self.offices[Office::Governor(r).ix()].holder = None;
+            }
+        }
+    }
+}
+
+#[test]
+fn family_repeat_action_is_optional() {
+    let mut s = State::new(Config {
+        players: 4,
+        scenario: Scenario::S1710,
+        seed: 3,
+        ..Config::default()
+    })
+    .unwrap();
+    s.phase = Phase::Family;
+    s.ctx = Ctx::default();
+    s.bm_family_done = true;
+    s.bm_seen.push(Phase::Family);
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.chair_marker_seat = Some(0);
+    for p in s.players.iter_mut() {
+        p.marker = None;
+    }
+    s.players[0].marker = Some(FamAct::Luxury);
+    s.players[0].cash = 8;
+    s.lux_owner = [None; LUXURIES];
+    s.advance();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyPick));
+    let chosen = s.apply(0, &Action::Family(FamAct::Luxury)).unwrap();
+    assert_eq!(
+        (chosen.decision.seat, chosen.decision.kind),
+        (Some(0), Kind::FamilyExtra),
+        "the repeat must be offered, not forced"
+    );
+    let once = chosen.clone().apply(0, &Action::No).unwrap();
+    assert_eq!(
+        once.lux_owner.iter().filter(|&&o| o == Some(0)).count(),
+        1,
+        "declining the repeat takes the action once"
+    );
+    assert_eq!(once.players[0].cash, 4);
+    let twice = chosen.apply(0, &Action::Yes).unwrap();
+    assert_eq!(twice.lux_owner.iter().filter(|&&o| o == Some(0)).count(), 2);
+    assert_eq!(twice.players[0].cash, 0);
+}
+
+#[test]
+fn family_extra_writer_with_four_vacancies_is_optional() {
+    let mut s = State::new(Config {
+        players: 4,
+        scenario: Scenario::S1710,
+        seed: 3,
+        ..Config::default()
+    })
+    .unwrap();
+    s.phase = Phase::Family;
+    s.ctx = Ctx::default();
+    s.bm_family_done = true;
+    s.bm_seen.push(Phase::Family);
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.chair_marker_seat = Some(0);
+    for p in s.players.iter_mut() {
+        p.marker = None;
+    }
+    for o in [Office::Trade, Office::Shipping, Office::Military, Office::President(0)] {
+        s.offices[o.ix()].holder = None;
+    }
+    let before = s.writers.iter().flatten().filter(|&&x| x == 0).count();
+    s.advance();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyPick));
+    let buy1 = s.apply(0, &Action::Family(FamAct::Writer)).unwrap();
+    assert_eq!(buy1.decision.kind, Kind::FamilyBuy);
+    let placed = buy1.apply(0, &Action::Writer { presidency: 0 }).unwrap();
+    assert_eq!(
+        (placed.decision.seat, placed.decision.kind),
+        (Some(0), Kind::FamilyExtra),
+        "the 4+-vacancy extra writer must be offered, not forced"
+    );
+    let declined = placed.clone().apply(0, &Action::No).unwrap();
+    assert_eq!(
+        declined.writers.iter().flatten().filter(|&&x| x == 0).count(),
+        before + 1
+    );
+    let accepted = placed.apply(0, &Action::Yes).unwrap();
+    assert_eq!(
+        (accepted.decision.seat, accepted.decision.kind),
+        (Some(0), Kind::FamilyBuy),
+        "accepting the extra writer opens one writer placement"
+    );
+    let placed2 = accepted.apply(0, &Action::Writer { presidency: 1 }).unwrap();
+    assert_eq!(
+        placed2.writers.iter().flatten().filter(|&&x| x == 0).count(),
+        before + 2
+    );
+}
+
+#[test]
+fn manager_of_shipping_cannot_buy_company_ships_while_ships_remain_on_yards() {
+    let mut s = game();
+    s.sy_owner = [None; SHIPYARDS];
+    for ship in s.ships.iter_mut() {
+        ship.loc = ShipLoc::Yard;
+    }
+    s.treasury[Office::Shipping.ix()] = 5;
+    assert!(!s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
+    for ship in s.ships.iter_mut() {
+        ship.loc = ShipLoc::Firm(0);
+    }
+    assert!(s.legal_shipping().iter().any(|a| matches!(a, Action::BuyCompanyShip(_))));
+}
+
+#[test]
+fn firm_filling_does_not_offer_done_while_orders_remain() {
+    let mut s = game();
+    s.firms = vec![None; 4];
+    let mut f = firm(vec![0], None);
+    f.ships = vec![0];
+    f.strategy = Some(crate::state::Strat {
+        zone: Some(0),
+        cash: 0,
+        revealed: true,
+    });
+    s.firms[0] = Some(f);
+    s.offices[Office::President(0).ix()].holder = None;
+    s.armies[0].commander = None;
+    s.ctx = Ctx::default();
+    s.ctx.i = 4;
+    s.ctx.amounts = vec![0];
+    s.phase = Phase::Operation;
+    assert!(s.firm_fill_wait(0));
+    let legal = s.legal_actions();
+    assert!(!legal.contains(&Action::Done));
+    assert!(legal.iter().any(|a| matches!(a, Action::Fill(_))));
+}
+
+#[test]
+fn forming_a_firm_requires_a_family_piece() {
+    let mut s = State::new(Config {
+        players: 3,
+        scenario: Scenario::S1813,
+        seed: 1,
+        ..Config::default()
+    })
+    .unwrap();
+    s.deregulated = true;
+    for seat in 0..3u8 {
+        empty_seat(&mut s, seat);
+    }
+    s.court = vec![0; FAMILY as usize];
+    s.ws_owner = [None; WORKSHOPS];
+    s.ws_invested = [false; WORKSHOPS];
+    s.ws_owner[0] = Some(0);
+    let form = Action::FormFirm { with: Source::Workshop(0) };
+    assert_eq!(s.supply(0), 0);
+    assert!(!s.legal_firms_act(0).contains(&form));
+    s.court.pop();
+    assert!(s.legal_firms_act(0).contains(&form));
+}
+
+#[test]
+fn man_on_the_inside_may_cancel_letters_in_the_london_season() {
+    let base = || {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.phase = Phase::Retire;
+        s.ctx = Ctx::default();
+        s.ctx.i = 0;
+        s.bm_seen.push(Phase::Retire);
+        let order = s.clockwise(s.chair_seat());
+        let seat = order[0];
+        let other = order[1];
+        let man_holder = order[2];
+        s.pensioners = vec![seat];
+        s.players[seat as usize].cash = 10;
+        s.card_loc[data().card_ix("letters_of_introduction")] = CardLoc::Hand(seat);
+        s.card_loc[data().card_ix("mr_rochester")] = CardLoc::Hand(other);
+        s.card_loc[data().card_ix("man_on_the_inside")] = CardLoc::Hand(man_holder);
+        s.decide(seat, Kind::Retire);
+        let action = s
+            .legal_retire()
+            .into_iter()
+            .find(|a| matches!(a, Action::Retire { letters: true, .. }))
+            .expect("Letters available");
+        s.do_retire(action);
+        (s, seat, man_holder)
+    };
+    let (s, seat, man_holder) = base();
+    assert!(s.bm_attempt.is_some() && s.ctx.a.is_some());
+    let mut asked = s.clone();
+    asked.advance();
+    assert_eq!(asked.decision.kind, Kind::BlackmailCancel);
+    assert_eq!(asked.decision.seat, Some(man_holder));
+    // Cancel: Letters and Man end face up in the canceller's area; the pensioner stays.
+    let canceled = asked.clone().apply(man_holder, &Action::Yes).unwrap();
+    assert_eq!(canceled.card_loc[data().card_ix("letters_of_introduction")], CardLoc::Played(man_holder));
+    assert_eq!(canceled.card_loc[data().card_ix("man_on_the_inside")], CardLoc::Played(man_holder));
+    assert!(canceled.pensioners.contains(&seat));
+    assert!(canceled.prizes.iter().flatten().all(|&x| x != seat));
+    // Let it stand: Letters applies and the retirement happens.
+    let stood = asked.apply(man_holder, &Action::No).unwrap();
+    assert_eq!(stood.card_loc[data().card_ix("letters_of_introduction")], CardLoc::Played(seat));
+    assert_eq!(stood.card_loc[data().card_ix("man_on_the_inside")], CardLoc::Hand(man_holder));
+    assert!(!stood.pensioners.contains(&seat));
+    assert!(stood.prizes.iter().flatten().any(|&x| x == seat));
+}
+
+#[test]
+fn man_on_the_inside_may_cancel_hiring_preference() {
+    let base = || {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1710,
+            seed: 3,
+            ..Config::default()
+        })
+        .unwrap();
+        s.phase = Phase::Hiring;
+        s.ctx = Ctx::default();
+        s.bm_seen.push(Phase::Hiring);
+        let cand_seat = 1u8;
+        let man_holder = 2u8;
+        s.offices[Office::Shipping.ix()].holder = None;
+        s.ctx.office = Some(Office::Shipping);
+        s.ctx.list = vec![cand_seat as u32];
+        s.ctx.i = 0;
+        s.ctx.k = 1;
+        s.card_loc[data().card_ix("hiring_preference")] = CardLoc::Hand(cand_seat);
+        s.card_loc[data().card_ix("man_on_the_inside")] = CardLoc::Hand(man_holder);
+        s.writers = Default::default();
+        s.writers[0] = vec![cand_seat];
+        s.decide(cand_seat, Kind::HirePreference);
+        let from = Cand { owner: cand_seat, from: CandFrom::Writer(0) };
+        s.do_hire_preference(Action::PlayHiringPreference { from });
+        (s, cand_seat, man_holder)
+    };
+    let (s, cand_seat, man_holder) = base();
+    let mut asked = s.clone();
+    asked.advance();
+    assert_eq!(asked.decision.kind, Kind::BlackmailCancel);
+    assert_eq!(asked.decision.seat, Some(man_holder));
+    let canceled = asked.clone().apply(man_holder, &Action::Yes).unwrap();
+    assert_eq!(canceled.holder(Office::Shipping), None);
+    assert_eq!(canceled.card_loc[data().card_ix("hiring_preference")], CardLoc::Played(man_holder));
+    assert_eq!(canceled.card_loc[data().card_ix("man_on_the_inside")], CardLoc::Played(man_holder));
+    assert!(canceled.writers[0].contains(&cand_seat));
+    let stood = asked.apply(man_holder, &Action::No).unwrap();
+    assert_eq!(stood.holder(Office::Shipping), Some(cand_seat));
+    assert_eq!(stood.card_loc[data().card_ix("hiring_preference")], CardLoc::Played(cand_seat));
+    assert_eq!(stood.card_loc[data().card_ix("man_on_the_inside")], CardLoc::Hand(man_holder));
+    assert!(!stood.writers[0].contains(&cand_seat));
+}
+
+#[test]
+fn equal_value_merger_lets_the_players_pick_primary() {
+    let mut s = State::new(Config {
+        players: 3,
+        scenario: Scenario::S1813,
+        seed: 1,
+        ..Config::default()
+    })
+    .unwrap();
+    s.deregulated = true;
+    s.phase = Phase::Firms;
+    s.ctx = Ctx::default();
+    s.firms = vec![None; 3];
+    s.firms[0] = Some(firm(vec![0], None));
+    s.firms[1] = Some(firm(vec![1], None));
+    s.decide(0, Kind::FirmsAct);
+    s.do_firms_act(Action::Merge { with: 1 });
+    s.advance();
+    assert_eq!((s.decision.kind, s.decision.seat), (Kind::MergePrimary, Some(0)));
+    let s = s.apply(0, &Action::Seat(1)).unwrap();
+    // Next the other shareholder consents, then the chosen primary (seat 1) survives.
+    assert_eq!((s.decision.kind, s.decision.seat), (Kind::FirmConsent, Some(1)));
+    let s = s.apply(1, &Action::Yes).unwrap();
+    assert!(s.firms[1].is_some());
+    assert!(s.firms[0].is_none());
+}
+
+#[test]
+fn trade_declaration_respects_ship_count() {
+    let mut s = State::new(Config {
+        players: 3,
+        scenario: Scenario::S1813,
+        seed: 1,
+        ..Config::default()
+    })
+    .unwrap();
+    s.offices[Office::President(0).ix()].holder = Some(0);
+    s.treasury[Office::President(0).ix()] = 10;
+    for ship in s.ships.iter_mut() {
+        ship.loc = ShipLoc::Yard;
+        ship.fatigued = false;
+    }
+    s.extra_ships = [0; 4];
+    s.company_ships = [1, 0, 0, 0];
+    s.orders.iter_mut().for_each(|o| {
+        o.closed = false;
+        o.writer = None;
+        o.filled = 0;
+    });
+    s.ctx = Ctx::default();
+    s.ctx.i = 4;
+    let regions: Vec<u8> = s
+        .legal_trade_declare()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Region(r) => Some(r),
+            _ => None,
+        })
+        .collect();
+    assert!(regions.is_empty(), "one ship cannot reach a non-home region: {regions:?}");
+    s.company_ships[0] = 2;
+    assert!(s.legal_trade_declare().iter().any(|a| matches!(a, Action::Region(_))));
+}
+
+#[test]
+fn governor_general_tax_does_not_offer_military_affairs() {
+    let mut s = game();
+    s.offices[Office::GovernorGeneral.ix()].in_play = true;
+    s.offices[Office::GovernorGeneral.ix()].holder = Some(0);
+    s.offices[Office::Trade.ix()].in_play = false;
+    s.regions[BOMBAY as usize].ctrl = Some(0);
+    s.treasury[Office::Trade.ix()] = 5;
+    s.ctx = Ctx::default();
+    let legal = s.legal_govern_choose();
+    assert!(!legal.contains(&Action::Office(Office::Military)));
+    assert!(legal.contains(&Action::Office(Office::Shipping)));
+    assert!(legal.contains(&Action::Tax { to_company: true }));
+}
+
+#[test]
+fn john_thorpe_and_the_supply_keep_invested_workshops_invested() {
+    let mut s = game();
+    s.card_loc[data().card_ix("john_thorpe")] = CardLoc::Hand(0);
+    s.ws_owner = [Some(2); WORKSHOPS];
+    s.ws_invested = [false; WORKSHOPS];
+    s.ws_owner[0] = Some(0);
+    s.ws_invested[0] = true;
+    s.comply(0);
+    assert_eq!(s.ws_owner[0], None);
+    assert!(s.ws_invested[0], "John Thorpe must not un-invest a permanent workshop");
+    // An invested workshop in the supply is not a normal workshop purchase.
+    s.players[1].cash = 5;
+    assert!(!s.fam_act_ok(1, FamAct::Workshop, false));
+    s.ws_invested[0] = false;
+    assert!(s.fam_act_ok(1, FamAct::Workshop, false));
+}
+
+#[test]
+fn lady_newcome_removes_the_vote_promise_from_the_game() {
+    let mut s = game();
+    let n = data().card_ix("lady_newcome");
+    s.promises[0][4] = 1; // held by another player
+    s.give_london_card(0, n as u8);
+    assert_eq!(s.promises[0][4], 0);
+    assert!(s.removed_promises.contains(&(0, 4)));
+    assert!(!s.legal_transfers(0).iter().any(|a| matches!(a, Action::GivePromise { guarantor: 0, kind: 4, .. })));
+}
+
+#[test]
+fn final_scoring_uses_a_spouse_discount_once_and_only_one_firm_special_retirement() {
+    let mut s = State::new(Config {
+        players: 3,
+        scenario: Scenario::S1813,
+        seed: 1,
+        ..Config::default()
+    })
+    .unwrap();
+    s.ending = Some(Ending::Survived);
+    s.phase = Phase::FinalScoring;
+    s.ctx = Ctx::default();
+    s.turn = 8;
+    s.pm = 0;
+    s.chair_marker_seat = Some(0);
+    s.bm_seen = vec![Phase::Retire];
+    for o in s.offices.iter_mut() {
+        o.holder = None;
+        o.in_play = true;
+    }
+    // An officeholder guaranteed to retire in final attrition and become a pensioner.
+    s.offices[Office::Shipping.ix()].holder = Some(0);
+    s.offices[Office::Shipping.ix()].fatigue = 10;
+    s.card_loc[data().card_ix("mr_rochester")] = CardLoc::Hand(0); // -£2 retirement discount
+    s.players[0].cash = 20;
+    s.firms = vec![None; 3];
+    let mut f = firm(vec![0], None);
+    f.value = 1;
+    f.dividend = Some(10);
+    s.firms[0] = Some(f);
+    s.advance();
+    // Special retirement step: the firm special retirement is offered.
+    assert_eq!((s.decision.kind, s.decision.seat), (Kind::Retire, Some(0)));
+    let special = s
+        .legal_retire()
+        .into_iter()
+        .find(|a| matches!(a, Action::Retire { from: RetireFrom::Firm, .. }))
+        .expect("firm special retirement offered");
+    s = s.apply(0, &special).unwrap();
+    // Regular final retirement after attrition: only pensioner retirement remains, and the
+    // spouse discount used on the special retirement has not been reset.
+    assert_eq!((s.decision.kind, s.decision.seat), (Kind::Retire, Some(0)));
+    assert!(s.legal_retire().iter().all(|a| !matches!(a, Action::Retire { from: RetireFrom::Firm, .. })));
+    assert_eq!(s.discount_left[0], 0, "the £2 discount was spent at Final Scoring");
+    assert!(s.pensioners.contains(&0));
+}
+
+
+#[test]
+fn joseph_sedley_chairman_moves_the_family_piece_to_the_court_first() {
+    // Card: "If you are Chairman, move your family member back into the Court as a share and vacate the office."
+    let mut s = game();
+    let c = data().card_ix("joseph_sedley") as u8;
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.court = vec![1];
+    s.ctx = Ctx::default();
+    s.give_london_card(0, c);
+    assert_eq!(s.chairman(), None);
+    assert!(s.court.contains(&0));
+    assert_eq!((s.ctx.flag, s.ctx.seat), (true, 0));
+    // Done removes remaining Joseph shares after any transfers in the compliance window
+    s.comply(0);
+    assert!(!s.court.contains(&0));
+    assert_eq!(s.court, vec![1]);
+}
+
+#[test]
+fn prestige_actor_sees_display_but_other_views_hide_card_and_cursor() {
+    let mut s = game();
+    let c = 4u8; // a blackmail card
+    s.card_loc[c as usize] = CardLoc::Display;
+    s.display = vec![c];
+    s.phase = Phase::Prestige;
+    s.decision = Decision {
+        seat: Some(0),
+        kind: Kind::Prestige,
+        proxy: None,
+    };
+    s.ctx = Ctx::default();
+    s.ctx.k = c as u32 + 1;
+    assert_eq!(s.view(Some(0)).display, vec![c]);
+    assert_eq!(s.view(Some(1)).display, vec![OPAQUE]);
+    assert_eq!(s.view(Some(0)).ctx.k, c as u32 + 1);
+    assert_eq!(s.view(Some(1)).ctx.k, 0);
+    assert_eq!(s.view(None).ctx.k, 0);
+}
+
+#[test]
+fn the_prime_ministers_ear_is_offered_at_the_end_of_prestige() {
+    let mut s = game();
+    let ear = data().card_ix("the_prime_ministers_ear") as u8;
+    s.card_loc[ear as usize] = CardLoc::Hand(0);
+    s.display.clear();
+    s.phase = Phase::Prestige;
+    s.pm = 0;
+    s.ctx = Ctx::default();
+    s.bm_family_done = false;
+    s.advance();
+    assert_eq!(
+        (s.decision.seat, s.decision.kind),
+        (Some(0), Kind::BlackmailWindow)
+    );
+}
+
+
+fn family_share_state(players: u8, cash: u32, holder: Option<u8>) -> State {
+    let mut s = State::new(Config {
+        players,
+        scenario: Scenario::S1710,
+        seed: 3,
+        ..Config::default()
+    })
+    .unwrap();
+    s.phase = Phase::Family;
+    s.ctx = Ctx::default();
+    s.bm_seen.clear();
+    s.bm_seen.push(Phase::Family);
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.chair_marker_seat = Some(0);
+    for p in s.players.iter_mut() {
+        p.marker = None;
+    }
+    s.players[0].cash = cash;
+    s.exchange = [None; 5];
+    s.card_loc = [CardLoc::Deck; LONDON_CARDS];
+    if let Some(h) = holder {
+        s.card_loc[data().card_ix("stock_broker")] = CardLoc::Hand(h);
+    }
+    s
+}
+
+#[test]
+fn stock_broker_holder_seeking_shares_pays_one_pound_herself() {
+    let mut s = family_share_state(3, 1, Some(0));
+    s.advance();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyPick));
+    assert!(s.legal_actions().contains(&Action::Family(FamAct::Share)));
+    let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyBuy));
+    assert!(s.legal_actions().contains(&Action::ShareSlot(4)));
+    let s = s.apply(0, &Action::ShareSlot(4)).unwrap();
+    assert_eq!(s.exchange[4], Some(0));
+    assert_eq!(s.players[0].cash, 0);
+    assert!(s.stock_broker.is_none());
+}
+
+#[test]
+fn stock_broker_permission_allows_one_purchase_at_one_pound() {
+    let mut s = family_share_state(3, 2, Some(1));
+    s.advance();
+    assert!(s.legal_actions().contains(&Action::Family(FamAct::Share)));
+    let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!(
+        (s.decision.seat, s.decision.kind),
+        (Some(1), Kind::StockBrokerConsent)
+    );
+    assert_eq!(s.stock_broker.unwrap().requester, 0);
+    let s = s.apply(1, &Action::Yes).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyBuy));
+    assert!(s.legal_actions().contains(&Action::ShareSlot(4)));
+    let s = s.apply(0, &Action::ShareSlot(4)).unwrap();
+    assert_eq!(s.exchange[4], Some(0));
+    assert_eq!(s.players[0].cash, 1);
+    assert!(s.stock_broker.is_none());
+}
+
+#[test]
+fn stock_broker_refusal_falls_back_to_exchange_prices() {
+    let mut s = family_share_state(3, 3, Some(1));
+    s.advance();
+    let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!(
+        (s.decision.seat, s.decision.kind),
+        (Some(1), Kind::StockBrokerConsent)
+    );
+    let s = s.apply(1, &Action::No).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyBuy));
+    let legal = s.legal_actions();
+    assert!(!legal.contains(&Action::ShareSlot(4)), "£5 is unaffordable");
+    assert!(legal.contains(&Action::ShareSlot(1)), "£3 exchange price");
+    assert!(s.stock_broker_denied.contains(&0));
+    let s = s.apply(0, &Action::ShareSlot(1)).unwrap();
+    assert_eq!(s.exchange[1], Some(0));
+    assert_eq!(s.players[0].cash, 0);
+}
+
+#[test]
+fn stock_broker_refusal_without_an_affordable_slot_returns_to_family_pick() {
+    let mut s = family_share_state(3, 1, Some(1));
+    s.advance();
+    assert!(s.legal_actions().contains(&Action::Family(FamAct::Share)));
+    let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!(
+        (s.decision.seat, s.decision.kind),
+        (Some(1), Kind::StockBrokerConsent)
+    );
+    let s = s.apply(1, &Action::No).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyPick));
+    let legal = s.legal_actions();
+    assert!(!legal.contains(&Action::Family(FamAct::Share)));
+    assert!(!legal.is_empty());
+    assert_eq!(s.players[0].marker, None, "the family action was not consumed");
+    let s = s.apply(0, &Action::Family(FamAct::Officer)).unwrap();
+    assert_eq!(s.players[0].marker, Some(FamAct::Officer));
+    assert_ne!(s.decision.seat, Some(0), "the action was then consumed once");
+}
+
+#[test]
+fn crown_holding_stock_broker_refuses_permission() {
+    let mut s = State::new(Config {
+        players: 2,
+        scenario: Scenario::S1710,
+        seed: 3,
+        ..Config::default()
+    })
+    .unwrap();
+    while s.phase == Phase::Setup {
+        let action = s.legal_actions()[0].clone();
+        let seat = s.decision.seat.unwrap();
+        s = s.apply(seat, &action).unwrap();
+    }
+    let crown = s.crown.unwrap();
+    s.phase = Phase::Family;
+    s.ctx = Ctx::default();
+    s.bm_seen.clear();
+    s.bm_seen.push(Phase::Family);
+    s.offices[Office::Chairman.ix()].holder = Some(0);
+    s.chair_marker_seat = Some(0);
+    for p in s.players.iter_mut() {
+        p.marker = None;
+    }
+    s.exchange = [None; 5];
+    s.card_loc = [CardLoc::Deck; LONDON_CARDS];
+    s.card_loc[data().card_ix("stock_broker")] = CardLoc::Hand(crown);
+
+    // £1 is not enough without a permission-capable holder (the Crown always refuses).
+    s.players[0].cash = 1;
+    s.advance();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyPick));
+    assert!(!s.legal_actions().contains(&Action::Family(FamAct::Share)));
+
+    // With £2 the normal Exchange price applies, and the Crown automatically refuses.
+    s.players[0].cash = 2;
+    s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FamilyBuy));
+    assert_eq!(s.stock_broker.unwrap().granted, Some(false));
+    let legal = s.legal_actions();
+    assert_eq!(legal, vec![Action::ShareSlot(0)]);
+    let s = s.apply(0, &Action::ShareSlot(0)).unwrap();
+    assert_eq!(s.exchange[0], Some(0));
+    assert_eq!(s.players[0].cash, 0);
+}
+
+#[test]
+fn stock_broker_permission_is_off_v15() {
+    let mut s = family_share_state(3, 3, Some(1));
+    s.config.version = Some(15);
+    s.advance();
+    assert!(s.legal_actions().contains(&Action::Family(FamAct::Share)));
+    let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+    assert_eq!(
+        (s.decision.seat, s.decision.kind),
+        (Some(0), Kind::FamilyBuy),
+        "v15 never asks the Stock Broker holder"
+    );
+    let legal = s.legal_actions();
+    assert_eq!(
+        legal,
+        vec![Action::ShareSlot(0), Action::ShareSlot(1), Action::ShareSlot(2)]
+    );
+    let s = s.apply(0, &Action::ShareSlot(1)).unwrap();
+    assert_eq!(s.players[0].cash, 0, "normal £3 Exchange price");
+    assert!(s.exchange[1].is_some());
+    assert!(s.stock_broker.is_none());
+
+    let mut poor = family_share_state(3, 1, Some(1));
+    poor.config.version = Some(15);
+    poor.advance();
+    assert!(!poor.legal_actions().contains(&Action::Family(FamAct::Share)));
+}
+
+#[test]
+fn war_against_france_officers_exclude_commanders() {
+    // Rulebook p.451: Commanders are not officers. War Against France removes 3 officers/regiments.
+    let mut s = game();
+    for a in s.armies.iter_mut() {
+        a.officers.clear();
+        a.regiments = 0;
+        a.exhausted_regiments = 0;
+        a.commander = None;
+    }
+    s.armies[0].commander = Some(0);
+    assert!(s.legal_war_pieces().is_empty(), "a Commander alone is not a loss choice");
+    s.armies[0].officers.push((1, false));
+    s.armies[0].commander = Some(2);
+    let legal = s.legal_war_pieces();
+    assert_eq!(
+        legal,
+        vec![Action::Appoint { army: 0, seat: 1 }],
+        "officers are offered, Commanders are not"
+    );
+    s.armies[0].regiments = 1;
+    let legal = s.legal_war_pieces();
+    assert!(legal.contains(&Action::Army(0)));
+    assert!(!legal.contains(&Action::Appoint { army: 0, seat: 2 }));
+    s.do_war_pieces(Action::Appoint { army: 0, seat: 1 });
+    assert_eq!(s.armies[0].commander, Some(2), "the Commander stays");
 }

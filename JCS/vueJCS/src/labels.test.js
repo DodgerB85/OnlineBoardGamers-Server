@@ -111,6 +111,16 @@ test("Crown favor notes say who gained or paid cubes, and why", () => {
 	const who = (seat) => ["Ann", "Bob"][seat];
 	assert.equal(noteText({ note: "favor", favor: "fitCrownShip", seat: 1, cubes: 1 }, who), "Bob gains 1 promise cube from the Crown for fitting a Crown ship");
 	assert.equal(noteText({ note: "favor", favor: "privateFirm", seat: 0, cubes: -3 }, who), "Ann pays 3 promise cubes to the Crown for forming a private firm");
+	assert.equal(noteText({ note: "favor", favor: "upkeepWriters", seat: 0, cubes: 1 }, who),
+		"Ann gains 1 promise cube from the Crown for a writer in a Crown Presidency with no writer returning from an order");
+	assert.equal(noteText({ note: "favor", favor: "newFavor", seat: 1, cubes: -2 }, who), "Bob pays 2 promise cubes to the Crown for New Favor");
+	assert.equal(noteText({ note: "favor", seat: 0, cubes: 1 }, who), "Ann gains 1 promise cube from the Crown for Favor");
+	const crownNote = (kind, action) => noteText({ note: "crownDecision", kind, seat: 1, action }, (seat) => seat === 1 ? "The Crown" : "Ann");
+	assert.equal(crownNote("retire", { retire: { prize: 1, from: "pensioner", letters: false } }), "The Crown chose: Retire to the £4 prize from the Pensioners (pay £4, gain 2 VP, upkeep £1)");
+	assert.equal(crownNote("prestige", { takeCard: 21 }), "The Crown chose: Take Tax Collectors");
+	assert.equal(crownNote("prestige", "takeBlackmail"), "The Crown took a blackmail card");
+	assert.equal(crownNote("chairmanAllocate", { office: 4, amount: 3 }), "The Crown allocated £3 to President of Bombay");
+	assert.equal(crownNote("pickPolicy", { policy: 0 }), "The Crown moved the policy to Tax: Company Shares");
 });
 
 test("the Crown's own transfers read like a player's", () => {
@@ -333,4 +343,128 @@ test("storm die notes say where the storm hit and, in Events, how many tiles are
 	assert.equal(noteText({ note: "storm", face: "1", zone: -2, events: 1 }), "Storm die: storms in every sea; 1 event tile(s) drawn");
 	assert.equal(noteText({ note: "storm", face: "4", zone: -1, events: 4 }), "Storm die: no storm; 4 event tile(s) drawn");
 	assert.match(noteText({ note: "storm", face: "2w", zone: 0 }), /^Storm die: storm in the .+ sea$/);
+});
+
+test("trimmed history rows never crash labels that need view fields", () => {
+	assert.equal(historyLabel({ kind: "firmsAct", seat: 0, choice: { buyback: { manager: 0, ship: 1 } }, before: { ctx: {}, decision: { kind: "firmsAct", seat: 0 } } }, who), "Ann chose: Buy ship Britannia back from the Company for the firm");
+	assert.equal(historyLabel({ kind: "rewind", seat: 2 }, who), "Cy rewound the game");
+	assert.equal(historyLabel({ kind: "rewind", seat: 255 }, who), "An admin rewound the game");
+});
+
+test("coalition consent names the caster and cash, and firmMerge's Done reads like its hint", () => {
+	const view = { decision: { kind: "coalitionConsent", seat: 0 }, vote: { law: 1, coalition: [1, 0, 1] } };
+	const hint = decisionHint("coalitionConsent", view, [], who);
+	assert.match(hint, /Bob wants to cast £1 against the law on Ann's behalf/);
+	assert.ok(hint.includes("Agree") && hint.includes("Refuse"));
+	assert.equal(decisionHint("firmMerge", { decision: { kind: "firmMerge" } }, [], who), "Click the highlighted partner firm to Propose the merger (every shareholder must agree), or click Let the firm be dissolved.");
+});
+
+test("v16 firm dividend forgoes, manager consent and optional dividends read from the position", () => {
+	const view = { decision: { kind: "firmDividendForgo", seat: 1 },
+		dividend: { manager: 0, holders: [0, 1], forgo: [[0, 0]], consent: null },
+		firms: [{ shares: [0, 0, 1, 1], india: 8, london: 0 }] };
+	assert.equal(decisionTitle("firmDividendForgo", view, who), "Forgo shares on the firm dividend?");
+	assert.equal(describeOption({ amount: 0 }, who, "firmDividendForgo", view), "Take all dividend");
+	assert.equal(describeOption({ amount: 1 }, who, "firmDividendForgo", view), "Forgo 1 share");
+	assert.equal(describeOption({ amount: 2 }, who, "firmDividendForgo", view), "Forgo 2 shares");
+	assert.equal(shortOption({ amount: 0 }, who, "firmDividendForgo", view).text, "Forgo none");
+	assert.equal(shortOption({ amount: 2 }, who, "firmDividendForgo", view).text, "Forgo 2 shares");
+	assert.equal(optionTarget({ amount: 2 }, view), null);
+	assert.match(decisionHint("firmDividendForgo", view, [], who), /Ann's firm dividend/);
+	assert.match(decisionHint("firmDividendForgo", view, [], who), /each share forgone saves the firm £1/);
+	assert.equal(historyLabel({ kind: "firmDividendForgo", seat: 1, choice: { amount: 1 }, before: view }, who), "Bob chose: Forgo 1 share");
+	const consent = { ...view, decision: { kind: "firmDividendConsent", seat: 0 }, dividend: { ...view.dividend, forgo: [[0, 0], [1, 1]] } };
+	assert.equal(decisionTitle("firmDividendConsent", consent, who), "Allow shareholders to forgo shares?");
+	assert.equal(describeOption("yes", who, "firmDividendConsent", consent), "Accept the forgo plan");
+	assert.equal(describeOption("no", who, "firmDividendConsent", consent), "Refuse the forgo plan");
+	const hint = decisionHint("firmDividendConsent", consent, [], who);
+	assert.match(hint, /forgo 1 share/);
+	assert.match(hint, /pays £4 \(3 shares plus the manager's £1\)/);
+	assert.match(hint, /full £5 dividend \(4 shares plus the manager's £1\)/);
+	assert.equal(historyLabel({ kind: "firmDividendConsent", seat: 0, choice: "yes", before: consent }, who), "Ann accepted the forgo plan on the firm dividend");
+	assert.equal(historyLabel({ kind: "firmDividendConsent", seat: 0, choice: "no", before: consent }, who), "Ann refused the forgo plan and paid the full firm dividend");
+	assert.match(decisionHint("firmDividendConsent", { treasury: [0, 0, 0], balance: 0 }, [], who), /forgo firm shares/);
+	const dividend = { decision: { kind: "firmDividend", seat: 0 }, firms: [{ shares: [0, 1], india: 3, london: 0 }] };
+	assert.equal(describeOption("dividend", who, "firmDividend", dividend), "Pay a dividend");
+	assert.equal(describeOption("done", who, "firmDividend", dividend), "Pay no dividend");
+	const dividendHint = decisionHint("firmDividend", dividend, [], who);
+	assert.match(dividendHint, /India treasury £3; the full dividend costs £3 \(2 shares plus the manager's £1\)/);
+	assert.match(dividendHint, /forgo/);
+});
+
+test("v16 Stock Broker consent names holder and requester and explains the £1 share space", () => {
+	const view = { decision: { kind: "stockBrokerConsent", seat: 2 },
+		stock_broker: { requester: 0, holder: 2, granted: null }, crown: 1 };
+	assert.equal(decisionTitle("stockBrokerConsent", view, who), "Cy: allow Ann to use Stock Broker at £1 per share space?");
+	assert.equal(describeOption("yes", who, "stockBrokerConsent", view), "Allow £1 share space");
+	assert.equal(describeOption("no", who, "stockBrokerConsent", view), "Use normal prices");
+	const hint = decisionHint("stockBrokerConsent", view, [], who);
+	assert.match(hint, /Ann asks to use your Stock Broker/);
+	assert.match(hint, /Allow £1 share space: Ann pays £1 on any empty Stock Exchange space/);
+	assert.match(hint, /Use normal prices: Ann pays the normal Stock Exchange price instead/);
+	assert.equal(historyLabel({ kind: "stockBrokerConsent", seat: 2, choice: "yes", before: view }, who), "Cy allowed Ann to use Stock Broker at £1 per share space");
+	assert.equal(historyLabel({ kind: "stockBrokerConsent", seat: 2, choice: "no", before: view }, who), "Cy refused Ann the Stock Broker £1 share space (normal Exchange prices apply)");
+	assert.equal(historyLabel({ kind: "stockBrokerConsent", seat: 2, choice: "yes" }, who), "Cy allowed the £1 Stock Broker share space");
+	const crown = { ...view, decision: { kind: "stockBrokerConsent", seat: 1 }, stock_broker: { requester: 0, holder: 1, granted: null } };
+	assert.equal(decisionTitle("stockBrokerConsent", crown, who), "The Crown: allow Ann to use Stock Broker at £1 per share space?");
+	const crownHint = decisionHint("stockBrokerConsent", crown, [], who);
+	assert.match(crownHint, /The Crown holds Stock Broker and its Handbook never gives permission/);
+	assert.match(crownHint, /normal Stock Exchange price/);
+	assert.match(decisionHint("stockBrokerConsent", { treasury: [0, 0, 0], balance: 0 }, [], who), /holder of Stock Broker may allow/);
+});
+
+test("v16 multi-firm mergers read clearly and live in the buttons", () => {
+	const names4 = ["Ann", "Bob", "Cy", "Dee"], who4 = (seat) => names4[seat];
+	const mergeMany = { mergeMany: { with: [1, 2] } };
+	assert.equal(describeOption(mergeMany, who), "Merge with Bob and Cy (every shareholder must agree)");
+	assert.equal(describeOption({ mergeMany: { with: [1, 2, 3] } }, who4), "Merge with Bob, Cy and Dee (every shareholder must agree)");
+	assert.equal(shortOption(mergeMany, who, "firmsAct", {}).text, "Merge with Bob and Cy");
+	assert.equal(optionTarget(mergeMany, {}), null);
+	assert.deepEqual(chipsFor([mergeMany, { merge: { with: 1 } }], who, "firmsAct", {}).map((c) => c.text), ["Merge with Bob and Cy", "Merge"]);
+	assert.equal(pickQuestion([mergeMany], who, "firmsAct", {}), "Merge with Bob and Cy?");
+	assert.equal(historyLabel({ kind: "firmsAct", seat: 0, choice: mergeMany }, who), "Ann chose: Merge with Bob and Cy (every shareholder must agree)");
+	const firmsAct = { decision: { kind: "firmsAct", seat: 0 }, options: [mergeMany, { merge: { with: 1 } }, "done"] };
+	assert.match(decisionHint("firmsAct", firmsAct, [], who), /Merge with … buttons merge two or more firms/);
+	const firmMerge = { decision: { kind: "firmMerge", seat: 0 }, options: [mergeMany] };
+	assert.match(decisionHint("firmMerge", firmMerge, [], who), /To merge with two or more firms at once, use the Merge with … buttons/);
+	const proposal = { decision: { kind: "firmConsent", seat: 0 }, firm_prop: [mergeMany, 0], merge_returns: [2],
+		firms: [{ shares: [0, 0, 0, 2, 2, 2] }, { shares: [1, 1, 1, 2, 2, 2] }, { shares: [2, 2, 2, 2, 2, 2] }] };
+	assert.match(decisionTitle("firmConsent", proposal, who), /Ann proposes: Merge with Bob and Cy \(every shareholder must agree\)\. Agree\?/);
+	assert.match(decisionHint("firmConsent", proposal, [], who), /Shares to return: Cy: 1/);
+	assert.match(decisionHint("mergeDrop", { ...proposal, decision: { kind: "mergeDrop", seat: 0 } }, [], who), /next share \(7 left\)/);
+});
+
+test("v17 solo deny investment is a strip button with clear wording and history", () => {
+	const option = { buyFavor: { favor: "denyInvestment", cubes: 4 } };
+	const view = { config: { players: 1 }, decision: { kind: "crownFavor", seat: 0 }, ctx: { offer: { step: { decision: "firmsAct" } } }, options: [option, "done"] };
+	assert.equal(describeOption(option, who, "crownFavor", view), "Deny the Crown's investment in your firm for 4 promise cubes");
+	assert.equal(shortOption(option, who, "crownFavor", view).text, "Deny investment · 4 promise cubes");
+	assert.deepEqual(chipsFor([option], who, "crownFavor", view).map((chip) => chip.text), ["Deny investment · 4 promise cubes"]);
+	assert.equal(optionTarget(option, view), null);
+	assert.equal(pickQuestion([option], who, "crownFavor", view), null);
+	assert.match(decisionTitle("crownFavor", view, who), /invest in your firm/);
+	assert.match(decisionTitle("crownFavor", { ...view, options: undefined }, who), /invest in your firm/);
+	assert.match(decisionHint("crownFavor", view, [], who), /Deny investment for 4 promise cubes/);
+	assert.equal(historyLabel({ kind: "crownFavor", seat: 0, choice: option, before: view }, who), "Ann chose: Deny the Crown's investment in your firm for 4 promise cubes");
+});
+
+test("v17 setup draft titles, hints and labels follow the player count", () => {
+	const two = { config: { players: 2, setupDraft: true } };
+	assert.equal(decisionTitle("setupDraft", two), "Choose the setup card to give the Crown");
+	assert.equal(decisionHint("setupDraft", two), "You drew 3 setup cards: keep 2 and give the third to the Crown. Choose the card to give away.");
+	assert.equal(describeOption({ card: 0 }, who, "setupDraft", two), "Give Chairman to the Crown");
+	const solo = { config: { players: 1, setupDraft: true } };
+	assert.equal(decisionTitle("setupDraft", solo), "Choose the setup card to keep");
+	assert.equal(decisionHint("setupDraft", solo), "You drew 3 setup cards: keep 1 and give the other 2 to the Crown. Choose the card to keep.");
+	assert.equal(describeOption({ card: 0 }, who, "setupDraft", solo), "Keep Chairman");
+	const multi = { config: { players: 4, setupDraft: true }, draft: { drawn: [0, 1, 2], hands: [[0, 1, 2], [255, 255, 255], [255, 255, 255], [255, 255, 255]], dealt: [] } };
+	assert.equal(decisionTitle("setupDraft", multi), "Draft setup cards: choose one card to keep");
+	assert.equal(decisionHint("setupDraft", multi), "Draft setup cards: choose one card from your hand to keep; the rest pass to the player on your left.");
+	assert.equal(describeOption({ card: 5 }, who, "setupDraft", multi), "Keep Prime Minister");
+	assert.equal(describeOption({ card: 99 }, who, "setupDraft", multi), "Keep setup card 100");
+	assert.equal(optionTarget({ card: 5 }, multi), null);
+	assert.equal(pickQuestion([{ card: 5 }], who, "setupDraft", multi), null);
+	assert.equal(historyLabel({ kind: "setupDraft", seat: 0, choice: { card: 0 }, before: solo }, who), "Ann chose: Keep Chairman");
+	assert.equal(historyLabel({ kind: "setupDraft", seat: 0, choice: { card: 5 }, before: {} }, who, multi), "Ann chose: Keep Prime Minister");
+	assert.equal(historyLabel({ kind: "setupDraft", seat: 1, choice: "setupDraft", before: multi }, who), "Bob chose a setup card privately");
 });

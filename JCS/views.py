@@ -39,6 +39,10 @@ def index(request):
     return HttpResponse("Hello, world. You're at JCS", headers={"X-Robots-Tag": "noindex"})
 
 
+def helpJCS(request):
+    return render(request, "JCS/JCShelp.html")
+
+
 @login_required
 def createJCSgame(request):
     from JCS.common import create_jcs_game
@@ -52,7 +56,8 @@ def pov_for_user(game, user):
         return -99
     if gameplay.is_training(game) and user.id == game.creator_id:
         # Practice games are hotseat: the creator sees the seat that must act.
-        return rules_engine.run(gameplay.ensure_state(game), -1)["actor"]
+        actor = rules_engine.run(gameplay.ensure_state(game), -1)["actor"]
+        return actor if actor is not None else -2
     gp = game.players.filter(player=user).first()
     if gp is None or gp.is_missing or gp.is_kicked:
         return -1 if is_game_admin(user) or is_super_user(user) else -9
@@ -71,7 +76,7 @@ def requested_seat(request, game, value):
 
 @never_cache  # responses carry the viewer's private hand
 def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
-    result = build_show_game_data(request, game_id, "JCS", default_zoom=100, settings_debug_key="JCS_USE_SOURCE_CODE")
+    result = build_show_game_data(request, game_id, "JCS", default_zoom=100, settings_debug_key="JCS_USE_SOURCE_CODE", clear_chat_notification=False)
     if isinstance(result, HttpResponseRedirect):
         return result
 
@@ -81,6 +86,8 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
     if error is not None:
         return error
     state = gameplay.ensure_state(currentGame)
+    aliases = gameplay.practice_display_names(currentGame)
+    display = lambda names: [aliases.get(name, name) for name in names]
 
     returnData = {**result["base_data"]}
     returnData["settingsDEBUG"] = returnData.pop("settingsDebug")
@@ -88,9 +95,9 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
         {
             "spoilerFree": spoilerFree,
             "replayStep": replayStep,
-            "allPlayerListBySeat": json.dumps(presenter.getAllPlayersOrderedySeatInArray(True, False)),
-            "currentPlayers": json.dumps(presenter.getArrayOfIsCurrentPlayers()),
-            "missingPlayers": presenter.getMissingPlayersNamesArray(),
+            "allPlayerListBySeat": json.dumps(display(presenter.getAllPlayersOrderedySeatInArray(True, False))),
+            "currentPlayers": json.dumps(display(presenter.getArrayOfIsCurrentPlayers())),
+            "missingPlayers": display(presenter.getMissingPlayersNamesArray()),
             "rulesVersion": rules_engine.RULES_VERSION,
             "positionVersion": currentGame.latestUpdate,
             "canSwitchSeats": is_game_admin(request.user) or is_super_user(request.user),
@@ -102,14 +109,19 @@ def showJCSgame(request, game_id=1, spoilerFree=False, replayStep=1):
         returnData.update(result["auth_data"])
         if result["is_involved"]:
             returnData.update(result["involved_data"])
+            if gameplay.is_training(currentGame) and request.user.id == currentGame.creator_id:
+                # Legacy practice games stored aliases in notes; migration clears them.
+                returnData["notes"] = currentGame.players.filter(player=request.user).values_list("notes", flat=True).first() or ""
     returnData["pov"] = selected_seat if selected_seat is not None else pov_for_user(currentGame, request.user)
     if spoilerFree:
+        entries_count = len(rules_engine.timeline(state))
+        requested = max(0, min(int(replayStep) - 1, entries_count))
         player_names = json.loads(returnData["allPlayerListBySeat"])
-        history = gameplay.history(currentGame, request.user, selected_seat, replayStep)
+        history = gameplay.history(currentGame, request.user, selected_seat, requested)
         returnData.update(
             gameData=json.dumps(history["view"], separators=(",", ":")),
             history=history["rows"],
-            replayStep=history["step"],
+            replayStep=requested + 1,
             finishedGame=history["view"]["over"],
             missingPlayers=[player_names[seat] for seat in history["departed"]],
             turn=history["view"]["turn"],
@@ -138,17 +150,25 @@ def poll_status(presenter):
         "secondsToNextKickout": presenter.getSecondsToNextKickout(),
         "kickoutRequired": presenter.kickoutRequired(),
         "rulesVersion": rules_engine.RULES_VERSION,
+        "KickoutFlexiDataArray": [
+            [gp.player.username, gp.flexiSecondsUsed]
+            for gp in presenter.gameObj.players.exclude(is_kicked=True).select_related("player")
+            if gp.player and gp.flexiSecondsUsed
+        ],
+        "kickoutVotesData": presenter.getKickoutVotesData(),
+        "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
     }
 
 
 def position_data(request, game, presenter, selected_seat):
     seat = pov_for_user(game, request.user) if selected_seat is None else selected_seat
+    aliases = gameplay.practice_display_names(game)
     return {
         "latestUpdate": game.latestUpdate,
         "gameData": gameplay.projection(game, seat),
         "transferRequests": gameplay.transfer_requests(game, seat),
         "finishedGame": game.gameStatus == "FINISHED",
-        "missingPlayers": presenter.getMissingPlayersNamesArray(),
+        "missingPlayers": [aliases.get(name, name) for name in presenter.getMissingPlayersNamesArray()],
         **poll_status(presenter),
     }
 
@@ -212,6 +232,7 @@ def _processJCSturn(request):
         if voter_gp is None or target_gp.player == request.user or target_gp.pk == voter_gp.pk:
             return JsonResponse({"error": gettext("Only another active player can initiate kickout.")}, status=403)
         target_is_current = target_gp.is_current and not target_gp.is_missing and not target_gp.is_kicked
+        # The client sends the vote target as a seat/name; keep the timeout check above.
         if not target_is_current or presenter.kickoutRequired() != 2:
             return JsonResponse({"error": gettext("This player is not eligible for kickout.")}, status=400)
         if str(jsonData.get("latestUpdate", 0)) != str(currentGame.latestUpdate):
@@ -490,7 +511,7 @@ def loadRewind(request, currentGame, jsonData, presenter, selected_seat):
     saved_point = json.loads(loadDataArr[0])
     length = saved_point["to"]
     result = rules_engine.run(state, -1)
-    if length < result["lastReveal"] or (gameplay.is_training(currentGame) and length < result["lastHandoff"]):
+    if not gameplay.is_training(currentGame) and length < result["lastReveal"]:
         return JsonResponse({"errorMessage": gettext("You cannot rewind past a private reveal.")})
     if length >= len(state["log"]):
         return JsonResponse({"errorMessage": no_data})
@@ -537,7 +558,9 @@ def JCSreplayData(request):
     if error is not None:
         return error
     try:
-        data = gameplay.replay_data(currentGame, request.user, selected_seat)
+        data = gameplay.replay_data(currentGame, request.user, selected_seat, max_step=jsonData.get("maxStep"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": gettext("Invalid replay step.")}, status=400)
     except rules_engine.EngineError:
         return JsonResponse({"error": gettext("Replay is not available for this game.")}, status=400)
     data["rulesVersion"] = rules_engine.RULES_VERSION
