@@ -810,4 +810,25 @@ fn madras_and_china_act_in_turn() {
     // a save without a version was played with Madras and China skipped, and replays that way
     let old_save = serde_json::from_str(r#"{"players":4,"scenario":"1813","seed":1}"#).unwrap();
     assert_eq!(steps_that_act(old_save), [4, 6]);
+    // once migrated, the same old save takes the fixed order from its saved point
+    let migrated = serde_json::from_str(r#"{"players":4,"scenario":"1813","seed":1,"legacySkipBefore":0}"#).unwrap();
+    assert_eq!(steps_that_act(migrated), [4, 5, 6, 7]);
+}
+
+#[test]
+fn old_save_legacy_skip_stops_after_its_switch_index() {
+    let config: Config =
+        serde_json::from_str(r#"{"players":3,"scenario":"1710","seed":1,"legacySkipBefore":2}"#).unwrap();
+    let mut s = State::new(config).unwrap();
+    assert!(s.legacy_skip);
+    for still_legacy in [true, false] {
+        let options = s.legal_actions();
+        let action = options
+            .iter()
+            .find(|a| matches!(a, Action::Done | Action::Yes | Action::No))
+            .cloned()
+            .unwrap_or_else(|| options[0].clone());
+        s = s.apply(s.decision.seat.unwrap(), &action).unwrap();
+        assert_eq!(s.legacy_skip, still_legacy);
+    }
 }
