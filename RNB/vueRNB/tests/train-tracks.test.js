@@ -334,6 +334,23 @@ test("a track ending on a mountain tile reaches that tile", { skip: skip }, () =
 	assert.equal(model.getTransporterByID(0).location[1], 1, "the donkey reaches the terminal mountain tile")
 })
 
+test("train arrivals on one land tile take different vertices", { skip: skip }, () => {
+	const { startBucket } = setupTrainRideMap()
+	model.addTransporterToGame(0, rf.DONKEY, [rf.LOCATION_BUCKET, 0, startBucket], true)
+	model.addResourceToGame_core(rf.RES_BOARDS, [rf.LOCATION_BUCKET, 0, startBucket], 9)
+
+	train.takeTrain(0, 1, 0, train.findTrainFare(0))
+	train.takeTrain(1, 1, 0, train.findTrainFare(1))
+
+	const loc0 = model.getTransporterByID(0).location
+	const loc1 = model.getTransporterByID(1).location
+	assert.equal(loc0[0], rf.LOCATION_LAND_VERTEX)
+	assert.equal(loc1[0], rf.LOCATION_LAND_VERTEX)
+	assert.equal(loc0[1], 1)
+	assert.equal(loc1[1], 1)
+	assert.notEqual(loc0[2], loc1[2], "train arrivals do not stack on the same vertex")
+})
+
 test("train tracks run straight through a mountain tile with a junction", { skip: skip }, () => {
 	setActivePinia(createPinia())
 	const store = useModelStore()

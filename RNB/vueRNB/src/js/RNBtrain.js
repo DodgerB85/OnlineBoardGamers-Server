@@ -128,7 +128,7 @@ export function getTrainDestinationLocation(transporterObj, hexID, bucketID) {
 		if (riverID !== null) return [rf.LOCATION_RIVER_VERTEX, hexID, loc.getRiverVertexForNewTransporterFromHexIDandBucketID(hexID, riverID)]
 		return null
 	}
-	return [rf.LOCATION_LAND_VERTEX, hexID, loc.getAnyVertexInHexIDbucketID(hexID, bucketID)]
+	return [rf.LOCATION_LAND_VERTEX, hexID, loc.getLandVertexForNewTransporterFromHexIDandBucketID(hexID, bucketID)]
 }
 
 // shortcut: pseudo mine goods (28) are not tokens to spend
