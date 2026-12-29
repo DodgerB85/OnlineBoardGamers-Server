@@ -78,6 +78,7 @@ class JCSTurnTests(TestCase):
         state = rules_engine.load(self.game.gameData)
         self.assertEqual(state["config"]["players"], 3)
         self.assertEqual(state["config"]["scenario"], "1758")
+        self.assertEqual(self.view()["view"]["config"]["version"], rules_engine.RULES_VERSION)
         self.login_seat(0)
         page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
         self.assertEqual(page.status_code, 200)
