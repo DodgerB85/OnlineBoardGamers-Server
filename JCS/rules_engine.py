@@ -44,6 +44,33 @@ def _with_legacy_skip_switch(state, longest_log):
     return {**state, "config": {**config, "legacySkipBefore": longest_log}}
 
 
+def _with_legacy_rules_switch(state, log_length):
+    """Keep old choices replayable while applying the rulebook fixes to future moves."""
+    config = state["config"]
+    if not isinstance(config, dict):
+        return state
+    is_current = (config.get("version") or 0) >= 12
+    timeline = state.get("timeline")
+    chronological = config.get("legacyRulesTimelineBefore")
+    if chronological is None:
+        chronological = len(timeline) if timeline is not None else log_length
+        if is_current:
+            chronological = 0
+    canonical = config.get("legacyRulesBefore")
+    if timeline is not None:
+        origins = []
+        for index, entry in enumerate(timeline):
+            if isinstance(entry, list):
+                origins.append(index)
+            elif entry["kind"] == "rewind":
+                del origins[entry["to"]:]
+        canonical = sum(index < chronological for index in origins)
+    elif canonical is None:
+        canonical = 0 if is_current else log_length
+    return {**state, "config": {**config, "legacyRulesBefore": min(canonical, log_length),
+                                "legacyRulesTimelineBefore": chronological}}
+
+
 def load(state_json):
     try:
         state = json.loads(state_json) if isinstance(state_json, str) else state_json
@@ -52,7 +79,8 @@ def load(state_json):
     if not isinstance(state, dict) or "config" not in state:
         raise EngineError("The saved position is not a position.")
     if "log" in state:
-        return _with_legacy_skip_switch(state, len(state["log"]))
+        state = _with_legacy_skip_switch(state, len(state["log"]))
+        return _with_legacy_rules_switch(state, len(state["log"]))
     if "timeline" not in state:
         raise EngineError("The saved position has no log.")
     log, longest_log = [], 0
@@ -62,7 +90,8 @@ def load(state_json):
             longest_log = max(longest_log, len(log))
         elif entry["kind"] == "rewind":
             del log[entry["to"]:]
-    return _with_legacy_skip_switch({**state, "log": log}, longest_log)
+    state = _with_legacy_skip_switch({**state, "log": log}, longest_log)
+    return _with_legacy_rules_switch(state, len(log))
 
 
 def timeline(state):
@@ -91,6 +120,8 @@ def new_state(num_players, scenario, difficulty="normal"):
         "seed": secrets.randbits(63),
         "difficulty": difficulty,
         "version": RULES_VERSION,
+        "legacyRulesBefore": 0,
+        "legacyRulesTimelineBefore": 0,
     }
     state = {"config": config, "log": []}
     run(state, -1)  # validates the config

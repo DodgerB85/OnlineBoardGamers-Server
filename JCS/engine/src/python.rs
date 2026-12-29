@@ -53,6 +53,8 @@ fn giver(state: &State, action: &Action) -> Option<u8> {
         | Action::GiveEnterprise { from, .. }
         | Action::GiveBlackmail { from, .. }
         | Action::GiveShare { from, .. }
+        | Action::GiveImmatureShare { from, .. }
+        | Action::GiveFirmShare { from, .. }
         | Action::GivePromise { from, .. }
         | Action::GiveCubes { from, .. }
         | Action::GiveButton { from, .. }
@@ -82,15 +84,24 @@ fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, boo
     Ok((before != after, state.decision.seat != Some(seat)))
 }
 
-fn replay_with(
+fn set_legacy_rules(state: &mut State, historical: bool, mergers: bool, shares: bool) {
+    state.config.legacy_mergers = historical && mergers;
+    state.config.legacy_share_transfers = historical && shares;
+}
+
+fn replay_rules_with(
     config_json: &str,
     log: &[(u8, Action)],
     legacy_setup: bool,
     legacy_treasury: bool,
+    mergers: bool,
+    shares: bool,
 ) -> Result<(State, usize, usize), Value> {
     let mut state = opening_with(config_json, legacy_setup, legacy_treasury)?;
     let (mut last_reveal, mut last_handoff) = (0, 0);
     for (index, (seat, action)) in log.iter().enumerate() {
+        let historical = state.config.legacy_rules_before.is_none_or(|before| index < before);
+        set_legacy_rules(&mut state, historical, mergers, shares);
         let (revealed, handoff) = transition(&mut state, *seat, action)?;
         if revealed {
             last_reveal = index + 1;
@@ -99,6 +110,7 @@ fn replay_with(
             last_handoff = index + 1;
         }
     }
+    set_legacy_rules(&mut state, false, false, false);
     Ok((state, last_reveal, last_handoff))
 }
 
@@ -110,11 +122,13 @@ fn replay(config_json: &str, log_json: &str) -> Result<(State, usize, usize), Va
         serde_json::from_str(log_json).map_err(|e| json!({"error": format!("log: {e}")}))?;
     let mut first_error = None;
     for (legacy_setup, legacy_treasury) in LEGACY_MODES {
-        match replay_with(config_json, &log, legacy_setup, legacy_treasury) {
-            Ok(result) => return Ok(result),
-            Err(error) => {
-                if first_error.is_none() {
-                    first_error = Some(error);
+        for (mergers, shares) in LEGACY_MODES {
+            match replay_rules_with(config_json, &log, legacy_setup, legacy_treasury, mergers, shares) {
+                Ok(result) => return Ok(result),
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
                 }
             }
         }
@@ -139,6 +153,24 @@ fn seat_view(state: &State, seat: u8) -> Value {
     let seated = usize::from(seat) < state.players.len() && !state.is_over();
     view["options"] = json!(if deciding { state.legal_actions() } else { vec![] });
     view["transfers"] = json!(if seated { state.legal_transfers(seat) } else { vec![] });
+    // Only public holdings may be requested; another family's blackmail stays hidden.
+    let requests: Vec<Action> = if seated {
+        (0..state.players.len() as u8)
+            .filter(|&other| other != seat)
+            .flat_map(|other| state.legal_transfers(other))
+            .filter(|action| matches!(action,
+                Action::GiveCash { to, .. }
+                | Action::GiveEnterprise { to, .. }
+                | Action::GiveShare { to, .. }
+                | Action::GiveImmatureShare { to, .. }
+                | Action::GiveFirmShare { to, .. }
+                | Action::GivePromise { to, .. }
+                | Action::GiveCubes { to, .. }
+                | Action::GiveButton { to, .. } if *to == seat))
+            .collect()
+    } else { vec![] };
+    view["requestOptions"] = json!(requests);
+    view["strategyBidsRevealed"] = json!(state.firms.iter().flatten().all(|f| f.strategy.is_some()));
     view["over"] = json!(state.is_over());
     view["lastRolls"] = json!(rolls_since(state, state.log_mark.min(state.log.len())));
     // the top tile's region side is public (it picks where events happen); its event side and the order stay hidden
@@ -334,7 +366,9 @@ enum Entry {
 fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Option<u64>) -> Value {
     // Blackmail cards change hands facedown: only the two parties see which.
     let private = matches!(action, Action::GiveBlackmail { from, to, .. } if viewer != *from && viewer != *to);
-    let choice = if private {
+    let choice = if matches!(action, Action::Strategy { .. }) && viewer != seat {
+        json!("strategy")
+    } else if private {
         json!("giveBlackmail")
     } else {
         json!(action)
@@ -345,6 +379,11 @@ fn decision_row(state: &State, seat: u8, action: &Action, viewer: u8, time: Opti
     let mut before = json!({"ctx": seen["ctx"].take(), "dial": seen["dial"].take(), "vote": seen["vote"].take(), "decision": seen["decision"].take()});
     if state.decision.kind == crate::action::Kind::DeployExhaust {
         before["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
+    }
+    if matches!(state.decision.kind, crate::action::Kind::MergeDrop | crate::action::Kind::FirmConsent) {
+        for field in ["firm_prop", "merge_returns", "merge_excess"] {
+            before[field] = seen[field].take();
+        }
     }
     json!({"seat": seat, "time": time, "kind": state.decision.kind, "choice": choice, "before": before})
 }
@@ -376,11 +415,13 @@ fn timeline(
 ) -> Result<Value, Value> {
     let mut first_error = None;
     for (legacy_setup, legacy_treasury) in LEGACY_MODES {
-        match timeline_with(config, entries, viewer, admin, all, legacy_setup, legacy_treasury) {
-            Ok(value) => return Ok(value),
-            Err(error) => {
-                if first_error.is_none() {
-                    first_error = Some(error);
+        for (mergers, shares) in LEGACY_MODES {
+            match timeline_with(config, entries, viewer, admin, all, legacy_setup, legacy_treasury, mergers, shares) {
+                Ok(value) => return Ok(value),
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
                 }
             }
         }
@@ -396,10 +437,13 @@ fn timeline_with(
     all: bool,
     legacy_setup: bool,
     legacy_treasury: bool,
+    mergers: bool,
+    shares: bool,
 ) -> Result<Value, Value> {
     let initial = opening_with(config, legacy_setup, legacy_treasury)?;
     let mut state = initial.clone();
     let mut log: Vec<(u8, Action)> = Vec::new();
+    let mut log_indices = Vec::new();
     let mut rows = vec![json!({"kind": "start", "step": 0})];
     let mut departed = Vec::new();
     let mut finish = None;
@@ -412,6 +456,8 @@ fn timeline_with(
         let step = index + 1;
         let mut row = match entry {
             Entry::Decision(seat, action, time) => {
+                let historical = state.config.legacy_rules_timeline_before.is_none_or(|before| index < before);
+                set_legacy_rules(&mut state, historical, mergers, shares);
                 let pov = if viewer == HOTSEAT {
                     *seat
                 } else {
@@ -432,6 +478,7 @@ fn timeline_with(
                     row["auto"] = note;
                 }
                 log.push((*seat, action.clone()));
+                log_indices.push(index);
                 if state.is_over() {
                     row["winner"] = json!(state.winner);
                     row["finished"] = json!(true);
@@ -448,8 +495,11 @@ fn timeline_with(
             } => {
                 if let Some(length) = to {
                     log.truncate(*length);
+                    log_indices.truncate(*length);
                     state = initial.clone();
-                    for (seat, action) in &log {
+                    for (&index, (seat, action)) in log_indices.iter().zip(&log) {
+                        let historical = state.config.legacy_rules_timeline_before.is_none_or(|before| index < before);
+                        set_legacy_rules(&mut state, historical, mergers, shares);
                         apply(&mut state, *seat, action)?;
                     }
                 } else {
@@ -464,6 +514,7 @@ fn timeline_with(
                 json!({"kind": kind, "seat": seat, "time": time, "finished": finished, "winner": winner})
             }
         };
+        set_legacy_rules(&mut state, false, false, false);
         row["step"] = json!(step);
         rows.push(row);
         if all {
@@ -641,6 +692,134 @@ mod tests {
         let other = position(&state, i32::from((seat + 1) % 3));
         assert!(other["view"]["options"].as_array().unwrap().is_empty());
         assert!(position(&state, -1)["view"]["transfers"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn request_options_are_public_transfers_to_the_viewer_only() {
+        let state = opening(CONFIG).unwrap();
+        let view = seat_view(&state, 0);
+        let options: Vec<Action> = serde_json::from_value(view["requestOptions"].clone()).unwrap();
+        assert!(!options.is_empty());
+        assert!(options.iter().all(|action| matches!(action,
+            Action::GiveCash { from, to: 0, .. }
+            | Action::GiveEnterprise { from, to: 0, .. }
+            | Action::GiveShare { from, to: 0 }
+            | Action::GiveImmatureShare { from, to: 0 }
+            | Action::GiveFirmShare { from, to: 0, .. }
+            | Action::GivePromise { from, to: 0, .. }
+            | Action::GiveCubes { from, to: 0, .. }
+            | Action::GiveButton { from, to: 0 } if *from != 0)));
+        assert!(seat_view(&state, SPECTATOR)["requestOptions"].as_array().unwrap().is_empty());
+    }
+
+    fn firm_strategy_fixture() -> (String, Vec<Entry>) {
+        // Two firms with fitted ships, reached entirely through legal first-turn actions.
+        let config = r#"{"players":6,"scenario":"1813","seed":1,"version":12,"legacyRulesBefore":0,"legacyRulesTimelineBefore":0}"#.to_owned();
+        let actions: Value = serde_json::from_str(include_str!("../tests/fixtures/firm_investments.json")).unwrap();
+        let entries = actions.as_array().unwrap().iter()
+            .map(|pair| serde_json::from_value(json!([pair[0], pair[1], null])).unwrap())
+            .collect();
+        (config, entries)
+    }
+
+    #[test]
+    fn firm_strategy_bids_and_cards_have_distinct_reveal_times() {
+        let (config, mut entries) = firm_strategy_fixture();
+        let ready = timeline(&config, &entries, -1, false, false).unwrap();
+        assert_eq!(ready["view"]["decision"]["kind"], "firmStrategy");
+        assert_eq!(ready["view"]["decision"]["seat"], 0);
+        entries.push(Entry::Decision(0, Action::Strategy { zone: Some(0), cash: 2 }, None));
+        let first = entries.len();
+        for viewer in [1, -1] {
+            let result = timeline(&config, &entries, viewer, false, false).unwrap();
+            let strategy = &result["view"]["firms"][0]["strategy"];
+            assert_eq!(strategy["zone"], 255);
+            assert_eq!(strategy["cash"], 0);
+            assert_eq!(result["view"]["strategyBidsRevealed"], false);
+            assert_eq!(result["rows"][first]["choice"], "strategy");
+        }
+        let owner = timeline(&config, &entries, 0, false, false).unwrap();
+        assert_eq!(owner["view"]["firms"][0]["strategy"]["zone"], 0);
+        assert_eq!(owner["view"]["firms"][0]["strategy"]["cash"], 2);
+        assert_eq!(owner["rows"][first]["choice"]["strategy"]["cash"], 2);
+        entries.push(Entry::Decision(1, Action::Strategy { zone: Some(2), cash: 3 }, None));
+        let committed = timeline(&config, &entries, -1, false, false).unwrap();
+        assert_eq!(committed["view"]["strategyBidsRevealed"], true);
+        assert_eq!(committed["view"]["firms"][0]["strategy"]["cash"], 2);
+        assert_eq!(committed["view"]["firms"][1]["strategy"]["cash"], 3);
+        assert_eq!(committed["view"]["firms"][0]["strategy"]["zone"], 255);
+        let log: Vec<(u8, Action)> = entries.iter().filter_map(|entry| match entry {
+            Entry::Decision(seat, action, _) => Some((*seat, action.clone())),
+            _ => None,
+        }).collect();
+        let (mut state, _, _) = replay(&config, &json!(log).to_string()).unwrap();
+        for _ in 0..200 {
+            if state.firms[0].as_ref().unwrap().strategy.unwrap().revealed {
+                break;
+            }
+            let action = passive(&state).expect("game reaches the firms' Presidency");
+            let seat = state.decision.seat.unwrap();
+            apply(&mut state, seat, &action).unwrap();
+            entries.push(Entry::Decision(seat, action, None));
+        }
+        assert!(state.firms[0].as_ref().unwrap().strategy.unwrap().revealed);
+        let full = timeline(&config, &entries, -1, false, true).unwrap();
+        assert_eq!(full["view"]["firms"][0]["strategy"]["zone"], 0);
+        assert_eq!(full["rows"][first]["choice"], "strategy");
+        assert_eq!(full["views"][first]["firms"][0]["strategy"]["cash"], 0);
+        assert_eq!(full["views"][first]["firms"][0]["strategy"]["zone"], 255);
+        assert_eq!(full["views"][first + 1]["firms"][0]["strategy"]["cash"], 2);
+        for prefix in [first, first + 1, entries.len()] {
+            let one = timeline(&config, &entries[..prefix], -1, false, false).unwrap();
+            assert_eq!(full["views"][prefix], one["view"]);
+        }
+    }
+
+    #[test]
+    fn legacy_merger_replay_stops_at_upgrade_and_survives_rewind() {
+        let (config, mut entries) = firm_strategy_fixture();
+        entries.truncate(entries.len() - 4);
+        let before_merge = entries.len();
+        entries.push(Entry::Decision(0, Action::Merge { with: 1 }, None));
+        for owner in 1..=4 {
+            entries.push(Entry::Decision(owner, Action::Yes, None));
+        }
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        let historical = entries.len();
+        let mut config: Value = serde_json::from_str(&config).unwrap();
+        config["legacyRulesBefore"] = json!(historical);
+        config["legacyRulesTimelineBefore"] = json!(historical);
+        let old_log: Vec<(u8, Action)> = entries.iter().filter_map(|entry| match entry {
+            Entry::Decision(seat, action, _) => Some((*seat, action.clone())),
+            _ => None,
+        }).collect();
+        let (state, _, _) = replay(&config.to_string(), &json!(old_log).to_string()).unwrap();
+        assert_eq!(state.firms[0].as_ref().unwrap().shares.len(), 10);
+        assert!(!state.config.legacy_mergers);
+        assert!(!state.config.legacy_share_transfers);
+        entries.push(Entry::System {
+            kind: "rewind".into(), seat: 0, time: 1, to: Some(before_merge),
+            finished: false, winner: None,
+        });
+        entries.push(Entry::Decision(0, Action::Merge { with: 1 }, None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        entries.push(Entry::Decision(0, Action::Seat(3), None));
+        for owner in 1..=4 {
+            entries.push(Entry::Decision(owner, Action::Yes, None));
+        }
+        config["legacyRulesBefore"] = json!(before_merge);
+        let fixed = timeline(&config.to_string(), &entries, -1, false, true).unwrap();
+        assert_eq!(fixed["view"]["firms"][0]["shares"].as_array().unwrap().len(), 10);
+        assert_eq!(fixed["views"][historical + 2]["decision"]["kind"], "mergeDrop");
+        let mut canonical = old_log[..before_merge].to_vec();
+        for entry in &entries[historical + 1..] {
+            if let Entry::Decision(seat, action, _) = entry {
+                canonical.push((*seat, action.clone()));
+            }
+        }
+        let (state, _, _) = replay(&config.to_string(), &json!(canonical).to_string()).unwrap();
+        assert_eq!(step_view(&state, -1, &None), fixed["view"]);
     }
 
     #[test]

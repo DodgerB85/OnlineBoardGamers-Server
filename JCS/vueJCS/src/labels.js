@@ -25,7 +25,7 @@ const TITLES = {
 	familyPick: "Pick a family action", familyBuy: "Choose where to put it", familyExtra: "Take an extra family action?",
 	firmsAct: "Firm action", firmConsent: "Agree to the firm deal?", firmStrategy: "Set the firm's strategy", firmFill: "Fill orders for your firm",
 	fillOrder: "Choose who fills orders next", firmEmergency: "Firm emergency", firmMerge: "Propose an emergency merger?", takePiece: "Choose which prize box gives the piece",
-	defenceChoice: "Choose the Company's defence", firmDividend: "Firm dividend", firmPayFrom: "Pay the firm's expenses", mergeDrop: "Choose whose share leaves the firm",
+	defenceChoice: "Choose the Company's defence", firmDividend: "Firm dividend", firmPayFrom: "Pay the firm's expenses", mergeDrop: "Plan the merger's share returns",
 	hire: "Hire an officeholder", hireConsent: "Agree to the hire?", hirePromise: "Use a promise for the hire?", hirePreference: "Play Hiring Preference to force a hire?",
 	chairmanSupport: "Chairman: choose supporters", chairmanPick: "Chairman: pick a player", chairmanDebt: "Chairman: raise Company debt",
 	debtConsent: "Agree to more Company debt?", chairmanAllocate: "Chairman: allocate funds", envoy: "Send an envoy", envoyChoose: "Envoy: choose a target",
@@ -132,6 +132,10 @@ function consent(view, who) {
 	}
 	return null;
 }
+function mergerReturns(view, who) {
+	const returns = view.merge_returns ?? [];
+	return returns.length ? f("Shares to return: %s.", [...new Set(returns)].map((seat) => f("%s: %s", who(seat), returns.filter((owner) => owner === seat).length)).join(" · ")) : t(view.decision?.kind === "mergeDrop" ? "No returns chosen yet." : "No shares will be returned.");
+}
 const allyAsk = (view, who) => {
 	const ally = ALLY_DATA[view?.ctx?.target];
 	const commander = view.armies?.[ALLY_ARMY[view.ctx.target]]?.commander;
@@ -202,7 +206,7 @@ const YES_NO = {
 const PLAIN = { administer: "Administer", buildShip: "Build a ship", regiment: "Raise a regiment", dividend: "Pay a dividend", roll: "Roll the dice",
 	drawLaw: "Draw a law", skipFavors: "Buy no favors for the rest of this phase", takeDeckTop: "Take the top card of the deck", takeDebt: "Take one more Company debt step", payOne: "Pay one prize now" };
 
-const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting",
+const DONE = { envoy: "Spend nothing", governSpend: "Spend nothing", firmsAct: "Finish firm actions", hirePreference: "Do not play it", chairmanSupport: "Done supporting", mergeDrop: "Cancel merger",
 	crownFavor: "Buy nothing more" };
 
 // A power-marker swap (edge) or an elephant spot (region * 10 + head region + 1, 0 = centre); both arrive as a bare Amount.
@@ -234,6 +238,8 @@ function crownTrade(v, who) {
 	if (kind === "pound") return f("Give £1 to the Crown for %s", price);
 	if (kind === "takeShare") return f("Take a Company share from the Crown for %s", price);
 	if (kind === "giveShare") return v.cubes > 0 ? f("Give a Company share to the Crown for %s", price) : f("Pay %s to give the Crown a Company share", price);
+	if (kind === "takeImmatureShare") return f("Take a new Company share from the Crown for %s (cannot invest this turn)", price);
+	if (kind === "giveImmatureShare") return v.cubes > 0 ? f("Give a new Company share to the Crown for %s (cannot invest this turn)", price) : f("Pay %s to give the Crown a new Company share (cannot invest this turn)", price);
 	if (kind === "removePromise") return f("Remove %s's promise (%s) from the game for %s", who(item.guarantor), PROMISES[item.kind], price);
 	return f("Give %s to the Crown for %s", ent(item), price);
 }
@@ -284,6 +290,8 @@ const ACTIONS = {
 	giveEnterprise: (v, who) => f("Give %s to %s", ent(v.item), who(v.to)),
 	giveBlackmail: (v, who) => f("Give %s to %s", LONDON[v.card], who(v.to)),
 	giveShare: (v, who) => f("Give a Company share to %s", who(v.to)),
+	giveImmatureShare: (v, who) => f("Give a new Company share to %s (cannot invest this turn)", who(v.to)),
+	giveFirmShare: (v, who) => f("Give a share in %s's firm to %s", who(v.manager), who(v.to)),
 	callPromise: (v, who) => f("Call in %s's promise (%s)", who(v.guarantor), PROMISES[v.kind]),
 	givePromise: (v, who) => f("Give %s a promise from %s (%s)", who(v.to), who(v.guarantor), PROMISES[v.kind]),
 	giveCubes: (v, who) => f("Give %s to %s", cubes(v.amount), who(v.to)),
@@ -292,7 +300,7 @@ const ACTIONS = {
 	buyFavor,
 	seat: (v, who, kind, view) => ({
 		chairmanSupport: () => f("Support %s for Chairman", who(v)), chairmanPick: () => f("Elect %s Chairman", who(v)),
-		mergeDrop: () => f("Remove %s's share from the firm", who(v)),
+		mergeDrop: () => view?.merge_excess != null ? f("Remove %s's share from the firm", who(v)) : f("Propose returning one of %s's firm shares", who(v)),
 		oversightAppoint: () => (view ? f("Appoint %s Commander of the %s army", who(v), PRESIDENCIES[view.ctx.target]) : f("Appoint %s Commander", who(v))),
 	}[kind]?.() ?? who(v)),
 	amount: (v, who, kind, view) => (AMOUNT[kind] ?? ((n) => f("Choose %s", n)))(v, view),
@@ -610,6 +618,7 @@ const ANSWERS = {
 function answerText(row, who, view) {
 	const [yes, no] = ANSWERS[row.kind] ?? ["said yes", "said no"], text = row.choice === "yes" ? yes : no;
 	const nep = nepotism(view, who), card = view?.bm_attempt;
+	if (row.kind === "firmConsent" && view?.firm_prop?.[0]?.merge) return f("%s. %s", t(text), mergerReturns(view, who));
 	if (row.kind === "hireConsent" && nep) return f(row.choice === "yes" ? "agreed to %s hiring their %s as %s" : "refused to let %s hire their %s as %s", nep.hirer, nep.piece, nep.as);
 	if (row.kind === "hirePromise" && nep) return f("%s (hiring their %s as %s)", t(text), nep.piece, nep.as);
 	if (row.kind === "blackmailCancel" && card) return f("%s: %s played by %s", t(text), LONDON[card[0]], who(card[1]));
@@ -648,6 +657,7 @@ export function historyLabel(row, playerName = (seat) => String(seat)) {
 	if (row.kind === "resign") return actor + t("resigned");
 	if (row.kind === "kickout") return actor + t("was kicked out");
 	if (row.choice === "giveBlackmail") return actor + t("gave a blackmail card");
+	if (row.choice === "strategy") return actor + t("committed a sealed firm strategy");
 	if (row.choice == null) return actor + decisionTitle(row.kind, row.before, who);
 	if (row.choice === "yes" || row.choice === "no") return actor + answerText(row, who, row.before);
 	const hire = typeof row.choice === "object" && row.choice.hire;
@@ -710,7 +720,7 @@ const HINTS = {
 	takePiece: "Click a highlighted prize box on the board to take the family piece from it.",
 	defenceChoice: "Choose which allies a successful defence exhausts, using the buttons.",
 	firmDividend: "Choose the firm's dividend, using the buttons.",
-	mergeDrop: "Click a highlighted player board to remove that player's share from the firm.",
+	mergeDrop: "Click a highlighted player board to propose returning one of their shares. Every shareholder must agree before the merger takes effect.",
 	hirePreference: "Click a highlighted piece to play Hiring Preference and force that hire, or click {D} to pass.",
 	chairmanSupport: "Click a highlighted player board to ask that player to support you as Chairman, or use the buttons.",
 	chairmanPick: "Click a highlighted player board to pick that player.",
@@ -757,7 +767,13 @@ export function decisionHint(kind, view, keys = [], who = String) {
 		shipping: () => f("Click a highlighted sea zone to fit, lease or buy a ship there · treasury £%s, spend until £2 or less remains", view.treasury[2]),
 		chairmanAllocate: () => f("£%s left to allocate · click a chip beside %s to give it that much (the last office takes whatever remains), or click the next Company Debt space for £5 more", view.balance, officeName(allocationOffice(view))),
 		familyExtra: () => extra && f("Granted by %s (only the latest such law counts): {Y} will %s. It does not move your opportunity marker. {N} ends your family phase.", extra.law, extra.what),
-		firmConsent: () => asked && t("This deal needs your consent. {Y} lets it go ahead; {N} blocks it."),
+		firmConsent: () => asked && (view.firm_prop[0].merge ? f("%s {Y} accepts the merger and these share returns; {N} leaves both firms unchanged.", mergerReturns(view, who)) : t("This deal needs your consent. {Y} lets it go ahead; {N} blocks it.")),
+		mergeDrop: () => {
+			const [action, proposer] = view.firm_prop ?? [];
+			if (!action?.merge || view.merge_excess != null) return null;
+			const remaining = view.firms[proposer].shares.length + view.firms[action.merge.with].shares.length - 10 - (view.merge_returns?.length ?? 0);
+			return f("Choose who returns the next share (%s left), then every shareholder will be asked to agree. %s {D} leaves both firms unchanged.", remaining, mergerReturns(view, who));
+		},
 		allyApprove: () => ally && f("%s wants the local ally %s (strength %s) for £%s from your Presidency's treasury. {Y}: the ally joins their army and you pay. {N}: no purchase.", ally.commander, ally.name, ally.strength, ally.cost),
 		taxCollectors: () => f("Tax Collectors adds a window tax to this policy%s: every player pays £1 per window icon on their prizes and enterprises, or loses the piece. {Y}: the policy also taxes windows%s. {N}: the card stays in your hand.",
 			view.vote?.policy != null ? ` (${policyName(view.vote.policy)})` : "", view.decision?.seat === view.pm ? "" : t(", if the Prime Minister agrees")),

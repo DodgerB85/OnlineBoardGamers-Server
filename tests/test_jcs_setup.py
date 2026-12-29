@@ -102,6 +102,22 @@ class JCSTurnTests(TestCase):
         self.assertTrue(self.game.players.get(seat_order=actor).is_current)
         self.assertIn("options", json.loads(response.json()["gameData"]))
 
+    def test_opening_blackmail_hands_off_to_the_chairmans_family_action(self):
+        result = self.view()
+        chairman = result["view"]["offices"][0]["holder"]
+        for _ in range(6):
+            if result["view"]["decision"]["kind"] != "blackmailWindow":
+                break
+            self.login_seat(result["actor"])
+            self.assertEqual(self.submit(["done"]).status_code, 200)
+            result = self.view()
+            self.assertEqual(
+                list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True)),
+                [result["actor"]],
+            )
+        self.assertEqual(result["view"]["decision"]["kind"], "familyPick")
+        self.assertEqual(result["actor"], chairman)
+
     def test_preview_at_a_handoff_shows_the_view_and_waits_for_end_turn(self):
         for _ in range(60):
             result = self.view()
@@ -160,6 +176,101 @@ class JCSTurnTests(TestCase):
         self.assertEqual(len(data["views"]), data["last"] + 1)
         self.assertEqual(data["views"][0]["lastRolls"], [])
         self.assertEqual(data["views"][0]["log"], [])
+
+
+    def request_transfer(self, operation, **data):
+        return self.submit([], action="transferRequest", operation=operation, **data)
+
+    def test_requests_persist_privately_without_advancing_the_turn(self):
+        self.login_seat(0)
+        option = {"giveCash": {"from": 1, "to": 0, "amount": 2}}
+        version = self.game.latestUpdate
+        current = list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True))
+        response = self.request_transfer("ask", option=option)
+        self.assertEqual(response.status_code, 200, response.content)
+        entry = response.json()["transferRequests"][0]
+        self.assertEqual(self.request_transfer("ask", option=option).json()["transferRequests"], [entry])
+        self.assertEqual(self.log(), [])
+        self.assertEqual(self.game.latestUpdate, version)
+        self.assertEqual(list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True)), current)
+        self.login_seat(1)
+        polled = self.client.post(reverse("JCS:JCSdata", kwargs={"dataType": 3}),
+                                 {"gameID": self.game.id, "latestUpdate": version}, content_type="application/json").json()
+        self.assertTrue(polled["latest"])
+        self.assertEqual(polled["transferRequests"], [entry])
+        self.login_seat(2)
+        self.assertEqual(self.request_transfer("cancel", requestID=entry["id"]).status_code, 403)
+        self.assertEqual(gameplay.transfer_requests(self.game, 2), [])
+        self.assertEqual(gameplay.transfer_requests(self.game, -1), [])
+        self.login_seat(1)
+        accepted = self.request_transfer("accept", requestID=entry["id"])
+        self.assertEqual(accepted.status_code, 200, accepted.content)
+        self.assertEqual(accepted.json()["transferRequests"], [])
+        self.assertEqual(self.log(), [[1, option]])
+        self.assertEqual(self.request_transfer("accept", requestID=entry["id"]).status_code, 200)
+        self.assertEqual(len(self.log()), 1)
+
+    def test_request_sender_cancels_and_only_giver_can_decline(self):
+        self.login_seat(0)
+        option = {"giveCash": {"from": 1, "to": 0, "amount": 1}}
+        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
+        self.assertEqual(self.request_transfer("accept", requestID=entry["id"]).status_code, 403)
+        self.assertEqual(self.request_transfer("cancel", requestID=entry["id"]).json()["transferRequests"], [])
+        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
+        self.login_seat(1)
+        self.assertEqual(self.request_transfer("decline", requestID=entry["id"]).json()["transferRequests"], [])
+        self.assertEqual(self.log(), [])
+
+    def test_practice_request_can_be_accepted_after_hotseat_handoff(self):
+        options = json.loads(self.game.startingOptions)
+        self.game.startingOptions = json.dumps([*options, 102])
+        self.game.save(update_fields=["startingOptions"])
+        self.client.force_login(self.creator)
+        initial = self.view()["actor"]
+        state = rules_engine.load(self.game.gameData)
+        actions = []
+        while len(actions) < 60:
+            result = rules_engine.run(state, -1)
+            if result["actor"] != initial:
+                break
+            actions.append(result["passive"])
+            state["log"].append([initial, result["passive"]])
+        self.assertNotEqual(result["actor"], initial)
+        giver = result["actor"]
+        option = {"giveCash": {"from": giver, "to": initial, "amount": 1}}
+        entry = self.request_transfer("ask", option=option).json()["transferRequests"][0]
+        for action in actions:
+            self.assertEqual(self.submit([action]).status_code, 200)
+        response = self.request_transfer("accept", requestID=entry["id"])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.log()[-1], [giver, option])
+        self.assertEqual(response.json()["transferRequests"], [])
+
+    def test_request_acceptance_rechecks_resources_after_play_continues(self):
+        self.login_seat(0)
+        state = rules_engine.load(self.game.gameData)
+        amounts = [option["giveCash"]["amount"] for option in rules_engine.run(state, 0)["view"]["requestOptions"]
+                   if "giveCash" in option and option["giveCash"]["from"] == 1]
+        amount = max(amounts)
+        entry = self.request_transfer("ask", option={"giveCash": {"from": 1, "to": 0, "amount": amount}}).json()["transferRequests"][0]
+        self.login_seat(1)
+        self.assertEqual(self.submit([{"giveCash": {"from": 1, "to": 2, "amount": amount}}]).status_code, 200)
+        rejected = self.request_transfer("accept", requestID=entry["id"])
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("no longer", rejected.json()["error"])
+        self.assertEqual(len(self.log()), 1)
+        self.assertEqual(self.request_transfer("decline", requestID=entry["id"]).json()["transferRequests"], [])
+
+    def test_requests_reject_stale_hidden_and_invalid_resources(self):
+        self.login_seat(0)
+        option = {"giveCash": {"from": 1, "to": 0, "amount": 1}}
+        self.assertEqual(self.request_transfer("ask", option=option, latestUpdate="1").json(), {"syncError": True})
+        for invalid in ({"giveBlackmail": {"from": 1, "to": 0, "card": 0}},
+                        {"giveCash": {"from": 1, "to": 2, "amount": 1}},
+                        {"giveCash": {"from": 1, "to": 0, "amount": 100000}},
+                        {"giveCash": {"from": 1, "to": 0, "amount": True}}):
+            self.assertEqual(self.request_transfer("ask", option=invalid).status_code, 400)
+        self.assertEqual(self.log(), [])
 
 
 class JCSLegacySkipTests(TestCase):

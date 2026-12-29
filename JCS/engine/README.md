@@ -12,6 +12,12 @@ Django uses the `python` feature (`build_native.sh` → `JCS/jcs_engine.so`; `sr
 `run`/`batch`/`history`/`replay` API as PPF: a saved game is its config plus a `[seat, action]` log.
 The config keeps the `RULES_VERSION` the game started with. Games from before it was kept have none:
 their saved moves, rewound ones included, replay with Madras and China skipped; the fixed order applies after them.
+For pre-version-12 saves, the adapter records `legacyRulesBefore` and
+`legacyRulesTimelineBefore`: only that historical prefix may replay the old share-transfer
+or merger rules when needed. Later moves use the corrected rules, and appending moves never
+extends the boundary. Rewind derives the surviving historical prefix from the original
+timeline boundary. A legacy merger already awaiting post-merger share returns may finish
+those pending choices. Historical outcomes are preserved rather than rewritten.
 A batch ends at a die roll, shuffle or draw (the RNG moved), a handoff, or the end of the game.
 
 Scenarios: 1710, 1758, 1813, Long 1710. Binding transfers are explicit actions any seat may take.
@@ -33,7 +39,13 @@ Cards and gaps:
   before any vote is cast; "take my officeholder's bonus" claims the cash the guarantor's office
   just earned (President order bonus, Governor Administer, Governor General, China), never loot.
   Coalition votes: against only, for a seat that has not voted for (it is then locked to against), and it must consent.
-- Emergency mergers: the partner's own expenses are paid first; shareholder consent uses the normal firm consent flow.
+- Mergers: the proposer plans any excess-share returns before every other shareholder consents;
+  the full plan is visible in the consent decision. Refusal or cancellation leaves the firms untouched.
+  In an emergency merger, the same agreement precedes payments: the partner pays its own expenses
+  first, then the failing firm's outstanding expenses, before the firms consolidate.
+- Firm strategy privacy: other managers' bids stay sealed until every manager commits, and their
+  strategy cards stay hidden until the associated Presidency reveals them. Non-owner strategy action
+  rows remain generic; live views, history and replay preserve the public information at each step.
 - 2-player games add the Crown as seat 2 (setup draft, cubes, Player Button, AI deck, climate). The Crown
   decides by the Crown Handbook (`crown_policy.rs`); tied options, and decisions the handbook has no rule for,
   go to the Player Button holder (`Decision.proxy`, limited to `crown_tie`). Handbook sections done: London
@@ -47,7 +59,10 @@ Cards and gaps:
 Tests (`cargo test`): rulebook worked examples (Region Loss, Mysore Invades, Dividing Loot,
 Firm Expenses and Dividends), power award ties, Upkeep, policy dial, voting, transfers,
 blackmail, plus random playouts for all scenarios and 2-6 players that check component limits,
-illegal-action immutability and determinism. Clippy is clean; the wasm32 check passes.
+illegal-action immutability and determinism. Focused regressions also cover sealed strategies through
+history/replay, mature and immature share gifts, firm-share gifts, pre-consent merger return plans,
+and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) and
+[async requests](../../docs/JCS_ASYNC_REQUESTS.md) for behavior and remaining limitations.
 
 ## Rule interpretations
 - Crown (2 players): the Player Button passes after every answer given for the Crown, not only after a
@@ -127,10 +142,19 @@ illegal-action immutability and determinism. Clippy is clean; the wasm32 check p
   Debtor's Prison pieces are -1 VP each; a power tie for most gives the lower award to each tied player.
 - Firms: a takeover needs the consent of holders of a majority (the proposer's own shares count);
   dissolving moves shares to the Debtor's Prison (-1 VP each), as for a firm that cannot pay.
-  The manager chooses how much of the expenses come from the London treasury. Each proposer may make a given consent proposal once per Firms phase (this ends consent loops); a merged firm over ten shares drops shares by its manager's choice of owner.
+  The manager chooses how much of the expenses come from the London treasury. Each proposer may
+  make a given consent proposal once per Firms phase (this ends consent loops). For a merger over
+  ten shares, `MergeDrop` first builds the proposer's return plan in `merge_returns`; every other
+  shareholder then consents to that exact plan before consolidation or share removal. Pending
+  historical post-merger `MergeDrop` decisions retain their old completion flow.
 - Transfers cannot happen once the game has ended (Final Scoring); a luxury carries its 2 VP. A transfer that
   would leave the pending decision with no options (the cash a share purchase needs, the enterprise a tax
   would take) is refused. A Chairman candidate needs a Court share when the support is counted.
+  Company share gifts distinguish mature shares from shares created this turn; immaturity follows the
+  share through player and Crown trades (`GiveShare` / `GiveImmatureShare`, and matching Crown
+  trade variants). `GiveFirmShare { from, to, manager }` identifies the firm whose share changes
+  hands. Firm shares may also be given or requested without changing
+  the manager; shareholder gifts pause while that firm's merger, takeover or dissolution consent is pending.
   A player who has declared support cannot give a share away until every player has declared. The
   others vote with the shares they hold on their turn.
 - Crown (2 players): nothing is transferred to or from the Crown; players deal with it only through favors.

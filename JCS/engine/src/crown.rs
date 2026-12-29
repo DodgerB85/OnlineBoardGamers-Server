@@ -339,7 +339,13 @@ impl State {
     fn trades_first(&self, step: FavorStep, seat: u8) -> bool {
         step == FavorStep::Decision(Kind::ChairmanSupport)
             && self.ctx.i == 0
-            && [Trade::Pound, Trade::GiveShare, Trade::TakeShare]
+            && [
+                Trade::Pound,
+                Trade::GiveShare,
+                Trade::GiveImmatureShare,
+                Trade::TakeShare,
+                Trade::TakeImmatureShare,
+            ]
                 .into_iter()
                 .any(|trade| self.trade_cubes(seat, trade).is_some())
     }

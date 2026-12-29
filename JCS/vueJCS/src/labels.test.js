@@ -7,6 +7,31 @@ const names = ["Ann", "Bob", "Cy"];
 const who = (seat) => names[seat];
 const label = (option, kind) => describeOption(option, who, kind);
 
+test("share transfers distinguish firm shares and new Company shares", () => {
+	assert.equal(label({ giveShare: { from: 0, to: 1 } }), "Give a Company share to Bob");
+	assert.equal(label({ giveImmatureShare: { from: 0, to: 1 } }), "Give a new Company share to Bob (cannot invest this turn)");
+	assert.equal(label({ giveFirmShare: { from: 0, to: 1, manager: 2 } }), "Give a share in Cy's firm to Bob");
+	assert.equal(label({ crownTrade: { seat: 0, trade: "takeImmatureShare", cubes: -2 } }), "Take a new Company share from the Crown for 2 promise cubes (cannot invest this turn)");
+});
+
+test("another manager's sealed strategy history does not invent a zone or bid", () => {
+	assert.equal(historyLabel({ kind: "firmStrategy", seat: 1, choice: "strategy" }, who), "Bob committed a sealed firm strategy");
+});
+
+test("merger planning and consent disclose the binding share returns", () => {
+	const view = { ctx: {}, decision: { kind: "mergeDrop", seat: 0 }, firm_prop: [{ merge: { with: 1 } }, 0],
+		firms: [{ shares: [0, 0, 0, 2, 2, 2] }, { shares: [1, 1, 1, 2, 2, 2] }], merge_returns: [2] };
+	assert.equal(describeOption({ seat: 2 }, who, "mergeDrop", view), "Propose returning one of Cy's firm shares");
+	assert.equal(describeOption("done", who, "mergeDrop", view), "Cancel merger");
+	assert.match(decisionHint("mergeDrop", view, [], who), /next share \(1 left\)/);
+	assert.match(decisionHint("mergeDrop", view, [], who), /Shares to return: Cy: 1/);
+	view.decision.kind = "firmConsent";
+	view.merge_returns = [2, 2];
+	assert.match(decisionHint("firmConsent", view, [], who), /Shares to return: Cy: 2/);
+	assert.match(decisionHint("firmConsent", view, [], who), /Agree accepts the merger and these share returns; Refuse leaves both firms unchanged/);
+	assert.match(historyLabel({ kind: "firmConsent", seat: 2, choice: "yes", before: view }, who), /Shares to return: Cy: 2/);
+});
+
 test("options read as plain English with real names", () => {
 	assert.equal(label({ giveCash: { from: 0, to: 2, amount: 3 } }), "Give £3 to Cy");
 	assert.equal(label({ writer: { presidency: 0 } }), "Send a writer to Bombay");

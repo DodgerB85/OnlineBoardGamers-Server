@@ -104,8 +104,12 @@ pub enum Trade {
     Pound,
     /// Handbook p.3, during Hiring: give the Crown one of your Company shares.
     GiveShare,
+    /// Give the Crown a Company share created this turn.
+    GiveImmatureShare,
     /// Handbook p.3, during Hiring: take one of the Crown's Company shares.
     TakeShare,
+    /// Take a Company share created this turn from the Crown.
+    TakeImmatureShare,
 }
 
 /// A Crown Handbook favor a player buys with promise cubes before the Crown acts (2 players).
@@ -262,6 +266,15 @@ pub enum Action {
     GiveShare {
         from: u8,
         to: u8,
+    },
+    GiveImmatureShare {
+        from: u8,
+        to: u8,
+    },
+    GiveFirmShare {
+        from: u8,
+        to: u8,
+        manager: u8,
     },
     /// Call in a promise card (only "take £2 or less from me" has an effect).
     CallPromise {

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { familyPiece } from "../cardArt.js";
 import {
-	aiBack, aiFront, back, deregulationCard, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
+	aiBack, aiFront, back, deregulationCard, firmBack, firmCard, lawCard, londonCard, luxuryCard, officeCard, promiseCard, shipyardCard, regionTile, tileBack, token, workshopCard,
 } from "../cardArt.js";
 import { OFFICES } from "../boardGeometry.js";
 import FirmCharter from "./FirmCharter.vue";
@@ -102,7 +102,7 @@ const groups = (seat) => {
 			...owned(props.view.ws_owner, seat).map((i) => ({ key: `w${i}`, target: `ent:workshop:${i}`, name: `${t("Workshop")} ${i + 1}`, art: workshopCard() })),
 			...owned(props.view.lux_owner, seat).map((i) => ({ key: `x${i}`, target: `ent:luxury:${i}`, name: `${t("Luxury")} ${i + 1}`, art: luxuryCard() })),
 		]],
-		[t("Firm"), f ? [{ key: "f", target: `firm:${seat}`, name: t("Firm"), art: firmCard(seat, f.strategy?.zone) }] : []],
+		[t("Firm"), f ? [{ key: "f", target: `firm:${seat}`, name: t("Firm"), art: !f.strategy || f.strategy.zone === 255 ? firmBack(seat) : firmCard(seat, f.strategy.zone) }] : []],
 	].filter(([, cards]) => cards.length).map(([name, cards]) => ({ name, cards, fan: name === t("Promises") }));
 };
 const cardName = (kind, id) => `${kind} ${id + 1}`;
@@ -145,6 +145,7 @@ const cardName = (kind, id) => `${kind} ${id + 1}`;
 				<h3>{{ g.name }}<span>{{ g.cards.length }}</span></h3>
 				<div v-if="g.name === t('Firm')" tabindex="0" @mouseenter="bigCharter = seat" @mouseleave="bigCharter = null" @focusin="bigCharter = seat" @focusout="bigCharter = null">
 					<FirmCharter :firm="view.firms[seat]" :seat="seat" :marker="player.marker" :player-name="playerName" />
+					<p v-if="view.firms[seat].strategy" class="strategyBid">{{ view.firms[seat].strategy.zone === 255 && !view.strategyBidsRevealed ? t("Bid sealed") : t("Trade bid") + ': £' + view.firms[seat].strategy.cash }}</p>
 				</div>
 				<div class="cards" :class="{ fan: g.fan }">
 					<div v-for="(c, i) in g.cards" :key="c.key" class="miniCard" :class="{ played: c.played }" :style="g.fan ? { '--i': i, '--c': i % 3, '--r': Math.floor(i / 3) } : null" v-bind="c.attrs ?? hit(c.target, c.name)"
@@ -189,6 +190,7 @@ header { display: grid; grid-template-columns: 40px 1fr; grid-template-areas: "p
 .stat.title img { width: auto; height: 18px; }
 .stat.marker { font-weight: normal; padding: 0 6px; border: 1px solid #9ab; border-radius: 9px; font-size: 12px; background: #fff8; }
 .group h3, .shared h3 { margin: 6px 0 3px; display: flex; justify-content: space-between; font-size: 11px; font-weight: normal; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66; border-bottom: 1px solid #c5d4e0; }
+.strategyBid { margin: 4px 0; color: #334d62; font-size: 12px; }
 .shared h3 { margin-top: 2px; }
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
 .miniCard { position: relative; width: 72px; border-radius: 4px; }

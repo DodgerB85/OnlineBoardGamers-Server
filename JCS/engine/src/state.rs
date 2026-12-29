@@ -3,7 +3,7 @@ use crate::crown::Offer;
 use crate::data::*;
 use serde::{Deserialize, Serialize};
 
-pub const RULES_VERSION: u32 = 11;
+pub const RULES_VERSION: u32 = 12;
 pub const FAMILY: u32 = 18;
 /// The Crown has the family members of two players.
 pub const CROWN_FAMILY: u32 = 36;
@@ -63,6 +63,18 @@ pub struct Config {
     /// Old saves: Madras and China were skipped for actions before this log index.
     #[serde(default)]
     pub legacy_skip_before: Option<usize>,
+    /// Replay older mergers that chose excess share returns after consolidation.
+    #[serde(skip)]
+    pub legacy_mergers: bool,
+    /// Replay older share gifts that did not transfer a Company's share immaturity.
+    #[serde(skip)]
+    pub legacy_share_transfers: bool,
+    /// Historical action prefix eligible for the pre-12 transfer and merger rules.
+    #[serde(default)]
+    pub legacy_rules_before: Option<usize>,
+    /// Original timeline prefix, retained when an old action is rewound.
+    #[serde(default)]
+    pub legacy_rules_timeline_before: Option<usize>,
 }
 
 /// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
@@ -87,6 +99,10 @@ impl Default for Config {
             legacy_treasury: false,
             version: Some(RULES_VERSION),
             legacy_skip_before: None,
+            legacy_mergers: false,
+            legacy_share_transfers: false,
+            legacy_rules_before: None,
+            legacy_rules_timeline_before: None,
         }
     }
 }
@@ -490,6 +506,9 @@ pub struct State {
     /// A merged firm (by manager seat) that still has more than ten shares.
     #[serde(default)]
     pub merge_excess: Option<u8>,
+    /// Share owners whose returns are included in the pending binding merger proposal.
+    #[serde(default)]
+    pub merge_returns: Vec<u8>,
     /// Out-of-pieces takes waiting for the owner to pick the prize box: (seat, box taken from so far).
     #[serde(default)]
     pub pending_take: Vec<(u8, u8)>,

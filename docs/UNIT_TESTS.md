@@ -152,12 +152,21 @@ It also replays a legal Confidence Failure fixture through an off-turn private d
 Same setup as PPF: build `JCS/engine/build_native.sh` (or `JCS/Compile_Engine.cmd`,
 which writes `JCS/jcs_engine.pyd`). `cd JCS/engine && cargo test --features python`
 covers rulebook worked examples, every scenario with 2-6 players, the 2-player Crown setup draft, difficulty, Crown Handbook decisions, promise cube trades, automatic and bought favors, component
-limits, illegal-action immutability, determinism, and the Django binding
+limits, opening blackmail followed by every family's action starting with the Chairman,
+illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
+`cargo test --release --locked --test rulebook_shares` covers Company-share maturity
+through gifts and Crown trades, explicit mature/immature choices, legacy gift replay,
+and firm-share gifts without changing the manager or invalidating shareholder consent.
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
 links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
 scenario, the opening current seat, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
-rejection, spectator projections, the departed-seat pass and replay.
+rejection, spectator projections, the departed-seat pass and replay. Targeted `JCSTurnTests.test_requests_*` and
+`test_request_sender_cancels_and_only_giver_can_decline` cover private asynchronous transfer requests,
+recipient consent, duplicate acceptance, unchanged turn ownership/version, and stale or hidden resource rejection.
+`manage.py test tests.test_jcs_rules_upgrade` checks that historical rule cutoffs stay fixed
+when moves are appended and when a rewind creates a new branch.
+See [JCS transfer requests](JCS_ASYNC_REQUESTS.md) for the UI behavior and notification limits.
 
 ## UND checks
 

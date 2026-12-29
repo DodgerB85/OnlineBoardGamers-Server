@@ -333,11 +333,23 @@ impl State {
                 }
                 self.card_loc[card as usize] = CardLoc::Hand(to);
             }
-            Action::GiveShare { from, to } => {
+            Action::GiveShare { from, to } | Action::GiveImmatureShare { from, to } => {
                 if !ok_seat(from) || !ok_seat(to) || from == to {
                     return Err(Illegal("bad seat"));
                 }
-                self.give_share(from, to)?;
+                self.give_share(from, to, matches!(a, Action::GiveImmatureShare { .. }))?;
+            }
+            Action::GiveFirmShare { from, to, manager } => {
+                if !ok_seat(from) || !ok_seat(to) || from == to {
+                    return Err(Illegal("bad seat"));
+                }
+                if !self.can_give_firm_share(from, to, manager) {
+                    return Err(Illegal("firm share cannot be transferred"));
+                }
+                self.take_piece(to);
+                let shares = &mut self.firms[manager as usize].as_mut().unwrap().shares;
+                let p = shares.iter().position(|&s| s == from).unwrap();
+                shares[p] = to;
             }
             Action::GivePromise {
                 from,
@@ -428,10 +440,39 @@ impl State {
         Ok(())
     }
 
-    fn give_share(&mut self, from: u8, to: u8) -> R {
-        let Some(p) = self.court.iter().position(|&x| x == from) else {
-            return Err(Illegal("no court share to give"));
-        };
+    fn has_gift_share(&self, seat: u8, immature: bool) -> bool {
+        let court = self.court.iter().filter(|&&s| s == seat).count();
+        if immature {
+            self.immature[seat as usize] > 0 && court > 0
+        } else {
+            let unavailable = if self.config.legacy_share_transfers {
+                0
+            } else {
+                self.immature[seat as usize] as usize
+            };
+            court > unavailable
+        }
+    }
+
+    fn can_give_firm_share(&self, from: u8, to: u8, manager: u8) -> bool {
+        if !self.can_take_piece(to)
+            || !self.manager_of(manager).is_some_and(|f| f.shares.contains(&from))
+        {
+            return false;
+        }
+        // Shareholder consent and the negotiated merger returns must keep the agreed owners.
+        !self.firm_prop.as_ref().is_some_and(|(a, proposer)| match a {
+            Action::Merge { with } => manager == *proposer || manager == *with,
+            Action::Takeover { manager: m } | Action::Dissolve { manager: m } => manager == *m,
+            _ => false,
+        })
+    }
+
+    fn give_share(&mut self, from: u8, to: u8, immature: bool) -> R {
+        if !self.has_gift_share(from, immature) {
+            return Err(Illegal("no matching court share to give"));
+        }
+        let p = self.court.iter().position(|&x| x == from).unwrap();
         if self.support_declared(from) {
             return Err(Illegal("your shares are already counted in this election"));
         }
@@ -444,6 +485,10 @@ impl State {
         // the receiver places a family piece and the giver's piece goes home
         self.take_piece(to);
         self.court[p] = to;
+        if immature {
+            self.immature[from as usize] -= 1;
+            self.immature[to as usize] += 1;
+        }
         Ok(())
     }
 
@@ -488,12 +533,18 @@ impl State {
         let by_climate = |cubes: [u8; 5]| cubes[self.climate as usize];
         let crown_majority = 2 * self.shares_of(crown) > self.total_shares();
         let may_own_share = |s: u8| !self.has_spouse(s, "joseph_sedley") && self.can_take_piece(s);
-        let may_give_share = |s: u8| self.court.contains(&s) && !self.support_declared(s);
+        let may_give_share = |s: u8, immature| {
+            self.has_gift_share(s, immature) && !self.support_declared(s)
+        };
         match trade {
             Trade::Pound if hiring && crown_majority && self.players[seat as usize].cash > 0 => {
                 gain(1)
             }
-            Trade::GiveShare if hiring && may_give_share(seat) && may_own_share(crown) => {
+            Trade::GiveShare | Trade::GiveImmatureShare
+                if hiring
+                    && may_give_share(seat, trade == Trade::GiveImmatureShare)
+                    && may_own_share(crown) =>
+            {
                 // bull: the Crown gives 2; any other climate: you pay
                 if self.climate == BULL {
                     gain(2)
@@ -501,7 +552,11 @@ impl State {
                     pay(by_climate([0, 3, 3, 4, 4]))
                 }
             }
-            Trade::TakeShare if hiring && may_give_share(crown) && may_own_share(seat) => {
+            Trade::TakeShare | Trade::TakeImmatureShare
+                if hiring
+                    && may_give_share(crown, trade == Trade::TakeImmatureShare)
+                    && may_own_share(seat) =>
+            {
                 pay(by_climate([6, 4, 4, 3, 3]))
             }
             _ if !board => None,
@@ -555,8 +610,10 @@ impl State {
                 self.players[seat as usize].cash -= 1;
                 self.players[crown as usize].cash += 1;
             }
-            Trade::GiveShare => self.give_share(seat, crown)?,
-            Trade::TakeShare => self.give_share(crown, seat)?,
+            Trade::GiveShare => self.give_share(seat, crown, false)?,
+            Trade::GiveImmatureShare => self.give_share(seat, crown, true)?,
+            Trade::TakeShare => self.give_share(crown, seat, false)?,
+            Trade::TakeImmatureShare => self.give_share(crown, seat, true)?,
         }
         let (from, to) = if cubes > 0 {
             (crown, seat)
@@ -616,8 +673,16 @@ impl State {
             let share_ok = !self.has_spouse(to, "joseph_sedley")
                 && self.can_take_piece(to)
                 && !self.support_declared(seat);
-            if self.court.contains(&seat) && share_ok {
+            if self.has_gift_share(seat, false) && share_ok {
                 v.push(Action::GiveShare { from: seat, to });
+            }
+            if self.has_gift_share(seat, true) && share_ok {
+                v.push(Action::GiveImmatureShare { from: seat, to });
+            }
+            for manager in 0..self.n() {
+                if self.can_give_firm_share(seat, to, manager) {
+                    v.push(Action::GiveFirmShare { from: seat, to, manager });
+                }
             }
             for g in 0..self.n() {
                 for kind in 0..5u8 {
@@ -650,7 +715,9 @@ impl State {
                 Trade::Cash,
                 Trade::Pound,
                 Trade::GiveShare,
+                Trade::GiveImmatureShare,
                 Trade::TakeShare,
+                Trade::TakeImmatureShare,
             ]);
             for (g, row) in self.promises.iter().enumerate() {
                 for kind in (0..5).filter(|&k| row[k] == seat) {

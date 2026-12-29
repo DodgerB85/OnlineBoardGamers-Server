@@ -268,6 +268,7 @@ impl State {
             firm_ask: vec![],
             firm_yes: 0,
             merge_excess: None,
+            merge_returns: vec![],
             pending_take: vec![],
             defence_ask: None,
             defence_answers: vec![],

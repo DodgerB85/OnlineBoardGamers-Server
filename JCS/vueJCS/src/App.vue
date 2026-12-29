@@ -30,6 +30,7 @@ let replayCopyTimer = null;
 let liveHeld = null;
 const view = ref(init.gameData ? JSON.parse(init.gameData) : null);
 const committedView = ref(view.value);
+const transferRequests = ref(init.transferRequests ?? []);
 const draft = ref(null);
 // The draft ends the turn (hands on or ends the game, nothing hidden shown): wait for End turn.
 const endTurnReady = ref(false);
@@ -203,6 +204,15 @@ function pick(key) {
 watch(() => JSON.stringify(view.value?.options), () => { picked.value = null; }); // polling swaps in an equal position: keep the bubble
 // Binding transfers: any seated player, at any time, also off turn.
 const transfers = computed(() => (replay.value || gameOver.value ? [] : view.value?.transfers ?? []));
+const requestOptions = computed(() => replay.value || gameOver.value ? [] : committedView.value?.requestOptions ?? []);
+const visibleRequests = computed(() => replay.value || gameOver.value ? [] : transferRequests.value);
+const requestGiver = (entry) => Object.values(entry.option)[0].from;
+const isIncoming = (entry) => requestGiver(entry) === (init.selectedSeat ?? (practice.value ? committedView.value?.decision.seat : init.pov));
+function negotiate(operation, optionOrEntry) {
+	if (disabled.value || draft.value) return;
+	const data = operation === "ask" ? { option: optionOrEntry } : { requestID: optionOrEntry.id };
+	submitTurn({ action: "transferRequest", operation, ...data, latestUpdate: latestUpdate.value, rulesVersion: rulesVersion.value });
+}
 const seats = computed(() => view.value ? view.value.players.map((_, seat) => seat) : []);
 const disabled = computed(() => busy.value || !!pendingMove.value || reloadRequired.value || refreshNeeded.value);
 const canKick = computed(() => participant.value && !practice.value && !gameOver.value && !replay.value &&
@@ -369,6 +379,7 @@ function applyChat(encoded) {
 }
 
 function applyPosition(data) {
+	if (data.transferRequests !== undefined) transferRequests.value = data.transferRequests;
 	if (data.gameData !== undefined) {
 		const nextView = JSON.parse(data.gameData);
 		const changed = String(data.latestUpdate) !== String(latestUpdate.value);
@@ -683,7 +694,7 @@ onBeforeUnmount(() => {
 				</div>
 			</nav>			<template v-if="view">
 								<GameOverPanel v-if="view.over && !replay" :view="view" :player-name="playerName" :game-id="init.gameID" />
-				<section v-if="draft || myTurn || canKick || transfers.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
+				<section v-if="draft || myTurn || canKick || transfers.length || requestOptions.length || visibleRequests.length || latest.rolls?.length || latest.notes?.length || (participant && !practice && !replay && !gameOver)"
 					class="actionArea" :aria-label="t('Actions')">
 					<!-- what the latest action did (the engine marks it); older results live in History -->
 					<RollResult :rolls="latest.rolls" :notes="latest.notes" />
@@ -703,7 +714,23 @@ onBeforeUnmount(() => {
 							</div>
 						</div>
 					</template>
-					<TransferPanel v-if="transfers.length" :transfers="transfers" :label="label" :player-name="playerName" :disabled="disabled" :crown="view.crown" @give="choose($event, true)" />
+					<div v-if="visibleRequests.length" class="transferRequests" :aria-label="t('Transfer requests')" aria-live="polite">
+						<article v-for="entry in visibleRequests" :key="entry.id" class="transferRequest" :class="{ incoming: isIncoming(entry) }">
+							<div class="transferRequestText">
+								<b>{{ isIncoming(entry) ? playerName(entry.by) + ' ' + t("asks you") : t("Waiting for") + ' ' + playerName(requestGiver(entry)) }}</b>
+								<span>{{ label(entry.option) }}</span>
+							</div>
+							<div class="transferRequestButtons">
+								<template v-if="isIncoming(entry)">
+									<button type="button" class="actionsLineButton" :disabled="disabled || !!draft" @click="negotiate('accept', entry)">{{ t("Give now") }}</button>
+									<button type="button" class="actionsLineButton" :disabled="disabled || !!draft" @click="negotiate('decline', entry)">{{ t("Decline") }}</button>
+								</template>
+								<button v-else type="button" class="actionsLineButton" :disabled="disabled || !!draft" @click="negotiate('cancel', entry)">{{ t("Cancel request") }}</button>
+							</div>
+						</article>
+						<p v-if="draft">{{ t("Finish or reset your current choices before responding to a request.") }}</p>
+					</div>
+					<TransferPanel v-if="transfers.length || requestOptions.length" :transfers="transfers" :request-options="requestOptions" :label="label" :player-name="playerName" :disabled="disabled" :request-disabled="!!draft" :crown="view.crown" @give="choose($event, true)" @ask="negotiate('ask', $event)" />
 				<div v-if="draft" class="gameUtilities turnControls">
 						<span v-if="revealPending" role="status">{{ t("This choice rolls dice or draws. End turn to resolve it, or undo.") }}</span>
 						<span v-else-if="endTurnReady" role="status">{{ t("Your turn is done. End turn to pass it on, or undo.") }}</span>

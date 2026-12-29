@@ -127,3 +127,33 @@ def replay_data(game, user, selected_seat=None):
     finish_position(game, result)
     result["views"][-1] = result["view"]
     return {"rows": result["rows"], "views": result["views"], "departed": result["departed"], "last": len(entries)}
+
+
+def transfer_requests(game, seat):
+    """Negotiation is private to its two players and does not change turn clocks."""
+    if seat < 0 or game.gameStatus != "ACTIVE":
+        return []
+    state = ensure_state(game)
+    departed = departed_seats(game)
+    visible = []
+    for entry in state.get("transferRequests", []):
+        giver = next(iter(entry["option"].values()))["from"]
+        parties = (entry["by"], giver)
+        if seat in parties and not departed.intersection(parties):
+            visible.append(entry)
+    return visible
+
+
+def is_requestable(option, options):
+    if not isinstance(option, dict) or len(option) != 1:
+        return False
+    kind, values = next(iter(option.items()))
+    if not isinstance(values, dict) or any(type(values.get(key)) is not int for key in ("from", "to")):
+        return False
+    if kind not in ("giveCash", "giveCubes"):
+        return option in options
+    amount = values.get("amount")
+    if type(amount) is not int or amount < 1:
+        return False
+    return any(kind in candidate and values == {**candidate[kind], "amount": amount}
+               and amount <= candidate[kind]["amount"] for candidate in options)

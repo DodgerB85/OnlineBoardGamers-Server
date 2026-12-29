@@ -106,6 +106,8 @@ impl State {
                 | Action::GiveEnterprise { .. }
                 | Action::GiveBlackmail { .. }
                 | Action::GiveShare { .. }
+                | Action::GiveImmatureShare { .. }
+                | Action::GiveFirmShare { .. }
                 | Action::GivePromise { .. }
                 | Action::CallPromise { .. }
                 | Action::GiveCubes { .. }
@@ -127,6 +129,8 @@ impl State {
                 | Action::GiveEnterprise { from, .. }
                 | Action::GiveBlackmail { from, .. }
                 | Action::GiveShare { from, .. }
+                | Action::GiveImmatureShare { from, .. }
+                | Action::GiveFirmShare { from, .. }
                 | Action::GivePromise { from, .. }
                 | Action::GiveCubes { from, .. }
                 | Action::GiveButton { from, .. }
@@ -277,11 +281,17 @@ impl State {
         let mut v = self.clone();
         v.rng = 0;
         v.config.seed = 0;
-        // other managers' strategy cards stay facedown until revealed
+        let bids_revealed = self.firms.iter().flatten().all(|f| f.strategy.is_some());
+        // Bids stay sealed until every manager commits; cards until their Presidency acts.
         for (m, f) in v.firms.iter_mut().enumerate() {
             if let Some(st) = f.as_mut().and_then(|f| f.strategy.as_mut()) {
-                if !st.revealed && Some(m as u8) != seat {
-                    st.zone = Some(255);
+                if Some(m as u8) != seat {
+                    if !st.revealed {
+                        st.zone = Some(255);
+                    }
+                    if !bids_revealed {
+                        st.cash = 0;
+                    }
                 }
             }
         }

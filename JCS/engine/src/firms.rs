@@ -77,6 +77,9 @@ impl State {
                 return true;
             }
             if self.firm_prop.is_some() {
+                if self.merger_plan_pending() {
+                    return true;
+                }
                 // consents in order; any "no" cancels, except in a takeover (do_firm_consent)
                 if let Some(&s) = self.firm_ask.first() {
                     self.decide(s, Kind::FirmConsent);
@@ -204,9 +207,10 @@ impl State {
             return;
         }
         let ask = self.firm_consent_seats(&a, s);
-        if !ask.is_empty() {
+        if !ask.is_empty() || matches!(a, Action::Merge { .. }) {
             self.ctx.tried.push((s, a.clone()));
         }
+        self.merge_returns.clear();
         self.firm_prop = Some((a, s));
         self.firm_ask = ask;
         self.firm_yes = 0;
@@ -259,6 +263,7 @@ impl State {
         } else if !matches!(self.firm_prop, Some((Action::Takeover { .. }, _))) {
             // any "no" cancels, except in a takeover where shares decide
             self.firm_prop = None;
+            self.merge_returns.clear();
             self.firm_ask.clear();
             // (an emergency merger in Revenue is dropped by its own step)
             if self.phase == Phase::Firms {
@@ -376,9 +381,33 @@ impl State {
         k.india += g.india;
         k.ships.extend(g.ships);
         k.shares.extend(g.shares);
+        if !self.config.legacy_mergers {
+            for owner in std::mem::take(&mut self.merge_returns) {
+                let index = k.shares.iter().rposition(|&share| share == owner).unwrap();
+                k.shares.remove(index);
+            }
+            assert!(k.shares.len() <= SHARE_LIMIT, "agree excess share returns before merging");
+        }
         if k.shares.len() > SHARE_LIMIT {
             self.merge_excess = Some(keep);
         }
+    }
+
+    /// Share returns are negotiated before any shareholder consents or either firm changes.
+    fn merger_plan_pending(&mut self) -> bool {
+        if self.config.legacy_mergers {
+            return false;
+        }
+        let Some((Action::Merge { with }, proposer)) = self.firm_prop else {
+            return false;
+        };
+        let total = self.manager_of(proposer).unwrap().shares.len()
+            + self.manager_of(with).unwrap().shares.len();
+        if self.merge_returns.len() < total.saturating_sub(SHARE_LIMIT) {
+            self.decide(proposer, Kind::MergeDrop);
+            return true;
+        }
+        false
     }
 
     /// True while the merged firm must still drop shares (the decision is set).
@@ -400,6 +429,19 @@ impl State {
     }
 
     pub(crate) fn legal_merge_drop(&self) -> Vec<Action> {
+        if let Some((Action::Merge { with }, proposer)) = self.firm_prop {
+            if !self.config.legacy_mergers {
+                let mut owners = self.manager_of(proposer).unwrap().shares.clone();
+                owners.extend(&self.manager_of(with).unwrap().shares);
+                for returned in &self.merge_returns {
+                    let index = owners.iter().position(|owner| owner == returned).unwrap();
+                    owners.remove(index);
+                }
+                owners.sort();
+                owners.dedup();
+                return std::iter::once(Action::Done).chain(owners.into_iter().map(Action::Seat)).collect();
+            }
+        }
         let k = self.merge_excess.unwrap();
         let mut owners = self.manager_of(k).unwrap().shares.clone();
         owners.sort();
@@ -408,6 +450,20 @@ impl State {
     }
 
     pub(crate) fn do_merge_drop(&mut self, a: Action) {
+        if !self.config.legacy_mergers && matches!(self.firm_prop, Some((Action::Merge { .. }, _))) {
+            if let Action::Seat(owner) = a {
+                self.merge_returns.push(owner);
+            } else {
+                self.firm_prop = None;
+                self.firm_ask.clear();
+                self.merge_returns.clear();
+                if self.phase == Phase::Firms {
+                    self.ctx.k += 1;
+                    self.ctx.i += 1;
+                }
+            }
+            return;
+        }
         let (Some(k), Action::Seat(o)) = (self.merge_excess, a) else {
             return;
         };
@@ -700,6 +756,9 @@ impl State {
                 }
                 // an emergency merger waits for the shareholders' consent
                 5 => {
+                    if self.merger_plan_pending() {
+                        return true;
+                    }
                     if let Some(&s) = self.firm_ask.first() {
                         self.decide(s, Kind::FirmConsent);
                         return true;
@@ -822,6 +881,7 @@ impl State {
     pub(crate) fn do_firm_merge(&mut self, a: Action) {
         let m = self.ctx.list[self.ctx.i] as u8;
         if let Action::Merge { .. } = a {
+            self.merge_returns.clear();
             self.firm_ask = self.firm_consent_seats(&a, m);
             self.firm_prop = Some((a, m));
             self.firm_yes = 0;
@@ -1105,7 +1165,44 @@ mod tests {
     }
 
     #[test]
-    fn a_merged_firm_drops_shares_over_ten_by_choice() {
+    fn emergency_merger_agrees_share_returns_before_paying_either_firms_expenses() {
+        let mut s = State::new(Config {
+            players: 3,
+            scenario: Scenario::S1813,
+            seed: 1,
+            ..Config::default()
+        }).unwrap();
+        let mut poor = firm_of(vec![0, 0, 0, 0, 1, 1]);
+        poor.value = 6;
+        let mut rich = firm_of(vec![1, 2, 2, 2, 2, 2]);
+        rich.london = 30;
+        s.firms = vec![Some(poor), Some(rich), None];
+        s.phase = Phase::Revenue;
+        s.ctx = Ctx::default();
+        s.ctx.n = 1;
+        s.ctx.list = vec![0, 1];
+        s.do_firm_merge(Action::Merge { with: 1 });
+        for owner in [2, 2] {
+            assert!(s.firm_revenue_wait());
+            assert_eq!(s.decision.kind, Kind::MergeDrop);
+            s.do_merge_drop(Action::Seat(owner));
+        }
+        for owner in [1, 2] {
+            assert!(s.firm_revenue_wait());
+            assert_eq!(s.decision.kind, Kind::FirmConsent);
+            assert_eq!(s.decision.seat, Some(owner));
+            assert_eq!(s.firms[1].as_ref().unwrap().london, 30);
+            s.do_firm_consent(Action::Yes);
+        }
+        assert!(!s.firm_revenue_wait());
+        assert!(s.firms[1].is_none());
+        let firm = s.firms[0].as_ref().unwrap();
+        assert_eq!((firm.shares.len(), firm.london), (10, 18));
+        assert!(s.merge_returns.is_empty());
+    }
+
+    #[test]
+    fn legacy_merger_drops_shares_over_ten_by_choice() {
         // rulebook "Mergers": excess shares return to their owner's supply
         let mut s = State::new(Config {
             players: 3,
@@ -1114,6 +1211,7 @@ mod tests {
             ..Config::default()
         })
         .unwrap();
+        s.config.legacy_mergers = true;
         let mut a = firm_of(vec![0, 0, 0, 0, 0, 0, 0, 1]);
         a.value = 6;
         s.firms = vec![Some(a), Some(firm_of(vec![2, 2, 2, 2])), None];
