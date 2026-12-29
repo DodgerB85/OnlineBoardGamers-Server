@@ -71,6 +71,7 @@ import LBR.LBRconstants as rfLBR
 import PPF.PPFconstants as rfPPF
 import Lobby.sharedFunctions.constants as rf
 import NTR.NTRconstants as rfNTR
+from FCM import FCMconstants as rfFCM
 import ROW.ROWconstants as rfROW
 import UND.UNDconstants as rfUND
 from FCM.common import buildFCMstartingOptions
@@ -3303,7 +3304,7 @@ def createFCMpage(request, gameID=None):
     experienced = SF_hasRequiredExperience(request, "FCM", Game)
 
     if request.method != "POST" and gameID is None:
-        return render(request, "Lobby/createFCM.html", {"experienced": experienced})
+        return render(request, "Lobby/createFCM.html", {"experienced": experienced, "cap3_enabled": True})
     elif request.method != "POST" and gameID is not None:
         # Extract the data from gameID and return template with all data
         try:
@@ -3334,9 +3335,16 @@ def createFCMpage(request, gameID=None):
                 gameName = gameName.replace(scen, "")
                 scenarioName = scen
 
+        has_cap3 = rfFCM.SO_CAP3_AI in json.loads(currentGame.startingOptions or "[]")
+        cap3_seats = []
         playerNames = []
-        for gp in currentGame.players.all().select_related("player"):
-            if gp.player and request.user != gp.player:
+        for gp in currentGame.players.select_related("player"):
+            if not gp.player:
+                continue
+            if has_cap3 and gp.player.username in rf.FCM_CAP3_USERNAMES:
+                if gp.seat_order in range(4):
+                    cap3_seats.append(gp.seat_order + 1)
+            elif request.user != gp.player:
                 playerNames.append(gp.player.username)
 
         messages.success(request, (gettext("Game creation for rematch")))
@@ -3356,6 +3364,8 @@ def createFCMpage(request, gameID=None):
                 "startingOptions": currentGame.startingOptions,
                 "startingMap": currentGame.startingMap,
                 "experienced": experienced,
+                "cap3_enabled": True,
+                "cap3_seats": cap3_seats,
             },
         )
     else:
@@ -3363,7 +3373,7 @@ def createFCMpage(request, gameID=None):
         return render(
             request,
             "Lobby/createFCM.html",
-            {"experienced": experienced, "mapData": request.POST["mapData"]},
+            {"experienced": experienced, "cap3_enabled": True, "mapData": request.POST["mapData"]},
         )
 
 

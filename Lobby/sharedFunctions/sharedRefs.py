@@ -846,8 +846,10 @@ def SR_getFCMstartingOptionsHTML(startingOptionsArr):
         ),
     }
 
-    # startingOptionsHTML = "<div>"
     startingOptionsHTML = ""
+    if rfFCM.SO_CAP3_AI in startingOptionsArr:
+        bot = gettext("Neural Bot") if rfFCM.SO_CAP3_NET in startingOptionsArr else gettext("Deep-Fry Bot")
+        startingOptionsHTML = f"<span>{escape(bot)}</span> "
     sorted_options = [opt for opt in preferred_order if opt in startingOptionsArr]
 
     for opt in sorted_options:
