@@ -1603,8 +1603,13 @@ this.actionLogFactoryBuild = function (player) {
 		var oldPhase = this.model.gameFlow.phase
 		if (oldPhase === PHASE_FACTORY_SETUP) {
 			if (!this.model.trainingGame) {
+				// Newer saves already carry each seat's real setup placements.
+				var loggedSetup = {}
+				for (i = 0; i < (this.model.logs || []).length; i++) {
+					if (this.model.logs[i].action === Log.FACTORY_SETUP) loggedSetup[this.model.logs[i].player] = true
+				}
 				for (i = 0; i < this.model.players.length; i++) {
-					this.model.log(Log.FACTORY_SETUP, [], i, Math.round((new Date().getTime() - IO.timeOffset) / 1000) - (6 - i))
+					if (!loggedSetup[i]) this.model.log(Log.FACTORY_SETUP, [], i, Math.round((new Date().getTime() - IO.timeOffset) / 1000) - (6 - i))
 				}
 			}
 

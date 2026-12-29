@@ -999,13 +999,21 @@ var IO = {
 			if (data.currentPlayers) global.currentPlayers = data.currentPlayers
 			V.renderKickoutCountdown()
 			if (data.latest === true) {
+				if (HLCsaveFailed) {
+					HLCsaveFailed = false
+					global.haltPlay = false
+					hideLoader()
+					alert(gettext("Your move could not be saved. The page will reload."))
+					window.location.reload()
+					return
+				}
 				clearInterval(global.kickoutFlexiCountdownIntervalTimer)
 				if (global.kickoutRequired > 0 && !Rules.canPlay()) {
 					global.playerToKickName = global.currentPlayers.filter(function (name) { return name !== "HcBot" })[0]
 					// Keep an open confirmation or a "not now" choice; only the flex-time panel needs its timer restarted.
 					if (global.kickoutRequired === 1 || global.kickoutRequired !== previousKickoutRequired || global.playerToKickName !== previousKickName || $("#actions").is(":empty")) buildKickoutActions()
 				}
-				return HLCsaveFailed ? false : undefined
+				return
 			}
 			else {
 				if (M.gameFlow.phase === PHASE_SET_FOCUS && M.gameFlow.turnOrder.length === 1) {

@@ -26,6 +26,22 @@ class LiveRecoveryTests(TestCase):
                 gp.refresh_from_db()
                 self.assertFalse(gp.is_pending_finish)
 
+    def test_hlc_turn_zero_setup_logs_include_placements(self):
+        from HLC.views import _record_hlc_setup_logs
+
+        factory = [12, 12, [], [], [["Research Department", 10, 0, 1, [-1]], ["Planning Department", 20, 0, 0, []]], 0, 2, 1, []]
+        raw = [None] * 17
+        raw[3] = [[factory, None], [factory, None]]
+        raw[15] = [1000, [0, 0, []]]
+        raw[16] = [0]
+        _record_hlc_setup_logs(raw, 2)
+        self.assertEqual(len(raw[15]), 4)
+        self.assertEqual(raw[16], [0, 0, 0])
+        self.assertEqual(raw[15][2][0], 0)
+        self.assertEqual(raw[15][2][1], 1)
+        self.assertEqual(raw[15][2][2], [2, [["Research Department", 10, 0, 1], ["Planning Department", 20, 0]], 1])
+        self.assertEqual(raw[15][3][0], 1)
+
     def test_bus_countdown_and_flex_bank_on_equal_and_newer_versions(self):
         player = User.objects.create_user("resync_bus", "bus@example.com", "pw")
         self.client.force_login(player)

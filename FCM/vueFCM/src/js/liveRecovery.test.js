@@ -226,23 +226,25 @@ it("HLC defers replay/save refreshes and updates unchanged-version countdowns", 
 	expect(context.V.renderKickoutCountdown).toHaveBeenCalledOnce()
 })
 
-it("HLC retries while a rejected save waits for a newer server version", async () => {
-	vi.useFakeTimers()
-	const global = { gameID: 1, latestUpdate: "100", kickoutRequired: 0 }
+it("HLC unblocks and reloads when a failed save left the server version unchanged", async () => {
+	const reload = vi.fn()
+	const alert = vi.fn()
+	const global = { gameID: 1, latestUpdate: "100", kickoutRequired: 0, haltPlay: true }
 	const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ latest: true, secondsToNextKickout: 90, kickoutRequired: 0, KickoutFlexiDataArray: [] }) }))
 	const context = vm.createContext({
 		global, replay: {}, fetch, console, setTimeout, clearTimeout, clearInterval, getCookie: () => "", HLCRetryDelay: (attempt) => 2000 * 2 ** Math.min(attempt, 4),
 		Rules: { canPlay: () => false }, buildKickoutActions: vi.fn(), $: () => ({ is: () => false, empty: vi.fn() }), V: { renderKickoutCountdown: vi.fn() },
 		M: { gameFlow: { phase: 1, turnOrder: [0, 1] } }, PHASE_SET_FOCUS: 9, C: { reloadModel: vi.fn() }, hideLoader: vi.fn(), broadcastGameUpdate: vi.fn(),
+		window: { location: { reload } }, alert, gettext: (text) => text,
 	})
 	vm.runInContext(read("HLC/static/HLC/JS/HLCio.js"), context)
 	context.HLCrecoverFailedSave()
-	await Promise.resolve()
-	await Promise.resolve()
+	await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
 	expect(fetch).toHaveBeenCalledTimes(1)
-	await vi.advanceTimersByTimeAsync(2000)
-	expect(fetch).toHaveBeenCalledTimes(2)
-	vi.useRealTimers()
+	expect(context.HLCsaveFailed).toBe(false)
+	expect(global.haltPlay).toBe(false)
+	expect(context.hideLoader).toHaveBeenCalled()
+	expect(alert).toHaveBeenCalledOnce()
 })
 
 it("busy status changes do not become turn transitions", async () => {

@@ -353,7 +353,7 @@
 ////////////////////////////////
 
 //////////////////////////
-{%if not gameData %}global.displayNames = JSON.parse('{{ displayNames|escapejs }}');{% endif %}
+{%if not gameData %}global.displayNames = {{ displayNames|script_json }};{% endif %}
 ////////////////////////
 
     global.chat = { "chat": [{{ chatData | safe }}], "testInfo": [] };
