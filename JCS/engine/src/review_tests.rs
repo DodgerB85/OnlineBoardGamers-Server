@@ -770,3 +770,44 @@ fn the_london_promise_holder_may_peek_at_the_display() {
     let s = s.apply(2, &Action::Yes).unwrap();
     assert_eq!(s.view(Some(2)).display, vec![c]);
 }
+
+/// The Operation steps from Bombay on that ask for a decision: 4 to 6 are the Presidencies, 7 is China.
+fn steps_that_act(config: Config) -> Vec<usize> {
+    let mut s = State::new(config).unwrap();
+    for p in 0..3 {
+        s.offices[Office::President(p).ix()].holder = Some(p);
+        s.treasury[Office::President(p).ix()] = 3;
+    }
+    s.offices[Office::China.ix()].in_play = true;
+    s.offices[Office::China.ix()].holder = Some(3);
+    s.company_ships[CHINA as usize] = 1;
+    s.phase = Phase::Operation;
+    s.ctx = Ctx::default();
+    s.ctx.i = 4;
+    s.advance();
+    let mut steps = vec![];
+    while s.phase == Phase::Operation {
+        steps.push(s.ctx.i);
+        let options = s.legal_actions();
+        let pass = options
+            .iter()
+            .find(|a| matches!(a, Action::Done | Action::No))
+            .unwrap_or(&options[0]);
+        s = s.apply(s.decision.seat.unwrap(), pass).unwrap();
+    }
+    steps.dedup();
+    steps
+}
+
+#[test]
+fn madras_and_china_act_in_turn() {
+    // rulebook "Company Operation": each Company office acts in order, and China acts after Bengal
+    let started_now = Config {
+        scenario: Scenario::S1813,
+        ..Config::default()
+    };
+    assert_eq!(steps_that_act(started_now), [4, 5, 6, 7]);
+    // a save without a version was played with Madras and China skipped, and replays that way
+    let old_save = serde_json::from_str(r#"{"players":4,"scenario":"1813","seed":1}"#).unwrap();
+    assert_eq!(steps_that_act(old_save), [4, 6]);
+}

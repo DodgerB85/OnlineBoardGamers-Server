@@ -21,7 +21,7 @@ impl State {
     }
 
     /// Run the post-office windows, then move on.
-    fn op_done(&mut self, o: Office) {
+    pub(crate) fn op_done(&mut self, o: Office) {
         let i = self.ctx.i;
         self.ctx = Ctx::default();
         self.ctx.i = i;

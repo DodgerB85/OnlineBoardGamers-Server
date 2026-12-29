@@ -256,6 +256,8 @@ test("hints explain what each choice does instead of repeating the button", () =
 	}
 	assert.match(decisionHint("blackmailCancel", view, [], who), /P2 is playing Mercantile Connection/);
 	assert.match(decisionHint("firmPayFrom", view, [], who), /London £3, India £2/);
+	const china = { ships: [], company_ships: [0, 0, 0, 1], extra_ships: [0, 0, 0, 0], passed: [1] }; // Envoy to China: £5 an icon
+	assert.match(decisionHint("chinaTrade", china), /£5 per export icon/);
 });
 
 test("trade declaration explains why Declare trade is missing and Skip stays out once regions are chosen", () => {
