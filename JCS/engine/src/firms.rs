@@ -1193,7 +1193,9 @@ impl State {
             f.value = f.value.saturating_sub(count).max(1);
             self.ctx.firm_emergency_investments = 0;
         }
-        let keep = if self
+        let keep = if let Some(c) = self.merge_primary.filter(|c| [m, o].contains(c)) {
+            c
+        } else if self
             .manager_of(o)
             .is_some_and(|o_firm| {
                 self.manager_of(m).is_some_and(|m_firm| o_firm.value > m_firm.value)
@@ -1302,18 +1304,7 @@ impl State {
         let Some(d) = self.dividend.as_ref() else { return vec![] };
         let Some(&holder) = d.holders.get(d.forgo.len()) else { return vec![] };
         let held = self.dividend_held(d.manager, holder) as u32;
-        let paid: u32 = d
-            .forgo
-            .iter()
-            .map(|&(seat, count)| {
-                self.dividend_held(d.manager, seat)
-                    .saturating_sub(count as u32)
-            })
-            .sum();
-        let india = self.manager_of(d.manager).map_or(0, |f| f.india);
-        // Even if every later shareholder forgoes all their shares, the dividend must be affordable.
-        let min_forgo = (paid + held + 1).saturating_sub(india).min(held);
-        (min_forgo..=held).map(Action::Amount).collect()
+        (0..=held).map(Action::Amount).collect()
     }
 
     pub(crate) fn do_firm_dividend_forgo(&mut self, a: Action) {
@@ -1329,17 +1320,7 @@ impl State {
     }
 
     pub(crate) fn legal_firm_dividend_consent(&self) -> Vec<Action> {
-        let m = self.actor();
-        let normal = self
-            .manager_of(m)
-            .map_or(0, |f| f.shares.len() as u32 + 1);
-        let india = self.manager_of(m).map_or(0, |f| f.india);
-        if india >= normal {
-            vec![Action::Yes, Action::No]
-        } else {
-            // Refusing would require paying the full normal dividend, which the firm cannot afford.
-            vec![Action::Yes]
-        }
+        vec![Action::Yes, Action::No]
     }
 
     pub(crate) fn do_firm_dividend_consent(&mut self, a: Action) {
@@ -1353,12 +1334,8 @@ impl State {
     fn finish_dividend(&mut self, m: u8) {
         let Some(d) = self.dividend.take() else { return };
         let shares = self.firms[m as usize].as_ref().unwrap().shares.clone();
-        let full = shares.len() as u32 + 1;
         let india = self.firms[m as usize].as_ref().unwrap().india;
         let paid_shares: Vec<u8> = if d.consent == Some(false) {
-            if india < full {
-                return;
-            }
             shares
         } else {
             let mut remaining = shares;
@@ -1373,6 +1350,8 @@ impl State {
         };
         let cost = paid_shares.len() as u32 + 1;
         if india < cost {
+            // too few shares were forgone: nothing is paid, and the firm's dividends end
+            self.ctx.cur = 3;
             return;
         }
         self.firms[m as usize].as_mut().unwrap().india -= cost;
@@ -1645,21 +1624,30 @@ mod tests {
     }
 
     #[test]
-    fn a_forgo_that_would_make_the_dividend_unaffordable_is_not_legal() {
-        let mut s = dividend_firm(vec![0, 1], 2);
-        assert!(s.firm_revenue_wait());
-        s.do_firm_dividend(Action::Dividend);
-        // manager answers first: withholding both paid shares already forces a forgo later
-        assert!(s.firm_revenue_wait());
-        assert_eq!(s.decision.seat, Some(0));
-        s.do_firm_dividend_forgo(Action::Amount(0));
-        assert!(s.firm_revenue_wait());
-        assert_eq!(s.decision.seat, Some(1));
-        assert_eq!(s.legal_firm_dividend_forgo(), vec![Action::Amount(1)]);
-        s.do_firm_dividend_forgo(Action::Amount(1));
-        assert!(s.firm_revenue_wait());
-        assert_eq!(s.decision.kind, Kind::FirmDividendConsent);
-        assert_eq!(s.legal_firm_dividend_consent(), vec![Action::Yes]);
+    fn a_dividend_the_shareholders_do_not_make_affordable_pays_nobody() {
+        // £2 in India, full dividend £3: seat 1 may still refuse to forgo, and so may the manager
+        for (forgo, consent) in [(0, None), (1, Some(Action::No)), (1, Some(Action::Yes))] {
+            let mut s = dividend_firm(vec![0, 1], 2);
+            let before: Vec<u32> = s.players.iter().map(|p| p.cash).collect();
+            assert!(s.firm_revenue_wait());
+            s.do_firm_dividend(Action::Dividend);
+            assert!(s.firm_revenue_wait());
+            s.do_firm_dividend_forgo(Action::Amount(0));
+            assert!(s.firm_revenue_wait());
+            assert_eq!(s.decision.seat, Some(1));
+            assert_eq!(s.legal_firm_dividend_forgo(), vec![Action::Amount(0), Action::Amount(1)]);
+            s.do_firm_dividend_forgo(Action::Amount(forgo));
+            if let Some(answer) = consent.clone() {
+                assert!(s.firm_revenue_wait());
+                assert_eq!(s.legal_firm_dividend_consent(), vec![Action::Yes, Action::No]);
+                s.do_firm_dividend_consent(answer);
+            }
+            assert!(!s.firm_revenue_wait(), "no further dividend is offered");
+            let got: Vec<u32> = (0..3).map(|i| s.players[i].cash - before[i]).collect();
+            let paid = consent == Some(Action::Yes);
+            assert_eq!(got, if paid { vec![2, 0, 0] } else { vec![0, 0, 0] });
+            assert_eq!(s.firms[0].as_ref().unwrap().dividend, Some(if paid { 2 } else { 0 }));
+        }
     }
 
     #[test]
@@ -1862,6 +1850,13 @@ mod tests {
 
     #[test]
     fn emergency_merger_does_not_give_an_earlier_survivor_a_second_dividend_turn() {
+        // the higher value survives; on a tie the players may pick the earlier firm
+        for value in [5, 2] {
+            earlier_survivor_keeps_one_dividend_turn(value);
+        }
+    }
+
+    fn earlier_survivor_keeps_one_dividend_turn(value: u8) {
         let mut s = State::new(Config {
             players: 3,
             scenario: Scenario::S1813,
@@ -1882,7 +1877,7 @@ mod tests {
         };
         let earlier = {
             let mut f = firm_of(vec![1]);
-            f.value = 5;
+            f.value = value;
             f.london = 10;
             f.india = 2;
             f
@@ -1898,7 +1893,8 @@ mod tests {
         let mut merged = false;
         while s.firm_revenue_wait() {
             match s.decision.kind {
-                Kind::FirmPayFrom => s.do_firm_pay_from(Action::Amount(5)),
+                Kind::FirmPayFrom => s.do_firm_pay_from(Action::Amount(u32::from(value))),
+                Kind::MergePrimary => s.do_merge_primary(Action::Seat(1)),
                 Kind::FirmDividend => {
                     dividends += 1;
                     s.do_firm_dividend(Action::Dividend);

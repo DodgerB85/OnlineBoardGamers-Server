@@ -23,6 +23,6 @@ export function finalScores(view, { playerName = (seat) => String(seat), missing
 	// The engine settles ties (window icons, then Prime Minister order); equal totals share a place.
 	// A departed seat ranks last under the real name with (L).
 	scored.sort((a, b) => (Number(b.seat === winner) - Number(a.seat === winner)) || (Number(a.left) - Number(b.left)) || b.total - a.total);
-	scored.forEach((r) => { r.place = r.seat === winner ? 1 : 1 + scored.filter((o) => o.total > r.total && o.seat !== winner && !o.left).length + 1; });
+	scored.forEach((r) => { r.place = r.seat === winner ? 1 : 2 + scored.filter((o) => o.seat !== winner && (o.left === r.left ? o.total > r.total : r.left)).length; });
 	return scored;
 }

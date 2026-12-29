@@ -543,7 +543,8 @@ function amountTarget(n, view) {
 	if (view?.decision?.kind === "chairmanDebt") return `debt:${n}`; // 0 = stay: the pawn's own space
 	const office = amountOffice(view);
 	if (office == null) return null;
-	return view.options.filter((o) => typeof o === "object" && "amount" in o).length > CHIP_MAX ? `spend:${office}` : `chip:${n}`;
+	const options = view.options?.length ? view.options : view.publicOptions ?? []; // off-turn viewers have only the public ones
+	return options.filter((o) => typeof o === "object" && "amount" in o).length > CHIP_MAX ? `spend:${office}` : `chip:${n}`;
 }
 
 const dialKey = (dir, view) => { const stop = dialStop(dir, view); return stop == null ? null : `dial:${stop}`; };
@@ -672,7 +673,7 @@ const ANSWERS = {
 	chinaTrade: ["traded in China", "skipped China trade"], debtConsent: ["agreed to more Company debt", "refused more Company debt"],
 	oversightConsent: ["accepted the appointment", "refused the appointment"], firmConsent: ["agreed to the firm deal", "refused the firm deal"], allyApprove: ["approved the ally purchase", "refused the ally purchase"],
 	boardOfControl: ["took part", "dismissed no one"],
-	firmDividendConsent: ["accepted the forgo plan on the firm dividend", "refused the forgo plan and paid the full firm dividend"],
+	firmDividendConsent: ["accepted the forgo plan on the firm dividend", "refused the forgo plan on the firm dividend"],
 	stockBrokerConsent: ["allowed the £1 Stock Broker share space", "refused the £1 Stock Broker share space"],
 };
 function answerText(row, who, view) {
@@ -781,7 +782,7 @@ const HINTS = {
 	firmsAct: "Click a highlighted firm to invest in it, fit its ships, take it over, merge or dissolve it, or your own board to start a firm, as often as you like; when several other firms exist, the Merge with … buttons merge two or more firms with yours at once; then click {D}.",
 	firmConsent: "This firm deal needs your consent: {Y} lets it go ahead, {N} blocks it.",
 	firmDividendForgo: "Each share not forgone pays £1 from the firm's India treasury (plus the manager's £1). Choose how many of your shares to forgo; each share forgone saves the firm £1.",
-	firmDividendConsent: "Shareholders may forgo firm shares to lower the dividend the firm pays from its India treasury. {Y}: the firm pays only the shares not forgone plus the manager's £1. {N}: the firm pays the full normal dividend; this is only offered when the firm can afford it.",
+	firmDividendConsent: "Shareholders may forgo firm shares to lower the dividend the firm pays from its India treasury. {Y}: the firm pays only the shares not forgone plus the manager's £1. {N}: the firm pays the full normal dividend, or no more dividends if it cannot afford it.",
 	stockBrokerConsent: "The holder of Stock Broker may allow another player to buy one Company share at £1 on any empty Stock Exchange space. {Y}: the purchase uses the £1 share space. {N}: the purchase uses the normal Stock Exchange price instead.",
 	firmStrategy: "Set the firm's strategy using the buttons.",
 	firmFill: "Click a highlighted order on the map to fill it for your firm.",
@@ -850,7 +851,7 @@ export function decisionHint(kind, view, keys = [], who = String) {
 			if (!Array.isArray(shares)) return null;
 			const forgone = (Array.isArray(d.forgo) ? d.forgo : []).reduce((sum, pair) => sum + (Array.isArray(pair) ? Number(pair[1]) || 0 : 0), 0);
 			const paidShares = Math.max(0, shares.length - forgone);
-			return f("Shareholders chose to forgo %s on this firm dividend. {Y}: the firm pays £%s (%s plus the manager's £1). {N}: the firm pays the full £%s dividend (%s plus the manager's £1); refusing is only possible when the India treasury can afford it.", sharesText(forgone), paidShares + 1, sharesText(paidShares), shares.length + 1, sharesText(shares.length));
+			return f("Shareholders chose to forgo %s on this firm dividend. {Y}: the firm pays £%s (%s plus the manager's £1). {N}: the firm pays the full £%s dividend (%s plus the manager's £1); if the India treasury cannot afford that, nothing is paid and the firm's dividends end.", sharesText(forgone), paidShares + 1, sharesText(paidShares), shares.length + 1, sharesText(shares.length));
 		},
 		stockBrokerConsent: () => {
 			const sb = view?.stock_broker;

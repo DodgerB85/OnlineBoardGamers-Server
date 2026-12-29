@@ -382,7 +382,7 @@ test("v16 firm dividend forgoes, manager consent and optional dividends read fro
 	assert.match(hint, /pays £4 \(3 shares plus the manager's £1\)/);
 	assert.match(hint, /full £5 dividend \(4 shares plus the manager's £1\)/);
 	assert.equal(historyLabel({ kind: "firmDividendConsent", seat: 0, choice: "yes", before: consent }, who), "Ann accepted the forgo plan on the firm dividend");
-	assert.equal(historyLabel({ kind: "firmDividendConsent", seat: 0, choice: "no", before: consent }, who), "Ann refused the forgo plan and paid the full firm dividend");
+	assert.equal(historyLabel({ kind: "firmDividendConsent", seat: 0, choice: "no", before: consent }, who), "Ann refused the forgo plan on the firm dividend");
 	assert.match(decisionHint("firmDividendConsent", { treasury: [0, 0, 0], balance: 0 }, [], who), /forgo firm shares/);
 	const dividend = { decision: { kind: "firmDividend", seat: 0 }, firms: [{ shares: [0, 1], india: 3, london: 0 }] };
 	assert.equal(describeOption("dividend", who, "firmDividend", dividend), "Pay a dividend");

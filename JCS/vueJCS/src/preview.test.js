@@ -26,3 +26,10 @@ test("off-turn firm public options keep their board targets and skip mergeMany b
 		publicOptions: [{ merge: { with: 1 } }, { mergeMany: { with: [1, 2] } }, { takeover: { manager: 2 } }] };
 	assert.deepEqual(previewTargetKeys(view), ["firm:1", "firm:2"]);
 });
+
+test("off-turn amounts share one spend box when there are too many for chips", () => {
+	const amounts = (n) => Array.from({ length: n }, (_, i) => ({ amount: i + 1 }));
+	const view = (n) => ({ decision: { kind: "governSpend", seat: 0 }, options: [], publicOptions: amounts(n) });
+	assert.deepEqual(previewTargetKeys(view(15)), ["spend:7"]);
+	assert.deepEqual(previewTargetKeys(view(2)), ["chip:1", "chip:2"]);
+});

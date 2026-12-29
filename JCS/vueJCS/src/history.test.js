@@ -91,3 +91,8 @@ test("solo history names the Crown and includes solo failure lines in final scor
 		{ kind: "soloFailure", vp: -2 },
 	]);
 });
+
+test("a departed seat ranks below every remaining player, whatever its score", () => {
+	const view = { winner: 0, players: [{ vp: 20 }, { vp: 10 }, { vp: 30 }], score_log: [] };
+	assert.deepEqual(finalScores(view, { departed: [2] }).map((score) => [score.seat, score.place]), [[0, 1], [1, 2], [2, 3]]);
+});

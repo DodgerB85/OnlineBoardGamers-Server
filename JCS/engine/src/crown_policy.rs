@@ -62,6 +62,9 @@ impl State {
             | StockBrokerConsent => refuse,
             // it never emergency-invests on its own; older saves never called another vote round
             FirmEmergency => refuse,
+            // handbook p.2: it neither gives up its own dividends nor consents to others doing so
+            FirmDividendForgo => vec![Action::Amount(0)],
+            FirmDividendConsent => refuse,
             VoteMore if self.rules_v15() => legal.to_vec(),
             VoteMore => refuse,
             // ...but they always consent to dissolving and merging firms (handbook p.3)
@@ -1748,6 +1751,15 @@ mod tests {
     #[test]
     fn every_ai_card_ranks_every_region() {
         assert!(data().ai_cards.iter().all(|c| (0..REGIONS as u8).all(|r| c.regions.contains(&r))));
+    }
+
+    #[test]
+    fn the_crown_forgoes_no_firm_dividend_and_consents_to_none() {
+        let s = bare(Kind::FirmDividendForgo);
+        let legal = [Action::Amount(0), Action::Amount(1)];
+        assert_eq!(s.crown_choices(&legal), vec![Action::Amount(0)]);
+        let s = bare(Kind::FirmDividendConsent);
+        assert_eq!(s.crown_choices(&[Action::Yes, Action::No]), vec![Action::No]);
     }
 
     #[test]

@@ -372,8 +372,12 @@ impl State {
         if max_orders == 0 || self.orders[hp].closed || !self.order_empty_for_company(hp) {
             return seen;
         }
-        let mut stack = vec![(hp, 1u32)];
-        while let Some((o, depth)) = stack.pop() {
+        // breadth first, so every order is reached by its shortest path
+        let mut queue = std::collections::VecDeque::from([(hp, 1u32)]);
+        while let Some((o, depth)) = queue.pop_front() {
+            if seen.contains(&o) {
+                continue;
+            }
             seen.push(o);
             if depth >= max_orders {
                 continue;
@@ -386,7 +390,7 @@ impl State {
                     && !self.orders[c].closed
                     && self.order_empty_for_company(c)
                 {
-                    stack.push((c, depth + 1));
+                    queue.push_back((c, depth + 1));
                 }
             }
         }

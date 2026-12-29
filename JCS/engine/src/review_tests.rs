@@ -1542,6 +1542,28 @@ fn stock_broker_refusal_falls_back_to_exchange_prices() {
 }
 
 #[test]
+fn a_repeat_share_use_nobody_can_pay_for_does_not_give_the_family_action_back() {
+    // marker already on Share: two uses. Broke after the first, or refused on the second.
+    for cash in [1, 2] {
+        let mut s = family_share_state(3, cash, Some(1));
+        s.players[0].marker = Some(FamAct::Share);
+        s.advance();
+        let s = s.apply(0, &Action::Family(FamAct::Share)).unwrap();
+        assert_eq!(s.decision.kind, Kind::FamilyExtra);
+        let s = s.apply(0, &Action::Yes).unwrap();
+        let s = s.apply(1, &Action::Yes).unwrap();
+        let mut s = s.apply(0, &Action::ShareSlot(4)).unwrap();
+        if cash == 2 {
+            assert_eq!((s.decision.seat, s.decision.kind), (Some(1), Kind::StockBrokerConsent));
+            s = s.apply(1, &Action::No).unwrap();
+        }
+        assert_ne!(s.decision.kind, Kind::StockBrokerConsent, "nothing left to consent to");
+        assert_ne!(s.decision.seat, Some(0), "the family action is spent");
+        assert_eq!(s.exchange[4], Some(0));
+    }
+}
+
+#[test]
 fn stock_broker_refusal_without_an_affordable_slot_returns_to_family_pick() {
     let mut s = family_share_state(3, 1, Some(1));
     s.advance();

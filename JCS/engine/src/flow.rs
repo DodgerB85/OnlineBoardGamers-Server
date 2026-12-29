@@ -896,6 +896,7 @@ impl State {
                     && Some(seat) != self.crown
                     && !self.card_in_hand(seat, "stock_broker")
                     && !self.stock_broker_denied.contains(&seat)
+                    && self.fam_act_ok(seat, FamAct::Share, false)
                 {
                     if let Some(holder) = self.stock_broker_holder(seat) {
                         self.stock_broker = Some(StockBrokerS {
@@ -1118,8 +1119,8 @@ impl State {
                     // main family action and return to FamilyPick (or skip the extra action).
                     self.stock_broker = None;
                     self.ctx.a = None;
-                    if self.ctx.j == 4 {
-                        // extra action: ctx.k was already consumed, so the stage moves on
+                    if self.ctx.j == 4 || self.ctx.k > 1 {
+                        // extra action or repeat use: ctx.k was already consumed, so the stage moves on
                     } else {
                         self.ctx.k = self.ctx.k.saturating_sub(1);
                         self.ctx.j = 0;
