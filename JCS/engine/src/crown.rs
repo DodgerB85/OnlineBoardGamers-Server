@@ -518,7 +518,10 @@ impl State {
                     && self.crown_investment(seat).is_some()
                 {
                     vec![(Invest, 2)]
-                } else if self.is_solo() && matches!(self.climate, LION | BEAR | PEACOCK) {
+                } else if self.is_solo()
+                    && matches!(self.climate, LION | BEAR | PEACOCK)
+                    && !self.ctx.tried.iter().any(|(_, a)| matches!(a, Action::Invest { .. }))
+                {
                     self.player_seats()
                         .find_map(|m| {
                             let firm = self.manager_of(m)?;

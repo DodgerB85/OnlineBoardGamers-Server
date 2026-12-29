@@ -999,8 +999,12 @@ impl State {
                 // stage: 1 main uses, 2 optional repeat, 3 extra-action law,
                 // 4 running extra-action law, 6 optional extra writer
                 self.ctx.j = if twice && self.rules_v13() { 2 } else { 1 };
-                if Some(seat) == self.crown && (self.is_solo() || self.rules_v18()) {
-                    self.ctx.fam_chart_actions += 1;
+                if Some(seat) == self.crown {
+                    if self.rules_v18() {
+                        self.crown_chart_taken(act);
+                    } else if self.is_solo() {
+                        self.ctx.fam_chart_actions += 1;
+                    }
                 }
             }
             _ => {
@@ -1164,6 +1168,8 @@ impl State {
                     }
                     self.ctx.flag = false;
                     self.ctx.fam_chart_actions = 0;
+                    self.ctx.fam_chart_pos = 0;
+                    self.ctx.fam_extra_taken = false;
                     self.ctx.fam_writer_extra = false;
                     self.decide(seat, Kind::FamilyPick);
                     return true;
@@ -1213,12 +1219,11 @@ impl State {
                             return true;
                         }
                     }
-                    // v18: when the latest extra action is on the Crown's chart, it becomes an
-                    // extra chart action (2P 1->2, solo 2->3) and the law is not used twice.
+                    // v18: the latest extra action, when the Crown takes it from its chart, comes on
+                    // top of the chart actions (2P 1->2, solo 2->3) and the law is not used twice.
                     if self.rules_v18() && is_crown {
                         let base = if self.is_solo() { 2 } else { 1 };
-                        let limit = base + self.crown_extra_action_is_chart() as u8;
-                        if self.ctx.fam_chart_actions < limit {
+                        if self.ctx.fam_chart_actions < base {
                             let legal = self.legal_family_pick_for(seat);
                             let pick = self.crown_family_pick(&legal);
                             if pick.first().is_some_and(|a| *a != Action::Done) {
@@ -1227,7 +1232,7 @@ impl State {
                                 return true;
                             }
                         }
-                        if self.crown_extra_action_is_chart() {
+                        if self.ctx.fam_extra_taken {
                             self.ctx.i += 1;
                             self.ctx.j = 0;
                             self.ctx.flag = false;

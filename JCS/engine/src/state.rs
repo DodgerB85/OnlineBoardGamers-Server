@@ -365,6 +365,12 @@ pub struct Ctx {
     /// v17 solo Crown: chart family actions chosen this turn (0..=2).
     #[serde(default)]
     pub fam_chart_actions: u8,
+    /// v18 Crown: the next box of the climate's family chart, which is read once left to right.
+    #[serde(default)]
+    pub fam_chart_pos: usize,
+    /// v18 Crown: the extra-action law's action was already taken from the chart this turn.
+    #[serde(default)]
+    pub fam_extra_taken: bool,
     /// v17 solo Crown: the once-per-turn optional extra writer has been accepted.
     #[serde(default)]
     pub fam_writer_extra: bool,

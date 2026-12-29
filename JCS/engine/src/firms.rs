@@ -296,6 +296,12 @@ impl State {
     }
 
     pub(crate) fn legal_firm_consent(&self) -> Vec<Action> {
+        // handbook p.3 [SOLO]: only the "Deny the Crown's investment" favor stops it
+        if self.is_solo()
+            && matches!(self.firm_prop, Some((Action::Invest { .. }, s)) if Some(s) == self.crown)
+        {
+            return vec![Action::Yes];
+        }
         vec![Action::Yes, Action::No]
     }
 

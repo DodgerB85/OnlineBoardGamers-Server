@@ -97,8 +97,8 @@ Cards and gaps:
   (`Action::Card(c)` names the kept card in solo, while in 2-player it still names the card given
   to the Crown). In solo the Crown takes two chart family actions per turn before its
   extra-action law, and its free writer enlistment still comes first. Solo-only favors: Deny the
-  Crown's investment (cost = firm value in cubes; the Crown will not make a solo investment that
-  would leave it with more firm shares than the manager) and the Upkeep `+1` for writers in a
+  Crown's investment (cost = firm value in cubes; an investment not denied cannot be refused), +2
+  for consenting to the Crown's nepotism, and the Upkeep `+1` for writers in a
   Crown Presidency with none returning from an order in that Presidency. Solo nepotism consent:
   the soloist must say Yes to the Crown hiring its own family when the Crown has 2 or more
   promise cubes. Final Scoring in solo awards only first place in the Power Award (a tie for most
@@ -145,9 +145,9 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
   The Crown's £2 retirement "earns a card" in v18 when, ranking the Crown among seats already retired
   this season (cash spent, windows, Prime Minister order) with the projected £2 retirement cost, it
   would be within the number of display cards; seats that will retire later are unknown and not
-  counted. Older saves keep the seat-count shortcut. In v18, when the latest passed extra-action law
-  is on the current climate's chart, the Crown instead gets an extra chart action (2P one becomes
-  two, solo two becomes three) and the normal extra-action offer is skipped. The Crown backs itself
+  counted. Older saves keep the seat-count shortcut. In v18, when the Crown takes the
+  latest passed extra action from its chart, it counts as the extra action, on top of the chart
+  actions (2P one becomes two, solo two becomes three); otherwise that action follows the chart. The Crown backs itself
   in a Chairman election; with no viable chart action, the Button holder picks.
   The Crown ignores spouse text (it keeps their VP and discounts) and has no opportunity marker. In the
   firms round its turn is skipped, without counting as a pass, until every player has passed in a row;
@@ -247,9 +247,8 @@ and bounded legacy replay. See [the review](../../docs/JCS_RULEBOOK_REVIEW.md) a
 - Solo (v17): the Crown's seat is 1 and the soloist's Button always stays with seat 0; a Crown tie
   or free choice goes to the soloist. Solo setup's `setupDraft=false` is the rulebook's random-deal
   variant and `setupDraft=true` is the rulebook's 4-round draft (the flag selects the draft
-  procedure). The two family chart actions re-read the chart after each action (the first viable
-  action each time), then the existing extra-action law runs. Solo `crown_investment` also refuses
-  an investment that would give the Crown more shares than the firm's manager. The Upkeep favor is
+  procedure). The family chart is read once, left to right: the second action continues after the
+  first one's box (v18). The Upkeep favor is
   checked before writers return: a Crown Presidency where the soloist has a writer in its box and
   no soloist writer returning from an order of that Presidency. Solo Power Award ties get nothing;
   solo failure adjustment is logged even though the winner is still highest VP.

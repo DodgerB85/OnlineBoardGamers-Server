@@ -304,6 +304,10 @@ impl State {
             let c = self.ctx.cand.take().unwrap();
             // handbook p.3 [2P]: both players were candidates and consented to the Crown
             let mut consented = self.consent_seats(o, c.owner);
+            // handbook p.3 [SOLO]: consenting to the Crown's nepotism earns 2
+            if self.is_solo() && Some(c.owner) == self.crown {
+                self.favor(0, Favor::CrownNepotism, 2);
+            }
             if Some(c.owner) == self.crown && consented.len() == 2 {
                 // one cube for two players: the Button holder takes it and passes the Button
                 let contested = self.cubes[c.owner as usize] == 1;

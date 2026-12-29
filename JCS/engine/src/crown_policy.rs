@@ -241,20 +241,29 @@ impl State {
 
     // ------------------------------------------------------------ Family
 
-    /// Handbook "Family Actions": the first viable action of the climate's chart.
+    /// Handbook "Family Actions": the next viable action of the climate's chart.
     pub(crate) fn crown_family_pick(&self, legal: &[Action]) -> Vec<Action> {
         FAMILY_CHART[self.climate as usize]
             .iter()
+            .skip(self.ctx.fam_chart_pos)
             .map(|&act| Action::Family(act))
             .find(|a| legal.contains(a))
             .into_iter()
             .collect()
     }
 
-    /// v18: the latest passed extra action is one of the current climate's chart actions.
-    pub(crate) fn crown_extra_action_is_chart(&self) -> bool {
-        self.can_act_extra()
-            .is_some_and(|act| FAMILY_CHART[self.climate as usize].contains(&act))
+    /// v18: the Crown took `act` from the chart. The latest passed extra action, taken from the
+    /// chart, counts as the extra action instead of one of its own.
+    pub(crate) fn crown_chart_taken(&mut self, act: FamAct) {
+        let chart = FAMILY_CHART[self.climate as usize];
+        if let Some(i) = chart.iter().skip(self.ctx.fam_chart_pos).position(|&a| a == act) {
+            self.ctx.fam_chart_pos += i + 1;
+        }
+        if !self.ctx.fam_extra_taken && self.can_act_extra() == Some(act) {
+            self.ctx.fam_extra_taken = true;
+        } else {
+            self.ctx.fam_chart_actions += 1;
+        }
     }
 
     fn crown_family_buy(&self, legal: &[Action]) -> Vec<Action> {
@@ -347,14 +356,9 @@ impl State {
         let crown = self.crown?;
         let firm = self.manager_of(manager)?;
         let mine = firm.shares.iter().filter(|&&s| s == crown).count();
-        let manager_shares = firm.shares.iter().filter(|&&s| s == manager).count();
         let majority = 2 * self.shares_of(crown) > self.total_shares();
         let gained = (!self.rules_v15() || firm.shares.len() < SHARE_LIMIT) as usize;
         if !majority || 2 * (mine + gained) > firm.shares.len() + gained {
-            return None;
-        }
-        // v17 [SOLO]: the investment may not give the Crown more shares than the manager
-        if self.is_solo() && mine + gained > manager_shares {
             return None;
         }
         // Company shares come first among the sources; workshops are interchangeable.
@@ -1062,12 +1066,17 @@ impl State {
         fn search(
             s: &State,
             used: &mut Vec<usize>,
+            visited: &mut std::collections::HashSet<u32>,
             total: u32,
             best: &mut u32,
             max: u32,
             home: u8,
             declared: &[u32],
         ) {
+            // the same orders filled in another sequence lead nowhere new
+            if !visited.insert(used.iter().fold(0, |set, &o| set | 1 << o)) {
+                return;
+            }
             if total > *best {
                 *best = total;
             }
@@ -1094,13 +1103,13 @@ impl State {
             for c in next {
                 let value = s.fill_value(c);
                 used.push(c);
-                search(s, used, total + value, best, max, home, declared);
+                search(s, used, visited, total + value, best, max, home, declared);
                 used.pop();
             }
         }
         let mut best = 0;
         let mut used = vec![hp];
-        search(self, &mut used, self.fill_value(hp), &mut best, ships as u32, home, declared);
+        search(self, &mut used, &mut Default::default(), self.fill_value(hp), &mut best, ships as u32, home, declared);
         best
     }
 

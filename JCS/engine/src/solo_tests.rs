@@ -142,7 +142,7 @@ fn solo_draft_expert_gives_the_crown_three_extra_cards() {
 
 #[test]
 fn solo_crown_takes_two_chart_family_actions_but_two_player_takes_one() {
-    // Solo: BEAR chart starts with Officer. The Crown first in family order takes Officer twice.
+    // Solo: the BEAR chart reads Officer, Luxury, ... and each box is used once.
     let mut s = solo(Scenario::S1710, Difficulty::Normal, 19, false);
     let crown = s.crown.unwrap();
     s.phase = Phase::Family;
@@ -152,10 +152,11 @@ fn solo_crown_takes_two_chart_family_actions_but_two_player_takes_one() {
     s.climate = BEAR;
     s.offices[Office::Chairman.ix()].holder = Some(crown);
     s.chair_marker_seat = Some(crown);
-    let before = s.training.iter().filter(|&&x| x == crown).count();
+    s.players[crown as usize].cash = 20;
+    let before = crown_counts(&s, crown);
     s.advance();
-    let after = s.training.iter().filter(|&&x| x == crown).count();
-    assert_eq!(after - before, 2, "solo Crown took two chart actions");
+    let after = crown_counts(&s, crown);
+    assert_eq!((after.0 - before.0, after.1 - before.1), (1, 1), "one officer, then one luxury");
     assert_eq!(s.decision.seat, Some(0), "the game then waits for the soloist");
 
     // Two-player game: the same position takes one chart action.
@@ -236,7 +237,62 @@ fn solo_deny_investment_costs_the_firm_value_and_stops_it() {
 }
 
 #[test]
-fn solo_deny_investment_guard_when_crown_would_outnumber_the_manager() {
+fn a_solo_crown_investment_not_denied_cannot_be_refused_and_is_offered_once() {
+    let mut s = solo(Scenario::S1758, Difficulty::Normal, 29, false);
+    s.deregulated = true;
+    s.phase = Phase::Firms;
+    s.ctx = Ctx::default();
+    s.stack.clear();
+    s.bm_seen = vec![Phase::Firms];
+    s.climate = LION;
+    s.court = vec![1, 1, 1];
+    s.immature = vec![0; 2];
+    s.cubes = vec![6, 6];
+    s.firms = vec![
+        Some(Firm {
+            shares: vec![0, 0, 0, 0, 1],
+            value: 2,
+            london: 0,
+            india: 0,
+            ships: vec![],
+            dividend: None,
+            strategy: None,
+            initiative: None,
+            has_traded: false,
+        }),
+        None,
+    ];
+    s.advance();
+    s = s.apply(0, &Action::Done).unwrap();
+    assert_eq!(s.decision.kind, Kind::CrownFavor);
+    s = s.apply(0, &Action::Done).unwrap();
+    assert_eq!((s.decision.seat, s.decision.kind), (Some(0), Kind::FirmConsent));
+    assert_eq!(s.legal_actions(), vec![Action::Yes]);
+    s = s.apply(0, &Action::Yes).unwrap();
+    assert_eq!(s.firms[0].as_ref().unwrap().shares.len(), 6, "the Crown invested");
+    while s.phase == Phase::Firms {
+        assert_ne!(s.decision.kind, Kind::CrownFavor, "nothing left to deny");
+        s = s.apply(0, &Action::Done).unwrap();
+    }
+}
+
+#[test]
+fn consenting_to_the_solo_crowns_nepotism_earns_two_cubes() {
+    let mut s = solo(Scenario::S1710, Difficulty::Normal, 41, false);
+    s.ctx = Ctx {
+        office: Some(Office::President(0)),
+        cand: Some(Cand { owner: 1, from: CandFrom::Writer(0) }),
+        list: vec![0],
+        ..Ctx::default()
+    };
+    s.writers[0] = vec![0, 1];
+    s.cubes = vec![6, 6];
+    s.do_hire_consent(Action::Yes);
+    assert_eq!(s.cubes, vec![8, 4]);
+}
+
+#[test]
+fn solo_crown_never_invests_into_a_firm_majority() {
     let mut s = solo(Scenario::S1758, Difficulty::Normal, 31, false);
     s.court = vec![1, 1, 1];
     s.deregulated = true;
@@ -254,7 +310,6 @@ fn solo_deny_investment_guard_when_crown_would_outnumber_the_manager() {
         }),
         None,
     ];
-    // Adding another Crown share would give the Crown more shares than the manager.
     assert!(s.crown_investment(0).is_none());
 }
 
@@ -469,31 +524,25 @@ fn crown_counts(s: &State, crown: u8) -> (usize, usize) {
 }
 
 #[test]
-fn crown_extra_action_matching_the_chart_becomes_an_extra_chart_action() {
-    // 2P: BEAR chart starts Officer; Window Tax Repeal's extra action is Luxury (on the chart).
-    for players in [1u8, 2] {
-        let base = family_with_extra_law(players, "window_tax_repeal");
-        let crown = base.crown.unwrap();
-        let before = crown_counts(&base, crown);
-        let mut g = base.clone();
-        g.advance();
-        let after = crown_counts(&g, crown);
-        let expected_chart = if players == 1 { 3 } else { 2 };
+fn crown_extra_action_taken_from_the_chart_leaves_its_chart_actions() {
+    // BEAR chart: Officer, Luxury, Workshop, Officer, Writer. The extra action is Luxury.
+    for (players, version, officers, luxuries, workshops) in [
+        (1u8, 18, 1, 1, 1), // the luxury comes on top of the two chart actions
+        (2, 18, 1, 1, 0),   // the officer uses the one chart action; the law still gives the luxury
+        (2, 17, 1, 1, 0),
+    ] {
+        let mut s = family_with_extra_law(players, "window_tax_repeal");
+        s.config.version = Some(version);
+        let crown = s.crown.unwrap();
+        s.players[crown as usize].cash = 40;
+        let held = |s: &State| s.ws_owner.iter().filter(|&&x| x == Some(crown)).count();
+        let (before, shops) = (crown_counts(&s, crown), held(&s));
+        s.advance();
+        let after = crown_counts(&s, crown);
         assert_eq!(
-            (after.0 - before.0, after.1 - before.1),
-            (expected_chart, 0),
-            "{players}p v18 matching extra action becomes extra chart action"
-        );
-
-        let mut old = base.clone();
-        old.config.version = Some(17);
-        old.advance();
-        let after_old = crown_counts(&old, crown);
-        let normal_chart = if players == 1 { 2 } else { 1 };
-        assert_eq!(
-            (after_old.0 - before.0, after_old.1 - before.1),
-            (normal_chart, 1),
-            "{players}p legacy v17 does chart actions then the extra action"
+            (after.0 - before.0, after.1 - before.1, held(&s) - shops),
+            (officers, luxuries, workshops),
+            "{players}p v{version}"
         );
     }
 }
@@ -507,9 +556,8 @@ fn crown_non_matching_extra_action_keeps_normal_chart_and_extra_action() {
         let before = crown_counts(&s, crown);
         s.advance();
         let after = crown_counts(&s, crown);
-        let normal_chart = if players == 1 { 2 } else { 1 };
-        assert_eq!(after.0 - before.0, normal_chart, "{players}p chart actions");
-        assert_eq!(after.1 - before.1, 0, "no luxury");
+        assert_eq!(after.0 - before.0, 1, "{players}p officer");
+        assert_eq!(after.1 - before.1, usize::from(players == 1), "{players}p luxury");
         assert!(
             s.exchange.iter().any(|x| *x == Some(crown)),
             "{players}p v18 still takes the non-chart Share extra action"
