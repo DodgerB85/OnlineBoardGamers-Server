@@ -150,7 +150,7 @@ limits, illegal-action immutability, determinism, and the Django binding
 (batch boundaries, hotseat, projections, replay of every prefix).
 `npm --prefix JCS/vueJCS test` covers the move payload, action labels and replay
 links. `manage.py test tests.test_jcs_setup` covers the server deal of the chosen
-scenario, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
+scenario, the opening current seat, the 2-player Crown seat and difficulty, engine-applied moves, off-turn binding transfers, wrong-seat and stale
 rejection, spectator projections, the departed-seat pass and replay.
 
 ## UND checks

@@ -1,5 +1,6 @@
 import json
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -15,6 +16,9 @@ class JCSTurnTests(TestCase):
             patcher = patch(target)
             patcher.start()
             self.addCleanup(patcher.stop)
+        seed_patcher = patch("JCS.rules_engine.secrets", new=SimpleNamespace(randbits=lambda _: 424242424243))
+        seed_patcher.start()
+        self.addCleanup(seed_patcher.stop)
 
         self.creator = User.objects.create_user(username="creator", password="pw")
         for name in ("other", "third", "outsider"):
@@ -78,6 +82,14 @@ class JCSTurnTests(TestCase):
         page = self.client.get(reverse("JCS:showJCSgame", kwargs={"game_id": self.game.id}))
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, str(state["config"]["seed"]))
+
+    def test_the_opening_decision_seat_is_current(self):
+        actor = self.view()["actor"]
+        self.assertEqual(actor, 1)  # fixed seed opens on a seat other than the creator's
+        self.assertEqual(
+            list(self.game.players.filter(is_current=True).values_list("seat_order", flat=True)),
+            [actor],
+        )
 
     def test_a_move_is_applied_and_the_current_player_follows_the_engine(self):
         result = self.view()
