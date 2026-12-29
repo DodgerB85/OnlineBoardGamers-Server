@@ -211,12 +211,11 @@ impl State {
                             continue;
                         }
                     }
-                    self.ctx.i += 1;
-                    let i = self.ctx.i;
-                    self.ctx = Ctx::default();
-                    self.ctx.i = i;
-                    self.ctx.j = 90;
-                    self.ctx.office = Some(pres);
+                    self.op_done(pres);
+                    // games without a version were played with Madras and China skipped
+                    if self.config.version.is_none() {
+                        self.ctx.i += 1;
+                    }
                     return false;
                 }
                 _ => {

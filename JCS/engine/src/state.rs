@@ -57,6 +57,9 @@ pub struct Config {
     /// Replay a pre-RULES_VERSION-11 save whose rules treated Military Affairs as a treasury.
     #[serde(skip)]
     pub legacy_treasury: bool,
+    /// `RULES_VERSION` when the game started. Missing in games from before it was saved.
+    #[serde(default)]
+    pub version: Option<u32>,
 }
 
 /// Crown difficulty (rulebook "Playing with One or Two", Difficulty).
@@ -79,6 +82,7 @@ impl Default for Config {
             difficulty: Difficulty::Normal,
             legacy_setup: false,
             legacy_treasury: false,
+            version: Some(RULES_VERSION),
         }
     }
 }

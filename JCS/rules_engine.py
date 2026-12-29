@@ -73,7 +73,13 @@ def decode_result(response):
 
 
 def new_state(num_players, scenario, difficulty="normal"):
-    config = {"players": int(num_players), "scenario": scenario, "seed": secrets.randbits(63), "difficulty": difficulty}
+    config = {
+        "players": int(num_players),
+        "scenario": scenario,
+        "seed": secrets.randbits(63),
+        "difficulty": difficulty,
+        "version": RULES_VERSION,
+    }
     state = {"config": config, "log": []}
     run(state, -1)  # validates the config
     return state
