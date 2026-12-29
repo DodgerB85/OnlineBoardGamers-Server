@@ -1,3 +1,20 @@
+var HLCrefreshRunning = false
+var HLCrefreshQueued = false
+var HLCrefreshTimer = null
+var HLCrefreshFailures = 0
+var HLCsaveFailed = false
+
+function HLCrefreshBlocked() {
+	return replay.showingReplay || replay.generatingData || (!HLCsaveFailed && (global.haltPlay || $("#loader").is(":visible")))
+}
+
+// After a rejected or unconfirmed save, let a newer server version replace the
+// stuck position. While the version is unchanged, the loader stays up.
+function HLCrecoverFailedSave() {
+	HLCsaveFailed = true
+	IO.checkForLatestData()
+}
+
 var IO = {
 	url: "processHLCturn",
 	decalage: 0,
@@ -112,6 +129,7 @@ var IO = {
 
 		// IF AT THE END OF NON-SIMUL PHASE, SET UP NEXT PLAYER
 		showLoader()
+		HLCsaveFailed = false
 		// THESE ARE INCORRECT IN NORMAL FLOW - UPDATED BELOW
 		var turn = model.gameFlow.turn
 		var phase = model.gameFlow.phase
@@ -200,6 +218,7 @@ var IO = {
 				// poll fail on the server
 				if (result.syncError) {
 					alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+					HLCrecoverFailedSave()
 					return
 				}
 				global.latestUpdate = String(result.latestUpdate)
@@ -240,10 +259,18 @@ var IO = {
 					global.haltPlay = false
 					C.startActions()
 				}
+				if (window.OBGLegacyTurnSignals) {
+					window.OBGLegacyTurnSignals.update(Rules.canPlay() && model.gameEnded === 0, {
+						audioType: global.liveNotification,
+						gameName: global.gameName,
+						icon: "/static/HLC/images/hc_icon.png",
+					})
+				}
 				if (model.players[global.pov].name == "HcBot" && model.gameFlow.phase != PHASE_GAME_END_CHECK && !SUPER_USERS.includes(global.name)) $("#actions").html("")
 			})
 			.catch((error) => {
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 
 		return false
@@ -273,6 +300,7 @@ var IO = {
 			})
 			.catch((error) => {
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 	},
 
@@ -463,6 +491,7 @@ var IO = {
 		if (idxToUse === -1 && SUPER_USERS.includes(global.name)) idxToUse = 0
 
 		showLoader()
+		HLCsaveFailed = false
 
 		var csrftoken = getCookie("csrftoken")
 
@@ -486,6 +515,7 @@ var IO = {
 			.then((result) => {
 				if (result.syncError) {
 					alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+					HLCrecoverFailedSave()
 					return
 				}
 				hideLoader()
@@ -547,6 +577,7 @@ var IO = {
 			})
 			.catch((error) => {
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 
 		return false
@@ -564,6 +595,7 @@ var IO = {
 		if (playerToKickIndex != undefined && playerToKickIndex >= 0) callData.kickedPlayerName = player.originalName
 
 		showLoader()
+		HLCsaveFailed = false
 		var csrftoken = getCookie("csrftoken")
 		// Use this for turns that could be simultaneous; eg payday, restructure, fridge
 		fetch("/HLC/processHLCturn/", {
@@ -575,6 +607,7 @@ var IO = {
 			.then((result) => {
 				if (result.syncError) {
 					alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+					HLCrecoverFailedSave()
 					return
 				}
 				hideLoader()
@@ -592,6 +625,7 @@ var IO = {
 			})
 			.catch((error) => {
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 
 		return false
@@ -602,6 +636,7 @@ var IO = {
 		// requester's own vote for this target is more than 2 days old.
 		// If the vote is only recorded, return straight away without kicking.
 		showLoader()
+		HLCsaveFailed = false
 		var csrftoken = getCookie("csrftoken")
 		return fetch("/HLC/processHLCturn/", {
 			method: "POST",
@@ -619,6 +654,7 @@ var IO = {
 			.then((result) => {
 				if (result.syncError) {
 					alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+					HLCrecoverFailedSave()
 					return
 				}
 				hideLoader()
@@ -633,6 +669,7 @@ var IO = {
 			})
 			.catch((error) => {
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 	},
 
@@ -644,6 +681,7 @@ var IO = {
 		var turn = M.gameFlow.turn
 		var phase = M.gameFlow.phase
 		showLoader()
+		HLCsaveFailed = false
 		var callData = {
 			action: "saveAfterKickout",
 			data: compressObjectToDB(model.export()),
@@ -683,9 +721,10 @@ var IO = {
 			.then((result) => {
 				var index
 				var player
-				global.latestUpdate = String(result.latestUpdate)
+				if (result.latestUpdate != undefined) global.latestUpdate = String(result.latestUpdate)
 				if (result.syncError && !ignoreSync) {
 					alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+					HLCrecoverFailedSave()
 					return
 				}
 				hideLoader()
@@ -718,6 +757,7 @@ var IO = {
 						.then((result) => {
 							if (result.syncError) {
 								alert(gettext("It appears you have an older version of the game. Please refresh the page"))
+								HLCrecoverFailedSave()
 								return
 							}
 							hideLoader()
@@ -735,6 +775,7 @@ var IO = {
 						})
 						.catch((error) => {
 							console.log("Error:", error)
+							HLCrecoverFailedSave()
 						})
 				} // END TURN 0 KICKOUT
 				else if (M.gameFlow.phase === PHASE_BUILD_FACTORY) {
@@ -763,6 +804,7 @@ var IO = {
 			.catch((error) => {
 				alert("Something went wrong during kickout. Please submit a bug report so I can restart the game")
 				console.log("Error:", error)
+				HLCrecoverFailedSave()
 			})
 	},
 
@@ -901,6 +943,33 @@ var IO = {
 
 	/* BELOW IS OTHER FUNCTIONS NOT USING -- processTurn -- IE BUG, CHAT, NOTES, REWIND_CONSENT, CHANGE_ASSISTANCE, ZOOM */
 	checkForLatestData: async function () {
+		HLCrefreshQueued = true
+		if (HLCrefreshRunning) return
+		clearTimeout(HLCrefreshTimer)
+		HLCrefreshRunning = true
+		var retryMs = 1000
+		try {
+			do {
+				HLCrefreshQueued = false
+				if (HLCrefreshBlocked() || await IO.fetchLatestData() === false) {
+					HLCrefreshQueued = true
+					if (HLCsaveFailed) retryMs = HLCRetryDelay(HLCrefreshFailures++)
+					break
+				}
+				HLCrefreshFailures = 0
+			} while (HLCrefreshQueued)
+		} catch (error) {
+			console.error("Live refresh failed:", error)
+			HLCrefreshQueued = true
+			retryMs = HLCRetryDelay(HLCrefreshFailures++)
+		} finally {
+			HLCrefreshRunning = false
+			if (HLCrefreshQueued) HLCrefreshTimer = setTimeout(function () { IO.checkForLatestData() }, retryMs)
+		}
+	},
+
+	fetchLatestData: async function () {
+		const requestedUpdate = global.latestUpdate
 		let csrftoken = getCookie("csrftoken")
 
 		// Function to fetch data from the database
@@ -919,17 +988,48 @@ var IO = {
 			}
 			const data = await response.json()
 			if (data.gameDoesNotExist === true) location.reload()
-			if (data.latest === true) return
+			if (HLCrefreshBlocked() || String(global.latestUpdate) !== String(requestedUpdate)) return false
+			const previousKickoutRequired = global.kickoutRequired
+			const previousKickName = global.playerToKickName
+			global.secondsToNextKickout = data.secondsToNextKickout
+			global.kickoutRequired = data.kickoutRequired
+			global.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+			if (data.kickoutVotesData !== undefined) global.kickoutVotesData = data.kickoutVotesData
+			if (data.kickoutVoteThreshold !== undefined) global.kickoutVoteThreshold = data.kickoutVoteThreshold
+			if (data.currentPlayers) global.currentPlayers = data.currentPlayers
+			V.renderKickoutCountdown()
+			if (data.latest === true) {
+				clearInterval(global.kickoutFlexiCountdownIntervalTimer)
+				if (global.kickoutRequired > 0 && !Rules.canPlay()) {
+					global.playerToKickName = global.currentPlayers.filter(function (name) { return name !== "HcBot" })[0]
+					// Keep an open confirmation or a "not now" choice; only the flex-time panel needs its timer restarted.
+					if (global.kickoutRequired === 1 || global.kickoutRequired !== previousKickoutRequired || global.playerToKickName !== previousKickName || $("#actions").is(":empty")) buildKickoutActions()
+				}
+				return HLCsaveFailed ? false : undefined
+			}
 			else {
+				if (M.gameFlow.phase === PHASE_SET_FOCUS && M.gameFlow.turnOrder.length === 1) {
+					window.location.reload()
+					return
+				}
+				if (M.sandboxMode) $("#newComponentDiv").remove()
 				let loadDataString = String(data.loadData)
-				global.latestUpdate = String(data.latestUpdate)
 				global.secondsToNextKickout = data.secondsToNextKickout
 				$("#actions").empty()
+				// Allow canPlay() inside reloadModel to build the recovered turn's actions.
+				if (HLCsaveFailed) global.haltPlay = false
 				// Do this to update the top line info / green player highlights
+					delete global.fullreset
 				await C.reloadModel(loadDataString)
+				global.latestUpdate = String(data.latestUpdate)
+				if (HLCsaveFailed) {
+					HLCsaveFailed = false
+					hideLoader()
+					broadcastGameUpdate()
+				}
 			}
 		} catch (error) {
-			console.error("Error fetching data:", error)
+			throw error
 		}
 	},
 
@@ -958,7 +1058,7 @@ var IO = {
 					IO.tsChat = d
 					IO.chat.child("message").set(m)
 				}
-				if (global.liveWS) HLCwebSocket.send("NEWCHATTS" + String(global.gameID))
+				broadcastChatUpdate()
 				return true
 			})
 			.catch((error) => {

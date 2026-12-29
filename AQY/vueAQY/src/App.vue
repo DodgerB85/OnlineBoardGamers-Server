@@ -18,6 +18,7 @@ import HistoryTab from "./components/HistoryTab.vue"
 
 import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import * as view from "./js/AQYview"
@@ -62,6 +63,7 @@ const currentNames = computed(() => {
 	if (!controller.isSimulPhase(store.gameflow.phase)) return controller.currentPlayerObj()?.displayName ?? ""
 	return store.gameflow.turnOrder.map((index) => store.players[index]?.displayName).filter(Boolean).join(", ")
 })
+const playerNames = computed(() => store.players.map((p) => p.displayName || p.name))
 const statusBanner = computed(() => {
 	const isMyTurn = personal.canPlay()
 	const simul = controller.isSimulPhase(store.gameflow.phase)
@@ -70,12 +72,24 @@ const statusBanner = computed(() => {
 		labels: getStatusBannerLabels(window.initData.locale, { turn: store.gameflow.turn, names: isMyTurn || !simul ? "" : currentNames.value }),
 		phase: phaseNumber.value > 0 ? `${t("aqyUi.status.phase", { number: phaseNumber.value })} · ${phaseName.value}` : phaseName.value,
 		isMyTurn,
+		isPreMove: isMyTurn && [rf.PRE_PHASE_STORE_GOODS, rf.PRE_PHASE_HARVEST, rf.PRE_PHASE_EXPLORE, rf.PRE_PHASE_FAMINE, rf.PRE_PHASE_POLLUTION].includes(store.gameflow.phase),
 		isGameOver: store.gameflow.phase === rf.PHASE_GAME_OVER,
 		isReplay: store.topMenuViews.showReplay || store.topMenuViews.generatingReplay,
 		player: !isMyTurn && !simul && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 		currentNames: !isMyTurn && simul ? currentNames.value : "",
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind) return
+	if (store.topMenuViews.generatingReplay || store.topMenuViews.showReplay) return
+	store.replayResetData = funcs.simpleExportWholeModel()
+	store.topMenuViews.showReplay = true
+	await replay.generateReplayData()
+	if (store.replayData.length === 0) return
+	const step = Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1))
+	replay.goToReplayStep(step)
+}
 
 async function initGame() {
 	personal.haltPlay = true
@@ -444,7 +458,15 @@ document.addEventListener("keyup", function (event) {
 	</svg>
 
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="playerNames"
+		:is-replay="store.topMenuViews.showReplay || store.topMenuViews.generatingReplay"
+		:is-game-over="store.gameflow.phase === rf.PHASE_GAME_OVER"
+		@open="openReplaySince" />
 
 	<transition name="turnBanner">
 		<div v-if="turnBanner" class="turn-banner">{{ turnBanner }}</div>

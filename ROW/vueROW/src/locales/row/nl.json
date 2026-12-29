@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Geschiedenisoverzicht — markeringen verschijnen op het huidige bord. Volledige herhaling is beschikbaar na afloop van het spel.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Bied {{points}}p",

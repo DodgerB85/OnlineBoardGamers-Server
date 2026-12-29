@@ -21,6 +21,7 @@
     <meta name="author" content="Online Board Gamers">
     <title>OBG - {{ gameName }}</title>
     <script data-cfasync="false" src="{% static 'Lobby/common/gamePanelTop.js' %}"></script>
+    <script data-cfasync="false" src="{% static 'Lobby/common/legacyTurnSignals.js' %}"></script>
   </head>
   <body>
     <div>
@@ -191,6 +192,10 @@
                                 data-waiting-next="{% translate 'Waiting for other players' %}"
                                 data-replay="{% translate 'Replay' %}"
                                 data-game-over="{% translate 'Game over' %}"></span>
+                        </div>
+                        <div id="replaySinceBanner" role="status" aria-live="polite" style="display:none; align-items:center; justify-content:center; gap:8px; padding:4px 8px; background:#fff3cd; border-bottom:1px solid #d8b54b; color:#4a3600; font-size:14px;">
+                          <span id="replaySinceText" style="font-weight:600;"></span>
+                          <button type="button" id="replaySinceButton" style="border:1px solid #7a5c00; border-radius:4px; background:#fffdf4; color:#4a3600; font:inherit; font-weight:700; padding:2px 10px; cursor:pointer;">{% translate "Replay" %}</button>
                         </div>
                         <div id="wholeChat">
                           <div class="chatUser">{% if user.is_authenticated %}{{ user.username }}{% endif %}</div>

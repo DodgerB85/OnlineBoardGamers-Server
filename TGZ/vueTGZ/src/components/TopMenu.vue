@@ -69,6 +69,7 @@ function toggleBug() {
 async function toggleReplay() {
 	if (store.topMenuViews.generatingReplay) return
 	if (!store.topMenuViews.showReplay) {
+		if (personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind) return
 		store.statsModeData.statsMode = false
 		store.replayResetData = funcs.exportModel(true) // FIZ
 		store.topMenuViews.showReplay = true

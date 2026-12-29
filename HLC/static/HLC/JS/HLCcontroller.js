@@ -2,6 +2,7 @@ var Controller = function (_model, _view) {
 	this.startActions = function () {
 		var i = 0
 		var j = 9
+		if (typeof replay !== "undefined" && replay.updateSinceBanner) replay.updateSinceBanner()
 		$("#QSPdiv").remove()
 
 		if (global.fullreset == undefined) {
@@ -175,7 +176,14 @@ var Controller = function (_model, _view) {
 		// remove old vies
 		$("#eligibleComponentsDiv").empty()
 		$("#componentValidationDiv").empty()
-		if (Rules.canPlay()) this.sayBeep()
+		if (window.OBGLegacyTurnSignals) {
+			window.OBGLegacyTurnSignals.update(Rules.canPlay(), {
+				audioType: global.liveNotification,
+				gameName: global.gameName,
+				icon: "/static/HLC/images/hc_icon.png",
+			})
+		}
+		if (typeof replay !== "undefined" && replay.updateSinceBanner) replay.updateSinceBanner()
 		this.startActions()
 	}
 
@@ -1832,16 +1840,6 @@ this.actionLogFactoryBuild = function (player) {
 
 		// Useed in IO.saveGame
 		return this.model
-	}
-
-	this.sayBeep = function () {
-		if (global.liveNotification > 0) {
-			if (this.beep == undefined) {
-				if (global.liveNotification == 1) this.beep = new Audio(soundPreURL + "beep.mp3")
-				if (global.liveNotification == 2) this.beep = new Audio(soundPreURL + "bell.mp3")
-			}
-			this.beep.play()
-		}
 	}
 
 	this.model = _model

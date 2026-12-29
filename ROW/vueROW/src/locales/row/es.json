@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Revisión del historial — las marcas aparecen en el tablero actual. La repetición completa está disponible al finalizar la partida.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Puja {{points}} PV",

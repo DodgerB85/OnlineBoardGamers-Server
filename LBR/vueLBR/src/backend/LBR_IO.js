@@ -7,6 +7,7 @@ import { RULES_VERSION } from "../js/LBRrules.js";
 import { historySeat } from "../js/LBRhistory.js";
 import { boardChanges } from "../js/LBRview.js";
 import i18n from "../i18n.js";
+import { retryDelay } from "../../../../Lobby/static/Lobby/common/liveRecovery.js";
 import { broadcastChatUpdate, broadcastGameUpdate } from "./LBRwebsocket.js";
 
 const API_BASE = "/LBR/";
@@ -62,6 +63,8 @@ function seatBody() {
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 let refreshQueued = false;
+let refreshRetry = null;
+let refreshFailures = 0;
 
 function newActionId() {
 	if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -234,6 +237,7 @@ export async function checkForLatestData(force = false) {
 	}
 	if (!force && store.replayIndex >= 0) return;
 
+	clearTimeout(refreshRetry);
 	try {
 		const latestUpdate = store.latestUpdate;
 		const data = await postJson(`${API_BASE}data/3/`, {
@@ -241,9 +245,19 @@ export async function checkForLatestData(force = false) {
 			latestUpdate,
 			...seatBody(),
 		});
-		if (data && latestUpdate === store.latestUpdate && !store.viewSettings.saving) importPosition(store, data);
+		refreshFailures = 0;
+		if (store.viewSettings.saving) refreshQueued = true;
+		else if (store.replayIndex >= 0 || store.viewSettings.generatingReplay) return;
+		else if (data && latestUpdate !== store.latestUpdate) {
+			clearTimeout(refreshRetry);
+			refreshRetry = setTimeout(() => checkForLatestData(), retryDelay(0));
+			return;
+		} else if (data) importPosition(store, data);
 	} catch (error) {
 		console.error("Error loading LBR game", error);
+		if (error.reload) return;
+		clearTimeout(refreshRetry);
+		refreshRetry = setTimeout(() => checkForLatestData(), retryDelay(refreshFailures++));
 	}
 }
 

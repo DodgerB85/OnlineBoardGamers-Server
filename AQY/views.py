@@ -976,12 +976,13 @@ def AQYdata(request, dataType):
 
     presenter = cast("AQYpresenter", currentGame.presenter())
 
+    if dataType in (1, 3) and currentGame.gameStatus == "FINISHED" and request.user.is_authenticated:
+        user_gp = currentGame.players.filter(player=request.user).first()
+        if user_gp and user_gp.is_pending_finish:
+            user_gp.is_pending_finish = False
+            user_gp.save()
+
     if dataType == 1:
-        if currentGame.gameStatus == "FINISHED":
-            user_gp = currentGame.players.filter(player=request.user).first()
-            if user_gp and user_gp.is_pending_finish:
-                user_gp.is_pending_finish = False
-                user_gp.save()
         returnData = {
             "gameData": currentGame.gameData,
             "secondsToNextKickout": presenter.getSecondsToNextKickout(),
@@ -1012,16 +1013,36 @@ def AQYdata(request, dataType):
         )
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         gameUpdate = int(jsonData["latestUpdate"])
         latestUpdate = int(currentGame.latestUpdate)
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, **kickoutData}, safe=False)
+        preMove = {}
+        if currentGame.phase in [
+            rfAQY.PHASE_COUNTRYSIDE_BUILDING,
+            rfAQY.PHASE_STORE_GOODS,
+            rfAQY.PHASE_HARVEST,
+            rfAQY.PHASE_EXPLORE,
+            rfAQY.PHASE_FAMINE,
+            rfAQY.PHASE_POLLUTION,
+        ] and presenter.getMoveDataTime(request.user.username) == "PRE_MOVE":
+            preMove["preMove"] = presenter.getMoveData(request.user.username)
         # Else Send game data
         return JsonResponse(
             {
                 "latest": False,
+                **preMove,
                 "gameData": currentGame.gameData,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
             }
         )

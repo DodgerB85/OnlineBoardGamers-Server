@@ -466,9 +466,12 @@
     initData.name = '{{ name|escapejs }}';
     initData.chatData = "{{ chatData|escapejs }}";
     initData.latestUpdate = {{ latestUpdateLiteral }};
+    initData.myMove = {% if myMove %}true{% else %}false{% endif %};
+
     initData.nextURL = '{{ nextURL|escapejs }}';
     initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
     initData.chatNotification = {{ chatNotification|lower }};
+    initData.yourTurnAudioType = {{ yourTurnAudioType|default:0 }};
     {% endif %}
 
     initData.kickoutVotesData = {{ kickoutVotesData|default:'{}'|script_json }};

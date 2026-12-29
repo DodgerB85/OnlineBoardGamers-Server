@@ -138,6 +138,8 @@
     initData.pov = {{pov}};
  
     initData.latestUpdate = {{latestUpdateLiteral}};
+    initData.myMove = {% if myMove %}true{% else %}false{% endif %};
+
     initData.secondsToNextKickout = {{secondsToNextKickout}};
     {% if kickoutRequired > 0 and not myMove %}
       initData.kickoutRequired = {{kickoutRequired}};

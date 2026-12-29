@@ -4,6 +4,7 @@ const MESSAGES = {
 	en: {
 		turn: "Turn {turn}",
 		yourTurn: "YOUR TURN",
+		turnAlert: "It is your turn",
 		preMove: "YOU MAY SET A PRE-MOVE",
 		waitingFor: "Waiting for {names}",
 		waitingNext: "Waiting for the next player",
@@ -13,6 +14,7 @@ const MESSAGES = {
 	de: {
 		turn: "Runde {turn}",
 		yourTurn: "DU BIST DRAN",
+		turnAlert: "Du bist am Zug",
 		preMove: "DU KANNST EINEN VORZUG FESTLEGEN",
 		waitingFor: "Warte auf {names}",
 		waitingNext: "Warte auf den nächsten Spieler",
@@ -22,6 +24,7 @@ const MESSAGES = {
 	es: {
 		turn: "Turno {turn}",
 		yourTurn: "TU TURNO",
+		turnAlert: "Es tu turno",
 		preMove: "PUEDES PREPARAR UN MOVIMIENTO",
 		waitingFor: "Esperando a {names}",
 		waitingNext: "Esperando al siguiente jugador",
@@ -31,6 +34,7 @@ const MESSAGES = {
 	fr: {
 		turn: "Tour {turn}",
 		yourTurn: "À VOUS",
+		turnAlert: "C'est à vous de jouer",
 		preMove: "VOUS POUVEZ PRÉPARER UN COUP",
 		waitingFor: "En attente de {names}",
 		waitingNext: "En attente du prochain joueur",
@@ -40,6 +44,7 @@ const MESSAGES = {
 	it: {
 		turn: "Turno {turn}",
 		yourTurn: "TOCCA A TE",
+		turnAlert: "È il tuo turno",
 		preMove: "PUOI PREPARARE UNA MOSSA",
 		waitingFor: "In attesa di {names}",
 		waitingNext: "In attesa del prossimo giocatore",
@@ -49,6 +54,7 @@ const MESSAGES = {
 	"zh-hans": {
 		turn: "第 {turn} 回合",
 		yourTurn: "轮到你了",
+		turnAlert: "轮到你了",
 		preMove: "你可以预设行动",
 		waitingFor: "等待 {names}",
 		waitingNext: "等待下一位玩家",
@@ -58,6 +64,7 @@ const MESSAGES = {
 	pt: {
 		turn: "Turno {turn}",
 		yourTurn: "É A SUA VEZ",
+		turnAlert: "É a sua vez",
 		preMove: "PODE PREPARAR UM MOVIMENTO",
 		waitingFor: "A aguardar {names}",
 		waitingNext: "A aguardar o próximo jogador",
@@ -67,6 +74,7 @@ const MESSAGES = {
 	nl: {
 		turn: "Beurt {turn}",
 		yourTurn: "JIJ BENT AAN DE BEURT",
+		turnAlert: "Jij bent aan de beurt",
 		preMove: "JE KUNT EEN VOORZET DOEN",
 		waitingFor: "Wachten op {names}",
 		waitingNext: "Wachten op de volgende speler",
@@ -132,6 +140,7 @@ export function getStatusBannerLabels(locale, { turn, names } = {}) {
 	return {
 		turn: turn === undefined || turn === null || turn === "" ? "" : format(message.turn, { turn }),
 		yourTurn: message.yourTurn,
+		turnAlert: message.turnAlert,
 		preMove: message.preMove,
 		waitingFor: names ? format(message.waitingFor, { names }) : "",
 		waitingNext: message.waitingNext,

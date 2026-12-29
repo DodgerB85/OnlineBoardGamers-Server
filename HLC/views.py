@@ -1164,6 +1164,26 @@ def HLCdata(request, dataType):
 
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        # The client needs the full queue (not just whoever is blocking the
+        # factory queue) to know every player who can still act this phase.
+        currentPlayers = presenter.getCurrentPlayersInOrderArrHLC()
+        if currentGame.gameStatus != "FINISHED" and not currentGame.players.filter(is_current=True).exists():
+            currentPlayers = []
+        if len(currentPlayers) == 0 and currentGame.gameStatus == "FINISHED":
+            currentPlayers = [presenter.getAllPlayersOrderedySeatInArray()[0]]
+        if currentGame.phase == 3 and presenter.hasMoveData(request.user.username):
+            currentPlayers = [name for name in currentPlayers if name != request.user.username]
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+            "kickoutVotesData": presenter.getKickoutVotesData(),
+            "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
+        }
         try:
             gameUpdate = int(jsonData["latestUpdate"])
             latestUpdate = int(currentGame.latestUpdate)
@@ -1177,22 +1197,22 @@ def HLCdata(request, dataType):
                     "latest": False,
                     "loadData": currentGame.gameData,
                     # Not used at the moment, in // comment
-                    "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                    "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                    "currentPlayers": currentPlayers,
+                    **kickoutData,
                     "latestUpdate": currentGame.latestUpdate,
                 },
                 safe=False,
             )
         if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+            return JsonResponse({"latest": True, "currentPlayers": currentPlayers, **kickoutData}, safe=False)
 
         return JsonResponse(
             {
                 "latest": False,
                 "loadData": currentGame.gameData,
                 # Not used at the moment, in // comment
-                "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                "currentPlayers": currentPlayers,
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
             },
             safe=False,

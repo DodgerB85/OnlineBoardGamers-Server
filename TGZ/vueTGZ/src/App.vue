@@ -23,6 +23,7 @@ import ReplayArea from "./components/ReplayArea.vue"
 import PlayerDetails from "./components/PlayerDetails.vue"
 import FooterBar from "./components/FooterBar.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import * as controller from "./js/TGZcontroller"
@@ -48,6 +49,24 @@ const statusBanner = computed(() => {
 		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind) return
+	if (store.topMenuViews.generatingReplay) return
+	if (!store.topMenuViews.showReplay) {
+		store.statsModeData.statsMode = false
+		store.replayResetData = funcs.exportModel(true)
+		store.topMenuViews.showReplay = true
+		let preCows = []
+		for (let i = 0; i < store.players.length; i++) preCows.push(store.players[i].cows)
+		await replay.generateReplayData()
+		for (let i = 0; i < store.players.length; i++) {
+			if (preCows[i] !== store.players[i].cows) store.topMenuViews.rewindErrorText = t("topMenu.gameDataMismatch")
+		}
+	}
+	if (store.replayData.length === 0) return
+	history.goToReplayStep(Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1)))
+}
 
 const turnBanner = ref("")
 let turnBannerTimer
@@ -420,7 +439,15 @@ function getSplitUIleftMinWidth() {
 <template>
 	<GameMessages top="124px" />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="store.players.map((player) => player.displayName || player.name)"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openReplaySince" />
 	<transition name="turnBanner">
 		<div v-if="turnBanner" class="turn-banner">{{ turnBanner }}</div>
 	</transition>

@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Revisione della cronologia — le evidenziazioni compaiono sulla plancia attuale. La riproduzione completa è disponibile a fine partita.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Punta {{points}} PV",

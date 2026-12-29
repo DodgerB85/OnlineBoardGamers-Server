@@ -12,6 +12,7 @@ import { useModelStore } from "../stores/ROWstore"
 import { usePersonalStore } from "../stores/ROWpersonal"
 import { decompress, loadChat, loadFinalReveal, loadRewind, reloadGameData, resign, saveGame, saveZoom, updateDataFromLoadRewind, kickout, passKickout as passKickoutRequest } from "../backend/ROW_IO"
 import { broadcastGameUpdate } from "../backend/ROWwebsocket"
+import { retryDelay } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import { ActionType, PHASE_MAIN, PHASE_GAME_OVER } from "./ROWreference"
 import * as rf from "./ROWreference"
 import { HIDDEN_INFO_ACTIONS } from "./ROWcore"
@@ -75,7 +76,7 @@ export function canAct() {
 	const g = store.game
 	if (!g) return false
 	if (g.isEnded()) return false
-	if (store.saving) return false
+	if (store.saving || store.viewSettings.performingRewind || store.viewSettings.generatingReplay) return false
 	if (store.viewSettings.showReplay) return false
 	return personal.canPlay(g.currentPlayer)
 }
@@ -340,6 +341,8 @@ export async function endTurn() {
 		store.turn--
 		store.undoSnapshot = null
 		store.touch()
+		// Rejected because the server moved on, or saved with the reply lost: adopt its position.
+		await reloadFromServer()
 	}
 }
 
@@ -389,7 +392,7 @@ export async function rewind() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	if (personal.gameID < 0) return
-	if (store.viewSettings.showReplay) {
+	if (store.viewSettings.showReplay || store.viewSettings.generatingReplay) {
 		store.gameMessages.rewindErrorText = i18n.global.t("error.exitReplayFirst")
 		return
 	}
@@ -600,17 +603,34 @@ export async function saveGameStart() {
 	if (ok) void runAutomaIfNeeded()
 }
 
+let reloadRetry = null
+let reloadFailures = 0
+
 /** Re-fetch the persisted position (websocket message or polling fallback). */
 export async function reloadFromServer() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	if (personal.gameID < 0) return
+	if (personal.gameID < 0 || (typeof window !== "undefined" && window.initData?.spoilerFree)) return
 	// Never clobber the replay view (or the pre-replay live position) while the
 	// user is reviewing history; reloading would also advance latestUpdate past
 	// the state that exitReplay restores.
 	if (store.viewSettings.showReplay) return
+	if (store.saving || store.viewSettings.performingRewind || store.viewSettings.generatingReplay) {
+		clearTimeout(reloadRetry)
+		reloadRetry = setTimeout(reloadFromServer, 1000)
+		return
+	}
+	clearTimeout(reloadRetry)
+	const requestedUpdate = personal.latestUpdate
 	try {
 		const data = await reloadGameData(personal.gameID, personal.latestUpdate)
+		reloadFailures = 0
+		if (store.viewSettings.showReplay) return
+		if (store.saving || store.viewSettings.performingRewind || store.viewSettings.generatingReplay || String(personal.latestUpdate) !== String(requestedUpdate)) {
+			clearTimeout(reloadRetry)
+			reloadRetry = setTimeout(reloadFromServer, 1000)
+			return
+		}
 		if (data.gameDoesNotExist) return
 		if (Array.isArray(data.missingPlayers)) store.missingPlayers = data.missingPlayers
 		if (data.kickoutVotesData) store.kickoutVotesData = data.kickoutVotesData
@@ -645,6 +665,8 @@ export async function reloadFromServer() {
 		void runAutomaIfNeeded()
 	} catch (error) {
 		console.error("Error reloading game data:", error)
+		clearTimeout(reloadRetry)
+		reloadRetry = setTimeout(reloadFromServer, retryDelay(reloadFailures++))
 	}
 }
 

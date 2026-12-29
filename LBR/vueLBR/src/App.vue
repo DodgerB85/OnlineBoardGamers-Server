@@ -14,6 +14,7 @@ import ReplayPanel from "./components/ReplayPanel.vue";
 import ChatPanel from "./components/ChatPanel.vue";
 import NotesPanel from "./components/NotesPanel.vue";
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue";
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue";
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js";
 
 import { useModelStore } from "./stores/LBRstore.js";
@@ -24,6 +25,7 @@ import * as controller from "./js/LBRcontroller.js";
 import * as IO from "./backend/LBR_IO.js";
 import * as WS from "./backend/LBRwebsocket.js";
 import * as replay from "./js/LBRreplay.js";
+import * as view from "./js/LBRview.js";
 import { createAiPolicy } from "./js/LBRai.js";
 import { defaultAiAction } from "./js/LBRaiActions.js";
 
@@ -44,27 +46,6 @@ if (window.initData.spoilerFree && store.game) {
 		else store.gameMessages.errorText = i18n.global.t("panel.replayUnavailable");
 	});
 }
-
-let wasMyTurn = model.isMyTurn();
-function playTurnSound() {
-	if (personal.yourTurnAudioType <= 0) return;
-	const src = personal.yourTurnAudioType === 2 ? "/static/Lobby/common/sounds/bell.mp3" : "/static/Lobby/common/sounds/beep.mp3";
-	new Audio(src).play().catch(() => {});
-}
-watch(
-	() => store.latestUpdate,
-	() => {
-		const now = model.isMyTurn();
-		if (now && !wasMyTurn && !personal.trainingGame && !window.initData.spoilerFree) playTurnSound();
-		wasMyTurn = now;
-	},
-);
-watch(
-	() => personal.pov,
-	() => {
-		wasMyTurn = model.isMyTurn();
-	},
-);
 
 const isSpectator = computed(() => personal.pov < 0);
 const seats = computed(() => Array.from({ length: store.game?.numSeats || 0 }, (_, i) => i));
@@ -98,6 +79,18 @@ const statusBanner = computed(() => {
 		player: !isMyTurn && !isGameOver && !isReplay && actor >= 0 ? { name: model.seatName(actor), background: model.seatColour(actor) } : null,
 	};
 });
+
+async function openSinceReplay({ lastOwnIndex }) {
+	if (store.replayIndex >= 0 || store.viewSettings.generatingReplay || !replay.isReplayable(store.game)) return;
+	const lastStep = Math.max(0, (store.game?.history?.length || 1) - 1);
+	if (await replay.startReplay(Math.max(0, Math.min(lastStep, lastOwnIndex)))) store.viewSettings.showReplayPanel = true;
+}
+
+const replayPlayerNames = computed(() =>
+	store.playerNames.map((_, seat) =>
+		view.historyNameFor(seat, { playerNames: store.playerNames, displayNames: store.displayNames, missingPlayers: store.missingPlayers }),
+	),
+);
 
 let aiPolicy = null;
 let aiRunning = false;
@@ -233,7 +226,17 @@ onUnmounted(() => {
 <template>
 	<GameMessages />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="store.viewSettings.saving || store.viewSettings.generatingReplay" />
+	<ReplaySinceBanner
+		:is-busy="store.viewSettings.saving || store.viewSettings.generatingReplay"
+		:history="store.game?.history || []"
+		:pov="personal.pov"
+		:player-names="replayPlayerNames"
+		:disabled="!replay.isReplayable(store.game)"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openSinceReplay"
+	/>
 	<TopMenuViews />
 	<KickoutDialog />
 	<ReplayPanel />

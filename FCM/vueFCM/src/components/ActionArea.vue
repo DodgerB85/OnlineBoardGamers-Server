@@ -29,7 +29,7 @@ const store = useModelStore()
 import { usePersonalStore } from "../stores/FCMpersonal.js"
 const personal = usePersonalStore()
 
-import { watch, computed, ref } from "vue"
+import { watch, computed, ref, onUnmounted } from "vue"
 
 const prePhaseMode = ref(null)
 function startPrePhase(mode) {
@@ -162,14 +162,18 @@ function isLastVoteRequired() {
 	return kickoutVoteCount() + 1 >= store.kickoutVoteThreshold
 }
 const soloKickoutCountdown = ref("")
+let soloKickoutCountdownTimer = null
 function updateSoloKickoutCountdown() {
 	if (personal.finishedGame) {
-		clearInterval(personal.kickoutCountdownIntervalTimer)
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		soloKickoutCountdown.value = ""
 		return
 	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		soloKickoutCountdown.value = ""
 		return
 	}
@@ -179,20 +183,27 @@ function updateSoloKickoutCountdown() {
 	const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0")
 	const seconds = String(totalSeconds % 60).padStart(2, "0")
 	soloKickoutCountdown.value = hours + ":" + minutes + ":" + seconds
-	if (remainingMs <= 0) soloKickoutCountdown.value = ""
+	if (remainingMs <= 0) {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
+		soloKickoutCountdown.value = ""
+	}
 }
 watch(
 	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		if (personal.pov < 0) return
 		updateSoloKickoutCountdown()
-		if (soloKickoutCountdown.value !== "") {
-			clearInterval(personal.kickoutCountdownIntervalTimer)
-			personal.kickoutCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
-		}
+		if (soloKickoutCountdown.value !== "") soloKickoutCountdownTimer = setInterval(updateSoloKickoutCountdown, 1000)
 	},
 	{ immediate: true }
 )
+onUnmounted(() => {
+	clearInterval(soloKickoutCountdownTimer)
+	soloKickoutCountdownTimer = null
+})
 
 function localClickResign() {
 	if (store.context.action !== rf.ACT_CONFIRM_RESIGN) {
