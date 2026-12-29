@@ -69,6 +69,7 @@ fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, boo
         state.london_deck.len(),
         state.law_deck.len(),
         state.tile_stack.len(),
+        state.ai_deck.len(),
     );
     apply(state, seat, action)?;
     let after = (
@@ -76,6 +77,7 @@ fn transition(state: &mut State, seat: u8, action: &Action) -> Result<(bool, boo
         state.london_deck.len(),
         state.law_deck.len(),
         state.tile_stack.len(),
+        state.ai_deck.len(),
     );
     Ok((before != after, state.decision.seat != Some(seat)))
 }
@@ -146,8 +148,24 @@ fn seat_view(state: &State, seat: u8) -> Value {
         view["deploy"] = json!({"force": state.ctx.cur, "strength": state.empire_strength(state.ctx.target)});
     }
     view["lastNotes"] = json!(notes_since(state, state.log_mark.min(state.log.len())));
+    view["aiCard"] = json!(ai_card(state));
     view["log"] = json!([]);
     view
+}
+
+/// How the Crown breaks ties now: the faceup AI card, read against the public back of the deck's top card.
+fn ai_card(state: &State) -> Option<Value> {
+    let cards = &crate::data::data().ai_cards;
+    let face = &cards[usize::from(state.ai_face?)];
+    let top = &cards[usize::from(*state.ai_deck.last()?)];
+    Some(json!({
+        // cards share backs: the first one with this back stands for it, so the top card stays secret
+        "back": cards.iter().position(|card| card.back == top.back),
+        "presidencies": state.ai_presidencies(),
+        "clockwise": state.ai_clockwise(),
+        "splay": face.splay,
+        "regions": face.regions,
+    }))
 }
 
 /// The dice rolls recorded in the engine log from `from` on.
@@ -675,6 +693,37 @@ mod tests {
         let top = *state.tile_stack.last().unwrap();
         assert_eq!(view["tileTop"], crate::data::data().tile_region[top as usize]);
         assert!(view["tile_stack"].as_array().unwrap().iter().all(|t| t == 255));
+    }
+
+    #[test]
+    fn views_show_the_ai_card_but_only_the_back_of_the_next_one() {
+        let mut state = opening(r#"{"players":2,"scenario":"1710","seed":7}"#).unwrap();
+        // card 1 is faceup, card 10 is next: its back reads Bengal, Bombay, Madras, like card 8's
+        state.ai_face = Some(0);
+        state.ai_deck = vec![3, 9];
+        let view = seat_view(&state, 0);
+        assert_eq!(view["ai_deck"], json!([255, 255]));
+        assert_eq!(view["aiCard"]["back"], 7);
+        assert_eq!(view["aiCard"]["presidencies"], json!([2, 1, 0]));
+        assert_eq!(view["aiCard"]["clockwise"], false);
+    }
+
+    #[test]
+    fn flipping_an_ai_card_is_a_reveal() {
+        let mut state = opening(r#"{"players":2,"scenario":"1710","seed":7}"#).unwrap();
+        let mut flips = 0;
+        while !state.is_over() {
+            let (face, rng) = (state.ai_face, state.rng);
+            let action = passive(&state).unwrap();
+            let seat = state.decision.seat.unwrap();
+            let (revealed, _) = transition(&mut state, seat, &action).unwrap();
+            // no die roll or shuffle came with it
+            if state.ai_face != face && state.rng == rng {
+                assert!(revealed, "a preview must not show the new card");
+                flips += 1;
+            }
+        }
+        assert!(flips > 0);
     }
 
     #[test]

@@ -5,7 +5,7 @@ import Dice from "./Dice.vue";
 import { t } from "../protocol.js";
 
 const props = defineProps({
-	panel: String, notes: String, name: String, messages: Array, playerNames: Array,
+	panel: String, notes: String, name: String, messages: Array, playerNames: Array, playerName: Function,
 	events: Array, historyError: String, historyLoading: Boolean, replayStep: Number,
 	busy: Boolean, practice: Boolean, votes: Object, locale: String,
 	request: Function, rewind: Function, turnError: String,
@@ -96,11 +96,11 @@ async function submit(kind, value) {
 						<span v-if="event.seat != null" class="seatDot" :style="{ background: seatColours[event.seat] }"></span>
 						<time v-if="event.time != null">{{ dateFormat.format(event.time * 1000) }}</time>
 					</div>
-					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event, (seat) => playerNames[seat]) }}</a>
+					<a href="#" class="stepLink" :aria-current="replayStep === event.step ? 'step' : undefined" @click.prevent="replayStep != null ? emit('step', event.step) : emit('preview', event.step)">{{ historyLabel(event, playerName) }}</a>
 					<div v-for="(roll, i) in event.rolls" :key="'r' + i" class="rollRow"><Dice :dice="roll.dice" /> {{ rollText(roll, false, event.rolls[i - 1], event.choice?.play) }}</div>
-					<div v-for="(note, i) in event.notes" :key="'n' + i">{{ noteText(note, (seat) => playerNames[seat]) }}</div>
-					<div v-if="event.auto">{{ autoText(event.auto, (seat) => playerNames[seat]) }}</div>
-					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerNames[event.winner] }}</div>
+					<div v-for="(note, i) in event.notes" :key="'n' + i">{{ noteText(note, playerName) }}</div>
+					<div v-if="event.auto">{{ autoText(event.auto, playerName) }}</div>
+					<div v-if="event.finished">{{ event.winner == null ? t("Game over") : t("Winner") + " · " + playerName(event.winner) }}</div>
 				</li>
 			</ol>
 		</section>
