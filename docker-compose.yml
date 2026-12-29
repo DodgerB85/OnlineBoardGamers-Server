@@ -128,6 +128,8 @@ services:
     volumes:
       - ./IND/vueIND/src:/app/src
       - ./IND/static/IND:/static/IND
+      - ./Lobby/static/Lobby/common:/Lobby/static/Lobby/common:ro
+      - ./tools/viteLogger.mjs:/tools/viteLogger.mjs:ro
     ports:
       - "3024:3024"
 

@@ -88,6 +88,7 @@ function localRemoveShippingRow(entry) {
 	store.context.action = rf.ACT_NONE
 
 	store.stopFlashingGoodsJourney()
+	model.abandonCurrentGoodJourney()
 	model.UNdeliverGoodsToCity_core(controller.currentPlayerIndex(), entry)
 	const index = store.context.historyObj.findIndex((item) => {
 		// Custom comparison logic - you may need to adjust this based on your object structure
