@@ -1,3 +1,4 @@
+import { createResyncQueue } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import * as funcs from "../js/FCMfuncs.js"
 import * as WS from "./FCMwebsocket.js"
 import * as controller from "../js/FCMcontroller.js"
@@ -25,7 +26,7 @@ function restartKickoutTimers() {
 	if (personal.secondsToNextKickout <= 1200) {
 		personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
 	}
-	if (personal.kickoutRequired === 1 && personal.secondsToNextKickout <= 1200) {
+	if (personal.kickoutRequired === 1) {
 		personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
 	}
 }
@@ -114,6 +115,7 @@ export async function unlockTurn(type) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	personal.moveDataRaw = ""
 	store.gameflow.turnOrder.push(personal.pov)
@@ -149,6 +151,7 @@ export async function unlockTurn(type) {
 		if (result.syncError) {
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
 			store.viewSettings.showGameLoader = false
+			recoverFailedSave()
 			return
 		}
 
@@ -159,6 +162,7 @@ export async function unlockTurn(type) {
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorOccurred", { error: String(error) })
 		store.viewSettings.showGameLoader = false
+		recoverFailedSave()
 	}
 }
 
@@ -169,6 +173,7 @@ export async function saveAndUpdateNotifictions(playerIndexesToNotify, referring
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	try {
 		const response = await fetch("/FCM/processTurn/", {
@@ -189,6 +194,7 @@ export async function saveAndUpdateNotifictions(playerIndexesToNotify, referring
 		if (_result.syncError) {
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
 			store.viewSettings.showGameLoader = false
+			recoverFailedSave()
 			return
 		}
 
@@ -201,78 +207,64 @@ export async function saveAndUpdateNotifictions(playerIndexesToNotify, referring
 		console.error("Error fetching data:", error)
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorSavingGame")
 		reportSaveError("FCM save and notify error", `referringPhase=${referringPhase}, LU=${personal.latestUpdate}`, error)
+		recoverFailedSave()
 	}
 }
 
-export async function loadGame() {
+// Restore the fetched position together with the player's own submitted move.
+function restoreLoadedGame(result) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
-	let csrftoken = funcs.getCookie("csrftoken")
-
-	await fetch("/FCM/processTurn/", {
-		method: "POST",
-		body: JSON.stringify({
-			action: "loadNew",
-			gameID: personal.gameID,
-		}),
-		headers: { "X-CSRFToken": csrftoken },
-	})
-		.then((response) => response.json())
-		.then((result) => {
-			let loadDataString = String(result.loadData)
-			personal.latestUpdate = String(result.latestUpdate)
-			personal.secondsToNextKickout = result.secondsToNextKickout
-			if (result.kickoutRequired != null) personal.kickoutRequired = result.kickoutRequired
-			if (result.kickoutVotesData) store.kickoutVotesData = typeof result.kickoutVotesData === "string" ? JSON.parse(result.kickoutVotesData) : result.kickoutVotesData
-			if (result.kickoutVoteThreshold != null) store.kickoutVoteThreshold = result.kickoutVoteThreshold
-			// Keep the snapshot importFCMmodel rebuilds the grid from (FCMfuncs) up to
-			// date, or live updates resurrect the page-load map (stale UP tile slots)
-			window.initData.startingMap = Array.isArray(result.startingMap) ? result.startingMap : JSON.parse(result.startingMap)
-			if (result.seatPlayerNames) window.initData.seatPlayerNames = result.seatPlayerNames
-			if (result.myName) window.initData.name = result.myName
-			//let suppressActions = false
-			//if (result.specialData) suppressActions = true
-			// Do this to update the top line info / green player highlights
-			funcs.importFCMmodel(loadDataString, false, false)
-			personal.moveDataRaw = result.specialData
-			if (personal.pov >= 0) store.players[personal.pov].OOBpreference = result.OOBpreference
-			// Match fresh page load: wipe highlights / toasts / client-only fire state from the previous snapshot
-			context.clearAllHighlights()
-			store.context.justFired.splice(0)
-			store.clearMessages()
-			// Restore pending move visuals like initGame (before startPlayerTurn: canPlay clears it for a fresh move;
-			// !canPlay early-outs so a submitted move stays visible)
-			if (personal.pov >= 0 && result.specialData) {
-				if (store.gameflow.phase >= rf.PHASE_WORKING_DAY && store.gameflow.phase !== rf.PHASE_CLEAN_UP) {
-					let decompressedData = funcs.decompressData(result.specialData)
-					if (decompressedData) decompressedData[0] = store.players[personal.pov].name
-					if (decompressedData && decompressedData[0] === store.players[personal.pov].name) store.context.preMoveData = decompressedData[3]
-				} else if (store.gameflow.phase === rf.PHASE_RESTRUCTURING) {
-					let decompressedData = funcs.decompressData(result.specialData)
-					if (decompressedData) decompressedData[0] = store.players[personal.pov].name
-					if (decompressedData && decompressedData[0] === store.players[personal.pov].name) {
-						store.players[personal.pov].beach = [...decompressedData[3][0]]
-						store.players[personal.pov].employees = [...decompressedData[3][1]]
-						if (decompressedData[3][2]) store.players[personal.pov].OOBpreference = decompressedData[3][2]
-					}
-				}
+	let loadDataString = String(result.loadData)
+	personal.latestUpdate = String(result.latestUpdate)
+	personal.secondsToNextKickout = result.secondsToNextKickout
+	if (result.kickoutRequired != null) personal.kickoutRequired = result.kickoutRequired
+	if (result.kickoutVotesData) store.kickoutVotesData = typeof result.kickoutVotesData === "string" ? JSON.parse(result.kickoutVotesData) : result.kickoutVotesData
+	if (result.kickoutVoteThreshold != null) store.kickoutVoteThreshold = result.kickoutVoteThreshold
+	// Keep the snapshot importFCMmodel rebuilds the grid from (FCMfuncs) up to
+	// date, or live updates resurrect the page-load map (stale UP tile slots)
+	window.initData.startingMap = Array.isArray(result.startingMap) ? result.startingMap : JSON.parse(result.startingMap)
+	if (result.seatPlayerNames) window.initData.seatPlayerNames = result.seatPlayerNames
+	if (result.myName) window.initData.name = result.myName
+	//let suppressActions = false
+	//if (result.specialData) suppressActions = true
+	// Do this to update the top line info / green player highlights
+	funcs.importFCMmodel(loadDataString, false, false)
+	personal.moveDataRaw = result.specialData
+	if (personal.pov >= 0) store.players[personal.pov].OOBpreference = result.OOBpreference
+	// Match fresh page load: wipe highlights / toasts / client-only fire state from the previous snapshot
+	context.clearAllHighlights()
+	store.context.justFired.splice(0)
+	store.clearMessages()
+	// Restore pending move visuals like initGame (before startPlayerTurn: canPlay clears it for a fresh move;
+	// !canPlay early-outs so a submitted move stays visible)
+	if (personal.pov >= 0 && result.specialData) {
+		if (store.gameflow.phase >= rf.PHASE_WORKING_DAY && store.gameflow.phase !== rf.PHASE_CLEAN_UP) {
+			let decompressedData = funcs.decompressData(result.specialData)
+			if (decompressedData) decompressedData[0] = store.players[personal.pov].name
+			if (decompressedData && decompressedData[0] === store.players[personal.pov].name) store.context.preMoveData = decompressedData[3]
+		} else if (store.gameflow.phase === rf.PHASE_RESTRUCTURING) {
+			let decompressedData = funcs.decompressData(result.specialData)
+			if (decompressedData) decompressedData[0] = store.players[personal.pov].name
+			if (decompressedData && decompressedData[0] === store.players[personal.pov].name) {
+				store.players[personal.pov].beach = [...decompressedData[3][0]]
+				store.players[personal.pov].employees = [...decompressedData[3][1]]
+				if (decompressedData[3][2]) store.players[personal.pov].OOBpreference = decompressedData[3][2]
 			}
+		}
+	}
 
-			if (store.gameflow.phase !== rf.PHASE_SETUP_MODULES) personal.haltPlay = false
-			controller.startPlayerTurn(false)
-			restartKickoutTimers()
-		})
-		.catch((error) => {
-			console.log("Error:", error)
-		})
+	if (store.gameflow.phase !== rf.PHASE_SETUP_MODULES) personal.haltPlay = false
+	if (personal.pov >= 0) controller.startPlayerTurn(false)
+	restartKickoutTimers()
 }
-
 
 export async function saveInProgressMap() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.clearMessages()
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	// NEW: Trigger connection but don't wait for it here
 	if (personal.liveWS && (!WS.FCMwebSocket || WS.FCMwebSocket.readyState !== WebSocket.OPEN)) {
@@ -324,13 +316,14 @@ export async function saveInProgressMap() {
 	})
 		.then((response) => response.json())
 		.then((result) => {
-			personal.latestUpdate = String(result.latestUpdate)
 			personal.saveRewind = false
 
 			if (result.syncError) {
 				store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+				recoverFailedSave()
 				return
 			}
+			personal.latestUpdate = String(result.latestUpdate)
 			store.viewSettings.showGameLoader = false
 
 			personal.secondsToNextKickout = result.secondsToNextKickout
@@ -346,6 +339,7 @@ export async function saveInProgressMap() {
 		})
 		.catch((error) => {
 			console.log("Error:", error)
+			recoverFailedSave()
 		})
 }
 
@@ -354,6 +348,7 @@ export async function saveModuleSelection(moduleIndex) {
 	const personal = usePersonalStore()
 	store.clearMessages()
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 	personal.haltPlay = true
 
 	store.gameflow.turnOrder.push(store.gameflow.turnOrder.shift())
@@ -417,12 +412,13 @@ export async function saveModuleSelection(moduleIndex) {
 	})
 		.then((response) => response.json())
 		.then((result) => {
-			personal.latestUpdate = String(result.latestUpdate)
 
 			if (result.syncError) {
 				store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+				recoverFailedSave()
 				return
 			}
+			personal.latestUpdate = String(result.latestUpdate)
 			store.viewSettings.showGameLoader = false
 
 			personal.secondsToNextKickout = result.secondsToNextKickout
@@ -437,6 +433,7 @@ export async function saveModuleSelection(moduleIndex) {
 		.catch((error) => {
 			console.log("Error:", error)
 			personal.haltPlay = false
+			recoverFailedSave()
 		})
 }
 
@@ -449,6 +446,7 @@ export async function saveGameNormal(saveRewind, restartAnySimulPhase, isPointle
 	const personal = usePersonalStore()
 	store.clearMessages()
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 	personal.haltPlay = true
 
 	// Tutorial game: the whole model lives in the browser, so there is nothing to
@@ -599,6 +597,7 @@ export async function saveGameNormal(saveRewind, restartAnySimulPhase, isPointle
 			personal.haltPlay = true
 			store.viewSettings.showGameLoader = false
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+			recoverFailedSave()
 			return
 		}
 
@@ -750,6 +749,7 @@ export async function saveGameNormal(saveRewind, restartAnySimulPhase, isPointle
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorSavingGame")
 		store.gameMessages.retrySave = () => saveGameNormal(saveRewind, restartAnySimulPhase, isPointlessMove, extraPostData)
 		reportSaveError("FCM save error", `turn=${store.gameflow.turn}, phase=${store.gameflow.phase}, LU=${postData.latestUpdate}, nextPlayer=${postData.nextPlayer?.[0] || "none"}`, error)
+		recoverFailedSave()
 	}
 }
 
@@ -759,6 +759,7 @@ export async function savePreTurn(preMoveDataRaw) {
 	const personal = usePersonalStore()
 	if (personal.tutorial) return // Tutorial game is never persisted
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -784,6 +785,7 @@ export async function savePreTurn(preMoveDataRaw) {
 		const data = await response.json()
 		if (data.syncError) {
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+			recoverFailedSave()
 			return
 		}
 
@@ -792,6 +794,7 @@ export async function savePreTurn(preMoveDataRaw) {
 	} catch (error) {
 		console.error("Error saving pre-move:", error)
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorSavingPreMove")
+		recoverFailedSave()
 	}
 }
 
@@ -800,6 +803,7 @@ export async function saveOOBpreference() {
 	const personal = usePersonalStore()
 	if (personal.tutorial) return // Tutorial game is never persisted
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	let OOBpreference = 0
 	if (personal.pov >= 0) OOBpreference = store.players[personal.pov].OOBpreference
@@ -824,6 +828,7 @@ export async function saveOOBpreference() {
 		store.viewSettings.showGameLoader = false
 		if (result.syncError) {
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+			recoverFailedSave()
 			return false
 		}
 		if (result.OOBsaved) {
@@ -836,6 +841,7 @@ export async function saveOOBpreference() {
 		console.error("Error saving OOB preference:", error)
 		store.viewSettings.showGameLoader = false
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorSavingTurnOrderPreference")
+		recoverFailedSave()
 		return false
 	}
 }
@@ -848,6 +854,7 @@ export async function saveSimulMove(moveData, continueFromStalledGame = false, p
 	store.gameMessages.retrySave = null
 	store.gameMessages.errorText = ""
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 	personal.haltPlay = true
 	// Keep an untouched copy for Retry: processSimulMoveData may mutate moveData.
 	const retryMoveData = JSON.parse(JSON.stringify(moveData))
@@ -933,6 +940,7 @@ export async function saveSimulMove(moveData, continueFromStalledGame = false, p
 		if (data.syncError) {
 			store.viewSettings.showGameLoader = false
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
+			recoverFailedSave()
 			return
 		}
 		// If not ALL ready (IE data.ready tells you who is NOT ready)
@@ -996,15 +1004,16 @@ export async function saveSimulMove(moveData, continueFromStalledGame = false, p
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorSavingGame")
 		store.gameMessages.retrySave = () => saveSimulMove(retryMoveData, continueFromStalledGame, passKickoutFor, passKickoutSeat)
 		reportSaveError("FCM simul move save error", `LU=${personal.latestUpdate}`, error)
+		recoverFailedSave()
 	}
 }
-
 
 
 export async function kickout(kickedPlayerIndex) {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.viewSettings.showGameLoader = true
+	saveFailed = false
 
 	let kickedName = store.players[kickedPlayerIndex].name
 
@@ -1032,6 +1041,7 @@ export async function kickout(kickedPlayerIndex) {
 		if (data.syncError) {
 			store.gameMessages.errorText = i18n.global.t("FCM_IO.olderVersionRefresh")
 			store.viewSettings.showGameLoader = false
+			recoverFailedSave()
 			return null
 		}
 
@@ -1083,6 +1093,7 @@ export async function kickout(kickedPlayerIndex) {
 		console.error("Error kicking:", error)
 		store.viewSettings.showGameLoader = false
 		store.gameMessages.errorText = i18n.global.t("FCM_IO.errorKicking")
+		recoverFailedSave()
 		return null
 	}
 }
@@ -1328,54 +1339,84 @@ export async function updateDataFromLoadRewind() {
 }
 
 /* BELOW IS OTHER FUNCTIONS NOT USING -- processTurn -- IE BUG, CHAT, NOTES, REWIND_CONSENT, CHANGE_ASSISTANCE, ZOOM */
-export async function checkForLatestData() {
+function resyncKickoutCountdown(data) {
+	const personal = usePersonalStore()
+	if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+	if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+	if (Array.isArray(data.KickoutFlexiDataArray)) window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+	clearInterval(personal.kickoutCountdownIntervalTimer)
+	clearInterval(personal.flexiKickoutCountdownIntervalTimer)
+	if (personal.finishedGame || personal.trainingGame) return
+	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (personal.kickoutRequired === 1) {
+		const name = controller.currentPlayerObj()?.name
+		const used = (window.initData.KickoutFlexiDataArray || []).find((entry) => entry[0] === name)?.[1] || 0
+		personal.flexiSecondsToNextKickout = Math.max(0, 86400 - used + personal.secondsToNextKickout)
+		personal.flexiKickoutCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+	}
+}
+
+let saveFailed = false
+
+// After a rejected or unconfirmed save, let a newer server version replace the
+// stuck position. While the version is unchanged, the error and any retry stay up.
+function recoverFailedSave() {
+	saveFailed = true
+	checkForLatestData()
+}
+
+function isLiveRefreshBlocked() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
+	return Boolean((!saveFailed && (personal.haltPlay || store.viewSettings.showGameLoader)) || store.viewSettings.showReplay || store.viewSettings.generatingReplay || store.viewSettings.performingRewind || store.viewSettings.alreadyRewinding)
+}
+
+export const checkForLatestData = createResyncQueue(async () => {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.trainingGame || personal.tutorial || window.initData?.spoilerFree || !personal.gameID || personal.gameID < 0) return
+	if (isLiveRefreshBlocked()) return false
+	const requestedUpdate = personal.latestUpdate
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	// Function to fetch data from the database
-	try {
-		const response = await fetch("/FCM/data/3/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				latestUpdate: personal.latestUpdate,
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
+	const response = await fetch("/FCM/data/3/", {
+		method: "POST",
+		body: JSON.stringify({
+			gameID: personal.gameID,
+			latestUpdate: personal.latestUpdate,
+		}),
+		headers: { "X-CSRFToken": csrftoken },
+	})
 
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.gameDoesNotExist === true) location.reload()
-		if (data.latest === true) return
-		// Module drafting state only arrives with the HTML, so a plain model import
-		// would leave externalStartingOptions stale (already-drafted modules look
-		// available again). Reload like FCMwebsocket does for phase 13.
-		else if (store.gameflow.phase === rf.PHASE_SETUP_MODULES) location.reload()
-		else {
-			let loadDataString = String(data.loadData)
-			personal.latestUpdate = String(data.latestUpdate)
-			personal.secondsToNextKickout = data.secondsToNextKickout
-			restartKickoutTimers()
-			//let suppressActions = false
-			//if (data.specialData) suppressActions = true
-			if (data.startingMap != null) window.initData.startingMap = Array.isArray(data.startingMap) ? data.startingMap : JSON.parse(data.startingMap)
-			if (data.seatPlayerNames) window.initData.seatPlayerNames = data.seatPlayerNames
-			if (data.myName) window.initData.name = data.myName
-			funcs.importFCMmodel(loadDataString)
-			// Match fresh page load / old C.reloadModel: clear stale highlights + fire state, then rebuild turn UI
-			// (import zeros summary totals; without startPlayerTurn, hire.total stays 0 → hired.length === total+1)
-			context.clearAllHighlights()
-			store.context.justFired.splice(0)
-			store.clearMessages()
-			if (personal.pov >= 0) controller.startPlayerTurn(true)
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
+	if (!response.ok) {
+		throw new Error("Network response was not ok")
 	}
-}
+	const data = await response.json()
+	if (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate)) return false
+	if (data.gameDoesNotExist === true) location.reload()
+	if (data.latest === true) {
+		resyncKickoutCountdown(data)
+		return saveFailed ? false : undefined
+	}
+	// Module drafting state only arrives with the HTML, so a plain model import
+	// would leave externalStartingOptions stale (already-drafted modules look
+	// available again). Reload like FCMwebsocket does for phase 13.
+	else if (store.gameflow.phase === rf.PHASE_SETUP_MODULES) location.reload()
+	else {
+		const failedSaveText = saveFailed ? store.gameMessages.errorText : ""
+		restoreLoadedGame(data)
+		window.initData.latestUpdate = data.latestUpdate
+		resyncKickoutCountdown(data)
+		if (saveFailed) {
+			saveFailed = false
+			store.viewSettings.showGameLoader = false
+			store.gameMessages.errorText = failedSaveText
+			WS.broadcastGameUpdate()
+		}
+	}
+
+})
 
 export async function copyGameToNewPracticeGame() {
 	const personal = usePersonalStore()
@@ -1396,7 +1437,6 @@ export async function copyGameToNewPracticeGame() {
 	if (!response.ok) throw new Error("Unable to create practice game")
 	return response.json()
 }
-
 
 export async function sendChatMessage(newEntry) {
 	const store = useModelStore()
@@ -1509,7 +1549,6 @@ export async function saveNotes() {
 	}
 }
 
-
 export async function saveAssistance(assistance) {
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -1535,7 +1574,6 @@ export async function submitRewindConsent(consentLevel) {
 	}
 	castVote(rf.REWIND_CONSENT_VOTE_TOPIC, consentLevel)
 }
-
 
 export async function sendDiscordWebhook(message) {
 	let csrftoken = funcs.getCookie("csrftoken")

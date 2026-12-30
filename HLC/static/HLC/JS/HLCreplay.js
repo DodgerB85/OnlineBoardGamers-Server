@@ -32,7 +32,71 @@ var replay = {
 		this.setupDone = []
 		this.desyncCount = 0
 		this.lastPlayerIndex = -1
+		$("#replaySinceButton")
+			.off("click")
+			.on("click", function () {
+				replay.openSinceLastTurn()
+			})
 		return this
+	},
+
+	sinceLastTurnInfo: function () {
+		if (global.pov == undefined || global.pov < 0) return null
+		var logs = (this.showingReplay ? this.originalLogs : M.logs) || []
+		if (!logs.length) return null
+		function isMoveLog(entry) {
+			if (!entry || entry.action === Log.NEW_TURN || entry.action === Log.SALES_SUMMARY || entry.action === Log.GAME_END) return false
+			var seat = entry.player
+			return typeof seat === "number" && seat >= 0 && seat < M.players.length
+		}
+		var lastOwn = -1
+		for (var i = logs.length - 1; i >= 0; i--) {
+			if (isMoveLog(logs[i]) && logs[i].player === global.pov) {
+				lastOwn = i
+				break
+			}
+		}
+		if (lastOwn < 0 || lastOwn >= logs.length - 1) return null
+		var counts = {}
+		var count = 0
+		for (var j = lastOwn + 1; j < logs.length; j++) {
+			var entry = logs[j]
+			if (!isMoveLog(entry)) continue
+			var seat = entry.player
+			counts[seat] = (counts[seat] || 0) + 1
+			count += 1
+		}
+		if (count === 0) return null
+		var actors = Object.keys(counts).map(function (seat) {
+			return M.players[Number(seat)].name + " (" + counts[seat] + ")"
+		})
+		return { lastOwnIndex: lastOwn, count: count, actors: actors }
+	},
+
+	updateSinceBanner: function () {
+		var banner = document.getElementById("replaySinceBanner")
+		if (!banner) return
+		var info = this.showingReplay || this.generatingData || global.finishedGame || (M && M.gameEnded) ? null : this.sinceLastTurnInfo()
+		if (!info) {
+			banner.style.display = "none"
+			return
+		}
+		var count = info.count
+		var base
+		if (count === 1) base = typeof gettext === "function" ? gettext("1 move since your last turn") : "1 move since your last turn"
+		else {
+			var template = typeof gettext === "function" ? gettext("%(count)s moves since your last turn") : "%(count)s moves since your last turn"
+			base = template.replace("%(count)s", String(count))
+		}
+		document.getElementById("replaySinceText").textContent = info.actors.length ? base + " · " + info.actors.join(", ") : base
+		banner.style.display = "flex"
+	},
+
+	openSinceLastTurn: async function () {
+		if (this.showingReplay || this.generatingData) return
+		var info = this.sinceLastTurnInfo()
+		if (!info) return
+		await this.toggleReplayMode(info.lastOwnIndex)
 	},
 
 	/**************************************************************************************************************
@@ -41,10 +105,11 @@ var replay = {
 	 *
 	 **************************************************************************************************************/
 
-	toggleReplayMode: async function () {
+	toggleReplayMode: async function (startStep) {
 		if (this.generatingData) return
 
 		if (!this.showingReplay) {
+			if (global.haltPlay || $("#loader").is(":visible")) return
 			this.showingReplay = true
 			this.generatingData = true
 			this.replayError = ""
@@ -67,10 +132,16 @@ var replay = {
 			}
 
 			// The walk leaves the view showing whatever resetDataForReplay rendered at the start, so
-			// load the final step to actually display it
-			this.goToReplayStep(this.replayStep)
+			// load the target step to actually display it.
+			var targetStep = this.replayStep
+			if (startStep !== undefined && startStep !== null) {
+				var n = Number(startStep)
+				if (Number.isFinite(n)) targetStep = Math.max(0, Math.min(this.replayData.length - 1, Math.floor(n)))
+			}
+			this.goToReplayStep(targetStep)
 			// goToReplayStep bails out before touching the area when there is nothing to step through
 			this.updateReplayArea()
+			if (this.updateSinceBanner) this.updateSinceBanner()
 
 			$("body").addClass("greyBackground")
 			$("body").removeClass("blueBackground")
@@ -89,6 +160,7 @@ var replay = {
 			C.view.reloadModel(M)
 			Log.refreshHistory(M)
 			C.startActions()
+			if (this.updateSinceBanner) this.updateSinceBanner()
 
 			// A replay must never let the same action be taken twice, so reset back to the start of the turn
 			if (global.fullreset != undefined) C.reset(true)

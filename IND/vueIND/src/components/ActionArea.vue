@@ -284,14 +284,18 @@ function isLastVoteRequired() {
 	return kickoutVoteCount() + 1 >= store.kickoutVoteThreshold
 }
 const soloKickoutCountdown = ref("")
+let soloKickoutCountdownTimer = null
 function updateSoloKickoutCountdown() {
 	if (personal.finishedGame) {
-		if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		soloKickoutCountdown.value = ""
 		return
 	}
 	const myVote = myKickoutVote()
 	if (!myVote || myVote[0] !== currentKickoutTarget()) {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		soloKickoutCountdown.value = ""
 		return
 	}
@@ -302,6 +306,8 @@ function updateSoloKickoutCountdown() {
 	const seconds = String(totalSeconds % 60).padStart(2, "0")
 	soloKickoutCountdown.value = hours + ":" + minutes + ":" + seconds
 	if (remainingMs <= 0) {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		soloKickoutCountdown.value = ""
 		return
 	}
@@ -309,11 +315,10 @@ function updateSoloKickoutCountdown() {
 watch(
 	() => (personal.pov >= 0 ? store.kickoutVotesData[store.players[personal.pov]?.name] : false),
 	() => {
+		clearInterval(soloKickoutCountdownTimer)
+		soloKickoutCountdownTimer = null
 		updateSoloKickoutCountdown()
-		if (soloKickoutCountdown.value !== "") {
-			if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
-			personal.kickoutCountdownIntervalTimer = setInterval(updateSoloKickoutCountdown, 1000)
-		}
+		if (soloKickoutCountdown.value !== "") soloKickoutCountdownTimer = setInterval(updateSoloKickoutCountdown, 1000)
 	},
 	{ immediate: true }
 )
@@ -361,7 +366,7 @@ onMounted(() => window.addEventListener("keydown", handleGlobalShortcut))
 
 onUnmounted(() => {
 	window.removeEventListener("keydown", handleGlobalShortcut)
-	if (personal.kickoutCountdownIntervalTimer != undefined) clearInterval(personal.kickoutCountdownIntervalTimer)
+	if (soloKickoutCountdownTimer != undefined) clearInterval(soloKickoutCountdownTimer)
 })
 /*function localReplaceExternalTournamentPlayer() {
 	IO.replaceExternalTournamentPlayer()

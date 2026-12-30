@@ -2,6 +2,7 @@ var Controller = function (_model, _view) {
 	this.startActions = function () {
 		var i = 0
 		var j = 9
+		if (typeof replay !== "undefined" && replay.updateSinceBanner) replay.updateSinceBanner()
 		$("#QSPdiv").remove()
 
 		if (global.fullreset == undefined) {
@@ -175,7 +176,14 @@ var Controller = function (_model, _view) {
 		// remove old vies
 		$("#eligibleComponentsDiv").empty()
 		$("#componentValidationDiv").empty()
-		if (Rules.canPlay()) this.sayBeep()
+		if (window.OBGLegacyTurnSignals) {
+			window.OBGLegacyTurnSignals.update(Rules.canPlay(), {
+				audioType: global.liveNotification,
+				gameName: global.gameName,
+				icon: "/static/HLC/images/hc_icon.png",
+			})
+		}
+		if (typeof replay !== "undefined" && replay.updateSinceBanner) replay.updateSinceBanner()
 		this.startActions()
 	}
 
@@ -1595,8 +1603,13 @@ this.actionLogFactoryBuild = function (player) {
 		var oldPhase = this.model.gameFlow.phase
 		if (oldPhase === PHASE_FACTORY_SETUP) {
 			if (!this.model.trainingGame) {
+				// Newer saves already carry each seat's real setup placements.
+				var loggedSetup = {}
+				for (i = 0; i < (this.model.logs || []).length; i++) {
+					if (this.model.logs[i].action === Log.FACTORY_SETUP) loggedSetup[this.model.logs[i].player] = true
+				}
 				for (i = 0; i < this.model.players.length; i++) {
-					this.model.log(Log.FACTORY_SETUP, [], i, Math.round((new Date().getTime() - IO.timeOffset) / 1000) - (6 - i))
+					if (!loggedSetup[i]) this.model.log(Log.FACTORY_SETUP, [], i, Math.round((new Date().getTime() - IO.timeOffset) / 1000) - (6 - i))
 				}
 			}
 
@@ -1832,16 +1845,6 @@ this.actionLogFactoryBuild = function (player) {
 
 		// Useed in IO.saveGame
 		return this.model
-	}
-
-	this.sayBeep = function () {
-		if (global.liveNotification > 0) {
-			if (this.beep == undefined) {
-				if (global.liveNotification == 1) this.beep = new Audio(soundPreURL + "beep.mp3")
-				if (global.liveNotification == 2) this.beep = new Audio(soundPreURL + "bell.mp3")
-			}
-			this.beep.play()
-		}
 	}
 
 	this.model = _model

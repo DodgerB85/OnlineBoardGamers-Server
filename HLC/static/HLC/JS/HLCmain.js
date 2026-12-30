@@ -331,6 +331,14 @@ function init() {
 	// Rules checked in C.startActions. Also if can't play display info in C.startActions
 	C.startActions()
 	V.renderKickoutCountdown()
+	if (window.OBGLegacyTurnSignals) {
+		window.OBGLegacyTurnSignals.update(Rules.canPlay(), {
+			audioType: global.liveNotification,
+			gameName: global.gameName,
+			icon: "/static/HLC/images/hc_icon.png",
+		})
+	}
+	if (typeof replay !== "undefined" && replay.updateSinceBanner) replay.updateSinceBanner()
 
 	if (global.pov != undefined && global.pov >= 0) {
 		global.votedToExclude = global.statsExcludeVotesData[global.name]

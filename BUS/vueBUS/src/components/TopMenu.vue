@@ -4,6 +4,7 @@ import * as WS from "../backend/BUSwebsocket"
 import * as rf from "../js/BUSreference.js"
 import * as replay from "../js/BUSreplay"
 import * as view from "../js/BUSview.js"
+import * as funcs from "../js/BUSfuncs.js"
 
 import { useModelStore } from "../stores/BUSstore.js"
 const store = useModelStore()
@@ -124,6 +125,8 @@ function getMapBubblePosition(bubble) {
 function toggleReplay() {
 	if (store.topMenuViews.generatingReplay === true) return
 	if (!store.topMenuViews.showReplay) {
+		if (personal.haltPlay || store.topMenuViews.showLoader || store.performingRewind) return
+		store.endReplayResetData = funcs.exportBUSmodel(false, true)
 		replay.generateReplayData()
 	} else {
 		// TURN OFF

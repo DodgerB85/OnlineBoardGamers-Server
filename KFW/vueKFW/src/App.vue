@@ -48,6 +48,7 @@ import HistoryTab from "./components/HistoryTab.vue"
 import MainArea from "./components/MainArea.vue"
 
 import * as replay from "./js/KFWreplay"
+import * as funcs from "./js/KFWfuncs"
 import * as IO from "./backend/KFW_IO"
 import * as model from "./js/KFWmodel"
 import * as rf from "./js/KFWreference"
@@ -56,6 +57,7 @@ import { computed, watch, watchEffect } from "vue"
 import * as controller from "./js/KFWcontroller"
 import * as view from "./js/KFWview"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import { useModelStore } from "./stores/KFWstore.js"
@@ -72,11 +74,31 @@ const statusBanner = computed(() => {
 		labels: getStatusBannerLabels(window.initData.locale, { turn: store.gameflow.turn }),
 		phase: view.phaseStr(),
 		isMyTurn,
+		isPreMove: isMyTurn && store.gameflow.phase === rf.PRE_PHASE_VILLAGE_EXPANDING,
 		isGameOver: store.gameflow.phase === rf.PHASE_GAME_OVER,
 		isReplay: store.viewSettings.showReplay || store.viewSettings.generatingReplay,
 		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind) return
+	if (store.viewSettings.generatingReplay) return
+	if (!store.viewSettings.showReplay) {
+		store.replayResetData = funcs.exportKFWmodel(true)
+		store.viewSettings.showReplay = true
+		try {
+			await replay.generateReplayData()
+		} catch (error) {
+			console.error("KFW replay generation failed", error)
+			store.viewSettings.showReplay = false
+			funcs.importKFWmodel(store.replayResetData, true)
+			return
+		}
+	}
+	if (store.replayData.length === 0) return
+	replay.goToReplayStep(Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1)))
+}
 
 watchEffect(() => {
 	let backgroundColour = "floralwhite"
@@ -200,7 +222,15 @@ function removeTileInfoPopup() {
 		</defs>
 	</svg>
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.viewSettings.showLoader || store.viewSettings.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="store.players.map((player) => player.displayName || player.name)"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openReplaySince" />
 	<div
 		id="wholeMiddleArea"
 		:class="store.viewSettings.showReplay ? 'greyBackground222' : 'normalBackground222'"

@@ -1426,6 +1426,19 @@ msgstr "Verbunden"
 msgid "Error"
 msgstr "Fehler"
 
+#: .\static\HLC\JS\HLCreplay.js:78
+msgid "1 move since your last turn"
+msgstr "1 Zug seit deinem letzten Zug"
+
+#: .\static\HLC\JS\HLCreplay.js:80
+#, python-format
+msgid "%(count)s moves since your last turn"
+msgstr "%(count)s Züge seit deinem letzten Zug"
+
+#: Lobby/static/Lobby/common/legacyTurnSignals.js:18
+msgid "It is your turn"
+msgstr "Du bist am Zug"
+
 #~ msgid "House %(houseNum)s sold %(burgSold)s burgers and %(beerSold)s beers"
 #~ msgstr ""
 #~ " %(burgSold)s burgers UND %(beerSold)s beers warren von haus %(houseNum)s "

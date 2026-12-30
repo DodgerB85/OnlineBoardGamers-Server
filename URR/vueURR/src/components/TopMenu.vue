@@ -67,6 +67,7 @@ function toggleHistory() {
 }
 
 function toggleReplay() {
+	if (!store.viewSettings.showReplay && (personal.haltPlay || store.viewSettings.isSaving || store.viewSettings.performingRewind || store.viewSettings.showLoader)) return
 	store.viewSettings.showReplay = !store.viewSettings.showReplay
 }
 

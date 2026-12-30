@@ -27,6 +27,7 @@ import * as replay from "./js/FCMreplay"
 import * as controller from "./js/FCMcontroller"
 import * as view from "./js/FCMview"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 import { computed, watch } from "vue"
 
@@ -54,6 +55,7 @@ watch(
 	}
 )
 
+const playerNames = computed(() => store.players.map((p) => p.displayName || p.name))
 const statusBanner = computed(() => {
 	const playerIndex = store.gameflow.turnOrder[0]
 	const playerObj = playerIndex === undefined ? null : store.players[playerIndex]
@@ -67,6 +69,17 @@ const statusBanner = computed(() => {
 		player: !isMyTurn && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHexForRestoBorder(playerObj.colour) } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.viewSettings.showGameLoader || store.viewSettings.performingRewind) return
+	if (store.viewSettings.generatingReplay || store.viewSettings.showReplay) return
+	store.replayResetData = funcs.simpleExportWholeFCMmodel()
+	store.viewSettings.showReplay = true
+	await replay.generateReplayData()
+	if (store.replayData.length === 0) return
+	const step = Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1))
+	replay.goToReplayStep(step)
+}
 
 store.wholeTestResetData = funcs.simpleExportWholeFCMmodel()
 
@@ -98,7 +111,15 @@ document.addEventListener("keyup", function (event) {
 <template>
 	<GameMessages top="124px" />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.viewSettings.showGameLoader || store.viewSettings.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.viewSettings.showGameLoader || store.viewSettings.performingRewind"
+		:history="store.computedHistory"
+		:pov="personal.pov"
+		:player-names="playerNames"
+		:is-replay="store.viewSettings.showReplay || store.viewSettings.generatingReplay"
+		:is-game-over="store.gameflow.phase === rf.PHASE_GAME_OVER"
+		@open="openReplaySince" />
 	<GameToast />
 
 	<div

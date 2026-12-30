@@ -1,3 +1,5 @@
+import * as view from "./TGZview"
+import { createResyncQueue } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import * as funcs from "./TGZfuncs"
 import * as WS from "./TGZwebsocket"
 import * as Bot from "./TGZbot"
@@ -18,6 +20,7 @@ export async function doSimpleSave() {
 	const personal = usePersonalStore()
 	personal.haltPlay = true
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	if (personal.latestUpdate == undefined) personal.latestUpdate = "9999999999999"
@@ -45,6 +48,7 @@ export async function doSimpleSave() {
 		const data = await response.json()
 		if (data.syncError) {
 			alert(t("io.olderVersion"))
+			recoverFailedSave()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -55,6 +59,7 @@ export async function doSimpleSave() {
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		alert(t("io.saveError"))
+		recoverFailedSave()
 	}
 }
 
@@ -69,6 +74,7 @@ export async function replaceExternalTournamentPlayer() {
 
 	personal.haltPlay = true
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -107,6 +113,7 @@ export async function replaceExternalTournamentPlayer() {
 		const data = await response.json()
 		if (data.syncError) {
 			alert(t("io.olderVersion"))
+			recoverFailedSave()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -120,6 +127,7 @@ export async function replaceExternalTournamentPlayer() {
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		alert(t("io.saveError"))
+		recoverFailedSave()
 	}
 }
 
@@ -134,6 +142,7 @@ export async function saveGame(saveRewind) {
 
 	personal.haltPlay = true
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -225,6 +234,7 @@ export async function saveGame(saveRewind) {
 		const data = await response.json()
 		if (data.syncError) {
 			alert(t("io.olderVersion"))
+			recoverFailedSave()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -255,6 +265,7 @@ export async function saveGame(saveRewind) {
 	} catch (error) {
 		console.error("Error fetching data:", error)
 		alert(t("io.saveError"))
+		recoverFailedSave()
 	}
 }
 
@@ -283,7 +294,7 @@ export async function sendChatMessage(newEntry) {
 		const data = await response.json()
 		if (!data.chatData) return false
 		store.chatData = funcs.decompressChatData(data.chatData)
-		if (personal.liveWS) WS.TGZwebSocket.send("NEWCHATTS" + String(personal.gameID)) //+ String(result.latestUpdate));
+		WS.broadcastChatUpdate()
 		return true
 	} catch (error) {
 		console.error("Error sending chat:", error)
@@ -514,6 +525,7 @@ export async function resign() {
 	const personal = usePersonalStore()
 
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	let BKSN = store.players[personal.pov].name
@@ -535,6 +547,7 @@ export async function resign() {
 	} catch (error) {
 		console.error("Error resiging:", error)
 		alert(t("io.resignError"))
+		recoverFailedSave()
 	}
 }
 
@@ -542,6 +555,7 @@ export async function kickout() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	var postData = {
@@ -565,6 +579,7 @@ export async function kickout() {
 		const data = await response.json()
 		if (data.syncError) {
 			alert(t("io.olderVersion"))
+			recoverFailedSave()
 			return
 		}
 		if (data.voteCast) {
@@ -612,6 +627,7 @@ export async function kickout() {
 	} catch (error) {
 		console.error("Error kicking:", error)
 		alert(t("io.kickError"))
+		recoverFailedSave()
 	}
 }
 
@@ -751,39 +767,81 @@ export async function saveAutoPass(autoPass) {
 	}
 }
 
-export async function checkForLatestData() {
+function resyncKickoutCountdown(data) {
+	const personal = usePersonalStore()
+	if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+	if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+	if (data.KickoutFlexiDataArray) window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+	clearInterval(personal.kickoutCountdownIntervalTimer)
+	clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
+	if (personal.finishedGame || personal.trainingGame) return
+	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (personal.kickoutRequired === 1) {
+		const name = controller.currentPlayerObj()?.name
+		const used = (window.initData.KickoutFlexiDataArray || []).find((entry) => entry[0] === name)?.[1] || 0
+		personal.flexiSecondsToNextKickout = Math.max(0, 86400 - used + personal.secondsToNextKickout)
+		personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+	}
+}
+
+let saveFailed = false
+
+// After a rejected or unconfirmed save, let a newer server version replace the
+// stuck position. While the version is unchanged, the error and any retry stay up.
+function recoverFailedSave() {
+	saveFailed = true
+	checkForLatestData()
+}
+
+function isLiveRefreshBlocked() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
+	return Boolean((!saveFailed && (personal.haltPlay || store.topMenuViews.showLoader)) || store.topMenuViews.showReplay || store.topMenuViews.generatingReplay || store.topMenuViews.performingRewind)
+}
+
+export const checkForLatestData = createResyncQueue(async () => {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.trainingGame || personal.tutorial || window.initData?.spoilerFree || !personal.gameID || personal.gameID < 0) return
+	if (isLiveRefreshBlocked()) return false
+	const requestedUpdate = personal.latestUpdate
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	// Function to fetch data from the database
-	try {
-		const response = await fetch("/TGZ/data/3/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				latestUpdate: personal.latestUpdate,
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
+	const response = await fetch("/TGZ/data/3/", {
+		method: "POST",
+		body: JSON.stringify({
+			gameID: personal.gameID,
+			latestUpdate: personal.latestUpdate,
+		}),
+		headers: { "X-CSRFToken": csrftoken },
+	})
 
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.gameDoesNotExist === true) location.reload()
-		if (data.latest === true) return
-		else {
-			funcs.importModel(data.gameData, false)
-			personal.secondsToNextKickout = data.secondsToNextKickout
-			personal.latestUpdate = data.latestUpdate
-			store.topMenuViews.showLoader = false
-			controller.startPlayerTurn()
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
+	if (!response.ok) {
+		throw new Error("Network response was not ok")
 	}
-}
+	const data = await response.json()
+	if (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate)) return false
+	if (data.gameDoesNotExist === true) location.reload()
+	if (data.latest === true) {
+		resyncKickoutCountdown(data)
+		return saveFailed ? false : undefined
+	}
+	else {
+		funcs.importModel(data.gameData, false)
+		resyncKickoutCountdown(data)
+		personal.latestUpdate = data.latestUpdate
+		window.initData.latestUpdate = data.latestUpdate
+		store.topMenuViews.showLoader = false
+		if (saveFailed) {
+			saveFailed = false
+			personal.haltPlay = false
+			WS.broadcastGameUpdate()
+		}
+		controller.startPlayerTurn()
+	}
+
+})
 
 /*export async function submitStatsExcludeConsent() {
 	const store = useModelStore()

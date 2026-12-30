@@ -13,6 +13,7 @@ import * as controller from "./js/URRcontroller"
 import * as assets from "./js/URRassets"
 import { MAP_WIDTH, MAP_HEIGHT } from "./js/URRboardDisplay"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import PlayerMarker from "./components/PlayerMarker.vue"
@@ -108,7 +109,6 @@ watch(
 		if (phase === rf.PHASE_GAME_OVER && !store.viewSettings.showReplay) personal.finishedGame = true
 	}
 )
-let updateTimer = null
 let kickoutTimer = null
 onMounted(() => {
 	boardObserver = new ResizeObserver(resizeBoard)
@@ -121,7 +121,7 @@ onMounted(() => {
 		personal.finishedGame = true
 		IO.saveGame(false)
 	}
-	WS.StartWebSocket()
+	if (!window.initData?.spoilerFree) WS.StartWebSocket()
 	if (!personal.finishedGame) {
 		kickoutTimer = window.setInterval(() => {
 			if (personal.finishedGame) {
@@ -132,12 +132,8 @@ onMounted(() => {
 			if (personal.secondsToNextKickout > 0) personal.secondsToNextKickout--
 		}, 1000)
 	}
-	updateTimer = window.setInterval(() => {
-		if (!document.hidden && store.gameflow.phase !== rf.PHASE_GAME_OVER) IO.checkForLatestData()
-	}, 10000)
 })
 onBeforeUnmount(() => {
-	window.clearInterval(updateTimer)
 	window.clearInterval(kickoutTimer)
 	boardObserver.disconnect()
 	window.removeEventListener("resize", resizeBoard)
@@ -184,6 +180,14 @@ const statusBanner = computed(() => {
 		player: !personal.canPlay() && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+async function openSinceReplay({ lastOwnIndex }) {
+	if (personal.haltPlay || store.viewSettings.isSaving || store.viewSettings.performingRewind || store.viewSettings.showLoader) return
+	if (store.viewSettings.showReplay) return
+	store.viewSettings.showReplay = true
+	await nextTick()
+	store.replayStep.index = Math.max(0, Math.min(Math.max(0, store.history.length - 1), lastOwnIndex))
+	await nextTick()
+}
 const actionPanelTitle = computed(() => {
 	const game = actionPanelGame(store)
 	if (game.gameflow.pendingOffer) return t("app.agreementRequested")
@@ -263,7 +267,16 @@ function showDebug() {
 		<div class="mapPreviewViewport" tabindex="0" :aria-label="$t('app.enlargedMap')"><div id="nationMapPreviewBody"></div></div>
 	</dialog></Teleport>
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.viewSettings.isSaving || store.viewSettings.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.viewSettings.isSaving || store.viewSettings.performingRewind || store.viewSettings.showLoader"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="store.players.map((player) => player.displayName || player.name)"
+		:is-replay="statusBanner.isReplay"
+		:is-game-over="statusBanner.isGameOver"
+		@open="openSinceReplay"
+	/>
 	<div id="wholeMiddleArea" :class="{ historyOpen: store.viewSettings.showHistory, nationDivision: isNationDivision, greyBackground: waitingForTurn, normalBackground: !waitingForTurn }">
 		<TopMenuViews />
 		<HistoryTab />

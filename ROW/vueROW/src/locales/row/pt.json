@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Revisão do histórico — os destaques aparecem no tabuleiro atual. A repetição completa fica disponível após o fim do jogo.",
     "errors": {
       "CANNOT_FORCE_END_TURN": "O turno dos jogadores não pode ser encerrado à força enquanto a ação atual ainda não estiver concluída.",
       "NOT_ENOUGH_COWBOYS": "Você não tem vaqueiros suficientes para realizar esta ação.",

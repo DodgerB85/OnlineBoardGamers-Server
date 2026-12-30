@@ -17,7 +17,13 @@ const personal = usePersonalStore()
 
 const copyMessage = ref("")
 const myPlayerName = computed(() => globalThis.window?.initData?.playerNames?.[personal.pov] || personal.name)
-const myLastFrame = computed(() => replay.previousOwnTurnIndex(store.replayFrames, myPlayerName.value, store.replayIndex))
+const myLastFrame = computed(() => {
+	if (!store.replayHistoryOnly) return replay.previousOwnTurnIndex(store.replayFrames, myPlayerName.value, store.replayIndex)
+	for (let index = store.replayIndex - 1; index >= 0; index--) {
+		if (store.history[index]?.[1] === personal.pov) return index
+	}
+	return null
+})
 const total = computed(() => Math.max(0, store.replayFrames.length - 1))
 const currentHistoryEntry = computed(() => {
 	const index = replay.currentFrameHistoryIndex()
@@ -115,6 +121,7 @@ function copyToClipboard() {
 	</div>
 	<div v-if="store.viewSettings.showReplay && !store.viewSettings.generatingReplay" id="replayArea" :class="{ replayAtBottom: store.viewSettings.replayAtBottom }" :aria-label="t('topMenu.replay')">
 		<b>{{ t("topMenu.replay") }}</b>
+		<span v-if="store.replayHistoryOnly">{{ t("row.historyReplayCurrentBoard") }}</span>
 		<button v-if="personal.pov >= 0" class="actionsLineButton" :disabled="myLastFrame === null" @click="backToMyLastMove">{{ t("app.backToMyLastTurn") }}</button>
 		<button class="actionsLineButton" :disabled="store.replayIndex <= 0" @click="stepBy(-99)">|&lt;</button>
 		<button class="actionsLineButton" :disabled="store.replayIndex <= 0" @click="stepBy(-9)">&lt;&lt;</button>
@@ -126,7 +133,7 @@ function copyToClipboard() {
 		<button class="actionsLineButton" :disabled="store.replayIndex >= total" @click="stepBy(99)">&gt;|</button>
 		<button class="actionsLineButton" @click="store.viewSettings.showHistory = !store.viewSettings.showHistory">{{ t("topMenu.history") }}</button>
 		<button class="actionsLineButton" :aria-label="t('app.moveUi')" :title="t('app.moveUi')" @click="store.viewSettings.replayAtBottom = !store.viewSettings.replayAtBottom">{{ store.viewSettings.replayAtBottom ? "▲" : "▼" }}</button>
-		<button id="copyURLbutton" class="actionsLineButton" @click="copyToClipboard">{{ t("app.copyUrl") }}</button>
+		<button v-if="!store.replayHistoryOnly" id="copyURLbutton" class="actionsLineButton" @click="copyToClipboard">{{ t("app.copyUrl") }}</button>
 		<button class="actionsLineButton" @click="replay.exitReplay()">{{ t("app.exitReplay") }}</button>
 		<div id="popup" class="popup">{{ copyMessage }}</div>
 		<div v-if="currentActionItem" class="replayActionLine">

@@ -91,12 +91,7 @@ const phaseLabel = computed(() => {
 	if (store.state?.status === Status.BIDDING) return t("row.bidding.title")
 	return t("row.status.playing")
 })
-const canReplay = computed(
-	() =>
-		store.viewSettings.showReplay ||
-		store.replayFrames.length > 1 ||
-		(!!(store.replayInitial || store.replayOpening) && !personal.automaGame && store.history.some((entry) => entry[0] === rf.HIST_ADMIN_EDIT || !!rf.actionTypeByCode(entry[0]) || entry[0] === rf.HIST_END_TURN || entry[0] === rf.HIST_SKIP)),
-)
+const canReplay = computed(() => replay.canReplay())
 const showConnection = computed(() => !personal.trainingGame && !window.initData?.spoilerFree)
 const kickoutText = computed(() => {
 	if (personal.trainingGame || personal.pov < 0 || personal.finishedGame || store.game?.isEnded()) return ""
