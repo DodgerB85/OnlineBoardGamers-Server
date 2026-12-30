@@ -1,80 +1,127 @@
 /**
- * Live update websocket (enabled via personal.liveWS). The client also polls
- * via IO.checkForLatestData(), so updates still arrive if the socket drops.
+ * Live update websocket (enabled via personal.liveWS). While the socket is down
+ * the shared fallback poller keeps asking IO.checkForLatestData().
  */
 
 import { usePersonalStore } from "../stores/URRpersonal.js"
 import * as IO from "./URR_IO"
+import { retryDelay, createFallbackPoller, bindResyncOnFocus } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 
 export var URRwebSocket
 
 let connectionPromise = null
 let latestAnnouncedUpdate = 0
 let retryCount = 0
-const MAX_RETRIES = 13
-const BASE_RETRY_DELAY = 2000
+let retryTimer = null
+let focusBound = false
+
+const poller = createFallbackPoller(() => IO.checkForLatestData(), { intervalMs: 10000 })
+
+function scheduleRetry() {
+	if (retryTimer) return
+	const delay = retryDelay(retryCount)
+	retryCount += 1
+	retryTimer = setTimeout(() => {
+		retryTimer = null
+		StartWebSocket()
+	}, delay)
+}
 
 export async function StartWebSocket() {
 	const personal = usePersonalStore()
 
-	if (URRwebSocket && URRwebSocket.readyState === 1) return URRwebSocket
-	if (connectionPromise) return connectionPromise
-	if (retryCount >= MAX_RETRIES) {
-		personal.WSstatus = "WSdisconnected"
-		return null
+	if (URRwebSocket && URRwebSocket.readyState === 1) {
+		poller.stop()
+		return URRwebSocket
 	}
+	if (connectionPromise) return connectionPromise
+	if (!focusBound) {
+		focusBound = true
+		bindResyncOnFocus(() => IO.checkForLatestData())
+	}
+	if (retryTimer) {
+		clearTimeout(retryTimer)
+		retryTimer = null
+	}
+	poller.start()
 
 	connectionPromise = new Promise((resolve) => {
-		const connectionTimeout = setTimeout(() => {
-			cleanup()
-			if (URRwebSocket) URRwebSocket.close()
-			handleFailure("Connection Timeout")
-			resolve(null)
-		}, 4000)
+		let settled = false
+		let failed = false
+		let connectionTimeout = null
 
 		const cleanup = () => {
-			clearTimeout(connectionTimeout)
+			if (connectionTimeout) clearTimeout(connectionTimeout)
+			connectionTimeout = null
 			connectionPromise = null
 		}
 
-		const handleFailure = (reason) => {
-			retryCount++
-			personal.liveWS = false
-			if (retryCount < MAX_RETRIES) {
-				personal.WSstatus = "WSconnecting"
-				setTimeout(StartWebSocket, BASE_RETRY_DELAY * Math.pow(2, retryCount - 1))
-			} else {
-				personal.WSstatus = "WSdisconnected"
-			}
+		const finish = (socket) => {
+			if (settled) return
+			settled = true
+			cleanup()
+			resolve(socket)
 		}
 
-		try {
-			if (URRwebSocket) URRwebSocket.close()
-			URRwebSocket = new WebSocket("wss://wss.s3.sitereview.io/ws/HomeURRchannel" + String(personal.gameID) + "/")
+		const handleFailure = () => {
+			if (failed) return
+			failed = true
+			personal.liveWS = false
+			personal.WSstatus = "WSdisconnected"
+			poller.start()
+			scheduleRetry()
+		}
 
-			URRwebSocket.onopen = (evt) => {
-				cleanup()
+		connectionTimeout = setTimeout(() => {
+			finish(null)
+			const stale = URRwebSocket
+			if (stale && stale.readyState < 3) stale.close()
+			handleFailure("Connection Timeout")
+		}, 4000)
+
+		try {
+			const previous = URRwebSocket
+			URRwebSocket = null
+			if (previous && previous.readyState < 3) previous.close()
+			const ws = new WebSocket("wss://wss.s3.sitereview.io/ws/HomeURRchannel" + String(personal.gameID) + "/")
+			URRwebSocket = ws
+
+			ws.onopen = () => {
+				if (URRwebSocket !== ws) return
+				if (settled) {
+					ws.close()
+					return
+				}
+				if (retryTimer) {
+					clearTimeout(retryTimer)
+					retryTimer = null
+				}
 				retryCount = 0
+				poller.stop()
 				personal.WSstatus = "WSconnected"
 				personal.liveWS = true
+				finish(ws)
 				IO.checkForLatestData()
-				resolve(URRwebSocket)
+				// A save made while the socket was down was never announced; equal versions are ignored.
+				broadcastGameUpdate()
 			}
-			URRwebSocket.onclose = () => {
-				cleanup()
+			ws.onclose = () => {
+				if (URRwebSocket !== ws) return
+				finish(null)
 				handleFailure("Socket Closed")
-				resolve(null)
 			}
-			URRwebSocket.onerror = () => {
-				cleanup()
+			ws.onerror = () => {
+				if (URRwebSocket !== ws) return
+				finish(null)
+				if (ws.readyState < 3) ws.close()
 				handleFailure("Socket Error")
-				resolve(null)
 			}
-			URRwebSocket.onmessage = (evt) => URRwebSocketOnInfo(evt)
+			ws.onmessage = (evt) => {
+				if (URRwebSocket === ws) URRwebSocketOnInfo(evt)
+			}
 		} catch (err) {
-			cleanup()
+			finish(null)
 			handleFailure(err.message)
-			resolve(null)
 		}
 	})
 

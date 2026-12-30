@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Verlaufsansicht — Markierungen erscheinen auf dem aktuellen Brett. Die vollständige Wiedergabe ist nach Spielende verfügbar.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Biete {{points}} SP",

@@ -3,96 +3,129 @@ import { usePersonalStore } from "../stores/RNBpersonal.js"
 
 import * as IO from "./RNB_IO"
 //import * as funcs from "../js/RNBfuncs"
-import * as view from "../js/RNBview"
-import i18n from "../i18n"
 //import * as rf from "../js/RNBreference.js"
 //import * as model from "../js/RNBmodel"
+import { retryDelay, createFallbackPoller, bindResyncOnFocus } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 
 export var RNBwebSocket
 
 // Add a variable to track the "connecting" promise
 let RNBconnectionPromise = null
 let retryCount = 0
-const MAX_RETRIES = 13 // Uses 3 tries per attempt
-const BASE_RETRY_DELAY = 2000
+let retryTimer = null
+let focusBound = false
+const CONNECT_TIMEOUT = 4000
+
+const fallbackPoller = createFallbackPoller(() => IO.checkForLatestData())
+
+function clearRetry() {
+	if (retryTimer) {
+		clearTimeout(retryTimer)
+		retryTimer = null
+	}
+}
+
+function scheduleRetry() {
+	if (retryTimer) return
+	const delay = retryDelay(retryCount)
+	retryCount += 1
+	retryTimer = setTimeout(() => {
+		retryTimer = null
+		StartWebSocket()
+	}, delay)
+}
 
 export async function StartWebSocket() {
 	const personal = usePersonalStore()
 
-	if (RNBwebSocket && RNBwebSocket.readyState === 1) return RNBwebSocket
+	if (RNBwebSocket && RNBwebSocket.readyState === 1) {
+		fallbackPoller.stop()
+		return RNBwebSocket
+	}
 	if (RNBconnectionPromise) return RNBconnectionPromise
 
-	if (retryCount >= MAX_RETRIES) {
-		console.error("Max WebSocket retries reached.")
-		personal.WSstatus = "WSdisconnected"
-		return null
+	if (!focusBound) {
+		focusBound = true
+		bindResyncOnFocus(() => IO.checkForLatestData())
+	}
+	clearRetry()
+
+	let resolvePromise
+	const promise = new Promise((resolve) => {
+		resolvePromise = resolve
+	})
+	RNBconnectionPromise = promise
+
+	let settled = false
+	let failed = false
+	let connectionTimeout = null
+
+	const finish = (socket) => {
+		if (settled) return
+		settled = true
+		if (connectionTimeout) clearTimeout(connectionTimeout)
+		connectionTimeout = null
+		if (RNBconnectionPromise === promise) RNBconnectionPromise = null
+		resolvePromise(socket)
 	}
 
-	RNBconnectionPromise = new Promise((resolve) => {
-		const connectionTimeout = setTimeout(() => {
-			cleanup()
-			if (RNBwebSocket) RNBwebSocket.close()
-			handleFailure("Connection Timeout")
-			resolve(null) // Resolve null to prevent "Uncaught Promise" errors
-		}, 4000)
+	const handleFailure = (reason) => {
+		if (failed) return
+		failed = true
+		console.warn(`WS Attempt failed: ${reason}`)
+		personal.WSstatus = "WSdisconnected"
+		fallbackPoller.start()
+		scheduleRetry()
+	}
 
-		const cleanup = () => {
-			clearTimeout(connectionTimeout)
-			RNBconnectionPromise = null
+	connectionTimeout = setTimeout(() => {
+		const stale = RNBwebSocket
+		finish(null)
+		handleFailure("Connection Timeout")
+		if (stale && stale.readyState < 3) stale.close()
+	}, CONNECT_TIMEOUT)
+
+	try {
+		const previous = RNBwebSocket
+		if (previous && previous.readyState < 3) previous.close()
+		const ws = new WebSocket("wss://wss.s3.sitereview.io/ws/HomeRNBchannel" + String(personal.gameID) + "/")
+		RNBwebSocket = ws
+
+		ws.onopen = function () {
+			if (RNBwebSocket !== ws) return
+			if (settled) {
+				ws.close()
+				return
+			}
+			clearRetry()
+			retryCount = 0
+			fallbackPoller.stop()
+			RNBwebSocketOnOpen()
+			finish(ws)
 		}
 
-		const handleFailure = (reason) => {
-			retryCount++
-			console.warn(`WS Attempt ${retryCount} failed: ${reason}`)
-			personal.liveWS = false
-
-			if (retryCount < MAX_RETRIES) {
-				personal.WSstatus = "WSconnecting" // Or "WSretrying"
-				const delay = BASE_RETRY_DELAY * Math.pow(2, retryCount - 1)
-				setTimeout(StartWebSocket, delay)
-			} else {
-				personal.WSstatus = "WSdisconnected"
-			}
+		ws.onclose = function () {
+			if (RNBwebSocket !== ws) return
+			finish(null)
+			handleFailure("Socket Closed")
 		}
 
-		try {
-			// Logic to prevent multiple native connections
-			if (RNBwebSocket && RNBwebSocket.readyState === 0) {
-				// Wait for existing native attempt
-			} else {
-				if (RNBwebSocket) RNBwebSocket.close()
-				let wsUri = "wss://wss.s3.sitereview.io/ws/HomeRNBchannel" + String(personal.gameID) + "/"
-				RNBwebSocket = new WebSocket(wsUri)
-			}
-
-			RNBwebSocket.onopen = (evt) => {
-				cleanup()
-				retryCount = 0
-				RNBwebSocketOnOpen(evt)
-				resolve(RNBwebSocket)
-			}
-
-			RNBwebSocket.onclose = () => {
-				cleanup()
-				handleFailure("Socket Closed")
-				resolve(null)
-			}
-
-			RNBwebSocket.onerror = () => {
-				cleanup()
-				handleFailure("Socket Error (Blocked)")
-				resolve(null)
-			}
-
-			RNBwebSocket.onmessage = (evt) => RNBwebSocketOnInfo(evt)
-		} catch (err) {
-			cleanup()
-			handleFailure(err.message)
-			resolve(null)
+		ws.onerror = function () {
+			if (RNBwebSocket !== ws) return
+			finish(null)
+			handleFailure("Socket Error (Blocked)")
+			if (ws.readyState < 3) ws.close()
 		}
-	})
 
-	return RNBconnectionPromise
+		ws.onmessage = function (evt) {
+			if (RNBwebSocket === ws) RNBwebSocketOnInfo(evt)
+		}
+	} catch (err) {
+		finish(null)
+		handleFailure(err.message)
+	}
+
+	return promise
 }
 
 function RNBwebSocketOnOpen() {
@@ -100,6 +133,8 @@ function RNBwebSocketOnOpen() {
 	personal.WSstatus = "WSconnected"
 	personal.liveWS = true
 	IO.checkForLatestData()
+	// A save made while the socket was down was never announced; equal versions are ignored.
+	broadcastGameUpdate()
 }
 
 async function RNBwebSocketOnInfo(IncomingInfo) {
@@ -119,56 +154,12 @@ async function RNBwebSocketOnInfo(IncomingInfo) {
 	if (IncomingInfo.data.slice(0, 9) === "NEWDATATS") {
 		if (IncomingInfo.data.slice(9, -13) == personal.gameID) {
 			let newTS = parseInt(IncomingInfo.data.slice(-13))
-			if (newTS > personal.latestUpdate) {
-				const couldPlay = personal.canPlay()
-				// Do this to stop any in progress moves
-				personal.haltPlay = true
-				//const storedActionStackCopy = JSON.parse(JSON.stringify(store.actionStack))
-				store.viewSettings.showReplay = false
-				personal.latestUpdate = newTS
-				window.initData.latestUpdate = newTS
-				personal.kickoutRequired = false
-
-				// BEFORE DOING THIS, SAVE ANY IN-PROGRESS MOVES
-				await IO.reloadGameData(couldPlay)
-				// NOW RELOAD ANY IN-PROGRESS  MOVES
-
-				if (personal.yourTurnAudioType > 0) {
-					let beep
-					if (personal.yourTurnAudioType == 1) beep = new Audio("/static/Lobby/common/sounds/beep.mp3")
-					if (personal.yourTurnAudioType == 2) beep = new Audio("/static/Lobby/common/sounds/bell.mp3")
-					beep.play()
-				}
-
-				if (personal.canPlay()) {
-					// Check the browser is capable
-					if ("serviceWorker" in navigator && "PushManager" in window) {
-						let tempElement = document.createElement("div")
-						tempElement.innerHTML = store.gameName
-						// Get the decoded text
-						let decodedGameName = tempElement.textContent
-
-						Notification.requestPermission(function (_status) {
-							const title = i18n.global.t("io.yourTurn")
-
-							const options = {
-								body: "" + decodedGameName + ": " + store.gameflow.turn + " - " + view.phaseStr(store.gameflow.phase),
-								icon: "/static/RNB/images/rnb_icon.png",
-								tag: "OBGgame",
-							}
-
-							let n = new Notification(title, options)
-							n.onclick = function (_event) {
-								//event.preventDefault() // Prevents the browser from focusing the Notification's tab
-								//window.open("http://localhost:8000/IND/54/", "_blank")
-								// Check if the window client exists
-								window.focus()
-								n.close()
-							}
-						})
-					}
-				}
-			} else RNBwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			let latestUpdate = Number(personal.latestUpdate)
+			if (newTS > latestUpdate) {
+				await IO.checkForLatestData()
+			} else if (newTS < latestUpdate && RNBwebSocket && RNBwebSocket.readyState === 1) {
+				RNBwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			}
 		}
 	}
 
@@ -180,12 +171,6 @@ async function RNBwebSocketOnInfo(IncomingInfo) {
 			store.context.resIDsInWonderBrick.splice(0)
 			await IO.reloadTradeData()
 			await IO.checkForLatestData()
-			if (personal.yourTurnAudioType > 0) {
-				let beep
-				if (personal.yourTurnAudioType == 1) beep = new Audio("/static/Lobby/common/sounds/beep.mp3")
-				if (personal.yourTurnAudioType == 2) beep = new Audio("/static/Lobby/common/sounds/bell.mp3")
-				beep.play()
-			}
 		}
 	}
 }
@@ -199,7 +184,7 @@ export async function broadcastGameUpdate(existingPromise = null) {
 		// Otherwise, start a new check.
 		const socket = await (existingPromise || StartWebSocket())
 
-		if (socket.readyState === 1) {
+		if (socket && socket.readyState === 1) {
 			socket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
 		}
 	} catch (err) {
@@ -215,7 +200,7 @@ export async function broadcastChatUpdate() {
 		// or waits for the connection if it's currently opening.
 		const socket = await StartWebSocket()
 
-		if (socket.readyState === WebSocket.OPEN) {
+		if (socket && socket.readyState === WebSocket.OPEN) {
 			socket.send("NEWCHATTS" + String(personal.gameID))
 		}
 	} catch (err) {
@@ -228,7 +213,7 @@ export async function broadcastTradeUpdate() {
 	if (!personal.liveWS) return
 	try {
 		const socket = await StartWebSocket()
-		if (socket.readyState === WebSocket.OPEN) {
+		if (socket && socket.readyState === WebSocket.OPEN) {
 			socket.send("NEWDATATT" + String(personal.gameID))
 		}
 	} catch (err) {

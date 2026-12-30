@@ -752,13 +752,14 @@ def TGZdata(request, dataType):
             return JsonResponse({"gameDoesNotExist": True})
         raise Http404(gettext("Game does not exist")) from None
 
+    if dataType in (1, 3) and currentGame.gameStatus == "FINISHED" and request.user.is_authenticated:
+        user_gp = currentGame.players.filter(player=request.user).first()
+        if user_gp and user_gp.is_pending_finish:
+            user_gp.is_pending_finish = False
+            user_gp.save()
+
     if dataType == 1:
         # Send game data
-        if currentGame.gameStatus == "FINISHED":
-            user_gp = currentGame.players.filter(player=request.user).first()
-            if user_gp and user_gp.is_pending_finish:
-                user_gp.is_pending_finish = False
-                user_gp.save()
         return JsonResponse(
             {
                 "gameData": currentGame.gameData,
@@ -782,19 +783,28 @@ def TGZdata(request, dataType):
         )
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         gameUpdate = jsonData.get("latestUpdate")
         if gameUpdate is None:
             SN_sendAdminErrorMessage(f"latestUpdate key missing in TGZdata request: {request.body} for user: {request.user.username} gameID: {currentGame.id}")
             return JsonResponse({"error": "latestUpdate key missing"}, status=400)
-        latestUpdate = int(currentGame.latestUpdate)
-        if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
+        # Saves return the version as a string, the page load as a number
+        if str(gameUpdate) == str(currentGame.latestUpdate):
+            return JsonResponse({"latest": True, **kickoutData}, safe=False)
         # Else Send game data
         return JsonResponse(
             {
                 "latest": False,
                 "gameData": currentGame.gameData,
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
             }
         )

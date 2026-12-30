@@ -434,6 +434,8 @@
   initData.name = '{{ name }}';
   initData.chatData = "{{ chatData }}";
   initData.latestUpdate = {{ latestUpdateLiteral }};
+  initData.myMove = {% if myMove %}true{% else %}false{% endif %};
+
   initData.nextURL = '{{ nextURL|safe }}';
   initData.bgStatsEnabled = {{ bgStatsEnabled|default:0 }};
   initData.chatNotification = {{chatNotification|lower}};

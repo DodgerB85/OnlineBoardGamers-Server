@@ -2,9 +2,7 @@ import { useModelStore } from "../stores/TGZstore.js"
 import { usePersonalStore } from "../stores/TGZpersonal.js"
 
 import * as IO from "./TGZ_IO"
-import * as view from "./TGZview"
-import i18n from "../i18n"
-const t = i18n.global.t
+import { retryDelay, createFallbackPoller, bindResyncOnFocus } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 
 export var TGZwebSocket
 let TGZconnectionPromise = null // Track the in-progress connection
@@ -58,86 +56,120 @@ let TGZconnectionPromise = null // Track the in-progress connection
 }*/
 
 let retryCount = 0
-const MAX_RETRIES = 13 // Uses 3 tries per attempt
-const BASE_RETRY_DELAY = 2000
+let retryTimer = null
+let focusBound = false
+const CONNECT_TIMEOUT = 4000
+
+const fallbackPoller = createFallbackPoller(() => IO.checkForLatestData())
+
+function clearRetry() {
+	if (retryTimer) {
+		clearTimeout(retryTimer)
+		retryTimer = null
+	}
+}
+
+function scheduleRetry() {
+	if (retryTimer) return
+	const delay = retryDelay(retryCount)
+	retryCount += 1
+	retryTimer = setTimeout(() => {
+		retryTimer = null
+		StartWebSocket()
+	}, delay)
+}
 
 export async function StartWebSocket() {
 	const personal = usePersonalStore()
 
-	if (TGZwebSocket && TGZwebSocket.readyState === 1) return TGZwebSocket
+	if (TGZwebSocket && TGZwebSocket.readyState === 1) {
+		fallbackPoller.stop()
+		return TGZwebSocket
+	}
 	if (TGZconnectionPromise) return TGZconnectionPromise
 
-	if (retryCount >= MAX_RETRIES) {
-		console.error("Max WebSocket retries reached.")
-		personal.WSstatus = "WSdisconnected"
-		return null
+	if (!focusBound) {
+		focusBound = true
+		bindResyncOnFocus(() => IO.checkForLatestData())
+	}
+	clearRetry()
+
+	let resolvePromise
+	const promise = new Promise((resolve) => {
+		resolvePromise = resolve
+	})
+	TGZconnectionPromise = promise
+
+	let settled = false
+	let failed = false
+	let connectionTimeout = null
+
+	const finish = (socket) => {
+		if (settled) return
+		settled = true
+		if (connectionTimeout) clearTimeout(connectionTimeout)
+		connectionTimeout = null
+		if (TGZconnectionPromise === promise) TGZconnectionPromise = null
+		resolvePromise(socket)
 	}
 
-	TGZconnectionPromise = new Promise((resolve) => {
-		const connectionTimeout = setTimeout(() => {
-			cleanup()
-			if (TGZwebSocket) TGZwebSocket.close()
-			handleFailure("Connection Timeout")
-			resolve(null) // Resolve null to prevent "Uncaught Promise" errors
-		}, 4000)
+	const handleFailure = (reason) => {
+		if (failed) return
+		failed = true
+		console.warn(`WS Attempt failed: ${reason}`)
+		personal.WSstatus = "WSdisconnected"
+		fallbackPoller.start()
+		scheduleRetry()
+	}
 
-		const cleanup = () => {
-			clearTimeout(connectionTimeout)
-			TGZconnectionPromise = null
+	connectionTimeout = setTimeout(() => {
+		const stale = TGZwebSocket
+		finish(null)
+		handleFailure("Connection Timeout")
+		if (stale && stale.readyState < 3) stale.close()
+	}, CONNECT_TIMEOUT)
+
+	try {
+		const previous = TGZwebSocket
+		if (previous && previous.readyState < 3) previous.close()
+		const ws = new WebSocket("wss://wss.s3.sitereview.io/ws/HomeTGZchannel" + String(personal.gameID) + "/")
+		TGZwebSocket = ws
+
+		ws.onopen = function () {
+			if (TGZwebSocket !== ws) return
+			if (settled) {
+				ws.close()
+				return
+			}
+			clearRetry()
+			retryCount = 0
+			fallbackPoller.stop()
+			TGZwebSocketOnOpen()
+			finish(ws)
 		}
 
-		const handleFailure = (reason) => {
-			retryCount++
-			console.warn(`WS Attempt ${retryCount} failed: ${reason}`)
-			personal.liveWS = false
-
-			if (retryCount < MAX_RETRIES) {
-				personal.WSstatus = "WSconnecting" // Or "WSretrying"
-				const delay = BASE_RETRY_DELAY * Math.pow(2, retryCount - 1)
-				setTimeout(StartWebSocket, delay)
-			} else {
-				personal.WSstatus = "WSdisconnected"
-			}
+		ws.onclose = function () {
+			if (TGZwebSocket !== ws) return
+			finish(null)
+			handleFailure("Socket Closed")
 		}
 
-		try {
-			// Logic to prevent multiple native connections
-			if (TGZwebSocket && TGZwebSocket.readyState === 0) {
-				// Wait for existing native attempt
-			} else {
-				if (TGZwebSocket) TGZwebSocket.close()
-				let wsUri = "wss://wss.s3.sitereview.io/ws/HomeTGZchannel" + String(personal.gameID) + "/"
-				TGZwebSocket = new WebSocket(wsUri)
-			}
-
-			TGZwebSocket.onopen = (evt) => {
-				cleanup()
-				retryCount = 0
-				TGZwebSocketOnOpen(evt)
-				resolve(TGZwebSocket)
-			}
-
-			TGZwebSocket.onclose = () => {
-				cleanup()
-				handleFailure("Socket Closed")
-				resolve(null)
-			}
-
-			TGZwebSocket.onerror = (_evt) => {
-				cleanup()
-				handleFailure("Socket Error (Blocked)")
-				resolve(null)
-			}
-
-			TGZwebSocket.onmessage = (evt) => TGZwebSocketOnInfo(evt)
-		} catch (err) {
-			cleanup()
-			handleFailure(err.message)
-			resolve(null)
+		ws.onerror = function () {
+			if (TGZwebSocket !== ws) return
+			finish(null)
+			handleFailure("Socket Error (Blocked)")
+			if (ws.readyState < 3) ws.close()
 		}
-	})
 
-	return TGZconnectionPromise
+		ws.onmessage = function (evt) {
+			if (TGZwebSocket === ws) TGZwebSocketOnInfo(evt)
+		}
+	} catch (err) {
+		finish(null)
+		handleFailure(err.message)
+	}
+
+	return promise
 }
 
 async function TGZwebSocketOnOpen() {
@@ -145,6 +177,8 @@ async function TGZwebSocketOnOpen() {
 	personal.WSstatus = "WSconnected"
 	personal.liveWS = true
 	IO.checkForLatestData()
+	// A save made while the socket was down was never announced; equal versions are ignored.
+	broadcastGameUpdate()
 }
 
 async function TGZwebSocketOnInfo(IncomingInfo) {
@@ -164,48 +198,12 @@ async function TGZwebSocketOnInfo(IncomingInfo) {
 	if (IncomingInfo.data.slice(0, 9) === "NEWDATATS") {
 		if (IncomingInfo.data.slice(9, -13) == personal.gameID) {
 			var newTS = parseInt(IncomingInfo.data.slice(-13))
-			if (newTS > personal.latestUpdate) {
-				store.topMenuViews.showReplay = false
-				personal.latestUpdate = newTS
-				personal.kickoutRequired = false
-				await IO.reloadGameData()
-				if (personal.yourTurnAudioType > 0) {
-					let beep
-					if (personal.yourTurnAudioType == 1) beep = new Audio("/static/TGZ/sounds/beep.mp3")
-					if (personal.yourTurnAudioType == 2) beep = new Audio("/static/TGZ/sounds/bell.mp3")
-					beep.play()
-				}
-
-				if (personal.canPlay()) {
-					// Check the browser is capable
-					if ("serviceWorker" in navigator && "PushManager" in window) {
-						let tempElement = document.createElement("div")
-						tempElement.innerHTML = store.gameName
-						// Get the decoded text
-						let decodedGameName = tempElement.textContent
-
-						Notification.requestPermission(function (_status) {
-							const title = t("websocket.yourTurn")
-
-							const options = {
-								body: "" + decodedGameName + ": " + store.gameflow.turn + " - " + view.phaseStr(),
-								//badge: "/static/Lobby/favicon.jpg", // Monochrome, chrome only. Seems to crash
-								icon: "/static/TGZ/images/tgz_icon.png",
-								tag: "OBGgame",
-							}
-
-							var n = new Notification(title, options)
-							n.onclick = function (_event) {
-								//event.preventDefault() // Prevents the browser from focusing the Notification's tab
-								//window.open("http://localhost:8000/IND/54/", "_blank")
-								// Check if the window client exists
-								window.focus()
-								n.close()
-							}
-						})
-					}
-				}
-			} else TGZwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			let latestUpdate = Number(personal.latestUpdate)
+			if (newTS > latestUpdate) {
+				await IO.checkForLatestData()
+			} else if (newTS < latestUpdate && TGZwebSocket && TGZwebSocket.readyState === 1) {
+				TGZwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			}
 		}
 	}
 }
@@ -219,10 +217,21 @@ export async function broadcastGameUpdate(existingPromise = null) {
 		// Otherwise, start a new check.
 		const socket = await (existingPromise || StartWebSocket())
 
-		if (socket.readyState === 1) {
+		if (socket && socket.readyState === 1) {
 			socket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
 		}
 	} catch (err) {
 		console.warn("AQY Broadcast failed:", err)
+	}
+}
+
+export async function broadcastChatUpdate() {
+	const personal = usePersonalStore()
+	if (!personal.liveWS) return
+	try {
+		const socket = await StartWebSocket()
+		if (socket && socket.readyState === 1) socket.send("NEWCHATTS" + String(personal.gameID))
+	} catch (err) {
+		console.warn("TGZ chat broadcast failed:", err)
 	}
 }

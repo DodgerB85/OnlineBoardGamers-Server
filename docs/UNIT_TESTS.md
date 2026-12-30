@@ -54,6 +54,12 @@ Run on Linux with `.venv/bin/python manage.py test tests.test_momentum --keepdb`
 
 `tests/test_rnb_transaction_recovery.py::TransactionRecoveryTest::test_F_FAILING_recovery_player_gets_no_notification` is marked `@unittest.expectedFailure`: it documents the open bug in issue #64 where the notification filter in `RNB/views.py` excludes `request.user`, so the player who triggers recovery is never told it is their turn. Remove the decorator when that filter is fixed.
 
+## Live recovery and turn signals
+
+`manage.py test tests.test_live_recovery tests.test_shared_notifications` covers unchanged-version countdown/flex-bank responses and notification delivery gates.
+
+From `FCM/vueFCM`, run `npm test -- src/js/liveRecovery.test.js src/js/replaySince.test.js src/js/replayEntry.test.js` for cross-game replay/save deferral, stale responses, overlapping notices, countdown restart, submitted KFW villages and FCM moves, automatic failed-save polling, HLC's recovered reset snapshot, version announcements on socket open, replay entry during saves/rewinds, pre-move turn alerts and favicon races. These tests exercise client handlers with mocked browser/network boundaries; they do not replace multi-client browser checks. ROW's `src/js/ROWcontroller.test.js` and `src/js/ROWreplay.test.js` also cover refreshes during rewind/replay generation, replay exit catch-up, and active-game history review without a hidden opening.
+
 ## TGZ frontend tests
 
 Run `npm test` from `TGZ/vueTGZ/`. The Vitest suite covers VR modifiers (including Alajire + Xango and Gu technology rebates), monument scoring, Yemoja upgrade splitting, and Anyanwu’s Level 1/2 monument restriction.

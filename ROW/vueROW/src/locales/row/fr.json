@@ -1,5 +1,6 @@
 {
   "row": {
+    "historyReplayCurrentBoard": "Revue de l'historique — les surbrillances apparaissent sur le plateau actuel. La relecture complète est disponible après la fin de la partie.",
     "bidding": {
       "position": "#{{position}}",
       "placeBid": "Enchère de {{points}} PV",

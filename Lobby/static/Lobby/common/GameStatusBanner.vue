@@ -1,7 +1,9 @@
 <script setup>
+import { computed, watch } from "vue"
 import { readableTextColour } from "./statusBannerLabels.js"
+import { setTabTurnSignal, shouldNotifyTurnChange, turnSoundPreference } from "./turnSignals.js"
 
-defineProps({
+const props = defineProps({
 	labels: { type: Object, required: true },
 	phase: { type: String, default: "" },
 	action: { type: String, default: "" },
@@ -9,9 +11,40 @@ defineProps({
 	isPreMove: { type: Boolean, default: false },
 	isGameOver: { type: Boolean, default: false },
 	isReplay: { type: Boolean, default: false },
+	isBusy: { type: Boolean, default: false },
 	player: { type: Object, default: null },
 	currentNames: { type: String, default: "" },
 })
+
+const effectiveTurn = computed(() => props.isMyTurn && !props.isPreMove && !props.isReplay && !props.isGameOver)
+
+function currentIcon() {
+	const link = document.querySelector("link[rel~='icon']")
+	return link ? link.href : ""
+}
+
+watch(
+	[effectiveTurn, () => props.isBusy],
+	([now, busy]) => {
+		if (busy) return
+		setTabTurnSignal(now)
+		if (props.isReplay) return
+		shouldNotifyTurnChange(now, {
+			audioType: turnSoundPreference(),
+			gameName: window.initData?.gameName || "",
+			icon: currentIcon(),
+		})
+	},
+	{ immediate: true },
+)
+
+watch(
+	() => props.isReplay,
+	(inReplay) => {
+		if (inReplay) setTabTurnSignal(false)
+		else if (!props.isBusy) setTabTurnSignal(effectiveTurn.value)
+	},
+)
 </script>
 
 <template>

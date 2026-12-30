@@ -2072,6 +2072,12 @@ def FCMdata(request, dataType):
 
     presenter = cast("FCMpresenter", currentGame.presenter())
 
+    if dataType in (1, 3) and currentGame.gameStatus == "FINISHED" and request.user.is_authenticated:
+        user_gp = currentGame.players.filter(player=request.user).first()
+        if user_gp and user_gp.is_pending_finish:
+            user_gp.is_pending_finish = False
+            user_gp.save()
+
     # if dataType == 1:
     # Send game data
     #    return JsonResponse({"gameData": currentGame.gameData,
@@ -2090,51 +2096,38 @@ def FCMdata(request, dataType):
 
     # Check for update comparison, and update or do nothing
     if dataType == 3:
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         try:
-            gameUpdate = int(jsonData["latestUpdate"])
-            latestUpdate = int(currentGame.latestUpdate)
+            if int(jsonData["latestUpdate"]) == int(currentGame.latestUpdate):
+                return JsonResponse({"latest": True, **kickoutData}, safe=False)
         except (ValueError, TypeError, KeyError) as e:
             SN_sendAdminErrorMessage(f"ERROR IN FCMdata: gameID: {jsonData['gameID']} Error: {e}")
             # NB this might need to be changed if the above msg is getting triggered
-            specialData = False
-
-            # Use to stop actions showing when there's already move Data
-            if presenter.hasValidActualMoveData(request.user.username):
-                specialData = True
-            return JsonResponse(
-                {
-                    "latest": False,
-                    "loadData": currentGame.gameData,
-                    # Not used at the moment, in // comment
-                    "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                    "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-                    "specialData": specialData,
-                    "latestUpdate": currentGame.latestUpdate,
-                    "seatPlayerNames": presenter.getSeatPlayerNames(),
-                    "myName": request.user.username if request.user.is_authenticated else "",
-                },
-                safe=False,
-            )
-        if gameUpdate == latestUpdate:
-            return JsonResponse({"latest": True}, safe=False)
-        # Else Send game data
-        specialData = False
-
-        # Use to stop actions showing when there's already move Data
-        if presenter.hasValidActualMoveData(request.user.username):
-            specialData = True
+        # Else send game data, with the player's own submitted move like loadNew
+        username = request.user.username
         return JsonResponse(
             {
                 "latest": False,
                 "loadData": currentGame.gameData,
                 # Not used at the moment, in // comment
                 "currentPlayers": presenter.getArrayOfIsCurrentPlayers(),
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
-                "specialData": specialData,
+                **kickoutData,
+                "kickoutVotesData": json.dumps(presenter.getKickoutVotesData()),
+                "kickoutVoteThreshold": presenter.getKickoutVoteThreshold(),
+                "specialData": presenter.getCompressedMoveArr(username) if presenter.hasValidActualMoveData(username) else "",
+                "OOBpreference": presenter.getOOBpreference(username),
                 "latestUpdate": currentGame.latestUpdate,
                 "startingMap": currentGame.startingMap if currentGame.startingMap else [],
                 "seatPlayerNames": presenter.getSeatPlayerNames(),
-                "myName": request.user.username if request.user.is_authenticated else "",
+                "myName": username,
             },
             safe=False,
         )

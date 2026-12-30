@@ -194,3 +194,57 @@ test("a rules-version reload error shows the server message", async (t) => {
 	await loadGame();
 	assert.equal(store.gameMessages.errorText, "This game needs a reload.");
 });
+
+test("a catch-up response is discarded if replay opens while it is in flight", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	store.gameID = 7;
+	store.latestUpdate = "100";
+	store.game = { activeSeat: 0 };
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	let release;
+	t.mock.method(globalThis, "fetch", async () => ({
+		ok: true,
+		json: () => new Promise((resolve) => { release = resolve; }),
+	}));
+	const pending = checkForLatestData();
+	await new Promise((resolve) => setImmediate(resolve));
+	store.replayIndex = 2;
+	release({ gameData: JSON.stringify({ activeSeat: 1 }), latestUpdate: "101" });
+	await pending;
+	assert.equal(store.latestUpdate, "100");
+	assert.equal(store.game.activeSeat, 0);
+});
+
+test("a failed catch-up is retried until the newer position arrives", async (t) => {
+	setActivePinia(createPinia());
+	const store = useModelStore();
+	store.gameID = 7;
+	store.latestUpdate = "100";
+	const originalDocument = globalThis.document;
+	globalThis.document = { querySelector: () => null, cookie: "" };
+	t.after(() => {
+		if (originalDocument === undefined) delete globalThis.document;
+		else globalThis.document = originalDocument;
+	});
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	t.mock.method(console, "error", () => {});
+	let fetches = 0;
+	t.mock.method(globalThis, "fetch", async () => {
+		fetches++;
+		if (fetches === 1) throw new Error("offline");
+		return { ok: true, json: async () => ({ gameData: JSON.stringify({ activeSeat: 1 }), latestUpdate: "101" }) };
+	});
+
+	await checkForLatestData();
+	assert.equal(store.latestUpdate, "100");
+	t.mock.timers.tick(2000);
+	for (let i = 0; i < 20 && store.latestUpdate !== "101"; i++) await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(fetches, 2);
+	assert.equal(store.latestUpdate, "101");
+});

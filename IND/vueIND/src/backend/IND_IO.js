@@ -1,6 +1,8 @@
+import { createResyncQueue } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 import * as funcs from "../js/INDfuncs.js"
 import * as WS from "./INDwebsocket.js"
 import * as controller from "../js/INDcontroller.js"
+import * as view from "../js/INDview.js"
 import * as rf from "../js/INDreference.js"
 import * as model from "../js/INDmodel.js"
 import * as Bot from "../js/INDbot.js"
@@ -28,6 +30,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 
 	personal.haltPlay = true
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -120,6 +123,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 				const errorData = JSON.parse(responseText)
 				if (errorData.syncError === "12345") {
 					store.gameMessages.rewindErrorText = i18n.global.t("io.olderVersion")
+					recoverFailedSave()
 					return
 				}
 				errorMessage = errorData.error || errorMessage
@@ -144,6 +148,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 		const data = await response.json()
 		if (data.syncError === "12345") {
 			store.gameMessages.rewindErrorText = i18n.global.t("io.olderVersion")
+			recoverFailedSave()
 			return
 		}
 		personal.latestUpdate = data.latestUpdate
@@ -170,6 +175,7 @@ export async function saveGame(saveRewind, saveContext = false) {
 		store.gameMessages.errorText += `<br/> ${errorStack}`
 		store.gameMessages.errorText += `<br/> ${errorMsg}`
 		sendDiscordWebhook(`IND save error - ${gameInfo}: [${errorName}] ${errorMsg} | UA: ${browserInfo} | stack: ${errorStack}`)
+		recoverFailedSave()
 	}
 }
 
@@ -218,7 +224,7 @@ export async function sendChatMessage(newEntry) {
 		const data = await response.json()
 		if (!data.chatData) return false
 		store.chatData = funcs.decompressChatData(data.chatData)
-		if (personal.liveWS) WS.INDwebSocket.send("NEWCHATTS" + String(personal.gameID)) //+ String(result.latestUpdate));
+		WS.broadcastChatUpdate()
 		return true
 	} catch (error) {
 		console.error("Error sending chat:", error)
@@ -470,6 +476,7 @@ export async function resign() {
 	const personal = usePersonalStore()
 
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	try {
@@ -489,6 +496,7 @@ export async function resign() {
 	} catch (error) {
 		console.error("Error resiging:", error)
 		store.gameMessages.errorText = i18n.global.t("io.resignError")
+		recoverFailedSave()
 	}
 }
 
@@ -496,6 +504,7 @@ export async function kickout() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 	let csrftoken = funcs.getCookie("csrftoken")
 
 	var postData = {
@@ -519,6 +528,7 @@ export async function kickout() {
 		const data = await response.json()
 		if (data.syncError === "12345") {
 			store.gameMessages.rewindErrorText = i18n.global.t("io.olderVersion")
+			recoverFailedSave()
 			return
 		}
 		if (data.voteCast) {
@@ -567,6 +577,7 @@ export async function kickout() {
 	} catch (error) {
 		console.error("Error kicking:", error)
 		store.gameMessages.errorText = i18n.global.t("io.kickError")
+		recoverFailedSave()
 	}
 }
 
@@ -576,6 +587,7 @@ export async function savePreTurn(prePhase, data) {
 
 	personal.haltPlay = true
 	store.topMenuViews.showLoader = true
+	saveFailed = false
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
@@ -602,6 +614,7 @@ export async function savePreTurn(prePhase, data) {
 		const data = await response.json()
 		if (data.syncError) {
 			store.topMenuViews.rewindErrorText = i18n.global.t("io.olderVersion")
+			recoverFailedSave()
 			return
 		}
 
@@ -613,6 +626,7 @@ export async function savePreTurn(prePhase, data) {
 	} catch (error) {
 		console.error("Error saving pre-move:", error)
 		store.gameMessages.errorText = i18n.global.t("io.savePreMoveError")
+		recoverFailedSave()
 	}
 }
 
@@ -648,47 +662,92 @@ export async function saveZoom() {
 	}
 }
 
-export async function checkForLatestData() {
+function resyncKickoutCountdown(data) {
+	const personal = usePersonalStore()
+	if (data.secondsToNextKickout != null) personal.secondsToNextKickout = Number(data.secondsToNextKickout)
+	if (data.kickoutRequired != null) personal.kickoutRequired = Number(data.kickoutRequired)
+	if (Array.isArray(data.KickoutFlexiDataArray)) window.initData.KickoutFlexiDataArray = data.KickoutFlexiDataArray
+	clearInterval(personal.kickoutCountdownIntervalTimer)
+	clearInterval(personal.kickoutFlexiCountdownIntervalTimer)
+	if (personal.finishedGame || personal.trainingGame) return
+	if (personal.secondsToNextKickout <= 1200) personal.kickoutCountdownIntervalTimer = setInterval(view.kickoutTimerTicker, 1000)
+	if (personal.kickoutRequired === 1) {
+		const name = controller.currentPlayerObj()?.name
+		const used = (window.initData.KickoutFlexiDataArray || []).find((entry) => entry[0] === name)?.[1] || 0
+		personal.flexiSecondsToNextKickout = Math.max(0, 86400 - used + personal.secondsToNextKickout)
+		personal.kickoutFlexiCountdownIntervalTimer = setInterval(view.kickoutFlexiTimerTicker, 1000)
+	}
+}
+
+let saveFailed = false
+
+// After a rejected or unconfirmed save, let a newer server version replace the
+// stuck position. While the version is unchanged, the error and any retry stay up.
+function recoverFailedSave() {
+	saveFailed = true
+	checkForLatestData()
+}
+
+function isLiveRefreshBlocked() {
 	const store = useModelStore()
 	const personal = usePersonalStore()
+	return Boolean((!saveFailed && (personal.haltPlay || store.topMenuViews.showLoader)) || store.topMenuViews.showReplay || store.topMenuViews.generatingReplay || store.topMenuViews.performingRewind)
+}
+
+export const checkForLatestData = createResyncQueue(async () => {
+	const store = useModelStore()
+	const personal = usePersonalStore()
+	if (personal.trainingGame || personal.tutorial || window.initData?.spoilerFree || !personal.gameID || personal.gameID < 0) return
+	if (isLiveRefreshBlocked()) return false
+	const requestedUpdate = personal.latestUpdate
 
 	let csrftoken = funcs.getCookie("csrftoken")
 
-	try {
-		const response = await fetch("/IND/data/3/", {
-			method: "POST",
-			body: JSON.stringify({
-				gameID: personal.gameID,
-				latestUpdate: personal.latestUpdate,
-			}),
-			headers: { "X-CSRFToken": csrftoken },
-		})
+	const response = await fetch("/IND/data/3/", {
+		method: "POST",
+		body: JSON.stringify({
+			gameID: personal.gameID,
+			latestUpdate: personal.latestUpdate,
+		}),
+		headers: { "X-CSRFToken": csrftoken },
+	})
 
-		if (!response.ok) {
-			throw new Error("Network response was not ok")
-		}
-		const data = await response.json()
-		if (data.gameDoesNotExist === true) location.reload()
-		if (data.latest === true) return
-		else {
-			if (store.gameflow.phase === rf.PHASE_GAME_OVER) funcs.importModel(data.gameData, false, true)
-			else funcs.importModel(data.gameData, false, false)
-
-			// Import any pre-moves
-			if (personal.pov >= 0) {
-				store.players[personal.pov].preMoves.splice(0)
-				if (window.initData.preMoves !== "") store.players[personal.pov].preMoves = [...funcs.decompressData(window.initData.preMoves)]
-				store.preMovesCompressed = window.initData.sideData
-			}
-			personal.secondsToNextKickout = data.secondsToNextKickout
-			personal.latestUpdate = data.latestUpdate
-			store.topMenuViews.showLoader = false
-			controller.startPlayerTurn()
-		}
-	} catch (error) {
-		console.error("Error fetching data:", error)
+	if (!response.ok) {
+		throw new Error("Network response was not ok")
 	}
-}
+	const data = await response.json()
+	if (isLiveRefreshBlocked() || String(personal.latestUpdate) !== String(requestedUpdate)) return false
+	if (data.gameDoesNotExist === true) location.reload()
+	if (data.latest === true) {
+		resyncKickoutCountdown(data)
+		return saveFailed ? false : undefined
+	}
+	else {
+		if (data.finishedGame) personal.finishedGame = true
+		if (data.finishedGame) store.hiddenMoney = false
+		if (data.preMoves !== undefined) window.initData.preMoves = data.preMoves
+		if (data.finishedGame) funcs.importModel(data.gameData, false, true)
+		else funcs.importModel(data.gameData, false, false)
+
+		// Import any pre-moves
+		if (personal.pov >= 0) {
+			store.players[personal.pov].preMoves.splice(0)
+			if (window.initData.preMoves !== "") store.players[personal.pov].preMoves = [...funcs.decompressData(window.initData.preMoves)]
+			store.preMovesCompressed = window.initData.sideData
+		}
+		resyncKickoutCountdown(data)
+		personal.latestUpdate = data.latestUpdate
+		window.initData.latestUpdate = data.latestUpdate
+		store.topMenuViews.showLoader = false
+		if (saveFailed) {
+			saveFailed = false
+			personal.haltPlay = false
+			WS.broadcastGameUpdate()
+		}
+		controller.startPlayerTurn()
+	}
+
+})
 
 export async function submitStatsExcludeConsent() {
 	//const store = useModelStore()

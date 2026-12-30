@@ -18,6 +18,7 @@ import ResourceArea from "./components/ResourceArea.vue"
 import ProductionLine from "./components/ProductionLine.vue"
 import ReplayArea from "./components/ReplayArea.vue"
 import GameStatusBanner from "../../../Lobby/static/Lobby/common/GameStatusBanner.vue"
+import ReplaySinceBanner from "../../../Lobby/static/Lobby/common/ReplaySinceBanner.vue"
 import { getStatusBannerLabels } from "../../../Lobby/static/Lobby/common/statusBannerLabels.js"
 
 import { computed, watch } from "vue"
@@ -42,6 +43,7 @@ const store = useModelStore()
 import { usePersonalStore } from "./stores/CNSpersonal.js"
 const personal = usePersonalStore()
 
+const playerNames = computed(() => store.players.map((p) => p.displayName || p.name))
 const statusBanner = computed(() => {
 	const playerIndex = store.gameflow.turnOrder[0]
 	const playerObj = playerIndex === undefined ? null : store.players[playerIndex]
@@ -54,6 +56,17 @@ const statusBanner = computed(() => {
 		player: !personal.canPlay() && playerObj ? { name: playerObj.displayName, background: personal.getCorrectedColourHex(playerObj.colour) } : null,
 	}
 })
+
+async function openReplaySince({ lastOwnIndex }) {
+	if (personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind) return
+	if (store.topMenuViews.generatingReplay || store.topMenuViews.showReplay) return
+	store.replayResetData = funcs.exportModel(true)
+	store.topMenuViews.showReplay = true
+	await replay.generateReplayData()
+	if (store.replayData.length === 0) return
+	const step = Math.max(0, Math.min(lastOwnIndex, store.replayData.length - 1))
+	replay.goToReplayStep(step)
+}
 
 async function initGame() {
 	personal.haltPlay = true
@@ -299,7 +312,15 @@ document.addEventListener("keyup", function (event) {
 <template>
 	<GameMessages />
 	<TopMenu />
-	<GameStatusBanner v-bind="statusBanner" />
+	<GameStatusBanner v-bind="statusBanner" :is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind" />
+	<ReplaySinceBanner
+		:is-busy="personal.haltPlay || store.topMenuViews.showLoader || store.topMenuViews.performingRewind"
+		:history="store.history"
+		:pov="personal.pov"
+		:player-names="playerNames"
+		:is-replay="store.topMenuViews.showReplay || store.topMenuViews.generatingReplay"
+		:is-game-over="store.gameflow.phase === rf.PHASE_GAME_OVER"
+		@open="openReplaySince" />
 	<div
 		id="wholeMiddleArea"
 		:class="store.topMenuViews.showReplay ? 'greyBackground' : 'normalBackground'"

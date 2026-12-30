@@ -36,9 +36,10 @@ test("game notifications stop at equal versions, correct older versions and fetc
 		const connection = websocket.StartWebSocket()
 		socket.onopen()
 		await connection
-		await websocket.broadcastGameUpdate()
 		const notification = `NEWDATATS42${personal.latestUpdate}`
-		assert.deepEqual(sent, [notification])
+		assert.deepEqual(sent, [notification], "opening announces the version, so an offline save is not lost")
+		await websocket.broadcastGameUpdate()
+		sent.length = 1
 		await socket.onmessage({ data: notification })
 		assert.deepEqual(sent, [notification], "the relay must not start an echo loop")
 		const initialFetches = fetches

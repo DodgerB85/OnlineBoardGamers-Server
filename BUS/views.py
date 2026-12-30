@@ -169,17 +169,28 @@ def busData(request, dataType):
     presenter = cast("BUSpresenter", currentGame.presenter())
 
     if dataType == 2:
-        # Send game data
+        kickoutData = {
+            "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+            "kickoutRequired": presenter.kickoutRequired(),
+            "KickoutFlexiDataArray": [
+                [gp.player.username, gp.flexiSecondsUsed]
+                for gp in currentGame.players.select_related("player")
+                if gp.player and gp.flexiSecondsUsed
+            ],
+        }
         if currentGame.gameStatus == "FINISHED":
             user_gp = currentGame.players.filter(player=request.user).first()
             if user_gp and user_gp.is_pending_finish:
                 user_gp.is_pending_finish = False
                 user_gp.save()
+        if "latestUpdate" in jsonData and str(jsonData["latestUpdate"]) == str(currentGame.latestUpdate):
+            return JsonResponse({"latest": True, **kickoutData})
+        # Send game data
         return JsonResponse(
             {
                 "gameData": currentGame.gameData,
                 "finishedGame": currentGame.gameStatus == "FINISHED",
-                "secondsToNextKickout": presenter.getSecondsToNextKickout(),
+                **kickoutData,
                 "latestUpdate": currentGame.latestUpdate,
                 "seatPlayerNames": presenter.getSeatPlayerNames(),
                 "myName": request.user.username if request.user.is_authenticated else "",

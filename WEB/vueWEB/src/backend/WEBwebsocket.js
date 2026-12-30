@@ -1,118 +1,165 @@
-import { useModelStore } from "../stores/WEBstore.js"
 import { usePersonalStore } from "../stores/WEBpersonal.js"
 
 import * as IO from "./WEB_IO"
-import * as view from "../js/WEBview"
+import { retryDelay, createFallbackPoller, bindResyncOnFocus } from "../../../../Lobby/static/Lobby/common/liveRecovery.js"
 //import * as rf from "../js/WEBreference.js"
 //import * as model from "../js/WEBmodel"
 
 export var WEBwebSocket
 let WEBconnectionPromise = null // Track the in-progress connection
 let retryCount = 0
-const MAX_RETRIES = 13 // Uses 3 tries per attempt
-const BASE_RETRY_DELAY = 2000
+let retryTimer = null
+let focusBound = false
 
-export async function StartWebSocket() {
+function isSocketOpen() {
+	return Boolean(WEBwebSocket && WEBwebSocket.readyState === 1)
+}
+
+function clearRetryTimer() {
+	if (retryTimer !== null) clearTimeout(retryTimer)
+	retryTimer = null
+}
+
+function scheduleRetry() {
+	if (retryTimer !== null) return
+	const delay = retryDelay(retryCount)
+	retryCount++
+	retryTimer = setTimeout(() => {
+		retryTimer = null
+		StartWebSocket()
+	}, delay)
+}
+
+function detachSocket(socket) {
+	if (!socket) return
+	socket.onopen = null
+	socket.onclose = null
+	socket.onerror = null
+	socket.onmessage = null
+	try {
+		if (socket.readyState < 2) socket.close()
+	} catch {
+		/* already closed */
+	}
+}
+
+function handleDisconnect(reason) {
 	const personal = usePersonalStore()
+	console.warn(`WEB WS disconnected: ${reason}`)
+	personal.WSstatus = "WSdisconnected"
+	poller.start()
+	scheduleRetry()
+}
 
-	if (WEBwebSocket && WEBwebSocket.readyState === 1) return WEBwebSocket
-	if (WEBconnectionPromise) return WEBconnectionPromise
+function syncPoller() {
+	if (isSocketOpen()) poller.stop()
+	else poller.start()
+}
 
-	if (retryCount >= MAX_RETRIES) {
-		console.error("Max WebSocket retries reached.")
-		personal.WSstatus = "WSdisconnected"
-		return null
+async function catchUp() {
+	syncPoller()
+	await IO.checkForLatestData()
+}
+
+const poller = createFallbackPoller(catchUp)
+
+function sendLatestUpdate() {
+	if (!isSocketOpen()) return
+	const personal = usePersonalStore()
+	WEBwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+}
+
+export function StartWebSocket() {
+	const personal = usePersonalStore()
+	if (!focusBound) {
+		focusBound = true
+		bindResyncOnFocus(catchUp)
 	}
 
-	WEBconnectionPromise = new Promise((resolve) => {
-		const connectionTimeout = setTimeout(() => {
-			cleanup()
-			if (WEBwebSocket) WEBwebSocket.close()
-			handleFailure("Connection Timeout")
-			resolve(null) // Resolve null to prevent "Uncaught Promise" errors
-		}, 4000)
+	if (isSocketOpen()) return Promise.resolve(WEBwebSocket)
+	if (WEBconnectionPromise) return WEBconnectionPromise
+	clearRetryTimer()
 
-		const cleanup = () => {
-			clearTimeout(connectionTimeout)
-			WEBconnectionPromise = null
-		}
-
-		const handleFailure = (reason) => {
-			retryCount++
-			console.warn(`WS Attempt ${retryCount} failed: ${reason}`)
-			personal.liveWS = false
-
-			if (retryCount < MAX_RETRIES) {
-				personal.WSstatus = "WSconnecting" // Or "WSretrying"
-				const delay = BASE_RETRY_DELAY * Math.pow(2, retryCount - 1)
-				setTimeout(StartWebSocket, delay)
-			} else {
-				personal.WSstatus = "WSdisconnected"
-			}
-		}
-
-		try {
-			// Logic to prevent multiple native connections
-			if (WEBwebSocket && WEBwebSocket.readyState === 0) {
-				// Wait for existing native attempt
-			} else {
-				if (WEBwebSocket) WEBwebSocket.close()
-				let wsUri = "wss://wss.s3.sitereview.io/ws/HomeWEBchannel" + String(personal.gameID) + "/"
-				WEBwebSocket = new WebSocket(wsUri)
-			}
-
-			WEBwebSocket.onopen = (evt) => {
-				cleanup()
-				retryCount = 0
-				WEBwebSocketOnOpen(evt)
-				resolve(WEBwebSocket)
-			}
-
-			WEBwebSocket.onclose = () => {
-				cleanup()
-				handleFailure("Socket Closed")
-				resolve(null)
-			}
-
-			WEBwebSocket.onerror = (evt) => {
-				cleanup()
-				handleFailure("Socket Error (Blocked)")
-				resolve(null)
-			}
-
-			WEBwebSocket.onmessage = (evt) => WEBwebSocketOnInfo(evt)
-		} catch (err) {
-			cleanup()
-			handleFailure(err.message)
-			resolve(null)
-		}
+	let settled = false
+	let opened = false
+	let connectionTimeout = null
+	let resolveConnection
+	const promise = new Promise((resolve) => {
+		resolveConnection = resolve
 	})
 
-	return WEBconnectionPromise
+	const finish = (result) => {
+		if (settled) return
+		settled = true
+		clearTimeout(connectionTimeout)
+		if (WEBconnectionPromise === promise) WEBconnectionPromise = null
+		resolveConnection(result)
+	}
+
+	const failAttempt = (reason) => {
+		if (settled) return
+		console.warn(`WEB WS Attempt ${retryCount + 1} failed: ${reason}`)
+		detachSocket(WEBwebSocket)
+		handleDisconnect(reason)
+		finish(null)
+	}
+
+	connectionTimeout = setTimeout(() => failAttempt("Connection Timeout"), 4000)
+
+	try {
+		// Logic to prevent multiple native connections
+		if (!(WEBwebSocket && WEBwebSocket.readyState === 0)) {
+			detachSocket(WEBwebSocket)
+			let wsUri = "wss://wss.s3.sitereview.io/ws/HomeWEBchannel" + String(personal.gameID) + "/"
+			WEBwebSocket = new WebSocket(wsUri)
+		}
+		const socket = WEBwebSocket
+
+		socket.onopen = (evt) => {
+			if (settled || socket !== WEBwebSocket) return
+			opened = true
+			retryCount = 0
+			clearRetryTimer()
+			WEBwebSocketOnOpen(evt)
+			finish(socket)
+		}
+
+		socket.onclose = () => {
+			if (!settled) failAttempt("Socket Closed")
+			else if (opened && socket === WEBwebSocket) {
+				detachSocket(socket)
+				handleDisconnect("Socket Closed")
+			}
+		}
+
+		socket.onerror = () => {
+			if (!settled) failAttempt("Socket Error (Blocked)")
+			else if (opened && socket === WEBwebSocket) {
+				detachSocket(socket)
+				handleDisconnect("Socket Error (Blocked)")
+			}
+		}
+
+		socket.onmessage = (evt) => WEBwebSocketOnInfo(evt)
+	} catch (err) {
+		failAttempt(err.message)
+	}
+
+	if (!settled) WEBconnectionPromise = promise
+	return promise
 }
+
 async function WEBwebSocketOnOpen() {
 	const personal = usePersonalStore()
 	personal.WSstatus = "WSconnected"
 	personal.liveWS = true
-	IO.checkForLatestData()
-}
-
-function WEBwebSocketOnClose() {
-	const personal = usePersonalStore()
-	personal.WSstatus = "WSdisconnected"
-	// Reconnect after a delay
-	setTimeout(StartWebSocket, 2000)
-}
-
-function WEBwebSocketOnError() {
-	const personal = usePersonalStore()
-	personal.WSstatus = "WSdisconnected"
-	// Reconnect after a delay
-	setTimeout(StartWebSocket, 2000)
+	poller.stop()
+	catchUp()
+	// A save made while the socket was down was never announced; equal versions are ignored.
+	broadcastGameUpdate()
 }
 
 async function WEBwebSocketOnInfo(IncomingInfo) {
-	const store = useModelStore()
 	const personal = usePersonalStore()
 
 	if (IncomingInfo.data.slice(0, 16) === "MESSAGEFROMADIN=") {
@@ -127,51 +174,14 @@ async function WEBwebSocketOnInfo(IncomingInfo) {
 
 	if (IncomingInfo.data.slice(0, 9) === "NEWDATATS") {
 		if (IncomingInfo.data.slice(9, -13) == personal.gameID) {
-			var newTS = parseInt(IncomingInfo.data.slice(-13))
-			if (newTS > personal.latestUpdate) {
-				store.viewSettings.showReplay = false
-				personal.latestUpdate = newTS
-				window.initData.latestUpdate = newTS
-				personal.kickoutRequired = false
-
-				await IO.reloadGameData()
-
-				if (personal.yourTurnAudioType > 0) {
-					let beep
-					if (personal.yourTurnAudioType == 1) beep = new Audio("/static/WEB/sounds/beep.mp3")
-					if (personal.yourTurnAudioType == 2) beep = new Audio("/static/WEB/sounds/bell.mp3")
-					beep.play()
-				}
-				if (personal.canPlay()) {
-					// Check the browser is capable
-					if ("serviceWorker" in navigator && "PushManager" in window) {
-						let tempElement = document.createElement("div")
-						tempElement.innerHTML = store.gameName
-						// Get the decoded text
-						let decodedGameName = tempElement.textContent
-
-						Notification.requestPermission(function (_status) {
-							const title = "It is your turn in Web"
-
-							const options = {
-								body: "" + decodedGameName + ": " + store.gameflow.turn + " - " + view.phaseStr(),
-								//badge: "/static/Lobby/favicon.jpg", // Monochrome, chrome only. Seems to crash
-								icon: "/static/WEB/images/web_icon.png",
-								tag: "OBGgame",
-							}
-
-							var n = new Notification(title, options)
-							n.onclick = function (_event) {
-								//event.preventDefault() // Prevents the browser from focusing the Notification's tab
-								//window.open("http://localhost:8000/IND/54/", "_blank")
-								// Check if the window client exists
-								window.focus()
-								n.close()
-							}
-						})
-					}
-				}
-			} else WEBwebSocket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
+			const newTS = parseInt(IncomingInfo.data.slice(-13), 10)
+			if (!Number.isFinite(newTS)) return
+			const currentUpdate = Number(personal.latestUpdate) || 0
+			if (newTS > currentUpdate) {
+				await IO.checkForLatestData()
+			} else if (newTS < currentUpdate) {
+				sendLatestUpdate()
+			}
 		}
 	}
 }
@@ -185,10 +195,21 @@ export async function broadcastGameUpdate(existingPromise = null) {
 		// Otherwise, start a new check.
 		const socket = await (existingPromise || StartWebSocket())
 
-		if (socket.readyState === 1) {
+		if (socket && socket.readyState === 1) {
 			socket.send("NEWDATATS" + String(personal.gameID) + String(personal.latestUpdate))
 		}
 	} catch (err) {
 		console.warn("WEB Broadcast failed:", err)
+	}
+}
+
+export async function broadcastChatUpdate() {
+	const personal = usePersonalStore()
+	if (!personal.liveWS) return
+	try {
+		const socket = await StartWebSocket()
+		if (socket && socket.readyState === 1) socket.send("NEWCHATTS" + String(personal.gameID))
+	} catch (err) {
+		console.warn("WEB chat broadcast failed:", err)
 	}
 }

@@ -186,3 +186,20 @@ class MomentumTests(TestCase):
         email.assert_not_called()
         webhooks.assert_not_called()
         discord.assert_not_called()
+
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendEmail")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendWebhooks")
+    @patch("Lobby.sharedFunctions.sharedNotifications.SN_sendDiscordDM")
+    def test_live_pace_blocks_external_momentum_alerts(self, discord, webhooks, email):
+        profile = self.other.profile
+        profile.email_confirmed = True
+        profile.discord_id = "test-discord-id"
+        profile.webhooks = '[["DC", "https://example.com/test", ""]]'
+        profile.hotStreakReminders = True
+        profile.save()
+        self.game.gamePace = 10
+        self.game.save()
+        SN_sendMomentumNotification(self.game, self.other, "Test reminder", "Test subject", is_streak=True)
+        email.assert_not_called()
+        webhooks.assert_not_called()
+        discord.assert_not_called()

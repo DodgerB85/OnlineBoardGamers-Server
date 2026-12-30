@@ -3,10 +3,9 @@
 import { useModelStore } from "../stores/LBRstore.js";
 import { usePersonalStore } from "../stores/LBRpersonal.js";
 import { checkForLatestData, loadChat } from "./LBR_IO.js";
+import { retryDelay, createFallbackPoller, bindResyncOnFocus } from "../../../../Lobby/static/Lobby/common/liveRecovery.js";
 
 const WS_URL = "wss://wss.s3.sitereview.io/ws/HomeLBRchannel";
-const MAX_RETRIES = 13;
-const BASE_RETRY_DELAY = 2000;
 const CONNECT_TIMEOUT = 4000;
 
 let socket = null;
@@ -14,58 +13,89 @@ let socketEnabled = false;
 let connectionPromise = null;
 let retryCount = 0;
 let retryTimer = null;
+let focusBound = false;
+
+const poller = createFallbackPoller(() => checkForLatestData());
 
 export function startWebSocket() {
 	const store = useModelStore();
 	socketEnabled = true;
-	if (socket && socket.readyState === WebSocket.OPEN) return Promise.resolve(socket);
+	if (socket && socket.readyState === WebSocket.OPEN) {
+		poller.stop();
+		return Promise.resolve(socket);
+	}
 	if (connectionPromise) return connectionPromise;
 	if (!store.gameID) return Promise.resolve(null);
+	if (!focusBound) {
+		focusBound = true;
+		bindResyncOnFocus(() => checkForLatestData());
+	}
 	if (retryTimer) {
 		clearTimeout(retryTimer);
 		retryTimer = null;
 	}
+	poller.start();
 	const promise = new Promise((resolve) => {
 		let settled = false;
+		let timeout = null;
 		const finish = (result) => {
 			if (settled) return;
 			settled = true;
-			clearTimeout(timeout);
+			if (timeout) clearTimeout(timeout);
+			timeout = null;
 			if (connectionPromise === promise) connectionPromise = null;
 			resolve(result);
 		};
-		const timeout = setTimeout(() => {
+		timeout = setTimeout(() => {
 			finish(null);
+			store.connection = "offline";
+			poller.start();
 			if (socket && socket.readyState < WebSocket.CLOSING) socket.close?.();
 			retry();
 		}, CONNECT_TIMEOUT);
-		if (!socket || socket.readyState >= WebSocket.CLOSING) {
-			socket = new WebSocket(`${WS_URL}${store.gameID}/`);
-		}
-		socket.onopen = () => {
+		const previous = socket;
+		socket = null;
+		if (previous && previous.readyState < WebSocket.CLOSING) previous.close?.();
+		const ws = new WebSocket(`${WS_URL}${store.gameID}/`);
+		socket = ws;
+		ws.onopen = () => {
+			if (socket !== ws) return;
+			if (retryTimer) {
+				clearTimeout(retryTimer);
+				retryTimer = null;
+			}
 			retryCount = 0;
+			poller.stop();
 			store.connection = "online";
-			finish(socket);
+			finish(ws);
 			checkForLatestData();
+			// A save made while the socket was down was never announced; equal versions are ignored.
+			if (store.latestUpdate) broadcastGameUpdate(store.latestUpdate);
 		};
-		socket.onclose = () => {
+		ws.onclose = () => {
+			if (socket !== ws) return;
 			store.connection = "offline";
+			poller.start();
 			finish(null);
 			retry();
 		};
-		socket.onerror = () => {
+		ws.onerror = () => {
+			if (socket !== ws) return;
 			store.connection = "offline";
 			finish(null);
+			poller.start();
+			if (ws.readyState < WebSocket.CLOSING) ws.close?.();
+			retry();
 		};
-		socket.onmessage = receive;
+		ws.onmessage = receive;
 	});
 	connectionPromise = promise;
 	return promise;
 }
 
 function retry() {
-	if (retryTimer || retryCount >= MAX_RETRIES) return;
-	const delay = BASE_RETRY_DELAY * 2 ** retryCount;
+	if (retryTimer) return;
+	const delay = retryDelay(retryCount);
 	retryCount += 1;
 	retryTimer = setTimeout(() => {
 		retryTimer = null;
