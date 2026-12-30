@@ -642,3 +642,17 @@ class BugReportImage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     report = models.ForeignKey(BugReport, on_delete=models.CASCADE, related_name="images")
     data = models.BinaryField()
+
+
+class DirectMessage(models.Model):
+    """Private message between two players; the site sweeper deletes old ones."""
+
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_messages")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="received_messages")
+    body = models.TextField(max_length=2000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+
+    class Meta:
+        # The lobby counts unread messages on every load and poll.
+        indexes = [models.Index(fields=["recipient", "is_read"], name="dm_unread_idx")]

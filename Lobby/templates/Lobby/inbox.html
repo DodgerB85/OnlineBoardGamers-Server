@@ -1,0 +1,30 @@
+{% extends "Lobby/layout.html" %}
+{% load static i18n compress %}
+{% block title %}{% translate "Messages" %} | Online Board Gamers{% endblock title %}
+{% block body %}
+    {% compress js %}
+        <script src="{% static 'Lobby/common.js' %}"></script>
+    {% endcompress %}
+    <div class="page page-narrow">
+        {% include "Lobby/messages.html" %}
+        <div class="page-header">
+            <h1 class="page-title">{% translate "Messages" %}</h1>
+        </div>
+        <div class="card section">
+            {% for conversation in conversations %}
+                <div class="log-entry">
+                    <div class="log-date"><span class="timeToConvertSpan">{{ conversation.last_sent|date:"U" }}000</span></div>
+                    <div class="log-text">
+                        <a href="{% url 'conversation' conversation.partner %}">{{ conversation.partner }}</a>
+                        {% if conversation.unread %}
+                            <span class="pill pill-accent">{% blocktranslate with unread=conversation.unread %}{{ unread }} unread{% endblocktranslate %}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <p>{% translate "No messages yet. To write to a player, open their player page and choose Send message." %}</p>
+            {% endfor %}
+        </div>
+        <p>{% blocktranslate %}Messages are deleted after {{ retention_days }} days.{% endblocktranslate %}</p>
+    </div>
+{% endblock body %}

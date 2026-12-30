@@ -139,6 +139,7 @@ from .forms import (
     changelogForm,
 )
 from .models import (
+    DirectMessage,
     Game,
     GamePlayer,
     Profile,
@@ -1662,6 +1663,7 @@ def _lobby_context(request, user):
         "available_MT": available_MT,
         "current_MT": current_MT,
         "waitingGameIsAvailableForOthers": waiting_game_is_available_for_others,
+        "unreadMessages": DirectMessage.objects.filter(recipient=user, is_read=False).count(),
     }
 
 
@@ -1684,6 +1686,7 @@ _LOBBY_FRAGMENT_KEYS = (
     "currentTrade",
     "finishedChat",
     "waitingGameIsAvailableForOthers",
+    "unreadMessages",
 )
 
 
@@ -1724,6 +1727,7 @@ def lobbyFragment(request):
             "title": f"({my_move_games}) {brand}" if my_move_games else brand,
             "tabs": render_to_string("Lobby/lobby_tabs.html", context, request=request),
             "panels": render_to_string("Lobby/lobby_panels.html", context, request=request),
+            "messageBanner": render_to_string("Lobby/unread_messages_banner.html", context, request=request),
             "counts": {
                 "available": context["availableCount"],
                 "current": context["currentCount"],
