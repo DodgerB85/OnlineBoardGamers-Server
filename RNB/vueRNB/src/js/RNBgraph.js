@@ -916,8 +916,12 @@ export function findValidWaterDestination(toLocationBucket, transporterObj, play
 		const eff = model.getEffectiveMoveParams(transporterObj, false)
 		const movementGraph = createCompleteGraph(store.mapData.hexData, store.mapData.edgeData, playerIndex)
 		const pathfindResult = pathfind(movementGraph, transporterObj.location, eff.validMove, transporterObj.remainingMoves)
+		// indexOfArrayInArray returns locations.length when the dock is not reached
+		// (e.g. the coast edge is blocked by another player's wall).
 		const destinationIdx = util.indexOfArrayInArray(pathfindResult.locations, finalLocation)
-		const cost = destinationIdx >= 0 ? pathfindResult.cost[destinationIdx] : 0
+		if (destinationIdx >= pathfindResult.locations.length) return null
+		const cost = pathfindResult.cost[destinationIdx]
+		if (!(cost > 0)) return null
 		return { location: finalLocation, cost }
 	}
 
