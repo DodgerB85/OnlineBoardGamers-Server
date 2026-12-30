@@ -274,15 +274,19 @@ export function alignToCurrentPlayers(order) {
 		return skipped
 	}
 	if (!order?.length) return false
-	const valid = order.filter((n) => g.state.playerStates[n])
-	if (valid.length === 0) return false
+	const closed = g.state.jobMarket.isClosed()
 	// Keep every known seat in the cycle. A server read during a save can
 	// briefly list only the current player; dropping the rest ends the game
-	// for them (and their turns loop back to the current player).
+	// for them (and their turns loop back to the current player). Once the job
+	// market closes, missing seats have taken their last turn and must stay out.
 	const cycle = [...(g.state.playerOrder ?? [])]
-	for (const player of g.state.players) {
-		if (!cycle.includes(player.name) && g.state.playerStates[player.name]) cycle.push(player.name)
+	if (!closed) {
+		for (const player of g.state.players) {
+			if (!cycle.includes(player.name) && g.state.playerStates[player.name]) cycle.push(player.name)
+		}
 	}
+	const valid = order.filter((n) => g.state.playerStates[n] && (!closed || cycle.includes(n)))
+	if (valid.length === 0) return false
 	const aligned = [...valid, ...cycle.filter((name) => !valid.includes(name))]
 	const liveOrder = turnQueue(cycle, g.currentPlayer)
 	const same =
