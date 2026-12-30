@@ -130,11 +130,7 @@ payload chars, runtime expanded state, and transfer/replay response bytes.
   base64, gzip, JSON and malformed-tuple failures all reach the same
   `EngineError` path instead of escaping as `zlib.error`/HTTP 500. Test corrupt
   compressed input and an unknown tuple version.
-- **No legacy readers (unreleased):** `load` accepts only the current compact
-  tuple and rejects anything else, including unknown tuple versions. Reset or
-  delete old test games when the shape changes instead of carrying readers.
-  Released games keep readers for their published saves; do not copy an
-  unreleased game's reader burden into LBR.
+- **No legacy readers while alpha/beta:** check `<GAME>/.in-dev.txt` (alpha assumes no backwards compatibility for anything; beta is the same but tell the user clearly when saves/formats will break; released games keep readers, migrations and old fixtures — see [ADDING_A_NEW_GAME.md](ADDING_A_NEW_GAME.md#game-stage-and-backwards-compatibility)). LBR is alpha, so `load` accepts only the current compact tuple and rejects anything else, including unknown tuple versions. Reset or delete old test games when the shape changes instead of carrying readers.
 - **State:** `Game.gameData` is gzip+base64 of the compact tuple, not the
   engine view. Every server path that reads or edits it goes through
   `dump`/`load` (history append, commit/departure saves, rewind load,

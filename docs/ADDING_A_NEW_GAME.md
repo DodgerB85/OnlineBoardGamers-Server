@@ -8,6 +8,14 @@ Every game is one Django app named after its 3-letter game code, registered in a
 
 The values below are a checklist; grep each item to see it in use in existing games.
 
+## Game stage and backwards compatibility
+
+Each game's stage is in `<GAME>/.in-dev.txt` (`STATUS=ALPHA`, `STATUS=BETA` or `STATUS=RELEASED`; `GAME_STAGES` in `OnlineBoardGamers/settings.py` reads it, and a missing or unknown status counts as alpha). Use it to decide whether old saves and formats need support:
+
+- **Alpha** — assume no backwards compatibility is needed for anything: saved games, rewind points, history rows, payloads and formats. Change them freely, remove legacy readers/migrations, and reset or delete old test saves.
+- **Beta** — same assumption (no backwards compatibility needed), but state it clearly to the user when a change breaks a saved format or payload, e.g. "this changes beta saves; existing beta games need a reset". Do not silently keep compatibility code or silently assume old games must survive.
+- **Released** — backwards compatibility is required. Keep readers and migrations for published saves and formats, test them with real old fixtures, and preserve published history/action/option codes and slot meanings.
+
 ## 1. Pick the code and create the app
 
 1. Choose a unique 3-letter code, e.g. `XYZ`, matching an actual board game name.
